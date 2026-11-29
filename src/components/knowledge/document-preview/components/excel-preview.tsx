@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
+import { prepareExcelPreview } from './excel-preview-workbook'
 import { ErrorState, LoadingState } from './preview-state'
 import '@/components/knowledge/document-preview/components/excel-preview.css'
 
@@ -25,13 +26,18 @@ const ExcelPreviewInner: FC<{
         setLoading(true)
         setFailed(false)
 
-        const jsPreviewExcel = await import('@js-preview/excel')
-        await import('@js-preview/excel/lib/index.css')
-
         if (!arrayBuffer) {
           throw new Error(t('knowledge.preview.excelPreviewFailed'))
         }
 
+        const [jsPreviewExcel, , workbook] = await Promise.all([
+          import('@js-preview/excel'),
+          import('@js-preview/excel/lib/index.css'),
+          prepareExcelPreview(
+            arrayBuffer,
+            `[${t('knowledge.preview.fileTypes.image')}]`,
+          ),
+        ])
         if (!mounted || !containerRef.current) return
 
         if (previewerRef.current) {
@@ -41,7 +47,7 @@ const ExcelPreviewInner: FC<{
         const excelPreviewer = jsPreviewExcel.default.init(containerRef.current)
         previewerRef.current = excelPreviewer
 
-        await excelPreviewer.preview(arrayBuffer)
+        await excelPreviewer.preview(workbook)
 
         if (mounted) {
           setLoading(false)

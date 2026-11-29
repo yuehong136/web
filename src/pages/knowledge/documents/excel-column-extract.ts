@@ -1,8 +1,14 @@
-import { readTableHeaderWorkbook } from '@js-preview/excel'
+import { read, set_cptable } from 'xlsx'
 
-/** The existing preview package exposes its bundled parser via patch-package. */
 export async function extractExcelColumns(file: File): Promise<string[]> {
-  const workbook = readTableHeaderWorkbook(await file.arrayBuffer())
+  // The ESM build needs the code tables for legacy, non-Unicode XLS files.
+  if (/\.xls$/i.test(file.name)) {
+    set_cptable(await import('xlsx/dist/cpexcel.full.mjs'))
+  }
+  const workbook = read(await file.arrayBuffer(), {
+    sheets: 0,
+    sheetRows: 1,
+  })
   const sheet = workbook.Sheets[workbook.SheetNames[0]]
   if (!sheet) throw new Error('Missing worksheet')
   const merges = sheet['!merges']

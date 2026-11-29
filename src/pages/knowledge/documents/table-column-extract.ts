@@ -39,8 +39,6 @@ export function extractCsvColumns(file: File): Promise<string[]> {
 export async function extractTableColumns(file: File): Promise<string[]> {
   if (/\.csv$/i.test(file.name)) return extractCsvColumns(file)
   if (!/\.xlsx?$/i.test(file.name)) return []
-  // Reuse the lazy Excel preview package and its workbook transform hook.
-  // No second spreadsheet engine or new bundle dependency is needed.
   const { extractExcelColumns } = await import('./excel-column-extract')
   return extractExcelColumns(file)
 }

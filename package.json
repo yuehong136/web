@@ -39,6 +39,7 @@
     "verify:test-inventory": "node scripts/test-inventory.mjs",
     "test:unit": "node scripts/run-test-suite.mjs unit",
     "test:ci": "node scripts/run-test-suite.mjs ci",
+    "test:dev-cold-start": "node scripts/check-vite-cold-start.mjs",
     "test:browser": "node scripts/browser/verify-ai-workspace.mjs",
     "test:browser:production": "node scripts/browser/verify-ai-workspace.mjs --production",
     "profile:routes": "node scripts/profile-route-bundles.mjs",
@@ -123,6 +124,7 @@
     "i18next-browser-languagedetector": "^8.3.0",
     "immer": "^11.2.10",
     "jsencrypt": "^3.5.4",
+    "jszip": "3.10.1",
     "lexical": "0.53.0",
     "lodash": "^4.18.1",
     "lucide-react": "^1.73.0",
@@ -146,6 +148,7 @@
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "4.3.5",
     "uuid": "^14.0.3",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7",
     "zustand": "5.1.0"
   },

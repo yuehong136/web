@@ -31,6 +31,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Vite cold start
+        timeout-minutes: 2
+        run: npm run test:dev-cold-start
+
       - name: ESLint
         run: npm run lint
 
