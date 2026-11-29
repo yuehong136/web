@@ -13,6 +13,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -29,6 +30,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { useTranslation } from 'react-i18next'
 import { BeginQueryType } from '../../constant'
+import { isRetiredWorkflowInputType } from '../../utils/workflow-input-types'
 import { BeginDynamicOptions } from './begin-dynamic-options'
 import type { BeginInputEditorItem } from './utils'
 
@@ -107,6 +109,7 @@ export function ParameterDialog({
     control: form.control,
     name: 'type',
   })
+  const isRetiredType = isRetiredWorkflowInputType(initialValue?.type)
 
   useEffect(() => {
     if (!open) {
@@ -116,9 +119,11 @@ export function ParameterDialog({
     form.reset({
       ...buildDefaultValues(),
       ...initialValue,
-      options: initialValue?.options || [],
+      type: isRetiredType ? '' : initialValue?.type || BeginQueryType.Line,
+      value: isRetiredType ? '' : (initialValue?.value ?? ''),
+      options: isRetiredType ? [] : initialValue?.options || [],
     })
-  }, [form, initialValue, open])
+  }, [form, initialValue, isRetiredType, open])
 
   const handleSubmit = form.handleSubmit((values) => {
     submit({
@@ -150,23 +155,25 @@ export function ParameterDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t('flow.type', 'Type')}</FormLabel>
-                  <FormControl>
-                    <Select
-                      value={field.value || BeginQueryType.Line}
-                      onValueChange={field.onChange}
-                    >
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue placeholder={t('flow.retiredInputType')} />
                       </SelectTrigger>
-                      <SelectContent>
-                        {Object.values(BeginQueryType).map((value) => (
-                          <SelectItem key={value} value={value}>
-                            {t(`flow.${value}`, value)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormControl>
+                    </FormControl>
+                    <SelectContent>
+                      {Object.values(BeginQueryType).map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {t(`flow.${value}`, value)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {isRetiredType && !type && (
+                    <FormDescription>
+                      {t('flow.retiredInputEditHint')}
+                    </FormDescription>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
@@ -236,7 +243,7 @@ export function ParameterDialog({
         </Form>
 
         <DialogFooter>
-          <Button type="submit" form={formId}>
+          <Button type="submit" form={formId} disabled={!type}>
             {t('modal.okText', 'OK')}
           </Button>
         </DialogFooter>

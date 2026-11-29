@@ -1,5 +1,6 @@
 import { BeginQueryType } from '../constant'
 import { getOrderedBeginInputEntries } from '../utils/begin-input-order'
+import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
 import type { AgentShareInputField, AgentShareSummary } from '@/types/agent'
 
 export type ShareFormValue = string | number | boolean | unknown[]
@@ -35,8 +36,6 @@ export function getDefaultShareInputValue(
       return false
     case BeginQueryType.File:
       return []
-    case BeginQueryType.PersonData:
-      return []
     case BeginQueryType.Options:
       return Array.isArray(field.options) && field.options.length > 0
         ? String(field.options[0])
@@ -51,10 +50,12 @@ export function buildInitialShareValues(
   presetData: Record<string, string> = {},
 ): ShareFormValues {
   return Object.fromEntries(
-    getShareInputEntries(inputs).map(({ key, field }) => [
-      key,
-      presetData[key] ?? getDefaultShareInputValue(field),
-    ]),
+    getShareInputEntries(inputs)
+      .filter(({ field }) => !isRetiredWorkflowInputType(field.type))
+      .map(({ key, field }) => [
+        key,
+        presetData[key] ?? getDefaultShareInputValue(field),
+      ]),
   )
 }
 
@@ -63,18 +64,16 @@ export function buildShareInputsPayload(
   values: ShareFormValues,
 ) {
   return Object.fromEntries(
-    getShareInputEntries(fields).map(({ key, field }) => {
-      const value = values[key] ?? getDefaultShareInputValue(field)
-
-      return [
+    getShareInputEntries(fields)
+      .filter(({ field }) => !isRetiredWorkflowInputType(field.type))
+      .map(({ key, field }) => [
         key,
         {
           ...field,
           key: undefined,
-          value,
+          value: values[key] ?? getDefaultShareInputValue(field),
         },
-      ]
-    }),
+      ]),
   )
 }
 

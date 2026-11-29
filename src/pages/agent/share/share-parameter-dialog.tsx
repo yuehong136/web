@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
 import { ShareInputField } from './share-input-field'
 import type {
   ShareFormValue,
@@ -25,10 +26,6 @@ interface ShareParameterDialogProps {
   error?: string
   theme?: string | null
   disabled?: boolean
-  /** persondata 候选项来源（分享页为 agent id） */
-  workflowId?: string
-  /** persondata 公开接口 beta token */
-  betaToken?: string
   onOpenChange: (open: boolean) => void
   onChange: (key: string, value: ShareFormValue) => void
   onUpload: (key: string, files: FileList) => Promise<void>
@@ -44,14 +41,16 @@ export function ShareParameterDialog({
   error,
   theme,
   disabled,
-  workflowId,
-  betaToken,
   onOpenChange,
   onChange,
   onUpload,
   onSubmit,
 }: ShareParameterDialogProps) {
   const { t } = useTranslation()
+  const hasRetiredInput = entries.some(({ field }) =>
+    isRetiredWorkflowInputType(field.type),
+  )
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="xl" theme={theme} className="overflow-hidden">
@@ -59,12 +58,16 @@ export function ShareParameterDialog({
           <DialogTitle>
             {title ?? t('agent.share.parameters', 'Run parameters')}
           </DialogTitle>
-          <DialogDescription>
-            {description ??
-              t(
-                'agent.share.parameterDialogDescription',
-                'Fill Begin inputs to continue.',
-              )}
+          <DialogDescription
+            className={hasRetiredInput ? 'text-danger-fg' : undefined}
+          >
+            {hasRetiredInput
+              ? t('flow.retiredInputRunHint')
+              : (description ??
+                t(
+                  'agent.share.parameterDialogDescription',
+                  'Fill Begin inputs to continue.',
+                ))}
           </DialogDescription>
         </DialogHeader>
 
@@ -76,8 +79,6 @@ export function ShareParameterDialog({
               field={field}
               value={values[key]}
               disabled={disabled}
-              workflowId={workflowId}
-              betaToken={betaToken}
               onChange={onChange}
               onUpload={onUpload}
             />
@@ -97,7 +98,7 @@ export function ShareParameterDialog({
             >
               {t('common.cancel', '取消')}
             </Button>
-            <Button onClick={onSubmit} disabled={disabled}>
+            <Button onClick={onSubmit} disabled={disabled || hasRetiredInput}>
               {t('common.confirm', '确认')}
             </Button>
           </div>

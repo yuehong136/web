@@ -382,7 +382,7 @@ export interface IExeSQLForm {
 export interface IUserFillUpForm {
   enable_tips?: boolean
   tips?: string
-  inputs?: any[]
+  inputs?: BeginQuery[] | Record<string, Omit<BeginQuery, 'key'>>
   layout_recognize?: string
   outputs?: Record<string, any>
 }

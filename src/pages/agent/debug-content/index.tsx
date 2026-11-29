@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { BeginQueryType } from '../constant'
 import type { BeginQuery } from '../types'
-import { PersonDataMultiSelect } from '../components/persondata-multi-select'
+import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
 import { FileUploadDirectUpload } from './uploader'
 
 const StringFields = [
@@ -60,6 +60,9 @@ const DebugContent = ({
   maxHeight,
 }: IProps) => {
   const { t } = useTranslation()
+  const hasRetiredInput = parameters.some((input) =>
+    isRetiredWorkflowInputType(input.type),
+  )
 
   const formSchemaValues = useMemo(() => {
     const obj = parameters.reduce<{
@@ -68,6 +71,9 @@ const DebugContent = ({
     }>(
       (pre, cur, idx) => {
         const type = cur.type
+        if (isRetiredWorkflowInputType(type)) {
+          return pre
+        }
         let fieldSchema: z.ZodType
         let value: unknown
 
@@ -87,12 +93,6 @@ const DebugContent = ({
         } else if (type === BeginQueryType.Integer || type === 'float') {
           fieldSchema = z.coerce.number()
           value = 0
-        } else if (type === BeginQueryType.PersonData) {
-          const personDataSchema = z.array(z.string())
-          fieldSchema = cur.optional
-            ? personDataSchema
-            : personDataSchema.min(1)
-          value = []
         } else {
           fieldSchema = z.any()
           value = null
@@ -125,6 +125,17 @@ const DebugContent = ({
 
   const renderWidget = useCallback(
     (q: BeginQuery, idx: string) => {
+      if (isRetiredWorkflowInputType(q.type)) {
+        return (
+          <div className="space-y-space-xs">
+            <p className="text-sm font-medium text-fg">{q.name ?? q.key}</p>
+            <p className="text-sm text-danger-fg">
+              {t('flow.retiredInputRunHint')}
+            </p>
+          </div>
+        )
+      }
+
       const props = {
         key: idx,
         label: q.name ?? q.key,
@@ -255,26 +266,6 @@ const DebugContent = ({
             )}
           />
         ),
-        [BeginQueryType.PersonData]: (
-          <FormField
-            key={idx}
-            control={form.control}
-            name={props.name}
-            render={({ field }) => (
-              <FormItem className="w-full">
-                <FormLabel>{props.label}</FormLabel>
-                <FormControl>
-                  <PersonDataMultiSelect
-                    workflowId={canvasId}
-                    value={Array.isArray(field.value) ? field.value : []}
-                    onChange={field.onChange}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ),
       }
 
       return (
@@ -286,7 +277,10 @@ const DebugContent = ({
   )
 
   const onSubmit = useCallback(
-    (values: z.infer<typeof formSchemaValues.schema>) => {
+    (values: Record<string, unknown>) => {
+      if (hasRetiredInput) {
+        return
+      }
       const nextValues = Object.entries(values).map(([key, value]) => {
         const item = parameters[Number(key)]
         if (item.type === BeginQueryType.Options) {
@@ -298,7 +292,7 @@ const DebugContent = ({
 
       ok(nextValues as BeginQuery[])
     },
-    [formSchemaValues, ok, parameters],
+    [hasRetiredInput, ok, parameters],
   )
 
   return (
@@ -318,7 +312,7 @@ const DebugContent = ({
           <div className="px-space-sm">
             <Button
               type="submit"
-              disabled={loading || submitButtonDisabled}
+              disabled={loading || submitButtonDisabled || hasRetiredInput}
               className="mt-space-xs w-full"
             >
               {loading

@@ -28,6 +28,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isRetiredWorkflowInputType } from '../../utils/workflow-input-types'
 import type { BeginInputEditorItem } from './utils'
 
 type QueryTableProps = {
@@ -117,7 +118,9 @@ function SortableInputRow({
         <EllipsisCell value={record.name} />
       </TableCell>
       <TableCell>
-        {t(`flow.${record.type?.toLowerCase()}`, record.type)}
+        {isRetiredWorkflowInputType(record.type)
+          ? t('flow.retiredInputType')
+          : t(`flow.${record.type?.toLowerCase()}`, record.type)}
       </TableCell>
       <TableCell>
         {record.optional ? t('common.yes', 'Yes') : t('common.no', 'No')}

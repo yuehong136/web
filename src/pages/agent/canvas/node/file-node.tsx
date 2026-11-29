@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { BeginQueryType, NodeHandleId } from '../../constant'
 import { normalizeBeginInputsForEditor } from '../../form/begin/utils'
+import { isRetiredWorkflowInputType } from '../../utils/workflow-input-types'
 import { LabelCard } from './card'
 import { CommonHandle } from './handle'
 import { RightHandleStyle } from './handle-icon'
@@ -85,9 +86,11 @@ function InnerFileNode({ id, data, selected }: NodeProps) {
                 ) : null}
               </div>
               <span className="shrink-0 text-fg-subtle">
-                {input.optional
-                  ? t('flow.optional', 'Optional')
-                  : t('common.required', 'Required')}
+                {isRetiredWorkflowInputType(input.type)
+                  ? t('flow.retiredInputType')
+                  : input.optional
+                    ? t('flow.optional', 'Optional')
+                    : t('common.required', 'Required')}
               </span>
             </div>
           )

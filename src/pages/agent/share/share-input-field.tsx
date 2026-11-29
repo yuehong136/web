@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { BeginQueryType } from '../constant'
-import { PersonDataMultiSelect } from '../components/persondata-multi-select'
+import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
 import { isRequiredShareInput, type ShareFormValue } from './utils'
 import type {
   AgentCanvasUploadResult,
@@ -26,10 +26,6 @@ interface ShareInputFieldProps {
   field: AgentShareInputField
   value: ShareFormValue
   disabled?: boolean
-  /** datav workflow id（分享页为 agent id），persondata 候选项来源 */
-  workflowId?: string
-  /** 分享页 beta token，persondata 走公开接口 */
-  betaToken?: string
   onChange: (key: string, value: ShareFormValue) => void
   onUpload: (key: string, files: FileList) => Promise<void>
 }
@@ -43,13 +39,20 @@ export function ShareInputField({
   field,
   value,
   disabled,
-  workflowId,
-  betaToken,
   onChange,
   onUpload,
 }: ShareInputFieldProps) {
   const { t } = useTranslation()
   const label = field.label || field.name || fieldKey
+  if (isRetiredWorkflowInputType(field.type)) {
+    return (
+      <div className="space-y-space-xs rounded-radius-lg border border-line bg-sunken/50 p-space-base">
+        <p className="text-sm font-medium text-fg">{label}</p>
+        <p className="text-sm text-fg-muted">{t('flow.retiredInputType')}</p>
+      </div>
+    )
+  }
+
   const required = isRequiredShareInput(field)
   const description = `${fieldKey} · ${field.type || BeginQueryType.Line}`
   const fileList = asFileList(value)
@@ -98,14 +101,6 @@ export function ShareInputField({
             ))}
           </SelectContent>
         </Select>
-      ) : field.type === BeginQueryType.PersonData ? (
-        <PersonDataMultiSelect
-          workflowId={workflowId}
-          betaToken={betaToken}
-          value={Array.isArray(value) ? (value as string[]) : []}
-          disabled={disabled}
-          onChange={(next) => onChange(fieldKey, next)}
-        />
       ) : field.type === BeginQueryType.Boolean ? (
         <label className="flex items-center gap-space-sm text-sm text-fg">
           <Checkbox

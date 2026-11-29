@@ -17,6 +17,7 @@ import { AgentDialogueMode, BeginQueryType, NodeHandleId } from '../../constant'
 import { normalizeBeginInputsForEditor } from '../../form/begin/utils'
 import { useBuildWebhookUrl } from '../../hooks/use-build-webhook-url'
 import { useIsPipeline } from '../../hooks/use-is-pipeline'
+import { isRetiredWorkflowInputType } from '../../utils/workflow-input-types'
 import { LabelCard } from './card'
 import { CommonHandle } from './handle'
 import { RightHandleStyle } from './handle-icon'
@@ -65,6 +66,10 @@ function getBeginInputTypeLabel(
   t: ReturnType<typeof useTranslation>['t'],
   type?: string,
 ) {
+  if (isRetiredWorkflowInputType(type)) {
+    return t('flow.retiredInputType')
+  }
+
   switch (type) {
     case BeginQueryType.Line:
       return t('flow.line', 'Line')

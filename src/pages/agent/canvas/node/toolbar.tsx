@@ -79,8 +79,12 @@ export const ToolBar = memo(
             )}
           >
             {showRun && (
-              <IconWrapper title={t('flow.debugNode', 'Debug node')}>
-                <Play className="size-3.5" data-play />
+              <IconWrapper
+                type="button"
+                title={t('flow.debugNode', 'Debug node')}
+                data-play
+              >
+                <Play aria-hidden="true" className="size-3.5" />
               </IconWrapper>
             )}
             {showCopy && (

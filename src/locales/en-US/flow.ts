@@ -460,10 +460,11 @@ export default {
     outputName: 'Output name',
     overlappedPercent: 'Overlapped percent (%)',
     paragraph: 'Paragraph text',
-    persondata: 'Person data',
-    persondataPlaceholder: 'Select person data',
-    persondataEmpty: 'No person data available',
-    persondataLoadFailed: 'Failed to load person data',
+    retiredInputType: 'Retired input type',
+    retiredInputEditHint:
+      'Choose a supported input type or remove this field from the input list.',
+    retiredInputRunHint:
+      'This input type has been retired. Ask a workflow editor to change its type or remove the field.',
     parameter: 'Parameter',
     password: 'Password',
     patents: 'Patents',

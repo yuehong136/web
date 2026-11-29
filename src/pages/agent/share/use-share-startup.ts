@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentShareSummary } from '@/types/agent'
+import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
 import type { AgentShareAccess } from './access'
 import { buildInitialShareValues, type ShareFormValues } from './utils'
 import type { useSharedAgentRunner } from './use-shared-agent-runner'
@@ -24,6 +25,9 @@ export function useShareStartup({
   startTaskMessage: string
 }) {
   const { agentId, betaToken, userId, data } = access
+  const hasRetiredInput = Object.values(inputs ?? {}).some((field) =>
+    isRetiredWorkflowInputType(field.type),
+  )
   const [formValues, setFormValues] = useState<ShareFormValues>(() =>
     buildInitialShareValues(inputs, data),
   )
@@ -112,7 +116,7 @@ export function useShareStartup({
     setFormError,
     parameterDialogOpen,
     setParameterDialogOpen,
-    beginReady,
+    beginReady: beginReady && !hasRetiredInput,
     setBeginReady,
     pendingMessage,
     setPendingMessage,

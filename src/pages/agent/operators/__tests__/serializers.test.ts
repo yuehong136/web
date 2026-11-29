@@ -65,6 +65,33 @@ test('keyword extract falls back to ragNode while rewrite question keeps rewrite
   assert.equal(rewriteNode.type, 'rewriteNode')
 })
 
+void test('FillUp preserves stored input records and legacy arrays when loading a graph', () => {
+  const legacy = { type: 'person_data', name: 'Legacy personnel', order: 1 }
+  const topic = { type: 'line', name: 'Topic', order: 0 }
+  const components = (inputs: unknown) => ({
+    'UserFillUp:fixture': {
+      obj: { component_name: Operator.UserFillUp, params: { inputs } },
+      upstream: [],
+      downstream: [],
+    },
+  })
+
+  for (const inputs of [
+    { legacy, topic },
+    [
+      { key: 'legacy', ...legacy },
+      { key: 'topic', ...topic },
+    ],
+  ]) {
+    const { graph } = deserializeDslToGraph({ components: components(inputs) })
+    const saved = serializeGraphToDsl({ graph })
+    assert.deepEqual(
+      saved.components['UserFillUp:fixture']?.obj.params.inputs,
+      inputs,
+    )
+  }
+})
+
 test('serializeGraphToDsl excludes non-component operators but preserves persisted graph nodes', () => {
   const beginNode = buildGraphNode(Operator.Begin, { id: BeginId })
   const messageNode = buildGraphNode(Operator.Message, {

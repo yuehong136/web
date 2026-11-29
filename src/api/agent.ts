@@ -25,7 +25,6 @@ import type {
   AgentWebhookTraceResponse,
   DebugAgentNodePayload,
   ExternalAgentCompletionPayload,
-  PersonDataItem,
   RunAgentPayload,
   SetAgentPayload,
   UpdateAgentSettingsPayload,
@@ -367,20 +366,6 @@ export const agentAPI = {
 
   fetchExternalAgentInputs: async (canvasId: string, betaToken: string) =>
     apiClient.get<AgentExternalInputs>(`/agentbots/${canvasId}/inputs`, {
-      ...agentAPI.externalApiBase,
-      skipAuth: true,
-      headers: {
-        Authorization: `Bearer ${betaToken}`,
-      },
-    }),
-
-  // Begin 节点 persondata 输入类型候选项（登录态）：GET /v1/datav/persondataList/{id}
-  fetchPersonDataList: async (workflowId: string) =>
-    apiClient.get<PersonDataItem[]>(`/v1/datav/persondataList/${workflowId}`),
-
-  // 同上的分享/嵌入公开变体：GET /api/v1/agentbots/{id}/persondataList，beta token 鉴权
-  fetchExternalPersonDataList: async (workflowId: string, betaToken: string) =>
-    apiClient.get<PersonDataItem[]>(`/agentbots/${workflowId}/persondataList`, {
       ...agentAPI.externalApiBase,
       skipAuth: true,
       headers: {

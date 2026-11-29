@@ -545,8 +545,6 @@ export default function AgentSharePage() {
           values={formValues}
           error={formError}
           theme={access.theme}
-          workflowId={access.agentId}
-          betaToken={access.betaToken}
           disabled={runner.isRunning || uploading}
           onOpenChange={setParameterDialogOpen}
           onChange={handleChange}

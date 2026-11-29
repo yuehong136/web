@@ -742,6 +742,30 @@ test('share input utilities preserve explicit begin input order', () => {
   )
 })
 
+void test('retired workflow inputs stay visible without contributing share values or payload fields', () => {
+  const fields = adaptAgentShareSummary({
+    inputs: {
+      old: { type: 'persondata', value: 'legacy default' },
+      oldAlias: { type: ' Person_Data ' },
+      text: { type: 'string' },
+    },
+  }).inputs
+
+  assert.deepEqual(
+    getShareInputEntries(fields).map(({ key, field }) => [key, field.type]),
+    [
+      ['old', 'persondata'],
+      ['oldAlias', ' Person_Data '],
+      ['text', 'string'],
+    ],
+  )
+  const preset = { old: 'legacy preset', oldAlias: 'legacy preset', text: 'ok' }
+  assert.deepEqual(buildInitialShareValues(fields, preset), { text: 'ok' })
+  const payload = buildShareInputsPayload(fields, preset)
+  assert.deepEqual(Object.keys(payload), ['text'])
+  assert.equal(payload.text?.value, 'ok')
+})
+
 test('webhook trace adapter exposes status, input, output and errors', () => {
   const running = adaptAgentWebhookTrace({
     webhook_id: 'webhook-1',

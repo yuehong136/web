@@ -20,6 +20,7 @@ import { z } from 'zod'
 import { BeginQueryType } from '../../constant'
 import { useBuildPromptVariableOptions } from '../../hooks/use-get-begin-query'
 import type { INextOperatorForm } from '../../types'
+import { isRetiredWorkflowInputType } from '../../utils/workflow-input-types'
 import { FormWrapper, Output } from '../components'
 import { ParameterDialog } from '../begin/parameter-dialog'
 import { QueryTable } from '../begin/query-table'
@@ -82,9 +83,11 @@ export const UserFillUpForm = memo(function UserFillUpForm({
     () =>
       (inputs || []).map((item) => ({
         title: item?.name || '',
-        type: item?.type || '',
+        type: isRetiredWorkflowInputType(item?.type)
+          ? t('flow.retiredInputType')
+          : item?.type || '',
       })),
-    [inputs],
+    [inputs, t],
   )
 
   return (
