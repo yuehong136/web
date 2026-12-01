@@ -19,6 +19,35 @@ export interface ProviderGroup {
 export const isCallable = (model: GatewayCatalogModel) =>
   model.state === 'callable'
 
+/** What the model lists filter by; vision is `image2text`, as in model management. */
+export type CapabilityFilter =
+  'all' | 'chat' | 'image2text' | 'embedding' | 'rerank'
+
+/**
+ * The capabilities to show for a model: the registered ones, plus vision for
+ * a chat model the price table lists as reading images.
+ */
+export const shownCapabilities = (model: GatewayCatalogModel): string[] =>
+  model.supports_vision && !model.model_types.includes('image2text')
+    ? [...model.model_types, 'image2text']
+    : model.model_types
+
+/**
+ * Whether a model belongs under a capability filter. A model registered for
+ * vision only is called on the chat endpoint, so it is a chat model here too.
+ */
+export const hasCapability = (
+  model: GatewayCatalogModel,
+  capability: CapabilityFilter,
+) => {
+  if (capability === 'all') return true
+  if (capability === 'image2text') return model.supports_vision
+  return (
+    model.model_types.includes(capability) ||
+    model.servable_types.includes(capability)
+  )
+}
+
 /**
  * Provider → connection → models, in the catalog's order (providers as in
  * model management, then connection name, then model name). Connections

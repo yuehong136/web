@@ -18,7 +18,7 @@ const path = (segment: string, id?: string | number) =>
     : `${base}/${segment}/${encodeURIComponent(String(id))}`
 
 /** Capabilities the gateway can serve today. */
-export const GATEWAY_CAPABILITIES = ['chat', 'embedding'] as const
+export const GATEWAY_CAPABILITIES = ['chat', 'embedding', 'rerank'] as const
 export type GatewayCapability = (typeof GATEWAY_CAPABILITIES)[number]
 export type GatewayModelState = 'callable' | 'closed' | 'unavailable'
 export type GatewayUnavailableReason =
@@ -63,6 +63,12 @@ export interface GatewayCatalogModel extends GatewayRateLimits {
   instance_name: string
   model_types: string[]
   servable_types: GatewayCapability[]
+  /** Reads images: registered as a vision model, or listed as one in the price table. */
+  supports_vision: boolean
+  /** `anthropic` models are called on /v1/messages only; absent on older backends. */
+  protocol?: 'openai' | 'anthropic'
+  /** Data plane endpoints the model can be called on, e.g. `chat.completions`, `responses`; absent on older backends. */
+  endpoints?: string[]
   state: GatewayModelState
   reason: GatewayUnavailableReason | null
   /** The open switch; it follows `new_models_enabled` until set explicitly. */

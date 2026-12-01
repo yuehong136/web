@@ -23,7 +23,11 @@ import { useUpdateCatalogInstance } from '@/hooks/use-model-gateway-request'
 import { getMutationErrorNotice } from '@/lib/mutation-error-feedback'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { isCallable, type ConnectionGroup } from '../../catalog'
+import {
+  isCallable,
+  shownCapabilities,
+  type ConnectionGroup,
+} from '../../catalog'
 import {
   PREFIX,
   capabilityLabel,
@@ -298,7 +302,7 @@ export function ConnectionCard({
                       <span className="font-mono text-xs text-fg-muted">
                         {model.model_name}
                       </span>
-                      {model.model_types.map((type) => (
+                      {shownCapabilities(model).map((type) => (
                         <CapabilityChip key={type} type={type} />
                       ))}
                     </li>

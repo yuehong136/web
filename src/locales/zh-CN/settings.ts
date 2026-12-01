@@ -416,7 +416,6 @@ export default {
         endpointHint:
           '把 OpenAI 兼容 SDK 的 base_url 指向这里，用网关 Key 调用。',
         copyBaseUrl: '复制接入地址',
-        rerankPlanned: 'rerank 规划中',
         providers_one: '{{count}} 个提供商',
         providers_other: '{{count}} 个提供商',
         callableModels_one: '{{count}} 个模型可调用',

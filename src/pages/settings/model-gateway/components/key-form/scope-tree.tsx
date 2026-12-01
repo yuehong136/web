@@ -11,17 +11,18 @@ import { cn } from '@/lib/utils'
 import {
   connectionCheck,
   groupCatalog,
+  hasCapability,
   isCallable,
   modelChecked,
+  shownCapabilities,
   toggleConnection,
   toggleModel,
+  type CapabilityFilter,
   type ConnectionGroup,
   type KeyScope,
 } from '../../catalog'
 import { EXPAND_ALL_MAX_MODELS, useGroupExpansion } from '../../expansion'
 import { PREFIX, capabilityLabel, modelStateLabel } from '../../utils'
-
-type Capability = 'all' | 'chat' | 'embedding'
 
 interface ScopeTreeProps {
   catalog: GatewayCatalog
@@ -44,7 +45,7 @@ export function ScopeTree({
 }: ScopeTreeProps) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
-  const [capability, setCapability] = useState<Capability>('all')
+  const [capability, setCapability] = useState<CapabilityFilter>('all')
   const [chosen, setChosen] = useState<Record<string, boolean>>({})
   const query = search.trim().toLowerCase()
   const expansion = useGroupExpansion({
@@ -65,7 +66,7 @@ export function ScopeTree({
   const groups = groupCatalog(
     catalog,
     (model) =>
-      (capability === 'all' || model.model_types.includes(capability)) &&
+      hasCapability(model, capability) &&
       (!query ||
         model.provider.toLowerCase().includes(query) ||
         model.instance_name.toLowerCase().includes(query) ||
@@ -98,8 +99,16 @@ export function ScopeTree({
             },
             { value: 'chat', label: t(`${PREFIX}.capabilities.chat`) },
             {
+              value: 'image2text',
+              label: t(`${PREFIX}.capabilities.image2text`),
+            },
+            {
               value: 'embedding',
               label: t(`${PREFIX}.capabilities.embedding`),
+            },
+            {
+              value: 'rerank',
+              label: t(`${PREFIX}.capabilities.rerank`),
             },
           ]}
         />
@@ -227,9 +236,11 @@ function ConnectionNode({
                 {model.call_name}
               </span>
               {reason ? <Badge variant="outline">{reason}</Badge> : null}
-              {model.model_types.slice(0, 2).map((type) => (
-                <Badge key={type}>{capabilityLabel(t, type)}</Badge>
-              ))}
+              {shownCapabilities(model)
+                .slice(0, 2)
+                .map((type) => (
+                  <Badge key={type}>{capabilityLabel(t, type)}</Badge>
+                ))}
             </li>
           )
         })}

@@ -19,7 +19,10 @@ import { StatusDot } from '../status-dot'
 const ENDPOINTS = [
   'GET /v1/models',
   'POST /v1/chat/completions',
+  'POST /v1/responses',
+  'POST /v1/messages',
   'POST /v1/embeddings',
+  'POST /v1/rerank',
 ]
 
 interface EndpointCardProps {
@@ -74,9 +77,6 @@ export function EndpointCard({
                 {endpoint}
               </li>
             ))}
-            <li className={badgeVariants({ variant: 'outline' })}>
-              {t(`${PREFIX}.overview.rerankPlanned`)}
-            </li>
           </ul>
           <div className="flex flex-wrap items-center gap-x-space-lg gap-y-space-xs text-sm text-fg-muted">
             <span>

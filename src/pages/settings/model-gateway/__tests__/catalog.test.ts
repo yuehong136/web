@@ -9,10 +9,12 @@ import {
   connectionCheck,
   emptyScope,
   groupCatalog,
+  hasCapability,
   modelChecked,
   scopeByProvider,
   scopeGrants,
   scopePayload,
+  shownCapabilities,
   staleGrants,
   toggleConnection,
   toggleModel,
@@ -20,6 +22,7 @@ import {
   type KeyScope,
 } from '../catalog'
 import { buildKeyInput, initialDraft } from '../components/key-form/key-draft'
+import { sampleModel } from '../samples'
 
 const modelId = (value: number) => value.toString(16).padStart(32, '0')
 
@@ -33,6 +36,7 @@ const model = (
   instance_name: 'default',
   model_types: ['chat'],
   servable_types: ['chat'],
+  supports_vision: false,
   state: 'callable',
   reason: null,
   enabled: true,
@@ -330,5 +334,60 @@ describe('key draft', () => {
       ok: false,
       errorKey: 'settings.modelGateway.errors.nameRequired',
     })
+  })
+})
+
+describe('capabilities', () => {
+  const visionOnly = model({
+    model_id: modelId(21),
+    model_types: ['image2text'],
+    supports_vision: true,
+  })
+  const listedVision = model({ model_id: modelId(22), supports_vision: true })
+  const plain = model({ model_id: modelId(23) })
+  const embedding = model({
+    model_id: modelId(24),
+    model_types: ['embedding'],
+    servable_types: ['embedding'],
+  })
+
+  it('files a vision-only registration under chat, where it is called', () => {
+    expect(hasCapability(visionOnly, 'chat')).toBe(true)
+    expect(hasCapability(visionOnly, 'image2text')).toBe(true)
+    expect(hasCapability(visionOnly, 'embedding')).toBe(false)
+    expect(hasCapability(embedding, 'chat')).toBe(false)
+    expect(hasCapability(embedding, 'all')).toBe(true)
+    expect(hasCapability(embedding, 'rerank')).toBe(false)
+    expect(
+      hasCapability(
+        model({
+          model_id: modelId(25),
+          model_types: ['rerank'],
+          servable_types: ['rerank'],
+        }),
+        'rerank',
+      ),
+    ).toBe(true)
+  })
+
+  it('filters vision by what the gateway reports, not by the registered type', () => {
+    expect(hasCapability(listedVision, 'image2text')).toBe(true)
+    expect(hasCapability(plain, 'image2text')).toBe(false)
+  })
+
+  it('shows vision once, also for a chat model the price table lists', () => {
+    expect(shownCapabilities(visionOnly)).toEqual(['image2text'])
+    expect(shownCapabilities(listedVision)).toEqual(['chat', 'image2text'])
+    expect(shownCapabilities(plain)).toEqual(['chat'])
+  })
+})
+
+describe('code samples', () => {
+  it('names a chat model that serves chat completions', () => {
+    const claude = model({ model_id: modelId(31), protocol: 'anthropic' })
+    const qwen = model({ model_id: modelId(32), protocol: 'openai' })
+    expect(sampleModel({ models: [claude, qwen] })).toBe(qwen.call_name)
+    // With nothing else to show, any callable model is better than a placeholder.
+    expect(sampleModel({ models: [claude] })).toBe(claude.call_name)
   })
 })
