@@ -32,9 +32,10 @@ export function ApiKeyModal(props: ApiKeyModalProps) {
 function ApiKeyModalForm(props: ApiKeyModalProps) {
   const { t } = useTranslation()
   const { providerName: provider, initialValues, onClose } = props
-  const [draft, setDraft] = useState(() =>
-    createProviderDraft(provider, initialValues),
-  )
+  const [draft, setDraft] = useState(() => {
+    const created = createProviderDraft(provider, initialValues)
+    return props.initialKey ? { ...created, apiKey: props.initialKey } : created
+  })
   const [showKey, setShowKey] = useState(false)
   const [toolsChanged, setToolsChanged] = useState(false)
   const local = isLocalProvider(provider, props.isLocal)

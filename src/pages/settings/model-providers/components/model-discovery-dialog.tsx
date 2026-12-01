@@ -64,6 +64,8 @@ type Props = {
   provider: string
   close: () => void
   configureManually?: () => void
+  /** A key the user already pasted elsewhere (provider catalog). */
+  initialKey?: string
 }
 export function ModelDiscoveryDialog(props: Props) {
   const owner = useAuthStore(
@@ -72,10 +74,15 @@ export function ModelDiscoveryDialog(props: Props) {
   return <ModelDiscoveryForm key={`${owner}:${props.provider}`} {...props} />
 }
 
-function ModelDiscoveryForm({ provider, close, configureManually }: Props) {
+function ModelDiscoveryForm({
+  provider,
+  close,
+  configureManually,
+  initialKey = '',
+}: Props) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
-  const [key, setKey] = useState('')
+  const [key, setKey] = useState(initialKey)
   const [url, setUrl] = useState(
     provider === 'Ollama'
       ? 'http://127.0.0.1:11434'

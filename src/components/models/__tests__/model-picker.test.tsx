@@ -6,7 +6,8 @@ import { setProductLanguage } from '@/locales/i18n'
 import { projectTenantModels } from '@/api/llm'
 import type { TenantModel } from '@/api/llm-provider-types'
 import { ChatModelSelector } from '@/components/chat/ChatModelSelector'
-import { InstanceModelRow } from '@/pages/settings/model-providers/components/instance-model-row'
+import { ModelRowActions } from '@/pages/settings/model-providers/components/model-row-actions'
+import { ModelCapabilities } from '../model-capabilities'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { modelOptions, modelSelectOption } from '../model-select-options'
 import {
@@ -273,14 +274,18 @@ it('localizes capabilities, moves IDs into details and preserves toggle/removal 
     onRemove = vi.fn()
   await act(async () =>
     root.render(
-      <ul>
-        <InstanceModelRow
+      <div>
+        <ModelCapabilities
+          types={tenantModel(42, 'default').model_types}
+          tools={tenantModel(42, 'default').is_tools}
+        />
+        <ModelRowActions
           model={tenantModel(42, 'default')}
           pending={false}
           onToggle={onToggle}
           onRemove={onRemove}
         />
-      </ul>,
+      </div>,
     ),
   )
   expect(container.textContent).toContain('对话')

@@ -207,7 +207,7 @@ export function ConnectionCard({
             </CollapsibleTrigger>
           </h3>
           <Link
-            to={`/settings/model-providers?tab=providers&provider=${encodeURIComponent(connection.provider)}`}
+            to={`/settings/model-providers?provider=${encodeURIComponent(connection.provider)}`}
             className="text-sm text-accent-fg hover:underline focus-visible:ring-2 focus-visible:ring-line-focus focus-visible:outline-hidden"
           >
             {t(`${PREFIX}.models.manage`)}
