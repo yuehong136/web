@@ -236,10 +236,8 @@ export default {
       saveError: 'Failed to save settings',
       defaultPrologue: "Hi! I'm your assistant. How can I help you?",
       sections: {
-        assistant: 'Assistant',
-        model: 'Model',
-        basic: 'Basics',
-        prompt: 'Prompt engineering',
+        generation: 'Generation settings',
+        advanced: 'Advanced settings',
       },
       avatar: 'Assistant avatar',
       name: 'Assistant name',
@@ -262,6 +260,7 @@ export default {
       tocEnhanceTip:
         "Use the documents' table of contents to improve retrieval",
       tavilyTip: 'Adds web search results to answers',
+      tavilyKey: 'Tavily API key',
       tavilyHelp: 'How to get one?',
       tavilyPlaceholder: 'Enter your Tavily API key',
       systemPrompt: 'System prompt',

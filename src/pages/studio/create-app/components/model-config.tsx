@@ -63,62 +63,61 @@ export function ModelConfig({
           }}
         />
       </div>
-      <fieldset className="space-y-space-sm">
-        <legend className="mb-space-sm text-sm font-medium text-fg">
-          {t('studio.editor.generationStyle')}
-        </legend>
-        <RadioGroup
-          value={count ? preset : modelDefault}
-          aria-label={t('studio.editor.generationStyle')}
-          onValueChange={(value) => {
-            if (value === modelDefault) {
-              fields.forEach(([field]) =>
-                onSettingChange(`${field}_enabled`, false),
-              )
-              return
-            }
-            onPresetChange(value as GenerationPresetType)
-            if (value === GenerationPresetType.Custom) setOpen(true)
-          }}
-          className="grid-cols-2 gap-space-xs @lg:grid-cols-4"
-        >
-          <Label
-            htmlFor={`${id}-default`}
-            className="col-span-2 flex cursor-pointer items-center gap-space-sm py-space-xs text-fg-muted @lg:col-span-4"
-          >
-            <RadioGroupItem id={`${id}-default`} value={modelDefault} />
-            {t('studio.editor.generationDefault')}
-          </Label>
-          {[
-            GenerationPresetType.Improvise,
-            GenerationPresetType.Precise,
-            GenerationPresetType.Balance,
-            GenerationPresetType.Custom,
-          ].map((value) => (
-            <Label
-              key={value}
-              htmlFor={`${id}-${value}`}
-              className={`flex cursor-pointer items-center gap-space-sm rounded-radius-md px-space-sm py-space-xs ${count && preset === value ? 'bg-accent-soft text-accent-fg' : 'text-fg-muted'}`}
-            >
-              <RadioGroupItem id={`${id}-${value}`} value={value} />
-              {t(`studio.editor.${value}`)}
-            </Label>
-          ))}
-        </RadioGroup>
-        <p className="text-xs leading-relaxed text-fg-muted">
-          {t('studio.editor.generationHint')}
-        </p>
-      </fieldset>
-      {!!count && (
-        <p className="text-xs text-fg-muted">
-          {t('studio.editor.overrides', { count })}
-        </p>
-      )}
       <CenterConfigSection
         title={t('studio.editor.parameters')}
         open={open}
         onOpenChange={setOpen}
       >
+        <fieldset className="space-y-space-sm">
+          <legend className="mb-space-sm text-sm font-medium text-fg">
+            {t('studio.editor.generationStyle')}
+          </legend>
+          <RadioGroup
+            value={count ? preset : modelDefault}
+            aria-label={t('studio.editor.generationStyle')}
+            onValueChange={(value) => {
+              if (value === modelDefault) {
+                fields.forEach(([field]) =>
+                  onSettingChange(`${field}_enabled`, false),
+                )
+                return
+              }
+              onPresetChange(value as GenerationPresetType)
+            }}
+            className="grid-cols-2 gap-space-xs @lg:grid-cols-4"
+          >
+            <Label
+              htmlFor={`${id}-default`}
+              className="col-span-2 flex cursor-pointer items-center gap-space-sm py-space-xs text-fg-muted @lg:col-span-4"
+            >
+              <RadioGroupItem id={`${id}-default`} value={modelDefault} />
+              {t('studio.editor.generationDefault')}
+            </Label>
+            {[
+              GenerationPresetType.Improvise,
+              GenerationPresetType.Precise,
+              GenerationPresetType.Balance,
+              GenerationPresetType.Custom,
+            ].map((value) => (
+              <Label
+                key={value}
+                htmlFor={`${id}-${value}`}
+                className={`flex cursor-pointer items-center gap-space-sm rounded-radius-md px-space-sm py-space-xs ${count && preset === value ? 'bg-accent-soft text-accent-fg' : 'text-fg-muted'}`}
+              >
+                <RadioGroupItem id={`${id}-${value}`} value={value} />
+                {t(`studio.editor.${value}`)}
+              </Label>
+            ))}
+          </RadioGroup>
+          <p className="text-xs leading-relaxed text-fg-muted">
+            {t('studio.editor.generationHint')}
+          </p>
+        </fieldset>
+        {!!count && (
+          <p className="text-xs text-fg-muted">
+            {t('studio.editor.overrides', { count })}
+          </p>
+        )}
         {fields.map(([field, presetKey]) => {
           const definition = SLIDER_PRESETS[presetKey]
           return (

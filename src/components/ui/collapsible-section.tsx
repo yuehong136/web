@@ -3,8 +3,8 @@
  * 用于表单的高级设置等需要折叠/展开的场景
  */
 
-import React, { useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import type { FC, ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import {
   Collapsible,
   CollapsibleContent,
@@ -15,74 +15,53 @@ import { cn } from '@/lib/utils'
 interface CollapsibleSectionProps {
   /** 区域标题 */
   title: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   /** 是否默认展开 */
   defaultOpen?: boolean
   /** 子内容 */
-  children: React.ReactNode
+  children: ReactNode
   /** 自定义类名 */
   className?: string
+  contentClassName?: string
   /** 标题前的图标 */
-  icon?: React.ReactNode
+  icon?: ReactNode
   /** 标题右侧的额外内容 */
-  extra?: React.ReactNode
+  extra?: ReactNode
 }
 
-export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
+export const CollapsibleSection: FC<CollapsibleSectionProps> = ({
   title,
+  open,
+  onOpenChange,
   defaultOpen = false,
   children,
   className,
+  contentClassName,
   icon,
   extra,
-}) => {
-  const [isOpen, setIsOpen] = useState(defaultOpen)
-
-  return (
-    <Collapsible
-      open={isOpen}
-      onOpenChange={setIsOpen}
-      className={cn('w-full', className)}
-    >
-      <div className="flex w-full items-center gap-1.5">
-        <CollapsibleTrigger className="group flex flex-1 cursor-pointer items-center gap-1.5">
-          <span
-            className={cn(
-              'transition-colors',
-              isOpen ? 'text-accent-fg' : 'text-fg-muted group-hover:text-fg',
-            )}
-          >
-            {isOpen ? (
-              <ChevronDown className="h-4 w-4" />
-            ) : (
-              <ChevronRight className="h-4 w-4" />
-            )}
-          </span>
-          {icon && (
-            <span
-              className={cn(
-                'transition-colors',
-                isOpen ? 'text-accent-fg' : 'text-fg-muted',
-              )}
-            >
-              {icon}
-            </span>
-          )}
-          <span
-            className={cn(
-              'text-base font-medium transition-colors',
-              isOpen ? 'text-accent-fg' : 'text-fg-muted group-hover:text-fg',
-            )}
-          >
-            {title}
-          </span>
-        </CollapsibleTrigger>
-        {extra && <div className="ml-auto">{extra}</div>}
-      </div>
-      <CollapsibleContent className="data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up overflow-hidden">
-        <div className="pt-4">{children}</div>
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
+}) => (
+  <Collapsible
+    open={open}
+    defaultOpen={defaultOpen}
+    onOpenChange={onOpenChange}
+    className={cn('w-full', className)}
+  >
+    <div className="flex w-full items-center gap-1.5">
+      <CollapsibleTrigger className="group flex flex-1 cursor-pointer items-center gap-1.5 rounded-radius-sm text-fg-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-line-focus data-[state=open]:text-accent-fg">
+        <ChevronRight
+          aria-hidden
+          className="size-icon-sm transition-transform group-data-[state=open]:rotate-90"
+        />
+        {icon && <span>{icon}</span>}
+        <span className="text-base font-medium">{title}</span>
+      </CollapsibleTrigger>
+      {extra && <div className="ml-auto">{extra}</div>}
+    </div>
+    <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+      <div className={cn('pt-4', contentClassName)}>{children}</div>
+    </CollapsibleContent>
+  </Collapsible>
+)
 
 CollapsibleSection.displayName = 'CollapsibleSection'

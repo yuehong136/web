@@ -151,11 +151,22 @@ describe('selected model presentation', () => {
   })
 })
 describe('generation defaults', () => {
+  const generationTrigger = () =>
+    Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Generation settings',
+    )!
+
   it('shows model defaults instead of claiming a preset is active without overrides', async () => {
     fields.forEach((field) => {
       props.config.llm_setting[`${field}_enabled`] = false
     })
     await render()
+    const trigger = generationTrigger()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(
+      container.querySelector('[value="model-default"][role="radio"]'),
+    ).toBeNull()
+    await act(async () => trigger.click())
     expect(
       container
         .querySelector('[value="model-default"][role="radio"]')
@@ -173,6 +184,7 @@ describe('generation defaults', () => {
     })
     const values = structuredClone(props.config.llm_setting)
     await render()
+    await act(async () => generationTrigger().click())
     await act(async () =>
       (
         container.querySelector(
