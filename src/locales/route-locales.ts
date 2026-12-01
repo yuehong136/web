@@ -47,7 +47,7 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
   } else if (/^\/skills(\/|$)/.test(pathname)) domains.push('skills')
   else if (/^\/memory(\/|$)/.test(pathname)) domains.push('memory')
   else if (/^\/explore(\/|$)/.test(pathname))
-    domains.push('explore', 'chat', 'agent')
+    domains.push('explore', 'chat', 'agent', 'knowledge')
   else if (/^\/(ai-tools|tools|mcp(?:-[a-z]+)?)(\/|$)/.test(pathname)) {
     domains.push('mcp', 'chat')
     if (/^\/(ai-tools|tools)(\/|$)/.test(pathname)) domains.push('ai-tools')
