@@ -57,6 +57,7 @@ export function ModelProvidersPage() {
   const [provider, setProvider] = useState(''),
     [name, setName] = useState(''),
     [region, setRegion] = useState('')
+  const providerUrls = factories.find((item) => item.name === provider)?.url
   const close = () => {
     setProvider('')
     setName('')
@@ -132,6 +133,7 @@ export function ModelProvidersPage() {
       <ApiKeyModal
         isOpen={!!provider && (!supportsModelDiscovery(provider) || manualMode)}
         providerName={provider}
+        defaultUrl={providerUrls?.default}
         onClose={close}
         onVerify={async (key, baseUrl, fields = {}) => {
           const isCurrent = apiClient.captureOwner()
@@ -183,7 +185,7 @@ export function ModelProvidersPage() {
                 invalidate()
                 setRegion(value)
               }}
-              urls={factories.find((item) => item.name === provider)?.url}
+              urls={providerUrls}
             />
           </div>
         )}

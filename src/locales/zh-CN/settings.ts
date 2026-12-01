@@ -193,9 +193,9 @@ export default {
         modelName: '模型名称（必填）',
         algorithm: 'PaddleOCR 算法',
         deploymentHint: '请选择服务已部署的算法；此选择不会改变服务端部署。',
-        apiUrl: '推理地址（必填）',
+        apiUrl: '服务地址（选填）',
         apiUrlHint:
-          '请输入完整服务地址：自托管同步服务使用 {{endpoint}}，官方云 Job API 使用 https://paddleocr.aistudio-app.com/api/v2/ocr/jobs。云服务需要 AI Studio 访问令牌。',
+          '留空时使用 {{defaultUrl}}。自定义云服务可填写根地址或完整作业地址。自托管同步服务请填写含 {{endpoint}} 的完整地址。',
         accessToken: 'AI Studio 访问令牌（可选）',
         accessTokenJob: 'AI Studio 访问令牌（必填）',
         jobTokenRequired: '使用云 Job API 时请输入访问令牌。',

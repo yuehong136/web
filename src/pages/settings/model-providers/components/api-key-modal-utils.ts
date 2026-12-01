@@ -12,6 +12,7 @@ export interface ApiKeyModalProps {
   providerName: string
   isLocal?: boolean
   initialValues?: MyLLMModel
+  defaultUrl?: string
   onSave: (
     apiKey: string,
     baseUrl?: string,

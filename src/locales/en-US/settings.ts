@@ -210,9 +210,9 @@ export default {
         algorithm: 'PaddleOCR algorithm',
         deploymentHint:
           'Choose the algorithm deployed by your service. This selection does not change the server deployment.',
-        apiUrl: 'Inference URL (required)',
+        apiUrl: 'Service URL (optional)',
         apiUrlHint:
-          'Enter the complete service URL: {{endpoint}} for a self-hosted synchronous service, or https://paddleocr.aistudio-app.com/api/v2/ocr/jobs for the official cloud Job API. The cloud service requires an AI Studio access token.',
+          'Leave blank to use {{defaultUrl}}. For a custom cloud service, enter its base URL or full jobs URL. For a self-hosted synchronous service, enter its full {{endpoint}} URL.',
         accessToken: 'AI Studio access token (optional)',
         accessTokenJob: 'AI Studio access token (required)',
         jobTokenRequired: 'Enter an access token for the cloud Job API.',
