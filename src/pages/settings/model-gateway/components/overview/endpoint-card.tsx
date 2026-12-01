@@ -19,6 +19,7 @@ import { StatusDot } from '../status-dot'
 const ENDPOINTS = [
   'GET /v1/models',
   'POST /v1/chat/completions',
+  'POST /v1/messages',
   'POST /v1/embeddings',
   'POST /v1/rerank',
 ]

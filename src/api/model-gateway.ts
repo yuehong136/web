@@ -65,6 +65,8 @@ export interface GatewayCatalogModel extends GatewayRateLimits {
   servable_types: GatewayCapability[]
   /** Reads images: registered as a vision model, or listed as one in the price table. */
   supports_vision: boolean
+  /** `anthropic` models are called on /v1/messages only; absent on older backends. */
+  protocol?: 'openai' | 'anthropic'
   state: GatewayModelState
   reason: GatewayUnavailableReason | null
   /** The open switch; it follows `new_models_enabled` until set explicitly. */

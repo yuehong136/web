@@ -70,11 +70,17 @@ export const envSample = ({
 }: Pick<SampleInput, 'baseUrl' | 'apiKey'>) =>
   `OPENAI_BASE_URL=${baseUrl}\nOPENAI_API_KEY=${apiKey}\n`
 
-/** A model name for the samples: the first callable chat model if any. */
+/**
+ * A model name for the samples: the first callable chat model if any. The
+ * samples call chat completions, which Anthropic-protocol models do not serve.
+ */
 export function sampleModel(catalog: Pick<GatewayCatalog, 'models'>): string {
   const callable = catalog.models.filter(isCallable)
   const model =
-    callable.find((item) => item.servable_types.includes('chat')) ??
+    callable.find(
+      (item) =>
+        item.servable_types.includes('chat') && item.protocol !== 'anthropic',
+    ) ??
     callable[0] ??
     catalog.models[0]
   return model?.call_name ?? 'model'

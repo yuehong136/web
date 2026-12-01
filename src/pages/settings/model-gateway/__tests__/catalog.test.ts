@@ -22,6 +22,7 @@ import {
   type KeyScope,
 } from '../catalog'
 import { buildKeyInput, initialDraft } from '../components/key-form/key-draft'
+import { sampleModel } from '../samples'
 
 const modelId = (value: number) => value.toString(16).padStart(32, '0')
 
@@ -378,5 +379,15 @@ describe('capabilities', () => {
     expect(shownCapabilities(visionOnly)).toEqual(['image2text'])
     expect(shownCapabilities(listedVision)).toEqual(['chat', 'image2text'])
     expect(shownCapabilities(plain)).toEqual(['chat'])
+  })
+})
+
+describe('code samples', () => {
+  it('names a chat model that serves chat completions', () => {
+    const claude = model({ model_id: modelId(31), protocol: 'anthropic' })
+    const qwen = model({ model_id: modelId(32), protocol: 'openai' })
+    expect(sampleModel({ models: [claude, qwen] })).toBe(qwen.call_name)
+    // With nothing else to show, any callable model is better than a placeholder.
+    expect(sampleModel({ models: [claude] })).toBe(claude.call_name)
   })
 })
