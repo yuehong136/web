@@ -11,6 +11,7 @@ import {
   inferCanvasTypeFromGraph as inferCanvasTypeFromOperators,
 } from '@/pages/agent/operators'
 import { AgentCategory, AgentQuery, Operator } from '@/pages/agent/constant'
+import { exportDsl } from '@/pages/agent/utils/dsl-bridge'
 import { downloadJsonFile } from './download'
 
 export function resolveLocalizedText(
@@ -172,7 +173,7 @@ export function downloadFlowJson(flow: AgentFlow): void {
       canvas_type: flow.canvas_type,
       canvas_category: flow.canvas_category,
       avatar: flow.avatar,
-      dsl: flow.dsl,
+      dsl: flow.dsl ? exportDsl(flow.dsl) : flow.dsl,
       exportedAt: new Date().toISOString(),
       schemaVersion: '1.0',
     },

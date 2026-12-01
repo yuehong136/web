@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Play, Save } from 'lucide-react'
+import { ArrowLeft, Download, Play, Save } from 'lucide-react'
 import { PageHeader } from '@/components/patterns'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { StatusDot } from '@/components/studio/collection-identity'
@@ -19,12 +19,13 @@ export interface AgentEditorHeaderProps {
   saving: boolean
   onBack: () => void
   onSave: () => void
+  onExport: () => void
   onRun: () => void
 }
 
 /**
  * The canvas header: back, the agent's identity with its editable name,
- * autosave and run status, then save and run.
+ * autosave and run status, then export, save and run.
  */
 export function AgentEditorHeader({
   flow,
@@ -36,6 +37,7 @@ export function AgentEditorHeader({
   saving,
   onBack,
   onSave,
+  onExport,
   onRun,
 }: AgentEditorHeaderProps) {
   const { t } = useTranslation()
@@ -85,6 +87,15 @@ export function AgentEditorHeader({
             label={t(RUNTIME_STATUS_LABEL[runtimeStatus])}
             className="mr-space-xs"
           />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('agents.exportJson')}
+            title={t('agents.exportJson')}
+            onClick={onExport}
+          >
+            <Download className="size-icon-md" />
+          </Button>
           <Button variant="outline" onClick={onSave} disabled={saving}>
             <Save className="mr-space-xs size-icon-sm" />
             {saving ? t('common.saving') : t('agent.editor.save')}

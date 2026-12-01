@@ -420,6 +420,7 @@ export default {
       idle: '待运行',
       preparing: '准备中',
       running: '运行中',
+      waitingInput: '等待输入',
       success: '已完成',
       error: '失败',
       stopped: '已停止',

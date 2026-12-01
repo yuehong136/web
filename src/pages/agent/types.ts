@@ -473,7 +473,7 @@ export interface IPosition {
 export interface BeginQuery {
   key: string
   type: string
-  value: string
+  value: unknown
   optional: boolean
   name: string
   label?: string

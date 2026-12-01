@@ -41,6 +41,7 @@ export const translations = {
   'agent.center.createPipeline': '수집 파이프라인',
   'agent.center.continue': '계속',
   'agent.runtime.running': '실행 중',
+  'agent.runtime.waitingInput': '입력 대기 중',
   'agent.runtime.success': '완료',
   'agent.runtime.error': '실패',
   'agent.runtime.input': '입력',

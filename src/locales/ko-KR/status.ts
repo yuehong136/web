@@ -29,7 +29,7 @@ export const koreanTranslationStatus = {
     englishFallback: 130,
   },
   agent: {
-    translated: 57,
+    translated: 58,
     englishFallback: 336,
   },
   agents: {

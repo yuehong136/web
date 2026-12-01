@@ -779,9 +779,9 @@ export function serializeGraphToDsl({
   baseDsl,
   globalVariables,
 }: SerializeGraphOptions): AgentDsl {
-  const filteredNodes = (graph.nodes || []).filter((node) => {
-    return isPersistedGraphOperator(node.data.label as OperatorType)
-  })
+  const filteredNodes = (graph.nodes || []).filter((node) =>
+    isPersistedGraphOperator(node.data.label),
+  )
   const filteredNodeIds = new Set(filteredNodes.map((node) => node.id))
   const filteredEdges = (graph.edges || [])
     .filter(
@@ -791,14 +791,12 @@ export function serializeGraphToDsl({
     .map(normalizeEdge)
 
   return {
+    ...baseDsl,
     components: buildDslComponentsByGraph(filteredNodes, filteredEdges),
     history: baseDsl?.history || [],
     path: baseDsl?.path ?? [],
     answer: baseDsl?.answer,
-    graph: {
-      nodes: filteredNodes,
-      edges: filteredEdges,
-    },
+    graph: { nodes: filteredNodes, edges: filteredEdges },
     messages: baseDsl?.messages || [],
     reference: baseDsl?.reference || [],
     globals: buildDslGlobalsWithConversationVariables({

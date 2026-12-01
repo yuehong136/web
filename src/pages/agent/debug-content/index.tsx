@@ -34,6 +34,7 @@ interface IProps {
   ok(parameters: BeginQuery[]): void | Promise<void>
   isNext?: boolean
   loading?: boolean
+  prefillValues?: boolean
   submitButtonDisabled?: boolean
   btnText?: ReactNode
   className?: string
@@ -48,12 +49,16 @@ const resolveOptionValue = (query: BeginQuery, value: unknown) => {
   return query.options.find((item) => String(item) === String(value)) ?? value
 }
 
+const inputWidgetType = (type: string) =>
+  type === 'number' || type === 'float' ? BeginQueryType.Integer : type
+
 const DebugContent = ({
   canvasId,
   parameters,
   ok,
   isNext = true,
   loading = false,
+  prefillValues = false,
   submitButtonDisabled = false,
   btnText,
   className,
@@ -70,29 +75,38 @@ const DebugContent = ({
       values: Record<string, unknown>
     }>(
       (pre, cur, idx) => {
-        const type = cur.type
+        const type = inputWidgetType(cur.type)
         if (isRetiredWorkflowInputType(type)) {
           return pre
         }
         let fieldSchema: z.ZodType
         let value: unknown
+        const initial = prefillValues ? cur.value : undefined
 
         if (StringFields.some((x) => x === type)) {
           fieldSchema = z.string().trim()
           if (!cur.optional) {
             fieldSchema = (fieldSchema as z.ZodString).min(1)
           }
-          value = ''
+          value =
+            type === BeginQueryType.Options && initial != null
+              ? String(initial)
+              : typeof initial === 'string'
+                ? initial
+                : ''
         } else if (type === BeginQueryType.File) {
           const fileSchema = z.array(z.object({}).passthrough())
           fieldSchema = cur.optional ? fileSchema : fileSchema.min(1)
-          value = []
+          value = Array.isArray(initial) ? initial : []
         } else if (type === BeginQueryType.Boolean) {
           fieldSchema = z.boolean()
-          value = false
-        } else if (type === BeginQueryType.Integer || type === 'float') {
+          value = typeof initial === 'boolean' ? initial : false
+        } else if (type === BeginQueryType.Integer) {
           fieldSchema = z.coerce.number()
-          value = 0
+          value =
+            typeof initial === 'number' && Number.isFinite(initial)
+              ? initial
+              : 0
         } else {
           fieldSchema = z.any()
           value = null
@@ -112,7 +126,7 @@ const DebugContent = ({
     )
 
     return { schema: z.object(obj.schema), values: obj.values }
-  }, [parameters])
+  }, [parameters, prefillValues])
 
   const form = useForm<z.infer<typeof formSchemaValues.schema>>({
     defaultValues: formSchemaValues.values,
@@ -216,6 +230,7 @@ const DebugContent = ({
                 <FormControl>
                   <Input
                     type="number"
+                    step={q.type === BeginQueryType.Integer ? 1 : 'any'}
                     {...field}
                     value={(field.value as number) || 0}
                   />
@@ -269,7 +284,7 @@ const DebugContent = ({
       }
 
       return (
-        BeginQueryTypeWidgetMap[q.type as BeginQueryType] ??
+        BeginQueryTypeWidgetMap[inputWidgetType(q.type)] ??
         BeginQueryTypeWidgetMap[BeginQueryType.Paragraph]
       )
     },
@@ -290,7 +305,7 @@ const DebugContent = ({
         return { ...item, value }
       })
 
-      ok(nextValues as BeginQuery[])
+      ok(nextValues)
     },
     [hasRetiredInput, ok, parameters],
   )

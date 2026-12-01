@@ -14,5 +14,5 @@ export async function consumeRuntimeStream(
   onEvent: (event: unknown) => void,
 ) {
   await assertSSEResponse(response)
-  await readSSEStream(response, { onEvent })
+  await readSSEStream(response, { onEvent, acceptLegacyDataFrames: true })
 }

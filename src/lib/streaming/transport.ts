@@ -38,7 +38,7 @@ export async function assertSSEResponse(response: Response): Promise<void> {
 }
 
 /**
- * Why the stream stopped being read. Neither reason says the run succeeded:
+ * Why the stream stopped being read. The transport does not report run success:
  * each caller judges completion from its own terminal frame, and an `eof`
  * without one is an unconfirmed result. A broken connection rejects instead.
  */
@@ -63,13 +63,21 @@ export interface ReadSSEStreamOptions<T> {
   parseErrorMode?: 'ignore' | 'throw'
   /** Observation hook for skipped frames when parseErrorMode is 'ignore'. */
   onParseError?: (rawData: string, error: unknown) => void
+  /** Accept an extra `data:` layer and stop at the legacy `[DONE]` sentinel. */
+  acceptLegacyDataFrames?: boolean
 }
 
 export async function readSSEStream<T = unknown>(
   response: Response,
   options: ReadSSEStreamOptions<T>,
 ): Promise<SSEStreamEnd> {
-  const { signal, onEvent, parseErrorMode = 'ignore', onParseError } = options
+  const {
+    signal,
+    onEvent,
+    parseErrorMode = 'ignore',
+    onParseError,
+    acceptLegacyDataFrames,
+  } = options
 
   if (!response.body) {
     throw new Error('流式接口没有返回可读的数据流')
@@ -103,9 +111,15 @@ export async function readSSEStream<T = unknown>(
         return { reason: 'eof' }
       }
 
-      const rawData = value?.data
+      const rawData = acceptLegacyDataFrames
+        ? value?.data.trim().replace(/^data:\s*/, '')
+        : value?.data
       if (!rawData) {
         continue
+      }
+      if (acceptLegacyDataFrames && rawData === '[DONE]') {
+        await reader.cancel()
+        return { reason: 'eof' }
       }
 
       let event: T

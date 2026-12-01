@@ -180,6 +180,28 @@ test('readSSEStream keeps reading past [DONE] instead of treating it as the end'
   assert.deepEqual(end, { reason: 'eof' })
 })
 
+test('Agent framing unwraps legacy JSON and stops at a wrapped DONE sentinel', async () => {
+  const events: unknown[] = []
+  const end = await readSSEStream(
+    sseResponse([
+      'data:     \n\n',
+      'data: data: {"event":"user_inputs","data":{"inputs":{"confirmed":{"value":false}}}}\n\n',
+      'data: data: [DONE]\n\n',
+      'data: {"event":"message","data":{"content":"late"}}\n\n',
+    ]),
+    {
+      acceptLegacyDataFrames: true,
+      parseErrorMode: 'throw',
+      onEvent: (event) => events.push(event),
+    },
+  )
+
+  assert.deepEqual(events, [
+    { event: 'user_inputs', data: { inputs: { confirmed: { value: false } } } },
+  ])
+  assert.deepEqual(end, { reason: 'eof' })
+})
+
 test('readSSEStream rejects when the connection breaks instead of reporting eof', async () => {
   const events: unknown[] = []
   const broken = new TypeError('network error')

@@ -17,7 +17,6 @@ import {
   buildAgentCanvasPath,
   buildInitialDsl,
   downloadFlowJson,
-  inferCanvasTypeFromGraph,
   resolveCanvasCategory,
   resolveLocalizedText,
 } from '@/lib/agent'
@@ -27,12 +26,8 @@ import {
   useFetchAgentTags,
   useSetAgent,
 } from '@/hooks/use-agent-request'
-import {
-  type AgentCanvasType,
-  type AgentDsl,
-  type AgentFlow,
-  type AgentGraph,
-} from '@/types/agent'
+import type { AgentCanvasType, AgentFlow } from '@/types/agent'
+import { importDsl } from '@/pages/agent/utils/dsl-bridge'
 import { ClipboardList, FileInput, LayoutTemplate, Plus } from 'lucide-react'
 import {
   AgentCollection,
@@ -104,33 +99,7 @@ export default function AgentsPage() {
   }
 
   const handleImport = async (payload: { title: string; file: File }) => {
-    const content = await payload.file.text()
-    const parsed = JSON.parse(content) as {
-      graph?: AgentGraph
-      dsl?: AgentDsl
-      globals?: Record<string, unknown>
-      variables?: Record<string, unknown>
-    }
-    const graph = parsed.graph || parsed.dsl?.graph
-    const hasGraph =
-      graph && Array.isArray(graph.nodes) && Array.isArray(graph.edges)
-    const hasComponents =
-      parsed.dsl?.components &&
-      typeof parsed.dsl.components === 'object' &&
-      !Array.isArray(parsed.dsl.components)
-    if ((!hasGraph && !hasComponents) || (graph !== undefined && !hasGraph))
-      throw new Error('Unsupported workflow JSON')
-    const kind = inferCanvasTypeFromGraph(graph)
-    const dsl: AgentDsl = parsed.dsl || {
-      components: {},
-      history: [],
-      graph: graph || { nodes: [], edges: [] },
-      messages: [],
-      reference: [],
-      globals: parsed.globals || {},
-      retrieval: [],
-      variables: {},
-    }
+    const { kind, dsl } = importDsl(JSON.parse(await payload.file.text()))
 
     const flow = await setAgent.setAgent({
       title: payload.title,

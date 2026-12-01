@@ -16,6 +16,7 @@ export enum AgentRuntimeStatus {
   IDLE = 'idle',
   PREPARING = 'preparing',
   RUNNING = 'running',
+  WAITING_INPUT = 'waiting_input',
   SUCCESS = 'success',
   ERROR = 'error',
   STOPPED = 'stopped',

@@ -51,5 +51,5 @@ export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
     [agentId, buildDslData, setAgent, showMessage],
   )
 
-  return { saveGraph, loading: isLoading }
+  return { saveGraph, buildDslData, loading: isLoading }
 }
