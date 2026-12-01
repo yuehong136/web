@@ -9,6 +9,8 @@ import {
   type MyLLMProvider,
   isLLMModelEnabled,
 } from '@/stores/model'
+import { useTranslation } from 'react-i18next'
+import { getCurrentLanguage } from '@/locales/i18n'
 import { ModelCapabilities } from './model-capabilities'
 
 export type ModelOption = SelectOption & { aliases?: string[] }
@@ -21,6 +23,22 @@ export function ModelProviderGroupLabel({ provider }: { provider: string }) {
         <ProviderLogo provider={provider} size="xs" />
       </span>
       <span className="truncate">{provider}</span>
+    </span>
+  )
+}
+
+/** "128K context" beside a model's capabilities; nothing when unknown. */
+export function ModelContextWindow({ tokens }: { tokens?: number }) {
+  const { t } = useTranslation()
+  if (!tokens) return null
+  return (
+    <span className="text-xs whitespace-nowrap text-fg-subtle tabular-nums">
+      {t('common.modelPicker.context', {
+        value: new Intl.NumberFormat(getCurrentLanguage(), {
+          notation: 'compact',
+          maximumFractionDigits: 0,
+        }).format(tokens),
+      })}
     </span>
   )
 }
@@ -72,10 +90,13 @@ export function modelSelectOption(
     ],
     icon: <ProviderIcon provider={provider} className="size-5" size={20} />,
     description: (
-      <ModelCapabilities
-        types={model.model_types ?? [model.type]}
-        tools={model.is_tools}
-      />
+      <span className="flex flex-wrap items-center gap-x-space-sm gap-y-space-2xs">
+        <ModelCapabilities
+          types={model.model_types ?? [model.type]}
+          tools={model.is_tools}
+        />
+        <ModelContextWindow tokens={model.max_tokens} />
+      </span>
     ),
     keywords: [
       model.name,

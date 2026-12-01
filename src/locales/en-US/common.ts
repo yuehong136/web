@@ -19,6 +19,7 @@ export default {
       defaultConnection: 'Default connection',
       actions: 'Actions for {{name}}',
       identity: 'Model ID: {{id}}',
+      context: '{{value}} context',
       capabilities: {
         chat: 'Chat',
         embedding: 'Embedding',
