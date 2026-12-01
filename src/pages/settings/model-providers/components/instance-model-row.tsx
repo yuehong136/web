@@ -1,10 +1,11 @@
-import { MoreHorizontal, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TenantModel } from '@/api/llm-provider-types'
 import { ModelCapabilities } from '@/components/models/model-capabilities'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useState } from 'react'
+import { InstanceModelForm } from './instance-model-form'
 import {
   Popover,
   PopoverContent,
@@ -24,13 +25,28 @@ export function InstanceModelRow({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const moreTypes = model.model_types
+    .slice(3)
+    .map((type) => t(`common.modelPicker.capabilities.${type}`))
+    .join(', ')
   return (
     <li className="flex items-center justify-between gap-space-base py-3">
       <div className="min-w-0 space-y-1.5">
         <p className="truncate text-sm font-medium text-fg" title={model.name}>
           {model.name}
         </p>
-        <ModelCapabilities types={model.model_types} tools={model.is_tools} />
+        <div className="flex flex-wrap items-center gap-space-xs">
+          <ModelCapabilities
+            types={model.model_types.slice(0, 3)}
+            tools={model.is_tools}
+          />
+          {moreTypes && (
+            <span className="text-xs text-fg-muted" title={moreTypes}>
+              <span aria-hidden>…</span>
+              <span className="sr-only">{moreTypes}</span>
+            </span>
+          )}
+        </div>
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <Switch
@@ -40,6 +56,23 @@ export function InstanceModelRow({
           checked={model.status === 'active'}
           disabled={pending}
           onCheckedChange={onToggle}
+        />
+        <InstanceModelForm
+          provider={model.provider_name}
+          instance={model.instance_name}
+          model={model}
+          trigger={
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t('settings.models.instances.editModelTypes')}
+              title={t('settings.models.instances.editModelTypes')}
+              disabled={pending}
+            >
+              <Pencil aria-hidden className="size-icon-sm" />
+            </Button>
+          }
         />
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>

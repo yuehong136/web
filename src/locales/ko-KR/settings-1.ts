@@ -14,6 +14,12 @@ export const translations = {
   'settings.models.connection.validate': '연결 테스트',
   'settings.models.allProviders': '전체',
   'settings.models.instances.name': '인스턴스 이름',
+  'settings.models.instances.editModelTypes': '모델 유형 편집',
+  'settings.models.instances.modelTypeRequired':
+    '모델 유형을 하나 이상 선택하세요.',
+  'settings.models.instances.maxTokens': '최대 토큰 수(0 허용)',
+  'settings.models.instances.failed':
+    '변경 사항을 저장하지 못했습니다. 구성을 확인한 후 다시 시도하세요. 입력한 내용은 유지됩니다.',
   'settings.models.volcEngine.modelId': '모델 ID',
   'settings.models.localModel.type': '모델 유형',
   'settings.models.localModel.name': '모델 이름',

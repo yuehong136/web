@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   modelTypeSchema,
   type ModelType,
   type InstanceModelInput,
+  type TenantModel,
 } from '@/api/llm-provider-types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,16 +17,25 @@ export function InstanceModelEditor({
   pending = false,
   submitLabel,
   existingNames = EMPTY_NAMES,
+  model,
+  onCancel,
 }: {
   onSubmit: (model: InstanceModelInput) => void | Promise<void>
   pending?: boolean
   submitLabel: string
   existingNames?: ReadonlySet<string>
+  model?: Pick<TenantModel, 'name' | 'model_types' | 'max_tokens'>
+  onCancel?: () => void
 }) {
   const { t } = useTranslation()
-  const [name, setName] = useState('')
-  const [types, setTypes] = useState<ModelType[]>(['chat'])
-  const [tokens, setTokens] = useState<number | undefined>(0)
+  const id = useId()
+  const [name, setName] = useState(model?.name ?? '')
+  const [types, setTypes] = useState<ModelType[]>(
+    model?.model_types ?? ['chat'],
+  )
+  const [tokens, setTokens] = useState<number | undefined>(
+    model?.max_tokens ?? 0,
+  )
   const [tools, setTools] = useState(false)
   const [failed, setFailed] = useState(false)
   return (
@@ -42,7 +52,7 @@ export function InstanceModelEditor({
           tokens === undefined ||
           !Number.isSafeInteger(tokens) ||
           tokens < 0 ||
-          existingNames.has(name.trim())
+          (!model && existingNames.has(name.trim()))
         ) {
           setFailed(true)
           return
@@ -59,21 +69,27 @@ export function InstanceModelEditor({
         }
       }}
     >
-      <Label htmlFor="instance-model-name">
+      <Label htmlFor={`${id}-name`}>
         {t('settings.models.localModel.name')}
       </Label>
       <Input
-        id="instance-model-name"
+        id={`${id}-name`}
         value={name}
         onChange={(event) => setName(event.target.value)}
         required
-        autoFocus
+        autoFocus={!model}
+        disabled={!!model}
       />
       <fieldset className="flex flex-wrap gap-space-sm">
         <legend>{t('settings.models.localModel.type')}</legend>
         {modelTypeSchema.options.map((type) => (
-          <label key={type} className="flex items-center gap-space-xs">
+          <label
+            key={type}
+            htmlFor={`${id}-${type}`}
+            className="flex items-center gap-space-xs"
+          >
             <Checkbox
+              id={`${id}-${type}`}
               checked={types.includes(type)}
               onCheckedChange={(checked) =>
                 setTypes((current) =>
@@ -83,16 +99,16 @@ export function InstanceModelEditor({
                 )
               }
             />
-            {type}
+            {t(`common.modelPicker.capabilities.${type}`)}
           </label>
         ))}
       </fieldset>
-      <Label htmlFor="instance-model-tokens">
+      <Label htmlFor={`${id}-tokens`}>
         {t('settings.models.instances.maxTokens')}
       </Label>
       <Input
         type="number"
-        id="instance-model-tokens"
+        id={`${id}-tokens`}
         value={tokens ?? ''}
         onChange={(event) =>
           setTokens(
@@ -101,26 +117,42 @@ export function InstanceModelEditor({
         }
         min={0}
         step={1}
+        disabled={!!model}
       />
-      <label className="flex items-center gap-space-sm">
-        <Checkbox
-          checked={tools}
-          onCheckedChange={(checked) => setTools(checked === true)}
-        />
-        {t('settings.models.localModel.tools')}
-      </label>
+      {!model && (
+        <label
+          htmlFor={`${id}-tools`}
+          className="flex items-center gap-space-sm"
+        >
+          <Checkbox
+            id={`${id}-tools`}
+            checked={tools}
+            onCheckedChange={(checked) => setTools(checked === true)}
+          />
+          {t('settings.models.localModel.tools')}
+        </label>
+      )}
       {failed && (
         <p role="alert" className="text-danger-fg">
           {t(
-            existingNames.has(name.trim())
-              ? 'settings.models.discovery.duplicate'
-              : 'settings.models.instances.failed',
+            !types.length
+              ? 'settings.models.instances.modelTypeRequired'
+              : !model && existingNames.has(name.trim())
+                ? 'settings.models.discovery.duplicate'
+                : 'settings.models.instances.failed',
           )}
         </p>
       )}
-      <Button type="submit" loading={pending} disabled={pending}>
-        {submitLabel}
-      </Button>
+      <div className="flex justify-end gap-space-sm">
+        {onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {t('common.cancel')}
+          </Button>
+        )}
+        <Button type="submit" loading={pending} disabled={pending}>
+          {submitLabel}
+        </Button>
+      </div>
     </form>
   )
 }

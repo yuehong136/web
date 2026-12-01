@@ -97,6 +97,8 @@ export default {
         name: 'Instance name',
         add: 'Add instance',
         addModel: 'Add model',
+        editModelTypes: 'Edit model types',
+        modelTypeRequired: 'Select at least one model type.',
         region: 'Region (optional)',
         baseUrl: 'Base URL',
         credential: 'API key or complete credential JSON',

@@ -20,8 +20,7 @@ import { ModelMutationError } from './model-mutation-error'
 type Removal = { label: string; operation: () => Promise<unknown> }
 export function ProviderInstance({ instance }: { instance: ModelInstance }) {
   const { t } = useTranslation()
-  const [editing, setEditing] = useState(false),
-    [addingModel, setAddingModel] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [key, setKey] = useState(''),
     [baseUrl, setBaseUrl] = useState(instance.base_url),
     [region, setRegion] = useState(instance.region)
@@ -95,13 +94,15 @@ export function ProviderInstance({ instance }: { instance: ModelInstance }) {
               )
             }
           />
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setAddingModel(true)}
-          >
-            {t('settings.models.instances.addModel')}
-          </Button>
+          <InstanceModelForm
+            provider={instance.provider_name}
+            instance={instance.instance_name}
+            trigger={
+              <Button size="sm" variant="outline">
+                {t('settings.models.instances.addModel')}
+              </Button>
+            }
+          />
           <Button
             size="sm"
             variant="outline"
@@ -234,13 +235,6 @@ export function ProviderInstance({ instance }: { instance: ModelInstance }) {
         </ul>
       )}
       {!removal && failure !== null && <ModelMutationError error={failure} />}
-      {addingModel && (
-        <InstanceModelForm
-          provider={instance.provider_name}
-          instance={instance.instance_name}
-          close={() => setAddingModel(false)}
-        />
-      )}
       <ConfirmDialog
         variant="destructive"
         open={!!removal}

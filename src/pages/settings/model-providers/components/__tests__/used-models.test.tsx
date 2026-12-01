@@ -7,17 +7,20 @@ import { modelProviderKeys } from '@/hooks/use-model-provider-request'
 import i18n from '@/locales/i18n'
 import { APIError } from '@/api/client'
 import { modelDeletionReferences } from '@/api/llm-reference-error'
+import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 
 const mocks = vi.hoisted(() => ({
   providers: vi.fn(),
   instances: vi.fn(),
   models: vi.fn(),
+  editModelTypes: vi.fn(),
   deleteProvider: vi.fn(),
   deleteInstance: vi.fn(),
   deleteModel: vi.fn(),
 }))
 vi.mock('@/api/llm-providers', () => ({ modelProvidersAPI: mocks }))
 let root: Root, container: HTMLDivElement, client: QueryClient
+let native: ReturnType<typeof stubNativeDialog>
 const add = vi.fn()
 const flush = () =>
   act(async () => {
@@ -32,7 +35,16 @@ const render = () =>
     ),
   )
 beforeEach(async () => {
+  native = stubNativeDialog()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
   vi.resetAllMocks()
   await i18n.changeLanguage('en-US')
   mocks.providers.mockResolvedValue([{ name: 'OpenAI' }])
@@ -45,6 +57,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount())
   client.clear()
+  native.restore()
   container.remove()
   vi.unstubAllGlobals()
 })
@@ -287,3 +300,91 @@ it.each(['instance', 'model'])(
     expect(dialog.isConnected).toBe(true)
   },
 )
+
+it('edits only the registered types, keeps a rejected draft, and refreshes inventory and defaults', async () => {
+  mocks.instances.mockResolvedValue([
+    {
+      id: 'instance-a',
+      provider_name: 'OpenAI',
+      instance_name: 'Primary connection',
+      status: 'active',
+    },
+  ])
+  const model = {
+    id: 'a'.repeat(32),
+    instance_id: 'instance-a',
+    instance_name: 'Primary connection',
+    provider_name: 'OpenAI',
+    name: 'Registered/model',
+    model_types: ['chat'],
+    max_tokens: 8192,
+    status: 'active',
+    is_tools: true,
+  }
+  mocks.models.mockResolvedValue([model])
+  mocks.editModelTypes
+    .mockRejectedValueOnce(
+      new APIError(409, 'CONFLICT', 'private server detail'),
+    )
+    .mockImplementationOnce(async () => {
+      mocks.models.mockResolvedValue([{ ...model, model_types: ['embedding'] }])
+    })
+  await render()
+  const trigger = await vi.waitFor(async () => {
+    await flush()
+    const button = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Edit model types"]',
+    )
+    expect(button).not.toBeNull()
+    return button!
+  })
+  await act(async () => trigger.click())
+  const dialog = document.querySelector('dialog[open]')!
+  expect(
+    [...dialog.querySelectorAll('input:disabled')].map(
+      (field) => (field as HTMLInputElement).value,
+    ),
+  ).toEqual(['Registered/model', '8192'])
+  const types = [...dialog.querySelectorAll<HTMLLabelElement>('fieldset label')]
+  const toggle = (name: string) =>
+    types
+      .find((label) => label.textContent === name)!
+      .querySelector<HTMLButtonElement>('[role="checkbox"]')!
+  const submit = () =>
+    dialog.querySelector<HTMLButtonElement>('[type="submit"]')!.click()
+  expect(toggle('Chat').getAttribute('aria-checked')).toBe('true')
+  await act(async () => toggle('Chat').click())
+  await act(async () => submit())
+  expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
+    'Select at least one model type.',
+  )
+  expect(mocks.editModelTypes).not.toHaveBeenCalled()
+
+  await act(async () => toggle('Embedding').click())
+  await act(async () => submit())
+  await flush()
+  await flush()
+  expect(dialog.isConnected).toBe(true)
+  expect(toggle('Embedding').getAttribute('aria-checked')).toBe('true')
+  expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
+    'Your entries are kept.',
+  )
+
+  client.setQueryData(modelProviderKeys.defaults(), [])
+  await act(async () => submit())
+  await flush()
+  await flush()
+  expect(mocks.editModelTypes).toHaveBeenLastCalledWith(
+    'OpenAI',
+    'Primary connection',
+    'Registered/model',
+    ['embedding'],
+  )
+  expect(
+    client.getQueryState(modelProviderKeys.defaults())?.isInvalidated,
+  ).toBe(true)
+  expect(
+    container.querySelector('li [data-slot="model-capabilities"]')?.textContent,
+  ).toContain('Embedding')
+  expect(dialog.isConnected).toBe(false)
+})

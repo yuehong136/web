@@ -91,6 +91,8 @@ export default {
         name: '实例名称',
         add: '添加实例',
         addModel: '添加模型',
+        editModelTypes: '编辑模型类型',
+        modelTypeRequired: '请至少选择一种模型类型。',
         region: '区域（可选）',
         baseUrl: '服务地址',
         credential: 'API 密钥或完整凭据 JSON',
