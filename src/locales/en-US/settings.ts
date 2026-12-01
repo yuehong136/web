@@ -283,8 +283,8 @@ export default {
       defaultsSaved: 'Default models saved.',
       defaultsSaveFailed:
         'Could not save default models. Your selections are kept. Try again.',
-      defaultsUnsaved: 'Unsaved selections',
-      defaultsSavedHint: 'Changes apply after you save.',
+      defaultsAutosave: 'Choices are saved as you make them.',
+      defaultsUndo: 'Undo last change',
       defaultsSelect: 'Select a model',
       defaultsEmpty: 'No available models. Add a model provider first.',
       defaultsModelsFailed:

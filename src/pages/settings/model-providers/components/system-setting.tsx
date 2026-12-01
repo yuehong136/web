@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Undo2 } from 'lucide-react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -17,7 +18,6 @@ import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { useDefaultModelRequest } from '@/hooks/use-default-model-request'
 import { modelOptions } from '@/components/models/model-select-options'
 import { ModelSelect } from '@/components/models/model-select'
-import { toast } from '@/lib/toast'
 import type { TenantInfo } from '@/types/team'
 import type { TenantModelSettings } from '@/api/auth'
 import type { ModelDefault } from '@/api/llm-provider-types'
@@ -48,6 +48,8 @@ const defaultModelsSchema = z.object({
   ocr_id: z.string(),
 })
 type ModelValues = z.infer<typeof defaultModelsSchema>
+/** One use and the model chosen for it (`''` clears it). */
+type Change = { field: ModelField; value: string }
 
 function getModelValues(tenant: TenantInfo): ModelValues {
   return Object.fromEntries(
@@ -137,12 +139,18 @@ function DefaultModelsForm({
       Boolean(model.model_name) &&
       values.embd_id === '',
   )
-  const dirty = form.formState.isDirty
-  const [saveFailed, setSaveFailed] = useState(false)
-  const [localPending, setLocalPending] = useState(false)
-  const pending = saving || localPending
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
+    'idle',
+  )
+  // The choice that could not be saved, kept selected so it can be retried.
+  const [failed, setFailed] = useState<Change | null>(null)
+  // What the last saved choice replaced.
+  const [undo, setUndo] = useState<Change | null>(null)
   const active = useRef(false)
-  const submitting = useRef(false)
+  // Choices are written one after another, in the order they were made.
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const waiting = useRef(0)
+  const anyFailed = useRef(false)
   useEffect(() => {
     active.current = true
     return () => {
@@ -156,29 +164,38 @@ function DefaultModelsForm({
     ]),
   ) as Record<ModelField, ReturnType<typeof modelOptions>>
 
-  const save = async (submitted: ModelValues) => {
-    if (!dirty || pending || submitting.current) return
-    submitting.current = true
-    setLocalPending(true)
-    setSaveFailed(false)
-    try {
-      await onSave({
-        tenant_id: tenant.tenant_id,
-        name: tenant.name,
-        ...submitted,
-      })
+  /** Selects a model for one use and saves just that use at once. */
+  const commit = ({ field, value }: Change, undoable = true) => {
+    const previous = current[field]
+    form.setValue(field, value, { shouldDirty: true })
+    setFailed(null)
+    setUndo(null)
+    setStatus('saving')
+    if (waiting.current === 0) anyFailed.current = false
+    waiting.current += 1
+    queue.current = queue.current.then(async () => {
+      let saved = false
+      try {
+        await onSave({
+          tenant_id: tenant.tenant_id,
+          name: tenant.name,
+          [field]: value,
+        })
+        saved = true
+      } catch {
+        anyFailed.current = true
+      }
+      waiting.current -= 1
       if (!active.current) return
-      form.reset(submitted)
-      toast.success(t('settings.models.defaultsSaved'))
-    } catch {
-      if (!active.current) return
-      setSaveFailed(true)
-      toast.error(t('settings.models.defaultsSaveFailed'))
-    } finally {
-      submitting.current = false
-      if (active.current) setLocalPending(false)
-    }
+      if (saved) {
+        form.resetField(field, { defaultValue: value })
+        setUndo(undoable ? { field, value: previous } : null)
+      } else setFailed({ field, value })
+      if (waiting.current === 0)
+        setStatus(anyFailed.current ? 'failed' : 'saved')
+    })
   }
+  const pending = status === 'saving' || saving
 
   const uncertain = modelsLoading || modelsFailed
   const slots = MODEL_FIELDS.map((config) => {
@@ -193,9 +210,8 @@ function DefaultModelsForm({
   const setCount = slots.filter(({ status }) => status === 'set').length
   return (
     <form
-      onSubmit={(event) => {
-        void form.handleSubmit(save)(event)
-      }}
+      aria-busy={pending || undefined}
+      onSubmit={(event) => event.preventDefault()}
     >
       <section
         aria-labelledby={headingId}
@@ -209,6 +225,27 @@ function DefaultModelsForm({
           {uncertain ? null : (
             <DefaultsProgress set={setCount} total={slots.length} />
           )}
+          <span className="flex-1" aria-hidden="true" />
+          <output className="text-xs text-fg-muted">
+            {t(
+              status === 'saving'
+                ? 'common.saving'
+                : status === 'saved'
+                  ? 'settings.models.defaultsSaved'
+                  : 'settings.models.defaultsAutosave',
+            )}
+          </output>
+          {undo && status === 'saved' ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              leftIcon={<Undo2 aria-hidden className="size-icon-sm" />}
+              onClick={() => commit(undo, false)}
+            >
+              {t('settings.models.defaultsUndo')}
+            </Button>
+          ) : null}
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(30rem,100%),1fr))] gap-x-space-lg gap-y-space-2xs">
           {slots.map(({ config, builtin, status }) => {
@@ -257,11 +294,7 @@ function DefaultModelsForm({
                   loading={modelsLoading}
                   error={modelsFailed}
                   showStatus={false}
-                  onChange={(value) => {
-                    form.setValue(config.field, value, { shouldDirty: true })
-                    setSaveFailed(false)
-                  }}
-                  disabled={pending}
+                  onChange={(value) => commit({ field: config.field, value })}
                   placeholder={t('settings.models.defaultsSelect')}
                   emptyText={t('settings.models.defaultsEmpty')}
                   searchPlaceholder={t('common.search')}
@@ -289,48 +322,22 @@ function DefaultModelsForm({
             </Button>
           </div>
         ) : null}
-        {saveFailed ? (
-          <p
+        {status === 'failed' && failed ? (
+          <div
             role="alert"
-            className="border-t border-line-subtle pt-space-sm text-sm text-danger-fg"
+            className="flex flex-wrap items-center justify-between gap-space-sm border-t border-line-subtle pt-space-sm text-sm text-danger-fg"
           >
-            {t('settings.models.defaultsSaveFailed')}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-space-md border-t border-line-subtle pt-space-sm">
-          <output className="text-sm text-fg-muted">
-            {t(
-              pending
-                ? 'common.saving'
-                : dirty
-                  ? 'settings.models.defaultsUnsaved'
-                  : 'settings.models.defaultsSavedHint',
-            )}
-          </output>
-          <div className="flex gap-space-sm">
+            <span>{t('settings.models.defaultsSaveFailed')}</span>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={!dirty || pending}
-              onClick={() => {
-                if (submitting.current) return
-                form.reset(current)
-                setSaveFailed(false)
-              }}
+              onClick={() => commit(failed)}
             >
-              {t('common.reset')}
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              loading={pending}
-              disabled={!dirty || pending}
-            >
-              {t('common.save')}
+              {t('common.retry')}
             </Button>
           </div>
-        </div>
+        ) : null}
       </section>
     </form>
   )
