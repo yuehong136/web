@@ -384,6 +384,7 @@ export default {
     // Dropbox 相关
     dropboxDescription: '连接 Dropbox 云存储，同步文件和文件夹',
     dropboxAccessTokenTip: '从 Dropbox 开发者控制台获取访问令牌',
+    boxOAuthConfiguration: 'Box OAuth 配置',
 
     // Box 相关
     boxDescription: '连接 Box 云存储，同步企业文件',
