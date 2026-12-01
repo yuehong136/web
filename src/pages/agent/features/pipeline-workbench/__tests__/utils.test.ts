@@ -101,6 +101,20 @@ test('isPipelineEndOutputEmpty is true when no END message is present', () => {
   )
 })
 
+test('isPipelineEndOutputEmpty distinguishes missing values from valid JSON', () => {
+  for (const [message, empty] of [
+    ['null', true],
+    ['""', true],
+    ['0', false],
+    ['false', false],
+    ['[]', false],
+    ['{}', false],
+  ] as const) {
+    const trace = [baseTrace({ component_id: 'END', trace: [{ message }] })]
+    assert.equal(isPipelineEndOutputEmpty(trace), empty, message)
+  }
+})
+
 test('findLastFailureMessage extracts the latest failure for the error rail', () => {
   assert.equal(findLastFailureMessage(undefined), undefined)
   assert.equal(

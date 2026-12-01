@@ -37,7 +37,8 @@ export function findPipelineEndOutput(trace?: AgentTraceItem[]): unknown {
 }
 
 export function isPipelineEndOutputEmpty(trace?: AgentTraceItem[]): boolean {
-  return isEmpty(findPipelineEndOutput(trace))
+  const output = findPipelineEndOutput(trace)
+  return output === undefined || output === null || output === ''
 }
 
 export function isPipelineCompleted(trace?: AgentTraceItem[]): boolean {
