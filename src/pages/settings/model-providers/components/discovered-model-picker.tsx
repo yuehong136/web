@@ -71,7 +71,7 @@ export function DiscoveredModelPicker({
         </Button>
       </div>
       {models.length ? (
-        <ul className="max-h-64 overflow-auto rounded-radius-md border border-line">
+        <ul className="max-h-96 overflow-auto rounded-radius-md border border-line">
           {models.map((model) => (
             <li
               key={model.model_name}

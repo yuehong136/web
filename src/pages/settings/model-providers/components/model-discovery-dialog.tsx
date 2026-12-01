@@ -18,14 +18,8 @@ import { useProviderFeedback } from './use-provider-feedback'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { ModelConfigurationHeader } from './model-configuration-header'
 import {
   PageEmptyState,
   PageErrorState,
@@ -150,7 +144,8 @@ function ModelDiscoveryForm({
         owner() && token === generation.current && !abort.signal.aborted,
     }
   }
-  const discover = async (number = 1, reset = false) => {
+  /** `pasted` is a key that has not reached state yet (paste, catalog). */
+  const discover = async (number = 1, reset = false, pasted?: string) => {
     const operation = begin()
     setPhase('discovering')
     setDiscoveryFailed(false)
@@ -163,7 +158,11 @@ function ModelDiscoveryForm({
     try {
       const result = await modelProvidersAPI.discoverModels(
         provider,
-        { api_key: key, base_url: url.trim(), region: region.trim() },
+        {
+          api_key: pasted ?? key,
+          base_url: url.trim(),
+          region: region.trim(),
+        },
         number,
         operation.signal,
       )
@@ -186,6 +185,16 @@ function ModelDiscoveryForm({
       if (operation.current()) setPhase('idle')
     }
   }
+  // A key recognised in the provider catalog arrives with the form: look for
+  // its models at once instead of asking for another click.
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current || !initialKey) return
+    started.current = true
+    void discover(1, true, initialKey)
+    // Runs once for the key the form opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const candidate = (): ConnectionCandidate => ({
     api_key: key,
     base_url: url.trim(),
@@ -244,31 +253,22 @@ function ModelDiscoveryForm({
   }
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && close()}>
-      <DialogContent size="lg" modal closeOnOverlayClick={false}>
-        <DialogHeader>
-          <DialogTitle>
-            {t('settings.models.discovery.title', { provider })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('settings.models.discovery.description')}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        size="md"
+        placement="side"
+        modal
+        closeOnOverlayClick={false}
+      >
+        <ModelConfigurationHeader
+          provider={provider}
+          title={t('settings.models.discovery.title', { provider })}
+          description={t('settings.models.discovery.description')}
+        />
         <div
           ref={scrollArea}
-          className="flex min-h-0 flex-col gap-space-base overflow-auto px-space-lg pb-space-lg"
+          className="flex min-h-0 flex-1 flex-col gap-space-base overflow-auto px-space-lg pb-space-lg"
         >
           <fieldset disabled={pending} className="grid gap-space-sm">
-            <Label htmlFor="discovery-instance-name">
-              {t('settings.models.instances.name')}
-            </Label>
-            <Input
-              id="discovery-instance-name"
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value)
-                invalidate()
-              }}
-            />
             <Label htmlFor="discovery-key">
               {t('settings.models.instances.credential')}
             </Label>
@@ -280,6 +280,14 @@ function ModelDiscoveryForm({
               onChange={(event) =>
                 credentialsChanged(setKey, event.target.value)
               }
+              onPaste={(event) => {
+                // A pasted key is all discovery needs: look right away.
+                const text = event.clipboardData.getData('text').trim()
+                if (!text || key) return
+                event.preventDefault()
+                credentialsChanged(setKey, text)
+                void discover(1, true, text)
+              }}
             />
             <Label htmlFor="discovery-url">
               {t('settings.models.instances.baseUrl')}
@@ -300,6 +308,17 @@ function ModelDiscoveryForm({
               onChange={(event) =>
                 credentialsChanged(setRegion, event.target.value)
               }
+            />
+            <Label htmlFor="discovery-instance-name">
+              {t('settings.models.instances.name')}
+            </Label>
+            <Input
+              id="discovery-instance-name"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value)
+                invalidate()
+              }}
             />
             <Button
               type="button"
@@ -408,7 +427,7 @@ function ModelDiscoveryForm({
             {t('common.cancel')}
           </Button>
           <Button
-            variant="outline"
+            variant={verified ? 'outline' : 'default'}
             onClick={() => void verify()}
             disabled={!selected.size}
             aria-disabled={pending || !selected.size}
@@ -421,6 +440,7 @@ function ModelDiscoveryForm({
             {t('settings.models.connection.validate')}
           </Button>
           <Button
+            variant={verified ? 'default' : 'outline'}
             onClick={() => void save()}
             disabled={pending || !name.trim() || !selected.size || !verified}
             loading={phase === 'saving'}
