@@ -67,6 +67,8 @@ export interface GatewayCatalogModel extends GatewayRateLimits {
   supports_vision: boolean
   /** `anthropic` models are called on /v1/messages only; absent on older backends. */
   protocol?: 'openai' | 'anthropic'
+  /** Data plane endpoints the model can be called on, e.g. `chat.completions`, `responses`; absent on older backends. */
+  endpoints?: string[]
   state: GatewayModelState
   reason: GatewayUnavailableReason | null
   /** The open switch; it follows `new_models_enabled` until set explicitly. */
