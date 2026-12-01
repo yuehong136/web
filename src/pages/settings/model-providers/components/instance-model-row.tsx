@@ -4,6 +4,7 @@ import type { TenantModel } from '@/api/llm-provider-types'
 import { ModelCapabilities } from '@/components/models/model-capabilities'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { Tooltip } from '@/components/ui/tooltip'
 import { useState } from 'react'
 import { InstanceModelForm } from './instance-model-form'
 import {
@@ -28,7 +29,6 @@ export function InstanceModelRow({
   const moreTypes = model.model_types
     .slice(3)
     .map((type) => t(`common.modelPicker.capabilities.${type}`))
-    .join(', ')
   return (
     <li className="flex items-center justify-between gap-space-base py-3">
       <div className="min-w-0 space-y-1.5">
@@ -40,11 +40,15 @@ export function InstanceModelRow({
             types={model.model_types.slice(0, 3)}
             tools={model.is_tools}
           />
-          {moreTypes && (
-            <span className="text-xs text-fg-muted" title={moreTypes}>
-              <span aria-hidden>…</span>
-              <span className="sr-only">{moreTypes}</span>
-            </span>
+          {moreTypes.length > 0 && (
+            <Tooltip content={moreTypes.join('\n')} asChild portal>
+              <span
+                tabIndex={0}
+                className="cursor-help rounded-radius-sm text-xs text-fg-muted outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus"
+              >
+                …
+              </span>
+            </Tooltip>
           )}
         </div>
       </div>
