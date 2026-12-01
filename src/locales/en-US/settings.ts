@@ -221,6 +221,15 @@ export default {
           'Any service that speaks the OpenAI protocol, including vLLM and your own gateway.',
       },
       catalog: {
+        categories: {
+          label: 'Filter by kind of vendor',
+          international: 'International',
+          china: 'China',
+          aggregator: 'Aggregators and hosts',
+          local: 'Local and compatible',
+          parsing: 'Document parsing',
+          other: 'Other',
+        },
         description:
           'Paste an API key to recognise its provider, or search by name and capability.',
         pasteKey: 'Paste an API key to recognise its provider',

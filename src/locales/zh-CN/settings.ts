@@ -203,6 +203,15 @@ export default {
           '任何兼容 OpenAI 协议的服务，包括 vLLM 和自建网关。',
       },
       catalog: {
+        categories: {
+          label: '按厂商类型筛选',
+          international: '国际厂商',
+          china: '国内厂商',
+          aggregator: '聚合与托管',
+          local: '本地与兼容端点',
+          parsing: '文档解析',
+          other: '其他',
+        },
         description: '粘贴 API Key 自动识别提供商，或按名称与能力查找。',
         pasteKey: '粘贴 API Key，自动识别提供商',
         detected: '看起来是 {{name}} 的密钥',

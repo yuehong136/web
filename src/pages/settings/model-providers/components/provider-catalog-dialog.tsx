@@ -94,7 +94,10 @@ export function ProviderCatalogDialog({
               </output>
             ) : null}
           </form>
-          <AvailableModels handleAddModel={(provider) => connect(provider)} />
+          <AvailableModels
+            layout="grid"
+            handleAddModel={(provider) => connect(provider)}
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>
