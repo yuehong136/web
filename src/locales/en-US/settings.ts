@@ -392,7 +392,6 @@ export default {
         endpointHint:
           'Point the base_url of an OpenAI-compatible SDK here and call it with a gateway key.',
         copyBaseUrl: 'Copy base URL',
-        rerankPlanned: 'rerank planned',
         providers_one: '{{count}} provider',
         providers_other: '{{count}} providers',
         callableModels_one: '{{count}} callable model',

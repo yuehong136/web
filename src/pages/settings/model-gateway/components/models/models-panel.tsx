@@ -144,6 +144,10 @@ export function ModelsPanel({ catalog }: { catalog: GatewayCatalog }) {
               value: 'embedding',
               label: t(`${PREFIX}.capabilities.embedding`),
             },
+            {
+              value: 'rerank',
+              label: t(`${PREFIX}.capabilities.rerank`),
+            },
           ]}
         />
         <FilterChip

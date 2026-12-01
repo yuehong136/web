@@ -18,7 +18,7 @@ const path = (segment: string, id?: string | number) =>
     : `${base}/${segment}/${encodeURIComponent(String(id))}`
 
 /** Capabilities the gateway can serve today. */
-export const GATEWAY_CAPABILITIES = ['chat', 'embedding'] as const
+export const GATEWAY_CAPABILITIES = ['chat', 'embedding', 'rerank'] as const
 export type GatewayCapability = (typeof GATEWAY_CAPABILITIES)[number]
 export type GatewayModelState = 'callable' | 'closed' | 'unavailable'
 export type GatewayUnavailableReason =

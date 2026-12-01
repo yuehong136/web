@@ -20,7 +20,8 @@ export const isCallable = (model: GatewayCatalogModel) =>
   model.state === 'callable'
 
 /** What the model lists filter by; vision is `image2text`, as in model management. */
-export type CapabilityFilter = 'all' | 'chat' | 'image2text' | 'embedding'
+export type CapabilityFilter =
+  'all' | 'chat' | 'image2text' | 'embedding' | 'rerank'
 
 /**
  * The capabilities to show for a model: the registered ones, plus vision for

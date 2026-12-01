@@ -106,6 +106,10 @@ export function ScopeTree({
               value: 'embedding',
               label: t(`${PREFIX}.capabilities.embedding`),
             },
+            {
+              value: 'rerank',
+              label: t(`${PREFIX}.capabilities.rerank`),
+            },
           ]}
         />
       </div>

@@ -356,6 +356,17 @@ describe('capabilities', () => {
     expect(hasCapability(visionOnly, 'embedding')).toBe(false)
     expect(hasCapability(embedding, 'chat')).toBe(false)
     expect(hasCapability(embedding, 'all')).toBe(true)
+    expect(hasCapability(embedding, 'rerank')).toBe(false)
+    expect(
+      hasCapability(
+        model({
+          model_id: modelId(25),
+          model_types: ['rerank'],
+          servable_types: ['rerank'],
+        }),
+        'rerank',
+      ),
+    ).toBe(true)
   })
 
   it('filters vision by what the gateway reports, not by the registered type', () => {
