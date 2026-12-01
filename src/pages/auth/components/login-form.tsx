@@ -139,14 +139,14 @@ export const LoginForm: React.FC = () => {
           }
         />
 
-        <div className="flex items-center gap-space-xs">
+        <div className="group relative isolate flex items-center gap-space-xs">
           <Controller
             name="remember"
             control={control}
             render={({ field }) => (
               <Checkbox
                 id="remember-me"
-                aria-label={t('auth.login.remember')}
+                className="relative z-10 cursor-pointer group-hover:data-[state=unchecked]:bg-sunken data-[state=unchecked]:hover:border-line-focus"
                 checked={field.value}
                 onCheckedChange={field.onChange}
               />
@@ -154,7 +154,7 @@ export const LoginForm: React.FC = () => {
           />
           <label
             htmlFor="remember-me"
-            className="cursor-pointer text-sm text-fg"
+            className="cursor-pointer text-sm text-fg peer-data-[state=unchecked]:text-fg-muted before:absolute before:inset-0"
           >
             {t('auth.login.remember')}
           </label>
