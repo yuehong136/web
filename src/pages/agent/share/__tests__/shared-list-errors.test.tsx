@@ -61,9 +61,14 @@ async function mount(language = 'en-US') {
     ),
   )
 }
-function response(frames: unknown[]) {
+function response(frames: unknown[], legacy = false) {
+  const prefix = legacy ? 'data: data:' : 'data:'
   return new Response(
-    frames.map((frame) => `data:${JSON.stringify(frame)}\n\n`).join(''),
+    'data:   \n\n' +
+      frames.map((frame) => `${prefix}${JSON.stringify(frame)}\n\n`).join('') +
+      (legacy
+        ? 'data: data: [DONE]\n\ndata: {"event":"message","data":{"content":"unexpected late frame"}}\n\n'
+        : ''),
     { headers: { 'Content-Type': 'text/event-stream' } },
   )
 }
@@ -153,29 +158,32 @@ it('splits two committed pause rounds, resumes with trusted scope and ignores ol
   }
   for (const round of [1, 2]) {
     spy.mockResolvedValueOnce(
-      response([
-        {
-          event: 'message',
-          session_id: 'session',
-          message_id: `source-${round}-wait`,
-          data: { content: `Answer ${round}` },
-        },
-        {
-          event: 'message_end',
-          session_id: 'session',
-          message_id: `source-${round}-wait`,
-          data: {
-            attachment: [{ name: 'report.txt' }],
-            reference: { chunks: [] },
+      response(
+        [
+          {
+            event: 'message',
+            session_id: 'session',
+            message_id: `source-${round}-wait`,
+            data: { content: `Answer ${round}` },
           },
-        },
-        {
-          event: 'user_inputs',
-          session_id: 'session',
-          message_id: `source-${round}-wait`,
-          data: { inputs, tips: `Prompt ${round}` },
-        },
-      ]),
+          {
+            event: 'message_end',
+            session_id: 'session',
+            message_id: `source-${round}-wait`,
+            data: {
+              attachment: [{ name: 'report.txt' }],
+              reference: { chunks: [] },
+            },
+          },
+          {
+            event: 'user_inputs',
+            session_id: 'session',
+            message_id: `source-${round}-wait`,
+            data: { inputs, tips: `Prompt ${round}` },
+          },
+        ],
+        round === 2,
+      ),
     )
     await act(async () =>
       runner.submit({
@@ -193,6 +201,9 @@ it('splits two committed pause rounds, resumes with trusted scope and ignores ol
     expect(prompt.tips).toBe(`Prompt ${round}`)
     expect(prompt.messageId).toBe(`source-${round}-wait`)
     expect(prompt.awaitingInputs?.[0]?.value).toBe(0)
+    expect(
+      runner.messages.map(({ content }) => content).join(' '),
+    ).not.toContain('unexpected late frame')
     await act(async () => runner.clearAwaitingInputs(prompt.id))
     expect(runner.messages.at(-1)?.awaitingInputs).toBeUndefined()
   }

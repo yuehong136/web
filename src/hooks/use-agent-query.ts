@@ -186,13 +186,20 @@ export const useFetchVersionList = (id?: string) => {
   }
 }
 
+export const agentVersionQueryOptions = (
+  agentId: string,
+  versionId: string,
+) => ({
+  queryKey: agentQueryKeys.version(`${agentId}:${versionId}`),
+  queryFn: () => agentAPI.fetchVersion(agentId, versionId),
+})
+
 export const useFetchVersion = (versionId?: string) => {
   const agentId = useResolvedAgentId()
   const query = useQuery({
-    queryKey: agentQueryKeys.version(`${agentId}:${versionId || ''}`),
+    ...agentVersionQueryOptions(agentId, versionId || ''),
     enabled: Boolean(agentId && versionId),
-    queryFn: async () =>
-      adaptAgentFlow(await agentAPI.fetchVersion(agentId, versionId || '')),
+    select: adaptAgentFlow,
   })
 
   return {

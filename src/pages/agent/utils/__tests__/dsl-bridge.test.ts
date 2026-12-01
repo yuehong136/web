@@ -8,6 +8,7 @@ import {
   serializeGraphToDsl,
 } from '../../operators'
 import { exportDsl, importDsl } from '../dsl-bridge'
+import { serializeJsonForDownload } from '@/lib/download'
 
 const node = (id: string, label: string, type?: string, form = {}) => ({
   id,
@@ -64,13 +65,11 @@ test('imports a legacy graph, then saves, opens and exports the same cyclic topo
 
   const exported = exportDsl(saved)
   assert.equal(exported.components.sql?.obj.params.password, '')
-  assert.doesNotMatch(JSON.stringify(exported), /fixture-only/)
-  assert.match(JSON.stringify(exported), /保留内容/)
-  const importedAgain = importDsl(JSON.parse(JSON.stringify(exported))).dsl
-  assert.equal(
-    JSON.stringify(exportDsl(importedAgain)),
-    JSON.stringify(exported),
-  )
+  const json = serializeJsonForDownload(exported)
+  assert.doesNotMatch(json, /fixture-only/)
+  assert.match(json, /保留内容/)
+  const importedAgain = importDsl(JSON.parse(json)).dsl
+  assert.equal(serializeJsonForDownload(exportDsl(importedAgain)), json)
 })
 
 test('supports old collection envelopes and components-only canvases', () => {

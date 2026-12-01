@@ -6,7 +6,6 @@ import {
   buildPipelineInputObject,
   buildPipelineSummary,
   buildPipelineResultPath,
-  extractMessageIdFromChunk,
   extractMessageIdFromPayload,
   findFirstPipelineRunFile,
   findLastFailureMessage,
@@ -140,20 +139,6 @@ test('findLastFailureMessage extracts the latest failure for the error rail', ()
   )
 })
 
-test('extractMessageIdFromChunk reads message_id from first SSE-like chunk', () => {
-  assert.equal(extractMessageIdFromChunk(undefined), undefined)
-  assert.equal(extractMessageIdFromChunk(''), undefined)
-  assert.equal(
-    extractMessageIdFromChunk(JSON.stringify({ data: { message_id: 'm-1' } })),
-    'm-1',
-  )
-  assert.equal(
-    extractMessageIdFromChunk(JSON.stringify({ message_id: 'top-level' })),
-    'top-level',
-  )
-  assert.equal(extractMessageIdFromChunk('not-json'), undefined)
-})
-
 test('extractMessageIdFromPayload reads ragflow message_id envelopes', () => {
   assert.equal(extractMessageIdFromPayload(undefined), undefined)
   assert.equal(
@@ -189,6 +174,43 @@ test('resolvePipelineRunMessageId keeps SSE start response compatibility', async
     'sse-message-id',
   )
 })
+
+test(
+  'Dataflow finds the first wrapped task ID and drains through DONE',
+  { timeout: 3000 },
+  async () => {
+    let source!: ReadableStreamDefaultController<Uint8Array>
+    const cancelled = Promise.withResolvers<void>()
+    const response = new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          source = controller
+        },
+        cancel() {
+          cancelled.resolve()
+        },
+      }),
+      { headers: { 'Content-Type': 'text/event-stream' } },
+    )
+    source.enqueue(
+      encoder.encode(
+        'data:\n\ndata:     \n\ndata: data: {"data":{"message_id":"task-1"}}\n\n',
+      ),
+    )
+    assert.equal(await resolvePipelineRunMessageId(response), 'task-1')
+    source.enqueue(encoder.encode('data: data: [DONE]\n\n'))
+    await cancelled.promise
+    assert.equal(
+      await resolvePipelineRunMessageId(
+        sseResponse([
+          'data: [DONE]\n\n',
+          'data: {"message_id":"after-done"}\n\n',
+        ]),
+      ),
+      undefined,
+    )
+  },
+)
 
 test('resolvePipelineRunMessageId surfaces backend JSON errors', async () => {
   const response = new Response(JSON.stringify({ retmsg: 'Pipeline 不存在' }), {

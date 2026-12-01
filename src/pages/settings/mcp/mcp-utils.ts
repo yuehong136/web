@@ -55,20 +55,6 @@ export const toVariables = (entries: KeyValueEntry[]) =>
       }),
   )
 
-/** Saves exported server configuration as a JSON file. */
-export function downloadJson(content: string, filename: string) {
-  const url = URL.createObjectURL(
-    new Blob([content], { type: 'application/json' }),
-  )
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  URL.revokeObjectURL(url)
-}
-
 /** Parses tool arguments; returns null when the text is not a JSON object. */
 export function parseToolArguments(
   text: string,

@@ -2,7 +2,7 @@ import type { AgentFlow, AgentListResponse, AgentTemplate } from '@/types/agent'
 import { AgentCanvasCategory, AgentCanvasType } from '@/types/agent'
 import { buildDefaultDslGlobals, deserializeDslToGraph } from '../operators'
 
-function parseDslPayload(dsl: AgentFlow['dsl'] | string | undefined) {
+export function parseDslPayload(dsl: AgentFlow['dsl'] | string | undefined) {
   if (!dsl) {
     return undefined
   }

@@ -128,20 +128,6 @@ export function extractMessageIdFromPayload(
     : undefined
 }
 
-export function extractMessageIdFromChunk(
-  chunk: string | undefined,
-): string | undefined {
-  if (!chunk) {
-    return undefined
-  }
-
-  try {
-    return extractMessageIdFromPayload(JSON.parse(chunk) as unknown)
-  } catch {
-    return undefined
-  }
-}
-
 export async function resolvePipelineRunMessageId(
   response: Response,
 ): Promise<string | undefined> {
@@ -156,14 +142,14 @@ export async function resolvePipelineRunMessageId(
     }
   }
 
-  // Streaming agent runs emit message_id in an SSE frame. Keep draining the
-  // stream after the id is found so the server-side run is not cancelled.
+  // Keep draining after the ID is found until the stream signals completion.
   return new Promise<string | undefined>((resolve, reject) => {
     let found: string | undefined
     readSSEStream(response, {
-      onEvent: (_event, rawData) => {
+      acceptLegacyDataFrames: true,
+      onEvent: (event) => {
         if (found) return
-        const candidate = extractMessageIdFromChunk(rawData)
+        const candidate = extractMessageIdFromPayload(event)
         if (candidate) {
           found = candidate
           resolve(candidate)

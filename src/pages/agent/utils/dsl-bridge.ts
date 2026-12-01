@@ -76,7 +76,7 @@ const credentialFields = new Set([
   'token_value',
 ])
 
-/** Sort object keys and clear credentials from both graph forms and components. */
+/** Clear credentials from both graph forms and components. */
 export function exportDsl(dsl: AgentDsl): AgentDsl {
   const sanitize = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(sanitize)
@@ -84,14 +84,12 @@ export function exportDsl(dsl: AgentDsl): AgentDsl {
       return value
     }
     return Object.fromEntries(
-      Object.keys(value)
-        .sort()
-        .map((key) => [
-          key,
-          credentialFields.has(key) && typeof value[key] === 'string'
-            ? ''
-            : sanitize(value[key]),
-        ]),
+      Object.entries(value).map(([key, field]) => [
+        key,
+        credentialFields.has(key) && typeof field === 'string'
+          ? ''
+          : sanitize(field),
+      ]),
     )
   }
   return sanitize(dsl) as AgentDsl

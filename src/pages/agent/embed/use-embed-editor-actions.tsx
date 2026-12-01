@@ -104,6 +104,7 @@ export function useEmbedEditorActions({
     <>
       {versionsOpen && editorMode === 'agent' ? (
         <VersionDialog
+          canvasId={id}
           hideModal={() => setVersionsOpen(false)}
           title={
             title ||

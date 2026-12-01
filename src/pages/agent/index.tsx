@@ -334,6 +334,7 @@ export default function AgentEditorPage() {
 
       {versionsOpen ? (
         <VersionDialog
+          canvasId={id}
           hideModal={() => setVersionsOpen(false)}
           title={
             title ||

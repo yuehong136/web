@@ -9,10 +9,10 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { mcpQueryKeys, useDeleteMCPServer } from '@/hooks/use-mcp-request'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
+import { downloadTextFile, serializeJsonForDownload } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { getCurrentLanguage } from '@/locales/i18n'
 import type { ImportMCPServerRequest } from '@/types/mcp'
-import { downloadJson } from './mcp-utils'
 
 type Operation = {
   kind: 'import' | 'export' | 'delete'
@@ -106,7 +106,7 @@ export function MCPBatchPanel({
     setExporting(true)
     try {
       const result = await mcpAPI.export({ mcp_ids: selectedIds })
-      setExported(JSON.stringify(result.mcpServers, null, 2))
+      setExported(serializeJsonForDownload(result.mcpServers))
       record({ kind: 'export', success: true, count })
     } catch {
       record({ kind: 'export', success: false, count })
@@ -186,7 +186,11 @@ export function MCPBatchPanel({
                   <Download className="size-icon-sm" aria-hidden="true" />
                 }
                 onClick={() =>
-                  downloadJson(exported, `mcp-servers-${Date.now()}.json`)
+                  downloadTextFile(
+                    exported,
+                    `mcp-servers-${Date.now()}.json`,
+                    'application/json',
+                  )
                 }
               >
                 {t('mcp.batch.download')}
