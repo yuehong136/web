@@ -448,3 +448,54 @@ test('setAgent forwards classification labels without changing execution categor
     apiClient.put = originalPut
   }
 })
+
+test('fetchSessions exports all matching pages within the REST limit', async (t) => {
+  const get = t.mock.method(apiClient, 'get', async (_endpoint, config) => {
+    const query = config?.params as {
+      page: number
+      page_size: number
+      keywords: string
+    }
+    assert.equal(query.page_size, 100)
+    const total = query.keywords === 'empty' ? 0 : 201
+    const offset = (query.page - 1) * 100
+    return {
+      total,
+      sessions: Array.from(
+        { length: Math.max(0, Math.min(100, total - offset)) },
+        (_, index) => ({
+          id: String(offset + index + 1),
+        }),
+      ),
+    }
+  })
+  const result = await agentAPI.fetchSessions(
+    'agent',
+    { page: 4, page_size: 12, keywords: 'matching', desc: false },
+    { allPages: true },
+  )
+  assert.ok(!Array.isArray(result))
+  assert.equal(result.total, 201)
+  assert.equal(result.sessions.length, 201)
+  assert.equal(result.sessions.at(-1)?.id, '201')
+  assert.deepEqual(
+    await agentAPI.fetchSessions(
+      'agent',
+      { keywords: 'empty' },
+      { allPages: true },
+    ),
+    {
+      total: 0,
+      sessions: [],
+    },
+  )
+  assert.deepEqual(
+    get.mock.calls.map(({ arguments: [, config] }) => config?.params),
+    [
+      { page: 1, page_size: 100, keywords: 'matching', desc: false },
+      { page: 2, page_size: 100, keywords: 'matching', desc: false },
+      { page: 3, page_size: 100, keywords: 'matching', desc: false },
+      { page: 1, page_size: 100, keywords: 'empty' },
+    ],
+  )
+})

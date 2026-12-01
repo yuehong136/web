@@ -9,6 +9,7 @@ import { ROUTES } from '@/constants'
 import { Progress } from '@/components/ui/progress'
 import { Label } from '@/components/ui/label'
 import { PlatformKind, usePlatform } from '@/platform'
+import { nicknameSchema } from '@/pages/settings/profile/nickname'
 import { AuthAlert } from './components/auth-alert'
 import { AuthHeading, LoginFrame } from './components/login-frame'
 
@@ -40,6 +41,7 @@ export const RegisterPage: React.FC = () => {
   const [showPassword, _setShowPassword] = React.useState(false)
   const [showConfirmPassword, _setShowConfirmPassword] = React.useState(false)
   const [failed, setFailed] = React.useState(false)
+  const [nicknameError, setNicknameError] = React.useState<string>()
 
   const progress = ((currentStep + 1) / steps.length) * 100
   const step = steps[currentStep]
@@ -49,6 +51,13 @@ export const RegisterPage: React.FC = () => {
   }
 
   const handleNext = () => {
+    if (step === 'personal') {
+      const result = nicknameSchema.safeParse(formData.nickname)
+      if (!result.success) {
+        setNicknameError(result.error.issues[0].message)
+        return
+      }
+    }
     if (currentStep < steps.length - 1) {
       setCurrentStep((prev) => prev + 1)
     }
@@ -61,11 +70,17 @@ export const RegisterPage: React.FC = () => {
   }
 
   const handleSubmit = async () => {
+    const nickname = nicknameSchema.safeParse(formData.nickname)
+    if (!nickname.success) {
+      setNicknameError(nickname.error.issues[0].message)
+      setCurrentStep(0)
+      return
+    }
     setFailed(false)
     try {
       // Only the fields the backend accepts are sent.
       await registerUser({
-        nickname: formData.nickname,
+        nickname: nickname.data,
         email: formData.email,
         password: formData.password,
       })
@@ -122,9 +137,24 @@ export const RegisterPage: React.FC = () => {
               <Input
                 id="nickname"
                 value={formData.nickname}
-                onChange={(e) => handleInputChange('nickname', e.target.value)}
+                onChange={(e) => {
+                  setNicknameError(undefined)
+                  handleInputChange('nickname', e.target.value)
+                }}
                 placeholder={t('auth.register.nicknamePlaceholder')}
+                required
+                aria-invalid={!!nicknameError}
+                aria-describedby={nicknameError ? 'nickname-error' : undefined}
               />
+              {nicknameError && (
+                <p
+                  id="nickname-error"
+                  role="alert"
+                  className="mt-space-2xs text-sm text-danger-fg"
+                >
+                  {t(nicknameError)}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="email">{t('auth.login.email')}</Label>
