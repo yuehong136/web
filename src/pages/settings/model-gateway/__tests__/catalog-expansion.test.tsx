@@ -27,6 +27,7 @@ const model = (
   instance_name: 'default',
   model_types: ['chat'],
   servable_types: ['chat'],
+  supports_vision: false,
   state: 'callable',
   reason: null,
   enabled: true,

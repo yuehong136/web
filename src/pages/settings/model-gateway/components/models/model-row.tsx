@@ -11,7 +11,7 @@ import { useUpdateCatalogModel } from '@/hooks/use-model-gateway-request'
 import { getMutationErrorNotice } from '@/lib/mutation-error-feedback'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { isCallable } from '../../catalog'
+import { isCallable, shownCapabilities } from '../../catalog'
 import { contextSummary, formatRate } from '../../pricing'
 import { widestPool } from '../../routing'
 import { PREFIX, formatCount, gatewayErrorKey, limitSummary } from '../../utils'
@@ -147,7 +147,7 @@ export function ModelRow({
       </TableCell>
       <TableCell>
         <div className="flex flex-wrap gap-space-xs">
-          {model.model_types.map((type) => (
+          {shownCapabilities(model).map((type) => (
             <CapabilityChip key={type} type={type} />
           ))}
         </div>

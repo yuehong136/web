@@ -17,7 +17,13 @@ import { FilterChip, PageEmptyState } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { groupCatalog, isCallable, unsupportedProviders } from '../../catalog'
+import {
+  groupCatalog,
+  hasCapability,
+  isCallable,
+  unsupportedProviders,
+  type CapabilityFilter,
+} from '../../catalog'
 import {
   EXPAND_ALL_MAX_MODELS,
   useCatalogExpansionStore,
@@ -29,7 +35,6 @@ import { ModelSettingsDialog } from './model-settings-dialog'
 import { NewModelsDefault } from './new-models-default'
 import { UnsupportedProviderCard } from './unsupported-provider-card'
 
-type CapabilityFilter = 'all' | 'chat' | 'embedding'
 const STATES: GatewayModelState[] = ['callable', 'closed', 'unavailable']
 
 function matchesSearch(model: GatewayCatalogModel, query: string) {
@@ -62,7 +67,7 @@ export function ModelsPanel({ catalog }: { catalog: GatewayCatalog }) {
     catalog,
     (model) =>
       matchesSearch(model, query) &&
-      (capability === 'all' || model.model_types.includes(capability)) &&
+      hasCapability(model, capability) &&
       (providers.length === 0 || providers.includes(model.provider)) &&
       (states.length === 0 || states.includes(model.state)),
   )
@@ -131,6 +136,10 @@ export function ModelsPanel({ catalog }: { catalog: GatewayCatalog }) {
           options={[
             { value: 'all', label: t(`${PREFIX}.capabilityFilter.all`) },
             { value: 'chat', label: t(`${PREFIX}.capabilities.chat`) },
+            {
+              value: 'image2text',
+              label: t(`${PREFIX}.capabilities.image2text`),
+            },
             {
               value: 'embedding',
               label: t(`${PREFIX}.capabilities.embedding`),

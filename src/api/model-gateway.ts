@@ -63,6 +63,8 @@ export interface GatewayCatalogModel extends GatewayRateLimits {
   instance_name: string
   model_types: string[]
   servable_types: GatewayCapability[]
+  /** Reads images: registered as a vision model, or listed as one in the price table. */
+  supports_vision: boolean
   state: GatewayModelState
   reason: GatewayUnavailableReason | null
   /** The open switch; it follows `new_models_enabled` until set explicitly. */

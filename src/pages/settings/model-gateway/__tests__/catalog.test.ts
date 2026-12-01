@@ -9,10 +9,12 @@ import {
   connectionCheck,
   emptyScope,
   groupCatalog,
+  hasCapability,
   modelChecked,
   scopeByProvider,
   scopeGrants,
   scopePayload,
+  shownCapabilities,
   staleGrants,
   toggleConnection,
   toggleModel,
@@ -33,6 +35,7 @@ const model = (
   instance_name: 'default',
   model_types: ['chat'],
   servable_types: ['chat'],
+  supports_vision: false,
   state: 'callable',
   reason: null,
   enabled: true,
@@ -330,5 +333,39 @@ describe('key draft', () => {
       ok: false,
       errorKey: 'settings.modelGateway.errors.nameRequired',
     })
+  })
+})
+
+describe('capabilities', () => {
+  const visionOnly = model({
+    model_id: modelId(21),
+    model_types: ['image2text'],
+    supports_vision: true,
+  })
+  const listedVision = model({ model_id: modelId(22), supports_vision: true })
+  const plain = model({ model_id: modelId(23) })
+  const embedding = model({
+    model_id: modelId(24),
+    model_types: ['embedding'],
+    servable_types: ['embedding'],
+  })
+
+  it('files a vision-only registration under chat, where it is called', () => {
+    expect(hasCapability(visionOnly, 'chat')).toBe(true)
+    expect(hasCapability(visionOnly, 'image2text')).toBe(true)
+    expect(hasCapability(visionOnly, 'embedding')).toBe(false)
+    expect(hasCapability(embedding, 'chat')).toBe(false)
+    expect(hasCapability(embedding, 'all')).toBe(true)
+  })
+
+  it('filters vision by what the gateway reports, not by the registered type', () => {
+    expect(hasCapability(listedVision, 'image2text')).toBe(true)
+    expect(hasCapability(plain, 'image2text')).toBe(false)
+  })
+
+  it('shows vision once, also for a chat model the price table lists', () => {
+    expect(shownCapabilities(visionOnly)).toEqual(['image2text'])
+    expect(shownCapabilities(listedVision)).toEqual(['chat', 'image2text'])
+    expect(shownCapabilities(plain)).toEqual(['chat'])
   })
 })
