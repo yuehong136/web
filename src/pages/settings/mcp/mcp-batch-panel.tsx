@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Copy, Download, Trash2, Upload } from 'lucide-react'
@@ -60,6 +60,7 @@ export function MCPBatchPanel({
   const [importText, setImportText] = useState('')
   const [importInvalid, setImportInvalid] = useState(false)
   const [importing, setImporting] = useState(false)
+  const importInFlight = useRef(false)
   const [exporting, setExporting] = useState(false)
   const [exported, setExported] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -71,6 +72,7 @@ export function MCPBatchPanel({
     )
 
   const runImport = async () => {
+    if (importInFlight.current) return
     // The server validates each entry; the client only checks the shape.
     let servers: ImportMCPServerRequest['mcpServers']
     try {
@@ -83,6 +85,7 @@ export function MCPBatchPanel({
       return
     }
     const total = Object.keys(servers).length
+    importInFlight.current = true
     setImporting(true)
     try {
       await mcpAPI.import({ mcpServers: servers })
@@ -94,6 +97,7 @@ export function MCPBatchPanel({
       record({ kind: 'import', success: false, count: total })
       toast.error(t('mcp.batch.importFailed'))
     } finally {
+      importInFlight.current = false
       setImporting(false)
     }
   }
