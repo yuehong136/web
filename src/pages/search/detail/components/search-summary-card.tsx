@@ -13,19 +13,17 @@ import { RetrievalProgress } from '@/components/chat/retrieval-progress'
 import { ThinkWrapper } from '@/components/chat/ThinkWrapper'
 import { cn, copyToClipboard } from '@/lib/utils'
 import { toast } from '@/lib/toast'
-import type { ChunkResult } from '@/types/search'
 import { convertReferencesToSup } from '@/utils/message-utils'
 import { extractThinkContent, type ThinkingStatus } from '@/utils/think-utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
-import { toReferenceChunk } from '../search-reference-chunk'
 
 interface SearchSummaryCardProps {
   summary: string
   thinking?: string
   isStreaming: boolean
   completed?: boolean
-  references: ChunkResult[]
-  onViewDetail: (chunk: ChunkResult, allChunks: ChunkResult[]) => void
+  references: ReferenceChunk[]
+  onViewDetail: (chunk: ReferenceChunk, allChunks: ReferenceChunk[]) => void
 }
 
 const SearchSummaryCard = ({
@@ -33,14 +31,10 @@ const SearchSummaryCard = ({
   thinking = '',
   completed = false,
   isStreaming,
-  references,
+  references: referenceChunks,
   onViewDetail,
 }: SearchSummaryCardProps) => {
   const { t } = useTranslation()
-  const referenceChunks = useMemo(
-    () => references.map(toReferenceChunk),
-    [references],
-  )
   const parsedSummary = useMemo(() => extractThinkContent(summary), [summary])
   const thinkContent = thinking || parsedSummary.thinkContent
   const displaySummary = parsedSummary.mainContent
@@ -57,14 +51,8 @@ const SearchSummaryCard = ({
   )
 
   const handleViewReferenceDetail = useCallback(
-    (referenceChunk: ReferenceChunk) => {
-      const sourceChunk = references.find(
-        (chunk) => chunk.chunk_id === referenceChunk.id,
-      )
-      if (!sourceChunk) return
-      onViewDetail(sourceChunk, references)
-    },
-    [onViewDetail, references],
+    (chunk: ReferenceChunk) => onViewDetail(chunk, referenceChunks),
+    [onViewDetail, referenceChunks],
   )
 
   const SupComponent = useMemo(
