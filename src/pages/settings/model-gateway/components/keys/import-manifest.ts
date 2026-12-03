@@ -28,8 +28,15 @@ const rowSchema = z
     rpm_limit: limit,
     tpm_limit: limit,
     max_parallel_requests: limit,
-    token_quota: limit,
-    quota_period: z.enum(['day', 'month']).nullable().optional(),
+    quotas: z
+      .array(
+        z.strictObject({
+          window: z.enum(['5h', 'day', 'week', 'month']),
+          tokens: z.number().int().positive(),
+        }),
+      )
+      .max(4)
+      .optional(),
   })
   .refine((row) => Boolean(row.sha256) !== Boolean(row.key))
 

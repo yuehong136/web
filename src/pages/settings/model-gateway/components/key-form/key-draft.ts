@@ -45,7 +45,7 @@ export function initialDraft(request: KeyFormRequest): KeyDraft {
       scope: emptyScope(),
       expiry: { preset: 'never', custom: '' },
       limits: emptyLimitDraft(),
-      quota: quotaDraftOf(null, null),
+      quota: quotaDraftOf([]),
     }
   const key = request.key
   return {
@@ -54,7 +54,7 @@ export function initialDraft(request: KeyFormRequest): KeyDraft {
     scope: scopeOfKey(key),
     expiry: expiryDraftOf(key.expires_at),
     limits: limitDraftOf(key),
-    quota: quotaDraftOf(key.token_quota, key.quota_period),
+    quota: quotaDraftOf(key.quotas),
   }
 }
 
@@ -82,8 +82,8 @@ export function buildKeyInput(
   const name = draft.name.trim()
   if (!name) return { ok: false, errorKey: `${PREFIX}.errors.nameRequired` }
   const limits = parseLimits(draft.limits)
-  const quota = parseQuota(draft.quota)
-  if (!limits || !quota)
+  const quotas = parseQuota(draft.quota)
+  if (!limits || !quotas)
     return { ok: false, errorKey: `${PREFIX}.errors.invalidLimit` }
   const editing = request.mode === 'edit' ? request.key : null
   const keepExpiry = expiryUnchanged(draft.expiry, editing)
@@ -97,7 +97,7 @@ export function buildKeyInput(
       description: draft.description.trim() || null,
       ...scopePayload(catalog, draft.scope),
       ...limits,
-      ...quota,
+      quotas,
       ...(keepExpiry ? {} : { expires_at: expiresAt ?? null }),
     },
   }

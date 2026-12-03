@@ -26,6 +26,8 @@ export type LogView = (typeof LOG_VIEWS)[number]
 
 /** On the models tab, `1` opens the model routes. */
 export const ROUTES_PARAM = 'routes'
+/** `websearch=1` opens the search service of the models tab. */
+export const WEB_SEARCH_PARAM = 'websearch'
 
 /** Moves to a tab, optionally with that tab's search parameters. */
 export type GatewayNavigate = (

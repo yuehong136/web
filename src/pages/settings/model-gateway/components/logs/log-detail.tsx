@@ -13,6 +13,7 @@ import {
   formatDuration,
   formatInstant,
   logFailed,
+  webSearches,
 } from '../../utils'
 import { formatCost } from '../../pricing'
 import { retriesOf } from '../../routing'
@@ -67,6 +68,7 @@ export function LogDetail({
   )
     ? t(`${PREFIX}.logs.detail.sources.${log.usage_source}`)
     : log.usage_source
+  const searches = webSearches(log)
 
   return (
     <div className="flex flex-col gap-space-lg">
@@ -182,6 +184,11 @@ export function LogDetail({
         {log.cache_read_input_tokens ? (
           <Field label={t(`${PREFIX}.logs.detail.cachedTokens`)}>
             {formatCount(log.cache_read_input_tokens)}
+          </Field>
+        ) : null}
+        {searches > 0 ? (
+          <Field label={t(`${PREFIX}.logs.detail.webSearches`)}>
+            {t(`${PREFIX}.logs.detail.webSearchCount`, { count: searches })}
           </Field>
         ) : null}
         {log.cost === undefined ? null : (

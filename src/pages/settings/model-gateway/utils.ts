@@ -5,6 +5,7 @@ import type {
   GatewayKey,
   GatewayLog,
   GatewayOverview,
+  GatewayQuotaUse,
   GatewayRateLimits,
 } from '@/api/model-gateway'
 import { formatDate } from '@/lib/utils'
@@ -45,13 +46,19 @@ export const formatDuration = (milliseconds: number): string =>
     ? `${formatCount(Math.round(milliseconds))} ms`
     : `${new Intl.NumberFormat(getCurrentLanguage(), { maximumFractionDigits: 1 }).format(milliseconds / 1000)} s`
 
-const SPAN_UNITS = { second: 1000, minute: 60_000, hour: 3_600_000 } as const
+const SPAN_UNITS = {
+  second: 1000,
+  minute: 60_000,
+  hour: 3_600_000,
+  day: 86_400_000,
+} as const
 
-/** A stretch of time in the largest unit that fits it: "42 sec", "1.6 min", "3.5 hr". */
+/** A stretch of time in the largest unit that fits it: "42 sec", "1.6 min", "3.5 hr", and days from two days on. */
 export function formatSpan(milliseconds: number): string {
-  let unit: keyof typeof SPAN_UNITS = 'hour'
+  let unit: keyof typeof SPAN_UNITS = 'day'
   if (milliseconds < SPAN_UNITS.minute) unit = 'second'
   else if (milliseconds < SPAN_UNITS.hour) unit = 'minute'
+  else if (milliseconds < 2 * SPAN_UNITS.day) unit = 'hour'
   const value = milliseconds / SPAN_UNITS[unit]
   return new Intl.NumberFormat(getCurrentLanguage(), {
     style: 'unit',
@@ -61,7 +68,7 @@ export function formatSpan(milliseconds: number): string {
   }).format(value)
 }
 
-export type GatewayAction = 'model' | 'key' | 'catalog' | 'routes'
+export type GatewayAction = 'model' | 'key' | 'catalog' | 'routes' | 'search'
 
 /**
  * A fixed message key for a failed management request. The server's own
@@ -78,6 +85,8 @@ export function gatewayErrorKey(error: unknown, action: GatewayAction): string {
     if (action === 'key') return `${prefix}.invalidScope`
     // The one thing the server checks beyond the form: a rule's model exists.
     if (action === 'routes') return `${prefix}.routeTarget`
+    // A search service saved without what it needs to be reached.
+    if (action === 'search') return `${prefix}.searchIncomplete`
     return `${prefix}.invalid`
   }
   return `${prefix}.failed`
@@ -175,6 +184,12 @@ export const clientLabel = (
 export const shortId = (id: string): string =>
   id.length > 10 ? `…${id.slice(-8)}` : id
 
+/** How many web searches the gateway ran for a call's model; none for most calls. */
+export function webSearches(log: Pick<GatewayLog, 'usage_details'>): number {
+  const count = log.usage_details?.web_search_requests
+  return typeof count === 'number' && count > 0 ? count : 0
+}
+
 export const logFailed = (log: GatewayLog) =>
   log.error_type !== null || log.status_code >= 400
 
@@ -234,10 +249,44 @@ export function daysLeft(key: Pick<GatewayKey, 'expires_at'>, now: number) {
   return at <= now ? -1 : Math.floor((at - now) / DAY)
 }
 
-/** A quota's used share as a 0–100 percentage, or `null` without a quota. */
-export function quotaPercent(
-  key: Pick<GatewayKey, 'token_quota' | 'quota_used'>,
-): number | null {
-  if (!key.token_quota) return null
-  return Math.min(100, ((key.quota_used ?? 0) / key.token_quota) * 100)
+/** A quota's used share as a 0–100 percentage. */
+export const quotaPercent = (
+  quota: Pick<GatewayQuotaUse, 'tokens' | 'used'>,
+) => (quota.tokens > 0 ? Math.min(100, (quota.used / quota.tokens) * 100) : 0)
+
+/**
+ * The quota of a key that is nearest its end, which is the one a list has
+ * room to show; `null` for a key without quotas.
+ */
+export function tightestQuota(
+  key: Pick<GatewayKey, 'quotas'>,
+): GatewayQuotaUse | null {
+  return key.quotas.reduce<GatewayQuotaUse | null>(
+    (tightest, quota) =>
+      tightest === null || quotaPercent(quota) > quotaPercent(tightest)
+        ? quota
+        : tightest,
+    null,
+  )
+}
+
+/** "18.6M / 30M this week", the short form of where a quota stands. */
+export const quotaText = (t: TFunction, quota: GatewayQuotaUse) =>
+  t(`${PREFIX}.quota.usage.${quota.window}`, {
+    used: formatCompact(quota.used),
+    quota: formatCompact(quota.tokens),
+  })
+
+/**
+ * When a quota is full again: "resets in 2 h 17 min", or that its five-hour
+ * window has not begun.
+ */
+export function quotaResetText(
+  t: TFunction,
+  quota: Pick<GatewayQuotaUse, 'resets_at'>,
+  now: number = Date.now(),
+): string {
+  if (quota.resets_at === null) return t(`${PREFIX}.quota.notOpen`)
+  const left = new Date(quota.resets_at).getTime() - now
+  return t(`${PREFIX}.quota.resetsIn`, { wait: formatSpan(Math.max(left, 0)) })
 }

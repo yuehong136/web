@@ -3,6 +3,7 @@ import {
   Boxes,
   ChevronsDownUp,
   ChevronsUpDown,
+  Globe,
   Route,
   Search,
   SearchX,
@@ -30,10 +31,12 @@ import {
   useCatalogExpansionStore,
   useGroupExpansion,
 } from '../../expansion'
-import { ROUTES_PARAM } from '../../constants'
+import { ROUTES_PARAM, WEB_SEARCH_PARAM } from '../../constants'
 import { PREFIX } from '../../utils'
 import { ConnectionCard } from './connection-card'
+import { searchProvider } from '../../web-search'
 import { ModelRoutesDialog } from './model-routes-dialog'
+import { WebSearchDialog } from './web-search-dialog'
 import { ModelSettingsDialog } from './model-settings-dialog'
 import { NewModelsDefault } from './new-models-default'
 import { UnsupportedProviderCard } from './unsupported-provider-card'
@@ -251,17 +254,20 @@ function Intro({ catalog }: { catalog: GatewayCatalog }) {
   const [params, setParams] = useSearchParams()
   // In the URL, so the client guides can link straight to the rules.
   const editing = params.get(ROUTES_PARAM) === '1'
-  const setEditing = (open: boolean) =>
+  const searching = params.get(WEB_SEARCH_PARAM) === '1'
+  const setOpen = (name: string, open: boolean) =>
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
-        if (open) next.set(ROUTES_PARAM, '1')
-        else next.delete(ROUTES_PARAM)
+        if (open) next.set(name, '1')
+        else next.delete(name)
         return next
       },
       { replace: true },
     )
+  const setEditing = (open: boolean) => setOpen(ROUTES_PARAM, open)
   const routes = catalog.model_routes
+  const search = catalog.web_search
   return (
     <div className="flex flex-wrap items-start justify-between gap-space-md">
       <p className="max-w-2xl min-w-0 flex-1 basis-80 text-sm text-fg-muted">
@@ -284,8 +290,31 @@ function Intro({ catalog }: { catalog: GatewayCatalog }) {
               : t(`${PREFIX}.models.routes.button`)}
           </Button>
         ) : null}
+        {/* Older servers run no web searches. */}
+        {search !== undefined ? (
+          <Button
+            size="sm"
+            variant="outline"
+            title={t(`${PREFIX}.models.webSearch.buttonHint`)}
+            leftIcon={<Globe className="size-icon-sm" aria-hidden="true" />}
+            onClick={() => setOpen(WEB_SEARCH_PARAM, true)}
+          >
+            {search
+              ? t(`${PREFIX}.models.webSearch.buttonOn`, {
+                  name:
+                    searchProvider(search.provider)?.label ?? search.provider,
+                })
+              : t(`${PREFIX}.models.webSearch.button`)}
+          </Button>
+        ) : null}
         <NewModelsDefault enabled={catalog.new_models_enabled} />
       </div>
+      {search !== undefined && searching ? (
+        <WebSearchDialog
+          catalog={catalog}
+          onClose={() => setOpen(WEB_SEARCH_PARAM, false)}
+        />
+      ) : null}
       {routes && editing ? (
         <ModelRoutesDialog
           catalog={catalog}

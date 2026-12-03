@@ -19,6 +19,7 @@ import {
   type GatewaySessionQuery,
   type GatewaySettingsUpdate,
   type GatewayUsageQuery,
+  type GatewayWebSearchInput,
   type GatewayWindow,
 } from '@/api/model-gateway'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
@@ -179,6 +180,14 @@ export const useUpdateGatewaySettings = () => {
     onSuccess: (catalog) => storeCatalog(client, catalog),
   })
 }
+
+/** One search at a service, to see what it gives; the result is the caller's to keep. */
+export const useTryGatewayWebSearch = () =>
+  useMutation({
+    meta: local,
+    mutationFn: (input: GatewayWebSearchInput & { query?: string }) =>
+      modelGatewayAPI.tryWebSearch(input),
+  })
 
 function useKeysChanged() {
   const client = useQueryClient()

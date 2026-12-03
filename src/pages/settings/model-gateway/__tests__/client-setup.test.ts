@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import type { GatewayCatalogModel } from '@/api/model-gateway'
 import {
@@ -260,6 +261,55 @@ describe('the CC Switch import link', () => {
     expect(script).toContain('Bearer {{apiKey}}')
     expect(script).not.toContain('sk-mrag-test')
     expect(secure.get('usageEnabled')).toBe('true')
+    // Run as CC Switch runs it: every quota of the key is a plan on the card.
+    const { extractor } = runInNewContext(script) as {
+      extractor: (response: unknown) => unknown
+    }
+    const month = { cost: 1.25 }
+    expect(
+      extractor({
+        key: { name: 'laptop' },
+        month,
+        quotas: [
+          {
+            window: '5h',
+            tokens: 2_000_000,
+            used: 1_600_000,
+            remaining: 400_000,
+            resets_at: '2026-12-03T15:00:05Z',
+          },
+          {
+            window: 'week',
+            tokens: 30_000_000,
+            used: 3_000_000,
+            remaining: 27_000_000,
+            resets_at: null,
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        planName: 'laptop / 5h',
+        remaining: 400_000,
+        used: 1_600_000,
+        total: 2_000_000,
+        unit: 'tokens',
+        extra: 'resets 2026-12-03T15:00:05Z',
+      },
+      {
+        planName: 'laptop / week',
+        remaining: 27_000_000,
+        used: 3_000_000,
+        total: 30_000_000,
+        unit: 'tokens',
+        extra: '',
+      },
+    ])
+    expect(extractor({ key: { name: 'laptop' }, month, quotas: [] })).toEqual({
+      planName: 'laptop',
+      used: 1.25,
+      unit: 'USD',
+    })
 
     // CC Switch refuses to run a script against plain HTTP.
     const local = parse(

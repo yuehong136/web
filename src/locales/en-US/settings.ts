@@ -692,6 +692,47 @@ export default {
         goProviders: 'Go to model providers',
         noMatch: 'No models match',
         noMatchDescription: 'Try another search or filter.',
+        webSearch: {
+          button: 'Web search · not set up',
+          buttonOn: 'Web search · {{name}}',
+          buttonHint:
+            'The search service the gateway uses when a model asks to search the web',
+          title: 'Web search',
+          description:
+            'A request such as Claude Code’s WebSearch asks the model to search the web itself. Anthropic runs that search for its own models. Other model services do not: the model writes “search results” from memory. So for those models the gateway runs the search. Choose the search service it uses here.',
+          provider: 'Search service',
+          off: 'Off',
+          offHint:
+            'While it is off, a model that asks to search is told it cannot, and says so instead of making results up.',
+          selfHosted: 'self-hosted',
+          site: '{{name}}: website and API keys',
+          apiKey: 'API key',
+          apiKeyPlaceholder: 'Paste this service’s API key',
+          apiKeySaved: 'Saved; leave empty to keep it',
+          address: 'Address',
+          addressHint:
+            'The address of your own SearXNG. It has to offer JSON output (json among search.formats in settings.yml).',
+          maxResults: 'Results per search',
+          tryTitle: 'Try a search',
+          tryPlaceholder: 'Search for something, such as: today’s tech news',
+          tryButton: 'Try it',
+          tryHint:
+            'Runs one search with what is filled in above, without saving. What you see is what a model is handed.',
+          tryOk_one: '{{count}} result in {{time}}',
+          tryOk_other: '{{count}} results in {{time}}',
+          tryFailed: {
+            unavailable:
+              'The search did not run: the service cannot be used right now.',
+            rateLimited:
+              'The search did not run: the service is rate limited. Try again later.',
+          },
+          errors: {
+            provider: 'Choose a search service first.',
+            apiKey: 'This search service needs an API key.',
+            address: 'Enter an address that starts with http:// or https://.',
+            maxResults: 'Results per search is a whole number from 1 to 20.',
+          },
+        },
         routes: {
           button: 'Model routes',
           buttonCount_one: 'Model routes · {{count}} rule',
@@ -800,11 +841,7 @@ export default {
           'Create a key and hand it to whoever needs to call models.',
         noMatch: 'No keys match',
         detail: {
-          usageTitle: {
-            day: 'Usage today',
-            month: 'Usage this month',
-            none: 'Usage',
-          },
+          usageTitle: 'Quotas and usage',
           sparkline: 'Tokens per day over the last 14 days',
           sparklineBar: '{{day}}: {{value}} tokens',
           sparklineEmpty: 'No calls in the last 14 days',
@@ -826,7 +863,9 @@ export default {
           parallel: 'Concurrency',
           quota: 'Token quota',
           quotaValue: {
+            '5h': '{{value}} every 5 hours',
             day: '{{value}} per day',
+            week: '{{value}} per week',
             month: '{{value}} per month',
           },
           expiry: 'Expires',
@@ -905,10 +944,9 @@ export default {
         expiryCustomHint: 'Pick a date and time (local time).',
         limitsTitle: 'Usage limits',
         limitsHint: 'Optional · unlimited by default',
-        quotaTokens: 'Token quota',
-        quotaPeriod: 'Quota period',
+        quotaTokens: 'Token quotas',
         quotaHint:
-          'Resets each UTC day or month. The call that crosses the quota completes; the next one is rejected. Leave empty for no quota.',
+          'Each window counts on its own; leave one empty for no quota in it. “Every 5 hours” starts with this key’s first call and resets five hours later, the way coding plans count; a day, a week and a month are UTC calendar periods (weeks start on Monday). The call that crosses a quota completes; the next one is rejected.',
         submitCreate: 'Create key',
       },
       created: {
@@ -1026,6 +1064,9 @@ export default {
           tokens: 'Tokens',
           tokensValue: '{{prompt}} in · {{completion}} out · {{total}} total',
           cachedTokens: 'Cached tokens',
+          webSearches: 'Web searches',
+          webSearchCount_one: '{{count}} run by the gateway',
+          webSearchCount_other: '{{count}} run by the gateway',
           cost: 'Cost',
           noCost:
             'Not charged (the model has no price or the usage is unknown)',
@@ -1086,7 +1127,7 @@ export default {
         concurrency_limit_exceeded:
           'Too many requests in flight for the concurrency limit.',
         insufficient_quota:
-          'The key’s token quota for this period is used up; retrying before the reset will not help.',
+          'The key’s token quota is used up; retrying before this window resets will not help.',
         upstream_auth_error:
           'The upstream rejected the provider credentials; check the API key in model providers. The caller’s gateway key is fine.',
         upstream_error: 'The upstream returned a server error.',
@@ -1113,13 +1154,23 @@ export default {
         parallelValue: '{{value}} concurrent',
       },
       quota: {
-        day: 'Daily',
-        month: 'Monthly',
-        tokensPlaceholder: 'No quota',
+        window: {
+          '5h': 'Every 5 hours',
+          day: 'Per day',
+          week: 'Per week',
+          month: 'Per month',
+        },
+        tokensPlaceholder: 'None',
         usage: {
+          '5h': '5 hours {{used}} / {{quota}}',
           day: 'Today {{used}} / {{quota}}',
+          week: 'This week {{used}} / {{quota}}',
           month: 'This month {{used}} / {{quota}}',
         },
+        others_one: '{{count}} more',
+        others_other: '{{count}} more',
+        notOpen: 'Starts with the next call',
+        resetsIn: 'Resets in {{wait}}',
       },
       messages: {
         saved: 'Saved',
@@ -1142,6 +1193,8 @@ export default {
           'A chosen connection or model is no longer available. Reopen the form.',
         routeTarget:
           'A rule points to a model that no longer exists or is not open to the gateway. Choose another.',
+        searchIncomplete:
+          'This search service still lacks its API key or its address.',
         failed: 'The request failed. Try again.',
         invalidAlias:
           'Use letters, digits and . _ : / @ - only, starting with a letter or digit.',

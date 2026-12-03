@@ -299,9 +299,7 @@ describe('key draft', () => {
     rpm_limit: 60,
     tpm_limit: null,
     max_parallel_requests: null,
-    token_quota: null,
-    quota_period: null,
-    quota_used: null,
+    quotas: [],
     last_used_at: null,
     create_time: 1,
     update_time: 1,
@@ -322,8 +320,7 @@ describe('key draft', () => {
         rpm_limit: 60,
         tpm_limit: null,
         max_parallel_requests: null,
-        token_quota: null,
-        quota_period: null,
+        quotas: [],
       },
     })
   })

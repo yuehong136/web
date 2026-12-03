@@ -197,9 +197,11 @@ function base64(text: string): string {
 }
 
 /**
- * What CC Switch shows on the provider's card: the key's quota if it has one,
- * else what it spent this month. CC Switch only runs a script against an HTTPS
- * address of the provider's own origin.
+ * What CC Switch shows on the provider's card: each quota of the key as a
+ * plan of its own (its window, what is left of it and when it starts over),
+ * or what the key spent this month when it has none. CC Switch only runs a
+ * script against an HTTPS address of the provider's own origin, in a sandbox
+ * that takes plain ES5.
  */
 const usageScript = (root: string) =>
   `({
@@ -209,16 +211,19 @@ const usageScript = (root: string) =>
     headers: { "Authorization": "Bearer {{apiKey}}" }
   },
   extractor: function (response) {
-    var quota = response.quota;
-    if (quota) {
-      return {
-        planName: response.key.name,
-        remaining: quota.remaining,
-        used: quota.used,
-        total: quota.tokens,
-        unit: "tokens"
-      };
+    var quotas = response.quotas || [];
+    var plans = [];
+    for (var i = 0; i < quotas.length; i++) {
+      plans.push({
+        planName: response.key.name + " / " + quotas[i].window,
+        remaining: quotas[i].remaining,
+        used: quotas[i].used,
+        total: quotas[i].tokens,
+        unit: "tokens",
+        extra: quotas[i].resets_at ? "resets " + quotas[i].resets_at : ""
+      });
     }
+    if (plans.length) return plans;
     return { planName: response.key.name, used: response.month.cost, unit: "USD" };
   }
 })`
