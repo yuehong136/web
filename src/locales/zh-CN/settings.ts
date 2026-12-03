@@ -805,7 +805,7 @@ export default {
           rpm: '每分钟请求',
           tpm: '每分钟 token',
           parallel: '并发',
-          quota: 'Token 配额',
+          quota: '配额',
           quotaValue: {
             '5h': '每 5 小时 {{value}}',
             day: '每天 {{value}}',
@@ -885,8 +885,9 @@ export default {
         limitsTitle: '用量限制',
         limitsHint: '可选 · 默认不限',
         quotaTokens: 'Token 配额',
+        quotaBudget: '花费预算（美元）',
         quotaHint:
-          '每个窗口各自计数，留空表示这个窗口不设配额。“每 5 小时”从这把 Key 的第一次调用开始计时，满 5 小时重置，和编程套餐的算法一样；每天、每周、每月按 UTC 自然周期重置（周从周一开始）。越过额度的那次调用会完成，下一次被拒绝。',
+          '每个窗口各自计数，留空表示这个窗口不设这一项。花费按模型的价格计算，没有定价的模型不计入花费预算。“每 5 小时”从这把 Key 的第一次调用开始计时，满 5 小时重置，和编程套餐的算法一样；每天、每周、每月按 UTC 自然周期重置（周从周一开始）。越过额度的那次调用会完成，下一次被拒绝。',
         submitCreate: '创建 Key',
       },
       created: {

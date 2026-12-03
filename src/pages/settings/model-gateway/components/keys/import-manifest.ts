@@ -30,12 +30,17 @@ const rowSchema = z
     max_parallel_requests: limit,
     quotas: z
       .array(
-        z.strictObject({
-          window: z.enum(['5h', 'day', 'week', 'month']),
-          tokens: z.number().int().positive(),
-        }),
+        z
+          .strictObject({
+            window: z.enum(['5h', 'day', 'week', 'month']),
+            unit: z.enum(['tokens', 'usd']).default('tokens'),
+            limit: z.number().positive(),
+          })
+          .refine(
+            (quota) => quota.unit === 'usd' || Number.isInteger(quota.limit),
+          ),
       )
-      .max(4)
+      .max(8)
       .optional(),
   })
   .refine((row) => Boolean(row.sha256) !== Boolean(row.key))

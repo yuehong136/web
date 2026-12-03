@@ -5,24 +5,11 @@ import type {
   GatewayPricing,
 } from '@/api/model-gateway'
 import { getCurrentLanguage } from '@/locales/i18n'
-import { PREFIX } from './utils'
+import { PREFIX, formatCost } from './utils'
+
+export { formatCost }
 
 const MILLION = 1_000_000
-
-/**
- * US dollars with as many decimals as the amount needs: "$12.35", "$0.0042",
- * "$0.000007". Costs of single calls are far below a cent.
- */
-export function formatCost(usd: number): string {
-  const digits = usd !== 0 && Math.abs(usd) < 0.01 ? 6 : usd < 1 ? 4 : 2
-  return new Intl.NumberFormat(getCurrentLanguage(), {
-    style: 'currency',
-    currency: 'USD',
-    currencyDisplay: 'narrowSymbol',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: digits,
-  }).format(usd)
-}
 
 /** A per-token rate as its price per million tokens: "$0.40". */
 export const formatRate = (perToken: number): string =>

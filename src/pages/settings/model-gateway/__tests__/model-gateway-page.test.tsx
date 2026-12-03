@@ -155,7 +155,8 @@ const gatewayKey = (overrides: Partial<GatewayKey> = {}): GatewayKey => ({
   quotas: [
     {
       window: 'month',
-      tokens: 30_000_000,
+      unit: 'tokens',
+      limit: 30_000_000,
       used: 18_600_000,
       remaining: 11_400_000,
       resets_at: '2099-01-01T00:00:00Z',

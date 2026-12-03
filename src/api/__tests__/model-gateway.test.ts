@@ -93,7 +93,9 @@ test('createKey sends the scope as connection and model ids and returns the one-
     allowed_instance_ids: ['8c1f'],
     allowed_model_ids: [modelId(21)],
     rpm_limit: 60,
-    quotas: [{ window: 'month' as const, tokens: 1000 }],
+    quotas: [
+      { window: 'month' as const, unit: 'tokens' as const, limit: 1000 },
+    ],
   }
   let result: unknown
   try {

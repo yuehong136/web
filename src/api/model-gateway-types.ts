@@ -23,13 +23,26 @@ export const GATEWAY_QUOTA_WINDOWS: readonly GatewayQuotaWindow[] = [
   'month',
 ]
 
-/** A token budget for one window. */
+/** What a quota is counted in: tokens, or US dollars of what the calls cost. */
+export type GatewayQuotaUnit = 'tokens' | 'usd'
+
+/** Tokens first: the order the server lists the quotas of one window in. */
+export const GATEWAY_QUOTA_UNITS: readonly GatewayQuotaUnit[] = [
+  'tokens',
+  'usd',
+]
+
+/**
+ * What a key may use in one window: `limit` tokens, or with the unit `usd`
+ * that many dollars. A window holds at most one of each.
+ */
 export interface GatewayQuota {
   window: GatewayQuotaWindow
-  tokens: number
+  unit: GatewayQuotaUnit
+  limit: number
 }
 
-/** A quota with where it stands in its current window. */
+/** A quota with where it stands in its current window, in the quota's own unit. */
 export interface GatewayQuotaUse extends GatewayQuota {
   used: number
   remaining: number

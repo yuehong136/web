@@ -218,8 +218,8 @@ const usageScript = (root: string) =>
         planName: response.key.name + " / " + quotas[i].window,
         remaining: quotas[i].remaining,
         used: quotas[i].used,
-        total: quotas[i].tokens,
-        unit: "tokens",
+        total: quotas[i].limit,
+        unit: quotas[i].unit === "usd" ? "USD" : "tokens",
         extra: quotas[i].resets_at ? "resets " + quotas[i].resets_at : ""
       });
     }

@@ -228,16 +228,27 @@ it('shows the quota of a key that is nearest its end in the list and every quota
         // Opened by a call two and a half hours ago.
         {
           window: '5h',
-          tokens: 2_000_000,
+          unit: 'tokens',
+          limit: 2_000_000,
           used: 1_600_000,
           remaining: 400_000,
           resets_at: new Date(Date.now() + 2.5 * HOUR).toISOString(),
         },
         {
           window: 'week',
-          tokens: 30_000_000,
+          unit: 'tokens',
+          limit: 30_000_000,
           used: 3_000_000,
           remaining: 27_000_000,
+          resets_at: new Date(Date.now() + 72 * HOUR).toISOString(),
+        },
+        // The same week has a budget for what the calls cost.
+        {
+          window: 'week',
+          unit: 'usd',
+          limit: 50,
+          used: 12.5,
+          remaining: 37.5,
           resets_at: new Date(Date.now() + 72 * HOUR).toISOString(),
         },
       ],
@@ -249,7 +260,8 @@ it('shows the quota of a key that is nearest its end in the list and every quota
       quotas: [
         {
           window: '5h',
-          tokens: 500_000,
+          unit: 'tokens',
+          limit: 500_000,
           used: 0,
           remaining: 500_000,
           resets_at: null,
@@ -269,7 +281,7 @@ it('shows the quota of a key that is nearest its end in the list and every quota
     return (cell.querySelector('.tabular-nums') ?? cell).textContent ?? ''
   })
   expect(cells).toEqual([
-    '5 hours 1.6M / 2M · 1 more',
+    '5 hours 1.6M / 2M · 2 more',
     '5 hours 0 / 500K',
     'No quota',
   ])
@@ -285,7 +297,10 @@ it('shows the quota of a key that is nearest its end in the list and every quota
   expect(quotas[0]).toContain('Resets in 2.5 hr')
   expect(quotas[1]).toContain('This week 3M / 30M')
   expect(quotas[1]).toContain('Resets in 3 days')
-  expect(pageText()).toContain('2,000,000 every 5 hours · 30,000,000 per week')
+  expect(quotas[2]).toContain('This week $12.50 / $50.00')
+  expect(pageText()).toContain(
+    '2,000,000 every 5 hours · 30,000,000 per week · $50.00 per week',
+  )
 
   await click(rows[1].querySelector<HTMLButtonElement>('button[aria-pressed]')!)
   await waitFor(() => pageText().includes('Starts with the next call'))

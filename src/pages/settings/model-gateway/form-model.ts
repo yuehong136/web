@@ -1,6 +1,8 @@
 import {
+  GATEWAY_QUOTA_UNITS,
   GATEWAY_QUOTA_WINDOWS,
   type GatewayQuota,
+  type GatewayQuotaUnit,
   type GatewayQuotaWindow,
   type GatewayRateLimits,
 } from '@/api/model-gateway'
@@ -12,13 +14,20 @@ export interface LimitDraft {
   parallel: string
 }
 
-/** A token amount per window, as text; an empty one means no quota for that window. */
-export type QuotaDraft = Record<GatewayQuotaWindow, string>
+/**
+ * For each window an amount of tokens and an amount of dollars, as text; an
+ * empty one means no quota of that kind for the window.
+ */
+export type QuotaDraft = Record<
+  GatewayQuotaWindow,
+  Record<GatewayQuotaUnit, string>
+>
 
 /** Aliases share the data plane's name rule. */
 export const ALIAS_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/
 const MAX_RATE_LIMIT = 2_000_000_000
 const MAX_TOKEN_QUOTA = 9_000_000_000_000_000
+const MAX_BUDGET_USD = 1_000_000
 
 const text = (value: number | null | undefined) =>
   value === null || value === undefined ? '' : String(value)
@@ -35,21 +44,26 @@ export const limitDraftOf = (limits: GatewayRateLimits): LimitDraft => ({
   parallel: text(limits.max_parallel_requests),
 })
 
-export const quotaDraftOf = (quotas: readonly GatewayQuota[]): QuotaDraft => ({
-  '5h': '',
-  day: '',
-  week: '',
-  month: '',
-  ...Object.fromEntries(
-    quotas.map((quota) => [quota.window, String(quota.tokens)]),
-  ),
-})
+export function quotaDraftOf(quotas: readonly GatewayQuota[]): QuotaDraft {
+  const draft: QuotaDraft = {
+    '5h': { tokens: '', usd: '' },
+    day: { tokens: '', usd: '' },
+    week: { tokens: '', usd: '' },
+    month: { tokens: '', usd: '' },
+  }
+  for (const quota of quotas)
+    draft[quota.window][quota.unit] = String(quota.limit)
+  return draft
+}
 
 /** Whether any limit or quota is set (the limits section then starts open). */
 export const hasLimits = (limits: LimitDraft, quota: QuotaDraft) =>
-  [limits.rpm, limits.tpm, limits.parallel, ...Object.values(quota)].some(
-    (value) => value.trim(),
-  )
+  [
+    limits.rpm,
+    limits.tpm,
+    limits.parallel,
+    ...Object.values(quota).flatMap((amounts) => Object.values(amounts)),
+  ].some((value) => value.trim())
 
 /**
  * An empty field is `null` (unlimited), a positive integer is that number,
@@ -77,16 +91,34 @@ export function parseLimits(draft: LimitDraft): GatewayRateLimits | null {
 }
 
 /**
- * The quotas to send, shortest window first: one for every window with an
- * amount, none for an empty one. `null` when an amount is not a positive
- * whole number.
+ * An amount of dollars: empty is `null`, a positive amount with at most six
+ * decimals is that number, and anything else is `undefined`.
+ */
+export function parseBudget(value: string): number | null | undefined {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  if (!/^(\d{1,7}(\.\d{1,6})?|\.\d{1,6})$/.test(trimmed)) return undefined
+  const parsed = Number(trimmed)
+  return parsed > 0 && parsed <= MAX_BUDGET_USD ? parsed : undefined
+}
+
+/**
+ * The quotas to send, shortest window first and tokens before dollars: one
+ * for every amount given, none for an empty one. `null` when an amount of
+ * tokens is not a positive whole number or an amount of dollars is not a
+ * positive one.
  */
 export function parseQuota(draft: QuotaDraft): GatewayQuota[] | null {
   const quotas: GatewayQuota[] = []
   for (const window of GATEWAY_QUOTA_WINDOWS) {
-    const tokens = parsePositiveInteger(draft[window], MAX_TOKEN_QUOTA)
-    if (tokens === undefined) return null
-    if (tokens !== null) quotas.push({ window, tokens })
+    for (const unit of GATEWAY_QUOTA_UNITS) {
+      const limit =
+        unit === 'tokens'
+          ? parsePositiveInteger(draft[window].tokens, MAX_TOKEN_QUOTA)
+          : parseBudget(draft[window].usd)
+      if (limit === undefined) return null
+      if (limit !== null) quotas.push({ window, unit, limit })
+    }
   }
   return quotas
 }
