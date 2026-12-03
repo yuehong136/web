@@ -7,14 +7,12 @@ import {
   CODEX_KEY_VARIABLE,
   ccSwitchLink,
   claudeCodeModelName,
-  claudeCodePowershell,
   claudeCodeSettings,
-  claudeCodeShell,
   clientModels,
   codexConfig,
-  codexPowershell,
-  codexShell,
   gatewayRoot,
+  installPowershell,
+  installShell,
   type GatewayClient,
 } from '../../client-setup'
 import { PREFIX } from '../../utils'
@@ -106,44 +104,39 @@ export function ClientSetup({
     setSent(true)
   }
 
-  const samples = claude
-    ? [
-        {
+  const install = { client, name: providerName, ...setup }
+  const installNote = t(
+    `${CLIENTS}.${claude ? 'claudeCode' : 'codex'}.installNote`,
+  )
+  // One command first; the file to write by hand stays for whoever would rather see what changes.
+  const samples = [
+    {
+      id: 'shell',
+      label: 'macOS / Linux',
+      code: installShell(install),
+      note: installNote,
+    },
+    {
+      id: 'powershell',
+      label: 'Windows',
+      code: installPowershell(install),
+      note: installNote,
+    },
+    claude
+      ? {
           id: 'settings',
           label: 'settings.json',
           code: claudeCodeSettings(setup),
           note: t(`${CLIENTS}.claudeCode.settingsNote`),
+        }
+      : {
+          id: 'config',
+          label: 'config.toml',
+          code: codexConfig({ root, name: providerName, model }),
+          note: t(`${CLIENTS}.codex.configNote`, { name: CODEX_KEY_VARIABLE }),
         },
-        {
-          id: 'shell',
-          label: 'macOS / Linux',
-          code: claudeCodeShell(setup),
-          note: t(`${CLIENTS}.sessionNote`),
-        },
-        {
-          id: 'powershell',
-          label: 'PowerShell',
-          code: claudeCodePowershell(setup),
-          note: t(`${CLIENTS}.sessionNote`),
-        },
-      ]
-    : [
-        {
-          id: 'shell',
-          label: 'macOS / Linux',
-          code: codexShell(apiKey),
-          note: t(`${CLIENTS}.codex.keyNote`, { name: CODEX_KEY_VARIABLE }),
-        },
-        {
-          id: 'powershell',
-          label: 'PowerShell',
-          code: codexPowershell(apiKey),
-          note: t(`${CLIENTS}.codex.keyNote`, { name: CODEX_KEY_VARIABLE }),
-        },
-      ]
+  ]
 
-  // Codex has one step more: its configuration file and its key are apart.
-  const extra = claude ? 0 : 1
   return (
     <ol className="flex flex-col gap-space-lg">
       <Step index={1} title={t(`${CLIENTS}.steps.model`)}>
@@ -200,31 +193,7 @@ export function ClientSetup({
         </p>
       </Step>
 
-      {claude ? null : (
-        <Step index={2} title={t(`${CLIENTS}.steps.codexConfig`)}>
-          <CodeSamples
-            label={t(`${CLIENTS}.samplesLabel`)}
-            copyLabel={t(`${CLIENTS}.copyConfig`)}
-            samples={[
-              {
-                id: 'config',
-                label: '~/.codex/config.toml',
-                code: codexConfig({ root, name: providerName, model }),
-                note: t(`${CLIENTS}.codex.configNote`),
-              },
-            ]}
-          />
-        </Step>
-      )}
-
-      <Step
-        index={2 + extra}
-        title={t(
-          claude
-            ? `${CLIENTS}.steps.claudeConfig`
-            : `${CLIENTS}.steps.codexKey`,
-        )}
-      >
+      <Step index={2} title={t(`${CLIENTS}.steps.config`)}>
         {hasKey ? null : (
           <p className="text-xs text-fg-subtle">
             {t(`${CLIENTS}.placeholderKey`, { key: apiKey })}
@@ -269,7 +238,7 @@ export function ClientSetup({
       </Step>
 
       <Step
-        index={3 + extra}
+        index={3}
         title={t(`${CLIENTS}.steps.run`, {
           command: claude ? 'claude' : 'codex',
         })}

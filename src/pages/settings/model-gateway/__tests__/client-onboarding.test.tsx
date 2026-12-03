@@ -303,6 +303,16 @@ it('shows on the overview which coding agents have called, and sets one up in st
 
   await click(labelled('Set up Claude Code')!)
   await waitFor(() => pageText().includes('Set up a coding agent'))
+  // One command comes first: the script's address names the client and the model, the key rides in the environment.
+  expect(sample('shell')).toBe(
+    "curl -fsSL 'http://127.0.0.1:9390/claude-code/install.sh?model=deepseek-chat' | GATEWAY_API_KEY='sk-mrag-…' sh",
+  )
+  await click(button('Windows')!)
+  expect(sample('powershell')).toBe(
+    "$env:GATEWAY_API_KEY = 'sk-mrag-…'; irm 'http://127.0.0.1:9390/claude-code/install.ps1?model=deepseek-chat' | iex",
+  )
+  // The file to write by hand is the third way.
+  await click(button('settings.json')!)
   const settings = JSON.parse(sample('settings'))
   expect(settings.env).toMatchObject({
     ANTHROPIC_BASE_URL: 'http://127.0.0.1:9390/claude-code',
@@ -320,19 +330,20 @@ it('shows on the overview which coding agents have called, and sets one up in st
       ?.textContent,
   ).toContain('Connected: Claude Code 2.1.334 · qwen-max')
 
-  await click(button('PowerShell')!)
-  expect(sample('powershell')).toContain(
-    "$env:ANTHROPIC_BASE_URL = 'http://127.0.0.1:9390/claude-code'",
-  )
-
   // Codex only speaks Responses: the chat-completions-only model is not offered.
   await click(button('Codex')!)
-  await waitFor(() => sample('config').includes('model_providers.gateway'))
+  await waitFor(() => sample('shell').includes('/codex/install.sh'))
+  expect(sample('shell')).toBe(
+    "curl -fsSL 'http://127.0.0.1:9390/codex/install.sh?model=qwen-max&name=Cairvo' | GATEWAY_API_KEY='sk-mrag-…' sh",
+  )
+  await click(button('config.toml')!)
   expect(sample('config')).toContain('model = "qwen-max"')
   expect(sample('config')).toContain(
     'base_url = "http://127.0.0.1:9390/codex/v1"',
   )
-  expect(sample('shell')).toBe("export GATEWAY_API_KEY='sk-mrag-…'\ncodex")
+  // Written by hand, the key stays out of the file and its variable is named.
+  expect(sample('config')).toContain('env_key = "GATEWAY_API_KEY"')
+  expect(pageText()).toContain('set the variable GATEWAY_API_KEY to your key')
   expect(
     document.querySelector('[data-testid="client-seen-codex"]')?.textContent,
   ).toContain('No call from Codex yet')
@@ -360,7 +371,11 @@ it('hands a new key over with the full configuration of each coding agent', asyn
   )
   await waitFor(() => pageText().includes('Coding agents'))
   await click(button('Claude Code')!)
-  await waitFor(() => sample('settings').includes('ANTHROPIC_AUTH_TOKEN'))
+  // The command is ready to paste, with this key in it.
+  await waitFor(() => sample('shell').includes('/claude-code/install.sh'))
+  expect(sample('shell')).toContain(`GATEWAY_API_KEY='${PLAINTEXT}' sh`)
+  expect(sample('shell').split('|')[0]).not.toContain(PLAINTEXT)
+  await click(button('settings.json')!)
   expect(JSON.parse(sample('settings')).env).toMatchObject({
     ANTHROPIC_BASE_URL: 'http://127.0.0.1:9390/claude-code',
     ANTHROPIC_AUTH_TOKEN: PLAINTEXT,

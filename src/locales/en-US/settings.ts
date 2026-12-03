@@ -460,9 +460,7 @@ export default {
         clientLabel: 'Client',
         steps: {
           model: 'Choose the models',
-          claudeConfig: 'Write the configuration',
-          codexConfig: 'Add the model provider',
-          codexKey: 'Set the key and start',
+          config: 'Write the configuration',
           run: 'Run {{command}} and send a message',
         },
         model: 'Main model',
@@ -474,8 +472,9 @@ export default {
         copyConfig: 'Copy configuration',
         placeholderKey:
           'Replace {{key}} with your key. A new key comes with its configuration filled in.',
-        sessionNote: 'Applies to this terminal window only.',
         claudeCode: {
+          installNote:
+            'Run this one command in a terminal. The script checks the key with the gateway, then merges the configuration into ~/.claude/settings.json and keeps a copy of the file as it was.',
           settingsNote:
             'Save as ~/.claude/settings.json (%USERPROFILE%\\.claude\\settings.json on Windows); it applies to every project. If the file exists, merge the env entries into it.',
           modelHint:
@@ -483,10 +482,10 @@ export default {
           noModels: 'No chat model can be called yet.',
         },
         codex: {
+          installNote:
+            'Run this one command in a terminal. The script checks the key with the gateway, then writes the provider and the key into ~/.codex/config.toml and keeps a copy of the file as it was.',
           configNote:
-            'Add to ~/.codex/config.toml (%USERPROFILE%\\.codex\\config.toml on Windows). The key stays out of the file: Codex reads it from the environment.',
-          keyNote:
-            'The variable {{name}} applies to this terminal window only. To keep it, put it in your shell profile or the system environment.',
+            'Add to ~/.codex/config.toml (%USERPROFILE%\\.codex\\config.toml on Windows). Written this way the key stays out of the file: set the variable {{name}} to your key before starting Codex.',
           modelHint:
             'Codex only speaks the Responses API, so only models that serve it are listed.',
           noModels:

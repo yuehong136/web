@@ -121,22 +121,43 @@ const shell = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`
 /** Single-quoted for PowerShell, where a quote inside is doubled. */
 const powershell = (value: string) => `'${value.replace(/'/g, "''")}'`
 
-const shellExports = (variables: Record<string, string>) =>
-  Object.entries(variables).map(
-    ([name, value]) => `export ${name}=${shell(value)}`,
-  )
+/** The display names the gateway writes into a script: anything else gets its default. */
+const SCRIPT_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/
 
-const powershellExports = (variables: Record<string, string>) =>
-  Object.entries(variables).map(
-    ([name, value]) => `$env:${name} = ${powershell(value)}`,
-  )
+export interface InstallSetup {
+  client: GatewayClient
+  root: string
+  apiKey: string
+  /** Named in the script's address; empty leaves the client's own choice (or the model routes). */
+  model: string
+  /** Claude Code's model for background work. */
+  fastModel?: string
+  /** The provider's name as Codex shows it. */
+  name?: string
+}
 
-/** For one terminal session: the variables, then the client itself. */
-export const claudeCodeShell = (setup: ClaudeCodeSetup): string =>
-  [...shellExports(claudeCodeEnv(setup)), 'claude'].join('\n')
+/** The setup script the data plane serves for a client; the key is never part of its address. */
+export function installUrl(
+  { client, root, model, fastModel, name }: Omit<InstallSetup, 'apiKey'>,
+  shell: 'sh' | 'ps1',
+): string {
+  const params = new URLSearchParams()
+  if (model) params.set('model', model)
+  if (client === 'claude-code' && model && fastModel)
+    params.set('fast_model', fastModel)
+  if (client === 'codex' && name && SCRIPT_NAME.test(name))
+    params.set('name', name)
+  const query = params.toString()
+  return `${root}/${client}/install.${shell}${query ? `?${query}` : ''}`
+}
 
-export const claudeCodePowershell = (setup: ClaudeCodeSetup): string =>
-  [...powershellExports(claudeCodeEnv(setup)), 'claude'].join('\n')
+/** One line for a POSIX shell: fetch the script and run it with the key in its environment. */
+export const installShell = (setup: InstallSetup): string =>
+  `curl -fsSL ${shell(installUrl(setup, 'sh'))} | GATEWAY_API_KEY=${shell(setup.apiKey)} sh`
+
+/** The same for PowerShell, Windows' own or the newer one. */
+export const installPowershell = (setup: InstallSetup): string =>
+  `$env:GATEWAY_API_KEY = ${powershell(setup.apiKey)}; irm ${powershell(installUrl(setup, 'ps1'))} | iex`
 
 export interface CodexSetup {
   root: string
@@ -166,12 +187,6 @@ export function codexConfig({ root, name, model }: CodexSetup): string {
     `model_catalog_url = ${toml(`${base}/models`)}`,
   ].join('\n')
 }
-
-export const codexShell = (apiKey: string): string =>
-  [...shellExports({ [CODEX_KEY_VARIABLE]: apiKey }), 'codex'].join('\n')
-
-export const codexPowershell = (apiKey: string): string =>
-  [...powershellExports({ [CODEX_KEY_VARIABLE]: apiKey }), 'codex'].join('\n')
 
 /** Base64 of the UTF-8 text; `btoa` alone only takes Latin-1. */
 function base64(text: string): string {

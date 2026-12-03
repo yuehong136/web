@@ -429,9 +429,7 @@ export default {
         clientLabel: '客户端',
         steps: {
           model: '选择模型',
-          claudeConfig: '写入配置',
-          codexConfig: '添加模型提供方',
-          codexKey: '设置 Key 并启动',
+          config: '写入配置',
           run: '运行 {{command}}，发一条消息',
         },
         model: '主模型',
@@ -443,8 +441,9 @@ export default {
         copyConfig: '复制配置',
         placeholderKey:
           '把 {{key}} 换成你的 Key。新建 Key 时会直接给出带 Key 的配置。',
-        sessionNote: '只对当前终端窗口生效。',
         claudeCode: {
+          installNote:
+            '在终端里运行这一条命令。脚本先向网关核对这把 Key，再把配置合并进 ~/.claude/settings.json，原文件留一份备份。',
           settingsNote:
             '保存为 ~/.claude/settings.json（Windows 在 %USERPROFILE%\\.claude\\settings.json），对所有项目生效。已有这个文件时，把 env 里的内容合并进去。',
           modelHint:
@@ -452,10 +451,10 @@ export default {
           noModels: '还没有可以调用的对话模型。',
         },
         codex: {
+          installNote:
+            '在终端里运行这一条命令。脚本先向网关核对这把 Key，再把提供方和 Key 写进 ~/.codex/config.toml，原文件留一份备份。',
           configNote:
-            '加到 ~/.codex/config.toml（Windows 在 %USERPROFILE%\\.codex\\config.toml）。Key 不写进文件，Codex 从环境变量读取。',
-          keyNote:
-            '环境变量 {{name}} 只对当前终端窗口生效。想长期生效，把它写进 shell 的启动文件或系统环境变量。',
+            '加到 ~/.codex/config.toml（Windows 在 %USERPROFILE%\\.codex\\config.toml）。这种写法 Key 不进文件：启动 Codex 前把环境变量 {{name}} 设成你的 Key。',
           modelHint: 'Codex 只使用 Responses 接口，这里只列出支持它的模型。',
           noModels:
             '可调用的模型里还没有支持 Responses 接口的，Codex 暂时接不了。',

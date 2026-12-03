@@ -3,15 +3,14 @@ import type { GatewayCatalogModel } from '@/api/model-gateway'
 import {
   ccSwitchLink,
   claudeCodeModelName,
-  claudeCodePowershell,
   claudeCodeSettings,
-  claudeCodeShell,
   clientLogo,
   clientModels,
   codexConfig,
-  codexPowershell,
-  codexShell,
   gatewayRoot,
+  installPowershell,
+  installShell,
+  installUrl,
 } from '../client-setup'
 
 const model = (
@@ -120,19 +119,6 @@ describe('Claude Code', () => {
     ).toBe('qwen-max')
     expect(claudeCodeModelName(model('unknown'))).toBe('unknown')
   })
-
-  it('quotes values for each shell and ends with the command', () => {
-    const quoted = { ...setup, apiKey: "sk-it's" }
-    const posix = claudeCodeShell(quoted).split('\n')
-    expect(posix).toContain(`export ANTHROPIC_AUTH_TOKEN='sk-it'\\''s'`)
-    expect(posix.at(-1)).toBe('claude')
-    const windows = claudeCodePowershell(quoted).split('\n')
-    expect(windows).toContain(`$env:ANTHROPIC_AUTH_TOKEN = 'sk-it''s'`)
-    expect(windows[0]).toBe(
-      `$env:ANTHROPIC_BASE_URL = 'https://gateway.example.com/claude-code'`,
-    )
-    expect(windows.at(-1)).toBe('claude')
-  })
 })
 
 describe('Codex', () => {
@@ -161,13 +147,58 @@ describe('Codex', () => {
       )[0],
     ).toBe('model_provider = "gateway"')
   })
+})
 
-  it('keeps the key in the environment, never in the file', () => {
-    expect(codexShell('sk-mrag-test')).toBe(
-      "export GATEWAY_API_KEY='sk-mrag-test'\ncodex",
+describe('the one-command setup', () => {
+  const install = { client: 'claude-code' as const, name: 'Cairvo', ...setup }
+
+  it('asks the gateway for the script of the client and shell, with the models and never the key', () => {
+    expect(installUrl(install, 'sh')).toBe(
+      'https://gateway.example.com/claude-code/install.sh?model=qwen-max&fast_model=qwen-flash',
     )
-    expect(codexPowershell('sk-mrag-test')).toBe(
-      "$env:GATEWAY_API_KEY = 'sk-mrag-test'\ncodex",
+    expect(installUrl({ ...install, client: 'codex' }, 'ps1')).toBe(
+      'https://gateway.example.com/codex/install.ps1?model=qwen-max&name=Cairvo',
+    )
+    // With no model named the script leaves the choice where it is, and the address is the bare script.
+    expect(installUrl({ ...install, model: '' }, 'sh')).toBe(
+      'https://gateway.example.com/claude-code/install.sh',
+    )
+    expect(installUrl(install, 'sh')).not.toContain('sk-mrag')
+  })
+
+  it('writes a model with a long-context mark so the address survives a shell', () => {
+    const url = installUrl({ ...install, model: 'qwen-long[1m]' }, 'sh')
+    expect(url).toContain('model=qwen-long%5B1m%5D')
+    expect(new URL(url).searchParams.get('model')).toBe('qwen-long[1m]')
+  })
+
+  it('leaves out a display name the gateway would not write into a script', () => {
+    const codex = { ...install, client: 'codex' as const }
+    expect(installUrl({ ...codex, name: '模型网关' }, 'sh')).not.toContain(
+      'name=',
+    )
+    expect(installUrl({ ...codex, name: "Mine'; id" }, 'sh')).not.toContain(
+      'name=',
+    )
+    expect(installUrl({ ...codex, name: 'Acme AI 2' }, 'sh')).toContain(
+      'name=Acme+AI+2',
+    )
+  })
+
+  it('is one line for each shell, the key in the environment of the script', () => {
+    expect(installShell(install)).toBe(
+      "curl -fsSL 'https://gateway.example.com/claude-code/install.sh?model=qwen-max&fast_model=qwen-flash' | GATEWAY_API_KEY='sk-mrag-test' sh",
+    )
+    expect(installPowershell({ ...install, client: 'codex' })).toBe(
+      "$env:GATEWAY_API_KEY = 'sk-mrag-test'; irm 'https://gateway.example.com/codex/install.ps1?model=qwen-max&name=Cairvo' | iex",
+    )
+  })
+
+  it('quotes for the shell it is pasted into', () => {
+    const quoted = { ...install, apiKey: "sk-it's" }
+    expect(installShell(quoted)).toContain(`GATEWAY_API_KEY='sk-it'\\''s' sh`)
+    expect(installPowershell(quoted)).toContain(
+      `$env:GATEWAY_API_KEY = 'sk-it''s';`,
     )
   })
 })
