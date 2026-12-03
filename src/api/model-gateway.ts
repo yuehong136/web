@@ -308,6 +308,48 @@ export interface GatewayLogQuery {
   end?: string
 }
 
+/** One run of a client that names its session, summed over its calls in the window. */
+export interface GatewaySession {
+  session_id: string
+  key_id: string
+  key_name: string
+  client: string | null
+  client_version: string | null
+  /** The first and the latest call of the session in the window. */
+  started_at: string | null
+  last_at: string | null
+  requests: number
+  errors: number
+  /** Sums over the calls whose usage is known. */
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+  /** Prompt tokens the upstream served from its cache. */
+  cache_read_input_tokens: number
+  /** US dollars; `null` when none of its calls was priced. */
+  cost: number | null
+  /** Time spent in calls, added up. */
+  duration_ms: number
+  /** The models that answered, by upstream name. */
+  models: string[]
+}
+
+export interface GatewaySessionPage {
+  items: GatewaySession[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface GatewaySessionQuery {
+  page: number
+  page_size: number
+  key_id?: string
+  client?: string
+  start?: string
+  end?: string
+}
+
 export interface GatewayUsageRow {
   key_id?: string
   key_name?: string
@@ -529,6 +571,14 @@ export const modelGatewayAPI = {
     signal?: AbortSignal,
   ): Promise<GatewayLogPage> {
     return apiClient.get(path('logs'), { ...rest, params: query, signal })
+  },
+
+  /** Sessions of clients that name theirs, the latest active first; absent on older servers. */
+  querySessions(
+    query: GatewaySessionQuery,
+    signal?: AbortSignal,
+  ): Promise<GatewaySessionPage> {
+    return apiClient.get(path('sessions'), { ...rest, params: query, signal })
   },
 
   usage(query: GatewayUsageQuery, signal?: AbortSignal): Promise<GatewayUsage> {

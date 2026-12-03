@@ -12,6 +12,7 @@ import type {
   GatewayLog,
   GatewayLogQuery,
   GatewayOverview,
+  GatewaySession,
 } from '@/api/model-gateway'
 import { createQueryClient } from '@/lib/query-client'
 import { setProductLanguage } from '@/locales/i18n'
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   getOverview: vi.fn(),
   listKeys: vi.fn(),
   queryLogs: vi.fn(),
+  querySessions: vi.fn(),
   usage: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
@@ -39,6 +41,7 @@ vi.mock('@/api/model-gateway', async (original) => ({
     getOverview: mocks.getOverview,
     listKeys: mocks.listKeys,
     queryLogs: mocks.queryLogs,
+    querySessions: mocks.querySessions,
     usage: mocks.usage,
   },
 }))
@@ -461,4 +464,126 @@ it('lists each call with its client and follows one session through the log', as
   // The session filter shows as a chip; the client filter gave way to it.
   expect(queries().at(-1)?.client).toBeUndefined()
   expect(pageText()).toContain('c0ffee00…')
+})
+
+const session = (extra: Partial<GatewaySession> = {}): GatewaySession => ({
+  session_id: 'c0ffee00-1111-2222-3333-444455556666',
+  key_id: 'k1',
+  key_name: 'laptop',
+  client: 'Claude Code',
+  client_version: '2.1.335',
+  started_at: '2026-12-03T08:40:20Z',
+  last_at: '2026-12-03T08:41:55Z',
+  requests: 4,
+  errors: 1,
+  prompt_tokens: 28_000,
+  completion_tokens: 400,
+  total_tokens: 28_400,
+  cache_read_input_tokens: 14_000,
+  cost: 0.0123,
+  duration_ms: 9_200,
+  models: ['qwen-flash', 'qwen-max'],
+  ...extra,
+})
+
+it('sums the request log up by client session and opens a session as its calls', async () => {
+  mocks.querySessions.mockResolvedValue({
+    items: [
+      session(),
+      session({
+        session_id: 'single-call',
+        client: null,
+        client_version: null,
+        started_at: '2026-12-03T08:00:00Z',
+        last_at: '2026-12-03T08:00:00Z',
+        requests: 1,
+        errors: 0,
+        cache_read_input_tokens: 0,
+        cost: null,
+        models: [],
+      }),
+    ],
+    total: 2,
+    page: 1,
+    page_size: 20,
+  })
+  const router = await renderPage(
+    '/settings/model-gateway?tab=logs&session=stale&client=Claude%20Code',
+  )
+  // From the calls to the sessions: the window and the client filter carry over, one session's filter does not.
+  await click(await waitFor(() => button('Sessions')))
+  await waitFor(() => mocks.querySessions.mock.calls.length > 0)
+  const params = () => new URLSearchParams(router.state.location.search)
+  expect([params().get('view'), params().get('session')]).toEqual([
+    'sessions',
+    null,
+  ])
+  const asked = mocks.querySessions.mock.calls.at(-1)![0]
+  expect(asked).toMatchObject({ page: 1, page_size: 20, client: 'Claude Code' })
+  expect(Object.keys(asked).sort()).toEqual([
+    'client',
+    'page',
+    'page_size',
+    'start',
+  ])
+
+  const rows = () =>
+    Array.from(document.querySelectorAll('tbody tr')).map((row) =>
+      Array.from(row.querySelectorAll('td')).map(
+        (cell) => cell.textContent ?? '',
+      ),
+    )
+  await waitFor(() => rows().length === 2)
+  const [first, second] = rows()
+  expect(first.slice(1, 8)).toEqual([
+    'Claude Code 2.1.335c0ffee00…',
+    'laptop',
+    'qwen-flash, qwen-max',
+    '4 calls · 1 failed',
+    // Half of the prompt came from the upstream's cache.
+    '28.4K · 50% cached',
+    '$0.0123',
+    '1.6 min',
+  ])
+  // A client that named a session and nothing else, with one unpriced call.
+  expect(second.slice(1, 8)).toEqual([
+    'Unrecognized clientsingle-c…',
+    'laptop',
+    '—',
+    '1 call',
+    '28.4K',
+    '—',
+    '—',
+  ])
+
+  await click(
+    document.querySelector<HTMLButtonElement>('tbody tr button[aria-label]')!,
+  )
+  await waitFor(() =>
+    queries().some(
+      (query) => query.session_id === 'c0ffee00-1111-2222-3333-444455556666',
+    ),
+  )
+  expect([
+    params().get('view'),
+    params().get('session'),
+    params().get('key'),
+  ]).toEqual([null, 'c0ffee00-1111-2222-3333-444455556666', 'k1'])
+  expect(queries().at(-1)).toMatchObject({
+    key_id: 'k1',
+    client: 'Claude Code',
+  })
+})
+
+it('says so when the server does not sum sessions up yet', async () => {
+  mocks.querySessions.mockRejectedValue(
+    new APIError(404, 'HTTP_ERROR', 'Not Found'),
+  )
+  await renderPage('/settings/model-gateway?tab=logs&view=sessions')
+
+  await waitFor(() =>
+    pageText().includes('This server does not sum sessions up yet'),
+  )
+  // The way back to the calls stays.
+  expect(button('Calls')).toBeDefined()
 })

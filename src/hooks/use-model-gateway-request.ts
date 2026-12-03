@@ -16,6 +16,7 @@ import {
   type GatewayKeyCreateInput,
   type GatewayKeyUpdateInput,
   type GatewayLogQuery,
+  type GatewaySessionQuery,
   type GatewaySettingsUpdate,
   type GatewayUsageQuery,
   type GatewayWindow,
@@ -31,6 +32,8 @@ export const modelGatewayKeys = {
     [...modelGatewayKeys.overviews(), days] as const,
   logs: (query: GatewayLogQuery) =>
     [...modelGatewayKeys.all, 'logs', query] as const,
+  sessions: (query: GatewaySessionQuery) =>
+    [...modelGatewayKeys.all, 'sessions', query] as const,
   usage: (query: GatewayUsageQuery) =>
     [...modelGatewayKeys.all, 'usage', query] as const,
 }
@@ -80,6 +83,18 @@ export const useFetchGatewayLogs = (query: GatewayLogQuery, live = false) =>
     // Keep the previous page on screen while the next one loads.
     placeholderData: keepPreviousData,
     // Polling stops by itself while the tab is in the background.
+    refetchInterval: live ? GATEWAY_LOGS_LIVE_INTERVAL : false,
+    retry: retryUnlessSettled,
+  })
+
+export const useFetchGatewaySessions = (
+  query: GatewaySessionQuery,
+  live = false,
+) =>
+  useQuery({
+    queryKey: modelGatewayKeys.sessions(query),
+    queryFn: ({ signal }) => modelGatewayAPI.querySessions(query, signal),
+    placeholderData: keepPreviousData,
     refetchInterval: live ? GATEWAY_LOGS_LIVE_INTERVAL : false,
     retry: retryUnlessSettled,
   })

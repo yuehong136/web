@@ -16,8 +16,13 @@ export const LOG_PARAMS = {
   endUser: 'user',
   client: 'client',
   session: 'session',
+  view: 'view',
   page: 'page',
 } as const
+
+/** The request log by call, or summed up by client session. */
+export const LOG_VIEWS = ['calls', 'sessions'] as const
+export type LogView = (typeof LOG_VIEWS)[number]
 
 /** On the models tab, `1` opens the model routes. */
 export const ROUTES_PARAM = 'routes'

@@ -3,9 +3,10 @@ import {
   GATEWAY_WINDOWS,
   type GatewayLogOutcome,
   type GatewayLogQuery,
+  type GatewaySessionQuery,
   type GatewayWindow,
 } from '@/api/model-gateway'
-import { LOG_PARAMS } from '../../constants'
+import { LOG_PARAMS, LOG_VIEWS, type LogView } from '../../constants'
 
 export const LOG_PAGE_SIZE = 20
 const MINUTE = 60_000
@@ -21,6 +22,8 @@ export interface LogFilters {
   client: string | null
   /** One session of a client. */
   sessionId: string | null
+  /** Each call, or the calls of a session summed up. */
+  view: LogView
   page: number
 }
 
@@ -37,6 +40,9 @@ const readStatus = (value: string | null): number | null => {
   return Number.isInteger(code) && code >= 100 && code <= 599 ? code : null
 }
 
+const readView = (value: string | null): LogView =>
+  LOG_VIEWS.find((view) => view === value) ?? 'calls'
+
 export function readLogFilters(params: URLSearchParams): LogFilters {
   const page = Number(params.get(LOG_PARAMS.page))
   return {
@@ -48,6 +54,7 @@ export function readLogFilters(params: URLSearchParams): LogFilters {
     endUser: params.get(LOG_PARAMS.endUser) || null,
     client: params.get(LOG_PARAMS.client) || null,
     sessionId: params.get(LOG_PARAMS.session) || null,
+    view: readView(params.get(LOG_PARAMS.view)),
     page: Number.isInteger(page) && page > 1 ? page : 1,
   }
 }
@@ -72,6 +79,21 @@ export function logQueryOf(
     ...(filters.endUser ? { end_user: filters.endUser } : {}),
     ...(filters.client ? { client: filters.client } : {}),
     ...(filters.sessionId ? { session_id: filters.sessionId } : {}),
+  }
+}
+
+/** The sessions of the same window; only the filters a session has apply. */
+export function sessionQueryOf(
+  filters: LogFilters,
+  now: number = Date.now(),
+): GatewaySessionQuery {
+  const { page, page_size, start, key_id, client } = logQueryOf(filters, now)
+  return {
+    page,
+    page_size,
+    start,
+    ...(key_id ? { key_id } : {}),
+    ...(client ? { client } : {}),
   }
 }
 
@@ -112,6 +134,8 @@ export function useLogFilters() {
     if ('client' in patch) values[LOG_PARAMS.client] = patch.client ?? null
     if ('sessionId' in patch)
       values[LOG_PARAMS.session] = patch.sessionId ?? null
+    if ('view' in patch)
+      values[LOG_PARAMS.view] = patch.view === 'sessions' ? 'sessions' : null
     write(values)
   }
 

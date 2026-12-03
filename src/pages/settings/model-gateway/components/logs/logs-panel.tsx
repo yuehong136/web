@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Download, RefreshCw, ScrollText, Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -17,6 +17,7 @@ import {
 } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Switch } from '@/components/ui/switch'
 import {
   Table,
@@ -30,6 +31,7 @@ import { downloadCsvFile } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { KNOWN_LOG_CLIENTS } from '../../client-setup'
+import { LOG_VIEWS } from '../../constants'
 import { PREFIX, formatCount, shortId } from '../../utils'
 import {
   EXPORT_MAX_ROWS,
@@ -38,6 +40,7 @@ import {
 } from './export-logs'
 import { logsToCsv } from './log-csv'
 import { LogRow } from './log-row'
+import { SessionsPanel } from './sessions-panel'
 import { LOG_PAGE_SIZE, logQueryOf, useLogFilters } from './use-log-filters'
 
 /** Statuses the gateway itself answers with, plus the usual upstream ones. */
@@ -50,13 +53,43 @@ interface LogsPanelProps {
   onSelect: (log: GatewayLog) => void
 }
 
+/**
+ * The request log, call by call or summed up by client session. The two views
+ * share the window and the key and client filters, which live in the URL.
+ */
+export function LogsPanel(props: LogsPanelProps) {
+  const { t } = useTranslation()
+  const { filters, setFilters } = useLogFilters()
+  const viewSwitch = (
+    <SegmentedControl
+      size="sm"
+      aria-label={t(`${PREFIX}.logs.viewLabel`)}
+      value={filters.view}
+      onValueChange={(view) =>
+        // One session's calls are a view of the calls; the list of sessions has no use for it.
+        setFilters(view === 'sessions' ? { view, sessionId: null } : { view })
+      }
+      options={LOG_VIEWS.map((view) => ({
+        value: view,
+        label: t(`${PREFIX}.logs.views.${view}`),
+      }))}
+    />
+  )
+  return filters.view === 'sessions' ? (
+    <SessionsPanel keys={props.keys} viewSwitch={viewSwitch} />
+  ) : (
+    <CallsPanel {...props} viewSwitch={viewSwitch} />
+  )
+}
+
 /** Request logs: one row per call, never the request or response body. */
-export function LogsPanel({
+function CallsPanel({
   keys,
   catalog,
   selectedId,
   onSelect,
-}: LogsPanelProps) {
+  viewSwitch,
+}: LogsPanelProps & { viewSwitch: ReactNode }) {
   const { t } = useTranslation()
   const { filters, setFilters, setPage } = useLogFilters()
   // Live by default: the list follows new calls until it is switched off.
@@ -193,6 +226,7 @@ export function LogsPanel({
   return (
     <div className="flex flex-col gap-space-md">
       <div className="flex flex-wrap items-center gap-space-sm">
+        {viewSwitch}
         <FilterChip
           filter={{
             key: 'range',

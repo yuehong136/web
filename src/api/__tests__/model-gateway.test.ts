@@ -175,3 +175,25 @@ test('model routes are saved through the settings, and logs are asked for by cli
     session_id: 'c0ffee',
   })
 })
+
+test('sessions are asked for on their own route with the filters a session has', async () => {
+  const { calls, restore } = recordCalls({ items: [] })
+  const controller = new AbortController()
+  const query = {
+    page: 2,
+    page_size: 20,
+    key_id: 'k1',
+    client: 'Codex',
+    start: '2026-12-01T00:00:00.000Z',
+  }
+  try {
+    await modelGatewayAPI.querySessions(query, controller.signal)
+  } finally {
+    restore()
+  }
+
+  assert.equal(calls[0]?.verb, 'get')
+  assert.equal(calls[0]?.endpoint, '/v1/model-gateway/sessions')
+  assert.deepEqual(calls[0]?.config?.params, query)
+  assert.equal(calls[0]?.config?.signal, controller.signal)
+})

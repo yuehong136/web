@@ -45,6 +45,22 @@ export const formatDuration = (milliseconds: number): string =>
     ? `${formatCount(Math.round(milliseconds))} ms`
     : `${new Intl.NumberFormat(getCurrentLanguage(), { maximumFractionDigits: 1 }).format(milliseconds / 1000)} s`
 
+const SPAN_UNITS = { second: 1000, minute: 60_000, hour: 3_600_000 } as const
+
+/** A stretch of time in the largest unit that fits it: "42 sec", "1.6 min", "3.5 hr". */
+export function formatSpan(milliseconds: number): string {
+  let unit: keyof typeof SPAN_UNITS = 'hour'
+  if (milliseconds < SPAN_UNITS.minute) unit = 'second'
+  else if (milliseconds < SPAN_UNITS.hour) unit = 'minute'
+  const value = milliseconds / SPAN_UNITS[unit]
+  return new Intl.NumberFormat(getCurrentLanguage(), {
+    style: 'unit',
+    unit,
+    unitDisplay: 'short',
+    maximumFractionDigits: value < 10 ? 1 : 0,
+  }).format(value)
+}
+
 export type GatewayAction = 'model' | 'key' | 'catalog' | 'routes'
 
 /**
