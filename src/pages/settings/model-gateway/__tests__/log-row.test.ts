@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { rowTime } from '../components/logs/log-row'
+import { shortId } from '../utils'
 
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour, 5, 9)
 
@@ -16,4 +17,12 @@ it('leads with the date for calls of an earlier day', () => {
 
 it('shows a dash without a start time', () => {
   expect(rowTime(null)).toBe('-')
+})
+
+it('tells apart two sessions whose ids begin with the same minute', () => {
+  // Two Codex sessions of one acceptance run, 23 seconds apart.
+  const first = shortId('01a23b18-5693-7b82-8d11-228da2a3a2c3')
+  const second = shortId('01a23b18-b344-7890-8ad6-5571c296031e')
+  expect([first, second]).toEqual(['…a2a3a2c3', '…c296031e'])
+  expect(shortId('short')).toBe('short')
 })

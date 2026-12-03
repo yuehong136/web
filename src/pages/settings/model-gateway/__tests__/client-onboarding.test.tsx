@@ -478,7 +478,7 @@ it('lists each call with its client and follows one session through the log', as
   expect(params.get('range')).toBe('30')
   // The session filter shows as a chip; the client filter gave way to it.
   expect(queries().at(-1)?.client).toBeUndefined()
-  expect(pageText()).toContain('c0ffee00…')
+  expect(pageText()).toContain('…55556666')
 })
 
 const session = (extra: Partial<GatewaySession> = {}): GatewaySession => ({
@@ -551,7 +551,7 @@ it('sums the request log up by client session and opens a session as its calls',
   await waitFor(() => rows().length === 2)
   const [first, second] = rows()
   expect(first.slice(1, 8)).toEqual([
-    'Claude Code 2.1.335c0ffee00…',
+    'Claude Code 2.1.335…55556666',
     'laptop',
     'qwen-flash, qwen-max',
     '4 calls · 1 failed',
@@ -562,7 +562,7 @@ it('sums the request log up by client session and opens a session as its calls',
   ])
   // A client that named a session and nothing else, with one unpriced call.
   expect(second.slice(1, 8)).toEqual([
-    'Unrecognized clientsingle-c…',
+    'Unrecognized client…gle-call',
     'laptop',
     '—',
     '1 call',

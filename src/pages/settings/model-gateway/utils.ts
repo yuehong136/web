@@ -167,9 +167,13 @@ export const clientLabel = (
 ): string | null =>
   log.client ? [log.client, log.client_version].filter(Boolean).join(' ') : null
 
-/** The start of a long id, enough to tell sessions apart at a glance. */
+/**
+ * The end of a long id, enough to tell sessions apart at a glance. The end and
+ * not the start: Codex names its sessions by ids that begin with the time, so
+ * every session begun in the same minute starts with the same characters.
+ */
 export const shortId = (id: string): string =>
-  id.length > 10 ? `${id.slice(0, 8)}…` : id
+  id.length > 10 ? `…${id.slice(-8)}` : id
 
 export const logFailed = (log: GatewayLog) =>
   log.error_type !== null || log.status_code >= 400
