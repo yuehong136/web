@@ -14,8 +14,13 @@ export const LOG_PARAMS = {
   outcome: 'outcome',
   status: 'status',
   endUser: 'user',
+  client: 'client',
+  session: 'session',
   page: 'page',
 } as const
+
+/** On the models tab, `1` opens the model routes. */
+export const ROUTES_PARAM = 'routes'
 
 /** Moves to a tab, optionally with that tab's search parameters. */
 export type GatewayNavigate = (

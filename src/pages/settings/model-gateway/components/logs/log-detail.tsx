@@ -2,8 +2,10 @@ import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { GatewayLog } from '@/api/model-gateway'
+import { Button } from '@/components/ui/button'
 import {
   PREFIX,
+  clientLabel,
   endpointPath,
   errorCodeOf,
   errorExplanation,
@@ -31,7 +33,14 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** One call: outcome, timing and where it went. Bodies are never stored. */
-export function LogDetail({ log }: { log: GatewayLog }) {
+export function LogDetail({
+  log,
+  onViewSession,
+}: {
+  log: GatewayLog
+  /** Shows every call of a client session. */
+  onViewSession?: (sessionId: string) => void
+}) {
   const { t } = useTranslation()
   const failed = logFailed(log)
   const code = errorCodeOf(log)
@@ -189,6 +198,27 @@ export function LogDetail({ log }: { log: GatewayLog }) {
         <Field label={t(`${PREFIX}.logs.detail.clientIp`)}>
           <span className="font-mono">{log.client_ip ?? empty}</span>
         </Field>
+        {/* Absent on servers that do not log the client. */}
+        {log.client === undefined ? null : (
+          <Field label={t(`${PREFIX}.logs.detail.client`)}>
+            {clientLabel(log) ?? empty}
+          </Field>
+        )}
+        {log.session_id ? (
+          <Field label={t(`${PREFIX}.logs.detail.session`)}>
+            <span className="font-mono text-xs">{log.session_id}</span>
+            {onViewSession ? (
+              <Button
+                variant="link"
+                size="sm"
+                className="ml-space-sm h-auto min-h-0 px-0 py-0"
+                onClick={() => onViewSession(log.session_id ?? '')}
+              >
+                {t(`${PREFIX}.logs.detail.viewSession`)}
+              </Button>
+            ) : null}
+          </Field>
+        ) : null}
       </dl>
       <p className="text-xs text-fg-subtle">
         {t(`${PREFIX}.logs.detail.noBody`)}

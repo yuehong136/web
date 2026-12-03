@@ -439,7 +439,73 @@ export default {
         chat: 'Chat',
         embeddings: 'Embeddings',
         messages: 'Chat (Anthropic protocol)',
+        responses: 'Chat (Responses protocol)',
         stream: 'Streamed',
+      },
+      modelChoice: {
+        placeholder: 'Choose a model',
+        empty: 'No models to choose from',
+        search: 'Search models',
+      },
+      clients: {
+        title: 'Coding agents',
+        hint: 'Claude Code and Codex each have a base URL of their own. Give them that URL and a key, and they use the models here.',
+        setUp: 'Set up',
+        setUpClient: 'Set up {{client}}',
+        lastCall: 'Last call {{time}}',
+        noCalls: 'No calls yet',
+        dialogTitle: 'Set up a coding agent',
+        dialogDescription:
+          'Once configured, the client sends its requests through the gateway to the models here, and every call shows up in the request logs.',
+        clientLabel: 'Client',
+        steps: {
+          model: 'Choose the models',
+          claudeConfig: 'Write the configuration',
+          codexConfig: 'Add the model provider',
+          codexKey: 'Set the key and start',
+          run: 'Run {{command}} and send a message',
+        },
+        model: 'Main model',
+        fastModel: 'Background model',
+        modelByRoutes: 'None; the model routes decide',
+        fastModelSame: 'Same as the main model',
+        editRoutes: 'Edit model routes',
+        samplesLabel: 'Way to configure',
+        copyConfig: 'Copy configuration',
+        placeholderKey:
+          'Replace {{key}} with your key. A new key comes with its configuration filled in.',
+        sessionNote: 'Applies to this terminal window only.',
+        claudeCode: {
+          settingsNote:
+            'Save as ~/.claude/settings.json (%USERPROFILE%\\.claude\\settings.json on Windows); it applies to every project. If the file exists, merge the env entries into it.',
+          modelHint:
+            'The Opus and Sonnet tiers use the main model; the Haiku tier and background work use the background model. In Claude Code, /model switches to any other model of the gateway. With no model chosen it calls Claude model names, which the model routes have to answer.',
+          noModels: 'No chat model can be called yet.',
+        },
+        codex: {
+          configNote:
+            'Add to ~/.codex/config.toml (%USERPROFILE%\\.codex\\config.toml on Windows). The key stays out of the file: Codex reads it from the environment.',
+          keyNote:
+            'The variable {{name}} applies to this terminal window only. To keep it, put it in your shell profile or the system environment.',
+          modelHint:
+            'Codex only speaks the Responses API, so only models that serve it are listed.',
+          noModels:
+            'None of the callable models serve the Responses API yet, so Codex cannot be set up.',
+        },
+        ccSwitch: {
+          import: 'Import into CC Switch',
+          sent: 'Sent to CC Switch',
+          hint: 'If you manage configurations with CC Switch, import this one in a click: the browser asks whether to open CC Switch, choose Open. If nothing happens, it is not installed.',
+          download: 'Get CC Switch',
+        },
+        waiting:
+          'No call from {{client}} yet. This is checked every 10 seconds.',
+        waitingKey:
+          'No call from {{client}} with this key yet. This is checked every 10 seconds.',
+        seen: 'Connected: {{client}} · {{model}} · {{time}}',
+        seenFailed:
+          'The last call from {{client}} failed ({{status}} {{code}}) · {{time}}',
+        viewLogs: 'View request logs',
       },
       overview: {
         loadFailed: 'Could not load the overview',
@@ -627,6 +693,43 @@ export default {
         goProviders: 'Go to model providers',
         noMatch: 'No models match',
         noMatchDescription: 'Try another search or filter.',
+        routes: {
+          button: 'Model routes',
+          buttonCount_one: 'Model routes · {{count}} rule',
+          buttonCount_other: 'Model routes · {{count}} rules',
+          buttonHint:
+            'Which model answers a name that is not a model of the gateway',
+          title: 'Model routes',
+          description:
+            'When a caller uses a name that is no model here, the first rule that matches from the top decides, and the model on its right answers. Claude Code and Codex call Claude and GPT names when no model is set; these rules bring them to your models.',
+          empty:
+            'No rules yet. Without rules, an unknown model name is answered with "model not found".',
+          pattern: 'Name matched by rule {{index}}',
+          patternPlaceholder: 'e.g. claude-opus*',
+          model: 'Model that answers {{name}}',
+          modelPlaceholder: 'Choose the model that answers',
+          moveUp: 'Move {{name}} up',
+          moveDown: 'Move {{name}} down',
+          remove: 'Remove {{name}}',
+          add: 'Add rule',
+          addPreset: 'Add {{pattern}}',
+          full: 'At most {{count}} rules',
+          hint: '* stands for any run of characters, and letters match in either case; without * the rule is one exact name. A real call name always wins over a rule, and a key’s scope applies to the model that answers.',
+          probe: 'Try a name',
+          probePlaceholder: 'Type a model name, e.g. claude-opus-5-5',
+          probeHint: 'Judged by the rules above, unsaved changes included.',
+          answers: {
+            model: '{{name}} is a call name here and answers itself.',
+            route: '{{model}} answers (rule {{pattern}}).',
+            none: 'No rule matches; the call gets "model not found".',
+          },
+          problems: {
+            pattern:
+              'Use letters, digits and . _ : / @ - [ ] * only, starting with a letter, digit or *, at most 128 characters.',
+            duplicate: 'The same as a rule above (case is ignored).',
+            model: 'Choose the model that answers.',
+          },
+        },
         settings: {
           title: 'Gateway settings of {{name}}',
           description:
@@ -835,6 +938,9 @@ export default {
         rotatedNow: 'The old secret no longer works',
         rotatedHint:
           'This is a new secret for the same key. Hand it to callers in place of the old one.',
+        clients: 'Coding agents',
+        clientsHint: 'The full configuration with this key in it',
+        backToKey: 'Back to the key',
       },
       logs: {
         range: 'Time',
@@ -849,6 +955,8 @@ export default {
         outcomes: { success: 'Succeeded', error: 'Failed' },
         endUser: 'End user',
         endUserPlaceholder: 'Filter by end user',
+        client: 'Client',
+        session: 'Session',
         statusCode: 'Status code',
         live: 'Live',
         liveHint:
@@ -907,6 +1015,9 @@ export default {
           },
           endUser: 'End user',
           clientIp: 'Client address',
+          client: 'Client',
+          session: 'Session',
+          viewSession: 'View the calls of this session',
           noBody: 'The gateway does not store request or response bodies.',
         },
         csv: {
@@ -926,6 +1037,9 @@ export default {
           durationMs: 'Duration (ms)',
           firstTokenMs: 'First token (ms)',
           endUser: 'End user',
+          client: 'Client',
+          clientVersion: 'Client version',
+          sessionId: 'Session ID',
           requestId: 'Request ID',
         },
       },
@@ -1001,6 +1115,8 @@ export default {
         invalid: 'Some values are not valid. Check the form.',
         invalidScope:
           'A chosen connection or model is no longer available. Reopen the form.',
+        routeTarget:
+          'A rule points to a model that no longer exists or is not open to the gateway. Choose another.',
         failed: 'The request failed. Try again.',
         invalidAlias:
           'Use letters, digits and . _ : / @ - only, starting with a letter or digit.',

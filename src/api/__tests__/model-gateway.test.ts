@@ -143,3 +143,35 @@ test('log and usage queries pass their filters as params with the abort signal',
   assert.deepEqual(calls[2]?.config?.params, { days: 1 })
   assert.equal(calls[2]?.config?.signal, controller.signal)
 })
+
+test('model routes are saved through the settings, and logs are asked for by client and session', async () => {
+  const { calls, restore } = recordCalls({ items: [] })
+  const routes = [
+    { pattern: 'claude-opus*', model: 'qwen-max' },
+    { pattern: 'claude-*', model: 'qwen-flash' },
+  ]
+  try {
+    await modelGatewayAPI.updateSettings({ model_routes: routes })
+    await modelGatewayAPI.updateSettings({ model_routes: [] })
+    await modelGatewayAPI.queryLogs({
+      page: 1,
+      page_size: 1,
+      client: 'Claude Code',
+      session_id: 'c0ffee',
+    })
+  } finally {
+    restore()
+  }
+
+  assert.equal(calls[0]?.endpoint, '/v1/model-gateway/settings')
+  // The rules go as they are, in order; the default for new models is not touched.
+  assert.deepEqual(calls[0]?.data, { model_routes: routes })
+  // An empty list is sent, not dropped: it is how the rules are cleared.
+  assert.deepEqual(calls[1]?.data, { model_routes: [] })
+  assert.deepEqual(calls[2]?.config?.params, {
+    page: 1,
+    page_size: 1,
+    client: 'Claude Code',
+    session_id: 'c0ffee',
+  })
+})

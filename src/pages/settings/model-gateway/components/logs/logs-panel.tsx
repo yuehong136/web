@@ -29,7 +29,8 @@ import { useFetchGatewayLogs } from '@/hooks/use-model-gateway-request'
 import { downloadCsvFile } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { PREFIX, formatCount } from '../../utils'
+import { KNOWN_LOG_CLIENTS } from '../../client-setup'
+import { PREFIX, formatCount, shortId } from '../../utils'
 import {
   EXPORT_MAX_ROWS,
   collectLogs,
@@ -263,6 +264,39 @@ export function LogsPanel({
             setFilters({ statusCode: value ? Number(value) : null })
           }
         />
+        <FilterChip
+          filter={{
+            key: 'client',
+            label: t(`${PREFIX}.logs.client`),
+            selection: 'single',
+            value: filters.client ? [filters.client] : [],
+            options: [
+              ...new Set([
+                ...KNOWN_LOG_CLIENTS,
+                ...(filters.client ? [filters.client] : []),
+              ]),
+            ].map((name) => ({ value: name, label: name })),
+          }}
+          onChange={([value]) => setFilters({ client: value ?? null })}
+        />
+        {/* Set from a call's detail; here it can only be taken off again. */}
+        {filters.sessionId ? (
+          <FilterChip
+            filter={{
+              key: 'session',
+              label: t(`${PREFIX}.logs.session`),
+              selection: 'single',
+              value: [filters.sessionId],
+              options: [
+                {
+                  value: filters.sessionId,
+                  label: shortId(filters.sessionId),
+                },
+              ],
+            }}
+            onChange={([value]) => setFilters({ sessionId: value ?? null })}
+          />
+        ) : null}
         <div className="w-full sm:w-48">
           <Input
             type="search"

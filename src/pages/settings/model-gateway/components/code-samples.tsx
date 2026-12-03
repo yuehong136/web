@@ -39,16 +39,25 @@ export function CodeSamples({
   return (
     <div className={cn('flex min-w-0 flex-col gap-space-sm', className)}>
       <div className="flex flex-wrap items-center justify-between gap-space-sm">
-        <SegmentedControl
-          size="sm"
-          aria-label={label}
-          value={sample.id}
-          onValueChange={setSelected}
-          options={samples.map((item) => ({
-            value: item.id,
-            label: item.label,
-          }))}
-        />
+        {samples.length > 1 ? (
+          <SegmentedControl
+            size="sm"
+            // Three long labels are wider than a phone: they scroll, not spill.
+            className="max-w-full overflow-x-auto"
+            aria-label={label}
+            value={sample.id}
+            onValueChange={setSelected}
+            options={samples.map((item) => ({
+              value: item.id,
+              label: item.label,
+            }))}
+          />
+        ) : (
+          // One snippet has nothing to switch between: its label names it.
+          <span className="font-mono text-xs text-fg-muted">
+            {sample.label}
+          </span>
+        )}
         <Button
           type="button"
           size="sm"

@@ -45,7 +45,7 @@ export const formatDuration = (milliseconds: number): string =>
     ? `${formatCount(Math.round(milliseconds))} ms`
     : `${new Intl.NumberFormat(getCurrentLanguage(), { maximumFractionDigits: 1 }).format(milliseconds / 1000)} s`
 
-export type GatewayAction = 'model' | 'key' | 'catalog'
+export type GatewayAction = 'model' | 'key' | 'catalog' | 'routes'
 
 /**
  * A fixed message key for a failed management request. The server's own
@@ -58,8 +58,12 @@ export function gatewayErrorKey(error: unknown, action: GatewayAction): string {
     return action === 'model' ? `${prefix}.aliasTaken` : `${prefix}.nameTaken`
   if (status === 404) return `${prefix}.gone`
   if (status === 422) return `${prefix}.invalid`
-  if (status === 400)
-    return action === 'key' ? `${prefix}.invalidScope` : `${prefix}.invalid`
+  if (status === 400) {
+    if (action === 'key') return `${prefix}.invalidScope`
+    // The one thing the server checks beyond the form: a rule's model exists.
+    if (action === 'routes') return `${prefix}.routeTarget`
+    return `${prefix}.invalid`
+  }
   return `${prefix}.failed`
 }
 
@@ -128,6 +132,7 @@ const ENDPOINTS: Record<string, { path: string; label: string }> = {
   'chat.completions': { path: 'POST /v1/chat/completions', label: 'chat' },
   embeddings: { path: 'POST /v1/embeddings', label: 'embeddings' },
   messages: { path: 'POST /v1/messages', label: 'messages' },
+  responses: { path: 'POST /v1/responses', label: 'responses' },
 }
 
 export const endpointPath = (endpoint: string): string =>
@@ -139,6 +144,16 @@ export function endpointLabel(t: TFunction, log: GatewayLog): string {
   const name = known ? t(`${PREFIX}.endpoints.${known.label}`) : log.endpoint
   return log.stream ? `${name} · ${t(`${PREFIX}.endpoints.stream`)}` : name
 }
+
+/** "Claude Code 2.1.334": the calling program and its version, or `null`. */
+export const clientLabel = (
+  log: Pick<GatewayLog, 'client' | 'client_version'>,
+): string | null =>
+  log.client ? [log.client, log.client_version].filter(Boolean).join(' ') : null
+
+/** The start of a long id, enough to tell sessions apart at a glance. */
+export const shortId = (id: string): string =>
+  id.length > 10 ? `${id.slice(0, 8)}…` : id
 
 export const logFailed = (log: GatewayLog) =>
   log.error_type !== null || log.status_code >= 400

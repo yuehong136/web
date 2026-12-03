@@ -149,10 +149,28 @@ export interface GatewayConnection {
   provider: string
 }
 
+/**
+ * A name that is no model here, answered by one that is: `*` stands for any
+ * run of characters, letters match in either case, the first rule wins.
+ */
+export interface GatewayModelRoute {
+  pattern: string
+  /** A call name of the catalog. */
+  model: string
+}
+
 export interface GatewayCatalog {
   new_models_enabled: boolean
+  /** In the order they are tried; absent on older servers. */
+  model_routes?: GatewayModelRoute[]
   connections: GatewayConnection[]
   models: GatewayCatalogModel[]
+}
+
+/** Either setting alone leaves the other as it is. */
+export interface GatewaySettingsUpdate {
+  new_models_enabled?: boolean
+  model_routes?: GatewayModelRoute[]
 }
 
 export interface GatewayCatalogModelUpdate extends Partial<GatewayRateLimits> {
@@ -260,6 +278,11 @@ export interface GatewayLog {
   duration_ms: number
   end_user: string | null
   client_ip: string | null
+  /** The program that called, as its User-Agent names it, e.g. `Claude Code`; absent on older servers. */
+  client?: string | null
+  client_version?: string | null
+  /** The client's own session, when it sends one. */
+  session_id?: string | null
 }
 
 export interface GatewayLogPage {
@@ -278,6 +301,9 @@ export interface GatewayLogQuery {
   outcome?: GatewayLogOutcome
   /** An exact HTTP status, e.g. 429. */
   status_code?: number
+  /** A client as logged, e.g. `Claude Code`. */
+  client?: string
+  session_id?: string
   start?: string
   end?: string
 }
@@ -454,10 +480,8 @@ export const modelGatewayAPI = {
     return apiClient.patch(path('catalog/instances', instanceId), input, rest)
   },
 
-  /** The default for models registered later; returns the catalog. */
-  updateSettings(input: {
-    new_models_enabled: boolean
-  }): Promise<GatewayCatalog> {
+  /** The default for models registered later, the model routes; returns the catalog. */
+  updateSettings(input: GatewaySettingsUpdate): Promise<GatewayCatalog> {
     return apiClient.patch(path('settings'), input, rest)
   },
 

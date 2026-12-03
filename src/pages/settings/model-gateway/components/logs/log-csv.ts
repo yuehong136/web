@@ -32,6 +32,9 @@ const COLUMNS: Array<
   ['durationMs', (log) => log.duration_ms],
   ['firstTokenMs', (log) => log.first_token_ms],
   ['endUser', (log) => log.end_user],
+  ['client', (log) => log.client ?? null],
+  ['clientVersion', (log) => log.client_version ?? null],
+  ['sessionId', (log) => log.session_id ?? null],
   ['requestId', (log) => log.id],
 ]
 

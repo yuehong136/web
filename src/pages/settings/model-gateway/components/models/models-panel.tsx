@@ -3,11 +3,12 @@ import {
   Boxes,
   ChevronsDownUp,
   ChevronsUpDown,
+  Route,
   Search,
   SearchX,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type {
   GatewayCatalog,
   GatewayCatalogModel,
@@ -29,8 +30,10 @@ import {
   useCatalogExpansionStore,
   useGroupExpansion,
 } from '../../expansion'
+import { ROUTES_PARAM } from '../../constants'
 import { PREFIX } from '../../utils'
 import { ConnectionCard } from './connection-card'
+import { ModelRoutesDialog } from './model-routes-dialog'
 import { ModelSettingsDialog } from './model-settings-dialog'
 import { NewModelsDefault } from './new-models-default'
 import { UnsupportedProviderCard } from './unsupported-provider-card'
@@ -245,12 +248,50 @@ export function ModelsPanel({ catalog }: { catalog: GatewayCatalog }) {
 
 function Intro({ catalog }: { catalog: GatewayCatalog }) {
   const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  // In the URL, so the client guides can link straight to the rules.
+  const editing = params.get(ROUTES_PARAM) === '1'
+  const setEditing = (open: boolean) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (open) next.set(ROUTES_PARAM, '1')
+        else next.delete(ROUTES_PARAM)
+        return next
+      },
+      { replace: true },
+    )
+  const routes = catalog.model_routes
   return (
     <div className="flex flex-wrap items-start justify-between gap-space-md">
       <p className="max-w-2xl min-w-0 flex-1 basis-80 text-sm text-fg-muted">
         {t(`${PREFIX}.models.intro`)}
       </p>
-      <NewModelsDefault enabled={catalog.new_models_enabled} />
+      <div className="flex shrink-0 flex-wrap items-center gap-x-space-lg gap-y-space-sm">
+        {/* Older servers have no model routes. */}
+        {routes ? (
+          <Button
+            size="sm"
+            variant="outline"
+            title={t(`${PREFIX}.models.routes.buttonHint`)}
+            leftIcon={<Route className="size-icon-sm" aria-hidden="true" />}
+            onClick={() => setEditing(true)}
+          >
+            {routes.length > 0
+              ? t(`${PREFIX}.models.routes.buttonCount`, {
+                  count: routes.length,
+                })
+              : t(`${PREFIX}.models.routes.button`)}
+          </Button>
+        ) : null}
+        <NewModelsDefault enabled={catalog.new_models_enabled} />
+      </div>
+      {routes && editing ? (
+        <ModelRoutesDialog
+          catalog={catalog}
+          onClose={() => setEditing(false)}
+        />
+      ) : null}
     </div>
   )
 }

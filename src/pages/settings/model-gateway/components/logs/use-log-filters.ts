@@ -17,6 +17,10 @@ export interface LogFilters {
   outcome: GatewayLogOutcome | null
   statusCode: number | null
   endUser: string | null
+  /** A client as logged, e.g. `Claude Code`. */
+  client: string | null
+  /** One session of a client. */
+  sessionId: string | null
   page: number
 }
 
@@ -42,6 +46,8 @@ export function readLogFilters(params: URLSearchParams): LogFilters {
     outcome: readOutcome(params.get(LOG_PARAMS.outcome)),
     statusCode: readStatus(params.get(LOG_PARAMS.status)),
     endUser: params.get(LOG_PARAMS.endUser) || null,
+    client: params.get(LOG_PARAMS.client) || null,
+    sessionId: params.get(LOG_PARAMS.session) || null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
   }
 }
@@ -64,6 +70,8 @@ export function logQueryOf(
     ...(filters.outcome ? { outcome: filters.outcome } : {}),
     ...(filters.statusCode ? { status_code: filters.statusCode } : {}),
     ...(filters.endUser ? { end_user: filters.endUser } : {}),
+    ...(filters.client ? { client: filters.client } : {}),
+    ...(filters.sessionId ? { session_id: filters.sessionId } : {}),
   }
 }
 
@@ -101,6 +109,9 @@ export function useLogFilters() {
         ? String(patch.statusCode)
         : null
     if ('endUser' in patch) values[LOG_PARAMS.endUser] = patch.endUser ?? null
+    if ('client' in patch) values[LOG_PARAMS.client] = patch.client ?? null
+    if ('sessionId' in patch)
+      values[LOG_PARAMS.session] = patch.sessionId ?? null
     write(values)
   }
 

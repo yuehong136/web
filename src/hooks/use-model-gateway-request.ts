@@ -16,6 +16,7 @@ import {
   type GatewayKeyCreateInput,
   type GatewayKeyUpdateInput,
   type GatewayLogQuery,
+  type GatewaySettingsUpdate,
   type GatewayUsageQuery,
   type GatewayWindow,
 } from '@/api/model-gateway'
@@ -158,8 +159,8 @@ export const useUpdateGatewaySettings = () => {
   const client = useQueryClient()
   return useMutation({
     meta: local,
-    mutationFn: (newModelsEnabled: boolean) =>
-      modelGatewayAPI.updateSettings({ new_models_enabled: newModelsEnabled }),
+    mutationFn: (input: GatewaySettingsUpdate) =>
+      modelGatewayAPI.updateSettings(input),
     onSuccess: (catalog) => storeCatalog(client, catalog),
   })
 }
