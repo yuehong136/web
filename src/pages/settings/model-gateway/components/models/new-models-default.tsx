@@ -23,7 +23,7 @@ export function NewModelsDefault({ enabled }: { enabled: boolean }) {
     const next = value === 'on'
     if (next === enabled) return
     try {
-      await mutation.mutateAsync(next)
+      await mutation.mutateAsync({ new_models_enabled: next })
       toast.success(t(`${PREFIX}.messages.defaultChanged`))
     } catch (error) {
       if (getMutationErrorNotice(error))

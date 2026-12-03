@@ -2,8 +2,10 @@ import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { GatewayLog } from '@/api/model-gateway'
+import { Button } from '@/components/ui/button'
 import {
   PREFIX,
+  clientLabel,
   endpointPath,
   errorCodeOf,
   errorExplanation,
@@ -11,6 +13,7 @@ import {
   formatDuration,
   formatInstant,
   logFailed,
+  webSearches,
 } from '../../utils'
 import { formatCost } from '../../pricing'
 import { retriesOf } from '../../routing'
@@ -31,7 +34,14 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** One call: outcome, timing and where it went. Bodies are never stored. */
-export function LogDetail({ log }: { log: GatewayLog }) {
+export function LogDetail({
+  log,
+  onViewSession,
+}: {
+  log: GatewayLog
+  /** Shows every call of a client session. */
+  onViewSession?: (sessionId: string) => void
+}) {
   const { t } = useTranslation()
   const failed = logFailed(log)
   const code = errorCodeOf(log)
@@ -58,6 +68,7 @@ export function LogDetail({ log }: { log: GatewayLog }) {
   )
     ? t(`${PREFIX}.logs.detail.sources.${log.usage_source}`)
     : log.usage_source
+  const searches = webSearches(log)
 
   return (
     <div className="flex flex-col gap-space-lg">
@@ -175,6 +186,11 @@ export function LogDetail({ log }: { log: GatewayLog }) {
             {formatCount(log.cache_read_input_tokens)}
           </Field>
         ) : null}
+        {searches > 0 ? (
+          <Field label={t(`${PREFIX}.logs.detail.webSearches`)}>
+            {t(`${PREFIX}.logs.detail.webSearchCount`, { count: searches })}
+          </Field>
+        ) : null}
         {log.cost === undefined ? null : (
           <Field label={t(`${PREFIX}.logs.detail.cost`)}>
             {log.cost === null
@@ -189,6 +205,27 @@ export function LogDetail({ log }: { log: GatewayLog }) {
         <Field label={t(`${PREFIX}.logs.detail.clientIp`)}>
           <span className="font-mono">{log.client_ip ?? empty}</span>
         </Field>
+        {/* Absent on servers that do not log the client. */}
+        {log.client === undefined ? null : (
+          <Field label={t(`${PREFIX}.logs.detail.client`)}>
+            {clientLabel(log) ?? empty}
+          </Field>
+        )}
+        {log.session_id ? (
+          <Field label={t(`${PREFIX}.logs.detail.session`)}>
+            <span className="font-mono text-xs">{log.session_id}</span>
+            {onViewSession ? (
+              <Button
+                variant="link"
+                size="sm"
+                className="ml-space-sm h-auto min-h-0 px-0 py-0"
+                onClick={() => onViewSession(log.session_id ?? '')}
+              >
+                {t(`${PREFIX}.logs.detail.viewSession`)}
+              </Button>
+            ) : null}
+          </Field>
+        ) : null}
       </dl>
       <p className="text-xs text-fg-subtle">
         {t(`${PREFIX}.logs.detail.noBody`)}

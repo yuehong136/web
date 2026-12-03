@@ -5,7 +5,13 @@ import type { GatewayCatalog, GatewayKey } from '@/api/model-gateway'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { cn, formatRelativeTime } from '@/lib/utils'
 import { scopeOfKey } from '../../catalog'
-import { PREFIX, daysLeft, formatCompact, quotaPercent } from '../../utils'
+import {
+  PREFIX,
+  daysLeft,
+  quotaPercent,
+  quotaText,
+  tightestQuota,
+} from '../../utils'
 import { UsageBar } from '../usage-bar'
 import { KeyScopeCell } from './key-scope-cell'
 
@@ -34,15 +40,6 @@ export function expiryText(
   }
 }
 
-/** "This month 18.6M / 30M", or `null` for a key without a quota. */
-export function quotaText(t: TFunction, key: GatewayKey): string | null {
-  if (key.token_quota === null || key.quota_period === null) return null
-  return t(`${PREFIX}.quota.usage.${key.quota_period}`, {
-    used: formatCompact(key.quota_used ?? 0),
-    quota: formatCompact(key.token_quota),
-  })
-}
-
 export function KeyRow({
   gatewayKey: key,
   catalog,
@@ -58,8 +55,10 @@ export function KeyRow({
   onSelect: () => void
 }) {
   const { t } = useTranslation()
-  const quota = quotaText(t, key)
-  const percent = quotaPercent(key)
+  // A row has room for one quota: the one nearest its end, with a note of the others.
+  const tightest = tightestQuota(key)
+  const quota = tightest ? quotaText(t, tightest) : null
+  const others = key.quotas.length - 1
   const expiry = expiryText(t, key)
   return (
     <TableRow
@@ -107,12 +106,21 @@ export function KeyRow({
         <KeyScopeCell catalog={catalog} scope={scopeOfKey(key)} />
       </TableCell>
       <TableCell className="min-w-36">
-        {quota && percent !== null ? (
+        {tightest && quota ? (
           <div className="space-y-space-xs">
             <div className="text-sm whitespace-nowrap text-fg tabular-nums">
               {quota}
+              {others > 0 ? (
+                <span className="text-fg-subtle">
+                  {` · ${t(`${PREFIX}.quota.others`, { count: others })}`}
+                </span>
+              ) : null}
             </div>
-            <UsageBar percent={percent} label={quota} className="max-w-40" />
+            <UsageBar
+              percent={quotaPercent(tightest)}
+              label={quota}
+              className="max-w-40"
+            />
           </div>
         ) : (
           <span className="text-sm text-fg-subtle">

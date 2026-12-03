@@ -2,11 +2,14 @@ import type { TFunction } from 'i18next'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { GatewayLog } from '@/api/model-gateway'
+import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { cn } from '@/lib/utils'
+import { clientLogo } from '../../client-setup'
 import {
   PREFIX,
+  clientLabel,
   endpointLabel,
   errorCodeOf,
   formatCount,
@@ -65,6 +68,8 @@ export function LogRow({
 }) {
   const { t } = useTranslation()
   const failure = logFailed(log) ? errorCodeOf(log) : null
+  const client = clientLabel(log)
+  const logo = log.client ? clientLogo(log.client) : null
   return (
     <TableRow
       data-state={selected ? 'selected' : undefined}
@@ -94,8 +99,16 @@ export function LogRow({
       <TableCell>
         <StatusCode code={log.status_code} />
       </TableCell>
-      <TableCell className="max-w-40 truncate text-sm text-fg">
-        {log.key_name}
+      <TableCell className="max-w-44">
+        <div className="truncate text-sm text-fg">{log.key_name}</div>
+        {client ? (
+          <div className="flex items-center gap-space-2xs text-xs text-fg-subtle">
+            {logo ? (
+              <ProviderLogo provider={logo} size="xs" tile={false} />
+            ) : null}
+            <span className="truncate">{client}</span>
+          </div>
+        ) : null}
       </TableCell>
       <TableCell className="max-w-56">
         <div className="truncate font-mono text-sm text-fg">

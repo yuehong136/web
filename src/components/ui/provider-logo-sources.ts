@@ -25,7 +25,9 @@ import byteDanceLogo from '@lobehub/icons-static-svg/icons/bytedance-color.svg?u
 import cerebrasLogo from '@lobehub/icons-static-svg/icons/cerebras.svg?url&no-inline'
 import chatGlmLogo from '@lobehub/icons-static-svg/icons/chatglm-color.svg?url&no-inline'
 import claudeLogo from '@lobehub/icons-static-svg/icons/claude-color.svg?url&no-inline'
+import claudeCodeLogo from '@lobehub/icons-static-svg/icons/claudecode-color.svg?url&no-inline'
 import cloudflareLogo from '@lobehub/icons-static-svg/icons/cloudflare-color.svg?url&no-inline'
+import codexLogo from '@lobehub/icons-static-svg/icons/codex-color.svg?url&no-inline'
 import cohereLogo from '@lobehub/icons-static-svg/icons/cohere-color.svg?url&no-inline'
 import cometApiLogo from '@lobehub/icons-static-svg/icons/cometapi-color.svg?url&no-inline'
 import deepInfraLogo from '@lobehub/icons-static-svg/icons/deepinfra-color.svg?url&no-inline'
@@ -60,6 +62,7 @@ import novitaLogo from '@lobehub/icons-static-svg/icons/novita.svg?url&no-inline
 import nvidiaLogo from '@lobehub/icons-static-svg/icons/nvidia-color.svg?url&no-inline'
 import ollamaLogo from '@lobehub/icons-static-svg/icons/ollama.svg?url&no-inline'
 import openAiLogo from '@lobehub/icons-static-svg/icons/openai.svg?url&no-inline'
+import openCodeLogo from '@lobehub/icons-static-svg/icons/opencode.svg?url&no-inline'
 import openRouterLogo from '@lobehub/icons-static-svg/icons/openrouter.svg?url&no-inline'
 import ppioLogo from '@lobehub/icons-static-svg/icons/ppio-color.svg?url&no-inline'
 import qwenLogo from '@lobehub/icons-static-svg/icons/qwen-color.svg?url&no-inline'
@@ -118,7 +121,9 @@ export const LOBE_LOGOS: Record<string, LogoFile> = {
   cerebras: { url: cerebrasLogo, mono: true },
   chatglm: { url: chatGlmLogo },
   claude: { url: claudeLogo },
+  claudecode: { url: claudeCodeLogo },
   cloudflare: { url: cloudflareLogo },
+  codex: { url: codexLogo },
   cohere: { url: cohereLogo },
   cometapi: { url: cometApiLogo },
   deepinfra: { url: deepInfraLogo },
@@ -153,6 +158,7 @@ export const LOBE_LOGOS: Record<string, LogoFile> = {
   nvidia: { url: nvidiaLogo },
   ollama: { url: ollamaLogo, mono: true },
   openai: { url: openAiLogo, mono: true },
+  opencode: { url: openCodeLogo, mono: true },
   openrouter: { url: openRouterLogo, mono: true },
   ppio: { url: ppioLogo },
   qwen: { url: qwenLogo },

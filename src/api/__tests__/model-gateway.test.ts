@@ -93,8 +93,7 @@ test('createKey sends the scope as connection and model ids and returns the one-
     allowed_instance_ids: ['8c1f'],
     allowed_model_ids: [modelId(21)],
     rpm_limit: 60,
-    token_quota: 1000,
-    quota_period: 'month' as const,
+    quotas: [{ window: 'month' as const, tokens: 1000 }],
   }
   let result: unknown
   try {
@@ -142,4 +141,58 @@ test('log and usage queries pass their filters as params with the abort signal',
   })
   assert.deepEqual(calls[2]?.config?.params, { days: 1 })
   assert.equal(calls[2]?.config?.signal, controller.signal)
+})
+
+test('model routes are saved through the settings, and logs are asked for by client and session', async () => {
+  const { calls, restore } = recordCalls({ items: [] })
+  const routes = [
+    { pattern: 'claude-opus*', model: 'qwen-max' },
+    { pattern: 'claude-*', model: 'qwen-flash' },
+  ]
+  try {
+    await modelGatewayAPI.updateSettings({ model_routes: routes })
+    await modelGatewayAPI.updateSettings({ model_routes: [] })
+    await modelGatewayAPI.queryLogs({
+      page: 1,
+      page_size: 1,
+      client: 'Claude Code',
+      session_id: 'c0ffee',
+    })
+  } finally {
+    restore()
+  }
+
+  assert.equal(calls[0]?.endpoint, '/v1/model-gateway/settings')
+  // The rules go as they are, in order; the default for new models is not touched.
+  assert.deepEqual(calls[0]?.data, { model_routes: routes })
+  // An empty list is sent, not dropped: it is how the rules are cleared.
+  assert.deepEqual(calls[1]?.data, { model_routes: [] })
+  assert.deepEqual(calls[2]?.config?.params, {
+    page: 1,
+    page_size: 1,
+    client: 'Claude Code',
+    session_id: 'c0ffee',
+  })
+})
+
+test('sessions are asked for on their own route with the filters a session has', async () => {
+  const { calls, restore } = recordCalls({ items: [] })
+  const controller = new AbortController()
+  const query = {
+    page: 2,
+    page_size: 20,
+    key_id: 'k1',
+    client: 'Codex',
+    start: '2026-12-01T00:00:00.000Z',
+  }
+  try {
+    await modelGatewayAPI.querySessions(query, controller.signal)
+  } finally {
+    restore()
+  }
+
+  assert.equal(calls[0]?.verb, 'get')
+  assert.equal(calls[0]?.endpoint, '/v1/model-gateway/sessions')
+  assert.deepEqual(calls[0]?.config?.params, query)
+  assert.equal(calls[0]?.config?.signal, controller.signal)
 })

@@ -439,7 +439,72 @@ export default {
         chat: 'Chat',
         embeddings: 'Embeddings',
         messages: 'Chat (Anthropic protocol)',
+        responses: 'Chat (Responses protocol)',
         stream: 'Streamed',
+      },
+      modelChoice: {
+        placeholder: 'Choose a model',
+        empty: 'No models to choose from',
+        search: 'Search models',
+      },
+      clients: {
+        title: 'Coding agents',
+        hint: 'Claude Code and Codex each have a base URL of their own. Give them that URL and a key, and they use the models here.',
+        setUp: 'Set up',
+        setUpClient: 'Set up {{client}}',
+        lastCall: 'Last call {{time}}',
+        noCalls: 'No calls yet',
+        dialogTitle: 'Set up a coding agent',
+        dialogDescription:
+          'Once configured, the client sends its requests through the gateway to the models here, and every call shows up in the request logs.',
+        clientLabel: 'Client',
+        steps: {
+          model: 'Choose the models',
+          config: 'Write the configuration',
+          run: 'Run {{command}} and send a message',
+        },
+        model: 'Main model',
+        fastModel: 'Background model',
+        modelByRoutes: 'None; the model routes decide',
+        fastModelSame: 'Same as the main model',
+        editRoutes: 'Edit model routes',
+        samplesLabel: 'Way to configure',
+        copyConfig: 'Copy configuration',
+        placeholderKey:
+          'Replace {{key}} with your key. A new key comes with its configuration filled in.',
+        claudeCode: {
+          installNote:
+            'Run this one command in a terminal. The script checks the key with the gateway, then merges the configuration into ~/.claude/settings.json and keeps a copy of the file as it was.',
+          settingsNote:
+            'Save as ~/.claude/settings.json (%USERPROFILE%\\.claude\\settings.json on Windows); it applies to every project. If the file exists, merge the env entries into it.',
+          modelHint:
+            'The Opus and Sonnet tiers use the main model; the Haiku tier and background work use the background model. In Claude Code, /model switches to any other model of the gateway. With no model chosen it calls Claude model names, which the model routes have to answer.',
+          noModels: 'No chat model can be called yet.',
+        },
+        codex: {
+          installNote:
+            'Run this one command in a terminal. The script checks the key with the gateway, then writes the provider and the key into ~/.codex/config.toml and keeps a copy of the file as it was.',
+          configNote:
+            'Add to ~/.codex/config.toml (%USERPROFILE%\\.codex\\config.toml on Windows). Written this way the key stays out of the file: set the variable {{name}} to your key before starting Codex.',
+          modelHint:
+            'Codex only speaks the Responses API, so only models that serve it are listed.',
+          noModels:
+            'None of the callable models serve the Responses API yet, so Codex cannot be set up.',
+        },
+        ccSwitch: {
+          import: 'Import into CC Switch',
+          sent: 'Sent to CC Switch',
+          hint: 'If you manage configurations with CC Switch, import this one in a click: the browser asks whether to open CC Switch, choose Open. If nothing happens, it is not installed.',
+          download: 'Get CC Switch',
+        },
+        waiting:
+          'No call from {{client}} yet. This is checked every 10 seconds.',
+        waitingKey:
+          'No call from {{client}} with this key yet. This is checked every 10 seconds.',
+        seen: 'Connected: {{client}} · {{model}} · {{time}}',
+        seenFailed:
+          'The last call from {{client}} failed ({{status}} {{code}}) · {{time}}',
+        viewLogs: 'View request logs',
       },
       overview: {
         loadFailed: 'Could not load the overview',
@@ -627,6 +692,84 @@ export default {
         goProviders: 'Go to model providers',
         noMatch: 'No models match',
         noMatchDescription: 'Try another search or filter.',
+        webSearch: {
+          button: 'Web search · not set up',
+          buttonOn: 'Web search · {{name}}',
+          buttonHint:
+            'The search service the gateway uses when a model asks to search the web',
+          title: 'Web search',
+          description:
+            'A request such as Claude Code’s WebSearch asks the model to search the web itself. Anthropic runs that search for its own models. Other model services do not: the model writes “search results” from memory. So for those models the gateway runs the search. Choose the search service it uses here.',
+          provider: 'Search service',
+          off: 'Off',
+          offHint:
+            'While it is off, a model that asks to search is told it cannot, and says so instead of making results up.',
+          selfHosted: 'self-hosted',
+          site: '{{name}}: website and API keys',
+          apiKey: 'API key',
+          apiKeyPlaceholder: 'Paste this service’s API key',
+          apiKeySaved: 'Saved; leave empty to keep it',
+          address: 'Address',
+          addressHint:
+            'The address of your own SearXNG. It has to offer JSON output (json among search.formats in settings.yml).',
+          maxResults: 'Results per search',
+          tryTitle: 'Try a search',
+          tryPlaceholder: 'Search for something, such as: today’s tech news',
+          tryButton: 'Try it',
+          tryHint:
+            'Runs one search with what is filled in above, without saving. What you see is what a model is handed.',
+          tryOk_one: '{{count}} result in {{time}}',
+          tryOk_other: '{{count}} results in {{time}}',
+          tryFailed: {
+            unavailable:
+              'The search did not run: the service cannot be used right now.',
+            rateLimited:
+              'The search did not run: the service is rate limited. Try again later.',
+          },
+          errors: {
+            provider: 'Choose a search service first.',
+            apiKey: 'This search service needs an API key.',
+            address: 'Enter an address that starts with http:// or https://.',
+            maxResults: 'Results per search is a whole number from 1 to 20.',
+          },
+        },
+        routes: {
+          button: 'Model routes',
+          buttonCount_one: 'Model routes · {{count}} rule',
+          buttonCount_other: 'Model routes · {{count}} rules',
+          buttonHint:
+            'Which model answers a name that is not a model of the gateway',
+          title: 'Model routes',
+          description:
+            'When a caller uses a name that is no model here, the first rule that matches from the top decides, and the model on its right answers. Claude Code and Codex call Claude and GPT names when no model is set; these rules bring them to your models.',
+          empty:
+            'No rules yet. Without rules, an unknown model name is answered with "model not found".',
+          pattern: 'Name matched by rule {{index}}',
+          patternPlaceholder: 'e.g. claude-opus*',
+          model: 'Model that answers {{name}}',
+          modelPlaceholder: 'Choose the model that answers',
+          moveUp: 'Move {{name}} up',
+          moveDown: 'Move {{name}} down',
+          remove: 'Remove {{name}}',
+          add: 'Add rule',
+          addPreset: 'Add {{pattern}}',
+          full: 'At most {{count}} rules',
+          hint: '* stands for any run of characters, and letters match in either case; without * the rule is one exact name. A real call name always wins over a rule, and a key’s scope applies to the model that answers.',
+          probe: 'Try a name',
+          probePlaceholder: 'Type a model name, e.g. claude-opus-5-5',
+          probeHint: 'Judged by the rules above, unsaved changes included.',
+          answers: {
+            model: '{{name}} is a call name here and answers itself.',
+            route: '{{model}} answers (rule {{pattern}}).',
+            none: 'No rule matches; the call gets "model not found".',
+          },
+          problems: {
+            pattern:
+              'Use letters, digits and . _ : / @ - [ ] * only, starting with a letter, digit or *, at most 128 characters.',
+            duplicate: 'The same as a rule above (case is ignored).',
+            model: 'Choose the model that answers.',
+          },
+        },
         settings: {
           title: 'Gateway settings of {{name}}',
           description:
@@ -698,11 +841,7 @@ export default {
           'Create a key and hand it to whoever needs to call models.',
         noMatch: 'No keys match',
         detail: {
-          usageTitle: {
-            day: 'Usage today',
-            month: 'Usage this month',
-            none: 'Usage',
-          },
+          usageTitle: 'Quotas and usage',
           sparkline: 'Tokens per day over the last 14 days',
           sparklineBar: '{{day}}: {{value}} tokens',
           sparklineEmpty: 'No calls in the last 14 days',
@@ -724,7 +863,9 @@ export default {
           parallel: 'Concurrency',
           quota: 'Token quota',
           quotaValue: {
+            '5h': '{{value}} every 5 hours',
             day: '{{value}} per day',
+            week: '{{value}} per week',
             month: '{{value}} per month',
           },
           expiry: 'Expires',
@@ -803,10 +944,9 @@ export default {
         expiryCustomHint: 'Pick a date and time (local time).',
         limitsTitle: 'Usage limits',
         limitsHint: 'Optional · unlimited by default',
-        quotaTokens: 'Token quota',
-        quotaPeriod: 'Quota period',
+        quotaTokens: 'Token quotas',
         quotaHint:
-          'Resets each UTC day or month. The call that crosses the quota completes; the next one is rejected. Leave empty for no quota.',
+          'Each window counts on its own; leave one empty for no quota in it. “Every 5 hours” starts with this key’s first call and resets five hours later, the way coding plans count; a day, a week and a month are UTC calendar periods (weeks start on Monday). The call that crosses a quota completes; the next one is rejected.',
         submitCreate: 'Create key',
       },
       created: {
@@ -835,6 +975,9 @@ export default {
         rotatedNow: 'The old secret no longer works',
         rotatedHint:
           'This is a new secret for the same key. Hand it to callers in place of the old one.',
+        clients: 'Coding agents',
+        clientsHint: 'The full configuration with this key in it',
+        backToKey: 'Back to the key',
       },
       logs: {
         range: 'Time',
@@ -849,6 +992,8 @@ export default {
         outcomes: { success: 'Succeeded', error: 'Failed' },
         endUser: 'End user',
         endUserPlaceholder: 'Filter by end user',
+        client: 'Client',
+        session: 'Session',
         statusCode: 'Status code',
         live: 'Live',
         liveHint:
@@ -869,6 +1014,32 @@ export default {
           usage: 'Usage',
           cost: 'Cost',
           duration: 'Duration',
+        },
+        viewLabel: 'View',
+        views: { calls: 'Calls', sessions: 'Sessions' },
+        sessions: {
+          label: 'Client sessions',
+          columns: {
+            lastActive: 'Last active',
+            client: 'Client · session',
+            calls: 'Calls',
+            tokens: 'Tokens',
+            span: 'Span',
+          },
+          requests_one: '{{count}} call',
+          requests_other: '{{count}} calls',
+          errors_one: '{{count}} failed',
+          errors_other: '{{count}} failed',
+          cached: '{{value}} cached',
+          unknownClient: 'Unrecognized client',
+          rowLabel: 'Session of {{client}} with {{key}}, {{time}}',
+          loadFailed: 'Could not load the sessions',
+          empty: 'No calls with a session in this window',
+          emptyDescription:
+            'Clients such as Claude Code and Codex name their session on every call; each of their runs is summed up as one row here.',
+          unsupported: 'This server does not sum sessions up yet',
+          unsupportedDescription:
+            'After the server is upgraded, the request log is summed up by client session here.',
         },
         usageValue: '{{prompt}} → {{completion}}',
         usageInput: '{{prompt}} in',
@@ -893,6 +1064,9 @@ export default {
           tokens: 'Tokens',
           tokensValue: '{{prompt}} in · {{completion}} out · {{total}} total',
           cachedTokens: 'Cached tokens',
+          webSearches: 'Web searches',
+          webSearchCount_one: '{{count}} run by the gateway',
+          webSearchCount_other: '{{count}} run by the gateway',
           cost: 'Cost',
           noCost:
             'Not charged (the model has no price or the usage is unknown)',
@@ -907,6 +1081,9 @@ export default {
           },
           endUser: 'End user',
           clientIp: 'Client address',
+          client: 'Client',
+          session: 'Session',
+          viewSession: 'View the calls of this session',
           noBody: 'The gateway does not store request or response bodies.',
         },
         csv: {
@@ -926,6 +1103,9 @@ export default {
           durationMs: 'Duration (ms)',
           firstTokenMs: 'First token (ms)',
           endUser: 'End user',
+          client: 'Client',
+          clientVersion: 'Client version',
+          sessionId: 'Session ID',
           requestId: 'Request ID',
         },
       },
@@ -947,7 +1127,7 @@ export default {
         concurrency_limit_exceeded:
           'Too many requests in flight for the concurrency limit.',
         insufficient_quota:
-          'The key’s token quota for this period is used up; retrying before the reset will not help.',
+          'The key’s token quota is used up; retrying before this window resets will not help.',
         upstream_auth_error:
           'The upstream rejected the provider credentials; check the API key in model providers. The caller’s gateway key is fine.',
         upstream_error: 'The upstream returned a server error.',
@@ -974,13 +1154,23 @@ export default {
         parallelValue: '{{value}} concurrent',
       },
       quota: {
-        day: 'Daily',
-        month: 'Monthly',
-        tokensPlaceholder: 'No quota',
+        window: {
+          '5h': 'Every 5 hours',
+          day: 'Per day',
+          week: 'Per week',
+          month: 'Per month',
+        },
+        tokensPlaceholder: 'None',
         usage: {
+          '5h': '5 hours {{used}} / {{quota}}',
           day: 'Today {{used}} / {{quota}}',
+          week: 'This week {{used}} / {{quota}}',
           month: 'This month {{used}} / {{quota}}',
         },
+        others_one: '{{count}} more',
+        others_other: '{{count}} more',
+        notOpen: 'Starts with the next call',
+        resetsIn: 'Resets in {{wait}}',
       },
       messages: {
         saved: 'Saved',
@@ -1001,6 +1191,10 @@ export default {
         invalid: 'Some values are not valid. Check the form.',
         invalidScope:
           'A chosen connection or model is no longer available. Reopen the form.',
+        routeTarget:
+          'A rule points to a model that no longer exists or is not open to the gateway. Choose another.',
+        searchIncomplete:
+          'This search service still lacks its API key or its address.',
         failed: 'The request failed. Try again.',
         invalidAlias:
           'Use letters, digits and . _ : / @ - only, starting with a letter or digit.',

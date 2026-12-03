@@ -11,6 +11,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useFetchGatewayOverview } from '@/hooks/use-model-gateway-request'
 import type { GatewayNavigate } from '../../constants'
 import { PREFIX } from '../../utils'
+import { ClientsCard } from './clients-card'
 import { EndpointCard } from './endpoint-card'
 import { ErrorBreakdown } from './error-breakdown'
 import { KpiRow } from './kpi-row'
@@ -56,6 +57,11 @@ export function OverviewPanel({
         overview={overview}
         catalog={catalog}
         onViewModels={() => onNavigate('models')}
+      />
+      <ClientsCard
+        overview={overview}
+        catalog={catalog}
+        onNavigate={onNavigate}
       />
       <div className="flex flex-wrap items-center justify-between gap-space-md">
         <h2 className="text-base font-semibold text-fg">

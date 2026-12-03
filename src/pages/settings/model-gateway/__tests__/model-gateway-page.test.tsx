@@ -152,9 +152,15 @@ const gatewayKey = (overrides: Partial<GatewayKey> = {}): GatewayKey => ({
   rpm_limit: 120,
   tpm_limit: null,
   max_parallel_requests: null,
-  token_quota: 30_000_000,
-  quota_period: 'month',
-  quota_used: 18_600_000,
+  quotas: [
+    {
+      window: 'month',
+      tokens: 30_000_000,
+      used: 18_600_000,
+      remaining: 11_400_000,
+      resets_at: '2099-01-01T00:00:00Z',
+    },
+  ],
   last_used_at: null,
   create_time: 1,
   update_time: 1,
@@ -526,8 +532,7 @@ it('turns a checked connection into picked models when one is unchecked', async 
     rpm_limit: null,
     tpm_limit: null,
     max_parallel_requests: null,
-    token_quota: null,
-    quota_period: null,
+    quotas: [],
     expires_at: null,
   })
 })

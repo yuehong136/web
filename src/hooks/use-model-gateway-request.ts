@@ -16,7 +16,10 @@ import {
   type GatewayKeyCreateInput,
   type GatewayKeyUpdateInput,
   type GatewayLogQuery,
+  type GatewaySessionQuery,
+  type GatewaySettingsUpdate,
   type GatewayUsageQuery,
+  type GatewayWebSearchInput,
   type GatewayWindow,
 } from '@/api/model-gateway'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
@@ -30,6 +33,8 @@ export const modelGatewayKeys = {
     [...modelGatewayKeys.overviews(), days] as const,
   logs: (query: GatewayLogQuery) =>
     [...modelGatewayKeys.all, 'logs', query] as const,
+  sessions: (query: GatewaySessionQuery) =>
+    [...modelGatewayKeys.all, 'sessions', query] as const,
   usage: (query: GatewayUsageQuery) =>
     [...modelGatewayKeys.all, 'usage', query] as const,
 }
@@ -79,6 +84,18 @@ export const useFetchGatewayLogs = (query: GatewayLogQuery, live = false) =>
     // Keep the previous page on screen while the next one loads.
     placeholderData: keepPreviousData,
     // Polling stops by itself while the tab is in the background.
+    refetchInterval: live ? GATEWAY_LOGS_LIVE_INTERVAL : false,
+    retry: retryUnlessSettled,
+  })
+
+export const useFetchGatewaySessions = (
+  query: GatewaySessionQuery,
+  live = false,
+) =>
+  useQuery({
+    queryKey: modelGatewayKeys.sessions(query),
+    queryFn: ({ signal }) => modelGatewayAPI.querySessions(query, signal),
+    placeholderData: keepPreviousData,
     refetchInterval: live ? GATEWAY_LOGS_LIVE_INTERVAL : false,
     retry: retryUnlessSettled,
   })
@@ -158,11 +175,19 @@ export const useUpdateGatewaySettings = () => {
   const client = useQueryClient()
   return useMutation({
     meta: local,
-    mutationFn: (newModelsEnabled: boolean) =>
-      modelGatewayAPI.updateSettings({ new_models_enabled: newModelsEnabled }),
+    mutationFn: (input: GatewaySettingsUpdate) =>
+      modelGatewayAPI.updateSettings(input),
     onSuccess: (catalog) => storeCatalog(client, catalog),
   })
 }
+
+/** One search at a service, to see what it gives; the result is the caller's to keep. */
+export const useTryGatewayWebSearch = () =>
+  useMutation({
+    meta: local,
+    mutationFn: (input: GatewayWebSearchInput & { query?: string }) =>
+      modelGatewayAPI.tryWebSearch(input),
+  })
 
 function useKeysChanged() {
   const client = useQueryClient()

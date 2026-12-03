@@ -150,7 +150,14 @@ export const ModelGatewayPage = () => {
       onOpenChange: (open) => (open ? undefined : close()),
       scopeKey: SCOPE,
       title: logDetailTitle(t, selection.log),
-      content: <LogDetail log={selection.log} />,
+      content: (
+        <LogDetail
+          log={selection.log}
+          onViewSession={(session) =>
+            navigate('logs', { session, range: '30' })
+          }
+        />
+      ),
     }
 
   const createButton =

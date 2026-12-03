@@ -6,9 +6,15 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFetchGatewayUsage } from '@/hooks/use-model-gateway-request'
 import { getCurrentLanguage } from '@/locales/i18n'
-import { PREFIX, formatCompact, formatCount, quotaPercent } from '../../utils'
+import {
+  PREFIX,
+  formatCompact,
+  formatCount,
+  quotaPercent,
+  quotaResetText,
+  quotaText,
+} from '../../utils'
 import { UsageBar } from '../usage-bar'
-import { quotaText } from './key-row'
 
 const DAYS = 14
 const DAY = 86_400_000
@@ -32,7 +38,7 @@ const dayLabel = (day: string) =>
     timeZone: 'UTC',
   }).format(new Date(`${day}T00:00:00Z`))
 
-/** Quota use of the current period and tokens per day over two weeks. */
+/** Where each quota stands in its current window, and tokens per day over two weeks. */
 export function KeyUsage({
   gatewayKey: key,
   onViewLogs,
@@ -53,9 +59,6 @@ export function KeyUsage({
   )
   const values = days.map((day) => ({ day, value: byDay.get(day) ?? 0 }))
   const peak = Math.max(0, ...values.map((item) => item.value))
-  const quota = quotaText(t, key)
-  const percent = quotaPercent(key)
-  const period = key.quota_period ?? 'none'
 
   return (
     <section
@@ -64,14 +67,42 @@ export function KeyUsage({
     >
       <div className="flex items-baseline justify-between gap-space-sm text-sm">
         <h3 id="gateway-key-usage" className="font-semibold text-fg">
-          {t(`${PREFIX}.keys.detail.usageTitle.${period}`)}
+          {t(`${PREFIX}.keys.detail.usageTitle`)}
         </h3>
-        <span className="text-fg-muted tabular-nums">
-          {quota ?? t(`${PREFIX}.keys.noQuota`)}
-        </span>
+        {key.quotas.length === 0 ? (
+          <span className="text-fg-muted">{t(`${PREFIX}.keys.noQuota`)}</span>
+        ) : null}
       </div>
-      {percent !== null && quota ? (
-        <UsageBar percent={percent} label={quota} size="md" />
+      {key.quotas.length > 0 ? (
+        <ul className="flex flex-col gap-space-sm">
+          {key.quotas.map((quota) => {
+            const text = quotaText(t, quota)
+            return (
+              <li key={quota.window} className="flex flex-col gap-space-xs">
+                <div className="flex items-baseline justify-between gap-space-sm text-sm">
+                  <span className="text-fg tabular-nums">{text}</span>
+                  <span
+                    className="text-xs text-fg-subtle"
+                    title={
+                      quota.resets_at
+                        ? new Date(quota.resets_at).toLocaleString(
+                            getCurrentLanguage(),
+                          )
+                        : undefined
+                    }
+                  >
+                    {quotaResetText(t, quota)}
+                  </span>
+                </div>
+                <UsageBar
+                  percent={quotaPercent(quota)}
+                  label={text}
+                  size="md"
+                />
+              </li>
+            )
+          })}
+        </ul>
       ) : null}
       {usage.isPending ? (
         <Skeleton className="h-14 w-full" />

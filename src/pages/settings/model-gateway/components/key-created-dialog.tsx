@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { CircleCheck, Download } from 'lucide-react'
+import { ArrowLeft, CircleCheck, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { GatewayCatalog, GatewayKeyCreated } from '@/api/model-gateway'
+import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -16,7 +17,14 @@ import {
 import { Label } from '@/components/ui/label'
 import { useFetchGatewayOverview } from '@/hooks/use-model-gateway-request'
 import { downloadTextFile } from '@/lib/download'
+import { cn } from '@/lib/utils'
 import { callableModels, scopeOfKey } from '../catalog'
+import {
+  CLIENT_LOG_NAMES,
+  GATEWAY_CLIENTS,
+  clientLogo,
+  type GatewayClient,
+} from '../client-setup'
 import {
   curlModelsSample,
   envSample,
@@ -24,6 +32,7 @@ import {
   sampleModel,
 } from '../samples'
 import { PREFIX, formatInstant, resolveBaseUrl } from '../utils'
+import { ClientSetup } from './clients/client-setup'
 import { CodeSamples } from './code-samples'
 import { CopyField } from './copy-field'
 
@@ -51,6 +60,8 @@ export function KeyCreatedDialog({
   const { t } = useTranslation()
   const overview = useFetchGatewayOverview(7)
   const [saved, setSaved] = useState(false)
+  // A coding agent's setup steps take the place of the key's own view.
+  const [client, setClient] = useState<GatewayClient | null>(null)
   const baseUrl = resolveBaseUrl(overview.data) ?? ''
   const scope = scopeOfKey(created)
   const models = callableModels(catalog, scope)
@@ -92,7 +103,41 @@ export function KeyCreatedDialog({
             </DialogDescription>
           </div>
         </DialogHeader>
-        <DialogBody className="flex flex-col gap-space-lg">
+        {client ? (
+          <DialogBody className="flex flex-col gap-space-lg">
+            <div className="flex flex-wrap items-center justify-between gap-space-sm">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                leftIcon={
+                  <ArrowLeft className="size-icon-sm" aria-hidden="true" />
+                }
+                onClick={() => setClient(null)}
+              >
+                {t(`${PREFIX}.created.backToKey`)}
+              </Button>
+              <span className="text-sm font-medium text-fg">
+                {CLIENT_LOG_NAMES[client]}
+              </span>
+            </div>
+            <ClientSetup
+              key={client}
+              client={client}
+              baseUrl={baseUrl}
+              models={models}
+              apiKey={created.key}
+              hasKey
+              keyId={created.id}
+              providerName={t('layout.brandName')}
+            />
+          </DialogBody>
+        ) : null}
+        {/* The key's own view stays mounted behind a client's steps: the
+            sample chosen there is still chosen on the way back. */}
+        <DialogBody
+          className={cn('flex flex-col gap-space-lg', client && 'hidden')}
+        >
           <div className="space-y-space-xs">
             <span className="text-sm font-medium text-fg">
               {t(`${PREFIX}.created.key`)}
@@ -158,6 +203,32 @@ export function KeyCreatedDialog({
                 },
               ]}
             />
+          </div>
+          <div className="flex flex-wrap items-center gap-space-sm">
+            <span className="mr-space-xs text-sm font-medium text-fg">
+              {t(`${PREFIX}.created.clients`)}
+            </span>
+            {GATEWAY_CLIENTS.map((value) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant="outline"
+                leftIcon={
+                  <ProviderLogo
+                    provider={clientLogo(CLIENT_LOG_NAMES[value]) ?? ''}
+                    size="xs"
+                    tile={false}
+                  />
+                }
+                onClick={() => setClient(value)}
+              >
+                {CLIENT_LOG_NAMES[value]}
+              </Button>
+            ))}
+            <span className="text-xs text-fg-subtle">
+              {t(`${PREFIX}.created.clientsHint`)}
+            </span>
           </div>
           {rotated ? (
             <div

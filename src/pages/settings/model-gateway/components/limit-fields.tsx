@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import type { GatewayQuotaPeriod } from '@/api/model-gateway'
+import { GATEWAY_QUOTA_WINDOWS } from '@/api/model-gateway'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import type { LimitDraft, QuotaDraft } from '../form-model'
 import { PREFIX } from '../utils'
 
@@ -55,7 +54,7 @@ interface QuotaFieldsProps {
   onChange: (next: QuotaDraft) => void
 }
 
-/** A token budget per UTC day or month; an empty amount means no quota. */
+/** A token budget for each window; an empty amount means no quota for it. */
 export const QuotaFields = ({
   idPrefix,
   value,
@@ -64,32 +63,29 @@ export const QuotaFields = ({
 }: QuotaFieldsProps) => {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-wrap items-end gap-space-md">
-      <div className="min-w-48 flex-1 space-y-space-xs">
-        <Label htmlFor={`${idPrefix}-quota-tokens`}>
-          {t(`${PREFIX}.keyForm.quotaTokens`)}
-        </Label>
-        <Input
-          id={`${idPrefix}-quota-tokens`}
-          inputMode="numeric"
-          value={value.tokens}
-          disabled={disabled}
-          placeholder={t(`${PREFIX}.quota.tokensPlaceholder`)}
-          onChange={(event) =>
-            onChange({ ...value, tokens: event.target.value })
-          }
-        />
+    <fieldset className="space-y-space-xs">
+      <legend className="text-sm font-medium text-fg">
+        {t(`${PREFIX}.keyForm.quotaTokens`)}
+      </legend>
+      <div className="grid grid-cols-2 gap-space-md sm:grid-cols-4">
+        {GATEWAY_QUOTA_WINDOWS.map((window) => (
+          <div key={window} className="space-y-space-xs">
+            <Label htmlFor={`${idPrefix}-quota-${window}`}>
+              {t(`${PREFIX}.quota.window.${window}`)}
+            </Label>
+            <Input
+              id={`${idPrefix}-quota-${window}`}
+              inputMode="numeric"
+              value={value[window]}
+              disabled={disabled}
+              placeholder={t(`${PREFIX}.quota.tokensPlaceholder`)}
+              onChange={(event) =>
+                onChange({ ...value, [window]: event.target.value })
+              }
+            />
+          </div>
+        ))}
       </div>
-      <SegmentedControl<GatewayQuotaPeriod>
-        aria-label={t(`${PREFIX}.keyForm.quotaPeriod`)}
-        value={value.period}
-        disabled={disabled}
-        onValueChange={(period) => onChange({ ...value, period })}
-        options={[
-          { value: 'day', label: t(`${PREFIX}.quota.day`) },
-          { value: 'month', label: t(`${PREFIX}.quota.month`) },
-        ]}
-      />
-    </div>
+    </fieldset>
   )
 }

@@ -1,4 +1,9 @@
-import type { GatewayQuotaPeriod, GatewayRateLimits } from '@/api/model-gateway'
+import {
+  GATEWAY_QUOTA_WINDOWS,
+  type GatewayQuota,
+  type GatewayQuotaWindow,
+  type GatewayRateLimits,
+} from '@/api/model-gateway'
 
 /** Limit inputs are kept as text so an empty field can mean "unlimited". */
 export interface LimitDraft {
@@ -7,11 +12,8 @@ export interface LimitDraft {
   parallel: string
 }
 
-/** An empty amount means "no quota"; the period is kept for when one is typed. */
-export interface QuotaDraft {
-  tokens: string
-  period: GatewayQuotaPeriod
-}
+/** A token amount per window, as text; an empty one means no quota for that window. */
+export type QuotaDraft = Record<GatewayQuotaWindow, string>
 
 /** Aliases share the data plane's name rule. */
 export const ALIAS_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/
@@ -33,18 +35,20 @@ export const limitDraftOf = (limits: GatewayRateLimits): LimitDraft => ({
   parallel: text(limits.max_parallel_requests),
 })
 
-export const quotaDraftOf = (
-  tokens: number | null,
-  period: GatewayQuotaPeriod | null,
-): QuotaDraft =>
-  tokens !== null && period !== null
-    ? { tokens: String(tokens), period }
-    : { tokens: '', period: 'month' }
+export const quotaDraftOf = (quotas: readonly GatewayQuota[]): QuotaDraft => ({
+  '5h': '',
+  day: '',
+  week: '',
+  month: '',
+  ...Object.fromEntries(
+    quotas.map((quota) => [quota.window, String(quota.tokens)]),
+  ),
+})
 
 /** Whether any limit or quota is set (the limits section then starts open). */
 export const hasLimits = (limits: LimitDraft, quota: QuotaDraft) =>
-  [limits.rpm, limits.tpm, limits.parallel, quota.tokens].some((value) =>
-    value.trim(),
+  [limits.rpm, limits.tpm, limits.parallel, ...Object.values(quota)].some(
+    (value) => value.trim(),
   )
 
 /**
@@ -72,21 +76,19 @@ export function parseLimits(draft: LimitDraft): GatewayRateLimits | null {
   return { rpm_limit: rpm, tpm_limit: tpm, max_parallel_requests: parallel }
 }
 
-export interface QuotaPayload {
-  token_quota: number | null
-  quota_period: GatewayQuotaPeriod | null
-}
-
 /**
- * The quota and its period travel together: both `null` for "no quota" (an
- * empty amount), or a positive amount with its period. `null` is returned for
- * an invalid amount.
+ * The quotas to send, shortest window first: one for every window with an
+ * amount, none for an empty one. `null` when an amount is not a positive
+ * whole number.
  */
-export function parseQuota(draft: QuotaDraft): QuotaPayload | null {
-  const tokens = parsePositiveInteger(draft.tokens, MAX_TOKEN_QUOTA)
-  if (tokens === undefined) return null
-  if (tokens === null) return { token_quota: null, quota_period: null }
-  return { token_quota: tokens, quota_period: draft.period }
+export function parseQuota(draft: QuotaDraft): GatewayQuota[] | null {
+  const quotas: GatewayQuota[] = []
+  for (const window of GATEWAY_QUOTA_WINDOWS) {
+    const tokens = parsePositiveInteger(draft[window], MAX_TOKEN_QUOTA)
+    if (tokens === undefined) return null
+    if (tokens !== null) quotas.push({ window, tokens })
+  }
+  return quotas
 }
 
 /** `datetime-local` value for an ISO instant, in the browser's time zone. */

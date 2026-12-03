@@ -44,48 +44,46 @@ describe('limit parsing', () => {
 })
 
 describe('quota parsing', () => {
-  it('sends no quota for an empty amount, whatever the period', () => {
-    expect(parseQuota({ tokens: '', period: 'month' })).toEqual({
-      token_quota: null,
-      quota_period: null,
-    })
-    expect(parseQuota({ tokens: '  ', period: 'day' })).toEqual({
-      token_quota: null,
-      quota_period: null,
-    })
+  const empty = quotaDraftOf([])
+
+  it('sends no quota for a window left empty', () => {
+    expect(parseQuota(empty)).toEqual([])
+    expect(parseQuota({ ...empty, day: '  ' })).toEqual([])
   })
 
-  it('sends a positive amount together with its period', () => {
-    expect(parseQuota({ tokens: '5000000', period: 'month' })).toEqual({
-      token_quota: 5_000_000,
-      quota_period: 'month',
-    })
+  it('sends one quota for every window with an amount, shortest window first', () => {
+    expect(parseQuota({ ...empty, month: '5000000', '5h': '200000' })).toEqual([
+      { window: '5h', tokens: 200_000 },
+      { window: 'month', tokens: 5_000_000 },
+    ])
   })
 
   it('rejects an amount that is not a positive integer', () => {
-    expect(parseQuota({ tokens: '0', period: 'day' })).toBeNull()
-    expect(parseQuota({ tokens: '1.5', period: 'day' })).toBeNull()
+    expect(parseQuota({ ...empty, day: '0' })).toBeNull()
+    expect(parseQuota({ ...empty, week: '1.5' })).toBeNull()
   })
 
   it('accepts quotas above the rate-limit ceiling', () => {
-    expect(parseQuota({ tokens: '50000000000', period: 'month' })).toEqual({
-      token_quota: 50_000_000_000,
-      quota_period: 'month',
-    })
+    expect(parseQuota({ ...empty, month: '50000000000' })).toEqual([
+      { window: 'month', tokens: 50_000_000_000 },
+    ])
   })
 
-  it('shows a stored quota only when both parts exist', () => {
-    expect(quotaDraftOf(1000, 'day')).toEqual({ tokens: '1000', period: 'day' })
-    expect(quotaDraftOf(null, null)).toEqual({ tokens: '', period: 'month' })
+  it('opens the quotas of a key as an amount per window', () => {
+    expect(
+      quotaDraftOf([
+        { window: '5h', tokens: 50 },
+        { window: 'day', tokens: 1000 },
+      ]),
+    ).toEqual({ '5h': '50', day: '1000', week: '', month: '' })
+    expect(empty).toEqual({ '5h': '', day: '', week: '', month: '' })
   })
 
   it('knows whether any limit or quota is set', () => {
     const none = { rpm: '', tpm: '', parallel: '' }
-    expect(hasLimits(none, { tokens: '', period: 'month' })).toBe(false)
-    expect(hasLimits({ ...none, tpm: '10' }, quotaDraftOf(null, null))).toBe(
-      true,
-    )
-    expect(hasLimits(none, { tokens: '100', period: 'day' })).toBe(true)
+    expect(hasLimits(none, empty)).toBe(false)
+    expect(hasLimits({ ...none, tpm: '10' }, empty)).toBe(true)
+    expect(hasLimits(none, { ...empty, week: '100' })).toBe(true)
   })
 })
 

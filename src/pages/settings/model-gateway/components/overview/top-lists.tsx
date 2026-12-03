@@ -5,7 +5,14 @@ import { SectionCard } from '@/components/patterns'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { Button } from '@/components/ui/button'
 import { formatCost } from '../../pricing'
-import { PREFIX, formatCompact, formatPercent, quotaPercent } from '../../utils'
+import {
+  PREFIX,
+  formatCompact,
+  formatPercent,
+  quotaPercent,
+  quotaText,
+  tightestQuota,
+} from '../../utils'
 import { UsageBar } from '../usage-bar'
 
 function TopList({
@@ -127,14 +134,11 @@ export function TopKeys({
     >
       {overview.top_keys.map((item) => {
         const key = byId.get(item.key_id)
-        const percent = key ? quotaPercent(key) : null
-        const quota =
-          key && key.token_quota !== null && key.quota_period !== null
-            ? t(`${PREFIX}.quota.usage.${key.quota_period}`, {
-                used: formatCompact(key.quota_used ?? 0),
-                quota: formatCompact(key.token_quota),
-              })
-            : t(`${PREFIX}.keys.noQuota`)
+        const tightest = key ? tightestQuota(key) : null
+        const percent = tightest ? quotaPercent(tightest) : null
+        const quota = tightest
+          ? quotaText(t, tightest)
+          : t(`${PREFIX}.keys.noQuota`)
         return (
           <li
             key={item.key_id}

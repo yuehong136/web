@@ -164,10 +164,14 @@ export function KeyDetail({
             {limit(key.max_parallel_requests)}
           </Field>
           <Field label={t(`${PREFIX}.keys.detail.quota`)}>
-            {key.token_quota !== null && key.quota_period !== null
-              ? t(`${PREFIX}.keys.detail.quotaValue.${key.quota_period}`, {
-                  value: formatCount(key.token_quota),
-                })
+            {key.quotas.length > 0
+              ? key.quotas
+                  .map((quota) =>
+                    t(`${PREFIX}.keys.detail.quotaValue.${quota.window}`, {
+                      value: formatCount(quota.tokens),
+                    }),
+                  )
+                  .join(' · ')
               : t(`${PREFIX}.keys.noQuota`)}
           </Field>
           <Field label={t(`${PREFIX}.keys.detail.expiry`)}>
