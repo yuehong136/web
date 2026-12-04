@@ -1068,6 +1068,8 @@ export default {
           webSearches: 'Web searches',
           webSearchCount_one: '{{count}} run by the gateway',
           webSearchCount_other: '{{count}} run by the gateway',
+          webSearchCountService_one: '{{count}} run by the model’s service',
+          webSearchCountService_other: '{{count}} run by the model’s service',
           cost: 'Cost',
           noCost:
             'Not charged (the model has no price or the usage is unknown)',

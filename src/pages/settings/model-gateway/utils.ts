@@ -205,6 +205,16 @@ export function webSearches(log: Pick<GatewayLog, 'usage_details'>): number {
   return typeof count === 'number' && count > 0 ? count : 0
 }
 
+/**
+ * Who ran a call's web searches: the model's own service, with a search tool
+ * of its own, or the gateway at the owner's search service. Calls logged
+ * before the two were told apart were all the gateway's.
+ */
+export const webSearchesBy = (
+  log: Pick<GatewayLog, 'usage_details'>,
+): 'gateway' | 'service' =>
+  log.usage_details?.web_search_by === 'service' ? 'service' : 'gateway'
+
 export const logFailed = (log: GatewayLog) =>
   log.error_type !== null || log.status_code >= 400
 

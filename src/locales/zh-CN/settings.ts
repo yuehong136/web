@@ -1000,6 +1000,8 @@ export default {
           webSearches: '联网搜索',
           webSearchCount_one: '网关代搜 {{count}} 次',
           webSearchCount_other: '网关代搜 {{count}} 次',
+          webSearchCountService_one: '上游执行 {{count}} 次',
+          webSearchCountService_other: '上游执行 {{count}} 次',
           cost: '费用',
           noCost: '未计费（模型没有价格或用量未知）',
           attempts: '尝试记录',

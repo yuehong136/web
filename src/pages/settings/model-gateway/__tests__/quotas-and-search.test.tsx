@@ -425,3 +425,30 @@ it('shows in the details of a call how many searches the gateway ran for it', as
   await waitFor(() => pageText().includes('Web searches'))
   expect(pageText()).toContain('2 run by the gateway')
 })
+
+it('says so when the searches of a call were run by the model’s own service', async () => {
+  // Codex declares the Responses API’s own search tool, which the service runs.
+  mocks.queryLogs.mockResolvedValue({
+    items: [
+      {
+        ...log,
+        endpoint: 'responses',
+        client: 'Codex',
+        usage_details: { web_search_requests: 3, web_search_by: 'service' },
+      },
+    ],
+    total: 1,
+    page: 1,
+    page_size: 20,
+  })
+  await renderPage('/settings/model-gateway?tab=logs')
+  await click(
+    await waitFor(() =>
+      document.querySelector<HTMLButtonElement>('tbody button[aria-pressed]'),
+    ),
+  )
+
+  await waitFor(() => pageText().includes('Web searches'))
+  expect(pageText()).toContain('3 run by the model’s service')
+  expect(pageText()).not.toContain('run by the gateway')
+})
