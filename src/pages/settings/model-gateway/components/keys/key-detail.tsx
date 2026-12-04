@@ -10,7 +10,7 @@ import {
   scopeOfKey,
   staleGrants,
 } from '../../catalog'
-import { PREFIX, formatCount, formatInstant } from '../../utils'
+import { PREFIX, formatCost, formatCount, formatInstant } from '../../utils'
 import { StatusDot } from '../status-dot'
 import { KeyUsage } from './key-usage'
 
@@ -168,7 +168,10 @@ export function KeyDetail({
               ? key.quotas
                   .map((quota) =>
                     t(`${PREFIX}.keys.detail.quotaValue.${quota.window}`, {
-                      value: formatCount(quota.tokens),
+                      value:
+                        quota.unit === 'usd'
+                          ? formatCost(quota.limit)
+                          : formatCount(quota.limit),
                     }),
                   )
                   .join(' · ')

@@ -861,7 +861,7 @@ export default {
           rpm: 'Requests per minute',
           tpm: 'Tokens per minute',
           parallel: 'Concurrency',
-          quota: 'Token quota',
+          quota: 'Quotas',
           quotaValue: {
             '5h': '{{value}} every 5 hours',
             day: '{{value}} per day',
@@ -945,8 +945,9 @@ export default {
         limitsTitle: 'Usage limits',
         limitsHint: 'Optional · unlimited by default',
         quotaTokens: 'Token quotas',
+        quotaBudget: 'Spend budgets (US$)',
         quotaHint:
-          'Each window counts on its own; leave one empty for no quota in it. “Every 5 hours” starts with this key’s first call and resets five hours later, the way coding plans count; a day, a week and a month are UTC calendar periods (weeks start on Monday). The call that crosses a quota completes; the next one is rejected.',
+          'Each window counts on its own; leave an amount empty for none of that kind in it. Spend follows the models’ prices, and a model without a price does not count towards a budget. “Every 5 hours” starts with this key’s first call and resets five hours later, the way coding plans count; a day, a week and a month are UTC calendar periods (weeks start on Monday). The call that crosses a quota completes; the next one is rejected.',
         submitCreate: 'Create key',
       },
       created: {
@@ -1067,6 +1068,8 @@ export default {
           webSearches: 'Web searches',
           webSearchCount_one: '{{count}} run by the gateway',
           webSearchCount_other: '{{count}} run by the gateway',
+          webSearchCountService_one: '{{count}} run by the model’s service',
+          webSearchCountService_other: '{{count}} run by the model’s service',
           cost: 'Cost',
           noCost:
             'Not charged (the model has no price or the usage is unknown)',

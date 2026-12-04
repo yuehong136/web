@@ -1,5 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { GATEWAY_QUOTA_WINDOWS } from '@/api/model-gateway'
+import {
+  GATEWAY_QUOTA_UNITS,
+  GATEWAY_QUOTA_WINDOWS,
+  type GatewayQuotaUnit,
+} from '@/api/model-gateway'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { LimitDraft, QuotaDraft } from '../form-model'
@@ -54,7 +58,27 @@ interface QuotaFieldsProps {
   onChange: (next: QuotaDraft) => void
 }
 
-/** A token budget for each window; an empty amount means no quota for it. */
+/** The inputs of one unit: its legend, the part of an input's id, and how its amounts are typed. */
+const QUOTA_UNITS: Record<
+  GatewayQuotaUnit,
+  { legend: string; id: string; inputMode: 'numeric' | 'decimal' }
+> = {
+  tokens: {
+    legend: `${PREFIX}.keyForm.quotaTokens`,
+    id: 'quota',
+    inputMode: 'numeric',
+  },
+  usd: {
+    legend: `${PREFIX}.keyForm.quotaBudget`,
+    id: 'budget',
+    inputMode: 'decimal',
+  },
+}
+
+/**
+ * For each window an allowance of tokens and one of dollars; an empty amount
+ * means no quota of that kind for the window.
+ */
 export const QuotaFields = ({
   idPrefix,
   value,
@@ -63,29 +87,42 @@ export const QuotaFields = ({
 }: QuotaFieldsProps) => {
   const { t } = useTranslation()
   return (
-    <fieldset className="space-y-space-xs">
-      <legend className="text-sm font-medium text-fg">
-        {t(`${PREFIX}.keyForm.quotaTokens`)}
-      </legend>
-      <div className="grid grid-cols-2 gap-space-md sm:grid-cols-4">
-        {GATEWAY_QUOTA_WINDOWS.map((window) => (
-          <div key={window} className="space-y-space-xs">
-            <Label htmlFor={`${idPrefix}-quota-${window}`}>
-              {t(`${PREFIX}.quota.window.${window}`)}
-            </Label>
-            <Input
-              id={`${idPrefix}-quota-${window}`}
-              inputMode="numeric"
-              value={value[window]}
-              disabled={disabled}
-              placeholder={t(`${PREFIX}.quota.tokensPlaceholder`)}
-              onChange={(event) =>
-                onChange({ ...value, [window]: event.target.value })
-              }
-            />
+    <>
+      {GATEWAY_QUOTA_UNITS.map((unit) => (
+        <fieldset key={unit} className="space-y-space-xs">
+          <legend className="text-sm font-medium text-fg">
+            {t(QUOTA_UNITS[unit].legend)}
+          </legend>
+          <div className="grid grid-cols-2 gap-space-md sm:grid-cols-4">
+            {GATEWAY_QUOTA_WINDOWS.map((window) => {
+              const id = `${idPrefix}-${QUOTA_UNITS[unit].id}-${window}`
+              return (
+                <div key={window} className="space-y-space-xs">
+                  <Label htmlFor={id}>
+                    {t(`${PREFIX}.quota.window.${window}`)}
+                  </Label>
+                  <Input
+                    id={id}
+                    inputMode={QUOTA_UNITS[unit].inputMode}
+                    value={value[window][unit]}
+                    disabled={disabled}
+                    placeholder={t(`${PREFIX}.quota.tokensPlaceholder`)}
+                    onChange={(event) =>
+                      onChange({
+                        ...value,
+                        [window]: {
+                          ...value[window],
+                          [unit]: event.target.value,
+                        },
+                      })
+                    }
+                  />
+                </div>
+              )
+            })}
           </div>
-        ))}
-      </div>
-    </fieldset>
+        </fieldset>
+      ))}
+    </>
   )
 }

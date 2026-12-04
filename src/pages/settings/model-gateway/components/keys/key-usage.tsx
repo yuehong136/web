@@ -78,7 +78,10 @@ export function KeyUsage({
           {key.quotas.map((quota) => {
             const text = quotaText(t, quota)
             return (
-              <li key={quota.window} className="flex flex-col gap-space-xs">
+              <li
+                key={`${quota.window}-${quota.unit}`}
+                className="flex flex-col gap-space-xs"
+              >
                 <div className="flex items-baseline justify-between gap-space-sm text-sm">
                   <span className="text-fg tabular-nums">{text}</span>
                   <span

@@ -14,6 +14,7 @@ import {
   formatInstant,
   logFailed,
   webSearches,
+  webSearchesBy,
 } from '../../utils'
 import { formatCost } from '../../pricing'
 import { retriesOf } from '../../routing'
@@ -188,7 +189,12 @@ export function LogDetail({
         ) : null}
         {searches > 0 ? (
           <Field label={t(`${PREFIX}.logs.detail.webSearches`)}>
-            {t(`${PREFIX}.logs.detail.webSearchCount`, { count: searches })}
+            {t(
+              webSearchesBy(log) === 'service'
+                ? `${PREFIX}.logs.detail.webSearchCountService`
+                : `${PREFIX}.logs.detail.webSearchCount`,
+              { count: searches },
+            )}
           </Field>
         ) : null}
         {log.cost === undefined ? null : (

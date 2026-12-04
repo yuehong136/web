@@ -16,6 +16,21 @@ export const PREFIX = 'settings.modelGateway'
 export const formatCount = (value: number): string =>
   new Intl.NumberFormat(getCurrentLanguage()).format(value)
 
+/**
+ * US dollars with as many decimals as the amount needs: "$12.35", "$0.0042",
+ * "$0.000007". Costs of single calls are far below a cent.
+ */
+export function formatCost(usd: number): string {
+  const digits = usd !== 0 && Math.abs(usd) < 0.01 ? 6 : usd < 1 ? 4 : 2
+  return new Intl.NumberFormat(getCurrentLanguage(), {
+    style: 'currency',
+    currency: 'USD',
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: digits,
+  }).format(usd)
+}
+
 /** 42,800,000 → "42.8M" (or the locale's own compact form). */
 export const formatCompact = (value: number): string =>
   new Intl.NumberFormat(getCurrentLanguage(), {
@@ -190,6 +205,16 @@ export function webSearches(log: Pick<GatewayLog, 'usage_details'>): number {
   return typeof count === 'number' && count > 0 ? count : 0
 }
 
+/**
+ * Who ran a call's web searches: the model's own service, with a search tool
+ * of its own, or the gateway at the owner's search service. Calls logged
+ * before the two were told apart were all the gateway's.
+ */
+export const webSearchesBy = (
+  log: Pick<GatewayLog, 'usage_details'>,
+): 'gateway' | 'service' =>
+  log.usage_details?.web_search_by === 'service' ? 'service' : 'gateway'
+
 export const logFailed = (log: GatewayLog) =>
   log.error_type !== null || log.status_code >= 400
 
@@ -250,9 +275,14 @@ export function daysLeft(key: Pick<GatewayKey, 'expires_at'>, now: number) {
 }
 
 /** A quota's used share as a 0–100 percentage. */
-export const quotaPercent = (
-  quota: Pick<GatewayQuotaUse, 'tokens' | 'used'>,
-) => (quota.tokens > 0 ? Math.min(100, (quota.used / quota.tokens) * 100) : 0)
+export const quotaPercent = (quota: Pick<GatewayQuotaUse, 'limit' | 'used'>) =>
+  quota.limit > 0 ? Math.min(100, (quota.used / quota.limit) * 100) : 0
+
+/** An amount of a quota in its own unit: "18.6M" tokens, "$12.35". */
+export const quotaAmount = (
+  quota: Pick<GatewayQuotaUse, 'unit'>,
+  amount: number,
+) => (quota.unit === 'usd' ? formatCost(amount) : formatCompact(amount))
 
 /**
  * The quota of a key that is nearest its end, which is the one a list has
@@ -270,11 +300,11 @@ export function tightestQuota(
   )
 }
 
-/** "18.6M / 30M this week", the short form of where a quota stands. */
+/** "18.6M / 30M this week" or "$12.35 / $50.00 this week": the short form of where a quota stands. */
 export const quotaText = (t: TFunction, quota: GatewayQuotaUse) =>
   t(`${PREFIX}.quota.usage.${quota.window}`, {
-    used: formatCompact(quota.used),
-    quota: formatCompact(quota.tokens),
+    used: quotaAmount(quota, quota.used),
+    quota: quotaAmount(quota, quota.limit),
   })
 
 /**

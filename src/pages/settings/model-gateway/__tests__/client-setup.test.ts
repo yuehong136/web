@@ -273,16 +273,18 @@ describe('the CC Switch import link', () => {
         quotas: [
           {
             window: '5h',
-            tokens: 2_000_000,
+            unit: 'tokens',
+            limit: 2_000_000,
             used: 1_600_000,
             remaining: 400_000,
             resets_at: '2026-12-03T15:00:05Z',
           },
           {
             window: 'week',
-            tokens: 30_000_000,
-            used: 3_000_000,
-            remaining: 27_000_000,
+            unit: 'usd',
+            limit: 50,
+            used: 12.5,
+            remaining: 37.5,
             resets_at: null,
           },
         ],
@@ -298,10 +300,10 @@ describe('the CC Switch import link', () => {
       },
       {
         planName: 'laptop / week',
-        remaining: 27_000_000,
-        used: 3_000_000,
-        total: 30_000_000,
-        unit: 'tokens',
+        remaining: 37.5,
+        used: 12.5,
+        total: 50,
+        unit: 'USD',
         extra: '',
       },
     ])
