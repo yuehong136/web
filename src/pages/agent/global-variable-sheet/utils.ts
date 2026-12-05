@@ -67,10 +67,17 @@ export function formatGlobalVariableFormValue(
 
 export function parseGlobalVariableValue(type: string, rawValue: string) {
   switch (type) {
-    case TypesWithArray.Number:
-      return Number(rawValue || 0)
-    case TypesWithArray.Boolean:
-      return rawValue === 'true'
+    case TypesWithArray.Number: {
+      const value = Number(rawValue || 0)
+      if (!Number.isFinite(value)) throw new Error('Expected finite number')
+      return value
+    }
+    case TypesWithArray.Boolean: {
+      const value = rawValue.trim() || 'false'
+      if (value !== 'true' && value !== 'false')
+        throw new Error('Expected boolean')
+      return value === 'true'
+    }
     case TypesWithArray.Object:
       return assertPlainObject(
         rawValue.trim()

@@ -42,6 +42,9 @@ export const metadata = {
   },
   editor: {
     valueType: 'Value type',
+    unavailable: 'Could not load the metadata for this selection.',
+    emptyMatch:
+      'An empty value can be removed. Select a nonempty value to replace.',
     invalidNumber: 'Enter finite numeric values.',
     types: { string: 'Text', list: 'List', time: 'Time', number: 'Number' },
     addField: 'Add field',

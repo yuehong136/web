@@ -1,4 +1,4 @@
-import type { FC } from 'react'
+import { useState, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Settings, Trash2, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -39,7 +39,8 @@ export const MetadataFieldRow: FC<MetadataFieldRowProps> = ({
   className,
 }) => {
   const { t } = useTranslation()
-  const displayValues = values.slice(0, maxDisplayValues)
+  const [expanded, setExpanded] = useState(false)
+  const displayValues = expanded ? values : values.slice(0, maxDisplayValues)
   const remainingCount = Math.max(0, values.length - maxDisplayValues)
 
   return (
@@ -105,20 +106,22 @@ export const MetadataFieldRow: FC<MetadataFieldRowProps> = ({
                 />
               ))}
               {remainingCount > 0 && (
-                <TooltipProvider delayDuration={300}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex cursor-default items-center rounded bg-sunken/60 px-1.5 py-0.5 text-xs text-fg-subtle">
-                        +{remainingCount}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="text-xs">
-                      {t('knowledge.metadata.editor.moreValues', {
-                        count: remainingCount,
-                      })}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={expanded}
+                  aria-label={
+                    expanded
+                      ? t('common.collapse')
+                      : t('knowledge.metadata.editor.moreValues', {
+                          count: remainingCount,
+                        })
+                  }
+                  onClick={() => setExpanded((current) => !current)}
+                >
+                  {expanded ? t('common.collapse') : `+${remainingCount}`}
+                </Button>
               )}
             </>
           ) : (

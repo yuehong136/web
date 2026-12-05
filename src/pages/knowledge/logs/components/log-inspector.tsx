@@ -11,7 +11,7 @@ import { LogTableSkeleton } from './log-table-state'
 
 /**
  * Inspector props for the selected log, replacing the detail dialog so the
- * log list stays visible. Dataset logs load their full record on open.
+ * log list stays visible. Both log tabs load their current record on open.
  */
 export function useLogInspectorPanel(
   detail: LogDetailModalState,
@@ -20,26 +20,27 @@ export function useLogInspectorPanel(
   const { id } = useParams<{ id: string }>()
   const { open, selectedLog, activeTab, closeDetail } = detail
   const isFileLogs = activeTab === LogTabType.FILE_LOGS
+  const logId = selectedLog?.id
+  const showDetail = open && !!id && !!logId
   const record = useQuery({
-    queryKey: knowledgeLogKeys.detail(id, selectedLog?.id),
-    queryFn: () => knowledgeAPI.logs.get(id!, selectedLog!.id),
-    enabled: open && !!id && !!selectedLog?.id && !isFileLogs,
+    queryKey: knowledgeLogKeys.detail(id, logId),
+    queryFn: () => knowledgeAPI.logs.get(id!, logId!),
+    enabled: showDetail,
+    staleTime: 0,
+    gcTime: 0,
   })
 
   let content
-  if (!isFileLogs && record.isPending) content = <LogTableSkeleton rows={3} />
-  else if (!isFileLogs && record.error)
+  if (record.isPending) content = <LogTableSkeleton rows={3} />
+  else if (record.error)
     content = <LogLoadError onRetry={() => void record.refetch()} />
   else
     content = (
-      <LogDetailBody
-        logInfo={isFileLogs ? selectedLog : (record.data ?? null)}
-        activeTab={activeTab}
-      />
+      <LogDetailBody logInfo={record.data ?? null} activeTab={activeTab} />
     )
 
   return {
-    open,
+    open: showDetail,
     onOpenChange: (next) => {
       if (!next) closeDetail()
     },
@@ -47,6 +48,6 @@ export function useLogInspectorPanel(
     title: isFileLogs
       ? t('knowledge.logs.detail.fileTitle')
       : t('knowledge.logs.detail.datasetTitle'),
-    content: open ? content : null,
+    content: showDetail ? content : null,
   }
 }
