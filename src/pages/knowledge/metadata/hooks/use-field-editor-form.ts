@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { metadataNumbers, metadataNumericType } from '@/lib/metadata-config'
 import type { MetadataTableData, MetadataValueType } from '@/types/api'
@@ -29,7 +29,6 @@ export interface UseFieldEditorFormReturn {
     descriptionChange: (value: string) => void
     restrictChange: (checked: boolean) => void
     valueChange: (index: number, value: string) => void
-    valueBlur: (index: number) => void
     addValue: () => void
     deleteValue: (index: number) => void
     save: () => void
@@ -54,7 +53,10 @@ export function useFieldEditorForm(
   const { t } = useTranslation()
 
   const [formData, setFormData] = useState<MetadataTableData>(EMPTY_FORM)
-  const [tempValues, setTempValues] = useState<string[]>([])
+  const [rows, setRows] = useState<
+    Array<{ value: string; original: string | null }>
+  >([])
+  const tempValues = rows.map((row) => row.value)
   const [errors, setErrors] = useState<FieldEditorErrors>({})
 
   const resetInputs = [open, initialData]
@@ -75,98 +77,69 @@ export function useFieldEditorForm(
           values: initialData.values,
           restrictDefinedValues: initialData.restrictDefinedValues || false,
         })
-        setTempValues([...initialData.values])
+        setRows(
+          initialData.values.map((value, i) => ({
+            value,
+            original: initialData.originalValues
+              ? (initialData.originalValues[i] ?? null)
+              : value,
+          })),
+        )
       } else {
         setFormData(EMPTY_FORM)
-        setTempValues([])
+        setRows([])
       }
       setErrors({})
     }
   }
 
-  const fieldChange = useCallback(
-    (value: string) => {
-      if (!FIELD_NAME_REGEX.test(value)) return
-      setFormData((prev) => ({ ...prev, field: value }))
-      if (existingKeys.includes(value)) {
-        setErrors((prev) => ({
-          ...prev,
-          field: t('knowledge.metadata.editor.duplicateField'),
-        }))
-      } else {
-        setErrors((prev) => ({ ...prev, field: undefined }))
-      }
-    },
-    [existingKeys, t],
-  )
+  const fieldChange = (value: string) => {
+    if (!FIELD_NAME_REGEX.test(value)) return
+    setFormData((prev) => ({ ...prev, field: value }))
+    if (existingKeys.includes(value)) {
+      setErrors((prev) => ({
+        ...prev,
+        field: t('knowledge.metadata.editor.duplicateField'),
+      }))
+    } else {
+      setErrors((prev) => ({ ...prev, field: undefined }))
+    }
+  }
 
-  const typeChange = useCallback((value: MetadataValueType) => {
+  const typeChange = (value: MetadataValueType) => {
     setFormData((prev) => ({ ...prev, valueType: value }))
     setErrors((prev) => ({ ...prev, values: undefined }))
-  }, [])
+  }
 
-  const descriptionChange = useCallback((value: string) => {
+  const descriptionChange = (value: string) => {
     setFormData((prev) => ({ ...prev, description: value }))
-  }, [])
+  }
 
-  const restrictChange = useCallback((checked: boolean) => {
+  const restrictChange = (checked: boolean) => {
     setFormData((prev) => ({ ...prev, restrictDefinedValues: checked }))
-  }, [])
+  }
 
-  const valueChange = useCallback(
-    (index: number, value: string) => {
-      setTempValues((prev) => {
-        const otherValues = prev.filter((_, i) => i !== index)
-        if (value && otherValues.includes(value)) {
-          setErrors((prevErrors) => ({
-            ...prevErrors,
-            values: t('knowledge.metadata.editor.duplicateValue'),
-          }))
-        } else {
-          setErrors((prevErrors) => ({ ...prevErrors, values: undefined }))
-        }
-        const next = [...prev]
-        next[index] = value
-        return next
-      })
-    },
-    [t],
+  const duplicateValue = tempValues.some(
+    (value, index) => value.trim() && tempValues.indexOf(value) !== index,
   )
+  const valueError = duplicateValue
+    ? t('knowledge.metadata.editor.duplicateValue')
+    : errors.values
+  const valueChange = (index: number, value: string) => {
+    setErrors((prev) => ({ ...prev, values: undefined }))
+    setRows((prev) =>
+      prev.map((row, i) => (i === index ? { ...row, value } : row)),
+    )
+  }
 
-  const valueBlur = useCallback(() => {
-    setTempValues((prev) => {
-      const uniqueValues = [
-        ...new Set(
-          metadataNumericType(formData.valueType, formData.definition)
-            ? prev
-            : prev.filter((v) => v.trim()),
-        ),
-      ]
-      setFormData((prevForm) => ({ ...prevForm, values: uniqueValues }))
-      return uniqueValues
-    })
-  }, [formData.valueType, formData.definition])
+  const addValue = () =>
+    setRows((prev) => [...prev, { value: '', original: null }])
+  const deleteValue = (index: number) => {
+    setRows((prev) => prev.filter((_, i) => i !== index))
+    setErrors((prev) => ({ ...prev, values: undefined }))
+  }
 
-  const addValue = useCallback(() => {
-    setTempValues((prev) => [...prev, ''])
-  }, [])
-
-  const deleteValue = useCallback((index: number) => {
-    setTempValues((prev) => {
-      const next = [...prev]
-      next.splice(index, 1)
-      return next
-    })
-    setFormData((prev) => {
-      const next = [...prev.values]
-      if (index < next.length) {
-        next.splice(index, 1)
-      }
-      return { ...prev, values: next }
-    })
-  }, [])
-
-  const save = useCallback(() => {
+  const save = () => {
     if (!formData.field.trim()) {
       setErrors((prev) => ({
         ...prev,
@@ -174,7 +147,18 @@ export function useFieldEditorForm(
       }))
       return
     }
-    if (errors.field || errors.values) return
+    if (errors.field || valueError) return
+    // An empty match means "all values" in the batch API.
+    if (
+      initialData?.originalValues &&
+      rows.some((row) => row.original === '' && row.value.trim())
+    ) {
+      setErrors((prev) => ({
+        ...prev,
+        values: t('knowledge.metadata.editor.emptyMatch'),
+      }))
+      return
+    }
 
     const numericType = metadataNumericType(
       formData.valueType,
@@ -189,29 +173,34 @@ export function useFieldEditorForm(
       }))
       return
     }
-    const finalValues = [...new Set(tempValues.filter((v) => v.trim()))]
-    onSave({ ...formData, values: finalValues })
-  }, [errors.field, errors.values, formData, onSave, t, tempValues])
+    const filled = rows.filter(
+      (row) => row.value.trim() || (row.original === '' && row.value === ''),
+    )
+    onSave({
+      ...formData,
+      values: filled.map((row) => row.value),
+      originalValues: filled.map((row) => row.original),
+    })
+  }
 
-  const close = useCallback(() => {
+  const close = () => {
     setFormData(EMPTY_FORM)
-    setTempValues([])
+    setRows([])
     setErrors({})
     onClose()
-  }, [onClose])
+  }
 
   return {
     formData,
     tempValues,
-    errors,
-    hasErrors: Boolean(errors.field || errors.values),
+    errors: { ...errors, values: valueError },
+    hasErrors: Boolean(errors.field || valueError),
     handlers: {
       fieldChange,
       typeChange,
       descriptionChange,
       restrictChange,
       valueChange,
-      valueBlur,
       addValue,
       deleteValue,
       save,

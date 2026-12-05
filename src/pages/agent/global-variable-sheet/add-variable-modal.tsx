@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -84,7 +84,7 @@ export function AddVariableModal({
     defaultValues: DEFAULT_GLOBAL_VARIABLE_FORM_VALUES,
     mode: 'onChange',
   })
-  const type = form.watch('type')
+  const type = useWatch({ control: form.control, name: 'type' })
 
   useEffect(() => {
     form.reset(formatGlobalVariableFormValue(defaultValues))

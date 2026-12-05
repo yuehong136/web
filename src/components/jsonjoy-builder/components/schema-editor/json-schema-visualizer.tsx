@@ -1,4 +1,4 @@
-import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react'
+import { Editor, type BeforeMount, type OnMount } from '@monaco-editor/react'
 import { AlertCircle, Download, FileJson, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FC } from 'react'
 import { useMonacoTheme } from '../../hooks/use-monaco-theme'
@@ -93,7 +93,7 @@ const JsonSchemaVisualizer: FC<JsonSchemaVisualizerProps> = ({
       if (onChange) {
         onChange(validationResult.data)
       }
-    } catch (_error) {
+    } catch {
       onValidationChange?.({
         valid: false,
         message: 'Invalid JSON Schema source',

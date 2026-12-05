@@ -1,4 +1,4 @@
-import React, { memo } from 'react'
+import { memo } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,6 @@ interface ValueInputItemProps {
   disabled?: boolean
   onChange: (index: number, value: string) => void
   onDelete: (index: number) => void
-  onBlur: (index: number) => void
 }
 
 export const ValueInputItem = memo(function ValueInputItem({
@@ -20,14 +19,12 @@ export const ValueInputItem = memo(function ValueInputItem({
   disabled,
   onChange,
   onDelete,
-  onBlur,
 }: ValueInputItemProps) {
   return (
     <div className="flex items-center gap-2">
       <Input
         value={value}
         onChange={(e) => onChange(index, e.target.value)}
-        onBlur={() => onBlur(index)}
         placeholder={placeholder}
         className="flex-1"
         disabled={disabled}
