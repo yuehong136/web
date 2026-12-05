@@ -11,6 +11,21 @@ export default {
         description:
           'Answer messages from a DingTalk robot over its stream connection.',
       },
+      wecom: {
+        name: 'WeCom',
+        description:
+          'Connect an enterprise application by encrypted callback or a smart bot by WebSocket.',
+        fields: {
+          connectionType: { label: 'Connection type' },
+          botId: { label: 'Bot ID' },
+          secret: { label: 'Bot secret' },
+          corpId: { label: 'Corp ID' },
+          agentId: { label: 'Agent ID' },
+          corpSecret: { label: 'Application secret' },
+          callbackToken: { label: 'Callback token' },
+          aesKey: { label: 'EncodingAESKey' },
+        },
+      },
       qqbot: {
         name: 'QQ Bot',
         description: 'Receive and reply to QQ bot messages over WebSocket.',

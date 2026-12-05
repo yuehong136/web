@@ -101,22 +101,28 @@ export const ChannelFormSheet = ({
     [activeManifest],
   )
 
+  const defaults = useMemo(
+    () =>
+      getChannelFormDefaults(
+        fields,
+        activeManifest?.provider ?? '',
+        currentChannel,
+      ),
+    [fields, activeManifest?.provider, currentChannel],
+  )
   const schema = useMemo(
     () =>
       createChannelFormSchema(
         fields,
         secretConfigured,
         t('channel.validation.required'),
+        defaults.config,
       ),
-    [fields, secretConfigured, t],
+    [fields, secretConfigured, t, defaults.config],
   )
   const form = useForm<ChannelFormValues>({
     resolver: zodResolver(schema) as Resolver<ChannelFormValues>,
-    defaultValues: getChannelFormDefaults(
-      fields,
-      activeManifest?.provider ?? '',
-      currentChannel,
-    ),
+    defaultValues: defaults,
   })
   const saveMutation = useSaveChannel()
   const verifyMutation = useVerifyChannel()
@@ -357,6 +363,7 @@ export const ChannelFormSheet = ({
                 <ProviderFields
                   fields={fields}
                   secretConfigured={secretConfigured}
+                  storedConfig={defaults.config}
                 />
               </section>
 

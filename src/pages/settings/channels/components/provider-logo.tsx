@@ -1,6 +1,7 @@
 import { MessageCircleMore } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import dingtalkLogo from '@/assets/svg/chat-channel/dingtalk.svg'
+import wecomLogo from '@/assets/svg/chat-channel/wecom.svg'
 import feishuLogo from '@/assets/svg/chat-channel/feishu.svg'
 
 /**
@@ -17,6 +18,7 @@ import feishuLogo from '@/assets/svg/chat-channel/feishu.svg'
 const LOGOS: Record<string, string> = {
   dingtalk: dingtalkLogo,
   feishu: feishuLogo,
+  wecom: wecomLogo,
 }
 
 export const ProviderLogo = ({

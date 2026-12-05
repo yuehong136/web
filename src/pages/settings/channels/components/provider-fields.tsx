@@ -1,3 +1,4 @@
+import { useWatch } from 'react-hook-form'
 import { CheckCircle2, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
@@ -19,11 +20,12 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import type { ChannelFormField } from '@/api/channel'
-import { fieldKey, isRenderableKind } from '../form-spec'
+import { fieldIsVisible, fieldKey, isRenderableKind } from '../form-spec'
 import type { ChannelFormValues } from '../form-model'
 
 interface ProviderFieldsProps {
   fields: readonly ChannelFormField[]
+  storedConfig: Record<string, string | boolean>
   secretConfigured: boolean
 }
 
@@ -162,14 +164,22 @@ const ProviderField = ({
 export const ProviderFields = ({
   fields,
   secretConfigured,
-}: ProviderFieldsProps) => (
-  <div className="space-y-space-base">
-    {fields.map((field) => (
-      <ProviderField
-        key={field.path}
-        field={field}
-        secretConfigured={secretConfigured}
-      />
-    ))}
-  </div>
-)
+  storedConfig,
+}: ProviderFieldsProps) => {
+  const config = useWatch<ChannelFormValues, 'config'>({ name: 'config' })
+  return (
+    <div className="space-y-space-base">
+      {fields
+        .filter((field) => fieldIsVisible(field, config))
+        .map((field) => (
+          <ProviderField
+            key={field.path}
+            field={field}
+            secretConfigured={
+              secretConfigured && fieldIsVisible(field, storedConfig)
+            }
+          />
+        ))}
+    </div>
+  )
+}
