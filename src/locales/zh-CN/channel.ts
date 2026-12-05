@@ -9,6 +9,21 @@ export default {
         name: '钉钉',
         description: '通过 Stream 长连接接收钉钉机器人消息并回复。',
       },
+      qqbot: {
+        name: 'QQ 机器人',
+        description: '通过 WebSocket 接收并回复 QQ 机器人消息。',
+        fields: {
+          appId: {
+            label: 'App ID',
+            description: '在 QQ 开放平台获取的 App ID。',
+          },
+          clientSecret: { label: 'Client Secret' },
+          allowedUserIds: {
+            label: '允许的用户 ID',
+            description: '可选。每行输入一个 QQ 用户 ID，或用逗号分隔。',
+          },
+        },
+      },
       feishu: {
         name: '飞书',
         description: '通过长连接接收飞书 / Lark 机器人的私聊消息并回复。',
