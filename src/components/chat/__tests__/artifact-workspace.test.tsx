@@ -384,13 +384,13 @@ it('keeps evidence, artifact and their scroll positions while tabs change with m
     'All chunks1',
     'Artifacts',
   ])
-  tabs[2].focus()
-  await act(async () =>
+  await act(async () => {
+    tabs[2].focus()
     tabs[2].dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }),
-    ),
-  )
-  expect(document.activeElement).toBe(tabs[1])
+    )
+    await vi.waitFor(() => expect(document.activeElement).toBe(tabs[1]))
+  })
   // Radix tabs select on pointer down, as a mouse click does
   const select = (tab: HTMLElement) =>
     tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
