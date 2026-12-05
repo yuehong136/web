@@ -66,12 +66,14 @@ function listLogs<T>(
   return apiClient.get(`${ingestionPath(kb_id)}?${query}`, knowledgeRestConfig)
 }
 
+type IngestionDetail = Omit<IFileLogItem, 'path' | 'task_id' | 'name'>
+
 export const knowledgeIngestionAPI = {
   listFileLogs: (params: LogListParams) =>
     listLogs<IFileLogItem>(params, 'file'),
   listDatasetLogs: (params: LogListParams) =>
     listLogs<IngestionLog>(params, 'dataset'),
-  get: (datasetId: string, logId: string): Promise<IngestionLog> =>
+  get: (datasetId: string, logId: string): Promise<IngestionDetail> =>
     apiClient.get(
       `${ingestionPath(datasetId)}/${encodeURIComponent(logId)}`,
       knowledgeRestConfig,
