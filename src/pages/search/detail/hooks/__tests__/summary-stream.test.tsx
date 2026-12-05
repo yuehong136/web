@@ -99,16 +99,49 @@ it('shows the final summary with inserted citations once', async () => {
       retcode: 0,
       data: {
         answer: 'Pandas 是数据分析库 ##0$$。',
-        reference: {},
+        reference: {
+          chunks: [
+            {
+              id: 'summary-image',
+              content: 'Chart',
+              doc_type: 'image',
+              document_id: 'doc-summary',
+              dataset_id: 'kb-1',
+              image_id: 'kb-1-summary.png',
+            },
+          ],
+        },
         final: true,
       },
     },
     { retcode: 0, data: true },
   ]
 
+  vi.mocked(knowledgeAPI.retrievalTest.test).mockResolvedValueOnce({
+    total: 1,
+    chunks: [
+      {
+        chunk_id: 'different-ranked-hit',
+        doc_id: 'doc-other',
+        kb_id: 'kb-1',
+        docnm_kwd: 'Other chart',
+        text: 'Other chart',
+        similarity: 1,
+        term_similarity: 1,
+        vector_similarity: 1,
+      },
+    ],
+    doc_aggs: [],
+    labels: {},
+  })
   await act(async () => execution.search('Question?'))
 
   const [turn] = execution.turns
+  expect(turn.chunks[0].chunk_id).toBe('different-ranked-hit')
+  expect(turn.summaryReferences[0]).toMatchObject({
+    id: 'summary-image',
+    image_id: 'kb-1-summary.png',
+  })
   expect(execution.phase).toBe(SearchExecutionPhase.COMPLETE)
   expect(turn.summary).toBe('Pandas 是数据分析库 ##0$$。')
   expect(turn.errorMessage).toBeUndefined()

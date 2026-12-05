@@ -34,6 +34,9 @@ const normalizeModelConfig = (
   return {
     ...buildDefaultConfig(),
     ...rawConfig,
+    llm_setting: Object.keys(rawConfig.llm_setting ?? {}).length
+      ? rawConfig.llm_setting
+      : undefined,
     chat_id: selectedModel || undefined,
     llm_id: selectedModel || undefined,
     rerank_id: rawConfig.rerank_id || '',
@@ -227,7 +230,11 @@ export const useSearchSettings = (searchApp: SearchApp | null) => {
         description: (basicInfo.description || '').trim() || undefined,
         avatar: basicInfo.avatar || '',
         tenant_id: searchApp.tenant_id,
-        search_config: normalizedConfig as unknown as Record<string, unknown>,
+        search_config: {
+          ...normalizedConfig,
+          // The API merges top-level keys. An empty object clears saved overrides.
+          llm_setting: normalizedConfig.llm_setting ?? {},
+        },
       })
       if (!ownsSave()) return
       if (!isSaveAcknowledgement(response, searchApp))

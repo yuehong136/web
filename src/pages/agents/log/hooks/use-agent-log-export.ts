@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useQueryClient } from '@tanstack/react-query'
 import { agentAPI } from '@/api/agent'
 import { downloadCsvFile } from '@/lib/download'
 import { resolveLocalizedText } from '@/lib/agent'
@@ -11,12 +10,7 @@ import {
   extractLatestSessionOutput,
   extractSessionTitle,
 } from '@/pages/agent/adapters'
-import { agentQueryKeys } from '@/hooks/use-agent-request'
-import type {
-  AgentFlow,
-  AgentSession,
-  AgentSessionListParams,
-} from '@/types/agent'
+import type { AgentFlow, AgentSession } from '@/types/agent'
 import { AGENT_LOG_CSV_COLUMNS, AGENT_LOG_STATUS_LABELS } from '../constants'
 import { AgentLogStatus, type AgentLogParams } from '../types'
 import {
@@ -150,25 +144,24 @@ export function buildAgentLogCsvFilename(
 
 export function useAgentLogExport() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const [isExporting, setIsExporting] = useState(false)
 
   const handleExport = async ({ canvasId, agent, params }: ExportOptions) => {
     setIsExporting(true)
     try {
-      const serverParams: AgentSessionListParams = {
-        ...buildAgentSessionServerParams(params),
-        page: 1,
-        page_size: 100000,
-      }
-      const response = await queryClient.fetchQuery({
-        queryKey: agentQueryKeys.sessions(canvasId, serverParams),
-        queryFn: () => agentAPI.fetchSessions(canvasId, serverParams),
-      })
+      const response = await agentAPI.fetchSessions(
+        canvasId,
+        buildAgentSessionServerParams(params),
+        { allPages: true },
+      )
       const sessions = filterAgentLogSessions(
         adaptAgentSessionList(response).sessions,
         params,
       )
+      if (!sessions.length) {
+        toast.warning(t('agents.runLogs.emptyDescription'))
+        return
+      }
       downloadCsvFile(
         buildAgentLogCsv({ canvasId, agent, sessions }),
         buildAgentLogCsvFilename(canvasId),

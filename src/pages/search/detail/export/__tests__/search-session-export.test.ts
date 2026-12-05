@@ -35,6 +35,7 @@ const turnWithInternalFields: SearchTurn = {
   rerankModelName: 'Reranker',
   kbIdsSnapshot: ['secret-kb-id'],
   summary: 'Only the visible answer is exported.',
+  summaryReferences: [],
   thinking: 'secret-chain-of-thought',
   isStreaming: false,
   chunks: [

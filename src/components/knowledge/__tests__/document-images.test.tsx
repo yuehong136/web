@@ -18,6 +18,8 @@ import { ExploreMessageAttachments } from '@/pages/explore/components/message-at
 import { ChunkImagePreviewModal } from '@/pages/knowledge/document-chunks/components/chunk-image-preview-modal'
 import { ChunkEditImageSection } from '@/pages/knowledge/document-chunks/components/chunk-edit-image-section'
 import SearchSummaryCard from '@/pages/search/detail/components/search-summary-card'
+import { ShareMessageList } from '@/pages/agent/share/share-message-list'
+import { AgentRuntimeStatus } from '@/pages/agent/features/runtime-workbench/types'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import type { ChunkData } from '@/pages/knowledge/document-chunks/types'
 import type { UploadedFileInfo } from '@/config/chat'
@@ -319,19 +321,8 @@ describe('actual image consumers and authenticated resource ownership', () => {
     expect(onImageClick).toHaveBeenCalledExactlyOnceWith(chunk, 0)
     expect(document.querySelector('.PhotoView-Slider__Backdrop')).toBeNull()
   })
-  it('actual Search summary maps real img_id/doc_type_kwd while text with img_id stays text', async () => {
-    const wire = {
-      chunk_id: 'c',
-      doc_id: FILE,
-      docnm_kwd: 'image',
-      kb_id: KB,
-      text: 'content',
-      similarity: 1,
-      vector_similarity: 1,
-      term_similarity: 0,
-      img_id: ID,
-      doc_type_kwd: 'table',
-    }
+  it('actual Search summary renders canonical stream references while text with image_id stays text', async () => {
+    const wire = { ...chunk, doc_type: 'table' }
     await render(
       <SearchSummaryCard
         summary="result[ID:0]"
@@ -348,6 +339,31 @@ describe('actual image consumers and authenticated resource ownership', () => {
       />,
     )
     expect(container.querySelector('img')).toBeNull()
+  })
+  it('public Agent transcript cannot reuse a signed-in image lease', async () => {
+    await render(
+      <>
+        {image()}
+        <ShareMessageList
+          canvasId="shared-agent"
+          messages={[
+            {
+              id: 'answer',
+              role: 'assistant',
+              content: 'See [ID:0].',
+              reference: { chunks: [chunk] },
+            },
+          ]}
+          status={AgentRuntimeStatus.SUCCESS}
+          onSubmitAwaitingInputs={() => {}}
+        />
+      </>,
+    )
+    expect(requests).toHaveLength(1)
+    expect(container.querySelectorAll('img[src="blob:owned-1"]')).toHaveLength(
+      1,
+    )
+    expect(container.textContent).toContain('Image is unavailable.')
   })
   it('Explore historical attachment trusts only runtime file.id, never created_by or preview_url', async () => {
     const file = {

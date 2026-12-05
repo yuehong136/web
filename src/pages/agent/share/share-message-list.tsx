@@ -1,5 +1,6 @@
 import { PageEmptyState, AppScene } from '@/components/patterns'
 import { cn } from '@/lib/utils'
+import { DocumentImageAccess } from '@/hooks/use-document-image'
 import { useTranslation } from 'react-i18next'
 import { RuntimeChatMessageList } from '../components/runtime-chat'
 import {
@@ -63,15 +64,18 @@ export function ShareMessageList({
   }
 
   return (
-    <RuntimeChatMessageList
-      canvasId={canvasId}
-      messages={messages}
-      status={status}
-      density="flush"
-      className={className}
-      onSubmitAwaitingInputs={onSubmitAwaitingInputs}
-      onXCardAction={onXCardAction}
-      onDownloadAttachment={onDownloadAttachment}
-    />
+    // This transcript runs with a beta token, independent of the browser account.
+    <DocumentImageAccess.Provider value={false}>
+      <RuntimeChatMessageList
+        canvasId={canvasId}
+        messages={messages}
+        status={status}
+        density="flush"
+        className={className}
+        onSubmitAwaitingInputs={onSubmitAwaitingInputs}
+        onXCardAction={onXCardAction}
+        onDownloadAttachment={onDownloadAttachment}
+      />
+    </DocumentImageAccess.Provider>
   )
 }

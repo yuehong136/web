@@ -300,20 +300,15 @@ export const agentAPI = {
       restBase,
     ),
 
-  /**
-   * Lists persisted `t_ai_api4conversations` rows for a canvas.
-   *
-   * Backend supports query params that T8 intentionally does not pass yet:
-   * `page`, `page_size`, `keywords`, `from_date`, `to_date`, `orderby`, `desc`,
-   * and `exp_user_id`. T9 owns Explore filtering, ordering, and pagination.
-   */
+  /** Lists persisted sessions for a canvas. */
   fetchSessions: async (
     canvasId: string,
     params: AgentSessionListParams = {},
+    options?: { allPages?: boolean },
   ): Promise<AgentSessionListResponse | AgentSession[]> => {
-    if (isLargeListWindow(params))
+    if (options?.allPages || isLargeListWindow(params))
       return collectListWindow(
-        params,
+        options?.allPages ? null : params,
         (page) =>
           apiClient.get<AgentSessionListResponse>(
             `/agents/${encodeURIComponent(canvasId)}/sessions`,

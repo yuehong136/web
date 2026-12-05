@@ -5,6 +5,7 @@ import { conversationAPI } from '@/api/conversation'
 import { knowledgeAPI } from '@/api/knowledge'
 import { llmAPI } from '@/api/llm'
 import { searchAPI } from '@/api/search'
+import { extractReferencesFromSSEData } from '@/utils/reference-replacer'
 import {
   assertSSEResponse,
   consumeStreamingAnswerChunk,
@@ -243,6 +244,7 @@ export const useSearchExecution = (
         rerankModelName,
         kbIdsSnapshot: [...config.kb_ids],
         summary: '',
+        summaryReferences: [],
         thinking: '',
         isStreaming: true,
         chunks: [],
@@ -342,6 +344,13 @@ export const useSearchExecution = (
                   if (!ownsRequest() || signal.aborted) return
                   const chunk = consumeStreamingAnswerChunk(streamState, data)
                   streamState = chunk.nextState
+                  if (chunk.isFinal && !chunk.isDone && !streamState.failure) {
+                    updateTurn(turnId, {
+                      summaryReferences: extractReferencesFromSSEData(
+                        chunk.payload,
+                      ),
+                    })
+                  }
                   if (chunk.isDone || chunk.isFinal) {
                     streamState = finalizeStreamingAnswerState(streamState)
                   }

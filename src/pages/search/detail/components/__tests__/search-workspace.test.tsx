@@ -101,6 +101,7 @@ it('labels a stopped round without claiming completion or configured steps as ex
     rerankModelName: '',
     kbIdsSnapshot: [],
     summary: '',
+    summaryReferences: [],
     isStreaming: false,
     chunks: [],
     docAggs: [],
@@ -120,6 +121,7 @@ it('labels a stopped round without claiming completion or configured steps as ex
         onDocFilterChange={vi.fn()}
         onAskRelated={vi.fn()}
         onViewChunkDetail={vi.fn()}
+        onViewSummaryReference={vi.fn()}
       />,
     ),
   )

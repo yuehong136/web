@@ -1,5 +1,11 @@
 export default {
   common: {
+    nicknameValidation: {
+      nameRequired: 'Enter a display name.',
+      nameMaxLength: 'Name must be at most 100 characters.',
+      nameInvalidCharacters:
+        "Name can only contain letters, numbers, spaces, and . _ ' -",
+    },
     embeddingSelector: {
       label: 'Embedding model',
       tooltip:

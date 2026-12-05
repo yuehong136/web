@@ -1,4 +1,5 @@
 import type { ReferenceMetadataConfig } from '@/types/reference-metadata'
+import type { ReferenceChunk } from '@/utils/reference-replacer'
 export enum SearchExecutionPhase {
   IDLE = 'idle',
   RETRIEVING = 'retrieving',
@@ -115,6 +116,7 @@ export interface SearchTurn {
   rerankModelName: string
   kbIdsSnapshot: string[]
   summary: string
+  summaryReferences: ReferenceChunk[]
   thinking?: string
   isStreaming: boolean
   chunks: ChunkResult[]
