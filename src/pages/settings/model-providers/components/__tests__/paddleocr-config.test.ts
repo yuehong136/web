@@ -110,6 +110,7 @@ test('PaddleOCR preserves the complete cloud Job API URL for every algorithm', (
     if (result.ok) {
       assert.ok('paddleocr_base_url' in result.params.api_key)
       assert.equal(result.params.api_key.paddleocr_base_url, apiUrl)
+      assert.equal(result.params.api_key.paddleocr_api_url, apiUrl)
       assert.equal(result.params.api_key.paddleocr_algorithm, algorithm)
       assert.equal(
         result.params.api_key.paddleocr_access_token,
@@ -150,6 +151,29 @@ test('Job URLs retain gateway prefixes and queries and require a nonblank token'
   if (result.ok) {
     assert.ok('paddleocr_base_url' in result.params.api_key)
     assert.equal(result.params.api_key.paddleocr_base_url, apiUrl)
+    assert.equal(result.params.api_key.paddleocr_api_url, apiUrl)
+  }
+})
+
+test('cloud base URLs also carry the full job endpoint for older servers', () => {
+  for (const base of [
+    'https://gateway.example',
+    'https://gateway.example/api/?region=cn',
+  ]) {
+    const result = buildPaddleOCRParams({
+      modelName: 'cloud',
+      apiUrl: base,
+      accessToken: 'fixture-token',
+      algorithm: 'PaddleOCR-VL',
+    })
+    assert.equal(result.ok, true)
+    if (result.ok) {
+      assert.ok('paddleocr_base_url' in result.params.api_key)
+      const endpoint = new URL('/api/v2/ocr/jobs', base)
+      endpoint.search = new URL(base).search
+      assert.equal(result.params.api_key.paddleocr_base_url, base)
+      assert.equal(result.params.api_key.paddleocr_api_url, endpoint.href)
+    }
   }
 })
 

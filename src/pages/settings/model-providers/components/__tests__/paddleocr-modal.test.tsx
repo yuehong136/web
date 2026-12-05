@@ -15,16 +15,14 @@ import {
 import { setProductLanguage } from '@/locales/i18n'
 
 vi.mock('../system-setting', () => ({ SystemSetting: () => null }))
-vi.mock('../connected-providers', () => ({ ConnectedProviders: () => null }))
-vi.mock('../used-models', () => ({ UsedModels: () => null }))
-vi.mock('../available-models', () => ({
-  AvailableModels: ({
-    handleAddModel,
+vi.mock('../provider-list', () => ({ ProviderList: () => null }))
+vi.mock('../provider-detail', () => ({ ProviderDetail: () => null }))
+vi.mock('../provider-catalog-dialog', () => ({
+  ProviderCatalogDialog: ({
+    onConnect,
   }: {
-    handleAddModel: (provider: string) => void
-  }) => (
-    <button onClick={() => handleAddModel('PaddleOCR')}>Add fixture</button>
-  ),
+    onConnect: (provider: string) => void
+  }) => <button onClick={() => onConnect('PaddleOCR')}>Add fixture</button>,
 }))
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
@@ -292,6 +290,7 @@ it('explains both service protocols and keeps a cloud URL when switching algorit
     api_base: '',
     api_key: {
       paddleocr_base_url: apiUrl,
+      paddleocr_api_url: apiUrl,
       paddleocr_algorithm: 'PP-OCRv5',
       paddleocr_access_token: 'fixture-token',
     },
@@ -384,9 +383,7 @@ it('lets the real page edit a new draft while an old save is pending', async () 
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryRouter
-          initialEntries={['/settings/model-providers?tab=providers']}
-        >
+        <MemoryRouter initialEntries={['/settings/model-providers']}>
           <ModelProvidersPage />
         </MemoryRouter>
       </QueryClientProvider>,

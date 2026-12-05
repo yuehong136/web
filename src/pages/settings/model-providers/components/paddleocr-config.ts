@@ -12,6 +12,17 @@ export const DEFAULT_PADDLEOCR_ALGORITHM: PaddleOCRAlgorithm = 'PaddleOCR-VL'
 
 export const DEFAULT_PADDLEOCR_BASE_URL = 'https://paddleocr.aistudio-app.com'
 
+const JOBS_PATH = '/api/v2/ocr/jobs'
+
+/** Older servers read only the full inference URL, including for cloud jobs. */
+function jobEndpoint(apiUrl: string): string {
+  const url = new URL(apiUrl)
+  const path = url.pathname.replace(/\/+$/, '')
+  if (path.endsWith(JOBS_PATH)) return apiUrl
+  url.pathname = path.replace(/\/api$/, '') + JOBS_PATH
+  return url.toString()
+}
+
 export function isPaddleOCRJobUrl(apiUrl: string): boolean {
   try {
     const url = new URL(apiUrl.trim() || DEFAULT_PADDLEOCR_BASE_URL)
@@ -20,7 +31,7 @@ export function isPaddleOCRJobUrl(apiUrl: string): boolean {
       url.hostname === new URL(DEFAULT_PADDLEOCR_BASE_URL).hostname ||
       path === '' ||
       path === '/api' ||
-      path.endsWith('/api/v2/ocr/jobs')
+      path.endsWith(JOBS_PATH)
     )
   } catch {
     return false
@@ -68,7 +79,10 @@ export function buildPaddleOCRParams({
   const config = {
     ...(endpoint
       ? job
-        ? { paddleocr_base_url: endpoint }
+        ? {
+            paddleocr_base_url: endpoint,
+            paddleocr_api_url: jobEndpoint(endpoint),
+          }
         : { paddleocr_api_url: endpoint }
       : {}),
     paddleocr_algorithm: algorithm,

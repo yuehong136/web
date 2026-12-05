@@ -16,6 +16,11 @@ import {
   availableModelFilters,
   sortProviderTags,
 } from './available-model-filters'
+import {
+  PROVIDER_CATEGORIES,
+  providerCategory,
+  type ProviderCategory,
+} from './provider-categories'
 
 const PROVIDER_SEARCH_ID = 'model-provider-search'
 
@@ -23,11 +28,17 @@ interface AvailableModelsProps {
   handleAddModel: (factoryName: string) => void
   /** Each increment focuses the search box ("Connect provider", "Browse all"). */
   focusSearchRequest?: number
+  /**
+   * `grid` shows logo cards grouped by kind of vendor, for the catalog
+   * dialog; `list` (default) is one row per provider.
+   */
+  layout?: 'list' | 'grid'
 }
 
 export const AvailableModels: FC<AvailableModelsProps> = ({
   handleAddModel,
   focusSearchRequest = 0,
+  layout = 'list',
 }) => {
   const { t } = useTranslation()
   useEffect(() => {
@@ -37,6 +48,7 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
   const { myLLMs } = useFetchMyLLMs()
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const [category, setCategory] = useState<ProviderCategory | null>(null)
 
   const {
     allTags,
@@ -53,6 +65,23 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
       ),
     [factories, myLLMs, searchTerm, selectedTags],
   )
+
+  // Kinds of vendor that have at least one match, in catalog order.
+  const categories = PROVIDER_CATEGORIES.map((item) => ({
+    item,
+    count: filteredModels.filter(
+      (factory) => providerCategory(factory.name) === item,
+    ).length,
+  })).filter(({ count }) => count > 0)
+  const activeCategory =
+    layout === 'grid' && categories.some(({ item }) => item === category)
+      ? category
+      : null
+  const shownModels = activeCategory
+    ? filteredModels.filter(
+        (factory) => providerCategory(factory.name) === activeCategory,
+      )
+    : filteredModels
 
   const handleTagClick = (tag: string) => {
     setSelectedTags((current) =>
@@ -118,12 +147,70 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
           ))}
         </fieldset>
       </div>
-      {filteredModels.length === 0 ? (
+      {layout === 'grid' && categories.length > 1 ? (
+        <fieldset
+          aria-label={t('settings.models.catalog.categories.label')}
+          className="flex flex-wrap gap-space-xs pb-space-sm"
+        >
+          <button
+            type="button"
+            aria-pressed={activeCategory === null}
+            onClick={() => setCategory(null)}
+            className={chip(activeCategory === null)}
+          >
+            {t('settings.models.allProviders')}
+          </button>
+          {categories.map(({ item, count }) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={activeCategory === item}
+              onClick={() => setCategory(activeCategory === item ? null : item)}
+              className={chip(activeCategory === item)}
+            >
+              {t('settings.models.catalog.categories.' + item)}{' '}
+              <span className="text-fg-subtle tabular-nums">{count}</span>
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
+      {shownModels.length === 0 ? (
         <p className="border-t border-line-subtle py-space-lg text-center text-sm text-fg-subtle">
           {t('common.noResults')}
         </p>
+      ) : layout === 'grid' ? (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-space-sm">
+          {shownModels.map((factory) => (
+            <li key={factory.id} className="min-w-0">
+              <button
+                type="button"
+                aria-label={t('settings.models.connectNamed', {
+                  name: factory.name,
+                })}
+                onClick={() => handleAddModel(factory.name)}
+                className="flex h-full w-full min-w-0 flex-col gap-space-sm rounded-radius-xl border border-line-subtle bg-raised p-space-sm text-left outline-hidden transition-[border-color,box-shadow] duration-(--motion-fast) hover:border-line-strong hover:shadow-elevation-low focus-visible:ring-2 focus-visible:ring-line-focus"
+              >
+                <span className="flex min-w-0 items-center gap-space-sm">
+                  <ProviderLogo provider={factory.name} size="lg" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-medium text-fg">
+                      {factory.name}
+                    </span>
+                    <span className="truncate text-xs text-fg-subtle">
+                      {t(
+                        'settings.models.catalog.categories.' +
+                          providerCategory(factory.name),
+                      )}
+                    </span>
+                  </span>
+                </span>
+                <ModelCapabilities types={sortProviderTags(factory.tags)} />
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : (
-        filteredModels.map((factory) => (
+        shownModels.map((factory) => (
           <SettingRow
             key={factory.id}
             leading={<ProviderLogo provider={factory.name} size="md" />}

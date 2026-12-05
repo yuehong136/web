@@ -36,6 +36,10 @@ export const scrimMotionClass =
 export const dialogPanelMotionClass =
   'animate-in fade-in-0 zoom-in-96 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-96 duration-(--motion-panel) ease-(--ease-out) data-[state=closed]:ease-(--ease-in) motion-reduce:animate-none'
 
+/** A dialog docked to the trailing edge slides in from it. */
+export const sidePanelMotionClass =
+  'animate-in slide-in-from-right duration-(--motion-panel) ease-(--ease-out) motion-reduce:animate-none'
+
 /** Sheets slide from their edge; the side classes live with the sheet. */
 export const sheetMotionClass =
   'data-[state=open]:animate-in data-[state=closed]:animate-out duration-(--motion-panel) ease-(--ease-out) data-[state=closed]:ease-(--ease-in) motion-reduce:animate-none'

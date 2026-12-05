@@ -5,7 +5,11 @@ import { X } from 'lucide-react'
 import { Slot } from '@radix-ui/react-slot'
 import { cn } from '@/lib/utils'
 import { useActivePortalTheme, usePortalContainer } from './portal-theme'
-import { dialogPanelMotionClass, scrimMotionClass } from './overlay-motion'
+import {
+  dialogPanelMotionClass,
+  scrimMotionClass,
+  sidePanelMotionClass,
+} from './overlay-motion'
 
 export interface DialogProps {
   open: boolean
@@ -20,6 +24,12 @@ export interface DialogContentProps {
   theme?: string | null
   /** 弹窗尺寸 */
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | 'full'
+  /**
+   * `side` docks the dialog to the trailing edge as a full-height panel, for
+   * forms that are filled in while the page behind stays in view. `size`
+   * still sets its width.
+   */
+  placement?: 'center' | 'side'
   /** 是否显示关闭按钮 */
   showCloseButton?: boolean
   /** 点击遮罩层关闭 */
@@ -165,6 +175,7 @@ export const DialogContent: React.FC<DialogContentProps> = ({
   children,
   theme,
   size = 'lg',
+  placement = 'center',
   showCloseButton = true,
   closeOnOverlayClick = true,
   modal = false,
@@ -285,7 +296,13 @@ export const DialogContent: React.FC<DialogContentProps> = ({
         onOpenChange(false)
       }}
       data-theme={scopedTheme}
-      className="fixed inset-0 z-50 m-0 flex h-screen max-h-none w-screen max-w-none items-center justify-center border-0 bg-transparent p-4"
+      data-placement={placement}
+      className={cn(
+        'fixed inset-0 z-50 m-0 flex h-screen max-h-none w-screen max-w-none border-0 bg-transparent',
+        placement === 'side'
+          ? 'justify-end p-0'
+          : 'items-center justify-center p-4',
+      )}
       aria-modal="true"
     >
       {/* Overlay */}
@@ -306,11 +323,15 @@ export const DialogContent: React.FC<DialogContentProps> = ({
         ref={contentRef}
         tabIndex={modal ? -1 : undefined}
         className={cn(
-          'relative z-10 w-full rounded-radius-xl border border-line shadow-elevation-high',
+          'relative z-10 flex w-full flex-col border-line shadow-elevation-high',
           // Native <dialog> defaults to black text; inherit the theme instead.
           'bg-overlay text-fg',
-          dialogPanelMotionClass,
-          'flex max-h-[calc(100vh-2rem)] flex-col',
+          placement === 'side'
+            ? ['h-full border-l', sidePanelMotionClass]
+            : [
+                'max-h-[calc(100vh-2rem)] rounded-radius-xl border',
+                dialogPanelMotionClass,
+              ],
           sizeClasses[size],
           className,
         )}

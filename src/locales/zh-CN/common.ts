@@ -18,6 +18,7 @@ export default {
       defaultConnection: '默认连接',
       actions: '{{name}} 的操作',
       identity: '模型 ID：{{id}}',
+      context: '{{value}} 上下文',
       capabilities: {
         chat: '对话',
         embedding: '向量嵌入',

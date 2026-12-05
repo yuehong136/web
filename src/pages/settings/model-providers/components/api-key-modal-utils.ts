@@ -13,6 +13,8 @@ export interface ApiKeyModalProps {
   isLocal?: boolean
   initialValues?: MyLLMModel
   defaultUrl?: string
+  /** A key the user already pasted elsewhere (provider catalog). */
+  initialKey?: string
   onSave: (
     apiKey: string,
     baseUrl?: string,

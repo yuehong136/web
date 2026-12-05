@@ -1,131 +1,247 @@
-import { useFetchFactories } from '@/hooks/use-llm-request'
-import { ProviderRegionField } from './components/provider-region-field'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
-import { SystemSetting } from './components/system-setting'
-import { UsedModels } from './components/used-models'
-import { AvailableModels } from './components/available-models'
+import { useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Boxes, HardDrive, Plug, Plus } from 'lucide-react'
+import { apiClient } from '@/api/client'
+import { modelProvidersAPI } from '@/api/llm-providers'
+import { SettingsTemplate } from '@/components/page-templates/settings-template'
+import {
+  PageEmptyState,
+  PageErrorState,
+  PageLoadingState,
+} from '@/components/patterns'
+import { EmptyStart } from '@/components/patterns/empty-start'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useFetchFactories } from '@/hooks/use-llm-request'
+import { useFetchGatewayCatalog } from '@/hooks/use-model-gateway-request'
+import {
+  useModelDefaults,
+  useModelProviderMutation,
+  useModelProviders,
+  useTenantModels,
+} from '@/hooks/use-model-provider-request'
+import { cn } from '@/lib/utils'
 import { ApiKeyModal } from './components/api-key-modal'
+import {
+  buildConnectionCandidate,
+  buildInstancePayload,
+  saveProviderInstance,
+} from './components/instance-payload'
 import {
   ModelDiscoveryDialog,
   supportsModelDiscovery,
 } from './components/model-discovery-dialog'
-import {
-  buildInstancePayload,
-  buildConnectionCandidate,
-  saveProviderInstance,
-} from './components/instance-payload'
-import { apiClient } from '@/api/client'
-import { modelProvidersAPI } from '@/api/llm-providers'
-import { useSearchParams } from 'react-router-dom'
-import { SettingsTemplate } from '@/components/page-templates/settings-template'
-import { Input } from '@/components/ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ConnectedProviders } from './components/connected-providers'
-import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
-import { Plus } from 'lucide-react'
-import { ProviderCatalog } from './components/provider-catalog'
+import { ProviderCatalogDialog } from './components/provider-catalog-dialog'
+import { ProviderDetail } from './components/provider-detail'
+import { gatewayIndex } from './components/provider-health'
+import { ProviderList, type ModelsSelection } from './components/provider-list'
+import { ProviderRegionField } from './components/provider-region-field'
+import { SystemSetting } from './components/system-setting'
 
-type ModelsTab = 'defaults' | 'providers'
-
+/**
+ * Settings › Models as one workspace: the default models and every connected
+ * provider in a list, the selected one beside it. `?provider=` selects a
+ * provider; without it the default models show. On narrow screens the list
+ * and the detail take turns.
+ */
 export function ModelProvidersPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const tab: ModelsTab =
-    params.get('tab') === 'providers' ? 'providers' : 'defaults'
-  // `?provider=` scrolls the Providers tab to that provider's card.
-  const revealProvider = tab === 'providers' ? params.get('provider') : null
-  const setTab = (next: ModelsTab, focusProvider?: string) =>
+  const providerParam = params.get('provider')
+  // Whether the URL names what to show; a phone shows the list until it does.
+  const explicit = providerParam !== null || params.get('view') === 'defaults'
+  const selection: ModelsSelection = providerParam
+    ? { kind: 'provider', name: providerParam }
+    : { kind: 'defaults' }
+  const select = (next: ModelsSelection | null) =>
     setParams(
-      next === 'defaults'
+      next === null
         ? {}
-        : focusProvider
-          ? { tab: next, provider: focusProvider }
-          : { tab: next },
+        : next.kind === 'provider'
+          ? { provider: next.name }
+          : { view: 'defaults' },
       { replace: true },
     )
-  const [searchRequest, setSearchRequest] = useState(0)
-  const browseCatalog = () => {
-    setTab('providers')
-    setSearchRequest((count) => count + 1)
-  }
+
+  const providers = useModelProviders()
+  const models = useTenantModels()
+  const defaults = useModelDefaults()
+  const catalog = useFetchGatewayCatalog()
+  const index = useMemo(() => gatewayIndex(catalog.data), [catalog.data])
+
+  const [catalogOpen, setCatalogOpen] = useState(false)
   const mutation = useModelProviderMutation()
   const { factories } = useFetchFactories()
   const [manualMode, setManualMode] = useState(false)
-  const [provider, setProvider] = useState(''),
-    [name, setName] = useState(''),
-    [region, setRegion] = useState('')
+  const [provider, setProvider] = useState('')
+  const [pastedKey, setPastedKey] = useState('')
+  const [name, setName] = useState('')
+  const [region, setRegion] = useState('')
   const providerUrls = factories.find((item) => item.name === provider)?.url
   const close = () => {
     setProvider('')
+    setPastedKey('')
     setName('')
     setRegion('')
     setManualMode(false)
   }
-  const open = (value: string) => {
+  const open = (value: string, key = '') => {
     close()
+    setCatalogOpen(false)
+    setPastedKey(key)
     setProvider(value)
   }
-  return (
-    <Tabs
-      value={tab}
-      onValueChange={(value) => {
-        // Switching tabs by hand keeps focus on the tab strip.
-        setSearchRequest(0)
-        setTab(value as ModelsTab)
-      }}
-      className="h-full"
-    >
-      <SettingsTemplate
-        tabs={
-          <TabsList
-            aria-label={t('settings.models.tabs.label')}
-            className="min-h-0 border-b-0"
+
+  const connected = providers.data ?? []
+  let body
+  if (providers.isPending)
+    body = (
+      <PageLoadingState
+        title={t('common.loading')}
+        description={null}
+        compact
+      />
+    )
+  else if (providers.isError)
+    body = (
+      <PageErrorState
+        title={t('settings.models.defaultsModelsFailed')}
+        description={null}
+        retryLabel={t('common.retry')}
+        onRetry={() => void providers.refetch()}
+        compact
+      />
+    )
+  else if (connected.length === 0)
+    body = (
+      <EmptyStart
+        ghost={false}
+        title={t('settings.models.workspace.emptyTitle')}
+        description={t('settings.models.workspace.emptyDescription')}
+        paths={[
+          {
+            key: 'catalog',
+            primary: true,
+            icon: <Boxes />,
+            iconClassName: 'bg-avatar-6-bg text-avatar-6-fg',
+            title: t('settings.models.workspace.emptyCatalog'),
+            description: t('settings.models.workspace.emptyCatalogHint'),
+            cta: t('settings.models.browse'),
+            onSelect: () => setCatalogOpen(true),
+          },
+          {
+            key: 'local',
+            icon: <HardDrive />,
+            iconClassName: 'bg-avatar-4-bg text-avatar-4-fg',
+            title: t('settings.models.workspace.emptyLocal'),
+            description: t('settings.models.workspace.emptyLocalHint'),
+            cta: t('settings.models.connect'),
+            onSelect: () => open('Ollama'),
+          },
+          {
+            key: 'compatible',
+            icon: <Plug />,
+            iconClassName: 'bg-avatar-2-bg text-avatar-2-fg',
+            title: t('settings.models.workspace.emptyCompatible'),
+            description: t('settings.models.workspace.emptyCompatibleHint'),
+            cta: t('settings.models.connect'),
+            onSelect: () => open('OpenAI-API-Compatible'),
+          },
+        ]}
+      />
+    )
+  else
+    body = (
+      <div className="flex min-w-0 flex-col gap-space-lg lg:flex-row lg:items-start">
+        <ProviderList
+          className={cn(
+            'lg:sticky lg:top-0 lg:flex lg:w-60 lg:shrink-0',
+            explicit && 'hidden',
+          )}
+          providers={connected}
+          models={models.data}
+          defaults={defaults.data}
+          index={index}
+          selection={selection}
+          onSelect={select}
+          onConnect={() => setCatalogOpen(true)}
+        />
+        <div
+          className={cn(
+            'min-w-0 flex-1 flex-col gap-space-md lg:flex',
+            explicit ? 'flex' : 'hidden',
+          )}
+        >
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-start lg:hidden"
+            leftIcon={<ArrowLeft aria-hidden className="size-icon-sm" />}
+            onClick={() => select(null)}
           >
-            <TabsTrigger value="defaults">
-              {t('settings.models.tabs.defaults')}
-            </TabsTrigger>
-            <TabsTrigger value="providers">
-              {t('settings.models.tabs.providers')}
-            </TabsTrigger>
-          </TabsList>
-        }
+            {t('settings.models.workspace.back')}
+          </Button>
+          {selection.kind === 'defaults' ? (
+            <SystemSetting />
+          ) : connected.some((item) => item.name === selection.name) ? (
+            <ProviderDetail
+              key={selection.name}
+              name={selection.name}
+              models={models.data?.filter(
+                (model) => model.provider_name === selection.name,
+              )}
+              modelsFailed={models.isError}
+              defaults={defaults.data ?? []}
+              index={index}
+              onAddConnection={() => open(selection.name)}
+              onRemoved={() => select({ kind: 'defaults' })}
+            />
+          ) : (
+            <PageEmptyState
+              compact
+              title={t('settings.models.workspace.notConnected', {
+                name: selection.name,
+              })}
+              description={null}
+              action={
+                <Button size="sm" onClick={() => open(selection.name)}>
+                  {t('settings.models.connectNamed', { name: selection.name })}
+                </Button>
+              }
+            />
+          )}
+        </div>
+      </div>
+    )
+
+  return (
+    <>
+      <SettingsTemplate
         width="wide"
-        description={t(
-          tab === 'defaults'
-            ? 'settings.models.defaultDescription'
-            : 'settings.models.providersDescription',
-        )}
+        description={t('settings.models.workspace.description')}
         actions={
           <Button
             size="sm"
             leftIcon={<Plus aria-hidden className="size-icon-sm" />}
-            onClick={browseCatalog}
+            onClick={() => setCatalogOpen(true)}
           >
             {t('settings.models.connectProvider')}
           </Button>
         }
       >
-        <TabsContent value="defaults" className="mt-0">
-          <SystemSetting />
-          <ConnectedProviders onManage={(name) => setTab('providers', name)} />
-          <ProviderCatalog onConnect={open} onBrowseAll={browseCatalog} />
-        </TabsContent>
-        <TabsContent value="providers" className="mt-0">
-          <UsedModels handleAddModel={open} revealProvider={revealProvider} />
-          <div className="mt-space-xl">
-            <AvailableModels
-              handleAddModel={open}
-              focusSearchRequest={searchRequest}
-            />
-          </div>
-        </TabsContent>
+        {body}
       </SettingsTemplate>
+      <ProviderCatalogDialog
+        open={catalogOpen}
+        onClose={() => setCatalogOpen(false)}
+        onConnect={open}
+      />
       {provider && supportsModelDiscovery(provider) && !manualMode && (
         <ModelDiscoveryDialog
           provider={provider}
+          initialKey={pastedKey}
           close={close}
           configureManually={() => setManualMode(true)}
         />
@@ -134,6 +250,7 @@ export function ModelProvidersPage() {
         isOpen={!!provider && (!supportsModelDiscovery(provider) || manualMode)}
         providerName={provider}
         defaultUrl={providerUrls?.default}
+        initialKey={pastedKey}
         onClose={close}
         onVerify={async (key, baseUrl, fields = {}) => {
           const isCurrent = apiClient.captureOwner()
@@ -190,7 +307,7 @@ export function ModelProvidersPage() {
           </div>
         )}
       </ApiKeyModal>
-    </Tabs>
+    </>
   )
 }
 export default ModelProvidersPage

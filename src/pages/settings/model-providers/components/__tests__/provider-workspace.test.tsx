@@ -2,12 +2,20 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { UsedModels } from '../used-models'
-import { modelProviderKeys } from '@/hooks/use-model-provider-request'
+import { ProviderDetail } from '../provider-detail'
+import { ProviderList } from '../provider-list'
+import { gatewayIndex, type GatewayIndex } from '../provider-health'
+import {
+  modelProviderKeys,
+  useModelProviders,
+  useTenantModels,
+} from '@/hooks/use-model-provider-request'
 import i18n from '@/locales/i18n'
 import { APIError } from '@/api/client'
 import { modelDeletionReferences } from '@/api/llm-reference-error'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
+import type { ModelDefault } from '@/api/llm-provider-types'
+import type { GatewayCatalog } from '@/api/model-gateway'
 
 const mocks = vi.hoisted(() => ({
   providers: vi.fn(),
@@ -17,26 +25,94 @@ const mocks = vi.hoisted(() => ({
   deleteProvider: vi.fn(),
   deleteInstance: vi.fn(),
   deleteModel: vi.fn(),
+  setModelStatus: vi.fn(),
 }))
 vi.mock('@/api/llm-providers', () => ({ modelProvidersAPI: mocks }))
 let root: Root, container: HTMLDivElement, client: QueryClient
 let native: ReturnType<typeof stubNativeDialog>
+let index: GatewayIndex, defaults: ModelDefault[]
 const add = vi.fn()
+const removed = vi.fn()
 const flush = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
+const MODEL_ID = 'a'.repeat(32)
+const instance = (name = 'default', provider = 'OpenAI') => ({
+  id: 'instance-a',
+  provider_id: 'provider-a',
+  provider_name: provider,
+  instance_name: name,
+  has_api_key: true,
+  base_url: name === 'default' ? '' : 'https://fixture.invalid',
+  region: '',
+  status: 'active',
+})
+const model = {
+  id: MODEL_ID,
+  provider_name: 'OpenAI',
+  instance_id: 'instance-a',
+  instance_name: 'default',
+  name: 'Referenced model',
+  model_types: ['chat'],
+  status: 'active',
+  effective_status: 'active',
+  max_tokens: 0,
+  is_tools: false,
+}
+
+/** The list and the detail as the page composes them, for one provider. */
+function Workspace() {
+  const providers = useModelProviders()
+  const models = useTenantModels()
+  const name = providers.data?.[0]?.name
+  if (!providers.data || !name) return null
+  return (
+    <>
+      <ProviderList
+        providers={providers.data}
+        models={models.data}
+        defaults={defaults}
+        index={index}
+        selection={{ kind: 'provider', name }}
+        onSelect={vi.fn()}
+        onConnect={add}
+      />
+      <ProviderDetail
+        name={name}
+        models={models.data}
+        modelsFailed={models.isError}
+        defaults={defaults}
+        index={index}
+        onAddConnection={add}
+        onRemoved={removed}
+      />
+    </>
+  )
+}
 const render = () =>
   act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <UsedModels handleAddModel={add} />
+        <Workspace />
       </QueryClientProvider>,
     ),
   )
+const list = () => container.querySelector('[data-slot="provider-list"]')
+const detail = () => container.querySelector('[data-slot="provider-detail"]')
+const confirm = async () => {
+  const dialog = document.querySelector('[role="alertdialog"]')!
+  await act(async () =>
+    (dialog.querySelector('button:last-child') as HTMLButtonElement).click(),
+  )
+  await flush()
+  await flush()
+  return dialog
+}
 beforeEach(async () => {
   native = stubNativeDialog()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  // Radix measures the checkbox in the connection form.
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -47,6 +123,8 @@ beforeEach(async () => {
   )
   vi.resetAllMocks()
   await i18n.changeLanguage('en-US')
+  index = new Map()
+  defaults = []
   mocks.providers.mockResolvedValue([{ name: 'OpenAI' }])
   mocks.models.mockResolvedValue([])
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -62,7 +140,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-it('hides a provider only after the real instances query confirms an empty list', async () => {
+it('hides a provider from the list only after the instances query confirms an empty list', async () => {
   let resolve!: (instances: unknown[]) => void
   mocks.instances.mockReturnValueOnce(
     new Promise((done) => {
@@ -75,32 +153,21 @@ it('hides a provider only after the real instances query confirms an empty list'
     'OpenAI',
     expect.any(AbortSignal),
   )
-  expect(container.querySelector('article')?.textContent).toContain('OpenAI')
-  expect(container.textContent).toContain('Loading')
+  expect(list()?.textContent).toContain('OpenAI')
+  expect(detail()?.textContent).toContain('Loading')
   await act(async () => resolve([]))
   await flush()
-  expect(container.querySelector('article')).toBeNull()
+  expect(list()?.querySelector('button[aria-current]')).toBeNull()
   expect(add).not.toHaveBeenCalled()
 })
 
 it('keeps a failed instances query visible and retries to a populated provider', async () => {
   mocks.instances.mockRejectedValueOnce(new Error('private provider detail'))
-  mocks.instances.mockResolvedValueOnce([
-    {
-      id: 'instance-a',
-      provider_id: 'provider-a',
-      provider_name: 'OpenAI',
-      instance_name: 'Primary connection',
-      has_api_key: true,
-      base_url: 'https://fixture.invalid',
-      region: '',
-      status: 'active',
-    },
-  ])
+  mocks.instances.mockResolvedValueOnce([instance('Primary connection')])
   await render()
   await flush()
   await flush()
-  expect(container.querySelector('article')?.textContent).toContain('OpenAI')
+  expect(detail()?.textContent).toContain('OpenAI')
   expect(container.textContent).not.toContain('private provider detail')
   const retry = [...container.querySelectorAll('button')].find(
     (button) => button.textContent === 'Retry',
@@ -117,13 +184,13 @@ it('shows a refetch error even when a previous successful instances list was emp
   await render()
   await flush()
   await flush()
-  expect(container.querySelector('article')).toBeNull()
+  expect(detail()?.querySelector('[data-slot="connection-row"]')).toBeNull()
   mocks.instances.mockRejectedValueOnce(new Error('private failure'))
   await act(async () =>
     client.refetchQueries({ queryKey: modelProviderKeys.instances('OpenAI') }),
   )
   await flush()
-  expect(container.querySelector('article')?.textContent).toContain('Retry')
+  expect(detail()?.textContent).toContain('Retry')
 })
 
 it.each(['en-US', 'zh-CN'])(
@@ -131,18 +198,7 @@ it.each(['en-US', 'zh-CN'])(
   async (language) => {
     await i18n.changeLanguage(language)
     mocks.providers.mockResolvedValue([{ name: 'ZHIPU-AI' }])
-    mocks.instances.mockResolvedValue([
-      {
-        id: 'instance-a',
-        provider_id: 'provider-a',
-        provider_name: 'ZHIPU-AI',
-        instance_name: 'default',
-        has_api_key: true,
-        base_url: '',
-        region: '',
-        status: 'active',
-      },
-    ])
+    mocks.instances.mockResolvedValue([instance('default', 'ZHIPU-AI')])
     mocks.deleteProvider.mockRejectedValue(
       new APIError(409, 'MODEL_REFERENCED', 'private server message', {
         references: [
@@ -173,17 +229,13 @@ it.each(['en-US', 'zh-CN'])(
     await render()
     await flush()
     await flush()
-    const providerDelete = container.querySelector(
-      'article [data-slot="setting-row"] button:last-child',
-    ) as HTMLButtonElement
+    const providerDelete = [
+      ...detail()!.querySelectorAll<HTMLButtonElement>('header button'),
+    ].at(-1)!
     await act(async () => providerDelete.click())
-    const dialog = document.querySelector('[role="alertdialog"]')!
-    await act(async () =>
-      (dialog.querySelector('button:last-child') as HTMLButtonElement).click(),
-    )
-    await flush()
-    await flush()
+    const dialog = await confirm()
     expect(mocks.deleteProvider).toHaveBeenCalledWith('ZHIPU-AI')
+    expect(removed).not.toHaveBeenCalled()
     const alert = dialog.querySelector('[role="alert"]')!
     expect(alert.querySelectorAll('li')).toHaveLength(3)
     expect(alert.textContent).toContain('stream_citation_e2e')
@@ -220,28 +272,8 @@ it('rejects malformed or unrelated error details instead of rendering arbitrary 
 it.each(['instance', 'model'])(
   'keeps %s deletion references visible in its own confirmation',
   async (scope) => {
-    mocks.instances.mockResolvedValue([
-      {
-        id: 'instance-a',
-        provider_id: 'provider-a',
-        provider_name: 'OpenAI',
-        instance_name: 'default',
-        has_api_key: true,
-        base_url: '',
-        region: '',
-        status: 'active',
-      },
-    ])
-    mocks.models.mockResolvedValue([
-      {
-        id: 'a'.repeat(32),
-        instance_id: 'instance-a',
-        name: 'Referenced model',
-        model_types: ['chat'],
-        status: 'active',
-        is_tools: false,
-      },
-    ])
+    mocks.instances.mockResolvedValue([instance()])
+    mocks.models.mockResolvedValue([model])
     const operation =
       scope === 'instance' ? mocks.deleteInstance : mocks.deleteModel
     operation.mockRejectedValue(
@@ -262,15 +294,19 @@ it.each(['instance', 'model'])(
     await flush()
     if (scope === 'instance') {
       const button = [
-        ...container.querySelectorAll('article section button'),
+        ...container.querySelectorAll('[data-slot="connection-row"] button'),
       ].find((button) => button.textContent === 'Delete') as HTMLButtonElement
       await act(async () => button.click())
     } else {
       await vi.waitFor(() =>
-        expect(container.querySelector('article section li')).not.toBeNull(),
+        expect(
+          container.querySelector('[data-slot="provider-models"] tbody tr'),
+        ).not.toBeNull(),
       )
       const actions = [
-        ...container.querySelectorAll('article section li button'),
+        ...container.querySelectorAll(
+          '[data-slot="provider-models"] tbody button',
+        ),
       ].at(-1) as HTMLButtonElement
       await act(async () => actions.click())
       const remove = [
@@ -280,12 +316,7 @@ it.each(['instance', 'model'])(
       ].find((button) => button.textContent === 'Delete') as HTMLButtonElement
       await act(async () => remove.click())
     }
-    const dialog = document.querySelector('[role="alertdialog"]')!
-    await act(async () =>
-      (dialog.querySelector('button:last-child') as HTMLButtonElement).click(),
-    )
-    await flush()
-    await flush()
+    const dialog = await confirm()
     expect(operation).toHaveBeenCalledWith(
       'OpenAI',
       'default',
@@ -384,7 +415,90 @@ it('edits only the registered types, keeps a rejected draft, and refreshes inven
     client.getQueryState(modelProviderKeys.defaults())?.isInvalidated,
   ).toBe(true)
   expect(
-    container.querySelector('li [data-slot="model-capabilities"]')?.textContent,
+    container.querySelector(
+      '[data-slot="provider-models"] tbody [data-slot="model-capabilities"]',
+    )?.textContent,
   ).toContain('Embedding')
   expect(dialog.isConnected).toBe(false)
+})
+
+it('joins gateway health, price and calls to the model row and raises the failing connection', async () => {
+  mocks.instances.mockResolvedValue([instance('Primary connection')])
+  mocks.models.mockResolvedValue([
+    { ...model, instance_name: 'Primary connection', max_tokens: 8192 },
+  ])
+  index = gatewayIndex({
+    models: [
+      {
+        model_id: MODEL_ID,
+        state: 'closed',
+        max_input_tokens: 1_000_000,
+        requests_7d: 37,
+        pricing: {
+          input_cost_per_token: 0.000002,
+          output_cost_per_token: 0.000008,
+        },
+        health: {
+          status: 'unhealthy',
+          failure_class: 'credential',
+          status_code: 401,
+          error_message: 'private upstream body',
+          response_time_ms: 0,
+          checked_at: null,
+        },
+      },
+    ],
+  } as unknown as GatewayCatalog)
+  await render()
+  await flush()
+  await flush()
+  const row = container.querySelector('[data-slot="provider-models"] tbody tr')!
+  expect(row.textContent).toContain('$2.00 / $8.00')
+  expect(row.textContent).toContain('1M')
+  expect(row.textContent).toContain('37 calls in 7 days')
+  const alert = detail()!.querySelector('[role="alert"]')!
+  expect(alert.textContent).toContain('Primary connection')
+  expect(container.textContent).not.toContain('private upstream body')
+  // The list carries the same verdict as text, not colour alone.
+  expect(list()?.textContent).toContain('Some models are unavailable')
+  // "Edit connection" opens that connection's form in place.
+  const edit = [...alert.querySelectorAll('button')].at(-1)!
+  await act(async () => edit.click())
+  expect(
+    container.querySelector('[data-slot="connection-row"] form'),
+  ).not.toBeNull()
+})
+
+it('asks before turning off a model that is a default and names the use', async () => {
+  mocks.instances.mockResolvedValue([instance()])
+  mocks.models.mockResolvedValue([model])
+  mocks.setModelStatus.mockResolvedValue(true)
+  defaults = [
+    {
+      model_type: 'chat',
+      model_id: MODEL_ID,
+      model_provider: 'OpenAI',
+      model_instance: 'default',
+      model_name: 'Referenced model',
+      enable: true,
+    },
+  ]
+  await render()
+  await flush()
+  await flush()
+  const toggle = container.querySelector<HTMLButtonElement>(
+    '[data-slot="provider-models"] tbody [role="switch"]',
+  )!
+  await act(async () => toggle.click())
+  expect(mocks.setModelStatus).not.toHaveBeenCalled()
+  const dialog = document.querySelector('[role="alertdialog"]')!
+  expect(dialog.textContent).toContain('Referenced model')
+  await confirm()
+  expect(mocks.setModelStatus).toHaveBeenCalledExactlyOnceWith(
+    'OpenAI',
+    'default',
+    'Referenced model',
+    MODEL_ID,
+    false,
+  )
 })

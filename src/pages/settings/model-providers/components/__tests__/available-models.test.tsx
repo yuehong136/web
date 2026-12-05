@@ -173,3 +173,42 @@ it('renders accessible capability counts, updates AND intersections and resets w
   expect(findButton('Chat 0')).toBeDefined()
   expect(container.textContent).toContain('No results')
 })
+
+it('groups the grid by kind of vendor, combines it with capability filters and connects from a card', async () => {
+  mocks.factories = [
+    factory('OpenAI', 'chat,embedding'),
+    factory('Anthropic', 'chat'),
+    factory('DeepSeek', 'chat'),
+    factory('Ollama', 'chat,embedding'),
+    factory('Brand New Vendor', 'chat'),
+  ]
+  mocks.myLLMs = {}
+  const connect = vi.fn()
+  await act(async () =>
+    root.render(<AvailableModels layout="grid" handleAddModel={connect} />),
+  )
+  const cards = () =>
+    [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        'ul button[aria-label^="Connect "]',
+      ),
+    ].map((card) => card.getAttribute('aria-label')!.slice('Connect '.length))
+  // The list layout's rows are not used here.
+  expect(container.querySelector('[data-slot="setting-row"]')).toBeNull()
+  expect(cards()).toHaveLength(5)
+  expect(findButton('International 2')).toBeDefined()
+  // A name the catalog map does not know is still listed, under "Other".
+  expect(findButton('Other 1')).toBeDefined()
+  await click(findButton('International 2'))
+  expect(cards()).toEqual(['OpenAI', 'Anthropic'])
+  await click(findButton('Embedding 2'))
+  expect(cards()).toEqual(['OpenAI'])
+  // The category that no longer matches drops out; its filter falls back.
+  expect(findButton('Local and compatible 1')).toBeDefined()
+  await click(
+    container.querySelector<HTMLButtonElement>(
+      'ul button[aria-label="Connect OpenAI"]',
+    )!,
+  )
+  expect(connect).toHaveBeenCalledExactlyOnceWith('OpenAI')
+})

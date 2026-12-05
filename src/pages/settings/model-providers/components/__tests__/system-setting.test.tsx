@@ -120,15 +120,19 @@ const select = (kind: string) =>
   container.querySelector<HTMLSelectElement>(
     `select[aria-label="${i18n.t(`settings.models.defaultFields.${kind}.label`)}"]`,
   )!
-const save = () =>
+const button = (label: string) =>
   [...container.querySelectorAll('button')].find(
-    (button) => button.textContent?.trim() === i18n.t('common.save'),
-  )!
-const choose = async (kind: string, value: string) =>
-  act(async () => {
+    (element) => element.textContent?.trim() === i18n.t(label),
+  )
+/** Picks a model for a use; the choice is saved at once. */
+const choose = async (kind: string, value: string) => {
+  await act(async () => {
     select(kind).value = value
     select(kind).dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
   })
+  await act(settle)
+}
 const render = async () => {
   await act(async () => {
     root.render(
@@ -188,18 +192,38 @@ afterEach(async () => {
   apiClient.setAuthToken(null)
   vi.restoreAllMocks()
 })
-it('uses opaque identities for two same-named instances, exposes OCR, and writes only changed capabilities after explicit save', async () => {
+it('uses opaque identities for two same-named instances, exposes OCR, and saves each choice as it is made', async () => {
   await render()
   expect(select('chat').value).toBe(fixtureId(1))
   expect(select('chat').textContent).toContain('same · b')
   expect(container.textContent).not.toContain('disabled')
   expect(select('chat').textContent).not.toContain('vision-only')
   expect(select('ocr')).toBeTruthy()
+  expect(button('common.save')).toBeUndefined()
   await choose('chat', fixtureId(2))
+  expect(mocks.update.mock.calls).toEqual([['chat', fixtureId(2)]])
   await choose('ocr', fixtureId(3))
-  expect(mocks.update).not.toHaveBeenCalled()
+  expect(mocks.update.mock.calls).toEqual([
+    ['chat', fixtureId(2)],
+    ['ocr', fixtureId(3)],
+  ])
+  expect(select('chat').value).toBe(fixtureId(2))
+  expect(container.textContent).toContain(
+    i18n.t('settings.models.defaultsSaved'),
+  )
+  await choose('ocr', '')
+  expect(mocks.update).toHaveBeenLastCalledWith('ocr', '')
+})
+it('writes quick successive choices in order, one use per request', async () => {
+  await render()
   await act(async () => {
-    save().click()
+    for (const [kind, value] of [
+      ['chat', fixtureId(2)],
+      ['ocr', fixtureId(3)],
+    ]) {
+      select(kind).value = value
+      select(kind).dispatchEvent(new Event('change', { bubbles: true }))
+    }
     await settle()
   })
   await act(settle)
@@ -207,35 +231,43 @@ it('uses opaque identities for two same-named instances, exposes OCR, and writes
     ['chat', fixtureId(2)],
     ['ocr', fixtureId(3)],
   ])
-  expect(select('chat').value).toBe(fixtureId(2))
-  expect(mocks.success).toHaveBeenCalledOnce()
-  await choose('ocr', '')
+})
+it('undoes the last saved choice by saving what it replaced', async () => {
+  await render()
+  expect(button('settings.models.defaultsUndo')).toBeUndefined()
+  await choose('chat', fixtureId(2))
   await act(async () => {
-    save().click()
+    button('settings.models.defaultsUndo')!.click()
     await settle()
   })
-  expect(mocks.update).toHaveBeenLastCalledWith('ocr', '')
+  await act(settle)
+  expect(mocks.update).toHaveBeenLastCalledWith('chat', fixtureId(1))
+  expect(select('chat').value).toBe(fixtureId(1))
+  // Undoing is not itself undoable: it would only flip back and forth.
+  expect(button('settings.models.defaultsUndo')).toBeUndefined()
 })
 it('keeps failed selections and does not expose server errors or credential values', async () => {
   await render()
   mocks.update.mockRejectedValueOnce(Error('private-secret'))
   await choose('chat', fixtureId(2))
-  await act(async () => {
-    save().click()
-    await settle()
-  })
-  await act(settle)
   expect(select('chat').value).toBe(fixtureId(2))
-  expect(container.textContent).toContain(
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
     i18n.t('settings.models.defaultsSaveFailed'),
   )
   expect(container.textContent).not.toContain('private-secret')
-  expect(mocks.success).not.toHaveBeenCalled()
+  expect(container.textContent).not.toContain(
+    i18n.t('settings.models.defaultsSaved'),
+  )
   await act(async () => {
-    save().click()
+    button('common.retry')!.click()
     await settle()
   })
-  expect(mocks.update).toHaveBeenCalledTimes(2)
+  await act(settle)
+  expect(mocks.update.mock.calls).toEqual([
+    ['chat', fixtureId(2)],
+    ['chat', fixtureId(2)],
+  ])
+  expect(container.querySelector('[role="alert"]')).toBeNull()
 })
 it('withholds defaults on a failed inventory instead of saving empty fields', async () => {
   mocks.defaults.mockRejectedValue(Error('unavailable'))
@@ -256,10 +288,6 @@ it('rejects an old account continuation before touching the next account cache',
   )
   await render()
   await choose('chat', fixtureId(2))
-  await act(async () => {
-    save().click()
-    await settle()
-  })
   apiClient.setAuthToken('owner-b')
   client.setQueryData(modelProviderKeys.defaults(), [
     { model_type: 'chat', model_id: fixtureId(10) },
@@ -271,27 +299,21 @@ it('rejects an old account continuation before touching the next account cache',
   expect(client.getQueryData(modelProviderKeys.defaults())).toEqual([
     { model_type: 'chat', model_id: fixtureId(10) },
   ])
-  expect(mocks.success).not.toHaveBeenCalled()
+  expect(container.textContent).not.toContain(
+    i18n.t('settings.models.defaultsSaved'),
+  )
 })
 
 it('saves and explicitly clears OCR independently when no chat default is configured', async () => {
   defaults = []
   await render()
   await choose('ocr', fixtureId(3))
-  await act(async () => {
-    save().click()
-    await settle()
-  })
   expect(mocks.update).toHaveBeenCalledExactlyOnceWith('ocr', fixtureId(3))
 })
 
 it('clears the chat default explicitly without a prerequisite model', async () => {
   await render()
   await choose('chat', '')
-  await act(async () => {
-    save().click()
-    await settle()
-  })
   expect(mocks.update).toHaveBeenCalledExactlyOnceWith('chat', '')
 })
 
@@ -314,17 +336,9 @@ it('shows an unregistered built-in embedding default without creating a selectab
   expect(select('embedding').value).toBe('')
   expect(select('embedding').textContent).not.toContain('tei-model')
   await choose('chat', fixtureId(2))
-  await act(async () => {
-    save().click()
-    await settle()
-  })
   expect(mocks.update.mock.calls).toEqual([['chat', fixtureId(2)]])
   await choose('embedding', fixtureId(6))
   expect(container.textContent).not.toContain('tei-model')
-  await act(async () => {
-    save().click()
-    await settle()
-  })
   expect(mocks.update).toHaveBeenLastCalledWith('embedding', fixtureId(6))
 })
 

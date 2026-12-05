@@ -69,7 +69,7 @@ const choose = (label: string) =>
       `[role=checkbox][aria-label="${label}"]`,
     )!,
   )
-const render = async (configureManually?: () => void) =>
+const render = async (configureManually?: () => void, initialKey?: string) =>
   act(async () =>
     root.render(
       <QueryClientProvider client={client}>
@@ -77,6 +77,7 @@ const render = async (configureManually?: () => void) =>
           provider="Ollama"
           close={close}
           configureManually={configureManually}
+          initialKey={initialKey}
         />
       </QueryClientProvider>,
     ),
@@ -578,4 +579,43 @@ it('keeps manual drafts through discovery failure and deduplicates a later remot
       is_tools: true,
     },
   ])
+})
+
+it('opens as a side panel and looks for models at once for a key it was opened with', async () => {
+  await render(undefined, 'catalog-pasted-key')
+  expect(document.querySelector('dialog')?.dataset.placement).toBe('side')
+  expect(mocks.discover).toHaveBeenCalledExactlyOnceWith(
+    'Ollama',
+    expect.objectContaining({ api_key: 'catalog-pasted-key' }),
+    1,
+    expect.any(AbortSignal),
+  )
+  expect(document.body.textContent).toContain('First model')
+  // Finding models registers nothing and verifies nothing.
+  expect(mocks.verify).not.toHaveBeenCalled()
+  expect(mocks.create).not.toHaveBeenCalled()
+})
+
+it('starts discovery when a key is pasted into the empty credential field, and only then', async () => {
+  await render()
+  expect(mocks.discover).not.toHaveBeenCalled()
+  const paste = (text: string) =>
+    act(async () => {
+      const event = new Event('paste', { bubbles: true, cancelable: true })
+      Object.assign(event, { clipboardData: { getData: () => text } })
+      document.getElementById('discovery-key')!.dispatchEvent(event)
+    })
+  await paste('  pasted-key  ')
+  expect(mocks.discover).toHaveBeenCalledExactlyOnceWith(
+    'Ollama',
+    expect.objectContaining({ api_key: 'pasted-key' }),
+    1,
+    expect.any(AbortSignal),
+  )
+  expect(
+    (document.getElementById('discovery-key') as HTMLInputElement).value,
+  ).toBe('pasted-key')
+  // Pasting into a field that already holds a key edits it; no second lookup.
+  await paste('more')
+  expect(mocks.discover).toHaveBeenCalledOnce()
 })

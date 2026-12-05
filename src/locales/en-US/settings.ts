@@ -158,50 +158,105 @@ export default {
         tools: 'Enable tool calls',
         toolsHint: 'Send native tool calls when this model supports them.',
       },
+      health: {
+        off: 'Off',
+        connectionOff: 'Connection off',
+        connectionOffHint:
+          'Its connection is turned off. Turn the connection on to call this model.',
+        unchecked: 'Not checked',
+        uncheckedHint:
+          'No health data yet. Models opened on the model gateway are checked regularly; speech, rerank and OCR models are not checked.',
+        summary: {
+          success: 'All healthy',
+          warning: 'Some models are rate limited',
+          danger: 'Some models are unavailable',
+        },
+      },
+      workspace: {
+        description:
+          'Connect model providers, manage the models of each connection and choose the default model for each use.',
+        listLabel: 'Default models and providers',
+        unset_one: '{{count}} not set',
+        unset_other: '{{count}} not set',
+        noneConnected: 'No provider is connected yet.',
+        back: 'Back to list',
+        notConnected: '{{name}} is not connected yet.',
+        docs: 'Setup guide',
+        addConnection: 'Add connection',
+        editConnection: 'Edit connection',
+        connections: 'Connections',
+        connectionsHint:
+          'Each connection is an address and a credential with its own models.',
+        trouble_one: '{{count}} model of "{{name}}" is unavailable: {{reason}}',
+        trouble_other:
+          '{{count}} models of "{{name}}" are unavailable: {{reason}}',
+        models: 'Models',
+        filterModels: 'Filter models',
+        noModels: 'This provider has no models yet. Add some on a connection.',
+        columns: {
+          model: 'Model',
+          capabilities: 'Capabilities',
+          context: 'Context',
+          price: 'Input / output',
+          health: 'Health',
+          actions: 'Actions',
+        },
+        calls7d_one: '{{formatted}} call in 7 days',
+        calls7d_other: '{{formatted}} calls in 7 days',
+        gatewayNote:
+          'Health, prices and call counts come from the model gateway. Prices are US dollars per 1M input / output tokens and can be changed there.',
+        turnOffTitle: 'Turn off {{name}}?',
+        turnOffConfirm:
+          'It is the default model for {{list}}. Those uses will have no default model until you choose another.',
+        turnOff: 'Turn off',
+        emptyTitle: 'No model provider is connected yet',
+        emptyDescription:
+          'Chat, knowledge base parsing and retrieval need at least one.',
+        emptyCatalog: 'Start from the provider catalog',
+        emptyCatalogHint:
+          'Search by name or capability, or paste an API key to have it recognised.',
+        emptyLocal: 'Connect local Ollama',
+        emptyLocalHint:
+          'Enter the server address to list the models already on it.',
+        emptyCompatible: 'Add a compatible endpoint',
+        emptyCompatibleHint:
+          'Any service that speaks the OpenAI protocol, including vLLM and your own gateway.',
+      },
+      catalog: {
+        categories: {
+          label: 'Filter by kind of vendor',
+          international: 'International',
+          china: 'China',
+          aggregator: 'Aggregators and hosts',
+          local: 'Local and compatible',
+          parsing: 'Document parsing',
+          other: 'Other',
+        },
+        description:
+          'Paste an API key to recognise its provider, or search by name and capability.',
+        pasteKey: 'Paste an API key to recognise its provider',
+        detected: 'This looks like a {{name}} key',
+        detectedHint:
+          'Recognised from its prefix in your browser; the key is not sent anywhere for this.',
+        notDetected:
+          'No provider could be recognised from this text. Choose one below.',
+      },
       available: 'Available providers',
-      configured: 'Configured providers',
       defaults: 'Default models',
       defaultUnavailableHint:
         'The saved model is turned off or was removed. Choose another one.',
-      tabs: {
-        label: 'Model settings',
-        defaults: 'Default models',
-        providers: 'Providers',
-      },
-      providersDescription:
-        'Connect model providers and choose which of their models can be used.',
-      configuredHint:
-        'Connections, credentials and the models each one offers.',
       connections_one: '{{count}} connection',
       connections_other: '{{count}} connections',
       connected: 'Connected providers',
-      providerActive: 'Active',
-      providerInactive: 'Turned off',
-      manage: 'Manage',
-      addProvider: 'Add a provider',
-      addProviderHint_one: '{{count}} provider to choose from',
-      addProviderHint_other: '{{count}} providers to choose from',
       addProviderNamed: 'Add {{name}}',
       browse: 'Browse',
-      browseAll_one: 'Browse all {{count}}',
-      browseAll_other: 'Browse all {{count}}',
-      canConnect: 'Available to connect',
       connect: 'Connect',
       connectNamed: 'Connect {{name}}',
       connectProvider: 'Connect provider',
       defaultFor: 'Default for {{list}}',
       defaultsProgress: '{{set}} of {{total}} set',
-      manageNamed: 'Manage {{name}}',
       modelCount_one: '{{count}} model',
       modelCount_other: '{{count}} models',
-      noneConnected:
-        'No model providers connected yet. Pick one below to start.',
-      providerCount_one: '{{count}} provider',
-      providerCount_other: '{{count}} providers',
-      searchProvidersShort: 'Search providers',
-      defaultDescription:
-        'New chats, agents and knowledge bases use these models unless an app picks its own. Changes apply after you save.',
-      chooseProvider: 'Choose a provider from the available models.',
       paddleOCR: {
         title: 'Add PaddleOCR model',
         description: 'Configure a remote OCR service.',
@@ -239,12 +294,12 @@ export default {
       defaultsSaved: 'Default models saved.',
       defaultsSaveFailed:
         'Could not save default models. Your selections are kept. Try again.',
+      defaultsAutosave: 'Choices are saved as you make them.',
+      defaultsUndo: 'Undo last change',
       defaultsSelect: 'Select a model',
       defaultsEmpty: 'No available models. Add a model provider first.',
       defaultsModelsFailed:
         'Could not load available models. Your current settings are kept.',
-      defaultsUnsaved: 'Unsaved selections',
-      defaultsSavedHint: 'Changes apply after you save.',
       defaultFields: {
         ocr: {
           label: 'OCR model',

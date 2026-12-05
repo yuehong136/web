@@ -6,7 +6,8 @@ import { setProductLanguage } from '@/locales/i18n'
 import { projectTenantModels } from '@/api/llm'
 import type { TenantModel } from '@/api/llm-provider-types'
 import { ChatModelSelector } from '@/components/chat/ChatModelSelector'
-import { InstanceModelRow } from '@/pages/settings/model-providers/components/instance-model-row'
+import { ModelRowActions } from '@/pages/settings/model-providers/components/model-row-actions'
+import { ModelCapabilities } from '../model-capabilities'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { modelOptions, modelSelectOption } from '../model-select-options'
 import {
@@ -270,28 +271,26 @@ it('offers a keyboard-focusable clear action outside the model trigger', async (
 it('localizes capabilities, moves IDs into details and preserves toggle/removal callbacks', async () => {
   await setProductLanguage('zh-CN')
   const client = new QueryClient()
+  const model: TenantModel = {
+    ...tenantModel(42, 'default'),
+    model_types: ['chat', 'image2text', 'rerank', 'ocr', 'speech2text'],
+  }
   const onToggle = vi.fn(),
     onRemove = vi.fn()
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <ul>
-          <InstanceModelRow
-            model={{
-              ...tenantModel(42, 'default'),
-              model_types: [
-                'chat',
-                'image2text',
-                'rerank',
-                'ocr',
-                'speech2text',
-              ],
-            }}
-            pending={false}
-            onToggle={onToggle}
-            onRemove={onRemove}
-          />
-        </ul>
+        <ModelCapabilities
+          types={model.model_types}
+          tools={model.is_tools}
+          visibleTypes={3}
+        />
+        <ModelRowActions
+          model={model}
+          pending={false}
+          onToggle={onToggle}
+          onRemove={onRemove}
+        />
       </QueryClientProvider>,
     ),
   )

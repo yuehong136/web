@@ -134,7 +134,7 @@ describe('selected model presentation', () => {
     expect(
       document.querySelector(`[cmdk-item][data-value="${fixtureId(102)}"]`)
         ?.textContent,
-    ).toBe('gpt-testChat')
+    ).toBe('gpt-testChat8K context')
     expect(
       document.querySelector(`[cmdk-item][data-value="${fixtureId(103)}"]`),
     ).toBeNull()

@@ -32,9 +32,14 @@ export function ApiKeyModal(props: ApiKeyModalProps) {
 function ApiKeyModalForm(props: ApiKeyModalProps) {
   const { t } = useTranslation()
   const { providerName: provider, initialValues, onClose } = props
-  const [draft, setDraft] = useState(() =>
-    createProviderDraft(provider, initialValues, props.defaultUrl),
-  )
+  const [draft, setDraft] = useState(() => {
+    const created = createProviderDraft(
+      provider,
+      initialValues,
+      props.defaultUrl,
+    )
+    return props.initialKey ? { ...created, apiKey: props.initialKey } : created
+  })
   const [showKey, setShowKey] = useState(false)
   const [toolsChanged, setToolsChanged] = useState(false)
   const local = isLocalProvider(provider, props.isLocal)
@@ -61,7 +66,12 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
       : t('settings.models.form.title', { provider })
   return (
     <Dialog open={props.isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="md" modal closeOnOverlayClick={false}>
+      <DialogContent
+        size="md"
+        placement="side"
+        modal
+        closeOnOverlayClick={false}
+      >
         <ModelConfigurationHeader
           provider={provider}
           title={title}
@@ -75,11 +85,8 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
           ref={scrollArea}
           disabled={!!actions.busy}
           onChangeCapture={actions.invalidate}
-          className="max-h-[calc(90vh-200px)] space-y-space-base overflow-y-auto px-space-lg py-space-base"
+          className="min-h-0 min-w-0 flex-1 space-y-space-base overflow-y-auto px-space-lg py-space-base"
         >
-          {typeof props.children === 'function'
-            ? props.children(actions.invalidate)
-            : props.children}
           <ProviderFormFields
             provider={provider}
             draft={draft}
@@ -89,6 +96,9 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
             setShowKey={setShowKey}
             change={change}
           />
+          {typeof props.children === 'function'
+            ? props.children(actions.invalidate)
+            : props.children}
           {actions.error && (
             <p
               role="alert"
