@@ -39,17 +39,25 @@ describe('Korean preview catalog', () => {
         expect(placeholders(korean[key]), key).toEqual(
           placeholders(english[key]),
         )
-      expect(
-        Object.values(korean).filter((value) => /[가-힣]/.test(value)).length,
-      ).toBe(koreanTranslationStatus[ns].translated)
+      const translated = Object.values(korean).filter((value) =>
+        /[가-힣]/.test(value),
+      ).length
+      const englishFallback = Object.keys(english).filter(
+        (key) => korean[key] === english[key],
+      ).length
+      expect({ translated, englishFallback }, ns).toEqual(
+        koreanTranslationStatus[ns],
+      )
+      expect(translated + englishFallback, ns).toBe(Object.keys(english).length)
     }
   })
   it('loads only the requested domain and localizes the settings and navigation surfaces', async () => {
     const settings = await loadLocaleResource('ko-KR', ['settings'])
     expect(Object.keys(settings)).toEqual(['settings'])
     expect(settings).toHaveProperty('settings.profile.displayName', '표시 이름')
-    expect(settings).toHaveProperty(
-      'settings.profile.validation.nameMaxLength',
+    const common = await loadLocaleResource('ko-KR', ['common'])
+    expect(common).toHaveProperty(
+      'common.nicknameValidation.nameMaxLength',
       '이름은 최대 100자까지 입력할 수 있습니다.',
     )
   })

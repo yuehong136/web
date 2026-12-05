@@ -1,9 +1,9 @@
 {
   "src/types/index.ts": 2048,
   "src/pages/agent/options/google.ts": 1589,
-  "src/types/api.ts": 1467,
-  "src/pages/agent/constant/index.ts": 1373,
-  "src/pages/agent/operators/serializers.ts": 860,
+  "src/types/api.ts": 1396,
+  "src/pages/agent/constant/index.ts": 1364,
+  "src/pages/agent/operators/serializers.ts": 858,
   "src/components/chat/ChatSettingsPanel.tsx": 747,
   "src/components/forms/KnowledgeFormFields.tsx": 735,
   "src/pages/agent/store.ts": 692,

@@ -1,4 +1,9 @@
 export const translations = {
+  'common.nicknameValidation.nameRequired': '표시 이름을 입력하세요.',
+  'common.nicknameValidation.nameMaxLength':
+    '이름은 최대 100자까지 입력할 수 있습니다.',
+  'common.nicknameValidation.nameInvalidCharacters':
+    "이름에는 문자, 숫자, 공백 및 . _ ' - 만 사용할 수 있습니다.",
   'common.embeddingSelector.label': 'Embedding 모델',
   'common.embeddingSelector.placeholder': 'Embedding 모델 선택',
   'common.modelPicker.loading': '모델 로딩 중…',

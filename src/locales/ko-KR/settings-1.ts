@@ -97,11 +97,6 @@ export const translations = {
     '비밀번호를 변경하지 못했습니다. 다시 시도하세요.',
   'settings.profile.passwordInvalid':
     '입력한 비밀번호를 확인하고 다시 시도하세요.',
-  'settings.profile.validation.nameRequired': '표시 이름을 입력하세요.',
-  'settings.profile.validation.nameMaxLength':
-    '이름은 최대 100자까지 입력할 수 있습니다.',
-  'settings.profile.validation.nameInvalidCharacters':
-    "이름에는 문자, 숫자, 공백 및 . _ ' - 만 사용할 수 있습니다.",
   'settings.profile.validation.timeZoneRequired': '시간대를 선택하세요.',
   'settings.profile.validation.currentPasswordRequired':
     '현재 비밀번호를 입력하세요.',
