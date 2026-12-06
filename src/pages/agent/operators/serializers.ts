@@ -459,9 +459,7 @@ export function deserializeDslToGraph(
           component?.obj?.component_name ||
           Operator.Note) as OperatorType
         const definition = getOperatorDefinition(operator)
-        // Legacy DSLs persisted iteration containers under xyflow's built-in
-        // `group` type, which inherits a default 150px width that conflicts
-        // with NodeResizeControl. Migrate them onto our dedicated type.
+        const graphForm = node.data?.form as FormRecord | undefined
         const nextType =
           node.type === 'group' && operator === Operator.Iteration
             ? 'iterationNode'
@@ -470,6 +468,7 @@ export function deserializeDslToGraph(
         return {
           ...node,
           type: nextType,
+          parentId: node.parentId ?? component?.parent_id,
           data: {
             ...node.data,
             label: operator,
@@ -478,8 +477,9 @@ export function deserializeDslToGraph(
               operator,
               normalizeComponentFormForGraph(
                 operator,
-                (node.data?.form as FormRecord | undefined) ||
-                  (component?.obj?.params as FormRecord | undefined),
+                operator === Operator.Iteration
+                  ? { ...component?.obj?.params, ...graphForm }
+                  : graphForm ?? component?.obj?.params,
               ),
             ),
           },
