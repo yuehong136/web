@@ -132,6 +132,9 @@ test('opening and saving a legacy iteration keeps the executable child graph', (
   })
   const graph = deserializeDslToGraph(dsl).graph
   const saved = serializeGraphToDsl({ graph, baseDsl: dsl })
+  const container = graph.nodes.find((n) => n.id === loop)
+  assert.equal(container?.width, 500)
+  assert.equal(container?.height, 250)
   assert.equal(saved.components[loop]?.obj.component_name, 'Iteration')
   assert.equal(saved.components[loop]?.obj.params.items_ref, params.items_ref)
   assert.equal(saved.components[loop]?.obj.params.max_concurrency, 2)

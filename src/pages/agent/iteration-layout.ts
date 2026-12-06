@@ -97,7 +97,29 @@ export function getIterationContentChildren(
 export function normalizeIterationNodes(nodes: RAGFlowNodeType[]) {
   const lookup = new Map(nodes.map((node) => [node.id, node]))
 
-  return nodes.map((node) => {
+  return nodes.map((stored) => {
+    let node = stored
+    if (stored.data?.label === Operator.Iteration) {
+      // With no saved dimensions the custom renderer can measure only its border.
+      const { width = 0, height = 0 } = stored.measured ?? {}
+      node = {
+        ...stored,
+        ...(stored.width == null &&
+          stored.style?.width == null && {
+            width:
+              width >= ITERATION_MIN_SIZE.width
+                ? width
+                : ITERATION_DEFAULT_SIZE.width,
+          }),
+        ...(stored.height == null &&
+          stored.style?.height == null && {
+            height:
+              height >= ITERATION_MIN_SIZE.height
+                ? height
+                : ITERATION_DEFAULT_SIZE.height,
+          }),
+      }
+    }
     if (isIterationStartNode(node) && node.parentId) {
       return {
         ...node,
