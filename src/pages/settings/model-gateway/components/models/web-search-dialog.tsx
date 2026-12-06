@@ -225,6 +225,7 @@ export function WebSearchDialog({
                   value={draft.address}
                   maxLength={512}
                   disabled={pending}
+                  // i18n-ignore: example address, the same in every language
                   placeholder="http://searxng.internal:8080"
                   onChange={(event) => change({ address: event.target.value })}
                 />
