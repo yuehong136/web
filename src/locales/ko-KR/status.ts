@@ -42,7 +42,7 @@ export const koreanTranslationStatus = {
   },
   knowledge: {
     translated: 277,
-    englishFallback: 959,
+    englishFallback: 961,
   },
   'document-create': {
     translated: 0,
@@ -74,7 +74,7 @@ export const koreanTranslationStatus = {
   },
   settings: {
     translated: 97,
-    englishFallback: 1028,
+    englishFallback: 1170,
   },
   sandbox: {
     translated: 4,
@@ -82,7 +82,7 @@ export const koreanTranslationStatus = {
   },
   channel: {
     translated: 9,
-    englishFallback: 132,
+    englishFallback: 142,
   },
   skills: {
     translated: 40,
