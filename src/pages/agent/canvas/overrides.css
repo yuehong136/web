@@ -4,13 +4,8 @@
  *
  * IterationNode renders its own chrome, so xyflow's default group-wrapper
  * styling (padding / border / background / hover+selected shadows) has to
- * be flattened. The `width: 150px` rule from xyflow's base stylesheet on
- * `.react-flow__node-group` also fights NodeResizeControl — resetting width
- * here keeps inline dimensions authoritative so resize updates stick.
- *
- * New iteration nodes use a dedicated `iterationNode` type. The group
- * selector is retained only for legacy DSLs still persisted under xyflow's
- * built-in `group` type.
+ * be flattened on the custom iteration renderer. Saved legacy graphs are
+ * normalized by deserializeDslToGraph before rendering.
  */
 /*
  * xyflow draws the box selection and the line dragged out of a handle
@@ -27,8 +22,7 @@
   --xy-connectionline-stroke: var(--color-accent-solid);
 }
 
-.react-flow__node-iterationNode,
-.react-flow__node-group {
+.react-flow__node-iterationNode {
   --xy-node-background-color-default: transparent;
   --xy-node-group-background-color-default: transparent;
   --xy-node-border-default: 0;

@@ -97,3 +97,49 @@ test('rejects layouts without a graph or executable components', () => {
     assert.throws(() => importDsl(payload))
   }
 })
+
+test('opening and saving a legacy iteration keeps the executable child graph', () => {
+  const params = {
+    items_ref: 'begin@items',
+    max_concurrency: 3,
+    outputs: {
+      answers: { type: 'Array<string>', ref: 'Message:child@content' },
+    },
+  }
+  const child = 'Message:child'
+  const loop = 'Iteration:loop'
+  const { dsl } = importDsl({
+    graph: {
+      nodes: [
+        node(loop, 'Iteration', 'group', { max_concurrency: 2 }),
+        node(child, 'Message'),
+      ],
+      edges: [],
+    },
+    components: {
+      [loop]: {
+        obj: { component_name: 'Iteration', params },
+        upstream: [],
+        downstream: [],
+      },
+      [child]: {
+        obj: { component_name: 'Message', params: {} },
+        upstream: [],
+        downstream: [],
+        parent_id: loop,
+      },
+    },
+  })
+  const graph = deserializeDslToGraph(dsl).graph
+  const saved = serializeGraphToDsl({ graph, baseDsl: dsl })
+  assert.equal(saved.components[loop]?.obj.component_name, 'Iteration')
+  assert.equal(saved.components[loop]?.obj.params.items_ref, params.items_ref)
+  assert.equal(saved.components[loop]?.obj.params.max_concurrency, 2)
+  assert.deepEqual(saved.components[loop]?.obj.params.outputs, params.outputs)
+  assert.equal(saved.components[child]?.parent_id, loop)
+  assert.equal(
+    deserializeDslToGraph(saved).graph.nodes.find((n) => n.id === child)
+      ?.parentId,
+    loop,
+  )
+})

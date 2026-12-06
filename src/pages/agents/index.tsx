@@ -2,6 +2,7 @@ import { useAuthStore } from '@/stores/auth'
 import { AgentTagEditor } from './components/agent-tag-editor'
 import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
 import { useMemo, useState } from 'react'
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CollectionTemplate } from '@/components/page-templates'
@@ -70,7 +71,10 @@ export default function AgentsPage() {
     canvas_type: kind === 'all' ? undefined : kind,
   })
   const { data: tagCounts } = useFetchAgentTags()
-  const setAgent = useSetAgent({ showToast: false })
+  const setAgent = useSetAgent({
+    showToast: false,
+    errorFeedback: MutationErrorFeedback.Local,
+  })
   const renameAgent = useRenameAgent()
   const deleteAgent = useDeleteAgent()
 
