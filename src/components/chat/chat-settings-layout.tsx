@@ -1,13 +1,8 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
 
 /**
  * 设置项标签组件
@@ -66,29 +61,3 @@ export const ChatSettingsHeader: React.FC<{ onClose: () => void }> = ({
     </div>
   )
 }
-
-/**
- * 聊天设置面板中的可折叠分组
- */
-export const ChatSettingsSection: React.FC<{
-  title: string
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  children: React.ReactNode
-}> = ({ title, open, onOpenChange, children }) => (
-  <Collapsible open={open} onOpenChange={onOpenChange}>
-    <CollapsibleTrigger className="flex w-full items-center justify-between px-space-md py-space-base transition-colors hover:bg-fill-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-line-focus">
-      <span className="font-medium text-fg">{title}</span>
-      <span className="text-fg-subtle">
-        {open ? (
-          <ChevronDown className="h-4 w-4" />
-        ) : (
-          <ChevronRight className="h-4 w-4" />
-        )}
-      </span>
-    </CollapsibleTrigger>
-    <CollapsibleContent className="space-y-4 px-4 pb-4">
-      {children}
-    </CollapsibleContent>
-  </Collapsible>
-)

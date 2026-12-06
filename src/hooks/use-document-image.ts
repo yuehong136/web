@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { APIError } from '@/api/client'
 import {
@@ -15,6 +15,8 @@ import {
 } from '@/lib/document-image-resources'
 import { useAuthStore } from '@/stores/auth'
 
+export const DocumentImageAccess = createContext(true)
+
 export function useDocumentImageEpoch() {
   return useSyncExternalStore(
     subscribeDocumentImageEpoch,
@@ -25,13 +27,17 @@ export function useDocumentImageEpoch() {
 
 export function useDocumentImage(source: DocumentImageSource | null) {
   const epoch = useDocumentImageEpoch()
-  const authenticated = useAuthStore(
-    (state) => !!state.isAuthenticated && !!state.user?.id && !!state.token,
-  )
+  const allowSignedInImages = useContext(DocumentImageAccess)
+  const hasReadableSource = !!source && allowSignedInImages
+  const authenticated =
+    useAuthStore(
+      (state) => !!state.isAuthenticated && !!state.user?.id && !!state.token,
+    ) && allowSignedInImages
   let sourceUrl = ''
   let sourceError: APIError | undefined
   try {
-    if (source) sourceUrl = resolveDocumentImageUrl(source)
+    if (source && allowSignedInImages)
+      sourceUrl = resolveDocumentImageUrl(source)
   } catch (error) {
     sourceError = error as APIError
   }
@@ -60,13 +66,13 @@ export function useDocumentImage(source: DocumentImageSource | null) {
   )
   const error =
     sourceError ??
-    (!authenticated && source
+    (!authenticated && hasReadableSource
       ? new APIError(401, '401', 'Unauthorized')
       : query.error)
   return {
     objectUrl,
     error,
-    isLoading: !!source && !error && !objectUrl,
+    isLoading: hasReadableSource && !error && !objectUrl,
     retry: () => {
       if (authenticated && sourceUrl) void query.refetch()
     },

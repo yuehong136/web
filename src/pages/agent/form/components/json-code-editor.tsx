@@ -1,4 +1,4 @@
-import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react'
+import { Editor, type BeforeMount, type OnMount } from '@monaco-editor/react'
 import { useEffect, useRef } from 'react'
 import { configureMonacoLoader } from '@/components/jsonjoy-builder/lib/configure-monaco-loader'
 import { useMonacoTheme } from '@/components/jsonjoy-builder/hooks/use-monaco-theme'

@@ -40,7 +40,7 @@ export function AgentAdvancedSettings({
   )
 
   return (
-    <Collapsible>
+    <Collapsible defaultOpen>
       <CollapsibleTrigger className="flex items-center gap-1 text-sm font-medium">
         <ChevronDown className="size-4" />
         {t('flow.advancedSettings', 'Advanced Settings')}

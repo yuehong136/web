@@ -405,6 +405,7 @@ it('studio splits an answer and pause prompt and resumes under the trusted draft
   expect(prompt.sourceMessageId).toBeTruthy()
   expect(prompt.messageId).toBe('message-wait')
   expect(prompt.awaitingInputs?.[1]?.value).toBe(false)
+  expect(hook.runtime.status).toBe(AgentRuntimeStatus.WAITING_INPUT)
   expect(
     hook.runtime.logEvents.some((event) => event.event === 'user_inputs'),
   ).toBe(true)
@@ -425,4 +426,5 @@ it('studio splits an answer and pause prompt and resumes under the trusted draft
   expect(
     hook.runtime.messages.some((message) => message.awaitingInputs?.length),
   ).toBe(false)
+  expect(hook.runtime.status).toBe(AgentRuntimeStatus.SUCCESS)
 })

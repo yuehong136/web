@@ -9,7 +9,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { isPaddleOCRJobUrl, PADDLEOCR_ALGORITHMS } from './paddleocr-config'
+import {
+  DEFAULT_PADDLEOCR_BASE_URL,
+  isPaddleOCRJobUrl,
+  PADDLEOCR_ALGORITHMS,
+} from './paddleocr-config'
 
 interface PaddleOCRFieldsProps {
   modelName: string
@@ -26,7 +30,9 @@ export function PaddleOCRFields(props: PaddleOCRFieldsProps) {
   const { t } = useTranslation()
   const id = useId()
   const key = 'settings.models.paddleOCR'
-  const endpoint = props.algorithm === 'PP-OCRv5' ? '/ocr' : '/layout-parsing'
+  const endpoint = props.algorithm.startsWith('PP-OCR')
+    ? '/ocr'
+    : '/layout-parsing'
   const isJob = isPaddleOCRJobUrl(props.apiUrl)
   return (
     <>
@@ -70,14 +76,17 @@ export function PaddleOCRFields(props: PaddleOCRFieldsProps) {
         <Input
           id={`${id}-url`}
           type="url"
-          required
+          autoComplete="off"
           value={props.apiUrl}
           onChange={(event) => props.onApiUrlChange(event.target.value)}
-          placeholder={`https://paddleocr-server.example${endpoint}`}
+          placeholder={DEFAULT_PADDLEOCR_BASE_URL}
           aria-describedby={`${id}-url-hint`}
         />
         <p id={`${id}-url-hint`} className="text-xs text-fg-subtle">
-          {t(`${key}.apiUrlHint`, { endpoint })}
+          {t(`${key}.apiUrlHint`, {
+            endpoint,
+            defaultUrl: DEFAULT_PADDLEOCR_BASE_URL,
+          })}
         </p>
       </div>
       <div className="space-y-space-sm">

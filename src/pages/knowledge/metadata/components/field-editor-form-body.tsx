@@ -1,4 +1,4 @@
-import React from 'react'
+import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, HelpCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,7 +30,7 @@ interface FieldEditorFormBodyProps {
   loading?: boolean
 }
 
-export const FieldEditorFormBody: React.FC<FieldEditorFormBodyProps> = ({
+export const FieldEditorFormBody: FC<FieldEditorFormBodyProps> = ({
   form,
   isNew,
   isSettingMode,
@@ -38,6 +38,12 @@ export const FieldEditorFormBody: React.FC<FieldEditorFormBodyProps> = ({
 }) => {
   const { t } = useTranslation()
   const { formData, tempValues, errors, handlers } = form
+  // Aggregated scalar rows represent values in different documents. A new
+  // unmatched value would overwrite every scalar in scope.
+  const canAddValue =
+    isSettingMode ||
+    formData.valueType === 'list' ||
+    (isNew && tempValues.length === 0)
   const showValuesList = !isSettingMode || formData.restrictDefinedValues
 
   return (
@@ -162,17 +168,19 @@ export const FieldEditorFormBody: React.FC<FieldEditorFormBodyProps> = ({
                 ? t('knowledge.metadata.editor.optionalValues')
                 : t('knowledge.metadata.editor.values')}
             </Label>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handlers.addValue}
-              disabled={loading}
-              className="h-7 px-2 text-fg-muted hover:text-fg"
-            >
-              <Plus className="mr-1 h-4 w-4" />
-              {t('knowledge.metadata.editor.add')}
-            </Button>
+            {canAddValue && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handlers.addValue}
+                disabled={loading}
+                className="h-7 px-2 text-fg-muted hover:text-fg"
+              >
+                <Plus className="mr-1 h-4 w-4" />
+                {t('knowledge.metadata.editor.add')}
+              </Button>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -190,7 +198,6 @@ export const FieldEditorFormBody: React.FC<FieldEditorFormBodyProps> = ({
                   disabled={loading}
                   onChange={handlers.valueChange}
                   onDelete={handlers.deleteValue}
-                  onBlur={handlers.valueBlur}
                 />
               ))
             )}

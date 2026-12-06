@@ -106,7 +106,6 @@ export function KnowledgeConfig({
           </p>
         </div>
       )}
-      <ChatReferenceSettings config={config} onChange={onChange} />
       <CenterConfigSection
         title={t('studio.editor.retrieval')}
         open={retrievalOpen}
@@ -215,6 +214,7 @@ export function KnowledgeConfig({
         open={enhancementsOpen}
         onOpenChange={setEnhancementsOpen}
       >
+        <ChatReferenceSettings config={config} onChange={onChange} />
         {(['keyword', 'toc_enhance', 'use_kg'] as const).map((field) => (
           <ToggleField
             key={field}

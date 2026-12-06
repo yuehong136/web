@@ -270,35 +270,49 @@ it('offers a keyboard-focusable clear action outside the model trigger', async (
 })
 it('localizes capabilities, moves IDs into details and preserves toggle/removal callbacks', async () => {
   await setProductLanguage('zh-CN')
+  const client = new QueryClient()
+  const model: TenantModel = {
+    ...tenantModel(42, 'default'),
+    model_types: ['chat', 'image2text', 'rerank', 'ocr', 'speech2text'],
+  }
   const onToggle = vi.fn(),
     onRemove = vi.fn()
   await act(async () =>
     root.render(
-      <div>
+      <QueryClientProvider client={client}>
         <ModelCapabilities
-          types={tenantModel(42, 'default').model_types}
-          tools={tenantModel(42, 'default').is_tools}
+          types={model.model_types}
+          tools={model.is_tools}
+          visibleTypes={3}
         />
         <ModelRowActions
-          model={tenantModel(42, 'default')}
+          model={model}
           pending={false}
           onToggle={onToggle}
           onRemove={onRemove}
         />
-      </div>,
+      </QueryClientProvider>,
     ),
   )
   expect(container.textContent).toContain('对话')
   expect(container.textContent).toContain('视觉理解')
   expect(container.textContent).toContain('工具调用')
   expect(container.textContent).not.toContain(fixtureId(42))
+  const overflow =
+    container.querySelector<HTMLSpanElement>('span[tabindex="0"]')!
+  await act(async () => overflow.focus())
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+    '文字识别\n语音识别',
+  )
   await act(async () =>
     container.querySelector<HTMLButtonElement>('[role="switch"]')!.click(),
   )
   expect(onToggle).toHaveBeenCalledExactlyOnceWith(false)
   await act(async () =>
     container
-      .querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="same-model 的操作"]',
+      )!
       .click(),
   )
   expect(document.body.textContent).toContain(`模型 ID：${fixtureId(42)}`)

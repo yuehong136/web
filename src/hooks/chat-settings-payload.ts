@@ -54,6 +54,7 @@ export function settingsToDialogUpdate(
     vector_similarity_weight: settings.vectorSimilarityWeight,
     top_n: settings.topN,
     top_k: settings.topK,
+    do_refer: settings.quote ? '1' : '0',
     rerank_id: settings.rerankId || null,
     llm_id: settings.llmId || undefined,
     llm_setting: {
@@ -81,6 +82,7 @@ export function settingsToDialogUpdate(
       prologue: settings.prologue,
       empty_response: settings.emptyResponse,
       quote: settings.quote,
+      reference_metadata: settings.referenceMetadata,
       keyword: settings.keyword,
       tts: settings.tts,
       toc_enhance: settings.tocEnhance,

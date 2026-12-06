@@ -189,6 +189,17 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         },
         rest,
       ),
+    editModelTypes: (
+      provider: string,
+      instance: string,
+      name: string,
+      types: ModelType[],
+    ) =>
+      apiClient.put(
+        `${instancePath(provider, instance)}/models`,
+        { model_name: [name], model_type: types },
+        rest,
+      ),
     setModelStatus: (
       provider: string,
       instance: string,

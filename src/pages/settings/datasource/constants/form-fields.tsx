@@ -92,7 +92,7 @@ const getSourceFormFields = (
   ],
   [DataSourceKey.BOX]: [
     {
-      label: 'Box OAuth JSON',
+      label: t('datasource.boxOAuthConfiguration'),
       name: 'config.credentials.box_tokens',
       type: FormFieldType.Textarea,
       required: true,

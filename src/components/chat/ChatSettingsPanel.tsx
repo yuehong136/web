@@ -9,6 +9,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
 import { AvatarUpload } from '@/components/ui/avatar-upload'
+import { CollapsibleSection } from '@/components/ui/collapsible-section'
+import { ReferenceMetadataSettings } from './reference-metadata-settings'
 import { ChatModelSelector } from './ChatModelSelector'
 import { RerankModelSelector } from '@/components/knowledge/RerankModelSelector'
 import { KnowledgeBaseSelector } from '@/components/knowledge/KnowledgeBaseSelector'
@@ -24,7 +26,6 @@ import { CROSS_LANGUAGE_OPTIONS } from './chat-settings.constants'
 import type { ChatSettings, DynamicVariable } from './chat-settings.types'
 import {
   ChatSettingsHeader,
-  ChatSettingsSection,
   SettingLabel,
   SettingRow,
 } from './chat-settings-layout'
@@ -84,10 +85,8 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
 }) => {
   // ========== 所有 Hooks 必须在条件返回之前 ==========
   const { t } = useTranslation()
-  const [chatSettingsExpanded, setChatSettingsExpanded] = React.useState(true)
-  const [basicExpanded, setBasicExpanded] = React.useState(true)
-  const [promptExpanded, setPromptExpanded] = React.useState(true)
-  const [modelExpanded, setModelExpanded] = React.useState(true)
+  const [advancedOpen, setAdvancedOpen] = React.useState(false)
+  const [generationOpen, setGenerationOpen] = React.useState(false)
 
   // 将 ChatSettings 中的 LLM 参数提取为 LLMParameters 对象
   const llmParameters: LLMParameters = useMemo(
@@ -210,14 +209,8 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
     <div className="flex h-full w-[420px] flex-col border-l border-line bg-surface">
       <ChatSettingsHeader onClose={onClose} />
 
-      {/* 内容区域 - 可滚动 */}
-      <div className="flex-1 overflow-y-auto">
-        {/* ========== 聊天设置（参考 ragflow） ========== */}
-        <ChatSettingsSection
-          title={t('chat.settings.sections.assistant')}
-          open={chatSettingsExpanded}
-          onOpenChange={setChatSettingsExpanded}
-        >
+      <div className="flex-1 divide-y divide-line-subtle overflow-y-auto">
+        <div className="space-y-space-base p-space-md">
           {/* 助理头像 */}
           <div className="space-y-2">
             <SettingLabel>{t('chat.settings.avatar')}</SettingLabel>
@@ -251,18 +244,14 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
             />
           </div>
 
-          {/* 空回复 */}
-          <div className="space-y-2">
-            <SettingLabel tooltip={t('chat.settings.emptyResponseTip')}>
-              {t('chat.settings.emptyResponse')}
-            </SettingLabel>
-            <Textarea
-              value={settings.emptyResponse || ''}
-              onChange={(e) => updateSetting('emptyResponse', e.target.value)}
-              placeholder={t('chat.settings.emptyResponsePlaceholder')}
-              rows={3}
-            />
-          </div>
+          <ChatModelSelector
+            valueMode="nameWithProvider"
+            models={llmModels}
+            selectedModelName={settings.llmId || null}
+            onSelect={(modelName) => updateSetting('llmId', modelName || '')}
+            {...modelRequest}
+            modelTypes={['chat', 'image2text']}
+          />
 
           {/* 开场白 */}
           <div className="space-y-2">
@@ -276,25 +265,22 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
               rows={3}
             />
           </div>
-        </ChatSettingsSection>
 
-        <Separator className="bg-line-subtle" />
-
-        {/* ========== 模型设置 ========== */}
-        <ChatSettingsSection
-          title={t('chat.settings.sections.model')}
-          open={modelExpanded}
-          onOpenChange={setModelExpanded}
-        >
-          <ChatModelSelector
-            valueMode="nameWithProvider"
-            models={llmModels}
-            selectedModelName={settings.llmId || null}
-            onSelect={(modelName) => updateSetting('llmId', modelName || '')}
-            {...modelRequest}
-            modelTypes={['chat', 'image2text']}
+          {/* 知识库选择 - 使用新的知识库选择器 */}
+          <KnowledgeBaseSelector
+            selectedIds={settings.kbIds}
+            knowledgeBases={knowledgeBases}
+            onChange={(ids) => updateSetting('kbIds', ids)}
+            onLoadMore={onLoadKnowledgeBases}
           />
-
+        </div>
+        <CollapsibleSection
+          title={t('chat.settings.sections.generation')}
+          open={generationOpen}
+          onOpenChange={setGenerationOpen}
+          className="p-space-md"
+          contentClassName="space-y-space-base"
+        >
           {/* 生成多样性预设选择器 - 使用 useGenerationPreset hook */}
           <GenerationPresetSelector value={preset} onChange={setPreset} />
 
@@ -379,16 +365,27 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
             inputWidth={SLIDER_PRESETS.maxTokens.inputWidth}
             precision={SLIDER_PRESETS.maxTokens.precision}
           />
-        </ChatSettingsSection>
-
-        <Separator className="bg-line-subtle" />
-
-        {/* ========== 基础设置 ========== */}
-        <ChatSettingsSection
-          title={t('chat.settings.sections.basic')}
-          open={basicExpanded}
-          onOpenChange={setBasicExpanded}
+        </CollapsibleSection>
+        <CollapsibleSection
+          title={t('chat.settings.sections.advanced')}
+          open={advancedOpen}
+          onOpenChange={setAdvancedOpen}
+          className="p-space-md"
+          contentClassName="space-y-space-base"
         >
+          {/* 空回复 */}
+          <div className="space-y-2">
+            <SettingLabel tooltip={t('chat.settings.emptyResponseTip')}>
+              {t('chat.settings.emptyResponse')}
+            </SettingLabel>
+            <Textarea
+              value={settings.emptyResponse || ''}
+              onChange={(e) => updateSetting('emptyResponse', e.target.value)}
+              placeholder={t('chat.settings.emptyResponsePlaceholder')}
+              rows={3}
+            />
+          </div>
+
           {/* 开关选项 */}
           <SettingRow
             label={t('chat.settings.quote')}
@@ -438,7 +435,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <SettingLabel tooltip={t('chat.settings.tavilyTip')}>
-                Tavily API Key
+                {t('chat.settings.tavilyKey')}
               </SettingLabel>
               <a
                 href="https://app.tavily.com/home"
@@ -460,14 +457,6 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
 
           <Separator className="bg-line-subtle" />
 
-          {/* 知识库选择 - 使用新的知识库选择器 */}
-          <KnowledgeBaseSelector
-            selectedIds={settings.kbIds}
-            knowledgeBases={knowledgeBases}
-            onChange={(ids) => updateSetting('kbIds', ids)}
-            onLoadMore={onLoadKnowledgeBases}
-          />
-
           {/* 元数据过滤 */}
           <MetadataFilter
             mode={settings.metadataFilterMode}
@@ -478,16 +467,13 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
             }
             metadataFields={metadataFields}
           />
-        </ChatSettingsSection>
 
-        <Separator className="bg-line-subtle" />
+          <ReferenceMetadataSettings
+            datasetIds={settings.kbIds}
+            value={settings.referenceMetadata}
+            onChange={(value) => updateSetting('referenceMetadata', value)}
+          />
 
-        {/* ========== 提示工程 ========== */}
-        <ChatSettingsSection
-          title={t('chat.settings.sections.prompt')}
-          open={promptExpanded}
-          onOpenChange={setPromptExpanded}
-        >
           {/* 系统提示词 */}
           <div className="space-y-2">
             <SettingLabel>{t('chat.settings.systemPrompt')}</SettingLabel>
@@ -742,7 +728,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
               </div>
             )}
           </div>
-        </ChatSettingsSection>
+        </CollapsibleSection>
       </div>
 
       {/* 底部按钮 */}
@@ -759,5 +745,3 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
     </div>
   )
 }
-
-export default ChatSettingsPanel

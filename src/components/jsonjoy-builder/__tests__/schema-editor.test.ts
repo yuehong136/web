@@ -11,7 +11,7 @@ import {
   validateFieldName,
 } from '../lib/schema-editor'
 import type { JSONSchema, ObjectJSONSchema } from '../types/json-schema'
-import { isObjectSchema } from '../types/json-schema'
+import { isObjectSchema, jsonSchemaType } from '../types/json-schema'
 
 function getObjectSchema(schema: JSONSchema | null | undefined) {
   return isObjectSchema(schema ?? false)
@@ -157,4 +157,17 @@ test('schema editor represents nested array object schemas', () => {
       required: true,
     },
   ])
+})
+
+test('schema source retains extension keywords while validating known keywords', () => {
+  const schema = {
+    type: 'object',
+    'x-version': 1,
+    properties: { label: { type: 'string', 'x-display': false } },
+  }
+  assert.deepEqual(jsonSchemaType.parse(schema), schema)
+  assert.equal(
+    jsonSchemaType.safeParse({ ...schema, type: 'invalid' }).success,
+    false,
+  )
 })

@@ -1,6 +1,8 @@
 export const PADDLEOCR_ALGORITHMS = [
+  'PaddleOCR-VL-1.6',
   'PaddleOCR-VL-1.5',
   'PaddleOCR-VL',
+  'PP-OCRv6',
   'PP-OCRv5',
   'PP-StructureV3',
 ] as const
@@ -8,11 +10,29 @@ export const PADDLEOCR_ALGORITHMS = [
 export type PaddleOCRAlgorithm = (typeof PADDLEOCR_ALGORITHMS)[number]
 export const DEFAULT_PADDLEOCR_ALGORITHM: PaddleOCRAlgorithm = 'PaddleOCR-VL'
 
+export const DEFAULT_PADDLEOCR_BASE_URL = 'https://paddleocr.aistudio-app.com'
+
+const JOBS_PATH = '/api/v2/ocr/jobs'
+
+/** Older servers read only the full inference URL, including for cloud jobs. */
+function jobEndpoint(apiUrl: string): string {
+  const url = new URL(apiUrl)
+  const path = url.pathname.replace(/\/+$/, '')
+  if (path.endsWith(JOBS_PATH)) return apiUrl
+  url.pathname = path.replace(/\/api$/, '') + JOBS_PATH
+  return url.toString()
+}
+
 export function isPaddleOCRJobUrl(apiUrl: string): boolean {
   try {
-    return new URL(apiUrl.trim()).pathname
-      .replace(/\/+$/, '')
-      .endsWith('/api/v2/ocr/jobs')
+    const url = new URL(apiUrl.trim() || DEFAULT_PADDLEOCR_BASE_URL)
+    const path = url.pathname.replace(/\/+$/, '')
+    return (
+      url.hostname === new URL(DEFAULT_PADDLEOCR_BASE_URL).hostname ||
+      path === '' ||
+      path === '/api' ||
+      path.endsWith(JOBS_PATH)
+    )
   } catch {
     return false
   }
@@ -32,25 +52,39 @@ export function buildPaddleOCRParams({
   if (!modelName.trim()) {
     return { ok: false, error: 'modelNameRequired' } as const
   }
-  if (!apiUrl.trim()) {
-    return { ok: false, error: 'apiUrlRequired' } as const
-  }
-  try {
-    const url = new URL(apiUrl.trim())
-    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) {
+  const endpoint = apiUrl.trim()
+  if (endpoint) {
+    try {
+      const url = new URL(endpoint)
+      if (
+        !['http:', 'https:'].includes(url.protocol) ||
+        !url.hostname ||
+        url.username ||
+        url.password ||
+        url.hash
+      ) {
+        return { ok: false, error: 'apiUrlInvalid' } as const
+      }
+    } catch {
       return { ok: false, error: 'apiUrlInvalid' } as const
     }
-  } catch {
-    return { ok: false, error: 'apiUrlInvalid' } as const
   }
   if (!PADDLEOCR_ALGORITHMS.some((value) => value === algorithm)) {
     return { ok: false, error: 'algorithmUnsupported' } as const
   }
-  if (isPaddleOCRJobUrl(apiUrl) && !accessToken.trim()) {
+  const job = isPaddleOCRJobUrl(endpoint)
+  if (job && !accessToken.trim()) {
     return { ok: false, error: 'jobTokenRequired' } as const
   }
   const config = {
-    paddleocr_api_url: apiUrl.trim(),
+    ...(endpoint
+      ? job
+        ? {
+            paddleocr_base_url: endpoint,
+            paddleocr_api_url: jobEndpoint(endpoint),
+          }
+        : { paddleocr_api_url: endpoint }
+      : {}),
     paddleocr_algorithm: algorithm,
     ...(accessToken.trim()
       ? { paddleocr_access_token: accessToken.trim() }

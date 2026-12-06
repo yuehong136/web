@@ -13,7 +13,8 @@ const simpleTypes = [
 
 // Define base schema first - Zod is the source of truth
 /** @public */
-export const baseSchema = z.object({
+// Keep extension keywords when users edit or download schema source.
+export const baseSchema = z.looseObject({
   // Base schema properties
   $id: z.string().optional(),
   $schema: z.string().optional(),

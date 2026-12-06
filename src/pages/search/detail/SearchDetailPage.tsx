@@ -362,6 +362,7 @@ const SearchDetailContent: React.FC = () => {
                     }}
                     onAskRelated={handleSearch}
                     onViewChunkDetail={handleOpenChunkDetail}
+                    onViewSummaryReference={workspace.viewReference}
                   />
                 ))}
               </div>

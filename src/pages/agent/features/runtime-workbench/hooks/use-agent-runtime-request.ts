@@ -129,9 +129,11 @@ export function useAgentRuntimeRequest({
           await response.body?.cancel()
           return
         }
+        let waitingForInput = false
         await consumeRuntimeStream(response, (event) => {
           if (!isActive()) return
-          const taskId = normalizeRuntimeEvent(event).taskId
+          const { event: kind, taskId } = normalizeRuntimeEvent(event)
+          waitingForInput ||= kind === 'user_inputs'
           if (taskId) {
             attempt.taskId = taskId
             setLatestTaskId(taskId)
@@ -139,10 +141,11 @@ export function useAgentRuntimeRequest({
           handleNormalizedEvent(assistantId, event)
         })
         if (!isActive()) return
+        const settledStatus = waitingForInput
+          ? AgentRuntimeStatus.WAITING_INPUT
+          : AgentRuntimeStatus.SUCCESS
         setStatus((current) =>
-          current === AgentRuntimeStatus.ERROR
-            ? current
-            : AgentRuntimeStatus.SUCCESS,
+          current === AgentRuntimeStatus.ERROR ? current : settledStatus,
         )
         updateMessageById(assistantId, (message) => ({
           ...message,

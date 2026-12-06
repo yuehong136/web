@@ -153,6 +153,24 @@ describe('Studio save and readback', () => {
     expect(settings.maxTokensEnabled).toBe(false)
   })
 
+  it('round-trips Explore reference settings when saving an unrelated field', () => {
+    const config = fixture()
+    config.do_refer = '0'
+    config.prompt_config.reference_metadata = { include: true, fields: [] }
+    const settings = dialogToSettings(response(config), '')
+    expect(settings.quote).toBe(false)
+    expect(settings.referenceMetadata).toEqual({ include: true, fields: [] })
+    expect(
+      settingsToDialogUpdate({ ...settings, prologue: 'Updated' }, ''),
+    ).toMatchObject({
+      do_refer: '0',
+      prompt_config: {
+        prologue: 'Updated',
+        reference_metadata: { include: true, fields: [] },
+      },
+    })
+  })
+
   it('sends image2text from authorized metadata and rejects removed models before HTTP', async () => {
     draft.llm_id = 'another-model'
     draft.llm_setting = {

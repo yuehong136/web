@@ -14,6 +14,12 @@ export const translations = {
   'settings.models.connection.validate': '연결 테스트',
   'settings.models.allProviders': '전체',
   'settings.models.instances.name': '인스턴스 이름',
+  'settings.models.instances.editModelTypes': '모델 유형 편집',
+  'settings.models.instances.modelTypeRequired':
+    '모델 유형을 하나 이상 선택하세요.',
+  'settings.models.instances.maxTokens': '최대 토큰 수(0 허용)',
+  'settings.models.instances.failed':
+    '변경 사항을 저장하지 못했습니다. 구성을 확인한 후 다시 시도하세요. 입력한 내용은 유지됩니다.',
   'settings.models.volcEngine.modelId': '모델 ID',
   'settings.models.localModel.type': '모델 유형',
   'settings.models.localModel.name': '모델 이름',
@@ -91,11 +97,6 @@ export const translations = {
     '비밀번호를 변경하지 못했습니다. 다시 시도하세요.',
   'settings.profile.passwordInvalid':
     '입력한 비밀번호를 확인하고 다시 시도하세요.',
-  'settings.profile.validation.nameRequired': '표시 이름을 입력하세요.',
-  'settings.profile.validation.nameMaxLength':
-    '이름은 최대 100자까지 입력할 수 있습니다.',
-  'settings.profile.validation.nameInvalidCharacters':
-    "이름에는 문자, 숫자, 공백 및 . _ ' - 만 사용할 수 있습니다.",
   'settings.profile.validation.timeZoneRequired': '시간대를 선택하세요.',
   'settings.profile.validation.currentPasswordRequired':
     '현재 비밀번호를 입력하세요.',

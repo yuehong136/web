@@ -412,3 +412,78 @@ it('shows numeric list editor errors, retains the draft, and accepts zero after 
     },
   })
 })
+
+it('retains a confirmed edit across a rejected save and retries only the chosen document and original value', async () => {
+  const summary = {
+    summary: {
+      author: {
+        type: 'string',
+        values: [
+          ['one', 1],
+          ['two', 1],
+          ['three', 1],
+          ['four', 1],
+        ],
+      },
+    },
+  }
+  vi.mocked(apiClient.get).mockResolvedValue(summary)
+  const batch = vi.mocked(apiClient.patch)
+  batch
+    .mockRejectedValueOnce(new APIError(200, '109', 'Denied'))
+    .mockResolvedValue({ updated: 1, matched_docs: 1 })
+  const close = vi.fn()
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ManageMetadataModal
+          open
+          onClose={close}
+          kbId="kb-1"
+          documentId="doc-1"
+          mode={MetadataManageType.UPDATE_SINGLE}
+        />
+      </QueryClientProvider>,
+    ),
+  )
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  })
+  const row = [...document.querySelectorAll('div.group')].find((el) =>
+    el.textContent?.includes('author'),
+  )!
+  expect(row.textContent).not.toContain('four')
+  await act(async () =>
+    row.querySelector<HTMLButtonElement>('[aria-expanded="false"]')!.click(),
+  )
+  expect(row.textContent).toContain('four')
+  await act(async () =>
+    row
+      .querySelector<HTMLButtonElement>('button:has(svg.lucide-settings)')!
+      .click(),
+  )
+  const values = document.querySelectorAll<HTMLInputElement>(
+    'input[placeholder="Enter value..."]',
+  )
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(values[3], 'FOUR')
+    values[3]!.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await click('Confirm')
+  await click('Save')
+  expect(close).not.toHaveBeenCalled()
+  expect(row.textContent).toContain('FOUR')
+  await click('Save')
+  expect(close).toHaveBeenCalledOnce()
+  const expected = {
+    selector: { document_ids: ['doc-1'] },
+    updates: [{ key: 'author', match: 'four', value: 'FOUR' }],
+    deletes: [],
+  }
+  expect(batch.mock.calls.map((call) => call.slice(0, 2))).toEqual(
+    Array(2).fill(['/v1/datasets/kb-1/documents/metadatas', expected]),
+  )
+})

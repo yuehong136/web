@@ -134,7 +134,6 @@
 .message-parts .markdown-content {
   font-family: var(--font-reading, var(--font-sans));
   font-size: var(--text-base);
-  line-height: var(--reading-line-height, 1.65);
   overflow-wrap: anywhere;
 }
 .message-parts .markdown-content pre {

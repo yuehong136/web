@@ -1,4 +1,4 @@
-import React from 'react'
+import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Settings2, Database, Sparkles } from 'lucide-react'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
@@ -28,7 +28,14 @@ interface ManageMetadataModalProps {
   onNavigateToSettings?: () => void
 }
 
-export const ManageMetadataModal: React.FC<ManageMetadataModalProps> = ({
+export const ManageMetadataModal: FC<ManageMetadataModalProps> = (props) => (
+  <MetadataEditor
+    key={JSON.stringify([props.kbId, props.documentId, props.mode])}
+    {...props}
+  />
+)
+
+const MetadataEditor: FC<ManageMetadataModalProps> = ({
   open,
   onClose,
   kbId,

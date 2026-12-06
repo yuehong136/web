@@ -9,6 +9,36 @@ export default {
         name: '钉钉',
         description: '通过 Stream 长连接接收钉钉机器人消息并回复。',
       },
+      wecom: {
+        name: '企业微信',
+        description:
+          '通过加密回调连接企业应用，或通过 WebSocket 连接智能机器人。',
+        fields: {
+          connectionType: { label: '连接方式' },
+          botId: { label: '机器人 ID' },
+          secret: { label: '机器人密钥' },
+          corpId: { label: '企业 ID' },
+          agentId: { label: '应用 ID' },
+          corpSecret: { label: '应用密钥' },
+          callbackToken: { label: '回调令牌' },
+          aesKey: { label: '消息加解密密钥' },
+        },
+      },
+      qqbot: {
+        name: 'QQ 机器人',
+        description: '通过 WebSocket 接收并回复 QQ 机器人消息。',
+        fields: {
+          appId: {
+            label: 'App ID',
+            description: '在 QQ 开放平台获取的 App ID。',
+          },
+          clientSecret: { label: 'Client Secret' },
+          allowedUserIds: {
+            label: '允许的用户 ID',
+            description: '可选。每行输入一个 QQ 用户 ID，或用逗号分隔。',
+          },
+        },
+      },
       feishu: {
         name: '飞书',
         description: '通过长连接接收飞书 / Lark 机器人的私聊消息并回复。',

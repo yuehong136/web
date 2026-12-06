@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 /** Model capability kinds as the model APIs name them. */
@@ -85,12 +86,23 @@ export function ModelCapability({ type }: { type: string }) {
 export function ModelCapabilities({
   types,
   tools = false,
+  visibleTypes,
   className,
 }: {
   types: readonly string[]
   tools?: boolean
+  visibleTypes?: number
   className?: string
 }) {
+  const { t } = useTranslation()
+  const uniqueTypes = [...new Set(types)]
+  const shown = uniqueTypes.slice(0, visibleTypes)
+  const hidden =
+    visibleTypes === undefined ? [] : uniqueTypes.slice(visibleTypes)
+  const hiddenLabels = hidden.map((type) => {
+    const kind = modelCapabilityKind(type)
+    return kind ? t(`common.modelPicker.capabilities.${kind}`) : type
+  })
   return (
     <span
       data-slot="model-capabilities"
@@ -99,7 +111,7 @@ export function ModelCapabilities({
         className,
       )}
     >
-      {[...new Set([...types, ...(tools ? ['tools'] : [])])].map((type) => (
+      {[...new Set([...shown, ...(tools ? ['tools'] : [])])].map((type) => (
         <span
           key={type}
           className="inline-flex h-5 items-center rounded-radius-full border border-line-subtle bg-sunken px-space-xs leading-none"
@@ -107,6 +119,17 @@ export function ModelCapabilities({
           <ModelCapability type={type} />
         </span>
       ))}
+      {hiddenLabels.length > 0 && (
+        <Tooltip content={hiddenLabels.join('\n')} asChild portal>
+          <span
+            tabIndex={0}
+            aria-label={hiddenLabels.join(', ')}
+            className="cursor-help rounded-radius-sm text-xs text-fg-muted outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus"
+          >
+            …
+          </span>
+        </Tooltip>
+      )}
     </span>
   )
 }

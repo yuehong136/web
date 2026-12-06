@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Copy, Download, Trash2, Upload } from 'lucide-react'
@@ -9,10 +9,10 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { mcpQueryKeys, useDeleteMCPServer } from '@/hooks/use-mcp-request'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
+import { downloadTextFile, serializeJsonForDownload } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { getCurrentLanguage } from '@/locales/i18n'
 import type { ImportMCPServerRequest } from '@/types/mcp'
-import { downloadJson } from './mcp-utils'
 
 type Operation = {
   kind: 'import' | 'export' | 'delete'
@@ -60,6 +60,7 @@ export function MCPBatchPanel({
   const [importText, setImportText] = useState('')
   const [importInvalid, setImportInvalid] = useState(false)
   const [importing, setImporting] = useState(false)
+  const importInFlight = useRef(false)
   const [exporting, setExporting] = useState(false)
   const [exported, setExported] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -71,6 +72,7 @@ export function MCPBatchPanel({
     )
 
   const runImport = async () => {
+    if (importInFlight.current) return
     // The server validates each entry; the client only checks the shape.
     let servers: ImportMCPServerRequest['mcpServers']
     try {
@@ -83,6 +85,7 @@ export function MCPBatchPanel({
       return
     }
     const total = Object.keys(servers).length
+    importInFlight.current = true
     setImporting(true)
     try {
       await mcpAPI.import({ mcpServers: servers })
@@ -94,6 +97,7 @@ export function MCPBatchPanel({
       record({ kind: 'import', success: false, count: total })
       toast.error(t('mcp.batch.importFailed'))
     } finally {
+      importInFlight.current = false
       setImporting(false)
     }
   }
@@ -102,7 +106,7 @@ export function MCPBatchPanel({
     setExporting(true)
     try {
       const result = await mcpAPI.export({ mcp_ids: selectedIds })
-      setExported(JSON.stringify(result.mcpServers, null, 2))
+      setExported(serializeJsonForDownload(result.mcpServers))
       record({ kind: 'export', success: true, count })
     } catch {
       record({ kind: 'export', success: false, count })
@@ -182,7 +186,11 @@ export function MCPBatchPanel({
                   <Download className="size-icon-sm" aria-hidden="true" />
                 }
                 onClick={() =>
-                  downloadJson(exported, `mcp-servers-${Date.now()}.json`)
+                  downloadTextFile(
+                    exported,
+                    `mcp-servers-${Date.now()}.json`,
+                    'application/json',
+                  )
                 }
               >
                 {t('mcp.batch.download')}

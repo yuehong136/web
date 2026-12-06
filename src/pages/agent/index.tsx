@@ -17,6 +17,7 @@ import {
   resolveLocalizedText,
 } from '@/lib/agent'
 import { useFetchVersionList } from '@/hooks/use-agent-request'
+import { downloadJsonFile } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { useFetchDataOnMount } from './hooks/use-fetch-data'
 import { useAgentDeliveryToken } from './hooks/use-agent-delivery-token'
@@ -43,6 +44,7 @@ import {
 import { SettingDialog } from './setting-dialog'
 import { VersionDialog } from './version-dialog'
 import { WebhookSheet } from './webhook-sheet'
+import { exportDsl } from './utils/dsl-bridge'
 
 export default function AgentEditorPage() {
   const { t } = useTranslation()
@@ -50,7 +52,7 @@ export default function AgentEditorPage() {
   const location = useLocation()
   const { id = '' } = useParams<{ id: string }>()
   const { flowDetail, loading } = useFetchDataOnMount()
-  const { saveGraph, loading: saving } = useSaveGraph(id)
+  const { saveGraph, buildDslData, loading: saving } = useSaveGraph(id)
   const editorMode: 'agent' | 'pipeline' = isPipelineFlow(flowDetail)
     ? 'pipeline'
     : 'agent'
@@ -293,6 +295,12 @@ export default function AgentEditorPage() {
             saving={saving}
             onBack={() => navigate('/agents')}
             onSave={() => void handleSave()}
+            onExport={() =>
+              downloadJsonFile(
+                exportDsl(buildDslData()),
+                `${title || 'agent'}.json`,
+              )
+            }
             onRun={() => openRuntimeWorkbench()}
           />
         }
@@ -326,6 +334,7 @@ export default function AgentEditorPage() {
 
       {versionsOpen ? (
         <VersionDialog
+          canvasId={id}
           hideModal={() => setVersionsOpen(false)}
           title={
             title ||

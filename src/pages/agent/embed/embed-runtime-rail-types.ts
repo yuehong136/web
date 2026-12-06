@@ -14,6 +14,7 @@ export const EMBED_STATUS_VARIANT_MAP: Record<
   [AgentRuntimeStatus.IDLE]: 'secondary',
   [AgentRuntimeStatus.PREPARING]: 'warning',
   [AgentRuntimeStatus.RUNNING]: 'warning',
+  [AgentRuntimeStatus.WAITING_INPUT]: 'warning',
   [AgentRuntimeStatus.SUCCESS]: 'success',
   [AgentRuntimeStatus.ERROR]: 'destructive',
   [AgentRuntimeStatus.STOPPED]: 'outline',

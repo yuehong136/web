@@ -1,5 +1,10 @@
 export default {
   common: {
+    nicknameValidation: {
+      nameRequired: '请输入显示名称。',
+      nameMaxLength: '名称最多 100 个字符。',
+      nameInvalidCharacters: "名称只能包含字母、数字、空格以及 . _ ' - 字符。",
+    },
     embeddingSelector: {
       label: '嵌入模型',
       tooltip:

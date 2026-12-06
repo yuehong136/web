@@ -44,7 +44,7 @@ export interface MetadataSummaryResponse {
 export interface MetadataUpdateOperation {
   key: string
   match: string
-  value: string
+  value: string | number | Array<string | number>
 }
 
 export interface MetadataDeleteOperation {
@@ -81,6 +81,8 @@ export interface DocumentMetadataUpdateRequest {
 }
 
 export interface MetadataTableData {
+  /** Original summary value for each editor row. Null marks an explicit addition. */
+  originalValues?: (string | null)[]
   valueType?: MetadataValueType
   definition?: MetadataFieldDefinition
   field: string

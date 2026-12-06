@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { knowledgeAPI } from '@/api/knowledge'
 import { documentKeys } from '@/hooks/use-document-request'
 import { knowledgeKeys } from '@/hooks/use-knowledge-request'
+import { metadataValueType } from '@/lib/metadata-config'
 import { toast } from '@/lib/toast'
 import type {
   MetadataBatchRequest,
@@ -62,11 +63,18 @@ function normalizeSummaryValues(values: MetadataSummaryFieldValues): string[] {
 export function summaryToTableData(
   summary: Record<string, MetadataSummaryFieldValues>,
 ): MetadataTableData[] {
-  return Object.entries(summary).map(([field, values]) => ({
-    field,
-    description: '',
-    values: normalizeSummaryValues(values),
-  }))
+  return Object.entries(summary).map(([field, summaryField]) => {
+    const values = normalizeSummaryValues(summaryField)
+    return {
+      field,
+      description: '',
+      valueType: metadataValueType(
+        summaryField && 'type' in summaryField ? summaryField.type : undefined,
+      ),
+      values,
+      originalValues: values,
+    }
+  })
 }
 
 /**

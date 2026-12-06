@@ -30,7 +30,7 @@ export const CHANNEL_API_VERSION = 'channel-api/v1'
  * the manifest into the same "providers unavailable" path as a missing form.
  * Rendering it anyway is the one outcome the version exists to prevent.
  */
-export const SUPPORTED_FORM_VERSION = 1
+export const SUPPORTED_FORM_VERSION = 2
 
 export type ChannelProvider = 'feishu' | (string & {})
 export type ChannelTargetType = 'multirag.canvas_agent' | 'multirag.dialog'
@@ -105,11 +105,7 @@ export const channelErrorMessageKey = (
  * self-check exists to remove, in a new costume.
  */
 export type ChannelVerifyFailure =
-  | 'rejected'
-  | 'unreachable'
-  | 'throttled'
-  | 'unsupported'
-  | 'unknown'
+  'rejected' | 'unreachable' | 'throttled' | 'unsupported' | 'unknown'
 
 const VERIFY_FAILURES: Record<string, ChannelVerifyFailure> = {
   CHANNEL_CREDENTIAL_REJECTED: 'rejected',
@@ -149,12 +145,7 @@ export interface ChannelJsonSchemaProperty {
  * lets the server introduce a control type without a coordinated release.
  */
 export type ChannelFieldKind =
-  | 'text'
-  | 'password'
-  | 'string_list'
-  | 'select'
-  | 'switch'
-  | (string & {})
+  'text' | 'password' | 'string_list' | 'select' | 'switch' | (string & {})
 
 export interface ChannelFieldOption {
   value: string
@@ -163,6 +154,8 @@ export interface ChannelFieldOption {
 
 export interface ChannelFormField {
   path: string
+  visible_when?: Record<string, string> | null
+  submit_path?: string | null
   kind: ChannelFieldKind
   label: string
   i18n_key?: string | null

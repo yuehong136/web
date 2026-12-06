@@ -128,7 +128,7 @@ export const studioEditor = {
   precise: '稳定输出',
   balance: '平衡',
   custom: '自定义',
-  parameters: '自定义采样参数',
+  parameters: '生成设置',
   temperature: '随机性（Temperature）',
   temperatureHint: '值越高，措辞和生成内容越多样。',
   top_p: '采样范围（Top P）',

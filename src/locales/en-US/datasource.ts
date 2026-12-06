@@ -419,6 +419,7 @@ export default {
     dropboxDescription:
       'Connect to Dropbox cloud storage and sync files and folders',
     dropboxAccessTokenTip: 'Get access token from Dropbox developer console',
+    boxOAuthConfiguration: 'Box OAuth Configuration',
 
     // Box related
     boxDescription: 'Connect to Box cloud storage and sync enterprise files',

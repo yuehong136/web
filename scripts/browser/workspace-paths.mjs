@@ -4,14 +4,13 @@ async function preferenceMenu(page) {
   const account = page.getByRole('button', {
     name: /Account menu for Fixture|Fixture 的账户菜单/,
   })
-  if (!(await account.isVisible())) {
-    await page.getByRole('button', { name: /Open navigation|打开导航/ }).click()
-  }
-  await page
-    .getByRole('button', {
-      name: /Account menu for Fixture|Fixture 的账户菜单/,
-    })
-    .click()
+  const navigation = page.getByRole('button', {
+    name: /Open navigation|打开导航/,
+  })
+  // Closing the previous menu can briefly hide both controls from the accessibility tree.
+  await account.or(navigation).filter({ visible: true }).first().waitFor()
+  if (!(await account.isVisible())) await navigation.click()
+  await account.click()
   await page
     .getByRole('menuitem', {
       name: /Appearance and language|外观与语言/,

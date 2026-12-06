@@ -88,7 +88,9 @@ describe('Markdown newline contracts', () => {
         .querySelector('input[type="checkbox"]')
         ?.hasAttribute('checked'),
     ).toBe(true)
+    await act(() => vi.dynamicImportSettled())
     expect(container.querySelectorAll('.katex')).toHaveLength(1)
+    expect(container.querySelector('p[node], code[node], [domnode]')).toBeNull()
     expect(container.querySelector('[data-language="text"]')?.textContent).toBe(
       'first\nsecond\n',
     )

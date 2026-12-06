@@ -22,22 +22,24 @@ type OutputOption = {
 
 type OutputMap = Record<string, { type?: string } | undefined>
 
-function filterAllUpstreamNodeIds(edges: Edge[], nodeIds: string[]) {
-  return nodeIds.reduce<string[]>((pre, nodeId) => {
-    const currentEdges = edges.filter((x) => x.target === nodeId)
-    const upstreamNodeIds: string[] = currentEdges.map((x) => x.source)
-    const ids = upstreamNodeIds.concat(
-      filterAllUpstreamNodeIds(edges, upstreamNodeIds),
-    )
+export function filterAllUpstreamNodeIds(edges: Edge[], nodeIds: string[]) {
+  const upstreamByTarget = new Map<string, string[]>()
+  for (const { source, target } of edges) {
+    const upstream = upstreamByTarget.get(target) ?? []
+    upstream.push(source)
+    upstreamByTarget.set(target, upstream)
+  }
 
-    ids.forEach((id) => {
-      if (pre.every((x) => x !== id)) {
-        pre.push(id)
-      }
-    })
-
-    return pre
-  }, [])
+  const visited = new Set(nodeIds)
+  const queue = [...nodeIds]
+  for (const nodeId of queue) {
+    for (const upstream of upstreamByTarget.get(nodeId) ?? []) {
+      if (visited.has(upstream)) continue
+      visited.add(upstream)
+      queue.push(upstream)
+    }
+  }
+  return queue.slice(nodeIds.length)
 }
 
 function isAgentStructured(nodeId?: string, label?: string) {

@@ -12,12 +12,12 @@ export function isLargeListWindow(params?: ListWindow): boolean {
   )
 }
 
-/** Preserve a selector's requested window while sending at most 100 items per request. */
+/** Read a window or the complete list, requesting at most 100 items per page. */
 export async function collectListWindow<
   T extends { total?: number },
   K extends keyof T,
 >(
-  params: ListWindow,
+  params: ListWindow | null,
   load: (page: { page: number; page_size: number }) => Promise<T>,
   key: K,
   signal?: AbortSignal,
@@ -27,9 +27,8 @@ export async function collectListWindow<
     if (signal?.aborted || !isCurrentOwner())
       throw new DOMException('Aborted', 'AbortError')
   }
-  const size = params.page_size!
-  const start = ((params.page ?? 1) - 1) * size
-  const end = start + size
+  const start = params ? ((params.page ?? 1) - 1) * params.page_size! : 0
+  const end = params ? start + params.page_size! : Infinity
   let page = Math.floor(start / 100) + 1
   let first: T | undefined
   const items: unknown[] = []

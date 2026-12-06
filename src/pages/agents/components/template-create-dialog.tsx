@@ -1,3 +1,4 @@
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useSetAgent } from '@/hooks/use-agent-request'
@@ -33,7 +34,10 @@ export function TemplateCreateDialog({
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const setAgent = useSetAgent()
+  const setAgent = useSetAgent({
+    showToast: false,
+    errorFeedback: MutationErrorFeedback.Local,
+  })
 
   const handleCreate = async (payload: { title: string }) => {
     if (!template) return

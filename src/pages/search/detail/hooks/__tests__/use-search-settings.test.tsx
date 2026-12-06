@@ -109,6 +109,32 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('submits explicit zero and false values, and clears the last saved override', async () => {
+  const update = vi
+    .spyOn(searchAPI, 'update')
+    .mockImplementation(async (request) => acknowledge(request))
+  const app = makeApp()
+  app.search_config.llm_setting = { temperature: 0, presence_penalty: 0 }
+  app.search_config.similarity_threshold = 0
+  await renderApp(app)
+  expect(current.config.llm_setting).toEqual({
+    temperature: 0,
+    presence_penalty: 0,
+  })
+  await act(async () => current.updateConfig({ llm_setting: { top_p: 0 } }))
+  await act(async () => current.saveConfig())
+  expect(update.mock.calls[0][0].search_config).toMatchObject({
+    similarity_threshold: 0,
+    summary: false,
+    use_kg: false,
+    llm_setting: { top_p: 0 },
+  })
+  await act(async () => current.updateConfig({ llm_setting: undefined }))
+  await act(async () => current.saveConfig())
+  expect(update.mock.calls[1][0].search_config?.llm_setting).toEqual({})
+  expect(current.appliedConfig.llm_setting).toBeUndefined()
+})
+
 it('applies only the acknowledged server configuration, including normalized basic info', async () => {
   const update = vi
     .spyOn(searchAPI, 'update')

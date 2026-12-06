@@ -56,6 +56,13 @@ const change = async (id: string, value: string) => {
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
+const changeCustomModelName = (value: string) =>
+  change(
+    [...document.querySelectorAll('label')].find(
+      (label) => label.textContent === 'Model name',
+    )!.htmlFor,
+    value,
+  )
 const choose = (label: string) =>
   click(
     document.querySelector<HTMLButtonElement>(
@@ -487,15 +494,15 @@ it('mixes multiple manual drafts with discovered models, deduplicates names and 
   await click(button('Find models'))
   await choose('First model')
   await click(button('Add custom model'))
-  await change('instance-model-name', ' stable-a ')
+  await changeCustomModelName(' stable-a ')
   await click(button('Add to selection'))
   expect(document.querySelector('[role=alert]')?.textContent).toContain(
     'already',
   )
   expect(mocks.verify).not.toHaveBeenCalled()
-  await change('instance-model-name', ' local-custom ')
+  await changeCustomModelName(' local-custom ')
   const vision = [...document.querySelectorAll('label')].find(
-    (item) => item.textContent === 'image2text',
+    (item) => item.textContent === 'Vision',
   )!
   await click(vision.querySelector('[role=checkbox]')!)
   await click(button('Add to selection'))
@@ -506,7 +513,7 @@ it('mixes multiple manual drafts with discovered models, deduplicates names and 
       ?.getAttribute('aria-checked'),
   ).toBe('true')
   await click(button('Add custom model'))
-  await change('instance-model-name', 'second-custom')
+  await changeCustomModelName('second-custom')
   await click(button('Add to selection'))
   expect(document.body.textContent).toContain('3 models selected')
   expect(mocks.create).not.toHaveBeenCalled()
@@ -549,7 +556,7 @@ it('mixes multiple manual drafts with discovered models, deduplicates names and 
 it('keeps manual drafts through discovery failure and deduplicates a later remote result without replacing manual capabilities', async () => {
   await render()
   await click(button('Add custom model'))
-  await change('instance-model-name', 'stable-a')
+  await changeCustomModelName('stable-a')
   await click(button('Add to selection'))
   mocks.discover.mockRejectedValueOnce(Error('network failure'))
   await click(button('Find models'))

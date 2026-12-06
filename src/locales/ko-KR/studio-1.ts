@@ -19,6 +19,7 @@ export const translations = {
   'studio.editor.tts': '텍스트 음성 변환',
   'studio.editor.reasoning': '추론',
   'studio.editor.modelChoice': '모델 선택',
+  'studio.editor.parameters': '생성 설정',
   'studio.editor.balance': '균형',
   'studio.editor.custom': '사용자 정의',
   'studio.editor.remove': '제거',

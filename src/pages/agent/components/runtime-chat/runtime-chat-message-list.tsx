@@ -326,6 +326,7 @@ export function RuntimeChatMessageList({
                     <DebugContent
                       canvasId={canvasId}
                       parameters={message.awaitingInputs}
+                      prefillValues
                       ok={(values) =>
                         onSubmitAwaitingInputs(message.id, values)
                       }

@@ -12,6 +12,7 @@ import { KnowledgeLogsPage } from '../KnowledgeLogsPage'
 import { useLogListState } from '../hooks/use-log-list-state'
 import en from '@/locales/en-US/knowledge'
 import zh from '@/locales/zh-CN/knowledge'
+import { useLogInspectorPanel } from '../components/log-inspector'
 import { LogTableRow } from '../components/log-table-row'
 import { LogTabType } from '../constants'
 
@@ -179,6 +180,53 @@ describe('log pagination request ownership', () => {
     container.remove()
     client.clear()
     vi.restoreAllMocks()
+  })
+  it('loads file details by both IDs and ignores an incomplete selection', async () => {
+    const fetch = vi
+      .spyOn(knowledgeAPI.logs, 'get')
+      .mockImplementation(async (kb, id) => {
+        const { logs } = await knowledgeAPI.logs.listFileLogs({ kb_id: kb })
+        return { ...logs[0]!, id, kb_id: kb, progress_msg: 'Full record ' + kb }
+      })
+    function OpenDetail({ logId }: { logId: string }) {
+      const panel = useLogInspectorPanel({
+        open: true,
+        selectedLog: { id: logId, operation_status: '3' },
+        activeTab: LogTabType.FILE_LOGS,
+        openDetail: vi.fn(),
+        closeDetail: vi.fn(),
+      })
+      return <>{panel.content}</>
+    }
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/no-dataset']}>
+            <Navigation />
+            <Routes>
+              <Route
+                path="/no-dataset"
+                element={<OpenDetail logId="shared" />}
+              />
+              <Route path="/missing/:id" element={<OpenDetail logId="" />} />
+              <Route
+                path="/valid/:id"
+                element={<OpenDetail logId="shared" />}
+              />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      ),
+    )
+    await act(async () => navigate('/missing/a'))
+    expect(fetch).not.toHaveBeenCalled()
+    for (const kb of ['a', 'b']) {
+      await act(async () => navigate('/valid/' + kb))
+      await settle()
+      expect(fetch).toHaveBeenLastCalledWith(kb, 'shared')
+      expect(container.textContent).toContain('Full record ' + kb)
+    }
+    expect(container.textContent).not.toContain('Full record a')
   })
   it('keeps filters, accepts omitted or same size, and resets a changed size atomically', async () => {
     await mount()

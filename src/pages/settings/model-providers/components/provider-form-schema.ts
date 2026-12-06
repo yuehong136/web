@@ -12,7 +12,10 @@ import {
   getDefaultModelType,
   getEditableModelName,
 } from './api-key-modal-utils'
-import { DEFAULT_PADDLEOCR_ALGORITHM } from './paddleocr-config'
+import {
+  DEFAULT_PADDLEOCR_ALGORITHM,
+  DEFAULT_PADDLEOCR_BASE_URL,
+} from './paddleocr-config'
 
 export interface ProviderDraft {
   apiKey: string
@@ -90,6 +93,7 @@ export const isLocalProvider = (provider: string, override?: boolean) =>
 export function createProviderDraft(
   provider: string,
   initial?: MyLLMModel,
+  defaultUrl?: string,
 ): ProviderDraft {
   return {
     apiKey: '',
@@ -132,7 +136,10 @@ export function createProviderDraft(
     mineruBackend: 'pipeline',
     mineruServerUrl: '',
     mineruDeleteOutput: true,
-    paddleocrApiUrl: '',
+    paddleocrApiUrl:
+      provider === 'PaddleOCR'
+        ? initial?.api_base || defaultUrl || DEFAULT_PADDLEOCR_BASE_URL
+        : '',
     paddleocrAccessToken: '',
     paddleocrAlgorithm: DEFAULT_PADDLEOCR_ALGORITHM,
     opendataloaderApiServer: '',

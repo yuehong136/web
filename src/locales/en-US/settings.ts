@@ -97,6 +97,8 @@ export default {
         name: 'Instance name',
         add: 'Add instance',
         addModel: 'Add model',
+        editModelTypes: 'Edit model types',
+        modelTypeRequired: 'Select at least one model type.',
         region: 'Region (optional)',
         baseUrl: 'Base URL',
         credential: 'API key or complete credential JSON',
@@ -263,9 +265,9 @@ export default {
         algorithm: 'PaddleOCR algorithm',
         deploymentHint:
           'Choose the algorithm deployed by your service. This selection does not change the server deployment.',
-        apiUrl: 'Inference URL (required)',
+        apiUrl: 'Service URL (optional)',
         apiUrlHint:
-          'Enter the complete service URL: {{endpoint}} for a self-hosted synchronous service, or https://paddleocr.aistudio-app.com/api/v2/ocr/jobs for the official cloud Job API. The cloud service requires an AI Studio access token.',
+          'Leave blank to use {{defaultUrl}}. For a custom cloud service, enter its base URL or full jobs URL. For a self-hosted synchronous service, enter its full {{endpoint}} URL.',
         accessToken: 'AI Studio access token (optional)',
         accessTokenJob: 'AI Studio access token (required)',
         jobTokenRequired: 'Enter an access token for the cloud Job API.',
@@ -1657,10 +1659,6 @@ export default {
       passwordFailed: 'Could not change your password. Please try again.',
       passwordInvalid: 'Check your password entries and try again.',
       validation: {
-        nameRequired: 'Enter a display name.',
-        nameMaxLength: 'Name must be at most 100 characters.',
-        nameInvalidCharacters:
-          "Name can only contain letters, numbers, spaces, and . _ ' -",
         timeZoneRequired: 'Choose a time zone.',
         currentPasswordRequired: 'Enter your current password.',
         newPasswordLength: 'Use at least 8 characters for your new password.',

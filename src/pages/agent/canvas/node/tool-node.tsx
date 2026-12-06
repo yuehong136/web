@@ -99,6 +99,15 @@ function InnerToolNode({
         isConnectable={isConnectable}
         className="!size-2 !border-none !bg-accent-solid"
       />
+      {data.label !== Operator.Tool && (
+        <Handle
+          id={NodeHandleId.Start}
+          type="source"
+          position={Position.Right}
+          isConnectable={isConnectable}
+          className="!size-2 !border-none !bg-accent-solid"
+        />
+      )}
       <NodeHeader
         id={id}
         name={data.name as string}

@@ -1,4 +1,5 @@
 export const translations = {
+  'datasource.boxOAuthConfiguration': 'Box OAuth 구성',
   'datasource.salesforce.client_idTip':
     '클라이언트 자격 증명 흐름이 활성화되고 api 범위가 있는 Connected App의 소비자 키.',
   'datasource.slack.channels': '채널',

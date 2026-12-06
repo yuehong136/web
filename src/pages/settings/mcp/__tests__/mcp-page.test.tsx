@@ -397,6 +397,46 @@ it('exports and deletes the selected servers from the Batch tab', async () => {
   expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(['old-server'])
 })
 
+it('submits an import once while pending and preserves a rejected draft for retry', async () => {
+  await render('/settings/mcp?tab=batch')
+  const servers = { sample: { url: 'https://example.com/mcp' } }
+  const draft = JSON.stringify(servers)
+  const textarea =
+    document.querySelector<HTMLTextAreaElement>('#mcp-batch-import')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value',
+    )!.set!.call(textarea, draft)
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const submit = textButton('Import servers')
+  const pending = Promise.withResolvers<void>()
+  mocks.importServers.mockReturnValueOnce(pending.promise)
+
+  await act(async () => {
+    submit.click()
+    submit.click()
+  })
+  expect(mocks.importServers).toHaveBeenCalledExactlyOnceWith({
+    mcpServers: servers,
+  })
+  expect(submit.disabled).toBe(true)
+  expect(submit.getAttribute('aria-busy')).toBe('true')
+
+  await act(async () => pending.reject(new Error('request failed')))
+  expect(mocks.error).toHaveBeenCalledWith('Could not import the configuration')
+  expect(textarea.value).toBe(draft)
+  expect(submit.disabled).toBe(false)
+
+  mocks.importServers.mockResolvedValueOnce(undefined)
+  await click(submit)
+  expect(mocks.importServers).toHaveBeenCalledTimes(2)
+  expect(mocks.importServers).toHaveBeenLastCalledWith({ mcpServers: servers })
+  expect(textarea.value).toBe('')
+  expect(submit.disabled).toBe(true)
+})
+
 it('switches tabs through the URL so the panel can be linked', async () => {
   await render('/settings/mcp?tab=tools')
   expect(mocks.fetchTools).toHaveBeenLastCalledWith(

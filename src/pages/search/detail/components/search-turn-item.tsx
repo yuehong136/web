@@ -20,6 +20,7 @@ import {
   type StatusDotTone,
 } from '@/components/studio/collection-identity'
 import { cn } from '@/lib/utils'
+import type { ReferenceChunk } from '@/utils/reference-replacer'
 import SearchChunkList from './search-chunk-list'
 import { SEARCH_PHASE_TONE } from './search-phase-tone'
 import SearchDocFilterRail from './search-doc-filter-rail'
@@ -36,6 +37,10 @@ interface SearchTurnItemProps {
   onDocFilterChange: (turnId: string, docIds: string[] | null) => void
   onAskRelated: (question: string) => void
   onViewChunkDetail: (chunk: ChunkResult, allChunks: ChunkResult[]) => void
+  onViewSummaryReference: (
+    chunk: ReferenceChunk,
+    allChunks: ReferenceChunk[],
+  ) => void
   resultSize?: number
   isRefining?: boolean
   refinementError?: boolean
@@ -54,6 +59,7 @@ function SearchTurnItem({
   onDocFilterChange,
   onAskRelated,
   onViewChunkDetail,
+  onViewSummaryReference,
   resultSize = 10,
   isRefining = false,
   refinementError = false,
@@ -158,8 +164,8 @@ function SearchTurnItem({
                   thinking={turn.thinking}
                   isStreaming={turn.isStreaming}
                   completed={turn.phase === SearchExecutionPhase.COMPLETE}
-                  references={turn.chunks}
-                  onViewDetail={onViewChunkDetail}
+                  references={turn.summaryReferences}
+                  onViewDetail={onViewSummaryReference}
                 />
                 <SearchDocFilterRail
                   disabled={turn.isStreaming}

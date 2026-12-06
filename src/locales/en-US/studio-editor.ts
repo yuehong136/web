@@ -133,7 +133,7 @@ export const studioEditor = {
   precise: 'Consistent',
   balance: 'Balanced',
   custom: 'Custom',
-  parameters: 'Custom generation parameters',
+  parameters: 'Generation settings',
   temperature: 'Randomness (Temperature)',
   temperatureHint: 'Higher values increase variation.',
   top_p: 'Sampling range (Top P)',

@@ -1,42 +1,64 @@
+import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { modelProvidersAPI } from '@/api/llm-providers'
+import type { TenantModel } from '@/api/llm-provider-types'
 import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog'
 import { InstanceModelEditor } from './instance-model-editor'
 
 export function InstanceModelForm({
   provider,
   instance,
-  close,
+  trigger,
+  model,
 }: {
   provider: string
   instance: string
-  close: () => void
+  trigger: ReactElement
+  model?: TenantModel
 }) {
   const { t } = useTranslation()
   const mutation = useModelProviderMutation()
+  const [open, setOpen] = useState(false)
   return (
     <Dialog
-      open
-      onOpenChange={(open) => !open && !mutation.isPending && close()}
+      open={open}
+      onOpenChange={(next) => !mutation.isPending && setOpen(next)}
     >
-      <DialogContent size="md">
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent size="md" modal={!!model}>
         <DialogHeader>
-          <DialogTitle>{t('settings.models.instances.addModel')}</DialogTitle>
+          <DialogTitle>
+            {t(
+              model
+                ? 'settings.models.instances.editModelTypes'
+                : 'settings.models.instances.addModel',
+            )}
+          </DialogTitle>
         </DialogHeader>
         <InstanceModelEditor
+          model={model}
           pending={mutation.isPending}
           submitLabel={t('common.save')}
-          onSubmit={async (model) => {
-            await mutation.mutateAsync(async () =>
-              modelProvidersAPI.addModel(provider, instance, model),
+          onCancel={() => setOpen(false)}
+          onSubmit={async (input) => {
+            await mutation.mutateAsync(() =>
+              model
+                ? modelProvidersAPI.editModelTypes(
+                    provider,
+                    instance,
+                    model.name,
+                    input.model_types,
+                  )
+                : modelProvidersAPI.addModel(provider, instance, input),
             )
-            close()
+            setOpen(false)
           }}
         />
       </DialogContent>

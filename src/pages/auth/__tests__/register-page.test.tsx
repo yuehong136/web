@@ -75,8 +75,39 @@ const click = (text: string) =>
       .click(),
   )
 
+const fillNickname = (value: string) =>
+  act(async () => {
+    const input = container.querySelector<HTMLInputElement>('#nickname')!
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+it('requires a display name, rejects disallowed characters and submits trimmed Unicode', async () => {
+  await click('Next')
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    'Enter a display name.',
+  )
+  await fillNickname('李明 😊')
+  await click('Next')
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'letters, numbers',
+  )
+  expect(register).not.toHaveBeenCalled()
+  await fillNickname(' 李明 Éva-𐐀 ')
+  await click('Next')
+  await click('Next')
+  await click('Create account')
+  expect(register).toHaveBeenCalledWith(
+    expect.objectContaining({ nickname: '李明 Éva-𐐀' }),
+  )
+})
+
 it('shows a failed sign-up in the card instead of failing silently', async () => {
   register.mockRejectedValue(new Error('Registration is disabled'))
+  await fillNickname('Valid Name')
   await click('Next')
   await click('Next')
   expect(container.querySelector('[role="alert"]')).toBeNull()

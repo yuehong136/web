@@ -9,38 +9,38 @@ export function ExperienceConfig({ config, onChange }: ConfigBindings) {
   const { t } = useTranslation()
   const id = useId()
   const [open, setOpen] = useState(false)
+  const renderMessageField = (field: 'prologue' | 'empty_response') => {
+    const key = field === 'prologue' ? 'prologue' : 'emptyResponse'
+    return (
+      <div className="space-y-space-sm">
+        <Label htmlFor={`${id}-${field}`}>{t(`studio.editor.${key}`)}</Label>
+        <p id={`${id}-${field}-hint`} className="text-xs text-fg-muted">
+          {t(`studio.editor.${key}Hint`)}
+        </p>
+        <Textarea
+          id={`${id}-${field}`}
+          aria-describedby={`${id}-${field}-hint`}
+          rows={3}
+          value={config.prompt_config[field]}
+          onChange={(event) =>
+            onChange('prompt_config', {
+              ...config.prompt_config,
+              [field]: event.target.value,
+            })
+          }
+        />
+      </div>
+    )
+  }
   return (
     <div className="mx-auto w-full max-w-xl space-y-space-base p-space-base">
-      {(['prologue', 'empty_response'] as const).map((field) => {
-        const key = field === 'prologue' ? 'prologue' : 'emptyResponse'
-        return (
-          <div key={field} className="space-y-space-sm">
-            <Label htmlFor={`${id}-${field}`}>
-              {t(`studio.editor.${key}`)}
-            </Label>
-            <p id={`${id}-${field}-hint`} className="text-xs text-fg-muted">
-              {t(`studio.editor.${key}Hint`)}
-            </p>
-            <Textarea
-              id={`${id}-${field}`}
-              aria-describedby={`${id}-${field}-hint`}
-              rows={3}
-              value={config.prompt_config[field]}
-              onChange={(event) =>
-                onChange('prompt_config', {
-                  ...config.prompt_config,
-                  [field]: event.target.value,
-                })
-              }
-            />
-          </div>
-        )
-      })}
+      {renderMessageField('prologue')}
       <CenterConfigSection
         title={t('studio.editor.extraFeatures')}
         open={open}
         onOpenChange={setOpen}
       >
+        {renderMessageField('empty_response')}
         <ToggleField config={config} onChange={onChange} field="tts" />
         <ToggleField
           config={config}

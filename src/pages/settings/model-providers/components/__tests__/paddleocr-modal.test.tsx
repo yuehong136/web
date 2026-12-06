@@ -8,7 +8,10 @@ import { modelProvidersAPI } from '@/api/llm-providers'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiKeyModal } from '../api-key-modal'
-import { PADDLEOCR_ALGORITHMS } from '../paddleocr-config'
+import {
+  DEFAULT_PADDLEOCR_BASE_URL,
+  PADDLEOCR_ALGORITHMS,
+} from '../paddleocr-config'
 import { setProductLanguage } from '@/locales/i18n'
 
 vi.mock('../system-setting', () => ({ SystemSetting: () => null }))
@@ -115,12 +118,16 @@ for (const algorithm of PADDLEOCR_ALGORITHMS) {
     expect(algorithmTrigger().textContent).toContain('PaddleOCR-VL')
     await change(field('Model name (required)'), ' model ')
     await select(algorithm)
-    const endpoint = algorithm === 'PP-OCRv5' ? '/ocr' : '/layout-parsing'
-    expect(field('Inference URL (required)').placeholder).toMatch(
-      new RegExp(`${endpoint}$`),
+    const endpoint = algorithm.startsWith('PP-OCR') ? '/ocr' : '/layout-parsing'
+    expect(field('Service URL (optional)').placeholder).toBe(
+      DEFAULT_PADDLEOCR_BASE_URL,
     )
+    expect(field('Service URL (optional)').value).toBe(
+      DEFAULT_PADDLEOCR_BASE_URL,
+    )
+    expect(field('Service URL (optional)').required).toBe(false)
     await change(
-      field('Inference URL (required)'),
+      field('Service URL (optional)'),
       ` https://service.example${endpoint} `,
     )
     const token = field('AI Studio access token (optional)')
@@ -152,15 +159,15 @@ it('validates fields, keeps a failed draft, and resets on reopening', async () =
   await act(async () => button('Save').click())
   expect(save).not.toHaveBeenCalled()
   expect(document.body.textContent).toContain(
-    'Enter the complete PaddleOCR inference URL.',
+    'Enter an access token for the cloud Job API.',
   )
-  await change(field('Inference URL (required)'), 'not-a-url')
+  await change(field('Service URL (optional)'), 'not-a-url')
   await act(async () => button('Save').click())
   expect(save).not.toHaveBeenCalled()
   expect(document.body.textContent).toContain(
     'Enter a complete HTTP or HTTPS inference URL.',
   )
-  await change(field('Inference URL (required)'), 'https://service.example/ocr')
+  await change(field('Service URL (optional)'), 'https://service.example/ocr')
   await select('PP-OCRv5')
   save.mockRejectedValueOnce(new Error('Sensitive token failure'))
   await act(async () => button('Save').click())
@@ -178,7 +185,7 @@ it('shows connection validation with its inference boundary and translates the d
   await render()
   await change(field('Model name (required)'), 'model')
   await change(
-    field('Inference URL (required)'),
+    field('Service URL (optional)'),
     'https://service.example/layout-parsing',
   )
   await act(async () => button('Test connection').click())
@@ -221,7 +228,7 @@ it('scrolls only for settled portal feedback and cancels queued work when dismis
   expect(area.scrollTop).toBe(900)
   area.scrollTop = 0
   await change(field('Model name (required)'), 'model')
-  await change(field('Inference URL (required)'), 'https://service.example/ocr')
+  await change(field('Service URL (optional)'), 'https://service.example/ocr')
   await change(field('AI Studio access token (optional)'), 'synthetic-draft')
   expect(frames.size).toBe(0)
   expect(area.scrollTop).toBe(0)
@@ -248,12 +255,10 @@ it('scrolls only for settled portal feedback and cancels queued work when dismis
 it('explains both service protocols and keeps a cloud URL when switching algorithms', async () => {
   await render()
   const apiUrl = 'https://paddleocr.aistudio-app.com/api/v2/ocr/jobs'
-  expect(document.body.textContent).toContain(
-    '/layout-parsing for a self-hosted synchronous service',
-  )
-  expect(document.body.textContent).toContain(apiUrl)
+  expect(document.body.textContent).toContain('its full /layout-parsing URL')
+  expect(document.body.textContent).toContain(DEFAULT_PADDLEOCR_BASE_URL)
   await change(field('Model name (required)'), 'cloud-model')
-  await change(field('Inference URL (required)'), apiUrl)
+  await change(field('Service URL (optional)'), apiUrl)
   expect(
     field('AI Studio access token (required)').getAttribute('aria-required'),
   ).toBe('true')
@@ -265,16 +270,14 @@ it('explains both service protocols and keeps a cloud URL when switching algorit
   )
   await change(field('AI Studio access token (required)'), ' fixture-token ')
   await select('PP-OCRv5')
-  expect(field('Inference URL (required)').value).toBe(apiUrl)
+  expect(field('Service URL (optional)').value).toBe(apiUrl)
+  expect(document.body.textContent).toContain('its full /ocr URL')
   expect(document.body.textContent).toContain(
-    '/ocr for a self-hosted synchronous service',
-  )
-  expect(document.body.textContent).toContain(
-    'The cloud service requires an AI Studio access token.',
+    'AI Studio access token (required)',
   )
   await act(async () => setProductLanguage('zh-CN'))
-  expect(document.body.textContent).toContain('自托管同步服务使用 /ocr')
-  expect(document.body.textContent).toContain('官方云 Job API 使用')
+  expect(document.body.textContent).toContain('自托管同步服务请填写含 /ocr')
+  expect(document.body.textContent).toContain('完整作业地址')
   expect(document.body.textContent).toContain(
     '连接测试会对所选模型执行一次样例推理，保存时会再次测试。',
   )
@@ -286,6 +289,7 @@ it('explains both service protocols and keeps a cloud URL when switching algorit
     max_tokens: 0,
     api_base: '',
     api_key: {
+      paddleocr_base_url: apiUrl,
       paddleocr_api_url: apiUrl,
       paddleocr_algorithm: 'PP-OCRv5',
       paddleocr_access_token: 'fixture-token',
@@ -306,7 +310,7 @@ const readyDraft = async () => {
   await render()
   await change(field('Model name (required)'), 'draft')
   await change(
-    field('Inference URL (required)'),
+    field('Service URL (optional)'),
     'https://service.example/layout-parsing',
   )
 }
@@ -392,7 +396,7 @@ it('lets the real page edit a new draft while an old save is pending', async () 
   )
   await change(field('Model name (required)'), 'old-model')
   await change(
-    field('Inference URL (required)'),
+    field('Service URL (optional)'),
     'https://service.example/layout-parsing',
   )
   await act(async () => button('Save').click())

@@ -9,7 +9,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { agentAPI } from '@/api/agent'
 import { agentRunErrorKey } from '../runtime-errors'
-import { assertSSEResponse, readSSEStream } from '@/lib/streaming'
+import { consumeRuntimeStream } from '../features/runtime-workbench/runtime-stream'
 import {
   consumeRuntimeMessageChunk,
   normalizeRuntimeEvent,
@@ -322,14 +322,10 @@ export function useSharedAgentRunner({
           await response.body?.cancel()
           return
         }
-        await assertSSEResponse(response)
-
         // No signal here on purpose: the catch below relies on the AbortError
         // thrown by the fetch body stream to render the stopped state.
-        await readSSEStream(response, {
-          onEvent: (event) => {
-            if (isActive()) handleNormalizedEvent(assistantId, event)
-          },
+        await consumeRuntimeStream(response, (event) => {
+          if (isActive()) handleNormalizedEvent(assistantId, event)
         })
 
         if (!isActive()) return

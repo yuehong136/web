@@ -9,7 +9,7 @@ import {
 
 for (const algorithm of PADDLEOCR_ALGORITHMS) {
   test(`PaddleOCR preserves the ${algorithm} API contract`, () => {
-    const endpoint = algorithm === 'PP-OCRv5' ? '/ocr' : '/layout-parsing'
+    const endpoint = algorithm.startsWith('PP-OCR') ? '/ocr' : '/layout-parsing'
     assert.deepEqual(
       buildPaddleOCRParams({
         modelName: ' model ',
@@ -46,6 +46,7 @@ test('PaddleOCR keeps the existing default and omits an empty optional token', (
   })
   assert.equal(result.ok, true)
   if (result.ok) {
+    assert.ok('paddleocr_api_url' in result.params.api_key)
     assert.equal(
       result.params.api_key.paddleocr_api_url,
       'https://service.example/custom-inference',
@@ -63,7 +64,7 @@ test('PaddleOCR blocks incomplete fields and unsupported algorithms', () => {
   }
   for (const [change, error] of [
     [{ modelName: ' ' }, 'modelNameRequired'],
-    [{ apiUrl: ' ' }, 'apiUrlRequired'],
+    [{ apiUrl: ' ' }, 'jobTokenRequired'],
     [{ algorithm: 'OCR' }, 'algorithmUnsupported'],
     [{ algorithm: '' }, 'algorithmUnsupported'],
   ] as const) {
@@ -81,6 +82,8 @@ test('PaddleOCR rejects malformed and non-HTTP inference URLs', () => {
     'ftp://service.example/ocr',
     'file:///ocr',
     'https://',
+    'https://user@service.example/api',
+    'https://service.example#fragment',
   ]) {
     assert.deepEqual(
       buildPaddleOCRParams({
@@ -105,6 +108,8 @@ test('PaddleOCR preserves the complete cloud Job API URL for every algorithm', (
     })
     assert.equal(result.ok, true)
     if (result.ok) {
+      assert.ok('paddleocr_base_url' in result.params.api_key)
+      assert.equal(result.params.api_key.paddleocr_base_url, apiUrl)
       assert.equal(result.params.api_key.paddleocr_api_url, apiUrl)
       assert.equal(result.params.api_key.paddleocr_algorithm, algorithm)
       assert.equal(
@@ -143,5 +148,47 @@ test('Job URLs retain gateway prefixes and queries and require a nonblank token'
     algorithm: 'PaddleOCR-VL',
   })
   assert.equal(result.ok, true)
-  if (result.ok) assert.equal(result.params.api_key.paddleocr_api_url, apiUrl)
+  if (result.ok) {
+    assert.ok('paddleocr_base_url' in result.params.api_key)
+    assert.equal(result.params.api_key.paddleocr_base_url, apiUrl)
+    assert.equal(result.params.api_key.paddleocr_api_url, apiUrl)
+  }
+})
+
+test('cloud base URLs also carry the full job endpoint for older servers', () => {
+  for (const base of [
+    'https://gateway.example',
+    'https://gateway.example/api/?region=cn',
+  ]) {
+    const result = buildPaddleOCRParams({
+      modelName: 'cloud',
+      apiUrl: base,
+      accessToken: 'fixture-token',
+      algorithm: 'PaddleOCR-VL',
+    })
+    assert.equal(result.ok, true)
+    if (result.ok) {
+      assert.ok('paddleocr_base_url' in result.params.api_key)
+      const endpoint = new URL('/api/v2/ocr/jobs', base)
+      endpoint.search = new URL(base).search
+      assert.equal(result.params.api_key.paddleocr_base_url, base)
+      assert.equal(result.params.api_key.paddleocr_api_url, endpoint.href)
+    }
+  }
+})
+
+test('a blank cloud URL submits the selected model and token without an endpoint override', () => {
+  const result = buildPaddleOCRParams({
+    modelName: 'cloud-ocr',
+    apiUrl: ' ',
+    accessToken: ' fixture-token ',
+    algorithm: 'PP-OCRv6',
+  })
+  assert.equal(result.ok, true)
+  if (result.ok) {
+    assert.deepEqual(result.params.api_key, {
+      paddleocr_algorithm: 'PP-OCRv6',
+      paddleocr_access_token: 'fixture-token',
+    })
+  }
 })

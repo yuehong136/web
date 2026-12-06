@@ -6,7 +6,11 @@ import {
 
 type BeginOptionValue = string | number | boolean
 
-export interface BeginInputEditorItem extends Omit<BeginQuery, 'options'> {
+export interface BeginInputEditorItem extends Omit<
+  BeginQuery,
+  'options' | 'value'
+> {
+  value: string
   options?: Array<{ value: BeginOptionValue }>
 }
 

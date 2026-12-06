@@ -91,6 +91,8 @@ export default {
         name: '实例名称',
         add: '添加实例',
         addModel: '添加模型',
+        editModelTypes: '编辑模型类型',
+        modelTypeRequired: '请至少选择一种模型类型。',
         region: '区域（可选）',
         baseUrl: '服务地址',
         credential: 'API 密钥或完整凭据 JSON',
@@ -240,9 +242,9 @@ export default {
         modelName: '模型名称（必填）',
         algorithm: 'PaddleOCR 算法',
         deploymentHint: '请选择服务已部署的算法；此选择不会改变服务端部署。',
-        apiUrl: '推理地址（必填）',
+        apiUrl: '服务地址（选填）',
         apiUrlHint:
-          '请输入完整服务地址：自托管同步服务使用 {{endpoint}}，官方云 Job API 使用 https://paddleocr.aistudio-app.com/api/v2/ocr/jobs。云服务需要 AI Studio 访问令牌。',
+          '留空时使用 {{defaultUrl}}。自定义云服务可填写根地址或完整作业地址。自托管同步服务请填写含 {{endpoint}} 的完整地址。',
         accessToken: 'AI Studio 访问令牌（可选）',
         accessTokenJob: 'AI Studio 访问令牌（必填）',
         jobTokenRequired: '使用云 Job API 时请输入访问令牌。',
@@ -1566,10 +1568,6 @@ export default {
       passwordFailed: '密码修改失败，请重试。',
       passwordInvalid: '请检查密码输入后重试。',
       validation: {
-        nameRequired: '请输入显示名称。',
-        nameMaxLength: '名称最多 100 个字符。',
-        nameInvalidCharacters:
-          "名称只能包含字母、数字、空格以及 . _ ' - 字符。",
         timeZoneRequired: '请选择时区。',
         currentPasswordRequired: '请输入当前密码。',
         newPasswordLength: '新密码至少需要 8 个字符。',

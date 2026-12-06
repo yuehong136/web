@@ -7,19 +7,26 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
+import { agentVersionQueryOptions } from '@/hooks/use-agent-query'
+import { resolveLocalizedText } from '@/lib/agent'
+import { downloadJsonFile } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { copyToClipboard, formatTimestampDetailed } from '@/lib/utils'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2,
   Clock,
   Compass,
   Copy,
+  Download,
   History,
   Link2,
   Rocket,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { parseDslPayload } from '../adapters/flow'
+import { exportDsl } from '../utils/dsl-bridge'
 
 interface Version {
   id: string
@@ -30,6 +37,7 @@ interface Version {
 }
 
 interface PublishConfirmDialogProps {
+  canvasId: string
   hideModal?: () => void
   title: string
   versions?: Version[]
@@ -44,6 +52,7 @@ interface PublishConfirmDialogProps {
 }
 
 export function VersionDialog({
+  canvasId,
   hideModal,
   title,
   versions = [],
@@ -57,8 +66,30 @@ export function VersionDialog({
   onOpenExplore,
 }: PublishConfirmDialogProps) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const [releaseNote, setReleaseNote] = useState('')
   const [hasPublished, setHasPublished] = useState(false)
+  const [exportingVersion, setExportingVersion] = useState<string>()
+
+  const handleExport = async (version: Version) => {
+    setExportingVersion(version.id)
+    try {
+      const snapshot = await queryClient.fetchQuery(
+        agentVersionQueryOptions(canvasId, version.id),
+      )
+      const dsl = parseDslPayload(snapshot?.dsl)
+      if (!dsl?.graph) {
+        toast.error(t('common.operationFailed'))
+        return
+      }
+      const name = resolveLocalizedText(snapshot.title, version.name)
+      downloadJsonFile(exportDsl(dsl).graph, `${name}.json`)
+    } catch {
+      toast.error(t('common.operationFailed'))
+    } finally {
+      setExportingVersion(undefined)
+    }
+  }
 
   const handlePublish = async () => {
     await onPublish(releaseNote)
@@ -204,11 +235,24 @@ export function VersionDialog({
                             t('agent.delivery.version.noTime')}
                         </p>
                       </div>
-                      {version.release ? (
-                        <Badge tone="success">
-                          {t('agent.delivery.version.releasedBadge')}
-                        </Badge>
-                      ) : null}
+                      <div className="flex items-center gap-space-xs">
+                        {version.release ? (
+                          <Badge tone="success">
+                            {t('agent.delivery.version.releasedBadge')}
+                          </Badge>
+                        ) : null}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t('agents.exportJson')}
+                          title={t('agents.exportJson')}
+                          loading={exportingVersion === version.id}
+                          disabled={Boolean(exportingVersion)}
+                          onClick={() => void handleExport(version)}
+                        >
+                          <Download className="size-icon-md" aria-hidden />
+                        </Button>
+                      </div>
                     </div>
                     {version.description ? (
                       <p className="mt-space-sm text-sm text-fg-subtle">

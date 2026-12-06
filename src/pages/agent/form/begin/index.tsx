@@ -2,13 +2,13 @@ import { LayoutRecognizeFormField } from '@/components/forms/KnowledgeFormFields
 import { CollapsibleSection } from '@/components/ui/collapsible-section'
 import { Button } from '@/components/ui/button'
 import {
+  Form,
   FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Form } from '@/components/ui/form'
 import {
   Select,
   SelectContent,
@@ -20,7 +20,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { AgentDialogueMode, BeginQueryType } from '../../constant'
@@ -53,21 +53,13 @@ export function BeginForm({ node }: INextOperatorForm) {
     control: form.control,
     name: 'enablePrologue',
   })
-  const watchedInputs = useWatch({
+  const inputs = useWatch({
     control: form.control,
     name: 'inputs',
   })
-  const inputs = useMemo(
-    () => (watchedInputs || []) as NonNullable<BeginFormValues['inputs']>,
-    [watchedInputs],
-  )
-
-  const hasFileInput = useMemo(
-    () =>
-      Array.isArray(inputs) &&
-      inputs.some((item) => item?.type === BeginQueryType.File),
-    [inputs],
-  )
+  const hasFileInput =
+    Array.isArray(inputs) &&
+    inputs.some((item) => item?.type === BeginQueryType.File)
 
   const previousModeRef = useRef(mode)
   const {
@@ -201,6 +193,7 @@ export function BeginForm({ node }: INextOperatorForm) {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  aria-label={t('flow.add')}
                   onClick={() => showModal()}
                 >
                   <Plus className="size-4" />
@@ -208,7 +201,7 @@ export function BeginForm({ node }: INextOperatorForm) {
               }
             >
               <QueryTable
-                data={inputs}
+                data={inputs ?? []}
                 showModal={showModal}
                 deleteRecord={handleDeleteRecord}
                 moveRecord={handleMoveRecord}

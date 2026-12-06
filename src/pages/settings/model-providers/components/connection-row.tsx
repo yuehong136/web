@@ -38,7 +38,6 @@ export function ConnectionRow({
   onEditingChange: (editing: boolean) => void
 }) {
   const { t } = useTranslation()
-  const [addingModel, setAddingModel] = useState(false)
   const [key, setKey] = useState('')
   const [baseUrl, setBaseUrl] = useState(instance.base_url)
   const [region, setRegion] = useState(instance.region)
@@ -121,13 +120,15 @@ export function ConnectionRow({
               )
             }
           />
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setAddingModel(true)}
-          >
-            {t('settings.models.instances.addModel')}
-          </Button>
+          <InstanceModelForm
+            provider={instance.provider_name}
+            instance={instance.instance_name}
+            trigger={
+              <Button size="sm" variant="ghost">
+                {t('settings.models.instances.addModel')}
+              </Button>
+            }
+          />
           <Button
             size="sm"
             variant="ghost"
@@ -231,13 +232,6 @@ export function ConnectionRow({
       ) : null}
       {!removing && failure !== null ? (
         <ModelMutationError error={failure} />
-      ) : null}
-      {addingModel ? (
-        <InstanceModelForm
-          provider={instance.provider_name}
-          instance={instance.instance_name}
-          close={() => setAddingModel(false)}
-        />
       ) : null}
       <ConfirmDialog
         variant="destructive"

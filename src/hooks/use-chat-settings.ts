@@ -1,4 +1,4 @@
-import { getLLMModelValue } from '@/stores/model'
+import { getLLMModelValue, isLLMModelEnabled } from '@/stores/model'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -9,11 +9,11 @@ import { knowledgeKeys } from '@/hooks/use-knowledge-request'
 import { dialogKeys } from '@/hooks/use-dialog-apps'
 import { toast } from '@/lib/toast'
 import type { DialogApp } from '@/types/api'
+import type { ReferenceMetadataConfig } from '@/types/reference-metadata'
 import type { ChatSettings } from '@/components/chat/chat-settings.types'
 import { defaultChatSettings } from '@/components/chat/chat-settings.constants'
 import type { MetadataFilterMode } from '@/components/chat/MetadataFilter'
 import { detectMatchingPreset, resolveGenerationPreset } from '@/constants/llm'
-import { isLLMModelEnabled } from '@/stores/model'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 
 /**
@@ -26,7 +26,18 @@ export function dialogToSettings(
 ): ChatSettings {
   if (!dialog) return defaultChatSettings
 
-  const promptConfig = (dialog.prompt_config || {}) as any
+  const promptConfig = (dialog.prompt_config || {}) as Partial<
+    DialogApp['prompt_config']
+  > & {
+    quote?: boolean
+    keyword?: boolean
+    tts?: boolean
+    toc_enhance?: boolean
+    refine_multiturn?: boolean
+    use_kg?: boolean
+    cross_languages?: string[]
+    reference_metadata?: ReferenceMetadataConfig
+  }
 
   // 解析元数据过滤设置
   let metadataFilterMode: MetadataFilterMode = 'disabled'
@@ -60,7 +71,7 @@ export function dialogToSettings(
     prologue: promptConfig.prologue || defaultPrologue,
 
     // 开关选项
-    quote: promptConfig.quote !== false, // 默认 true
+    quote: dialog.do_refer !== '0' && promptConfig.quote !== false,
     keyword: promptConfig.keyword || false,
     tts: promptConfig.tts || false,
     tocEnhance: promptConfig.toc_enhance || false,
@@ -77,6 +88,7 @@ export function dialogToSettings(
     // 元数据过滤
     metadataFilterMode,
     metadataCondition,
+    referenceMetadata: promptConfig.reference_metadata,
 
     // 提示工程
     systemPrompt: promptConfig.system || '',
@@ -84,7 +96,7 @@ export function dialogToSettings(
     vectorSimilarityWeight: dialog.vector_similarity_weight ?? 0.3,
     topN: dialog.top_n ?? 8,
     crossLanguages: promptConfig.cross_languages || [],
-    variables: (promptConfig.parameters || []).map((p: any) => ({
+    variables: (promptConfig.parameters || []).map((p) => ({
       key: p.key || '',
       optional: p.optional || false,
     })),

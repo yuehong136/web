@@ -87,6 +87,14 @@ export const parseStringList = (value: string): string[] => [
 export const fieldKey = (field: ChannelFormField): string =>
   field.path.replaceAll('.', '/')
 
+export const fieldIsVisible = (
+  field: ChannelFormField,
+  config: Record<string, string | boolean>,
+): boolean =>
+  Object.entries(field.visible_when ?? {}).every(
+    ([path, value]) => config[path.replaceAll('.', '/')] === value,
+  )
+
 /**
  * Seed form state from a stored channel.
  *
@@ -109,7 +117,11 @@ export const buildFormValues = (
       secrets[key] = ''
       continue
     }
-    const stored = channel ? readPath(channel.config, field.path) : undefined
+    const stored =
+      readPath(channel?.config, field.path) ??
+      (field.submit_path
+        ? readPath(channel?.config, field.submit_path)
+        : undefined)
     if (field.kind === 'switch') {
       config[key] =
         typeof stored === 'boolean' ? stored : field.default === true
@@ -151,26 +163,28 @@ export const assembleConfig = (
   const payload: Record<string, unknown> = {}
 
   for (const field of fields) {
+    if (!fieldIsVisible(field, values.config)) continue
+    const path = field.submit_path ?? field.path
     const key = fieldKey(field)
     if (field.secret) {
       const secret = values.secrets[key]?.trim()
-      if (secret) writePath(payload, field.path, secret)
+      if (secret) writePath(payload, path, secret)
       continue
     }
 
     const raw = values.config[key]
     if (field.kind === 'switch') {
-      writePath(payload, field.path, Boolean(raw))
+      writePath(payload, path, Boolean(raw))
       continue
     }
     if (field.kind === 'string_list') {
-      writePath(payload, field.path, parseStringList(String(raw ?? '')))
+      writePath(payload, path, parseStringList(String(raw ?? '')))
       continue
     }
     const text = String(raw ?? '').trim()
     // A blank optional text field is left out rather than sent as "", which the
     // server would store as a real empty value.
-    if (text || field.required) writePath(payload, field.path, text)
+    if (text || field.required) writePath(payload, path, text)
   }
 
   return payload
@@ -184,14 +198,18 @@ export const missingRequiredFields = (
     secrets: Record<string, string>
   },
   secretConfigured: boolean,
+  storedConfig: Record<string, string | boolean> = values.config,
 ): string[] =>
   fields
     .filter((field) => {
-      if (!field.required) return false
+      if (!field.required || !fieldIsVisible(field, values.config)) return false
       const key = fieldKey(field)
       if (field.secret) {
         // Already stored counts as present: the input is blank by design.
-        return !secretConfigured && !values.secrets[key]?.trim()
+        return (
+          !(secretConfigured && fieldIsVisible(field, storedConfig)) &&
+          !values.secrets[key]?.trim()
+        )
       }
       const raw = values.config[key]
       if (typeof raw === 'boolean') return false

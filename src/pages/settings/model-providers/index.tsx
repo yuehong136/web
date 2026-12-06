@@ -79,6 +79,7 @@ export function ModelProvidersPage() {
   const [pastedKey, setPastedKey] = useState('')
   const [name, setName] = useState('')
   const [region, setRegion] = useState('')
+  const providerUrls = factories.find((item) => item.name === provider)?.url
   const close = () => {
     setProvider('')
     setPastedKey('')
@@ -248,6 +249,7 @@ export function ModelProvidersPage() {
       <ApiKeyModal
         isOpen={!!provider && (!supportsModelDiscovery(provider) || manualMode)}
         providerName={provider}
+        defaultUrl={providerUrls?.default}
         initialKey={pastedKey}
         onClose={close}
         onVerify={async (key, baseUrl, fields = {}) => {
@@ -300,7 +302,7 @@ export function ModelProvidersPage() {
                 invalidate()
                 setRegion(value)
               }}
-              urls={factories.find((item) => item.name === provider)?.url}
+              urls={providerUrls}
             />
           </div>
         )}

@@ -605,7 +605,7 @@ test('this build states which channel contract it was written against', () => {
   // rather than routine -- if it went red weekly, everyone would learn to edit
   // the constant instead of reading the change.
   assert.equal(CHANNEL_API_VERSION, 'channel-api/v1')
-  assert.equal(SUPPORTED_FORM_VERSION, 1)
+  assert.equal(SUPPORTED_FORM_VERSION, 2)
 })
 
 test('listProviders drops every manifest this client cannot render', async () => {

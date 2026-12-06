@@ -97,6 +97,7 @@ export const createChannelFormSchema = (
   fields: readonly ChannelFormField[],
   secretConfigured: boolean,
   requiredMessage: string,
+  storedConfig?: Record<string, string | boolean>,
 ) =>
   z
     .object({
@@ -114,6 +115,7 @@ export const createChannelFormSchema = (
         fields,
         values,
         secretConfigured,
+        storedConfig,
       )) {
         const field = fields.find((item) => item.path === path)
         if (!field) continue

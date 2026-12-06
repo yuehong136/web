@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoreHorizontal, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import type { TenantModel } from '@/api/llm-provider-types'
 import { Button } from '@/components/ui/button'
 import {
@@ -8,10 +8,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { InstanceModelForm } from './instance-model-form'
 import { Switch } from '@/components/ui/switch'
 
 /**
- * The controls at the end of a model row: its switch, and a menu with the
+ * The controls at the end of a model row: its switch, type editor and menu with the
  * model's opaque ID and the delete action.
  */
 export function ModelRowActions({
@@ -20,7 +21,7 @@ export function ModelRowActions({
   onToggle,
   onRemove,
 }: {
-  model: Pick<TenantModel, 'id' | 'name' | 'status'>
+  model: TenantModel
   pending: boolean
   onToggle: (active: boolean) => void
   onRemove: () => void
@@ -37,6 +38,23 @@ export function ModelRowActions({
         checked={model.status === 'active'}
         disabled={pending}
         onCheckedChange={onToggle}
+      />
+      <InstanceModelForm
+        provider={model.provider_name}
+        instance={model.instance_name}
+        model={model}
+        trigger={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('settings.models.instances.editModelTypes')}
+            title={t('settings.models.instances.editModelTypes')}
+            disabled={pending}
+          >
+            <Pencil aria-hidden className="size-icon-sm" />
+          </Button>
+        }
       />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>

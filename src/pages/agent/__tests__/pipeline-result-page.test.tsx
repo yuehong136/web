@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import PipelineResultPage from '../pipeline-result'
 
+let traceMessage: string | undefined
+
 vi.mock('@/hooks/use-agent-request', () => ({
   useFetchMessageTrace: () => ({
     data: [
@@ -12,20 +14,7 @@ vi.mock('@/hooks/use-agent-request', () => ({
         component_id: 'END',
         component_name: 'END',
         status: 'success',
-        trace: [
-          {
-            message: JSON.stringify({
-              chunks: [
-                {
-                  doc_type_kwd: 'image',
-                  img_id: 'preview-image',
-                  content: 'Image description',
-                  extension: 'PNG',
-                },
-              ],
-            }),
-          },
-        ],
+        trace: [{ message: traceMessage }],
       },
     ],
     isLoading: false,
@@ -38,6 +27,16 @@ let host: HTMLDivElement
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   await setProductLanguage('en-US')
+  traceMessage = JSON.stringify({
+    chunks: [
+      {
+        doc_type_kwd: 'image',
+        img_id: 'preview-image',
+        content: 'Image description',
+        extension: 'PNG',
+      },
+    ],
+  })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -74,5 +73,32 @@ it.each(['', '&extension=PNG', '&extension=tiff'])(
     expect(host.querySelector('pre')?.textContent).toContain(
       '"extension": "PNG"',
     )
+  },
+)
+
+it.each(['0', 'false', '[]'])(
+  'displays and enables download for the END output %s',
+  async (message) => {
+    traceMessage = message
+    await act(async () =>
+      root.render(
+        <MemoryRouter
+          initialEntries={['/dataflow-result?agent_id=agent&id=msg']}
+        >
+          <PipelineResultPage />
+        </MemoryRouter>,
+      ),
+    )
+
+    const buttons = [...host.querySelectorAll('button')]
+    const download = buttons.find((button) =>
+      button.textContent?.includes('Download'),
+    )
+    expect(download?.disabled).toBe(false)
+    const json = buttons.find(
+      (button) => button.textContent?.trim() === 'Compact JSON',
+    )
+    await act(async () => json?.click())
+    expect(host.querySelector('pre')?.textContent).toBe(message)
   },
 )

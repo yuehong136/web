@@ -467,6 +467,7 @@ export default {
       idle: 'Idle',
       preparing: 'Preparing',
       running: 'Running',
+      waitingInput: 'Waiting for input',
       success: 'Completed',
       error: 'Failed',
       stopped: 'Stopped',

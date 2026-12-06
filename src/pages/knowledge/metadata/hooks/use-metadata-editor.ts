@@ -25,6 +25,7 @@ import {
   getDeleteTextConfig,
   isSettingMode as checkSettingMode,
 } from '../utils'
+import { buildValuePatch } from '../value-patch'
 import { useDeleteConfirm } from './use-delete-confirm'
 import { useFieldEditorState } from './use-field-editor-state'
 
@@ -84,19 +85,14 @@ export function useMetadataEditor(
     mode === MetadataManageType.SINGLE_FILE_SETTING
 
   const [tableData, setTableData] = useState<MetadataTableData[]>([])
-  const [pendingDeletes, setPendingDeletes] = useState<
-    Array<{ key: string; value?: string }>
-  >([])
-  const [pendingUpdates, setPendingUpdates] = useState<
-    Array<{ key: string; match: string; value: string }>
-  >([])
+  const [original, setOriginal] = useState<MetadataTableData[]>([])
 
   const fieldEditor = useFieldEditorState(open)
   const deleteConfirm = useDeleteConfirm()
 
   const { data: summaryData, isLoading } = useMetadataSummary(
     kbId,
-    isValueManageMode && open,
+    isValueManageMode && open && (!isUpdateSingleMode || !!documentId),
     isUpdateSingleMode && documentId ? [documentId] : undefined,
   )
 
@@ -104,42 +100,33 @@ export function useMetadataEditor(
   const updateKBSettingsMutation = useUpdateKBMetadataSettings()
   const updateDocSettingsMutation = useUpdateDocumentMetadataSettings()
 
-  const source = [
-    open,
-    isSettingMode,
-    isValueManageMode,
-    initialSettings,
-    initialConfig,
-    summaryData,
-  ]
-  const [previousSource, setPreviousSource] = useState<unknown[] | null>(null)
-  if (
-    !previousSource ||
-    source.some((value, index) => !Object.is(value, previousSource[index]))
-  ) {
-    setPreviousSource(source)
-    if (open) {
-      if (isSettingMode)
-        setTableData(
-          settingsToTableData(
+  const source = isValueManageMode
+    ? summaryData
+    : (initialConfig ?? initialSettings)
+  const [previous, setPrevious] = useState<{
+    open: boolean
+    source: unknown
+  } | null>(null)
+  if (previous?.open !== open || previous.source !== source) {
+    setPrevious({ open, source })
+    if (
+      open &&
+      (previous?.open !== open ||
+        (original === tableData &&
+          !fieldEditor.open &&
+          !deleteConfirm.state.open))
+    ) {
+      const rows = isValueManageMode
+        ? summaryToTableData(summaryData?.summary ?? {})
+        : settingsToTableData(
             initialConfig
               ? metadataConfigToFields(initialConfig)
               : initialSettings,
-          ),
-        )
-      else if (isValueManageMode && summaryData?.summary)
-        setTableData(summaryToTableData(summaryData.summary))
+          )
+      setOriginal(rows)
+      setTableData(rows)
     }
   }
-  const [previousOpen, setPreviousOpen] = useState(open)
-  if (previousOpen !== open) {
-    setPreviousOpen(open)
-    if (!open) {
-      setPendingDeletes([])
-      setPendingUpdates([])
-    }
-  }
-
   const existingKeys = useMemo(
     () => tableData.map((item) => item.field),
     [tableData],
@@ -172,21 +159,11 @@ export function useMetadataEditor(
         item.field,
         deleteTextConfig.fieldWarn,
         () => {
-          if (isValueManageMode) {
-            setPendingDeletes((prev) => [...prev, { key: item.field }])
-          }
           setTableData((prev) => prev.filter((_, i) => i !== index))
         },
       )
     },
-    [
-      deleteConfirm,
-      deleteTextConfig,
-      isValueManageMode,
-      tableData,
-      setPendingDeletes,
-      setTableData,
-    ],
+    [deleteConfirm, deleteTextConfig, tableData, setTableData],
   )
 
   const removeValue = useCallback(
@@ -198,27 +175,23 @@ export function useMetadataEditor(
         value,
         deleteTextConfig.valueWarn,
         () => {
-          if (isValueManageMode) {
-            setPendingDeletes((prev) => [...prev, { key: item.field, value }])
-          }
           setTableData((prev) =>
             prev.map((it, i) =>
               i === fieldIndex
-                ? { ...it, values: it.values.filter((v) => v !== value) }
+                ? {
+                    ...it,
+                    originalValues: it.originalValues?.filter(
+                      (_, i) => it.values[i] !== value,
+                    ),
+                    values: it.values.filter((v) => v !== value),
+                  }
                 : it,
             ),
           )
         },
       )
     },
-    [
-      deleteConfirm,
-      deleteTextConfig,
-      isValueManageMode,
-      tableData,
-      setPendingDeletes,
-      setTableData,
-    ],
+    [deleteConfirm, deleteTextConfig, tableData, setTableData],
   )
 
   const saveField = useCallback(
@@ -250,15 +223,20 @@ export function useMetadataEditor(
   const save = useCallback(async () => {
     try {
       if (isValueManageMode) {
-        if (pendingDeletes.length > 0 || pendingUpdates.length > 0) {
+        if (!summaryData || (isUpdateSingleMode && !documentId)) {
+          toast.error(t('knowledge.metadata.editor.unavailable'))
+          return
+        }
+        const { updates, deletes } = buildValuePatch(original, tableData)
+        if (updates.length || deletes.length) {
           await batchUpdateMutation.mutateAsync({
             dataset_id: kbId,
             selector: {
               document_ids:
                 isUpdateSingleMode && documentId ? [documentId] : undefined,
             },
-            deletes: pendingDeletes,
-            updates: pendingUpdates,
+            deletes,
+            updates,
           })
         }
         onSuccess?.()
@@ -303,8 +281,8 @@ export function useMetadataEditor(
     kbId,
     onClose,
     onSuccess,
-    pendingDeletes,
-    pendingUpdates,
+    original,
+    summaryData,
     tableData,
     t,
     updateDocSettingsMutation,

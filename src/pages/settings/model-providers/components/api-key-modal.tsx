@@ -33,7 +33,11 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
   const { t } = useTranslation()
   const { providerName: provider, initialValues, onClose } = props
   const [draft, setDraft] = useState(() => {
-    const created = createProviderDraft(provider, initialValues)
+    const created = createProviderDraft(
+      provider,
+      initialValues,
+      props.defaultUrl,
+    )
     return props.initialKey ? { ...created, apiKey: props.initialKey } : created
   })
   const [showKey, setShowKey] = useState(false)

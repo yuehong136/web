@@ -282,6 +282,7 @@ export function ProviderModels({
                   <TableCell>
                     <ModelCapabilities
                       types={model.model_types}
+                      visibleTypes={3}
                       tools={model.is_tools}
                     />
                   </TableCell>
