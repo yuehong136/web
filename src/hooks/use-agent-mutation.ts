@@ -152,6 +152,7 @@ export const useResetAgent = () => {
 export const useUpdateAgentSetting = () => {
   const queryClient = useQueryClient()
   const mutation = useMutation({
+    meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: agentAPI.updateSetting,
     onSuccess: (_, variables) => {
       queryClient.setQueryData<AgentFlow>(
@@ -180,10 +181,10 @@ export const useUpdateAgentSetting = () => {
       void queryClient.invalidateQueries({
         queryKey: agentQueryKeys.detail(variables.id),
       })
-      toast.success('配置已更新')
+      toast.success(i18n.t('common.saved'))
     },
     onError: () => {
-      toast.error('更新失败')
+      toast.error(i18n.t('common.saveFailed'))
     },
   })
 

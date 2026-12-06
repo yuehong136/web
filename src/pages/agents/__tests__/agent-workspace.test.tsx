@@ -158,7 +158,7 @@ it('retains search and list preferences across theme and locale updates without 
     expect.objectContaining({ keywords: 'Research' }),
   )
 })
-it('keeps a failed create draft and its type while theme and locale change, using the existing global error owner', async () => {
+it('keeps a failed create draft and its type while theme and locale change, with one inline error owner', async () => {
   mock.setAgent.mockRejectedValue(new Error('private-model-secret'))
   await render()
   await click(button('New asset'))
@@ -169,7 +169,10 @@ it('keeps a failed create draft and its type while theme and locale change, usin
   expect(document.body.textContent).toContain('Your name and type are kept')
   expect(document.body.textContent).not.toContain('private-model-secret')
   expect(name.value).toBe('Draft workflow')
-  expect(mock.setOptions).toHaveBeenCalledWith({ showToast: false })
+  expect(mock.setOptions).toHaveBeenCalledWith({
+    showToast: false,
+    errorFeedback: 'local',
+  })
   expect(toast.success).not.toHaveBeenCalled()
   await act(async () => setAppearance({ preset: 'celadon' }))
   await act(async () => changeLanguage('zh-CN'))
