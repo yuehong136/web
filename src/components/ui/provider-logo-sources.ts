@@ -8,6 +8,8 @@
  * names map onto these sources in SPRITE_SUCCESSORS.
  */
 import openDataLoaderLogoUrl from '@/assets/images/opendataloader.webp?url&no-inline'
+// Feishu (Lark) has no @lobehub mark; the channel artwork doubles as its logo.
+import feishuLogo from '@/assets/svg/chat-channel/feishu.svg?url&no-inline'
 // Brand marks imported one by one so only these reach the bundle. `-color`
 // files are full-colour images; the others are single-colour marks drawn as a
 // mask in the text colour, so they follow light and dark like the sprite did.
@@ -130,6 +132,7 @@ export const LOBE_LOGOS: Record<string, LogoFile> = {
   deepseek: { url: deepSeekLogo },
   doubao: { url: doubaoLogo },
   fal: { url: falLogo },
+  feishu: { url: feishuLogo },
   fireworks: { url: fireworksLogo },
   fishaudio: { url: fishAudioLogo, mono: true },
   giteeai: { url: giteeAiLogo, mono: true },
@@ -251,6 +254,7 @@ export const LOBE_ALIASES: Record<string, string> = {
   googleai: 'google',
   googleaistudio: 'google',
   iflytek: 'iflytekcloud',
+  lark: 'feishu',
   llama: 'meta',
   metaai: 'meta',
   moonshot: 'kimi',

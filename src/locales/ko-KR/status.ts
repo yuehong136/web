@@ -5,7 +5,7 @@ export const koreanTranslationStatus = {
     englishFallback: 116,
   },
   layout: {
-    translated: 40,
+    translated: 42,
     englishFallback: 61,
   },
   'route-errors': {
@@ -13,8 +13,8 @@ export const koreanTranslationStatus = {
     englishFallback: 0,
   },
   auth: {
-    translated: 17,
-    englishFallback: 28,
+    translated: 105,
+    englishFallback: 30,
   },
   desktop: {
     translated: 6,
@@ -73,8 +73,8 @@ export const koreanTranslationStatus = {
     englishFallback: 167,
   },
   settings: {
-    translated: 97,
-    englishFallback: 1170,
+    translated: 189,
+    englishFallback: 1174,
   },
   sandbox: {
     translated: 4,

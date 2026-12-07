@@ -11,6 +11,10 @@ export const RegisterPage = lazyNamed(
   () => import('@/pages/auth/RegisterPage'),
   'RegisterPage',
 )
+export const FeishuCallbackPage = lazyNamed(
+  () => import('@/pages/auth/FeishuCallbackPage'),
+  'FeishuCallbackPage',
+)
 
 // Knowledge
 export const KnowledgeListPage = lazyNamed(
@@ -105,6 +109,14 @@ export const SettingsLayout = lazyNamed(
 export const ProfilePage = lazyNamed(
   () => import('@/pages/settings/profile'),
   'ProfilePage',
+)
+export const LoginMethodsPage = lazyNamed(
+  () => import('@/pages/settings/login-methods'),
+  'LoginMethodsPage',
+)
+export const LoginSignupPage = lazyNamed(
+  () => import('@/pages/settings/login-signup'),
+  'LoginSignupPage',
 )
 export const AppearancePage = lazyNamed(
   () => import('@/pages/settings/appearance/appearance-page'),

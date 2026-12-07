@@ -9,6 +9,8 @@ import {
   User,
   Activity,
   Key,
+  KeyRound,
+  LogIn,
   UserCog,
   MessageCircleMore,
   Plug,
@@ -67,6 +69,11 @@ export const SettingsLayout: React.FC = () => {
             title: t('settings.nav.profile'),
             href: '/settings/profile',
             icon: User,
+          },
+          {
+            title: t('settings.nav.loginMethods'),
+            href: ROUTES.SETTINGS_LOGIN_METHODS,
+            icon: KeyRound,
           },
           {
             title: t('appearance.title'),
@@ -140,6 +147,11 @@ export const SettingsLayout: React.FC = () => {
             title: t('settings.nav.userManagement'),
             href: '/settings/admin',
             icon: UserCog,
+          },
+          {
+            title: t('settings.nav.loginSignup'),
+            href: '/settings/login-signup',
+            icon: LogIn,
           },
           {
             title: t('sandbox.title'),

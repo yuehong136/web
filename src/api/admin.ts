@@ -265,4 +265,98 @@ export const adminAPI = {
       method: 'POST',
       body: JSON.stringify({ provider_type: provider, config }),
     }),
+
+  /** Feishu web sign-in as configured; the App Secret is never returned. */
+  getFeishuLogin: (): Promise<AdminFeishuLogin> =>
+    adminRequest('/auth/feishu'),
+  /** Partial update; fields the deployment config sets are refused. */
+  updateFeishuLogin: (update: AdminFeishuLoginUpdate): Promise<AdminFeishuLogin> =>
+    adminRequest('/auth/feishu', {
+      method: 'PUT',
+      body: JSON.stringify(update),
+    }),
+  listRegistrationRequests: (query: {
+    state?: RegistrationRequestState
+    page?: number
+    pageSize?: number
+  }): Promise<{ total: number; items: RegistrationRequest[] }> => {
+    const params = new URLSearchParams({
+      state: query.state ?? 'pending',
+      page: String(query.page ?? 1),
+      page_size: String(query.pageSize ?? 20),
+    })
+    return adminRequest(`/auth/registration-requests?${params.toString()}`)
+  },
+  /** Creates the account; fails with `already_decided` or `identity_in_use`. */
+  approveRegistrationRequest: (id: string): Promise<RegistrationRequest> =>
+    adminRequest(
+      `/auth/registration-requests/${encodeURIComponent(id)}/approve`,
+      { method: 'POST' },
+    ),
+  rejectRegistrationRequest: (id: string): Promise<RegistrationRequest> =>
+    adminRequest(
+      `/auth/registration-requests/${encodeURIComponent(id)}/reject`,
+      { method: 'POST' },
+    ),
+}
+
+export type FeishuLoginField =
+  | 'enabled'
+  | 'app_id'
+  | 'app_secret'
+  | 'domain'
+  | 'redirect_uri'
+  | 'registration'
+  | 'allowed_tenant_keys'
+
+export interface AdminFeishuLogin {
+  enabled: boolean
+  app_id: string
+  app_secret_set: boolean
+  /** A stored secret the current key ring cannot decrypt. */
+  app_secret_unreadable: boolean
+  domain: 'feishu' | 'lark'
+  redirect_uri: string
+  registration: 'closed' | 'approval' | 'open'
+  allowed_tenant_keys: string[]
+  token_endpoint_version: 'v2' | 'v3'
+  /** Fields the deployment config sets; read-only here. */
+  locked: FeishuLoginField[]
+  /** Enabled with everything sign-in needs. */
+  ready: boolean
+  /** A key to encrypt a secret saved here is configured. */
+  secret_storage_available: boolean
+}
+
+export type AdminFeishuLoginUpdate = Partial<
+  Pick<
+    AdminFeishuLogin,
+    | 'enabled'
+    | 'app_id'
+    | 'domain'
+    | 'redirect_uri'
+    | 'registration'
+    | 'allowed_tenant_keys'
+  >
+> & {
+  /** Write-only. */
+  app_secret?: string
+  clear_app_secret?: boolean
+}
+
+export type RegistrationRequestState = 'pending' | 'approved' | 'rejected'
+
+export interface RegistrationRequest {
+  id: string
+  provider: 'feishu' | 'lark'
+  issuer: string
+  subject: string
+  tenant_key: string | null
+  display_name: string | null
+  avatar_url: string | null
+  state: RegistrationRequestState
+  requested_at: string | null
+  decided_at: string | null
+  decided_by: string | null
+  user_id: string | null
 }

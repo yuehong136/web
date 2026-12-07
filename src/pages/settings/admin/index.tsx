@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LogOut, RefreshCw, Search, UserPlus } from 'lucide-react'
-import { adminAPI, getAdminToken, setAdminToken } from '@/api/admin'
 import { SettingsTemplate } from '@/components/page-templates/settings-template'
 import { InlineStats } from '@/components/patterns/inline-stats'
 import {
@@ -18,7 +17,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores'
-import { AdminLoginForm } from './components/admin-login-form'
+import { AdminGate } from './components/admin-gate'
 import { ChangePasswordDialog } from './components/change-password-dialog'
 import { CreateUserDialog } from './components/create-user-dialog'
 import { UserTable } from './components/user-table'
@@ -356,26 +355,12 @@ const UsersPanel: React.FC<{
 
 const AdminUsersPage: React.FC = () => {
   const { user: currentUser } = useAuthStore()
-  const [isAdminAuthed, setIsAdminAuthed] = useState(() => !!getAdminToken())
-
-  // Verify a stored admin token once; a rejected one returns to sign-in.
-  useEffect(() => {
-    if (!getAdminToken()) return
-    adminAPI.verify().catch(() => {
-      setAdminToken(null)
-      setIsAdminAuthed(false)
-    })
-  }, [])
-
-  const handleLogout = useCallback(() => {
-    setAdminToken(null)
-    setIsAdminAuthed(false)
-  }, [])
-
-  return isAdminAuthed ? (
-    <UsersPanel currentUserEmail={currentUser?.email} onLogout={handleLogout} />
-  ) : (
-    <AdminLoginForm onSuccess={() => setIsAdminAuthed(true)} />
+  return (
+    <AdminGate>
+      {(logout) => (
+        <UsersPanel currentUserEmail={currentUser?.email} onLogout={logout} />
+      )}
+    </AdminGate>
   )
 }
 

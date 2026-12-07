@@ -37,6 +37,11 @@ const authRoutes: RouteObject[] = [
     handle: routeMeta(undefined, 'login'),
     element: <LoginPage />,
   },
+  {
+    path: ROUTES.FEISHU_CALLBACK,
+    handle: routeMeta(undefined, 'login'),
+    element: withLoading(Page.FeishuCallbackPage),
+  },
 ]
 
 if (import.meta.env.VITE_ENABLE_REGISTRATION === 'true') {
@@ -303,6 +308,7 @@ function settingsRoutes(): RouteObject {
       page('datasource', 'datasource', Page.DataSourcePage),
       page('datasource-detail', 'datasourceDetail', Page.DataSourceDetailPage),
       page('profile', 'profile', Page.ProfilePage),
+      page('login-methods', 'loginMethods', Page.LoginMethodsPage),
       page('team', 'team', Page.TeamPage),
       page('appearance', 'appearance', Page.AppearancePage),
       page('model-providers', 'modelProviders', Page.ModelProvidersPage),
@@ -339,6 +345,7 @@ function settingsRoutes(): RouteObject {
       },
       page('system', 'systemStatus', Page.SystemPage),
       page('admin', 'userManagement', Page.AdminUsersPage),
+      page('login-signup', 'loginSignup', Page.LoginSignupPage),
       page('sandbox', 'sandbox', Page.SandboxPage),
     ],
   }

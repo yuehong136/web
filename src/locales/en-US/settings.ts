@@ -1226,12 +1226,152 @@ export default {
       apiKeys: 'RAG API keys',
       apiDocs: 'API docs',
       userManagement: 'User management',
+      loginMethods: 'Sign-in methods',
+      loginSignup: 'Sign-in & sign-up',
+    },
+    loginMethods: {
+      description: 'One account can sign in several ways. Keep at least one.',
+      section: 'Sign-in methods',
+      provider: {
+        feishu: 'Feishu',
+        lark: 'Lark',
+      },
+      linked: '{{provider}} · linked',
+      lastUsed: '{{name}} · last used {{time}}',
+      linkedOn: '{{name}} · linked {{time}}',
+      organization: 'Organization {{org}}',
+      notLinked: 'Not linked',
+      link: 'Link {{provider}}',
+      unlink: 'Unlink',
+      onlyMethod: 'This is the only way to sign in',
+      onlyMethodHint: 'the only sign-in method, so it can’t be removed',
+      password: 'Password',
+      passwordNotSet: 'Not set',
+      changePassword: 'Change password',
+      footnote:
+        'After unlinking {{provider}} you can only sign in with your password; to use {{provider}} again, link it here. {{brand}} never links accounts by email for you.',
+      linkedNotice: '{{provider}} is linked. You can sign in with it from now on.',
+      linkUnavailable:
+        '{{provider}} sign-in isn’t available right now. Try again later or contact your administrator.',
+      linkFailed: 'Couldn’t start linking. Try again.',
+      unlinkTitle: 'Unlink {{provider}}?',
+      unlinkDescription:
+        'This {{provider}} account will no longer sign you in. You can link it again here later.',
+      unlinked: '{{provider}} unlinked.',
+      unlinkLast:
+        'This is the account’s only sign-in method, so it can’t be removed.',
+      unlinkFailed: 'Couldn’t unlink. Try again.',
+      loading: 'Loading sign-in methods…',
+      loadFailed: 'Couldn’t load sign-in methods',
+      loadFailedDescription: 'Check your connection and try again.',
+    },
+    loginSignup: {
+      description:
+        'Decide who can sign in to {{brand}} and how. Settings written in the deployment config are read-only here.',
+      save: 'Save changes',
+      saved: 'Sign-in settings saved.',
+      saveFailed: 'Couldn’t save. Check the values and try again.',
+      adminLogout: 'Leave admin',
+      loading: 'Loading sign-in settings…',
+      loadFailed: 'Couldn’t load sign-in settings',
+      loadFailedDescription:
+        'Make sure the admin service is running, then try again.',
+      deploymentLocked: 'Deployment config',
+      deploymentHint:
+        'Set in the deployment config (service_conf.yaml); change it there.',
+      problems: {
+        'needs-credentials':
+          'To turn sign-in on, fill in the App ID, the App Secret and the redirect URI.',
+        'app-id-needs-secret':
+          'A new App ID needs its own App Secret. Enter the secret of the new app.',
+        'redirect-uri': 'The redirect URI must be a full http(s) address.',
+      },
+      feishu: {
+        description:
+          'Needs only the App ID and App Secret of the app, no enterprise connection.',
+        ready: 'Working',
+        notReady: 'Incomplete',
+        off: 'Off',
+        enabled: 'Offer {{provider}} sign-in',
+        enabledHint: 'The sign-in page shows “Continue with {{provider}}”.',
+        region: 'Region',
+        appId: 'App ID',
+        appIdHint: '{{provider}} developer console › Credentials & Basic Info',
+        appSecret: 'App Secret',
+        secretHint:
+          'Stored encrypted and write-only; never shown again after saving.',
+        secretUnreadable:
+          'The stored App Secret can’t be decrypted (the encryption key changed). Enter it again.',
+        secretNoKey:
+          'No encryption key is configured, so an App Secret can’t be saved here. Set channels.control.secret_encryption_key, or put the secret in the deployment config.',
+        secretSaved: 'Saved',
+        replaceSecret: 'Replace',
+        clearSecret: 'Remove',
+        secretWillClear: 'Removed when you save',
+        undo: 'Undo',
+        redirectUri: 'Redirect URI',
+        redirectUriHint:
+          'Add it under {{provider}} developer console › Security Settings › Redirect URLs.',
+        useSuggested: 'Use this site’s address',
+        copyRedirectUri: 'Copy redirect URI',
+        copied: 'Copied',
+        scopes:
+          'No extra permissions needed: sign-in reads only the name, avatar, open_id and tenant_key. Accounts are bound by open_id, never matched by email.',
+      },
+      newUsers: {
+        title: 'New users',
+        description:
+          'What happens when a {{provider}} account comes for the first time and has no account here.',
+        default: 'Default',
+        modes: {
+          closed: {
+            label: 'Closed',
+            description:
+              'They can only link an existing account, or an administrator creates one.',
+          },
+          approval: {
+            label: 'Administrator approval',
+            description:
+              'They file a request and get in once it’s approved; no account exists before that.',
+          },
+          open: {
+            label: 'Open',
+            description: 'The first sign-in creates the account.',
+          },
+        },
+        tenants: 'Allowed {{provider}} organizations',
+        tenantsHint:
+          'A self-built app already admits only members of its own organization within its availability scope. With a store app, limit organizations here by tenant_key.',
+        tenantsPlaceholder: 'tenant_key, then Enter',
+        tenantsAny: 'Any organization the app admits.',
+      },
+      requests: {
+        title: 'Registration requests',
+        description: 'Once approved, they sign in again and they’re in.',
+        loading: 'Loading requests…',
+        loadFailed: 'Couldn’t load the requests.',
+        empty: 'No requests waiting.',
+        approve: 'Approve',
+        reject: 'Reject',
+        approved: 'Approved {{name}}. Their account is ready.',
+        rejected: 'Rejected {{name}}.',
+        failed: 'Couldn’t update the request. Try again.',
+        failures: {
+          already_decided: 'The request from {{name}} was already handled.',
+          identity_in_use:
+            'The account of {{name}} is already linked to another account.',
+          not_found: 'The request from {{name}} no longer exists.',
+        },
+        page: 'Page {{page}} of {{pages}}',
+        previous: 'Previous',
+        next: 'Next',
+      },
     },
     admin: {
       login: {
         title: 'Administrator sign-in',
         description:
-          'User management runs on the admin service. Sign in with an administrator account to continue.',
+          'Administrator settings run on the admin service. Sign in with an administrator account to continue.',
         email: 'Administrator email',
         emailPlaceholder: 'admin@example.com',
         submit: 'Sign in',

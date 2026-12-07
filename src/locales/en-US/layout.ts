@@ -91,6 +91,8 @@ export default {
       apiDocs: 'API docs',
       team: 'Team',
       userManagement: 'User management',
+      loginMethods: 'Sign-in methods',
+      loginSignup: 'Sign-in & sign-up',
       sandbox: 'Code execution environment',
       systemStatus: 'System status',
       login: 'Sign in',

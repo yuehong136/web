@@ -20,6 +20,8 @@ interface AuthState {
   setToken: (token: string | null) => void
   setLoading: (loading: boolean) => void
   login: (email: string, password: string, remember?: boolean) => Promise<void>
+  /** Adopt a session the backend issued (password, registration or Feishu). */
+  startSession: (token: string, user: UserInfo, refreshToken?: string) => void
   register: (data: {
     nickname: string
     email: string
@@ -101,33 +103,35 @@ export const useAuthStore = create<AuthState>()(
               throw new Error('登录响应数据不完整')
             }
 
-            // 身份切换前清空上一账号的服务端状态缓存
-            queryClient.clear()
-
-            // 设置API客户端的token
-            apiClient.setAuthToken(access_token)
-
-            // 更新状态
-            set({
-              token: access_token,
-              user,
-              tenant: null, // 租户信息需要单独获取
-              isAuthenticated: true,
-              isLoading: false,
-            })
-
-            // 保存到本地存储
-            localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, access_token)
-            if (refresh_token) {
-              localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refresh_token)
-            } else {
-              localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN)
-            }
-            localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(user))
+            get().startSession(access_token, user, refresh_token)
           } catch (error) {
             set({ isLoading: false })
             throw error
           }
+        },
+
+        startSession: (access_token, user, refresh_token) => {
+          // 身份切换前清空上一账号的服务端状态缓存
+          queryClient.clear()
+
+          // 设置API客户端的token
+          apiClient.setAuthToken(access_token)
+
+          set({
+            token: access_token,
+            user,
+            tenant: null, // 租户信息需要单独获取
+            isAuthenticated: true,
+            isLoading: false,
+          })
+
+          localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, access_token)
+          if (refresh_token) {
+            localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refresh_token)
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN)
+          }
+          localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(user))
         },
 
         // 注册
@@ -153,29 +157,7 @@ export const useAuthStore = create<AuthState>()(
               throw new Error('注册响应数据不完整')
             }
 
-            // 身份切换前清空上一账号的服务端状态缓存
-            queryClient.clear()
-
-            // 设置API客户端的token
-            apiClient.setAuthToken(access_token)
-
-            // 更新状态
-            set({
-              token: access_token,
-              user,
-              tenant: null,
-              isAuthenticated: true,
-              isLoading: false,
-            })
-
-            // 保存到本地存储
-            localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, access_token)
-            if (refresh_token) {
-              localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refresh_token)
-            } else {
-              localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN)
-            }
-            localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(user))
+            get().startSession(access_token, user, refresh_token)
           } catch (error) {
             set({ isLoading: false })
             throw error
