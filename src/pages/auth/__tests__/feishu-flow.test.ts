@@ -104,6 +104,36 @@ describe('feishuView', () => {
       expect(login({ outcome }, false).actions).toEqual(['back-to-sign-in'])
   })
 
+  it('answers for the organisation when its enterprise connection decides', () => {
+    // Link-only: prove an existing account with its password, or ask an admin.
+    expect(login({ outcome: 'link_required', ticket: 't', registration: 'closed' })).toEqual({
+      moment: 'link-required',
+      actions: ['link-account', 'copy-request'],
+    })
+    expect(login({ outcome: 'link_required', ticket: 't' }, false)).toEqual({
+      moment: 'link-required',
+      actions: ['copy-request', 'back-to-sign-in'],
+    })
+    expect(login({ outcome: 'not_provisioned' })).toEqual({
+      moment: 'not-provisioned',
+      actions: ['copy-request', 'use-email'],
+    })
+    expect(login({ outcome: 'not_a_member' })).toEqual({
+      moment: 'not-a-member',
+      actions: ['copy-request', 'use-email'],
+    })
+    for (const [outcome, moment] of [
+      ['directory_inactive', 'directory-inactive'],
+      ['identity_conflict', 'identity-conflict'],
+      ['enterprise_unavailable', 'enterprise-unavailable'],
+    ] as const)
+      expect(login({ outcome })).toEqual({ moment, actions: ['use-email'] })
+    // From the settings page every answer still leads back there.
+    expect(
+      feishuView({ outcome: 'not_a_member' }, 'link', { passwordEnabled: true }),
+    ).toEqual({ moment: 'not-a-member', actions: ['back-to-settings'] })
+  })
+
   it('leads every answer of a settings link back to the settings page', () => {
     const link = (outcome: FeishuOutcome) =>
       feishuView({ outcome }, 'link', { passwordEnabled: true })

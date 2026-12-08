@@ -13,7 +13,7 @@ export const koreanTranslationStatus = {
     englishFallback: 0,
   },
   auth: {
-    translated: 105,
+    translated: 117,
     englishFallback: 30,
   },
   desktop: {
@@ -73,7 +73,7 @@ export const koreanTranslationStatus = {
     englishFallback: 167,
   },
   settings: {
-    translated: 189,
+    translated: 219,
     englishFallback: 1174,
   },
   sandbox: {

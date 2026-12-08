@@ -18,6 +18,15 @@ interface FeishuMomentProps {
   onAction: (action: FeishuAction) => void
 }
 
+/** Moments where an administrator needs to know who asked, from which organisation. */
+const APPLICANT_MOMENTS = new Set<FeishuView['moment']>([
+  'tenant-not-allowed',
+  'closed',
+  'link-required',
+  'not-provisioned',
+  'not-a-member',
+])
+
 const Row = ({
   icon,
   label,
@@ -59,7 +68,7 @@ export function FeishuMoment({
   const { moment, actions } = view
 
   const facts = () => {
-    if (moment === 'tenant-not-allowed' || moment === 'closed')
+    if (APPLICANT_MOMENTS.has(moment))
       return (
         <ul className="w-full max-w-sm divide-y divide-line-subtle rounded-radius-lg border border-line-subtle bg-surface">
           <Row

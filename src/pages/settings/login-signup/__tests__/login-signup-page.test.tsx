@@ -4,7 +4,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { AdminFeishuLogin, RegistrationRequest } from '@/api/admin'
+import type {
+  AdminFeishuLogin,
+  EnterpriseConnection,
+  RegistrationRequest,
+} from '@/api/admin'
 import { setProductLanguage } from '@/locales/i18n'
 import { LoginSignupPage } from '..'
 
@@ -16,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   listRegistrationRequests: vi.fn(),
   approveRegistrationRequest: vi.fn(),
   rejectRegistrationRequest: vi.fn(),
+  listEnterpriseConnections: vi.fn(),
+  setEnterpriseWebLogin: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
 }))
@@ -32,6 +38,8 @@ vi.mock('@/api/admin', async (importOriginal) => ({
     listRegistrationRequests: mocks.listRegistrationRequests,
     approveRegistrationRequest: mocks.approveRegistrationRequest,
     rejectRegistrationRequest: mocks.rejectRegistrationRequest,
+    listEnterpriseConnections: mocks.listEnterpriseConnections,
+    setEnterpriseWebLogin: mocks.setEnterpriseWebLogin,
   },
 }))
 vi.mock('@/lib/toast', () => ({
@@ -42,6 +50,30 @@ let root: Root
 let container: HTMLDivElement
 let client: QueryClient
 let settings: AdminFeishuLogin
+let connections: EnterpriseConnection[]
+
+const loginAppConnection: EnterpriseConnection = {
+  id: 'conn-1',
+  organisation: 'Org A',
+  channels: ['Ops bot'],
+  health: 'healthy',
+  provisioning_mode: 'jit',
+  web_login_enabled: false,
+  unusable: null,
+}
+const otherAppConnection: EnterpriseConnection = {
+  id: 'conn-2',
+  organisation: 'Org B',
+  channels: [],
+  health: 'healthy',
+  provisioning_mode: 'link_only',
+  web_login_enabled: false,
+  unusable: 'other_app',
+}
+const enterpriseSwitch = (org: string) =>
+  container.querySelector<HTMLButtonElement>(
+    `[aria-label="Use the enterprise connection for web sign-in of ${org}"]`,
+  )
 
 const request: RegistrationRequest = {
   id: 'req-1',
@@ -98,6 +130,14 @@ beforeEach(async () => {
   })
   mocks.listRegistrationRequests.mockResolvedValue({ total: 1, items: [request] })
   mocks.approveRegistrationRequest.mockResolvedValue({ ...request, state: 'approved' })
+  connections = [loginAppConnection, otherAppConnection]
+  mocks.listEnterpriseConnections.mockImplementation(async () => connections)
+  mocks.setEnterpriseWebLogin.mockImplementation(async (id: string, enabled: boolean) => {
+    connections = connections.map((connection) =>
+      connection.id === id ? { ...connection, web_login_enabled: enabled } : connection,
+    )
+    return connections.find((connection) => connection.id === id)
+  })
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -192,4 +232,44 @@ it('approves a request and explains a refused review', async () => {
   expect(mocks.error).toHaveBeenCalledWith(
     'The request from Ada Feishu was already handled.',
   )
+})
+
+it('hands an organisation’s web sign-in to its enterprise connection of the sign-in app', async () => {
+  await render()
+  expect(container.textContent).toContain('Enterprise connections')
+  expect(container.textContent).toContain('Creates members automatically · Channels: Ops bot')
+  // Another app's connection says why it cannot, and cannot be turned on.
+  expect(container.textContent).toContain(
+    'This enterprise connection uses a different Feishu app. Only a connection of the sign-in app itself can handle web sign-in.',
+  )
+  expect(enterpriseSwitch('Org B')?.disabled).toBe(true)
+
+  await click(enterpriseSwitch('Org A')!)
+  expect(mocks.setEnterpriseWebLogin).toHaveBeenCalledWith('conn-1', true)
+  expect(mocks.success).toHaveBeenCalledWith(
+    'Web sign-in for Org A now goes through its enterprise connection.',
+  )
+  expect(enterpriseSwitch('Org A')?.getAttribute('aria-checked')).toBe('true')
+})
+
+it('explains a refused enterprise connection change and shows what the service holds', async () => {
+  mocks.setEnterpriseWebLogin.mockRejectedValue(new Error('other_app'))
+  await render()
+  await click(enterpriseSwitch('Org A')!)
+  expect(mocks.error).toHaveBeenCalledWith(
+    'The enterprise connection of Org A isn’t the sign-in app, so it can’t handle web sign-in.',
+  )
+  expect(mocks.listEnterpriseConnections).toHaveBeenCalledTimes(2)
+})
+
+it('warns that an unhealthy connection in use refuses sign-in, and still lets it be turned off', async () => {
+  connections = [
+    { ...loginAppConnection, health: 'degraded', web_login_enabled: true, unusable: 'other_app' },
+  ]
+  await render()
+  expect(container.textContent).toContain('Degraded')
+  expect(enterpriseSwitch('Org A')?.disabled).toBe(false)
+  await click(enterpriseSwitch('Org A')!)
+  expect(mocks.setEnterpriseWebLogin).toHaveBeenCalledWith('conn-1', false)
+  expect(mocks.success).toHaveBeenCalledWith('Web sign-in for Org A is back on basic sign-in.')
 })

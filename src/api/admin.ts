@@ -298,6 +298,21 @@ export const adminAPI = {
       `/auth/registration-requests/${encodeURIComponent(id)}/reject`,
       { method: 'POST' },
     ),
+  /** Feishu enterprise connections and whether each can take over web sign-in. */
+  listEnterpriseConnections: (): Promise<EnterpriseConnection[]> =>
+    adminRequest('/auth/feishu/enterprise-connections'),
+  /** Fails with `other_app` or `not_found`; turning off always works. */
+  setEnterpriseWebLogin: (
+    id: string,
+    enabled: boolean,
+  ): Promise<EnterpriseConnection> =>
+    adminRequest(
+      `/auth/feishu/enterprise-connections/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ web_login_enabled: enabled }),
+      },
+    ),
 }
 
 export type FeishuLoginField =
@@ -345,6 +360,30 @@ export type AdminFeishuLoginUpdate = Partial<
 }
 
 export type RegistrationRequestState = 'pending' | 'approved' | 'rejected'
+
+export type EnterpriseConnectionHealth =
+  | 'pending'
+  | 'healthy'
+  | 'degraded'
+  | 'error'
+  | 'disabled'
+
+/** Why a connection cannot take over web sign-in (EIM-ADR-29 point 5). */
+export type EnterpriseConnectionUnusable =
+  | 'login_not_configured'
+  | 'lark_login'
+  | 'other_app'
+
+/** One Feishu enterprise connection; never carries a tenant key or App ID. */
+export interface EnterpriseConnection {
+  id: string
+  organisation: string | null
+  channels: string[]
+  health: EnterpriseConnectionHealth
+  provisioning_mode: 'jit' | 'link_only' | 'preprovisioned' | null
+  web_login_enabled: boolean
+  unusable: EnterpriseConnectionUnusable | null
+}
 
 export interface RegistrationRequest {
   id: string

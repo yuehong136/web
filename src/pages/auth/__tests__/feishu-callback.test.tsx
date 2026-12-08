@@ -220,6 +220,29 @@ describe('Feishu callback', () => {
     expect(where).toBe('/memory')
   })
 
+  it('asks for a password link when the organisation admits existing accounts only', async () => {
+    api.completeFeishu.mockResolvedValue({
+      result: { outcome: 'link_required', ticket: 'tk3', registration: 'closed', profile },
+      session: null,
+    })
+    await returnFromFeishu()
+    expect(text()).toContain('Your organization lets only existing accounts into Cairvo.')
+    expect(text()).toContain('tk_org')
+    await click(button('I have an account, link it'))
+
+    // The organisation still decides after the password: here, not a member yet.
+    api.linkFeishu.mockResolvedValueOnce({
+      result: { outcome: 'not_a_member', profile },
+      session: null,
+    })
+    await fill('Account email', 'ada@example.com')
+    await fill('Account password', 'right')
+    await click(button('Verify and link'))
+    expect(text()).toContain('Your Cairvo account isn’t a member of this organization yet.')
+    expect(startSession).not.toHaveBeenCalled()
+    expect(button('Copy request details')).toBeTruthy()
+  })
+
   it('returns a settings link to the settings page', async () => {
     api.completeFeishuLink.mockResolvedValue({ outcome: 'linked' })
     await returnFromFeishu('link')

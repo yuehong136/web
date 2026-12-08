@@ -161,6 +161,38 @@ export const authResource = {
           description:
             'Ask your administrator to check the {{provider}} sign-in settings.',
         },
+        'link-required': {
+          title: 'Your organization lets only existing accounts into {{brand}}.',
+          description:
+            'Link that account once with its email and password, and {{provider}} takes you straight in afterwards. No account yet? Send the request details to your administrator.',
+        },
+        'not-provisioned': {
+          title: 'Your organization hasn’t set up {{brand}} for you yet.',
+          description:
+            'Send the details below to your administrator, then sign in with {{provider}} once you’re set up.',
+        },
+        'not-a-member': {
+          title: 'Your {{brand}} account isn’t a member of this organization yet.',
+          description:
+            'Send the details below to your administrator, then sign in with {{provider}} once you’ve been added.',
+        },
+        'directory-inactive': {
+          title:
+            'Your organization’s {{provider}} directory shows you as departed or frozen.',
+          description:
+            'You can sign in once your organization restores you. Ask your administrator if this looks wrong.',
+        },
+        'identity-conflict': {
+          title:
+            'In your organization, this {{provider}} account belongs to a different {{brand}} account.',
+          description:
+            'To keep the two accounts apart, you weren’t signed in. Ask your administrator to check the link.',
+        },
+        'enterprise-unavailable': {
+          title: 'Your organization’s {{provider}} connection isn’t working right now.',
+          description:
+            'An administrator needs to check the enterprise connection. Until then, sign in another way.',
+        },
       },
       actions: {
         'create-account': 'Create a new account',

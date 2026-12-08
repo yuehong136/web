@@ -144,6 +144,31 @@ export const authResource = {
           title: '{{provider}}登录的配置有问题。',
           description: '请管理员检查{{provider}}登录设置。',
         },
+        'link-required': {
+          title: '你的组织只允许已有账号登录 {{brand}}。',
+          description:
+            '用那个账号的邮箱和密码关联一次，以后{{provider}}直接进来；还没有账号的话，把申请信息发给管理员。',
+        },
+        'not-provisioned': {
+          title: '你的组织还没有为你开通 {{brand}}。',
+          description: '把下面的信息发给管理员，开通后再用{{provider}}登录。',
+        },
+        'not-a-member': {
+          title: '你的 {{brand}} 账号还不是这个组织的成员。',
+          description: '把下面的信息发给管理员，加入组织后再用{{provider}}登录。',
+        },
+        'directory-inactive': {
+          title: '{{provider}}通讯录显示你目前不在职或账号已冻结。',
+          description: '在组织里恢复后才能登录；有疑问请联系管理员。',
+        },
+        'identity-conflict': {
+          title: '这个{{provider}}账号在你的组织里对应着另一个 {{brand}} 账号。',
+          description: '为了不混用两个账号，这次没有登录。请管理员核对关联关系。',
+        },
+        'enterprise-unavailable': {
+          title: '你的组织的{{provider}}连接暂时不可用。',
+          description: '需要管理员检查企业连接；修好之前请改用其他方式登录。',
+        },
       },
       actions: {
         'create-account': '创建新账号',

@@ -25,11 +25,18 @@ export const useLoginIdentities = () =>
     queryFn: webLoginAPI.getIdentities,
   })
 
+const unlinkRefusal = (error: unknown) =>
+  error instanceof APIError
+    ? (error.details as { outcome?: unknown } | undefined)?.outcome
+    : undefined
+
 /** The backend refuses to remove an account's last sign-in method. */
 export const isLastSignInMethod = (error: unknown) =>
-  error instanceof APIError &&
-  (error.details as { outcome?: unknown } | undefined)?.outcome ===
-    'last_sign_in_method'
+  unlinkRefusal(error) === 'last_sign_in_method'
+
+/** An enterprise connection keeps this sign-in method; the next sign-in would bring it back. */
+export const isManagedByOrganisation = (error: unknown) =>
+  unlinkRefusal(error) === 'managed_by_organisation'
 
 export const useUnlinkIdentity = () => {
   const queryClient = useQueryClient()

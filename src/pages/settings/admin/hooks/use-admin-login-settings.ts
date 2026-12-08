@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   adminAPI,
   type AdminFeishuLoginUpdate,
+  type EnterpriseConnection,
   type RegistrationRequestState,
 } from '@/api/admin'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
@@ -13,6 +14,7 @@ export const adminLoginKeys = {
   requests: () => [...adminLoginKeys.all, 'requests'] as const,
   requestPage: (state: RegistrationRequestState, page: number) =>
     [...adminLoginKeys.requests(), state, page] as const,
+  enterprise: () => [...adminLoginKeys.all, 'enterprise'] as const,
 }
 
 export const useAdminFeishuLogin = () =>
@@ -28,7 +30,38 @@ export const useUpdateAdminFeishuLogin = () => {
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: (update: AdminFeishuLoginUpdate) =>
       adminAPI.updateFeishuLogin(update),
-    onSuccess: (saved) => queryClient.setQueryData(adminLoginKeys.feishu(), saved),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(adminLoginKeys.feishu(), saved)
+      // Which connections can take over web sign-in depends on the sign-in app.
+      void queryClient.invalidateQueries({ queryKey: adminLoginKeys.enterprise() })
+    },
+  })
+}
+
+export const useEnterpriseConnections = () =>
+  useQuery({
+    queryKey: adminLoginKeys.enterprise(),
+    queryFn: () => adminAPI.listEnterpriseConnections(),
+    retry: false,
+  })
+
+export const useSetEnterpriseWebLogin = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { errorFeedback: MutationErrorFeedback.Local },
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      adminAPI.setEnterpriseWebLogin(id, enabled),
+    onSuccess: (saved) =>
+      queryClient.setQueryData<EnterpriseConnection[]>(
+        adminLoginKeys.enterprise(),
+        (current) =>
+          current?.map((connection) =>
+            connection.id === saved.id ? saved : connection,
+          ),
+      ),
+    // Refused or not, show what the service holds now.
+    onError: () =>
+      void queryClient.invalidateQueries({ queryKey: adminLoginKeys.enterprise() }),
   })
 }
 

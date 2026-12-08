@@ -16,6 +16,7 @@ import {
   useAdminFeishuLogin,
   useUpdateAdminFeishuLogin,
 } from '../admin/hooks/use-admin-login-settings'
+import { EnterpriseConnections } from './components/enterprise-connections'
 import { FeishuLoginSection } from './components/feishu-login-section'
 import { NewUserSection } from './components/new-user-section'
 import { RegistrationQueue } from './components/registration-queue'
@@ -110,6 +111,7 @@ const LoginSignupPanel = ({ onLogout }: { onLogout: () => void }) => {
         onChange={change}
       />
       <NewUserSection saved={saved} draft={draft} onChange={change} />
+      <EnterpriseConnections />
       <RegistrationQueue />
     </SettingsTemplate>
   )

@@ -1261,6 +1261,10 @@ export default {
       unlinkLast:
         'This is the account’s only sign-in method, so it can’t be removed.',
       unlinkFailed: 'Couldn’t unlink. Try again.',
+      managed: 'Managed by your organization',
+      managedHint: 'kept by your organization’s enterprise connection, so it can’t be removed here',
+      unlinkManaged:
+        'Your organization’s enterprise connection manages this sign-in method, so it can’t be unlinked.',
       loading: 'Loading sign-in methods…',
       loadFailed: 'Couldn’t load sign-in methods',
       loadFailedDescription: 'Check your connection and try again.',
@@ -1365,6 +1369,47 @@ export default {
         page: 'Page {{page}} of {{pages}}',
         previous: 'Previous',
         next: 'Next',
+      },
+      enterprise: {
+        title: 'Enterprise connections',
+        description:
+          'When on, members of that organization who sign in to the web with {{provider}} go through its enterprise connection: its provisioning mode and directory decide, and the new-user and organization settings above no longer apply to them. Turn it off to return to those settings.',
+        loading: 'Loading enterprise connections…',
+        loadFailed: 'Couldn’t load enterprise connections.',
+        empty:
+          'No {{provider}} enterprise connections yet. They appear here once a {{provider}} bot is connected under Channels and enterprise identity is set up.',
+        unnamed: 'Unnamed organization',
+        channels: 'Channels: {{channels}}',
+        noChannels: 'No linked channels',
+        toggle: 'Use the enterprise connection for web sign-in of {{org}}',
+        modes: {
+          jit: 'Creates members automatically',
+          link_only: 'Links existing accounts only',
+          preprovisioned: 'Only people an admin set up',
+          none: 'No provisioning mode set',
+        },
+        health: {
+          pending: 'Pending',
+          healthy: 'Healthy',
+          degraded: 'Degraded',
+          error: 'Error',
+          disabled: 'Disabled',
+        },
+        unhealthy:
+          'While the connection isn’t healthy, web sign-in for this organization is refused until it’s fixed or turned off here.',
+        unusable: {
+          login_not_configured: 'Set the App ID of {{provider}} sign-in above first.',
+          lark_login: 'Enterprise connections work with Feishu sign-in only; sign-in currently uses Lark.',
+          other_app:
+            'This enterprise connection uses a different {{provider}} app. Only a connection of the sign-in app itself can handle web sign-in.',
+        },
+        enabled: 'Web sign-in for {{org}} now goes through its enterprise connection.',
+        disabled: 'Web sign-in for {{org}} is back on basic sign-in.',
+        failed: 'Couldn’t update the enterprise connection. Try again.',
+        failures: {
+          other_app: 'The enterprise connection of {{org}} isn’t the sign-in app, so it can’t handle web sign-in.',
+          not_found: 'The enterprise connection of {{org}} no longer exists.',
+        },
       },
     },
     admin: {

@@ -13,11 +13,13 @@ import {
   SettingSection,
 } from '@/components/patterns'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ROUTES } from '@/constants'
 import {
   isLastSignInMethod,
+  isManagedByOrganisation,
   useLoginIdentities,
   useUnlinkIdentity,
 } from '@/hooks/use-web-login-request'
@@ -115,7 +117,9 @@ export const LoginMethodsPage: React.FC = () => {
         setUnlinkError(
           isLastSignInMethod(error)
             ? t('settings.loginMethods.unlinkLast')
-            : t('settings.loginMethods.unlinkFailed'),
+            : isManagedByOrganisation(error)
+              ? t('settings.loginMethods.unlinkManaged')
+              : t('settings.loginMethods.unlinkFailed'),
         ),
     })
   }
@@ -146,33 +150,48 @@ export const LoginMethodsPage: React.FC = () => {
         title={t('settings.loginMethods.section')}
         className={SETTINGS_CARD}
       >
-        {linked.map((identity) => (
-          <SettingRow
-            key={identity.id}
-            leading={<ProviderLogo provider={identity.provider} />}
-            label={t('settings.loginMethods.linked', {
-              provider: providerName(identity.provider),
-            })}
-            description={
-              onlyMethod
-                ? `${identityDetail(identity)} · ${t('settings.loginMethods.onlyMethodHint')}`
-                : identityDetail(identity)
-            }
-          >
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={onlyMethod}
-              title={onlyMethod ? t('settings.loginMethods.onlyMethod') : undefined}
-              onClick={() => {
-                setUnlinkError(null)
-                setConfirming(identity)
-              }}
+        {linked.map((identity) => {
+          const hint = identity.managed
+            ? t('settings.loginMethods.managedHint')
+            : onlyMethod
+              ? t('settings.loginMethods.onlyMethodHint')
+              : null
+          return (
+            <SettingRow
+              key={identity.id}
+              leading={<ProviderLogo provider={identity.provider} />}
+              label={
+                <span className="inline-flex items-center gap-space-xs">
+                  {t('settings.loginMethods.linked', {
+                    provider: providerName(identity.provider),
+                  })}
+                  {identity.managed ? (
+                    <Badge tone="neutral">{t('settings.loginMethods.managed')}</Badge>
+                  ) : null}
+                </span>
+              }
+              description={
+                hint ? `${identityDetail(identity)} · ${hint}` : identityDetail(identity)
+              }
             >
-              {t('settings.loginMethods.unlink')}
-            </Button>
-          </SettingRow>
-        ))}
+              {/* The organisation's connection would bring it straight back. */}
+              {identity.managed ? null : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={onlyMethod}
+                  title={onlyMethod ? t('settings.loginMethods.onlyMethod') : undefined}
+                  onClick={() => {
+                    setUnlinkError(null)
+                    setConfirming(identity)
+                  }}
+                >
+                  {t('settings.loginMethods.unlink')}
+                </Button>
+              )}
+            </SettingRow>
+          )
+        })}
         {linked.length === 0 && feishuAvailable ? (
           <SettingRow
             leading={<ProviderLogo provider="feishu" />}

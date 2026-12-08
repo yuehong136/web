@@ -48,6 +48,13 @@ export type FeishuOutcome =
   | 'unavailable'
   | 'disabled'
   | 'misconfigured'
+  // Through the organisation's enterprise connection (EIM-ADR-29 point 5).
+  | 'link_required'
+  | 'not_provisioned'
+  | 'not_a_member'
+  | 'directory_inactive'
+  | 'identity_conflict'
+  | 'enterprise_unavailable'
 
 /** The Feishu profile behind an answer; display only. */
 export interface FeishuProfile {
@@ -99,6 +106,8 @@ export interface LoginIdentity {
   tenant_key: string | null
   linked_at: number | null
   last_login_at: string | null
+  /** The organisation's enterprise connection keeps it; it cannot be unlinked. */
+  managed: boolean
 }
 
 export interface LoginIdentities {

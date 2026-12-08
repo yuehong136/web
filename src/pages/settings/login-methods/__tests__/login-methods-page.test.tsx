@@ -49,6 +49,7 @@ const linkedFeishu: LoginIdentities['identities'][number] = {
   tenant_key: 'tk_org',
   linked_at: 1_765_000_000,
   last_login_at: null,
+  managed: false,
 }
 
 const settle = () =>
@@ -166,6 +167,32 @@ it('explains a refused unlink inside the dialog', async () => {
   await click(confirm!)
   expect(document.querySelector('[role="alert"]')?.textContent).toBe(
     'This is the account’s only sign-in method, so it can’t be removed.',
+  )
+  expect(mocks.forget).not.toHaveBeenCalled()
+})
+
+it('keeps a sign-in method the organisation manages and says why', async () => {
+  identities = { ...identities, identities: [{ ...linkedFeishu, managed: true }] }
+  await render()
+  expect(container.textContent).toContain('Managed by your organization')
+  expect(container.textContent).toContain(
+    'kept by your organization’s enterprise connection, so it can’t be removed here',
+  )
+  expect(button('Unlink')).toBeUndefined()
+})
+
+it('explains an unlink the organisation refused meanwhile', async () => {
+  mocks.unlinkIdentity.mockRejectedValue(
+    new APIError(400, '103', 'refused', { outcome: 'managed_by_organisation' }),
+  )
+  await render()
+  await click(button('Unlink')!)
+  const confirm = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button, [role="dialog"] button'),
+  ).find((element) => element.textContent?.trim() === 'Unlink')
+  await click(confirm!)
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+    'Your organization’s enterprise connection manages this sign-in method, so it can’t be unlinked.',
   )
   expect(mocks.forget).not.toHaveBeenCalled()
 })

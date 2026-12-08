@@ -37,6 +37,18 @@ export type FeishuMoment =
   | 'unavailable'
   | 'disabled'
   | 'misconfigured'
+  /** The organisation admits existing accounts only: link one first. */
+  | 'link-required'
+  /** The organisation has not set this person up yet. */
+  | 'not-provisioned'
+  /** The account is not a member of the organisation. */
+  | 'not-a-member'
+  /** Left, frozen or not activated in the organisation's directory. */
+  | 'directory-inactive'
+  /** This Feishu account and the account it would sign in to disagree. */
+  | 'identity-conflict'
+  /** The organisation's connection needs an administrator. */
+  | 'enterprise-unavailable'
 
 export type FeishuAction =
   | 'create-account'
@@ -76,6 +88,12 @@ const MOMENTS: Record<FeishuOutcome, FeishuMoment> = {
   unavailable: 'unavailable',
   disabled: 'disabled',
   misconfigured: 'misconfigured',
+  link_required: 'link-required',
+  not_provisioned: 'not-provisioned',
+  not_a_member: 'not-a-member',
+  directory_inactive: 'directory-inactive',
+  identity_conflict: 'identity-conflict',
+  enterprise_unavailable: 'enterprise-unavailable',
 }
 
 const momentOf = (result: FeishuResult): FeishuMoment => {
@@ -138,8 +156,17 @@ export function feishuView(
     case 'closed':
     case 'rejected':
       return view([...link, 'copy-request'])
+    case 'link-required':
+      // Proving an account takes its password; without password sign-in only an admin can help.
+      return view(
+        options.passwordEnabled && link.length
+          ? [...link, 'copy-request']
+          : ['copy-request', leave],
+      )
     case 'not-in-scope':
     case 'tenant-not-allowed':
+    case 'not-provisioned':
+    case 'not-a-member':
       return view(['copy-request', leave])
     case 'denied':
       return view(['retry-feishu', leave])
@@ -155,6 +182,9 @@ export function feishuView(
     case 'already-linked':
     case 'disabled':
     case 'misconfigured':
+    case 'directory-inactive':
+    case 'identity-conflict':
+    case 'enterprise-unavailable':
       return view([leave])
   }
 }
