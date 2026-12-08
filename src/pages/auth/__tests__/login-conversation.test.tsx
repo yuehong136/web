@@ -7,6 +7,7 @@ import { APIError } from '@/api/client-types'
 import type { LoginOptions } from '@/api/web-login'
 import { setProductLanguage } from '@/locales/i18n'
 import { LoginConversation } from '../components/login-conversation'
+import { autoSignInSuppressed, suppressAutoSignIn } from '../feishu/flow-storage'
 
 const login = vi.fn()
 vi.mock('@/stores/auth', () => ({
@@ -25,6 +26,13 @@ const withFeishu = (password = true): LoginOptions => ({
   password: { enabled: password, registration: false },
   feishu: { enabled: true, domain: 'feishu', registration: 'approval' },
 })
+const FEISHU_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Lark/7.30.0 LarkLocale/zh_CN ChannelName/Feishu'
+const insideFeishu = () =>
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(FEISHU_UA)
+const redirectFlow = expect.objectContaining({ inClient: false })
+const inClientFlow = expect.objectContaining({ inClient: true })
+
 const passwordOnly: LoginOptions = {
   password: { enabled: true, registration: false },
   feishu: { enabled: false, domain: 'feishu', registration: 'approval' },
@@ -49,6 +57,7 @@ const render = async (entry: string | { pathname: string; state: unknown }) =>
         <Where />
         <Routes>
           <Route path="/auth/login" element={<LoginConversation desktop={false} />} />
+          <Route path="/auth/feishu/callback" element={<p>callback</p>} />
           <Route path="*" element={null} />
         </Routes>
       </MemoryRouter>,
@@ -88,6 +97,7 @@ beforeEach(async () => {
   login.mockReset()
   startFeishuFlow.mockReset()
   localStorage.clear()
+  sessionStorage.clear()
   options = passwordOnly
   container = document.createElement('div')
   document.body.append(container)
@@ -98,6 +108,7 @@ afterEach(async () => {
   act(() => root.unmount())
   container.remove()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   await setProductLanguage('zh-CN')
 })
 
@@ -118,10 +129,13 @@ describe('sign-in conversation', () => {
     expect(field()?.type).toBe('password')
     expect(text()).toContain('ada@example.com')
 
+    suppressAutoSignIn()
     await type('secret')
     await click(button('Continue'))
     expect(login).toHaveBeenCalledWith('ada@example.com', 'secret')
     expect(where).toBe('/knowledge?tab=2')
+    // Signed in: the page may sign in on its own again next time.
+    expect(autoSignInSuppressed()).toBe(false)
   })
 
   it('goes back to the email with the address still filled in', async () => {
@@ -164,7 +178,7 @@ describe('sign-in conversation', () => {
     expect(field()).toBeNull()
 
     await click(button('Continue with Feishu'))
-    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/memory')
+    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/memory', redirectFlow)
     expect(text()).toContain('Opening the Feishu authorization page…')
   })
 
@@ -184,7 +198,7 @@ describe('sign-in conversation', () => {
       'The account last signed in with Feishu on this device',
     )
     await click(remembered)
-    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/home')
+    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/home', redirectFlow)
     expect(text()).toContain('Feishu sign-in is turned off.')
   })
 
@@ -209,5 +223,69 @@ describe('sign-in conversation', () => {
     await render('/auth/login?expired=true&from=studio')
     expect(where).toBe('/auth/login?from=studio')
     expect(text()).toContain('You were away for a while and your session expired.')
+  })
+})
+
+describe('sign-in inside the Feishu client', () => {
+  it('signs in with Feishu on its own and keeps where the user was going', async () => {
+    insideFeishu()
+    options = withFeishu()
+    startFeishuFlow.mockReturnValue(new Promise(() => {}))
+    await render({ pathname: '/auth/login', state: { from: '/memory' } })
+    expect(startFeishuFlow).toHaveBeenCalledTimes(1)
+    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/memory', inClientFlow)
+    expect(text()).toContain('Signing you in with Feishu…')
+    expect(field()).toBeNull()
+
+    // The flow opens the callback page in the app, replacing the sign-in page.
+    const { open } = startFeishuFlow.mock.calls[0][2] as { open: (path: string) => void }
+    await act(async () => open('/auth/feishu/callback'))
+    expect(where).toBe('/auth/feishu/callback')
+  })
+
+  it('says it is signing in while the options load', async () => {
+    insideFeishu()
+    options = undefined
+    await render('/auth/login')
+    expect(text()).toContain('Signing you in with Feishu…')
+    expect(startFeishuFlow).not.toHaveBeenCalled()
+  })
+
+  it('stays put after a sign-out, yet the Feishu button still uses the client', async () => {
+    insideFeishu()
+    suppressAutoSignIn()
+    options = withFeishu()
+    startFeishuFlow.mockReturnValue(new Promise(() => {}))
+    await render('/auth/login')
+    expect(startFeishuFlow).not.toHaveBeenCalled()
+    expect(field()?.type).toBe('email')
+
+    await click(button('Continue with Feishu'))
+    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/home', inClientFlow)
+    expect(text()).toContain('Signing you in with Feishu…')
+  })
+
+  it('shows why when the in-client start is refused, and does not retry', async () => {
+    insideFeishu()
+    options = withFeishu()
+    startFeishuFlow.mockResolvedValue({ started: false, outcome: 'disabled' })
+    await render('/auth/login')
+    expect(startFeishuFlow).toHaveBeenCalledTimes(1)
+    expect(text()).toContain('Feishu sign-in is turned off.')
+    expect(field()?.type).toBe('email')
+  })
+
+  it('keeps the redirect flow for Lark', async () => {
+    insideFeishu()
+    options = {
+      ...withFeishu(),
+      feishu: { enabled: true, domain: 'lark', registration: 'approval' },
+    }
+    startFeishuFlow.mockReturnValue(new Promise(() => {}))
+    await render('/auth/login')
+    expect(startFeishuFlow).not.toHaveBeenCalled()
+    expect(field()?.type).toBe('email')
+    await click(button('Continue with Lark'))
+    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/home', redirectFlow)
   })
 })

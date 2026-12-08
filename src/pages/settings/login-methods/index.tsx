@@ -21,10 +21,12 @@ import {
   isLastSignInMethod,
   isManagedByOrganisation,
   useLoginIdentities,
+  useLoginOptions,
   useUnlinkIdentity,
 } from '@/hooks/use-web-login-request'
 import { formatDate } from '@/lib/utils'
 import { forgetFeishuAccount } from '@/pages/auth/feishu/flow-storage'
+import { canSignInInClient } from '@/pages/auth/feishu/in-client'
 import { startFeishuFlow } from '@/pages/auth/feishu/start-feishu'
 import { SETTINGS_CARD } from '@/pages/settings/components/settings-card'
 import { useAuthStore } from '@/stores/auth'
@@ -46,6 +48,7 @@ export const LoginMethodsPage: React.FC = () => {
   const location = useLocation()
   const email = useAuthStore((state) => state.user?.email)
   const identities = useLoginIdentities()
+  const loginOptions = useLoginOptions()
   const unlink = useUnlinkIdentity()
   const [confirming, setConfirming] = React.useState<LoginIdentity | null>(null)
   const [unlinkError, setUnlinkError] = React.useState<string | null>(null)
@@ -91,7 +94,11 @@ export const LoginMethodsPage: React.FC = () => {
   const startLink = async () => {
     setLinking(true)
     try {
-      const started = await startFeishuFlow('link', ROUTES.SETTINGS_LOGIN_METHODS)
+      // Inside the Feishu client the client vouches for the account to link.
+      const started = await startFeishuFlow('link', ROUTES.SETTINGS_LOGIN_METHODS, {
+        inClient: canSignInInClient(loginOptions.data),
+        open: (path) => navigate(path, { replace: true }),
+      })
       if (started.started) return
       toast.error(
         t('settings.loginMethods.linkUnavailable', {

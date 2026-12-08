@@ -2,15 +2,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FeishuOutcome, FeishuResult } from '@/api/web-login'
 import { feishuView } from '../feishu/feishu-view'
-import { finishFlowOnce, readCallbackParams } from '../feishu/finish-flow'
 import {
+  finishFlowOnce,
+  finishInClientOnce,
+  readCallbackParams,
+} from '../feishu/finish-flow'
+import {
+  allowAutoSignIn,
+  autoSignInSuppressed,
+  findInClientFlow,
   flowStateOf,
   forgetFeishuAccount,
   readRememberedFeishuAccount,
   rememberFeishuAccount,
   saveFlow,
+  suppressAutoSignIn,
   takeFlow,
 } from '../feishu/flow-storage'
+import { FeishuAccessError } from '../feishu/in-client'
 import { startFeishuFlow } from '../feishu/start-feishu'
 import { initialLoginStep, nextLoginStep } from '../login-steps'
 
@@ -197,13 +206,16 @@ describe('startFeishuFlow', () => {
         expires_in: 600,
       },
     })
-    const navigate = vi.fn()
-    expect(await startFeishuFlow('login', '/memory', navigate)).toEqual({
+    const leave = vi.fn()
+    const open = vi.fn()
+    expect(await startFeishuFlow('login', '/memory', { leave, open })).toEqual({
       started: true,
     })
-    expect(navigate).toHaveBeenCalledWith(
+    expect(api.startFeishu).toHaveBeenCalledWith({ inClient: false })
+    expect(leave).toHaveBeenCalledWith(
       'https://accounts.feishu.cn/authorize?state=st',
     )
+    expect(open).not.toHaveBeenCalled()
     expect(takeFlow('st')).toEqual({
       flowSecret: 'secret',
       intent: 'login',
@@ -213,13 +225,143 @@ describe('startFeishuFlow', () => {
 
   it('reports a blocked start and uses the settings route for a link', async () => {
     api.startFeishuLink.mockResolvedValue({ kind: 'blocked', outcome: 'disabled' })
-    const navigate = vi.fn()
-    expect(await startFeishuFlow('link', '/settings', navigate)).toEqual({
+    const leave = vi.fn()
+    expect(await startFeishuFlow('link', '/settings', { leave })).toEqual({
       started: false,
       outcome: 'disabled',
     })
     expect(api.startFeishu).not.toHaveBeenCalled()
-    expect(navigate).not.toHaveBeenCalled()
+    expect(leave).not.toHaveBeenCalled()
+  })
+
+  it('opens the callback page for an in-client flow, with its app and state', async () => {
+    api.startFeishu.mockResolvedValue({
+      kind: 'in-client',
+      flow: { state: 'ic1', app_id: 'cli_app', flow_secret: 'secret', expires_in: 600 },
+    })
+    const leave = vi.fn()
+    const open = vi.fn()
+    expect(
+      await startFeishuFlow('login', '/memory', { inClient: true, leave, open }),
+    ).toEqual({ started: true })
+    expect(api.startFeishu).toHaveBeenCalledWith({ inClient: true })
+    // Feishu allows requestAccess only on a redirect URI: the callback page.
+    expect(open).toHaveBeenCalledWith('/auth/feishu/callback')
+    expect(leave).not.toHaveBeenCalled()
+    expect(findInClientFlow()).toEqual({
+      state: 'ic1',
+      record: {
+        flowSecret: 'secret',
+        intent: 'login',
+        returnTo: '/memory',
+        inClient: true,
+        appId: 'cli_app',
+      },
+    })
+  })
+
+  it('starts an in-client link from the settings route', async () => {
+    api.startFeishuLink.mockResolvedValue({
+      kind: 'in-client',
+      flow: { state: 'ic2', app_id: 'cli_app', flow_secret: 's', expires_in: 600 },
+    })
+    const open = vi.fn()
+    await startFeishuFlow('link', '/settings/login-methods', { inClient: true, open })
+    expect(api.startFeishuLink).toHaveBeenCalledWith({ inClient: true })
+    expect(findInClientFlow()?.record.intent).toBe('link')
+  })
+})
+
+describe('in-client records', () => {
+  it('finds the newest live in-client flow of the tab and leaves it in place', () => {
+    const now = 1_000_000
+    saveFlow('redirect', { flowSecret: 'r', intent: 'login', returnTo: '/' }, 600, now)
+    expect(findInClientFlow(now)).toBeNull()
+    const inClient = { intent: 'login' as const, returnTo: '/', inClient: true }
+    saveFlow('older', { ...inClient, flowSecret: 'a', appId: 'cli' }, 300, now)
+    saveFlow('newer', { ...inClient, flowSecret: 'b', appId: 'cli' }, 600, now)
+    // A record without its app cannot be asked for.
+    saveFlow('no-app', { ...inClient, flowSecret: 'c' }, 900, now)
+    expect(findInClientFlow(now)?.state).toBe('newer')
+    expect(findInClientFlow(now)?.state).toBe('newer')
+    expect(findInClientFlow(now + 601_000)).toBeNull()
+  })
+
+  it('keeps the no-auto-sign-in flag for the tab until the next sign-in', () => {
+    expect(autoSignInSuppressed()).toBe(false)
+    suppressAutoSignIn()
+    expect(autoSignInSuppressed()).toBe(true)
+    expect(localStorage.length).toBe(0)
+    allowAutoSignIn()
+    expect(autoSignInSuppressed()).toBe(false)
+  })
+})
+
+describe('finishInClientOnce', () => {
+  const pending = (state: string, intent: 'login' | 'link' = 'login') => {
+    saveFlow(
+      state,
+      { flowSecret: 'fs', intent, returnTo: '/memory', inClient: true, appId: 'cli_app' },
+      600,
+    )
+    return findInClientFlow()!
+  }
+
+  it('asks the client once and completes with its code', async () => {
+    const flow = pending('icf1')
+    const request = vi.fn().mockResolvedValue('c0de')
+    api.completeFeishu.mockResolvedValue({ result: { outcome: 'signed_in' }, session: 'jwt' })
+    const [first, second] = await Promise.all([
+      finishInClientOnce(flow, request),
+      finishInClientOnce(flow, request),
+    ])
+    expect(first).toBe(second)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledWith('cli_app', 'icf1')
+    expect(api.completeFeishu).toHaveBeenCalledWith({
+      state: 'icf1',
+      flow_secret: 'fs',
+      code: 'c0de',
+    })
+    expect(first).toEqual({
+      kind: 'finished',
+      flow: {
+        intent: 'login',
+        returnTo: '/memory',
+        result: { outcome: 'signed_in' },
+        session: 'jwt',
+      },
+    })
+    expect(findInClientFlow()).toBeNull()
+  })
+
+  it('asks the user after a refusal and falls back when the client cannot', async () => {
+    const refused = new FeishuAccessError('cancelled', 2700002, 'refused')
+    const declined = await finishInClientOnce(
+      pending('icf2'),
+      vi.fn().mockRejectedValue(refused),
+    )
+    expect(declined).toEqual({
+      kind: 'declined',
+      intent: 'login',
+      returnTo: '/memory',
+      failure: refused,
+    })
+    expect(findInClientFlow()).toBeNull()
+
+    const tooOld = new FeishuAccessError('unsupported', 103, 'client-too-old')
+    const fallback = await finishInClientOnce(
+      pending('icf3', 'link'),
+      vi.fn().mockRejectedValue(tooOld),
+    )
+    expect(fallback).toMatchObject({ kind: 'fallback', intent: 'link', failure: tooOld })
+    const odd = await finishInClientOnce(
+      pending('icf4'),
+      vi.fn().mockRejectedValue(new Error('boom')),
+    )
+    expect(odd).toMatchObject({ kind: 'fallback', failure: { kind: 'failed' } })
+    expect(api.completeFeishu).not.toHaveBeenCalled()
+    expect(api.completeFeishuLink).not.toHaveBeenCalled()
   })
 })
 

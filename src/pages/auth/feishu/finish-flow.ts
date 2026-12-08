@@ -2,10 +2,18 @@
  * Finishes the flow Feishu redirected back with. The tab's record names the
  * flow secret, what the flow is for and where to land; without it the flow
  * cannot be finished here and the page answers as an expired request.
+ *
+ * An in-client flow comes back with no query at all: the page asks the
+ * Feishu client for the code and finishes the same way.
  */
 import { webLoginAPI, type FeishuResult } from '@/api/web-login'
 import { ROUTES } from '@/constants'
-import { takeFlow, type FeishuIntent } from './flow-storage'
+import {
+  takeFlow,
+  type FeishuIntent,
+  type PendingInClientFlow,
+} from './flow-storage'
+import { FeishuAccessError, requestFeishuAccess } from './in-client'
 
 export interface FeishuCallbackParams {
   state: string | null
@@ -81,4 +89,65 @@ export function finishFlowOnce(
     finishing.set(key, pending)
   }
   return pending
+}
+
+/** How an in-client flow ended. */
+export type InClientFinish =
+  | { kind: 'finished'; flow: FinishedFlow }
+  /** The user did not agree: the page asks how to go on. */
+  | {
+      kind: 'declined'
+      intent: FeishuIntent
+      returnTo: string
+      failure: FeishuAccessError
+    }
+  /** The client could not: the page switches to the redirect flow. */
+  | {
+      kind: 'fallback'
+      intent: FeishuIntent
+      returnTo: string
+      failure: FeishuAccessError
+    }
+
+export type RequestAccess = (appId: string, state: string) => Promise<string>
+
+async function finishInClient(
+  { state, record }: PendingInClientFlow,
+  request: RequestAccess,
+): Promise<InClientFinish> {
+  try {
+    const code = await request(record.appId, state)
+    return {
+      kind: 'finished',
+      flow: await finishFlowOnce({ state, code, error: null }),
+    }
+  } catch (error) {
+    // The record is spent: whatever comes next starts a new flow.
+    takeFlow(state)
+    const failure =
+      error instanceof FeishuAccessError
+        ? error
+        : new FeishuAccessError('failed', null, 'unexpected')
+    return {
+      kind: failure.kind === 'cancelled' ? 'declined' : 'fallback',
+      intent: record.intent,
+      returnTo: record.returnTo,
+      failure,
+    }
+  }
+}
+
+const finishingInClient = new Map<string, Promise<InClientFinish>>()
+
+/** One requestAccess per in-client flow, however often the page mounts. */
+export function finishInClientOnce(
+  pending: PendingInClientFlow,
+  request: RequestAccess = requestFeishuAccess,
+): Promise<InClientFinish> {
+  let running = finishingInClient.get(pending.state)
+  if (!running) {
+    running = finishInClient(pending, request)
+    finishingInClient.set(pending.state, running)
+  }
+  return running
 }

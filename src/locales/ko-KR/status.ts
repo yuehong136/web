@@ -13,7 +13,7 @@ export const koreanTranslationStatus = {
     englishFallback: 0,
   },
   auth: {
-    translated: 117,
+    translated: 127,
     englishFallback: 30,
   },
   desktop: {

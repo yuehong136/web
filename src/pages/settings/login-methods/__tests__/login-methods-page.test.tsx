@@ -5,13 +5,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
-import type { LoginIdentities } from '@/api/web-login'
+import type { LoginIdentities, LoginOptions } from '@/api/web-login'
 import { ROUTES } from '@/constants'
 import { setProductLanguage } from '@/locales/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { LoginMethodsPage } from '..'
 
 const mocks = vi.hoisted(() => ({
+  getOptions: vi.fn(),
   getIdentities: vi.fn(),
   unlinkIdentity: vi.fn(),
   startFeishuFlow: vi.fn(),
@@ -21,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/api/web-login', () => ({
   webLoginAPI: {
+    getOptions: mocks.getOptions,
     getIdentities: mocks.getIdentities,
     unlinkIdentity: mocks.unlinkIdentity,
   },
@@ -39,6 +41,13 @@ let root: Root
 let container: HTMLDivElement
 let client: QueryClient
 let identities: LoginIdentities
+
+const feishuOptions: LoginOptions = {
+  password: { enabled: true, registration: false },
+  feishu: { enabled: true, domain: 'feishu', registration: 'approval' },
+}
+const FEISHU_UA =
+  'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36 Lark/7.30.0 LarkLocale/zh_CN ChannelName/Feishu'
 
 const linkedFeishu: LoginIdentities['identities'][number] = {
   id: 'identity-1',
@@ -78,6 +87,7 @@ beforeEach(async () => {
     feishu_available: true,
     identities: [linkedFeishu],
   }
+  mocks.getOptions.mockResolvedValue(feishuOptions)
   mocks.getIdentities.mockImplementation(async () => identities)
   mocks.unlinkIdentity.mockResolvedValue({ outcome: 'unlinked' })
   mocks.startFeishuFlow.mockResolvedValue({ started: true })
@@ -97,6 +107,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   client.clear()
   container.remove()
+  vi.restoreAllMocks()
 })
 
 const render = async (state?: unknown) => {
@@ -204,8 +215,21 @@ it('starts linking Feishu and stays busy while the browser leaves', async () => 
   expect(mocks.startFeishuFlow).toHaveBeenCalledWith(
     'link',
     ROUTES.SETTINGS_LOGIN_METHODS,
+    expect.objectContaining({ inClient: false }),
   )
   expect(button('Link Feishu')?.disabled).toBe(true)
+})
+
+it('links through the Feishu client when opened inside it', async () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(FEISHU_UA)
+  identities = { ...identities, identities: [] }
+  await render()
+  await click(button('Link Feishu')!)
+  expect(mocks.startFeishuFlow).toHaveBeenCalledWith(
+    'link',
+    ROUTES.SETTINGS_LOGIN_METHODS,
+    expect.objectContaining({ inClient: true }),
+  )
 })
 
 it('says so when linking is unavailable and lets the user try again', async () => {

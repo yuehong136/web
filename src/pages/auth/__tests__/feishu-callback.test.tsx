@@ -6,7 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LoginOptions } from '@/api/web-login'
 import { setProductLanguage } from '@/locales/i18n'
 import { FeishuCallbackPage } from '../FeishuCallbackPage'
-import { readRememberedFeishuAccount, saveFlow } from '../feishu/flow-storage'
+import {
+  autoSignInSuppressed,
+  findInClientFlow,
+  readRememberedFeishuAccount,
+  saveFlow,
+  suppressAutoSignIn,
+} from '../feishu/flow-storage'
+import { FeishuAccessError } from '../feishu/in-client'
 
 const startSession = vi.fn()
 vi.mock('@/stores/auth', () => ({
@@ -33,6 +40,11 @@ vi.mock('@/api/web-login', () => ({ webLoginAPI: api }))
 const startFeishuFlow = vi.fn()
 vi.mock('../feishu/start-feishu', () => ({
   startFeishuFlow: (...args: unknown[]) => startFeishuFlow(...args),
+}))
+const requestFeishuAccess = vi.fn()
+vi.mock('../feishu/in-client', async (original) => ({
+  ...(await original<typeof import('../feishu/in-client')>()),
+  requestFeishuAccess: (...args: unknown[]) => requestFeishuAccess(...args),
 }))
 
 const user = {
@@ -88,6 +100,29 @@ const returnFromFeishu = async (
   return state
 }
 
+/** The sign-in page started an in-client flow and opened this page bare. */
+const openInClient = async (intent: 'login' | 'link' = 'login') => {
+  counter += 1
+  const state = `ic${counter}`
+  saveFlow(
+    state,
+    { flowSecret: 'fs', intent, returnTo: '/memory', inClient: true, appId: 'cli_app' },
+    600,
+  )
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={['/auth/feishu/callback']}>
+        <Where />
+        <Routes>
+          <Route path="/auth/feishu/callback" element={<FeishuCallbackPage />} />
+          <Route path="*" element={null} />
+        </Routes>
+      </MemoryRouter>,
+    ),
+  )
+  return state
+}
+
 const text = () => container.textContent ?? ''
 const button = (name: string) =>
   [...container.querySelectorAll('button')].find(
@@ -121,6 +156,7 @@ beforeEach(async () => {
   Object.values(api).forEach((mock) => mock.mockReset())
   startSession.mockReset()
   startFeishuFlow.mockReset()
+  requestFeishuAccess.mockReset()
   sessionStorage.clear()
   localStorage.clear()
   container = document.createElement('div')
@@ -301,5 +337,131 @@ describe('Feishu callback', () => {
     expect(text()).toContain('You cancelled on Feishu, so nothing was shared.')
     await click(button('Use email instead'))
     expect(where).toBe('/auth/login')
+    // Back on the sign-in page: keep the target, do not sign in on its own.
+    expect(landedState).toEqual({ from: '/memory' })
+    expect(autoSignInSuppressed()).toBe(true)
+  })
+})
+
+describe('Feishu callback inside the Feishu client', () => {
+  it('asks the client for the code and signs in without a redirect', async () => {
+    suppressAutoSignIn()
+    let answer: (code: string) => void = () => {}
+    requestFeishuAccess.mockReturnValue(
+      new Promise<string>((resolve) => {
+        answer = resolve
+      }),
+    )
+    api.completeFeishu.mockResolvedValue({
+      result: { outcome: 'signed_in', user, profile, account_created: false },
+      session: 'jwt',
+    })
+    const state = await openInClient()
+    expect(requestFeishuAccess).toHaveBeenCalledTimes(1)
+    expect(requestFeishuAccess).toHaveBeenCalledWith('cli_app', state)
+    expect(text()).toContain('Signing you in with Feishu…')
+    await act(async () => answer('c0de'))
+    expect(api.completeFeishu).toHaveBeenCalledWith({
+      state,
+      flow_secret: 'fs',
+      code: 'c0de',
+    })
+    expect(startSession).toHaveBeenCalledWith('jwt', user)
+    expect(where).toBe('/memory')
+    expect(findInClientFlow()).toBeNull()
+    // A sign-in lifts an earlier sign-out's hold on automatic sign-in.
+    expect(autoSignInSuppressed()).toBe(false)
+  })
+
+  it('offers the authorize page or email after a refusal, with the errno', async () => {
+    requestFeishuAccess.mockRejectedValue(
+      new FeishuAccessError('cancelled', 2700002, 'refused'),
+    )
+    await openInClient()
+    expect(text()).toContain('Couldn’t sign you in automatically.')
+    expect(text()).toContain(
+      'You may have declined in the Feishu prompt, or your Feishu app may be out of date.',
+    )
+    expect(container.querySelector('details')?.textContent).toContain(
+      'Error code: 2700002',
+    )
+    expect(startFeishuFlow).not.toHaveBeenCalled()
+    expect(findInClientFlow()).toBeNull()
+
+    startFeishuFlow.mockReturnValue(new Promise(() => {}))
+    await click(button('Authorize in Feishu'))
+    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/memory')
+    // On its way to Feishu: the other way out waits.
+    expect(button('Sign in with email').disabled).toBe(true)
+  })
+
+  it('takes a refusal back to the sign-in page, which stays put', async () => {
+    requestFeishuAccess.mockRejectedValue(
+      new FeishuAccessError('cancelled', 2700002, 'refused'),
+    )
+    await openInClient()
+    await click(button('Sign in with email'))
+    expect(where).toBe('/auth/login')
+    expect(landedState).toEqual({ from: '/memory' })
+    expect(autoSignInSuppressed()).toBe(true)
+  })
+
+  it('switches to the authorize page on its own when the client cannot ask', async () => {
+    requestFeishuAccess.mockRejectedValue(
+      new FeishuAccessError('unsupported', 103, 'client-too-old'),
+    )
+    startFeishuFlow.mockReturnValue(new Promise(() => {}))
+    await openInClient()
+    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/memory')
+    expect(text()).not.toContain('Couldn’t sign you in automatically.')
+  })
+
+  it('shows the answer when the authorize page cannot be opened either', async () => {
+    requestFeishuAccess.mockRejectedValue(
+      new FeishuAccessError('failed', null, 'ready-timeout'),
+    )
+    startFeishuFlow.mockResolvedValue({ started: false, outcome: 'disabled' })
+    await openInClient()
+    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/memory')
+    expect(container.querySelector('[data-feishu-moment="disabled"]')).toBeTruthy()
+  })
+
+  it('leads a declined link back to the sign-in methods', async () => {
+    requestFeishuAccess.mockRejectedValue(
+      new FeishuAccessError('cancelled', null, 'request-timeout'),
+    )
+    await openInClient('link')
+    expect(container.querySelector('details')?.textContent).toContain('No error code')
+    await click(button('Back to sign-in methods'))
+    expect(where).toBe('/settings/login-methods')
+    expect(autoSignInSuppressed()).toBe(false)
+  })
+
+  it('finishes a link through the client', async () => {
+    requestFeishuAccess.mockResolvedValue('c0de')
+    api.completeFeishuLink.mockResolvedValue({ outcome: 'linked' })
+    const state = await openInClient('link')
+    await act(async () => {})
+    expect(api.completeFeishuLink).toHaveBeenCalledWith({
+      state,
+      flow_secret: 'fs',
+      code: 'c0de',
+    })
+    expect(where).toBe('/settings/login-methods')
+    expect(landedState).toEqual({ feishuLinked: true })
+  })
+
+  it('answers as expired with no query and no pending in-client flow', async () => {
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/auth/feishu/callback']}>
+          <Routes>
+            <Route path="/auth/feishu/callback" element={<FeishuCallbackPage />} />
+          </Routes>
+        </MemoryRouter>,
+      ),
+    )
+    expect(requestFeishuAccess).not.toHaveBeenCalled()
+    expect(text()).toContain('This sign-in request expired.')
   })
 })

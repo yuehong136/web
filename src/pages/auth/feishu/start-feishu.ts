@@ -1,30 +1,67 @@
 import { webLoginAPI, type FeishuOutcome } from '@/api/web-login'
+import { ROUTES } from '@/constants'
 import { flowStateOf, saveFlow, type FeishuIntent } from './flow-storage'
 
 export type FeishuStartResult =
   | { started: true }
   | { started: false; outcome: FeishuOutcome }
 
+export interface FeishuStartOptions {
+  /**
+   * Inside the Feishu client: no authorize page, the callback page asks the
+   * client for the code (`tt.requestAccess`).
+   */
+  inClient?: boolean
+  /** Leaves for Feishu's authorize page; a full navigation. */
+  leave?: (url: string) => void
+  /** Opens an in-app path: the callback page, for an in-client flow. */
+  open?: (path: string) => void
+}
+
+const assign = (url: string) => window.location.assign(url)
+
 /**
- * Opens a Feishu flow and sends the tab to Feishu's authorize page; the
- * callback page finishes it. `returnTo` is where to land afterwards. A
- * request failure throws; an answer that rules the flow out is returned.
+ * Opens a Feishu flow. Normally the tab goes to Feishu's authorize page and
+ * the callback page finishes the flow when Feishu sends it back. In-client
+ * the tab goes straight to the callback page, which Feishu lists among the
+ * app's redirect URLs, the only pages where requestAccess works.
+ *
+ * `returnTo` is where to land afterwards. A request failure throws; an
+ * answer that rules the flow out is returned.
  */
 export async function startFeishuFlow(
   intent: FeishuIntent,
   returnTo: string,
-  navigate: (url: string) => void = (url) => window.location.assign(url),
+  { inClient = false, leave = assign, open = assign }: FeishuStartOptions = {},
 ): Promise<FeishuStartResult> {
+  const request = { inClient }
   const answer =
     intent === 'link'
-      ? await webLoginAPI.startFeishuLink()
-      : await webLoginAPI.startFeishu()
+      ? await webLoginAPI.startFeishuLink(request)
+      : await webLoginAPI.startFeishu(request)
   if (answer.kind === 'blocked')
     return { started: false, outcome: answer.outcome }
+  // Without the record the callback could not prove this tab started the
+  // flow, so do not send the user on for nothing.
+  if (answer.kind === 'in-client') {
+    const { flow } = answer
+    const saved = saveFlow(
+      flow.state,
+      {
+        flowSecret: flow.flow_secret,
+        intent,
+        returnTo,
+        inClient: true,
+        appId: flow.app_id,
+      },
+      flow.expires_in,
+    )
+    if (!saved) return { started: false, outcome: 'unavailable' }
+    open(ROUTES.FEISHU_CALLBACK)
+    return { started: true }
+  }
   const { flow } = answer
   const state = flowStateOf(flow.authorize_url)
-  // Without the record the callback could not prove this tab started the
-  // flow, so do not send the user to Feishu for nothing.
   if (
     !state ||
     !saveFlow(
@@ -34,6 +71,6 @@ export async function startFeishuFlow(
     )
   )
     return { started: false, outcome: 'unavailable' }
-  navigate(flow.authorize_url)
+  leave(flow.authorize_url)
   return { started: true }
 }

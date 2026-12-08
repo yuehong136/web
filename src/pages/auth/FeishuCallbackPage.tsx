@@ -11,21 +11,40 @@ import {
   ConversationFrame,
   ConversationHeading,
 } from './components/conversation-frame'
+import {
+  FeishuInClientDeclined,
+  type InClientExit,
+} from './components/feishu-in-client-declined'
 import { FeishuLinkForm } from './components/feishu-link-form'
 import { FeishuMoment } from './components/feishu-moment'
 import { feishuView, type FeishuAction } from './feishu/feishu-view'
 import {
   finishFlowOnce,
+  finishInClientOnce,
   readCallbackParams,
   type FinishedFlow,
+  type InClientFinish,
 } from './feishu/finish-flow'
-import { rememberFeishuAccount } from './feishu/flow-storage'
+import {
+  allowAutoSignIn,
+  findInClientFlow,
+  rememberFeishuAccount,
+  suppressAutoSignIn,
+  type FeishuIntent,
+} from './feishu/flow-storage'
 import { startFeishuFlow } from './feishu/start-feishu'
+
+type Declined = Extract<InClientFinish, { kind: 'declined' }>
 
 type Phase =
   | { kind: 'working' }
   | { kind: 'moment'; flow: FinishedFlow }
   | { kind: 'link'; flow: FinishedFlow; error: string | null }
+  /** The Feishu client did not sign the user in: ask how to go on. */
+  | { kind: 'declined'; declined: Declined }
+
+/** Where a flow came from, for a fresh one or for leaving. */
+type FlowOrigin = { intent: FeishuIntent; returnTo: string }
 
 const isWebUrl = (value: string | null | undefined): value is string =>
   Boolean(value && /^https?:\/\//i.test(value))
@@ -42,6 +61,10 @@ const rememberAccount = (result: FeishuResult) => {
  * Where Feishu sends the browser back to: finishes the flow and either lands
  * the user (signed in, or back on the settings page after a link) or stays in
  * the conversation with the next step. Its path is the redirect URI.
+ *
+ * Inside the Feishu client the sign-in page comes here with no query: the
+ * page asks the client for the code (the client allows that only on a
+ * redirect URI) and finishes the same way.
  */
 export const FeishuCallbackPage: React.FC = () => {
   const { t } = useTranslation()
@@ -55,10 +78,14 @@ export const FeishuCallbackPage: React.FC = () => {
   const provider = t(`auth.feishu.provider.${domain}`)
   const brand = t('layout.brandName')
   const [params] = React.useState(() => readCallbackParams(location.search))
+  // Feishu sent a query back: a redirect flow, whatever this tab started.
+  const [inClient] = React.useState(() =>
+    params.state || params.code || params.error ? null : findInClientFlow(),
+  )
   const [phase, setPhase] = React.useState<Phase>({ kind: 'working' })
   const [pending, setPending] = React.useState<FeishuAction | null>(null)
   const { copiedStates, copyWithFeedback } = useCopyFeedback()
-  const landed = React.useRef<FinishedFlow | null>(null)
+  const landed = React.useRef<unknown>(null)
 
   const land = React.useCallback(
     (flow: FinishedFlow) => {
@@ -66,6 +93,7 @@ export const FeishuCallbackPage: React.FC = () => {
       if (session && result.user) {
         startSession(session, result.user)
         rememberAccount(result)
+        allowAutoSignIn()
       }
       if (flow.intent === 'link' && result.outcome === 'linked') {
         navigate(ROUTES.SETTINGS_LOGIN_METHODS, {
@@ -88,17 +116,52 @@ export const FeishuCallbackPage: React.FC = () => {
     if (location.search) navigate(location.pathname, { replace: true })
   }, [location.pathname, location.search, navigate])
 
+  /** Feishu's authorize page instead; the page stays busy while the tab leaves. */
+  const authorizeInstead = React.useCallback(
+    async ({ intent, returnTo }: FlowOrigin) => {
+      const failed = (outcome: FinishedFlow['result']['outcome']) =>
+        land({ intent, returnTo, result: { outcome }, session: null })
+      try {
+        const started = await startFeishuFlow(intent, returnTo)
+        if (!started.started) failed(started.outcome)
+        else await new Promise<never>(() => {})
+      } catch {
+        failed('unavailable')
+      }
+    },
+    [land],
+  )
+
   React.useEffect(() => {
     let active = true
-    void finishFlowOnce(params).then((flow) => {
-      if (!active || landed.current === flow) return
-      landed.current = flow
-      land(flow)
-    })
+    const once =
+      <T,>(handle: (value: T) => void) =>
+      (value: T) => {
+        if (!active || landed.current === value) return
+        landed.current = value
+        handle(value)
+      }
+    if (inClient)
+      void finishInClientOnce(inClient).then(
+        once((outcome: InClientFinish) => {
+          if (outcome.kind === 'finished') land(outcome.flow)
+          else if (outcome.kind === 'declined')
+            setPhase({ kind: 'declined', declined: outcome })
+          // The client cannot do it: Feishu's authorize page can.
+          else void authorizeInstead(outcome)
+        }),
+      )
+    else void finishFlowOnce(params).then(once(land))
     return () => {
       active = false
     }
-  }, [params, land])
+  }, [params, inClient, land, authorizeInstead])
+
+  /** Back to the sign-in page, which must not sign in on its own again. */
+  const toSignIn = ({ returnTo }: FlowOrigin) => {
+    suppressAutoSignIn()
+    navigate(ROUTES.LOGIN, { replace: true, state: { from: returnTo } })
+  }
 
   const run = async (action: FeishuAction, task: () => Promise<void>) => {
     setPending(action)
@@ -128,17 +191,8 @@ export const FeishuCallbackPage: React.FC = () => {
         setPhase({ kind: 'link', flow, error: null })
         return
       case 'retry-feishu':
-        void run(action, async () => {
-          try {
-            const started = await startFeishuFlow(flow.intent, flow.returnTo)
-            if (!started.started)
-              land({ ...flow, result: { outcome: started.outcome }, session: null })
-            // Started: the tab is on its way to Feishu; keep the button busy.
-            else await new Promise<never>(() => {})
-          } catch {
-            land({ ...flow, result: { outcome: 'unavailable' }, session: null })
-          }
-        })
+        // Started: the tab is on its way to Feishu; the button stays busy.
+        void run(action, () => authorizeInstead(flow))
         return
       case 'copy-request': {
         const { profile } = flow.result
@@ -156,7 +210,7 @@ export const FeishuCallbackPage: React.FC = () => {
       }
       case 'use-email':
       case 'back-to-sign-in':
-        navigate(ROUTES.LOGIN, { replace: true })
+        toSignIn(flow)
         return
       case 'continue':
         navigate(flow.returnTo, { replace: true })
@@ -204,16 +258,50 @@ export const FeishuCallbackPage: React.FC = () => {
     })
   }
 
+  const declinedExit = (intent: FeishuIntent): InClientExit =>
+    intent === 'link'
+      ? 'back-to-settings'
+      : passwordEnabled
+        ? 'use-email'
+        : 'back-to-sign-in'
+
   const content = () => {
     if (phase.kind === 'working')
       return (
         <div role="status" className="w-full">
-          <ConversationHeading
-            title={t('auth.feishu.checking')}
-            description={t('auth.feishu.checkingHint', { provider })}
-          />
+          {inClient ? (
+            <ConversationHeading
+              title={t('auth.feishu.inClient.signingIn', { provider })}
+              description={t('auth.feishu.inClient.signingInHint', { provider })}
+            />
+          ) : (
+            <ConversationHeading
+              title={t('auth.feishu.checking')}
+              description={t('auth.feishu.checkingHint', { provider })}
+            />
+          )}
         </div>
       )
+    if (phase.kind === 'declined') {
+      const { declined } = phase
+      const exit = declinedExit(declined.intent)
+      return (
+        <FeishuInClientDeclined
+          domain={domain}
+          failure={declined.failure}
+          exit={exit}
+          authorizing={pending === 'retry-feishu'}
+          onAuthorize={() =>
+            void run('retry-feishu', () => authorizeInstead(declined))
+          }
+          onExit={() =>
+            exit === 'back-to-settings'
+              ? navigate(ROUTES.SETTINGS_LOGIN_METHODS, { replace: true })
+              : toSignIn(declined)
+          }
+        />
+      )
+    }
     if (phase.kind === 'link')
       return (
         <FeishuLinkForm

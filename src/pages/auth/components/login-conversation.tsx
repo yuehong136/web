@@ -12,7 +12,12 @@ import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
 import { useLoginOptions } from '@/hooks/use-web-login-request'
 import { useAuthStore } from '@/stores/auth'
 import { feishuView } from '../feishu/feishu-view'
-import { readRememberedFeishuAccount } from '../feishu/flow-storage'
+import {
+  allowAutoSignIn,
+  autoSignInSuppressed,
+  readRememberedFeishuAccount,
+} from '../feishu/flow-storage'
+import { canSignInInClient, isFeishuClient } from '../feishu/in-client'
 import { startFeishuFlow } from '../feishu/start-feishu'
 import { getSafeLoginRedirect } from '../login-redirect'
 import { initialLoginStep, nextLoginStep } from '../login-steps'
@@ -32,7 +37,8 @@ const partOfDay = (hour: number) =>
 
 type FeishuState =
   | { kind: 'idle' }
-  | { kind: 'opening' }
+  /** In-client: on the way to the callback page, which asks the client. */
+  | { kind: 'opening'; inClient: boolean }
   | { kind: 'blocked'; outcome: FeishuOutcome }
   | { kind: 'failed' }
 
@@ -44,6 +50,10 @@ const registrationEnabled = (options: LoginOptions | undefined) =>
  * The sign-in page: a greeting, then one field. Email first; where Feishu
  * sign-in is on, a choice between Feishu and the password; then the password.
  * Feishu itself happens on Feishu's page, the callback page takes it from there.
+ *
+ * Opened inside the Feishu client, the page signs in with Feishu on its own
+ * (the client vouches for the user) unless the user signed out or chose
+ * another way in this tab.
  */
 export function LoginConversation({ desktop }: { desktop: boolean }) {
   const { t } = useTranslation()
@@ -60,6 +70,10 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
   })
   const [hour] = React.useState(() => new Date().getHours())
   const [remembered] = React.useState(readRememberedFeishuAccount)
+  const [autoSignIn] = React.useState(
+    () => isFeishuClient(navigator.userAgent) && !autoSignInSuppressed(),
+  )
+  const autoStarted = React.useRef(false)
   const brand = t('layout.brandName')
 
   const returnTo = getSafeLoginRedirect(
@@ -70,23 +84,37 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
   const feishu = options.data?.feishu.enabled ? options.data.feishu : null
   const nothingEnabled = options.isSuccess && !passwordEnabled && !feishu
   const provider = t(`auth.feishu.provider.${feishu?.domain ?? 'feishu'}`)
+  const inClient = canSignInInClient(options.data)
+  // Inside Feishu, until the options say whether Feishu sign-in is on.
+  const awaitingAutoSignIn =
+    autoSignIn && !options.isSuccess && !options.isError
 
-  const continueWithFeishu = async () => {
-    setFeishuState({ kind: 'opening' })
+  const continueWithFeishu = React.useCallback(async () => {
+    setFeishuState({ kind: 'opening', inClient })
     try {
-      const started = await startFeishuFlow('login', returnTo)
+      const started = await startFeishuFlow('login', returnTo, {
+        inClient,
+        open: (path) => navigate(path, { replace: true }),
+      })
       if (!started.started)
         setFeishuState({ kind: 'blocked', outcome: started.outcome })
     } catch {
       setFeishuState({ kind: 'failed' })
     }
-  }
+  }, [inClient, navigate, returnTo])
+
+  React.useEffect(() => {
+    if (!autoSignIn || !inClient || autoStarted.current) return
+    autoStarted.current = true
+    void continueWithFeishu()
+  }, [autoSignIn, inClient, continueWithFeishu])
 
   const signIn = async (password: string) => {
     setSigningIn(true)
     setError(null)
     try {
       await login(step.email, password)
+      allowAutoSignIn()
       navigate(returnTo, { replace: true })
     } catch (failure) {
       setSigningIn(false)
@@ -101,6 +129,8 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
   }
 
   const opening = feishuState.kind === 'opening'
+  const signingInHere =
+    awaitingAutoSignIn || (feishuState.kind === 'opening' && feishuState.inClient)
   const feishuNotice =
     feishuState.kind === 'blocked'
       ? t(
@@ -172,17 +202,21 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
           {t('auth.conversation.noMethods')}
         </p>
       )
-    if (opening)
+    if (opening || signingInHere)
       return (
         <div
           role="status"
           className="flex flex-col items-center gap-space-2xs text-center"
         >
           <p className="text-sm font-medium text-fg">
-            {t('auth.conversation.openingFeishu', { provider })}
+            {signingInHere
+              ? t('auth.feishu.inClient.signingIn', { provider })
+              : t('auth.conversation.openingFeishu', { provider })}
           </p>
           <p className="text-xs text-fg-subtle">
-            {t('auth.conversation.openingFeishuHint', { provider })}
+            {signingInHere
+              ? t('auth.feishu.inClient.signingInHint', { provider })
+              : t('auth.conversation.openingFeishuHint', { provider })}
           </p>
         </div>
       )
@@ -293,7 +327,11 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
   )
 
   return (
-    <ConversationFrame desktop={desktop} busy={opening || signingIn} footer={footer}>
+    <ConversationFrame
+      desktop={desktop}
+      busy={opening || signingInHere || signingIn}
+      footer={footer}
+    >
       {heading}
       {body()}
       {feishuNotice ? (

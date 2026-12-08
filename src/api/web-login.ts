@@ -85,10 +85,27 @@ export interface FeishuFlowStart {
   expires_in: number
 }
 
+/**
+ * An in-client flow (`{in_client: true}`): no authorize page, the page asks
+ * the Feishu client for the code with this state and app.
+ */
+export interface FeishuInClientStart {
+  state: string
+  app_id: string
+  flow_secret: string
+  expires_in: number
+}
+
 /** `start` either opens a flow or says why it cannot. */
 export type FeishuStartAnswer =
   | { kind: 'flow'; flow: FeishuFlowStart }
+  | { kind: 'in-client'; flow: FeishuInClientStart }
   | { kind: 'blocked'; outcome: FeishuOutcome }
+
+export interface FeishuStartRequest {
+  /** Start for `tt.requestAccess` inside the Feishu client. */
+  inClient?: boolean
+}
 
 export interface FeishuCallback {
   state: string
@@ -128,18 +145,34 @@ const toSession = (envelope: Envelope): FeishuSessionResult => ({
   session: envelope.auth ?? null,
 })
 
-const toStart = (data: FeishuFlowStart | { outcome: FeishuOutcome }) =>
+const toStart = (
+  data: FeishuFlowStart | FeishuInClientStart | { outcome: FeishuOutcome },
+): FeishuStartAnswer =>
   'authorize_url' in data
-    ? ({ kind: 'flow', flow: data } as const)
-    : ({ kind: 'blocked', outcome: data.outcome } as const)
+    ? { kind: 'flow', flow: data }
+    : 'app_id' in data
+      ? { kind: 'in-client', flow: data }
+      : { kind: 'blocked', outcome: data.outcome }
+
+/** Without `in_client` the body stays what it was, so nothing changes. */
+const startBody = (request: FeishuStartRequest) =>
+  request.inClient ? { in_client: true } : undefined
 
 export const webLoginAPI = {
   /** Which sign-in methods the page offers; never carries credentials. */
   getOptions: (): Promise<LoginOptions> =>
     apiClient.get('/auth/login-options', anonymous),
 
-  startFeishu: async (): Promise<FeishuStartAnswer> =>
-    toStart(await apiClient.post('/auth/feishu/start', {}, anonymous)),
+  startFeishu: async (
+    request: FeishuStartRequest = {},
+  ): Promise<FeishuStartAnswer> =>
+    toStart(
+      await apiClient.post(
+        '/auth/feishu/start',
+        startBody(request) ?? {},
+        anonymous,
+      ),
+    ),
 
   completeFeishu: async (
     callback: FeishuCallback,
@@ -174,11 +207,13 @@ export const webLoginAPI = {
     apiClient.get('/users/me/login-identities', sdkBase),
 
   /** Start linking Feishu to the signed-in account (settings page). */
-  startFeishuLink: async (): Promise<FeishuStartAnswer> =>
+  startFeishuLink: async (
+    request: FeishuStartRequest = {},
+  ): Promise<FeishuStartAnswer> =>
     toStart(
       await apiClient.post(
         '/users/me/login-identities/feishu/start',
-        undefined,
+        startBody(request),
         sdkBase,
       ),
     ),

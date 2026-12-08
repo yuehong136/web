@@ -205,6 +205,20 @@ export const authResource = {
         wrong: '邮箱或密码不对。',
         attemptsLeft_other: '还能再试 {{count}} 次。',
       },
+      inClient: {
+        signingIn: '正在以{{provider}}身份登录…',
+        signingInHint:
+          '在{{provider}}里打开无需输入密码；第一次使用时，{{provider}}会请你确认授权。',
+        declinedTitle: '没能自动登录。',
+        declinedDescription:
+          '你可能在{{provider}}弹窗里取消了授权，或者{{provider}}版本过旧。换一种方式继续？',
+        authorize: '在{{provider}}中授权登录',
+        useEmail: '输入邮箱登录',
+        details: '技术详情',
+        errno: '错误码：{{errno}}',
+        noErrno: '没有错误码',
+        reason: '原因：{{reason}}',
+      },
     },
     register: {
       title: '创建您的账户',

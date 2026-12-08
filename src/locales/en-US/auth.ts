@@ -232,6 +232,20 @@ export const authResource = {
         attemptsLeft_one: '{{count}} try left.',
         attemptsLeft_other: '{{count}} tries left.',
       },
+      inClient: {
+        signingIn: 'Signing you in with {{provider}}…',
+        signingInHint:
+          'Inside {{provider}} there’s no password to type. The first time, {{provider}} asks you to allow it.',
+        declinedTitle: 'Couldn’t sign you in automatically.',
+        declinedDescription:
+          'You may have declined in the {{provider}} prompt, or your {{provider}} app may be out of date. Continue another way?',
+        authorize: 'Authorize in {{provider}}',
+        useEmail: 'Sign in with email',
+        details: 'Technical details',
+        errno: 'Error code: {{errno}}',
+        noErrno: 'No error code',
+        reason: 'Reason: {{reason}}',
+      },
     },
     register: {
       title: 'Create your account',
