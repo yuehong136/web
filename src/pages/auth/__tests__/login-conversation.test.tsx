@@ -237,10 +237,9 @@ describe('sign-in inside the Feishu client', () => {
     expect(text()).toContain('Signing you in with Feishu…')
     expect(field()).toBeNull()
 
-    // The flow opens the callback page in the app, replacing the sign-in page.
-    const { open } = startFeishuFlow.mock.calls[0][2] as { open: (path: string) => void }
-    await act(async () => open('/auth/feishu/callback'))
-    expect(where).toBe('/auth/feishu/callback')
+    // The callback page is loaded afresh (start-feishu's default), not
+    // reached by an in-app route change: Feishu checks the loaded address.
+    expect(startFeishuFlow.mock.calls[0][2]).not.toHaveProperty('open')
   })
 
   it('says it is signing in while the options load', async () => {

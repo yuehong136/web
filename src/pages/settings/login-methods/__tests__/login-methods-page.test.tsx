@@ -230,6 +230,8 @@ it('links through the Feishu client when opened inside it', async () => {
     ROUTES.SETTINGS_LOGIN_METHODS,
     expect.objectContaining({ inClient: true }),
   )
+  // The callback page is loaded afresh: Feishu checks the loaded address.
+  expect(mocks.startFeishuFlow.mock.calls[0][2]).not.toHaveProperty('open')
 })
 
 it('says so when linking is unavailable and lets the user try again', async () => {

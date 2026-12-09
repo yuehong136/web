@@ -97,7 +97,6 @@ export const LoginMethodsPage: React.FC = () => {
       // Inside the Feishu client the client vouches for the account to link.
       const started = await startFeishuFlow('link', ROUTES.SETTINGS_LOGIN_METHODS, {
         inClient: canSignInInClient(loginOptions.data),
-        open: (path) => navigate(path, { replace: true }),
       })
       if (started.started) return
       toast.error(

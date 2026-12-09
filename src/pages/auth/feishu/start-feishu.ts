@@ -14,17 +14,23 @@ export interface FeishuStartOptions {
   inClient?: boolean
   /** Leaves for Feishu's authorize page; a full navigation. */
   leave?: (url: string) => void
-  /** Opens an in-app path: the callback page, for an in-client flow. */
+  /**
+   * Loads the callback page for an in-client flow; a full page load that
+   * replaces the current entry. Feishu allows requestAccess only on a page
+   * listed among the app's redirect URLs, and an in-app route change would
+   * leave the page loaded at the sign-in address.
+   */
   open?: (path: string) => void
 }
 
 const assign = (url: string) => window.location.assign(url)
+const replace = (url: string) => window.location.replace(url)
 
 /**
  * Opens a Feishu flow. Normally the tab goes to Feishu's authorize page and
  * the callback page finishes the flow when Feishu sends it back. In-client
- * the tab goes straight to the callback page, which Feishu lists among the
- * app's redirect URLs, the only pages where requestAccess works.
+ * the tab loads the callback page straight away, which Feishu lists among
+ * the app's redirect URLs, the only pages where requestAccess works.
  *
  * `returnTo` is where to land afterwards. A request failure throws; an
  * answer that rules the flow out is returned.
@@ -32,7 +38,7 @@ const assign = (url: string) => window.location.assign(url)
 export async function startFeishuFlow(
   intent: FeishuIntent,
   returnTo: string,
-  { inClient = false, leave = assign, open = assign }: FeishuStartOptions = {},
+  { inClient = false, leave = assign, open = replace }: FeishuStartOptions = {},
 ): Promise<FeishuStartResult> {
   const request = { inClient }
   const answer =

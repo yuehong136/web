@@ -92,16 +92,13 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
   const continueWithFeishu = React.useCallback(async () => {
     setFeishuState({ kind: 'opening', inClient })
     try {
-      const started = await startFeishuFlow('login', returnTo, {
-        inClient,
-        open: (path) => navigate(path, { replace: true }),
-      })
+      const started = await startFeishuFlow('login', returnTo, { inClient })
       if (!started.started)
         setFeishuState({ kind: 'blocked', outcome: started.outcome })
     } catch {
       setFeishuState({ kind: 'failed' })
     }
-  }, [inClient, navigate, returnTo])
+  }, [inClient, returnTo])
 
   React.useEffect(() => {
     if (!autoSignIn || !inClient || autoStarted.current) return
