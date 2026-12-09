@@ -1,6 +1,8 @@
 // The three runtime performance scenarios: cold route loads, a streamed answer
 // with and without conversation history, and in-app route switches. Each
 // returns a flat `metrics` map; perf-harness.mjs repeats them and takes medians.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import {
   PROFILES,
   cdpMetrics,
@@ -39,9 +41,11 @@ export const NAV_TARGETS = [
   ['knowledgeRevisit', '/knowledge'],
 ]
 
-const section = (number) =>
+const section = (number, headed = true) =>
   [
-    `## Section ${number}: retrieval quality and grounding`,
+    headed
+      ? `## Section ${number}: retrieval quality and grounding`
+      : `**Part ${number}.** Retrieval quality and grounding, continued without a heading.`,
     'Retrieval-augmented generation keeps the answer tied to **source passages**. The pipeline first rewrites the question, then runs hybrid search (keyword plus vector), reranks the candidates and finally builds a prompt with the top passages. Each claim should point at the passage it came from, so that a reader can *verify* the statement without leaving the page.',
     '- Rewrite the query with conversation context and expand abbreviations.\n- Run BM25 and dense retrieval in parallel, then fuse the scores.\n- Rerank the top 50 candidates with a cross-encoder.\n- Keep citations beside every paragraph; never merge two sources into one marker.',
     '| Stage | Latency (ms) | Recall@10 | Notes |\n| --- | --- | --- | --- |\n| Rewrite | 120 | n/a | small model |\n| Hybrid search | 85 | 0.82 | BM25 + vector |\n| Rerank | 210 | 0.91 | cross-encoder |\n| Generate | 1800 | n/a | streaming |',
@@ -49,7 +53,15 @@ const section = (number) =>
     'In practice the largest gains come from **chunking** and from *metadata filters*: a passage that carries its heading path and document date is far easier to rank than a bare paragraph. Evaluate with a fixed question set and track faithfulness separately from answer relevance.',
   ].join('\n\n')
 /** A headed answer with prose, a list, a table and a code block, four times. */
-export const ANSWER = [1, 2, 3, 4].map(section).join('\n\n')
+export const ANSWER = [1, 2, 3, 4].map((number) => section(number)).join('\n\n')
+/**
+ * The same answer without headings. A renderer that only splits a streamed
+ * document at headings parses all of it again on every frame.
+ */
+export const PLAIN_ANSWER = [1, 2, 3, 4]
+  .map((number) => section(number, false))
+  .join('\n\n')
+export const ANSWERS = { headed: ANSWER, plain: PLAIN_ANSWER }
 const STREAM_CHARS_PER_FRAME = 20
 const STREAM_INTERVAL_MS = 25
 
@@ -155,12 +167,31 @@ async function settledDomNodes() {
   return last
 }
 
+/** Samples the page's CPU into `file` between the two calls; no file, no sampling. */
+async function startCpuProfile(cdp, file) {
+  if (!file) return
+  await cdp.send('Profiler.enable')
+  await cdp.send('Profiler.setSamplingInterval', { interval: 200 })
+  await cdp.send('Profiler.start')
+}
+
+async function saveCpuProfile(cdp, file) {
+  if (!file) return
+  const { profile } = await cdp.send('Profiler.stop')
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify(profile))
+}
+
 /**
  * Sends one question and waits for the answer to finish. A measured turn
  * streams 20 characters every 25 ms; an unmeasured one delivers the whole
  * answer in one frame, which builds history without the streaming cost.
  */
-async function sendTurn(page, cdp, { index, measure }) {
+async function sendTurn(
+  page,
+  cdp,
+  { index, measure, cpuProfile, text = ANSWER },
+) {
   await page.evaluate(
     (config) => {
       Object.assign(window.__sse, config)
@@ -168,9 +199,9 @@ async function sendTurn(page, cdp, { index, measure }) {
     },
     {
       sentinel: `TURN_${index}_SENTINEL`,
-      text: ANSWER,
+      text,
       intervalMs: measure ? STREAM_INTERVAL_MS : 0,
-      charsPerFrame: measure ? STREAM_CHARS_PER_FRAME : ANSWER.length + 64,
+      charsPerFrame: measure ? STREAM_CHARS_PER_FRAME : text.length + 64,
     },
   )
   const input = composer(page)
@@ -178,6 +209,7 @@ async function sendTurn(page, cdp, { index, measure }) {
   const state = await turnState(page)
   const before = await cdpMetrics(cdp)
   if (measure) await page.evaluate(() => window.__perf.startFrames())
+  await startCpuProfile(cdp, cpuProfile)
   const startedAt = Date.now()
   await input.press('Enter')
   // Polled sparsely: a text search over a long transcript on every frame would
@@ -192,6 +224,7 @@ async function sendTurn(page, cdp, { index, measure }) {
     { polling: 100 },
   )
   const wallMs = Date.now() - startedAt
+  await saveCpuProfile(cdp, cpuProfile)
   if (!measure) return null
   const after = await cdpMetrics(cdp)
   const blocking = await page.evaluate(longTaskSummary)
@@ -231,11 +264,13 @@ const TYPED = 'measure typing latency with history'
  * Types into the composer and reports latency per keystroke. Event Timing
  * only records events slower than 16 ms; a keystroke with no entry counts as 0.
  */
-async function typingProbe(page) {
+async function typingProbe(page, cdp, cpuProfile) {
   await page.evaluate(() => (window.__perf.events.length = 0))
   await composer(page).click()
+  await startCpuProfile(cdp, cpuProfile)
   await page.keyboard.type(TYPED, { delay: 40 })
   await page.waitForTimeout(600)
+  await saveCpuProfile(cdp, cpuProfile)
   const result = await page.evaluate((keystrokes) => {
     const keyEvent = /^(keydown|keypress|keyup|beforeinput|input)$/
     const slowest = new Map()
@@ -262,8 +297,17 @@ async function typingProbe(page) {
 /**
  * One conversation: a warm-up turn, a measured turn with a short history,
  * `historyTurns` filler turns, then a measured turn with a long history.
+ * `cpuProfileDir` saves a sampled CPU profile of each measured turn for
+ * DevTools; sampling slows the page, so such a run is no baseline.
  */
-export async function streaming(browser, { baseURL, cpu, historyTurns }) {
+export async function streaming(
+  browser,
+  { baseURL, cpu, historyTurns, cpuProfileDir, answer = 'headed' },
+) {
+  const text = ANSWERS[answer]
+  const profileFile = (name) =>
+    cpuProfileDir &&
+    path.join(cpuProfileDir, `stream-cpu${cpu}-${name}.cpuprofile`)
   const { context, page, cdp, pageErrors } = await openProfiledPage(browser, {
     profile: cpu > 1 ? { cpu } : null,
   })
@@ -273,16 +317,27 @@ export async function streaming(browser, { baseURL, cpu, historyTurns }) {
     await page.waitForLoadState('networkidle').catch(() => {})
     await selectApp(page)
     // The first answer loads on-demand code: highlighter grammars, table parts.
-    await sendTurn(page, cdp, { index: 1, measure: false })
-    const short = await sendTurn(page, cdp, { index: 2, measure: true })
-    const typingShort = await typingProbe(page)
+    await sendTurn(page, cdp, { index: 1, measure: false, text })
+    const short = await sendTurn(page, cdp, {
+      index: 2,
+      text,
+      measure: true,
+      cpuProfile: profileFile('short'),
+    })
+    const typingShort = await typingProbe(
+      page,
+      cdp,
+      profileFile('typing-short'),
+    )
     for (let index = 3; index < 3 + historyTurns; index++)
-      await sendTurn(page, cdp, { index, measure: false })
+      await sendTurn(page, cdp, { index, measure: false, text })
     const long = await sendTurn(page, cdp, {
       index: 3 + historyTurns,
+      text,
       measure: true,
+      cpuProfile: profileFile('long'),
     })
-    const typingLong = await typingProbe(page)
+    const typingLong = await typingProbe(page, cdp, profileFile('typing-long'))
     const scope = `stream.cpu${cpu}`
     return {
       metrics: {

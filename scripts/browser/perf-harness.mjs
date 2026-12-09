@@ -14,7 +14,12 @@
  *   --profiles LIST   fast,mid for cold and navigation (default both)
  *   --stream-cpu LIST CPU slowdown factors for streaming (default 1)
  *   --history N       filler turns before the long-history turn (default 20)
+ *   --answer KIND     streamed answer: headed (default) or plain, the same
+ *                     text without headings; budgets come from headed runs
  *   --out FILE        report path
+ *   --dist DIR        build to serve (default dist), e.g. an unminified one
+ *   --cpu-profile DIR save a CPU profile of each measured streaming turn;
+ *                     sampling slows the page, so do not budget from such a run
  *
  * BROWSER_CHANNEL picks an installed browser (for example `chrome`);
  * PERF_BASE_URL measures an already running server instead of dist.
@@ -29,7 +34,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { aggregateRuns } from '../perf-budget.mjs'
 import {
-  ANSWER,
+  ANSWERS,
   COLD_ROUTES,
   coldLoad,
   navigation,
@@ -44,6 +49,9 @@ const { values: args } = parseArgs({
     profiles: { type: 'string', default: 'fast,mid' },
     'stream-cpu': { type: 'string', default: '1' },
     history: { type: 'string', default: '20' },
+    answer: { type: 'string', default: 'headed' },
+    'cpu-profile': { type: 'string' },
+    dist: { type: 'string', default: 'dist' },
     out: {
       type: 'string',
       default: 'output/playwright/round2/perf/perf-report.json',
@@ -58,7 +66,12 @@ const options = {
   profiles: list(args.profiles),
   streamCpu: list(args['stream-cpu']).map(Number),
   historyTurns: Number(args.history),
+  cpuProfileDir: args['cpu-profile'],
+  dist: args.dist,
+  answer: args.answer,
 }
+if (!(options.answer in ANSWERS))
+  throw new Error(`--answer must be one of: ${Object.keys(ANSWERS).join(', ')}`)
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -92,6 +105,7 @@ if (!baseURL) {
   const port = await freePort()
   server = await preview({
     configFile: false,
+    build: { outDir: options.dist },
     preview: { host: '127.0.0.1', port, strictPort: true },
   })
   baseURL = `http://127.0.0.1:${port}`
@@ -107,7 +121,9 @@ const runs = []
 const failures = []
 const browserVersion = browser.version()
 const git = gitState()
-const manifest = await readFile('dist/.vite/manifest.json').catch(() => null)
+const manifest = await readFile(
+  path.join(options.dist, '.vite/manifest.json'),
+).catch(() => null)
 
 /** Written after every repeat, so an interrupted run keeps what it measured. */
 async function writeReport() {
@@ -128,7 +144,7 @@ async function writeReport() {
     browser: browserVersion,
     options: {
       ...options,
-      answerChars: ANSWER.length,
+      answerChars: ANSWERS[options.answer].length,
       measuredRemote: !server,
     },
     metrics: aggregateRuns(runs),
@@ -201,6 +217,8 @@ try {
             baseURL,
             cpu,
             historyTurns: options.historyTurns,
+            cpuProfileDir: options.cpuProfileDir,
+            answer: options.answer,
           }),
         )
         console.log(

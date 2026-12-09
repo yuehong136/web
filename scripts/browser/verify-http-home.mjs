@@ -82,6 +82,9 @@ export async function verifyHttpHome(browser, { baseURL, output }) {
     )
     throw error
   } finally {
+    // A lazy chunk (the grammar of a code block in the answer) can still be
+    // on its way through the route above when the checks are done.
+    await context.unrouteAll({ behavior: 'ignoreErrors' })
     await context.close()
   }
 }
