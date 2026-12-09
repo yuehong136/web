@@ -229,7 +229,7 @@
 - **迁移顺序**：Home、Explore、Studio 预览、Search、Agent 运行、分享页与浮窗。每个界面一个可独立合并的改动，界面只保留协议适配。
 - **可删除**：三份 `handleNormalizedEvent`、`RuntimeChatMessageList` 一族（含 `ThinkWrapper`、旧引用面板与角标），估算 2,500–3,000 行。
 - **验收**：每个 chunk 的脚本耗时不超过 4 ms，第 2 轮与第 23 轮相差不超过 20%；第 23 轮按键 p95 不超过 40 ms；回答渲染总时长不超过流时长的 1.1 倍；各界面现有的流式与引用测试通过。
-- **状态**：Home 段已完成（2026-12-09），其余界面未迁移。四项验收数字在 Home 上达到：每 chunk 脚本耗时第 2 轮 2.4 ms、第 23 轮 2.2 ms（P0 完成时为 9.6 与 59.2 ms），第 23 轮按键 p95 为 40 ms，8.3 秒的回答 8.5 秒渲染完。与本节写法不同的三处：代码块仍在流式中实时高亮；流式光标只在回答末尾显示；`content-visibility` 只在支持滚动锚定的浏览器启用，且目前只有 Home 打开。数字、做法来源与没做的部分记在[路线图](../engineering-modernization-roadmap.md) ENG-13、ARCH-8、ENG-3 与 ENG-11 的同日记录。
+- **状态**：Home 与 Explore 段已完成（2026-12-09），其余界面未迁移。四项验收数字在 Home 上达到：每 chunk 脚本耗时第 2 轮 2.4 ms、第 23 轮 2.2 ms（P0 完成时为 9.6 与 59.2 ms），第 23 轮按键 p95 为 40 ms，8.3 秒的回答 8.5 秒渲染完。Explore 上每 chunk 脚本耗时第 2 轮 2.3 ms、第 23 轮 2.2 ms（迁移前为 6.1 与 19.1 ms），第 23 轮每次按键的脚本耗时由 16.9 降到 1.1 ms；这组数字出自未入库的脚本，`profile:perf` 还不支持 Explore。与本节写法不同的四处：代码块仍在流式中实时高亮；流式光标只在回答末尾显示；`content-visibility` 只在支持滚动锚定的浏览器启用，目前 Home 与 Explore 打开；启用它的列表里行内浮层必须走 portal（消息行会成为 `position: fixed` 后代的包含块，并裁掉行外的绘制），提示已由列表统一处理。数字、做法来源与没做的部分记在[路线图](../engineering-modernization-roadmap.md) ENG-13、ARCH-8、ENG-3 与 ENG-11 的同日记录。
 
 ### P2 启动与路由（8–10 人日）
 
