@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { MotionConfig } from 'motion/react'
 import { Toaster } from 'sonner'
 import { handleCaughtApplicationError } from '@/components/ui/error-boundary'
+import { AppTooltipProvider } from '@/components/ui/tooltip'
 import { queryClient } from './lib/query-client'
 import { router } from './lib/router'
 import { initializeStores } from './stores'
@@ -64,10 +65,12 @@ export function Application({ composition }: ApplicationProps) {
         <MotionConfig
           reducedMotion={appearance.reducedMotion ? 'always' : 'never'}
         >
-          <RouterProvider
-            router={router}
-            onError={handleCaughtApplicationError}
-          />
+          <AppTooltipProvider>
+            <RouterProvider
+              router={router}
+              onError={handleCaughtApplicationError}
+            />
+          </AppTooltipProvider>
           <Toaster
             theme={isDark ? 'dark' : 'light'}
             position="top-right"

@@ -10,6 +10,39 @@ import { useActivePortalTheme, usePortalContainer } from './portal-theme'
 
 const TooltipProvider = TooltipPrimitive.Provider
 
+const SharedTooltipProviderContext = React.createContext(false)
+
+/**
+ * The application's single tooltip provider. `Tooltip` and `FormTooltip`
+ * inside it reuse this provider instead of mounting one each.
+ */
+export function AppTooltipProvider({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <SharedTooltipProviderContext.Provider value>
+      <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
+    </SharedTooltipProviderContext.Provider>
+  )
+}
+
+/** Falls back to a provider of its own outside `AppTooltipProvider`. */
+function TooltipScope({
+  delayDuration,
+  children,
+}: {
+  delayDuration: number
+  children: React.ReactNode
+}) {
+  const shared = React.useContext(SharedTooltipProviderContext)
+  if (shared) return <>{children}</>
+  return (
+    <TooltipProvider delayDuration={delayDuration}>{children}</TooltipProvider>
+  )
+}
+
 const TooltipRoot = TooltipPrimitive.Root
 
 const TooltipTrigger = TooltipPrimitive.Trigger
@@ -97,8 +130,8 @@ export const Tooltip: React.FC<TooltipProps> = ({
   if (disabled) return <>{children}</>
   const Content = portal ? TooltipPortalContent : TooltipContent
   return (
-    <TooltipProvider delayDuration={delayDuration}>
-      <TooltipRoot>
+    <TooltipScope delayDuration={delayDuration}>
+      <TooltipRoot delayDuration={delayDuration}>
         <TooltipTrigger asChild>
           {asChild ? (
             children
@@ -125,7 +158,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
           )}
         </Content>
       </TooltipRoot>
-    </TooltipProvider>
+    </TooltipScope>
   )
 }
 
@@ -134,8 +167,8 @@ export const FormTooltip: React.FC<{ tooltip: React.ReactNode }> = ({
   tooltip,
 }) => {
   return (
-    <TooltipProvider delayDuration={200}>
-      <TooltipRoot>
+    <TooltipScope delayDuration={200}>
+      <TooltipRoot delayDuration={200}>
         <TooltipTrigger asChild>
           <span
             tabIndex={-1}
@@ -149,7 +182,7 @@ export const FormTooltip: React.FC<{ tooltip: React.ReactNode }> = ({
         </TooltipTrigger>
         <TooltipContent>{tooltip}</TooltipContent>
       </TooltipRoot>
-    </TooltipProvider>
+    </TooltipScope>
   )
 }
 

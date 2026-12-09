@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../dropdown-menu'
-import { Tooltip } from '../tooltip'
+import { AppTooltipProvider, Tooltip } from '../tooltip'
 import { installRadixSelectDom } from './helpers/radix-select'
 import { byRole, createReactHarness, press } from './helpers/react-harness'
 
@@ -93,4 +93,45 @@ test('Tooltip renders a shortcut and can stay out of the way', async () => {
     (node) => node.textContent === 'Plain',
   )
   expect(plain?.hasAttribute('data-state')).toBe(false)
+})
+
+const hover = (element: Element) =>
+  act(async () => {
+    element.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }))
+  })
+const pair = (
+  <>
+    <Tooltip content="First" asChild>
+      <button type="button">One</button>
+    </Tooltip>
+    <Tooltip content="Second" asChild>
+      <button type="button">Two</button>
+    </Tooltip>
+  </>
+)
+
+test('Tooltips under AppTooltipProvider share one provider', async () => {
+  await render(<AppTooltipProvider>{pair}</AppTooltipProvider>)
+  const [one, two] = Array.from(document.querySelectorAll('button'))
+  await hover(one)
+  await vi.waitFor(() =>
+    expect(one.getAttribute('data-state')).toBe('delayed-open'),
+  )
+  // One provider knows a tooltip is already showing, so the next opens at once.
+  await hover(two)
+  expect(two.getAttribute('data-state')).toBe('instant-open')
+})
+
+test('Tooltip outside AppTooltipProvider still brings its own provider', async () => {
+  await render(pair)
+  const [one, two] = Array.from(document.querySelectorAll('button'))
+  await hover(one)
+  await vi.waitFor(() =>
+    expect(one.getAttribute('data-state')).toBe('delayed-open'),
+  )
+  await hover(two)
+  expect(two.getAttribute('data-state')).toBe('closed')
+  await vi.waitFor(() =>
+    expect(two.getAttribute('data-state')).toBe('delayed-open'),
+  )
 })
