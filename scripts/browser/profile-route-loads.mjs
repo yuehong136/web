@@ -49,7 +49,7 @@ const answers = {
     'RESOURCE_PROFILE_PY\n\n```python\ndef PROFILE_PY(value: int) -> str:\n    return f"Evidence {value}"\n```',
 }
 
-async function installProfileOverrides(context) {
+export async function installProfileOverrides(context) {
   const state = { answer: 'plain', agentRequests: [] }
   await context.route(
     /\/(?:api\/)?v1\/.*(?:completion(?:s)?|chat_service_sse|enhanced_chat_sse)$/,

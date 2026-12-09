@@ -1,0 +1,396 @@
+// The three runtime performance scenarios: cold route loads, a streamed answer
+// with and without conversation history, and in-app route switches. Each
+// returns a flat `metrics` map; perf-harness.mjs repeats them and takes medians.
+import {
+  PROFILES,
+  cdpMetrics,
+  longTaskSummary,
+  openProfiledPage,
+} from './perf-page.mjs'
+
+const composer = (page) => page.locator('textarea').first()
+
+export const COLD_ROUTES = {
+  Login: {
+    path: '/auth/login',
+    auth: false,
+    ready: (page) => page.locator('input[type="password"]').first().waitFor(),
+  },
+  Home: { path: '/home', ready: (page) => composer(page).waitFor() },
+  Search: {
+    path: '/search/fixture-search',
+    ready: (page) => composer(page).waitFor(),
+  },
+  Agent: {
+    path: '/agent/profile-agent',
+    ready: (page) =>
+      page.locator('.react-flow__node[data-id="begin"]').waitFor(),
+  },
+}
+
+// First visits, then two pages that are already loaded.
+export const NAV_TARGETS = [
+  ['knowledge', '/knowledge'],
+  ['documents', '/knowledge/fixture-kb/documents'],
+  ['modelProviders', '/settings/model-providers'],
+  ['agents', '/agents'],
+  ['search', '/search/fixture-search'],
+  ['homeRevisit', '/home'],
+  ['knowledgeRevisit', '/knowledge'],
+]
+
+const section = (number) =>
+  [
+    `## Section ${number}: retrieval quality and grounding`,
+    'Retrieval-augmented generation keeps the answer tied to **source passages**. The pipeline first rewrites the question, then runs hybrid search (keyword plus vector), reranks the candidates and finally builds a prompt with the top passages. Each claim should point at the passage it came from, so that a reader can *verify* the statement without leaving the page.',
+    '- Rewrite the query with conversation context and expand abbreviations.\n- Run BM25 and dense retrieval in parallel, then fuse the scores.\n- Rerank the top 50 candidates with a cross-encoder.\n- Keep citations beside every paragraph; never merge two sources into one marker.',
+    '| Stage | Latency (ms) | Recall@10 | Notes |\n| --- | --- | --- | --- |\n| Rewrite | 120 | n/a | small model |\n| Hybrid search | 85 | 0.82 | BM25 + vector |\n| Rerank | 210 | 0.91 | cross-encoder |\n| Generate | 1800 | n/a | streaming |',
+    '```typescript\ninterface Passage {\n  id: string\n  score: number\n  text: string\n}\n\nexport function fuse(a: Passage[], b: Passage[], k = 60): Passage[] {\n  const rank = new Map<string, number>()\n  for (const list of [a, b])\n    list.forEach((p, i) => rank.set(p.id, (rank.get(p.id) ?? 0) + 1 / (k + i + 1)))\n  return [...new Map([...a, ...b].map((p) => [p.id, p])).values()].sort(\n    (x, y) => (rank.get(y.id) ?? 0) - (rank.get(x.id) ?? 0),\n  )\n}\n```',
+    'In practice the largest gains come from **chunking** and from *metadata filters*: a passage that carries its heading path and document date is far easier to rank than a bare paragraph. Evaluate with a fixed question set and track faithfulness separately from answer relevance.',
+  ].join('\n\n')
+/** A headed answer with prose, a list, a table and a code block, four times. */
+export const ANSWER = [1, 2, 3, 4].map(section).join('\n\n')
+const STREAM_CHARS_PER_FRAME = 20
+const STREAM_INTERVAL_MS = 25
+
+const prefixed = (prefix, values) =>
+  Object.fromEntries(
+    Object.entries(values)
+      .filter(([, value]) => typeof value === 'number' && isFinite(value))
+      .map(([key, value]) => [`${prefix}.${key}`, value]),
+  )
+
+/** `profile` is a key of PROFILES. */
+export async function coldLoad(browser, { baseURL, name, profile }) {
+  const route = COLD_ROUTES[name]
+  const { context, page, pageErrors } = await openProfiledPage(browser, {
+    auth: route.auth !== false,
+    profile: PROFILES[profile],
+  })
+  try {
+    await page.goto(baseURL + route.path, { waitUntil: 'commit' })
+    await route.ready(page)
+    const readyMs = await page.evaluate(() => performance.now())
+    await page.waitForLoadState('networkidle').catch(() => {})
+    await page.waitForTimeout(1500)
+    const timing = await page.evaluate(() => ({
+      fcpMs: window.__perf.fcp,
+      lcpMs: window.__perf.lcp || null,
+    }))
+    const blocking = await page.evaluate(longTaskSummary)
+    const size = await page.evaluate(() => {
+      const resources = performance.getEntriesByType('resource')
+      const group = (pattern) => {
+        const rows = resources.filter((entry) =>
+          pattern.test(new URL(entry.name).pathname),
+        )
+        return {
+          requests: rows.length,
+          kb:
+            rows.reduce((sum, entry) => sum + entry.encodedBodySize, 0) / 1024,
+        }
+      }
+      const js = group(/\.m?js$/)
+      const css = group(/\.css$/)
+      return {
+        jsKB: js.kb,
+        jsRequests: js.requests,
+        cssKB: css.kb,
+        cssRequests: css.requests,
+        domNodes: document.getElementsByTagName('*').length,
+      }
+    })
+    return {
+      metrics: {
+        ...prefixed(`cold.${profile}.${name}`, {
+          readyMs,
+          ...timing,
+          ...blocking,
+        }),
+        // Bytes, requests and DOM size do not depend on the throttling profile.
+        ...prefixed(`cold.${name}`, size),
+      },
+      pageErrors,
+    }
+  } finally {
+    await context.close()
+  }
+}
+
+async function selectApp(page) {
+  await page
+    .getByRole('button', { name: 'Select connectors or apps', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Apps', exact: true }).click()
+  await page
+    .getByRole('button', { name: /^Research assistant(?:\s|$)/ })
+    .first()
+    .click()
+}
+
+const turnState = (page) =>
+  page.evaluate(() => ({
+    requests: window.__sse.log.length,
+    completed: document.querySelectorAll('[data-run-phase="completed"]').length,
+  }))
+
+/**
+ * Runs in the page. Deferred work such as code highlighting still adds nodes
+ * after a run completes, later still on a slow CPU, so the count is taken once
+ * it has stopped changing.
+ */
+async function settledDomNodes() {
+  const count = () => document.getElementsByTagName('*').length
+  let last = count()
+  for (
+    let stable = 0, waited = 0;
+    stable < 4 && waited < 60000;
+    waited += 250
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    const next = count()
+    stable = next === last ? stable + 1 : 0
+    last = next
+  }
+  return last
+}
+
+/**
+ * Sends one question and waits for the answer to finish. A measured turn
+ * streams 20 characters every 25 ms; an unmeasured one delivers the whole
+ * answer in one frame, which builds history without the streaming cost.
+ */
+async function sendTurn(page, cdp, { index, measure }) {
+  await page.evaluate(
+    (config) => {
+      Object.assign(window.__sse, config)
+      window.__perf.longTasks.length = 0
+    },
+    {
+      sentinel: `TURN_${index}_SENTINEL`,
+      text: ANSWER,
+      intervalMs: measure ? STREAM_INTERVAL_MS : 0,
+      charsPerFrame: measure ? STREAM_CHARS_PER_FRAME : ANSWER.length + 64,
+    },
+  )
+  const input = composer(page)
+  await input.fill(`Question ${index}: explain retrieval grounding`)
+  const state = await turnState(page)
+  const before = await cdpMetrics(cdp)
+  if (measure) await page.evaluate(() => window.__perf.startFrames())
+  const startedAt = Date.now()
+  await input.press('Enter')
+  // Polled sparsely: a text search over a long transcript on every frame would
+  // itself show up in the numbers.
+  await page.waitForFunction(
+    ({ requests, completed }) =>
+      window.__sse.log.length > requests &&
+      window.__sse.log.at(-1).end > 0 &&
+      document.querySelectorAll('[data-run-phase="completed"]').length >
+        completed,
+    state,
+    { polling: 100 },
+  )
+  const wallMs = Date.now() - startedAt
+  if (!measure) return null
+  const after = await cdpMetrics(cdp)
+  const blocking = await page.evaluate(longTaskSummary)
+  const inPage = await page.evaluate(() => {
+    const frames = window.__perf
+      .stopFrames()
+      .slice()
+      .sort((a, b) => a - b)
+    const run = window.__sse.log.at(-1)
+    return {
+      chunks: run.frames,
+      frameP95Ms: frames[Math.floor(frames.length * 0.95)] ?? 0,
+      framesOver50: frames.filter((frame) => frame > 50).length,
+    }
+  })
+  const domNodes = await page.evaluate(settledDomNodes)
+  const scriptMs = after.scriptMs - before.scriptMs
+  return {
+    wallMs,
+    // How far the finished answer lags a stream delivered on schedule. A busy
+    // main thread also delays the in-page timer that emits the frames.
+    lagMs: Math.max(0, wallMs - inPage.chunks * STREAM_INTERVAL_MS),
+    scriptMs,
+    scriptMsPerChunk: scriptMs / inPage.chunks,
+    layoutMs: after.layoutMs - before.layoutMs,
+    styleMs: after.styleMs - before.styleMs,
+    heapMB: after.heapMB,
+    ...blocking,
+    ...inPage,
+    domNodes,
+  }
+}
+
+const TYPED = 'measure typing latency with history'
+
+/**
+ * Types into the composer and reports latency per keystroke. Event Timing
+ * only records events slower than 16 ms; a keystroke with no entry counts as 0.
+ */
+async function typingProbe(page) {
+  await page.evaluate(() => (window.__perf.events.length = 0))
+  await composer(page).click()
+  await page.keyboard.type(TYPED, { delay: 40 })
+  await page.waitForTimeout(600)
+  const result = await page.evaluate((keystrokes) => {
+    const keyEvent = /^(keydown|keypress|keyup|beforeinput|input)$/
+    const slowest = new Map()
+    for (const event of window.__perf.events) {
+      if (!event.interactionId || !keyEvent.test(event.name)) continue
+      slowest.set(
+        event.interactionId,
+        Math.max(slowest.get(event.interactionId) ?? 0, event.duration),
+      )
+    }
+    const durations = [...slowest.values()]
+    while (durations.length < keystrokes) durations.push(0)
+    durations.sort((a, b) => a - b)
+    return {
+      p50Ms: durations[Math.floor(durations.length * 0.5)],
+      p95Ms: durations[Math.floor(durations.length * 0.95)],
+      maxMs: durations.at(-1),
+    }
+  }, TYPED.length)
+  await composer(page).fill('')
+  return result
+}
+
+/**
+ * One conversation: a warm-up turn, a measured turn with a short history,
+ * `historyTurns` filler turns, then a measured turn with a long history.
+ */
+export async function streaming(browser, { baseURL, cpu, historyTurns }) {
+  const { context, page, cdp, pageErrors } = await openProfiledPage(browser, {
+    profile: cpu > 1 ? { cpu } : null,
+  })
+  try {
+    await page.goto(baseURL + '/home', { waitUntil: 'commit' })
+    await COLD_ROUTES.Home.ready(page)
+    await page.waitForLoadState('networkidle').catch(() => {})
+    await selectApp(page)
+    // The first answer loads on-demand code: highlighter grammars, table parts.
+    await sendTurn(page, cdp, { index: 1, measure: false })
+    const short = await sendTurn(page, cdp, { index: 2, measure: true })
+    const typingShort = await typingProbe(page)
+    for (let index = 3; index < 3 + historyTurns; index++)
+      await sendTurn(page, cdp, { index, measure: false })
+    const long = await sendTurn(page, cdp, {
+      index: 3 + historyTurns,
+      measure: true,
+    })
+    const typingLong = await typingProbe(page)
+    const scope = `stream.cpu${cpu}`
+    return {
+      metrics: {
+        ...prefixed(`${scope}.short`, { ...short, domNodes: undefined }),
+        ...prefixed(`${scope}.long`, { ...long, domNodes: undefined }),
+        ...prefixed(`${scope}.typingShort`, typingShort),
+        ...prefixed(`${scope}.typingLong`, typingLong),
+        // DOM size does not depend on the CPU profile.
+        'stream.short.domNodes': short.domNodes,
+        'stream.long.domNodes': long.domNodes,
+      },
+      pageErrors,
+    }
+  } finally {
+    await context.close()
+  }
+}
+
+/** Runs in the page: switches route through the router and waits to settle. */
+async function switchRoute(target) {
+  const shell = document.querySelector('nav') || document.querySelector('aside')
+  if (shell) shell.__perfMark = true
+  window.__perf.longTasks.length = 0
+  const startedAt = performance.now()
+  history.pushState({}, '', target)
+  dispatchEvent(new PopStateEvent('popstate'))
+  // Settled: no new resource entry and no DOM change for 400 ms.
+  let lastChange = performance.now()
+  let resourceCount = performance.getEntriesByType('resource').length
+  const observer = new MutationObserver(() => (lastChange = performance.now()))
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  })
+  await new Promise((resolve) => {
+    const timer = setInterval(() => {
+      const count = performance.getEntriesByType('resource').length
+      if (count !== resourceCount) {
+        resourceCount = count
+        lastChange = performance.now()
+      }
+      const now = performance.now()
+      if (now - lastChange > 400 || now - startedAt > 20000) {
+        clearInterval(timer)
+        resolve()
+      }
+    }, 50)
+  })
+  observer.disconnect()
+  const resources = performance
+    .getEntriesByType('resource')
+    .filter((entry) => entry.startTime >= startedAt)
+  const assets = resources.filter((entry) =>
+    /\.(m?js|css)$/.test(new URL(entry.name).pathname),
+  )
+  const api = resources.filter((entry) => entry.name.includes('/v1/'))
+  const shellNow =
+    document.querySelector('nav') || document.querySelector('aside')
+  return {
+    settleMs: lastChange - startedAt,
+    assetRequests: assets.length,
+    assetKB:
+      assets.reduce((sum, entry) => sum + entry.encodedBodySize, 0) / 1024,
+    firstApiStartMs: api.length
+      ? Math.min(...api.map((entry) => entry.startTime - startedAt))
+      : undefined,
+    tbtMs: window.__perf.longTasks.reduce(
+      (sum, task) => sum + Math.max(0, task.duration - 50),
+      0,
+    ),
+    shellReplaced: shellNow && shellNow.__perfMark ? 0 : 1,
+  }
+}
+
+/** `profile` is a key of PROFILES. */
+export async function navigation(browser, { baseURL, profile }) {
+  const { context, page, pageErrors } = await openProfiledPage(browser, {
+    profile: PROFILES[profile],
+  })
+  try {
+    await page.goto(baseURL + '/home', { waitUntil: 'commit' })
+    await COLD_ROUTES.Home.ready(page)
+    await page.waitForLoadState('networkidle').catch(() => {})
+    await page.waitForTimeout(1500)
+    const metrics = {}
+    let shellReplaced = 0
+    for (const [name, target] of NAV_TARGETS) {
+      const row = await page.evaluate(switchRoute, target)
+      shellReplaced += row.shellReplaced
+      Object.assign(
+        metrics,
+        prefixed(`nav.${profile}.${name}`, {
+          settleMs: row.settleMs,
+          firstApiStartMs: row.firstApiStartMs,
+          tbtMs: row.tbtMs,
+        }),
+        // Requests and bytes do not depend on the throttling profile.
+        prefixed(`nav.${name}`, {
+          assetRequests: row.assetRequests,
+          assetKB: row.assetKB,
+        }),
+      )
+      await page.waitForTimeout(800)
+    }
+    metrics['nav.shellReplaced'] = shellReplaced
+    return { metrics, pageErrors }
+  } finally {
+    await context.close()
+  }
+}

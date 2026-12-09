@@ -94,6 +94,13 @@ jobs:
       - name: Route static dependency closures
         run: npm run profile:routes
 
+      # 冷启动、路由切换、流式回答各测一轮。字节数、请求数、DOM 节点数是硬门槛；
+      # 时间指标与机器有关，CI 上只列出不拦截（--time report）。
+      - name: Runtime performance budget
+        run: |
+          npm run profile:perf -- --runs 1 --profiles fast
+          npm run check:perf-budget -- --time report
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

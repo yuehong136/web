@@ -19,6 +19,7 @@
 | Web/Desktop composition、PlatformPort、命令系统 | `npm run test:client-platform`                                                                                                                                           |
 | Desktop main/preload、协议、打包边界            | `npm run lint:desktop`、`npm run desktop:typecheck`、`npm run test:desktop`；构建链路改动再顺序跑 Web build → `desktop:build` → `desktop:stage` → `desktop:verify:stage` |
 | 重型依赖、懒加载、widget、bundle 配置           | Web build 后 `npm run check:bundle-size`；需要定位时用 `npm run build:analyze`，`stats.html` 与 `.map` 不进入公开部署包                                                  |
+| 首屏加载、路由切换、对话流式渲染的性能          | Web build 后 `npm run profile:perf`，再 `npm run check:perf-budget`；口径与预算规则见命令节末的说明                                                                      |
 | 增删/移动测试文件、runner、inventory、CI        | `npm run verify:test-inventory`、`npm run test:ci`；依赖/工具链改动覆盖其影响的构建与测试                                                                                |
 
 UI 变更检查明暗主题、键盘交互及受影响流程。新增或改变 serializer、adapter、registry、parser、纯工具、流式 reducer、API 合同时，补足稳定外部行为的回归覆盖；重命名、注释等无行为变化或已有充分覆盖时，不为满足文件触碰规则新增重复测试。流式合并逻辑用 fixture，不依赖真实网络。
@@ -74,10 +75,14 @@ npm run desktop:verify:stage # 验证 staging allowlist、manifest 和敏感文�
 npm run lint:file-size # 文件体积棘轮：超标文件不得膨胀（基线：scripts/file-size-baseline.json）
 npm run lint:file-size:update # 偿还债务（行数下降）后收紧基线（禁止用来放宽）
 npm run check:bundle-size # Bundle 预算门禁，build 后运行（预算：scripts/bundle-size-budget.json）
+npm run profile:perf # build 后用受控夹具测冷启动、路由切换、流式回答，多轮取中位数
+npm run check:perf-budget # 运行时性能预算门禁，profile:perf 后运行（预算：scripts/perf-budget.json）
 ```
 
 **注意**：没有裸 `test`、`format` 或 `typecheck` 脚本。正式测试门禁是 `npm run test:ci`；它先校验 inventory，再按 runner 自动执行全部 `src/`、`scripts/`、`eslint-rules/` 与 `desktop/` 测试。`test:unit` 运行不含 Desktop 的单元测试，原有 `test:agent-t1`、`test:api` 等脚本继续作为局部快速反馈入口。全量类型检查由 `npm run build` 完成；Agent 关键目录补充跑 `npm run typecheck:agent-strict`，桌面壳使用 `npm run desktop:typecheck`。格式化通过 Prettier + lint-staged 作用于 staged 文件，**不要做全仓格式化**。测试运行时为 `tsx --test` / Node test / Vitest，**不要引入 Jest**。
 
 工作区浏览器检查独立于上述单元测试 lane：用 `npx playwright install chromium` 准备浏览器；本机 macOS 默认使用已安装 Chrome，也可通过 Node 工具环境 `BROWSER_CHANNEL` 选择。检查器拥有临时端口、浏览器和合成会话，结束后清理进程，证据写到忽略目录 `output/playwright/round2/browser/`。CI 在 Web build 后对生产产物执行并上传 trace/截图；这是 fixture 证据，不证明真实登录、provider、worker 或服务端取消。路由闭包把 JS/CSS 与仅被引用的图片/字体分开，实际传输另看冷启动网络记录，不把总 raw 或单入口 gzip 当首页成本。
 
-**CI**：`.github/workflows/ci.yml` 在每次 push/PR 到 `master` 时通过 `test:ci` 执行完整测试 inventory，并运行现有 lint、Web/Agent/Desktop typecheck、Web build、Bundle budget、Desktop build/stage/verify 门禁。这些桌面门禁只验证跨平台源码/合同/构建/staging，不代表 Windows 打包、签名或安装包 E2E 已通过。CI 使用完整 Git 历史和显式 base/head 检查已提交的新增文案与 catalog 质量；本地 `lint:i18n-agent` 检查 HEAD 到工作区（包含未跟踪文件），干净工作区不能替代提交范围检查。pre-commit hook 只跑 lint-staged；推送前仍需本地跑相关门禁 —— **没有实际运行就不得声称通过**。
+运行时性能测量（`profile:perf`）用同一套受控夹具和 `BROWSER_CHANNEL`，对生产产物测冷启动（登录、Home、Search、Agent 画布，快速档与中端档）、路由切换和流式回答（短历史与 20 轮历史），每个场景跑多轮，报告写到 `output/playwright/round2/perf/perf-report.json`，含每个指标的中位数与范围、机器、浏览器和提交。预算在 `scripts/perf-budget.json`，分两类：`hard`（字节数、请求数、DOM 节点数）同一构建在任何机器上一致，超出即失败；`time` 与机器有关，只在同一台机器上做前后对比时强制，CI 以 `--time report` 只列出。预算只下调，调整记在路线图 ENG-11。它测的是夹具下的前端成本，不含后端、模型和真实网络。
+
+**CI**：`.github/workflows/ci.yml` 在每次 push/PR 到 `master` 时通过 `test:ci` 执行完整测试 inventory，并运行现有 lint、Web/Agent/Desktop typecheck、Web build、Bundle budget、运行时性能预算（单轮快速档，时间指标只列出）、Desktop build/stage/verify 门禁。这些桌面门禁只验证跨平台源码/合同/构建/staging，不代表 Windows 打包、签名或安装包 E2E 已通过。CI 使用完整 Git 历史和显式 base/head 检查已提交的新增文案与 catalog 质量；本地 `lint:i18n-agent` 检查 HEAD 到工作区（包含未跟踪文件），干净工作区不能替代提交范围检查。pre-commit hook 只跑 lint-staged；推送前仍需本地跑相关门禁 —— **没有实际运行就不得声称通过**。
