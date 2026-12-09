@@ -5,7 +5,11 @@ import { ChatWorkspace } from '@/components/chat/chat-workspace'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
 import { ChatThreadHeader } from '@/components/chat/chat-thread-header'
-import { TurnRail, type ThreadTurn } from '@/components/chat/turn-rail'
+import {
+  TurnRail,
+  sameTurns,
+  type ThreadTurn,
+} from '@/components/chat/turn-rail'
 import { useAuthStore } from '@/stores/auth'
 import { ChatScrollViewport } from '@/components/patterns/chat/chat-scroll-viewport'
 import { PageLoadingState } from '@/components/patterns/page-states'
@@ -72,12 +76,6 @@ const selectTurns = (state: HomeTranscriptState): ThreadTurn[] =>
   state.messages
     .filter((message) => message.role === 'user')
     .map((message) => ({ id: message.id, question: message.content }))
-const sameTurns = (previous: ThreadTurn[], next: ThreadTurn[]) =>
-  previous.length === next.length &&
-  previous.every(
-    (turn, index) =>
-      turn.id === next[index].id && turn.question === next[index].question,
-  )
 const selectLatestAnswer = (
   state: HomeTranscriptState,
 ): HomeAnswerSource | null => {

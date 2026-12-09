@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { Globe, Paperclip, Telescope } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +11,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tooltip } from '@/components/ui/tooltip'
 import { uploadConfig, type UploadFile } from '@/config/chat'
 import { formatBytes } from '@/lib/utils'
+import {
+  useExploreDraftText,
+  type ExploreDraft,
+} from '../hooks/use-explore-draft'
 // Same hero composer as Home: larger radius, tide glow only while focused.
 import '@/components/patterns/chat/tide-composer.css'
 
@@ -78,6 +82,37 @@ export interface ExploreComposerProps {
   internetAvailable: boolean
   /** The app's model; Explore conversations cannot switch it per turn. */
   model?: ReactNode
+}
+
+/**
+ * The composer on the page's draft. It alone follows the text, so typing
+ * renders neither the page nor its thread; the page says whether a turn may
+ * go at all, and this adds that there is something to send.
+ */
+export function ExploreDraftComposer({
+  draft,
+  canSend,
+  ...composer
+}: Omit<ExploreComposerProps, 'value' | 'onChange' | 'canSubmit'> & {
+  draft: ExploreDraft
+  /** No run, history load or upload is in the way. */
+  canSend: boolean
+}) {
+  const value = useExploreDraftText(draft)
+  const change = useCallback(
+    (text: string) => draft.setState(text, true),
+    [draft],
+  )
+  return (
+    <ExploreComposer
+      {...composer}
+      value={value}
+      onChange={change}
+      canSubmit={
+        canSend && (value.trim().length > 0 || composer.uploads.readyCount > 0)
+      }
+    />
+  )
 }
 
 /** The shared composer with attachments, research toggles, the app model and send. */

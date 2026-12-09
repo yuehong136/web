@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { modelIdentityPayload } from '@/lib/model-identity'
 import { useModelIdentity } from '@/components/models/model-identity'
-import { useCallback, type Dispatch, type SetStateAction } from 'react'
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { conversationAPI } from '@/api/conversation'
 import type { ChatServiceRequest, UploadedFileInfo } from '@/config/chat'
@@ -21,7 +21,7 @@ interface ExploreSendOptions {
   enableInternet: boolean
   uploadedAttachments: UploadedFileInfo[]
   clearUploadFiles: () => void
-  setInputValue: Dispatch<SetStateAction<string>>
+  setInputValue: (value: string) => void
   refetchConversations: () => unknown
 }
 
@@ -63,12 +63,12 @@ export function useExploreSend({
       const assistantId = messageId()
       const run = conversation.beginRun(assistantId)
       if (!run) return
-      const previous = baseMessages ?? conversation.messages
+      const previous = baseMessages ?? conversation.transcript.getMessages()
       const updated: ExploreMessage[] = [
         ...previous,
         { role: 'user', content, files: pendingFiles, id: messageId() },
       ]
-      conversation.setMessages([
+      conversation.transcript.setMessages([
         ...updated,
         {
           role: 'assistant',
@@ -79,7 +79,9 @@ export function useExploreSend({
           references: [],
         },
       ])
-      setInputValue('')
+      // Asking an earlier question again sends nothing from the composer,
+      // so what is being written there stays.
+      if (!baseMessages) setInputValue('')
       if (!overrideFiles?.length) clearUploadFiles()
       let conversationId = conversation.selectedConversationDetail?.id
       const seed = normalized || pendingFiles[0]?.name || content

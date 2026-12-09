@@ -149,3 +149,38 @@ test('a stable selector returns its previous value while it is equal', () => {
   assert.notEqual(second, first)
   assert.equal(second.length, 2)
 })
+
+test('a surface can name its rows when messages have no id of their own', () => {
+  interface Stored {
+    role: 'user' | 'assistant'
+    id?: string
+    content: string
+  }
+  const stored: Stored[] = [
+    { role: 'user', id: 'turn-1', content: 'question' },
+    // The server gives the question and the answer of a turn the same id.
+    { role: 'assistant', id: 'turn-1', content: 'answer' },
+    { role: 'assistant', content: 'no id' },
+  ]
+  const transcript = createTranscriptStore(
+    stored,
+    (message, index) => `${message.role}_${message.id || index}`,
+  )
+  const first = transcript.shown.getState()
+  assert.deepEqual(first.ids, [
+    'user_turn-1',
+    'assistant_turn-1',
+    'assistant_2',
+  ])
+  assert.equal(first.byId.get('assistant_turn-1'), stored[1])
+
+  transcript.setMessages((previous) =>
+    previous.map((message, index) =>
+      index === 2 ? { ...message, content: 'grown' } : message,
+    ),
+  )
+  const second = transcript.shown.getState()
+  assert.equal(second.ids, first.ids)
+  assert.equal(second.byId.get('assistant_2')?.content, 'grown')
+  assert.equal(second.byId.get('user_turn-1'), stored[0])
+})

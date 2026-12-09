@@ -11,6 +11,7 @@ import {
 import { SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
+import { useTranscript } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
 import { uploadConfig } from '@/config/chat'
@@ -24,6 +25,7 @@ import {
 } from '@/hooks/use-chat-settings'
 import { useChatUpload } from '@/hooks/use-chat-upload'
 import { useDialogConversations } from './hooks/use-dialog-conversations'
+import { useExploreDraft } from './hooks/use-explore-draft'
 import { useExploreDrop } from './hooks/use-explore-drop'
 import { conversationAPI } from '@/api/conversation'
 import { useTranslation } from 'react-i18next'
@@ -36,7 +38,10 @@ import { ChatWorkspace } from '@/components/chat/chat-workspace'
 import { ChatThreadHeader } from '@/components/chat/chat-thread-header'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { ExploreSidebar, type ExploreTab } from './components/explore-sidebar'
-import { ExploreAppModel, ExploreComposer } from './components/explore-composer'
+import {
+  ExploreAppModel,
+  ExploreDraftComposer,
+} from './components/explore-composer'
 import { ExploreDropOverlay } from './components/explore-drop-overlay'
 import { ExploreEmpty } from './components/explore-empty'
 import { ExploreMarket } from './components/explore-market'
@@ -58,8 +63,7 @@ export const ExplorePage: FC = () => {
   const [mode, setMode] = useState<'chat' | 'market'>('chat')
   const conversation = useExploreConversation()
   const {
-    messages,
-    setMessages,
+    transcript,
     selectedConversationDetail,
     setSelectedConversationDetail,
     activeConversationKey,
@@ -70,7 +74,12 @@ export const ExplorePage: FC = () => {
     fetchConversationDetail,
     abortChat,
   } = conversation
-  const [inputValue, setInputValue] = useState('')
+  // The page follows only whether there is a thread; its rows follow the rest.
+  const isEmptyThread = useTranscript(
+    transcript,
+    (state) => state.ids.length === 0,
+  )
+  const { draft, setText: setInputValue } = useExploreDraft()
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
   const [renamingConversationId, setRenamingConversationId] = useState<
     string | null
@@ -165,11 +174,7 @@ export const ExplorePage: FC = () => {
   )
   const hasUploadingFiles =
     isUploading || uploadFiles.some((file) => file.status === 'uploading')
-  const canSubmitMessage =
-    !isStreaming &&
-    !isLoadingConversation &&
-    !hasUploadingFiles &&
-    (inputValue.trim().length > 0 || uploadedAttachments.length > 0)
+  const canSend = !isStreaming && !isLoadingConversation && !hasUploadingFiles
 
   if (
     !modelRequest.error &&
@@ -204,6 +209,7 @@ export const ExplorePage: FC = () => {
       if (isStreaming) return
 
       // 找到这个助手消息之前的用户消息
+      const messages = transcript.getMessages()
       const userMessageIndex = assistantMessageIndex - 1
       if (userMessageIndex < 0 || messages[userMessageIndex]?.role !== 'user') {
         toast.error(t('explore.toast.missingUserMessage'))
@@ -216,11 +222,11 @@ export const ExplorePage: FC = () => {
       const baseMessages = messages.slice(0, userMessageIndex)
 
       // 先立即更新 UI，移除当前用户消息和助手消息
-      setMessages(baseMessages)
+      transcript.setMessages(baseMessages)
 
       void handleSendMessage(userContent, baseMessages, userFiles)
     },
-    [handleSendMessage, isStreaming, messages, setMessages, t],
+    [handleSendMessage, isStreaming, transcript, t],
   )
 
   // 新建对话
@@ -345,14 +351,13 @@ export const ExplorePage: FC = () => {
     activeTab === 'topics' ? selectedConversationDetail?.name : undefined
   const showComposer = activeTab !== 'topics' || !!selectedConversationDetail
   const composer = showComposer ? (
-    <ExploreComposer
-      value={inputValue}
-      onChange={setInputValue}
+    <ExploreDraftComposer
+      draft={draft}
+      canSend={canSend}
       onSubmit={(message) => void handleSendMessage(message)}
       onStop={abortChat}
       isStreaming={isStreaming}
       disabled={isLoadingConversation}
-      canSubmit={canSubmitMessage}
       uploads={{
         files: uploadFiles,
         uploading: hasUploadingFiles,
@@ -458,7 +463,7 @@ export const ExplorePage: FC = () => {
                   loading={dialogAppsLoading}
                   onOpenApp={handleAppSelect}
                 />
-              ) : messages.length === 0 ? (
+              ) : isEmptyThread ? (
                 <ExploreEmpty
                   app={currentApp}
                   composer={composer}
@@ -468,7 +473,7 @@ export const ExplorePage: FC = () => {
                 <>
                   <div className="min-h-0 flex-1">
                     <ExploreThread
-                      messages={messages}
+                      transcript={transcript}
                       isStreaming={isStreaming}
                       onCopy={handleCopyContent}
                       onRegenerate={handleRegenerateMessage}

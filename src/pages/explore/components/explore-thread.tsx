@@ -1,112 +1,95 @@
-import { useMemo, useRef } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChatBubbleLoading } from '@/components/chat/ChatBubbleLoading'
 import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
 import {
-  ChatTranscript,
-  type TranscriptItem,
+  TranscriptList,
+  TranscriptRow,
 } from '@/components/chat/chat-transcript'
-import { TurnRail, type ThreadTurn } from '@/components/chat/turn-rail'
+import {
+  TurnRail,
+  sameTurns,
+  type ThreadTurn,
+} from '@/components/chat/turn-rail'
 import { ChatScrollViewport } from '@/components/patterns/chat/chat-scroll-viewport'
+import {
+  stableSelector,
+  useTranscript,
+  useTranscriptIds,
+  useTranscriptMessage,
+  type TranscriptState,
+} from '@/lib/chat/transcript-store'
+import type { ModelIdentitySnapshot } from '@/lib/model-identity'
 import { ExploreChatAnswer } from './explore-chat-answer'
 import { ExploreRunNotice } from './explore-run-notice'
 import { ExploreMessageAttachments } from './message-attachments'
-import type { ExploreMessage } from '../hooks/use-explore-conversation'
-
-const messageKey = (message: ExploreMessage, index: number) =>
-  `${message.role}_${message.id || index}`
+import type {
+  ExploreMessage,
+  ExploreTranscript,
+} from '../hooks/use-explore-conversation'
 
 export interface ExploreThreadProps {
-  messages: ExploreMessage[]
+  transcript: ExploreTranscript
   isStreaming: boolean
   onCopy: (content: string) => void
   onRegenerate: (assistantIndex: number) => void
 }
+
+type ExploreTranscriptState = TranscriptState<ExploreMessage>
+
+// What the turn rail, the scroll anchor and the rows' flags read from the
+// thread. Each keeps its value while a chunk only grows the answer's text, so
+// nothing around the answer being written renders per chunk.
+const selectTurns = (state: ExploreTranscriptState): ThreadTurn[] =>
+  state.messages.flatMap((message, index) =>
+    message.role === 'user'
+      ? [{ id: state.ids[index], question: message.content }]
+      : [],
+  )
+const selectLastAnswer = (state: ExploreTranscriptState) =>
+  state.ids[
+    state.messages.findLastIndex((message) => message.role === 'assistant')
+  ]
+
+const NO_IDENTITY: ModelIdentitySnapshot = {}
 
 /**
  * Explore's thread, the same as Home's: one reading column, no avatars, the
  * model (logo and name) above each answer, actions under it (only the latest
  * keeps them visible). A sent question is anchored near the top while its
  * answer streams in below.
+ *
+ * The list follows the row keys and every row its own message, with props
+ * that stay the same while another row changes: a streamed chunk renders the
+ * answer being written and nothing else, and typing in the composer renders
+ * no row at all.
  */
-export function ExploreThread({
-  messages,
+export const ExploreThread = memo(function ExploreThread({
+  transcript,
   isStreaming,
   onCopy,
   onRegenerate,
 }: ExploreThreadProps) {
   const root = useRef<HTMLDivElement>(null)
-  const lastAnswer = messages.findLastIndex(
-    (message) => message.role === 'assistant',
+  const ids = useTranscriptIds(transcript)
+  const lastAnswer = useTranscript(transcript, selectLastAnswer)
+  const [turnsOf] = useState(() => stableSelector(selectTurns, sameTurns))
+  const turns = useTranscript(transcript, turnsOf)
+  // The page's handlers are new on every render of the page (a key press
+  // included); rows get ones that never change and call the latest.
+  const handlers = useRef({ onCopy, onRegenerate })
+  useEffect(() => {
+    handlers.current = { onCopy, onRegenerate }
+  })
+  const copy = useCallback(
+    (content: string) => handlers.current.onCopy(content),
+    [],
   )
-  const items = useMemo<TranscriptItem[]>(
-    () =>
-      messages.map((message, index) => {
-        const user = message.role === 'user'
-        const streaming =
-          isStreaming &&
-          !user &&
-          index === lastAnswer &&
-          (message.runPhase === 'running' ||
-            message.runPhase === 'cancelRequested')
-        const content = message.content || ''
-        // Dots only until the first answer or reasoning text arrives.
-        const waiting = streaming && !message.content && !message.thinking
-        return {
-          id: messageKey(message, index),
-          role: message.role,
-          phase: streaming ? 'running' : undefined,
-          body: user ? (
-            <>
-              {content}
-              <ExploreMessageAttachments files={message.files} />
-            </>
-          ) : waiting ? (
-            <ChatBubbleLoading />
-          ) : (
-            <ExploreChatAnswer
-              content={content}
-              thinking={message.thinking}
-              messageId={message.id}
-              references={message.references}
-              isStreaming={streaming}
-              runPhase={message.runPhase}
-              notice={
-                <ExploreRunNotice
-                  phase={message.runPhase}
-                  onRetry={
-                    !isStreaming && index === lastAnswer
-                      ? () => onRegenerate(index)
-                      : undefined
-                  }
-                />
-              }
-              identity={message.modelIdentity ?? {}}
-            />
-          ),
-          actions:
-            streaming || !content.trim() ? undefined : (
-              <MessageActionsFooter
-                className="flex"
-                content={content}
-                onCopy={() => onCopy(content)}
-                onRegenerate={user ? undefined : () => onRegenerate(index)}
-                showTTS={!user}
-                showRegenerate={!user}
-                showFeedback={false}
-              />
-            ),
-        }
-      }),
-    [messages, isStreaming, lastAnswer, onCopy, onRegenerate],
-  )
-  const turns = useMemo<ThreadTurn[]>(
-    () =>
-      messages.flatMap((message, index) =>
-        message.role === 'user'
-          ? [{ id: messageKey(message, index), question: message.content }]
-          : [],
-      ),
-    [messages],
+  const regenerate = useCallback(
+    (id: string) => {
+      const index = transcript.shown.getState().ids.indexOf(id)
+      if (index >= 0) handlers.current.onRegenerate(index)
+    },
+    [transcript],
   )
   return (
     <div
@@ -119,9 +102,154 @@ export function ExploreThread({
         className="px-space-md sm:px-space-lg"
         contentClassName="mx-auto w-full max-w-2xl"
       >
-        <ChatTranscript items={items} />
+        <TranscriptList skipOffscreen>
+          {ids.map((id) => (
+            <ExploreMessageRow
+              key={id}
+              id={id}
+              transcript={transcript}
+              latest={id === lastAnswer}
+              active={isStreaming && id === lastAnswer}
+              onCopy={copy}
+              onRegenerate={regenerate}
+            />
+          ))}
+        </TranscriptList>
       </ChatScrollViewport>
       <TurnRail turns={turns} rootRef={root} />
     </div>
+  )
+})
+
+interface ExploreRowProps {
+  /** The row's key in the transcript, not the message's own id. */
+  id: string
+  /** The newest answer: it keeps its actions visible and offers the retry. */
+  latest: boolean
+  /** A run is in progress and this answer is the one it writes. */
+  active: boolean
+  onCopy: (content: string) => void
+  onRegenerate: (id: string) => void
+}
+
+const ExploreMessageRow = memo(function ExploreMessageRow({
+  transcript,
+  ...row
+}: ExploreRowProps & { transcript: ExploreTranscript }) {
+  const message = useTranscriptMessage(transcript, row.id)
+  if (!message) return null
+  return message.role === 'user' ? (
+    <ExploreQuestionRow id={row.id} message={message} onCopy={row.onCopy} />
+  ) : (
+    <ExploreAnswerRow message={message} {...row} />
+  )
+})
+
+function ExploreQuestionRow({
+  id,
+  message,
+  onCopy,
+}: Pick<ExploreRowProps, 'id' | 'onCopy'> & { message: ExploreMessage }) {
+  const content = message.content || ''
+  const { files } = message
+  const body = useMemo(
+    () => (
+      <>
+        {content}
+        <ExploreMessageAttachments files={files} />
+      </>
+    ),
+    [content, files],
+  )
+  const actions = useMemo(
+    () =>
+      content.trim() ? (
+        <MessageActionsFooter
+          className="flex"
+          content={content}
+          onCopy={() => onCopy(content)}
+          showTTS={false}
+          showRegenerate={false}
+          showFeedback={false}
+        />
+      ) : undefined,
+    [content, onCopy],
+  )
+  return <TranscriptRow id={id} from="user" body={body} actions={actions} />
+}
+
+function ExploreAnswerRow({
+  id,
+  message,
+  latest,
+  active,
+  onCopy,
+  onRegenerate,
+}: ExploreRowProps & { message: ExploreMessage }) {
+  const content = message.content || ''
+  const { thinking, references, runPhase, modelIdentity } = message
+  const messageId = message.id
+  const streaming =
+    active && (runPhase === 'running' || runPhase === 'cancelRequested')
+  // Dots only until the first answer or reasoning text arrives.
+  const waiting = streaming && !content && !thinking
+  const regenerate = useCallback(() => onRegenerate(id), [onRegenerate, id])
+  const retry = latest && !active ? regenerate : undefined
+  const notice = useMemo(
+    () => <ExploreRunNotice phase={runPhase} onRetry={retry} />,
+    [runPhase, retry],
+  )
+  const body = useMemo(
+    () =>
+      waiting ? (
+        <ChatBubbleLoading />
+      ) : (
+        <ExploreChatAnswer
+          content={content}
+          thinking={thinking}
+          messageId={messageId}
+          references={references}
+          isStreaming={streaming}
+          runPhase={runPhase}
+          notice={notice}
+          identity={modelIdentity ?? NO_IDENTITY}
+        />
+      ),
+    [
+      waiting,
+      content,
+      thinking,
+      messageId,
+      references,
+      streaming,
+      runPhase,
+      notice,
+      modelIdentity,
+    ],
+  )
+  const actions = useMemo(
+    () =>
+      streaming || !content.trim() ? undefined : (
+        <MessageActionsFooter
+          className="flex"
+          content={content}
+          onCopy={() => onCopy(content)}
+          onRegenerate={regenerate}
+          showTTS
+          showRegenerate
+          showFeedback={false}
+        />
+      ),
+    [streaming, content, onCopy, regenerate],
+  )
+  return (
+    <TranscriptRow
+      id={id}
+      from="assistant"
+      phase={streaming ? 'running' : undefined}
+      body={body}
+      actions={actions}
+      persistent={latest}
+    />
   )
 }

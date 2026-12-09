@@ -12,10 +12,16 @@ export interface TranscriptMessage {
   id: string
 }
 
+/**
+ * Names the row a message is shown in. The default is the message's id; a
+ * surface whose history can lack ids, or repeat one, passes its own.
+ */
+export type TranscriptKey<T> = (message: T, index: number) => string
+
 /** What the interface shows. Unchanged messages keep their identity. */
-export interface TranscriptState<T extends TranscriptMessage> {
+export interface TranscriptState<T> {
   messages: T[]
-  /** The same array as long as the sequence of ids is the same. */
+  /** The row keys in order: the same array as long as their sequence is the same. */
   ids: readonly string[]
   byId: ReadonlyMap<string, T>
 }
@@ -36,7 +42,7 @@ export interface TranscriptWriteOptions {
  * their own message and the list to the ids, so a streamed chunk renders the
  * one answer it belongs to instead of the whole page.
  */
-export interface TranscriptStore<T extends TranscriptMessage> {
+export interface TranscriptStore<T> {
   /** The latest messages, including deferred writes not shown yet. */
   getMessages: () => T[]
   setMessages: (
@@ -49,26 +55,40 @@ export interface TranscriptStore<T extends TranscriptMessage> {
   dispose: () => void
 }
 
-function snapshot<T extends TranscriptMessage>(
+function snapshot<T>(
   messages: T[],
+  keyOf: TranscriptKey<T>,
   previous: TranscriptState<T> | null,
 ): TranscriptState<T> {
+  const ids = messages.map(keyOf)
   const sameIds =
     previous !== null &&
-    previous.ids.length === messages.length &&
-    messages.every((message, index) => message.id === previous.ids[index])
+    previous.ids.length === ids.length &&
+    ids.every((id, index) => id === previous.ids[index])
   return {
     messages,
-    ids: sameIds ? previous.ids : messages.map((message) => message.id),
-    byId: new Map(messages.map((message) => [message.id, message])),
+    ids: sameIds ? previous.ids : ids,
+    byId: new Map(messages.map((message, index) => [ids[index], message])),
   }
 }
 
+const messageId = (message: TranscriptMessage) => message.id
+
 export function createTranscriptStore<T extends TranscriptMessage>(
+  initial?: T[],
+): TranscriptStore<T>
+export function createTranscriptStore<T>(
+  initial: T[],
+  keyOf: TranscriptKey<T>,
+): TranscriptStore<T>
+export function createTranscriptStore<T>(
   initial: T[] = [],
+  keyOf: TranscriptKey<T> = messageId as unknown as TranscriptKey<T>,
 ): TranscriptStore<T> {
   let latest = initial
-  const shown = createStore<TranscriptState<T>>(() => snapshot(initial, null))
+  const shown = createStore<TranscriptState<T>>(() =>
+    snapshot(initial, keyOf, null),
+  )
   let frame: number | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -82,7 +102,7 @@ export function createTranscriptStore<T extends TranscriptMessage>(
     cancel()
     const previous = shown.getState()
     if (previous.messages !== latest)
-      shown.setState(snapshot(latest, previous), true)
+      shown.setState(snapshot(latest, keyOf, previous), true)
   }
   const schedule = () => {
     if (timer !== undefined) return
@@ -108,20 +128,21 @@ export function createTranscriptStore<T extends TranscriptMessage>(
 }
 
 /** Subscribes to a part of the shown transcript; `selector` must return a stable value. */
-export function useTranscript<T extends TranscriptMessage, R>(
+export function useTranscript<T, R>(
   transcript: TranscriptStore<T>,
   selector: (state: TranscriptState<T>) => R,
 ): R {
   return useStore(transcript.shown, selector)
 }
 
-export function useTranscriptIds<T extends TranscriptMessage>(
+export function useTranscriptIds<T>(
   transcript: TranscriptStore<T>,
 ): readonly string[] {
   return useStore(transcript.shown, (state) => state.ids)
 }
 
-export function useTranscriptMessage<T extends TranscriptMessage>(
+/** The message shown in the row with this key. */
+export function useTranscriptMessage<T>(
   transcript: TranscriptStore<T>,
   id: string,
 ): T | undefined {

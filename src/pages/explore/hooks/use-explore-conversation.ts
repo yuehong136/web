@@ -7,6 +7,10 @@ import type { UploadedFileInfo } from '@/config/chat'
 import { useChatAbortController } from '@/hooks/use-chat-abort-controller'
 import { chatKeys } from '@/hooks/use-chat-request'
 import {
+  createTranscriptStore,
+  type TranscriptStore,
+} from '@/lib/chat/transcript-store'
+import {
   isRunTerminal,
   transitionRunPhase,
   type RunPhase,
@@ -25,6 +29,21 @@ export interface ExploreMessage {
   /** Missing on history when the server did not persist a confirmed outcome. */
   runPhase?: RunPhase
 }
+
+/**
+ * The row a message is shown in. Stored history can come without ids, and
+ * gives the question and the answer of a turn the same one, so the role is
+ * part of the key and the position stands in for a missing id. The ids
+ * themselves stay as the server sent them: they go back with the next request.
+ */
+export const exploreMessageKey = (message: ExploreMessage, index: number) =>
+  `${message.role}_${message.id || index}`
+
+export type ExploreTranscript = TranscriptStore<ExploreMessage>
+
+export const createExploreTranscript = (
+  initial: ExploreMessage[] = [],
+): ExploreTranscript => createTranscriptStore(initial, exploreMessageKey)
 
 type ExploreRunUpdate = Partial<
   Pick<
@@ -46,10 +65,14 @@ interface ConversationDetail {
   }[]
 }
 
-/** Own history and stream updates for exactly one selected conversation. */
+/**
+ * Own history and stream updates for exactly one selected conversation. The
+ * messages live in a transcript store, not in this hook's state, so a
+ * streamed chunk renders the answer it belongs to and not the page.
+ */
 export function useExploreConversation() {
   const queryClient = useQueryClient()
-  const [messages, setMessages] = useState<ExploreMessage[]>([])
+  const [transcript] = useState(createExploreTranscript)
   const [selectedConversationDetail, setSelectedConversationDetail] =
     useState<ConversationDetail | null>(null)
   const [activeConversationKey, setActiveConversationKey] = useState<string>()
@@ -91,7 +114,7 @@ export function useExploreConversation() {
     if (run) {
       const projection = { ...run.projection }
       const phase = transitionRunPhase(run.phase, 'locallyStopped')
-      setMessages((previous) =>
+      transcript.setMessages((previous) =>
         previous.map((message) =>
           message.role === 'assistant' && message.id === run.messageId
             ? {
@@ -108,7 +131,7 @@ export function useExploreConversation() {
     }
     invalidateSession()
     setIsStreaming(false)
-  }, [invalidateSession])
+  }, [invalidateSession, transcript])
 
   const beginRun = useCallback(
     (messageId: string) => {
@@ -131,16 +154,17 @@ export function useExploreConversation() {
           run.phase = next.runPhase ?? run.phase
           run.projection = { ...run.projection, ...next }
           const projection = run.projection
-          setMessages((previous) =>
-            isCurrent()
-              ? previous.map((message) =>
-                  message.role === 'assistant' &&
-                  message.id === messageId &&
-                  (!message.runPhase || !isRunTerminal(message.runPhase))
-                    ? { ...message, ...projection }
-                    : message,
-                )
-              : previous,
+          transcript.setMessages(
+            (previous) =>
+              previous.map((message) =>
+                message.role === 'assistant' &&
+                message.id === messageId &&
+                (!message.runPhase || !isRunTerminal(message.runPhase))
+                  ? { ...message, ...projection }
+                  : message,
+              ),
+            // Streamed text is shown with the next frame; an outcome at once.
+            { defer: next.runPhase === 'running' },
           )
         },
         finish: () => {
@@ -150,7 +174,7 @@ export function useExploreConversation() {
         },
       }
     },
-    [captureSession, createController],
+    [captureSession, createController, transcript],
   )
 
   const resetConversation = useCallback(
@@ -159,9 +183,9 @@ export function useExploreConversation() {
       setIsLoadingConversation(false)
       setActiveConversationKey(id)
       setSelectedConversationDetail(null)
-      setMessages([])
+      transcript.setMessages([])
     },
-    [abortChat],
+    [abortChat, transcript],
   )
 
   const fetchConversationDetail = useCallback(
@@ -183,7 +207,7 @@ export function useExploreConversation() {
         if (!isCurrent() || (detail.id && detail.id !== id)) return
         setSelectedConversationDetail({ ...detail, id })
         const identities = historyModelIdentities(detail.messages ?? [])
-        setMessages(
+        transcript.setMessages(
           (detail.messages ?? []).map((message, index) => ({
             modelIdentity: identities[index],
             role: message.role === 'user' ? 'user' : 'assistant',
@@ -200,7 +224,7 @@ export function useExploreConversation() {
         if (isCurrent()) setIsLoadingConversation(false)
       }
     },
-    [captureSession, historyScope, queryClient, resetConversation],
+    [captureSession, historyScope, queryClient, resetConversation, transcript],
   )
 
   useEffect(() => {
@@ -218,12 +242,12 @@ export function useExploreConversation() {
     return () => {
       unsubscribe()
       invalidateSession()
+      transcript.dispose()
     }
-  }, [invalidateSession, resetConversation])
+  }, [invalidateSession, resetConversation, transcript])
 
   return {
-    messages,
-    setMessages,
+    transcript,
     selectedConversationDetail,
     setSelectedConversationDetail,
     activeConversationKey,

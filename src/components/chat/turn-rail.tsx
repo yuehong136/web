@@ -10,6 +10,18 @@ export interface ThreadTurn {
   question: string
 }
 
+/**
+ * Whether two lists name the same turns. A thread that keeps its messages in
+ * a transcript store selects its turns with this, so the rail and the scroll
+ * anchor stay as they are while a chunk only grows an answer's text.
+ */
+export const sameTurns = (previous: ThreadTurn[], next: ThreadTurn[]) =>
+  previous.length === next.length &&
+  previous.every(
+    (turn, index) =>
+      turn.id === next[index].id && turn.question === next[index].question,
+  )
+
 const MIN_TURNS = 3
 const PREVIEW_LENGTH = 80
 

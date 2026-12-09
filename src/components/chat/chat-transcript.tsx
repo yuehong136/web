@@ -109,9 +109,9 @@ export const TranscriptRow = memo(function TranscriptRow({
 })
 
 /**
- * A thread from a prepared list of items. Explore and Studio's test chat
- * render theirs with it; Home renders `TranscriptRow`s from its transcript
- * store instead.
+ * A thread from a prepared list of items, for the surfaces that still keep
+ * their messages in component state (Studio's test chat, the Agent runtime).
+ * Home and Explore render `TranscriptRow`s from their transcript stores.
  */
 export function ChatTranscript({ items }: { items: TranscriptItem[] }) {
   const lastAnswer = items.findLast((item) => item.role === 'assistant')?.id

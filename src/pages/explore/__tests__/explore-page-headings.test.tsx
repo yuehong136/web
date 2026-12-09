@@ -73,21 +73,24 @@ vi.mock('@/hooks/use-chat-upload', () => ({
 vi.mock('../hooks/use-dialog-conversations', () => ({
   useDialogConversations: () => stable.conversations,
 }))
-vi.mock('@/pages/explore/hooks/use-explore-conversation', () => ({
-  useExploreConversation: () => ({
-    messages: [],
-    setMessages: vi.fn(),
-    selectedConversationDetail: null,
-    setSelectedConversationDetail: vi.fn(),
-    activeConversationKey: undefined,
-    isStreaming: false,
-    isLoadingConversation: false,
-    captureSession: () => () => true,
-    resetConversation: vi.fn(),
-    fetchConversationDetail: vi.fn(),
-    abortChat: vi.fn(),
-  }),
-}))
+vi.mock('@/pages/explore/hooks/use-explore-conversation', async () => {
+  const { createTranscriptStore } = await import('@/lib/chat/transcript-store')
+  const transcript = createTranscriptStore([])
+  return {
+    useExploreConversation: () => ({
+      transcript,
+      selectedConversationDetail: null,
+      setSelectedConversationDetail: vi.fn(),
+      activeConversationKey: undefined,
+      isStreaming: false,
+      isLoadingConversation: false,
+      captureSession: () => () => true,
+      resetConversation: vi.fn(),
+      fetchConversationDetail: vi.fn(),
+      abortChat: vi.fn(),
+    }),
+  }
+})
 vi.mock('@/pages/explore/hooks/use-explore-send', () => ({
   useExploreSend: () => vi.fn(),
 }))

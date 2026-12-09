@@ -1,9 +1,10 @@
-import { act, useState } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { conversationAPI, type ConversationSession } from '@/api/conversation'
 import { defaultChatSettings } from '@/components/chat/ChatSettingsPanel'
+import { useTranscript } from '@/lib/chat/transcript-store'
 import { useAuthStore } from '@/stores/auth'
 import { useExploreConversation } from '@/pages/explore/hooks/use-explore-conversation'
 import { useExploreSend } from '@/pages/explore/hooks/use-explore-send'
@@ -26,16 +27,18 @@ describe('Explore send lifecycle and ownership', () => {
   let host: HTMLDivElement
   let client: QueryClient
   let session: ReturnType<typeof useExploreConversation>
+  /** The latest messages, including a streamed write not drawn yet. */
+  const shown = () => session.transcript.getMessages()
   let send: ReturnType<typeof useExploreSend>
   let selectedModel: string
   let selectedApp: string
   const originalIdentity = useAuthStore.getState().token
   const clearFiles = vi.fn()
   const refetch = vi.fn()
+  const setInputValue = vi.fn()
 
   function Probe() {
     session = useExploreConversation()
-    const [, setInputValue] = useState('')
     send = useExploreSend({
       conversation: session,
       selectedApp,
@@ -49,9 +52,10 @@ describe('Explore send lifecycle and ownership', () => {
       setInputValue,
       refetchConversations: refetch,
     })
+    const drawn = useTranscript(session.transcript, (state) => state.messages)
     return (
       <>
-        {session.messages
+        {drawn
           .map(
             (message) => `${message.content}:${message.runPhase ?? 'unknown'}`,
           )
@@ -65,6 +69,7 @@ describe('Explore send lifecycle and ownership', () => {
     useAuthStore.setState({ token: 'identity-A' })
     clearFiles.mockClear()
     refetch.mockClear()
+    setInputValue.mockClear()
     selectedApp = ''
     selectedModel = 'fixture-model'
     host = document.createElement('div')
@@ -130,7 +135,7 @@ describe('Explore send lifecycle and ownership', () => {
       pending.resolve(response([{ data: 'Answer' }, { data: true }]))
       await sending
     })
-    expect(session.messages[1].modelIdentity).toEqual({
+    expect(shown()[1].modelIdentity).toEqual({
       reference: '117',
       label: 'Original model',
       provider: 'OpenAI',
@@ -159,7 +164,7 @@ describe('Explore send lifecycle and ownership', () => {
     await act(async () => {
       await send('Question')
     })
-    expect(session.messages[1].modelIdentity).toMatchObject({
+    expect(shown()[1].modelIdentity).toMatchObject({
       reference: 'fixture-model',
       label: 'fixture-model',
     })
@@ -214,6 +219,19 @@ describe('Explore send lifecycle and ownership', () => {
     ])
   })
 
+  it('clears the draft when it is sent, and leaves it when an earlier question is asked again', async () => {
+    await act(async () => {
+      await send('Question')
+    })
+    expect(setInputValue.mock.calls).toEqual([['']])
+    // What the reader wrote while the first answer arrived is not this turn.
+    await act(async () => {
+      await send('Question', [])
+    })
+    expect(setInputValue).toHaveBeenCalledTimes(1)
+    expect(shown().map((message) => message.content)).toEqual(['Question', ''])
+  })
+
   it('restores persisted turn identity after history navigation and keeps it on later saves', async () => {
     selectedApp = 'app-A'
     vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue({
@@ -260,9 +278,7 @@ describe('Explore send lifecycle and ownership', () => {
     await act(async () => {
       await session.fetchConversationDetail('app-A', 'saved-conversation')
     })
-    expect(session.messages.at(-1)?.modelIdentity).toEqual(
-      lastUser.model_identity,
-    )
+    expect(shown().at(-1)?.modelIdentity).toEqual(lastUser.model_identity)
     await act(async () => {
       await send('Next question')
     })
@@ -303,11 +319,11 @@ describe('Explore send lifecycle and ownership', () => {
       await act(async () => {
         await send('Question')
       })
-      expect(session.messages.map((message) => message.content)).toEqual([
+      expect(shown().map((message) => message.content)).toEqual([
         'Question',
         'Partial answer',
       ])
-      expect(session.messages[1].runPhase).toBe('interrupted')
+      expect(shown()[1].runPhase).toBe('interrupted')
       expect(session.isStreaming).toBe(false)
     },
   )
@@ -323,7 +339,7 @@ describe('Explore send lifecycle and ownership', () => {
     await act(async () => {
       await send('Question')
     })
-    expect(session.messages[1]).toMatchObject({
+    expect(shown()[1]).toMatchObject({
       content: 'Partial answer',
       runPhase: 'failed',
     })
@@ -337,11 +353,8 @@ describe('Explore send lifecycle and ownership', () => {
     await act(async () => {
       await send('Question')
     })
-    expect(session.messages.map((message) => message.content)).toEqual([
-      'Question',
-      '',
-    ])
-    expect(session.messages[1].runPhase).toBe('failed')
+    expect(shown().map((message) => message.content)).toEqual(['Question', ''])
+    expect(shown()[1].runPhase).toBe('failed')
     expect(session.isStreaming).toBe(false)
   })
 
@@ -355,23 +368,23 @@ describe('Explore send lifecycle and ownership', () => {
       oldSend = send('Old question')
     })
     await act(async () => session.abortChat())
-    expect(session.messages[1].runPhase).toBe('locallyStopped')
+    expect(shown()[1].runPhase).toBe('locallyStopped')
     await act(async () => {
       await send('New question')
     })
-    expect(session.messages[3].runPhase).toBe('completed')
+    expect(shown()[3].runPhase).toBe('completed')
     await act(async () => {
       pending.resolve(response([{ data: 'stale answer' }, { data: true }]))
       await oldSend
     })
-    expect(session.messages.map((message) => message.content)).toEqual([
+    expect(shown().map((message) => message.content)).toEqual([
       'Old question',
       '',
       'New question',
       '',
     ])
-    expect(session.messages[1].runPhase).toBe('locallyStopped')
-    expect(session.messages[3].runPhase).toBe('completed')
+    expect(shown()[1].runPhase).toBe('locallyStopped')
+    expect(shown()[3].runPhase).toBe('completed')
   })
 
   it('does not attach a late created conversation to the newly selected session', async () => {
@@ -397,7 +410,7 @@ describe('Explore send lifecycle and ownership', () => {
       await oldSend
     })
     expect(session.activeConversationKey).toBe('B')
-    expect(session.messages).toEqual([])
+    expect(shown()).toEqual([])
     expect(session.selectedConversationDetail).toBeNull()
     expect(conversationAPI.completion).not.toHaveBeenCalled()
     expect(conversationAPI.chatServiceStream).not.toHaveBeenCalled()
@@ -422,7 +435,7 @@ describe('Explore send lifecycle and ownership', () => {
       oldSend = send('Question')
     })
     await act(async () => session.abortChat())
-    expect(session.messages[1].runPhase).toBe('locallyStopped')
+    expect(shown()[1].runPhase).toBe('locallyStopped')
     await act(async () => {
       creation.resolve({ id: 'A', messages: [], reference: [] })
       await oldSend
@@ -454,11 +467,11 @@ describe('Explore send lifecycle and ownership', () => {
       )
       await oldSend
     })
-    expect(session.messages.map((message) => message.content)).toEqual([
+    expect(shown().map((message) => message.content)).toEqual([
       'Account B question',
       '',
     ])
-    expect(session.messages[1].runPhase).toBe('completed')
+    expect(shown()[1].runPhase).toBe('completed')
     expect(session.isStreaming).toBe(false)
   })
 
@@ -489,15 +502,15 @@ describe('Explore send lifecycle and ownership', () => {
       await history
     })
     expect(get).toHaveBeenCalledTimes(2)
-    expect(session.messages[0].content).toBe('Account B history')
-    expect(session.messages[0].runPhase).toBeUndefined()
+    expect(shown()[0].content).toBe('Account B history')
+    expect(shown()[0].runPhase).toBeUndefined()
   })
 
   it('keeps the first terminal outcome and content when local stop or late writes race it', async () => {
     let run!: NonNullable<ReturnType<typeof session.beginRun>>
     await act(async () => {
       run = session.beginRun('assistant-1')!
-      session.setMessages([
+      session.transcript.setMessages([
         {
           id: 'assistant-1',
           role: 'assistant',
@@ -509,7 +522,7 @@ describe('Explore send lifecycle and ownership', () => {
       run.update({ runPhase: 'failed', content: 'late error' })
       session.abortChat()
     })
-    expect(session.messages[0]).toMatchObject({
+    expect(shown()[0]).toMatchObject({
       runPhase: 'completed',
       content: 'Final content',
     })
