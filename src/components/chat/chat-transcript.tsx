@@ -7,6 +7,7 @@ import {
   MessageContent,
   MessageToolbar,
 } from '@/components/patterns/chat/message'
+import { TooltipPortalScope } from '@/components/ui/tooltip'
 import '@/components/chat/app-chat-message.css'
 
 export interface TranscriptItem {
@@ -33,8 +34,11 @@ export function TranscriptList({
   children: ReactNode
   /**
    * Rows away from the view skip style, layout and paint until they come
-   * near it. The containment clips what a row paints outside its box, so a
-   * surface turns this on once its rows are checked for that.
+   * near it. The containment clips what a row paints outside its box and
+   * makes the row the containing block of `position: fixed` descendants, so
+   * a surface turns this on once its rows are checked for both. Tooltips in
+   * the rows then render through the portal by themselves; any other floating
+   * layer inside a row has to be portalled as well.
    */
   skipOffscreen?: boolean
 }) {
@@ -45,7 +49,11 @@ export function TranscriptList({
       data-offscreen={skipOffscreen ? 'skip' : undefined}
       aria-label={t('chat.scroll.region')}
     >
-      {children}
+      {skipOffscreen ? (
+        <TooltipPortalScope>{children}</TooltipPortalScope>
+      ) : (
+        children
+      )}
     </ol>
   )
 }

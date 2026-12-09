@@ -82,6 +82,26 @@ const TooltipPortalContent = React.forwardRef<
 })
 TooltipPortalContent.displayName = 'TooltipPortalContent'
 
+const TooltipPortalScopeContext = React.createContext(false)
+
+/**
+ * For a region whose boxes clip what they paint and re-base `position: fixed`
+ * (containment, `content-visibility`, a transform). A label rendered in place
+ * there is put in the wrong spot and cut off, so `Tooltip` and `FormTooltip`
+ * inside render into the portal container, as with `portal`.
+ */
+export function TooltipPortalScope({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <TooltipPortalScopeContext.Provider value>
+      {children}
+    </TooltipPortalScopeContext.Provider>
+  )
+}
+
 type TooltipSide = 'top' | 'bottom' | 'left' | 'right'
 
 export interface TooltipProps {
@@ -127,8 +147,9 @@ export const Tooltip: React.FC<TooltipProps> = ({
   delayDuration = 200,
   className,
 }) => {
+  const scoped = React.useContext(TooltipPortalScopeContext)
   if (disabled) return <>{children}</>
-  const Content = portal ? TooltipPortalContent : TooltipContent
+  const Content = portal || scoped ? TooltipPortalContent : TooltipContent
   return (
     <TooltipScope delayDuration={delayDuration}>
       <TooltipRoot delayDuration={delayDuration}>
@@ -166,6 +187,9 @@ export const Tooltip: React.FC<TooltipProps> = ({
 export const FormTooltip: React.FC<{ tooltip: React.ReactNode }> = ({
   tooltip,
 }) => {
+  const Content = React.useContext(TooltipPortalScopeContext)
+    ? TooltipPortalContent
+    : TooltipContent
   return (
     <TooltipScope delayDuration={200}>
       <TooltipRoot delayDuration={200}>
@@ -180,7 +204,7 @@ export const FormTooltip: React.FC<{ tooltip: React.ReactNode }> = ({
             <CircleHelp className="ml-space-xs size-icon-xs text-fg-subtle transition-colors hover:text-fg-muted" />
           </span>
         </TooltipTrigger>
-        <TooltipContent>{tooltip}</TooltipContent>
+        <Content>{tooltip}</Content>
       </TooltipRoot>
     </TooltipScope>
   )

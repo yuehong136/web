@@ -53,6 +53,10 @@
    a wide table (`--chat-wide-room`) and the focus ring of a control that
    hangs 4px out of the column are painted. A question has none above it: its
    box is what the viewport anchors.
+   The containment also makes a row the containing block of `position: fixed`
+   descendants, and floating-ui does not see that (the computed `contain`
+   stays `none`): a floating layer inside a row must render through a portal.
+   `TranscriptList` does that for tooltips.
    Only with scroll anchoring: rows above the view change height when first
    laid out, and without it the text being read would jump. */
 @supports (overflow-anchor: auto) {

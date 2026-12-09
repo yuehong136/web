@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../dropdown-menu'
-import { AppTooltipProvider, Tooltip } from '../tooltip'
+import { AppTooltipProvider, Tooltip, TooltipPortalScope } from '../tooltip'
 import { installRadixSelectDom } from './helpers/radix-select'
 import { byRole, createReactHarness, press } from './helpers/react-harness'
 
@@ -134,4 +134,40 @@ test('Tooltip outside AppTooltipProvider still brings its own provider', async (
   await vi.waitFor(() =>
     expect(two.getAttribute('data-state')).toBe('delayed-open'),
   )
+})
+
+test('Tooltip inside a portal scope leaves the box its trigger is in', async () => {
+  // A row with `content-visibility` clips an in-place label and re-bases its
+  // fixed position; the scope sends the label to the portal container.
+  await render(
+    <>
+      <div data-box="plain">
+        <Tooltip content="In place" asChild>
+          <button type="button">Plain</button>
+        </Tooltip>
+      </div>
+      <TooltipPortalScope>
+        <div data-box="contained">
+          <Tooltip content="Portalled" asChild>
+            <button type="button">Contained</button>
+          </Tooltip>
+        </div>
+      </TooltipPortalScope>
+    </>,
+  )
+  const button = (text: string) =>
+    Array.from(document.querySelectorAll('button')).find(
+      (element) => element.textContent === text,
+    )!
+  // Radix repeats the label for assistive technology inside the card.
+  const card = (text: string) =>
+    Array.from(document.querySelectorAll('.z-50')).find((element) =>
+      element.textContent?.startsWith(text),
+    )
+  await act(async () => button('Plain').focus())
+  await vi.waitFor(() => expect(card('In place')).toBeDefined())
+  expect(card('In place')?.closest('[data-box]')).not.toBeNull()
+  await act(async () => button('Contained').focus())
+  await vi.waitFor(() => expect(card('Portalled')).toBeDefined())
+  expect(card('Portalled')?.closest('[data-box]')).toBeNull()
 })
