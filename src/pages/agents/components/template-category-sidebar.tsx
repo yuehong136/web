@@ -7,23 +7,25 @@ import {
   type TemplateCategory,
 } from './template-category-config'
 
-interface TemplateCategorySidebarProps {
+interface TemplateCategoryPanelProps {
   value: string
   onChange: (key: string) => void
   counts: Record<string, number>
+}
+
+interface TemplateCategorySidebarProps extends TemplateCategoryPanelProps {
   className?: string
 }
 
 /**
- * Template categories in the shell's secondary panel. Rows match the shared
- * secondary navigation (selected background, neutral icons, quiet counts).
+ * The category rows. The shell draws them again only when a prop changes, so
+ * the page can render (a key in its search field) without touching the panel.
  */
-export function TemplateCategorySidebar({
+function TemplateCategoryPanel({
   value,
   onChange,
   counts,
-  className,
-}: TemplateCategorySidebarProps) {
+}: TemplateCategoryPanelProps) {
   const { t } = useTranslation()
   const title = t('agents.templateCategories')
   const renderItem = (category: TemplateCategory) => {
@@ -62,30 +64,50 @@ export function TemplateCategorySidebar({
   )
 
   return (
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col">
+      <header className="flex min-h-[calc(var(--control-height)+var(--space-sm))] shrink-0 items-center px-space-base py-space-sm">
+        <p className="truncate text-sm font-semibold text-fg">{title}</p>
+      </header>
+      <nav
+        aria-label={title}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-space-sm"
+      >
+        <ul className="flex flex-col gap-space-2xs">
+          {pinned.map(renderItem)}
+        </ul>
+        <ul className="mt-space-sm flex flex-col gap-space-2xs border-t border-line-subtle pt-space-sm">
+          {regular.map(renderItem)}
+        </ul>
+      </nav>
+    </div>
+  )
+}
+
+/**
+ * Template categories in the shell's secondary panel. Rows match the shared
+ * secondary navigation (selected background, neutral icons, quiet counts).
+ */
+export function TemplateCategorySidebar({
+  value,
+  onChange,
+  counts,
+  className,
+}: TemplateCategorySidebarProps) {
+  const { t } = useTranslation()
+  return (
     <ManagedSecondaryNavigation
       section="agents"
-      title={title}
+      title={t('agents.templateCategories')}
       fallbackClassName={cn(
         'h-full w-64 shrink-0 border-r border-line-subtle',
         className,
       )}
     >
-      <div className="flex h-full min-h-0 w-full min-w-0 flex-col">
-        <header className="flex min-h-[calc(var(--control-height)+var(--space-sm))] shrink-0 items-center px-space-base py-space-sm">
-          <p className="truncate text-sm font-semibold text-fg">{title}</p>
-        </header>
-        <nav
-          aria-label={title}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-space-sm"
-        >
-          <ul className="flex flex-col gap-space-2xs">
-            {pinned.map(renderItem)}
-          </ul>
-          <ul className="mt-space-sm flex flex-col gap-space-2xs border-t border-line-subtle pt-space-sm">
-            {regular.map(renderItem)}
-          </ul>
-        </nav>
-      </div>
+      <TemplateCategoryPanel
+        value={value}
+        onChange={onChange}
+        counts={counts}
+      />
     </ManagedSecondaryNavigation>
   )
 }

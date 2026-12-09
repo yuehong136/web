@@ -2,6 +2,9 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { Settings, Rocket } from 'lucide-react'
+import { useStore } from 'zustand'
+import { createStore, type StoreApi } from 'zustand/vanilla'
+import { shallow } from 'zustand/vanilla/shallow'
 import { ROUTES } from '@/constants'
 import { useHomeStore } from '@/stores/home'
 import type { ContextRailGroup } from '@/components/patterns/context-rail'
@@ -64,7 +67,31 @@ export const useRegisterSecondaryNavigation = (
   return Boolean(register)
 }
 
-/** Existing feature containers contribute their panel without a second sidebar. */
+type PanelContent = StoreApi<React.ReactNode>
+
+/** One element with the same type, key and props, as `React.memo` compares. */
+const isSamePanel = (previous: React.ReactNode, next: React.ReactNode) =>
+  previous === next ||
+  (React.isValidElement(previous) &&
+    React.isValidElement(next) &&
+    previous.type === next.type &&
+    previous.key === next.key &&
+    shallow(previous.props, next.props))
+
+/** Draws the page's panel wherever the shell placed the registration. */
+const ManagedPanel = ({ content }: { content: PanelContent }) =>
+  useStore(content)
+
+/**
+ * Existing feature containers contribute their panel without a second sidebar.
+ *
+ * What is registered depends on the section and title only. The panel travels
+ * beside it in a store that only the shell's outlets read, so a page render
+ * leaves the shell's navigation context as it was (the Slot/Fill registry of
+ * `@wordpress/components` and the `tunnel-rat` In/Out pair work this way). The
+ * outlets draw again when the panel changes: a new element, or for a single
+ * element a new type, key or prop.
+ */
 export const ManagedSecondaryNavigation = ({
   section,
   title,
@@ -75,15 +102,23 @@ export const ManagedSecondaryNavigation = ({
   title: string
   fallbackClassName: string
 }>) => {
+  const [content] = React.useState(() =>
+    createStore<React.ReactNode>(() => children),
+  )
+  // Before paint, so a changed panel shows in the frame of the page's change.
+  React.useLayoutEffect(() => {
+    if (!isSamePanel(content.getState(), children))
+      content.setState(children, true)
+  }, [content, children])
   const definition = React.useMemo(
     () => ({
       section,
       title,
       groups: [],
-      content: children,
+      content: <ManagedPanel content={content} />,
       contentOnly: true,
     }),
-    [section, title, children],
+    [section, title, content],
   )
   const managed = useRegisterSecondaryNavigation(definition)
   return managed ? null : <div className={fallbackClassName}>{children}</div>
