@@ -7,8 +7,8 @@
  * Modified for this app: no AI SDK types and no local blob attachments (the
  * caller uploads files handed over by paste or drop through `onFiles`); the
  * submit button is the shared send/stop morph; Enter is IME-safe; the
- * textarea grows by rows where CSS `field-sizing` is missing; design tokens
- * instead of shadcn colours.
+ * textarea is measured by rows only where CSS `field-sizing` is missing;
+ * design tokens instead of shadcn colours.
  */
 import {
   createContext,
@@ -20,6 +20,7 @@ import {
   useMemo,
   useRef,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type FormHTMLAttributes,
   type HTMLAttributes,
   type KeyboardEvent,
@@ -130,6 +131,17 @@ const isComposingKey = (event: KeyboardEvent<HTMLTextAreaElement>) =>
   event.key === 'Process'
 
 /**
+ * Whether the browser sizes a field to its content. Then the stylesheet grows
+ * the draft and nothing here measures it: measuring resets the height and
+ * reads it back, which lays out the page around the composer on every
+ * keystroke — over 200 ms each behind a long thread.
+ */
+const sizesToContent = () =>
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('field-sizing', 'content')
+
+/**
  * The draft. Enter submits; Shift, Ctrl, Alt or Meta with Enter, and Enter
  * while an input method is composing, are left to the editor. Grows with
  * its content between `minRows` and `maxRows`.
@@ -156,6 +168,7 @@ export const PromptInputTextarea = forwardRef<
   const { submit, addFiles } = usePromptInput()
   const element = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
+  const measured = useRef<string | null>(null)
   useImperativeHandle(
     ref,
     () => ({
@@ -169,7 +182,9 @@ export const PromptInputTextarea = forwardRef<
 
   const resize = useCallback(() => {
     const textarea = element.current
-    if (!textarea) return
+    if (!textarea || sizesToContent()) return
+    const previous = measured.current
+    measured.current = textarea.value
     const styles = getComputedStyle(textarea)
     const line =
       Number.parseFloat(styles.lineHeight) ||
@@ -179,7 +194,10 @@ export const PromptInputTextarea = forwardRef<
       (Number.parseFloat(styles.paddingBottom) || 0)
     const min = line * minRows + padding
     const max = line * maxRows + padding
-    textarea.style.height = 'auto'
+    // Text added at the end can only need more room, and that is read
+    // without the reset.
+    if (previous === null || !textarea.value.startsWith(previous))
+      textarea.style.height = 'auto'
     const height = Math.min(Math.max(textarea.scrollHeight, min), max)
     textarea.style.height = `${height}px`
     textarea.style.overflowY = textarea.scrollHeight > max ? 'auto' : 'hidden'
@@ -193,7 +211,13 @@ export const PromptInputTextarea = forwardRef<
       rows={minRows}
       value={value}
       className={cn('prompt-input-textarea', className)}
-      style={style}
+      style={
+        {
+          '--prompt-min-rows': minRows,
+          '--prompt-max-rows': maxRows,
+          ...style,
+        } as CSSProperties
+      }
       {...props}
       onChange={(event) => onChange(event.target.value)}
       onCompositionStart={(event) => {

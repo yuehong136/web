@@ -46,6 +46,21 @@
   line-height: var(--reading-line-height, 1.65);
   overflow-y: hidden;
 }
+/* The browser grows the draft with its content, between the row limits the
+   component sets; elsewhere the component measures it. The limits repeat the
+   textarea's own block padding. */
+@supports (field-sizing: content) {
+  .prompt-input-textarea {
+    field-sizing: content;
+    min-height: calc(
+      var(--prompt-min-rows, 2) * 1lh + var(--space-base) + var(--space-xs)
+    );
+    max-height: calc(
+      var(--prompt-max-rows, 7) * 1lh + var(--space-base) + var(--space-xs)
+    );
+    overflow-y: auto;
+  }
+}
 /* The card shows focus (:focus-within); global field focus rings stay off. */
 .prompt-input .prompt-input-textarea:is(:focus, :focus-visible) {
   outline: none !important;
