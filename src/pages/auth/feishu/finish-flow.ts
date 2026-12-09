@@ -94,7 +94,7 @@ export function finishFlowOnce(
 /** How an in-client flow ended. */
 export type InClientFinish =
   | { kind: 'finished'; flow: FinishedFlow }
-  /** The user did not agree: the page asks how to go on. */
+  /** The user did not agree, or the client never answered: the page asks how to go on. */
   | {
       kind: 'declined'
       intent: FeishuIntent
@@ -129,7 +129,10 @@ async function finishInClient(
         ? error
         : new FeishuAccessError('failed', null, 'unexpected')
     return {
-      kind: failure.kind === 'cancelled' ? 'declined' : 'fallback',
+      kind:
+        failure.kind === 'cancelled' || failure.kind === 'timed-out'
+          ? 'declined'
+          : 'fallback',
       intent: record.intent,
       returnTo: record.returnTo,
       failure,

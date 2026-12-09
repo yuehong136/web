@@ -239,6 +239,9 @@ export const authResource = {
         declinedTitle: 'Couldn’t sign you in automatically.',
         declinedDescription:
           'You may have declined in the {{provider}} prompt, or your {{provider}} app may be out of date. Continue another way?',
+        noAnswerTitle: '{{provider}} didn’t answer.',
+        noAnswerDescription:
+          'We waited a minute for {{provider}} to finish signing you in. If its prompt is still open, close it, then continue another way.',
         authorize: 'Authorize in {{provider}}',
         useEmail: 'Sign in with email',
         details: 'Technical details',

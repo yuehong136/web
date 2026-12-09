@@ -120,6 +120,8 @@ export const translations = {
   'auth.feishu.inClient.signingInHint': '{{provider}} 안에서는 비밀번호를 입력할 필요가 없습니다. 처음 한 번은 {{provider}}에서 권한 허용을 확인합니다.',
   'auth.feishu.inClient.declinedTitle': '자동으로 로그인하지 못했습니다.',
   'auth.feishu.inClient.declinedDescription': '{{provider}} 팝업에서 권한 허용을 취소했거나 {{provider}} 버전이 오래되었을 수 있습니다. 다른 방법으로 계속할까요?',
+  'auth.feishu.inClient.noAnswerTitle': '{{provider}}에서 응답이 없습니다.',
+  'auth.feishu.inClient.noAnswerDescription': '{{provider}}의 로그인 결과를 1분 동안 기다렸지만 받지 못했습니다. 권한 허용 팝업이 아직 열려 있다면 닫은 뒤 다른 방법으로 계속해 주세요.',
   'auth.feishu.inClient.authorize': '{{provider}}에서 권한 허용 후 로그인',
   'auth.feishu.inClient.useEmail': '이메일로 로그인',
   'auth.feishu.inClient.details': '기술 정보',

@@ -237,8 +237,9 @@ describe('requestFeishuAccess', () => {
     const pending = request(module)
     pending.catch(() => {})
     await vi.advanceTimersByTimeAsync(module.REQUEST_ACCESS_TIMEOUT_MS)
+    // Not a refusal: the user may still be reading the dialog.
     await expect(pending).rejects.toMatchObject({
-      kind: 'cancelled',
+      kind: 'timed-out',
       errno: null,
       reason: 'request-timeout',
     })

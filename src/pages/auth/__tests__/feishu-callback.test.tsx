@@ -426,11 +426,16 @@ describe('Feishu callback inside the Feishu client', () => {
     expect(container.querySelector('[data-feishu-moment="disabled"]')).toBeTruthy()
   })
 
-  it('leads a declined link back to the sign-in methods', async () => {
+  it('says the client never answered, and leads a link back to the sign-in methods', async () => {
     requestFeishuAccess.mockRejectedValue(
-      new FeishuAccessError('cancelled', null, 'request-timeout'),
+      new FeishuAccessError('timed-out', null, 'request-timeout'),
     )
     await openInClient('link')
+    // Its dialog may still be open: ask, do not switch flows, and do not
+    // claim the user declined.
+    expect(text()).toContain('Feishu didn’t answer.')
+    expect(text()).not.toContain('You may have declined')
+    expect(startFeishuFlow).not.toHaveBeenCalled()
     expect(container.querySelector('details')?.textContent).toContain('No error code')
     await click(button('Back to sign-in methods'))
     expect(where).toBe('/settings/login-methods')

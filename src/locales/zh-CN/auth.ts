@@ -212,6 +212,9 @@ export const authResource = {
         declinedTitle: '没能自动登录。',
         declinedDescription:
           '你可能在{{provider}}弹窗里取消了授权，或者{{provider}}版本过旧。换一种方式继续？',
+        noAnswerTitle: '{{provider}}没有回应。',
+        noAnswerDescription:
+          '等了一分钟，没有收到{{provider}}的授权结果。如果授权弹窗还开着，先关掉它，再换一种方式继续。',
         authorize: '在{{provider}}中授权登录',
         useEmail: '输入邮箱登录',
         details: '技术详情',

@@ -29,12 +29,18 @@ export const ERRNO_USER_REFUSED = 2700002
 export const ERRNO_UNSUPPORTED = 103
 
 /**
- * - `cancelled`: the user did not agree (or never answered); the page asks
- *   how to go on rather than switching flows under an open dialog.
+ * - `cancelled`: the user turned the consent dialog down.
+ * - `timed-out`: the client gave no answer in time. Its dialog may still be
+ *   open, so like `cancelled` the page asks how to go on rather than
+ *   switching flows under it, but it does not say the user declined.
  * - `unsupported`: this client cannot do it; the redirect flow can.
  * - `failed`: the SDK or the client misbehaved; the redirect flow can.
  */
-export type FeishuAccessFailureKind = 'cancelled' | 'unsupported' | 'failed'
+export type FeishuAccessFailureKind =
+  | 'cancelled'
+  | 'timed-out'
+  | 'unsupported'
+  | 'failed'
 
 export class FeishuAccessError extends Error {
   readonly kind: FeishuAccessFailureKind
@@ -181,7 +187,7 @@ export async function requestFeishuAccess(
     throw new FeishuAccessError('unsupported', null, 'jsapi-missing')
   return new Promise<string>((resolve, reject) => {
     const timer = window.setTimeout(
-      () => reject(new FeishuAccessError('cancelled', null, 'request-timeout')),
+      () => reject(new FeishuAccessError('timed-out', null, 'request-timeout')),
       REQUEST_ACCESS_TIMEOUT_MS,
     )
     const settle = (outcome: () => void) => {

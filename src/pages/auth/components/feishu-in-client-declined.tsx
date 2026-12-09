@@ -10,7 +10,7 @@ export type InClientExit = 'use-email' | 'back-to-sign-in' | 'back-to-settings'
 
 interface FeishuInClientDeclinedProps {
   domain: FeishuDomain
-  failure: Pick<FeishuAccessError, 'errno' | 'reason'>
+  failure: Pick<FeishuAccessError, 'kind' | 'errno' | 'reason'>
   exit: InClientExit
   /** Feishu's authorize page is on its way. */
   authorizing: boolean
@@ -20,7 +20,7 @@ interface FeishuInClientDeclinedProps {
 
 /**
  * Signing in through the Feishu client did not happen: the user turned down
- * the client's dialog or the client is too old to ask. Offers Feishu's
+ * the client's dialog, or the client never answered it. Offers Feishu's
  * authorize page instead, or the way the user came, with the client's answer
  * for whoever has to look into it.
  */
@@ -34,6 +34,7 @@ export function FeishuInClientDeclined({
 }: FeishuInClientDeclinedProps) {
   const { t } = useTranslation()
   const provider = t(`auth.feishu.provider.${domain}`)
+  const noAnswer = failure.kind === 'timed-out'
   const exitLabel =
     exit === 'use-email'
       ? t('auth.feishu.inClient.useEmail')
@@ -45,8 +46,16 @@ export function FeishuInClientDeclined({
       data-feishu-in-client="declined"
     >
       <ConversationHeading
-        title={t('auth.feishu.inClient.declinedTitle')}
-        description={t('auth.feishu.inClient.declinedDescription', { provider })}
+        title={
+          noAnswer
+            ? t('auth.feishu.inClient.noAnswerTitle', { provider })
+            : t('auth.feishu.inClient.declinedTitle')
+        }
+        description={
+          noAnswer
+            ? t('auth.feishu.inClient.noAnswerDescription', { provider })
+            : t('auth.feishu.inClient.declinedDescription', { provider })
+        }
       />
       <ConversationActions>
         <FeishuButton domain={domain} busy={authorizing} onClick={onAuthorize}>
