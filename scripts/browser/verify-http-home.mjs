@@ -50,9 +50,62 @@ export async function verifyHttpHome(browser, { baseURL, output }) {
     await input.press('Enter')
     await page.locator('[data-run-phase="completed"]').last().waitFor()
     assert.equal(state.completions, 1)
-    assert.match(
-      await page.locator('[data-message-role="assistant"]').last().innerText(),
-      /Evidence-backed answer/,
+    // A row that was just added is not rendered until the browser has seen
+    // it on screen, and has no innerText before that: wait for the text.
+    await page
+      .locator('[data-message-role="assistant"]')
+      .last()
+      .getByText(/Evidence-backed answer/)
+      .first()
+      .waitFor()
+    // A message row skips rendering while it is away from the view, and that
+    // containment re-bases `position: fixed` inside it: a label rendered in
+    // place lands far from its button and is cut off. No unit test sees this.
+    const copy = page
+      .locator('[data-message-role="assistant"]')
+      .last()
+      .getByRole('button', { name: 'Copy', exact: true })
+      .last()
+    const label = page
+      .locator('[data-side][data-state$="open"]')
+      .filter({ hasText: 'Copy' })
+      .first()
+    const measure = (card) => {
+      const box = card.getBoundingClientRect()
+      const trigger = document.activeElement.getBoundingClientRect()
+      const hit = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      )
+      return {
+        painted: Boolean(hit && card.contains(hit)),
+        gap: Math.round(
+          Math.min(
+            Math.abs(box.bottom - trigger.top),
+            Math.abs(box.top - trigger.bottom),
+          ),
+        ),
+      }
+    }
+    let tooltip = null
+    // A scroll closes an open tooltip, and the thread can still be settling
+    // on its latest message, so the label gets more than one chance to open.
+    for (let attempt = 0; attempt < 4 && !tooltip; attempt++) {
+      await page.waitForTimeout(400)
+      await copy.focus()
+      // Arrive by keyboard, which is what opens a tooltip on focus.
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Tab')
+      tooltip = await label
+        .waitFor({ timeout: 1500 })
+        .then(() => label.evaluate(measure))
+        .catch(() => null)
+    }
+    assert.ok(tooltip, 'the tooltip of a focused answer action opens')
+    assert.equal(tooltip.painted, true, 'the tooltip is not cut off')
+    assert.ok(
+      tooltip.gap <= 12,
+      `the tooltip is ${tooltip.gap}px from its button`,
     )
     assert.deepEqual(errors, [])
     const result = {
@@ -61,6 +114,7 @@ export async function verifyHttpHome(browser, { baseURL, output }) {
         'Authenticated Home renders on ordinary HTTP',
         'Scope reset and message IDs work without native randomUUID',
         'Controlled app completion reaches completed state',
+        'A tooltip in an answer row is painted at its button',
       ],
       pageErrors: errors,
     }
