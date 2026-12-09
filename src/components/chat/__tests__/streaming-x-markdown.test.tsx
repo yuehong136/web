@@ -3,12 +3,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StreamingXMarkdown } from '../streaming-x-markdown'
 
-vi.mock('@ant-design/x-markdown', async () => {
+vi.mock('../block-x-markdown', async () => {
   const React = await import('react')
 
   return {
-    default: React.memo(({ children }: { children?: string }) => (
-      <div data-testid="markdown-output">{children}</div>
+    BlockXMarkdown: React.memo(({ content }: { content?: string }) => (
+      <div data-testid="markdown-output">{content}</div>
     )),
   }
 })

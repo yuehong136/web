@@ -12,6 +12,11 @@ import { MarkdownTable } from './markdown-table'
 import { useResolvedAppearance, useThemeScope } from '@/themes'
 import { getTokenValue } from '@/lib/design-tokens'
 
+export type MarkdownStreamingOptions = Exclude<
+  XMarkdownProps['streaming'],
+  boolean | undefined
+>
+
 export type MarkdownComponents = Record<
   string,
   React.ComponentType<ComponentProps>
@@ -331,24 +336,24 @@ const StreamingCaret: React.FC = () => (
 // 稳定的引用，避免每次渲染都传入新对象，导致 XMarkdown 内部 renderer / effect 反复重建。
 // Sentences fade in as they arrive (opacity only, so it stays with reduced
 // motion), a 2px caret marks the end, half-written emphasis, inline code,
-// links and list items render as finished text, and only the still-growing
-// section after the last heading is re-parsed per chunk.
-const STREAMING_MARKDOWN_OPTIONS: XMarkdownProps['streaming'] = {
+// links and list items render as finished text. BlockXMarkdown renders the
+// document block by block, so the library's own split at headings
+// (`incremental`) stays off.
+const STREAMING_MARKDOWN_OPTIONS: MarkdownStreamingOptions = {
   hasNextChunk: true,
   enableAnimation: true,
   animationConfig: { splitBy: 'sentence', fadeDuration: 200 },
   tail: { component: StreamingCaret },
-  incremental: true,
   incompleteMarkdown: 'complete',
 }
 
-const STATIC_MARKDOWN_OPTIONS: XMarkdownProps['streaming'] = {
+const STATIC_MARKDOWN_OPTIONS: MarkdownStreamingOptions = {
   hasNextChunk: false,
 }
 
 export function getMarkdownStreamingOptions(
   isStreaming: boolean,
-): XMarkdownProps['streaming'] {
+): MarkdownStreamingOptions {
   return isStreaming ? STREAMING_MARKDOWN_OPTIONS : STATIC_MARKDOWN_OPTIONS
 }
 

@@ -6,6 +6,8 @@ import {
 } from '@/components/chat/code-highlighter'
 import { CODE_THEME } from '@/components/chat/shiki-engine'
 
+const PLAIN_LANGUAGE = 'text'
+
 interface CodeHighlightProps {
   code: string
   language: string
@@ -18,6 +20,14 @@ function PlainCode({ code }: { code: string }) {
     </pre>
   )
 }
+/**
+ * How long a streamed block waits between two highlighting passes. Each pass
+ * tokenises the whole block, so the wait grows with it and a long block is
+ * not tokenised again for every few lines that arrive.
+ */
+const streamingDelay = (code: string) =>
+  Math.min(1000, Math.max(120, Math.round(code.length / 20)))
+
 function HighlightedCode({
   highlighter,
   ...props
@@ -26,13 +36,20 @@ function HighlightedCode({
     props.code,
     props.language,
     CODE_THEME,
-    { highlighter, delay: props.streaming ? 120 : 0 },
+    { highlighter, delay: props.streaming ? streamingDelay(props.code) : 0 },
   )
   return highlighted ?? <PlainCode code={props.code} />
 }
 
 /** Language loading never changes the owner or content of the code block. */
 export function CodeHighlight(props: CodeHighlightProps) {
+  // The opening fence of a streamed block arrives a few characters at a time,
+  // and the start of one language is often the name of another (`typ`, on
+  // the way to `typescript`, is Typst, which brings some forty grammars with
+  // it). No grammar is loaded until there is code, which is when the fence
+  // line is complete. The block's own state does not tell: the half-written
+  // fence is closed for display and arrives as a finished, empty block.
+  const language = props.code.trim() ? props.language : PLAIN_LANGUAGE
   const [loaded, setLoaded] = useState<{
     requested: string
     language: string
@@ -40,9 +57,9 @@ export function CodeHighlight(props: CodeHighlightProps) {
   }>()
   useEffect(() => {
     let active = true
-    void loadCodeHighlighter(props.language)
+    void loadCodeHighlighter(language)
       .then((result) => {
-        if (active) setLoaded({ requested: props.language, ...result })
+        if (active) setLoaded({ requested: language, ...result })
       })
       .catch(() => {
         /* A failed/unknown grammar remains readable plain text. */
@@ -50,8 +67,8 @@ export function CodeHighlight(props: CodeHighlightProps) {
     return () => {
       active = false
     }
-  }, [props.language])
-  return loaded?.requested === props.language ? (
+  }, [language])
+  return loaded?.requested === language ? (
     <HighlightedCode
       {...props}
       language={loaded.language}

@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import XMarkdown, { type XMarkdownProps } from '@ant-design/x-markdown'
+import type { XMarkdownProps } from '@ant-design/x-markdown'
+import { BlockXMarkdown, type BlockXMarkdownProps } from './block-x-markdown'
 import { getMarkdownStreamingOptions } from './MarkdownCodeBlock'
 import { MATH_FORMULA_TAG } from './latex-extension'
 import { MathFormula } from './math-formula'
@@ -8,8 +9,8 @@ type Components = NonNullable<XMarkdownProps['components']>
 const MATH_COMPONENTS: Components = { [MATH_FORMULA_TAG]: MathFormula }
 
 export interface StreamingXMarkdownProps extends Omit<
-  XMarkdownProps,
-  'children' | 'content' | 'streaming'
+  BlockXMarkdownProps,
+  'content' | 'streaming'
 > {
   content: string
   isStreaming: boolean
@@ -35,8 +36,7 @@ function useFrameThrottledContent(
       return undefined
     }
 
-    // XMarkdown mirrors streaming input into its own effect-driven state.
-    // Coalesce SSE bursts so that chain cannot exceed React's update-depth limit.
+    // Coalesce SSE bursts: several chunks inside one frame parse once.
     const rafId = requestAnimationFrame(() => {
       setRenderedContent(latestContentRef.current)
     })
@@ -58,13 +58,12 @@ export const StreamingXMarkdown = memo(
     )
 
     return (
-      <XMarkdown
+      <BlockXMarkdown
         {...props}
         components={withMath}
         streaming={getMarkdownStreamingOptions(isStreaming)}
-      >
-        {renderedContent}
-      </XMarkdown>
+        content={renderedContent}
+      />
     )
   },
 )
