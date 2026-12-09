@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { Suspense, lazy, memo, useEffect, useMemo, useRef } from 'react'
 import { Maximize2, Minimize, Minimize2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -14,10 +14,15 @@ import {
   PageEmptyState,
 } from '@/components/patterns/page-states'
 import { useReturnFocus } from '@/components/chat/use-return-focus'
-import IndentedTree, { type IndentedTreeRef } from './indented-tree'
+import type { IndentedTreeRef } from './indented-tree'
 import { useMindmapLabels } from './use-mindmap-labels'
 import { useSearchMindmap } from './use-search-mindmap'
 import { buildFallbackMindmapTree, type MindmapFallbackChunk } from './utils'
+
+// The tree draws with G6 (about 390 KB gzip). It loads when the drawer first
+// opens, alongside the mind map request, instead of with the search page.
+const loadIndentedTree = () => import('./indented-tree')
+const IndentedTree = lazy(loadIndentedTree)
 
 interface SearchMindmapDrawerProps {
   open: boolean
@@ -48,6 +53,10 @@ function SearchMindmapDrawer({
       void request({ question, kbIds, searchId, isShareMode })
     if (!open) cancel()
   }, [open, question, kbIds, searchId, isShareMode, request, cancel])
+  useEffect(() => {
+    // A failed preload is retried, and reported, when the tree renders.
+    if (open) loadIndentedTree().catch(() => undefined)
+  }, [open])
   const labels = useMindmapLabels()
   const fallbackTree = useMemo(
     () => buildFallbackMindmapTree(question, fallbackChunks, labels),
@@ -135,7 +144,16 @@ function SearchMindmapDrawer({
                 </p>
               )}
               <div className="min-h-0 flex-1 overflow-hidden">
-                <IndentedTree ref={tree} data={data} visible={open} />
+                <Suspense
+                  fallback={
+                    <PageLoadingState
+                      title={t('searchPage.workspace.mapLoading')}
+                      description={null}
+                    />
+                  }
+                >
+                  <IndentedTree ref={tree} data={data} visible={open} />
+                </Suspense>
               </div>
             </div>
           ) : (

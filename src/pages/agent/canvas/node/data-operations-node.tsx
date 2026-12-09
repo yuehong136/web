@@ -1,6 +1,6 @@
 import type { NodeProps } from '@xyflow/react'
 import { memo } from 'react'
-import { camelCase } from 'lodash'
+import camelCase from 'lodash/camelCase.js'
 import { useTranslation } from 'react-i18next'
 import { RagNode } from './index'
 import { LabelCard } from './card'

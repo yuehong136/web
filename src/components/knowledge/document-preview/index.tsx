@@ -1,4 +1,4 @@
-import { useMemo, type FC } from 'react'
+import { Suspense, lazy, useEffect, useMemo, type FC } from 'react'
 import { Download, ExternalLink, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
@@ -10,12 +10,18 @@ import { DocxPreview } from './components/docx-preview'
 import { ExcelPreview } from './components/excel-preview'
 import { ImagePreview } from './components/image-preview'
 import { MdPreview, TxtPreview } from './components/text-preview'
-import { PdfPreview } from './components/pdf-preview'
 import { PptPreview } from './components/ppt-preview'
 import { ErrorState, LoadingState } from './components/preview-state'
 import { UnsupportedPreview } from './components/unsupported-preview'
 import { VideoPreview } from './components/video-preview'
 import type { DocumentPreviewProps } from './types'
+
+// The PDF viewer brings pdf.js with it, so only PDF documents load it.
+const loadPdfPreview = () =>
+  import('./components/pdf-preview').then((module) => ({
+    default: module.PdfPreview,
+  }))
+const PdfPreview = lazy(loadPdfPreview)
 
 const DocumentPreviewHeader: FC<{
   docName?: string
@@ -104,6 +110,13 @@ export const DocumentPreview: FC<DocumentPreviewProps> = ({
 }) => {
   const { t } = useTranslation()
   const documentUrl = resource.sourceUrl
+  const namedPdf = /\.pdf$/i.test(docName ?? '')
+
+  useEffect(() => {
+    // Fetch the viewer while the document itself is still downloading. A
+    // failed preload is retried, and reported, when the viewer renders.
+    if (namedPdf) loadPdfPreview().catch(() => undefined)
+  }, [namedPdf])
 
   const preview = useMemo(() => {
     if (resource.kind === 'idle') {
@@ -138,11 +151,13 @@ export const DocumentPreview: FC<DocumentPreviewProps> = ({
     switch (resource.fileType) {
       case 'pdf':
         return (
-          <PdfPreview
-            objectUrl={resource.objectUrl}
-            sourceUrl={resource.sourceUrl}
-            highlights={highlights}
-          />
+          <Suspense fallback={<LoadingState />}>
+            <PdfPreview
+              objectUrl={resource.objectUrl}
+              sourceUrl={resource.sourceUrl}
+              highlights={highlights}
+            />
+          </Suspense>
         )
       case 'image':
         return (

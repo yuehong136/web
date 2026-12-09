@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { usePageEntityTitle } from '@/components/layout/route-document'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -43,8 +50,14 @@ import {
 } from './features/pipeline-workbench'
 import { SettingDialog } from './setting-dialog'
 import { VersionDialog } from './version-dialog'
-import { WebhookSheet } from './webhook-sheet'
 import { exportDsl } from './utils/dsl-bridge'
+
+// The webhook test sheet and its trace viewer load when it is first opened.
+const WebhookSheet = lazy(() =>
+  import('./webhook-sheet').then((module) => ({
+    default: module.WebhookSheet,
+  })),
+)
 
 export default function AgentEditorPage() {
   const { t } = useTranslation()
@@ -388,11 +401,13 @@ export default function AgentEditorPage() {
       ) : null}
 
       {webhookOpen ? (
-        <WebhookSheet
-          hideModal={() => setWebhookOpen(false)}
-          webhookUrl={webhookUrl}
-          flow={flowDetail}
-        />
+        <Suspense fallback={null}>
+          <WebhookSheet
+            hideModal={() => setWebhookOpen(false)}
+            webhookUrl={webhookUrl}
+            flow={flowDetail}
+          />
+        </Suspense>
       ) : null}
 
       {globalVariablesOpen && editorMode === 'agent' ? (
