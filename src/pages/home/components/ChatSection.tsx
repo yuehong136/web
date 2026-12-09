@@ -1,15 +1,6 @@
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  ChatTranscript,
-  type TranscriptItem,
-} from '@/components/chat/chat-transcript'
-import {
-  MessageParts,
-  type MessagePartsProps,
-} from '@/components/chat/message-parts'
-import { ContextManifestSummary } from '@/components/chat/context-manifest-summary'
-import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
+import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
@@ -19,31 +10,33 @@ import { useAuthStore } from '@/stores/auth'
 import { ChatScrollViewport } from '@/components/patterns/chat/chat-scroll-viewport'
 import { PageLoadingState } from '@/components/patterns/page-states'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
-import { homeMessageIdentity } from '../utils/model-identity'
+import {
+  stableSelector,
+  useTranscript,
+  type TranscriptState,
+  type TranscriptStore,
+} from '@/lib/chat/transcript-store'
 import { useHomeStore } from '@/stores/home'
-import { createTimelineNodesFromToolCalls } from '@/lib/streaming'
-import { copyToClipboardWithFeedback } from '@/lib/clipboard'
-import { extractThinkContent } from '@/utils/think-utils'
-import { AnswerStatusNotice } from './answer-status-notice'
 import { HomeComposer } from './home-composer'
 import { ComposerEntrance, type ComposerOrigin } from './composer-entrance'
-import { renderHomeThreadIdentity } from './home-thread-identity'
-import { getHomeMessagePhase } from '../utils/answer-status'
+import {
+  renderHomeThreadIdentity,
+  type HomeAnswerSource,
+} from './home-thread-identity'
+import { HomeTranscript } from './home-transcript'
 import type { ChatMessage } from '../types'
 import type { HomeLocalThread } from '../hooks/use-home-local-threads'
 import { useHomeChatOptions } from '../hooks/use-home-chat-options'
 import { HomeThreadActions } from './local-threads'
 
 interface ChatSectionProps {
-  messages: ChatMessage[]
+  /** The shown conversation; its rows subscribe to their own messages. */
+  transcript: TranscriptStore<ChatMessage>
   inputValue: string
   onInputChange: (value: string) => void
   onSend: () => void
   onStop: () => void
   isStreaming: boolean
-  streamingContent: string
-  streamingThinking?: string
-  isToolAnalyzing: boolean
   isLoadingHistory?: boolean
   isSendPending?: boolean
   /** Where the welcome composer was when this conversation's first message left it. */
@@ -70,15 +63,49 @@ export function ChatSection(props: ChatSectionProps) {
   )
 }
 
+type HomeTranscriptState = TranscriptState<ChatMessage>
+
+// What the header, the turn rail and the scroll anchor read from the thread.
+// Each keeps its previous value while a chunk only grows the answer's text,
+// so the section around the thread does not render per chunk.
+const selectTurns = (state: HomeTranscriptState): ThreadTurn[] =>
+  state.messages
+    .filter((message) => message.role === 'user')
+    .map((message) => ({ id: message.id, question: message.content }))
+const sameTurns = (previous: ThreadTurn[], next: ThreadTurn[]) =>
+  previous.length === next.length &&
+  previous.every(
+    (turn, index) =>
+      turn.id === next[index].id && turn.question === next[index].question,
+  )
+const selectLatestAnswer = (
+  state: HomeTranscriptState,
+): HomeAnswerSource | null => {
+  const latest = state.messages.findLast(
+    (message) => message.role === 'assistant',
+  )
+  return latest
+    ? {
+        contextManifest: latest.contextManifest,
+        modelIdentity: latest.modelIdentity,
+      }
+    : null
+}
+const sameAnswerSource = (
+  previous: HomeAnswerSource | null,
+  next: HomeAnswerSource | null,
+) =>
+  previous?.contextManifest === next?.contextManifest &&
+  previous?.modelIdentity === next?.modelIdentity &&
+  (previous === null) === (next === null)
+
 function ChatSectionContent({
-  messages,
+  transcript,
   inputValue,
   onInputChange,
   onSend,
   onStop,
   isStreaming,
-  streamingContent,
-  streamingThinking = '',
   isLoadingHistory = false,
   isSendPending = false,
   composerOrigin = null,
@@ -102,123 +129,12 @@ function ChatSectionContent({
   const selectedModelId = useHomeStore((state) => state.selectedModelId)
   const fullWidth = useHomeChatOptions((state) => state.fullWidth)
   const column = fullWidth ? 'w-full' : 'mx-auto w-full max-w-2xl'
-  const copy = useCallback(
-    (text: string) =>
-      void copyToClipboardWithFeedback(
-        text,
-        t('common.copied'),
-        t('common.copyFailed'),
-      ),
-    [t],
-  )
-  const items = useMemo<TranscriptItem[]>(() => {
-    const rows = messages.map((message, index): TranscriptItem => {
-      const active =
-        isStreaming &&
-        index === messages.length - 1 &&
-        message.role === 'assistant'
-      const phase = getHomeMessagePhase(message, active)
-      const user = message.role === 'user'
-      const content = user
-        ? message.content
-        : extractThinkContent(message.content).mainContent
-      const steps = message.timelineNodes?.length
-        ? message.timelineNodes
-        : message.parsedToolCalls?.length
-          ? createTimelineNodesFromToolCalls(message.parsedToolCalls)
-          : undefined
-      // Every answer names its model with the provider logo, then the time.
-      const identity = user
-        ? undefined
-        : {
-            ...homeMessageIdentity(
-              message.contextManifest,
-              myLLMs,
-              message.modelIdentity,
-            ),
-            time: message.timestamp,
-            // An app speaks as itself; only the direct model chat is the product.
-            speaker: selectedApp ? undefined : ('brand' as const),
-          }
-      return {
-        id: message.id,
-        role: message.role,
-        phase: user ? undefined : phase,
-        body: user ? (
-          <div className="space-y-space-sm">
-            {message.content}
-            {message.contextManifest && (
-              <ContextManifestSummary manifest={message.contextManifest} />
-            )}
-          </div>
-        ) : (
-          <MessageParts
-            content={message.content}
-            thinking={message.thinking}
-            messageId={message.id}
-            references={message.references}
-            contextManifest={message.contextManifest}
-            run={{ phase, steps }}
-            notice={
-              <AnswerStatusNotice
-                status={message.status}
-                onRetry={
-                  onRetry && !isStreaming && index === messages.length - 1
-                    ? () => onRetry(message.id)
-                    : undefined
-                }
-              />
-            }
-            onViewReference={openEvidence}
-            identity={identity}
-          />
-        ),
-        actions:
-          !active && Boolean(content.trim()) ? (
-            <MessageActionsFooter
-              className="flex"
-              content={content}
-              onCopy={() => copy(content)}
-              showTTS={!user}
-              showRegenerate={false}
-              showFeedback={false}
-            />
-          ) : undefined,
-      }
-    })
-    if (isStreaming && messages.at(-1)?.role !== 'assistant')
-      rows.push({
-        id: 'streaming-assistant',
-        role: 'assistant',
-        phase: 'running',
-        body: (
-          <MessageParts
-            content={streamingContent}
-            thinking={streamingThinking}
-            run={{ phase: 'running' }}
-            onViewReference={openEvidence}
-          />
-        ),
-      })
-    return rows
-  }, [
-    messages,
-    isStreaming,
-    myLLMs,
-    openEvidence,
-    copy,
-    streamingContent,
-    streamingThinking,
-    onRetry,
-    selectedApp,
-  ])
-  const turns = useMemo<ThreadTurn[]>(
-    () =>
-      messages
-        .filter((message) => message.role === 'user')
-        .map((message) => ({ id: message.id, question: message.content })),
-    [messages],
-  )
+  const [selectors] = useState(() => ({
+    turns: stableSelector(selectTurns, sameTurns),
+    latestAnswer: stableSelector(selectLatestAnswer, sameAnswerSource),
+  }))
+  const turns = useTranscript(transcript, selectors.turns)
+  const latestAnswer = useTranscript(transcript, selectors.latestAnswer)
   const title = turns[0]?.question.trim()
   return (
     <div className="app-chat-area home-chat-area flex min-h-0 flex-1 flex-col">
@@ -227,7 +143,7 @@ function ChatSectionContent({
         placeholder={!title}
         identity={renderHomeThreadIdentity({
           app: selectedApp,
-          messages,
+          latest: latestAnswer,
           providers: myLLMs ?? {},
           selectedModelId,
         })}
@@ -241,9 +157,7 @@ function ChatSectionContent({
       />
       <div ref={thread} className="relative flex min-h-0 flex-1 flex-col">
         <ChatScrollViewport
-          anchorKey={
-            messages.findLast((message) => message.role === 'user')?.id
-          }
+          anchorKey={turns.at(-1)?.id}
           pending={isSendPending}
           isStreaming={isStreaming}
           className="px-space-md pb-space-lg sm:px-space-lg"
@@ -255,7 +169,14 @@ function ChatSectionContent({
               description={null}
             />
           ) : (
-            <ChatTranscript items={items} />
+            <HomeTranscript
+              transcript={transcript}
+              isStreaming={isStreaming}
+              providers={myLLMs}
+              brand={!selectedApp}
+              onViewReference={openEvidence}
+              onRetry={onRetry}
+            />
           )}
         </ChatScrollViewport>
         <TurnRail turns={turns} rootRef={thread} />

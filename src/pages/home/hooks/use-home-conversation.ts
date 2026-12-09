@@ -1,10 +1,14 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { historyModelIdentities } from '@/lib/model-identity'
 import { conversationAPI } from '@/api/conversation'
 import { chatKeys } from '@/hooks/use-chat-request'
 import { toast } from '@/lib/toast'
+import {
+  createTranscriptStore,
+  type TranscriptWriteOptions,
+} from '@/lib/chat/transcript-store'
 import type { ChatMessage } from '../types'
 import {
   alignHistoryReferences,
@@ -46,7 +50,9 @@ const toChatMessages = (detail: unknown): ChatMessage[] => {
 
 /**
  * The conversation Home shows: its messages, the server id they belong to and
- * the history requests that fill them.
+ * the history requests that fill them. The messages live in a transcript
+ * store, not in this hook's state, so a streamed chunk renders the answer it
+ * belongs to and not the page.
  *
  * Every history load or conversation creation starts a new generation, and a
  * response lands only while its generation is current. The last selection
@@ -56,7 +62,7 @@ const toChatMessages = (detail: unknown): ChatMessage[] => {
 export function useHomeConversation() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [transcript] = useState(() => createTranscriptStore<ChatMessage>())
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [isLoadingHistory, setIsLoadingHistory] = useState(false)
   // ref 与状态保持同步，供异步流程和发送闸门同步判断
@@ -65,18 +71,14 @@ export function useHomeConversation() {
   const isLoadingHistoryRef = useRef(false)
   const generationRef = useRef(0)
 
-  const updateMessages = useCallback((update: MessagesUpdate) => {
-    if (typeof update === 'function') {
-      setMessages((prev) => {
-        const next = update(prev)
-        messagesRef.current = next
-        return next
-      })
-    } else {
-      messagesRef.current = update
-      setMessages(update)
-    }
-  }, [])
+  const updateMessages = useCallback(
+    (update: MessagesUpdate, options?: TranscriptWriteOptions) => {
+      transcript.setMessages(update, options)
+      messagesRef.current = transcript.getMessages()
+    },
+    [transcript],
+  )
+  useEffect(() => () => transcript.dispose(), [transcript])
 
   const show = useCallback(
     (id: string | null, next: ChatMessage[]) => {
@@ -164,7 +166,7 @@ export function useHomeConversation() {
   )
 
   return {
-    messages,
+    transcript,
     messagesRef,
     updateMessages,
     conversationId,

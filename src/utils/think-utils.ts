@@ -21,6 +21,15 @@ const markers = ['think', 'thinking', 'retrieving'].flatMap((name) => [
   `</${name}>`,
 ])
 
+/**
+ * The only places a literal or a protocol marker can start: a backtick, a
+ * dollar sign, a backslash, `<`, or a line opening with a space, a tab or `~`.
+ * Everything between two of them is plain text and is copied in one piece,
+ * which keeps a long answer from being walked character by character on every
+ * chunk.
+ */
+const NEXT_SPECIAL = /[`$\\<]|^[ \t~]/gm
+
 /** Skip literal Markdown/code/math/HTML before looking for protocol markers. */
 function literalLength(source: string, index: number): number {
   const rest = source.slice(index)
@@ -115,6 +124,13 @@ export function extractThinkContent(content: string): ThinkExtractResult {
     if (!active || active === 'retrieving') contentWithoutThinking += text
   }
   for (let index = 0; index < content.length;) {
+    NEXT_SPECIAL.lastIndex = index
+    const special = NEXT_SPECIAL.exec(content)?.index ?? content.length
+    if (special > index) {
+      append(content.slice(index, special))
+      index = special
+      continue
+    }
     const length = literalLength(content, index)
     if (length) {
       append(content.slice(index, index + length))

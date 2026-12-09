@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RunPhase } from '@/lib/streaming'
 import {
@@ -24,40 +24,99 @@ export interface TranscriptItem {
 
 /**
  * One reading column: answers without a bubble, user turns as a compact
- * bubble. Home, Explore and Studio's test chat all render their threads with
- * it. The surrounding viewport owns scrolling and the live region; questions
- * carry `data-turn-id` for anchoring and the turn rail.
+ * bubble. The surrounding viewport owns scrolling and the live region.
+ */
+export function TranscriptList({
+  children,
+  skipOffscreen = false,
+}: {
+  children: ReactNode
+  /**
+   * Rows away from the view skip style, layout and paint until they come
+   * near it. The containment clips what a row paints outside its box, so a
+   * surface turns this on once its rows are checked for that.
+   */
+  skipOffscreen?: boolean
+}) {
+  const { t } = useTranslation()
+  return (
+    <ol
+      className="chat-transcript"
+      data-offscreen={skipOffscreen ? 'skip' : undefined}
+      aria-label={t('chat.scroll.region')}
+    >
+      {children}
+    </ol>
+  )
+}
+
+export interface TranscriptRowProps extends Omit<TranscriptItem, 'role'> {
+  /** Who wrote the message, as `Message` names it. */
+  from: TranscriptItem['role']
+  /** Keep the actions visible: the latest answer does. */
+  persistent?: boolean
+}
+
+/**
+ * One message in a `TranscriptList`. Questions carry `data-turn-id` for
+ * anchoring and the turn rail. A surface that renders each row from its own
+ * subscription passes the same `body` and `actions` elements until that
+ * message changes, and the row is then skipped while another answer streams.
+ */
+export const TranscriptRow = memo(function TranscriptRow({
+  id,
+  from: role,
+  phase,
+  body,
+  actions,
+  meta,
+  avatar,
+  persistent = false,
+}: TranscriptRowProps) {
+  const { t } = useTranslation()
+  return (
+    <li
+      data-message-id={id}
+      data-message-role={role}
+      data-run-phase={phase}
+      data-turn-id={role === 'user' ? id : undefined}
+    >
+      <Message
+        from={role}
+        avatar={avatar}
+        aria-label={t(`chat.transcript.${role}`)}
+      >
+        <MessageContent aria-busy={phase === 'running' || undefined}>
+          {body}
+        </MessageContent>
+        {(actions || meta) && (
+          <MessageActions persistent={persistent}>
+            {actions}
+            {meta && <MessageToolbar>{meta}</MessageToolbar>}
+          </MessageActions>
+        )}
+      </Message>
+    </li>
+  )
+})
+
+/**
+ * A thread from a prepared list of items. Explore and Studio's test chat
+ * render theirs with it; Home renders `TranscriptRow`s from its transcript
+ * store instead.
  */
 export function ChatTranscript({ items }: { items: TranscriptItem[] }) {
-  const { t } = useTranslation()
   const lastAnswer = items.findLast((item) => item.role === 'assistant')?.id
   return (
-    <ol className="chat-transcript" aria-label={t('chat.scroll.region')}>
-      {items.map((item) => (
-        <li
+    <TranscriptList>
+      {items.map(({ role, ...item }) => (
+        <TranscriptRow
           key={item.id}
-          data-message-id={item.id}
-          data-message-role={item.role}
-          data-run-phase={item.phase}
-          data-turn-id={item.role === 'user' ? item.id : undefined}
-        >
-          <Message
-            from={item.role}
-            avatar={item.avatar}
-            aria-label={t(`chat.transcript.${item.role}`)}
-          >
-            <MessageContent aria-busy={item.phase === 'running' || undefined}>
-              {item.body}
-            </MessageContent>
-            {(item.actions || item.meta) && (
-              <MessageActions persistent={item.id === lastAnswer}>
-                {item.actions}
-                {item.meta && <MessageToolbar>{item.meta}</MessageToolbar>}
-              </MessageActions>
-            )}
-          </Message>
-        </li>
+          from={role}
+          {...item}
+          persistent={item.id === lastAnswer}
+        />
       ))}
-    </ol>
+    </TranscriptList>
   )
 }

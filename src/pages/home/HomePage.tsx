@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
+import { useTranscript } from '@/lib/chat/transcript-store'
 import { WelcomeSection, ChatSection } from './components'
 import {
   HomeMotion,
@@ -64,11 +65,8 @@ export const HomePage = () => {
 
   // 对话逻辑
   const {
-    messages,
+    transcript,
     isStreaming,
-    streamingContent,
-    streamingThinking,
-    isToolAnalyzing,
     isLoadingHistory,
     isSendPending,
     sendMessage,
@@ -109,7 +107,8 @@ export const HomePage = () => {
   const attachments = useHomeAttachments(!selectedApp, dropTarget)
 
   // 是否显示欢迎界面（加载历史对话时显示对话界面）
-  const showWelcome = messages.length === 0 && !isStreaming && !isLoadingHistory
+  const isEmpty = useTranscript(transcript, (state) => state.ids.length === 0)
+  const showWelcome = isEmpty && !isStreaming && !isLoadingHistory
 
   // 首条消息从欢迎页发出时记下输入框位置，对话界面的输入框从这里滑到底部
   const welcomeComposer = useRef<HTMLDivElement>(null)
@@ -153,15 +152,12 @@ export const HomePage = () => {
             />
           ) : (
             <ChatSection
-              messages={messages}
+              transcript={transcript}
               inputValue={inputValue}
               onInputChange={setInputValue}
               onSend={handleSend}
               onStop={stopStreaming}
               isStreaming={isStreaming}
-              streamingContent={streamingContent}
-              streamingThinking={streamingThinking}
-              isToolAnalyzing={isToolAnalyzing}
               isLoadingHistory={isLoadingHistory}
               isSendPending={isSendPending}
               composerOrigin={dockFrom}

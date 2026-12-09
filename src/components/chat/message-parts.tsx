@@ -64,7 +64,7 @@ export const MessageParts = memo(function MessageParts({
   const { t } = useTranslation()
   const generatedMessageId = useId()
   const isStreaming = run.phase === 'running' || run.phase === 'cancelRequested'
-  const fallback = extractThinkContent(content)
+  const fallback = useMemo(() => extractThinkContent(content), [content])
   const nodes = run.steps ?? []
   const lastNode = nodes.at(-1)
   const trailingReasoning =

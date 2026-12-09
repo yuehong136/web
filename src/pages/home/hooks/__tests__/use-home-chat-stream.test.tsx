@@ -84,8 +84,8 @@ const send = async (response: Response) => {
   await act(async () => chat.sendMessage('问题'))
 }
 
-const answer = () => chat.messages.at(-1)
-const contents = () => chat.messages.map((msg) => msg.content)
+const answer = () => chat.transcript.getMessages().at(-1)
+const contents = () => chat.transcript.getMessages().map((msg) => msg.content)
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -166,9 +166,13 @@ it('accepts one send at a time and reopens once the answer settles', async () =>
   })
 
   expect(chat.isSendPending).toBe(false)
-  expect(chat.messages.filter((msg) => msg.role === 'user')).toHaveLength(1)
+  expect(
+    chat.transcript.getMessages().filter((msg) => msg.role === 'user'),
+  ).toHaveLength(1)
   await send(sse({ retcode: 0, data: true }))
-  expect(chat.messages.filter((msg) => msg.role === 'user')).toHaveLength(2)
+  expect(
+    chat.transcript.getMessages().filter((msg) => msg.role === 'user'),
+  ).toHaveLength(2)
 })
 
 it('rejects a repeated send while a new conversation is still being created', async () => {
@@ -203,7 +207,7 @@ it('rejects an MCP send without a chat model so the draft can stay', async () =>
   expect(toast.error).toHaveBeenCalledWith(
     i18n.t('home.input.selectModelFirst'),
   )
-  expect(chat.messages).toHaveLength(0)
+  expect(chat.transcript.getMessages()).toHaveLength(0)
 })
 
 it('shows the last selected conversation when an earlier history answers late', async () => {
@@ -249,7 +253,7 @@ it('lets the last selection win when going from A to B and back to A', async () 
     await flush()
   })
   // B 晚到：既不落地，也不提前结束 A 的加载
-  expect(chat.messages).toEqual([])
+  expect(chat.transcript.getMessages()).toEqual([])
   expect(chat.isLoadingHistory).toBe(true)
 
   await act(async () => {
@@ -274,8 +278,10 @@ it('gives each history message its own id when a question and its answer share o
   await select('conversation-a')
 
   expect(contents()).toEqual(['问题', '回答'])
-  expect(chat.messages[0].id).toBe('turn-1')
-  expect(new Set(chat.messages.map((msg) => msg.id)).size).toBe(2)
+  expect(chat.transcript.getMessages()[0].id).toBe('turn-1')
+  expect(new Set(chat.transcript.getMessages().map((msg) => msg.id)).size).toBe(
+    2,
+  )
 })
 
 it('starts a clean conversation when a new one is opened while history loads', async () => {
@@ -289,7 +295,7 @@ it('starts a clean conversation when a new one is opened while history loads', a
     slowA.resolve(historyOf('A 的问题', 'A 的回答'))
     await flush()
   })
-  expect(chat.messages).toEqual([])
+  expect(chat.transcript.getMessages()).toEqual([])
   expect(chat.currentConversationId).toBeNull()
 
   vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue(
@@ -513,7 +519,7 @@ it('abandons a first send when the app changes while its conversation is created
 
   expect(adopted).toEqual([])
   expect(completion).not.toHaveBeenCalled()
-  expect(chat.messages).toEqual([])
+  expect(chat.transcript.getMessages()).toEqual([])
   expect(chat.isLoadingHistory).toBe(false)
 })
 
@@ -611,7 +617,9 @@ it('updates MCP answers by message id and drops updates from a stopped run', asy
   })
 
   expect(contents()).toEqual(['第一问', '第一段', '第二问', '第二段'])
-  expect(chat.messages.some((msg) => msg.isStreaming)).toBe(false)
+  expect(chat.transcript.getMessages().some((msg) => msg.isStreaming)).toBe(
+    false,
+  )
   expect(chat.isStreaming).toBe(false)
 })
 
@@ -678,8 +686,8 @@ it('freezes submitted MCP names/model on both messages without sending display m
     ],
   })
   await act(async () => chat.sendMessage('question'))
-  const snapshot = chat.messages[0].contextManifest!
-  expect(snapshot).toBe(chat.messages[1].contextManifest)
+  const snapshot = chat.transcript.getMessages()[0].contextManifest!
+  expect(snapshot).toBe(chat.transcript.getMessages()[1].contextManifest)
   expect(snapshot.stage).toBe('submitted')
   expect(snapshot.resources.map((resource) => resource.label)).toEqual([
     'model-a',
@@ -696,7 +704,7 @@ it('freezes submitted MCP names/model on both messages without sending display m
     identity: 'user-a:tenant-a',
   })
   await act(async () => setProductLanguage('en-US'))
-  expect(chat.messages[0].contextManifest).toBe(snapshot)
+  expect(chat.transcript.getMessages()[0].contextManifest).toBe(snapshot)
   expect(snapshot.resources.map((resource) => resource.label)).toEqual([
     'model-a',
     'Research server',
@@ -707,7 +715,7 @@ it('freezes submitted MCP names/model on both messages without sending display m
     selectedMCPIds: [],
     identity: 'user-b:tenant-b',
   })
-  expect(chat.messages).toEqual([])
+  expect(chat.transcript.getMessages()).toEqual([])
 })
 
 it('captures app bindings before conversation creation and never submits unrelated free selections', async () => {
@@ -740,12 +748,12 @@ it('captures app bindings before conversation creation and never submits unrelat
     created.resolve(session('actual-thread'))
     await pending
   })
-  const snapshot = chat.messages[0].contextManifest!
+  const snapshot = chat.transcript.getMessages()[0].contextManifest!
   expect(snapshot.scope).toEqual({
     identity: 'user-a',
     threadId: 'actual-thread',
   })
-  expect(snapshot).toBe(chat.messages[1].contextManifest)
+  expect(snapshot).toBe(chat.transcript.getMessages()[1].contextManifest)
   expect(
     snapshot.resources.map((resource) => [resource.label, resource.origin]),
   ).toEqual([
@@ -811,9 +819,9 @@ it.each(['app', 'mcp'] as const)(
         await pending
       })
       expect(
-        chat.messages.some((message) =>
-          message.content.includes('private old turn'),
-        ),
+        chat.transcript
+          .getMessages()
+          .some((message) => message.content.includes('private old turn')),
       ).toBe(false)
       expect(chat.isStreaming).toBe(false)
     } finally {

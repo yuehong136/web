@@ -75,7 +75,8 @@ const ask = (question: string, files?: string[]) =>
     await chat.sendMessage(question, files)
   })
 
-const contents = () => chat.messages.map((message) => message.content)
+const contents = () =>
+  chat.transcript.getMessages().map((message) => message.content)
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -125,7 +126,7 @@ it('sets a conversation aside on new chat and reopens it with its history', asyn
   await ask('first question')
   expect(chat.localThreads).toEqual([])
   await act(async () => chat.startNewChat())
-  expect(chat.messages).toEqual([])
+  expect(chat.transcript.getMessages()).toEqual([])
   expect(chat.localThreads.map((thread) => thread.title)).toEqual([
     'first question',
   ])

@@ -70,6 +70,9 @@ interface UseHomeChatOptions extends HomeContextSelection {
   onConversationIdChange?: (conversationId: string | null) => void
 }
 
+/** 流式帧的写入：立即生效，随下一帧显示 */
+const STREAMED = { defer: true } as const
+
 /** 一次发送对首页流式状态的所有权 */
 interface HomeChatRequest {
   readonly controller: AbortController
@@ -91,7 +94,7 @@ export const useHomeChat = ({
   const queryClient = useQueryClient()
   const { t } = useTranslation()
   const {
-    messages,
+    transcript,
     messagesRef,
     updateMessages,
     conversationId: currentConversationId,
@@ -103,9 +106,6 @@ export const useHomeChat = ({
     reset: resetConversation,
   } = useHomeConversation()
   const [isStreaming, setIsStreaming] = useState(false)
-  const [streamingContent, setStreamingContent] = useState('')
-  const [streamingThinking, _setStreamingThinking] = useState('')
-  const [isToolAnalyzing, setIsToolAnalyzing] = useState(false)
 
   // 当前持有流式状态的请求；为 null 时没有任何请求可以写入
   const requestRef = useRef<HomeChatRequest | null>(null)
@@ -132,8 +132,6 @@ export const useHomeChat = ({
     requestRef.current = null
     request.controller.abort()
     setIsStreaming(false)
-    setStreamingContent('')
-    setIsToolAnalyzing(false)
     const { assistantMessageId } = request
     if (assistantMessageId) {
       updateMessages((prev) =>
@@ -319,7 +317,8 @@ export const useHomeChat = ({
             const cleanContent = streamState.content
             const thinking = streamState.thinking
 
-            // 只更新本次请求的 AI 消息，不再按"最后一条 assistant"定位
+            // 只更新本次请求的 AI 消息，不再按"最后一条 assistant"定位；
+            // 流式帧延后到下一帧显示，同一帧内的多个 chunk 只渲染一次
             updateMessages((prev) => {
               const index = prev.findIndex((msg) => msg.id === aiMessageId)
               if (index < 0) return prev
@@ -347,7 +346,7 @@ export const useHomeChat = ({
                 thinking,
               }
               return newMsgs
-            })
+            }, STREAMED)
           },
         })
         if (!ownsRequest()) return
@@ -416,8 +415,6 @@ export const useHomeChat = ({
 
       updateMessages((prev) => [...prev, userMessage, assistantMessage])
       setIsStreaming(true)
-      setStreamingContent('')
-      setIsToolAnalyzing(false)
 
       try {
         const allMessages = [
@@ -450,20 +447,20 @@ export const useHomeChat = ({
             // 归属已收回或回答已有结论（完成、错误事件）后，晚到的状态一律丢弃
             if (!ownsRequest() || owner.verdict) return
             owner.verdict = timelineVerdict(timelineState)
-            setStreamingContent(timelineState.answer)
-            setIsToolAnalyzing(timelineState.isToolAnalyzing)
 
-            updateMessages((prev) =>
-              prev.map((msg) =>
-                msg.id === assistantMessageId
-                  ? {
-                      ...msg,
-                      content: timelineState.answer,
-                      timelineNodes: withoutErrorNodes(timelineState.nodes),
-                      isStreaming: !timelineState.final,
-                    }
-                  : msg,
-              ),
+            updateMessages(
+              (prev) =>
+                prev.map((msg) =>
+                  msg.id === assistantMessageId
+                    ? {
+                        ...msg,
+                        content: timelineState.answer,
+                        timelineNodes: withoutErrorNodes(timelineState.nodes),
+                        isStreaming: !timelineState.final,
+                      }
+                    : msg,
+                ),
+              STREAMED,
             )
           },
         })
@@ -484,8 +481,6 @@ export const useHomeChat = ({
         if (ownsRequest()) {
           requestRef.current = null
           setIsStreaming(false)
-          setStreamingContent('')
-          setIsToolAnalyzing(false)
         }
       }
     },
@@ -571,11 +566,8 @@ export const useHomeChat = ({
   })
 
   return {
-    messages,
+    transcript,
     isStreaming,
-    streamingContent,
-    streamingThinking,
-    isToolAnalyzing,
     isLoadingHistory,
     isSendPending,
     isAppMode,

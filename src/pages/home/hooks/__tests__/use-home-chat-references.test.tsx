@@ -59,7 +59,7 @@ const chunk = (
 })
 const base = () => [chunk(0), chunk(1), chunk(2, { document_id: 'doc-2' })]
 
-const answer = () => chat.messages.at(-1)
+const answer = () => chat.transcript.getMessages().at(-1)
 const references = () => answer()?.references
 
 /** Starts an app answer on a stream the test feeds frame by frame. */
@@ -149,9 +149,9 @@ it('keeps the same references array while frames repeat the snapshot', async () 
   expect(references()).toBe(received)
 
   // 什么都没变的帧不产生新的消息列表
-  const messages = chat.messages
+  const messages = chat.transcript.getMessages()
   await push(answerFrame('', { chunks: base() }))
-  expect(chat.messages).toBe(messages)
+  expect(chat.transcript.getMessages()).toBe(messages)
 
   await push(
     answerFrame('第一段第二段', { chunks: base() }, { final: true }),
@@ -302,7 +302,9 @@ const turn = (index: number) => [
   { id: `turn-${index}`, role: 'assistant', content: `回答 ${index} [ID:0]` },
 ]
 const shownReferences = () =>
-  chat.messages.map((msg) => msg.references?.map((item) => item.id) ?? [])
+  chat.transcript
+    .getMessages()
+    .map((msg) => msg.references?.map((item) => item.id) ?? [])
 
 it('shows history references when every answer has its reference group', async () => {
   histories.set('conversation-2', {
@@ -324,7 +326,9 @@ it('shows history references when every answer has its reference group', async (
     [],
     ['chunk-5'],
   ])
-  expect(chat.messages[4].references?.[0].reference_index).toBe(0)
+  expect(chat.transcript.getMessages()[4].references?.[0].reference_index).toBe(
+    0,
+  )
 })
 
 it('shows no history references when answers and reference groups disagree', async () => {
@@ -341,10 +345,10 @@ it('shows no history references when answers and reference groups disagree', asy
     selectedConversationId: 'conversation-2',
   })
 
-  expect(chat.messages).toHaveLength(7)
+  expect(chat.transcript.getMessages()).toHaveLength(7)
   expect(shownReferences()).toEqual([[], [], [], [], [], [], []])
   // 正文保持原样，不丢失 [ID:n]
-  expect(chat.messages[2].content).toBe('回答 1 [ID:0]')
+  expect(chat.transcript.getMessages()[2].content).toBe('回答 1 [ID:0]')
 })
 
 it('restores model attribution paired to the saved turn without borrowing another turn or current app', async () => {
@@ -369,10 +373,10 @@ it('restores model attribution paired to the saved turn without borrowing anothe
     selectedConversationId: 'identity-history',
   })
   await flush()
-  expect(chat.messages[1].modelIdentity).toEqual({
+  expect(chat.transcript.getMessages()[1].modelIdentity).toEqual({
     reference: '117',
     label: 'Historical model',
     provider: 'OpenAI',
   })
-  expect(chat.messages[2].modelIdentity).toBeUndefined()
+  expect(chat.transcript.getMessages()[2].modelIdentity).toBeUndefined()
 })

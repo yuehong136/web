@@ -48,12 +48,12 @@ const renderSurface = (options: ChatOptions) =>
     ),
   )
 
-const answer = () => chat.messages.at(-1)
+const answer = () => chat.transcript.getMessages().at(-1)
 const statusText = (key: string) => i18n.t(`home.answerStatus.${key}`)
 // 界面上能看到的一切：消息与两类 toast 的参数
 const shown = () =>
   JSON.stringify([
-    chat.messages,
+    chat.transcript.getMessages(),
     vi.mocked(toast.error).mock.calls,
     vi.mocked(toast.warning).mock.calls,
   ])
@@ -225,7 +225,9 @@ it('ignores frames that arrive after the completion frame', async () => {
 it('classifies a 401 before the stream as an expired session and keeps the question', async () => {
   await sendApp(jsonResponse(401, { detail: 'token sk-secret expired' }))
 
-  expect(chat.messages.map((msg) => [msg.role, msg.content])).toEqual([
+  expect(
+    chat.transcript.getMessages().map((msg) => [msg.role, msg.content]),
+  ).toEqual([
     ['user', '问题'],
     ['assistant', ''],
   ])
@@ -302,7 +304,7 @@ it('reports a failed conversation creation with fixed text only', async () => {
   )
 
   expect(createConversation).toHaveBeenCalledTimes(2)
-  expect(chat.messages).toEqual([])
+  expect(chat.transcript.getMessages()).toEqual([])
   expect(shown()).not.toMatch(/timeout secret|upstream secret/)
 })
 

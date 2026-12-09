@@ -14,10 +14,14 @@ const SMOOTH_SCROLL_MAX_MS = 1000
 export const CHAT_ANCHOR_SELECTOR = '[data-turn-id]'
 /**
  * Space kept below the newest turn so its question can sit at the top while
- * the answer is still short. Set on the scroll container; render it with
- * `height: var(--chat-anchor-space, 0px)` after the content.
+ * the answer is still short. Render an element matching
+ * `CHAT_ANCHOR_SPACE_SELECTOR` after the content with
+ * `height: var(--chat-anchor-space, 0px)`; the value is set on that element.
+ * Custom properties inherit, so on the scroll container every change while an
+ * answer streams would restyle the whole thread.
  */
 export const CHAT_ANCHOR_SPACE_VAR = '--chat-anchor-space'
+export const CHAT_ANCHOR_SPACE_SELECTOR = '[data-chat-anchor-space]'
 
 /**
  * - `anchor`: the newest question sits near the top and the answer grows
@@ -73,9 +77,13 @@ export function useChatScrollFollow({
   const contentElement = useRef<HTMLElement | null>(null)
   const mode = useRef<ScrollMode>('follow')
   const anchor = useRef<HTMLElement | null>(null)
+  /** Where the view was put for the anchored question; null once it is the reader's. */
+  const anchorTop = useRef<number | null>(null)
   const space = useRef(0)
+  const spaceElement = useRef<HTMLElement | null>(null)
   const lastScrollTop = useRef(0)
-  const contentEnd = useRef(0)
+  /** How far the content ended below the view when last looked at. */
+  const below = useRef(0)
   const pointerDown = useRef(false)
   /** When our own smooth scroll started; its in-between positions are not the reader's. */
   const smoothSince = useRef<number | null>(null)
@@ -99,10 +107,15 @@ export function useChatScrollFollow({
     const next = Math.max(0, Math.ceil(value))
     if (next === space.current) return
     space.current = next
-    containerElement.current?.style.setProperty(
-      CHAT_ANCHOR_SPACE_VAR,
-      `${next}px`,
-    )
+    const element = containerElement.current
+    if (!element) return
+    if (!spaceElement.current?.isConnected)
+      spaceElement.current = element.querySelector<HTMLElement>(
+        CHAT_ANCHOR_SPACE_SELECTOR,
+      )
+    // Without a spacer element the container itself carries the value.
+    const target = spaceElement.current ?? element
+    target.style.setProperty(CHAT_ANCHOR_SPACE_VAR, `${next}px`)
   }, [])
 
   /**
@@ -128,15 +141,21 @@ export function useChatScrollFollow({
     [endOf],
   )
 
+  const gapBelow = useCallback(
+    (element: HTMLElement) =>
+      endOf(element) - (element.scrollTop + element.clientHeight),
+    [endOf],
+  )
   const syncLatest = useCallback(
     (element: HTMLElement) => {
-      const gap = endOf(element) - (element.scrollTop + element.clientHeight)
+      const gap = gapBelow(element)
+      below.current = gap
       const atLatest = gap <= LATEST_THRESHOLD_PX
       setIsFollowing(atLatest)
       if (atLatest) setHasNewContent(false)
       return atLatest
     },
-    [endOf],
+    [gapBelow],
   )
 
   const scrollTo = useCallback(
@@ -169,11 +188,36 @@ export function useChatScrollFollow({
     [endOf, setSpace],
   )
 
+  /**
+   * Puts the question back where it was when rows above it change height: a
+   * row laid out for the first time (`content-visibility` gives it a
+   * placeholder height until then), a late image. Only while the view is
+   * still where it was put: once the reader scrolls, it is theirs.
+   */
+  const holdAnchor = useCallback(
+    (element: HTMLElement) => {
+      const target = layoutAnchor(element)
+      const put = anchorTop.current
+      if (target === null || put === null || Math.abs(target - put) < 1)
+        return false
+      const smooth = smoothSince.current !== null
+      if (!smooth && Math.abs(lastScrollTop.current - put) > 1) {
+        anchorTop.current = null
+        return false
+      }
+      anchorTop.current = target
+      scrollTo(element, target, smooth ? 'smooth' : 'auto')
+      return true
+    },
+    [layoutAnchor, scrollTo],
+  )
+
   const scrollToLatest = useCallback(
     (behavior: ScrollBehavior = 'auto') => {
       const element = containerElement.current
       mode.current = 'follow'
       anchor.current = null
+      anchorTop.current = null
       setHasNewContent(false)
       setIsFollowing(true)
       if (element) scrollTo(element, latestTop(element), behavior)
@@ -203,6 +247,7 @@ export function useChatScrollFollow({
         setHasNewContent(false)
         setIsFollowing(true)
         const target = layoutAnchor(element)
+        anchorTop.current = target
         if (target !== null) scrollTo(element, target, behavior)
         return
       }
@@ -239,22 +284,31 @@ export function useChatScrollFollow({
       smoothSince.current !== null &&
       performance.now() - smoothSince.current < SMOOTH_SCROLL_MAX_MS
     const onResize = () => {
-      const end = endOf(container)
-      const grew = end > contentEnd.current + 1
-      contentEnd.current = end
-      if (mode.current === 'anchor') layoutAnchor(container)
+      // New content is content that arrived below the view. A taller thread
+      // alone does not say so: rows above the view that are laid out for the
+      // first time (`content-visibility`) make it taller too, and the
+      // browser's scroll anchoring moves the view along with them.
+      const grew = gapBelow(container) > below.current + 1
+      if (mode.current === 'anchor') holdAnchor(container)
       else if (mode.current === 'follow' && !isSelecting())
         scrollTo(container, latestTop(container), 'auto')
-      if (smoothScrolling()) return
+      if (smoothScrolling()) {
+        below.current = gapBelow(container)
+        return
+      }
       const atLatest = syncLatest(container)
       if (!atLatest && grew && mode.current !== 'follow') setHasNewContent(true)
     }
     const onScroll = () => {
+      // The browser clamping or re-anchoring the view after rows above the
+      // question changed height is not the reader scrolling.
+      if (mode.current === 'anchor' && holdAnchor(container)) return
       const top = container.scrollTop
       // Mid-way through our own smooth scroll: wait for where it lands, so
       // the jump button doesn't flicker on the way.
       if (smoothScrolling()) {
         lastScrollTop.current = top
+        below.current = gapBelow(container)
         return
       }
       const movedUp = top < lastScrollTop.current
@@ -314,10 +368,10 @@ export function useChatScrollFollow({
   }, [
     container,
     content,
-    endOf,
+    gapBelow,
+    holdAnchor,
     isSelecting,
     latestTop,
-    layoutAnchor,
     scrollTo,
     settle,
     syncLatest,

@@ -4,7 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
 import type { UserInfo } from '@/types/api'
+import { createTranscriptStore } from '@/lib/chat/transcript-store'
 import type { useHomeChat } from '../hooks'
+import type { ChatMessage } from '../types'
 import { HomePage } from '../HomePage'
 
 interface SectionProps {
@@ -13,6 +15,7 @@ interface SectionProps {
   onSend: () => void
 }
 
+const transcript = createTranscriptStore<ChatMessage>()
 let section: SectionProps
 let chatOptions: Parameters<typeof useHomeChat>[0]
 const sendMessage =
@@ -23,11 +26,8 @@ vi.mock('../hooks', () => ({
   useHomeChat: (options: Parameters<typeof useHomeChat>[0]) => {
     chatOptions = options
     return {
-      messages: [],
+      transcript,
       isStreaming: false,
-      streamingContent: '',
-      streamingThinking: '',
-      isToolAnalyzing: false,
       isLoadingHistory: false,
       isSendPending: false,
       sendMessage,

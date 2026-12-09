@@ -6,6 +6,7 @@ import type { ReferenceChunk } from '@/utils/reference-replacer'
 import type { ChatMessage } from '../../types'
 import { createContextManifest } from '@/lib/ai-workspace/contracts'
 import { useHomeStore } from '@/stores/home'
+import { createTranscriptStore } from '@/lib/chat/transcript-store'
 import { ChatSection } from '../ChatSection'
 
 // W4：[ID:n] → <sup>n</sup> → 引用芯片；解析到的引用是按钮，编号与来源面板、详情侧栏
@@ -89,14 +90,12 @@ const render = (messages: ChatMessage[]) =>
   act(async () =>
     root.render(
       <ChatSection
-        messages={messages}
+        transcript={createTranscriptStore(messages)}
         inputValue=""
         onInputChange={() => undefined}
         onSend={() => undefined}
         onStop={() => undefined}
         isStreaming={false}
-        streamingContent=""
-        isToolAnalyzing={false}
       />,
     ),
   )

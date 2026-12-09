@@ -9,9 +9,16 @@ import {
 } from '../utils/model-identity'
 import type { ChatMessage } from '../types'
 
+/** What names the model of an answer; both fields outlive its streamed text. */
+export type HomeAnswerSource = Pick<
+  ChatMessage,
+  'contextManifest' | 'modelIdentity'
+>
+
 interface HomeThreadIdentityInput {
   app?: DialogApp
-  messages: ChatMessage[]
+  /** The latest answer in the thread, if it has one. */
+  latest?: HomeAnswerSource | null
   providers: MyLLMProvider
   selectedModelId: string
 }
@@ -23,7 +30,7 @@ interface HomeThreadIdentityInput {
  */
 export function renderHomeThreadIdentity({
   app,
-  messages,
+  latest,
   providers,
   selectedModelId,
 }: HomeThreadIdentityInput) {
@@ -34,7 +41,6 @@ export function renderHomeThreadIdentity({
         <span className="truncate">{app.name}</span>
       </>
     )
-  const latest = messages.findLast((message) => message.role === 'assistant')
   const identity = latest
     ? homeMessageIdentity(
         latest.contextManifest,

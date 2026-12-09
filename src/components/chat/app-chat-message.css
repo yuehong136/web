@@ -45,6 +45,39 @@
 .chat-transcript > li[data-message-role='user']:not(:first-child) {
   margin-top: var(--space-sm);
 }
+/* Rows away from the view are skipped until they come near it; a skipped
+   row keeps the size it last had, one never laid out counts as 200px. As on
+   assistant-ui's message root: `content-visibility: auto` with
+   `contain-intrinsic-size: auto 200px`, and padding taken back by a negative
+   margin. The containment clips at the padding box, so that padding is where
+   a wide table (`--chat-wide-room`) and the focus ring of a control that
+   hangs 4px out of the column are painted. A question has none above it: its
+   box is what the viewport anchors.
+   Only with scroll anchoring: rows above the view change height when first
+   laid out, and without it the text being read would jump. */
+@supports (overflow-anchor: auto) {
+  .chat-transcript[data-offscreen='skip'] > li {
+    --chat-row-bleed: 8px;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 200px;
+    padding: var(--chat-row-bleed);
+    padding-inline-end: calc(
+      var(--chat-row-bleed) + var(--chat-wide-room, 0px)
+    );
+    margin: calc(-1 * var(--chat-row-bleed));
+    margin-inline-end: calc(
+      -1 * (var(--chat-row-bleed) + var(--chat-wide-room, 0px))
+    );
+  }
+  .chat-transcript[data-offscreen='skip'] > li[data-message-role='user'] {
+    padding-top: 0;
+    margin-top: 0;
+  }
+  .chat-transcript[data-offscreen='skip']
+    > li[data-message-role='user']:not(:first-child) {
+    margin-top: var(--space-sm);
+  }
+}
 .chat-transcript-message {
   min-width: 0;
 }

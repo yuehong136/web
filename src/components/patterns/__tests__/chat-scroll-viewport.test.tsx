@@ -43,7 +43,7 @@ const jumpButton = () =>
 const space = () =>
   Number.parseFloat(
     host
-      ?.querySelector<HTMLElement>('[role="log"]')
+      ?.querySelector<HTMLElement>('[data-chat-anchor-space]')
       ?.style.getPropertyValue(CHAT_ANCHOR_SPACE_VAR) ?? '',
   ) || 0
 // Like a browser: never less than the viewport.
@@ -246,6 +246,49 @@ describe('a sent question', () => {
     expect(jumpButton()).toBeNull()
   })
 
+  it('stays at the top when rows above it take their real height', async () => {
+    await loadHistory(1000)
+    await send('q2')
+    expect(questionInView()).toBe(16)
+
+    // Rows above were placeholders when the question was measured: they
+    // shrink by 100 px, and the browser clamps the view before saying so.
+    questions = questions.map((question) => ({
+      ...question,
+      top: question.top - 100,
+    }))
+    contentHeight -= 100
+    scrollTop = clamp(scrollTop)
+    await act(async () => log().dispatchEvent(new Event('scroll')))
+
+    expect(questionInView()).toBe(16)
+
+    // The same change reported by a resize first, rows growing this time.
+    questions = questions.map((question) => ({
+      ...question,
+      top: question.top + 60,
+    }))
+    await resize(contentHeight + 60)
+
+    expect(questionInView()).toBe(16)
+    expect(jumpButton()).toBeNull()
+  })
+
+  it('leaves the view to the reader when rows above change after they scrolled', async () => {
+    await loadHistory(1000)
+    await send('q2')
+    await resize(2000)
+    await userScrollTo(700)
+
+    questions = questions.map((question) => ({
+      ...question,
+      top: question.top + 60,
+    }))
+    await resize(2060)
+
+    expect(scrollTop).toBe(700)
+  })
+
   it('does not move when the reader scrolls up during the answer', async () => {
     await loadHistory(1000)
     await send('q2')
@@ -324,6 +367,23 @@ describe('reading earlier messages', () => {
     await resize(1500)
 
     expect(scrollTop).toBe(300)
+    expect(jumpButton()?.textContent).toBe('有新内容')
+  })
+
+  it('does not call rows laid out above the view new content', async () => {
+    await loadHistory(1000)
+    await userScrollTo(300)
+
+    // A row above takes its real height; scroll anchoring moves the view
+    // by the same amount before the resize is reported.
+    scrollTop = 800
+    await resize(1500)
+
+    expect(scrollTop).toBe(800)
+    expect(jumpButton()?.textContent).toBe('回到最新')
+
+    await resize(1700)
+
     expect(jumpButton()?.textContent).toBe('有新内容')
   })
 

@@ -2,6 +2,8 @@ import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
+import { createTranscriptStore } from '@/lib/chat/transcript-store'
+import type { ChatMessage } from '../../types'
 import { ChatSection } from '../ChatSection'
 
 // W1：历史载入期间发送会被拒绝，发送按钮要一并禁用；切换应用、技能或模型仍可进行，
@@ -51,6 +53,8 @@ vi.mock('@/components/patterns/chat/chat-scroll-viewport', () => ({
 let root: Root
 let container: HTMLDivElement
 
+const transcript = createTranscriptStore<ChatMessage>()
+
 const render = (props: {
   isLoadingHistory?: boolean
   isStreaming?: boolean
@@ -59,14 +63,12 @@ const render = (props: {
   act(async () =>
     root.render(
       <ChatSection
-        messages={[]}
+        transcript={transcript}
         inputValue="下一条草稿"
         onInputChange={() => undefined}
         onSend={() => undefined}
         onStop={() => undefined}
         isStreaming={false}
-        streamingContent=""
-        isToolAnalyzing={false}
         {...props}
       />,
     ),

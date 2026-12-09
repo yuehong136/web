@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { ModelIdentity } from '@/components/models/model-identity'
 import { ChevronDown, Layers3 } from 'lucide-react'
 import type { ContextManifest } from '@/lib/ai-workspace/contracts'
@@ -9,8 +10,11 @@ export interface ContextManifestSummaryProps {
   className?: string
 }
 
-/** Read-only disclosure: selection/submission never claims server-observed use. */
-export function ContextManifestSummary({
+/**
+ * Read-only disclosure: selection/submission never claims server-observed use.
+ * Memoised: it sits inside an answer that renders on every streamed frame.
+ */
+export const ContextManifestSummary = memo(function ContextManifestSummary({
   manifest,
   className,
 }: ContextManifestSummaryProps) {
@@ -67,4 +71,4 @@ export function ContextManifestSummary({
       </div>
     </details>
   )
-}
+})

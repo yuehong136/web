@@ -155,3 +155,26 @@ test('ordinary prices and autolinks do not consume later process boundaries', ()
   assert.equal(parsed.retrievalContent, 'budget $5')
   assert.equal(parsed.thinkContent, 'reason')
 })
+
+test('plain runs are copied whole and markers after them are still found', () => {
+  const prose =
+    'Plain prose with **bold**, [a link](https://example.com) and 1, 2, 3.\n'
+  const long = prose.repeat(200)
+  const parsed = extractThinkContent(
+    `${long}<think>reason</think>${long}\n    <think>indented code</think>\n~~~\n<think>fenced</think>\n~~~\n<retrieving>lookup`,
+  )
+  assert.equal(parsed.thinkContent, 'reason')
+  assert.equal(parsed.status, 'complete')
+  assert.equal(parsed.retrievalStatus, 'thinking')
+  assert.equal(parsed.retrievalContent, 'lookup')
+  assert.equal(
+    parsed.mainContent,
+    `${long}${long}\n    <think>indented code</think>\n~~~\n<think>fenced</think>\n~~~`,
+  )
+  // A long answer must not be walked one character at a time on every chunk:
+  // ten passes over 140 KB took about 700 ms that way and take under 10 ms now.
+  const huge = prose.repeat(2000)
+  const started = performance.now()
+  for (let run = 0; run < 10; run++) extractThinkContent(huge)
+  assert.ok(performance.now() - started < 250)
+})
