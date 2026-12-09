@@ -217,6 +217,7 @@
   - 删除 6 个未引用的依赖（`@lexical/plain-text`、`@lexical/utils`、`@radix-ui/react-label`、`-progress`、`-scroll-area`、`-separator`），补声明 3 个已引用但未声明的包（`katex`、`@antv/g`、`@uiw/react-markdown-preview`）。
   - 修正 `data-operations-node.tsx:3` 的 lodash 整包引入。
 - **验收**：脚本可重放，预算进 CI；Search 详情和模型网关的静态闭包不再包含 G6 分包。
+- **状态**：已完成（2026-12-09）。前后数字与没做的部分记在[路线图](../engineering-modernization-roadmap.md) ENG-13 与 ENG-11 的同日记录。
 
 ### P1 对话内核统一重写（10–15 人日，收益最大）
 
@@ -332,7 +333,12 @@
 
 ## 附录 A：测量方法
 
-测量脚本目前是临时文件，没有入库；P0 的第一件事就是把它整理进 `scripts/browser/`。以下参数足以重做。
+§2 的数字来自一份没有入库的临时脚本，参数如下。2026-12-09 起脚本已整理为 `npm run profile:perf`（`scripts/browser/perf-harness.mjs`），之后的前后对比都用它；它与下面的做法有四处不同，所以流式和按键的数字不能与 §2 直接相减：
+
+- 每个场景跑多轮，报告中位数、最小值和最大值，并记录机器、浏览器和提交。
+- 补历史的 20 轮改为整段一帧送达，只有被测量的两轮按 25 ms 一帧流式输出；历史长度与 DOM 规模不变（第 23 轮仍是 24,155 个节点）。
+- 等待回答结束改为每 100 ms 查一次完成标记。原先每帧在整个对话里做文本搜索，这部分开销计入了长历史的脚本时间。
+- 按键延迟按每次按键取最慢的一个事件；Event Timing 不记录 16 ms 以下的事件，这类按键按 0 计。原先只统计被记录到的事件。
 
 - **环境**：Playwright 驱动本机 Chrome（`channel: 'chrome'`），headless；`vite preview` 监听 `127.0.0.1`；每条路由新建 context，先安装 `installWorkspaceFixtures`。
 - **中端档**：CDP `Emulation.setCPUThrottlingRate` 设为 4；`Network.emulateNetworkConditions` 设为下行 9 Mbps、上行 1.5 Mbps、延迟 60 ms。
