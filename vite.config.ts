@@ -263,6 +263,11 @@ export default defineConfig(({ mode }) => {
       manifest: true,
       // Match tsconfig target — modern syntax = smaller output
       target: 'es2023',
+      // CSS follows the browserslist floor in package.json. Derived from
+      // `target`, es2023 means Chrome 110, one release short of lab() and
+      // oklch(), so every colour was written twice: a hex value plus an
+      // `@supports (color: lab(...))` copy.
+      cssTarget: ['chrome111', 'edge111', 'firefox128', 'safari16.4'],
 
       // 'hidden' = sourcemaps are generated but not referenced from bundles,
       // so they don't get served to the browser. Upload them to your error
@@ -376,6 +381,17 @@ export default defineConfig(({ mode }) => {
                     'zod',
                     'zustand',
                   ]) || isPackagePrefix(id, '@tanstack/'),
+              },
+              {
+                // Small packages that G6 shares with recharts and the Markdown
+                // editor. Left to the group below they are swept in as G6's
+                // dependencies, and a page using only the other libraries then
+                // downloads all of G6 (390 KB gzip) for a few kilobytes.
+                name: 'vendor-shared',
+                priority: 67,
+                minSize: 0,
+                test: (id: string) =>
+                  isAnyPackage(id, ['@babel/runtime', 'eventemitter3']),
               },
               {
                 name: 'vendor-graph-antv',
