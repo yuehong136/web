@@ -1,4 +1,5 @@
 import { act } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import XMarkdown, { type XMarkdownProps } from '@ant-design/x-markdown'
 import { Parser } from '@ant-design/x-markdown/es/XMarkdown/core'
@@ -274,4 +275,63 @@ it('parses a finished block once, however long the stream goes on', async () => 
   expect(parsed()).toEqual([third, 'Fourth'])
   expect(paragraph?.isConnected).toBe(true)
   expect(paragraph?.textContent).toBe('Third paragraph grows and ends.')
+})
+
+// Without the caret and the fade-in every block is made differently, so the
+// end of a stream parses and renders the whole answer once more. Done at
+// once, that was one task of 40 to 80 ms as the last chunk of a long answer
+// landed.
+it('takes the caret away at once when the stream ends and redoes the finished blocks in a render that can wait', async () => {
+  const parse = vi.spyOn(Parser.prototype, 'parse')
+  const parsed = () => {
+    const sources = parse.mock.calls.map(([source]) => source)
+    parse.mockClear()
+    return sources
+  }
+  const element = (streaming: boolean) => (
+    <BlockXMarkdown
+      paragraphTag="div"
+      config={markdownConfig}
+      components={markdownStreamingComponents}
+      streaming={getMarkdownStreamingOptions(streaming)}
+      content={content}
+    />
+  )
+  const [first, second, third] = ['First', 'Second', 'Third'].map(
+    (topic) => prose(topic) + '\n\n',
+  )
+  const content = first + second + third
+  const host = hosts[blocks]
+  await act(async () => roots[blocks].render(element(true)))
+  expect(parsed()).toEqual([first, second, third])
+  expect(host.querySelector(CARET)).not.toBeNull()
+  const fading = host.querySelectorAll(FADE).length
+  expect(fading).toBeGreaterThan(2)
+
+  let atOnce: string[] = []
+  await act(async () => {
+    flushSync(() => roots[blocks].render(element(false)))
+    // On screen with the last chunk: no caret, and only the block that
+    // carried it was made again.
+    atOnce = parsed()
+    expect(host.querySelector(CARET)).toBeNull()
+    expect(host.querySelectorAll(FADE)).toHaveLength(fading)
+  })
+  expect(atOnce).toEqual([third])
+  // What follows: the answer as it is rendered when it never streamed.
+  expect(parsed()).toEqual([first, second, third])
+  expect(host.querySelector(FADE)).toBeNull()
+  await act(async () =>
+    roots[library].render(
+      <XMarkdown
+        paragraphTag="div"
+        config={markdownConfig}
+        components={markdownStreamingComponents}
+        streaming={getMarkdownStreamingOptions(false)}
+      >
+        {content}
+      </XMarkdown>,
+    ),
+  )
+  expect(host.innerHTML).toBe(hosts[library].innerHTML)
 })

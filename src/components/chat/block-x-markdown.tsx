@@ -1,5 +1,6 @@
 import {
   memo,
+  useDeferredValue,
   useMemo,
   useState,
   type CSSProperties,
@@ -85,8 +86,20 @@ export const BlockXMarkdown = memo(function BlockXMarkdown({
   style,
 }: BlockXMarkdownProps) {
   const output = useStreaming(content, { streaming, components })
+  // The end of a stream changes how every block is made: there is no caret
+  // to hang and no sentence to fade in, so each block is parsed and rendered
+  // once more (Streamdown does the same to drop its animation spans). For a
+  // long answer that was one task of 40 to 80 ms as the last chunk landed.
+  // Only the caret has to go at once, and that is the last block alone
+  // (`injectTail`); the rest follows as a render that React may interrupt
+  // and spread over frames. The text is never deferred: Streamdown took its
+  // transition for block updates out again, because urgent updates beside it
+  // could starve it (vercel/streamdown#550).
+  const drawn = useDeferredValue(streaming)
   const tail = streaming?.hasNextChunk ? streaming.tail : undefined
+  const drawnTail = drawn?.hasNextChunk ? drawn.tail : undefined
   const tailComponents = useMemo(() => {
+    const tail = drawnTail
     if (!tail) return components
     const Tail = typeof tail === 'object' ? tail.component : undefined
     const text = (typeof tail === 'object' && tail.content) || '▋'
@@ -96,7 +109,7 @@ export const BlockXMarkdown = memo(function BlockXMarkdown({
       <span className="xmd-tail">{text}</span>
     )
     return { ...components, 'xmd-tail': () => element }
-  }, [components, tail])
+  }, [components, drawnTail])
   const parser = useMemo(
     () =>
       new Parser({
@@ -118,8 +131,8 @@ export const BlockXMarkdown = memo(function BlockXMarkdown({
       escapeRawHtml,
     ],
   )
-  const enableAnimation = streaming?.enableAnimation
-  const animationConfig = streaming?.animationConfig
+  const enableAnimation = drawn?.enableAnimation
+  const animationConfig = drawn?.animationConfig
   const renderer = useMemo(
     () =>
       new Renderer({
@@ -159,7 +172,8 @@ export const BlockXMarkdown = memo(function BlockXMarkdown({
           content={block}
           parser={parser}
           renderer={renderer}
-          injectTail={Boolean(tail) && index === blocks.length - 1}
+          // Hung only while its component is there to draw it.
+          injectTail={Boolean(tail && drawnTail) && index === blocks.length - 1}
         />
       ))}
     </div>
