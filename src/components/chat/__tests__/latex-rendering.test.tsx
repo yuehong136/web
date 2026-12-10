@@ -66,6 +66,9 @@ describe('shared chat LaTeX renderer', () => {
     await act(async () => {
       await new Promise((resolve) => requestAnimationFrame(resolve))
     })
+    // KaTeX loads with the first formula, and a formula shows its source
+    // until then. The import can take longer than a frame on a busy machine.
+    await act(() => vi.dynamicImportSettled())
   }
 
   it.each([
