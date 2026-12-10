@@ -29,7 +29,13 @@ const sse = (answer: string) =>
 let root: Root
 let container: HTMLDivElement
 let preview!: ReturnType<typeof useCreateAppPreview>
+/** The latest messages, including a streamed write not drawn yet. */
+const shown = () => preview.transcript.getMessages()
+/** What the interface has drawn. */
+const drawn = () => preview.transcript.shown.getState()
 let snapshot: AppConfig
+/** How often the owner of the hook rendered: in the app, the whole editor. */
+let renders = 0
 function Harness({
   config = snapshot,
   id = 'app-1',
@@ -46,7 +52,8 @@ function Harness({
   })
   useEffect(() => {
     preview = current
-  }, [current])
+    renders++
+  })
   return null
 }
 beforeEach(async () => {
@@ -78,7 +85,7 @@ describe('Studio preview request ownership', () => {
       .spyOn(conversationAPI, 'completion')
       .mockResolvedValue(sse('answer'))
     await act(async () => root.render(<Harness />))
-    await act(async () => preview.setInputValue('first'))
+    await act(async () => preview.draft.setState('first', true))
     let task!: Promise<void>
     await act(async () => {
       task = preview.handleSendPreviewMessage('first')
@@ -86,14 +93,14 @@ describe('Studio preview request ownership', () => {
     })
     expect(preview.status).toBe('preparing')
     expect(create).toHaveBeenCalledOnce()
-    await act(async () => preview.setInputValue('next message draft'))
+    await act(async () => preview.draft.setState('next message draft', true))
     await act(async () => {
       pending.resolve(session('conversation-1'))
       await task
     })
     expect(complete).toHaveBeenCalledOnce()
     expect(preview.status).toBe('completed')
-    expect(preview.inputValue).toBe('next message draft')
+    expect(preview.draft.getState()).toBe('next message draft')
   })
   it('ignores a late conversation after stop and reset', async () => {
     const pending = deferred<ConversationSession>()
@@ -115,7 +122,7 @@ describe('Studio preview request ownership', () => {
     expect(complete).not.toHaveBeenCalled()
     expect(preview.previewConversationId).toBeNull()
     expect(preview.status).toBe('idle')
-    expect(preview.previewMessages).toHaveLength(1)
+    expect(shown()).toHaveLength(1)
   })
   it('ignores a late completion after the conversation is reset', async () => {
     vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue(
@@ -133,7 +140,7 @@ describe('Studio preview request ownership', () => {
       pending.resolve(sse('late answer'))
       await task
     })
-    expect(preview.previewMessages).toHaveLength(1)
+    expect(shown()).toHaveLength(1)
     expect(preview.status).toBe('idle')
   })
   it('does not replace history when a new opener is saved', async () => {
@@ -143,7 +150,7 @@ describe('Studio preview request ownership', () => {
     vi.spyOn(conversationAPI, 'completion').mockResolvedValue(sse('answer'))
     await act(async () => root.render(<Harness />))
     await act(async () => preview.handleSendPreviewMessage('first'))
-    const messages = preview.previewMessages
+    const messages = shown()
     const changed = {
       ...snapshot,
       prompt_config: {
@@ -152,9 +159,9 @@ describe('Studio preview request ownership', () => {
       },
     }
     await act(async () => root.render(<Harness config={changed} />))
-    expect(preview.previewMessages).toEqual(messages)
+    expect(shown()).toEqual(messages)
     await act(async () => preview.handleResetPreview())
-    expect(preview.previewMessages[0].content).toBe('Different opener')
+    expect(shown()[0].content).toBe('Different opener')
   })
   it('retains the model identity from sending when a different model is saved', async () => {
     vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue(
@@ -169,13 +176,13 @@ describe('Studio preview request ownership', () => {
         <Harness config={{ ...snapshot, llm_id: 'deepseek@DeepSeek' }} />,
       ),
     )
-    expect(preview.previewMessages.at(-1)?.modelIdentity).toEqual({
+    expect(shown().at(-1)?.modelIdentity).toEqual({
       reference: 'gpt-4.1@OpenAI',
       label: 'gpt-4.1',
       provider: 'OpenAI',
     })
     expect(preview.runDetails?.modelIdentity).toEqual(
-      preview.previewMessages.at(-1)?.modelIdentity,
+      shown().at(-1)?.modelIdentity,
     )
   })
   it('blocks unsaved configurations and stale sessions even for direct calls', async () => {
@@ -214,10 +221,8 @@ describe('Studio preview request ownership', () => {
     await act(async () => preview.handleSendPreviewMessage('question'))
     expect(preview.status).toBe('failed')
     await act(async () => preview.handleRetryPreview())
-    expect(
-      preview.previewMessages.filter((message) => message.role === 'user'),
-    ).toHaveLength(1)
-    expect(preview.previewMessages.at(-1)?.content).toBe('retry answer')
+    expect(shown().filter((message) => message.role === 'user')).toHaveLength(1)
+    expect(shown().at(-1)?.content).toBe('retry answer')
     expect(complete.mock.calls[0][0]).toMatchObject({
       chat_id: 'app-1',
       session_id: 'conversation-1',
@@ -232,5 +237,154 @@ describe('Studio preview request ownership', () => {
         model_identity: { reference: 'model-1', label: 'model-1' },
       },
     ])
+  })
+})
+
+/** A reply whose frames the test sends one at a time. */
+function liveSSE() {
+  const encoder = new TextEncoder()
+  let controller!: ReadableStreamDefaultController<Uint8Array>
+  const body = new ReadableStream<Uint8Array>({
+    start(current) {
+      controller = current
+    },
+  })
+  return {
+    response: new Response(body, {
+      headers: { 'content-type': 'text/event-stream' },
+    }),
+    send: (data: unknown) =>
+      controller.enqueue(
+        encoder.encode(`data: ${JSON.stringify({ retcode: 0, data })}\n\n`),
+      ),
+    end: () => controller.close(),
+  }
+}
+
+/** Lets the reader of the reply run until it has done what is expected. */
+const until = async (done: () => boolean) => {
+  for (let turn = 0; turn < 200 && !done(); turn++)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(done()).toBe(true)
+}
+
+describe('Studio preview streamed text', () => {
+  const frames = new Map<number, FrameRequestCallback>()
+  let lastFrame = 0
+  const runFrame = () => {
+    const pending = [...frames.values()]
+    frames.clear()
+    pending.forEach((callback) => callback(0))
+  }
+  let stream: ReturnType<typeof liveSSE>
+  let task: Promise<void>
+
+  beforeEach(async () => {
+    frames.clear()
+    // Frames come when the test says so, and the timer that stands in for a
+    // frame in a hidden tab never does.
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frames.set(++lastFrame, callback)
+      return lastFrame
+    })
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    stream = liveSSE()
+    vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue(
+      session('conversation-1'),
+    )
+    vi.spyOn(conversationAPI, 'completion').mockResolvedValue(stream.response)
+    await act(async () => root.render(<Harness />))
+    await act(async () => preview.draft.setState('question', true))
+    await act(async () => {
+      task = preview.handleSendPreviewMessage('question')
+      await until(() => shown().length === 3)
+    })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const receive = (answer: string, final = false) =>
+    act(async () => {
+      stream.send({ answer, final })
+      await until(() => shown().at(-1)?.content === answer)
+    })
+
+  it('keeps streamed text at once, draws it with the next frame, and draws an outcome at once', async () => {
+    // The question and the empty answer are drawn at once, and the draft that
+    // was sent is cleared.
+    expect(drawn().messages.map((message) => message.role)).toEqual([
+      'assistant',
+      'user',
+      'assistant',
+    ])
+    expect(preview.draft.getState()).toBe('')
+    const before = drawn()
+
+    const rendered = renders
+    await receive('Part')
+    await receive('Part two')
+    expect(shown().at(-1)?.content).toBe('Part two')
+    // No frame has passed: the interface still has what it drew last.
+    expect(drawn()).toBe(before)
+
+    await act(async () => runFrame())
+    expect(drawn().messages.at(-1)?.content).toBe('Part two')
+    // Neither the chunks nor a key press rendered the owner of the hook.
+    await act(async () => preview.draft.setState('next', true))
+    expect(renders).toBe(rendered)
+    // The question is the same object: its row has nothing to render.
+    expect(drawn().messages[1]).toBe(before.messages[1])
+    expect(drawn().ids).toBe(before.ids)
+
+    await receive('Part two, and the end', true)
+    expect(drawn().messages.at(-1)?.content).toBe('Part two')
+    await act(async () => {
+      stream.send(true)
+      stream.end()
+      await task
+    })
+    expect(preview.status).toBe('completed')
+    // Completed without waiting for a frame.
+    expect(drawn().messages.at(-1)?.content).toBe('Part two, and the end')
+    expect(frames.size).toBe(0)
+  })
+
+  it('draws the text that arrived before a stop with it, and nothing after', async () => {
+    await receive('Part')
+    expect(drawn().messages.at(-1)?.content).toBe('')
+
+    await act(async () => preview.handleStopOutput())
+    expect(preview.status).toBe('interrupted')
+    expect(drawn().messages.at(-1)?.content).toBe('Part')
+    expect(frames.size).toBe(0)
+
+    // A frame that was already on its way when the reader stopped.
+    await act(async () => {
+      try {
+        stream.send({ answer: 'Part and more' })
+      } catch {
+        // The stop closed the reply first.
+      }
+      await task
+    })
+    await act(async () => runFrame())
+    expect(shown().at(-1)?.content).toBe('Part')
+    expect(drawn().messages.at(-1)?.content).toBe('Part')
+    expect(preview.status).toBe('interrupted')
+  })
+
+  it('draws a failure with the text before it at once', async () => {
+    await receive('Part')
+    await act(async () => {
+      stream.send({ answer: '**ERROR**: SERVER_ERROR - upstream' })
+      stream.send(true)
+      stream.end()
+      await task
+    })
+    expect(preview.status).toBe('interrupted')
+    expect(drawn().messages.at(-1)?.content).toBe('Part')
+    expect(frames.size).toBe(0)
   })
 })

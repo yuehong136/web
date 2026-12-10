@@ -195,7 +195,7 @@ describe('Studio preview citations', () => {
     await act(async () => root.render(<Surface />))
     await act(async () => preview.handleSendPreviewMessage('评测了哪些基准？'))
 
-    const answer = preview.previewMessages.at(-1)
+    const answer = preview.transcript.getMessages().at(-1)
     expect(answer?.content).toBe('在五个基准上评测 [ID:0]。')
     expect(answer?.references).toEqual([chunk])
   })

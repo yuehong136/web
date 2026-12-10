@@ -117,9 +117,8 @@ export function CreateAppPage() {
                 previewStale={controller.previewStale}
                 requiredVariables={controller.requiredVariables}
                 saving={controller.saving}
-                previewMessages={controller.previewMessages}
-                inputValue={controller.inputValue}
-                setInputValue={controller.setInputValue}
+                transcript={controller.transcript}
+                draft={controller.draft}
                 isStreaming={controller.isStreaming}
                 status={controller.status}
                 runDetails={controller.runDetails}

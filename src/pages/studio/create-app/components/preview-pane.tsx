@@ -5,7 +5,6 @@ import { StudioPanelShell } from '@/components/patterns'
 import { ChatScrollViewport } from '@/components/patterns/chat/chat-scroll-viewport'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { ChatComposer } from '@/components/chat/chat-composer'
 import { ModelIdentity } from '@/components/models/model-identity'
 import {
   Sheet,
@@ -15,8 +14,16 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet'
 import { ReferenceDetailSheet } from '@/components/chat/ReferenceDetailSheet'
+import {
+  useTranscript,
+  type TranscriptState,
+} from '@/lib/chat/transcript-store'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import type { CreateAppPageController } from '../hooks/use-create-app-page'
+import type { PreviewTranscript } from '../hooks/use-create-app-preview'
+import type { PreviewMessage } from '../types'
+import { findLastAnswer } from '../utils'
+import { PreviewComposer } from './preview-composer'
 import { PreviewThread } from './preview-thread'
 
 type PreviewBindings = Pick<
@@ -26,9 +33,8 @@ type PreviewBindings = Pick<
   | 'previewStale'
   | 'requiredVariables'
   | 'saving'
-  | 'previewMessages'
-  | 'inputValue'
-  | 'setInputValue'
+  | 'transcript'
+  | 'draft'
   | 'isStreaming'
   | 'status'
   | 'runDetails'
@@ -42,6 +48,26 @@ export interface PreviewPaneProps extends PreviewBindings {
   focused: boolean
   onFocus: () => void
 }
+
+type PreviewTranscriptState = TranscriptState<PreviewMessage>
+
+// What the pane reads from the thread: an id and a count, which stay the same
+// while a chunk only grows the answer's text, so the pane does not render per
+// chunk. The rows follow their own messages.
+const selectLastQuestionId = (state: PreviewTranscriptState) =>
+  state.messages.findLast((message) => message.role === 'user')?.id
+const selectReferenceCount = (state: PreviewTranscriptState) =>
+  findLastAnswer(state.messages)?.references?.length ?? 0
+
+/** In the run details: follows the newest answer's sources, so the pane does not. */
+function LastAnswerReferenceCount({
+  transcript,
+}: {
+  transcript: PreviewTranscript
+}) {
+  return useTranscript(transcript, selectReferenceCount)
+}
+
 export function PreviewPane(props: PreviewPaneProps) {
   const {
     savedConfig,
@@ -49,9 +75,8 @@ export function PreviewPane(props: PreviewPaneProps) {
     previewStale,
     requiredVariables,
     saving,
-    previewMessages,
-    inputValue,
-    setInputValue,
+    transcript,
+    draft,
     isStreaming,
     status,
     runDetails,
@@ -77,16 +102,18 @@ export function PreviewPane(props: PreviewPaneProps) {
   )
   const blocked =
     isDirty || !savedConfig || previewStale || requiredVariables || saving
-  const send = (value: string) => {
-    if (!blocked && !isStreaming) void handleSendPreviewMessage(value)
-  }
-  const requestStatus = status === 'failed' ? 'runFailed' : status
-  const lastAssistant = previewMessages.findLastIndex(
-    (message) => message.role === 'assistant',
+  const send = useCallback(
+    (value: string) => {
+      if (!blocked && !isStreaming) void handleSendPreviewMessage(value)
+    },
+    [blocked, isStreaming, handleSendPreviewMessage],
   )
-  const lastQuestion = previewMessages.findLast(
-    (message) => message.role === 'user',
-  )?.id
+  const stop = useCallback(() => {
+    setStoppedMessageId(findLastAnswer(transcript.getMessages())?.id ?? null)
+    handleStopOutput()
+  }, [transcript, handleStopOutput])
+  const requestStatus = status === 'failed' ? 'runFailed' : status
+  const lastQuestion = useTranscript(transcript, selectLastQuestionId)
   return (
     <StudioPanelShell
       density="compact"
@@ -149,7 +176,7 @@ export function PreviewPane(props: PreviewPaneProps) {
         contentClassName="mx-auto max-w-prose"
       >
         <PreviewThread
-          messages={previewMessages}
+          transcript={transcript}
           app={savedConfig ?? undefined}
           isStreaming={isStreaming}
           status={status}
@@ -212,36 +239,13 @@ export function PreviewPane(props: PreviewPaneProps) {
             </Button>
           </div>
         ) : null}
-        <ChatComposer
-          value={inputValue}
-          onChange={(value) => setInputValue(value)}
-          placeholder={t('studio.editor.messagePlaceholder')}
+        <PreviewComposer
+          draft={draft}
+          status={status}
+          isStreaming={isStreaming}
+          blocked={blocked}
           onSubmit={send}
-          state={
-            isStreaming
-              ? {
-                  kind: 'running',
-                  stop: () => {
-                    setStoppedMessageId(
-                      previewMessages[lastAssistant]?.id ?? null,
-                    )
-                    handleStopOutput()
-                  },
-                }
-              : blocked
-                ? { kind: 'blocked' }
-                : { kind: 'ready' }
-          }
-          labels={{
-            submit: t('studio.editor.send'),
-            stop: t('studio.editor.stop'),
-          }}
-          slots={{
-            hint: isStreaming
-              ? t(`studio.editor.${status}`)
-              : t('studio.editor.keyboardHint'),
-          }}
-          autoSize={{ minRows: 2, maxRows: 6 }}
+          onStop={stop}
         />
       </div>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
@@ -273,7 +277,7 @@ export function PreviewPane(props: PreviewPaneProps) {
                 [t('studio.editor.knowledgeCount'), runDetails.knowledgeCount],
                 [
                   t('studio.editor.references'),
-                  previewMessages[lastAssistant]?.references?.length ?? 0,
+                  <LastAnswerReferenceCount transcript={transcript} />,
                 ],
                 [
                   t('studio.editor.preview'),

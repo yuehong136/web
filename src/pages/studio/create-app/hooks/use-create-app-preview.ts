@@ -11,6 +11,11 @@ import { useTranslation } from 'react-i18next'
 import { useModelIdentity } from '@/components/models/model-identity'
 import type { ModelIdentitySnapshot } from '@/lib/model-identity'
 import { conversationAPI } from '@/api/conversation'
+import { useChatDraft } from '@/lib/chat/draft-store'
+import {
+  createTranscriptStore,
+  type TranscriptStore,
+} from '@/lib/chat/transcript-store'
 import { toast } from '@/lib/toast'
 import {
   assertSSEResponse,
@@ -38,13 +43,23 @@ export interface PreviewRunDetails {
   status: PreviewStatus
 }
 
+export type PreviewTranscript = TranscriptStore<PreviewMessage>
+
+/**
+ * Studio's test chat for one editor. The messages live in a transcript store
+ * and the draft in its own store, not in this hook's state: a streamed chunk
+ * renders the answer it belongs to and a key press the composer, and neither
+ * renders the editor around them.
+ */
 export function useCreateAppPreview(options: PreviewOptions) {
   const { t } = useTranslation()
   const { label, provider } = useModelIdentity({
     reference: options.savedConfig?.llm_id,
   })
-  const [previewMessages, setPreviewMessages] = useState<PreviewMessage[]>([])
-  const [inputValue, setInputValue] = useState('')
+  const [transcript] = useState<PreviewTranscript>(() =>
+    createTranscriptStore<PreviewMessage>(),
+  )
+  const { draft, setText: setDraft } = useChatDraft()
   const [status, setStatus] = useState<PreviewStatus>('idle')
   const [sessionSignature, setSessionSignature] = useState<string | null>(null)
   const [sessionDialogId, setSessionDialogId] = useState<string | null>(null)
@@ -56,7 +71,6 @@ export function useCreateAppPreview(options: PreviewOptions) {
   const abortRef = useRef<AbortController | null>(null)
   const busyRef = useRef(false)
   const optionsRef = useRef(options)
-  const messagesRef = useRef(previewMessages)
   const conversationRef = useRef<string | null>(null)
   const initialized = useRef(false)
   const startedAt = useRef(0)
@@ -64,27 +78,33 @@ export function useCreateAppPreview(options: PreviewOptions) {
   const sessionDialogRef = useRef<string | null>(null)
   useLayoutEffect(() => {
     optionsRef.current = options
-    messagesRef.current = previewMessages
     signatureRef.current = sessionSignature
     sessionDialogRef.current = sessionDialogId
-  }, [options, previewMessages, sessionSignature, sessionDialogId])
+  }, [options, sessionSignature, sessionDialogId])
 
   useEffect(() => {
     if (!initialized.current && options.savedConfig) {
       initialized.current = true
       setSessionDialogId(options.dialogId)
-      setPreviewMessages(
+      transcript.setMessages(
         buildPrologueMessages(options.savedConfig.prompt_config.prologue),
       )
       setSessionSignature(
         configSignature(options.savedConfig, t('chat.knowledgePrompt.block')),
       )
     }
-  }, [options.savedConfig, options.dialogId, t])
+  }, [options.savedConfig, options.dialogId, t, transcript])
+  // Streamed text waits for a frame; an outcome (stopped, completed, failed)
+  // is drawn together with the text that arrived before it, never ahead of it.
+  const drawPending = useCallback(
+    () => transcript.setMessages((messages) => messages),
+    [transcript],
+  )
   const handleStopOutput = useCallback(() => {
     owner.current++
     abortRef.current?.abort()
     abortRef.current = null
+    drawPending()
     if (busyRef.current) {
       setStatus('interrupted')
       setRunDetails((previous) =>
@@ -98,12 +118,13 @@ export function useCreateAppPreview(options: PreviewOptions) {
       )
     }
     busyRef.current = false
-  }, [])
+  }, [drawPending])
 
   useEffect(
     () => () => handleStopOutput(),
     [options.dialogId, handleStopOutput],
   )
+  useEffect(() => () => transcript.dispose(), [transcript])
 
   const handleResetPreview = useCallback(
     (snapshot?: AppConfig, applicationId?: string) => {
@@ -112,7 +133,7 @@ export function useCreateAppPreview(options: PreviewOptions) {
       conversationRef.current = null
       setPreviewConversationId(null)
       setSessionDialogId(applicationId ?? optionsRef.current.dialogId)
-      setPreviewMessages(
+      transcript.setMessages(
         config ? buildPrologueMessages(config.prompt_config.prologue) : [],
       )
       setSessionSignature(
@@ -124,7 +145,7 @@ export function useCreateAppPreview(options: PreviewOptions) {
       setStatus('idle')
       initialized.current = !!config
     },
-    [handleStopOutput, t],
+    [handleStopOutput, t, transcript],
   )
 
   const handleSendPreviewMessage = useCallback(
@@ -171,11 +192,12 @@ export function useCreateAppPreview(options: PreviewOptions) {
       }
       setRunDetails({ ...baseDetails, status: 'preparing' })
       setStatus('preparing')
-      const history = historyOverride ?? messagesRef.current
+      const history = historyOverride ?? transcript.getMessages()
       const assistantId = `preview-${run}-${uuidv4()}`
       let appended = false
       const finish = (nextStatus: PreviewStatus) => {
         if (owner.current !== run) return
+        drawPending()
         setStatus(nextStatus)
         setRunDetails({
           ...baseDetails,
@@ -197,7 +219,7 @@ export function useCreateAppPreview(options: PreviewOptions) {
           setPreviewConversationId(conversationId)
         }
         if (owner.current !== run) return
-        setPreviewMessages([
+        transcript.setMessages([
           ...history,
           {
             id: `user-${uuidv4()}`,
@@ -212,9 +234,8 @@ export function useCreateAppPreview(options: PreviewOptions) {
           },
         ])
         appended = true
-        setInputValue((current) =>
-          current.trim() === content.trim() ? '' : current,
-        )
+        // What was typed while the conversation was being created stays.
+        if (draft.getState().trim() === content.trim()) setDraft('')
         setStatus('streaming')
         setRunDetails({ ...baseDetails, status: 'streaming' })
         const response = await conversationAPI.completion(
@@ -252,17 +273,20 @@ export function useCreateAppPreview(options: PreviewOptions) {
             streamState = chunk.nextState
             if (chunk.isDone) return
             const references = extractReferencesFromSSEData(chunk.payload)
-            setPreviewMessages((previous) =>
-              previous.map((message) =>
-                message.id === assistantId
-                  ? {
-                      ...message,
-                      content: streamState.content,
-                      thinking: streamState.thinking,
-                      ...(references.length ? { references } : {}),
-                    }
-                  : message,
-              ),
+            transcript.setMessages(
+              (previous) =>
+                previous.map((message) =>
+                  message.id === assistantId
+                    ? {
+                        ...message,
+                        content: streamState.content,
+                        thinking: streamState.thinking,
+                        ...(references.length ? { references } : {}),
+                      }
+                    : message,
+                ),
+              // Kept at once, drawn with the next frame.
+              { defer: true },
             )
           },
         })
@@ -285,23 +309,22 @@ export function useCreateAppPreview(options: PreviewOptions) {
         }
       }
     },
-    [t, label, provider],
+    [t, label, provider, transcript, draft, setDraft, drawPending],
   )
 
   const handleRetryPreview = useCallback(() => {
-    const messages = messagesRef.current
+    const messages = transcript.getMessages()
     const index = messages.findLastIndex((message) => message.role === 'user')
     if (index >= 0)
       void handleSendPreviewMessage(
         messages[index].content,
         messages.slice(0, index),
       )
-  }, [handleSendPreviewMessage])
+  }, [handleSendPreviewMessage, transcript])
 
   return {
-    previewMessages,
-    inputValue,
-    setInputValue,
+    transcript,
+    draft,
     status,
     isStreaming: status === 'preparing' || status === 'streaming',
     sessionSignature,
