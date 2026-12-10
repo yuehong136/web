@@ -80,6 +80,11 @@ export function useChatScrollFollow({
   /** Where the view was put for the anchored question; null once it is the reader's. */
   const anchorTop = useRef<number | null>(null)
   const space = useRef(0)
+  /**
+   * A question was just placed and its rows may not have had their first
+   * layout: with `content-visibility` they count as a placeholder until then.
+   */
+  const reserving = useRef(false)
   const spaceElement = useRef<HTMLElement | null>(null)
   const lastScrollTop = useRef(0)
   /** How far the content ended below the view when last looked at. */
@@ -182,7 +187,14 @@ export function useChatScrollFollow({
           element.scrollTop -
           ANCHOR_OFFSET_PX,
       )
-      setSpace(target + element.clientHeight - endOf(element))
+      const exact = target + element.clientHeight - endOf(element)
+      // Measured against placeholder rows the thread can turn out shorter
+      // than it looks now. A scroller left with nothing to scroll goes back
+      // to the top and nothing would bring the question back, so a viewport
+      // of room (always enough) is kept until the rows are laid out.
+      setSpace(
+        reserving.current ? Math.max(exact, element.clientHeight) : exact,
+      )
       return target
     },
     [endOf, setSpace],
@@ -246,6 +258,8 @@ export function useChatScrollFollow({
         // The view is heading to the new question, which is the latest.
         setHasNewContent(false)
         setIsFollowing(true)
+        // Until the resize that follows the new rows' first layout.
+        reserving.current = typeof ResizeObserver !== 'undefined'
         const target = layoutAnchor(element)
         anchorTop.current = target
         if (target !== null) scrollTo(element, target, behavior)
@@ -284,6 +298,8 @@ export function useChatScrollFollow({
       smoothSince.current !== null &&
       performance.now() - smoothSince.current < SMOOTH_SCROLL_MAX_MS
     const onResize = () => {
+      // Sizes are observed after layout: the rows are at their real height.
+      reserving.current = false
       // New content is content that arrived below the view. A taller thread
       // alone does not say so: rows above the view that are laid out for the
       // first time (`content-visibility`) make it taller too, and the

@@ -193,9 +193,34 @@ describe('a sent question', () => {
 
     expect(questionInView()).toBe(16)
     expect(behaviors.at(-1)).toBe('smooth')
+    // Until the new rows are laid out a viewport of room is kept below.
+    expect(space()).toBe(CLIENT_HEIGHT)
+    await resize(contentHeight)
     // Room below the short answer keeps the question at the top.
     expect(space()).toBe(984 + CLIENT_HEIGHT - 1040)
+    expect(questionInView()).toBe(16)
     expect(jumpButton()).toBeNull()
+  })
+
+  it('stays at the top when its own rows turn out shorter than measured', async () => {
+    // A new conversation below an opening message. The question and its
+    // pending answer are measured as placeholders, 200 px each
+    // (`content-visibility`), before their first layout.
+    questions = [{ id: 'q1', top: 120 }]
+    contentHeight = 120 + 400
+    await render({ pending: true })
+    expect(questionInView()).toBe(16)
+
+    // Laid out they are 70 px together. With only the measured room the
+    // thread would now be shorter than the view, the browser would scroll it
+    // to the top, and nothing would bring the question back.
+    contentHeight = 120 + 70
+    scrollTop = clamp(scrollTop)
+    expect(questionInView()).toBe(16)
+
+    await resize(contentHeight)
+    expect(questionInView()).toBe(16)
+    expect(space()).toBe(104 + CLIENT_HEIGHT - contentHeight)
   })
 
   it('stays put while its answer streams in, short or long', async () => {
