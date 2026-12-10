@@ -12,7 +12,7 @@ const sourceFiles = [
   'src/components/chat/streaming-x-markdown.tsx',
   'src/components/chat/MarkdownCodeBlock.tsx',
   'src/components/chat/CodeBlock.tsx',
-  'src/components/chat/ReferenceMarker.tsx',
+  'src/components/chat/citation-chip.tsx',
   'src/components/chat/MarkdownArtifact.tsx',
 ]
 const sourceHashes = async () =>

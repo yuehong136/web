@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { ReferenceDetailSheet } from '../ReferenceDetailSheet'
-import { ReferenceMarker } from '../ReferenceMarker'
+import { CitationChip } from '../citation-chip'
 
 let root: Root
 let container: HTMLDivElement
@@ -48,7 +48,7 @@ const marked = (scope: ParentNode | null) =>
 describe('matched words in cited chunks', () => {
   it('starts the popover preview at the match and marks it', async () => {
     await act(async () =>
-      root.render(<ReferenceMarker index={0} chunk={chunk} />),
+      root.render(<CitationChip chunks={[chunk]} references={[chunk]} />),
     )
     await act(async () =>
       container.querySelector<HTMLButtonElement>('sup > button')?.click(),
@@ -77,7 +77,7 @@ describe('matched words in cited chunks', () => {
 
   it('keeps chunk text as text, never as markup', async () => {
     await act(async () =>
-      root.render(<ReferenceMarker index={0} chunk={chunk} />),
+      root.render(<CitationChip chunks={[chunk]} references={[chunk]} />),
     )
     await act(async () =>
       container.querySelector<HTMLButtonElement>('sup > button')?.click(),

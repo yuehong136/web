@@ -3,10 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
-import {
-  ReferenceMarker,
-  createReferenceMarkerComponent,
-} from '../ReferenceMarker'
+import { CitationChip, createCitationChipComponent } from '../citation-chip'
 
 const chunk: ReferenceChunk = {
   id: 'chunk-0',
@@ -49,28 +46,26 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-describe('ReferenceMarker accessibility', () => {
+describe('CitationChip accessibility', () => {
   it('is a native button named after the citation number and document', async () => {
     await act(async () =>
-      root.render(<ReferenceMarker index={0} chunk={chunk} />),
+      root.render(<CitationChip chunks={[chunk]} references={[chunk]} />),
     )
 
     const button = trigger()!
     // 原生 button：Tab 可聚焦，Enter / Space 由浏览器转成点击
     expect(button.type).toBe('button')
     expect(button.tabIndex).toBe(0)
-    expect(button.textContent).toBe('1')
+    // The chip shows the document, the number is in its name.
+    expect(button.textContent).toContain('harness')
+    expect(button.dataset.citationNumber).toBe('1')
     expect(button.getAttribute('aria-label')).toBe('引用 1：harness.pdf')
   })
 
   it('falls back to the unknown document name and localizes to English', async () => {
+    const unnamed = { ...chunk, document_name: '', reference_index: 3 }
     await act(async () =>
-      root.render(
-        <ReferenceMarker
-          index={2}
-          chunk={{ ...chunk, document_name: '', reference_index: 3 }}
-        />,
-      ),
+      root.render(<CitationChip chunks={[unnamed]} references={[unnamed]} />),
     )
     expect(trigger()!.getAttribute('aria-label')).toBe('引用 3：未知文档')
 
@@ -79,22 +74,26 @@ describe('ReferenceMarker accessibility', () => {
       'Citation 3: Unknown document',
     )
     await act(async () => trigger()!.click())
-    // 原文入口是链接，复制与详情是按钮
+    // 原文入口是链接，复制与详情是按钮；图标按钮以 aria-label 命名
     const actions = [...popover()!.querySelectorAll('button, a')].map(
       (element) =>
-        `${element.tagName.toLowerCase()}:${element.textContent?.trim()}`,
+        `${element.tagName.toLowerCase()}:${
+          element.getAttribute('aria-label') ?? element.textContent?.trim()
+        }`,
     )
     expect(actions).toEqual([
       'button:Copy',
       'a:Open document',
-      'button:Details',
+      'button:View in panel',
     ])
   })
 
   it('opens a named popover and returns focus to the marker on Escape', async () => {
     const onCopy = vi.fn()
     await act(async () =>
-      root.render(<ReferenceMarker index={0} chunk={chunk} onCopy={onCopy} />),
+      root.render(
+        <CitationChip chunks={[chunk]} references={[chunk]} onCopy={onCopy} />,
+      ),
     )
     const button = trigger()!
     button.focus()
@@ -107,7 +106,7 @@ describe('ReferenceMarker accessibility', () => {
     expect(popover()?.textContent).toContain('HarnessX 在五个基准上评测。')
 
     const copy = [...popover()!.querySelectorAll('button')].find(
-      (element) => element.textContent?.trim() === '复制',
+      (element) => element.getAttribute('aria-label') === '复制',
     )!
     expect(copy.type).toBe('button')
     await act(async () => copy.click())
@@ -126,7 +125,7 @@ describe('ReferenceMarker accessibility', () => {
   })
 
   it('keeps an unresolved citation as plain superscript text', async () => {
-    const Sup = createReferenceMarkerComponent([chunk])
+    const Sup = createCitationChipComponent([chunk], {})
     await act(async () => root.render(<Sup>{'4'}</Sup>))
 
     const sup = container.querySelector('sup')!

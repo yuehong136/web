@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { ReferenceDetailSheet } from '../ReferenceDetailSheet'
-import { ReferenceMarker } from '../ReferenceMarker'
+import { CitationChip } from '../citation-chip'
 import { getOriginalSource } from '../reference-meta'
 
 const documentChunk: ReferenceChunk = {
@@ -28,14 +28,17 @@ const webChunk: ReferenceChunk = {
 let root: Root
 let container: HTMLDivElement
 
+// The card's link is an icon named by aria-label; the sheet's has its text.
 const link = (scope: ParentNode, text: string) =>
   [...scope.querySelectorAll<HTMLAnchorElement>('a')].find(
-    (element) => element.textContent?.trim() === text,
+    (element) =>
+      element.getAttribute('aria-label') === text ||
+      element.textContent?.trim() === text,
   )
 
 async function openPopover(chunk: ReferenceChunk) {
   await act(async () =>
-    root.render(<ReferenceMarker index={0} chunk={chunk} />),
+    root.render(<CitationChip chunks={[chunk]} references={[chunk]} />),
   )
   await act(async () =>
     container.querySelector<HTMLButtonElement>('sup > button')!.click(),
@@ -158,10 +161,11 @@ describe('original source links', () => {
 
     const popover = await openPopover(unsafe)
     expect(
-      [...popover.querySelectorAll('button, a')].map((element) =>
-        element.textContent?.trim(),
+      [...popover.querySelectorAll('button, a')].map(
+        (element) =>
+          element.getAttribute('aria-label') ?? element.textContent?.trim(),
       ),
-    ).toEqual(['复制', '详情'])
+    ).toEqual(['复制', '在面板中查看'])
 
     const sheet = await openSheet(unsafe)
     expect(sheet.querySelector('a')).toBeNull()

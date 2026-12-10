@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import { extractReferencesFromSSEData } from '@/utils/reference-replacer'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
-import { createReferenceMarkerComponent } from '../ReferenceMarker'
+import { createCitationChipComponent } from '../citation-chip'
 
 // [ID:n] 解析到哪个片段：数组按位置；keyed map 只按 reference_index 精确匹配
 
@@ -20,7 +20,7 @@ const chunk = (index: number, document_name: string): ReferenceChunk => ({
 })
 
 const renderCitations = (references: ReferenceChunk[], ids: string[]) => {
-  const Sup = createReferenceMarkerComponent(references)
+  const Sup = createCitationChipComponent(references, {})
   return act(async () =>
     root.render(
       <p>

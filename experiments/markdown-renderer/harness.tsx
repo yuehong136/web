@@ -17,7 +17,7 @@ import {
   markdownConfig,
   useMarkdownComponents,
 } from '@/components/chat/MarkdownCodeBlock'
-import { createReferenceMarkerComponent } from '@/components/chat/ReferenceMarker'
+import { createCitationChipComponent } from '@/components/chat/citation-chip'
 import {
   MemoizedMarkdownArtifactLink,
   MemoizedMarkdownArtifactImage,
@@ -41,7 +41,9 @@ const reference = {
   doc_type: 'text',
   similarity: 0.9,
 } as unknown as ReferenceChunk
-const currentOverrides = { sup: createReferenceMarkerComponent([reference]) }
+const currentOverrides = {
+  sup: createCitationChipComponent([reference], {}),
+}
 const ReferenceSup = currentOverrides.sup
 function plainChildren(children: ReactNode): string {
   if (typeof children === 'string' || typeof children === 'number')

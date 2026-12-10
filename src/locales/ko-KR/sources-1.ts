@@ -1,5 +1,4 @@
 export const translations = {
-  'sources.details': '세부 정보',
   'sources.similarity': '관련성',
   'sources.vectorSimilarity': '벡터 유사도',
   'sources.copy': '복사',

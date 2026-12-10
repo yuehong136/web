@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n, { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { ReferenceDetailSheet } from '../ReferenceDetailSheet'
-import { ReferenceMarker } from '../ReferenceMarker'
+import { CitationChip } from '../citation-chip'
 
 let root: Root
 let container: HTMLDivElement
@@ -41,14 +41,13 @@ afterEach(async () => {
 })
 
 describe('reference retrieval score placement', () => {
-  // 评分只说明检索阶段的排序，浮层是阅读时的快速预览，不再放彩色评分徽标
+  // 引用卡片上的评分是一行等宽小字，带朗读用的名称，不是彩色徽标
   it.each([0, 0.92, 0.65, 0.3])(
-    'keeps the %s score out of the citation popover',
+    'shows the %s score in the citation card as quiet named text',
     async (similarity) => {
+      const chunk = chunkWith(similarity)
       await act(async () =>
-        root.render(
-          <ReferenceMarker index={0} chunk={chunkWith(similarity)} />,
-        ),
+        root.render(<CitationChip chunks={[chunk]} references={[chunk]} />),
       )
       await act(async () =>
         container.querySelector<HTMLButtonElement>('sup > button')?.click(),
@@ -56,7 +55,16 @@ describe('reference retrieval score placement', () => {
 
       const popover = document.querySelector('[role="dialog"]')
       expect(popover?.textContent).toContain('harness.pdf')
-      expect(popover?.textContent).not.toContain('%')
+      const score = [...(popover?.querySelectorAll('span') ?? [])].find(
+        (element) =>
+          element.textContent ===
+          `${i18n.t('chat.citation.relevance')} ${Math.round(similarity * 100)}%`,
+      )
+      expect(score?.className).toContain('text-fg-subtle')
+      expect(score?.getAttribute('style')).toBeNull()
+      expect(score?.querySelector('.sr-only')?.textContent?.trim()).toBe(
+        i18n.t('chat.citation.relevance'),
+      )
     },
   )
 
@@ -94,7 +102,7 @@ describe('reference retrieval score placement', () => {
         document_name: '',
       }
       await act(async () =>
-        root.render(<ReferenceMarker index={0} chunk={chunk} />),
+        root.render(<CitationChip chunks={[chunk]} references={[chunk]} />),
       )
       await act(async () =>
         container.querySelector<HTMLButtonElement>('sup button')!.click(),

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { ReferenceDetailSheet } from '../ReferenceDetailSheet'
-import { ReferenceMarker } from '../ReferenceMarker'
+import { CitationChip } from '../citation-chip'
 
 const chunk: ReferenceChunk = {
   id: 'chunk-0',
@@ -49,9 +49,9 @@ function Citation() {
     <>
       <p>
         HarnessX
-        <ReferenceMarker
-          index={0}
-          chunk={chunk}
+        <CitationChip
+          chunks={[chunk]}
+          references={[chunk]}
           onViewDetail={() => setOpen(true)}
         />
       </p>
@@ -61,7 +61,6 @@ function Citation() {
 }
 
 beforeEach(async () => {
-  // 浮层「详情」按钮文案走 i18n，按中文界面查找
   await setProductLanguage('zh-CN')
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal(
@@ -105,7 +104,7 @@ describe('ReferenceDetailSheet focus return', () => {
     expect(document.activeElement).toBe(opener)
   })
 
-  it('falls back to the citation marker once its popover 详情 button is gone', async () => {
+  it('falls back to the citation chip once its card button is gone', async () => {
     await act(async () =>
       root.render(
         <StrictMode>

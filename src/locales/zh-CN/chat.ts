@@ -121,13 +121,8 @@ export default {
       vector: '向量',
       keyword: '关键词',
     },
-    thinking: {
-      inProgress: '思考中...',
-      complete: '思考过程',
-    },
     retrieving: {
       inProgress: '检索中...',
-      complete: '检索过程',
       interrupted: '检索已中断',
     },
     actions: {

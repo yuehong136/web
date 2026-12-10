@@ -1,7 +1,6 @@
 /**
  * 引用展示共享辅助：文档类型图标与标签、纯文本摘要、ID 截断和原文链接。
- * ReferenceMarker、ReferencePanel 与 ReferenceDetailPanel 共用（原先各自
- * 维护一份重复实现）。纯函数/纯展示，无业务状态。
+ * 引用芯片、来源条与 ReferenceDetailPanel 共用。纯函数/纯展示，无业务状态。
  */
 import { FileText, FileType, Image, Table2 } from 'lucide-react'
 import { CHUNK_CONTENT_PURIFY } from '@/components/knowledge/chunk-content'

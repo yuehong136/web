@@ -124,13 +124,8 @@ export default {
       vector: 'Vector',
       keyword: 'Keyword',
     },
-    thinking: {
-      inProgress: 'Thinking...',
-      complete: 'Thought process',
-    },
     retrieving: {
       inProgress: 'Retrieving...',
-      complete: 'Retrieval process',
       interrupted: 'Retrieval interrupted',
     },
     actions: {
