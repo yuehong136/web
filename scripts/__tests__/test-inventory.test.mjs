@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
 import {
   classifyTestFile,
   createTestInventory,
+  discoverTestFiles,
   loadRepositoryTestInventory,
   TEST_LANES,
 } from '../test-inventory.mjs'
@@ -67,4 +72,25 @@ test('assigns every current repository test to exactly one lane', () => {
     new Set(inventory.entries.map((entry) => entry.file)).size,
     inventory.entries.length,
   )
+})
+
+test('leaves out a test deleted in the working tree before the deletion is staged', () => {
+  const repository = mkdtempSync(path.join(tmpdir(), 'test-inventory-'))
+  try {
+    const git = (...args) =>
+      execFileSync('git', ['-C', repository, ...args], { stdio: 'pipe' })
+    git('init', '--quiet')
+    for (const file of ['kept.test.mjs', 'removed.test.mjs', 'new.test.mjs'])
+      writeFileSync(path.join(repository, file), "import 'node:test'\n")
+    git('add', 'kept.test.mjs', 'removed.test.mjs')
+    rmSync(path.join(repository, 'removed.test.mjs'))
+
+    // Tracked and present, and not yet tracked: both are tests to run.
+    assert.deepEqual(discoverTestFiles(repository), [
+      'kept.test.mjs',
+      'new.test.mjs',
+    ])
+  } finally {
+    rmSync(repository, { recursive: true, force: true })
+  }
 })

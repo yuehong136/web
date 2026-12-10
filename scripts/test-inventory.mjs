@@ -21,23 +21,23 @@ function normalizePath(file) {
   return file.replaceAll('\\', '/')
 }
 
-export function discoverTestFiles(repositoryRoot) {
+function listTestFiles(repositoryRoot, ...flags) {
   const output = execFileSync(
     'git',
-    [
-      '-C',
-      repositoryRoot,
-      'ls-files',
-      '-co',
-      '--exclude-standard',
-      '-z',
-      '--',
-      ...TEST_PATTERNS,
-    ],
+    ['-C', repositoryRoot, 'ls-files', ...flags, '-z', '--', ...TEST_PATTERNS],
     { encoding: 'utf8' },
   )
 
-  return output.split('\0').filter(Boolean).map(normalizePath).sort()
+  return output.split('\0').filter(Boolean).map(normalizePath)
+}
+
+export function discoverTestFiles(repositoryRoot) {
+  // The index still lists a test that was deleted in the working tree until
+  // the deletion is staged. It is not a test to run, and reading it fails.
+  const deleted = new Set(listTestFiles(repositoryRoot, '-d'))
+  return listTestFiles(repositoryRoot, '-co', '--exclude-standard')
+    .filter((file) => !deleted.has(file))
+    .sort()
 }
 
 function importsModule(source, moduleName) {
