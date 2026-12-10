@@ -327,7 +327,10 @@ export default defineConfig(({ mode }) => {
                 name: 'vendor-markdown',
                 priority: 90,
                 entriesAware: true,
-                maxSize: 1024 * 1024,
+                // No maxSize: a part cut off by size imported the part it
+                // was cut from, and unified's CommonJS helper was still
+                // undefined when the Markdown editor's chunk ran, so the
+                // Studio editor did not open. `check:chunk-cycles` guards it.
                 test: (id: string) =>
                   isAnyPackage(id, [
                     '@uiw/react-md-editor',
@@ -426,7 +429,9 @@ export default defineConfig(({ mode }) => {
                 name: 'vendor-doc-preview',
                 priority: 55,
                 entriesAware: true,
-                maxSize: 1024 * 1024,
+                // No maxSize, for the same reason as vendor-markdown: the
+                // slide preview was cut into parts that imported each other
+                // and a base class was undefined when its subclass ran.
                 test: (id: string) =>
                   isAnyPackage(id, [
                     '@js-preview/excel',

@@ -82,6 +82,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Chunks that import each other fail when they load, only in a production build.
+      - name: Chunk import cycles
+        run: npm run check:chunk-cycles
+
       - name: Bundle size budget
         run: npm run check:bundle-size
 
