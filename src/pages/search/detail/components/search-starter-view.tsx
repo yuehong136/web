@@ -1,15 +1,15 @@
 import { memo } from 'react'
 import { ArrowRight, FileSearch, Files, ListChecks } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { ChatDraft } from '@/lib/chat/draft-store'
 import { cn } from '@/lib/utils'
-import SearchComposer from './search-composer'
+import { SearchDraftComposer } from './search-draft-composer'
 
 interface SearchStarterViewProps {
   isSearching: boolean
-  prefillText: string
   prefillVersion: number
-  draft: string
-  onDraftChange: (value: string) => void
+  /** The page's draft; only the composer follows its text. */
+  draft: ChatDraft
   onSearch: (query: string) => void
   onStop: () => void
   onPrefill: (query: string) => void
@@ -37,10 +37,8 @@ const STARTERS = [
 /** A new session: the question, the composer as the hero, three start paths. */
 function SearchStarterView({
   isSearching,
-  prefillText,
   prefillVersion,
   draft,
-  onDraftChange,
   onSearch,
   onStop,
   onPrefill,
@@ -56,15 +54,13 @@ function SearchStarterView({
           {t('searchPage.workspace.starterDescription')}
         </p>
       </div>
-      <SearchComposer
+      <SearchDraftComposer
         variant="hero"
+        draft={draft}
         onSearch={onSearch}
         onStop={onStop}
         isSearching={isSearching}
-        prefillText={prefillText}
         prefillVersion={prefillVersion}
-        value={draft}
-        onValueChange={onDraftChange}
       />
       <ul className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(13.75rem,100%),1fr))] gap-space-sm">
         {STARTERS.map(({ key, Icon, tone }) => (

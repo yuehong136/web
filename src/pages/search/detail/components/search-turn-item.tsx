@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useState } from 'react'
+import { memo, useCallback, useId, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -27,7 +27,7 @@ import SearchDocFilterRail from './search-doc-filter-rail'
 import SearchRelatedQuestions from './search-related-questions'
 import SearchSummaryCard from './search-summary-card'
 
-interface SearchTurnItemProps {
+export interface SearchTurnItemProps {
   index: number
   isLatest: boolean
   expanded: boolean
@@ -76,6 +76,12 @@ function SearchTurnItem({
         ? turn.chunks.filter((chunk) => selectedDocIds.includes(chunk.doc_id))
         : turn.chunks,
     [selectedDocIds, turn.chunks],
+  )
+  // The same function while the summary streams: the source list is skipped.
+  const turnId = turn.id
+  const changeDocFilter = useCallback(
+    (docIds: string[] | null) => onDocFilterChange(turnId, docIds),
+    [onDocFilterChange, turnId],
   )
   const interrupted = turn.errorMessageKey === 'chat.stream.interrupted'
   const phaseKey = interrupted ? 'interrupted' : turn.phase
@@ -163,7 +169,6 @@ function SearchTurnItem({
                   summary={turn.summary}
                   thinking={turn.thinking}
                   isStreaming={turn.isStreaming}
-                  completed={turn.phase === SearchExecutionPhase.COMPLETE}
                   references={turn.summaryReferences}
                   onViewDetail={onViewSummaryReference}
                 />
@@ -171,7 +176,7 @@ function SearchTurnItem({
                   disabled={turn.isStreaming}
                   docAggs={sourceOptions ?? turn.docAggs}
                   selectedDocIds={selectedDocIds}
-                  onSelectionChange={(ids) => onDocFilterChange(turn.id, ids)}
+                  onSelectionChange={changeDocFilter}
                 />
               </div>
             ) : (
@@ -179,7 +184,7 @@ function SearchTurnItem({
                 disabled={turn.isStreaming}
                 docAggs={sourceOptions ?? turn.docAggs}
                 selectedDocIds={selectedDocIds}
-                onSelectionChange={(ids) => onDocFilterChange(turn.id, ids)}
+                onSelectionChange={changeDocFilter}
               />
             )}
             <div>

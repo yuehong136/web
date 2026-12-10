@@ -459,8 +459,10 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   await page.goto(`${baseURL}/search/fixture-search`)
   await page.locator('textarea').first().fill('Find evidence')
   await page.locator('textarea').first().press('Enter')
-  await page.getByRole('button', { name: /Sources.*citation/i }).click()
-  const citation = page.getByRole('button', { name: /原文证据/ }).first()
+  // The answer card is the one every chat surface uses: its source strip
+  // opens to one button per passage, and the text carries citation chips.
+  await page.locator('[data-source-toggle]').first().click()
+  const citation = page.locator('[data-source-chunk]').first()
   const origin = await citation.elementHandle()
   const input = page.locator('textarea').first()
   await input.fill('下一轮问题草稿')
@@ -488,7 +490,8 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
     .click()
   assert.ok(await origin.evaluate((node) => node === document.activeElement))
 
-  const marker = page.getByRole('button', { name: /^Citation 1:/ }).first()
+  const marker = page.locator('[data-citation-chip]').first()
+  assert.match(await marker.getAttribute('aria-label'), /^Citation 1:/)
   const markerOrigin = await marker.elementHandle()
   await marker.click()
   await page.locator('[data-reference-details]').click()

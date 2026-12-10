@@ -19,14 +19,25 @@ import {
   SearchSourceMode,
   type ChunkResult,
 } from '@/types/search'
+import { useChatDraft } from '@/lib/chat/draft-store'
+import {
+  stableSelector,
+  useTranscript,
+  useTranscriptIds,
+} from '@/lib/chat/transcript-store'
 import { copyToClipboard, formatDate } from '@/lib/utils'
 import { toast } from '@/lib/toast'
-import SearchComposer from './components/search-composer'
 import SearchDetailHeader from './components/search-detail-header'
+import { SearchDraftComposer } from './components/search-draft-composer'
 import SearchStarterView from './components/search-starter-view'
-import SearchTurnItem from './components/search-turn-item'
+import { SearchTurnList } from './components/search-turn-list'
 import SearchSettingsSheet from './components/SearchSettingsSheet'
 import SearchMindmapDrawer from './mindmap/mindmap-drawer'
+import {
+  sameMindmapSource,
+  selectCanExport,
+  selectMindmapSource,
+} from './hooks/search-transcript'
 import { useSearchExecution } from './hooks/useSearchExecution'
 import { useSearchSettings } from './hooks/useSearchSettings'
 import { toReferenceChunk } from './search-reference-chunk'
@@ -64,15 +75,24 @@ const SearchDetailContent: React.FC = () => {
     isSaving,
     isDirty,
   } = useSearchSettings(searchApp)
-  const { turns, phase, isSearching, search, stop, clear, retrieval } =
+  const { transcript, phase, isSearching, search, stop, clear, retrieval } =
     useSearchExecution(searchApp, appliedConfig)
+  // The page follows the rounds' ids and a few facts that stay the same while
+  // a summary streams; each round follows itself (`SearchTurnList`). A chunk
+  // therefore renders its round, not this page.
+  const turnIds = useTranscriptIds(transcript)
+  const canExport = useTranscript(transcript, selectCanExport)
+  const [mindmapSourceOf] = useState(() =>
+    stableSelector(selectMindmapSource, sameMindmapSource),
+  )
+  const mindmapSource = useTranscript(transcript, mindmapSourceOf)
 
   const [docFilterByTurnId, setDocFilterByTurnId] = useState<
     Record<string, string[] | null>
   >({})
   const workspace = useChatWorkspace()!
-  const [queryDraft, setQueryDraft] = useState('')
-  const [prefillText, setPrefillText] = useState('')
+  // Only the composer follows the text: a key press renders nothing else.
+  const { draft, setText: setQueryDraft } = useChatDraft()
   const [prefillVersion, setPrefillVersion] = useState(0)
   const [expandedByTurnId, setExpandedByTurnId] = useState<
     Record<string, boolean>
@@ -82,7 +102,7 @@ const SearchDetailContent: React.FC = () => {
   const sourceMode = SearchSourceMode.KNOWLEDGE_BASE
 
   const kbCount = appliedConfig?.kb_ids?.length || 0
-  const hasTurns = turns.length > 0
+  const hasTurns = turnIds.length > 0
 
   const handleSearch = useCallback(
     (query: string) => {
@@ -113,11 +133,15 @@ const SearchDetailContent: React.FC = () => {
     [workspace],
   )
 
-  const handlePrefillFromCard = useCallback((query: string) => {
-    setQueryDraft(query)
-    setPrefillText(query)
-    setPrefillVersion((prev) => prev + 1)
-  }, [])
+  const handlePrefillFromCard = useCallback(
+    (query: string) => {
+      setQueryDraft(query)
+      setPrefillVersion((prev) => prev + 1)
+    },
+    [setQueryDraft],
+  )
+
+  const handleBack = useCallback(() => navigate(ROUTES.SEARCH), [navigate])
 
   const handleToggleSettings = useCallback(() => {
     setSettingsOpen(!settingsOpen)
@@ -135,10 +159,11 @@ const SearchDetailContent: React.FC = () => {
     }
   }, [t])
 
-  const canExport = canExportSearchSession(turns)
   const exportAppName = searchApp?.name || basicInfo.name
   const handleExport = useCallback(() => {
-    if (!canExport) return
+    // Read when asked for, so the page does not follow every round's text.
+    const turns = transcript.getMessages()
+    if (!canExportSearchSession(turns)) return
 
     const now = new Date()
     try {
@@ -161,15 +186,20 @@ const SearchDetailContent: React.FC = () => {
     } catch {
       toast.error(t('searchPage.export.failed'))
     }
-  }, [exportAppName, canExport, t, turns])
+  }, [exportAppName, t, transcript])
 
-  const [previousTurns, setPreviousTurns] = useState<typeof turns | null>(null)
-  if (previousTurns !== turns) {
-    setPreviousTurns(turns)
+  // The ids are the same array until a round is added or the rounds are
+  // cleared, so this runs then and not for a chunk. A new round opens alone;
+  // otherwise the reader's choices are kept.
+  const [previousTurnIds, setPreviousTurnIds] = useState<
+    readonly string[] | null
+  >(null)
+  if (previousTurnIds !== turnIds) {
+    setPreviousTurnIds(turnIds)
     setExpandedByTurnId((prev) => {
-      if (!turns.length) return {}
+      if (!turnIds.length) return {}
 
-      const latestTurnId = turns[turns.length - 1].id
+      const latestTurnId = turnIds[turnIds.length - 1]
       const isNewTurn = !Object.prototype.hasOwnProperty.call(
         prev,
         latestTurnId,
@@ -177,14 +207,14 @@ const SearchDetailContent: React.FC = () => {
 
       const next: Record<string, boolean> = {}
       if (isNewTurn) {
-        turns.forEach((turn, idx) => {
-          next[turn.id] = idx === turns.length - 1
+        turnIds.forEach((turnId, idx) => {
+          next[turnId] = idx === turnIds.length - 1
         })
         return next
       }
 
-      turns.forEach((turn, idx) => {
-        next[turn.id] = prev[turn.id] ?? idx === turns.length - 1
+      turnIds.forEach((turnId, idx) => {
+        next[turnId] = prev[turnId] ?? idx === turnIds.length - 1
       })
       return next
     })
@@ -196,42 +226,55 @@ const SearchDetailContent: React.FC = () => {
 
   const handleExpandAllTurns = useCallback(() => {
     setExpandedByTurnId(
-      turns.reduce<Record<string, boolean>>((acc, turn) => {
-        acc[turn.id] = true
-        return acc
-      }, {}),
+      Object.fromEntries(turnIds.map((turnId) => [turnId, true])),
     )
-  }, [turns])
+  }, [turnIds])
 
   const handleCollapseAllTurns = useCallback(() => {
     setExpandedByTurnId(
-      turns.reduce<Record<string, boolean>>((acc, turn) => {
-        acc[turn.id] = false
-        return acc
-      }, {}),
+      Object.fromEntries(turnIds.map((turnId) => [turnId, false])),
     )
-  }, [turns])
+  }, [turnIds])
 
   const allExpanded = useMemo(
-    () => turns.length > 0 && turns.every((turn) => expandedByTurnId[turn.id]),
-    [expandedByTurnId, turns],
+    () =>
+      turnIds.length > 0 && turnIds.every((turnId) => expandedByTurnId[turnId]),
+    [expandedByTurnId, turnIds],
   )
 
   const allCollapsed = useMemo(
-    () => turns.length > 0 && turns.every((turn) => !expandedByTurnId[turn.id]),
-    [expandedByTurnId, turns],
+    () =>
+      turnIds.length > 0 &&
+      turnIds.every((turnId) => !expandedByTurnId[turnId]),
+    [expandedByTurnId, turnIds],
   )
 
-  const latestTurn = turns.length ? turns[turns.length - 1] : null
+  const { refine } = retrieval
+  const handleResultSizeChange = useCallback(
+    (turnId: string, size: number) => void refine(turnId, { size }),
+    [refine],
+  )
+  const handleRetryResults = useCallback(
+    (turnId: string) => void refine(turnId, {}),
+    [refine],
+  )
+  const handleDocFilterChange = useCallback(
+    (turnId: string, docIds: string[] | null) => {
+      setDocFilterByTurnId((prev) => ({ ...prev, [turnId]: docIds }))
+      void refine(turnId, { docIds })
+    },
+    [refine],
+  )
+
   const isShareMode = useMemo(
     () => new URLSearchParams(location.search).has('shared_id'),
     [location.search],
   )
   const canOpenMindmap = Boolean(
     hasTurns &&
-    latestTurn?.mindmapEnabled &&
-    latestTurn?.query.trim() &&
-    (latestTurn?.kbIdsSnapshot.length || 0) > 0,
+    mindmapSource.enabled &&
+    mindmapSource.question.trim() &&
+    mindmapSource.kbIds.length > 0,
   )
 
   const handleToggleMindmap = useCallback(() => {
@@ -282,7 +325,7 @@ const SearchDetailContent: React.FC = () => {
         canExport={canExport}
         exportLabel={t('searchPage.export.action')}
         exportDisabledReason={t('searchPage.export.streamingDisabled')}
-        onBack={() => navigate(ROUTES.SEARCH)}
+        onBack={handleBack}
         onClear={handleClear}
         onToggleMindmap={handleToggleMindmap}
         onShare={handleShare}
@@ -298,9 +341,7 @@ const SearchDetailContent: React.FC = () => {
                 onSearch={handleSearch}
                 onStop={stop}
                 isSearching={isSearching}
-                draft={queryDraft}
-                onDraftChange={setQueryDraft}
-                prefillText={prefillText}
+                draft={draft}
                 prefillVersion={prefillVersion}
                 onPrefill={handlePrefillFromCard}
               />
@@ -309,7 +350,7 @@ const SearchDetailContent: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-space-sm rounded-radius-lg border border-line-subtle bg-sunken px-space-base py-space-xs">
                   <p className="text-xs text-fg-muted">
                     {t('searchPage.workspace.turnCount', {
-                      count: turns.length,
+                      count: turnIds.length,
                     })}
                   </p>
                   <div className="flex items-center gap-space-xs">
@@ -334,37 +375,22 @@ const SearchDetailContent: React.FC = () => {
                   </div>
                 </div>
 
-                {turns.map((turn, index) => (
-                  <SearchTurnItem
-                    key={turn.id}
-                    index={index}
-                    isLatest={index === turns.length - 1}
-                    expanded={
-                      expandedByTurnId[turn.id] ?? index === turns.length - 1
-                    }
-                    turn={turn}
-                    resultSize={retrieval.sizes[turn.id]}
-                    isRefining={retrieval.pending[turn.id]}
-                    refinementError={retrieval.errors[turn.id]}
-                    sourceOptions={retrieval.sources[turn.id]}
-                    onResultSizeChange={(size) =>
-                      void retrieval.refine(turn.id, { size })
-                    }
-                    onRetryResults={() => void retrieval.refine(turn.id, {})}
-                    selectedDocIds={docFilterByTurnId[turn.id] ?? null}
-                    onToggleExpand={() => handleToggleTurnExpand(turn.id)}
-                    onDocFilterChange={(turnId, docIds) => {
-                      setDocFilterByTurnId((prev) => ({
-                        ...prev,
-                        [turnId]: docIds,
-                      }))
-                      void retrieval.refine(turnId, { docIds })
-                    }}
-                    onAskRelated={handleSearch}
-                    onViewChunkDetail={handleOpenChunkDetail}
-                    onViewSummaryReference={workspace.viewReference}
-                  />
-                ))}
+                <SearchTurnList
+                  transcript={transcript}
+                  expandedByTurnId={expandedByTurnId}
+                  docFilterByTurnId={docFilterByTurnId}
+                  resultSizes={retrieval.sizes}
+                  refining={retrieval.pending}
+                  refinementErrors={retrieval.errors}
+                  sourceOptions={retrieval.sources}
+                  onToggleExpand={handleToggleTurnExpand}
+                  onDocFilterChange={handleDocFilterChange}
+                  onResultSizeChange={handleResultSizeChange}
+                  onRetryResults={handleRetryResults}
+                  onAskRelated={handleSearch}
+                  onViewChunkDetail={handleOpenChunkDetail}
+                  onViewSummaryReference={workspace.viewReference}
+                />
               </div>
             )}
           </main>
@@ -372,12 +398,11 @@ const SearchDetailContent: React.FC = () => {
           {hasTurns ? (
             <footer className="shrink-0 bg-surface px-space-base py-space-sm">
               <div className="mx-auto max-w-5xl">
-                <SearchComposer
+                <SearchDraftComposer
+                  draft={draft}
                   onSearch={handleSearch}
                   onStop={stop}
                   isSearching={isSearching}
-                  value={queryDraft}
-                  onValueChange={setQueryDraft}
                 />
               </div>
             </footer>
@@ -387,11 +412,11 @@ const SearchDetailContent: React.FC = () => {
         <SearchMindmapDrawer
           open={mindmapOpen}
           onOpenChange={setMindmapOpen}
-          question={latestTurn?.query || ''}
-          kbIds={latestTurn?.kbIdsSnapshot || []}
+          question={mindmapSource.question}
+          kbIds={mindmapSource.kbIds}
           searchId={searchApp.id}
           isShareMode={isShareMode}
-          fallbackChunks={latestTurn?.chunks || []}
+          fallbackChunks={mindmapSource.chunks}
         />
 
         <SearchSettingsSheet

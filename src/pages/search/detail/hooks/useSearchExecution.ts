@@ -6,6 +6,7 @@ import { knowledgeAPI } from '@/api/knowledge'
 import { llmAPI } from '@/api/llm'
 import { searchAPI } from '@/api/search'
 import { extractReferencesFromSSEData } from '@/utils/reference-replacer'
+import type { TranscriptWriteOptions } from '@/lib/chat/transcript-store'
 import {
   assertSSEResponse,
   consumeStreamingAnswerChunk,
@@ -29,6 +30,7 @@ import {
   buildRuntimeConfig,
   type SearchRuntimeOptions,
 } from './search-runtime-config'
+import { createSearchTranscript, stopStreamingTurns } from './search-transcript'
 import { useSearchRetrieval } from './use-search-retrieval'
 
 const isRunningPhase = (phase: SearchExecutionPhase) => {
@@ -58,37 +60,50 @@ export const useSearchExecution = (
   appliedConfig?: SearchConfig,
 ) => {
   const { t } = useTranslation()
-  const [turns, setTurns] = useState<SearchTurn[]>([])
   const [phase, setPhase] = useState<SearchExecutionPhase>(
     SearchExecutionPhase.IDLE,
   )
   const abortControllerRef = useRef<AbortController | null>(null)
   const requestRevision = useRef(0)
   const scopeKey = `${searchApp?.tenant_id ?? ''}:${searchApp?.id ?? ''}`
-  const [previousScope, setPreviousScope] = useState(scopeKey)
-  if (previousScope !== scopeKey) {
-    setPreviousScope(scopeKey)
-    setTurns([])
+  // The rounds live in a transcript store, one per search app, so a streamed
+  // chunk renders the round it belongs to and not the page. Another app gets
+  // a new, empty store in the same render that sees it: a store cannot be
+  // emptied while rendering, and emptying it in an effect would first render
+  // the new app with the previous app's rounds.
+  const [stored, setStored] = useState(() => ({
+    scopeKey,
+    transcript: createSearchTranscript(),
+  }))
+  let scope = stored
+  if (stored.scopeKey !== scopeKey) {
+    scope = { scopeKey, transcript: createSearchTranscript() }
+    setStored(scope)
     setPhase(SearchExecutionPhase.IDLE)
   }
-  const streamFrameRef = useRef<number | null>(null)
-  const pendingStreamPatchRef = useRef<{
-    turnId: string
-    summary: string
-    thinking: string
-  } | null>(null)
+  const { transcript } = scope
   const rerankModelNameByIdRef = useRef<Record<string, string>>({})
   const rerankModelMapLoadedRef = useRef(false)
 
+  /**
+   * Every write to a round. With `defer` (streamed text) it is kept at once
+   * and drawn with the next frame, or by a timer where no frame comes; any
+   * other write is drawn immediately, together with what was still waiting.
+   */
   const updateTurn = useCallback(
-    (turnId: string, partial: Partial<SearchTurn>) => {
-      setTurns((prev) =>
-        prev.map((turn) =>
-          turn.id === turnId ? { ...turn, ...partial } : turn,
-        ),
-      )
-    },
-    [],
+    (
+      turnId: string,
+      partial: Partial<SearchTurn>,
+      options?: TranscriptWriteOptions,
+    ) =>
+      transcript.setMessages(
+        (turns) =>
+          turns.map((turn) =>
+            turn.id === turnId ? { ...turn, ...partial } : turn,
+          ),
+        options,
+      ),
+    [transcript],
   )
   const retrieval = useSearchRetrieval(scopeKey, updateTurn)
   const {
@@ -98,57 +113,14 @@ export const useSearchExecution = (
     captureSources,
   } = retrieval
 
-  const resetPendingStreamPatch = useCallback(() => {
-    if (streamFrameRef.current !== null) {
-      cancelAnimationFrame(streamFrameRef.current)
-      streamFrameRef.current = null
-    }
-    pendingStreamPatchRef.current = null
-  }, [])
-
-  const flushPendingStreamPatch = useCallback(() => {
-    if (streamFrameRef.current !== null) {
-      cancelAnimationFrame(streamFrameRef.current)
-      streamFrameRef.current = null
-    }
-    const pendingPatch = pendingStreamPatchRef.current
-    if (!pendingPatch) return
-    pendingStreamPatchRef.current = null
-    updateTurn(pendingPatch.turnId, {
-      summary: pendingPatch.summary,
-      thinking: pendingPatch.thinking,
-      phase: SearchExecutionPhase.SUMMARIZING,
-    })
-  }, [updateTurn])
-
-  const scheduleStreamPatch = useCallback(
-    (turnId: string, summary: string, thinking: string) => {
-      pendingStreamPatchRef.current = { turnId, summary, thinking }
-      if (streamFrameRef.current !== null) return
-
-      streamFrameRef.current = requestAnimationFrame(() => {
-        streamFrameRef.current = null
-        const pendingPatch = pendingStreamPatchRef.current
-        if (!pendingPatch) return
-        pendingStreamPatchRef.current = null
-        updateTurn(pendingPatch.turnId, {
-          summary: pendingPatch.summary,
-          thinking: pendingPatch.thinking,
-          phase: SearchExecutionPhase.SUMMARIZING,
-        })
-      })
-    },
-    [updateTurn],
-  )
-
   useEffect(
     () => () => {
       requestRevision.current++
       abortControllerRef.current?.abort()
       abortControllerRef.current = null
-      resetPendingStreamPatch()
+      transcript.dispose()
     },
-    [scopeKey, resetPendingStreamPatch],
+    [transcript],
   )
 
   const ensureRerankModelMap = useCallback(async () => {
@@ -187,18 +159,7 @@ export const useSearchExecution = (
       const ownRevision = ++requestRevision.current
       if (abortControllerRef.current) {
         abortControllerRef.current.abort()
-        resetPendingStreamPatch()
-        setTurns((prev) =>
-          prev.map((turn) =>
-            turn.isStreaming
-              ? {
-                  ...turn,
-                  isStreaming: false,
-                  phase: SearchExecutionPhase.STOPPED,
-                }
-              : turn,
-          ),
-        )
+        transcript.setMessages(stopStreamingTurns)
       }
 
       const abortController = new AbortController()
@@ -253,7 +214,7 @@ export const useSearchExecution = (
         total: 0,
         phase: SearchExecutionPhase.RETRIEVING,
       }
-      setTurns((prev) => [...prev, newTurn])
+      transcript.setMessages((turns) => [...turns, newTurn])
       setPhase(SearchExecutionPhase.RETRIEVING)
 
       let failureNoticeKey: string | undefined
@@ -334,6 +295,16 @@ export const useSearchExecution = (
               await assertSSEResponse(response)
 
               let streamState = createInitialStreamingAnswerState()
+              const writeSummary = (options?: TranscriptWriteOptions) =>
+                updateTurn(
+                  turnId,
+                  {
+                    summary: streamState.content,
+                    thinking: streamState.thinking,
+                    phase: SearchExecutionPhase.SUMMARIZING,
+                  },
+                  options,
+                )
 
               // Signal passed through on purpose: the original loop did its
               // own `signal.aborted → reader.cancel() → break`, and the catch
@@ -355,22 +326,15 @@ export const useSearchExecution = (
                     streamState = finalizeStreamingAnswerState(streamState)
                   }
 
-                  scheduleStreamPatch(
-                    turnId,
-                    streamState.content,
-                    streamState.thinking,
-                  )
+                  // Several chunks inside one frame are drawn once.
+                  writeSummary({ defer: true })
                 },
               })
 
               if (!ownsRequest()) return
               streamState = finalizeStreamingAnswerState(streamState)
-              scheduleStreamPatch(
-                turnId,
-                streamState.content,
-                streamState.thinking,
-              )
-              flushPendingStreamPatch()
+              // The end of the stream is drawn at once, not with a frame.
+              writeSummary()
               // 已生成的摘要保留；失败只给固定文案，不展示后端错误原文
               const failureNotice = getStreamingAnswerFailureNotice(streamState)
               if (failureNotice) {
@@ -466,44 +430,33 @@ export const useSearchExecution = (
       registerRetrieval,
       resultSize,
       ensureRerankModelMap,
-      flushPendingStreamPatch,
-      resetPendingStreamPatch,
-      scheduleStreamPatch,
       searchApp,
       t,
+      transcript,
       updateTurn,
     ],
   )
 
   const stop = useCallback(() => {
-    flushPendingStreamPatch()
     requestRevision.current++
     abortControllerRef.current?.abort()
     abortControllerRef.current = null
-    resetPendingStreamPatch()
-
-    setTurns((prev) =>
-      prev.map((turn) =>
-        turn.isStreaming
-          ? { ...turn, isStreaming: false, phase: SearchExecutionPhase.STOPPED }
-          : turn,
-      ),
-    )
+    // Drawn at once, with the streamed text that was waiting for a frame.
+    transcript.setMessages(stopStreamingTurns)
     setPhase(SearchExecutionPhase.STOPPED)
-  }, [resetPendingStreamPatch, flushPendingStreamPatch])
+  }, [transcript])
 
   const clear = useCallback(() => {
     resetRetrieval()
     requestRevision.current++
     abortControllerRef.current?.abort()
     abortControllerRef.current = null
-    resetPendingStreamPatch()
-    setTurns([])
+    transcript.setMessages([])
     setPhase(SearchExecutionPhase.IDLE)
-  }, [resetPendingStreamPatch, resetRetrieval])
+  }, [resetRetrieval, transcript])
 
   return {
-    turns,
+    transcript,
     phase,
     isSearching: isRunningPhase(phase),
     search,

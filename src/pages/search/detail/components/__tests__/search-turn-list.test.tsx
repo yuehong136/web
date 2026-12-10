@@ -1,0 +1,339 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { setProductLanguage } from '@/locales/i18n'
+import {
+  SearchExecutionMode,
+  SearchExecutionPhase,
+  SearchSourceMode,
+  type ChunkResult,
+  type SearchTurn,
+} from '@/types/search'
+import { createSearchTranscript } from '../../hooks/search-transcript'
+import { SearchTurnList, type SearchTurnListProps } from '../search-turn-list'
+
+/** What rendered, in order: each round, and the parts inside a round. */
+const drawn = vi.hoisted(() => ({
+  rounds: [] as string[],
+  summaries: [] as string[],
+  sources: [] as string[],
+  passages: [] as string[],
+}))
+vi.mock('../search-turn-item', async (original) => {
+  const { default: Item } =
+    await original<typeof import('../search-turn-item')>()
+  return {
+    default: (props: Parameters<typeof Item>[0]) => {
+      drawn.rounds.push(props.turn.id)
+      return <Item {...props} />
+    },
+  }
+})
+// The parts are memoized as the real ones are: one renders again only when
+// the round hands it something new.
+vi.mock('../search-summary-card', async () => {
+  const { memo } = await import('react')
+  return {
+    default: memo(function Card({ summary }: { summary: string }) {
+      drawn.summaries.push(summary)
+      return <p data-summary>{summary}</p>
+    }),
+  }
+})
+vi.mock('../search-doc-filter-rail', async (original) => {
+  const { memo } = await import('react')
+  const { default: Rail } =
+    await original<typeof import('../search-doc-filter-rail')>()
+  return {
+    default: memo(function Sources(props: Parameters<typeof Rail>[0]) {
+      drawn.sources.push(props.docAggs[0]?.doc_id ?? '')
+      return <Rail {...props} />
+    }),
+  }
+})
+vi.mock('../search-chunk-list', async () => {
+  const { memo } = await import('react')
+  return {
+    default: memo(function Passages({
+      chunks,
+      onViewDetail,
+    }: {
+      chunks: ChunkResult[]
+      onViewDetail: (chunk: ChunkResult, all: ChunkResult[]) => void
+    }) {
+      drawn.passages.push(chunks[0]?.chunk_id ?? '')
+      return (
+        <button type="button" onClick={() => onViewDetail(chunks[0], chunks)}>
+          Inspect {chunks[0]?.chunk_id}
+        </button>
+      )
+    }),
+  }
+})
+
+const passage = (id: string): ChunkResult => ({
+  chunk_id: `chunk-${id}`,
+  text: 'Passage',
+  doc_id: `doc-${id}`,
+  docnm_kwd: `${id}.pdf`,
+  kb_id: 'kb',
+  similarity: 1,
+  vector_similarity: 1,
+  term_similarity: 1,
+})
+const round = (id: string, partial: Partial<SearchTurn> = {}): SearchTurn => ({
+  id,
+  query: `Question ${id}`,
+  executionMode: SearchExecutionMode.DEEP_RESEARCH,
+  sourceMode: SearchSourceMode.KNOWLEDGE_BASE,
+  summaryEnabled: true,
+  relatedEnabled: true,
+  mindmapEnabled: false,
+  rerankEnabled: false,
+  rerankModelId: '',
+  rerankModelName: '',
+  kbIdsSnapshot: ['kb'],
+  summary: `Summary ${id}`,
+  summaryReferences: [],
+  thinking: '',
+  isStreaming: false,
+  chunks: [passage(id)],
+  docAggs: [{ doc_id: `doc-${id}`, doc_name: `${id}.pdf`, count: 1 }],
+  relatedQuestions: [`More about ${id}?`],
+  total: 1,
+  phase: SearchExecutionPhase.COMPLETE,
+  ...partial,
+})
+const rounds = () => [
+  round('one'),
+  round('two', {
+    summary: 'Part',
+    isStreaming: true,
+    phase: SearchExecutionPhase.SUMMARIZING,
+  }),
+]
+
+const handlers = () => ({
+  onToggleExpand: vi.fn(),
+  onDocFilterChange: vi.fn(),
+  onResultSizeChange: vi.fn(),
+  onRetryResults: vi.fn(),
+  onAskRelated: vi.fn(),
+  onViewChunkDetail: vi.fn(),
+  onViewSummaryReference: vi.fn(),
+})
+/** The records the page keeps per round: the same objects until one changes. */
+const NONE = {}
+const BOTH_OPEN = { one: true, two: true }
+const list = (
+  transcript: SearchTurnListProps['transcript'],
+  props: Partial<SearchTurnListProps> = {},
+) => (
+  <SearchTurnList
+    transcript={transcript}
+    expandedByTurnId={BOTH_OPEN}
+    docFilterByTurnId={NONE}
+    resultSizes={NONE}
+    refining={NONE}
+    refinementErrors={NONE}
+    sourceOptions={NONE}
+    {...handlers()}
+    {...props}
+  />
+)
+const forget = () => {
+  for (const log of Object.values(drawn)) log.length = 0
+}
+const button = (name: string) =>
+  [...host.querySelectorAll('button')].find(
+    (candidate) =>
+      (candidate.getAttribute('aria-label') ?? candidate.textContent) === name,
+  )!
+/** The rounds themselves; follow-up questions are a section inside one. */
+const sectionsOf = () => [...host.querySelectorAll('section[aria-busy]')]
+/** With a summary a round keeps its passages closed until asked for. */
+const openPassages = () =>
+  act(async () => {
+    for (const toggle of host.querySelectorAll('button'))
+      if (toggle.textContent?.startsWith('Show retrieved passages'))
+        toggle.click()
+  })
+
+let root: Root
+let host: HTMLDivElement
+beforeEach(async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  forget()
+  await setProductLanguage('en-US')
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+  vi.unstubAllGlobals()
+})
+
+it('shows the rounds in order, the latest open unless the reader chose otherwise', async () => {
+  const transcript = createSearchTranscript(rounds())
+  await act(async () =>
+    root.render(list(transcript, { expandedByTurnId: NONE })),
+  )
+  const sections = sectionsOf()
+  expect(sections.map((section) => section.getAttribute('aria-busy'))).toEqual([
+    'false',
+    'true',
+  ])
+  expect(sections[0].textContent).toContain('Round 1')
+  expect(sections[1].textContent).toContain('Round 2')
+  expect(sections[1].textContent).toContain('Current')
+  expect(sections[0].textContent).not.toContain('Current')
+  // Closed: a two-line preview and no summary card; open: the card.
+  expect(sections[0].querySelector('[data-summary]')).toBeNull()
+  expect(sections[0].textContent).toContain('Summary one')
+  expect(sections[1].querySelector('[data-summary]')?.textContent).toBe('Part')
+
+  await act(async () =>
+    root.render(
+      list(transcript, { expandedByTurnId: { one: true, two: false } }),
+    ),
+  )
+  expect(sections[0].querySelector('[data-summary]')?.textContent).toBe(
+    'Summary one',
+  )
+  expect(sections[1].querySelector('[data-summary]')).toBeNull()
+})
+
+it('renders only the round being written, and in it only the summary, when a chunk arrives', async () => {
+  const transcript = createSearchTranscript(rounds())
+  await act(async () => root.render(list(transcript)))
+  expect(drawn.rounds).toEqual(['one', 'two'])
+  expect(drawn.summaries).toEqual(['Summary one', 'Part'])
+  expect(drawn.sources).toEqual(['doc-one', 'doc-two'])
+  await openPassages()
+  expect(drawn.passages).toEqual(['chunk-one', 'chunk-two'])
+  forget()
+  const sections = sectionsOf()
+
+  await act(async () =>
+    transcript.setMessages((turns) =>
+      turns.map((turn) =>
+        turn.id === 'two' ? { ...turn, summary: 'Part two' } : turn,
+      ),
+    ),
+  )
+  expect(drawn.rounds).toEqual(['two'])
+  expect(drawn.summaries).toEqual(['Part two'])
+  // Its sources and passages got the same props: they are skipped.
+  expect(drawn.sources).toEqual([])
+  expect(drawn.passages).toEqual([])
+  // The rounds are the same elements, not new ones.
+  expect(sectionsOf()).toEqual(sections)
+  expect(host.querySelectorAll('[data-summary]')[1].textContent).toBe(
+    'Part two',
+  )
+})
+
+it('renders the round a refinement belongs to and not the others', async () => {
+  const transcript = createSearchTranscript(
+    rounds().map((turn) => ({ ...turn, isStreaming: false })),
+  )
+  await act(async () => root.render(list(transcript)))
+  await openPassages()
+  forget()
+  await act(async () =>
+    root.render(list(transcript, { refining: { one: true } })),
+  )
+  expect(drawn.rounds).toEqual(['one'])
+  expect(
+    sectionsOf().map((section) => section.getAttribute('aria-busy')),
+  ).toEqual(['true', 'false'])
+  forget()
+  // The refined passages arrive in the store: again only that round.
+  await act(async () =>
+    transcript.setMessages((turns) =>
+      turns.map((turn) =>
+        turn.id === 'one'
+          ? { ...turn, chunks: [passage('refined')], total: 1 }
+          : turn,
+      ),
+    ),
+  )
+  expect(drawn.rounds).toEqual(['one'])
+  expect(drawn.passages).toEqual(['chunk-refined'])
+  expect(drawn.summaries).toEqual([])
+})
+
+it('renders no round when the page hands over new handlers, and calls the latest with the round’s id', async () => {
+  const transcript = createSearchTranscript(
+    rounds().map((turn) => ({ ...turn, isStreaming: false })),
+  )
+  const first = handlers()
+  const latest = handlers()
+  const options = { refinementErrors: { two: true } }
+  await act(async () => root.render(list(transcript, { ...options, ...first })))
+  await openPassages()
+  forget()
+  // What any render of the page does: every handler is a new function.
+  await act(async () =>
+    root.render(list(transcript, { ...options, ...latest })),
+  )
+  expect(drawn).toEqual({
+    rounds: [],
+    summaries: [],
+    sources: [],
+    passages: [],
+  })
+
+  const sections = sectionsOf()
+  await act(async () =>
+    sections[0]
+      .querySelector<HTMLButtonElement>('[aria-label="Collapse round"]')!
+      .click(),
+  )
+  expect(latest.onToggleExpand).toHaveBeenCalledExactlyOnceWith('one')
+
+  await act(async () =>
+    sections[1].querySelector<HTMLButtonElement>('[role="checkbox"]')!.click(),
+  )
+  expect(latest.onDocFilterChange).toHaveBeenCalledExactlyOnceWith('two', [])
+
+  await act(async () => button('Retry').click())
+  expect(latest.onRetryResults).toHaveBeenCalledExactlyOnceWith('two')
+
+  await act(async () => button('More about one?').click())
+  expect(latest.onAskRelated).toHaveBeenCalledExactlyOnceWith('More about one?')
+
+  await act(async () => button('Inspect chunk-two').click())
+  expect(latest.onViewChunkDetail).toHaveBeenCalledExactlyOnceWith(
+    transcript.getMessages()[1].chunks[0],
+    transcript.getMessages()[1].chunks,
+  )
+  for (const handler of Object.values(first))
+    expect(handler).not.toHaveBeenCalled()
+})
+
+it('adds a round without rendering the ones before it', async () => {
+  const transcript = createSearchTranscript([round('one')])
+  // The page opens a new round alone; here the choice is simply kept.
+  await act(async () =>
+    root.render(list(transcript, { expandedByTurnId: { one: true } })),
+  )
+  forget()
+  await act(async () =>
+    transcript.setMessages((turns) => [
+      ...turns,
+      round('two', { summary: '', isStreaming: true }),
+    ]),
+  )
+  // The first round is no longer the latest, so it renders once for that.
+  expect(drawn.rounds).toEqual(['one', 'two'])
+  expect(drawn.summaries).toEqual([''])
+  expect(drawn.sources).toEqual(['doc-two'])
+  forget()
+  await act(async () =>
+    transcript.setMessages((turns) => [...turns, round('three')]),
+  )
+  expect(drawn.rounds).toEqual(['two', 'three'])
+})

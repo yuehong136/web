@@ -27,6 +27,10 @@ let execution: ReturnType<typeof useSearchExecution>
 let root: Root
 let container: HTMLDivElement
 let frames: unknown[]
+/** The rounds the interface has drawn; a streamed write may still wait for a frame. */
+const drawn = () => execution.transcript.shown.getState().messages
+/** The latest rounds, drawn or not. */
+const kept = () => execution.transcript.getMessages()
 
 function Surface() {
   const current = useSearchExecution(app)
@@ -64,6 +68,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -81,7 +86,8 @@ it('keeps the summary generated before an error frame and shows a fixed notice',
 
   await act(async () => execution.search('Question?'))
 
-  const [turn] = execution.turns
+  // Drawn without waiting for a frame: the end of a stream is shown at once.
+  const [turn] = drawn()
   expect(execution.phase).toBe(SearchExecutionPhase.ERROR)
   expect(turn.summary).toBe('摘要前半')
   expect(turn.errorMessage).toBe(i18n.t('chat.stream.interrupted'))
@@ -136,7 +142,7 @@ it('shows the final summary with inserted citations once', async () => {
   })
   await act(async () => execution.search('Question?'))
 
-  const [turn] = execution.turns
+  const [turn] = drawn()
   expect(turn.chunks[0].chunk_id).toBe('different-ranked-hit')
   expect(turn.summaryReferences[0]).toMatchObject({
     id: 'summary-image',
@@ -145,4 +151,143 @@ it('shows the final summary with inserted citations once', async () => {
   expect(execution.phase).toBe(SearchExecutionPhase.COMPLETE)
   expect(turn.summary).toBe('Pandas 是数据分析库 ##0$$。')
   expect(turn.errorMessage).toBeUndefined()
+})
+
+/** A summary stream whose frames the test sends one by one. */
+function openStream() {
+  const encoder = new TextEncoder()
+  let controller!: ReadableStreamDefaultController<Uint8Array>
+  const body = new ReadableStream<Uint8Array>({
+    start(value) {
+      controller = value
+    },
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(body, {
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+    ),
+  )
+  return {
+    send: (frame: unknown) =>
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`)),
+    close: () => controller.close(),
+  }
+}
+
+/** Lets the reader of the stream take what was sent, without any timer. */
+const delivered = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+it('keeps a streamed chunk at once, draws it with the next frame or the timer, and draws the end of the stream at once', async () => {
+  // Frames and the fallback timer run only when the test says so.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  let waiting: (FrameRequestCallback | null)[] = []
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+    waiting.push(callback),
+  )
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+    waiting[id - 1] = null
+  })
+  const runFrame = () => {
+    const callbacks = waiting
+    waiting = []
+    callbacks.forEach((callback) => callback?.(0))
+  }
+  const stream = openStream()
+
+  let search!: Promise<void>
+  await act(async () => {
+    search = execution.search('Question?')
+    await delivered()
+  })
+  // A new round is drawn at once.
+  expect(drawn()).toHaveLength(1)
+  expect(drawn()[0]).toMatchObject({ summary: '', isStreaming: true })
+  const ids = execution.transcript.shown.getState().ids
+
+  await act(async () => {
+    stream.send({ retcode: 0, data: { answer: 'Part', reference: {} } })
+    await delivered()
+  })
+  expect(kept()[0].summary).toBe('Part')
+  expect(kept()[0].phase).toBe(SearchExecutionPhase.SUMMARIZING)
+  // No frame has passed: the interface still has what it drew last.
+  expect(drawn()[0].summary).toBe('')
+  await act(async () => runFrame())
+  expect(drawn()[0].summary).toBe('Part')
+
+  // Two chunks inside one frame are drawn once, with that frame.
+  const shown = vi.fn()
+  const unsubscribe = execution.transcript.shown.subscribe(shown)
+  await act(async () => {
+    stream.send({ retcode: 0, data: { answer: ' two', reference: {} } })
+    stream.send({ retcode: 0, data: { answer: ' three', reference: {} } })
+    await delivered()
+  })
+  expect(kept()[0].summary).toBe('Part two three')
+  expect(shown).not.toHaveBeenCalled()
+  await act(async () => runFrame())
+  expect(shown).toHaveBeenCalledOnce()
+  expect(drawn()[0].summary).toBe('Part two three')
+
+  // A hidden tab gets no frame: the timer draws the text instead.
+  await act(async () => {
+    stream.send({ retcode: 0, data: { answer: ' four', reference: {} } })
+    await delivered()
+  })
+  expect(drawn()[0].summary).toBe('Part two three')
+  await act(async () => vi.advanceTimersByTime(120))
+  expect(drawn()[0].summary).toBe('Part two three four')
+  unsubscribe()
+
+  await act(async () => {
+    stream.send({
+      retcode: 0,
+      data: { answer: 'The whole summary.', reference: {}, final: true },
+    })
+    stream.send({ retcode: 0, data: true })
+    stream.close()
+    await search
+  })
+  // The outcome needs no frame.
+  expect(drawn()[0]).toMatchObject({
+    summary: 'The whole summary.',
+    isStreaming: false,
+    phase: SearchExecutionPhase.COMPLETE,
+  })
+  expect(execution.phase).toBe(SearchExecutionPhase.COMPLETE)
+  // One round all along: the list of rounds had nothing to render.
+  expect(execution.transcript.shown.getState().ids).toBe(ids)
+})
+
+it('stopping draws the streamed text that was still waiting for a frame', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  vi.stubGlobal('requestAnimationFrame', () => 1)
+  vi.stubGlobal('cancelAnimationFrame', () => undefined)
+  const stream = openStream()
+
+  let search!: Promise<void>
+  await act(async () => {
+    search = execution.search('Question?')
+    await delivered()
+  })
+  await act(async () => {
+    stream.send({ retcode: 0, data: { answer: 'Partial', reference: {} } })
+    await delivered()
+  })
+  expect(drawn()[0].summary).toBe('')
+
+  await act(async () => {
+    execution.stop()
+    await search
+  })
+  expect(drawn()[0]).toMatchObject({
+    summary: 'Partial',
+    isStreaming: false,
+    phase: SearchExecutionPhase.STOPPED,
+  })
+  expect(execution.phase).toBe(SearchExecutionPhase.STOPPED)
 })

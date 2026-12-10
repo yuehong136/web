@@ -1,6 +1,7 @@
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createStore } from 'zustand/vanilla'
 import { setProductLanguage } from '@/locales/i18n'
 import SearchChunkList from '../search-chunk-list'
 import SearchDocFilterRail from '../search-doc-filter-rail'
@@ -174,10 +175,8 @@ it('offers start paths that prefill the question', async () => {
     root.render(
       <SearchStarterView
         isSearching={false}
-        prefillText=""
         prefillVersion={0}
-        draft=""
-        onDraftChange={vi.fn()}
+        draft={createStore<string>(() => '')}
         onSearch={vi.fn()}
         onStop={vi.fn()}
         onPrefill={onPrefill}

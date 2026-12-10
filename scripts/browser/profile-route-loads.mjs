@@ -266,22 +266,16 @@ async function measureIncrements(page, name, state, phases) {
     await send(page, 'Measure plain answer resources', 'RESOURCE_PROFILE_BASE')
   })
   await measurePhase(page, 'firstEvidence', phases, async () => {
-    // Home answers open evidence from their retrieval summary; Search keeps
-    // the sources list with one button per cited passage.
+    // Home answers open evidence from their retrieval summary; Search opens
+    // the answer's source strip and then one of its passages.
     if (name === 'Home')
       await page
         .getByRole('button', { name: /Retrieved \d+ chunks?, cited \d+/ })
         .first()
         .click()
     else {
-      await page
-        .getByRole('button', { name: /Sources.*citation/i })
-        .first()
-        .click()
-      await page
-        .getByRole('button', { name: /原文证据/ })
-        .first()
-        .click()
+      await page.locator('[data-source-toggle]').first().click()
+      await page.locator('[data-source-chunk]').first().click()
     }
     await page
       .locator(

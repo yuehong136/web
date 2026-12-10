@@ -2,6 +2,7 @@ import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { knowledgeAPI } from '@/api/knowledge'
+import { useTranscript } from '@/lib/chat/transcript-store'
 import { SearchExecutionPhase, type SearchApp } from '@/types/search'
 import SearchRelatedQuestions from '../../components/search-related-questions'
 import { useSearchExecution } from '../useSearchExecution'
@@ -34,7 +35,10 @@ function Surface() {
   useEffect(() => {
     execution = current
   }, [current])
-  const turn = current.turns.at(-1)
+  // As a round on the page does: it follows its own entry in the store.
+  const turn = useTranscript(current.transcript, (state) =>
+    state.messages.at(-1),
+  )
   return (
     <>
       <output>{current.phase}</output>
@@ -99,7 +103,9 @@ it.each([
     response = body
     await act(async () => execution.search('Question?'))
     expect(execution.phase).toBe(SearchExecutionPhase.COMPLETE)
-    expect(execution.turns[0].relatedQuestions).toEqual([])
+    expect(
+      execution.transcript.shown.getState().messages[0].relatedQuestions,
+    ).toEqual([])
     expect(container.querySelector('button')).toBeNull()
     expect(container.textContent).not.toContain('private backend failure')
   },

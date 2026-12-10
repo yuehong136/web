@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { knowledgeAPI } from '@/api/knowledge'
 import { conversationAPI } from '@/api/conversation'
+import { useTranscript } from '@/lib/chat/transcript-store'
 import { SearchExecutionPhase, type SearchApp } from '@/types/search'
 import { useSearchExecution } from '../useSearchExecution'
 
@@ -36,6 +37,8 @@ function deferred() {
 let root: Root
 let container: HTMLDivElement
 let current: ReturnType<typeof useSearchExecution>
+/** The rounds the interface has drawn. */
+const turns = () => current.transcript.shown.getState().messages
 function Surface({ value }: { value: SearchApp }) {
   const execution = useSearchExecution(value)
   useEffect(() => {
@@ -71,8 +74,8 @@ it('stopping retrieval keeps the stopped result after a late response and skips 
     await pending
   })
   expect(current.phase).toBe(SearchExecutionPhase.STOPPED)
-  expect(current.turns[0].phase).toBe(SearchExecutionPhase.STOPPED)
-  expect(current.turns[0].isStreaming).toBe(false)
+  expect(turns()[0].phase).toBe(SearchExecutionPhase.STOPPED)
+  expect(turns()[0].isStreaming).toBe(false)
   expect(conversationAPI.generateRelatedQuestions).not.toHaveBeenCalled()
 })
 
@@ -88,7 +91,7 @@ it('a late rejection from the previous app cannot reset the new app run', async 
     first = current.search('Old question')
   })
   await act(async () => root.render(<Surface value={app('B')} />))
-  expect(current.turns).toHaveLength(0)
+  expect(turns()).toHaveLength(0)
   let second!: Promise<void>
   await act(async () => {
     second = current.search('New question')
@@ -98,13 +101,55 @@ it('a late rejection from the previous app cannot reset the new app run', async 
     await first
   })
   expect(current.phase).toBe(SearchExecutionPhase.RETRIEVING)
-  expect(current.turns.map((turn) => turn.query)).toEqual(['New question'])
+  expect(turns().map((turn) => turn.query)).toEqual(['New question'])
   await act(async () => {
     next.resolve(empty)
     await second
   })
   expect(current.phase).toBe(SearchExecutionPhase.COMPLETE)
-  expect(JSON.stringify(current.turns)).not.toContain('private old failure')
+  expect(JSON.stringify(turns())).not.toContain('private old failure')
+})
+
+it('another app renders with its own empty rounds at once, and the previous app’s late result stays out of them', async () => {
+  const old = deferred()
+  vi.spyOn(knowledgeAPI.retrievalTest, 'test')
+    .mockReturnValueOnce(old.promise)
+    .mockResolvedValue(empty)
+  /** The number of rounds each render of the surface saw, by app. */
+  const seen: string[] = []
+  function Rounds({ value }: { value: SearchApp }) {
+    const execution = useSearchExecution(value)
+    const count = useTranscript(
+      execution.transcript,
+      (state) => state.ids.length,
+    )
+    seen.push(`${value.id}:${count}`)
+    useEffect(() => {
+      current = execution
+    }, [execution])
+    return null
+  }
+  await act(async () => root.render(<Rounds value={app('A')} />))
+  let first!: Promise<void>
+  await act(async () => {
+    first = current.search('Old question')
+  })
+  const previous = current.transcript
+  expect(turns()).toHaveLength(1)
+  seen.length = 0
+  await act(async () => root.render(<Rounds value={app('B')} />))
+  // No render of the new app saw the previous app's round.
+  expect(seen.length).toBeGreaterThan(0)
+  expect(seen.every((entry) => entry === 'B:0')).toBe(true)
+  expect(current.transcript).not.toBe(previous)
+  expect(current.phase).toBe(SearchExecutionPhase.IDLE)
+  await act(async () => {
+    old.resolve({ ...empty, total: 999 })
+    await first
+  })
+  expect(turns()).toEqual([])
+  // The abandoned round was never completed by its late result.
+  expect(previous.getMessages()[0].total).toBe(0)
 })
 
 it('clearing a pending run cannot repopulate results when retrieval later finishes', async () => {
@@ -120,7 +165,7 @@ it('clearing a pending run cannot repopulate results when retrieval later finish
     response.resolve(empty)
     await pending
   })
-  expect(current.turns).toEqual([])
+  expect(turns()).toEqual([])
   expect(current.phase).toBe(SearchExecutionPhase.IDLE)
   expect(conversationAPI.generateRelatedQuestions).not.toHaveBeenCalled()
 })
@@ -135,14 +180,14 @@ it('Top is independent of candidate top_k, survives source changes and new round
     .mockResolvedValue({ ...empty, total: 71, doc_aggs: docs })
   await act(async () => root.render(<Surface value={app('A')} />))
   await act(async () => current.search('Question'))
-  const id = current.turns[0].id
+  const id = turns()[0].id
   expect(test.mock.calls[0][0]).toMatchObject({
     page: 1,
     size: 10,
     top_k: 8,
     search_id: 'A',
   })
-  expect(current.turns[0].total).toBe(71)
+  expect(turns()[0].total).toBe(71)
   await act(async () => current.retrieval.refine(id, { size: 50 }))
   await act(async () => current.retrieval.refine(id, { docIds: ['doc-b'] }))
   expect(test.mock.calls.at(-1)?.[0]).toMatchObject({
@@ -159,7 +204,7 @@ it('Top is independent of candidate top_k, survives source changes and new round
   const before = test.mock.calls.length
   await act(async () => current.retrieval.refine(id, { docIds: [] }))
   expect(test).toHaveBeenCalledTimes(before)
-  expect(current.turns[0].total).toBe(0)
+  expect(turns()[0].total).toBe(0)
   await act(async () => current.search('Next question'))
   expect(test.mock.calls.at(-1)?.[0]).toMatchObject({
     size: 50,
@@ -179,7 +224,7 @@ it('a late Top response cannot overwrite a newer source selection and failures r
     .mockResolvedValue(empty)
   await act(async () => root.render(<Surface value={app('A')} />))
   await act(async () => current.search('Question'))
-  const id = current.turns[0].id
+  const id = turns()[0].id
   let pending!: Promise<void>
   await act(async () => {
     pending = current.retrieval.refine(id, { size: 20 })
@@ -191,10 +236,10 @@ it('a late Top response cannot overwrite a newer source selection and failures r
     old.resolve({ ...empty, total: 999 })
     await pending
   })
-  expect(current.turns[0].total).toBe(37)
+  expect(turns()[0].total).toBe(37)
   await act(async () => current.retrieval.refine(id, { size: 100 }))
   expect(current.retrieval.errors[id]).toBe(true)
-  expect(JSON.stringify(current.turns)).not.toContain('private credentials')
+  expect(JSON.stringify(turns())).not.toContain('private credentials')
   const failed = test.mock.calls.at(-1)?.[0]
   await act(async () => current.retrieval.refine(id, {}))
   expect(test.mock.calls.at(-1)?.[0]).toEqual(failed)
@@ -212,7 +257,7 @@ it('clearing or changing apps aborts refinement ownership and resets its selecte
   await act(async () => current.search('Question'))
   let pending!: Promise<void>
   await act(async () => {
-    pending = current.retrieval.refine(current.turns[0].id, { size: 100 })
+    pending = current.retrieval.refine(turns()[0].id, { size: 100 })
   })
   const signal = test.mock.calls[1][1]?.signal
   await act(async () => root.render(<Surface value={app('B')} />))
@@ -221,7 +266,7 @@ it('clearing or changing apps aborts refinement ownership and resets its selecte
     old.resolve({ ...empty, total: 999 })
     await pending
   })
-  expect(current.turns).toEqual([])
+  expect(turns()).toEqual([])
   await act(async () => current.search('New question'))
   expect(test.mock.calls.at(-1)?.[0]).toMatchObject({
     size: 10,
