@@ -13,6 +13,8 @@
  *   --scenarios LIST  cold,nav,stream (default all)
  *   --profiles LIST   fast,mid for cold and navigation (default both)
  *   --stream-cpu LIST CPU slowdown factors for streaming (default 1)
+ *   --stream-surfaces LIST  conversations to stream in: home,explore (default
+ *                     both); Explore's metrics are named stream.explore.*
  *   --history N       filler turns before the long-history turn (default 20)
  *   --answer KIND     streamed answer: headed (default) or plain, the same
  *                     text without headings; budgets come from headed runs
@@ -36,6 +38,7 @@ import { aggregateRuns } from '../perf-budget.mjs'
 import {
   ANSWERS,
   COLD_ROUTES,
+  STREAM_SURFACES,
   coldLoad,
   navigation,
   streaming,
@@ -48,6 +51,7 @@ const { values: args } = parseArgs({
     scenarios: { type: 'string', default: 'cold,nav,stream' },
     profiles: { type: 'string', default: 'fast,mid' },
     'stream-cpu': { type: 'string', default: '1' },
+    'stream-surfaces': { type: 'string', default: 'home,explore' },
     history: { type: 'string', default: '20' },
     answer: { type: 'string', default: 'headed' },
     'cpu-profile': { type: 'string' },
@@ -65,6 +69,7 @@ const options = {
   scenarios: list(args.scenarios),
   profiles: list(args.profiles),
   streamCpu: list(args['stream-cpu']).map(Number),
+  streamSurfaces: list(args['stream-surfaces']),
   historyTurns: Number(args.history),
   cpuProfileDir: args['cpu-profile'],
   dist: args.dist,
@@ -72,6 +77,11 @@ const options = {
 }
 if (!(options.answer in ANSWERS))
   throw new Error(`--answer must be one of: ${Object.keys(ANSWERS).join(', ')}`)
+for (const surface of options.streamSurfaces)
+  if (!(surface in STREAM_SURFACES))
+    throw new Error(
+      `--stream-surfaces takes: ${Object.keys(STREAM_SURFACES).join(', ')}`,
+    )
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -209,22 +219,25 @@ try {
         )
       }
   if (options.scenarios.includes('stream'))
-    for (const cpu of options.streamCpu)
-      for (let run = 1; run <= options.streamRuns; run++) {
-        const scope = `stream.cpu${cpu}`
-        const metrics = await measure(scope, () =>
-          streaming(browser, {
-            baseURL,
-            cpu,
-            historyTurns: options.historyTurns,
-            cpuProfileDir: options.cpuProfileDir,
-            answer: options.answer,
-          }),
-        )
-        console.log(
-          `${scope} #${run}: ${show(metrics, [`${scope}.short.wallMs`, `${scope}.long.wallMs`, `${scope}.typingLong.p95Ms`, 'stream.long.domNodes'])}`,
-        )
-      }
+    for (const surface of options.streamSurfaces)
+      for (const cpu of options.streamCpu)
+        for (let run = 1; run <= options.streamRuns; run++) {
+          const { prefix } = STREAM_SURFACES[surface]
+          const scope = `${prefix}.cpu${cpu}`
+          const metrics = await measure(scope, () =>
+            streaming(browser, {
+              baseURL,
+              cpu,
+              surface,
+              historyTurns: options.historyTurns,
+              cpuProfileDir: options.cpuProfileDir,
+              answer: options.answer,
+            }),
+          )
+          console.log(
+            `${scope} #${run}: ${show(metrics, [`${scope}.short.wallMs`, `${scope}.long.wallMs`, `${scope}.typingLong.p95Ms`, `${prefix}.long.domNodes`])}`,
+          )
+        }
 } finally {
   await browser.close()
   if (server) await new Promise((resolve) => server.httpServer.close(resolve))

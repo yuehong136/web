@@ -295,6 +295,16 @@ async function typingProbe(page, cdp, cpuProfile) {
 }
 
 /**
+ * The surfaces a conversation is measured on. Home keeps the metric names it
+ * had before there was a second surface, so its reports stay comparable.
+ */
+export const STREAM_SURFACES = {
+  home: { path: '/home', prefix: 'stream', prepare: selectApp },
+  // Explore opens on the first app of the fixture, so there is nothing to pick.
+  explore: { path: '/explore', prefix: 'stream.explore' },
+}
+
+/**
  * One conversation: a warm-up turn, a measured turn with a short history,
  * `historyTurns` filler turns, then a measured turn with a long history.
  * `cpuProfileDir` saves a sampled CPU profile of each measured turn for
@@ -302,20 +312,31 @@ async function typingProbe(page, cdp, cpuProfile) {
  */
 export async function streaming(
   browser,
-  { baseURL, cpu, historyTurns, cpuProfileDir, answer = 'headed' },
+  {
+    baseURL,
+    cpu,
+    historyTurns,
+    cpuProfileDir,
+    answer = 'headed',
+    surface = 'home',
+  },
 ) {
   const text = ANSWERS[answer]
+  const { path: route, prefix, prepare } = STREAM_SURFACES[surface]
   const profileFile = (name) =>
     cpuProfileDir &&
-    path.join(cpuProfileDir, `stream-cpu${cpu}-${name}.cpuprofile`)
+    path.join(
+      cpuProfileDir,
+      `${prefix.replaceAll('.', '-')}-cpu${cpu}-${name}.cpuprofile`,
+    )
   const { context, page, cdp, pageErrors } = await openProfiledPage(browser, {
     profile: cpu > 1 ? { cpu } : null,
   })
   try {
-    await page.goto(baseURL + '/home', { waitUntil: 'commit' })
-    await COLD_ROUTES.Home.ready(page)
+    await page.goto(baseURL + route, { waitUntil: 'commit' })
+    await composer(page).waitFor()
     await page.waitForLoadState('networkidle').catch(() => {})
-    await selectApp(page)
+    await prepare?.(page)
     // The first answer loads on-demand code: highlighter grammars, table parts.
     await sendTurn(page, cdp, { index: 1, measure: false, text })
     const short = await sendTurn(page, cdp, {
@@ -338,7 +359,7 @@ export async function streaming(
       cpuProfile: profileFile('long'),
     })
     const typingLong = await typingProbe(page, cdp, profileFile('typing-long'))
-    const scope = `stream.cpu${cpu}`
+    const scope = `${prefix}.cpu${cpu}`
     return {
       metrics: {
         ...prefixed(`${scope}.short`, { ...short, domNodes: undefined }),
@@ -346,8 +367,8 @@ export async function streaming(
         ...prefixed(`${scope}.typingShort`, typingShort),
         ...prefixed(`${scope}.typingLong`, typingLong),
         // DOM size does not depend on the CPU profile.
-        'stream.short.domNodes': short.domNodes,
-        'stream.long.domNodes': long.domNodes,
+        [`${prefix}.short.domNodes`]: short.domNodes,
+        [`${prefix}.long.domNodes`]: long.domNodes,
       },
       pageErrors,
     }

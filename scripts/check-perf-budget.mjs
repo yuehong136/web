@@ -50,8 +50,9 @@ for (const kind of ['hard', 'time']) {
   const skipped = group.filter((row) => row.status === 'skipped')
   for (const row of group.filter((item) => item.status !== 'skipped')) {
     const value = row.value === undefined ? '未测量' : row.value
+    // 预算为 0（例如"没有长任务"）时没有占比可算。
     const share =
-      row.value === undefined
+      row.value === undefined || row.max === 0
         ? ''
         : `（${((row.value / row.max) * 100).toFixed(1)}%）`
     console.log(
