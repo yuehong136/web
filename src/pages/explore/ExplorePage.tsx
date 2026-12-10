@@ -47,6 +47,9 @@ import { ExploreEmpty } from './components/explore-empty'
 import { ExploreMarket } from './components/explore-market'
 import { ExploreThread } from './components/explore-thread'
 
+/** The same list on every render while an app's conversations are not loaded. */
+const NO_CONVERSATIONS: never[] = []
+
 export const ExplorePage: FC = () => {
   const { t } = useTranslation()
   const { myLLMs, modelRequest } = useModelSelectorRequest()
@@ -167,7 +170,7 @@ export const ExplorePage: FC = () => {
     !!selectedApp && activeTab === 'topics',
   )
 
-  const dialogConversations = dialogConversationsData || []
+  const dialogConversations = dialogConversationsData || NO_CONVERSATIONS
   const uploadedAttachments = useMemo(
     () => getUploadedFiles(),
     [getUploadedFiles],
@@ -229,8 +232,10 @@ export const ExplorePage: FC = () => {
     [handleSendMessage, isStreaming, transcript, t],
   )
 
+  // The sidebar panel is drawn again only when one of its props changes, so
+  // the handlers it receives stay the same between renders of the page.
   // 新建对话
-  const handleCreateConversation = async () => {
+  const handleCreateConversation = useCallback(async () => {
     if (!selectedApp) return
     const isCurrent = captureSession()
 
@@ -249,7 +254,14 @@ export const ExplorePage: FC = () => {
     } catch (error) {
       console.error('Failed to create conversation:', error)
     }
-  }
+  }, [
+    captureSession,
+    clearUploadFiles,
+    fetchConversationDetail,
+    refetchConversations,
+    selectedApp,
+    t,
+  ])
 
   // 重命名对话
   const confirmRenameConversation = async () => {
@@ -292,59 +304,79 @@ export const ExplorePage: FC = () => {
     [t],
   )
 
-  const handleDiscoverClick = () => {
+  const handleDiscoverClick = useCallback(() => {
     resetConversation()
     clearUploadFiles()
     setMode('market')
     setSelectedApp('')
-  }
+  }, [clearUploadFiles, resetConversation])
 
-  const handleAppSelect = (appId: string) => {
-    setMode('chat')
-    setSelectedApp(appId)
-    setActiveTab('workspace')
-    resetConversation()
-    clearUploadFiles()
-  }
+  const handleAppSelect = useCallback(
+    (appId: string) => {
+      setMode('chat')
+      setSelectedApp(appId)
+      setActiveTab('workspace')
+      resetConversation()
+      clearUploadFiles()
+    },
+    [clearUploadFiles, resetConversation],
+  )
 
-  const handleTopicsClick = () => {
+  const handleTopicsClick = useCallback(() => {
     setActiveTab('topics')
     setMode('chat')
     resetConversation()
     clearUploadFiles()
-  }
+  }, [clearUploadFiles, resetConversation])
 
-  const handleConversationSelect = (key?: string) => {
-    clearUploadFiles()
-    if (key && selectedApp) void fetchConversationDetail(selectedApp, key)
-    else resetConversation()
-  }
+  const handleConversationSelect = useCallback(
+    (key?: string) => {
+      clearUploadFiles()
+      if (key && selectedApp) void fetchConversationDetail(selectedApp, key)
+      else resetConversation()
+    },
+    [clearUploadFiles, fetchConversationDetail, resetConversation, selectedApp],
+  )
 
-  const handleRenameConversation = (conversationId: string, name: string) => {
-    setRenamingConversationId(conversationId)
-    setNewConversationName(name)
-  }
+  const handleRenameConversation = useCallback(
+    (conversationId: string, name: string) => {
+      setRenamingConversationId(conversationId)
+      setNewConversationName(name)
+    },
+    [],
+  )
 
   const handleCloseRenameConversation = () => {
     setRenamingConversationId(null)
     setNewConversationName('')
   }
 
-  const handleDeleteConversation = async (conversationId: string) => {
-    const isCurrent = captureSession()
-    try {
-      await conversationAPI.removeConversations(selectedApp, [conversationId])
-      refetchConversations()
-      if (isCurrent() && activeConversationKey === conversationId) {
-        resetConversation()
-        clearUploadFiles()
+  const handleDeleteConversation = useCallback(
+    async (conversationId: string) => {
+      const isCurrent = captureSession()
+      try {
+        await conversationAPI.removeConversations(selectedApp, [conversationId])
+        refetchConversations()
+        if (isCurrent() && activeConversationKey === conversationId) {
+          resetConversation()
+          clearUploadFiles()
+        }
+        toast.success(t('explore.conversations.deleted'))
+      } catch (error) {
+        console.error('Failed to delete conversation:', error)
+        toast.error(t('explore.conversations.deleteFailed'))
       }
-      toast.success(t('explore.conversations.deleted'))
-    } catch (error) {
-      console.error('Failed to delete conversation:', error)
-      toast.error(t('explore.conversations.deleteFailed'))
-    }
-  }
+    },
+    [
+      activeConversationKey,
+      captureSession,
+      clearUploadFiles,
+      refetchConversations,
+      resetConversation,
+      selectedApp,
+      t,
+    ],
+  )
 
   const appName = currentApp?.name || t('explore.assistantFallback')
   const conversationTitle =
