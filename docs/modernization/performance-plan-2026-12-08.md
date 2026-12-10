@@ -4,7 +4,7 @@
 >
 > **方法**：2026-12-08 对提交 `cdef47fd` 的生产构建做了三组浏览器测量（冷启动、流式回答、路由切换），并按 manifest 统计各路由的静态闭包；随后分三路读码审计（对话与流式、启动与路由、列表、依赖与重复实现）。文中每条证据标注来源：**实测**（本次浏览器或构建输出）、**读码**（2026-12-09 对照源码复核过位置）、**审计统计**（读码审计给出的计数，没有逐项复核）、**推断**（由读码推出、没有单独测量）。
 >
-> **状态**：实施中。P0 已完成（2026-12-09），P1 进行中；§8 的三项已在 2026-12-09 确认。各阶段的进展和实测数字记在[路线图](../engineering-modernization-roadmap.md) ENG-13。
+> **状态**：实施中。P0 已完成（2026-12-09），P1 的界面迁移与旧组件删除已完成（2026-12-10，未做的部分见 §5 P1 的状态）；§8 的三项已在 2026-12-09 确认。各阶段的进展和实测数字记在[路线图](../engineering-modernization-roadmap.md) ENG-13。
 >
 > **账本**：在 [工程现代化路线图](../engineering-modernization-roadmap.md) 登记为 ENG-13。与 ARCH-8、ENG-3、ENG-11、ENG-12、HYG-2 重叠的项，进展记在原条目，对照见 §4。技术选型沿用 [AI 工作台 UI 现代化方案](../design-reviews/ai-workbench-ui-plan-2026-11-23.md) §5 的裁决，本文只补充测量结果和执行顺序。
 
@@ -229,7 +229,7 @@
 - **迁移顺序**：Home、Explore、Studio 预览、Search、Agent 运行、分享页与浮窗。每个界面一个可独立合并的改动，界面只保留协议适配。
 - **可删除**：三份 `handleNormalizedEvent`、`RuntimeChatMessageList` 一族（含 `ThinkWrapper`、旧引用面板与角标），估算 2,500–3,000 行。
 - **验收**：每个 chunk 的脚本耗时不超过 4 ms，第 2 轮与第 23 轮相差不超过 20%；第 23 轮按键 p95 不超过 40 ms；回答渲染总时长不超过流时长的 1.1 倍；各界面现有的流式与引用测试通过。
-- **状态**：Home 与 Explore 段已完成（2026-12-09），其余界面未迁移。四项验收数字在 Home 上达到：每 chunk 脚本耗时第 2 轮 2.4 ms、第 23 轮 2.2 ms（P0 完成时为 9.6 与 59.2 ms），第 23 轮按键 p95 为 40 ms，8.3 秒的回答 8.5 秒渲染完。Explore 上每 chunk 脚本耗时第 2 轮 2.3 ms、第 23 轮 2.2 ms（迁移前为 6.1 与 19.1 ms），第 23 轮每次按键的脚本耗时由 16.9 降到 1.1 ms；这组数字出自未入库的脚本，`profile:perf` 还不支持 Explore。与本节写法不同的四处：代码块仍在流式中实时高亮；流式光标只在回答末尾显示；`content-visibility` 只在支持滚动锚定的浏览器启用，目前 Home 与 Explore 打开；启用它的列表里行内浮层必须走 portal（消息行会成为 `position: fixed` 后代的包含块，并裁掉行外的绘制），提示已由列表统一处理。数字、做法来源与没做的部分记在[路线图](../engineering-modernization-roadmap.md) ENG-13、ARCH-8、ENG-3 与 ENG-11 的同日记录。
+- **状态**：迁移顺序里的界面全部迁完，「可删除」一项里的旧组件已删（2026-12-10）。四项验收数字在 Home 与 Explore 上由 `profile:perf` 测得（5 轮中位数，短历史与 20 轮历史）：每 chunk 脚本耗时 Home 2.0 与 2.0 ms、Explore 2.1 与 2.1 ms（P0 完成时 Home 为 9.6 与 59.2 ms，Explore 迁移前为 6.1 与 19.1 ms）；按键 p95 Home 32 与 40 ms、Explore 32 与 32 ms；8.3 秒的回答 8.4 秒渲染完；流式期间没有超过 50 ms 的任务。Agent 会话与 Studio 预览的数字出自未入库的脚本，Search 没有每 chunk 的数字。与本节写法不同的四处：代码块仍在流式中实时高亮，但高亮在 Web Worker 里完成，颜色到达前显示纯文本；流式光标只在回答末尾显示；`content-visibility` 只在支持滚动锚定的浏览器启用，目前 Home、Explore 与 Studio 预览打开；启用它的列表里行内浮层必须走 portal（消息行会成为 `position: fixed` 后代的包含块，并裁掉行外的绘制），提示已由列表统一处理。没做的：虚拟化选型（20 轮历史下耗时不随历史增长，留到有更长会话的数据之后）、Firefox 与 Safari 的验证、Electron 里 Worker 的实测。数字、做法来源与没做的部分记在[路线图](../engineering-modernization-roadmap.md) ENG-13、ARCH-8、ENG-3、ENG-4 与 ENG-11 的同日记录。
 
 ### P2 启动与路由（8–10 人日）
 
