@@ -4,10 +4,10 @@ import type {
   AgentSessionListParams,
 } from '@/types/agent'
 import type { BeginQuery } from '../types'
+import type { RuntimeTranscript } from '../features/runtime-workbench/runtime-transcript'
 import type {
   AgentRuntimeStatus,
   RuntimeAttachment,
-  RuntimeMessage,
 } from '../features/runtime-workbench/types'
 
 export enum ExploreDebugTab {
@@ -32,15 +32,6 @@ export interface ExploreSendRequest {
   files?: RuntimeAttachment[]
 }
 
-export interface ExploreChatState {
-  messages: RuntimeMessage[]
-  status: AgentRuntimeStatus
-  loading: boolean
-  lastError?: string
-  currentMessageId?: string
-  latestTaskId?: string
-}
-
 export interface ExploreSelection {
   canvasId: string
   sessionId: string
@@ -58,7 +49,11 @@ export interface ExploreRequestOwner {
 
 export interface ExploreSessionView {
   selection: ExploreSelection
-  messages: RuntimeMessage[]
+  /**
+   * The messages this page added to the selected session. They live outside
+   * React state, so a streamed chunk renders its own row and not the page.
+   */
+  transcript: RuntimeTranscript
   status: AgentRuntimeStatus
   lastError?: string
   currentMessageId?: string

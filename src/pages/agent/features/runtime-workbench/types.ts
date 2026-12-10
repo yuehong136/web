@@ -1,3 +1,4 @@
+import type { TranscriptStore } from '@/lib/chat/transcript-store'
 import type { INodeEvent } from '../../hooks/use-node-loading'
 import type { BeginQuery } from '../../types'
 import type {
@@ -88,7 +89,8 @@ export interface AgentRuntimeController {
   isTaskMode: boolean
   sessionId?: string
   viewingSessionId?: string
-  messages: RuntimeMessage[]
+  /** The conversation's rows; read through the transcript hooks. */
+  rows: TranscriptStore<RuntimeMessage>
   logEvents: INodeEvent[]
   summary: RuntimeWorkbenchSummary
   currentMessageId: string

@@ -1,5 +1,8 @@
 export { RuntimeChatComposer } from './runtime-chat-composer'
-export { RuntimeChatMessageList } from './runtime-chat-message-list'
+export {
+  RuntimeChatMessageList,
+  useRuntimeRowsOf,
+} from './runtime-chat-message-list'
 export { RuntimeChatPanel } from './runtime-chat-panel'
 export {
   hasRuntimeMessageRenderableContent,

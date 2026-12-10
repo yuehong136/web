@@ -367,7 +367,10 @@ it('actual new-session promotion retains the stream and continues with the creat
     }),
   )
   expect(page.container.textContent).toContain('first new message')
-  expect(page.container.textContent).toContain('new answer')
+  // Streamed text is drawn with the next frame.
+  await waitForState(() =>
+    expect(page.container.textContent).toContain('new answer'),
+  )
   await act(async () => first.end())
   await waitForState(() =>
     expect(page.container.querySelector('textarea')?.disabled).toBe(false),

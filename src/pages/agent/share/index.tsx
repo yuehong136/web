@@ -17,6 +17,7 @@ import {
   useFetchExternalAgentInputs,
   useUploadPublicCanvasFile,
 } from '@/hooks/use-agent-request'
+import { useChatDraft } from '@/lib/chat/draft-store'
 import { toast } from '@/lib/toast'
 import { copyToClipboard } from '@/lib/utils'
 import { useRouteLocale } from '@/locales/use-route-locale'
@@ -31,6 +32,7 @@ import {
   formatRuntimeInputSummary,
 } from '../features/runtime-workbench/utils'
 import { AgentDialogueMode } from '../constant'
+import { useRuntimeAwaitsInput } from '../features/runtime-workbench/runtime-transcript'
 import { ShareComposer } from './share-composer'
 import { downloadShareAttachment } from './download-attachment'
 import { ShareMessageList } from './share-message-list'
@@ -75,7 +77,7 @@ export default function AgentSharePage() {
   )
   const attachmentInputRef = useRef<HTMLInputElement | null>(null)
 
-  const [messageValue, setMessageValue] = useState('')
+  const { draft, setText: setMessageValue } = useChatDraft()
   const [messageFiles, setMessageFiles] = useState<AgentCanvasUploadResult[]>(
     [],
   )
@@ -95,6 +97,7 @@ export default function AgentSharePage() {
       buildShareInputsPayload(shareQuery.data.inputs || {}, values),
   })
   const status = runnerStatusFromState(runner.isRunning, runner.lastError)
+  const awaitsInput = useRuntimeAwaitsInput(runner.rows)
   const {
     formValues,
     setFormValues,
@@ -227,7 +230,7 @@ export default function AgentSharePage() {
         userMessage: trimmed,
       })
     },
-    [formValues, messageFiles, runner],
+    [formValues, messageFiles, runner, setMessageValue],
   )
 
   const handleSendMessage = useCallback(
@@ -460,7 +463,7 @@ export default function AgentSharePage() {
             <div className="min-h-0 flex-1 overflow-auto">
               <ShareMessageList
                 canvasId={access.agentId}
-                messages={runner.messages}
+                rows={runner.rows}
                 status={status}
                 title={shareQuery.data.title}
                 prologue={shareQuery.data.prologue}
@@ -498,12 +501,10 @@ export default function AgentSharePage() {
               </div>
             ) : (
               <ShareComposer
-                value={messageValue}
+                draft={draft}
                 files={messageFiles}
                 isRunning={runner.isRunning}
-                disabled={Boolean(
-                  runner.messages.at(-1)?.awaitingInputs?.length,
-                )}
+                disabled={awaitsInput}
                 uploading={uploading}
                 hasParameters={inputEntries.length > 0}
                 attachmentInputRef={attachmentInputRef}

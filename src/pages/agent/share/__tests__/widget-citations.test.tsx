@@ -37,7 +37,7 @@ function Harness({ agentId = 'citation-agent' }: { agentId?: string }) {
   return (
     <ShareMessageList
       canvasId={agentId}
-      messages={current.messages}
+      rows={current.rows}
       status={
         current.isRunning ? AgentRuntimeStatus.RUNNING : AgentRuntimeStatus.IDLE
       }
@@ -197,7 +197,7 @@ it('keeps a canonical numeric zero chunk visible without inventing document auth
   )!
   expect(preview.textContent).toContain('0')
   expect(preview.querySelector('a')).toBeNull()
-  expect(runner.messages.at(-1)?.reference).toMatchObject({
+  expect(runner.rows.getMessages().at(-1)?.reference).toMatchObject({
     chunks: [{ id: 0, content: '0' }],
   })
 })

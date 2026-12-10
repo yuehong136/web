@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { agentAPI } from '@/api/agent'
 import enAgent from '@/locales/en-US/agent'
 import zhAgent from '@/locales/zh-CN/agent'
+import { useTranscript } from '@/lib/chat/transcript-store'
+import type { RuntimeRows } from '../../features/runtime-workbench/runtime-transcript'
 import { useSharedAgentRunner } from '../use-shared-agent-runner'
 
 let root: Root
@@ -14,6 +16,11 @@ let runner: ReturnType<typeof useSharedAgentRunner>
 let currentAgentId = 'list-agent'
 const buildInputs = () => ({})
 const i18n = createInstance()
+function Thread({ rows }: { rows: RuntimeRows }) {
+  return useTranscript(rows, (state) => state.messages)
+    .map((message) => message.content)
+    .join('')
+}
 function Harness() {
   const currentRunner = useSharedAgentRunner({
     agentId: currentAgentId,
@@ -28,7 +35,7 @@ function Harness() {
   return (
     <div>
       {currentRunner.lastError}
-      {currentRunner.messages.map((message) => message.content).join('')}
+      <Thread rows={currentRunner.rows} />
     </div>
   )
 }
@@ -95,8 +102,8 @@ for (const frame of [
       const expected = (language === 'en-US' ? enAgent : zhAgent).agent.runtime
         .runFailed
       expect(runner.lastError).toBe(expected)
-      expect(runner.messages.at(-1)?.error).toBe(expected)
-      expect(runner.messages.at(-1)?.content).toBe(expected)
+      expect(runner.rows.getMessages().at(-1)?.error).toBe(expected)
+      expect(runner.rows.getMessages().at(-1)?.content).toBe(expected)
       expect(runner.isRunning).toBe(false)
       expect(container.textContent).not.toContain('private')
     },
@@ -111,8 +118,8 @@ it('lenient empty list is a successful result', async () => {
     ]),
   )
   await act(async () => runner.submit({ query: 'zero', values: {} }))
-  expect(runner.messages.at(-1)?.content).toBe('[]')
-  expect(runner.messages.at(-1)?.error).toBeUndefined()
+  expect(runner.rows.getMessages().at(-1)?.content).toBe('[]')
+  expect(runner.rows.getMessages().at(-1)?.error).toBeUndefined()
   expect(runner.lastError).toBeUndefined()
 })
 it('HTTP failure keeps private error text out of share feedback', async () => {
@@ -192,8 +199,8 @@ it('splits two committed pause rounds, resumes with trusted scope and ignores ol
         inputPayload: inputs,
       }),
     )
-    const prompt = runner.messages.at(-1)!
-    const answer = runner.messages.at(-2)!
+    const prompt = runner.rows.getMessages().at(-1)!
+    const answer = runner.rows.getMessages().at(-2)!
     expect(answer.content).toBe(`Answer ${round}`)
     expect(answer.awaitingInputs).toBeUndefined()
     expect(answer.files?.[0]?.name).toBe('report.txt')
@@ -202,10 +209,13 @@ it('splits two committed pause rounds, resumes with trusted scope and ignores ol
     expect(prompt.messageId).toBe(`source-${round}-wait`)
     expect(prompt.awaitingInputs?.[0]?.value).toBe(0)
     expect(
-      runner.messages.map(({ content }) => content).join(' '),
+      runner.rows
+        .getMessages()
+        .map(({ content }) => content)
+        .join(' '),
     ).not.toContain('unexpected late frame')
     await act(async () => runner.clearAwaitingInputs(prompt.id))
-    expect(runner.messages.at(-1)?.awaitingInputs).toBeUndefined()
+    expect(runner.rows.getMessages().at(-1)?.awaitingInputs).toBeUndefined()
   }
   expect(spy.mock.calls[1]?.[0]).toMatchObject({
     id: 'list-agent',
@@ -240,7 +250,7 @@ it('splits two committed pause rounds, resumes with trusted scope and ignores ol
     controller.close()
     await pending
   })
-  expect(runner.messages).toEqual([])
+  expect(runner.rows.getMessages()).toEqual([])
   expect(runner.sessionId).toBeNull()
   expect(runner.isRunning).toBe(false)
 })
@@ -274,7 +284,7 @@ it('changing shared agent scope rejects the old response and permits the new ses
     )
     await pending
   })
-  expect(runner.messages).toEqual([])
+  expect(runner.rows.getMessages()).toEqual([])
   expect(runner.sessionId).toBeNull()
   spy.mockResolvedValueOnce(
     response([
@@ -287,5 +297,5 @@ it('changing shared agent scope rejects the old response and permits the new ses
     id: 'new-agent',
     session_id: null,
   })
-  expect(runner.messages.at(-1)?.content).toBe('New')
+  expect(runner.rows.getMessages().at(-1)?.content).toBe('New')
 })

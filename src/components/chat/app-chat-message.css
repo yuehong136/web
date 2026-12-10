@@ -173,6 +173,9 @@
   font-size: var(--text-base);
   overflow-wrap: anywhere;
 }
+.message-parts[data-density='compact'] .markdown-content {
+  font-size: var(--text-sm);
+}
 .message-parts .markdown-content pre {
   max-width: 100%;
   overflow-x: auto;

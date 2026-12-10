@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi } from 'vitest'
 import { agentQueryKeys } from '@/hooks/use-agent-query'
 import type { AgentSession } from '@/types/agent'
+import type { RuntimeRows } from '../../features/runtime-workbench/runtime-transcript'
 import { useExploreSessionChat } from '../hooks/use-explore-session-chat'
 import AgentExplorePage from '../index'
 
@@ -52,19 +53,18 @@ vi.mock('../../debug-content', () => ({
     </button>
   ),
 }))
-vi.mock('../../components/runtime-chat/runtime-chat-message-list', () => ({
-  RuntimeChatMessageList: ({
-    messages,
-  }: {
-    messages: Array<{ id: string; content: string }>
-  }) => (
-    <div>
-      {messages.map((row) => (
-        <p key={row.id}>{row.content}</p>
-      ))}
-    </div>
-  ),
-}))
+vi.mock('../../components/runtime-chat/runtime-chat-message-list', async () => {
+  const { useTranscript } = await import('@/lib/chat/transcript-store')
+  return {
+    RuntimeChatMessageList: ({ rows }: { rows: RuntimeRows }) => (
+      <div>
+        {useTranscript(rows, (state) => state.messages).map((row) => (
+          <p key={row.id}>{row.content}</p>
+        ))}
+      </div>
+    ),
+  }
+})
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 

@@ -103,7 +103,9 @@ async function mountWorkbench(pipeline = false) {
   let canvasId = 'canvas-A'
   let runtime!: ReturnType<typeof useAgentRuntimeWorkbench>
   let dataflow!: ReturnType<typeof usePipelineWorkbench>
+  let renders = 0
   function Agent() {
+    renders += 1
     runtime = useAgentRuntimeWorkbench({
       canvasId,
       currentView: RuntimeWorkbenchView.CONVERSATION,
@@ -142,6 +144,10 @@ async function mountWorkbench(pipeline = false) {
     },
     get pipeline() {
       return dataflow
+    },
+    /** How often the hook's host (the canvas, in the editor) rendered. */
+    get renders() {
+      return renders
     },
     async select(id: string) {
       canvasId = id
@@ -400,8 +406,10 @@ it('studio splits an answer and pause prompt and resumes under the trusted draft
     body.end()
     await first.pending
   })
-  expect(hook.runtime.messages.at(-2)?.content).toBe('Completed answer')
-  const prompt = hook.runtime.messages.at(-1)!
+  expect(hook.runtime.rows.getMessages().at(-2)?.content).toBe(
+    'Completed answer',
+  )
+  const prompt = hook.runtime.rows.getMessages().at(-1)!
   expect(prompt.sourceMessageId).toBeTruthy()
   expect(prompt.messageId).toBe('message-wait')
   expect(prompt.awaitingInputs?.[1]?.value).toBe(false)
@@ -424,7 +432,51 @@ it('studio splits an answer and pause prompt and resumes under the trusted draft
     inputs: { count: { value: 0 }, approved: { value: false } },
   })
   expect(
-    hook.runtime.messages.some((message) => message.awaitingInputs?.length),
+    hook.runtime.rows
+      .getMessages()
+      .some((message) => message.awaitingInputs?.length),
   ).toBe(false)
+  expect(hook.runtime.status).toBe(AgentRuntimeStatus.SUCCESS)
+})
+
+it('streamed text renders its own row and not the canvas that hosts the run', async () => {
+  const hook = await mountWorkbench()
+  const body = stream()
+  mocks.runAgent.mockResolvedValueOnce(body.response)
+  const run = await hook.start()
+  await act(async () => {
+    body.emit({
+      event: 'message',
+      session_id: 'session',
+      message_id: 'message',
+      task_id: 'task',
+      data: { content: 'One' },
+    })
+    await Promise.resolve()
+  })
+  const chunk = (content: string) =>
+    act(async () => {
+      body.emit({
+        event: 'message',
+        session_id: 'session',
+        message_id: 'message',
+        task_id: 'task',
+        data: { content },
+      })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  // React may render once more before it settles on unchanged state.
+  await chunk(' two')
+  const settled = hook.renders
+  for (const content of [' three', ' four', ' five', ' six'])
+    await chunk(content)
+  expect(hook.runtime.rows.getMessages().at(-1)?.content).toBe(
+    'One two three four five six',
+  )
+  expect(hook.renders).toBe(settled)
+  await act(async () => {
+    body.end()
+    await run.pending
+  })
   expect(hook.runtime.status).toBe(AgentRuntimeStatus.SUCCESS)
 })

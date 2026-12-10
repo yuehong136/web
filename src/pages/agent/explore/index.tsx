@@ -157,7 +157,7 @@ export default function AgentExplorePage() {
           void chat.sessionQuery.refetch()
           void chat.retrySource()
         }}
-        messages={chat.messages}
+        rows={chat.rows}
         status={chat.status}
         beginInputs={chat.beginInputs}
         parameterDialogOpen={chat.parameterDialogOpen}

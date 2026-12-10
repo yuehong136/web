@@ -1,77 +1,62 @@
-import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-import { CarouselWrapper } from '@/components/chat/CarouselWrapper'
-import { ChatBubbleLoading } from '@/components/chat/ChatBubbleLoading'
 import {
-  ChatTranscript,
-  type TranscriptItem,
-} from '@/components/chat/chat-transcript'
-import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { useTranslation } from 'react-i18next'
+import { TranscriptList } from '@/components/chat/chat-transcript'
 import { ReferenceDetailSheet } from '@/components/chat/ReferenceDetailSheet'
-import { ReferenceImageList } from '@/components/chat/ReferenceImageList'
-import { createReferenceMarkerComponent } from '@/components/chat/ReferenceMarker'
-import { ReferencePanel } from '@/components/chat/ReferencePanel'
-import { RetrievalProgress } from '@/components/chat/retrieval-progress'
-import { ThinkWrapper } from '@/components/chat/ThinkWrapper'
-import { mergeMarkdownComponents } from '@/components/chat/MarkdownCodeBlock'
-import { shouldTypeOut } from '@/components/chat/typing-heuristics'
-import { TypingText } from '@/components/patterns/chat/typing-text'
+import { useTranscript, useTranscriptIds } from '@/lib/chat/transcript-store'
 import { cn, copyToClipboard } from '@/lib/utils'
 import { toast } from '@/lib/toast'
-import {
-  convertReferencesToSup,
-  processContentForCarousel,
-} from '@/utils/message-utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import {
-  hasCitationMarkers,
-  withoutPartialCitation,
-} from '@/utils/reference-utils'
-import { extractThinkContent, type ThinkingStatus } from '@/utils/think-utils'
-import DebugContent from '../../debug-content'
-import { RuntimeTracePanel } from '../../features/runtime-workbench/components/runtime-trace-panel'
+  createRuntimeRows,
+  type RuntimeRows,
+} from '../../features/runtime-workbench/runtime-transcript'
 import {
   AgentRuntimeStatus,
-  type RuntimeAttachment,
   type RuntimeMessage,
 } from '../../features/runtime-workbench/types'
-import { hideRawA2UICommandContent } from '../../features/runtime-workbench/utils'
-import type { BeginQuery } from '../../types'
-import { AgentXCardRenderer, type AgentXCardActionPayload } from '../../x-card'
-import {
-  shouldShowRuntimeBubbleLoading,
-  shouldShowRuntimeMessageFooter,
-} from './runtime-message-render-state'
-import {
-  AssistantAvatar,
-  getReferenceChunks,
-  RuntimeAttachmentList,
-  RuntimeChatMarkdown,
-  UserAvatar,
-} from './runtime-chat-renderers'
+import { RuntimeChatRow, type RuntimeChatRowHandlers } from './runtime-chat-row'
 
-interface RuntimeChatMessageListProps {
+interface RuntimeChatMessageListProps extends Pick<
+  RuntimeChatRowHandlers,
+  'onSubmitAwaitingInputs' | 'onXCardAction' | 'onDownloadAttachment'
+> {
   canvasId: string
-  messages: RuntimeMessage[]
+  /** The rows to show: a run's own (`RuntimeTranscript.rows`) or a stored list's. */
+  rows: RuntimeRows
   status: AgentRuntimeStatus
   density?: 'comfortable' | 'compact' | 'flush'
+  /** Small answer text for a narrow host; a compact list has it already. */
+  compactText?: boolean
   className?: string
   /** Caller-owned identity; absent for anonymous visitors and unowned history. */
   userAvatar?: ReactNode
   userId?: string
-  onSubmitAwaitingInputs: (
-    messageId: string,
-    values: BeginQuery[],
-  ) => void | Promise<void>
-  onXCardAction?: (payload: AgentXCardActionPayload) => void | Promise<void>
-  onDownloadAttachment?: (file: RuntimeAttachment) => void | Promise<void>
 }
+
+/** Rows for a list that is not written to, e.g. a stored session's transcript. */
+export function useRuntimeRowsOf(messages: RuntimeMessage[]): RuntimeRows {
+  return useMemo(() => createRuntimeRows(messages), [messages])
+}
+
+/** The row of the newest answer; system notes read like answers. */
+const newestAnswerKey = (state: {
+  messages: RuntimeMessage[]
+  ids: readonly string[]
+}) => state.ids[state.messages.findLastIndex((row) => row.role !== 'user')]
 
 export function RuntimeChatMessageList({
   canvasId,
-  messages,
+  rows,
   status,
   density = 'comfortable',
+  compactText = density === 'compact',
   className,
   userAvatar,
   userId,
@@ -80,299 +65,70 @@ export function RuntimeChatMessageList({
   onDownloadAttachment,
 }: RuntimeChatMessageListProps) {
   const { t } = useTranslation()
+  const ids = useTranscriptIds(rows)
+  const newestAnswer = useTranscript(rows, newestAnswerKey)
+  const [detail, setDetail] = useState<{
+    chunk: ReferenceChunk
+    chunks: ReferenceChunk[]
+  } | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
-  const [selectedChunk, setSelectedChunk] = useState<ReferenceChunk | null>(
-    null,
-  )
-  const [detailChunks, setDetailChunks] = useState<ReferenceChunk[]>([])
-  const [completedTypingMessageIds, setCompletedTypingMessageIds] = useState<
-    Set<string>
-  >(() => new Set())
 
-  const handleViewDetail = useCallback(
+  const handleViewReference = useCallback(
     (chunk: ReferenceChunk, chunks: ReferenceChunk[]) => {
-      setSelectedChunk(chunk)
-      setDetailChunks(chunks)
+      setDetail({ chunk, chunks })
       setDetailOpen(true)
     },
     [],
   )
 
-  const handleCopyContent = useCallback(
-    async (content: string) => {
-      try {
-        await copyToClipboard(content)
-        toast.success(t('agent.share.copiedToClipboard'))
-      } catch {
-        toast.error(t('agent.share.copyFailedRetry'))
-      }
+  const handleCopy = useCallback(
+    (content: string) => {
+      void copyToClipboard(content).then(
+        () => toast.success(t('agent.share.copiedToClipboard')),
+        () => toast.error(t('agent.share.copyFailedRetry')),
+      )
     },
     [t],
   )
 
-  const items = useMemo<TranscriptItem[]>(() => {
-    return messages.map((message, index) => {
-      const isUser = message.role === 'user'
-      const isLatest = index === messages.length - 1
-      const references = getReferenceChunks(message.reference)
-      const fallback = extractThinkContent(message.content || '')
-      const thinkContent = message.thinking || fallback.thinkContent
-      const mainContent = fallback.mainContent
-      const hasXCard = Boolean(
-        message.xCardCommands?.length && message.xCardSurfaceIds?.length,
-      )
-      const visibleMainContent = hasXCard
-        ? hideRawA2UICommandContent(mainContent)
-        : mainContent
-      const isStreaming = Boolean(message.isStreaming)
-      const thinkingStatus: ThinkingStatus = thinkContent
-        ? isStreaming
-          ? 'thinking'
-          : 'complete'
-        : 'none'
-      const { content: processedContent, carouselGroups } =
-        processContentForCarousel(
-          isStreaming
-            ? withoutPartialCitation(visibleMainContent)
-            : visibleMainContent,
-          references,
-        )
-      // References arrive with the final frame; until then markers show as
-      // quiet numbered placeholders instead of `[ID:n]` text.
-      const hasCitations =
-        references.length > 0 || hasCitationMarkers(processedContent)
-      const contentWithSup = hasCitations
-        ? convertReferencesToSup(processedContent)
-        : processedContent
-      const renderState = {
-        message,
-        mainContent,
-        thinkContent,
-        hasRetrieval: fallback.retrievalStatus !== 'none',
-        referencesLength: references.length,
-        hasXCard,
-      }
-      const SupComponent = hasCitations
-        ? createReferenceMarkerComponent(references, {
-            onViewDetail: (chunk) => handleViewDetail(chunk, references),
-            onCopy: (content) => {
-              void handleCopyContent(content)
-            },
-          })
-        : undefined
-      const markdownComponents = SupComponent
-        ? mergeMarkdownComponents({ sup: SupComponent })
-        : undefined
-      const useTextTyping =
-        !isUser &&
-        message.id.startsWith('prologue-') &&
-        !isStreaming &&
-        !thinkContent &&
-        fallback.retrievalStatus === 'none' &&
-        !message.error &&
-        !message.awaitingInputs?.length &&
-        !message.files?.length &&
-        references.length === 0 &&
-        shouldTypeOut(visibleMainContent)
-      const showFooter = shouldShowRuntimeMessageFooter({
-        isUser,
-        isStreaming,
-        mainContent,
-        useTextTyping,
-        typingCompleted: completedTypingMessageIds.has(message.id),
-      })
-
-      const renderContentWithCarousels = () => {
-        if (!contentWithSup.trim()) {
-          return null
-        }
-
-        if (carouselGroups.length === 0) {
-          return (
-            <RuntimeChatMarkdown
-              content={contentWithSup}
-              streaming={isStreaming}
-              components={markdownComponents}
-            />
-          )
-        }
-
-        const parts = contentWithSup.split(
-          /<carousel-placeholder[^>]*><\/carousel-placeholder>/g,
-        )
-        return (
-          <>
-            {parts.map((part, partIndex) => (
-              <Fragment key={`part-${partIndex}`}>
-                {part.trim() ? (
-                  <RuntimeChatMarkdown
-                    content={part}
-                    streaming={isStreaming}
-                    components={markdownComponents}
-                  />
-                ) : null}
-                {partIndex < carouselGroups.length ? (
-                  <CarouselWrapper
-                    group={carouselGroups[partIndex]}
-                    chunks={references}
-                  />
-                ) : null}
-              </Fragment>
-            ))}
-          </>
-        )
-      }
-
-      const markTyped = () =>
-        setCompletedTypingMessageIds((previous) => {
-          if (previous.has(message.id)) return previous
-          const next = new Set(previous)
-          next.add(message.id)
-          return next
-        })
-
-      return {
-        id: `${message.role}_${message.id || index}`,
-        // System notes read like answers, as they did in the bubble list.
-        role: isUser ? 'user' : 'assistant',
-        phase: isStreaming ? 'running' : undefined,
-        avatar: isUser ? (
-          ((message.authorId && message.authorId === userId
-            ? userAvatar
-            : undefined) ?? <UserAvatar />)
-        ) : (
-          <AssistantAvatar />
-        ),
-        body: shouldShowRuntimeBubbleLoading(renderState, isStreaming) ? (
-          <ChatBubbleLoading />
-        ) : useTextTyping ? (
-          <TypingText text={mainContent} onComplete={markTyped} />
-        ) : (
-          <div className="space-y-space-sm">
-            {isUser ? (
-              <>
-                {message.content ? (
-                  <div className="break-words whitespace-pre-wrap">
-                    {message.content}
-                  </div>
-                ) : null}
-                <RuntimeAttachmentList message={message} />
-              </>
-            ) : (
-              <>
-                {message.logEvents?.length ? (
-                  <RuntimeTracePanel
-                    messages={[message]}
-                    loading={isStreaming}
-                    placement="message"
-                  />
-                ) : null}
-
-                <RetrievalProgress
-                  result={fallback}
-                  isStreaming={isStreaming}
-                />
-                {thinkContent ? (
-                  <ThinkWrapper status={thinkingStatus} messageId={message.id}>
-                    <div className="text-sm whitespace-pre-wrap text-fg-muted">
-                      {thinkContent}
-                    </div>
-                  </ThinkWrapper>
-                ) : null}
-
-                {renderContentWithCarousels()}
-
-                <AgentXCardRenderer
-                  commands={message.xCardCommands}
-                  surfaceIds={message.xCardSurfaceIds}
-                  status={message.xCardStatus}
-                  onAction={onXCardAction}
-                />
-
-                <RuntimeAttachmentList
-                  message={message}
-                  onDownloadAttachment={onDownloadAttachment}
-                />
-
-                {references.length && !isStreaming ? (
-                  <ReferenceImageList
-                    referenceChunks={references}
-                    messageContent={mainContent}
-                    className="mt-space-base"
-                    onImageClick={(chunk) =>
-                      handleViewDetail(chunk, references)
-                    }
-                  />
-                ) : null}
-
-                {references.length && !isStreaming ? (
-                  <ReferencePanel
-                    chunks={references}
-                    onChunkClick={(chunk) =>
-                      handleViewDetail(chunk, references)
-                    }
-                    defaultVisiblePerDoc={2}
-                  />
-                ) : null}
-
-                {message.tips ? (
-                  <RuntimeChatMarkdown
-                    content={message.tips}
-                    streaming={false}
-                  />
-                ) : null}
-                {message.awaitingInputs?.length && isLatest ? (
-                  <div className="mt-space-md rounded-radius-md border border-line bg-surface p-space-sm">
-                    <DebugContent
-                      canvasId={canvasId}
-                      parameters={message.awaitingInputs}
-                      prefillValues
-                      ok={(values) =>
-                        onSubmitAwaitingInputs(message.id, values)
-                      }
-                      isNext={false}
-                      loading={status === AgentRuntimeStatus.RUNNING}
-                      btnText={t('agent.explore.submitContinue')}
-                      className="min-h-0"
-                      maxHeight="max-h-none"
-                    />
-                  </div>
-                ) : null}
-
-                {message.error ? (
-                  <p className="text-xs text-danger-fg">{message.error}</p>
-                ) : null}
-              </>
-            )}
-          </div>
-        ),
-        actions: showFooter ? (
-          <MessageActionsFooter
-            className="flex"
-            content={mainContent}
-            onCopy={() => {
-              void handleCopyContent(mainContent)
-            }}
-            showRegenerate={false}
-            showFeedback={false}
-          />
-        ) : undefined,
-      }
-    })
-  }, [
-    canvasId,
-    completedTypingMessageIds,
-    handleCopyContent,
-    handleViewDetail,
-    messages,
-    onDownloadAttachment,
+  // The caller's handlers may be new on any of its renders; rows get ones
+  // that never change and call the latest. A handler that is absent stays
+  // absent, since a row offers no download without one.
+  const handlers = useRef({
     onSubmitAwaitingInputs,
     onXCardAction,
-    status,
-    t,
-    userAvatar,
-    userId,
-  ])
+    onDownloadAttachment,
+  })
+  useEffect(() => {
+    handlers.current = {
+      onSubmitAwaitingInputs,
+      onXCardAction,
+      onDownloadAttachment,
+    }
+  })
+  const submitAwaitingInputs = useCallback<
+    RuntimeChatRowHandlers['onSubmitAwaitingInputs']
+  >((id, values) => handlers.current.onSubmitAwaitingInputs(id, values), [])
+  const hasXCardAction = Boolean(onXCardAction)
+  const xCardAction = useMemo<RuntimeChatRowHandlers['onXCardAction']>(
+    () =>
+      hasXCardAction
+        ? (payload) => handlers.current.onXCardAction?.(payload)
+        : undefined,
+    [hasXCardAction],
+  )
+  const hasDownload = Boolean(onDownloadAttachment)
+  const downloadAttachment = useMemo<
+    RuntimeChatRowHandlers['onDownloadAttachment']
+  >(
+    () =>
+      hasDownload
+        ? (file) => handlers.current.onDownloadAttachment?.(file)
+        : undefined,
+    [hasDownload],
+  )
+
+  const running = status === AgentRuntimeStatus.RUNNING
 
   return (
     <>
@@ -387,13 +143,36 @@ export function RuntimeChatMessageList({
           className,
         )}
       >
-        <ChatTranscript items={items} />
+        <TranscriptList>
+          {ids.map((id, index) => {
+            const latest = index === ids.length - 1
+            return (
+              <RuntimeChatRow
+                key={id}
+                rows={rows}
+                rowKey={id}
+                canvasId={canvasId}
+                latest={latest}
+                running={latest && running}
+                persistent={id === newestAnswer}
+                compact={compactText}
+                userAvatar={userAvatar}
+                userId={userId}
+                onSubmitAwaitingInputs={submitAwaitingInputs}
+                onXCardAction={xCardAction}
+                onDownloadAttachment={downloadAttachment}
+                onViewReference={handleViewReference}
+                onCopy={handleCopy}
+              />
+            )
+          })}
+        </TranscriptList>
       </div>
       <ReferenceDetailSheet
         open={detailOpen}
         onOpenChange={setDetailOpen}
-        chunk={selectedChunk}
-        allChunks={detailChunks}
+        chunk={detail?.chunk ?? null}
+        allChunks={detail?.chunks ?? []}
       />
     </>
   )

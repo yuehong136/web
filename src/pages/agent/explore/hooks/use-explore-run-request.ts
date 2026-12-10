@@ -5,7 +5,11 @@ import { agentAPI } from '@/api/agent'
 import { toast } from '@/lib/toast'
 import type { AgentSession, CreateAgentSessionInput } from '@/types/agent'
 import { agentRunErrorKey } from '../../runtime-errors'
-import { AgentRuntimeStatus } from '../../features/runtime-workbench/types'
+import type { RuntimeTranscript } from '../../features/runtime-workbench/runtime-transcript'
+import {
+  AgentRuntimeStatus,
+  type RuntimeMessage,
+} from '../../features/runtime-workbench/types'
 import {
   consumeRuntimeStream,
   createLocalRuntimeMessageId,
@@ -22,16 +26,22 @@ import type { useExploreRequestOwner } from './use-explore-request-owner'
 export function useExploreRunRequest({
   owner,
   canSend,
+  transcript,
+  seedHistory,
   createAgentSession,
   onSessionReady,
   updateRequest,
-  handleNormalizedEvent,
+  handleRuntimeEvent,
   resetRuntimeEventState,
   refetchSession,
   onAccepted,
 }: {
   owner: ReturnType<typeof useExploreRequestOwner>
   canSend: boolean
+  /** The selected session's own messages; a run keeps writing to the one it began in. */
+  transcript: RuntimeTranscript
+  /** The stored history, for the first message this page adds to it. */
+  seedHistory: (messages: RuntimeMessage[]) => RuntimeMessage[]
   createAgentSession: (input: CreateAgentSessionInput) => Promise<AgentSession>
   onSessionReady: (sessionId: string) => void
   /** The composer draft of a run that took ownership; its owner clears it. */
@@ -40,7 +50,8 @@ export function useExploreRunRequest({
     request: ExploreRequestOwner,
     updater: (view: ExploreSessionView) => ExploreSessionView,
   ) => void
-  handleNormalizedEvent: (
+  handleRuntimeEvent: (
+    thread: RuntimeTranscript,
     assistantId: string,
     event: unknown,
     sessionId: string,
@@ -55,6 +66,9 @@ export function useExploreRunRequest({
       const authorId = useAuthStore.getState().user?.id
       const request = owner.begin()
       if (!request) return
+      // A promoted selection keeps this thread; any other selection ends the
+      // request, and nothing more is written.
+      const thread = transcript
       // 占有成功即接纳：提交的草稿交回所有者清除，之后的失败也不再回填
       if (input.draft) onAccepted?.(input.draft)
       const { content = '', files = [] } = input
@@ -93,32 +107,29 @@ export function useExploreRunRequest({
         if (!owner.owns(request) || request.controller.signal.aborted) return
         const assistantId = createLocalRuntimeMessageId('assistant')
         request.assistantId = assistantId
-        updateRequest(request, (view) => ({
-          ...view,
-          hasLocalMessages: true,
-          messages: [
-            ...view.messages,
-            ...(input.appendUserMessage
-              ? [
-                  {
-                    id: createLocalRuntimeMessageId('user'),
-                    role: 'user' as const,
-                    authorId,
-                    content: input.userMessageContent || content.trim(),
-                    files,
-                  },
-                ]
-              : []),
-            {
-              id: assistantId,
-              role: 'assistant',
-              content: '',
-              thinking: '',
-              files: [],
-              isStreaming: true,
-            },
-          ],
-        }))
+        thread.setMessages((previous) => [
+          ...seedHistory(previous),
+          ...(input.appendUserMessage
+            ? [
+                {
+                  id: createLocalRuntimeMessageId('user'),
+                  role: 'user' as const,
+                  authorId,
+                  content: input.userMessageContent || content.trim(),
+                  files,
+                },
+              ]
+            : []),
+          {
+            id: assistantId,
+            role: 'assistant',
+            content: '',
+            thinking: '',
+            files: [],
+            isStreaming: true,
+          },
+        ])
+        updateRequest(request, (view) => ({ ...view, hasLocalMessages: true }))
         const response = await agentAPI.runAgentSession(
           {
             id: request.selection.canvasId,
@@ -143,7 +154,8 @@ export function useExploreRunRequest({
             owner.owns(request) &&
             !request.controller.signal.aborted
           ) {
-            const accepted = handleNormalizedEvent(
+            const accepted = handleRuntimeEvent(
+              thread,
               assistantId,
               event,
               request.sessionId,
@@ -155,17 +167,16 @@ export function useExploreRunRequest({
         if (!owner.owns(request) || request.controller.signal.aborted) return
         if (foreignEvent && !acceptedEvent)
           throw new Error('Foreign session stream')
+        thread.updateMessage(assistantId, (message) => ({
+          ...message,
+          isStreaming: false,
+        }))
         updateRequest(request, (view) => ({
           ...view,
           status:
             view.status === AgentRuntimeStatus.ERROR
               ? view.status
               : AgentRuntimeStatus.SUCCESS,
-          messages: view.messages.map((message) =>
-            message.id === assistantId
-              ? { ...message, isStreaming: false }
-              : message,
-          ),
         }))
         refetchSession(request.selection.canvasId, request.sessionId)
       } catch (error) {
@@ -176,22 +187,18 @@ export function useExploreRunRequest({
         const message = t(
           stopped ? 'agent.runtime.listeningStopped' : agentRunErrorKey(error),
         )
+        if (request.assistantId)
+          thread.updateMessage(request.assistantId, (row) => ({
+            ...row,
+            error: message,
+            isStreaming: false,
+          }))
         updateRequest(request, (view) => ({
           ...view,
           status: stopped
             ? AgentRuntimeStatus.STOPPED
             : AgentRuntimeStatus.ERROR,
           lastError: stopped ? view.lastError || message : message,
-          messages: view.messages.map((row) =>
-            row.id === request.assistantId
-              ? {
-                  ...row,
-                  content: row.content,
-                  error: message,
-                  isStreaming: false,
-                }
-              : row,
-          ),
         }))
         if (!stopped) toast.error(message)
       } finally {
@@ -201,13 +208,15 @@ export function useExploreRunRequest({
     [
       canSend,
       createAgentSession,
-      handleNormalizedEvent,
+      handleRuntimeEvent,
       onAccepted,
       onSessionReady,
       owner,
       refetchSession,
       resetRuntimeEventState,
+      seedHistory,
       t,
+      transcript,
       updateRequest,
     ],
   )

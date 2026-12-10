@@ -2,22 +2,25 @@ import { PageEmptyState, AppScene } from '@/components/patterns'
 import { cn } from '@/lib/utils'
 import { DocumentImageAccess } from '@/hooks/use-document-image'
 import { useTranslation } from 'react-i18next'
+import { useTranscriptIds } from '@/lib/chat/transcript-store'
 import { RuntimeChatMessageList } from '../components/runtime-chat'
+import type { RuntimeRows } from '../features/runtime-workbench/runtime-transcript'
 import {
   AgentRuntimeStatus,
   type RuntimeAttachment,
 } from '../features/runtime-workbench/types'
 import type { AgentXCardActionPayload } from '../x-card'
 import type { BeginQuery } from '../types'
-import type { ShareRuntimeMessage } from './types'
 
 interface ShareMessageListProps {
   canvasId: string
-  messages: ShareRuntimeMessage[]
+  rows: RuntimeRows
   status: AgentRuntimeStatus
   title?: string
   prologue?: string
   className?: string
+  /** The floating widget reads at the small text size; the page does not. */
+  compactText?: boolean
   onSubmitAwaitingInputs: (
     messageId: string,
     values: BeginQuery[],
@@ -28,18 +31,20 @@ interface ShareMessageListProps {
 
 export function ShareMessageList({
   canvasId,
-  messages,
+  rows,
   status,
   title,
   prologue,
   className,
+  compactText,
   onSubmitAwaitingInputs,
   onXCardAction,
   onDownloadAttachment,
 }: ShareMessageListProps) {
   const { t } = useTranslation()
+  const empty = useTranscriptIds(rows).length === 0
 
-  if (!messages.length) {
+  if (empty) {
     return (
       <div
         className={cn(
@@ -68,9 +73,10 @@ export function ShareMessageList({
     <DocumentImageAccess.Provider value={false}>
       <RuntimeChatMessageList
         canvasId={canvasId}
-        messages={messages}
+        rows={rows}
         status={status}
         density="flush"
+        compactText={compactText}
         className={className}
         onSubmitAwaitingInputs={onSubmitAwaitingInputs}
         onXCardAction={onXCardAction}

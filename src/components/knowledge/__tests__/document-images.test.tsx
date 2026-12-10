@@ -20,6 +20,7 @@ import { ChunkEditImageSection } from '@/pages/knowledge/document-chunks/compone
 import SearchSummaryCard from '@/pages/search/detail/components/search-summary-card'
 import { ShareMessageList } from '@/pages/agent/share/share-message-list'
 import { AgentRuntimeStatus } from '@/pages/agent/features/runtime-workbench/types'
+import { createRuntimeRows } from '@/pages/agent/features/runtime-workbench/runtime-transcript'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import type { ChunkData } from '@/pages/knowledge/document-chunks/types'
 import type { UploadedFileInfo } from '@/config/chat'
@@ -346,14 +347,14 @@ describe('actual image consumers and authenticated resource ownership', () => {
         {image()}
         <ShareMessageList
           canvasId="shared-agent"
-          messages={[
+          rows={createRuntimeRows([
             {
               id: 'answer',
               role: 'assistant',
               content: 'See [ID:0].',
               reference: { chunks: [chunk] },
             },
-          ]}
+          ])}
           status={AgentRuntimeStatus.SUCCESS}
           onSubmitAwaitingInputs={() => {}}
         />

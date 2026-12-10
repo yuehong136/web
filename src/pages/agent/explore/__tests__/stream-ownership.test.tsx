@@ -53,7 +53,7 @@ it.each([100, undefined])(
       await request.pending
     })
     expect(harness.chat.status).toBe(AgentRuntimeStatus.ERROR)
-    const message = harness.chat.messages.at(-1)
+    const message = harness.chat.rows.getMessages().at(-1)
     expect(message?.error).toBe('The run failed. Try again later.')
     expect(
       buildRuntimeThoughtChainNodes(message?.logEvents).some(
@@ -95,10 +95,14 @@ describe('Explore request owns setup, frames and completion', () => {
         await request.pending
       })
       expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
-      expect(harness.chat.messages.at(-1)?.content).toBe('current ID-free')
+      expect(harness.chat.rows.getMessages().at(-1)?.content).toBe(
+        'current ID-free',
+      )
       expect(notifications.error).not.toHaveBeenCalled()
       if (terminal === 'user_inputs')
-        expect(harness.chat.messages.at(-1)?.awaitingInputs).toBeTruthy()
+        expect(
+          harness.chat.rows.getMessages().at(-1)?.awaitingInputs,
+        ).toBeTruthy()
     },
   )
 
@@ -130,7 +134,7 @@ describe('Explore request owns setup, frames and completion', () => {
       await second.pending
     })
     expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
-    expect(harness.chat.messages.at(-1)?.content).toBe('new answer')
+    expect(harness.chat.rows.getMessages().at(-1)?.content).toBe('new answer')
   })
 
   it('foreign-only failure also uses the fixed Chinese feedback and ignores ID-free DONE envelopes', async () => {
@@ -186,7 +190,7 @@ describe('Explore request owns setup, frames and completion', () => {
       expect(harness.chat.status).toBe(AgentRuntimeStatus.ERROR)
       expect(harness.chat.currentMessageId).toBeUndefined()
       expect(harness.chat.latestTaskId).toBeUndefined()
-      expect(harness.chat.messages.at(-1)).toMatchObject({
+      expect(harness.chat.rows.getMessages().at(-1)).toMatchObject({
         content: '',
         error: 'The run failed. Try again later.',
         isStreaming: false,
@@ -247,7 +251,7 @@ describe('Explore request owns setup, frames and completion', () => {
       a.end()
       await first.pending
     })
-    expect(harness.chat.messages.map((row) => row.content)).toEqual([
+    expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual([
       'B history',
       'B question',
       '',
@@ -296,11 +300,9 @@ describe('Explore request owns setup, frames and completion', () => {
         else http.reject(new Error('secret'))
         await first.pending
       })
-      expect(harness.chat.messages.map((row) => row.content)).toEqual([
-        'B history',
-        'B setup',
-        '',
-      ])
+      expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual(
+        ['B history', 'B setup', ''],
+      )
       expect(harness.chat.status).toBe(AgentRuntimeStatus.RUNNING)
       expect(notifications.error).not.toHaveBeenCalled()
       const signal = api.runAgentSession.mock.calls[1]?.[1]
@@ -332,7 +334,7 @@ describe('Explore request owns setup, frames and completion', () => {
       old.end()
       await first.pending
     })
-    expect(harness.chat.messages.map((row) => row.content)).toEqual([
+    expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual([
       'A history',
       'new question',
       '',
@@ -345,7 +347,7 @@ describe('Explore request owns setup, frames and completion', () => {
         data: { content: 'new answer' },
       }),
     )
-    expect(harness.chat.messages.at(-1)?.content).toBe('new answer')
+    expect(harness.chat.rows.getMessages().at(-1)?.content).toBe('new answer')
     expect(harness.chat.currentMessageId).toBe('new-message')
     next.end()
     await act(async () => second.pending)
@@ -375,7 +377,7 @@ describe('Explore request owns setup, frames and completion', () => {
         data: { content: 'accepted' },
       }),
     )
-    expect(harness.chat.messages.at(-1)?.content).toBe('accepted')
+    expect(harness.chat.rows.getMessages().at(-1)?.content).toBe('accepted')
     expect(harness.chat.currentMessageId).toBe('right')
     body.end()
     await act(async () => request.pending)
@@ -402,7 +404,7 @@ describe('Explore request owns setup, frames and completion', () => {
       await act(async () => request.pending)
       expect(harness.chat.status).toBe(AgentRuntimeStatus.ERROR)
       expect(harness.chat.lastError).toBeTruthy()
-      expect(JSON.stringify(harness.chat.messages)).not.toContain(
+      expect(JSON.stringify(harness.chat.rows.getMessages())).not.toContain(
         'private password',
       )
       expect(harness.chat.lastError).not.toContain('private password')
@@ -484,8 +486,8 @@ it('Explore splits completed answers from pauses and keeps zero/false on session
     body.done()
     await request.pending
   })
-  const prompt = harness.chat.messages.at(-1)!
-  expect(harness.chat.messages.at(-2)?.content).toBe('Completed')
+  const prompt = harness.chat.rows.getMessages().at(-1)!
+  expect(harness.chat.rows.getMessages().at(-2)?.content).toBe('Completed')
   expect(prompt.content).toBe('')
   expect(prompt.messageId).toBe('message-wait')
   const resume = stream()
@@ -509,6 +511,8 @@ it('Explore splits completed answers from pauses and keeps zero/false on session
     inputs: { count: { value: 0 }, approved: { value: false } },
   })
   expect(
-    harness.chat.messages.some((message) => message.awaitingInputs?.length),
+    harness.chat.rows
+      .getMessages()
+      .some((message) => message.awaitingInputs?.length),
   ).toBe(false)
 })

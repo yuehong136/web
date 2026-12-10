@@ -49,7 +49,10 @@ for (const language of ['en-US', 'zh-CN'] as const) {
         .authorization.grantRequired
       expect(harness.chat.lastError).toBe(expected)
       expect(
-        harness.chat.messages.map((m) => m.content).join(''),
+        harness.chat.rows
+          .getMessages()
+          .map((m) => m.content)
+          .join(''),
       ).not.toContain('private')
       if (phase === 'create') expect(api.runAgentSession).not.toHaveBeenCalled()
     })

@@ -9,9 +9,9 @@ import {
   AgentRuntimeStatus,
   RuntimeWorkbenchView,
   type RuntimeAttachment,
-  type RuntimeMessage,
 } from '../types'
-import { normalizeRuntimeEvent } from '../utils'
+import { normalizeRuntimeEvent, type NormalizedRuntimeEvent } from '../utils'
+import type { RuntimeTranscript } from '../runtime-transcript'
 import {
   consumeRuntimeStream,
   createLocalRuntimeMessageId,
@@ -33,12 +33,8 @@ interface Options {
   owner: ReturnType<typeof useTaskRunOwner>
   saveCurrentGraph: () => Promise<boolean>
   appendAssistantPlaceholder: () => string
-  handleNormalizedEvent: (id: string, event: unknown) => void
-  updateMessageById: (
-    id: string,
-    updater: (message: RuntimeMessage) => RuntimeMessage,
-  ) => void
-  setMessages: Dispatch<SetStateAction<RuntimeMessage[]>>
+  handleRuntimeEvent: (id: string, event: NormalizedRuntimeEvent) => void
+  transcript: RuntimeTranscript
   setStatus: Dispatch<SetStateAction<AgentRuntimeStatus>>
   setLastRunAt: Dispatch<SetStateAction<number | undefined>>
   setLastError: Dispatch<SetStateAction<string | undefined>>
@@ -53,9 +49,8 @@ export function useAgentRuntimeRequest({
   owner,
   saveCurrentGraph,
   appendAssistantPlaceholder,
-  handleNormalizedEvent,
-  updateMessageById,
-  setMessages,
+  handleRuntimeEvent,
+  transcript,
   setStatus,
   setLastRunAt,
   setLastError,
@@ -97,7 +92,7 @@ export function useAgentRuntimeRequest({
           }
         }
         if (appendUserMessage)
-          setMessages((previous) => [
+          transcript.setMessages((previous) => [
             ...previous,
             {
               id: createLocalRuntimeMessageId('user'),
@@ -130,15 +125,15 @@ export function useAgentRuntimeRequest({
           return
         }
         let waitingForInput = false
-        await consumeRuntimeStream(response, (event) => {
+        await consumeRuntimeStream(response, (raw) => {
           if (!isActive()) return
-          const { event: kind, taskId } = normalizeRuntimeEvent(event)
-          waitingForInput ||= kind === 'user_inputs'
-          if (taskId) {
-            attempt.taskId = taskId
-            setLatestTaskId(taskId)
+          const event = normalizeRuntimeEvent(raw)
+          waitingForInput ||= event.event === 'user_inputs'
+          if (event.taskId) {
+            attempt.taskId = event.taskId
+            setLatestTaskId(event.taskId)
           }
-          handleNormalizedEvent(assistantId, event)
+          handleRuntimeEvent(assistantId, event)
         })
         if (!isActive()) return
         const settledStatus = waitingForInput
@@ -147,7 +142,7 @@ export function useAgentRuntimeRequest({
         setStatus((current) =>
           current === AgentRuntimeStatus.ERROR ? current : settledStatus,
         )
-        updateMessageById(assistantId, (message) => ({
+        transcript.updateMessage(assistantId, (message) => ({
           ...message,
           isStreaming: false,
         }))
@@ -159,7 +154,7 @@ export function useAgentRuntimeRequest({
         setLastError(message)
         setStatus(AgentRuntimeStatus.ERROR)
         if (attempt.assistantId)
-          updateMessageById(attempt.assistantId, (row) => ({
+          transcript.updateMessage(attempt.assistantId, (row) => ({
             ...row,
             content: row.content,
             error: message,
@@ -174,7 +169,7 @@ export function useAgentRuntimeRequest({
     [
       appendAssistantPlaceholder,
       canvasId,
-      handleNormalizedEvent,
+      handleRuntimeEvent,
       onViewChange,
       owner,
       refetchSessions,
@@ -183,10 +178,9 @@ export function useAgentRuntimeRequest({
       setLastError,
       setLastRunAt,
       setLatestTaskId,
-      setMessages,
       setStatus,
       t,
-      updateMessageById,
+      transcript,
     ],
   )
 }

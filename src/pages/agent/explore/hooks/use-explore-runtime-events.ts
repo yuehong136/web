@@ -1,231 +1,76 @@
-import {
-  applyRuntimeUserInputs,
-  completeRuntimeMessage,
-  mergeRuntimeAttachments,
-} from '../../features/runtime-workbench/wait-messages'
-import { useCallback, useRef } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  AgentRuntimeStatus,
-  type RuntimeMessage,
-} from '../../features/runtime-workbench/types'
-import {
-  consumeRuntimeMessageChunk,
-  normalizeRuntimeEvent,
-} from '../../features/runtime-workbench/utils'
-import { shouldStoreRuntimeThoughtEvent } from '../../features/runtime-workbench/thought-chain-utils'
-import { mergeSurfaceIds } from '../../x-card'
+import { createRuntimeEventReducer } from '../../features/runtime-workbench/runtime-events'
+import type { RuntimeTranscript } from '../../features/runtime-workbench/runtime-transcript'
+import { AgentRuntimeStatus } from '../../features/runtime-workbench/types'
+import { normalizeRuntimeEvent } from '../../features/runtime-workbench/utils'
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === 'object' && value !== null
-}
-
+/**
+ * What a session page adds to the shared reading of a run's events: frames of
+ * another session are refused, and a reader is shown a fixed failure text.
+ */
 export function useExploreRuntimeEvents({
   setCurrentMessageId,
   setLatestTaskId,
   setLastError,
   setStatus,
-  updateMessageById,
 }: {
   setCurrentMessageId: (messageId: string | undefined) => void
   setLatestTaskId: (taskId: string | undefined) => void
   setLastError: (error: string | undefined) => void
   setStatus: (status: AgentRuntimeStatus) => void
-  updateMessageById: (
-    messageId: string,
-    updater: (message: RuntimeMessage) => RuntimeMessage,
-  ) => void
 }) {
   const { t } = useTranslation()
-  const messageStateRef = useRef<
-    Record<string, ReturnType<typeof consumeRuntimeMessageChunk>['nextState']>
-  >({})
+  const [events] = useState(createRuntimeEventReducer)
 
   const resetRuntimeEventState = useCallback(() => {
-    messageStateRef.current = {}
+    events.reset()
     setCurrentMessageId(undefined)
     setLatestTaskId(undefined)
-  }, [setCurrentMessageId, setLatestTaskId])
+  }, [events, setCurrentMessageId, setLatestTaskId])
 
-  const handleNormalizedEvent = useCallback(
-    (assistantId: string, rawEvent: unknown, sessionId: string) => {
-      const normalizedEvent = normalizeRuntimeEvent(rawEvent)
+  const handleRuntimeEvent = useCallback(
+    (
+      thread: RuntimeTranscript,
+      assistantId: string,
+      rawEvent: unknown,
+      sessionId: string,
+    ) => {
+      const event = normalizeRuntimeEvent(rawEvent)
 
       // Request ownership is checked by the caller, even for frames without IDs.
-      if (normalizedEvent.sessionId && normalizedEvent.sessionId !== sessionId)
-        return false
+      if (event.sessionId && event.sessionId !== sessionId) return false
       if (
-        !normalizedEvent.event &&
-        !normalizedEvent.errorMessage &&
-        !normalizedEvent.messageId &&
-        !normalizedEvent.taskId
+        !event.event &&
+        !event.errorMessage &&
+        !event.messageId &&
+        !event.taskId
       )
         return undefined
 
-      if (normalizedEvent.messageId) {
-        setCurrentMessageId(normalizedEvent.messageId)
-      }
+      if (event.messageId) setCurrentMessageId(event.messageId)
+      if (event.taskId) setLatestTaskId(event.taskId)
 
-      if (normalizedEvent.taskId) {
-        setLatestTaskId(normalizedEvent.taskId)
-      }
-
-      const logEvent = normalizedEvent.logEvent
-
-      if (
-        logEvent &&
-        shouldStoreRuntimeThoughtEvent(logEvent.event, logEvent.data)
-      ) {
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          logEvents: [
-            ...(message.logEvents || []),
-            {
-              event: logEvent.event,
-              data: logEvent.data,
-            },
-          ],
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-      }
-
-      if (
-        normalizedEvent.event === 'node_finished' &&
-        normalizedEvent.outputContent
-      ) {
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          content: message.content || normalizedEvent.outputContent || '',
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-      }
-
-      if (normalizedEvent.errorMessage || normalizedEvent.event === 'error') {
-        const errorMessage = t('agent.runtime.runFailed')
-        setLastError(errorMessage)
+      const step = events.reduce(
+        assistantId,
+        event,
+        t('agent.runtime.runFailed'),
+      )
+      if (step.failure) {
+        setLastError(step.failure)
         setStatus(AgentRuntimeStatus.ERROR)
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          content: message.content || errorMessage,
-          error: errorMessage,
-          logEvents: [
-            ...(message.logEvents || []),
-            { event: 'error', data: { error: errorMessage } },
-          ],
-          isStreaming: false,
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return true
       }
-
-      if (normalizedEvent.event === 'a2ui_command') {
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          content: message.content || '',
-          xCardCommands: [
-            ...(message.xCardCommands || []),
-            ...(normalizedEvent.xCardCommands || []),
-          ],
-          xCardSurfaceIds: mergeSurfaceIds(
-            message.xCardSurfaceIds,
-            normalizedEvent.xCardSurfaceIds,
-          ),
-          xCardStatus: normalizedEvent.xCardStatus || message.xCardStatus,
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return true
-      }
-
-      if (normalizedEvent.event === 'message') {
-        const previousState = messageStateRef.current[assistantId]
-        const nextChunk = consumeRuntimeMessageChunk(
-          previousState,
-          normalizedEvent.data,
-        )
-        messageStateRef.current[assistantId] = nextChunk.nextState
-
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          content: nextChunk.nextState.content,
-          thinking: nextChunk.nextState.thinking,
-          isStreaming: true,
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return true
-      }
-
-      if (normalizedEvent.event === 'message_end') {
-        updateMessageById(assistantId, (message) => ({
-          ...completeRuntimeMessage(message, normalizedEvent.data),
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return true
-      }
-
-      if (normalizedEvent.event === 'workflow_finished') {
-        const outputs =
-          isRecord(normalizedEvent.data) &&
-          isRecord(normalizedEvent.data.outputs)
-            ? normalizedEvent.data.outputs
-            : undefined
-        const runtimeError =
-          typeof outputs?._ERROR === 'string' && outputs._ERROR
-            ? t('agent.runtime.runFailed')
-            : undefined
-        const outputContent = normalizedEvent.outputContent
-
-        if (runtimeError) {
-          setLastError(runtimeError)
-          setStatus(AgentRuntimeStatus.ERROR)
-        }
-
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          files: mergeRuntimeAttachments(
-            message.files,
-            outputs?.attachment,
-            outputs?.downloads,
-          ),
-          content: message.content || runtimeError || outputContent || '',
-          error: runtimeError ?? message.error,
-          isStreaming: false,
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return true
-      }
-
-      if (normalizedEvent.event === 'user_inputs') {
-        const payload = isRecord(normalizedEvent.data)
-          ? normalizedEvent.data
-          : {}
-
-        updateMessageById(assistantId, (message) => ({
-          ...applyRuntimeUserInputs(message, payload),
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-      }
+      if (step.change)
+        thread.updateMessage(assistantId, step.change, {
+          defer: step.streamed,
+        })
       return true
     },
-    [
-      setCurrentMessageId,
-      setLastError,
-      setLatestTaskId,
-      setStatus,
-      t,
-      updateMessageById,
-    ],
+    [events, setCurrentMessageId, setLastError, setLatestTaskId, setStatus, t],
   )
 
   return {
-    handleNormalizedEvent,
+    handleRuntimeEvent,
     resetRuntimeEventState,
   }
 }

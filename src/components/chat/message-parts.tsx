@@ -41,6 +41,8 @@ export interface MessagePartsProps {
   references?: ReferenceChunk[]
   run: { phase?: RunPhase; steps?: AgentTimelineNode[] }
   notice?: ReactNode
+  /** A narrow panel (a run panel, a floating widget) reads at the small text size. */
+  density?: 'comfortable' | 'compact'
   /** `options.messageId` is this message's id, so one stable handler serves every message. */
   onViewReference: (
     chunk: ReferenceChunk,
@@ -59,6 +61,7 @@ export const MessageParts = memo(function MessageParts({
   references = NO_REFERENCES,
   run,
   notice,
+  density,
   onViewReference,
 }: MessagePartsProps) {
   const { t } = useTranslation()
@@ -171,6 +174,7 @@ export const MessageParts = memo(function MessageParts({
       <div
         className="message-parts space-y-space-sm"
         data-run-phase={run.phase}
+        data-density={density === 'compact' ? 'compact' : undefined}
       >
         {identity && (
           <AnswerIdentity
@@ -200,7 +204,13 @@ export const MessageParts = memo(function MessageParts({
           />
         )}
         {mainContent && (
-          <div className="bubble-copy-text markdown-content prose max-w-none">
+          <div
+            className={
+              density === 'compact'
+                ? 'bubble-copy-text markdown-content prose prose-sm max-w-none'
+                : 'bubble-copy-text markdown-content prose max-w-none'
+            }
+          >
             {carouselGroups.length ? parts : renderPart(markdown)}
           </div>
         )}

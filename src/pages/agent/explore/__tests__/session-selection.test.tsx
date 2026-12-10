@@ -32,7 +32,7 @@ describe('Explore selected session and creation ownership', () => {
       expect.objectContaining({ session_id: 'B' }),
       expect.anything(),
     )
-    expect(harness.chat.messages.map((row) => row.content)).toEqual([
+    expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual([
       'B history',
       'B question',
       '',
@@ -82,9 +82,9 @@ describe('Explore selected session and creation ownership', () => {
       }),
     )
     await harness.select('created')
-    expect(harness.chat.messages.some((row) => row.content === 'answer')).toBe(
-      true,
-    )
+    expect(
+      harness.chat.rows.getMessages().some((row) => row.content === 'answer'),
+    ).toBe(true)
     expect(harness.chat.loading).toBe(true)
     const signal = api.runAgentSession.mock.calls[0]?.[1].signal as AbortSignal
     expect(signal.aborted).toBe(false)
@@ -131,9 +131,9 @@ describe('Explore selected session and creation ownership', () => {
       expect(api.runAgentSession).not.toHaveBeenCalled()
       expect(harness.onSessionReady).not.toHaveBeenCalled()
       expect(notifications.error).not.toHaveBeenCalled()
-      expect(harness.chat.messages.map((row) => row.content)).toEqual([
-        'B history',
-      ])
+      expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual(
+        ['B history'],
+      )
       expect(harness.chat.status).toBe(AgentRuntimeStatus.IDLE)
     },
   )
@@ -166,7 +166,7 @@ describe('Explore selected session and creation ownership', () => {
     const history = deferred<AgentSession>()
     api.fetchSession.mockReturnValueOnce(history.promise)
     await harness.select('B')
-    expect(harness.chat.messages).toEqual([])
+    expect(harness.chat.rows.getMessages()).toEqual([])
     expect(harness.chat.loadingSession).toBe(true)
     await harness.start('too early')
     expect(api.runAgentSession).not.toHaveBeenCalled()
@@ -175,7 +175,7 @@ describe('Explore selected session and creation ownership', () => {
     const body = stream()
     api.runAgentSession.mockResolvedValueOnce(body.response)
     const next = await harness.start('B question')
-    expect(harness.chat.messages.map((row) => row.content)).toEqual([
+    expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual([
       'B history',
       'B question',
       '',
@@ -196,7 +196,7 @@ describe('Explore selected session and creation ownership', () => {
     await act(async () => harness.chat.sessionQuery.refetch())
     await waitForState(() => expect(harness.chat.canSend).toBe(true))
     expect(harness.chat.canSend).toBe(true)
-    expect(harness.chat.messages.map((row) => row.content)).toEqual([
+    expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual([
       'B history',
     ])
   })
@@ -216,7 +216,7 @@ describe('Explore selected session and creation ownership', () => {
     )
     await harness.select('B')
     await harness.select('A')
-    expect(harness.chat.messages.map((row) => row.content)).toEqual([
+    expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual([
       'persisted A',
     ])
     await waitForState(() => expect(harness.chat.canSend).toBe(true))

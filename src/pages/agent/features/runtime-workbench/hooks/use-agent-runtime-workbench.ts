@@ -1,13 +1,7 @@
-import {
-  completeRuntimeMessage,
-  mergeRuntimeAttachments,
-  applyRuntimeUserInputs,
-  clearRuntimeAwaitingInputs,
-  splitRuntimeMessages,
-} from '../wait-messages'
+import { clearRuntimeAwaitingInputs } from '../wait-messages'
 import { agentRunErrorKey } from '../../../runtime-errors'
 import { useRuntimeSummary } from './use-runtime-summary'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   useCreateAgentSession,
@@ -35,21 +29,22 @@ import {
   RuntimeWorkbenchView,
   type AgentRuntimeController,
   type RuntimeAttachment,
-  type RuntimeMessage,
 } from '../types'
 import {
   buildRuntimeInputObject,
   buildRuntimeSummary,
-  consumeRuntimeMessageChunk,
   formatRuntimeInputSummary,
-  normalizeRuntimeEvent,
+  type NormalizedRuntimeEvent,
 } from '../utils'
-import { shouldStoreRuntimeThoughtEvent } from '../thought-chain-utils'
+import { createRuntimeEventReducer } from '../runtime-events'
+import {
+  useRuntimeMessageCount,
+  useRuntimeTranscript,
+} from '../runtime-transcript'
 import { createLocalRuntimeMessageId } from '../runtime-stream'
 import { stopRuntimeRun } from '../runtime-lifecycle'
 import {
   buildA2UIActionInput,
-  mergeSurfaceIds,
   type AgentXCardActionPayload,
 } from '../../../x-card'
 interface UseAgentRuntimeWorkbenchOptions {
@@ -58,8 +53,6 @@ interface UseAgentRuntimeWorkbenchOptions {
   onViewChange: (view: RuntimeWorkbenchView) => void
   onSummaryChange?: (summary: ReturnType<typeof buildRuntimeSummary>) => void
 }
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
 export function useAgentRuntimeWorkbench({
   canvasId,
   currentView,
@@ -85,7 +78,11 @@ export function useAgentRuntimeWorkbench({
     setLatestTaskId,
     setCurrentMessageId,
   } = useCacheChatLog(canvasId)
-  const [messages, setMessages] = useState<RuntimeMessage[]>([])
+  // Messages live outside React state: a streamed chunk renders its own row
+  // and leaves the canvas this hook belongs to alone.
+  const transcript = useRuntimeTranscript(canvasId)
+  const messageCount = useRuntimeMessageCount(transcript.rows)
+  const [events] = useState(createRuntimeEventReducer)
   const [status, setStatus] = useState<AgentRuntimeStatus>(
     AgentRuntimeStatus.IDLE,
   )
@@ -95,9 +92,6 @@ export function useAgentRuntimeWorkbench({
   const [viewingSessionId, setViewingSessionId] = useState<string>()
 
   const owner = useTaskRunOwner(canvasId)
-  const messageStateRef = useRef<
-    Record<string, ReturnType<typeof consumeRuntimeMessageChunk>['nextState']>
-  >({})
   const logEvents = useMemo(() => {
     if (!currentMessageId) {
       return []
@@ -120,29 +114,15 @@ export function useAgentRuntimeWorkbench({
   const clearRuntimeState = useCallback(
     (nextSessionId?: string | null) => {
       owner.reset()
-      messageStateRef.current = {}
-      setMessages([])
+      events.reset()
+      transcript.setMessages([])
       setSessionId(nextSessionId ?? null)
       clearEventList()
       setCurrentMessageId('')
       setLastError(undefined)
       setStatus(AgentRuntimeStatus.IDLE)
     },
-    [clearEventList, owner, setCurrentMessageId],
-  )
-
-  const updateMessageById = useCallback(
-    (
-      messageId: string,
-      updater: (message: RuntimeMessage) => RuntimeMessage,
-    ) => {
-      setMessages((previous) =>
-        previous.map((message) =>
-          message.id === messageId ? updater(message) : message,
-        ),
-      )
-    },
-    [],
+    [clearEventList, events, owner, setCurrentMessageId, transcript],
   )
 
   const resolveCanvasTitle = useMemo(() => {
@@ -177,7 +157,7 @@ export function useAgentRuntimeWorkbench({
 
   const appendAssistantPlaceholder = useCallback(() => {
     const assistantId = createLocalRuntimeMessageId('assistant')
-    setMessages((previous) => [
+    transcript.setMessages((previous) => [
       ...previous,
       {
         id: assistantId,
@@ -190,159 +170,27 @@ export function useAgentRuntimeWorkbench({
     ])
 
     return assistantId
-  }, [])
+  }, [transcript])
 
-  const handleNormalizedEvent = useCallback(
-    (assistantId: string, rawEvent: unknown) => {
-      const normalizedEvent = normalizeRuntimeEvent(rawEvent)
+  const handleRuntimeEvent = useCallback(
+    (assistantId: string, event: NormalizedRuntimeEvent) => {
+      if (event.sessionId) setSessionId(event.sessionId)
+      if (event.messageId) setCurrentMessageId(event.messageId)
+      if (event.logEvent)
+        addEventList([event.logEvent], event.logEvent.message_id)
 
-      if (normalizedEvent.sessionId) {
-        setSessionId(normalizedEvent.sessionId)
-      }
-
-      if (normalizedEvent.messageId) {
-        setCurrentMessageId(normalizedEvent.messageId)
-      }
-
-      const logEvent = normalizedEvent.logEvent
-
-      if (logEvent) {
-        addEventList([logEvent], logEvent.message_id)
-
-        if (shouldStoreRuntimeThoughtEvent(logEvent.event, logEvent.data)) {
-          updateMessageById(assistantId, (message) => ({
-            ...message,
-            logEvents: [
-              ...(message.logEvents || []),
-              {
-                event: logEvent.event,
-                data: logEvent.data,
-              },
-            ],
-            messageId: normalizedEvent.messageId || message.messageId,
-            taskId: normalizedEvent.taskId || message.taskId,
-          }))
-        }
-      }
-
-      if (
-        normalizedEvent.event === 'node_finished' &&
-        normalizedEvent.outputContent
-      ) {
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          content: message.content || normalizedEvent.outputContent || '',
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-      }
-
-      if (normalizedEvent.errorMessage) {
-        setLastError(normalizedEvent.errorMessage)
+      // The author of a draft run sees the backend's own error text.
+      const step = events.reduce(assistantId, event)
+      if (step.failure) {
+        setLastError(step.failure)
         setStatus(AgentRuntimeStatus.ERROR)
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          content: message.content || normalizedEvent.errorMessage || '',
-          error: normalizedEvent.errorMessage,
-          isStreaming: false,
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return
       }
-
-      if (normalizedEvent.event === 'a2ui_command') {
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          content: message.content || '',
-          xCardCommands: [
-            ...(message.xCardCommands || []),
-            ...(normalizedEvent.xCardCommands || []),
-          ],
-          xCardSurfaceIds: mergeSurfaceIds(
-            message.xCardSurfaceIds,
-            normalizedEvent.xCardSurfaceIds,
-          ),
-          xCardStatus: normalizedEvent.xCardStatus || message.xCardStatus,
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return
-      }
-
-      if (normalizedEvent.event === 'message') {
-        const previousState = messageStateRef.current[assistantId]
-        const nextChunk = consumeRuntimeMessageChunk(
-          previousState,
-          normalizedEvent.data,
-        )
-        messageStateRef.current[assistantId] = nextChunk.nextState
-
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          content: nextChunk.nextState.content,
-          thinking: nextChunk.nextState.thinking,
-          isStreaming: true,
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return
-      }
-
-      if (normalizedEvent.event === 'message_end') {
-        updateMessageById(assistantId, (message) => ({
-          ...completeRuntimeMessage(message, normalizedEvent.data),
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return
-      }
-
-      if (normalizedEvent.event === 'workflow_finished') {
-        const outputs =
-          isRecord(normalizedEvent.data) &&
-          isRecord(normalizedEvent.data.outputs)
-            ? normalizedEvent.data.outputs
-            : undefined
-
-        const runtimeError =
-          typeof outputs?._ERROR === 'string' ? outputs._ERROR : undefined
-        const outputContent = normalizedEvent.outputContent
-
-        if (runtimeError) {
-          setLastError(runtimeError)
-          setStatus(AgentRuntimeStatus.ERROR)
-        }
-
-        updateMessageById(assistantId, (message) => ({
-          ...message,
-          files: mergeRuntimeAttachments(
-            message.files,
-            outputs?.attachment,
-            outputs?.downloads,
-          ),
-          content: message.content || runtimeError || outputContent || '',
-          error: runtimeError ?? message.error,
-          isStreaming: false,
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-        return
-      }
-
-      if (normalizedEvent.event === 'user_inputs') {
-        const payload = isRecord(normalizedEvent.data)
-          ? normalizedEvent.data
-          : {}
-
-        updateMessageById(assistantId, (message) => ({
-          ...applyRuntimeUserInputs(message, payload),
-          messageId: normalizedEvent.messageId || message.messageId,
-          taskId: normalizedEvent.taskId || message.taskId,
-        }))
-      }
+      if (step.change)
+        transcript.updateMessage(assistantId, step.change, {
+          defer: step.streamed,
+        })
     },
-    [addEventList, setCurrentMessageId, updateMessageById],
+    [addEventList, events, setCurrentMessageId, transcript],
   )
 
   const runRequest = useAgentRuntimeRequest({
@@ -351,9 +199,8 @@ export function useAgentRuntimeWorkbench({
     owner,
     saveCurrentGraph,
     appendAssistantPlaceholder,
-    handleNormalizedEvent,
-    updateMessageById,
-    setMessages,
+    handleRuntimeEvent,
+    transcript,
     setStatus,
     setLastRunAt,
     setLastError,
@@ -429,7 +276,9 @@ export function useAgentRuntimeWorkbench({
 
   const handleSubmitAwaitingInputs = useCallback(
     async (messageId: string, values: BeginQuery[]) => {
-      setMessages((previous) => clearRuntimeAwaitingInputs(previous, messageId))
+      transcript.setMessages((previous) =>
+        clearRuntimeAwaitingInputs(previous, messageId),
+      )
 
       await runRequest({
         content: '',
@@ -438,7 +287,7 @@ export function useAgentRuntimeWorkbench({
         userMessageContent: formatRuntimeInputSummary(values),
       })
     },
-    [runRequest],
+    [runRequest, transcript],
   )
 
   const handleXCardAction = useCallback(
@@ -467,8 +316,10 @@ export function useAgentRuntimeWorkbench({
     if (!attempt) return
     setStatus(AgentRuntimeStatus.STOPPED)
     setLastError(t('agent.runtime.listeningStopped'))
-    setMessages((previous) =>
-      previous.map((message) => ({ ...message, isStreaming: false })),
+    transcript.setMessages((previous) =>
+      previous.map((message) =>
+        message.isStreaming ? { ...message, isStreaming: false } : message,
+      ),
     )
     try {
       await stopRuntimeRun(attempt.controller, attempt.taskId, stopMessage)
@@ -480,7 +331,7 @@ export function useAgentRuntimeWorkbench({
       setLastError(message)
       toast.error(message)
     }
-  }, [owner, stopMessage, t])
+  }, [owner, stopMessage, t, transcript])
 
   const handleReset = useCallback(() => {
     clearRuntimeState(sessionId)
@@ -529,7 +380,7 @@ export function useAgentRuntimeWorkbench({
     {
       status,
       currentView,
-      messageCount: messages.length,
+      messageCount,
       hasLogs: logEvents.length > 0,
       sessionId: sessionId || undefined,
       sessionName,
@@ -544,15 +395,14 @@ export function useAgentRuntimeWorkbench({
   const [previousCanvasId, setPreviousCanvasId] = useState(canvasId)
   if (previousCanvasId !== canvasId) {
     setPreviousCanvasId(canvasId)
-    setMessages([])
     setSessionId(null)
     setViewingSessionId(undefined)
     setLastError(undefined)
     setStatus(AgentRuntimeStatus.IDLE)
   }
   useLayoutEffect(() => {
-    messageStateRef.current = {}
-  }, [canvasId])
+    events.reset()
+  }, [canvasId, events])
 
   return {
     canvasId,
@@ -560,7 +410,7 @@ export function useAgentRuntimeWorkbench({
     isTaskMode,
     sessionId: sessionId || undefined,
     viewingSessionId,
-    messages: splitRuntimeMessages(messages),
+    rows: transcript.rows,
     logEvents,
     summary,
     currentMessageId,
@@ -570,7 +420,7 @@ export function useAgentRuntimeWorkbench({
       status === AgentRuntimeStatus.RUNNING ||
       status === AgentRuntimeStatus.PREPARING,
     saving,
-    hasMessages: messages.length > 0,
+    hasMessages: messageCount > 0,
     hasLogs: logEvents.length > 0,
     lastNodeId,
     startButNotFinishedNodeIds,

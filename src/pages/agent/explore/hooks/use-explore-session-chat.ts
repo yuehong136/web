@@ -2,7 +2,14 @@ import {
   clearRuntimeAwaitingInputs,
   splitRuntimeMessages,
 } from '../../features/runtime-workbench/wait-messages'
-import { useCallback, useMemo, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -21,6 +28,10 @@ import {
   buildRuntimeInputObject,
   formatRuntimeInputSummary,
 } from '../../features/runtime-workbench/utils'
+import {
+  createRuntimeRows,
+  createRuntimeTranscript,
+} from '../../features/runtime-workbench/runtime-transcript'
 import {
   buildA2UIActionInput,
   type AgentXCardActionPayload,
@@ -45,10 +56,12 @@ import type { AgentRunMode } from '@/types/agent'
 import { useExploreRunSource } from './use-explore-run-source'
 import { agentRunErrorKey } from '../../runtime-errors'
 
+const NO_MESSAGES: RuntimeMessage[] = []
+
 function initialView(selection: ExploreSelection): ExploreSessionView {
   return {
     selection,
-    messages: [],
+    transcript: createRuntimeTranscript(),
     status: AgentRuntimeStatus.IDLE,
     hasLocalMessages: false,
     parameterDialogOpen: false,
@@ -102,10 +115,14 @@ export function useExploreSessionChat({
   )
   const owner = useExploreRequestOwner(selection, onSelectionChange)
   const { owns } = owner
+  // Until the new selection is taken over, an empty view of it is shown.
+  const unselected = useMemo(() => initialView(selection), [selection])
   const visible =
     view.selection === selection || owner.isPromotion(selection)
       ? view
-      : initialView(selection)
+      : unselected
+  const { transcript } = visible
+  useEffect(() => () => transcript.dispose(), [transcript])
   const hasHistory = !isNew && sessionQuery.data?.id === sessionId
   const historyFailure =
     hasHistory && extractSessionStatus(sessionQuery.data) === 'error'
@@ -132,10 +149,30 @@ export function useExploreSessionChat({
   const canSend = Boolean(
     canvasId && (isNew || sessionId) && !sessionError && !loadingSession,
   )
-  const messages =
-    !visible.hasLocalMessages && hasHistory
-      ? mapSessionMessagesToRuntimeMessages(sessionQuery.data, historyFailure)
-      : visible.messages
+  // A stored session is shown from the query until this page adds to it.
+  const history = useMemo(
+    () =>
+      hasHistory
+        ? mapSessionMessagesToRuntimeMessages(sessionQuery.data, historyFailure)
+        : NO_MESSAGES,
+    [hasHistory, historyFailure, sessionQuery.data],
+  )
+  const historyRows = useMemo(
+    () => createRuntimeRows(splitRuntimeMessages(history)),
+    [history],
+  )
+  const rows =
+    !visible.hasLocalMessages && hasHistory ? historyRows : transcript.rows
+  const historyRef = useRef(history)
+  useLayoutEffect(() => {
+    historyRef.current = history
+  })
+  /** The first message this page adds starts from the stored history. */
+  const seedHistory = useCallback(
+    (messages: RuntimeMessage[]) =>
+      messages.length ? messages : historyRef.current,
+    [],
+  )
   const beginInputs = useMemo(
     () => getBeginInputsFromAgent(runSource.source),
     [runSource.source],
@@ -145,21 +182,16 @@ export function useExploreSessionChat({
     [runSource.source],
   )
 
-  const seedHistory = useCallback(
-    (previous: ExploreSessionView): ExploreSessionView => {
-      if (previous.hasLocalMessages || !hasHistory) return previous
-      return {
-        ...previous,
-        messages: mapSessionMessagesToRuntimeMessages(
-          sessionQuery.data,
-          historyFailure,
-        ),
-        ...(historyFailure
-          ? { status: AgentRuntimeStatus.ERROR, lastError: historyFailure }
-          : {}),
-      }
-    },
-    [hasHistory, historyFailure, sessionQuery.data],
+  const showHistoryFailure = useCallback(
+    (previous: ExploreSessionView): ExploreSessionView =>
+      previous.hasLocalMessages || !historyFailure
+        ? previous
+        : {
+            ...previous,
+            status: AgentRuntimeStatus.ERROR,
+            lastError: historyFailure,
+          },
+    [historyFailure],
   )
 
   const updateRequest = useCallback(
@@ -168,15 +200,19 @@ export function useExploreSessionChat({
       updater: (value: ExploreSessionView) => ExploreSessionView,
     ) => {
       if (!owns(request)) return
-      setView((previous) =>
+      setView((previous) => {
         // URL promotion can rebase queued updates from the same request.
         // The owner check also rejects obsolete A -> B -> A generations.
-        owns(request)
-          ? { ...updater(seedHistory(previous)), selection: request.selection }
-          : previous,
-      )
+        if (!owns(request)) return previous
+        const next = updater(showHistoryFailure(previous))
+        // An update that changes nothing (the same message id with every
+        // chunk) must not render the page.
+        return next === previous && previous.selection === request.selection
+          ? previous
+          : { ...next, selection: request.selection }
+      })
     },
-    [owns, seedHistory],
+    [owns, showHistoryFailure],
   )
   const updateCurrentRequest = useCallback(
     (updater: (value: ExploreSessionView) => ExploreSessionView) => {
@@ -185,31 +221,22 @@ export function useExploreSessionChat({
     },
     [owner.active, updateRequest],
   )
-  const updateMessageById = useCallback(
-    (
-      messageId: string,
-      updater: (message: RuntimeMessage) => RuntimeMessage,
-    ) => {
-      updateCurrentRequest((previous) => ({
-        ...previous,
-        messages: previous.messages.map((message) =>
-          message.id === messageId ? updater(message) : message,
-        ),
-      }))
-    },
-    [updateCurrentRequest],
-  )
   const setCurrentMessageId = useCallback(
     (id: string | undefined) =>
-      updateCurrentRequest((previous) => ({
-        ...previous,
-        currentMessageId: id,
-      })),
+      updateCurrentRequest((previous) =>
+        previous.currentMessageId === id
+          ? previous
+          : { ...previous, currentMessageId: id },
+      ),
     [updateCurrentRequest],
   )
   const setLatestTaskId = useCallback(
     (id: string | undefined) =>
-      updateCurrentRequest((previous) => ({ ...previous, latestTaskId: id })),
+      updateCurrentRequest((previous) =>
+        previous.latestTaskId === id
+          ? previous
+          : { ...previous, latestTaskId: id },
+      ),
     [updateCurrentRequest],
   )
   const setLastError = useCallback(
@@ -222,13 +249,12 @@ export function useExploreSessionChat({
       updateCurrentRequest((previous) => ({ ...previous, status })),
     [updateCurrentRequest],
   )
-  const { handleNormalizedEvent, resetRuntimeEventState } =
+  const { handleRuntimeEvent, resetRuntimeEventState } =
     useExploreRuntimeEvents({
       setCurrentMessageId,
       setLatestTaskId,
       setLastError,
       setStatus,
-      updateMessageById,
     })
   const refetchSession = useCallback(
     (id: string, activeSessionId: string) => {
@@ -241,10 +267,12 @@ export function useExploreSessionChat({
   const runRequest = useExploreRunRequest({
     owner,
     canSend,
+    transcript,
+    seedHistory,
     createAgentSession,
     onSessionReady,
     updateRequest,
-    handleNormalizedEvent,
+    handleRuntimeEvent,
     resetRuntimeEventState,
     refetchSession,
     onAccepted: onSendAccepted,
@@ -254,11 +282,11 @@ export function useExploreSessionChat({
     (updater: (value: ExploreSessionView) => ExploreSessionView) => {
       setView((previous) =>
         previous.selection === selection
-          ? updater(seedHistory(previous))
+          ? updater(showHistoryFailure(previous))
           : previous,
       )
     },
-    [selection, seedHistory],
+    [selection, showHistoryFailure],
   )
   const setParameterDialogOpen = useCallback(
     (open: boolean) => {
@@ -328,10 +356,9 @@ export function useExploreSessionChat({
   const handleSubmitAwaitingInputs = useCallback(
     async (messageId: string, values: BeginQuery[]) => {
       if (!canSend || owner.active.current) return
-      updateSelection((previous) => ({
-        ...previous,
-        messages: clearRuntimeAwaitingInputs(previous.messages, messageId),
-      }))
+      transcript.setMessages((previous) =>
+        clearRuntimeAwaitingInputs(seedHistory(previous), messageId),
+      )
       await runRequest({
         content: '',
         runtimeInputs: buildRuntimeInputObject(values),
@@ -339,7 +366,7 @@ export function useExploreSessionChat({
         userMessageContent: formatRuntimeInputSummary(values),
       })
     },
-    [canSend, owner.active, runRequest, updateSelection],
+    [canSend, owner.active, runRequest, seedHistory, transcript],
   )
   const handleXCardAction = useCallback(
     async (payload: AgentXCardActionPayload) => {
@@ -369,13 +396,15 @@ export function useExploreSessionChat({
     if (!request || !owner.owns(request)) return
     const taskId = visible.latestTaskId
     const message = t('agent.runtime.listeningStopped')
+    if (request.assistantId)
+      transcript.updateMessage(request.assistantId, (row) => ({
+        ...row,
+        isStreaming: false,
+      }))
     updateRequest(request, (previous) => ({
       ...previous,
       status: AgentRuntimeStatus.STOPPED,
       lastError: message,
-      messages: previous.messages.map((row) =>
-        row.id === request.assistantId ? { ...row, isStreaming: false } : row,
-      ),
     }))
     request.controller.abort()
     owner.finish(request)
@@ -396,7 +425,14 @@ export function useExploreSessionChat({
         toast.error(message)
       }
     }
-  }, [cancelConversation, owner, t, updateRequest, visible.latestTaskId])
+  }, [
+    cancelConversation,
+    owner,
+    t,
+    transcript,
+    updateRequest,
+    visible.latestTaskId,
+  ])
 
   return {
     agent: agentQuery.data,
@@ -404,7 +440,8 @@ export function useExploreSessionChat({
     sessionQuery,
     beginInputs,
     isTaskMode,
-    messages: splitRuntimeMessages(messages),
+    /** The thread's rows; read through the transcript hooks. */
+    rows,
     status:
       !visible.hasLocalMessages && historyFailure
         ? AgentRuntimeStatus.ERROR

@@ -24,6 +24,8 @@ export const ExcludeTypes = [
   MessageEventType.MessageEnd,
 ]
 
+const NO_EVENTS: IEventList = []
+
 export function useCacheChatLog(scope?: string) {
   const [messageIdPool, setMessageIdPool] = useState<
     Record<string, IEventList>
@@ -41,22 +43,6 @@ export function useCacheChatLog(scope?: string) {
     setCurrentMessageId('')
   }
 
-  const filterEventListByMessageId = useCallback(
-    (messageId: string) => {
-      return messageIdPool[messageId]?.filter((x) => x.message_id === messageId)
-    },
-    [messageIdPool],
-  )
-
-  const filterEventListByEventType = useCallback(
-    (eventType: string) => {
-      return messageIdPool[currentMessageId]?.filter(
-        (x) => x.event === eventType,
-      )
-    },
-    [messageIdPool, currentMessageId],
-  )
-
   const clearEventList = useCallback(() => {
     setMessageIdPool({})
     setLatestTaskId('')
@@ -68,10 +54,17 @@ export function useCacheChatLog(scope?: string) {
       const taskId = get(events, '0.task_id')
       if (taskId) setLatestTaskId(taskId)
 
+      // Every reader leaves streamed text out, so it is not kept: a chunk
+      // must not render the canvas this pool belongs to.
+      const kept = events.filter((event) =>
+        ExcludeTypes.every((type) => type !== event.event),
+      )
+      if (!kept.length) return
+
       setMessageIdPool((prev) => {
         const list = [...(prev[message_id] ?? [])]
 
-        events.forEach((event) => {
+        kept.forEach((event) => {
           if (!list.some((y) => y === event)) {
             list.push(event)
           }
@@ -98,7 +91,8 @@ export function useCacheChatLog(scope?: string) {
           x.message_id === messageId &&
           ExcludeTypes.every((y) => y !== x.event),
       )
-      return list as INodeEvent[]
+      // A run that has only streamed text so far has no entry yet.
+      return (list ?? NO_EVENTS) as INodeEvent[]
     },
     [messageIdPool],
   )
@@ -108,8 +102,6 @@ export function useCacheChatLog(scope?: string) {
     currentEventListWithoutMessageById,
     clearEventList,
     addEventList,
-    filterEventListByEventType,
-    filterEventListByMessageId,
     setCurrentMessageId,
     currentMessageId,
     latestTaskId,

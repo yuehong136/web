@@ -1,6 +1,6 @@
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { useCurrentUserAvatar } from '@/hooks/use-current-user-avatar'
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/lib/toast'
 import { RuntimeChatPanel } from '../../../components/runtime-chat'
@@ -14,6 +14,12 @@ interface AgentChatBoxProps {
 function AgentChatBoxBase({ controller }: AgentChatBoxProps) {
   const { t } = useTranslation()
   const user = useCurrentUserAvatar()
+  // One node for every render, so a change of the run's status does not
+  // render the rows.
+  const userAvatar = useMemo(
+    () => <EntityAvatar {...user} shape="circle" />,
+    [user],
+  )
   const handleDownloadAttachment = useCallback(
     async (file: RuntimeAttachment) => {
       try {
@@ -32,9 +38,9 @@ function AgentChatBoxBase({ controller }: AgentChatBoxProps) {
   return (
     <RuntimeChatPanel
       canvasId={controller.canvasId}
-      messages={controller.messages}
+      rows={controller.rows}
       userId={user.seed}
-      userAvatar={<EntityAvatar {...user} shape="circle" />}
+      userAvatar={userAvatar}
       status={controller.status}
       isTaskMode={controller.isTaskMode}
       composerMode={controller.isTaskMode ? 'hidden' : 'compact'}

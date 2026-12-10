@@ -4,11 +4,13 @@ import { Paperclip, SlidersHorizontal, Upload } from 'lucide-react'
 import { ChatComposer } from '@/components/chat/chat-composer'
 import { PromptInputButton } from '@/components/patterns/chat/prompt-input'
 import { Badge } from '@/components/ui/badge'
+import { useChatDraftText, type ChatDraft } from '@/lib/chat/draft-store'
 import { cn } from '@/lib/utils'
 import type { AgentCanvasUploadResult } from '@/types/agent'
 
 interface ShareComposerProps {
-  value: string
+  /** The unsent text. Only the composer reads it, so typing renders nothing else. */
+  draft: ChatDraft
   files: AgentCanvasUploadResult[]
   disabled?: boolean
   isRunning?: boolean
@@ -26,7 +28,7 @@ interface ShareComposerProps {
 
 /** The shared agent page's composer: attachments, run parameters, send/stop. */
 export function ShareComposer({
-  value,
+  draft,
   files,
   isRunning,
   disabled,
@@ -42,6 +44,7 @@ export function ShareComposer({
   onUploadFiles,
 }: ShareComposerProps) {
   const { t } = useTranslation()
+  const value = useChatDraftText(draft)
   const isInlineLayout = layout === 'inline'
   const toolsDisabled = disabled || isRunning || uploading
   const uploadLabel = uploading

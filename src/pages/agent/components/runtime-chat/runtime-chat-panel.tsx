@@ -2,10 +2,15 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppScene, PageEmptyState } from '@/components/patterns'
 import { ChatScrollViewport } from '@/components/patterns/chat/chat-scroll-viewport'
+import { useTranscriptIds } from '@/lib/chat/transcript-store'
+import {
+  useRuntimeAwaitsInput,
+  useRuntimeLastQuestionId,
+  type RuntimeRows,
+} from '../../features/runtime-workbench/runtime-transcript'
 import {
   AgentRuntimeStatus,
   type RuntimeAttachment,
-  type RuntimeMessage,
 } from '../../features/runtime-workbench/types'
 import type { BeginQuery } from '../../types'
 import type { AgentXCardActionPayload } from '../../x-card'
@@ -17,7 +22,7 @@ interface RuntimeChatPanelProps {
   canvasId?: string
   userAvatar?: ReactNode
   userId?: string
-  messages: RuntimeMessage[]
+  rows: RuntimeRows
   status: AgentRuntimeStatus
   isTaskMode?: boolean
   composerMode: RuntimeChatComposerMode
@@ -38,7 +43,7 @@ interface RuntimeChatPanelProps {
 
 export function RuntimeChatPanel({
   canvasId,
-  messages,
+  rows,
   userAvatar,
   userId,
   status,
@@ -59,11 +64,16 @@ export function RuntimeChatPanel({
   const showComposer =
     composerMode !== 'hidden' && !isTaskMode && Boolean(canvasId)
   const isCompact = density === 'compact'
+  // The panel reads what it needs of the thread, so a streamed chunk renders
+  // the answer's row and not the panel around it.
+  const empty = useTranscriptIds(rows).length === 0
+  const lastQuestionId = useRuntimeLastQuestionId(rows)
+  const awaitsInput = useRuntimeAwaitsInput(rows)
 
   return (
     <section className="flex h-full min-h-0 flex-1 flex-col bg-surface">
       <div className="flex min-h-0 flex-1 flex-col">
-        {messages.length === 0 ? (
+        {empty ? (
           <div className="flex h-full min-h-[240px] items-center justify-center p-space-lg">
             <PageEmptyState
               scene={AppScene.WORKSPACE}
@@ -86,15 +96,13 @@ export function RuntimeChatPanel({
         ) : (
           // A sent question is anchored near the top while the run answers.
           <ChatScrollViewport
-            anchorKey={
-              messages.findLast((message) => message.role === 'user')?.id
-            }
+            anchorKey={lastQuestionId}
             isStreaming={status === AgentRuntimeStatus.RUNNING}
             className="h-full"
           >
             <RuntimeChatMessageList
               canvasId={canvasId || ''}
-              messages={messages}
+              rows={rows}
               userAvatar={userAvatar}
               userId={userId}
               status={status}
@@ -111,7 +119,7 @@ export function RuntimeChatPanel({
         <RuntimeChatComposer
           canvasId={canvasId}
           status={status}
-          disabled={Boolean(messages.at(-1)?.awaitingInputs?.length)}
+          disabled={awaitsInput}
           isTaskMode={isTaskMode}
           density={composerMode === 'compact' ? 'compact' : density}
           placeholder={t('agent.runtimePanel.chatPanel.placeholder')}

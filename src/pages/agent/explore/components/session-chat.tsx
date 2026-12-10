@@ -4,6 +4,7 @@ import {
   type EmptyStartPath,
 } from '@/components/patterns/empty-start'
 import { useCurrentUserAvatar } from '@/hooks/use-current-user-avatar'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AppScene,
@@ -21,11 +22,16 @@ import {
 import { ChatScrollViewport } from '@/components/patterns/chat/chat-scroll-viewport'
 import { MessageSquarePlus, Pencil } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useTranscript, useTranscriptIds } from '@/lib/chat/transcript-store'
 import { cn } from '@/lib/utils'
 import DebugContent from '../../debug-content'
 import type { BeginQuery } from '../../types'
 import { AgentRuntimeStatus } from '../../features/runtime-workbench/types'
-import type { RuntimeMessage } from '../../features/runtime-workbench/types'
+import {
+  useRuntimeAwaitsInput,
+  useRuntimeLastQuestionId,
+  type RuntimeRows,
+} from '../../features/runtime-workbench/runtime-transcript'
 import type { AgentXCardActionPayload } from '../../x-card'
 import type { ExploreSendRequest } from '../types'
 import {
@@ -50,7 +56,7 @@ interface SessionChatProps {
   sourceError?: string
   runError?: string
   onRetrySession: () => void
-  messages: RuntimeMessage[]
+  rows: RuntimeRows
   status: AgentRuntimeStatus
   beginInputs: BeginQuery[]
   parameterDialogOpen: boolean
@@ -82,7 +88,7 @@ export function SessionChat({
   sourceError,
   runError,
   onRetrySession,
-  messages,
+  rows,
   status,
   beginInputs,
   parameterDialogOpen,
@@ -98,6 +104,19 @@ export function SessionChat({
   const { t } = useTranslation()
   const navigate = useNavigate()
   const user = useCurrentUserAvatar()
+  // One node for every render, so a key press does not render the rows.
+  const userAvatar = useMemo(
+    () => <EntityAvatar {...user} shape="circle" />,
+    [user],
+  )
+  // The page reads what it needs of the thread, so a streamed chunk renders
+  // the answer's row and nothing around it.
+  const empty = useTranscriptIds(rows).length === 0
+  const rowShowsError = useTranscript(rows, (state) =>
+    state.messages.some((message) => message.error),
+  )
+  const lastQuestionId = useRuntimeLastQuestionId(rows)
+  const awaitsInput = useRuntimeAwaitsInput(rows)
   const startPaths: EmptyStartPath[] = []
   if (onCreateSession)
     startPaths.push({
@@ -120,8 +139,7 @@ export function SessionChat({
       cta: t('agent.explore.start.editCta'),
       onSelect: () => navigate(editorPath),
     })
-  const readyEmpty =
-    active && !loadingSession && !sessionError && messages.length === 0
+  const readyEmpty = active && !loadingSession && !sessionError && empty
   return (
     <section
       className={cn(
@@ -129,9 +147,7 @@ export function SessionChat({
         readyEmpty && 'overflow-auto',
       )}
     >
-      {runError &&
-      status === AgentRuntimeStatus.ERROR &&
-      !messages.some((message) => message.error) ? (
+      {runError && status === AgentRuntimeStatus.ERROR && !rowShowsError ? (
         <p role="alert" className="p-space-md text-sm text-danger-fg">
           {runError}
         </p>
@@ -176,7 +192,7 @@ export function SessionChat({
             }
             paths={startPaths}
           />
-        ) : messages.length === 0 ? (
+        ) : empty ? (
           <header className="mx-auto w-full max-w-3xl px-space-lg pt-space-2xl pb-space-md text-center">
             <h2 className="text-2xl font-semibold tracking-tight text-balance text-fg sm:text-3xl">
               {t(
@@ -192,16 +208,14 @@ export function SessionChat({
           </header>
         ) : (
           <ChatScrollViewport
-            anchorKey={
-              messages.findLast((message) => message.role === 'user')?.id
-            }
+            anchorKey={lastQuestionId}
             isStreaming={status === AgentRuntimeStatus.RUNNING}
             className="h-full"
           >
             <RuntimeChatMessageList
               canvasId={canvasId}
-              messages={messages}
-              userAvatar={<EntityAvatar {...user} shape="circle" />}
+              rows={rows}
+              userAvatar={userAvatar}
               userId={user.seed}
               status={status}
               className="max-w-3xl"
@@ -217,7 +231,7 @@ export function SessionChat({
           <RuntimeChatComposer
             canvasId={canvasId}
             status={status}
-            disabled={Boolean(messages.at(-1)?.awaitingInputs?.length)}
+            disabled={awaitsInput}
             isTaskMode={isTaskMode}
             className="border-t-0 px-space-md md:px-space-lg"
             contentClassName="max-w-3xl"

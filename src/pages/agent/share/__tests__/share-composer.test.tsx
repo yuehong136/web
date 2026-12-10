@@ -1,6 +1,7 @@
 import { act, createRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createChatDraft } from '@/lib/chat/draft-store'
 import { setProductLanguage } from '@/locales/i18n'
 import { ShareComposer } from '../share-composer'
 
@@ -17,7 +18,7 @@ const render = async (
   act(async () =>
     root.render(
       <ShareComposer
-        value="Hello"
+        draft={createChatDraft('Hello')}
         files={[]}
         attachmentInputRef={createRef<HTMLInputElement>()}
         onChange={() => {}}
@@ -59,7 +60,7 @@ it('sends the draft with Enter, and files alone without text', async () => {
   await enter()
   expect(submit).toHaveBeenCalledWith('Hello')
   await render({
-    value: '',
+    draft: createChatDraft(),
     files: [{ id: 'f1', name: 'report.pdf' } as never],
   })
   expect(host.textContent).toContain('report.pdf')

@@ -8,6 +8,8 @@ import {
   useFetchExternalAgentInputs,
   useUploadPublicCanvasFile,
 } from '@/hooks/use-agent-request'
+import { useChatDraft } from '@/lib/chat/draft-store'
+import { useTranscript } from '@/lib/chat/transcript-store'
 import { toast } from '@/lib/toast'
 import { IsolatedLocaleBoundary } from '@/locales/locale-boundary'
 import { BOOTSTRAP_NAMESPACES } from '@/locales/locale-registry'
@@ -19,6 +21,10 @@ import {
   buildRuntimeInputObject,
   formatRuntimeInputSummary,
 } from '../features/runtime-workbench/utils'
+import {
+  useRuntimeAwaitsInput,
+  useSettledRuntimeRows,
+} from '../features/runtime-workbench/runtime-transcript'
 import type { RuntimeAttachment } from '../features/runtime-workbench/types'
 import type { BeginQuery } from '../types'
 import { parseAgentShareAccess } from './access'
@@ -110,7 +116,7 @@ function WidgetChatWindow({
   )
   const attachmentInputRef = useRef<HTMLInputElement | null>(null)
 
-  const [messageValue, setMessageValue] = useState('')
+  const { draft, setText: setMessageValue } = useChatDraft()
   const [messageFiles, setMessageFiles] = useState<AgentCanvasUploadResult[]>(
     [],
   )
@@ -130,10 +136,15 @@ function WidgetChatWindow({
       buildShareInputsPayload(shareQuery.data.inputs || {}, values),
   })
   const status = runnerStatusFromState(runner.isRunning, runner.lastError)
+  const awaitsInput = useRuntimeAwaitsInput(runner.rows)
+  const endsWithAnswer = useTranscript(
+    runner.rows,
+    (state) => state.messages.at(-1)?.role === 'assistant',
+  )
   useWidgetResponseSound(
     runner.isRunning,
     access.widgetSettings.muteWidget,
-    runner.messages.at(-1)?.role === 'assistant' && !runner.lastError,
+    endsWithAnswer && !runner.lastError,
   )
   const {
     formValues,
@@ -178,15 +189,7 @@ function WidgetChatWindow({
     },
     [],
   )
-  const displayMessages = useMemo(
-    () =>
-      access.streaming
-        ? runner.messages
-        : runner.messages.filter(
-            (message) => message.role !== 'assistant' || !message.isStreaming,
-          ),
-    [access.streaming, runner.messages],
-  )
+  const displayRows = useSettledRuntimeRows(runner.rows, !access.streaming)
 
   const validateInputs = useCallback(() => {
     const missing = inputEntries.find(({ key, field }) => {
@@ -222,7 +225,7 @@ function WidgetChatWindow({
         userMessage: trimmed,
       })
     },
-    [formValues, messageFiles, runner],
+    [formValues, messageFiles, runner, setMessageValue],
   )
 
   const handleMessageFileUpload = useCallback(
@@ -243,7 +246,7 @@ function WidgetChatWindow({
   )
 
   const handleSendMessage = useCallback(
-    async (content = messageValue) => {
+    async (content = draft.getState()) => {
       if (runner.isRunning || uploading) {
         return
       }
@@ -258,8 +261,8 @@ function WidgetChatWindow({
     },
     [
       beginReady,
+      draft,
       inputEntries.length,
-      messageValue,
       runner.isRunning,
       setParameterDialogOpen,
       setPendingMessage,
@@ -399,10 +402,11 @@ function WidgetChatWindow({
         ) : (
           <ShareMessageList
             canvasId={access.agentId}
-            messages={displayMessages}
+            rows={displayRows}
             status={status}
             title={shareQuery.data.title}
             prologue={shareQuery.data.prologue}
+            compactText
             onSubmitAwaitingInputs={handleSubmitAwaitingInputs}
             onXCardAction={runner.submitXCardAction}
             onDownloadAttachment={handleDownloadAttachment}
@@ -426,14 +430,10 @@ function WidgetChatWindow({
         </div>
       ) : (
         <ShareComposer
-          value={messageValue}
+          draft={draft}
           files={messageFiles}
           isRunning={runner.isRunning}
-          disabled={
-            shareQuery.isLoading ||
-            shareQuery.isError ||
-            Boolean(runner.messages.at(-1)?.awaitingInputs?.length)
-          }
+          disabled={shareQuery.isLoading || shareQuery.isError || awaitsInput}
           uploading={uploading}
           hasParameters={inputEntries.length > 0}
           attachmentInputRef={attachmentInputRef}

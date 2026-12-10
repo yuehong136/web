@@ -1,5 +1,9 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RuntimeChatMessageList } from '@/pages/agent/components/runtime-chat'
+import {
+  RuntimeChatMessageList,
+  useRuntimeRowsOf,
+} from '@/pages/agent/components/runtime-chat'
 import { AgentRuntimeStatus } from '@/pages/agent/features/runtime-workbench/types'
 import { mapSessionMessageToRuntimeMessage } from '@/pages/agent/explore/utils'
 import { splitRuntimeMessages } from '../../runtime-workbench/wait-messages'
@@ -11,6 +15,18 @@ interface TranscriptProps {
 
 export function Transcript({ messages }: TranscriptProps) {
   const { t } = useTranslation()
+  const rows = useRuntimeRowsOf(
+    useMemo(
+      () =>
+        splitRuntimeMessages(
+          messages.map((message, index) => ({
+            ...mapSessionMessageToRuntimeMessage(message, index),
+            awaitingInputs: undefined,
+          })),
+        ),
+      [messages],
+    ),
+  )
 
   if (!messages.length) {
     return (
@@ -23,12 +39,7 @@ export function Transcript({ messages }: TranscriptProps) {
   return (
     <RuntimeChatMessageList
       canvasId=""
-      messages={splitRuntimeMessages(
-        messages.map((message, index) => ({
-          ...mapSessionMessageToRuntimeMessage(message, index),
-          awaitingInputs: undefined,
-        })),
-      )}
+      rows={rows}
       status={AgentRuntimeStatus.IDLE}
       density="compact"
       onSubmitAwaitingInputs={() => undefined}

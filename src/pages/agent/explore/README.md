@@ -151,13 +151,13 @@ The backend emits the committed pause terminals in their original Canvas order.
 
 `src/pages/agent/components/runtime-chat/` 下的两个组件，props 接口均未导出。
 
-- `RuntimeChatMessageList`：`canvasId`、`messages`、`status`、`onSubmitAwaitingInputs` 必填；`density`（默认 `comfortable`）、`className`、`onXCardAction`、`onDownloadAttachment` 可选。组件只靠 `Bubble.List autoScroll` 滚动，自身没有 `role="log"`、`aria-live`、`aria-busy`；错误是普通红字段落。消费方：
-  1. Explore `session-chat.tsx`：不传 `density`、`onDownloadAttachment`；`aria-live` / `aria-busy` 加在 ScrollArea 外层。
-  2. `share/share-message-list.tsx`：`density="flush"`，传下载；`/agent/share` 与 `/chats/widget` 使用。
+- `RuntimeChatMessageList`：`canvasId`、`rows`、`status`、`onSubmitAwaitingInputs` 必填；`density`（默认 `comfortable`）、`compactText`（默认随 `density="compact"`）、`className`、`userAvatar`、`userId`、`onXCardAction`、`onDownloadAttachment` 可选。`rows` 是按行存储的会话（`RuntimeRows`，见 `features/runtime-workbench/runtime-transcript.ts`）：运行中的会话传 `RuntimeTranscript.rows`，只读列表用 `useRuntimeRowsOf(messages)` 包一层。列表只订阅行 id，每行（`runtime-chat-row.tsx`）按 id 订阅自己，一个 chunk 只渲染正在写的那一行；回调在列表内转成不变的函数并调用最新值，调用方每次渲染传新函数不会重渲染各行，`userAvatar` 节点要由调用方记忆化。回答正文走共享的 `AppChatAnswer`（思考、引用芯片、来源条），trace、卡片、附件、等待输入表单仍由行自己渲染。列表自己不滚动，由宿主的滚动容器负责；自身没有 `role="log"`、`aria-live`、`aria-busy`；错误是普通红字段落。消费方：
+  1. Explore `session-chat.tsx`：不传 `density`、`onDownloadAttachment`；`aria-live` / `aria-busy` 加在滚动容器外层。
+  2. `share/share-message-list.tsx`：`density="flush"`，传下载；`/agent/share` 用产品阅读字号，`/chats/widget` 传 `compactText`。
   3. `features/log-detail/components/transcript.tsx`：`canvasId=""`、`status=IDLE`、`density="compact"`、空的 `onSubmitAwaitingInputs`；只在编辑器运行台 live 模式的终态渲染。
   4. `runtime-chat-panel.tsx`：编辑器 `/agent/:id` 与 `/agent/:id/embed` 的运行面板，传下载。
 - `RuntimeChatComposer`：`status`、`onSend`、`onStop` 必填；`canvasId`、`disabled`、`isTaskMode`、`density`、`placeholder`、`className`、`contentClassName`、`draft` / `onDraftChange` 可选。`onSend` 收到草稿本身，返回 `false` 表示未接纳。传 `draft` 为受控模式，由所有者在接纳后清除；不传时 Composer 自存草稿，`onSend` 未返回 `false` 即清掉提交的那份。消费方是 Explore `session-chat.tsx`（受控）与 `runtime-chat-panel.tsx`（非受控，placeholder 为硬编码中文）；分享页用自己的 `ShareComposer`。
-- 改共享 props 或容器合同时以上消费方都要回归；目前没有真实渲染 MessageList 的测试，Explore 页面测试真实渲染 Composer。
+- 改共享 props 或容器合同时以上消费方都要回归；`components/runtime-chat/__tests__/runtime-chat-rows.test.tsx` 真实渲染 MessageList 并约束“一个 chunk 只渲染一行”，Explore 页面测试真实渲染 Composer。
 
 ### W5 开工前的差距
 

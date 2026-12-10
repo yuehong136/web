@@ -18,9 +18,19 @@ export function applyRuntimeUserInputs(
   }
 }
 
+/**
+ * The two rows an answer was split into, kept while that answer is unchanged
+ * so the interface can tell which rows a write touched.
+ */
+export type RuntimeRowCache = WeakMap<
+  RuntimeMessage,
+  { waitId: string; rows: RuntimeMessage[] }
+>
+
 /** Display rows retain both their local source ID and the real SSE message ID. */
 export function splitRuntimeMessages(
   messages: RuntimeMessage[],
+  cache?: RuntimeRowCache,
 ): RuntimeMessage[] {
   const ids = new Set(messages.map((message) => message.id))
   return messages.flatMap((message) => {
@@ -29,7 +39,9 @@ export function splitRuntimeMessages(
     let waitId = JSON.stringify(['agent-input-prompt', message.id])
     while (ids.has(waitId)) waitId += ':'
     ids.add(waitId)
-    return [
+    const cached = cache?.get(message)
+    if (cached?.waitId === waitId) return cached.rows
+    const rows: RuntimeMessage[] = [
       { ...message, awaitingInputs: undefined, tips: undefined },
       {
         id: waitId,
@@ -43,6 +55,8 @@ export function splitRuntimeMessages(
         isStreaming: false,
       },
     ]
+    cache?.set(message, { waitId, rows })
+    return rows
   })
 }
 

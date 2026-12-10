@@ -1,10 +1,11 @@
-import { act } from 'react'
+import { act, useMemo } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { useCurrentUserAvatar } from '@/hooks/use-current-user-avatar'
 import { useAuthStore } from '@/stores'
 import { RuntimeChatMessageList } from '../runtime-chat-message-list'
+import { createRuntimeRows } from '../../../features/runtime-workbench/runtime-transcript'
 import { AgentRuntimeStatus } from '../../../features/runtime-workbench/types'
 
 vi.mock('@/components/chat/MarkdownCodeBlock', () => ({
@@ -55,12 +56,17 @@ function Transcript({
   authorId?: string
 }) {
   const user = useCurrentUserAvatar()
+  const rows = useMemo(
+    () =>
+      createRuntimeRows([
+        { id: 'question', role: 'user', content: 'Question', authorId },
+      ]),
+    [authorId],
+  )
   return (
     <RuntimeChatMessageList
       canvasId="canvas"
-      messages={[
-        { id: 'question', role: 'user', content: 'Question', authorId },
-      ]}
+      rows={rows}
       status={AgentRuntimeStatus.IDLE}
       onSubmitAwaitingInputs={() => {}}
       userId={user.seed}

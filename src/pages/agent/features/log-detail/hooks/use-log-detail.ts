@@ -11,6 +11,8 @@ import {
   extractSessionStatus,
 } from '@/pages/agent/adapters/session'
 import { buildTraceRunViewModel } from '@/pages/agent/adapters/trace'
+import { useTranscript } from '@/lib/chat/transcript-store'
+import { createRuntimeRows } from '../../runtime-workbench/runtime-transcript'
 import {
   AgentRuntimeStatus,
   type RuntimeMessage,
@@ -23,6 +25,9 @@ import type {
 import type { BeginQuery } from '../../../types'
 import { getOrderedBeginInputEntries } from '../../../utils/begin-input-order'
 import type { LogDetailSource, LogDetailViewModel } from '../types'
+
+/** What a stored session's detail subscribes to: it has no live rows. */
+const NO_ROWS = createRuntimeRows()
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -233,13 +238,18 @@ export function useLogDetail(source: LogDetailSource) {
     source.mode === 'session' ? source.sessionId : undefined,
   )
 
+  // The log reads the live thread itself, so only this panel follows it.
+  const liveMessages = useTranscript(
+    source.mode === 'live' ? source.controller.rows : NO_ROWS,
+    (state) => state.messages,
+  )
   const liveStatus =
     source.mode === 'live' ? mapRuntimeStatus(source.controller.status) : 'idle'
   const liveTerminal = source.mode === 'live' && isTerminalStatus(liveStatus)
   const liveMessageId =
     source.mode === 'live'
       ? source.controller.currentMessageId ||
-        latestAssistantMessage(source.controller.messages)?.messageId
+        latestAssistantMessage(liveMessages)?.messageId
       : undefined
   const sessionLatestMessageId =
     source.mode === 'session'
@@ -267,7 +277,7 @@ export function useLogDetail(source: LogDetailSource) {
         controllerSessionId: source.controller.sessionId,
         controllerSessionName: source.controller.summary.sessionName,
         beginInputs: source.controller.beginInputs,
-        messages: source.controller.messages,
+        messages: liveMessages,
         runtimeEvents: source.controller.logEvents,
         currentMessageId: liveMessageId,
         traceItems: traceQuery.data,
@@ -286,6 +296,7 @@ export function useLogDetail(source: LogDetailSource) {
     })
   }, [
     liveMessageId,
+    liveMessages,
     sessionLatestMessageId,
     sessionQuery.data,
     source,
