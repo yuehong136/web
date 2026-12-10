@@ -1,1 +1,10 @@
-npx lint-staged
+# cmd.exe takes at most 8,191 characters on a command line. lint-staged splits
+# a file list at that length without counting what Windows adds around it:
+# cmd's own wrapper, the tool's full path, and escaped quotes around every
+# file (8 characters each). A commit whose list came within about 900
+# characters of the limit failed with "The command line is too long". 6,000
+# leaves that room. Other systems keep their own, far higher limit.
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) npx lint-staged --max-arg-length 6000 ;;
+  *) npx lint-staged ;;
+esac
