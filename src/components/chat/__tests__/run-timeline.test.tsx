@@ -16,10 +16,6 @@ import zh from '@/locales/zh-CN/chat'
 vi.mock('@/components/chat/mermaid-diagram', () => ({
   MermaidDiagram: () => null,
 }))
-vi.mock('react-shiki/core', () => ({
-  useShikiHighlighter: () => undefined,
-  createJavaScriptRegexEngine: () => ({}),
-}))
 let root: Root
 let host: HTMLDivElement
 const node: AgentTimelineNode = {

@@ -252,8 +252,19 @@ export default defineConfig(({ mode }) => {
       exclude: ['react-pdf-highlighter'],
     },
 
+    // The syntax highlighter runs in a worker and loads each grammar when a
+    // block needs it, which takes ES output (an IIFE cannot be code-split).
+    // Its files sit beside the app's under js/, where the size budget counts
+    // them.
     worker: {
       format: 'es',
+      rolldownOptions: {
+        output: {
+          entryFileNames: 'js/workers/[name]-[hash].js',
+          chunkFileNames: 'js/workers/chunks/[name]-[hash].js',
+          assetFileNames: 'assets/[ext]/[name]-[hash].[ext]',
+        },
+      },
     },
 
     // ---------------------------------------------------------------------------

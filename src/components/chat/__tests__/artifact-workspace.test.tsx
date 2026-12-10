@@ -35,10 +35,6 @@ vi.mock('../evidence-source-detail', () => ({
 vi.mock('@/components/chat/mermaid-diagram', () => ({
   MermaidDiagram: () => null,
 }))
-vi.mock('react-shiki/core', () => ({
-  useShikiHighlighter: () => undefined,
-  createJavaScriptRegexEngine: () => ({}),
-}))
 
 const artifactUrl = (name: string) =>
   `/api/v1/documents/artifact/${name}?run_id=run-1`

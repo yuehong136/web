@@ -13,10 +13,6 @@ vi.mock('@/components/chat/mermaid-diagram', () => ({
   MermaidDiagram: () => null,
 }))
 
-vi.mock('react-shiki/core', () => ({
-  useShikiHighlighter: () => undefined,
-  createJavaScriptRegexEngine: () => ({}),
-}))
 let root: Root
 let host: HTMLDivElement
 beforeEach(async () => {

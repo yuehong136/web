@@ -86,10 +86,11 @@ export const codeFileExtension = (language: string) =>
 const lineCount = (code: string) => code.replace(/\n$/, '').split('\n').length
 
 /**
- * 基于 Shiki（react-shiki）的代码块组件。
+ * 基于 Shiki 的代码块组件。高亮在 Web Worker 里完成（`code-highlight-client`），
+ * 主线程不加载 Shiki 与语法文件。
  *
  * - VS Code 级 TextMate 高亮，语言按需动态加载，未知语言安全降级；
- * - 双主题 + 纯 CSS 暗色切换；流式场景通过 delay 节流；
+ * - 双主题 + 纯 CSS 暗色切换；流式场景按代码长度节流，颜色到达前先显示纯文本；
  * - The header sticks while a long block scrolls past and carries the same
  *   tools as answer tables: wrap long lines, download as a file, view full
  *   size, copy. While streaming it shows the language and a live line count;

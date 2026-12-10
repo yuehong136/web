@@ -8,12 +8,6 @@ import { AgentRuntimeStatus } from '../../features/runtime-workbench/types'
 import { ShareMessageList } from '../share-message-list'
 import { useSharedAgentRunner } from '../use-shared-agent-runner'
 
-// Keep the real Bubble list without loading unrelated package barrel renderers.
-vi.mock('react-shiki/core', () => ({
-  useShikiHighlighter: () => undefined,
-  createJavaScriptRegexEngine: () => ({}),
-}))
-
 const originalScrollTo = Object.getOwnPropertyDescriptor(
   HTMLElement.prototype,
   'scrollTo',

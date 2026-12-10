@@ -10,10 +10,6 @@ const mermaid = vi.hoisted(() => ({
   render: vi.fn(),
 }))
 vi.mock('mermaid', () => ({ default: mermaid }))
-vi.mock('react-shiki/core', () => ({
-  useShikiHighlighter: () => undefined,
-  createJavaScriptRegexEngine: () => ({}),
-}))
 
 let root: Root
 let host: HTMLDivElement

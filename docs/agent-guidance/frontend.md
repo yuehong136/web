@@ -113,7 +113,7 @@
 
 - 首页、探索、应用预览、Agent 运行与分享对话、搜索共用一套：消息列表 `components/chat/chat-transcript.tsx`（基于 `patterns/chat/message.tsx`），输入框 `components/chat/chat-composer.tsx`（基于 `patterns/chat/prompt-input.tsx`，附件托盘 `prompt-input-attachments.tsx`），滚动 `patterns/chat/chat-scroll-viewport.tsx`（发送后锚定新问题、流式期间不追底），会话列表 `patterns/conversation-list.tsx`。`@ant-design/x` 与 `x-sdk` 已移除，不要再引入；保留的是 `@ant-design/x-markdown`（经 `StreamingXMarkdown` 门面）与 `x-card`（A2UI）。
 - `message.tsx`、`prompt-input.tsx` 改编自 Vercel AI Elements（Apache-2.0），保留文件头的来源、许可证与修改说明；不引入 AI SDK 运行时。
-- 回答正文继续用 XMarkdown；Mermaid 用 `components/chat/mermaid-diagram.tsx`，代码高亮统一走 Shiki（`CodeBlock`）。
+- 回答正文继续用 XMarkdown；Mermaid 用 `components/chat/mermaid-diagram.tsx`，代码高亮统一走 Shiki（`CodeBlock`）。高亮在 Web Worker 里完成（`code-highlight-client.ts`），主线程不导入 `shiki` 与语法文件；Worker 不可用或出错时代码块显示纯文本，不在主线程补做高亮。
 
 #### 实体头像（强制）
 

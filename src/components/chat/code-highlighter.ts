@@ -31,3 +31,18 @@ export async function loadCodeHighlighter(language: string) {
   if (normalized !== 'text') await highlighter.loadLanguage(normalized)
   return { highlighter, language: normalized }
 }
+
+/**
+ * One block as a highlighted tree. A language the model made up is shown as
+ * text; its colours are the CSS variables of `CODE_THEME`.
+ */
+export async function highlightCode(code: string, requested: string) {
+  const { highlighter, language } = await loadCodeHighlighter(requested)
+  return {
+    language,
+    tree: highlighter.codeToHast(code, {
+      lang: language,
+      theme: CODE_THEME.name!,
+    }),
+  }
+}
