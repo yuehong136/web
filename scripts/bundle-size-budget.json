@@ -1,20 +1,20 @@
 {
-  "_doc": "Bundle 体积预算（check-bundle-size.mjs 消费）。预算=实测+5%，只许下调不许上调；调整须在 docs/engineering-modernization-roadmap.md ENG-4 记录。实测基线：2026-06-10 total 26,059,624 B / entry gzip 116,721 B；2026-11-17 max chunk gzip 624,714 B (html-report，按需加载)；2026-11-23 首屏静态闭包 gzip 707,301 B（KaTeX、jsencrypt 改为按需后，原 810,306 B；预算见 ENG-11）；2026-12-09 首屏静态闭包 gzip 697,990 B、入口 gzip 81,286 B，两项预算随之下调（见 ENG-4 同日记录）；2026-12-10 代码高亮移入 Web Worker 后首屏静态闭包 gzip 639,287 B、入口 gzip 79,479 B，两项预算再次下调，Worker 的文件在 dist/js/workers 下，计入总量（见 ENG-4 同日记录）；2026-12-10 路由全部懒加载、分享页与浮窗改为独立文档后（ENG-13 P2），firstLoadGzipBytes 由一个数改为按首次访问的界面分别设限（npm run profile:routes 的口径：入口闭包，加工作台外壳与页面的懒加载分包；Share、Widget 为各自 HTML 文档的入口闭包）。实测 Shell 281,257 B、Login 303,518 B、Home 443,756 B、Search 579,391 B、Agent 1,004,067 B、Share 520,698 B、Widget 521,005 B，入口 gzip 13,861 B，total 26,153,655 B。改动前入口闭包（当时等于 Login 与 Home 的首次下载）639,287 B，Search 692,700 B，Agent 1,088,900 B，分享页与浮窗约 830,000 B；2026-12-11 样式与静态资源（ENG-13 P3）：主样式表只带默认配色，其余五套配色改为按需加载的 JS 分包；chunk-method 示意图由内嵌位图的 SVG 转为 WebP；报告头图由一个 base64 模块拆成十个按需加载的分包。新增两项预算：firstLoadCssBytes（同一批静态闭包里样式表解码后的字节数，按访问面设限；Shell、Login、Home 取方案 P3 的验收值 200 KB 即 204,800 B，其余为实测+5%）与 assetsBytes（dist/assets 原始字节总量）。实测样式解码后 Shell 198,759 B、Login 198,759 B、Home 203,771 B、Search 224,232 B、Agent 241,847 B、Share 222,732 B、Widget 223,793 B（改动前依次为 316,973、316,973、321,985、342,446、360,061、340,946、342,007 B）；dist/assets 5,018,261 B（改动前 33,931,995 B）；首屏静态闭包 gzip Shell 273,689 B、Login 295,943 B、Home 436,082 B、Search 571,662 B、Agent 996,155 B、Share 512,984 B、Widget 513,302 B；入口 gzip 13,880 B；最大 chunk gzip 479,432 B（lib，原为 html-report 624,798 B，拆出头图后该分包 29,019 B）。以上各项预算随之下调。total 26,258,774 B，比改动前多 105,119 B：五套配色的样式文本现在是 JS 分包（每个约 20.5 KB），totalJsBytes 预算不变。",
+  "_doc": "Bundle 体积预算（check-bundle-size.mjs 消费）。预算=实测+5%，只许下调不许上调；调整须在 docs/engineering-modernization-roadmap.md ENG-4 记录。实测基线：2026-06-10 total 26,059,624 B / entry gzip 116,721 B；2026-11-17 max chunk gzip 624,714 B (html-report，按需加载)；2026-11-23 首屏静态闭包 gzip 707,301 B（KaTeX、jsencrypt 改为按需后，原 810,306 B；预算见 ENG-11）；2026-12-09 首屏静态闭包 gzip 697,990 B、入口 gzip 81,286 B，两项预算随之下调（见 ENG-4 同日记录）；2026-12-10 代码高亮移入 Web Worker 后首屏静态闭包 gzip 639,287 B、入口 gzip 79,479 B，两项预算再次下调，Worker 的文件在 dist/js/workers 下，计入总量（见 ENG-4 同日记录）；2026-12-10 路由全部懒加载、分享页与浮窗改为独立文档后（ENG-13 P2），firstLoadGzipBytes 由一个数改为按首次访问的界面分别设限（npm run profile:routes 的口径：入口闭包，加工作台外壳与页面的懒加载分包；Share、Widget 为各自 HTML 文档的入口闭包）。实测 Shell 281,257 B、Login 303,518 B、Home 443,756 B、Search 579,391 B、Agent 1,004,067 B、Share 520,698 B、Widget 521,005 B，入口 gzip 13,861 B，total 26,153,655 B。改动前入口闭包（当时等于 Login 与 Home 的首次下载）639,287 B，Search 692,700 B，Agent 1,088,900 B，分享页与浮窗约 830,000 B；2026-12-11 样式与静态资源（ENG-13 P3）：主样式表只带默认配色，其余五套配色改为按需加载的 JS 分包；chunk-method 示意图由内嵌位图的 SVG 转为 WebP；报告头图由一个 base64 模块拆成十个按需加载的分包。新增两项预算：firstLoadCssBytes（同一批静态闭包里样式表解码后的字节数，按访问面设限；Shell、Login、Home 取方案 P3 的验收值 200 KB 即 204,800 B，其余为实测+5%）与 assetsBytes（dist/assets 原始字节总量）。实测样式解码后 Shell 198,759 B、Login 198,759 B、Home 203,771 B、Search 224,232 B、Agent 241,847 B、Share 222,732 B、Widget 223,793 B（改动前依次为 316,973、316,973、321,985、342,446、360,061、340,946、342,007 B）；dist/assets 5,018,261 B（改动前 33,931,995 B）；首屏静态闭包 gzip Shell 273,689 B、Login 295,943 B、Home 436,082 B、Search 571,662 B、Agent 996,155 B、Share 512,984 B、Widget 513,302 B；入口 gzip 13,880 B；最大 chunk gzip 479,432 B（lib，原为 html-report 624,798 B，拆出头图后该分包 29,019 B）。以上各项预算随之下调。total 26,258,774 B，比改动前多 105,119 B：五套配色的样式文本现在是 JS 分包（每个约 20.5 KB），totalJsBytes 预算不变；2026-12-11 排版规则移出主样式表（ENG-13 P3 后续）：排版插件的 .prose 规则（120 条）编译进 src/styles/typography.css（19,614 B，gzip 2,540 B），随渲染 Markdown 的分包加载。实测样式解码后 Shell 179,308 B、Login 179,308 B、Home 184,320 B（原 198,759、198,759、203,771 B），三项的 firstLoadCssBytes 由验收值 204,800 B 改为实测+5%；Search 224,395 B、Agent 242,010 B、Share 222,895 B、Widget 223,956 B 各多 163 B（多一个样式表文件，开头带层顺序声明），预算不动。首屏静态闭包 gzip Shell 271,354 B、Login 293,607 B、Home 433,770 B，三项预算下调；Search、Agent、Share、Widget 各多 225–288 B，预算不动。",
   "totalJsBytes": 27400000,
   "entryGzipBytes": 14570,
   "firstLoadGzipBytes": {
-    "Shell": 287300,
-    "Login": 310700,
-    "Home": 457800,
+    "Shell": 284900,
+    "Login": 308200,
+    "Home": 455400,
     "Search": 600200,
     "Agent": 1045900,
     "Share": 538600,
     "Widget": 538900
   },
   "firstLoadCssBytes": {
-    "Shell": 204800,
-    "Login": 204800,
-    "Home": 204800,
+    "Shell": 188200,
+    "Login": 188200,
+    "Home": 193500,
     "Search": 235400,
     "Agent": 253900,
     "Share": 233800,
