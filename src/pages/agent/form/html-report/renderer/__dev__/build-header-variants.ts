@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { ReportSchema } from '../../types'
 import { buildReportHtml } from '../build-report-html'
+import { readHeaderArt } from './read-header-art'
 
 const ROOT = resolve(import.meta.dirname, '../../../../../../..')
 const OUT_DIR = resolve(ROOT, 'docs/html-report/header-variants')
@@ -74,7 +75,7 @@ const base: ReportSchema = {
   ],
 }
 
-// 第一个是基准（无头图）：去掉 headerArt → resolveHeaderArt 落空 → 纯文字 Hero。
+// 第二个是基准（无头图）：headerArt 显式 'none' → 不取图 → 纯文字 Hero。
 const CASES: { label: string; file: string; schema: ReportSchema }[] = [
   {
     label: '★ 图文卡 · 对照设计图（文字左 + 头图融入右侧）',
@@ -84,7 +85,7 @@ const CASES: { label: string; file: string; schema: ReportSchema }[] = [
   {
     label: '原始版 · 无头图（纯文字 Hero）',
     file: 'none.html',
-    schema: { ...base, headerArt: undefined, headerLayout: undefined },
+    schema: { ...base, headerArt: 'none', headerLayout: undefined },
   },
   {
     label: 'A 横幅在上、文字在下',
@@ -109,7 +110,11 @@ const CASES: { label: string; file: string; schema: ReportSchema }[] = [
 ]
 
 for (const c of CASES) {
-  writeFileSync(resolve(OUT_DIR, c.file), buildReportHtml(c.schema), 'utf-8')
+  writeFileSync(
+    resolve(OUT_DIR, c.file),
+    buildReportHtml(c.schema, { headerArt: readHeaderArt(c.schema.headerArt) }),
+    'utf-8',
+  )
 }
 
 const index =

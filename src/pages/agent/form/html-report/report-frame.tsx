@@ -12,6 +12,7 @@ import {
   loadInlineEchartsScript,
 } from './renderer/echarts-inline'
 import type { ReportSchema } from './types'
+import { useHeaderArt } from './use-header-art'
 
 interface ReportFrameProps {
   schema: ReportSchema
@@ -51,14 +52,19 @@ export function ReportFrame({ schema, title, className }: ReportFrameProps) {
   // 含图表时必须等 echarts 就绪后再「一次性」构建 srcDoc。否则会先渲染无 echarts 的小文档、
   // echarts 到位后再把 srcDoc 热替换成 ~1.1MB 大文档——对 sandbox iframe 的 srcdoc 大幅热替换
   // 有概率白屏(正是「首次试运行黑屏、第二次正常」的根因:仅首次 echarts 未缓存才会经历该替换)。
-  const ready = !hasCharts || echartsScript !== null
+  // 按需加载的 Hero 头图同理:等它到位再构建,不先出纯文字 Hero 再热替换。
+  const headerArt = useHeaderArt(schema.headerArt)
+  const ready = (!hasCharts || echartsScript !== null) && headerArt.settled
 
   const srcDoc = useMemo(
     () =>
       ready
-        ? buildReportHtml(schema, { echartsScript: echartsScript || undefined })
+        ? buildReportHtml(schema, {
+            echartsScript: echartsScript || undefined,
+            headerArt: headerArt.art,
+          })
         : '',
-    [ready, schema, echartsScript],
+    [ready, schema, echartsScript, headerArt.art],
   )
 
   if (!ready) {

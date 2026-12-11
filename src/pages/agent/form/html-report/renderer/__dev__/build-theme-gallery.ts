@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { ReportSchema } from '../../types'
 import { buildReportHtml } from '../build-report-html'
+import { readHeaderArt } from './read-header-art'
 
 const ROOT = resolve(import.meta.dirname, '../../../../../../..')
 const OUT_DIR = resolve(ROOT, 'docs/html-report/theme-gallery')
@@ -141,7 +142,7 @@ function schemaFor(t: (typeof THEMES)[number]): ReportSchema {
 for (const t of THEMES) {
   writeFileSync(
     resolve(OUT_DIR, `${t.slug}.html`),
-    buildReportHtml(schemaFor(t)),
+    buildReportHtml(schemaFor(t), { headerArt: readHeaderArt(t.slug) }),
     'utf-8',
   )
 }

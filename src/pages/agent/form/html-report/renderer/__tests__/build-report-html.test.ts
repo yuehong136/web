@@ -68,17 +68,19 @@ test('hero omits eyebrow/subtitle markup when absent', () => {
   assert.doesNotMatch(html, /class="rpt__subtitle"/)
 })
 
-test('hero defaults to the campus header image when headerArt is unset', () => {
-  // 全局默认:未设 headerArt → 回落「高校·默认」图文卡(内联底图)。
+test('hero renders the image card when the caller supplies the header image', () => {
+  // 取哪张图由调用方按 header-art 的规则决定(见 header-art.test.ts);渲染器只管内联。
   // 查元素 class 属性 + 内联 data-URI,不查 CSS 规则名(.rpt__header--card 在 style 里也有)。
-  const html = buildReportHtml(baseSchema())
+  const html = buildReportHtml(baseSchema(), {
+    headerArt: 'data:image/jpeg;base64,AAAA',
+  })
   assert.match(html, /class="rpt__header rpt__header--card"/)
-  assert.match(html, /data:image\/jpeg;base64/)
+  assert.match(html, /data:image\/jpeg;base64,AAAA/)
 })
 
-test("explicit headerArt 'none' suppresses the image and renders the text hero", () => {
-  // 用户明确选「无」→ 纯文字 Hero。data-URI 是「有没有真内联图」的可靠判别(CSS 里没有)。
-  const html = buildReportHtml(baseSchema({ headerArt: 'none' }))
+test('hero falls back to the text hero when no header image is supplied', () => {
+  // data-URI 是「有没有真内联图」的可靠判别(CSS 里没有)。
+  const html = buildReportHtml(baseSchema({ headerArt: 'medical' }))
   assert.match(html, /<header class="rpt__header">/)
   assert.doesNotMatch(html, /data:image\/jpeg;base64/)
 })

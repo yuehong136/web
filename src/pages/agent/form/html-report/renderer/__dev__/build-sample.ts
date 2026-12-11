@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { ReportSchema } from '../../types'
 import { buildReportHtml } from '../build-report-html'
+import { readHeaderArt } from './read-header-art'
 
 const ROOT = resolve(import.meta.dirname, '../../../../../../..')
 const echartsScript = readFileSync(
@@ -262,7 +263,10 @@ const schema: ReportSchema = {
   ],
 }
 
-const html = buildReportHtml(schema, { echartsScript })
+const html = buildReportHtml(schema, {
+  echartsScript,
+  headerArt: readHeaderArt(schema.headerArt),
+})
 const out = resolve(ROOT, 'docs/html-report/sample-report.html')
 writeFileSync(out, html, 'utf-8')
 

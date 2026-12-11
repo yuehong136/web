@@ -34,7 +34,7 @@ export interface ReportSchema {
   date?: string
   /** 报告作者/来源 */
   author?: string
-  /** Hero 头图 slug（命中 renderer/header-art 的 HEADER_ARTWORKS 才出图，否则纯文字 Hero） */
+  /** Hero 头图 slug（renderer/header-artworks 下有同名图片才出图，否则纯文字 Hero） */
   headerArt?: string
   /** 头图与文字的排布；仅 headerArt 命中时生效，缺省 'band'（横幅在上） */
   headerLayout?: HeaderLayout

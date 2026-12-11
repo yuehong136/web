@@ -4,7 +4,8 @@
  * 自包含 = 内联 `.rpt` CSS + （含图表时）内联 ECharts + 内联数据，不引用任何
  * 外部 URL/CDN/字体，可下载后浏览器离线打开（决策 #26/#28）。
  *
- * ECharts 源码由调用方通过 `options.echartsScript` 注入（见 `echarts-inline`），
+ * ECharts 源码与 Hero 头图由调用方通过 `options.echartsScript` / `options.headerArt` 注入
+ *（见 `echarts-inline`、`header-art`），
  * 而非本模块自行加载——好处：① 本模块同步、可在 Node 下无打包器直接测；
  * ② 消费端掌控懒加载/缓存；③ 无图表的报告完全不带 ECharts，保持小体积。
  *
@@ -14,7 +15,6 @@
 import type { ChartBlock, ReportSchema, Section, ThemeConfig } from '../types'
 import { chartMountId, escapeHtml } from './blocks'
 import { buildChartOption } from './echarts-option'
-import { resolveHeaderArt } from './header-art'
 import { renderSection } from './layout'
 import { buildReportStyles } from './styles'
 
@@ -24,6 +24,11 @@ export interface BuildReportHtmlOptions {
    * 报告含图表且提供该项时才内联绘图脚本；不提供则图表容器留空占位。
    */
   echartsScript?: string
+  /**
+   * Hero 头图的 data-URI（来自 `loadHeaderArt(headerArtSlug(schema.headerArt))`）。
+   * 不提供则渲纯文字 Hero。
+   */
+  headerArt?: string
   /** 文档语言，默认 'zh-CN' */
   lang?: string
 }
@@ -153,9 +158,9 @@ function renderFrostedHero(schema: ReportSchema, art: string): string {
   )
 }
 
-function renderHeader(schema: ReportSchema): string {
-  // 缺省(未设/空)回落「高校·默认」头图;显式 'none' 才纯文字 Hero(用户明确选「无」)。
-  const art = resolveHeaderArt(schema.headerArt || 'campus')
+function renderHeader(schema: ReportSchema, art?: string): string {
+  // 取哪张图(缺省回落默认头图、'none' 不出图)由 header-art 的 headerArtSlug 决定;
+  // 这里只看有没有图。
   if (!art) return renderTextHero(schema)
   // 缺省(及显式 'card')= 图文卡;band/cover/split/frosted 仍保留供 dev 样张/将来扩展。
   switch (schema.headerLayout) {
@@ -221,7 +226,7 @@ export function buildReportHtml(
   const lang = options.lang ?? 'zh-CN'
   const sections = schema.sections ?? []
   const styles = buildReportStyles(schema.theme)
-  const header = renderHeader(schema)
+  const header = renderHeader(schema, options.headerArt)
   // 仅「有标题」小节参与 01/02… 编号，按出现顺序递增。
   let titledCount = 0
   const body = sections

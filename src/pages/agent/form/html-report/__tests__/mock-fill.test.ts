@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildPreviewSchema } from '../mock-fill'
+import { readHeaderArt } from '../renderer/__dev__/read-header-art'
 import { buildReportHtml } from '../renderer/build-report-html'
 import type { BlockData, ChartDatum, Section, SkeletonSchema } from '../types'
 
@@ -178,7 +179,10 @@ test('hero eyebrow/subtitle + stat-card icon survive preview merge', () => {
   assert.equal(schema.headerArt, 'medical')
   assert.equal(schema.headerLayout, 'card')
   assert.equal(firstBlock(schema.sections).icon, 'money')
-  const html = buildReportHtml(schema)
+  // 头图由调用方按 schema.headerArt 取来再交给渲染器（界面里是 useHeaderArt）
+  const html = buildReportHtml(schema, {
+    headerArt: readHeaderArt(schema.headerArt),
+  })
   // 显式 icon 落进渲染输出（对应的内联 svg 路径出现）
   assert.match(html, /rpt-stat-card__icon/)
   // 头图 + card 排布落进渲染输出（出图 + 图文卡 markup）

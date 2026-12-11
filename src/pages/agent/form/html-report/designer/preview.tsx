@@ -8,6 +8,7 @@
  *   塌成单栏,看上去"布局切换无效")。
  * - full → 全屏预览,iframe 充满容器,报告按自身 max-width 居中,文字可读。
  */
+import { Loader2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { buildPreviewSchema } from '../mock-fill'
@@ -17,6 +18,7 @@ import {
   loadInlineEchartsScript,
 } from '../renderer/echarts-inline'
 import type { SkeletonSchema } from '../types'
+import { useHeaderArt } from '../use-header-art'
 
 /** panel 模式下的逻辑渲染宽度,略高于渲染器 720px 多栏塌缩断点 */
 const LOGICAL_WIDTH = 768
@@ -66,10 +68,17 @@ export function Preview({ skeleton, variant = 'panel' }: PreviewProps) {
     }
   }, [hasCharts, echartsScript])
 
+  // 头图按需加载:换图期间沿用上一张(不闪纯文字 Hero),首次取图前先不出预览。
+  const headerArt = useHeaderArt(schema.headerArt)
+  const headerArtPending = !headerArt.settled && headerArt.art === undefined
+
   const srcDoc = useMemo(
     () =>
-      buildReportHtml(schema, { echartsScript: echartsScript ?? undefined }),
-    [schema, echartsScript],
+      buildReportHtml(schema, {
+        echartsScript: echartsScript ?? undefined,
+        headerArt: headerArt.art,
+      }),
+    [schema, echartsScript, headerArt.art],
   )
 
   if (schema.sections.length === 0) {
@@ -79,6 +88,14 @@ export function Preview({ skeleton, variant = 'panel' }: PreviewProps) {
           'flow.htmlReportPreviewEmpty',
           'The preview shows here as you build the report',
         )}
+      </div>
+    )
+  }
+
+  if (headerArtPending) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-surface">
+        <Loader2 className="size-icon-md animate-spin text-fg-subtle" />
       </div>
     )
   }

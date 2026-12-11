@@ -91,9 +91,8 @@ export const ICON_OPTIONS: EnumOption[] = [
 ]
 
 /**
- * Hero 头图选项。首项 `'none'` 是「无头图」哨兵(不在 header-art 注册表,
- * resolveHeaderArt 落空 → 纯文字 Hero);其余 `value` 必须与 `renderer/header-art.ts`
- * 的 `HEADER_ARTWORKS` 键一致。
+ * Hero 头图选项。首项 `'none'` 是「无头图」哨兵(没有对应图片 → 纯文字 Hero);
+ * 其余 `value` 必须与 `renderer/header-artworks/` 下的文件名(不含扩展名)一致。
  */
 export const HEADER_ART_OPTIONS: EnumOption[] = [
   { value: 'none', labelKey: 'flow.htmlReportHeaderArtNone', fallback: 'None' },
