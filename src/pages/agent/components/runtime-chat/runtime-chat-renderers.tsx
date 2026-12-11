@@ -17,6 +17,7 @@ import type {
   RuntimeMessage,
 } from '../../features/runtime-workbench/types'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import '@/styles/typography.css'
 
 interface RuntimeChatMarkdownProps {
   content: string
@@ -53,7 +54,7 @@ export function RuntimeChatMarkdown({
   }
 
   return (
-    <div className="bubble-copy-text markdown-content prose prose-sm max-w-none dark:prose-invert">
+    <div className="bubble-copy-text markdown-content prose prose-sm dark:prose-invert max-w-none">
       <StreamingXMarkdown
         paragraphTag="div"
         config={markdownConfig}

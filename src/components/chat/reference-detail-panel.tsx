@@ -21,6 +21,7 @@ import { useAuthStore } from '@/stores'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { HighlightText } from '@/components/knowledge/HighlightText'
 import { markedChunkHtml } from '@/components/chat/reference-highlight'
+import '@/styles/typography.css'
 
 export interface ReferenceDetailPanelProps {
   onClose: () => void

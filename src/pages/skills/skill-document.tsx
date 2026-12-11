@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { PageLoadingState, PageEmptyState } from '@/components/patterns'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
 import { SkillError, saveSkillBlob } from './skill-shared'
+import '@/styles/typography.css'
 
 const WEB_LINK = /^https?:\/\//
 

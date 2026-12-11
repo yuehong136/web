@@ -70,7 +70,7 @@ const reactFlowProOptions = { hideAttribution: true }
 const deleteKeyCode = ['Delete', 'Backspace']
 
 // Utilities outrank xyflow's `@layer xyflow` rules (see
-// styles/application-reset.css), so the floating bar is styled here.
+// styles/layer-order.css), so the floating bar is styled here.
 const controlsClassName = cn(
   'h-auto w-auto items-center gap-space-2xs rounded-radius-lg border border-line-subtle bg-raised p-space-2xs text-fg-muted shadow-elevation-medium',
   '[&>button]:size-7 [&>button]:rounded-radius-md [&>button]:border-0 [&>button]:bg-transparent [&>button]:p-0 [&>button]:text-inherit [&>button]:transition-colors motion-reduce:[&>button]:transition-none',

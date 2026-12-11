@@ -5,6 +5,7 @@ import XMarkdown, {
 } from '@ant-design/x-markdown'
 import { useTranslation } from 'react-i18next'
 import { ErrorState } from './preview-state'
+import '@/styles/typography.css'
 
 /**
  * Links and images keep relative targets and http(s)/mailto URLs; any other
@@ -83,7 +84,7 @@ const TextContent: FC<{
   if (kind === 'md') {
     return (
       <div className="scroll-area h-full w-full overflow-auto bg-surface px-space-lg py-space-lg">
-        <div className="mx-auto prose prose-sm max-w-3xl">
+        <div className="prose prose-sm mx-auto max-w-3xl">
           {/* Raw HTML in the file is shown as text, never parsed. */}
           <XMarkdown
             components={COMPONENTS}

@@ -29,6 +29,7 @@ import {
   withoutPartialCitation,
 } from '@/utils/reference-utils'
 import '@/components/chat/app-chat-message.css'
+import '@/styles/typography.css'
 
 const NO_REFERENCES: ReferenceChunk[] = []
 export interface MessagePartsProps {

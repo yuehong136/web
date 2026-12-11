@@ -1,0 +1,16 @@
+/*
+ * The cascade order of the app's layers, lowest first. A layer counts from
+ * the sheet that first names it, so every sheet that puts rules in a layer
+ * and can be the first one a document reads imports this file: the share and
+ * widget documents link the Markdown sheets ahead of the main one.
+ *
+ * xyflow (the agent canvas) ships its styles in `@layer xyflow` since v13.
+ * Naming it before `components` keeps our utilities and canvas classes above
+ * the library defaults; the second statement then appends the rest.
+ *
+ * `typography` holds the typography plugin's .prose rules, which load with
+ * the Markdown chunks (styles/typography.css). It sits below `utilities`, so
+ * a utility class overrides them.
+ */
+@layer reset, theme, base, xyflow;
+@layer reset, theme, base, components, typography, utilities;

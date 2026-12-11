@@ -1,9 +1,3 @@
-/*
- * xyflow (the agent canvas) ships its styles in `@layer xyflow` since v13.
- * Naming it here, before `components`, keeps our utilities and canvas
- * classes above the library defaults; the next statement then appends
- * `components` and `utilities` after it.
- */
-@layer reset, theme, base, xyflow;
-@layer reset, theme, base, components, utilities;
+/* The layer order comes before any layered rule: see layer-order.css. */
+@import './layer-order.css';
 @import './reset.css' layer(reset);

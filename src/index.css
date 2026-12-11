@@ -7,6 +7,8 @@
 @source not './**/__dev__';
 @source not './**/*.test.{ts,tsx}';
 @source not './**/*.md';
+/* 排版插件的 .prose 规则随 Markdown 分包加载（styles/typography.css），主样式表不生成。 */
+@source not inline('prose prose-sm dark:prose-invert');
 
 /* 主题系统：主样式表只带默认配色，其余配色按需安装（themes/scheme-sheets.ts） */
 @import './themes/schemes/ink.css';

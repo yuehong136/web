@@ -150,15 +150,15 @@ test('dark utilities recognize both scoped data-theme and class mode', async () 
   assert.match(css, /background-color: var\(--color-surface\)/)
 })
 
-test('typography, forms, scrollbar plugins and native container queries compile', async () => {
+// The typography plugin compiles into its own sheet: see
+// styles/__tests__/typography-sheet.test.ts.
+test('forms, scrollbar plugins and native container queries compile', async () => {
   const css = (await compiler).build([
-    'prose',
     'form-input',
     'scrollbar-thin',
     '@container',
     '@sm:flex',
   ])
-  assert.match(css, /\.prose/)
   assert.match(css, /\.form-input/)
   assert.match(css, /scrollbar-width: thin/)
   assert.match(css, /container-type: inline-size/)
@@ -240,7 +240,10 @@ test('application reset stays in a lower cascade layer than semantic button colo
     { base: sourceRoot, onDependency() {} },
   )
   const css = result.build(['text-action-fg'])
-  assert.match(css, /@layer reset, theme, base, components, utilities;/)
+  assert.match(
+    css,
+    /@layer reset, theme, base, components, typography, utilities;/,
+  )
   assert.match(css, /@layer reset \{[\s\S]*?input,[\s\S]*?color: inherit;/)
   assert.match(
     css,

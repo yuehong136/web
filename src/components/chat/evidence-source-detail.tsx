@@ -23,6 +23,7 @@ import { EvidenceChunkRow } from './evidence-chunk-list'
 import { SourceTile } from './source-tile'
 import { HighlightText } from '@/components/knowledge/HighlightText'
 import { markedChunkHtml } from '@/components/chat/reference-highlight'
+import '@/styles/typography.css'
 
 export interface EvidenceSourceDetailProps {
   chunk: ReferenceChunk

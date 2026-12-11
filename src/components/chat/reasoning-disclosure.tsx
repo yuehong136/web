@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { markdownConfig } from './MarkdownCodeBlock'
 import { StreamingXMarkdown } from './streaming-x-markdown'
 import '@/components/chat/app-chat-message.css'
+import '@/styles/typography.css'
 
 /** How long finished reasoning stays open before it folds into one line. */
 export const REASONING_COLLAPSE_DELAY = 1000
