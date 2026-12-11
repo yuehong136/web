@@ -131,6 +131,10 @@ it('keeps the rows as they are when the caller renders with new handlers, and ca
     />
   )
   await act(async () => root.render(view(first)))
+  // The form a paused run shows is code of its own, fetched when first shown.
+  await act(async () => {
+    await vi.dynamicImportSettled()
+  })
   drawn.texts = []
 
   await act(async () => root.render(view(second)))

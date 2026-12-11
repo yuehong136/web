@@ -4,7 +4,12 @@
  * 使用 TanStack Query 管理搜索应用相关的服务器状态
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { searchAPI } from '@/api/search'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
@@ -88,18 +93,21 @@ export const useFetchSearchList = (params: UseFetchSearchListParams = {}) => {
 export const useFetchSearchAppList = useFetchSearchList
 
 // 获取搜索应用详情
+/** A search app's detail, shared by its page and the page's route loader. */
+export const searchDetailQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: searchKeys.detail(id),
+    queryFn: () => searchAPI.detail(id),
+    staleTime: 5 * 60 * 1000,
+  })
+
 export const useFetchSearchDetail = (id?: string) => {
   const searchId = useSearchId()
   const targetId = id || searchId
 
   const { data, isFetching, isError, error, refetch } = useQuery({
-    queryKey: searchKeys.detail(targetId),
-    queryFn: async () => {
-      const response = await searchAPI.detail(targetId)
-      return response
-    },
+    ...searchDetailQueryOptions(targetId),
     enabled: !!targetId,
-    staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   })
 

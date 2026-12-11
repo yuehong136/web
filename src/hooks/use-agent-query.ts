@@ -1,19 +1,18 @@
-import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { queryOptions, useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { agentAPI } from '@/api/agent'
+import { agentQueryKeys } from './agent-query-keys'
 import {
   adaptAgentFlow,
   adaptAgentListResponse,
   adaptAgentSession,
   adaptAgentSessionList,
-  adaptAgentShareSummary,
   adaptAgentTemplate,
   adaptAgentTraceItems,
   adaptAgentVersionSummaries,
   adaptAgentWebhookTrace,
 } from '@/pages/agent/adapters'
 import type {
-  AgentExternalInputs,
   AgentInputFormSchema,
   AgentListParams,
   AgentSessionListParams,
@@ -24,58 +23,26 @@ import type {
   AgentWebhookTraceRequest,
 } from '@/types/agent'
 
-export const agentQueryKeys = {
-  all: ['agent'] as const,
-  lists: () => [...agentQueryKeys.all, 'list'] as const,
-  list: (params: Record<string, unknown>) =>
-    [...agentQueryKeys.lists(), params] as const,
-  tagCounts: () => [...agentQueryKeys.all, 'tags'] as const,
-  tags: (canvasCategory?: string) =>
-    [...agentQueryKeys.tagCounts(), canvasCategory] as const,
-  detail: (id: string) => [...agentQueryKeys.all, 'detail', id] as const,
-  templates: () => [...agentQueryKeys.all, 'templates'] as const,
-  prompts: () => [...agentQueryKeys.all, 'prompts'] as const,
-  versions: (id: string) => [...agentQueryKeys.all, 'versions', id] as const,
-  version: (id: string) => [...agentQueryKeys.all, 'version', id] as const,
-  trace: (canvasId: string, messageId: string) =>
-    [...agentQueryKeys.all, 'trace', canvasId, messageId] as const,
-  inputForm: (canvasId: string, componentId: string) =>
-    [...agentQueryKeys.all, 'input-form', canvasId, componentId] as const,
-  sessionsByCanvas: (canvasId: string) =>
-    [...agentQueryKeys.all, 'sessions', canvasId] as const,
-  sessions: (canvasId: string, params?: AgentSessionListParams) =>
-    [...agentQueryKeys.sessionsByCanvas(canvasId), params || {}] as const,
-  session: (canvasId: string, sessionId: string) =>
-    [...agentQueryKeys.all, 'session', canvasId, sessionId] as const,
-  avatar: (id: string) => [...agentQueryKeys.all, 'avatar', id] as const,
-  sse: (id: string) => [...agentQueryKeys.all, 'sse', id] as const,
-  externalInputs: (id: string, betaToken?: string) =>
-    [
-      ...agentQueryKeys.all,
-      'external-inputs',
-      id,
-      betaToken || 'missing-beta',
-    ] as const,
-  webhookTrace: (id: string, params: AgentWebhookTraceRequest) =>
-    [...agentQueryKeys.all, 'webhook-trace', id, params] as const,
-  deliveryToken: () => [...agentQueryKeys.all, 'delivery-token'] as const,
-  // 独立根，沿用原内联形状（无失效方配对；不并入 'agent' 根以保证零漂移迁移）
-  pipelineTrace: (canvasId: string | undefined, messageId: string) =>
-    ['pipeline-trace', canvasId, messageId] as const,
-}
+export { agentQueryKeys }
 
 function useResolvedAgentId(id?: string) {
   const params = useParams<{ id: string }>()
   return id || params.id || ''
 }
 
+/** One agent, as its canvas reads it; shared with the page's route loader. */
+export const agentDetailQueryOptions = (agentId: string) =>
+  queryOptions({
+    queryKey: agentQueryKeys.detail(agentId),
+    queryFn: async () => adaptAgentFlow(await agentAPI.fetchAgent(agentId)),
+  })
+
 export const useFetchAgent = (id?: string) => {
   const agentId = useResolvedAgentId(id)
 
   const query = useQuery({
-    queryKey: agentQueryKeys.detail(agentId),
+    ...agentDetailQueryOptions(agentId),
     enabled: Boolean(agentId),
-    queryFn: async () => adaptAgentFlow(await agentAPI.fetchAgent(agentId)),
   })
 
   const isInitialLoading = query.isPending || (query.isFetching && !query.data)
@@ -91,7 +58,12 @@ export const useFetchAgent = (id?: string) => {
   }
 }
 
-export const useFetchAgentList = (params: AgentListParams = {}) => {
+/**
+ * One page of the agent list, with the hook's defaults applied. The hook and
+ * the route loader that starts the request ahead of the page build it here,
+ * so they share one cache entry.
+ */
+export const agentListQueryOptions = (params: AgentListParams = {}) => {
   const queryParams = {
     page: params.page ?? 1,
     page_size: params.page_size ?? 12,
@@ -103,11 +75,16 @@ export const useFetchAgentList = (params: AgentListParams = {}) => {
     owner_ids: params.owner_ids,
     tags: params.tags,
   }
-
-  const query = useQuery({
+  return queryOptions({
     queryKey: agentQueryKeys.list(queryParams),
     queryFn: async () =>
       adaptAgentListResponse(await agentAPI.listAgents(queryParams)),
+  })
+}
+
+export const useFetchAgentList = (params: AgentListParams = {}) => {
+  const query = useQuery({
+    ...agentListQueryOptions(params),
     // Keep the current page while the next page or search loads.
     placeholderData: keepPreviousData,
   })
@@ -168,13 +145,19 @@ export const useFetchPrompt = () => {
   }
 }
 
+/** An agent's versions; shared with the canvas page's route loader. */
+export const agentVersionListQueryOptions = (agentId: string) =>
+  queryOptions({
+    queryKey: agentQueryKeys.versions(agentId),
+    queryFn: async () =>
+      adaptAgentVersionSummaries(await agentAPI.fetchVersions(agentId)),
+  })
+
 export const useFetchVersionList = (id?: string) => {
   const agentId = useResolvedAgentId(id)
   const query = useQuery({
-    queryKey: agentQueryKeys.versions(agentId),
+    ...agentVersionListQueryOptions(agentId),
     enabled: Boolean(agentId),
-    queryFn: async () =>
-      adaptAgentVersionSummaries(await agentAPI.fetchVersions(agentId)),
     placeholderData: () => [] satisfies AgentVersionSummary[],
   })
 
@@ -339,39 +322,6 @@ export const useFetchFlowSSE = (id?: string) => {
   }
 }
 
-export const useFetchExternalAgentInputs = (
-  canvasId?: string,
-  betaToken?: string,
-) => {
-  const resolvedCanvasId = useResolvedAgentId(canvasId)
-  const query = useQuery({
-    queryKey: agentQueryKeys.externalInputs(resolvedCanvasId, betaToken),
-    enabled: Boolean(resolvedCanvasId) && Boolean(betaToken),
-    retry: false,
-    queryFn: async () =>
-      adaptAgentShareSummary(
-        await agentAPI.fetchExternalAgentInputs(
-          resolvedCanvasId,
-          betaToken || '',
-        ),
-      ),
-    placeholderData: () =>
-      ({
-        title: 'Agent Share',
-        mode: 'conversation',
-        inputs: {},
-      }) satisfies AgentExternalInputs,
-  })
-
-  return {
-    data: query.data || ({} as AgentExternalInputs),
-    isLoading: query.isFetching,
-    isError: query.isError,
-    error: query.error,
-    refetch: query.refetch,
-  }
-}
-
 export const useFetchWebhookTrace = (
   canvasId?: string,
   params: AgentWebhookTraceRequest = {},
@@ -397,3 +347,5 @@ export const useFetchWebhookTrace = (
     refetch: query.refetch,
   }
 }
+
+export { useFetchExternalAgentInputs } from './use-agent-share-inputs'

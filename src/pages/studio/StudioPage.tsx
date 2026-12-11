@@ -1,3 +1,4 @@
+import { STUDIO_APPS_PAGE_SIZE } from './studio-route-data'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -52,7 +53,7 @@ export function StudioPage() {
     handleInputChange,
     pagination,
     setPagination,
-  } = useFetchDialogList(12)
+  } = useFetchDialogList(STUDIO_APPS_PAGE_SIZE)
   const deleteApps = useDeleteDialogApps()
   const exportApps = useExportDialogApps()
   const apps = useMemo(

@@ -4,7 +4,7 @@
  * 使用 TanStack Query 管理 LLM 模型相关的服务器状态
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import {
   modelOptions,
   modelSelectOption,
@@ -46,6 +46,18 @@ export type LLMGroupedOptionGroup = {
 // 会让依赖它的 memo/effect 每次渲染都重新执行
 const EMPTY_MY_LLMS: MyLLMProvider = {}
 const EMPTY_FACTORIES: LLMFactoryInterface[] = []
+
+/**
+ * The account's models as `useFetchMyLLMs()` reads them by default, for the
+ * route loaders that start the request ahead of the page.
+ */
+export const myLLMsQueryOptions = () =>
+  queryOptions({
+    queryKey: llmKeys.myLLMs(),
+    queryFn: ({ signal }): Promise<MyLLMProvider> =>
+      llmAPI.getMyLLMs(undefined, signal),
+    staleTime: 5 * 60 * 1000,
+  })
 
 // 获取我的 LLM 列表
 export const useFetchMyLLMs = (options?: {

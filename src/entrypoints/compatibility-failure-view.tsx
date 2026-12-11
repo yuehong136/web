@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { PageErrorState } from '@/components/patterns'
+import { PageErrorState } from '@/components/patterns/page-states'
 
 export function CompatibilityFailure() {
   const { t } = useTranslation()

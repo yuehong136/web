@@ -13,10 +13,8 @@ import {
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { Badge, badgeLook } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  useFetchExternalAgentInputs,
-  useUploadPublicCanvasFile,
-} from '@/hooks/use-agent-request'
+import { useFetchExternalAgentInputs } from '@/hooks/use-agent-share-inputs'
+import { useUploadPublicCanvasFile } from '@/hooks/use-agent-upload'
 import { useChatDraft } from '@/lib/chat/draft-store'
 import { toast } from '@/lib/toast'
 import { copyToClipboard } from '@/lib/utils'

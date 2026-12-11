@@ -73,8 +73,6 @@ export const translations = {
   'knowledge.preview.fileTypes.image': '이미지',
   'knowledge.preview.fileTypes.video': '비디오',
   'knowledge.preview.fileTypes.unknown': '파일',
-  'knowledge.preview.errors.unreadable':
-    '파일을 읽을 수 없습니다. 손상되었거나 지원되지 않는 형식일 수 있습니다.',
   'knowledge.chunks.toolbar.fullText': '전체 텍스트',
   'knowledge.chunks.toolbar.ellipsis': '요약',
   'knowledge.chunks.toolbar.search': '검색',

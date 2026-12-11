@@ -9,11 +9,12 @@
  * - 模型/MCP 对话：附件、MCP 调用选项、本次访问内的对话列表
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { whenSettled } from '@/lib/idle'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
 import { useTranscript } from '@/lib/chat/transcript-store'
-import { WelcomeSection, ChatSection } from './components'
+import { WelcomeSection } from './components/WelcomeSection'
 import {
   HomeMotion,
   readComposerOrigin,
@@ -27,7 +28,18 @@ import {
 import { HomeDropOverlay } from './components/home-drop-overlay'
 import { NEW_CONVERSATION_DRAFT, useHomeDrafts } from './hooks/use-home-drafts'
 
+// The conversation view (answer rendering, citations, the workspace panels)
+// is the larger half of Home, and the welcome screen needs none of it. It is
+// fetched as soon as the welcome screen is idle, so a first message finds it
+// ready.
+const loadChatSection = () => import('./components/ChatSection')
+const ChatSection = lazy(() =>
+  loadChatSection().then((module) => ({ default: module.ChatSection })),
+)
+
 export const HomePage = () => {
+  useEffect(() => whenSettled(() => void loadChatSection()), [])
+
   const user = useAuthStore((state) => state.user)
 
   // 从 store 获取状态
@@ -151,21 +163,23 @@ export const HomePage = () => {
               onOpenLocalThread={openLocalThread}
             />
           ) : (
-            <ChatSection
-              transcript={transcript}
-              inputValue={inputValue}
-              onInputChange={setInputValue}
-              onSend={handleSend}
-              onStop={stopStreaming}
-              isStreaming={isStreaming}
-              isLoadingHistory={isLoadingHistory}
-              isSendPending={isSendPending}
-              composerOrigin={dockFrom}
-              localThreads={selectedApp ? [] : localThreads}
-              onOpenLocalThread={openLocalThread}
-              onNewChat={selectedApp ? undefined : startNewChat}
-              onRetry={retryAnswer}
-            />
+            <Suspense fallback={<div aria-busy="true" className="flex-1" />}>
+              <ChatSection
+                transcript={transcript}
+                inputValue={inputValue}
+                onInputChange={setInputValue}
+                onSend={handleSend}
+                onStop={stopStreaming}
+                isStreaming={isStreaming}
+                isLoadingHistory={isLoadingHistory}
+                isSendPending={isSendPending}
+                composerOrigin={dockFrom}
+                localThreads={selectedApp ? [] : localThreads}
+                onOpenLocalThread={openLocalThread}
+                onNewChat={selectedApp ? undefined : startNewChat}
+                onRetry={retryAnswer}
+              />
+            </Suspense>
           )}
         </div>
       </HomeAttachmentsContext.Provider>

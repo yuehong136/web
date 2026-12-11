@@ -78,7 +78,7 @@ const ExcelPreviewInner: FC<{
       <ErrorState
         fileKind="xlsx"
         title={t('knowledge.preview.excelPreviewFailed')}
-        message={t('knowledge.preview.errors.unreadable')}
+        message={t('previewErrors.view.unreadable')}
         url={sourceUrl}
       />
     )

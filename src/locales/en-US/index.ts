@@ -1,5 +1,6 @@
 import { sandboxResource } from './sandbox'
 import { sourcesResource } from './sources'
+import { resource as previewErrors } from './preview-errors'
 import { appearanceResource } from './appearance'
 import common from './common'
 import { skillsResource } from './skills'
@@ -29,6 +30,7 @@ import environment from './environment'
 export default {
   ...sandboxResource,
   ...sourcesResource,
+  ...previewErrors,
   ...appearanceResource,
   ...skillsResource,
   ...common,

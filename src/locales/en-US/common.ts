@@ -125,6 +125,7 @@ export default {
     saved: 'Saved',
     deleted: 'Deleted',
     saveFailed: 'Save failed',
+    uploadFailed: 'Upload failed',
 
     // Confirmation
     confirmDelete: 'Confirm Delete',

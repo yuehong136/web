@@ -1,6 +1,10 @@
 import { useDialogApps } from '@/hooks/use-dialog-apps'
 import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
 import { useFetchMCPServers } from '@/hooks/use-mcp-request'
+import {
+  HOME_KNOWLEDGE_PAGE_SIZE,
+  HOME_MCP_PAGE_SIZE,
+} from '../home-route-data'
 
 /**
  * What the new-chat page can say about the workspace, from list queries other
@@ -10,8 +14,10 @@ import { useFetchMCPServers } from '@/hooks/use-mcp-request'
  */
 export function useHomeOverview() {
   const apps = useDialogApps()
-  const knowledge = useFetchKnowledgeList({ page_size: 8 })
-  const mcp = useFetchMCPServers({ page_size: 100 })
+  const knowledge = useFetchKnowledgeList({
+    page_size: HOME_KNOWLEDGE_PAGE_SIZE,
+  })
+  const mcp = useFetchMCPServers({ page_size: HOME_MCP_PAGE_SIZE })
   return {
     /** Apps that can answer on Home (the active ones). */
     apps: apps.isError ? [] : apps.data.filter((app) => app.status === '1'),

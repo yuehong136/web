@@ -80,6 +80,11 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 const palette = () => document.querySelector('[data-command-palette]')
+// The palette's code is fetched the first time it opens.
+const paletteLoaded = () =>
+  act(async () => {
+    await vi.dynamicImportSettled()
+  })
 const actions = (scope: ParentNode) =>
   scope.querySelector<HTMLElement>('[data-workbench-quick-actions]')
 const button = (scope: ParentNode, text: string) =>
@@ -131,6 +136,7 @@ it('puts New chat and Search at the top of a chat panel; Search opens the palett
   expect(button(top, 'New chat').textContent).toContain('N')
   search.focus()
   await act(async () => search.click())
+  await paletteLoaded()
   expect(palette()).not.toBeNull()
   await act(async () =>
     document
@@ -173,6 +179,7 @@ it('closes the hover flyout before the palette takes focus', async () => {
     '[data-radix-popper-content-wrapper]',
   )!
   await act(async () => button(actions(flyout)!, 'Search').click())
+  await paletteLoaded()
   await settle()
   expect(document.querySelector('[data-workbench-quick-actions]')).toBeNull()
   expect(palette()).not.toBeNull()
@@ -194,6 +201,7 @@ it('stacks the palette over the mobile sheet with 44px entries', async () => {
   expect(button(top, 'New chat').className).toContain('min-h-11')
   expect(top.querySelector('kbd')).toBeNull()
   await act(async () => search.click())
+  await paletteLoaded()
   expect(palette()).not.toBeNull()
   expect(sheet.isConnected).toBe(true)
 })

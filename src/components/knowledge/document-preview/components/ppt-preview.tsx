@@ -74,7 +74,7 @@ const PptPreviewInner: FC<{
       <ErrorState
         fileKind="pptx"
         title={t('knowledge.preview.pptPreviewFailed')}
-        message={t('knowledge.preview.errors.unreadable')}
+        message={t('previewErrors.view.unreadable')}
         url={sourceUrl}
       />
     )

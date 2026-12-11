@@ -60,6 +60,9 @@ output/playwright/
 .claude/settings.local.json
 
 *.html
+# The embedded documents are build inputs (scripts/vite/embedded-documents.mjs).
+!/agent/share/index.html
+!/chats/widget/index.html
 
 # Studio editor refinement evidence
 !docs/acceptance/studio-editor-refinement-20261007.md

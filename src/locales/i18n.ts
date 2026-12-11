@@ -4,6 +4,7 @@ import LanguageDetector from 'i18next-browser-languagedetector'
 import {
   DEFAULT_PRODUCT_LANGUAGE,
   normalizeLocale,
+  SHELL_NAMESPACES,
   type LocaleNamespace,
   type ProductLocale,
 } from './locale-registry'
@@ -90,11 +91,12 @@ export const ensureLocaleLoaded = (
 ) => productLocaleRuntime.ensureNamespaces(locale, namespaces)
 export const ensureRouteNamespaces = (pathname: string) =>
   ensureLocaleLoaded(getCurrentLanguage(), namespacesForPath(pathname))
-export const i18nReady = ensureLocaleLoaded(getCurrentLanguage()).then(
-  (locale) => {
-    applyDocumentLocale(getCurrentLanguage())
-    return locale
-  },
-)
+export const i18nReady = ensureLocaleLoaded(
+  getCurrentLanguage(),
+  SHELL_NAMESPACES,
+).then((locale) => {
+  applyDocumentLocale(getCurrentLanguage())
+  return locale
+})
 
 export default i18next

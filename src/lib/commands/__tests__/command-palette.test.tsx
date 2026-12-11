@@ -168,8 +168,17 @@ const type = async (value: string) => {
     await new Promise((resolve) => setTimeout(resolve, 300))
   })
 }
-const open = () =>
-  act(async () => container.querySelector<HTMLButtonElement>('#open')!.click())
+// The palette's code is fetched the first time it opens.
+const paletteLoaded = () =>
+  act(async () => {
+    await vi.dynamicImportSettled()
+  })
+const open = async () => {
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('#open')!.click(),
+  )
+  await paletteLoaded()
+}
 
 describe('CommandPalette', () => {
   it('groups conversations, knowledge, apps and commands and highlights the match', async () => {

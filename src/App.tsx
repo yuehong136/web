@@ -1,18 +1,13 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { MotionConfig } from 'motion/react'
 import { Toaster } from 'sonner'
 import { handleCaughtApplicationError } from '@/components/ui/error-boundary'
 import { AppTooltipProvider } from '@/components/ui/tooltip'
 import { queryClient } from './lib/query-client'
-import { router } from './lib/router'
+import { getAppRouter } from './lib/router'
 import { initializeStores } from './stores'
-import i18n, {
-  applyDocumentLocale,
-  getCurrentLanguage,
-  normalizeLocale,
-} from './locales/i18n'
+import { useDocumentLocale } from '@/hooks/use-document-locale'
 import { PlatformProvider, type ApplicationComposition } from './platform'
 import { useResolvedAppearance } from '@/themes'
 
@@ -44,45 +39,28 @@ export function Application({ composition }: ApplicationProps) {
     initializeStores()
   }, [])
 
-  useEffect(() => {
-    applyDocumentLocale(getCurrentLanguage())
-
-    const handleLanguageChanged = (language: string) => {
-      applyDocumentLocale(normalizeLocale(language) ?? getCurrentLanguage())
-    }
-
-    i18n.on('languageChanged', handleLanguageChanged)
-    return () => {
-      i18n.off('languageChanged', handleLanguageChanged)
-    }
-  }, [])
+  useDocumentLocale()
 
   return (
     <PlatformProvider composition={composition}>
       <QueryClientProvider client={queryClient}>
-        {/* JS-driven motion follows the in-app setting, which already folds in
-            the system's unless the user chose full motion. */}
-        <MotionConfig
-          reducedMotion={appearance.reducedMotion ? 'always' : 'never'}
-        >
-          <AppTooltipProvider>
-            <RouterProvider
-              router={router}
-              onError={handleCaughtApplicationError}
-            />
-          </AppTooltipProvider>
-          <Toaster
-            theme={isDark ? 'dark' : 'light'}
-            position="top-right"
-            richColors
-            closeButton
+        <AppTooltipProvider>
+          <RouterProvider
+            router={getAppRouter()}
+            onError={handleCaughtApplicationError}
           />
-          {QueryDevtools ? (
-            <Suspense fallback={null}>
-              <QueryDevtools initialIsOpen={false} />
-            </Suspense>
-          ) : null}
-        </MotionConfig>
+        </AppTooltipProvider>
+        <Toaster
+          theme={isDark ? 'dark' : 'light'}
+          position="top-right"
+          richColors
+          closeButton
+        />
+        {QueryDevtools ? (
+          <Suspense fallback={null}>
+            <QueryDevtools initialIsOpen={false} />
+          </Suspense>
+        ) : null}
       </QueryClientProvider>
     </PlatformProvider>
   )

@@ -1,0 +1,20 @@
+/* Navigation progress: grows quickly at first and slows down, never reaching
+ * the end on its own. The bar leaves when the next page is on screen. */
+@keyframes route-progress {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
+
+.route-progress-bar {
+  animation: route-progress 8s cubic-bezier(0.1, 0.7, 0.1, 1) forwards;
+}
+
+/* With motion reduced the bar is simply there, part-way, without growing. */
+[data-motion='reduced'] .route-progress-bar {
+  animation: none;
+  transform: scaleX(0.6);
+}

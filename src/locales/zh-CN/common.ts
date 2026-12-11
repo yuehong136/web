@@ -123,6 +123,7 @@ export default {
     saved: '已保存',
     deleted: '已删除',
     saveFailed: '保存失败',
+    uploadFailed: '上传失败',
 
     // 确认
     confirmDelete: '确认删除',

@@ -27,6 +27,7 @@ export const localeRegistry = {
       skills: () => import('./zh-CN/skills'),
       appearance: () => import('./zh-CN/appearance'),
       sources: () => import('./zh-CN/sources'),
+      'preview-errors': () => import('./zh-CN/preview-errors'),
       reference: () => import('./zh-CN/reference'),
       'ai-tools': () => import('./zh-CN/ai-tools'),
       environment: () => import('./zh-CN/environment'),
@@ -62,6 +63,7 @@ export const localeRegistry = {
       skills: () => import('./en-US/skills'),
       appearance: () => import('./en-US/appearance'),
       sources: () => import('./en-US/sources'),
+      'preview-errors': () => import('./en-US/preview-errors'),
       reference: () => import('./en-US/reference'),
       'ai-tools': () => import('./en-US/ai-tools'),
       environment: () => import('./en-US/environment'),
@@ -97,6 +99,7 @@ export const localeRegistry = {
       skills: () => import('./ko-KR/skills'),
       appearance: () => import('./ko-KR/appearance'),
       sources: () => import('./ko-KR/sources'),
+      'preview-errors': () => import('./ko-KR/preview-errors'),
       reference: () => import('./ko-KR/reference'),
       'ai-tools': () => import('./ko-KR/ai-tools'),
       environment: () => import('./ko-KR/environment'),
@@ -141,6 +144,15 @@ export const BOOTSTRAP_NAMESPACES: readonly LocaleNamespace[] = [
   'common',
   'layout',
   'route-errors',
+]
+/**
+ * What the frame around every page reads: the bootstrap strings plus the
+ * navigation and command palette. Loaded before the first render; each page
+ * adds its own domains under the frame (`namespacesForPath`).
+ */
+export const SHELL_NAMESPACES: readonly LocaleNamespace[] = [
+  ...BOOTSTRAP_NAMESPACES,
+  'desktop',
 ]
 
 /** Imports a single language/domain; index.ts is deliberately outside this path. */

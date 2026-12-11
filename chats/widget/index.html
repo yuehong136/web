@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- 防闪烁：同源脚本在 CSS 加载前立即设置主题，兼容桌面严格 CSP -->
+    <script src="/theme-init.js"></script>
+    <meta charset="UTF-8" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/src/assets/svg/brand-glyph.svg"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cairvo</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/entrypoints/widget.tsx"></script>
+  </body>
+</html>

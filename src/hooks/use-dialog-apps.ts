@@ -1,4 +1,5 @@
 import {
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -22,6 +23,26 @@ export const dialogKeys = {
   details: () => [...dialogKeys.all, 'detail'] as const,
   detail: (id: string) => [...dialogKeys.details(), id] as const,
 }
+
+/** How many apps the pickers and Home ask for at once. */
+export const DIALOG_APPS_PAGE_SIZE = 100
+
+/**
+ * One page of the app list. The list hook and the route loaders that start
+ * the request ahead of the page build it here, so they share one cache entry.
+ */
+export const dialogListQueryOptions = (params: {
+  keywords: string
+  page: number
+  page_size: number
+}) =>
+  queryOptions({
+    queryKey: dialogKeys.list(params),
+    queryFn: (): Promise<DialogListResponse> => dialogAPI.list(params),
+    // Opening the list asks again; these few seconds only keep the page from
+    // repeating the request its route loader, or a hover on its link, just made.
+    staleTime: 10 * 1000,
+  })
 
 // 分页参数类型
 interface PaginationState {
@@ -48,26 +69,18 @@ export const useFetchDialogList = (
     setPagination((prev) => ({ ...prev, current: 1 }))
   }, [])
 
-  const { data, isLoading, isFetching, isError, error, refetch } =
-    useQuery<DialogListResponse>({
-      queryKey: dialogKeys.list({
-        keywords: debouncedSearchString,
-        page: pagination.current,
-        page_size: pagination.pageSize,
-      }),
-      queryFn: () =>
-        dialogAPI.list({
-          keywords: debouncedSearchString,
-          page: pagination.current,
-          page_size: pagination.pageSize,
-        }),
-      // Keep the current page while the next page or search loads.
-      placeholderData: keepPreviousData,
-      staleTime: 0,
-      gcTime: 5 * 60 * 1000, // 5 分钟
-      refetchOnWindowFocus: false,
-      enabled: options?.enabled ?? true,
-    })
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+    ...dialogListQueryOptions({
+      keywords: debouncedSearchString,
+      page: pagination.current,
+      page_size: pagination.pageSize,
+    }),
+    // Keep the current page while the next page or search loads.
+    placeholderData: keepPreviousData,
+    gcTime: 5 * 60 * 1000, // 5 分钟
+    refetchOnWindowFocus: false,
+    enabled: options?.enabled ?? true,
+  })
 
   return {
     data: data ?? { dialogs: [], total: 0 },
@@ -87,7 +100,7 @@ export const useFetchDialogList = (
 // 获取对话应用列表（简化版，向后兼容）
 export const useDialogApps = (options?: { enabled?: boolean }) => {
   const { data, loading, isError, error, refetch } = useFetchDialogList(
-    100,
+    DIALOG_APPS_PAGE_SIZE,
     options,
   )
   return {

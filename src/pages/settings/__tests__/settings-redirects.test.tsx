@@ -25,7 +25,11 @@ function findRoute(
         ? route.path
         : `${parent.replace(/\/$/, '')}/${route.path}`
       : parent
-    if (path === target && route.element && (route.path || route.index))
+    if (
+      path === target &&
+      (route.element || route.lazy) &&
+      (route.path || route.index)
+    )
       return route
     const child = route.children
       ? findRoute(route.children, target, path)

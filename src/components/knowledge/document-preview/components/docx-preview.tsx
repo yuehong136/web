@@ -93,7 +93,7 @@ const DocxPreviewInner: FC<{
       <ErrorState
         fileKind="docx"
         title={t('knowledge.preview.documentPreviewFailed')}
-        message={t('knowledge.preview.errors.unreadable')}
+        message={t('previewErrors.view.unreadable')}
         url={sourceUrl}
       />
     )

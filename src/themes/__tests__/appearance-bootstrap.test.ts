@@ -16,6 +16,7 @@ function bootstrap(
     reduced?: boolean
     path?: string
     search?: string
+    protocol?: string
   } = {},
 ) {
   const attributes: Record<string, string> = {}
@@ -24,6 +25,7 @@ function bootstrap(
       location: {
         pathname: options.path ?? '/settings/appearance',
         search: options.search ?? '',
+        protocol: options.protocol ?? 'https:',
       },
       matchMedia: (query: string) => ({
         matches: query.includes('color-scheme')
@@ -194,4 +196,46 @@ test('bootstrap installs the cached brand scheme before React through a construc
   )
   // The app reuses this sheet instead of adding a second one.
   assert.equal(window.__appearanceCustomSheet, document.adoptedStyleSheets[0])
+})
+
+test('bootstrap turns the static workbench frame on only for a signed-in workbench visit', () => {
+  const signedIn = {
+    'auth-storage': JSON.stringify({ state: { isAuthenticated: true } }),
+  }
+  const boot = (
+    storage: Record<string, string>,
+    options: Parameters<typeof bootstrap>[1] = {},
+  ) => bootstrap(storage, { path: '/home', ...options })
+
+  assert.equal(boot(signedIn)['data-boot'], 'workbench')
+  assert.equal(boot(signedIn)['data-boot-panel'], undefined)
+  assert.equal(boot({})['data-boot'], undefined)
+  assert.equal(
+    boot({
+      'auth-storage': JSON.stringify({ state: { isAuthenticated: false } }),
+    })['data-boot'],
+    undefined,
+  )
+  for (const path of [
+    '/auth/login',
+    '/auth/register',
+    '/agent/share',
+    '/chats/widget',
+    '/agent/a1/embed',
+  ]) {
+    assert.equal(boot(signedIn, { path })['data-boot'], undefined, path)
+  }
+  // The agent editor is a workbench page; only its embed page stands alone.
+  assert.equal(boot(signedIn, { path: '/agent/a1' })['data-boot'], 'workbench')
+  // Desktop has its own frame.
+  assert.equal(boot(signedIn, { protocol: 'app:' })['data-boot'], undefined)
+  // Unreadable or malformed storage starts from the plain canvas.
+  assert.equal(boot(signedIn, { denied: true })['data-boot'], undefined)
+  assert.equal(boot({ 'auth-storage': '{' })['data-boot'], undefined)
+
+  const collapsed = {
+    ...signedIn,
+    'ui-storage': JSON.stringify({ state: { sidebarCollapsed: true } }),
+  }
+  assert.equal(boot(collapsed)['data-boot-panel'], 'collapsed')
 })

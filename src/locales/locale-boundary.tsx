@@ -8,13 +8,17 @@ import {
 import { I18nextProvider, useTranslation } from 'react-i18next'
 import { Outlet, useLocation } from 'react-router-dom'
 import {
-  AppScene,
   PageErrorState,
   PageLoadingState,
-} from '@/components/patterns'
+} from '@/components/patterns/page-states'
+import { AppScene } from '@/components/patterns/types'
 import { getProductLanguage, i18nReady, productLocaleRuntime } from './i18n'
 import { createIsolatedLocaleRuntime } from './isolated-locale'
-import { normalizeLocale, type LocaleNamespace } from './locale-registry'
+import {
+  normalizeLocale,
+  SHELL_NAMESPACES,
+  type LocaleNamespace,
+} from './locale-registry'
 import type { LocaleRuntime } from './locale-runtime'
 import { namespacesForPath } from './route-locales'
 
@@ -88,13 +92,34 @@ export function LocaleResourceBoundary({
   )
 }
 
-/** Route loading happens before the new Outlet renders, with no locale-keyed remount. */
-export function RouteLocaleBoundary({ children }: { children?: ReactNode }) {
-  const { pathname } = useLocation()
-  const namespaces = useMemo(() => namespacesForPath(pathname), [pathname])
+/**
+ * The strings of the frame around every page. They are loaded before the
+ * first render, so this only shows a state when that load failed or the
+ * language changed under it.
+ */
+export function ShellLocaleBoundary({ children }: { children?: ReactNode }) {
   useEffect(() => {
     void i18nReady.catch(() => undefined)
   }, [])
+  return (
+    <LocaleResourceBoundary
+      runtime={productLocaleRuntime}
+      namespaces={SHELL_NAMESPACES}
+    >
+      {children ?? <Outlet />}
+    </LocaleResourceBoundary>
+  )
+}
+
+/**
+ * The strings of the page a route shows, under the shell. The router's locale
+ * middleware loads them before the page renders, so this is the safety net:
+ * a failed load gets a retry in place, a language change reloads in place,
+ * and the shell above stays mounted either way.
+ */
+export function RouteLocaleBoundary({ children }: { children?: ReactNode }) {
+  const { pathname } = useLocation()
+  const namespaces = useMemo(() => namespacesForPath(pathname), [pathname])
   return (
     <LocaleResourceBoundary
       runtime={productLocaleRuntime}

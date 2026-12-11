@@ -29,9 +29,11 @@ import {
   stageDirectory,
 } from './paths.mjs'
 import {
+  isOmittedDocumentDirectory,
   REQUIRED_RENDERER_ROOT_FILES,
   shouldOmitGeneratedRendererFile,
   toPosixPath,
+  validateOmittedDocument,
   validateRendererFile,
   validateRendererRootEntry,
 } from './staging-policy.mjs'
@@ -181,7 +183,9 @@ async function collectRendererFiles(rendererDirectory) {
   const rootFiles = new Set()
   const collectedFiles = []
 
-  async function visitDirectory(absoluteDirectory, relativeDirectory) {
+  // `omitted`: a directory of documents the package leaves out. Its files are
+  // checked against that list and none of them is collected.
+  async function visitDirectory(absoluteDirectory, relativeDirectory, omitted) {
     const entries = await fs.readdir(absoluteDirectory, { withFileTypes: true })
     entries.sort((left, right) => left.name.localeCompare(right.name, 'en'))
 
@@ -195,7 +199,7 @@ async function collectRendererFiles(rendererDirectory) {
         )
       }
       if (entry.isDirectory()) {
-        await visitDirectory(absolutePath, relativePath)
+        await visitDirectory(absolutePath, relativePath, omitted)
         continue
       }
       if (!entry.isFile()) {
@@ -204,6 +208,10 @@ async function collectRendererFiles(rendererDirectory) {
         )
       }
 
+      if (omitted) {
+        validateOmittedDocument(relativePath)
+        continue
+      }
       if (shouldOmitGeneratedRendererFile(relativePath)) {
         continue
       }
@@ -224,9 +232,22 @@ async function collectRendererFiles(rendererDirectory) {
       continue
     }
 
+    if (entry.isDirectory() && isOmittedDocumentDirectory(entry.name)) {
+      await visitDirectory(
+        path.join(rendererDirectory, entry.name),
+        entry.name,
+        true,
+      )
+      continue
+    }
+
     validateRendererRootEntry(entry.name, entry.isDirectory())
     if (entry.isDirectory()) {
-      await visitDirectory(path.join(rendererDirectory, entry.name), entry.name)
+      await visitDirectory(
+        path.join(rendererDirectory, entry.name),
+        entry.name,
+        false,
+      )
     } else if (entry.isFile()) {
       rootFiles.add(entry.name)
       collectedFiles.push(entry.name)

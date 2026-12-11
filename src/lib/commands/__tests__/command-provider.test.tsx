@@ -95,6 +95,12 @@ const CommandProbe = () => {
   )
 }
 
+// The palette's code is fetched the first time it opens.
+const paletteLoaded = () =>
+  act(async () => {
+    await vi.dynamicImportSettled()
+  })
+
 describe('ApplicationCommandProvider', () => {
   let container: HTMLDivElement
   let root: Root
@@ -181,6 +187,7 @@ describe('ApplicationCommandProvider', () => {
     await act(async () => {
       container.querySelector<HTMLButtonElement>('#palette-trigger')?.click()
     })
+    await paletteLoaded()
     const paletteItem = Array.from(
       document.querySelectorAll<HTMLElement>('[cmdk-item]'),
     ).find((item) =>
@@ -218,6 +225,7 @@ describe('ApplicationCommandProvider', () => {
     trigger?.focus()
 
     await act(async () => trigger?.click())
+    await paletteLoaded()
     const input = document.querySelector<HTMLInputElement>('[cmdk-input]')
     expect(document.activeElement).toBe(input)
     const selectedBefore = document

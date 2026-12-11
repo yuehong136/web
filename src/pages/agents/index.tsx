@@ -1,3 +1,4 @@
+import { AGENTS_PAGE_SIZE } from './agents-route-data'
 import { useAuthStore } from '@/stores/auth'
 import { AgentTagEditor } from './components/agent-tag-editor'
 import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
@@ -43,7 +44,7 @@ import { RenameAgentDialog } from './components/rename-agent-dialog'
 import { useRenameAgent } from './hooks/use-rename-agent'
 import { useCollectionView } from '@/stores/collection-view'
 
-const DEFAULT_PAGE_SIZE = 12
+const DEFAULT_PAGE_SIZE = AGENTS_PAGE_SIZE
 const PAGE_SIZES = [6, 12, 24, 48]
 
 export default function AgentsPage() {

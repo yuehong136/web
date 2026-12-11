@@ -4,18 +4,25 @@ import {
   type PropsWithChildren,
   type RefObject,
 } from 'react'
-import { LazyMotion, m, useSpring } from 'motion/react'
+import { LazyMotion, m, MotionConfig, useSpring } from 'motion/react'
 import { useReducedMotionPreference } from '@/themes'
 
 const loadFeatures = () =>
   import('../motion-features').then((module) => module.default)
 
-/** Motion for Home; the feature bundle loads after the page has painted. */
+/**
+ * Motion for Home; the feature bundle loads after the page has painted.
+ * JS-driven motion follows the in-app setting, which already folds in the
+ * system's unless the user chose full motion.
+ */
 export function HomeMotion({ children }: PropsWithChildren) {
+  const reduced = useReducedMotionPreference()
   return (
-    <LazyMotion features={loadFeatures} strict>
-      {children}
-    </LazyMotion>
+    <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
+      <LazyMotion features={loadFeatures} strict>
+        {children}
+      </LazyMotion>
+    </MotionConfig>
   )
 }
 

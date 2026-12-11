@@ -13,6 +13,18 @@ export const ALLOWED_RENDERER_ROOT_DIRECTORIES = Object.freeze([
   'vs',
 ])
 
+/**
+ * Documents the Web build serves to other sites: the shared agent page and
+ * the chat widget. The Desktop protocol resolves files, never directories, so
+ * `app://bundle/agent/share` falls back to index.html, which mounts the same
+ * page. The documents are left out of the package; anything else in their
+ * directories is still an unknown file.
+ */
+export const OMITTED_RENDERER_DOCUMENTS = Object.freeze([
+  'agent/share/index.html',
+  'chats/widget/index.html',
+])
+
 const allowedExtensionsByRoot = Object.freeze({
   assets: new Set([
     '.avif',
@@ -81,6 +93,22 @@ const forbiddenCredentialExtensions = new Set([
 
 export function toPosixPath(filePath) {
   return filePath.split(path.sep).join('/')
+}
+
+/** A top-level directory that holds nothing but omitted documents. */
+export function isOmittedDocumentDirectory(entryName) {
+  return OMITTED_RENDERER_DOCUMENTS.some((document) =>
+    document.startsWith(`${entryName}/`),
+  )
+}
+
+export function validateOmittedDocument(relativePath) {
+  const normalizedPath = toPosixPath(relativePath)
+  if (!OMITTED_RENDERER_DOCUMENTS.includes(normalizedPath)) {
+    throw new Error(
+      `renderer file is outside an allowlisted directory: ${normalizedPath}`,
+    )
+  }
 }
 
 export function validateRendererRootEntry(entryName, isDirectory) {

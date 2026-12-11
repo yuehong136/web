@@ -4,7 +4,12 @@ import { useEffect } from 'react'
  * 遵循项目架构：服务器状态使用 TanStack Query
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { mcpAPI } from '@/api/mcp'
 import type {
   MCPServer,
@@ -57,6 +62,29 @@ export const hasServerTools = (server: MCPServer): boolean => {
 }
 
 /**
+ * One page of the MCP server list, shared by the hook and the route loaders
+ * that start the request ahead of the page. Fresh for thirty seconds.
+ */
+export const mcpServerListQueryOptions = ({
+  keywords,
+  page = 1,
+  page_size = 50,
+}: {
+  keywords?: string
+  page?: number
+  page_size?: number
+} = {}) =>
+  queryOptions({
+    queryKey: mcpQueryKeys.serverList({ keywords, page, page_size }),
+    queryFn: () =>
+      mcpAPI.listServers(
+        {},
+        { keywords: keywords || undefined, page, page_size },
+      ),
+    staleTime: 30 * 1000,
+  })
+
+/**
  * 获取 MCP 服务器列表
  */
 export const useFetchMCPServers = (params?: {
@@ -75,20 +103,8 @@ export const useFetchMCPServers = (params?: {
   } = params || {}
 
   const query = useQuery({
-    queryKey: mcpQueryKeys.serverList({ keywords, page, page_size }),
-    queryFn: async () => {
-      const response = await mcpAPI.listServers(
-        {},
-        {
-          keywords: keywords || undefined,
-          page,
-          page_size,
-        },
-      )
-      return response
-    },
+    ...mcpServerListQueryOptions({ keywords, page, page_size }),
     enabled,
-    staleTime: 30 * 1000, // 30 秒内认为数据新鲜
   })
   useEffect(() => {
     if (enabled && errorMessage && query.error) toast.error(errorMessage)

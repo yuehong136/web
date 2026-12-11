@@ -1,20 +1,25 @@
 import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
 import React from 'react'
-import { zodResolver } from '@hookform/resolvers/zod'
 import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { ROUTES } from '@/constants'
+import { whenSettled } from '@/lib/idle'
 import { useAuthStore } from '@/stores/auth'
 import { getSafeLoginRedirect } from '../login-redirect'
 import { AuthAlert } from './auth-alert'
 import { AuthHeading } from './login-frame'
+import type { LoginFormData } from './login-validation'
+
+// The schema library is not needed to show the form, so it stays out of the
+// page's first load: it is fetched once the page has loaded and awaited when
+// the form is checked.
+const loadValidation = () => import('./login-validation')
 
 export const LoginForm: React.FC = () => {
   const { t } = useTranslation()
@@ -30,16 +35,22 @@ export const LoginForm: React.FC = () => {
   const isRegistrationEnabled =
     import.meta.env.VITE_ENABLE_REGISTRATION === 'true'
 
-  const schema = React.useMemo(
-    () =>
-      z.object({
-        email: z.string().email(t('auth.login.validation.email')),
-        password: z.string().min(4, t('auth.login.validation.password')),
-        remember: z.boolean().optional(),
-      }),
+  const resolver = React.useCallback<Resolver<LoginFormData>>(
+    async (values, context, options) => {
+      try {
+        const { loginResolver } = await loadValidation()
+        return await loginResolver({
+          email: t('auth.login.validation.email'),
+          password: t('auth.login.validation.password'),
+        })(values, context, options)
+      } catch {
+        // The rules could not be fetched. The server still checks what is
+        // submitted, so signing in is not blocked on them.
+        return { values, errors: {} }
+      }
+    },
     [t],
   )
-  type LoginFormData = z.infer<typeof schema>
 
   const {
     register,
@@ -48,9 +59,14 @@ export const LoginForm: React.FC = () => {
     formState: { errors },
     setError,
   } = useForm<LoginFormData>({
-    resolver: zodResolver(schema),
+    resolver,
     defaultValues: { remember: false },
   })
+
+  React.useEffect(
+    () => whenSettled(() => void loadValidation().catch(() => {})),
+    [],
+  )
 
   React.useEffect(() => {
     if (!showExpiredAlert) return

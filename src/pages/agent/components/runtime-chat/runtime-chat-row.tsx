@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type ReactNode } from 'react'
+import { lazy, memo, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppChatAnswer } from '@/components/chat/app-chat-answer'
 import { ChatBubbleLoading } from '@/components/chat/ChatBubbleLoading'
@@ -9,7 +9,6 @@ import { TypingText } from '@/components/patterns/chat/typing-text'
 import { useTranscriptMessage } from '@/lib/chat/transcript-store'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { extractThinkContent } from '@/utils/think-utils'
-import DebugContent from '../../debug-content'
 import { RuntimeTracePanel } from '../../features/runtime-workbench/components/runtime-trace-panel'
 import type { RuntimeRows } from '../../features/runtime-workbench/runtime-transcript'
 import type {
@@ -30,6 +29,10 @@ import {
   RuntimeChatMarkdown,
   UserAvatar,
 } from './runtime-chat-renderers'
+
+// The form a paused run asks its visitor to fill in. Most conversations never
+// show one, and it brings the form library with it, so it loads on demand.
+const AwaitingInputsForm = lazy(() => import('../../debug-content'))
 
 export interface RuntimeChatRowHandlers {
   onSubmitAwaitingInputs: (
@@ -212,17 +215,19 @@ function RuntimeMessageRow({
           ) : null}
           {message.awaitingInputs?.length && latest ? (
             <div className="mt-space-md rounded-radius-md border border-line bg-surface p-space-sm">
-              <DebugContent
-                canvasId={canvasId}
-                parameters={message.awaitingInputs}
-                prefillValues
-                ok={(values) => onSubmitAwaitingInputs(message.id, values)}
-                isNext={false}
-                loading={running}
-                btnText={t('agent.explore.submitContinue')}
-                className="min-h-0"
-                maxHeight="max-h-none"
-              />
+              <Suspense fallback={<ChatBubbleLoading />}>
+                <AwaitingInputsForm
+                  canvasId={canvasId}
+                  parameters={message.awaitingInputs}
+                  prefillValues
+                  ok={(values) => onSubmitAwaitingInputs(message.id, values)}
+                  isNext={false}
+                  loading={running}
+                  btnText={t('agent.explore.submitContinue')}
+                  className="min-h-0"
+                  maxHeight="max-h-none"
+                />
+              </Suspense>
             </div>
           ) : null}
 

@@ -2,7 +2,7 @@ import { useMemo, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useParams } from 'react-router-dom'
 import { useFetchKnowledgeDetail } from '@/hooks/use-knowledge-request'
-import { PageErrorState, PageLoadingState } from '@/components/patterns'
+import { PageErrorState } from '@/components/patterns'
 import { useRegisterSecondaryNavigation } from '@/components/layout/workbench-navigation'
 import { usePageEntityTitle } from '@/components/layout/route-document'
 import type { KnowledgeDetailOutletContext } from './components/knowledge-section-template'
@@ -61,15 +61,10 @@ const KnowledgeDetailLayout: FC = () => {
     )
   }
 
-  if (!currentKnowledgeBase) {
-    return (
-      <PageLoadingState
-        title={t('knowledge.common.loading')}
-        description={t('knowledge.common.preparing')}
-      />
-    )
-  }
-
+  // The page renders beside the detail request, not after it: the route
+  // loader has already started that request, and each page under here reads
+  // the knowledge base from the same cache entry and shows its own pending
+  // state for the parts that need it.
   return <Outlet context={outletContext} />
 }
 

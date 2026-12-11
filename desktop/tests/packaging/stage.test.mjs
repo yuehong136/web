@@ -6,11 +6,13 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { stageDesktopApp } from '../../build/stage.mjs'
+import { OMITTED_RENDERER_DOCUMENTS } from '../../build/staging-policy.mjs'
 import { verifyStagedApplication } from '../../build/verify-stage.mjs'
 import {
   createDesktopNetworkPolicy,
   createRendererNetworkPolicyReceipt,
 } from '../../build/network-policy.mjs'
+import { EMBEDDED_DOCUMENTS } from '../../../scripts/vite/embedded-documents.mjs'
 
 const fixtureNetworkPolicy = createDesktopNetworkPolicy({})
 
@@ -294,6 +296,52 @@ test('staging omits generated source maps', async (context) => {
     fs.stat(path.join(fixture.outputDirectory, 'renderer', 'js', 'app.js.map')),
     { code: 'ENOENT' },
   )
+})
+
+test('staging leaves out the documents the Web build serves to other sites', async (context) => {
+  // Every document Vite emits beside index.html is accounted for here.
+  assert.deepEqual(
+    [...OMITTED_RENDERER_DOCUMENTS].sort(),
+    Object.values(EMBEDDED_DOCUMENTS).sort(),
+  )
+
+  const fixture = await createFixture(context)
+  const baseline = await stageDesktopApp({ ...fixture, sourceRevision: null })
+  for (const document of OMITTED_RENDERER_DOCUMENTS) {
+    const file = path.join(fixture.rendererDirectory, document)
+    await fs.mkdir(path.dirname(file), { recursive: true })
+    await fs.writeFile(file, '<main>embedded</main>\n')
+  }
+
+  const manifest = await stageDesktopApp({ ...fixture, sourceRevision: null })
+
+  // `app://bundle/agent/share` falls back to index.html, which mounts the page.
+  assert.deepEqual(manifest.files, baseline.files)
+  await assert.rejects(
+    fs.stat(path.join(fixture.outputDirectory, 'renderer', 'agent')),
+    { code: 'ENOENT' },
+  )
+})
+
+test('staging rejects anything else in the directories of omitted documents', async (context) => {
+  for (const [relativePath, pattern] of [
+    [
+      'agent/share/extra.js',
+      /outside an allowlisted directory: agent\/share\/extra\.js/,
+    ],
+    [
+      'agent/index.html',
+      /outside an allowlisted directory: agent\/index\.html/,
+    ],
+    ['chats/widget/nested/index.html', /outside an allowlisted directory/],
+  ]) {
+    const fixture = await createFixture(context)
+    const file = path.join(fixture.rendererDirectory, relativePath)
+    await fs.mkdir(path.dirname(file), { recursive: true })
+    await fs.writeFile(file, 'void 0\n')
+
+    await assert.rejects(stageDesktopApp(fixture), pattern, relativePath)
+  }
 })
 
 test('staging omits only the generated Vite manifest without changing staged content', async (context) => {

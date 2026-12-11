@@ -1,5 +1,5 @@
 import { API_BASE_URL, STORAGE_KEYS } from '@/constants'
-import { resolveCanvasCategory } from '@/lib/agent'
+import { resolveCanvasCategory } from '@/lib/agent-kind'
 import { AgentCanvasType } from '@/types/agent'
 import { apiClient } from './client'
 import { collectListWindow, isLargeListWindow } from './list-pagination'

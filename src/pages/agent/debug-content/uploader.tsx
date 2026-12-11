@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import type { ButtonProps } from '@/components/ui/button'
-import { useUploadCanvasFile } from '@/hooks/use-agent-request'
+import { useUploadCanvasFile } from '@/hooks/use-agent-upload'
 import { cn } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import { Upload, X } from 'lucide-react'

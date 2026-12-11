@@ -94,13 +94,7 @@ export function buildAgentCanvasPath(
   return `/agent/${id}?${searchParams.toString()}`
 }
 
-export function resolveCanvasCategory(
-  kind: AgentCanvasType | string | undefined,
-): string {
-  return kind === AgentCanvasType.PIPELINE
-    ? AgentCanvasCategory.INGESTION
-    : AgentCanvasCategory.AGENT
-}
+export { resolveCanvasCategory } from './agent-kind'
 
 export function buildInitialGraph(kind: AgentCanvasType): AgentGraph {
   return buildInitialGraphFromOperators(kind)

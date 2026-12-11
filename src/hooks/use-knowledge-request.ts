@@ -11,6 +11,7 @@
  */
 
 import {
+  queryOptions,
   useQuery,
   useMutation,
   useQueryClient,
@@ -57,6 +58,35 @@ export interface UseFetchKnowledgeListParams {
   owner_ids?: string[]
 }
 
+/**
+ * One page of the knowledge base list, with the hook's defaults applied. The
+ * hook and the route loaders that start the request ahead of the page build
+ * it here, so they share one cache entry. Fresh for five minutes.
+ */
+export const knowledgeListQueryOptions = ({
+  page = 1,
+  page_size = 12,
+  orderby = 'update_time',
+  desc = true,
+  keywords,
+  owner_ids,
+}: UseFetchKnowledgeListParams = {}) => {
+  const params = { page, page_size, orderby, desc, keywords, owner_ids }
+  return queryOptions({
+    queryKey: knowledgeKeys.list(params),
+    queryFn: () => knowledgeAPI.knowledgeBase.list(params),
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/** A knowledge base's detail, shared by its pages and their route loader. */
+export const knowledgeDetailQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: knowledgeKeys.detail(id),
+    queryFn: () => knowledgeAPI.knowledgeBase.get(id),
+    staleTime: 5 * 60 * 1000,
+  })
+
 export const useFetchKnowledgeList = (
   params: UseFetchKnowledgeListParams = {},
 ) => {
@@ -70,7 +100,7 @@ export const useFetchKnowledgeList = (
   } = params
 
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
-    queryKey: knowledgeKeys.list({
+    ...knowledgeListQueryOptions({
       page,
       page_size,
       orderby,
@@ -78,19 +108,6 @@ export const useFetchKnowledgeList = (
       keywords,
       owner_ids,
     }),
-    queryFn: async () => {
-      const response = await knowledgeAPI.knowledgeBase.list({
-        page,
-        page_size,
-        orderby,
-        desc,
-        keywords,
-        owner_ids,
-      })
-      return response
-    },
-    // 5 分钟内认为数据新鲜，不重复请求
-    staleTime: 5 * 60 * 1000,
     // 组件卸载后缓存保留 10 分钟
     gcTime: 10 * 60 * 1000,
     // 窗口聚焦时不自动刷新（可选）
@@ -118,13 +135,8 @@ export const useFetchKnowledgeDetail = (id?: string) => {
   const targetId = id || knowledgeBaseId
 
   const { data, isFetching, isError, error, refetch } = useQuery({
-    queryKey: knowledgeKeys.detail(targetId),
-    queryFn: async () => {
-      const response = await knowledgeAPI.knowledgeBase.get(targetId)
-      return response
-    },
+    ...knowledgeDetailQueryOptions(targetId),
     enabled: !!targetId,
-    staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   })
 

@@ -4,7 +4,11 @@ import { BOOTSTRAP_NAMESPACES, type LocaleNamespace } from './locale-registry'
 export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
   const domains: LocaleNamespace[] = ['desktop']
   if (/^\/(login|register|auth)(\/|$)/.test(pathname)) domains.push('auth')
-  else if (
+  else if (/^\/(agent\/share|chats\/widget)(\/|$)/.test(pathname)) {
+    // A shared agent runs without the editor: its conversation, plus the few
+    // run-form strings that still live with the editor's.
+    domains.push('agent', 'flow', 'chat')
+  } else if (
     /^\/(agent|agents|agent-templates|chats|workflow|dataflow-result)(\/|$)/.test(
       pathname,
     )
@@ -51,7 +55,7 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
   else if (/^\/(ai-tools|tools|mcp(?:-[a-z]+)?)(\/|$)/.test(pathname)) {
     domains.push('mcp', 'chat')
     if (/^\/(ai-tools|tools)(\/|$)/.test(pathname)) domains.push('ai-tools')
-  } else domains.push('home', 'chat', 'skills', 'knowledge', 'settings')
+  } else domains.push('home', 'chat')
   if (
     domains.some((domain) =>
       [
@@ -65,6 +69,7 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
       ].includes(domain),
     )
   )
-    domains.push('sources', 'reference')
+    // Answers cite documents: the citation panel and the preview's errors.
+    domains.push('sources', 'reference', 'preview-errors')
   return [...new Set([...BOOTSTRAP_NAMESPACES, ...domains])]
 }

@@ -31,20 +31,20 @@ export const categorizePreviewFailure = ({
 }
 
 const PREVIEW_ERROR_MESSAGE_KEYS = {
-  'not-found': 'knowledge.preview.errors.notFound',
-  forbidden: 'knowledge.preview.errors.forbidden',
-  'session-expired': 'knowledge.preview.errors.sessionExpired',
-  unsupported: 'knowledge.preview.errors.unsupported',
-  unavailable: 'knowledge.preview.errors.unavailable',
+  'not-found': 'previewErrors.view.notFound',
+  forbidden: 'previewErrors.view.forbidden',
+  'session-expired': 'previewErrors.view.sessionExpired',
+  unsupported: 'previewErrors.view.unsupported',
+  unavailable: 'previewErrors.view.unavailable',
 } as const satisfies Record<PreviewErrorCategory, string>
 
 /** 下载不检查空文件；读不到分类原因的失败统一提示下载失败 */
 const DOWNLOAD_ERROR_MESSAGE_KEYS = {
-  'not-found': 'knowledge.preview.downloadErrors.notFound',
-  forbidden: 'knowledge.preview.downloadErrors.forbidden',
-  'session-expired': 'knowledge.preview.downloadErrors.sessionExpired',
-  unsupported: 'knowledge.preview.downloadErrors.failed',
-  unavailable: 'knowledge.preview.downloadErrors.failed',
+  'not-found': 'previewErrors.download.notFound',
+  forbidden: 'previewErrors.download.forbidden',
+  'session-expired': 'previewErrors.download.sessionExpired',
+  unsupported: 'previewErrors.download.failed',
+  unavailable: 'previewErrors.download.failed',
 } as const satisfies Record<PreviewErrorCategory, string>
 
 export const previewErrorMessageKey = (category: PreviewErrorCategory) =>

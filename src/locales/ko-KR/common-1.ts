@@ -35,6 +35,7 @@ export const translations = {
   'common.download': '다운로드',
   'common.upload': '업로드',
   'common.uploadFile': '파일 업로드',
+  'common.uploadFailed': '업로드 실패',
   'common.import': '가져오기',
   'common.export': '내보내기',
   'common.submit': '적용',

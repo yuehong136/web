@@ -8,7 +8,12 @@ import {
  * 使用 TanStack Query 管理文档相关的服务器状态
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import {
   captureDocumentStatusRequest,
@@ -181,19 +186,25 @@ export const useDeleteDocument = (datasetId?: string) => {
 }
 
 // 获取文档筛选选项
-export const useFetchDocumentFilter = (knowledgeBaseId?: string) => {
-  const routeKbId = useKnowledgeBaseIdFromRoute()
-  const kbId = knowledgeBaseId || routeKbId
-
-  const { data, isFetching, isError, error, refetch } = useQuery({
+/** A knowledge base's document filters, shared with the route loader. */
+export const documentFilterQueryOptions = (kbId: string) =>
+  queryOptions({
     queryKey: documentKeys.filter(kbId),
     queryFn: async () => {
       if (!kbId) return null
       const response = await knowledgeAPI.document.getFilter(kbId)
       return response.filter
     },
+    staleTime: 60 * 1000,
+  })
+
+export const useFetchDocumentFilter = (knowledgeBaseId?: string) => {
+  const routeKbId = useKnowledgeBaseIdFromRoute()
+  const kbId = knowledgeBaseId || routeKbId
+
+  const { data, isFetching, isError, error, refetch } = useQuery({
+    ...documentFilterQueryOptions(kbId),
     enabled: !!kbId,
-    staleTime: 60 * 1000, // 1分钟缓存
     gcTime: 5 * 60 * 1000,
   })
 

@@ -157,7 +157,7 @@ describe('route recovery', () => {
     expect(route).toBeDefined()
     const { setAppearance, DEFAULT_APPEARANCE } = await import('@/themes')
     const router = await renderRoutes(
-      [{ path: '/settings/appearance', element: route!.element }],
+      [{ path: '/settings/appearance', lazy: route!.lazy }],
       '/settings/appearance',
     )
     try {
@@ -187,7 +187,10 @@ describe('route recovery', () => {
   it('uses the real appRoutes catch-all for an unknown address, inside the workbench', async () => {
     const router = await renderRoutes(appRoutes, '/missing/product/page')
 
-    expect(container.querySelector('h1')?.textContent).toBe('Page not found')
+    // The workbench frame is a lazy route: the page appears once it loaded.
+    await vi.waitFor(() =>
+      expect(container.querySelector('h1')?.textContent).toBe('Page not found'),
+    )
     const recovery = container.querySelector(
       '[data-route-error-kind="not-found"]',
     )
@@ -208,7 +211,7 @@ describe('route recovery', () => {
       [
         {
           path: '/',
-          element: layout.element,
+          lazy: layout.lazy,
           children: [
             {
               errorElement: boundary.errorElement,
@@ -223,11 +226,13 @@ describe('route recovery', () => {
       '/broken',
     )
 
+    // The rail stays; only the main area shows the recovery.
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('Workbench rail'),
+    )
     const recovery = container.querySelector(
       '[data-route-error-kind="unexpected"]',
     )
-    // The rail stays; only the main area shows the recovery.
-    expect(container.textContent).toContain('Workbench rail')
     expect(recovery?.getAttribute('data-route-error-placement')).toBe('surface')
     expect(recovery?.tagName).toBe('SECTION')
     expect(container.textContent).not.toContain(secret)

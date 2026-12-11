@@ -4,10 +4,8 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  useFetchExternalAgentInputs,
-  useUploadPublicCanvasFile,
-} from '@/hooks/use-agent-request'
+import { useFetchExternalAgentInputs } from '@/hooks/use-agent-share-inputs'
+import { useUploadPublicCanvasFile } from '@/hooks/use-agent-upload'
 import { useChatDraft } from '@/lib/chat/draft-store'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { toast } from '@/lib/toast'

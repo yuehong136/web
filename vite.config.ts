@@ -6,6 +6,10 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { createRendererNetworkPolicyReceipt } from './desktop/build/network-policy.mjs'
+import {
+  documentInputs,
+  embeddedDocumentsPlugin,
+} from './scripts/vite/embedded-documents.mjs'
 
 const PROJECT_DIR = import.meta.dirname
 const RENDERER_NETWORK_POLICY_RECEIPT = path.resolve(
@@ -115,31 +119,11 @@ function monacoStaticAssetsPlugin(): Plugin {
   }
 }
 
-function normalizeModuleId(id: string): string {
-  return id.replaceAll('\\', '/')
-}
+/** React, the router and the packages they run on. */
+const FRAMEWORK_PACKAGES =
+  /[\\/]node_modules[\\/](react|react-dom|react-is|react-router|react-router-dom|scheduler|use-sync-external-store)[\\/]/
 
-function isPackage(id: string, packageName: string): boolean {
-  const normalized = normalizeModuleId(id)
-  return (
-    normalized.includes(`/node_modules/${packageName}/`) ||
-    normalized.endsWith(`/node_modules/${packageName}`)
-  )
-}
-
-function isPackagePrefix(id: string, packagePrefix: string): boolean {
-  return normalizeModuleId(id).includes(`/node_modules/${packagePrefix}`)
-}
-
-function isAnyPackage(id: string, packageNames: string[]): boolean {
-  return packageNames.some((packageName) => isPackage(id, packageName))
-}
-
-function isAnyPackagePrefix(id: string, packagePrefixes: string[]): boolean {
-  return packagePrefixes.some((packagePrefix) =>
-    isPackagePrefix(id, packagePrefix),
-  )
-}
+const ICON_PACKAGE = /[\\/]node_modules[\\/]lucide-react[\\/]/
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -165,6 +149,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       monacoStaticAssetsPlugin(),
+      embeddedDocumentsPlugin(),
       ...(shouldAnalyze
         ? [
             visualizer({
@@ -215,7 +200,11 @@ export default defineConfig(({ mode }) => {
     // ---------------------------------------------------------------------------
     optimizeDeps: {
       // Experimental HTML and captured evidence have their own dependency roots.
-      entries: ['index.html'],
+      entries: [
+        'index.html',
+        'agent/share/index.html',
+        'chats/widget/index.html',
+      ],
       include: [
         'react',
         'react-dom',
@@ -292,215 +281,70 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 1700,
 
       rolldownOptions: {
+        // The application, plus a document each for the share page and the
+        // chat widget, so an iframe loads its page without the workbench.
+        input: documentInputs(PROJECT_DIR),
+        treeshake: {
+          // Shared components export through barrels. Marked free of
+          // import-time effects, a barrel costs a page only what it uses;
+          // otherwise one import of `@/components/patterns` keeps every
+          // pattern and the libraries behind them. Style sheets still count.
+          // (The same mark on all of `src` saved another 1 to 2% and was
+          // left out: a future bare import would be dropped without notice.)
+          moduleSideEffects: [
+            {
+              test: /[\\/]src[\\/]components[\\/](ui|patterns|page-templates)[\\/].*\.tsx?$/,
+              sideEffects: false,
+            },
+          ],
+        },
         output: {
           // Organized output paths
           entryFileNames: 'js/[name]-[hash].js',
           chunkFileNames: 'js/chunks/[name]-[hash].js',
           assetFileNames: 'assets/[ext]/[name]-[hash].[ext]',
 
+          // One hand-written group: the framework, which every document
+          // runs on and which changes only on an upgrade. Everything else is
+          // left to automatic chunking, which gives a page exactly the code
+          // it imports. Measured alternatives (2026-12-10, rolldown 1.3):
+          // per-library groups made a page that needed one module of a
+          // group download all of it (entry closure 624 KB against 269 KB);
+          // a catch-all `entriesAware` group with a merge threshold loaded
+          // 552 KB on the entry and produced chunk cycles; a `$initial` group
+          // absorbed the entries themselves; inlining small common chunks
+          // (`experimentalInlineCommonChunks`, 4 and 10 KiB) took a third to
+          // a half of a page's files away and cost 5 to 12% more bytes plus
+          // the wrapper run-time on every module: with a slow CPU and link
+          // Agent was ready 0.5 s sooner, Home 0.5 s later, and every page
+          // blocked the main thread longer; a group of the small modules many
+          // pages share (up to 2 to 3 KB each, shared by 8 to 10 pages) drags
+          // in everything they import (one chunk of 478 to 592 KB gzip, on
+          // the entry). Check `npm run profile:routes` and
+          // `npm run check:chunk-cycles` before adding a group.
+          //
+          // The second group holds the icons that six or more pages use.
+          // Left alone, every shared icon becomes a file of about 0.2 KB: a
+          // page asked for 27 to 77 of them, and files that small compress
+          // badly (108 of them: 24.5 KB one by one, 7.1 KB together). With
+          // the group (10 KB gzip) Home asks for 23 fewer files, Search 34,
+          // Agent 63 and the shared agent page 50, and each of them loads
+          // fewer bytes; the entry, which loads the whole group, grows by
+          // 6 KB. A lower threshold moves more icons into the entry (at 2:
+          // 19 KB, 12 KB more on the sign-in page); `entriesAware` made 15
+          // files and cost Home and Search 6 to 10 KB. An icon few pages use
+          // stays with them. The icons import nothing but React, so the
+          // group cannot close a chunk cycle.
           codeSplitting: {
-            minSize: 20 * 1024,
-            includeDependenciesRecursively: true,
             groups: [
               {
-                name: 'document-images',
-                priority: 110,
-                test: (id: string) =>
-                  /\/src\/(api\/document-images|hooks\/use-document-image|lib\/document-image-resources|components\/knowledge\/document-image)\.tsx?$/.test(
-                    normalizeModuleId(id),
-                  ) || isPackage(id, 'react-photo-view'),
+                name: 'vendor-react',
+                test: FRAMEWORK_PACKAGES,
               },
               {
-                name: 'vendor-core',
-                priority: 100,
-                test: (id: string) =>
-                  isAnyPackage(id, [
-                    'react',
-                    'react-dom',
-                    'react-is',
-                    'react-router',
-                    'react-router-dom',
-                    'scheduler',
-                    'use-sync-external-store',
-                  ]),
-              },
-              {
-                // Answer Markdown, A2UI cards and their icons.
-                name: 'vendor-x-render',
-                priority: 95,
-                test: (id: string) =>
-                  isAnyPackage(id, [
-                    '@ant-design/x-card',
-                    '@ant-design/x-markdown',
-                  ]) || isPackagePrefix(id, '@ant-design/'),
-              },
-              {
-                name: 'vendor-markdown',
-                priority: 90,
-                entriesAware: true,
-                // No maxSize: a part cut off by size imported the part it
-                // was cut from, and unified's CommonJS helper was still
-                // undefined when the Markdown editor's chunk ran, so the
-                // Studio editor did not open. `check:chunk-cycles` guards it.
-                test: (id: string) =>
-                  isAnyPackage(id, [
-                    '@uiw/react-md-editor',
-                    'highlight.js',
-                    'hastscript',
-                    'html-url-attributes',
-                    'inline-style-parser',
-                    'lowlight',
-                    'prismjs',
-                    'property-information',
-                    'react-property',
-                    'rehype',
-                    'space-separated-tokens',
-                    'style-to-js',
-                    'style-to-object',
-                    'unified',
-                    'vfile',
-                    'zwitch',
-                  ]) ||
-                  isAnyPackagePrefix(id, [
-                    'comma-separated-tokens',
-                    'hast-',
-                    'mdast-',
-                    'micromark',
-                    'rehype-',
-                    'remark-',
-                    'unist-',
-                  ]),
-              },
-              {
-                name: 'vendor-ui',
-                priority: 80,
-                test: (id: string) =>
-                  isAnyPackage(id, [
-                    'class-variance-authority',
-                    'clsx',
-                    'cmdk',
-                    'embla-carousel',
-                    'embla-carousel-react',
-                    'sonner',
-                    'tailwind-merge',
-                  ]) || isPackagePrefix(id, '@radix-ui/'),
-              },
-              {
-                name: 'vendor-state',
-                priority: 70,
-                test: (id: string) =>
-                  isAnyPackage(id, [
-                    '@hookform/resolvers',
-                    'react-hook-form',
-                    'zod',
-                    'zustand',
-                  ]) || isPackagePrefix(id, '@tanstack/'),
-              },
-              {
-                // Small packages that G6 shares with recharts and the Markdown
-                // editor. Left to the group below they are swept in as G6's
-                // dependencies, and a page using only the other libraries then
-                // downloads all of G6 (390 KB gzip) for a few kilobytes.
-                name: 'vendor-shared',
-                priority: 67,
-                minSize: 0,
-                test: (id: string) =>
-                  isAnyPackage(id, ['@babel/runtime', 'eventemitter3']),
-              },
-              {
-                name: 'vendor-graph-antv',
-                priority: 66,
-                // @antv/g6 pulls @antv/layout, which contains nested CommonJS
-                // modules. Splitting this ecosystem by size can create browser
-                // startup cycles where CommonJS module holders are still
-                // undefined during ESM initialization.
-                test: (id: string) => isPackagePrefix(id, '@antv/'),
-              },
-              {
-                name: 'vendor-graph',
-                priority: 65,
-                entriesAware: true,
-                maxSize: 1024 * 1024,
-                test: (id: string) =>
-                  isPackagePrefix(id, '@xyflow/') ||
-                  isPackagePrefix(id, 'cytoscape'),
-              },
-              {
-                name: 'vendor-editor',
-                priority: 60,
-                entriesAware: true,
-                maxSize: 1024 * 1024,
-                test: (id: string) =>
-                  isPackage(id, 'monaco-editor') ||
-                  isPackagePrefix(id, '@monaco-editor/') ||
-                  isPackage(id, 'lexical') ||
-                  isPackagePrefix(id, '@lexical/'),
-              },
-              {
-                name: 'vendor-doc-preview',
-                priority: 55,
-                entriesAware: true,
-                // No maxSize, for the same reason as vendor-markdown: the
-                // slide preview was cut into parts that imported each other
-                // and a base class was undefined when its subclass ran.
-                test: (id: string) =>
-                  isAnyPackage(id, [
-                    '@js-preview/excel',
-                    'docx-preview',
-                    'mammoth',
-                    'papaparse',
-                    'pdfjs-dist',
-                    'pptx-preview',
-                    'react-draggable',
-                    'react-pdf-highlighter',
-                    'react-rnd',
-                    're-resizable',
-                  ]) || isPackagePrefix(id, 'react-pdf'),
-              },
-              {
-                name: 'vendor-chart',
-                priority: 50,
-                entriesAware: true,
-                maxSize: 1024 * 1024,
-                test: (id: string) => isPackagePrefix(id, 'd3'),
-              },
-              {
-                name: 'vendor-icons',
-                priority: 45,
-                test: (id: string) => isPackage(id, 'lucide-react'),
-              },
-              {
-                name: 'vendor-i18n',
-                priority: 40,
-                test: (id: string) =>
-                  isAnyPackage(id, ['i18next', 'react-i18next']),
-              },
-              {
-                name: 'vendor-dnd',
-                priority: 35,
-                test: (id: string) => isPackagePrefix(id, '@dnd-kit/'),
-              },
-              {
-                name: 'vendor-security',
-                priority: 30,
-                test: (id: string) =>
-                  isAnyPackage(id, ['dompurify', 'jsencrypt']),
-              },
-              {
-                name: 'vendor-immer',
-                priority: 25,
-                test: (id: string) => isPackage(id, 'immer'),
-              },
-              {
-                name: 'vendor-utils',
-                priority: 20,
-                test: (id: string) =>
-                  isAnyPackage(id, [
-                    'eventsource-parser',
-                    'human-id',
-                    'lodash',
-                    'uuid',
-                  ]),
+                name: 'icons',
+                test: ICON_PACKAGE,
+                minShareCount: 6,
               },
             ],
           },

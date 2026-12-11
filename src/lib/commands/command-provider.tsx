@@ -4,7 +4,6 @@ import { ROUTES } from '@/constants'
 import { PlatformKind, useApplicationComposition } from '@/platform'
 import { useHomeStore } from '@/stores/home'
 import { useUIStore } from '@/stores/ui'
-import { CommandPalette } from './command-palette'
 import {
   getKeyboardCommand,
   isEditableKeyboardTarget,
@@ -29,6 +28,13 @@ const CommandContext = React.createContext<CommandContextValue | undefined>(
   undefined,
 )
 
+// The palette (cmdk, its entity lists) is fetched the first time it opens.
+const CommandPalette = React.lazy(() =>
+  import('./command-palette').then((module) => ({
+    default: module.CommandPalette,
+  })),
+)
+
 export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
   children,
 }) => {
@@ -39,6 +45,8 @@ export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
     platform.kind === PlatformKind.WEB || !platform.capabilities().nativeMenu
   const [registry] = React.useState(() => new CommandRegistry())
   const [paletteOpen, setPaletteOpen] = React.useState(false)
+  // Stays mounted after the first open, so closing can animate and restore focus.
+  const [paletteRequested, setPaletteRequested] = React.useState(false)
   const paletteOpenRef = React.useRef(false)
   const revision = React.useSyncExternalStore(
     registry.subscribe,
@@ -55,6 +63,7 @@ export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null
+      setPaletteRequested(true)
       setPaletteOpen(true)
       return
     }
@@ -221,12 +230,16 @@ export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
   return (
     <CommandContext.Provider value={value}>
       {children}
-      <CommandPalette
-        commands={commands}
-        open={paletteOpen}
-        onOpenChange={setCommandPaletteOpen}
-        onExecute={(command) => void execute(command.id)}
-      />
+      {paletteRequested ? (
+        <React.Suspense fallback={null}>
+          <CommandPalette
+            commands={commands}
+            open={paletteOpen}
+            onOpenChange={setCommandPaletteOpen}
+            onExecute={(command) => void execute(command.id)}
+          />
+        </React.Suspense>
+      ) : null}
     </CommandContext.Provider>
   )
 }

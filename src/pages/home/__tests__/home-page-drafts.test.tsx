@@ -37,19 +37,30 @@ vi.mock('../hooks', () => ({
   },
 }))
 
-vi.mock('../components', () => {
-  const Section = (props: SectionProps) => {
+vi.mock('../components/WelcomeSection', () => ({
+  WelcomeSection: (props: SectionProps) => {
     section = props
     return null
-  }
-  return { WelcomeSection: Section, ChatSection: Section }
-})
+  },
+}))
+// The conversation view is fetched on demand; `settled` waits for it.
+vi.mock('../components/ChatSection', () => ({
+  ChatSection: (props: SectionProps) => {
+    section = props
+    return null
+  },
+}))
 
 let root: Root
 let host: HTMLDivElement
 
-const type = (value: string) => act(async () => section.onInputChange(value))
-const send = () => act(async () => section.onSend())
+const settled = (change: () => unknown) =>
+  act(async () => {
+    change()
+    await vi.dynamicImportSettled()
+  })
+const type = (value: string) => settled(() => section.onInputChange(value))
+const send = () => settled(() => section.onSend())
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -102,7 +113,7 @@ it('carries the next draft over when the new conversation gets its id', async ()
 
 it('shows each conversation its own draft', async () => {
   await type('写给新会话')
-  await act(async () =>
+  await settled(() =>
     useHomeStore.getState().selectConversation('conversation-b'),
   )
 

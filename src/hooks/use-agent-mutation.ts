@@ -6,7 +6,7 @@ import { agentAPI } from '@/api/agent'
 import { toast } from '@/lib/toast'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { adaptAgentFlow, adaptAgentSession } from '@/pages/agent/adapters'
-import { agentQueryKeys } from './use-agent-query'
+import { agentQueryKeys } from './agent-query-keys'
 import type {
   CreateAgentSessionInput,
   DebugAgentNodePayload,
@@ -14,13 +14,6 @@ import type {
   AgentFlow,
   SetAgentPayload,
 } from '@/types/agent'
-
-export interface UploadCanvasFileParams {
-  canvasId: string
-  file: File | File[]
-  onProgress?: (progress: number) => void
-  signal?: AbortSignal
-}
 
 interface UseSetAgentOptions {
   showToast?: boolean
@@ -196,79 +189,6 @@ export const useUpdateAgentSetting = () => {
   }
 }
 
-export const useUploadCanvasFile = () => {
-  const mutation = useMutation({
-    mutationFn: async ({
-      canvasId,
-      file,
-      onProgress,
-      signal,
-    }: UploadCanvasFileParams) => {
-      if (onProgress || signal) {
-        if (Array.isArray(file)) {
-          throw new Error('批量文件上传暂不支持进度回调')
-        }
-
-        return agentAPI.uploadCanvasFileWithProgress(
-          canvasId,
-          file,
-          onProgress,
-          signal,
-        )
-      }
-
-      return agentAPI.uploadFile(canvasId, file)
-    },
-    onError: () => {
-      toast.error('上传失败')
-    },
-  })
-
-  return {
-    uploadCanvasFile: mutation.mutateAsync,
-    isLoading: mutation.isPending,
-    isError: mutation.isError,
-    error: mutation.error,
-  }
-}
-
-export const useUploadPublicCanvasFile = (betaToken: string) => {
-  const mutation = useMutation({
-    mutationFn: async ({
-      canvasId,
-      file,
-      onProgress,
-      signal,
-    }: UploadCanvasFileParams) => {
-      if (onProgress || signal) {
-        if (Array.isArray(file)) {
-          throw new Error('批量文件上传暂不支持进度回调')
-        }
-
-        return agentAPI.uploadPublicCanvasFileWithProgress(
-          canvasId,
-          file,
-          betaToken,
-          onProgress,
-          signal,
-        )
-      }
-
-      return agentAPI.uploadPublicFile(canvasId, file, betaToken)
-    },
-    onError: () => {
-      toast.error('上传失败')
-    },
-  })
-
-  return {
-    uploadCanvasFile: mutation.mutateAsync,
-    isLoading: mutation.isPending,
-    isError: mutation.isError,
-    error: mutation.error,
-  }
-}
-
 export const useTestWebhook = () => {
   const mutation = useMutation({
     mutationFn: async (payload: AgentWebhookTestRequest) =>
@@ -372,3 +292,9 @@ export const useDeleteAgentSession = (canvasId: string) => {
     error: mutation.error,
   }
 }
+
+export {
+  useUploadCanvasFile,
+  useUploadPublicCanvasFile,
+  type UploadCanvasFileParams,
+} from './use-agent-upload'
