@@ -55,12 +55,16 @@ export function profileRouteBundles(dist = 'dist') {
   const isEntry = (key) => Boolean(manifest[key]?.isEntry)
   if (!isEntry(WEB_DOCUMENT))
     throw new Error('The Web entry is missing from the manifest')
-  const summarize = (assets) => ({
-    files: assets.length,
-    rawBytes: assets.reduce(
+  const rawBytes = (assets) =>
+    assets.reduce(
       (total, file) => total + statSync(path.join(dist, file)).size,
       0,
-    ),
+    )
+  const summarize = (assets) => ({
+    files: assets.length,
+    rawBytes: rawBytes(assets),
+    // Style sheets as the browser parses them, whatever the transfer encoding.
+    cssBytes: rawBytes(assets.filter((file) => file.endsWith('.css'))),
     gzipBytes: assets.reduce(
       (total, file) =>
         total + gzipSync(readFileSync(path.join(dist, file))).length,
@@ -125,9 +129,10 @@ if (
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const report = profileRouteBundles()
-  const brief = ({ files, rawBytes, gzipBytes }) => ({
+  const brief = ({ files, rawBytes, cssBytes, gzipBytes }) => ({
     files,
     rawBytes,
+    cssBytes,
     gzipBytes,
   })
   const briefAll = (group) =>

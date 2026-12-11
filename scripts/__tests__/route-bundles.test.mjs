@@ -97,6 +97,9 @@ test('a first visit is the entry, the workbench frame for signed-in pages, and t
     'shared.js',
   ])
   assert.deepEqual(report.documents.Widget.assets, ['shared.js', 'widget.js'])
+  // Style sheets are also counted on their own, as written to disk.
+  assert.equal(report.documents.Share.cssBytes, '/* share.css */'.length)
+  assert.equal(report.documents.Widget.cssBytes, 0)
 })
 
 test('a page or frame pulled back into the entry fails the report', (context) => {
