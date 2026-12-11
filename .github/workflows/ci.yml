@@ -86,6 +86,10 @@ jobs:
       - name: Chunk import cycles
         run: npm run check:chunk-cycles
 
+      # A sheet linked ahead of the main one can reorder the CSS layers of that document.
+      - name: CSS layer order
+        run: npm run check:css-layers
+
       - name: Bundle size budget
         run: npm run check:bundle-size
 

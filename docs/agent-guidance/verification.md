@@ -18,7 +18,7 @@
 | HTML / 链接 / 净化 / 安全规则                   | `npm run test:security` 及受影响渲染器回归                                                                                                                               |
 | Web/Desktop composition、PlatformPort、命令系统 | `npm run test:client-platform`                                                                                                                                           |
 | Desktop main/preload、协议、打包边界            | `npm run lint:desktop`、`npm run desktop:typecheck`、`npm run test:desktop`；构建链路改动再顺序跑 Web build → `desktop:build` → `desktop:stage` → `desktop:verify:stage` |
-| 重型依赖、懒加载、widget、bundle 配置           | Web build 后 `npm run check:chunk-cycles` 与 `npm run check:bundle-size`；需要定位时用 `npm run build:analyze`，`stats.html` 与 `.map` 不进入公开部署包                  |
+| 重型依赖、懒加载、widget、bundle 配置           | Web build 后 `npm run check:chunk-cycles`、`check:css-layers`、`check:bundle-size`；需要定位时用 `npm run build:analyze`，`stats.html` 与 `.map` 不进入公开部署包        |
 | 首屏加载、路由切换、对话流式渲染的性能          | Web build 后 `npm run profile:perf`，再 `npm run check:perf-budget`；口径与预算规则见命令节末的说明                                                                      |
 | 增删/移动测试文件、runner、inventory、CI        | `npm run verify:test-inventory`、`npm run test:ci`；依赖/工具链改动覆盖其影响的构建与测试                                                                                |
 
@@ -75,6 +75,7 @@ npm run desktop:verify:stage # 验证 staging allowlist、manifest 和敏感文�
 npm run lint:file-size # 文件体积棘轮：超标文件不得膨胀（基线：scripts/file-size-baseline.json）
 npm run lint:file-size:update # 偿还债务（行数下降）后收紧基线（禁止用来放宽）
 npm run check:chunk-cycles # build 后运行：chunk 之间不得互相静态引用（这类产物只在生产构建里加载失败）
+npm run check:css-layers # build 后运行：每个 HTML 文档按链接顺序读到的样式层顺序须与 src/styles/layer-order.css 一致
 npm run check:bundle-size # Bundle 预算门禁，build 后运行：JS 总量、入口、各界面首屏闭包 gzip 与样式解码后字节数、最大 chunk、dist/assets 总量（预算：scripts/bundle-size-budget.json）
 npm run profile:perf # build 后用受控夹具测冷启动、路由切换、流式回答，多轮取中位数
 npm run check:perf-budget # 运行时性能预算门禁，profile:perf 后运行（预算：scripts/perf-budget.json）

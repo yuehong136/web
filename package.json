@@ -19,6 +19,7 @@
     "build:themes": "tsx src/themes/build-themes.ts",
     "check:bundle-size": "node scripts/check-bundle-size.mjs",
     "check:chunk-cycles": "node scripts/check-chunk-cycles.mjs",
+    "check:css-layers": "node scripts/check-css-layers.mjs",
     "check:perf-budget": "node scripts/check-perf-budget.mjs",
     "lint:file-size": "node scripts/check-file-size-ratchet.mjs",
     "lint:file-size:update": "node scripts/check-file-size-ratchet.mjs --update",
