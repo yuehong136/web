@@ -7,18 +7,18 @@ import {
 import { FileText } from 'lucide-react'
 import { getParserImageFileNames } from './parser-image-map'
 
-const chunkMethodImages = import.meta.glob<{ default: string }>(
-  '@/assets/svg/chunk-method/*.svg',
+/**
+ * Example pictures by file name. Only their addresses are bundled; the
+ * browser fetches a picture when its <img> comes near the viewport.
+ */
+const CHUNK_METHOD_IMAGES = new Map(
+  Object.entries(
+    import.meta.glob<string>('@/assets/images/chunk-method/*.webp', {
+      eager: true,
+      import: 'default',
+    }),
+  ).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -5), url]),
 )
-
-const loadImageUrl = async (filename: string) => {
-  const entry = Object.entries(chunkMethodImages).find(([path]) =>
-    path.endsWith(`/${filename}.svg`),
-  )
-  if (!entry) return undefined
-  const module = await entry[1]()
-  return module.default
-}
 
 interface ParserVisualizationPanelProps {
   selectedParser: DocumentParserType | string | null
@@ -28,8 +28,6 @@ export const ParserVisualizationPanel: React.FC<
   ParserVisualizationPanelProps
 > = ({ selectedParser }) => {
   const { t } = useTranslation()
-  const [images, setImages] = React.useState<string[]>([])
-
   const parserInfo = useMemo(() => {
     if (!selectedParser || typeof selectedParser !== 'string') {
       return null
@@ -43,22 +41,13 @@ export const ParserVisualizationPanel: React.FC<
     }
   }, [selectedParser, t])
 
-  React.useEffect(() => {
-    let ignore = false
-    const filenames = selectedParser
-      ? getParserImageFileNames(selectedParser)
-      : []
-
-    Promise.all(filenames.map(loadImageUrl)).then((urls) => {
-      if (!ignore) {
-        setImages(urls.filter((url): url is string => Boolean(url)))
-      }
-    })
-
-    return () => {
-      ignore = true
-    }
-  }, [selectedParser])
+  const images = useMemo(
+    () =>
+      (selectedParser ? getParserImageFileNames(selectedParser) : [])
+        .map((name) => CHUNK_METHOD_IMAGES.get(name))
+        .filter((url): url is string => Boolean(url)),
+    [selectedParser],
+  )
 
   if (!parserInfo) {
     return (
@@ -142,6 +131,8 @@ export const ParserVisualizationPanel: React.FC<
                     alt={t('knowledge.settings.parserDescription.exampleAlt', {
                       index: index + 1,
                     })}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-contain"
                     data-dark-enhance="true"
                   />
