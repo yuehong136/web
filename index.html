@@ -6,6 +6,18 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/src/assets/svg/brand-glyph.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      The interface font's Latin subset, fetched beside the scripts rather
+      than after the first render has asked for it. The other subsets and the
+      code font are fetched when text needs them (unicode-range).
+    -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"
+      crossorigin
+    />
     <title>Cairvo</title>
     <!--
       The workbench frame, shown from first paint until the app mounts.
