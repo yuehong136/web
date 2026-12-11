@@ -88,6 +88,7 @@ export async function coldLoad(browser, { baseURL, name, profile }) {
     const timing = await page.evaluate(() => ({
       fcpMs: window.__perf.fcp,
       lcpMs: window.__perf.lcp || null,
+      layoutShift: window.__perf.layoutShift,
     }))
     // The app marks the moment it starts idle work (`whenIdle` and
     // `whenSettled` in src/lib/idle.ts): warming up the conversation view and
@@ -121,15 +122,21 @@ export async function coldLoad(browser, { baseURL, name, profile }) {
           (entry) =>
             pattern.test(new URL(entry.name).pathname) && wanted(entry),
         )
+        const kb = (field) =>
+          rows.reduce((sum, entry) => sum + entry[field], 0) / 1024
         return {
           requests: rows.length,
-          kb:
-            rows.reduce((sum, entry) => sum + entry.encodedBodySize, 0) / 1024,
+          kb: kb('encodedBodySize'),
+          decodedKB: kb('decodedBodySize'),
         }
       }
-      const js = group(/\.m?js$/, (entry) => entry.startTime < idleFrom)
-      const idleJs = group(/\.m?js$/, (entry) => entry.startTime >= idleFrom)
-      const css = group(/\.css$/)
+      const first = (entry) => entry.startTime < idleFrom
+      const later = (entry) => entry.startTime >= idleFrom
+      const js = group(/\.m?js$/, first)
+      const idleJs = group(/\.m?js$/, later)
+      const css = group(/\.css$/, first)
+      const idleCss = group(/\.css$/, later)
+      const fonts = group(/\.(woff2?|ttf|otf)$/)
       return {
         jsKB: js.kb,
         jsRequests: js.requests,
@@ -137,6 +144,11 @@ export async function coldLoad(browser, { baseURL, name, profile }) {
         jsIdleRequests: idleJs.requests,
         cssKB: css.kb,
         cssRequests: css.requests,
+        // What the style engine parses, whatever the transfer encoding.
+        cssDecodedKB: css.decodedKB,
+        cssIdleKB: idleCss.kb,
+        fontKB: fonts.kb,
+        fontRequests: fonts.requests,
         // The rendered tree. The head is left out: every lazy chunk adds a
         // `modulepreload` link there, which costs no layout or style work.
         domNodes: document.body.getElementsByTagName('*').length,

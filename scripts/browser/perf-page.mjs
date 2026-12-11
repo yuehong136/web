@@ -14,7 +14,14 @@ export const PROFILES = {
 /** Runs in the page before any application code. */
 function observerScript() {
   performance.setResourceTimingBufferSize(10000)
-  const perf = { fcp: null, lcp: 0, longTasks: [], events: [], frames: [] }
+  const perf = {
+    fcp: null,
+    lcp: 0,
+    layoutShift: 0,
+    longTasks: [],
+    events: [],
+    frames: [],
+  }
   window.__perf = perf
   const observe = (type, handle, options = {}) => {
     try {
@@ -30,6 +37,10 @@ function observerScript() {
   })
   observe('largest-contentful-paint', (entry) => {
     perf.lcp = entry.startTime
+  })
+  // What moved after it was drawn, e.g. text redrawn when its font arrives.
+  observe('layout-shift', (entry) => {
+    if (!entry.hadRecentInput) perf.layoutShift += entry.value
   })
   observe('longtask', (entry) => {
     perf.longTasks.push({ start: entry.startTime, duration: entry.duration })
