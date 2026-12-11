@@ -35,15 +35,19 @@ Zustand selector 卫生（React 19）：**禁止 selector 返回新对象字面�
 ```tsx
 {
   errorElement: <ErrorFallback />,
-  element: <RouteDocument><RouteLocaleBoundary /></RouteDocument>,
+  middleware: [localeMiddleware],
+  element: <RouteDocument><NavigationProgress /><RoutePreloader /><ShellLocaleBoundary /></RouteDocument>,
   children: [
-    ...publicRoutes,
+    { element: <RouteLocaleBoundary />, children: standaloneRoutes },
     {
       path: '/',
-      element: <Layout />,
+      ...lazyPage(() => import('@/components/layout/Layout'), 'Layout'),
       children: [
         {
           errorElement: <PageErrorFallback />,
+          element: <RouteLocaleBoundary />,
+          hydrateFallbackElement: <PagePending />,
+          loader: routeLoader(workbenchData),
           children: [...workbenchRoutes, { path: '*', element: <NotFoundPage placement="surface" /> }],
         },
       ],
@@ -51,6 +55,21 @@ Zustand selector 卫生（React 19）：**禁止 selector 返回新对象字面�
   ],
 }
 ```
+
+### 路由加载
+
+页面、工作台外壳和登录页都是懒加载路由，入口只留路由表和根 provider。新增或修改路由时：
+
+- 路由用 `lazyPage(load, name, data?)`（`src/lib/route-loading.tsx`）声明，不写 `withLoading`、`React.lazy` 包装或整页加载态。导航期间旧页面保留，由 `NavigationProgress` 显示顶部进度条。`lazy` 必须是函数形式：React Router 加载对象形式（`lazy: { Component, loader }`）时会逐项清空这个对象，而它与路由表共享，之后的预取和第二个 router 都拿不到加载函数。
+- 页面首屏请求写在同目录的 `*-route-data.ts`，导出 `RoutePrefetch`，用 `prime(queryClient, xxxQueryOptions(...))` 发起。loader 立即返回，**不 await 数据**；页面仍通过 Query hook 读取。未登录时 loader 不发业务请求，跳转由 `AuthGuard` 负责。
+- loader 和 hook 必须共用同一个 `queryOptions` 工厂与分页常量，key 才会一致。新增预取要在 `src/lib/__tests__/route-data-keys.test.tsx` 加一行对照。
+- 被 loader 预取的查询不要用 `staleTime: 0`：数据在页面挂载前到达时，hook 会再请求一次。需要“每次打开都刷新”时给几秒的新鲜期。
+- 语言包由根路由的 `localeMiddleware` 与页面代码并行加载；`ShellLocaleBoundary` 在外壳之上只管常驻域（`SHELL_NAMESPACES`），`RouteLocaleBoundary` 在外壳之下管页面域，切换页面时外壳不重建。页面用到的域登记在 `src/locales/route-locales.ts`。
+- 未登录访问工作台地址时，`getAppRouter()` 在创建路由器前把地址换成登录页（`startSignedOutVisitAtSignIn`，回跳地址放在 `location.state.from`，与 `AuthGuard` 的格式相同）。React Router 在中间件运行之前就会请求匹配路由的懒加载代码，等 `AuthGuard` 渲染后再跳转，外壳和页面的代码已经下载。登录后退出等会话内的跳转仍由 `AuthGuard` 负责。
+- 首次访问工作台时先渲染外壳：`mountApplication` 等的是 `whenRouterCanRender`，外壳代码到达即渲染，页面区由 `Layout` 下那层无 `path` 分支的 `hydrateFallbackElement`（`PagePending`，同一条顶部进度条）占位，页面代码到达后只替换页面区，外壳节点不重建。这依赖 React Router 初始化前的渲染规则：占位路由之上的路由必须已有代码且**没有 `loader`**，所以外壳的首屏请求挂在占位那一层而不是 `Layout` 路由上；给 `Layout` 路由或根路由加 `loader` 会让首次渲染退回到等全部代码。没有外壳的页面（登录页）仍等页面完整后渲染。
+- 首屏请求的顺序是有意安排的：路由器在入口求值后的下一个任务里创建（`mountApplication` 的 `nextTask`），外壳语言包的请求因此排在路由文件之前；`getAppRouter()` 先用 `requestRouteData` 请求数据模块，`lazyPage` 也先请求数据模块再请求页面代码。HTTP/1.1 每次只发 6 个请求，顺序错了首次渲染和首个接口请求都会排到页面全部文件之后（实测中端档 Agent 页外壳晚出约 2 秒）。不要把路由器的创建挪回入口的同步代码里。
+- 链接的预取由 `RoutePreloader` 在文档层统一处理（悬停或聚焦 100 ms、触摸、页面加载完成后逐个预取一级导航 `[data-primary-navigation]` 里各分区的代码和语言包），页面不需要自己加 `onMouseEnter`。分区内部的标签页和列表链接只在悬停或聚焦时预取，它们可能指向图谱、编辑器一类的重页面。推测性的预热用 `whenSettled`（`src/lib/idle.ts`）：文档加载完成、连续 1 秒没有资源结束、主线程空闲后才执行，不设超时；主线程空闲不代表页面加载完成，页面等自己的代码和数据时主线程同样空闲，此时预热会与它们抢连接。只需要让出主线程的任务用 `whenIdle`。两者留下的 `idle-work` 标记供性能脚本区分首屏请求和空闲预取。
+- `index.html` 内联的静态外壳骨架由 `public/theme-init.js` 按登录态和路径打开（`data-boot`），尺寸和令牌要跟 `src/components/layout/app-shell.tsx` 保持一致；改外壳布局时同步改骨架。
 
 路由元数据写在 `handle`：`routeMeta(section, title)`（`components/layout/route-meta.ts`），子路由继承父路由未写的字段。`useRouteMeta()` 据此给出工作台分区（导航高亮与二级面板，未声明时回退到路径前缀规则）；`RouteDocument` 用 React 19 的 `<title>` 输出“<实体> · <页面> · {brandName}”，页面用 `usePageEntityTitle(name)` 提供实体名；切换页面（不含查询参数变化、不含首次加载）时由 sr-only 的 `aria-live` 区域播报页面名，并在页面没有自行放置焦点时把焦点移到 h1。页面标题文案集中在常驻加载的 `layout.pageTitles`，新增路由要同时补中英文。
 
@@ -91,7 +110,9 @@ agent share 表面（`src/pages/agent/share/` 及相关运行时组件）通过 
 - 主题统一走 `scoped-theme.tsx`，**不得**用全局 CSS override。
 - 跨域消息使用类型化 `postMessage` envelope，新事件扩展类型映射，不使用 untyped 消息。当前发送入口见 `src/pages/agent/share/widget.tsx` 与 `widget-shell.tsx`；不要假设存在独立的 `lib/agent/embed/` 模块。
 - 外部展示的附件必须走已有的代理/下载链路，**不得**直接给内部 blob 存储 URL。
-- Widget bundle 必须懒加载重型依赖（Lexical、Monaco、mermaid、pdf-highlighter）。合并前用 `npm run build` 校核体积。
+- Widget bundle 必须懒加载重型依赖（Lexical、Monaco、mermaid、pdf-highlighter）。合并前用 `npm run build` 与 `npm run check:bundle-size` 校核体积（Share、Widget 各有预算）。
+- 分享页和浮窗是独立的 HTML 文档与入口：`agent/share/index.html`、`chats/widget/index.html` 对应 `src/entrypoints/share.tsx`、`widget.tsx`，由 `mountEmbeddedPage` 挂载，只带该页面、Query、提示和语言包，不带工作台、命令面板和登录会话启动。清单在 `scripts/vite/embedded-documents.mjs`，新增外嵌文档要同时改这里、`src/entrypoints/embedded-document.ts` 和 Desktop 的 `OMITTED_RENDERER_DOCUMENTS`。
+- 部署时静态服务器要把 `/agent/share`、`/chats/widget` 指到各自目录的 `index.html`（nginx 的 `try_files $uri $uri/ /index.html` 即可）。服务器仍返回应用文档时，`src/main.tsx` 会改挂同一个页面，功能不变但要多下载应用入口。应用内路由遇到这两个地址用 `redirectDocument` 离开当前文档。Desktop 包不带这两个文档，`app://bundle/agent/share` 走 `index.html` 回退。
 
 ## Security
 
