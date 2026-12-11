@@ -146,6 +146,10 @@
 
 主样式表只带默认方案，其余方案按需安装（同一文档的「方案样式表的加载」）。在根节点之外显示另一套方案时用 `ScopedTheme`，它会装上该方案的样式表；不要自己写 `data-preset`。Tailwind 只扫描界面代码：`__tests__`、`__dev__`、`*.test.*` 与 Markdown 里出现的类名不会生成样式，类名必须完整地写在组件源码里。
 
+样式层的顺序只写在 `src/styles/layer-order.css`：`reset`、`theme`、`base`、`xyflow`、`components`、`typography`、`utilities`。层的先后取决于文档里第一个提到它的样式表，所以单独成文件、又往某一层里写规则的样式表要在开头 `@import './layer-order.css'`（分享页与浮窗的文档把 Markdown 的样式表链接在主样式表之前）；新的层先加进该文件。构建后由 `npm run check:css-layers` 核对每个文档。
+
+排版插件的 `.prose` 规则不在主样式表里，而在 `src/styles/typography.css`：它们编译进 `typography` 层，随渲染 Markdown 的分包加载，任何工具类都压过 `.prose` 的规则。给元素加 `prose` 类的模块要 `import '@/styles/typography.css'`；用到新的排版类（如 `prose-lg`）时，把它同时写进该文件的 `@source inline(...)` 与 `src/index.css` 的 `@source not inline(...)`，漏了后者主样式表会重新生成整套规则。两份清单与各模块的导入由 `src/styles/__tests__/typography-sheet.test.ts` 核对。`markdown-prose.css` 里不分层的覆盖规则仍在主样式表。主样式表不认识这几个排版类，Prettier 的类名排序因此把它们当作自定义类排在工具类之前，属预期。
+
 | 类别       | ✅ 使用                                                                             | ❌ 禁止                                              |
 | ---------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | 表面       | `bg-canvas`（壳层）、`bg-surface`（工作面）、`bg-raised`、`bg-overlay`、`bg-sunken` | `bg-white`、`bg-[#1a73e8]`、`bg-blue-600`            |
