@@ -50,7 +50,7 @@ npm run lint:i18n-agent # AST 扫描新增中英 UI 文案、全源码翻译 key
 node scripts/check-agent-i18n-hardcoded.mjs --all --catalogs-only # 全量 key/插值/复数/空译文
 node scripts/check-agent-i18n-hardcoded.mjs --base <sha> --head HEAD # 检查已提交改动
 npm run typecheck:agent-strict # Agent 关键目录严格类型检查
-npm run build:themes # 修改 tokens.ts 后重新生成 src/themes/{light,dark}.css + token-values.generated.ts
+npm run build:themes # 修改种子或角色后重新生成 src/themes/schemes/*.css、scheme-sheets.generated.ts 与 token-values.generated.ts
 npm run build:docker # 不跑 tsc -b 的 vite build（仅 Docker 镜像构建用 — 不得用来绕过类型错误）
 npm run preview      # 预览生产构建
 npm run verify:test-inventory # 校验所有 test/spec 文件都有唯一正式测试 lane
@@ -75,7 +75,7 @@ npm run desktop:verify:stage # 验证 staging allowlist、manifest 和敏感文�
 npm run lint:file-size # 文件体积棘轮：超标文件不得膨胀（基线：scripts/file-size-baseline.json）
 npm run lint:file-size:update # 偿还债务（行数下降）后收紧基线（禁止用来放宽）
 npm run check:chunk-cycles # build 后运行：chunk 之间不得互相静态引用（这类产物只在生产构建里加载失败）
-npm run check:bundle-size # Bundle 预算门禁，build 后运行（预算：scripts/bundle-size-budget.json）
+npm run check:bundle-size # Bundle 预算门禁，build 后运行：JS 总量、入口、各界面首屏闭包 gzip 与样式解码后字节数、最大 chunk、dist/assets 总量（预算：scripts/bundle-size-budget.json）
 npm run profile:perf # build 后用受控夹具测冷启动、路由切换、流式回答，多轮取中位数
 npm run check:perf-budget # 运行时性能预算门禁，profile:perf 后运行（预算：scripts/perf-budget.json）
 ```
@@ -84,7 +84,7 @@ npm run check:perf-budget # 运行时性能预算门禁，profile:perf 后运行
 
 工作区浏览器检查独立于上述单元测试 lane：用 `npx playwright install chromium` 准备浏览器；本机 macOS 默认使用已安装 Chrome，也可通过 Node 工具环境 `BROWSER_CHANNEL` 选择。检查器拥有临时端口、浏览器和合成会话，结束后清理进程，证据写到忽略目录 `output/playwright/round2/browser/`。CI 在 Web build 后对生产产物执行并上传 trace/截图；这是 fixture 证据，不证明真实登录、provider、worker 或服务端取消。路由闭包把 JS/CSS 与仅被引用的图片/字体分开，实际传输另看冷启动网络记录，不把总 raw 或单入口 gzip 当首页成本。
 
-运行时性能测量（`profile:perf`）用同一套受控夹具和 `BROWSER_CHANNEL`，对生产产物测冷启动（登录、Home、Search、Agent 画布，快速档与中端档）、路由切换和流式回答（短历史与 20 轮历史，Home 与 Explore 各测一遍，Explore 的指标名为 `stream.explore.*`），每个场景跑多轮，报告写到 `output/playwright/round2/perf/perf-report.json`，含每个指标的中位数与范围、机器、浏览器和提交。预算在 `scripts/perf-budget.json`，分两类：`hard`（字节数、请求数、DOM 节点数）同一构建在任何机器上一致，超出即失败；`time` 与机器有关，只在同一台机器上做前后对比时强制，CI 以 `--time report` 只列出。预算只下调，调整记在路线图 ENG-11。它测的是夹具下的前端成本，不含后端、模型和真实网络。冷启动的 `jsKB`、`jsRequests`、`tbtMs`、`maxTaskMs` 只计首屏：应用在页面加载完成后才开始空闲预热，开始时留下 `idle-work` 标记（`src/lib/idle.ts`），此后才请求的脚本（对话视图、一级导航各分区的预取）另记为 `jsIdleKB`、`jsIdleRequests`，此后才开始的长任务另记为 `tbtIdleMs`。这三项随读数时刻预热到第几个分区而变，只供参考，不设预算。路由切换场景等预热结束（已有 `idle-work` 标记且 1.5 秒内没有新的资源请求，最多等 15 秒）才开始切换，所以每一轮切的都是同一批已预热的分区；预热过的分区 `assetKB` 与 `assetRequests` 为 0，没预热的（设置页、搜索详情、知识库文档页）才有下载量。首次绘制现在是 `index.html` 的静态骨架，`fcpMs` 不再代表应用可用；端到端的可比指标是 `readyMs` 和 `lcpMs`。`domNodes` 只数 `<body>` 内的节点：每个懒加载分包会在 `<head>` 里加一条 `modulepreload`，它不参与布局和样式计算。分享页与浮窗不在这套夹具里，它们的首屏体积由 `check:bundle-size` 的 Share、Widget 预算把关。定位用的选项不进预算：`--stream-surfaces home` 只测一个界面的流式回答，`--answer plain` 流式一份没有标题的同长度回答，`--dist <目录>` 测指定产物（例如未压缩构建），`--cpu-profile <目录>` 为每个被测流式回合和按键探针各存一份 CPU 采样（采样会拖慢页面，这类运行不作基线）。
+运行时性能测量（`profile:perf`）用同一套受控夹具和 `BROWSER_CHANNEL`，对生产产物测冷启动（登录、Home、Search、Agent 画布，快速档与中端档）、路由切换和流式回答（短历史与 20 轮历史，Home 与 Explore 各测一遍，Explore 的指标名为 `stream.explore.*`），每个场景跑多轮，报告写到 `output/playwright/round2/perf/perf-report.json`，含每个指标的中位数与范围、机器、浏览器和提交。预算在 `scripts/perf-budget.json`，分两类：`hard`（字节数、请求数、DOM 节点数）同一构建在任何机器上一致，超出即失败；`time` 与机器有关，只在同一台机器上做前后对比时强制，CI 以 `--time report` 只列出。预算只下调，调整记在路线图 ENG-11。它测的是夹具下的前端成本，不含后端、模型和真实网络。冷启动的 `jsKB`、`jsRequests`、`cssKB`、`cssRequests`、`tbtMs`、`maxTaskMs` 只计首屏：应用在页面加载完成后才开始空闲预热，开始时留下 `idle-work` 标记（`src/lib/idle.ts`），此后才请求的脚本（对话视图、一级导航各分区的预取）另记为 `jsIdleKB`、`jsIdleRequests`，样式另记为 `cssIdleKB`，此后才开始的长任务另记为 `tbtIdleMs`。这四项随读数时刻预热到第几个分区而变，只供参考，不设预算。`cssKB` 是传输体积，`cssDecodedKB` 是首屏样式解码后的体积（浏览器要解析的量）；`fontRequests` 与 `fontKB` 是首屏请求的字体文件，多出一个就说明预加载或 `unicode-range` 变了；`layoutShift` 是布局偏移的累计值，只报告。路由切换场景等预热结束（已有 `idle-work` 标记且 1.5 秒内没有新的资源请求，最多等 15 秒）才开始切换，所以每一轮切的都是同一批已预热的分区；预热过的分区 `assetKB` 与 `assetRequests` 为 0，没预热的（设置页、搜索详情、知识库文档页）才有下载量。首次绘制现在是 `index.html` 的静态骨架，`fcpMs` 不再代表应用可用；端到端的可比指标是 `readyMs` 和 `lcpMs`。`domNodes` 只数 `<body>` 内的节点：每个懒加载分包会在 `<head>` 里加一条 `modulepreload`，它不参与布局和样式计算。分享页与浮窗不在这套夹具里，它们的首屏体积由 `check:bundle-size` 的 Share、Widget 预算把关。定位用的选项不进预算：`--stream-surfaces home` 只测一个界面的流式回答，`--answer plain` 流式一份没有标题的同长度回答，`--dist <目录>` 测指定产物（例如未压缩构建），`--cpu-profile <目录>` 为每个被测流式回合和按键探针各存一份 CPU 采样（采样会拖慢页面，这类运行不作基线）。
 
 **提交钩子**：`.husky/pre-commit` 运行 lint-staged（Prettier 与 ESLint）。任务运行期间内容发生变化的已跟踪文件会被它一并暂存，哪怕该文件原本没有暂存：它靠这一步收进格式化结果，分不出改动来自任务还是别的会话。多个会话共用工作区时，提交后用 `git show --stat HEAD` 核对文件清单。Windows 下钩子给 lint-staged 传 `--max-arg-length 6000`：cmd.exe 的命令行上限是 8,191 字符，lint-staged 按这个长度切分文件列表时没有计入 cmd 包装、工具全路径和每个文件的转义引号，列表长度接近上限的提交会以“命令行太长”失败。“钩子只暂存交给它的文件”由 `scripts/__tests__/commit-hook-staging.test.mjs` 覆盖：tinyexec 1.4.0 之前逐块解码子进程输出，含非 ASCII 文本的未暂存文件会被带进无关提交。
 

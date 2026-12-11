@@ -136,9 +136,15 @@
 - 集合页在用户未选择视图且数量不超过 12 时默认卡片网格（`src/stores/collection-view.ts`）；首次空状态用 `EmptyStart` 给出真实可用的起步路径，筛选为空仍用 `PageEmptyState`。
 - 应用壳内只有一行页面头部：页面模板与 `ChatThreadHeader` 通过 `useWorkbenchHeader` 把标题和操作放进工作台顶栏，壳外（嵌入、独立页）自动回到页内。
 
+#### 图片资源
+
+- 位图示意图（截图、带照片的插画）以 WebP 放在 `src/assets/images/`，用 `node scripts/browser/rasterize-svg.mjs <文件或目录>` 从设计稿导出的 SVG 转出，按显示尺寸的 3–4 倍栅格化；不提交内嵌位图的 SVG。不用 AVIF：浏览器下限里的 Edge 111–120 不支持。`<img>` 写 `loading="lazy"` 与 `decoding="async"`。必须内联进独立 HTML 的图片（如报告头图）用 `?inline` 做成按需加载的分包，不写成源码里的 base64 字符串。
+
 ### 设计令牌（强制 — 禁止任意值）
 
 颜色只用语义角色。角色由 `src/themes/semantic-tokens.ts` 从配色方案种子（`color-schemes.ts`）生成，CSS 与 JS 通过 `npm run build:themes` 生成；体系与角色清单见 [色彩令牌 2.0](../../src/themes/design-system.md)。明暗、配色方案、对比度、主操作风格都由同一组角色承接，**业务代码禁止使用 `dark:` 前缀**，也不按方案写分支。
+
+主样式表只带默认方案，其余方案按需安装（同一文档的「方案样式表的加载」）。在根节点之外显示另一套方案时用 `ScopedTheme`，它会装上该方案的样式表；不要自己写 `data-preset`。Tailwind 只扫描界面代码：`__tests__`、`__dev__`、`*.test.*` 与 Markdown 里出现的类名不会生成样式，类名必须完整地写在组件源码里。
 
 | 类别       | ✅ 使用                                                                             | ❌ 禁止                                              |
 | ---------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------- |
