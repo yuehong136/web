@@ -28,14 +28,33 @@ export function collectStaticAssets(
   return [...assets].sort()
 }
 
+/** The application document; the embed documents are entries of their own. */
+const WEB_DOCUMENT = 'index.html'
+/** The workbench frame: a lazy route that every signed-in page loads once. */
+const WORKBENCH_FRAME = /components\/layout\/Layout\.tsx$/
+/** What a first visit to each address loads: the entry, the frame, the page. */
+const ROUTES = {
+  Login: { page: /pages\/auth\/LoginPage\.tsx$/, frame: false },
+  Home: { page: /pages\/home\/index\.ts$/, frame: true },
+  Search: {
+    page: /pages\/search\/detail\/SearchDetailPage\.tsx$/,
+    frame: true,
+  },
+  Agent: { page: /pages\/agent\/index\.tsx$/, frame: true },
+}
+/** Documents served to other sites, by the manifest key of their entry. */
+const DOCUMENTS = {
+  Share: 'agent/share/index.html',
+  Widget: 'chats/widget/index.html',
+}
+
 export function profileRouteBundles(dist = 'dist') {
   const manifest = JSON.parse(
     readFileSync(path.join(dist, '.vite/manifest.json'), 'utf8'),
   )
-  const entry = Object.keys(manifest).find(
-    (key) => manifest[key].isEntry && /index\.html$/.test(key),
-  )
-  if (!entry) throw new Error('The Web entry is missing from the manifest')
+  const isEntry = (key) => Boolean(manifest[key]?.isEntry)
+  if (!isEntry(WEB_DOCUMENT))
+    throw new Error('The Web entry is missing from the manifest')
   const summarize = (assets) => ({
     files: assets.length,
     rawBytes: assets.reduce(
@@ -49,35 +68,47 @@ export function profileRouteBundles(dist = 'dist') {
     ),
     assets,
   })
-  const routes = {}
-  for (const [name, pattern] of Object.entries({
-    Home: /pages\/home\/HomePage\.tsx$/,
-    Search: /pages\/search\/detail\/SearchDetailPage\.tsx$/,
-    Agent: /pages\/agent\/index\.tsx$/,
-  })) {
-    const key = Object.keys(manifest).find((candidate) =>
-      pattern.test(candidate),
-    )
-    // Home is currently statically imported by the router and belongs to the
-    // entry closure. Search/Agent must retain their explicit lazy entry.
-    if (!key && name !== 'Home') throw new Error(`Missing route entry: ${name}`)
-    const roots = key ? [entry, key] : [entry]
+  const closure = (roots) => {
     const staticAssets = collectStaticAssets(manifest, roots)
     const referenced = collectStaticAssets(manifest, roots, {
       includeReferencedAssets: true,
     }).filter((asset) => !staticAssets.includes(asset))
-    routes[name] = {
-      routeEntry: key ?? entry,
-      entryBound: !key,
+    return {
       ...summarize(staticAssets),
       referencedAssets: summarize(referenced),
     }
   }
+  // Every page, the frame included, must stay a lazy chunk of its own: one
+  // that the entry imported statically would have no manifest key here.
+  const lazyChunk = (name, pattern) => {
+    const key = Object.keys(manifest).find(
+      (candidate) =>
+        pattern.test(candidate) && manifest[candidate].isDynamicEntry,
+    )
+    if (!key) throw new Error(`Missing lazy route chunk: ${name}`)
+    return key
+  }
+  const frame = lazyChunk('workbench frame', WORKBENCH_FRAME)
+  const routes = {}
+  for (const [name, route] of Object.entries(ROUTES)) {
+    const page = lazyChunk(name, route.page)
+    routes[name] = {
+      routeEntry: page,
+      ...closure([WEB_DOCUMENT, ...(route.frame ? [frame] : []), page]),
+    }
+  }
+  const documents = {}
+  for (const [name, key] of Object.entries(DOCUMENTS)) {
+    if (!isEntry(key)) throw new Error(`Missing document entry: ${name}`)
+    documents[name] = { documentEntry: key, ...closure([key]) }
+  }
   return {
     description:
-      'Entry + route static JavaScript/CSS closure; gzip is the sum per file, not measured HTTP transfer. Referenced images/fonts are listed separately because importing a URL does not download it. Dynamic previews, workers and runtime URLs require network measurement.',
-    entry: summarize(collectStaticAssets(manifest, [entry])),
+      'Static JavaScript/CSS closure of a first visit: the entry, the workbench frame for signed-in pages, and the page (routes), or a document served to other sites (documents). gzip is the sum per file, not measured HTTP transfer. Referenced images/fonts are listed separately because importing a URL does not download it. Dynamic previews, workers, idle warm-ups and runtime URLs require network measurement.',
+    entryFile: manifest[WEB_DOCUMENT].file,
+    entry: summarize(collectStaticAssets(manifest, [WEB_DOCUMENT])),
     routes,
+    documents,
     lazyResources: Object.entries(manifest)
       .filter(([key]) =>
         /artifact-workspace|document-preview|mindmap-drawer/.test(key),
@@ -94,6 +125,15 @@ if (
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const report = profileRouteBundles()
+  const brief = ({ files, rawBytes, gzipBytes }) => ({
+    files,
+    rawBytes,
+    gzipBytes,
+  })
+  const briefAll = (group) =>
+    Object.fromEntries(
+      Object.entries(group).map(([name, value]) => [name, brief(value)]),
+    )
   const output = 'output/playwright/round2/route-bundles.json'
   mkdirSync(path.dirname(output), { recursive: true })
   writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`)
@@ -101,14 +141,9 @@ if (
     JSON.stringify(
       {
         output,
-        routes: Object.fromEntries(
-          Object.entries(report.routes).map(
-            ([name, { files, rawBytes, gzipBytes }]) => [
-              name,
-              { files, rawBytes, gzipBytes },
-            ],
-          ),
-        ),
+        entry: brief(report.entry),
+        routes: briefAll(report.routes),
+        documents: briefAll(report.documents),
       },
       null,
       2,

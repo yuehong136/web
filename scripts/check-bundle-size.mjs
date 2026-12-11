@@ -3,13 +3,15 @@
 /**
  * Bundle 体积预算门禁（零依赖）。在 `npm run build` 之后运行。
  *
- * 四道闸（预算在 bundle-size-budget.json，基于实测值 +5% 余量，只许下调不许上调）：
+ * 预算在 bundle-size-budget.json，基于实测值 +5% 余量，只许下调不许上调：
  *  - totalJsBytes       dist/js 全部 .js（不含 sourcemap）原始字节总量
- *  - entryGzipBytes     入口 chunk（dist/js/index-*.js）gzip 后字节数
- *  - firstLoadGzipBytes 入口的静态闭包（JS + CSS，按 manifest 遍历）gzip 合计 ——
- *                       登录页、首页与浮窗首次访问都要下载的真实首屏成本
+ *  - entryGzipBytes     入口 chunk（index.html 的入口脚本）gzip 后字节数
+ *  - firstLoadGzipBytes 首次访问的静态闭包（JS + CSS，按 manifest 遍历）gzip 合计，
+ *                       按访问面分别设限：Shell（入口自身）、Login、Home、Search、Agent
+ *                       （入口 + 工作台外壳 + 页面）以及 Share、Widget（独立文档）
  *  - maxChunkGzipBytes  最大单 chunk gzip 后字节数 —— 防止懒加载边界塌掉
  *
+ * 页面、外壳若被入口静态引入，报告会直接报错（见 profile-route-bundles.mjs）。
  * 优化产物后请手动下调预算并在 docs/engineering-modernization-roadmap.md（ENG-4）记录。
  */
 
@@ -40,7 +42,6 @@ function walkJsFiles(dir) {
 
 const files = walkJsFiles(DIST_JS)
 let totalJsBytes = 0
-let entry = null
 let maxChunk = { file: null, gzip: 0 }
 
 for (const file of files) {
@@ -48,23 +49,21 @@ for (const file of files) {
   totalJsBytes += content.length
   const gzip = gzipSync(content).length
   if (gzip > maxChunk.gzip) maxChunk = { file, gzip }
-  if (
-    /^index-[\w-]+\.js$/.test(path.basename(file)) &&
-    path.dirname(file) === DIST_JS
-  ) {
-    entry = { file, gzip }
-  }
 }
 
-if (!entry) {
-  console.error(
-    `在 ${DIST_JS} 下找不到入口 chunk（index-*.js），构建产物结构可能变了，请同步更新本脚本。`,
-  )
-  process.exit(1)
+const report = profileRouteBundles()
+const entryFile = path.join('dist', report.entryFile)
+const entry = {
+  file: entryFile,
+  gzip: gzipSync(readFileSync(entryFile)).length,
 }
 
-// Login, Home and the chat widget all load the entry's static closure first.
-const firstLoad = profileRouteBundles().entry
+// What a first visit downloads before anything is on screen, per surface.
+const firstLoads = {
+  Shell: report.entry,
+  ...report.routes,
+  ...report.documents,
+}
 
 const mb = (n) => `${(n / 1048576).toFixed(2)} MB`
 const kb = (n) => `${(n / 1024).toFixed(0)} KB`
@@ -84,13 +83,13 @@ const checks = [
     fmt: kb,
     detail: entry.file,
   },
-  {
-    name: '首屏静态闭包 gzip',
-    actual: firstLoad.gzipBytes,
-    limit: budget.firstLoadGzipBytes,
+  ...Object.entries(firstLoads).map(([surface, closure]) => ({
+    name: `首次访问静态闭包 gzip（${surface}）`,
+    actual: closure.gzipBytes,
+    limit: budget.firstLoadGzipBytes[surface],
     fmt: kb,
-    detail: `${firstLoad.files} 个 JS/CSS 文件`,
-  },
+    detail: `${closure.files} 个 JS/CSS 文件`,
+  })),
   {
     name: '最大 chunk gzip',
     actual: maxChunk.gzip,
@@ -102,6 +101,13 @@ const checks = [
 
 let failed = false
 for (const c of checks) {
+  if (typeof c.limit !== 'number') {
+    console.error(
+      `❌ ${c.name}: scripts/bundle-size-budget.json 缺少对应预算。`,
+    )
+    failed = true
+    continue
+  }
   const over = c.actual > c.limit
   if (over) failed = true
   const pct = ((c.actual / c.limit) * 100).toFixed(1)

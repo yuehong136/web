@@ -1,7 +1,15 @@
 {
-  "_doc": "Bundle 体积预算（check-bundle-size.mjs 消费）。预算=实测+5%，只许下调不许上调；调整须在 docs/engineering-modernization-roadmap.md ENG-4 记录。实测基线：2026-06-10 total 26,059,624 B / entry gzip 116,721 B；2026-11-17 max chunk gzip 624,714 B (html-report，按需加载)；2026-11-23 首屏静态闭包 gzip 707,301 B（KaTeX、jsencrypt 改为按需后，原 810,306 B；预算见 ENG-11）；2026-12-09 首屏静态闭包 gzip 697,990 B、入口 gzip 81,286 B，两项预算随之下调（见 ENG-4 同日记录）；2026-12-10 代码高亮移入 Web Worker 后首屏静态闭包 gzip 639,287 B、入口 gzip 79,479 B，两项预算再次下调，Worker 的文件在 dist/js/workers 下，计入总量（见 ENG-4 同日记录）。",
+  "_doc": "Bundle 体积预算（check-bundle-size.mjs 消费）。预算=实测+5%，只许下调不许上调；调整须在 docs/engineering-modernization-roadmap.md ENG-4 记录。实测基线：2026-06-10 total 26,059,624 B / entry gzip 116,721 B；2026-11-17 max chunk gzip 624,714 B (html-report，按需加载)；2026-11-23 首屏静态闭包 gzip 707,301 B（KaTeX、jsencrypt 改为按需后，原 810,306 B；预算见 ENG-11）；2026-12-09 首屏静态闭包 gzip 697,990 B、入口 gzip 81,286 B，两项预算随之下调（见 ENG-4 同日记录）；2026-12-10 代码高亮移入 Web Worker 后首屏静态闭包 gzip 639,287 B、入口 gzip 79,479 B，两项预算再次下调，Worker 的文件在 dist/js/workers 下，计入总量（见 ENG-4 同日记录）；2026-12-10 路由全部懒加载、分享页与浮窗改为独立文档后（ENG-13 P2），firstLoadGzipBytes 由一个数改为按首次访问的界面分别设限（npm run profile:routes 的口径：入口闭包，加工作台外壳与页面的懒加载分包；Share、Widget 为各自 HTML 文档的入口闭包）。实测 Shell 281,257 B、Login 303,518 B、Home 443,756 B、Search 579,391 B、Agent 1,004,067 B、Share 520,698 B、Widget 521,005 B，入口 gzip 13,861 B，total 26,153,655 B。改动前入口闭包（当时等于 Login 与 Home 的首次下载）639,287 B，Search 692,700 B，Agent 1,088,900 B，分享页与浮窗约 830,000 B。",
   "totalJsBytes": 27400000,
-  "entryGzipBytes": 83400,
-  "firstLoadGzipBytes": 671000,
+  "entryGzipBytes": 14600,
+  "firstLoadGzipBytes": {
+    "Shell": 295400,
+    "Login": 318700,
+    "Home": 466000,
+    "Search": 608400,
+    "Agent": 1054300,
+    "Share": 546800,
+    "Widget": 547100
+  },
   "maxChunkGzipBytes": 656000
 }
