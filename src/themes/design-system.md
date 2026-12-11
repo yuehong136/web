@@ -11,7 +11,7 @@
 | L2 语义角色 | `semantic-tokens.ts` | 128 个角色，CSS 变量 `--color-<角色>`，Tailwind 工具类 `bg-surface`、`text-fg`、`border-line` …                   |
 | L3 组件别名 | 按需，目前没有       | 组件直接用角色；确有偏离时才建别名，值只能是 `var(--color-<角色>)`。2.0 之前的 443 个组件令牌已全部收敛并删除     |
 
-生成物：`light.css`、`dark.css`（每套方案一个基础块，加高对比与主操作覆盖块）、`token-values.generated.ts`（给 canvas、图表、Monaco 的 hex / rgba 值）、`tailwind-tokens-*.generated.css`（`@theme inline` 映射）。修改任何种子或角色后运行 `npm run build:themes` 并提交生成物。
+生成物：`schemes/<方案>.css`（每套方案一个文件，含浅色与深色的基础块，加高对比与主操作覆盖块）、`scheme-sheets.generated.ts`（生成物的版本号，用来判断缓存的样式表是否过期）、`token-values.generated.ts`（给 canvas、图表、Monaco 的 hex / rgba 值）、`tailwind-tokens-*.generated.css`（`@theme inline` 映射）。修改任何种子或角色后运行 `npm run build:themes` 并提交生成物。
 
 ### 色阶阶号
 
@@ -35,6 +35,16 @@
 `custom` 方案从用户选的品牌色（OKLCH 色相与彩度）和底色色调生成，生成器在浏览器里运行，产出与内置方案相同的全部角色、高对比与主操作变体。CSS 以 constructable stylesheet 安装（严格 CSP 允许），并缓存给 `public/theme-init.js` 在首帧前装上；`getTokenValue(…, 'custom')` 返回生成值。与品牌色相差不足 25° 的状态色相自动挪开 30°。种子保存在本机的 `appearance.custom`，彩度 0.04–0.22、底色色调 0–0.03，超出范围会被夹回到测试覆盖的区间。
 
 2.0 之前的偏好自动迁移：`studio`、`graphite` → `ink`，`paper` → `clay`，`ocean` → `celadon`（`appearance.ts` 与 `public/theme-init.js` 同一规则）。
+
+### 方案样式表的加载
+
+主样式表只带默认方案 `ink`（`index.css` 引入 `schemes/ink.css`）。它的基础块多一条零优先级的选择器 `:where([data-theme])`，所以带主题的元素在自己的方案还没装上时取默认方案的值，不会没有令牌。
+
+其余五套内置方案各是一个按需分包（`scheme-sheets.ts` 的 `ensureSchemeSheet`），取回后和自定义方案一样以 constructable stylesheet 安装。当前方案的 CSS 连同版本号缓存在本机（`appearance-scheme-css`），`public/theme-init.js` 在首帧前装上，不发请求；版本号来自 `scheme-sheets.generated.ts`，生成物一变，应用启动后就用新的替换缓存里的旧表。
+
+- 没有缓存时（清过站点数据，或升级后第一次打开）：首帧骨架用默认方案的中性色，应用在首次渲染前等自己的方案，最多 1.5 秒（`whenSchemeReady`）。
+- 切换方案：根节点的 `data-preset` 在新方案的样式表装好之后才换，期间保持原方案。
+- `ScopedTheme` 会装上自己用到的方案；外观设置页随页面一起取回全部方案。
 
 ### 外观维度
 

@@ -10,6 +10,11 @@ import {
   type CustomSchemeSeed,
 } from './color-schemes'
 import { installCustomScheme } from './custom-scheme'
+import {
+  cacheSchemeForNextVisit,
+  ensureSchemeSheet,
+  schemeSheetReady,
+} from './scheme-sheets'
 
 /** Persisted appearance preferences. Each dimension changes independently. */
 export const Theme = {
@@ -195,13 +200,51 @@ function applyToDocument() {
   const current = getResolvedAppearance()
   const root = document.documentElement
   root.setAttribute('data-theme', current.resolvedMode)
-  root.setAttribute('data-preset', current.preset)
+  applyPreset(root, current)
   root.setAttribute('data-density', current.density)
   root.setAttribute('data-text-scale', String(current.textScale))
   root.setAttribute('data-motion', current.reducedMotion ? 'reduced' : 'system')
   root.setAttribute('data-contrast', current.contrast)
   root.setAttribute('data-action', current.action)
-  if (current.preset === 'custom') installCustomScheme(current.custom)
+}
+
+/**
+ * Shows the scheme once its sheet is installed. A built-in scheme other than
+ * the default is fetched first; the root keeps the scheme it shows until then,
+ * so a change of scheme never passes through the default one's colours.
+ */
+function applyPreset(root: HTMLElement, current: ResolvedAppearance) {
+  const { preset } = current
+  if (preset === 'custom') installCustomScheme(current.custom)
+  const show = () => {
+    if (getResolvedAppearance().preset !== preset) return
+    root.setAttribute('data-preset', preset)
+    cacheSchemeForNextVisit(preset)
+  }
+  if (schemeSheetReady(preset)) show()
+  else if (!root.hasAttribute('data-preset'))
+    root.setAttribute('data-preset', preset)
+  // Also replaces a sheet that the pre-paint cache held from an older
+  // release. If the fetch fails the default scheme's values show.
+  void ensureSchemeSheet(preset).then(show, show)
+}
+
+/**
+ * Settles when the first render can show the user's scheme: at once unless its
+ * sheet has to be fetched (no pre-paint cache, as after clearing site data),
+ * and then no later than `timeout`.
+ */
+export function whenSchemeReady(timeout = 1500): Promise<void> {
+  const { preset } = getAppearance()
+  if (schemeSheetReady(preset)) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeout)
+    const done = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    void ensureSchemeSheet(preset).then(done, done)
+  })
 }
 
 function publish(next: Readonly<Appearance>, persist: boolean) {

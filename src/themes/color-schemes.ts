@@ -14,6 +14,8 @@ export const COLOR_SCHEMES = [
   'amber',
 ] as const
 export type ColorScheme = (typeof COLOR_SCHEMES)[number]
+/** Part of the main style sheet; the others are installed on demand. */
+export const DEFAULT_SCHEME = 'ink' satisfies ColorScheme
 
 export const CONTRAST_LEVELS = ['standard', 'high'] as const
 export type ContrastLevel = (typeof CONTRAST_LEVELS)[number]

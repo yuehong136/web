@@ -8,6 +8,10 @@ import { DEFAULT_APPEARANCE, setAppearance } from '../appearance'
 import { useIsDarkTheme } from '../use-appearance'
 import { getTokenValue } from '@/lib/design-tokens'
 
+vi.mock('../schemes/mist.css?inline', () => ({
+  default: "[data-preset='mist'][data-theme='light'] { --color-fg: red; }",
+}))
+
 let root: Root
 let container: HTMLDivElement
 beforeEach(() => {
@@ -134,4 +138,29 @@ it('resets inherited text colour to the scope, not the page theme', async () => 
   // Plain text (e.g. an agent's opening line) inherits this, so it follows
   // the scope even when the page around it uses the other theme.
   expect(scope.style.color).toBe('var(--color-fg)')
+})
+
+it('installs the style sheet of the scheme it scopes to', async () => {
+  const { schemeSheetReady } = await import('../scheme-sheets')
+  expect(schemeSheetReady('mist')).toBe(false)
+  await act(async () =>
+    root.render(
+      <ScopedTheme preset="mist">
+        <span />
+      </ScopedTheme>,
+    ),
+  )
+  // Fetched: the default scheme's values show until it is in.
+  await vi.waitFor(() => expect(schemeSheetReady('mist')).toBe(true))
+
+  expect(schemeSheetReady('custom')).toBe(false)
+  await act(async () =>
+    root.render(
+      <ScopedTheme preset="custom">
+        <span />
+      </ScopedTheme>,
+    ),
+  )
+  // Generated from the stored seed, so it is there at once.
+  expect(schemeSheetReady('custom')).toBe(true)
 })

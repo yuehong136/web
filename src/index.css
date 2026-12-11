@@ -2,10 +2,14 @@
 @import './themes/tailwind.css';
 @source './';
 @source '../index.html';
+/* 测试、开发脚本和文档里的类名不是界面，不为它们生成样式。 */
+@source not './**/__tests__';
+@source not './**/__dev__';
+@source not './**/*.test.{ts,tsx}';
+@source not './**/*.md';
 
-/* 导入主题系统 */
-@import './themes/light.css';
-@import './themes/dark.css';
+/* 主题系统：主样式表只带默认配色，其余配色按需安装（themes/scheme-sheets.ts） */
+@import './themes/schemes/ink.css';
 @import './styles/selection-controls.css';
 
 /* 参考文献和引用相关样式 */

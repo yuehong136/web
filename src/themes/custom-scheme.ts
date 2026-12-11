@@ -1,34 +1,23 @@
 /**
  * The brand scheme. It is generated in the browser from the user's seed by the
- * same generator as the built-in schemes and installed as a constructable
- * stylesheet, which strict CSP allows (no inline style element or attribute).
- * The CSS is cached so `public/theme-init.js` can install it before first paint.
+ * same generator as the built-in schemes and installed like them, as a scheme
+ * sheet (scheme-sheets.ts).
  */
 import { customSchemeSeed, type CustomSchemeSeed } from './color-schemes'
 import type { Mode } from './color-scales'
-import { generateSchemeCSS } from './theme-css-generator'
-import { MODES, resolveTokens, seedTokens } from './theme-sets'
+import { installedSchemeVersion, installSchemeSheet } from './scheme-sheets'
+import { SCHEME_SHEET_VERSION } from './scheme-sheets.generated'
+import { generateSchemeSheetCSS } from './theme-css-generator'
+import { resolveTokens, seedTokens } from './theme-sets'
 import type { DesignTokens } from './tokens'
 
 export const CUSTOM_SCHEME = 'custom'
-/** Read by public/theme-init.js; keep the two in step. */
-export const CUSTOM_CSS_STORAGE_KEY = 'appearance-custom-css'
-
-declare global {
-  interface Window {
-    /** Shared with the pre-paint bootstrap so the sheet is installed once. */
-    __appearanceCustomSheet?: CSSStyleSheet
-  }
-}
 
 const seedKey = (seed: CustomSchemeSeed) =>
   `${seed.accentHue}/${seed.accentChroma}/${seed.neutralChroma}`
 
 export function customSchemeCSS(seed: CustomSchemeSeed): string {
-  const scheme = customSchemeSeed(seed)
-  return MODES.map((mode) =>
-    generateSchemeCSS(CUSTOM_SCHEME, scheme, mode),
-  ).join('\n')
+  return generateSchemeSheetCSS(CUSTOM_SCHEME, customSchemeSeed(seed))
 }
 
 const values = new Map<string, Record<Mode, DesignTokens>>()
@@ -50,31 +39,13 @@ export function customTokenValues(
   return entry
 }
 
-let installed: string | undefined
-
-/** Installs (or replaces) the brand scheme's CSS; a no-op where unsupported. */
+/**
+ * Installs (or replaces) the brand scheme's sheet; a no-op where unsupported.
+ * Nothing is generated when the sheet in place, from this session or from the
+ * pre-paint cache, already holds this seed in the current generator's output.
+ */
 export function installCustomScheme(seed: CustomSchemeSeed): void {
-  if (
-    typeof document === 'undefined' ||
-    typeof CSSStyleSheet === 'undefined' ||
-    !('adoptedStyleSheets' in document) ||
-    !('replaceSync' in CSSStyleSheet.prototype)
-  )
-    return
-  const key = seedKey(seed)
-  if (installed === key) return
-  const css = customSchemeCSS(seed)
-  let sheet = window.__appearanceCustomSheet
-  if (!sheet) {
-    sheet = new CSSStyleSheet()
-    window.__appearanceCustomSheet = sheet
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
-  }
-  sheet.replaceSync(css)
-  installed = key
-  try {
-    localStorage.setItem(CUSTOM_CSS_STORAGE_KEY, css)
-  } catch {
-    /* The scheme still applies; only the pre-paint cache is skipped. */
-  }
+  const version = `${SCHEME_SHEET_VERSION}:${seedKey(seed)}`
+  if (installedSchemeVersion(CUSTOM_SCHEME) === version) return
+  installSchemeSheet(CUSTOM_SCHEME, customSchemeCSS(seed), version)
 }

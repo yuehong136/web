@@ -82,7 +82,7 @@ it('shares a single media subscription across repeated initialization and cleans
   expect(color.removeEventListener).toHaveBeenCalledTimes(1)
 })
 
-it('applies and persists independent dimensions without losing the chosen mode', () => {
+it('applies and persists independent dimensions without losing the chosen mode', async () => {
   appearance.setAppearance({
     mode: 'dark',
     preset: 'celadon',
@@ -104,6 +104,10 @@ it('applies and persists independent dimensions without losing the chosen mode',
   })
   expect(JSON.parse(localStorage.getItem('appearance')!)).toEqual(
     appearance.getAppearance(),
+  )
+  // The scheme follows once its style sheet is installed.
+  await vi.waitFor(() =>
+    expect(document.documentElement.dataset.preset).toBe('celadon'),
   )
   expect(document.documentElement.dataset).toMatchObject({
     theme: 'dark',
@@ -192,7 +196,7 @@ it('migrates the legacy theme key, then the old UI store, without retaining inva
   ).toEqual(appearance.DEFAULT_APPEARANCE)
 })
 
-it('publishes preference changes from another tab and keeps the resolved mode coherent', () => {
+it('publishes preference changes from another tab and keeps the resolved mode coherent', async () => {
   const listener = vi.fn()
   cleanup = appearance.subscribeAppearance(listener)
   localStorage.setItem(
@@ -205,10 +209,12 @@ it('publishes preference changes from another tab and keeps the resolved mode co
     preset: 'iris',
     resolvedMode: 'dark',
   })
-  expect(document.documentElement.dataset.preset).toBe('iris')
+  await vi.waitFor(() =>
+    expect(document.documentElement.dataset.preset).toBe('iris'),
+  )
 })
 
-it('can initialize and apply preferences when browser storage is denied', () => {
+it('can initialize and apply preferences when browser storage is denied', async () => {
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new DOMException('Denied', 'SecurityError')
   })
@@ -220,8 +226,10 @@ it('can initialize and apply preferences when browser storage is denied', () => 
   expect(() =>
     appearance.setAppearance({ preset: 'clay', mode: 'dark' }),
   ).not.toThrow()
-  expect(document.documentElement.dataset).toMatchObject({
-    preset: 'clay',
-    theme: 'dark',
-  })
+  await vi.waitFor(() =>
+    expect(document.documentElement.dataset).toMatchObject({
+      preset: 'clay',
+      theme: 'dark',
+    }),
+  )
 })

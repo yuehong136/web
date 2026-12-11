@@ -157,7 +157,7 @@ test('appearance restores browser-default root rem sizing before applying textSc
   assert.match(css, /\[data-preset\]:not\(html\)/)
   assert.doesNotMatch(css, /(?:^|\n)html[^{}]*\{[^}]*font-size:[^;]*text-scale/)
 })
-test('bootstrap installs the cached brand scheme before React through a constructable sheet', () => {
+function bootstrapSheets(storage: Record<string, string>) {
   class FakeSheet {
     css = ''
     replaceSync(css: string) {
@@ -173,13 +173,16 @@ test('bootstrap installs the cached brand scheme before React through a construc
       },
     },
   }
-  const window: Record<string, unknown> = {
+  const window: {
+    __appearanceSchemeSheet?: {
+      preset: string
+      version?: string
+      sheet: FakeSheet
+    }
+    [key: string]: unknown
+  } = {
     location: { pathname: '/', search: '' },
     matchMedia: () => ({ matches: false }),
-  }
-  const storage: Record<string, string> = {
-    appearance: JSON.stringify({ preset: 'custom' }),
-    'appearance-custom-css': "[data-preset='custom'] { --color-fg: red; }",
   }
   runInNewContext(script, {
     window,
@@ -188,14 +191,71 @@ test('bootstrap installs the cached brand scheme before React through a construc
     URLSearchParams,
     CSSStyleSheet: FakeSheet,
   })
-  assert.equal(attributes['data-preset'], 'custom')
-  assert.equal(document.adoptedStyleSheets.length, 1)
+  return {
+    attributes,
+    sheets: document.adoptedStyleSheets,
+    installed: window.__appearanceSchemeSheet,
+  }
+}
+const cachedScheme = (preset: string, css: string, version = 'v1') =>
+  JSON.stringify({ preset, version, css })
+
+test('bootstrap installs the cached scheme before React through a constructable sheet', () => {
+  for (const preset of ['mist', 'custom']) {
+    const css = `[data-preset='${preset}'] { --color-fg: red; }`
+    const { attributes, sheets, installed } = bootstrapSheets({
+      appearance: JSON.stringify({ preset }),
+      'appearance-scheme-css': cachedScheme(preset, css),
+    })
+    assert.equal(attributes['data-preset'], preset)
+    assert.equal(sheets.length, 1)
+    assert.equal(sheets[0].css, css)
+    // The app reuses this sheet, and replaces it if the version is older.
+    assert.equal(installed?.sheet, sheets[0])
+    assert.equal(installed?.preset, preset)
+    assert.equal(installed?.version, 'v1')
+  }
+})
+
+test("bootstrap installs nothing for the default scheme or another scheme's cache", () => {
+  const css = "[data-preset='mist'] { --color-fg: red; }"
+  for (const preset of ['ink', 'clay']) {
+    const { attributes, sheets, installed } = bootstrapSheets({
+      appearance: JSON.stringify({ preset }),
+      'appearance-scheme-css': cachedScheme('mist', css),
+    })
+    // The scheme is still named: the default one's values show until the app
+    // has fetched its sheet.
+    assert.equal(attributes['data-preset'], preset)
+    assert.equal(sheets.length, 0)
+    assert.equal(installed, undefined)
+  }
   assert.equal(
-    document.adoptedStyleSheets[0].css,
-    storage['appearance-custom-css'],
+    bootstrapSheets({
+      appearance: JSON.stringify({ preset: 'mist' }),
+      'appearance-scheme-css': '{broken',
+    }).sheets.length,
+    0,
   )
-  // The app reuses this sheet instead of adding a second one.
-  assert.equal(window.__appearanceCustomSheet, document.adoptedStyleSheets[0])
+})
+
+test('bootstrap still installs a brand scheme cached by an earlier release', () => {
+  const css = "[data-preset='custom'] { --color-fg: red; }"
+  const { sheets, installed } = bootstrapSheets({
+    appearance: JSON.stringify({ preset: 'custom' }),
+    'appearance-custom-css': css,
+  })
+  assert.equal(sheets[0]?.css, css)
+  // No version: the app regenerates the sheet and moves the cache.
+  assert.equal(installed?.version, undefined)
+  // That cache was only ever the brand scheme's.
+  assert.equal(
+    bootstrapSheets({
+      appearance: JSON.stringify({ preset: 'mist' }),
+      'appearance-custom-css': css,
+    }).sheets.length,
+    0,
+  )
 })
 
 test('bootstrap turns the static workbench frame on only for a signed-in workbench visit', () => {

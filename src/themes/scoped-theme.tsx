@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -11,6 +12,8 @@ import {
   type Appearance,
   type ResolvedAppearance,
 } from './appearance'
+import { installCustomScheme } from './custom-scheme'
+import { ensureSchemeSheet } from './scheme-sheets'
 import { useResolvedAppearance } from './use-appearance'
 import { useSystemPreference } from './use-system-preference'
 
@@ -85,6 +88,13 @@ export function ScopedTheme({
     () => ({ container, appearance }),
     [container, appearance],
   )
+  // A scope can show a scheme the document does not: its sheet is installed
+  // here. Until a fetched one arrives the default scheme's values show.
+  const { preset: scopedPreset, custom: scopedSeed } = appearance
+  useEffect(() => {
+    if (scopedPreset === 'custom') installCustomScheme(scopedSeed)
+    else void ensureSchemeSheet(scopedPreset).catch(() => undefined)
+  }, [scopedPreset, scopedSeed])
   return (
     <div
       ref={setContainer}

@@ -57,7 +57,9 @@ test('interface and Clay reading fonts work offline with explicit Chinese fallba
 })
 
 test('committed CSS token mappings reproduce from the canonical registry', async () => {
-  const options = await resolveConfig(path.join(themeRoot, 'light.css'))
+  const options = await resolveConfig(
+    path.join(themeRoot, 'tailwind-tokens-1.generated.css'),
+  )
   for (const [filename, content] of Object.entries(
     generateTailwindThemeFiles(),
   )) {

@@ -21,6 +21,7 @@ import {
   RouteLocaleBoundary,
   ShellLocaleBoundary,
 } from '@/locales/locale-boundary'
+import { loadAppearancePage } from '@/pages/settings/appearance/appearance-route'
 import { API_KEYS_PATH, MCP_PATH } from '@/pages/settings/settings-routes'
 import { memoryRoutes } from '@/pages/memory/memory-routes'
 import {
@@ -438,10 +439,7 @@ function settingsRoutes(): RouteObject {
       page(
         'appearance',
         'appearance',
-        lazyPage(
-          () => import('@/pages/settings/appearance/appearance-page'),
-          'AppearancePage',
-        ),
+        lazyPage(loadAppearancePage, 'AppearancePage'),
       ),
       page(
         'model-providers',

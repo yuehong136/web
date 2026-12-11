@@ -111,6 +111,16 @@ test('portal content without data-preset inherits the nearest preset', () => {
   )
 })
 
+test('only the default scheme stands in, without specificity, where a scheme has no sheet yet', () => {
+  for (const mode of ['light', 'dark'] as const) {
+    const css = generateThemeCSS(mode)
+    const fallback = `:where([data-theme='${mode}'])`
+    assert.equal(css.split(fallback).length - 1, 1, mode)
+    const ink = css.slice(0, css.indexOf('/* ===== mist ===== */'))
+    assert.ok(ink.includes(`${fallback} {`), mode)
+  }
+})
+
 test('static canvas reads switch preset even when the mode remains unchanged', () => {
   setAppearance({ preset: 'clay' })
   assert.equal(

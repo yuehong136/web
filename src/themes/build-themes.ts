@@ -2,7 +2,8 @@
 
 /**
  * 主题构建脚本
- * 自动生成 light.css 和 dark.css 文件
+ * 生成 schemes/<配色>.css（每套配色一个文件，含明暗两态）、scheme-sheets.generated.ts、
+ * token-values.generated.ts 与 tailwind-tokens-*.generated.css
  *
  * 使用方法:
  * npm run build:themes
@@ -23,8 +24,9 @@ import { format, resolveConfig } from 'prettier'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const THEMES_DIR = path.join(__dirname)
-const LIGHT_CSS_PATH = path.join(THEMES_DIR, 'light.css')
-const DARK_CSS_PATH = path.join(THEMES_DIR, 'dark.css')
+const SCHEMES_DIR = path.join(THEMES_DIR, 'schemes')
+const schemePath = (scheme: string) => path.join(SCHEMES_DIR, `${scheme}.css`)
+const SCHEME_SHEETS_PATH = path.join(THEMES_DIR, 'scheme-sheets.generated.ts')
 const TOKEN_VALUES_PATH = path.join(THEMES_DIR, 'token-values.generated.ts')
 
 async function main() {
@@ -32,7 +34,7 @@ async function main() {
 
   try {
     // 生成主题文件内容（CSS + typed JS token target，同一来源）
-    const { light, dark, tokenValues, errors } = generateThemeFiles()
+    const { schemes, schemeSheets, tokenValues, errors } = generateThemeFiles()
 
     // 显示验证错误（如果有）
     if (errors.length > 0) {
@@ -42,10 +44,17 @@ async function main() {
     }
 
     // 写入文件
-    const options = await resolveConfig(LIGHT_CSS_PATH)
+    const options = await resolveConfig(schemePath(COLOR_SCHEMES[0]))
+    fs.mkdirSync(SCHEMES_DIR, { recursive: true })
+    // A scheme removed from the registry leaves no sheet behind.
+    for (const file of fs.readdirSync(SCHEMES_DIR))
+      if (!COLOR_SCHEMES.some((scheme) => file === `${scheme}.css`))
+        fs.rmSync(path.join(SCHEMES_DIR, file))
     const outputs = {
-      [LIGHT_CSS_PATH]: light,
-      [DARK_CSS_PATH]: dark,
+      ...Object.fromEntries(
+        COLOR_SCHEMES.map((scheme) => [schemePath(scheme), schemes[scheme]]),
+      ),
+      [SCHEME_SHEETS_PATH]: schemeSheets,
       [TOKEN_VALUES_PATH]: tokenValues,
       ...Object.fromEntries(
         Object.entries(generateTailwindThemeFiles()).map(([filename, css]) => [
@@ -80,28 +89,29 @@ async function main() {
     }
 
     console.log('✅ 主题文件生成成功!')
-    console.log(`   📄 ${path.relative(process.cwd(), LIGHT_CSS_PATH)}`)
-    console.log(`   📄 ${path.relative(process.cwd(), DARK_CSS_PATH)}`)
-    console.log(`   📄 ${path.relative(process.cwd(), TOKEN_VALUES_PATH)}`)
+    for (const file of [
+      ...COLOR_SCHEMES.map(schemePath),
+      SCHEME_SHEETS_PATH,
+      TOKEN_VALUES_PATH,
+    ])
+      console.log(`   📄 ${path.relative(process.cwd(), file)}`)
 
-    // 每个方案的基础块都必须声明全部语义令牌，否则组件会静默取到空值。
-    for (const [name, css] of [
-      ['light', light],
-      ['dark', dark],
-    ] as const) {
+    // 每套配色的明、暗基础块都必须声明全部语义令牌，否则组件会静默取到空值。
+    for (const scheme of COLOR_SCHEMES) {
       const missing = SEMANTIC_TOKENS.filter(
-        (token) =>
-          css.split(`--color-${token}:`).length - 1 < COLOR_SCHEMES.length,
+        (token) => schemes[scheme].split(`--color-${token}:`).length - 1 < 2,
       )
       if (missing.length > 0) {
-        console.error(`❌ ${name}.css 缺少语义令牌: ${missing.join(', ')}`)
+        console.error(
+          `❌ schemes/${scheme}.css 缺少语义令牌: ${missing.join(', ')}`,
+        )
         process.exit(1)
       }
     }
     const size = (file: string) =>
       `${(fs.statSync(file).size / 1024).toFixed(1)}KB`
     console.log(
-      `   📦 ${COLOR_SCHEMES.length} 个方案 × 明暗；JS 产物每套 ${TOKEN_NAMES.length} 个令牌；${size(LIGHT_CSS_PATH)} + ${size(DARK_CSS_PATH)} + ${size(TOKEN_VALUES_PATH)}`,
+      `   📦 ${COLOR_SCHEMES.length} 个方案 × 明暗；JS 产物每套 ${TOKEN_NAMES.length} 个令牌；每套配色 ${size(schemePath(COLOR_SCHEMES[0]))}，${size(TOKEN_VALUES_PATH)}`,
     )
   } catch (error) {
     console.error('❌ 生成主题文件失败:', error)

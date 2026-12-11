@@ -42,13 +42,13 @@ const series = getCategoricalPalette(resolvedMode, 10, preset)
 
 ## 修改颜色
 
-| 想改什么                      | 改哪里                                                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| 某套方案的色调、强调色、AI 色 | `color-schemes.ts` 的种子                                                                                                |
-| 新增一套方案                  | `color-schemes.ts` 增加种子；`appearance` 与 `public/theme-init.js` 的方案列表；中英文案                                 |
-| 阶的明度曲线或求解目标        | `color-scales.ts`                                                                                                        |
-| 某个角色取哪一阶              | `semantic-tokens.ts`                                                                                                     |
-| 新增角色                      | `semantic-tokens.ts` 的 `SEMANTIC_TOKENS` 与赋值；和第一个消费方一起提交，`token-closure` 拒绝零引用角色（意图矩阵除外） |
+| 想改什么                      | 改哪里                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 某套方案的色调、强调色、AI 色 | `color-schemes.ts` 的种子                                                                                                 |
+| 新增一套方案                  | `color-schemes.ts` 增加种子；`appearance` 与 `public/theme-init.js` 的方案列表；`scheme-sheets.ts` 的按需加载表；中英文案 |
+| 阶的明度曲线或求解目标        | `color-scales.ts`                                                                                                         |
+| 某个角色取哪一阶              | `semantic-tokens.ts`                                                                                                      |
+| 新增角色                      | `semantic-tokens.ts` 的 `SEMANTIC_TOKENS` 与赋值；和第一个消费方一起提交，`token-closure` 拒绝零引用角色（意图矩阵除外）  |
 
 改完运行：
 

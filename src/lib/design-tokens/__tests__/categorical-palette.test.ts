@@ -119,25 +119,30 @@ test('generated JavaScript and committed CSS match the scheme seeds', async () =
   const modulePath = fileURLToPath(
     new URL('../../../themes/token-values.generated.ts', import.meta.url),
   )
-  const files = {
-    ...generateThemeFiles(),
-    tokenValues: generateTokenValuesModule(),
-  }
+  const files = generateThemeFiles()
   assert.deepEqual(files.errors, [])
-  for (const [name, filepath] of [
+  assert.equal(files.tokenValues, generateTokenValuesModule())
+  const themeFile = (name: string) =>
+    fileURLToPath(new URL(`../../../themes/${name}`, import.meta.url))
+  for (const [name, filepath, content] of [
+    ...COLOR_SCHEMES.map(
+      (scheme) =>
+        [
+          `schemes/${scheme}.css`,
+          themeFile(`schemes/${scheme}.css`),
+          files.schemes[scheme],
+        ] as const,
+    ),
     [
-      'light',
-      fileURLToPath(new URL('../../../themes/light.css', import.meta.url)),
+      'scheme-sheets.generated.ts',
+      themeFile('scheme-sheets.generated.ts'),
+      files.schemeSheets,
     ],
-    [
-      'dark',
-      fileURLToPath(new URL('../../../themes/dark.css', import.meta.url)),
-    ],
-    ['tokenValues', modulePath],
+    ['token-values.generated.ts', modulePath, files.tokenValues],
   ] as const) {
     const committed = await readFile(filepath, 'utf8')
     const options = await resolveConfig(filepath)
-    const expected = await format(files[name], {
+    const expected = await format(content, {
       ...options,
       plugins: [],
       filepath,
