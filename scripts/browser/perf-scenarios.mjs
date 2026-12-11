@@ -89,12 +89,37 @@ export async function coldLoad(browser, { baseURL, name, profile }) {
       fcpMs: window.__perf.fcp,
       lcpMs: window.__perf.lcp || null,
     }))
-    const blocking = await page.evaluate(longTaskSummary)
+    // The app marks the moment it starts idle work (`whenIdle` and
+    // `whenSettled` in src/lib/idle.ts): warming up the conversation view and
+    // the navigation's routes, once the page has finished loading. Scripts
+    // requested and long tasks started from then on are not part of the first
+    // load and are reported on their own.
+    const blocking = await page.evaluate(() => {
+      const idleFrom =
+        performance.getEntriesByName('idle-work', 'mark')[0]?.startTime ??
+        Infinity
+      const blockingMs = (tasks) =>
+        tasks.reduce((sum, task) => sum + Math.max(0, task.duration - 50), 0)
+      const tasks = window.__perf.longTasks
+      const loading = tasks.filter((task) => task.start < idleFrom)
+      return {
+        tbtMs: blockingMs(loading),
+        tbtIdleMs: blockingMs(tasks) - blockingMs(loading),
+        maxTaskMs: loading.reduce(
+          (max, task) => Math.max(max, task.duration),
+          0,
+        ),
+      }
+    })
     const size = await page.evaluate(() => {
       const resources = performance.getEntriesByType('resource')
-      const group = (pattern) => {
-        const rows = resources.filter((entry) =>
-          pattern.test(new URL(entry.name).pathname),
+      const idleFrom =
+        performance.getEntriesByName('idle-work', 'mark')[0]?.startTime ??
+        Infinity
+      const group = (pattern, wanted = () => true) => {
+        const rows = resources.filter(
+          (entry) =>
+            pattern.test(new URL(entry.name).pathname) && wanted(entry),
         )
         return {
           requests: rows.length,
@@ -102,14 +127,19 @@ export async function coldLoad(browser, { baseURL, name, profile }) {
             rows.reduce((sum, entry) => sum + entry.encodedBodySize, 0) / 1024,
         }
       }
-      const js = group(/\.m?js$/)
+      const js = group(/\.m?js$/, (entry) => entry.startTime < idleFrom)
+      const idleJs = group(/\.m?js$/, (entry) => entry.startTime >= idleFrom)
       const css = group(/\.css$/)
       return {
         jsKB: js.kb,
         jsRequests: js.requests,
+        jsIdleKB: idleJs.kb,
+        jsIdleRequests: idleJs.requests,
         cssKB: css.kb,
         cssRequests: css.requests,
-        domNodes: document.getElementsByTagName('*').length,
+        // The rendered tree. The head is left out: every lazy chunk adds a
+        // `modulepreload` link there, which costs no layout or style work.
+        domNodes: document.body.getElementsByTagName('*').length,
       }
     })
     return {
@@ -152,7 +182,7 @@ const turnState = (page) =>
  * it has stopped changing.
  */
 async function settledDomNodes() {
-  const count = () => document.getElementsByTagName('*').length
+  const count = () => document.body.getElementsByTagName('*').length
   let last = count()
   for (
     let stable = 0, waited = 0;
@@ -434,6 +464,35 @@ async function switchRoute(target) {
   }
 }
 
+/**
+ * Runs in the page: resolves once the app's idle warm-up is over. The app
+ * starts it when the page has finished loading and warms the navigation's
+ * sections one after another, so "over" is: the `idle-work` mark is there and
+ * no resource has finished for 1.5 s. A build that warms nothing up is given
+ * 15 s at most.
+ */
+async function warmUpOver() {
+  const startedAt = performance.now()
+  let resourceCount = performance.getEntriesByType('resource').length
+  let lastChange = startedAt
+  await new Promise((resolve) => {
+    const timer = setInterval(() => {
+      const now = performance.now()
+      const count = performance.getEntriesByType('resource').length
+      if (count !== resourceCount) {
+        resourceCount = count
+        lastChange = now
+      }
+      const warming =
+        performance.getEntriesByName('idle-work', 'mark').length > 0
+      if ((warming && now - lastChange > 1500) || now - startedAt > 15000) {
+        clearInterval(timer)
+        resolve()
+      }
+    }, 100)
+  })
+}
+
 /** `profile` is a key of PROFILES. */
 export async function navigation(browser, { baseURL, profile }) {
   const { context, page, pageErrors } = await openProfiledPage(browser, {
@@ -443,7 +502,10 @@ export async function navigation(browser, { baseURL, profile }) {
     await page.goto(baseURL + '/home', { waitUntil: 'commit' })
     await COLD_ROUTES.Home.ready(page)
     await page.waitForLoadState('networkidle').catch(() => {})
-    await page.waitForTimeout(1500)
+    // Every run switches between the same warmed sections. Measured at a
+    // fixed delay instead, the first switches would load more or less code
+    // depending on how far the warm-up had got.
+    await page.evaluate(warmUpOver)
     const metrics = {}
     let shellReplaced = 0
     for (const [name, target] of NAV_TARGETS) {
