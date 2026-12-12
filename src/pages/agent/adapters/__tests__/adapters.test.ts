@@ -615,6 +615,10 @@ test('version, share, publish, and webhook adapters expose stable summaries', ()
   )
 
   assert.equal(versions[0]?.id, 'v1')
+  assert.equal(
+    adaptAgentVersionSummaries([{ id: 'unlabelled' }])[0]?.title,
+    undefined,
+  )
   assert.equal(share.inputs.query?.label, 'query')
   assert.equal(publish.isPublished, true)
   assert.equal(publish.lastPublishedAt, 99)

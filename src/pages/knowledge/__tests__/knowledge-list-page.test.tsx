@@ -12,6 +12,14 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
 }))
+vi.mock('@/hooks/use-team-request', () => ({
+  useFetchJoinedTeams: () => ({
+    joinedTeams: [
+      { tenant_id: 'luna', nickname: 'Luna', role: 'normal' },
+      { tenant_id: 'pending', nickname: 'Invitation', role: 'invite' },
+    ],
+  }),
+}))
 vi.mock('@/hooks/use-knowledge-request', () => ({
   useFetchKnowledgeList: mocks.list,
   useDeleteKnowledge: () => ({ deleteKnowledge: mocks.deleteKnowledge }),
@@ -232,4 +240,42 @@ it('starts an empty workspace with real start paths, not a bare message', async 
   ).toEqual(['Upload files', 'Connect a data source'])
   await click(paths[1])
   expect(router.state.location.pathname).toBe('/settings/datasource')
+})
+
+it('finds an owner after a full page of personal bases and clears the filter', async () => {
+  const personal = Array.from({ length: 100 }, (_, i) => base('Personal ' + i))
+  const shared = base('Shared manual', {
+    tenant_id: 'luna',
+    permission: 'team',
+  })
+  mocks.list.mockImplementation(({ owner_ids, page_size }) => ({
+    knowledgeBases: owner_ids && page_size > 100 ? [...personal, shared] : page,
+    total: 101,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }))
+  await render()
+  await click(buttonByText('Owner')!)
+  expect(document.body.textContent).not.toContain('Invitation')
+  const luna = [...document.querySelectorAll('[role=menuitemcheckbox]')].find(
+    (el) => el.textContent === 'Luna',
+  )
+  await click(luna!)
+  expect(mocks.list.mock.lastCall?.[0]).toMatchObject({
+    page: 1,
+    owner_ids: ['luna'],
+    page_size: Number.MAX_SAFE_INTEGER,
+  })
+  expect(container.textContent).toContain('Shared manual')
+  expect(container.textContent).not.toContain('Personal 0')
+  expect(
+    container.querySelector('[data-slot="page-title-bar"]')?.textContent,
+  ).toContain('1 knowledge base')
+  await click(
+    container.querySelector('[aria-label="Clear filters"]') ??
+      buttonByText('Clear filters')!,
+  )
+  expect(mocks.list.mock.lastCall?.[0].owner_ids).toBeUndefined()
+  expect(container.textContent).toContain('Manuals')
 })

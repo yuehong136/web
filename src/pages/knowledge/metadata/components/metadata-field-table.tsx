@@ -62,7 +62,7 @@ export const MetadataFieldTable: FC<MetadataFieldTableProps> = ({
         </div>
       </div>
 
-      <div className="scrollbar-thin max-h-[360px] scrollbar-thumb-border-default scrollbar-track-transparent overflow-y-auto">
+      <div className="scrollbar-thumb-border-default scrollbar-thin max-h-[360px] scrollbar-track-transparent overflow-y-auto">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-16 text-fg-muted">
             <div className="relative mb-3 h-10 w-10">
@@ -90,6 +90,7 @@ export const MetadataFieldTable: FC<MetadataFieldTableProps> = ({
             <MetadataFieldRow
               key={`${item.field}-${index}`}
               field={item.field}
+              valueType={item.valueType}
               description={item.description}
               values={item.values.map((v) => ({ value: v }))}
               showDescription={isSettingMode}

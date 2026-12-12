@@ -84,7 +84,7 @@ export const translations = {
   'knowledge.chunks.toolbar.disable': '비활성화',
   'knowledge.chunks.toolbar.delete': '삭제',
   'knowledge.chunks.list.statusEnabled': '활성화됨',
-  'knowledge.chunks.list.editChunk': 'Chunk 편집',
+  'knowledge.chunks.list.editChunk': '청크 편집',
   'knowledge.chunks.list.keywords': '키워드',
   'knowledge.chunks.list.questions': '질문',
   'knowledge.chunks.list.previousPage': '이전',
@@ -92,7 +92,7 @@ export const translations = {
   'knowledge.chunks.list.type.image': '이미지',
   'knowledge.chunks.list.type.table': '표',
   'knowledge.chunks.list.type.text': '텍스트',
-  'knowledge.chunks.edit.title': 'Chunk 편집',
+  'knowledge.chunks.edit.title': '청크 편집',
   'knowledge.chunks.edit.edit': '편집',
   'knowledge.chunks.edit.preview': '미리보기',
   'knowledge.chunks.edit.image': '이미지',
@@ -117,4 +117,39 @@ export const translations = {
   'knowledge.chunks.modal.cancel': '취소',
   'knowledge.chunks.modal.fieldName': '필드 이름',
   'knowledge.chunks.modal.close': '닫기',
+  'knowledge.chunks.edit.fullIdTooltip': '전체 ID {{id}}',
+  'knowledge.chunks.edit.currentImageAlt': '청크 이미지',
+  'knowledge.chunks.edit.currentImage': '현재 이미지',
+  'knowledge.chunks.edit.viewLarge': '원본 크기로 보기',
+  'knowledge.chunks.edit.uploadReplaceTitle': '교체할 이미지 업로드',
+  'knowledge.chunks.edit.uploadReplaceDescription':
+    'PNG, JPG, WebP 또는 GIF 파일. 최대 10MB.',
+  'knowledge.chunks.edit.keywordTooltip':
+    '검색 재현율을 높이려면 키워드를 추가하세요.',
+  'knowledge.chunks.edit.keywordPlaceholder':
+    '키워드를 입력하고 Enter를 누르세요…',
+  'knowledge.chunks.edit.questionLabel': '관련 질문',
+  'knowledge.chunks.edit.questionTooltip':
+    '이 청크로 답할 수 있는 질문을 추가해 질의응답 일치도를 높이세요.',
+  'knowledge.chunks.edit.questionPlaceholder':
+    '질문을 입력하고 Enter를 누르세요…',
+  'knowledge.chunks.edit.close': '편집기 닫기',
+  'knowledge.chunks.modal.imageUploaderDescription':
+    'PNG, JPG 또는 WebP 파일. 최대 10MB. 이미지는 청크와 함께 저장됩니다.',
+  'knowledge.chunks.modal.selectImage': '이미지 선택',
+  'knowledge.chunks.modal.selectedImages':
+    '이미지 {{count}} / {{maxFileCount}}개 선택됨',
+  'knowledge.chunks.modal.clearImage': '이미지 지우기',
+  'knowledge.chunks.modal.totalSize': '전체 크기',
+  'knowledge.chunks.modal.remainingImages':
+    '이미지를 {{count}}개 더 추가할 수 있습니다',
+  'knowledge.chunks.modal.removeImage': '이미지 제거',
+  'knowledge.chunks.modal.tooManyImages':
+    '이미지를 최대 {{maxFileCount}}개까지 업로드할 수 있습니다.',
+  'knowledge.chunks.modal.optional': '(선택 사항)',
+  'knowledge.chunks.modal.keywordPlaceholder':
+    '키워드를 입력하고 Enter를 누르세요…',
+  'knowledge.chunks.modal.questions': '관련 질문',
+  'knowledge.chunks.modal.questionPlaceholder':
+    '질문을 입력하고 Enter를 누르세요…',
 } as const

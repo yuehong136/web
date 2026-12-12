@@ -1,3 +1,4 @@
+import { useOwnerFilter } from '@/hooks/use-owner-filter'
 import { useTranslation } from 'react-i18next'
 import {
   Clock3,
@@ -34,6 +35,8 @@ const MEMORY_TYPES = ['raw', 'semantic', 'episodic', 'procedural']
 const STORAGE_TYPES: StorageType[] = ['table', 'graph']
 
 interface MemoryFilterBarProps {
+  owners: string[]
+  onOwnersChange: (owners: string[]) => void
   search: string
   onSearchChange: (value: string) => void
   memoryType: string[]
@@ -47,6 +50,8 @@ interface MemoryFilterBarProps {
 
 /** Search, memory-type and storage chips (server filters) and the view. */
 export function MemoryFilterBar({
+  owners,
+  onOwnersChange,
   search,
   onSearchChange,
   memoryType,
@@ -58,6 +63,7 @@ export function MemoryFilterBar({
   onViewChange,
 }: MemoryFilterBarProps) {
   const { t } = useTranslation()
+  const owner = useOwnerFilter(owners)
   return (
     <FilterBar
       search={{
@@ -66,6 +72,7 @@ export function MemoryFilterBar({
         placeholder: t('memory.filters.searchPlaceholder'),
       }}
       filters={[
+        owner,
         {
           key: 'memoryType',
           label: t('memory.filters.memoryType'),
@@ -86,11 +93,11 @@ export function MemoryFilterBar({
           })),
         },
       ]}
-      onFilterChange={(key, value) =>
-        key === 'memoryType'
-          ? onMemoryTypeChange(value)
-          : onStorageTypeChange(value[0] ?? '')
-      }
+      onFilterChange={(key, value) => {
+        if (key === 'owner') onOwnersChange(value)
+        else if (key === 'memoryType') onMemoryTypeChange(value)
+        else onStorageTypeChange(value[0] ?? '')
+      }}
       onClearFilters={onClearFilters}
       view={{ value: view, onChange: onViewChange }}
     />
@@ -132,7 +139,7 @@ function MemoryMeta({ memory }: { memory: Memory }) {
           dateTime={time ? new Date(time).toISOString() : undefined}
         >
           {time
-            ? new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+            ? new Intl.DateTimeFormat(i18n.language, {
                 dateStyle: 'medium',
               }).format(time)
             : '—'}

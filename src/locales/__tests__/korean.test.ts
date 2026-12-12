@@ -89,3 +89,51 @@ describe('Korean preview catalog', () => {
     expect(widget.getSnapshot().effectiveLocale).toBe('ko-KR')
   })
 })
+
+it('keeps owner, version, citation and shared search controls in Korean on their routes', async () => {
+  const { namespacesForPath } = await import('../route-locales')
+  for (const [path, keys] of [
+    [
+      '/agents',
+      [
+        'agents.type',
+        'agents.pipelines',
+        'agents.tagOption',
+        'agent.delivery.version.noTime',
+      ],
+    ],
+    [
+      '/knowledge',
+      [
+        'common.owner',
+        'knowledge.metadata.editor.valueType',
+        'knowledge.documents.filters.taskStatus',
+      ],
+    ],
+    ['/memory', ['common.owner', 'memory.page.title']],
+    [
+      '/search',
+      [
+        'searchPage.sharing.description',
+        'searchPage.sharing.revoke',
+        'searchPage.sharing.unavailable',
+        'common.referenceMetadata.hint',
+      ],
+    ],
+    [
+      '/chats',
+      [
+        'sources.metadata',
+        'reference.documentMetadata',
+        'reference.marker.label',
+        'chat.citation.viewInPanel',
+        'common.referenceMetadata.hint',
+      ],
+    ],
+  ] as const) {
+    const messages = flatten(
+      await loadLocaleResource('ko-KR', namespacesForPath(path)),
+    )
+    for (const key of keys) expect(messages[key], key).toMatch(/[가-힣]/)
+  }
+})

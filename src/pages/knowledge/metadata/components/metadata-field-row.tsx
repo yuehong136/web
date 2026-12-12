@@ -1,3 +1,4 @@
+import type { MetadataValueType } from '@/types/api'
 import { useState, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Settings, Trash2, ChevronRight } from 'lucide-react'
@@ -13,6 +14,7 @@ import { MetadataValueTag } from './metadata-value-tag'
 
 interface MetadataFieldRowProps {
   field: string
+  valueType?: MetadataValueType
   description?: string
   values: Array<{ value: string; count?: number }>
   maxDisplayValues?: number
@@ -27,6 +29,7 @@ interface MetadataFieldRowProps {
 
 export const MetadataFieldRow: FC<MetadataFieldRowProps> = ({
   field,
+  valueType,
   description,
   values,
   maxDisplayValues = 3,
@@ -69,6 +72,14 @@ export const MetadataFieldRow: FC<MetadataFieldRowProps> = ({
             )}
           </Tooltip>
         </TooltipProvider>
+        {valueType && (
+          <div className="text-xs break-words text-fg-muted">
+            <span className="sr-only">
+              {t('knowledge.metadata.editor.valueType')}{' '}
+            </span>
+            {t(`knowledge.metadata.editor.types.${valueType}`)}
+          </div>
+        )}
       </div>
 
       {showDescription && (

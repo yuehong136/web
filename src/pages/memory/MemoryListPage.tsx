@@ -54,6 +54,7 @@ export function MemoryListPage() {
     page,
     page_size: pageSize,
     keywords: filter.keywords,
+    tenant_id: filter.tenantId.length ? filter.tenantId : undefined,
     memory_type: filter.memoryType.length ? filter.memoryType : undefined,
     storage_type: filter.storageType || undefined,
   })
@@ -62,7 +63,10 @@ export function MemoryListPage() {
   const memories = query.data?.memory_list ?? []
   const total = query.data?.total_count ?? 0
   const filtered =
-    !!filter.keywords || !!filter.memoryType.length || !!filter.storageType
+    !!filter.tenantId.length ||
+    !!filter.keywords ||
+    !!filter.memoryType.length ||
+    !!filter.storageType
   const [viewMode, setViewMode] = useCollectionView(
     'memory',
     query.isPending ? undefined : total,
@@ -98,6 +102,8 @@ export function MemoryListPage() {
         filterBar={
           firstUse ? undefined : (
             <MemoryFilterBar
+              owners={filter.tenantId}
+              onOwnersChange={(tenantId) => setFilter({ tenantId })}
               search={search}
               onSearchChange={setSearch}
               memoryType={filter.memoryType}
@@ -113,7 +119,7 @@ export function MemoryListPage() {
                 })
               }
               onClearFilters={() =>
-                setFilter({ memoryType: [], storageType: '' })
+                setFilter({ tenantId: [], memoryType: [], storageType: '' })
               }
               view={viewMode}
               onViewChange={setViewMode}

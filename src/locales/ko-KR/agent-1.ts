@@ -405,4 +405,30 @@ export const translations = {
   'agent.pipelineRun.notices.unconfirmed':
     '아직 실행 결과를 확인할 수 없습니다. 로그를 새로 고쳐도 다시 실행되지 않습니다.',
   'agent.pipelineRun.workbench.refresh': '로그 새로 고침',
+  'agent.delivery.version.title': '에이전트 게시',
+  'agent.delivery.version.asset': '프로젝트',
+  'agent.delivery.version.published': '게시됨',
+  'agent.delivery.version.unpublished': '게시되지 않음',
+  'agent.delivery.version.neverPublished': '아직 게시되지 않음',
+  'agent.delivery.version.lastPublished': '마지막 게시 시간: {{time}}',
+  'agent.delivery.version.releaseNote': '릴리스 노트',
+  'agent.delivery.version.releaseNotePlaceholder':
+    '이번 버전에서 변경된 내용을 입력하세요',
+  'agent.delivery.version.releaseHint':
+    '게시하면 현재 캔버스가 저장되고 게시 버전이 만들어집니다. 실행 시 release=true로 게시 버전을 사용할 수 있습니다.',
+  'agent.delivery.version.tokenMissing':
+    '첫 번째 시스템 API 토큰에 beta가 없습니다. 게시해도 토큰이 자동으로 생성되지 않습니다. 공유 링크를 만들려면 먼저 시스템 토큰 관리에서 토큰을 만들거나 갱신하세요.',
+  'agent.delivery.version.publishing': '게시 중…',
+  'agent.delivery.version.publish': '게시',
+  'agent.delivery.version.publishDone': '게시 완료',
+  'agent.delivery.version.copyShare': '공유 링크 복사',
+  'agent.delivery.version.webhook': '웹훅',
+  'agent.delivery.version.explore': '탐색',
+  'agent.delivery.version.history': '버전 기록',
+  'agent.delivery.version.historyEmpty': '아직 버전이 없습니다',
+  'agent.delivery.version.created': '생성 시간: {{time}}',
+  'agent.delivery.version.updated': '수정 시간: {{time}}',
+  'agent.delivery.version.unnamed': '버전 {{number}}',
+  'agent.delivery.version.noTime': '시간 정보 없음',
+  'agent.delivery.version.releasedBadge': '게시됨',
 } as const

@@ -1,8 +1,11 @@
+import { useOwnerFilter } from '@/hooks/use-owner-filter'
 import { useTranslation } from 'react-i18next'
 import { FilterBar, type CollectionView } from '@/components/patterns'
 import type { KnowledgeGroupBy, KnowledgeTimeFormat } from './types'
 
 interface KnowledgeListFilterBarProps {
+  owners: string[]
+  onOwnersChange: (owners: string[]) => void
   search: string
   onSearchChange: (value: string) => void
   sortDescending: boolean
@@ -19,10 +22,12 @@ const GROUP_BY: KnowledgeGroupBy[] = ['content', 'permission', 'none']
 const TIME_FORMATS: KnowledgeTimeFormat[] = ['detailed', 'compact', 'relative']
 
 /**
- * Keyword search (the list API's only filter), one sort/display menu with the
+ * Keyword and owner filters, one sort/display menu with the
  * grouping, and the list/grid switch.
  */
 export function KnowledgeListFilterBar({
+  owners,
+  onOwnersChange,
   search,
   onSearchChange,
   sortDescending,
@@ -35,6 +40,7 @@ export function KnowledgeListFilterBar({
   onViewChange,
 }: KnowledgeListFilterBarProps) {
   const { t } = useTranslation()
+  const owner = useOwnerFilter(owners)
   return (
     <FilterBar
       search={{
@@ -42,6 +48,9 @@ export function KnowledgeListFilterBar({
         onChange: onSearchChange,
         placeholder: t('knowledge.list.searchPlaceholder'),
       }}
+      filters={[owner]}
+      onFilterChange={(_, next) => onOwnersChange(next)}
+      onClearFilters={() => onOwnersChange([])}
       sort={{
         value: sortDescending ? 'desc' : 'asc',
         onChange: (value) => onSortDescendingChange(value === 'desc'),

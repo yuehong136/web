@@ -160,4 +160,6 @@ export const translations = {
   'flow.modeTip': '워크플로우가 시작되는 방식을 정의합니다.',
   'flow.msg': '메시지',
   'flow.name': '이름',
+  'flow.openingCopyTip': '대화를 시작하기 전에 표시됩니다.',
+  'flow.beginInputTip': '다음 구성 요소에서 사용할 입력 매개변수를 정의합니다.',
 } as const
