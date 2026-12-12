@@ -85,7 +85,6 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
   modelRequest,
   onLoadKnowledgeBases,
 }) => {
-  // ========== 所有 Hooks 必须在条件返回之前 ==========
   const { t } = useTranslation()
   const [advancedOpen, setAdvancedOpen] = React.useState(false)
   const [generationOpen, setGenerationOpen] = React.useState(false)
@@ -147,7 +146,6 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
     onChange: handleLLMParametersChange,
   })
 
-  // ========== 条件返回 ==========
   if (!open) return null
 
   // 如果正在加载设置，显示加载状态
@@ -169,7 +167,6 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
     )
   }
 
-  // ========== 辅助函数 ==========
   // 更新单个设置项
   const updateSetting = <K extends keyof ChatSettings>(
     key: K,

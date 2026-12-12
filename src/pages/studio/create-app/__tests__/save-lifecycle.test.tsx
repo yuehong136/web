@@ -170,6 +170,7 @@ describe('Studio save and readback', () => {
       },
       prompt_config: {
         ...fixture().prompt_config,
+        system: '{knowledge}',
         reference_metadata: { include: true, fields: ['score'] },
         parameters: [{ key: 'topic', optional: true }],
       },
