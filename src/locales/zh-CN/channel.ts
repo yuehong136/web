@@ -5,6 +5,24 @@ export default {
     overview:
       '渠道凭据只在服务端保存；启用后，独立 Channel Runtime 将接收消息并调用已绑定的 MultiRAG 目标。',
     providers: {
+      discord: {
+        name: 'Discord',
+        description:
+          '通过 Discord 网关接收消息。请在开发者门户开启消息内容权限。',
+      },
+      line: {
+        name: 'LINE',
+        description:
+          '通过 /api/v1/chat-channels/callbacks/line/{binding_id} 接收带签名的 HTTPS 回调。',
+      },
+      telegram: {
+        name: 'Telegram',
+        description: '通过 Bot API 轮询接收消息。启用前请移除已有的 Webhook。',
+      },
+      whatsapp: {
+        name: 'WhatsApp',
+        description: '启用后，用手机上的 WhatsApp 扫码关联。',
+      },
       dingtalk: {
         name: '钉钉',
         description: '通过 Stream 长连接接收钉钉机器人消息并回复。',
@@ -52,6 +70,7 @@ export default {
       delete: '删除',
       cancel: '取消',
       retry: '重试',
+      saveChanges: '保存更改',
       saveDraft: '保存草稿',
       verify: '测试连接',
       verifying: '测试中…',
@@ -75,12 +94,13 @@ export default {
       createTitle: '新建渠道',
       editTitle: '编辑渠道',
       description: '先保存为草稿，确认凭据与绑定目标后再启用。',
+      editDescription: '更改绑定前，请确认新目标可以接收此渠道的消息。',
       basicSection: '基本信息',
       connectionSection: '平台连接',
       bindingSection: 'MultiRAG 绑定',
     },
     connected: {
-      title: '已接入渠道（{{count}}）',
+      title: '已保存渠道（{{count}}）',
     },
     filter: {
       placeholder: '搜索渠道或平台…',
@@ -97,10 +117,9 @@ export default {
     },
     gallery: {
       title: '可接入渠道',
-      description:
-        '选择一个平台开始接入。列表由服务端下发，新增渠道无需更新前端。',
+      description: '选择消息平台，绑定负责回复的应用。',
       connect: '接入',
-      connectedCount: '已接入 {{count}}',
+      connectedCount: '已保存 {{count}}',
     },
     fields: {
       name: {
@@ -108,6 +127,21 @@ export default {
       },
       provider: {
         label: '渠道类型',
+      },
+      'credential/bot_id': {
+        label: '机器人 ID',
+      },
+      'credential/bot_token': {
+        label: '机器人令牌',
+      },
+      'credential/channel_id': {
+        label: '渠道 ID',
+      },
+      'credential/channel_secret': {
+        label: '渠道密钥',
+      },
+      'credential/access_token': {
+        label: '访问令牌',
       },
       app_id: {
         label: 'App ID',
@@ -148,8 +182,7 @@ export default {
       },
       allowed_user_ids: {
         label: '允许的用户 ID',
-        description:
-          '可选。每行或逗号分隔一个用户 ID；留空时依赖钉钉应用可见范围。',
+        description: '可选。每行输入一个用户 ID，或用逗号分隔。',
         placeholder: 'user_xxx',
       },
     },
@@ -193,6 +226,30 @@ export default {
       privateChatOnly: '仅允许私聊',
       privateChatOnlyDescription: '群聊消息不会触发已绑定目标。',
     },
+    pairing: {
+      setup:
+        '保存并启用后，在渠道列表选择“扫码配对”。修改绑定后可能需要重新扫码。',
+      saved: '草稿已保存。请在渠道列表启用后扫码配对。',
+      title: '关联 WhatsApp 设备',
+      open: '扫码配对',
+      status: '查看状态',
+      close: '关闭',
+      refresh: '刷新',
+      alt: 'WhatsApp 临时配对二维码',
+      private: '请勿分享二维码。二维码过期后，可在此刷新。',
+      states: {
+        waiting: '正在等待渠道启动。若长时间没有响应，请检查渠道服务。',
+        connecting: '正在连接 WhatsApp…',
+        qr: '打开手机上的 WhatsApp，选择“已关联设备” → “关联设备”，扫描上方二维码。',
+        expired: '二维码已过期。请刷新获取新码。',
+        connected: 'WhatsApp 已连接，无需扫码。',
+        disconnected: '连接已断开，正在等待重新连接。',
+        error: '渠道连接失败。请刷新，若仍无法连接，请停用后重新启用。',
+        denied: '你无权查看此渠道的配对信息。请联系管理员。',
+        changed: '绑定或启用状态已更改。请关闭窗口，重新查看渠道。',
+        unavailable: '暂时无法获取配对状态，请稍后刷新。',
+      },
+    },
     runtime: {
       label: '运行状态',
       unknown: '未知',
@@ -235,10 +292,13 @@ export default {
       CHANNEL_VERIFICATION_NOT_SUPPORTED:
         '该渠道类型暂不支持连接自检，可直接保存并查看运行状态',
       CHANNEL_VERIFICATION_THROTTLED: '刚刚已经测过了，请稍等几秒再试',
+      CHANNEL_PAIRING_UNAVAILABLE: '暂时无法获取配对状态，请稍后刷新。',
       CHANNEL_OPERATION_FAILED: '服务端处理失败，请联系运维并提供操作时间',
     },
     messages: {
       saved: '渠道草稿已保存',
+      updated: '渠道已更新',
+      readFailed: '无法确认渠道的最新状态。更改已保留，请重试。',
       saveFailed: '渠道保存失败',
       enabled: '渠道已启用',
       disabled: '渠道已停用',

@@ -10,6 +10,7 @@ import {
   buildChannelMutationPayload,
   channelAPI,
   channelErrorMessageKey,
+  supportsQrPairing,
 } from '@/api/channel'
 import { Button } from '@/components/ui/button'
 import {
@@ -58,11 +59,6 @@ interface ChannelFormSheetProps {
   onOpenChange: (open: boolean) => void
   providers: RenderableProviderManifest[]
   channel: ChatChannel | null
-  /**
-   * Which provider the user picked in the gallery. Only meaningful when
-   * creating: an existing channel's provider comes from the row and cannot be
-   * changed, since its credential shape is already stored.
-   */
   initialProvider?: string
 }
 
@@ -78,24 +74,14 @@ export const ChannelFormSheet = ({
   const currentChannel = detailQuery.data ?? channel
   const provider =
     currentChannel?.channel ?? initialProvider ?? providers[0]?.provider ?? ''
-  // `providers` is already filtered to renderable manifests by listProviders,
-  // and the page disables authoring when it is empty, so there is nothing to
-  // fall back to — a client-side manifest would only ever be a stale copy of
-  // something the server owns.
-  const manifest = providers.find((item) => item.provider === provider)
   const secretConfigured = currentChannel?.secret.configured ?? false
 
-  // Everything below keys off `activeManifest`, never off `manifest`.
-  //
-  // The dead-form bug lived in exactly this gap: the schema was built from
-  // `providers[0]` while the fields rendered came from the selected provider.
-  // Choosing any other provider produced zod issues on fields that were not
-  // mounted, so `handleSubmit` never reached its success branch and never
-  // showed an error either — Save did nothing, silently, forever.
+  // Validation, rendering and submission must agree even when a manifest disappears.
   const [pendingProvider, setPendingProvider] = useState<string | null>(null)
-  const activeManifest =
-    providers.find((item) => item.provider === (pendingProvider ?? provider)) ??
-    manifest
+  const activeManifest = providers.find(
+    (item) => item.provider === (pendingProvider ?? provider),
+  )
+  const qrPairing = supportsQrPairing(activeManifest)
   const fields = useMemo(
     () => activeManifest?.form.fields ?? [],
     [activeManifest],
@@ -132,11 +118,7 @@ export const ChannelFormSheet = ({
     open && Boolean(currentChannel),
   )
 
-  // Reset on channel identity, not on object identity. Keying this effect on
-  // `currentChannel` meant any background refetch produced a fresh object and
-  // wiped the form — including a just-typed App Secret, which is the one field
-  // the server never sends back, so nothing on screen revealed the loss.
-  // The channel is read through a ref so the dependency list stays honest.
+  // Key resets by ID. A background refetch must not erase unsaved secrets.
   const currentChannelRef = useRef(currentChannel)
   useLayoutEffect(() => {
     currentChannelRef.current = currentChannel
@@ -183,26 +165,23 @@ export const ChannelFormSheet = ({
   }
 
   const handleSubmit = form.handleSubmit(async (values) => {
-    // PATCH resends `binding.enabled`, and the cached detail behind it can be
-    // five minutes old — long enough for someone else to have disabled this
-    // channel in the meantime, which a save of an unrelated field would then
-    // silently undo. Refetching shrinks that window to one round-trip.
-    //
-    // Omitting the field instead is unsafe: `ChannelBindingUpsertRequest`
-    // defaults `enabled` to false, so an older backend would read the omission
-    // as "disable". A server-side concurrency token would be the complete fix
-    // but forces a hard cross-repo deploy order for a sub-second race.
-    let bindingEnabled = currentChannel?.binding?.enabled ?? false
+    if (!activeManifest || activeManifest.provider !== values.provider) return
+    // An edit must not re-enable a channel somebody just switched off.
+    let bindingEnabled = false
     if (currentChannel) {
       try {
         const fresh = await queryClient.fetchQuery({
           queryKey: channelKeys.detail(currentChannel.id),
           queryFn: () => channelAPI.get(currentChannel.id),
+          staleTime: 0,
+          retry: false,
         })
         bindingEnabled = fresh.binding?.enabled ?? false
-      } catch {
-        // Fall back to the cached value: a save that fails on a transient read
-        // is worse than one that carries a slightly stale flag.
+      } catch (error) {
+        toast.error(
+          t(channelErrorMessageKey(error, 'channel.messages.readFailed')),
+        )
+        return
       }
     }
 
@@ -224,7 +203,15 @@ export const ChannelFormSheet = ({
 
     try {
       await saveMutation.mutateAsync({ id: currentChannel?.id, payload })
-      toast.success(t('channel.messages.saved'))
+      toast.success(
+        t(
+          currentChannel
+            ? 'channel.messages.updated'
+            : qrPairing
+              ? 'channel.pairing.saved'
+              : 'channel.messages.saved',
+        ),
+      )
       handleOpenChange(false)
     } catch (error) {
       toast.error(
@@ -233,14 +220,7 @@ export const ChannelFormSheet = ({
     }
   })
 
-  /**
-   * Check the saved credential, not the one being typed.
-   *
-   * The server reads what it stored, so editing a secret and pressing this
-   * tests the previous value. That is the honest reading of an endpoint with
-   * no request body, and it is why the control sits next to Save rather than
-   * next to the secret field, where it would imply otherwise.
-   */
+  // Only the credential already held by the server can be verified.
   const handleVerify = async () => {
     if (!currentChannel) return
     try {
@@ -267,7 +247,15 @@ export const ChannelFormSheet = ({
               ? t('channel.form.editTitle')
               : t('channel.form.createTitle')}
           </SheetTitle>
-          <SheetDescription>{t('channel.form.description')}</SheetDescription>
+          <SheetDescription>
+            {t(
+              qrPairing
+                ? 'channel.pairing.setup'
+                : currentChannel
+                  ? 'channel.form.editDescription'
+                  : 'channel.form.description',
+            )}
+          </SheetDescription>
         </SheetHeader>
 
         {isLoading ? (
@@ -350,23 +338,24 @@ export const ChannelFormSheet = ({
                 />
               </section>
 
-              <section
-                className="space-y-space-base"
-                aria-labelledby="channel-provider-heading"
-              >
-                <h3
-                  id="channel-provider-heading"
-                  className="font-semibold text-fg"
+              {!qrPairing && (
+                <section
+                  className="space-y-space-base"
+                  aria-labelledby="channel-provider-heading"
                 >
-                  {t('channel.form.connectionSection')}
-                </h3>
-                <ProviderFields
-                  fields={fields}
-                  secretConfigured={secretConfigured}
-                  storedConfig={defaults.config}
-                />
-              </section>
-
+                  <h3
+                    id="channel-provider-heading"
+                    className="font-semibold text-fg"
+                  >
+                    {t('channel.form.connectionSection')}
+                  </h3>
+                  <ProviderFields
+                    fields={fields}
+                    secretConfigured={secretConfigured}
+                    storedConfig={defaults.config}
+                  />
+                </section>
+              )}
               <section
                 className="space-y-space-base"
                 aria-labelledby="channel-binding-heading"
@@ -384,7 +373,7 @@ export const ChannelFormSheet = ({
         )}
 
         <SheetFooter className="border-t border-line-subtle p-space-lg">
-          {currentChannel ? (
+          {currentChannel && !qrPairing ? (
             <Button
               type="button"
               variant="outline"
@@ -413,7 +402,12 @@ export const ChannelFormSheet = ({
           <Button
             type="submit"
             form="channel-form"
-            disabled={isLoading || saveMutation.isPending}
+            disabled={
+              !activeManifest ||
+              isLoading ||
+              form.formState.isSubmitting ||
+              saveMutation.isPending
+            }
           >
             {saveMutation.isPending ? (
               <Loader2
@@ -421,7 +415,11 @@ export const ChannelFormSheet = ({
                 aria-hidden="true"
               />
             ) : null}
-            {t('channel.actions.saveDraft')}
+            {t(
+              currentChannel
+                ? 'channel.actions.saveChanges'
+                : 'channel.actions.saveDraft',
+            )}
           </Button>
         </SheetFooter>
       </SheetContent>

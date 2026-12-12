@@ -70,7 +70,7 @@ export const ProviderGallery = ({
                   className="size-icon-lg shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-space-sm">
+                  <div className="flex flex-wrap items-center gap-space-sm">
                     <span className="truncate font-medium text-fg">
                       {/* Our translation wins, the server's English name is
                           the fallback — so a provider registered after the
@@ -87,15 +87,17 @@ export const ProviderGallery = ({
                       </Badge>
                     ) : null}
                   </div>
-                  <p className="mt-1 line-clamp-2 text-sm text-fg-muted">
+                  <p className="mt-1 text-sm wrap-anywhere text-fg-muted">
                     {/* Server copy is the fallback, our translation wins when
                         we have one — so a provider added after the last
                         frontend release still reads as a real product. */}
-                    {manifest.description_i18n_key
-                      ? t(manifest.description_i18n_key, {
-                          defaultValue: manifest.description ?? '',
-                        })
-                      : (manifest.description ?? '')}
+                    {t(
+                      manifest.description_i18n_key ??
+                        `channel.providers.${manifest.provider}.description`,
+                      {
+                        defaultValue: manifest.description ?? '',
+                      },
+                    )}
                   </p>
                 </div>
                 <span

@@ -10,6 +10,19 @@ export const channelKeys = {
   list: () => [...channelKeys.lists()] as const,
   details: () => [...channelKeys.all, 'detail'] as const,
   detail: (id: string) => [...channelKeys.details(), id] as const,
+  pairing: (
+    id: string,
+    bindingId: string,
+    generation: number,
+    instance: string,
+  ) =>
+    [
+      ...channelKeys.detail(id),
+      'pairing',
+      bindingId,
+      generation,
+      instance,
+    ] as const,
   runtime: (id: string) => [...channelKeys.detail(id), 'runtime'] as const,
 }
 
