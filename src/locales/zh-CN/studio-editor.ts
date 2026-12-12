@@ -107,9 +107,6 @@ export const studioEditor = {
   thresholdHint: '过滤低于此阈值的结果。',
   topN: '返回片段数（Top N）',
   topNHint: '检索返回的最大文档片段数量。',
-  topKFixed: '候选数（Top K）：1024',
-  topKHint:
-    '当前普通聊天链路使用固定候选数。历史配置保留，但不会在此链路生效。',
   enhancements: '知识增强',
   keyword: '关键词分析',
   toc_enhance: '目录增强',

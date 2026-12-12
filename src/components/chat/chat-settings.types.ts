@@ -1,3 +1,4 @@
+import type { ChatFilter } from './metadata-config'
 import type { MetadataCondition } from '@/types/api'
 import type { GenerationPresetType } from '@/constants/llm'
 import type { ReferenceMetadataConfig } from '@/types/reference-metadata'
@@ -54,6 +55,7 @@ export interface ChatSettings {
   metadataFilterMode: MetadataFilterMode
   /** 元数据过滤条件 */
   metadataCondition: MetadataCondition
+  metadataFilter?: ChatFilter
   referenceMetadata?: ReferenceMetadataConfig
 
   // === 提示工程 ===

@@ -111,9 +111,6 @@ export const studioEditor = {
   thresholdHint: 'Filter results below this threshold.',
   topN: 'Returned chunks (Top N)',
   topNHint: 'Maximum number of retrieved document chunks.',
-  topKFixed: 'Candidates (Top K): 1024',
-  topKHint:
-    'The current chat pipeline uses a fixed candidate count. Existing settings are retained but do not affect this pipeline.',
   enhancements: 'Knowledge enhancements',
   keyword: 'Keyword analysis',
   toc_enhance: 'Table of contents enhancement',

@@ -423,7 +423,7 @@ export const useCreateAppPage = () => {
     initialLoading:
       !!currentDialogId &&
       !savedConfig &&
-      data.detail.isPending &&
+      !data.detail.isError &&
       saveStatus !== 'saving' &&
       saveStatus !== 'unconfirmed',
     initialError:

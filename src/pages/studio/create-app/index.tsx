@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { StudioPageTemplate } from '@/components/page-templates'
 import { PageErrorState, PageLoadingState } from '@/components/patterns'
@@ -16,6 +16,17 @@ import { VariableDialog } from './components/variable-dialog'
 import { useCreateAppPage } from './hooks/use-create-app-page'
 
 export function CreateAppPage() {
+  const [params] = useSearchParams()
+  const id = params.get('dialog_id') || params.get('id')
+  // A create that acquires its first ID is still the same draft. A different
+  // saved app needs a fresh form, preview, modal state and pending save.
+  const [scope, setScope] = useState({ id, epoch: 0 })
+  if (scope.id !== id)
+    setScope({ id, epoch: scope.epoch + (scope.id === null ? 0 : 1) })
+  return <StudioEditor key={scope.epoch} />
+}
+
+function StudioEditor() {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const controller = useCreateAppPage()

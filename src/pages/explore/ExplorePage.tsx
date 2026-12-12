@@ -112,6 +112,7 @@ export const ExplorePage: FC = () => {
   const {
     settings: dialogSettings,
     loading: settingsLoading,
+    error: settingsError,
     saving: savingSettings,
     saveSettings,
   } = useChatSettings(selectedApp || undefined)
@@ -156,7 +157,7 @@ export const ExplorePage: FC = () => {
     previousSettings.settings !== dialogSettings
   ) {
     setPreviousSettings({ app: selectedApp, settings: dialogSettings })
-    if (selectedApp) setChatSettings(dialogSettings)
+    setChatSettings(dialogSettings)
   }
 
   // 获取选中应用的对话列表
@@ -523,12 +524,15 @@ export const ExplorePage: FC = () => {
 
           {mode === 'chat' && (
             <ChatSettingsPanel
+              key={selectedApp}
               open={settingsPanelOpen}
               onClose={() => setSettingsPanelOpen(false)}
               settings={chatSettings}
               onSettingsChange={setChatSettings}
               onSave={
-                selectedApp ? () => saveSettings(chatSettings) : undefined
+                selectedApp && !settingsError
+                  ? () => saveSettings(chatSettings)
+                  : undefined
               }
               saving={savingSettings}
               loading={settingsLoading}

@@ -268,7 +268,11 @@ export default {
       useKnowledgeGraphTip: '利用知识图谱增强检索和推理',
       reasoning: '深度思考',
       reasoningTip: '启用深度推理模式，适合复杂问题',
-      topKTip: '重排序时考虑的最大候选数量',
+      topK: '候选片段数（Top K）',
+      topKTip: '排序前最多召回这么多候选片段。Top N 决定最终返回的片段数。',
+      topKLegacy:
+        '历史值 {{value}} 超出 1–2048 的范围。选择新值前，检索使用 1024。',
+      variableInvalid: '请为每个变量填写不重复的名称。',
       crossLanguages: '跨语言',
       crossLanguagesTip: '选择需要支持的语言，实现跨语言检索',
       languages: {

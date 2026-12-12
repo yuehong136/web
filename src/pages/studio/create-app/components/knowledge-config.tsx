@@ -1,3 +1,5 @@
+import { ChatMetadataFilter } from '@/components/chat/chat-metadata-filter'
+import { ChatTopK } from '@/components/chat/chat-top-k'
 import { useId, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -200,20 +202,21 @@ export function KnowledgeConfig({
           loading={modelsLoading}
           error={modelsError}
         />
-        <div className="space-y-space-xs">
-          <p className="text-sm font-medium text-fg">
-            {t('studio.editor.topKFixed')}
-          </p>
-          <p className="text-xs leading-relaxed text-fg-muted">
-            {t('studio.editor.topKHint')}
-          </p>
-        </div>
+        <ChatTopK
+          value={config.top_k}
+          onChange={(next) => onChange('top_k', next)}
+        />
       </CenterConfigSection>
       <CenterConfigSection
         title={t('studio.editor.enhancements')}
         open={enhancementsOpen}
         onOpenChange={setEnhancementsOpen}
       >
+        <ChatMetadataFilter
+          datasetIds={config.kb_ids}
+          value={config.meta_data_filter}
+          onChange={(value) => onChange('meta_data_filter', value)}
+        />
         <ChatReferenceSettings config={config} onChange={onChange} />
         {(['keyword', 'toc_enhance', 'use_kg'] as const).map((field) => (
           <ToggleField

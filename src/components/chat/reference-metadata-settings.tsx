@@ -7,6 +7,18 @@ import { Switch } from '@/components/ui/switch'
 import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
 import type { ReferenceMetadataConfig } from '@/types/reference-metadata'
 
+const metadataKeys = (ids: string[]) => ['metadata', 'keys', ids] as const
+
+export function useMetadataKeys(datasetIds: string[]) {
+  const ids = [...new Set(datasetIds)].sort()
+  return useQuery({
+    queryKey: metadataKeys(ids),
+    queryFn: () => knowledgeMetadataAPI.getKeys(ids),
+    enabled: ids.length > 0,
+    staleTime: 10000,
+  })
+}
+
 export function ReferenceMetadataSettings({
   datasetIds,
   value = {},
@@ -18,16 +30,7 @@ export function ReferenceMetadataSettings({
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const ids = [...new Set(datasetIds)].sort()
-  const {
-    data = [],
-    isError,
-    isPending,
-  } = useQuery({
-    queryKey: ['metadata', 'keys', ids],
-    queryFn: () => knowledgeMetadataAPI.getKeys(ids),
-    enabled: ids.length > 0,
-  })
+  const { data = [], isError, isPending } = useMetadataKeys(datasetIds)
   // Retain selected keys when datasets change or a key is currently absent.
   const keys = [...new Set([...data, ...(value.fields ?? [])])].sort()
   const all = value.fields == null
@@ -66,7 +69,7 @@ export function ReferenceMetadataSettings({
               allowClear
               placeholder={t('common.referenceMetadata.none')}
               emptyText={t('common.referenceMetadata.empty')}
-              disabled={ids.length > 0 && isPending}
+              disabled={datasetIds.length > 0 && isPending}
             />
           )}
           {isError && (

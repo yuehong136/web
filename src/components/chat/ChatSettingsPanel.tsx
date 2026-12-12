@@ -1,3 +1,4 @@
+import { ChatTopK } from './chat-top-k'
 import type { ModelRequestState } from '@/hooks/use-model-selector-request'
 import React, { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -14,7 +15,8 @@ import { ReferenceMetadataSettings } from './reference-metadata-settings'
 import { ChatModelSelector } from './ChatModelSelector'
 import { RerankModelSelector } from '@/components/knowledge/RerankModelSelector'
 import { KnowledgeBaseSelector } from '@/components/knowledge/KnowledgeBaseSelector'
-import { MetadataFilter } from './MetadataFilter'
+import { ChatMetadataFilter } from './chat-metadata-filter'
+import { toMetadataCondition } from './metadata-config'
 import { GenerationPresetSelector } from './GenerationPresetSelector'
 import { SliderWithInput } from '@/components/ui/slider-with-input'
 import { SLIDER_PRESETS } from '@/components/ui/slider-with-input.constants'
@@ -151,7 +153,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
   // 如果正在加载设置，显示加载状态
   if (loading) {
     return (
-      <div className="flex h-full w-[420px] flex-col border-l border-line bg-surface">
+      <div className="flex h-full w-[min(420px,100vw)] flex-col border-l border-line bg-surface max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:z-20">
         <ChatSettingsHeader onClose={onClose} />
 
         {/* 加载状态 */}
@@ -179,6 +181,8 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
     })
   }
 
+  const keys = settings.variables.map((v) => v.key.trim())
+  const invalid = keys.some((key, i) => !key || keys.indexOf(key) !== i)
   // 添加动态变量
   const addVariable = () => {
     updateSetting('variables', [
@@ -206,7 +210,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
   }
 
   return (
-    <div className="flex h-full w-[420px] flex-col border-l border-line bg-surface">
+    <div className="flex h-full w-[min(420px,100vw)] flex-col border-l border-line bg-surface max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:z-20">
       <ChatSettingsHeader onClose={onClose} />
 
       <div className="flex-1 divide-y divide-line-subtle overflow-y-auto">
@@ -458,16 +462,19 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
           <Separator className="bg-line-subtle" />
 
           {/* 元数据过滤 */}
-          <MetadataFilter
-            mode={settings.metadataFilterMode}
-            onModeChange={(mode) => updateSetting('metadataFilterMode', mode)}
-            value={settings.metadataCondition}
-            onChange={(condition) =>
-              updateSetting('metadataCondition', condition)
+          <ChatMetadataFilter
+            datasetIds={settings.kbIds}
+            fields={metadataFields}
+            value={settings.metadataFilter}
+            onChange={(metadataFilter) =>
+              onSettingsChange({
+                ...settings,
+                metadataFilter,
+                metadataFilterMode: metadataFilter.method,
+                metadataCondition: toMetadataCondition(metadataFilter),
+              })
             }
-            metadataFields={metadataFields}
           />
-
           <ReferenceMetadataSettings
             datasetIds={settings.kbIds}
             value={settings.referenceMetadata}
@@ -604,26 +611,10 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
             {...modelRequest}
           />
 
-          {/* Top K (当选择了重排序模型时显示) */}
-          {settings.rerankId && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <SettingLabel tooltip={t('chat.settings.topKTip')}>
-                  Top K
-                </SettingLabel>
-                <span className="text-sm text-fg-muted tabular-nums">
-                  {settings.topK}
-                </span>
-              </div>
-              <Slider
-                value={[settings.topK]}
-                onValueChange={([value]) => updateSetting('topK', value)}
-                min={1}
-                max={2048}
-                step={1}
-              />
-            </div>
-          )}
+          <ChatTopK
+            value={settings.topK}
+            onChange={(next) => updateSetting('topK', next)}
+          />
 
           <Separator className="bg-line-subtle" />
 
@@ -699,6 +690,10 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
                 {settings.variables.map((variable, index) => (
                   <div key={index} className="flex items-center gap-2">
                     <Input
+                      aria-invalid={
+                        !keys[index] || keys.indexOf(keys[index]) !== index
+                      }
+                      aria-label={t('chat.settings.variableName')}
                       value={variable.key}
                       onChange={(e) =>
                         updateVariable(index, { key: e.target.value })
@@ -708,6 +703,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
                     />
                     <div className="flex w-16 justify-center">
                       <Switch
+                        aria-label={t('chat.settings.variableOptional')}
                         checked={variable.optional}
                         onCheckedChange={(checked) =>
                           updateVariable(index, { optional: checked })
@@ -733,11 +729,16 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
 
       {/* 底部按钮 */}
       <div className="flex items-center justify-end gap-3 border-t border-line-subtle p-4">
+        {invalid && (
+          <p role="alert" className="text-xs text-danger-fg">
+            {t('chat.settings.variableInvalid')}
+          </p>
+        )}
         <Button variant="outline" onClick={onClose}>
           {t('common.cancel')}
         </Button>
         {onSave && (
-          <Button onClick={onSave} disabled={saving}>
+          <Button onClick={onSave} disabled={saving || invalid}>
             {saving ? t('common.saving') : t('common.save')}
           </Button>
         )}
