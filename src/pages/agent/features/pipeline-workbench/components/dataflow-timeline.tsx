@@ -8,6 +8,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { AgentTraceItem } from '@/types/agent'
 import OperatorIcon from '../../../operator-icon'
+import { pipelineStepStatus } from '../utils'
 import { ToolTimelineItem } from './tool-timeline-item'
 
 interface DataflowTimelineProps {
@@ -26,6 +27,7 @@ const STATUS_DOT_CLASS: Record<string, string> = {
   fail: 'bg-danger-fg',
   failed: 'bg-danger-fg',
   error: 'bg-danger-fg',
+  stopped: 'bg-warning-fg',
 }
 
 function resolveStatusClass(status: string, fallbackLoading: boolean) {
@@ -59,7 +61,9 @@ export function DataflowTimeline({ trace, loading }: DataflowTimelineProps) {
   if (!Array.isArray(trace) || trace.length === 0) {
     return (
       <div className="py-space-xl text-center text-sm text-fg-muted">
-        {t('agent.pipelineRun.timeline.empty')}
+        {loading
+          ? t('agent.pipelineRun.timeline.waiting')
+          : t('agent.pipelineRun.timeline.empty')}
       </div>
     )
   }
@@ -67,7 +71,7 @@ export function DataflowTimeline({ trace, loading }: DataflowTimelineProps) {
   return (
     <div className="space-y-space-base">
       {trace.map((item, idx) => {
-        const status = String(item.status || '').toLowerCase()
+        const status = pipelineStepStatus(item)
         const inputs = item.inputs ?? {}
         const outputs = item.outputs ?? {}
         const traceRows = Array.isArray(item.trace)
@@ -75,7 +79,8 @@ export function DataflowTimeline({ trace, loading }: DataflowTimelineProps) {
           : []
         const latestTraceRow = traceRows[traceRows.length - 1]
         const progress =
-          typeof latestTraceRow?.progress === 'number'
+          typeof latestTraceRow?.progress === 'number' &&
+          latestTraceRow.progress >= 0
             ? Math.max(0, Math.min(100, latestTraceRow.progress * 100))
             : undefined
         const traceMessages = traceRows
@@ -129,8 +134,8 @@ export function DataflowTimeline({ trace, loading }: DataflowTimelineProps) {
                   className="border-none"
                 >
                   <AccordionTrigger className="py-space-sm hover:no-underline">
-                    <div className="flex items-center gap-space-sm">
-                      <span className="font-medium text-fg">
+                    <div className="flex min-w-0 flex-wrap items-center gap-space-sm">
+                      <span className="font-medium break-all text-fg">
                         {item.component_name ||
                           item.component_id ||
                           t('agent.pipelineRun.timeline.node')}
@@ -141,6 +146,15 @@ export function DataflowTimeline({ trace, loading }: DataflowTimelineProps) {
                       {typeof progress === 'number' ? (
                         <span className="text-xs text-fg-muted">
                           {progress.toFixed(2)}%
+                        </span>
+                      ) : null}
+                      {status === 'error' || status === 'stopped' ? (
+                        <span className="text-xs">
+                          {t(
+                            status === 'error'
+                              ? 'agent.runtime.error'
+                              : 'agent.runtime.stopped',
+                          )}
                         </span>
                       ) : null}
                       <span

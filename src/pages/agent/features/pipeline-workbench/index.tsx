@@ -89,7 +89,7 @@ export function PipelineWorkbench({
                 </TabsTrigger>
                 <TabsTrigger
                   value={PipelineWorkbenchView.LOG}
-                  disabled={!controller.hasLogs}
+                  disabled={!controller.lastTaskId && !controller.hasLogs}
                 >
                   <NotebookText className="mr-space-xs size-4" />
                   {t('agent.pipelineRun.workbench.tabs.log')}
@@ -135,6 +135,19 @@ export function PipelineWorkbench({
             <div className="p-space-md">
               <SectionCard
                 title={t('agent.pipelineRun.workbench.timelineTitle')}
+                actions={
+                  controller.status === PipelineRuntimeStatus.INTERRUPTED ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={controller.refreshing}
+                      onClick={controller.handleRefresh}
+                    >
+                      {t('agent.pipelineRun.workbench.refresh')}
+                    </Button>
+                  ) : undefined
+                }
                 padding="default"
               >
                 <DataflowTimeline

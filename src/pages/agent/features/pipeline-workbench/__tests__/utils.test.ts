@@ -11,6 +11,7 @@ import {
   findLastFailureMessage,
   findPipelineEndOutput,
   isPipelineCompleted,
+  pipelineTraceStatus,
   isPipelineEndOutputEmpty,
   resolvePipelineRunMessageId,
 } from '../utils'
@@ -313,4 +314,197 @@ test('buildPipelineResultPath keeps the ragflow-compatible result query shape', 
     }),
     '/dataflow-result?id=message-1&agent_id=agent-1&doc_id=doc-1&type=dataflow&is_read_only=true&agent_title=Ingestion+Pipeline&created_by=user-1&extension=pdf',
   )
+})
+
+test('new dataflow DSL keeps File, parser defaults and independent HTML settings after save', async () => {
+  const { buildInitialDsl, buildInitialGraph, deserializeDslToGraph } =
+    await import('../../../operators/serializers')
+  const { AgentCanvasType } = await import('@/types/agent')
+  const { FileId, initialFileValues } = await import('../../../constant')
+  const graph = buildInitialGraph(AgentCanvasType.PIPELINE)
+  assert.deepEqual(graph.nodes[0]?.data.form, initialFileValues)
+  const dsl = buildInitialDsl(AgentCanvasType.PIPELINE)
+  assert.deepEqual(dsl.components?.[FileId]?.downstream, ['Parser:initial'])
+  const setups = dsl.components?.['Parser:initial']?.obj.params
+    .setups as Record<string, { output_format: string; suffix: string[] }>
+  assert.equal(Object.keys(setups).length, 10)
+  assert.deepEqual(setups.html?.suffix, ['htm', 'html'])
+  assert.equal(setups.html?.output_format, 'json')
+  assert.equal(setups.spreadsheet?.output_format, 'html')
+  assert.ok(setups['text&code']?.suffix.includes('txt'))
+  const reloaded = deserializeDslToGraph(JSON.parse(JSON.stringify(dsl)))
+  const form = reloaded.graph.nodes[1]?.data.form as Record<string, unknown>
+  const saved = form.setups as {
+    fileFormat: string
+    suffix: string[]
+  }[]
+  const html = saved.find((s) => s.fileFormat === 'html')
+  assert.deepEqual(html?.suffix, ['htm', 'html'])
+  html!.suffix.pop()
+  assert.deepEqual(setups.html?.suffix, ['htm', 'html'])
+  assert.deepEqual(buildInitialGraph(AgentCanvasType.PIPELINE), graph)
+})
+
+test('JSON and SSE stop on failure even with an ID and a later success marker', async () => {
+  for (const body of [
+    { code: 109, data: { message_id: 'wrong' } },
+    { retcode: 100, message_id: 'wrong' },
+    { code: 0, data: { code: 1, message_id: 'wrong' } },
+    { event: 'error', message: 'denied' },
+    { event: 'workflow_finished', data: { status: 'failed' } },
+  ]) {
+    await assert.rejects(resolvePipelineRunMessageId(Response.json(body)))
+    const ids: string[] = []
+    await assert.rejects(
+      resolvePipelineRunMessageId(
+        sseResponse([
+          'data: data: {"message_id":"  ","data":{"message_id":" first "}}\r\n\r\n',
+          'data: {"message_id":"second"}\n\n',
+          `data: ${JSON.stringify(body)}\n\ndata: [DONE]\n\n`,
+        ]),
+        {
+          signal: new AbortController().signal,
+          onMessageId: (id) => ids.push(id),
+        },
+      ),
+    )
+    assert.deepEqual(ids, ['first'])
+  }
+})
+
+test('a single reader drains fragmented double data through DONE and ignores later events', async () => {
+  const response = sseResponse([
+    'data: da',
+    'ta: {"message_id":"first"}\n\n',
+    'data: {"message_id":"later"}\n\ndata: data: [DONE]\n\ndata: {"event":"error"}\n\n',
+  ])
+  response.clone = () => {
+    throw new Error('cloned stream')
+  }
+  const ids: string[] = []
+  assert.equal(
+    await resolvePipelineRunMessageId(response, {
+      signal: new AbortController().signal,
+      onMessageId: (id) => ids.push(id),
+    }),
+    'first',
+  )
+  assert.deepEqual(ids, ['first'])
+  assert.equal(
+    await resolvePipelineRunMessageId(Response.json({ code: 0, data: true })),
+    undefined,
+  )
+  assert.equal(
+    await resolvePipelineRunMessageId(
+      Response.json({ data: { message_id: ' ' } }),
+    ),
+    undefined,
+  )
+})
+
+test('truncation, malformed events, missing bodies, business cancellation and read errors do not succeed', async () => {
+  const options = {
+    signal: new AbortController().signal,
+    onMessageId: () => {},
+  }
+  await assert.rejects(
+    resolvePipelineRunMessageId(
+      sseResponse(['data: {"message_id":"first"}\n\n']),
+      options,
+    ),
+    { code: 'INCOMPLETE_STREAM' },
+  )
+  await assert.rejects(
+    resolvePipelineRunMessageId(
+      sseResponse(['data: {invalid}\n\ndata: [DONE]\n\n']),
+      options,
+    ),
+    SyntaxError,
+  )
+  await assert.rejects(resolvePipelineRunMessageId(new Response(null), options))
+  await assert.rejects(
+    resolvePipelineRunMessageId(
+      sseResponse([
+        'data: {"event":"error","message":"Task has been canceled"}\n\n',
+      ]),
+      options,
+    ),
+    { name: 'AbortError' },
+  )
+  const broken = new Response(
+    new ReadableStream({
+      start(stream) {
+        stream.error(new Error('connection lost'))
+      },
+    }),
+  )
+  await assert.rejects(
+    resolvePipelineRunMessageId(broken, options),
+    /connection lost/,
+  )
+})
+
+test(
+  'abort after first ID and a terminal error both cancel a pending reader',
+  { timeout: 3000 },
+  async () => {
+    for (const stop of [true, false]) {
+      const cancelled = Promise.withResolvers<void>()
+      const controller = new AbortController()
+      const response = new Response(
+        new ReadableStream({
+          start(stream) {
+            stream.enqueue(
+              encoder.encode(
+                'data: {"message_id":"id"}\n\n' +
+                  (stop ? '' : 'data: {"code":109}\n\n'),
+              ),
+            )
+          },
+          cancel() {
+            cancelled.resolve()
+          },
+        }),
+      )
+      await assert.rejects(
+        resolvePipelineRunMessageId(response, {
+          signal: controller.signal,
+          onMessageId: () => {
+            if (stop) controller.abort()
+          },
+        }),
+        stop ? { name: 'AbortError' } : { code: '109' },
+      )
+      await cancelled.promise
+    }
+  },
+)
+
+test('only confirmed END output is viewable; a failed step beats a JSON error snapshot', () => {
+  const end = (progress: number, message = '{"chunks":[1]}') =>
+    baseTrace({
+      component_id: 'END',
+      trace: [{ message: 'stale' }, baseTrace({ progress, message })],
+    })
+  assert.equal(isPipelineCompleted([end(0.7)]), false)
+  assert.deepEqual(findPipelineEndOutput([end(1)]), { chunks: [1] })
+  assert.equal(findPipelineEndOutput([end(-1)]), undefined)
+  assert.equal(
+    findPipelineEndOutput([
+      baseTrace({ component_id: 'Parser', status: 'error' }),
+      end(1),
+    ]),
+    undefined,
+  )
+  assert.equal(
+    pipelineTraceStatus([end(-1, 'interrupted[CANCEL]')]),
+    PipelineRuntimeStatus.STOPPED,
+  )
+  assert.equal(
+    pipelineTraceStatus([end(-1, '[CANCEL] Dataflow cancelled.')]),
+    PipelineRuntimeStatus.STOPPED,
+  )
+  assert.equal(pipelineTraceStatus([end(-1)]), PipelineRuntimeStatus.ERROR)
+  assert.equal(pipelineTraceStatus([end(1, '')]), PipelineRuntimeStatus.SUCCESS)
+  assert.equal(isPipelineEndOutputEmpty([end(1, '')]), true)
 })

@@ -24,8 +24,9 @@ import { useFetchMessageTrace } from '@/hooks/use-agent-request'
 import {
   downloadJsonFile,
   findPipelineEndOutput,
-  isPipelineEndOutputEmpty,
+  pipelineTraceStatus,
 } from './features/pipeline-workbench/utils'
+import { PipelineRuntimeStatus } from './features/pipeline-workbench/types'
 import {
   ChunkCard,
   ChunkDetail,
@@ -86,13 +87,15 @@ export default function PipelineResultPage() {
 
   const traceQuery = useFetchMessageTrace(agentId, messageId)
   const output = useMemo(
-    () => findPipelineEndOutput(traceQuery.data),
-    [traceQuery.data],
+    () =>
+      traceQuery.isError || traceQuery.isLoading
+        ? undefined
+        : findPipelineEndOutput(traceQuery.data),
+    [traceQuery.data, traceQuery.isError, traceQuery.isLoading],
   )
-  const outputAvailable = useMemo(
-    () => !isPipelineEndOutputEmpty(traceQuery.data),
-    [traceQuery.data],
-  )
+  const outputAvailable =
+    output !== undefined && output !== null && output !== ''
+  const runStatus = pipelineTraceStatus(traceQuery.data)
   const chunks = useMemo(() => normalizePipelineOutputChunks(output), [output])
   const summary = useMemo(() => buildPipelineResultSummary(chunks), [chunks])
   const filteredChunks = useMemo(
@@ -199,7 +202,9 @@ export default function PipelineResultPage() {
             <>
               <Button
                 variant="outline"
-                onClick={() => navigate(`/agent/${agentId}`)}
+                onClick={() =>
+                  navigate(`/agent/${encodeURIComponent(agentId)}`)
+                }
               >
                 <ArrowLeft className="mr-space-xs size-4" />
                 {t('flow.pipelineResult.backPipeline')}
@@ -228,6 +233,20 @@ export default function PipelineResultPage() {
           compact
           title={t('flow.pipelineResult.loadingTitle')}
           description={t('flow.pipelineResult.loadingDescription')}
+        />
+      ) : runStatus &&
+        runStatus !== PipelineRuntimeStatus.SUCCESS &&
+        !traceQuery.isError ? (
+        <PageErrorState
+          scene={AppScene.CONSOLE}
+          compact
+          title={t(
+            runStatus === PipelineRuntimeStatus.STOPPED
+              ? 'agent.runtime.pipelineRunStopped'
+              : 'agent.runtime.runFailed',
+          )}
+          onRetry={() => navigate(`/agent/${encodeURIComponent(agentId)}`)}
+          retryLabel={t('flow.pipelineResult.backPipeline')}
         />
       ) : traceQuery.isError ? (
         <PageErrorState

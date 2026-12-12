@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
+import { DataflowDefinition } from './dataflow-definition'
 import { FileStatusBadge } from '../FileStatusBadge'
 import { LogTabType, RunningStatus } from '../constants'
 import { formatDate, formatSecondsToHumanReadable } from '../utils'
@@ -97,6 +98,10 @@ export function LogDetailBody({ logInfo, activeTab }: LogDetailBodyProps) {
           </Property>
         ) : null}
       </dl>
+
+      {isFileLogs ? (
+        <DataflowDefinition key={logInfo?.id} dsl={logInfo?.dsl} />
+      ) : null}
 
       {displayInfo.details ? (
         <section className="border-t border-line-subtle pt-space-md">

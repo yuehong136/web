@@ -155,10 +155,21 @@ test('parser media-flattening capability drives defaults and serialization consi
   assert.equal('flatten_media_to_text' in (serialized.doc || {}), false)
 })
 
-test('parser defaults only expand the nine visible ragflow-aligned cards in order', () => {
+test('parser defaults include HTML alongside the nine existing formats in new dataflows', () => {
   const defaultSetups = normalizeParserSetupsForStore(undefined)
 
-  assert.equal(defaultSetups.length, 9)
+  assert.deepEqual(parserDefaultVisibleFileTypes, [
+    'pdf',
+    'spreadsheet',
+    'image',
+    'email',
+    'markdown',
+    'text&code',
+    'html',
+    'doc',
+    'docx',
+    'slides',
+  ])
   assert.deepEqual(
     defaultSetups.map((item) => item.fileFormat),
     parserDefaultVisibleFileTypes,

@@ -9,7 +9,6 @@ import {
   ParserFileType,
   ParserParseMethod,
   ParserPreprocessValue,
-  parserDefaultVisibleFileTypes,
   parserFileTypeOrder,
   type ParserFileTypeValue,
 } from './utils'
@@ -80,9 +79,7 @@ const preprocessLabelKeyMap: Record<string, string> = {
 export const parserFileTypeOptions = parserFileTypeOrder
 export const parserAddableFileTypeOptions = [
   ParserFileType.Html,
-  ...parserDefaultVisibleFileTypes,
-  ParserFileType.Audio,
-  ParserFileType.Video,
+  ...parserFileTypeOrder.filter((type) => type !== ParserFileType.Html),
 ]
 
 export const parserLanguageOptions = MineruLanguageOptions.map((item) => ({
