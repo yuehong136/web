@@ -6,6 +6,8 @@ import { setProductLanguage } from '@/locales/i18n'
 import PipelineResultPage from '../pipeline-result'
 
 let traceMessage: string | undefined
+let traceProgress: number | undefined
+let traceError = false
 
 vi.mock('@/hooks/use-agent-request', () => ({
   useFetchMessageTrace: () => ({
@@ -14,11 +16,11 @@ vi.mock('@/hooks/use-agent-request', () => ({
         component_id: 'END',
         component_name: 'END',
         status: 'success',
-        trace: [{ message: traceMessage }],
+        trace: [{ message: traceMessage, progress: traceProgress }],
       },
     ],
     isLoading: false,
-    isError: false,
+    isError: traceError,
   }),
 }))
 
@@ -27,6 +29,8 @@ let host: HTMLDivElement
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   await setProductLanguage('en-US')
+  traceProgress = undefined
+  traceError = false
   traceMessage = JSON.stringify({
     chunks: [
       {
@@ -100,5 +104,32 @@ it.each(['0', 'false', '[]'])(
     )
     await act(async () => json?.click())
     expect(host.querySelector('pre')?.textContent).toBe(message)
+  },
+)
+
+it.each(['failure', 'denied'])(
+  'does not show or download a stale result on %s',
+  async (cause) => {
+    traceProgress = cause === 'failure' ? -1 : 1
+    traceError = cause === 'denied'
+    await act(async () =>
+      root.render(
+        <MemoryRouter
+          initialEntries={[
+            '/dataflow-result?agent_id=agent&id=msg&is_read_only=false',
+          ]}
+        >
+          <PipelineResultPage />
+        </MemoryRouter>,
+      ),
+    )
+    expect(host.textContent).not.toContain('Image description')
+    expect(host.textContent).not.toContain('preview-image')
+    expect(
+      [...host.querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('Download'),
+      )?.disabled,
+    ).toBe(true)
+    expect(host.querySelector('textarea')).toBeNull()
   },
 )

@@ -186,7 +186,39 @@ describe('log pagination request ownership', () => {
       .spyOn(knowledgeAPI.logs, 'get')
       .mockImplementation(async (kb, id) => {
         const { logs } = await knowledgeAPI.logs.listFileLogs({ kb_id: kb })
-        return { ...logs[0]!, id, kb_id: kb, progress_msg: 'Full record ' + kb }
+        const dsl =
+          kb === 'a'
+            ? {
+                components: {
+                  File: {
+                    obj: { component_name: 'File' },
+                    downstream: ['Parser:initial'],
+                  },
+                  'Parser:initial': {
+                    obj: {
+                      component_name: 'Parser',
+                      params: {
+                        setups: {
+                          'text&code': {
+                            output_format: 'json',
+                            prompt: 'hidden prompt',
+                          },
+                        },
+                        outputs: { json: { value: 'private result' } },
+                      },
+                    },
+                  },
+                },
+                history: ['private history'],
+              }
+            : {}
+        return {
+          ...logs[0]!,
+          id,
+          kb_id: kb,
+          dsl,
+          progress_msg: 'Full record ' + kb,
+        }
       })
     function OpenDetail({ logId }: { logId: string }) {
       const panel = useLogInspectorPanel({
@@ -225,6 +257,13 @@ describe('log pagination request ownership', () => {
       await settle()
       expect(fetch).toHaveBeenLastCalledWith(kb, 'shared')
       expect(container.textContent).toContain('Full record ' + kb)
+      const definition = container.querySelector('details')
+      if (kb === 'a') {
+        expect(definition?.textContent).toContain('File → Parser')
+        expect(definition?.textContent).toContain('text&code → json')
+        expect(container.textContent).not.toMatch(/private|hidden prompt/)
+        expect(definition?.querySelector('button,textarea,input')).toBeNull()
+      } else expect(definition).toBeNull()
     }
     expect(container.textContent).not.toContain('Full record a')
   })
