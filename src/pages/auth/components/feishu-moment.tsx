@@ -2,11 +2,11 @@ import { Check, Clock3, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { FeishuDomain, FeishuResult } from '@/api/web-login'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
-import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { Button } from '@/components/ui/button'
 import type { FeishuAction, FeishuView } from '../feishu/feishu-view'
 import { ConversationActions, ConversationHeading } from './conversation-frame'
 import { FeishuButton } from './feishu-button'
+import { FeishuMark } from './feishu-mark'
 
 interface FeishuMomentProps {
   view: FeishuView
@@ -86,9 +86,13 @@ export function FeishuMoment({
           />
           {result.profile?.tenant_key ? (
             <Row
-              icon={<ProviderLogo provider={domain} size="sm" tile={false} />}
+              icon={<FeishuMark size="sm" />}
               label={t('auth.feishu.info.organization', { provider })}
-              value={<code className="font-mono text-xs">{result.profile.tenant_key}</code>}
+              value={
+                <code className="font-mono text-xs">
+                  {result.profile.tenant_key}
+                </code>
+              }
             />
           ) : null}
         </ul>
@@ -97,7 +101,9 @@ export function FeishuMoment({
       return (
         <div className="flex w-full max-w-sm items-center gap-space-sm rounded-radius-lg border border-line-subtle bg-surface px-space-base py-space-sm">
           <Clock3 aria-hidden="true" className="size-icon-sm text-warning-fg" />
-          <span className="text-sm text-fg">{t('auth.feishu.info.awaiting')}</span>
+          <span className="text-sm text-fg">
+            {t('auth.feishu.info.awaiting')}
+          </span>
           <span className="ms-auto min-w-0 truncate text-xs text-fg-muted">
             {name} · {provider}
           </span>
@@ -107,18 +113,26 @@ export function FeishuMoment({
       return (
         <ul className="w-full max-w-sm divide-y divide-line-subtle rounded-radius-lg border border-line-subtle bg-surface">
           <Row
-            icon={<ProviderLogo provider={domain} size="sm" tile={false} />}
+            icon={<FeishuMark size="sm" />}
             label={provider}
             value={
               <span className="inline-flex items-center gap-space-2xs">
-                <Check aria-hidden="true" className="size-icon-sm text-success-fg" />
+                <Check
+                  aria-hidden="true"
+                  className="size-icon-sm text-success-fg"
+                />
                 {name}
               </span>
             }
           />
           {result.user.email ? (
             <Row
-              icon={<KeyRound aria-hidden="true" className="size-icon-sm text-fg-muted" />}
+              icon={
+                <KeyRound
+                  aria-hidden="true"
+                  className="size-icon-sm text-fg-muted"
+                />
+              }
               label={t('auth.login.password')}
               value={result.user.email}
             />
@@ -129,7 +143,10 @@ export function FeishuMoment({
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-space-lg" data-feishu-moment={moment}>
+    <div
+      className="flex w-full flex-col items-center gap-space-lg"
+      data-feishu-moment={moment}
+    >
       <ConversationHeading
         title={t(`auth.feishu.moments.${moment}.title`, values)}
         description={t(`auth.feishu.moments.${moment}.description`, values)}

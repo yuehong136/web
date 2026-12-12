@@ -4,7 +4,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { APIError } from '@/api/client-types'
 import type { FeishuOutcome, LoginOptions } from '@/api/web-login'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
-import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { Button } from '@/components/ui/button'
 import { KbdShortcut } from '@/components/ui/kbd'
 import { ROUTES } from '@/constants'
@@ -27,13 +26,18 @@ import {
   ConversationHeading,
 } from './conversation-frame'
 import { FeishuButton } from './feishu-button'
+import { FeishuMark } from './feishu-mark'
 import { LoginComposer } from './login-composer'
 
 /** The backend's answer to a wrong email or password. */
 const AUTHENTICATION_ERROR = '109'
 
 const partOfDay = (hour: number) =>
-  hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'evening'
+  hour >= 5 && hour < 12
+    ? 'morning'
+    : hour >= 12 && hour < 18
+      ? 'afternoon'
+      : 'evening'
 
 type FeishuState =
   | { kind: 'idle' }
@@ -127,7 +131,8 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
 
   const opening = feishuState.kind === 'opening'
   const signingInHere =
-    awaitingAutoSignIn || (feishuState.kind === 'opening' && feishuState.inClient)
+    awaitingAutoSignIn ||
+    (feishuState.kind === 'opening' && feishuState.inClient)
   const feishuNotice =
     feishuState.kind === 'blocked'
       ? t(
@@ -164,7 +169,7 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
         {t('auth.conversation.continueAs', { name: remembered.name })}
         {/* Like Google's personalised button: the person first, the provider's mark last. */}
         <span aria-hidden="true" className="inline-flex">
-          <ProviderLogo provider={feishu.domain} size="md" tile={false} />
+          <FeishuMark />
         </span>
       </Button>
     ) : (
@@ -308,7 +313,7 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
           {t('auth.login.noAccount')}{' '}
           <Link
             to={ROUTES.REGISTER}
-            className="rounded-radius-sm font-medium text-accent-fg underline-offset-2 hover:underline focus-ring"
+            className="rounded-radius-sm font-medium text-accent-fg underline-offset-2 focus-ring hover:underline"
           >
             {t('auth.login.register')}
           </Link>

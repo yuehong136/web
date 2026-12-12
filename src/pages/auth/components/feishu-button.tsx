@@ -1,7 +1,7 @@
-import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import type { FeishuDomain } from '@/api/web-login'
+import { FeishuMark } from './feishu-mark'
 
 /**
  * A button that starts (or restarts) a Feishu flow, with Feishu's mark.
@@ -23,7 +23,7 @@ export function FeishuButton({
       ) : (
         // The label names the provider; the mark is decoration.
         <span aria-hidden="true" className="inline-flex">
-          <ProviderLogo provider={domain} size="md" tile={false} />
+          <FeishuMark />
         </span>
       )}
       {children}
