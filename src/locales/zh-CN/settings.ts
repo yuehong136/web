@@ -3,6 +3,27 @@ export default {
     title: '设置',
     description: '统一管理工作空间配置、团队能力和开发者接入能力。',
     models: {
+      modelCatalog: {
+        title: '模型目录',
+        hint: '查看模型规格。目录中的模型需要接入后才能使用。',
+        scope: '目录范围',
+        all: '全部模型',
+        search: '搜索模型名称、别名或类型',
+        results: '共 {{total}} 项',
+        empty: '此提供商未列出预设模型。',
+        failed: '无法加载模型目录。',
+        detailFailed: '无法加载模型详情。',
+        aliases: '别名',
+        context: '最大 token 数',
+        output: '最大输出 token 数',
+        dimensions: '可选向量维度',
+        maxDimension: '最大向量维度',
+        tools: '工具调用',
+        thinking: '默认启用推理',
+        clearThinking: '清除推理内容',
+        documents: '最大文档数',
+        characters: '最大字符数',
+      },
       searchProviders: '搜索模型提供商',
       filterCapabilities: '按模型能力筛选',
       filterCapabilitiesHint: '可多选，仅显示同时支持所有已选能力的提供商。',
@@ -37,6 +58,9 @@ export default {
         manual: '手动配置',
       },
       form: {
+        vertexKeyHint: '粘贴完整的服务账号 JSON 或其 Base64 编码。',
+        vertexRegionHint:
+          'Gemini 多区域填 eu 或 us。也可填 global 或单个区域，如 us-central1。',
         ocrModelExample: 'opendataloader-from-env-1',
         apiServerExample: 'http://host.docker.internal:9383',
         credentialExample: 'Bearer 令牌',
@@ -1241,8 +1265,7 @@ export default {
       },
       newUsers: {
         title: '新用户',
-        description:
-          '{{provider}}账号第一次来、这里还没有账号时怎么办。',
+        description: '{{provider}}账号第一次来、这里还没有账号时怎么办。',
         default: '默认',
         modes: {
           closed: {
@@ -1290,7 +1313,8 @@ export default {
           '开启后，这个组织的成员用{{provider}}登录网页时改由企业连接处理：按它的开通方式和通讯录决定，上面的新用户和允许组织设置不再约束他们。关闭后回到上面的设置。',
         loading: '正在加载企业连接…',
         loadFailed: '没能加载企业连接。',
-        empty: '还没有{{provider}}企业连接。在渠道里接入{{provider}}机器人并完成企业身份接入后，会出现在这里。',
+        empty:
+          '还没有{{provider}}企业连接。在渠道里接入{{provider}}机器人并完成企业身份接入后，会出现在这里。',
         unnamed: '未命名组织',
         channels: '渠道：{{channels}}',
         noChannels: '未关联渠道',
@@ -1308,7 +1332,8 @@ export default {
           error: '出错',
           disabled: '已停用',
         },
-        unhealthy: '连接状态不是正常时，这个组织的网页登录会被拒绝，直到修好或关闭这里。',
+        unhealthy:
+          '连接状态不是正常时，这个组织的网页登录会被拒绝，直到修好或关闭这里。',
         unusable: {
           login_not_configured: '先在上面填好{{provider}}登录的 App ID。',
           lark_login: '企业连接只支持飞书登录，当前登录用的是 Lark。',

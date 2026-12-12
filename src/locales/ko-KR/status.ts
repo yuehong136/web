@@ -29,7 +29,7 @@ export const koreanTranslationStatus = {
     englishFallback: 144,
   },
   agent: {
-    translated: 341,
+    translated: 344,
     englishFallback: 330,
   },
   agents: {
@@ -41,7 +41,7 @@ export const koreanTranslationStatus = {
     englishFallback: 734,
   },
   knowledge: {
-    translated: 406,
+    translated: 407,
     englishFallback: 828,
   },
   'document-create': {
@@ -73,7 +73,7 @@ export const koreanTranslationStatus = {
     englishFallback: 167,
   },
   settings: {
-    translated: 224,
+    translated: 245,
     englishFallback: 1172,
   },
   sandbox: {

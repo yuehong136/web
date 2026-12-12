@@ -316,4 +316,5 @@ export const translations = {
     '여러 언어로 작성된 문서에서 관련 내용을 찾도록 질문을 선택한 언어로 번역합니다.',
   'knowledge.search.config.similarityThreshold': '유사도 임계값',
   'knowledge.search.config.vectorSimilarityWeight': '벡터 유사도 가중치',
+  'knowledge.logs.detail.definition': '데이터 흐름 정의',
 } as const

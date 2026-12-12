@@ -4,6 +4,27 @@ export default {
     description:
       'Manage workspace configuration, team capabilities, and developer access.',
     models: {
+      modelCatalog: {
+        title: 'Model catalog',
+        hint: 'Check model specifications. Connect a provider before using a model.',
+        scope: 'Catalog scope',
+        all: 'All models',
+        search: 'Search by name, alias or type',
+        results: 'Results ({{total}})',
+        empty: 'This provider has no preset models.',
+        failed: 'Could not load the model catalog.',
+        detailFailed: 'Could not load model details.',
+        aliases: 'Aliases',
+        context: 'Maximum tokens',
+        output: 'Maximum output tokens',
+        dimensions: 'Supported dimensions',
+        maxDimension: 'Maximum dimensions',
+        tools: 'Tool calling',
+        thinking: 'Reasoning enabled by default',
+        clearThinking: 'Clear reasoning content',
+        documents: 'Maximum documents',
+        characters: 'Maximum characters',
+      },
       searchProviders: 'Search model providers',
       filterCapabilities: 'Filter by model capabilities',
       filterCapabilitiesHint:
@@ -40,6 +61,10 @@ export default {
       },
 
       form: {
+        vertexKeyHint:
+          'Paste the full service account JSON or its Base64 encoding.',
+        vertexRegionHint:
+          'For Gemini multi-region endpoints, enter eu or us. You can also use global or a region such as us-central1.',
         ocrModelExample: 'opendataloader-from-env-1',
         apiServerExample: 'http://host.docker.internal:9383',
         credentialExample: 'Bearer token',
@@ -1255,7 +1280,8 @@ export default {
       changePassword: 'Change password',
       footnote:
         'After unlinking {{provider}} you can only sign in with your password; to use {{provider}} again, link it here. {{brand}} never links accounts by email for you.',
-      linkedNotice: '{{provider}} is linked. You can sign in with it from now on.',
+      linkedNotice:
+        '{{provider}} is linked. You can sign in with it from now on.',
       linkUnavailable:
         '{{provider}} sign-in isn’t available right now. Try again later or contact your administrator.',
       linkFailed: 'Couldn’t start linking. Try again.',
@@ -1267,7 +1293,8 @@ export default {
         'This is the account’s only sign-in method, so it can’t be removed.',
       unlinkFailed: 'Couldn’t unlink. Try again.',
       managed: 'Managed by your organization',
-      managedHint: 'kept by your organization’s enterprise connection, so it can’t be removed here',
+      managedHint:
+        'kept by your organization’s enterprise connection, so it can’t be removed here',
       unlinkManaged:
         'Your organization’s enterprise connection manages this sign-in method, so it can’t be unlinked.',
       loading: 'Loading sign-in methods…',
@@ -1403,16 +1430,20 @@ export default {
         unhealthy:
           'While the connection isn’t healthy, web sign-in for this organization is refused until it’s fixed or turned off here.',
         unusable: {
-          login_not_configured: 'Set the App ID of {{provider}} sign-in above first.',
-          lark_login: 'Enterprise connections work with Feishu sign-in only; sign-in currently uses Lark.',
+          login_not_configured:
+            'Set the App ID of {{provider}} sign-in above first.',
+          lark_login:
+            'Enterprise connections work with Feishu sign-in only; sign-in currently uses Lark.',
           other_app:
             'This enterprise connection uses a different {{provider}} app. Only a connection of the sign-in app itself can handle web sign-in.',
         },
-        enabled: 'Web sign-in for {{org}} now goes through its enterprise connection.',
+        enabled:
+          'Web sign-in for {{org}} now goes through its enterprise connection.',
         disabled: 'Web sign-in for {{org}} is back on basic sign-in.',
         failed: 'Couldn’t update the enterprise connection. Try again.',
         failures: {
-          other_app: 'The enterprise connection of {{org}} isn’t the sign-in app, so it can’t handle web sign-in.',
+          other_app:
+            'The enterprise connection of {{org}} isn’t the sign-in app, so it can’t handle web sign-in.',
           not_found: 'The enterprise connection of {{org}} no longer exists.',
         },
       },

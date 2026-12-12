@@ -53,6 +53,7 @@ export default {
     actions: 'Actions',
   },
   detail: {
+    definition: 'Dataflow definition',
     fileTitle: 'File log details',
     datasetTitle: 'Dataset log details',
     fileName: 'File name',

@@ -7,6 +7,7 @@ export const pipelineWorkbenchMessages = {
     close: '关闭 Pipeline 工作台',
   },
   workbench: {
+    refresh: '刷新日志',
     description:
       '上传文档或填写 Begin 输入，启动 Pipeline 数据流，查看节点时间线与最终输出',
     tabs: {
@@ -43,6 +44,7 @@ export const pipelineWorkbenchMessages = {
     errorTitle: '运行异常',
   },
   timeline: {
+    waiting: '已提交，正在等待运行日志。',
     empty: 'Pipeline 暂未启动或还没有日志，可在运行页填写开始输入并启动。',
     node: '节点',
     toolNode: '工具节点',
@@ -51,6 +53,7 @@ export const pipelineWorkbenchMessages = {
     subtasks: '子任务',
   },
   notices: {
+    unconfirmed: '暂时无法确认运行结果。刷新日志不会再次执行。',
     missingCanvasForSave: '缺少画布 ID，无法保存当前 Pipeline 上下文',
     saveFailed: '保存失败，无法启动 Pipeline',
     missingCanvasForRun: '缺少画布 ID，无法运行 Pipeline',

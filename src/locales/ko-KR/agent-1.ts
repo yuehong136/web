@@ -400,4 +400,9 @@ export const translations = {
     '이 노드는 아직 설정을 편집할 수 없습니다.',
   'agent.runtimePanel.formSheet.unsupportedDescription':
     '{{type}} 노드입니다. 캔버스에서 연결, 실행 또는 저장할 수 있습니다.',
+  'agent.pipelineRun.timeline.waiting':
+    '제출되었습니다. 실행 로그를 기다리는 중입니다.',
+  'agent.pipelineRun.notices.unconfirmed':
+    '아직 실행 결과를 확인할 수 없습니다. 로그를 새로 고쳐도 다시 실행되지 않습니다.',
+  'agent.pipelineRun.workbench.refresh': '로그 새로 고침',
 } as const

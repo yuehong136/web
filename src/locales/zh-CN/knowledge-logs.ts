@@ -53,6 +53,7 @@ export default {
     actions: '操作',
   },
   detail: {
+    definition: '数据流定义',
     fileTitle: '文件日志详情',
     datasetTitle: '数据集日志详情',
     fileName: '文件名',

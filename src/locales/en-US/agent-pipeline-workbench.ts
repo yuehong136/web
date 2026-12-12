@@ -8,6 +8,7 @@ export const pipelineWorkbenchMessages = {
     close: 'Close the Pipeline workbench',
   },
   workbench: {
+    refresh: 'Refresh logs',
     description:
       'Upload a document or fill in the Begin inputs to start the Pipeline dataflow, then review the node timeline and final output',
     tabs: {
@@ -44,6 +45,7 @@ export const pipelineWorkbenchMessages = {
     errorTitle: 'Run error',
   },
   timeline: {
+    waiting: 'Submitted. Waiting for run logs.',
     empty:
       'The Pipeline has not started or has no logs yet. Fill in the start inputs on the Run tab to start it.',
     node: 'Node',
@@ -53,6 +55,8 @@ export const pipelineWorkbenchMessages = {
     subtasks: 'Subtasks',
   },
   notices: {
+    unconfirmed:
+      'The run result is unconfirmed. Refreshing logs will not start another run.',
     missingCanvasForSave:
       'Canvas ID is missing, so the current Pipeline context cannot be saved',
     saveFailed: 'Save failed, so the Pipeline cannot start',
