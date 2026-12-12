@@ -9,6 +9,14 @@ import type { Memory } from '@/types/memory'
 import { MemoryListPage } from '../MemoryListPage'
 
 const mock = vi.hoisted(() => ({ list: vi.fn() }))
+vi.mock('@/hooks/use-team-request', () => ({
+  useFetchJoinedTeams: () => ({
+    joinedTeams: [
+      { tenant_id: 'luna', nickname: 'Luna', role: 'normal' },
+      { tenant_id: 'pending', nickname: 'Invitation', role: 'invite' },
+    ],
+  }),
+}))
 vi.mock('@/hooks/use-memory', () => ({
   useMemoryList: (params: unknown) => mock.list(params),
   useCreateMemory: () => ({ mutate: vi.fn(), isPending: false }),
@@ -98,6 +106,16 @@ it('shows memory types as neutral badges on cards', async () => {
     'Semantic',
   ])
   expect((badges[0] as HTMLElement).dataset.tone).toBe('neutral')
+  for (const locale of ['zh-CN', 'ko-KR', 'en-US'] as const) {
+    await act(async () => {
+      await changeLanguage(locale)
+    })
+    expect(card.querySelector('time')?.textContent).toBe(
+      new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+        memories[0].create_time,
+      ),
+    )
+  }
 })
 
 it('moves the create action into the empty state', async () => {
@@ -113,4 +131,31 @@ it('moves the create action into the empty state', async () => {
   ].find((element) => element.textContent?.startsWith('Create memory bank'))!
   await act(async () => create.click())
   expect(document.body.textContent).toContain('create-memory')
+})
+
+it('sends the selected tenant alongside memory type and storage filters', async () => {
+  list(memories, 1)
+  useMemoryStore
+    .getState()
+    .setFilter({ memoryType: ['raw'], storageType: 'table' })
+  await render()
+  await act(async () => button('Owner')!.click())
+  const option = [
+    ...document.querySelectorAll<HTMLElement>('[role=menuitemcheckbox]'),
+  ].find((el) => el.textContent === 'Luna')
+  await act(async () => option!.click())
+  expect(mock.list.mock.lastCall?.[0]).toMatchObject({
+    page: 1,
+    tenant_id: ['luna'],
+    memory_type: ['raw'],
+    storage_type: 'table',
+  })
+  await act(async () =>
+    (
+      container.querySelector<HTMLButtonElement>(
+        '[aria-label="Clear filters"]',
+      ) ?? button('Clear filters')!
+    ).click(),
+  )
+  expect(mock.list.mock.lastCall?.[0].tenant_id).toBeUndefined()
 })

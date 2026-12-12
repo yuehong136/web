@@ -49,12 +49,16 @@ export function useEmbedEditorActions({
   const versions = useMemo(() => {
     return versionQuery.data.map((version, index) => ({
       id: version.id || version.version_id || `version-${index}`,
-      name: formatVersionLabel(version, index),
-      createdAt: version.create_date || version.update_date || '',
+      name: formatVersionLabel(
+        version,
+        t('agent.delivery.version.unnamed', { number: index + 1 }),
+      ),
+      createdAt: version.create_time || version.create_date || '',
+      updatedAt: version.update_time || version.update_date || '',
       description: version.description,
       release: Boolean(version.release),
     }))
-  }, [versionQuery.data])
+  }, [versionQuery.data, t])
 
   const flowTitle = flow?.title
   const handlePublish = useCallback(

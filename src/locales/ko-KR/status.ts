@@ -1,12 +1,12 @@
 /** Korean preview; untranslated keys use explicit per-domain English fallback. */
 export const koreanTranslationStatus = {
   common: {
-    translated: 65,
-    englishFallback: 111,
+    translated: 89,
+    englishFallback: 90,
   },
   layout: {
-    translated: 42,
-    englishFallback: 61,
+    translated: 55,
+    englishFallback: 48,
   },
   'route-errors': {
     translated: 14,
@@ -25,24 +25,24 @@ export const koreanTranslationStatus = {
     englishFallback: 93,
   },
   chat: {
-    translated: 123,
-    englishFallback: 144,
+    translated: 153,
+    englishFallback: 114,
   },
   agent: {
-    translated: 344,
-    englishFallback: 330,
+    translated: 367,
+    englishFallback: 310,
   },
   agents: {
-    translated: 12,
-    englishFallback: 136,
+    translated: 52,
+    englishFallback: 96,
   },
   flow: {
-    translated: 550,
-    englishFallback: 734,
+    translated: 552,
+    englishFallback: 732,
   },
   knowledge: {
-    translated: 407,
-    englishFallback: 828,
+    translated: 502,
+    englishFallback: 733,
   },
   'document-create': {
     translated: 0,
@@ -57,12 +57,12 @@ export const koreanTranslationStatus = {
     englishFallback: 58,
   },
   search: {
-    translated: 93,
-    englishFallback: 150,
+    translated: 128,
+    englishFallback: 115,
   },
   memory: {
-    translated: 33,
-    englishFallback: 928,
+    translated: 69,
+    englishFallback: 892,
   },
   studio: {
     translated: 52,
@@ -73,8 +73,8 @@ export const koreanTranslationStatus = {
     englishFallback: 167,
   },
   settings: {
-    translated: 245,
-    englishFallback: 1172,
+    translated: 255,
+    englishFallback: 1162,
   },
   sandbox: {
     translated: 4,
@@ -93,16 +93,16 @@ export const koreanTranslationStatus = {
     englishFallback: 1,
   },
   sources: {
-    translated: 7,
-    englishFallback: 22,
+    translated: 29,
+    englishFallback: 0,
   },
   'preview-errors': {
     translated: 1,
     englishFallback: 9,
   },
   reference: {
-    translated: 3,
-    englishFallback: 22,
+    translated: 25,
+    englishFallback: 0,
   },
   'ai-tools': {
     translated: 0,

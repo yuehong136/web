@@ -108,4 +108,46 @@ export const translations = {
   'searchPage.pagination.next': '다음',
   'searchPage.notifications.deleteSuccessTitle': '삭제됨',
   'searchPage.export.document.question': '질문',
+  'searchPage.create': '검색 앱 만들기',
+  'searchPage.results': '검색 앱 {{count}}개',
+  'searchPage.loading': '검색 앱을 불러오는 중',
+  'searchPage.loadFailedTitle': '검색 앱을 불러오지 못했습니다',
+  'searchPage.loadFailedDescription': '다시 시도하세요. 필터는 유지됩니다.',
+  'searchPage.toolbar.searchPlaceholder': '앱 이름 검색…',
+  'searchPage.toolbar.sortUpdated': '수정 시간',
+  'searchPage.toolbar.sortCreated': '생성 시간',
+  'searchPage.filters.related': '관련 질문',
+  'searchPage.filters.disabled': '비활성화됨',
+  'searchPage.empty.reset': '검색 및 필터 초기화',
+  'searchPage.empty.searchTitle': '일치하는 검색 앱이 없습니다',
+  'searchPage.empty.searchDescription':
+    '검색어나 필터를 변경하고 다시 시도하세요.',
+  'searchPage.empty.listTitle': '한곳에서 문서 검색하기',
+  'searchPage.empty.listDescription':
+    '검색 앱을 만들어 문서 검색과 AI 요약에 사용할 지식 베이스와 검색 옵션을 설정하세요.',
+  'searchPage.empty.createDescription':
+    '지식 베이스를 선택하고 검색을 조정한 다음 AI 요약을 켜세요.',
+  'searchPage.empty.createCta': '만들기',
+  'searchPage.empty.knowledgeTitle': '지식 베이스 준비',
+  'searchPage.empty.knowledgeDescription':
+    '검색 앱은 지식 베이스에서 검색합니다. 먼저 문서를 업로드하세요.',
+  'searchPage.empty.knowledgeCta': '지식 베이스 열기',
+  'searchPage.sharing.description':
+    '링크가 있는 사람은 누구나 ‘{{name}}’의 저장된 이름, 설명, 활성화된 기능을 볼 수 있습니다. 검색하거나 내 세션을 볼 수는 없습니다. 새 링크를 만들면 이전 링크는 비활성화됩니다.',
+  'searchPage.sharing.create': '링크 만들기',
+  'searchPage.sharing.copy': '링크 복사',
+  'searchPage.sharing.revoke': '링크 해제',
+  'searchPage.sharing.created': '링크가 준비되었습니다. 닫기 전에 복사하세요.',
+  'searchPage.sharing.revoked': '링크를 해제했습니다.',
+  'searchPage.sharing.failed':
+    '변경 사항을 확인할 수 없습니다. 다시 시도하세요.',
+  'searchPage.sharing.unavailable': '공유된 세부 정보를 볼 수 없습니다',
+  'searchPage.sharing.requestNew':
+    '링크를 확인하거나 소유자에게 새 링크를 요청하세요.',
+  'searchPage.sharing.readOnly': '공유된 검색 앱 · 읽기 전용',
+  'searchPage.sharing.web': '웹 검색',
+  'searchPage.workspace.copyFailed': '복사하지 못했습니다. 다시 시도하세요.',
+  'searchPage.settings.relatedQuestions': '관련 질문',
+  'searchPage.settings.knowledgeGraph': '지식 그래프',
+  'searchPage.settings.mindmap': '마인드맵',
 } as const

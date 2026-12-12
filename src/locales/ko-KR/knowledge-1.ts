@@ -317,4 +317,94 @@ export const translations = {
   'knowledge.search.config.similarityThreshold': '유사도 임계값',
   'knowledge.search.config.vectorSimilarityWeight': '벡터 유사도 가중치',
   'knowledge.logs.detail.definition': '데이터 흐름 정의',
+  'knowledge.list.title': '지식 베이스',
+  'knowledge.list.searchPlaceholder': '지식 베이스 검색…',
+  'knowledge.list.results_one': '지식 베이스 {{count}}개',
+  'knowledge.list.results_other': '지식 베이스 {{count}}개',
+  'knowledge.list.actions.create': '지식 베이스 만들기',
+  'knowledge.list.loadingTitle': '지식 베이스를 불러오는 중',
+  'knowledge.list.errorTitle': '지식 베이스를 불러오지 못했습니다',
+  'knowledge.list.errorDescription': '연결 상태를 확인하고 다시 시도하세요.',
+  'knowledge.list.empty.clearSearch': '검색 초기화',
+  'knowledge.list.empty.title': '아직 지식 베이스가 없습니다',
+  'knowledge.list.empty.filteredTitle': '일치하는 지식 베이스가 없습니다',
+  'knowledge.list.empty.filteredDescription': '검색어나 필터를 변경하세요.',
+  'knowledge.list.empty.startTitle':
+    '지식 베이스를 만들어 답변의 근거를 확인하세요',
+  'knowledge.list.empty.startDescription':
+    '문서를 올리면 자동으로 파싱하고 청크로 나누어 임베딩합니다. 채팅에서 질문하고 원문을 확인하세요.',
+  'knowledge.list.groupBy.label': '그룹',
+  'knowledge.list.groupBy.content': '문서 상태별',
+  'knowledge.list.groupBy.permission': '공개 범위별',
+  'knowledge.list.groupBy.none': '그룹 해제',
+  'knowledge.list.groups.empty': '문서 없음',
+  'knowledge.list.groups.hasDocuments': '문서 있음',
+  'knowledge.list.groups.me': '나만',
+  'knowledge.list.groups.team': '팀',
+  'knowledge.list.pageStats.label': '현재 페이지',
+  'knowledge.list.pageStats.knowledgeBases': '현재 페이지의 지식 베이스',
+  'knowledge.list.pageStats.documents': '현재 페이지의 문서',
+  'knowledge.list.pageStats.chunks': '현재 페이지의 청크',
+  'knowledge.list.sort.updatedDesc': '최근 업데이트순',
+  'knowledge.list.sort.updatedAsc': '오래된 업데이트순',
+  'knowledge.documents.searchPlaceholder': '문서 검색…',
+  'knowledge.documents.sort.newest': '최근 업로드순',
+  'knowledge.documents.sort.oldest': '오래된 업로드순',
+  'knowledge.documents.sort.name': '이름순',
+  'knowledge.documents.sort.largest': '파일 크기순',
+  'knowledge.documents.filters.optionCount': '{{label}} ({{count}}개)',
+  'knowledge.documents.filters.taskStatus': '작업 상태',
+  'knowledge.documents.filters.system': '시스템 속성',
+  'knowledge.metadata.editor.valueType': '값 유형',
+  'knowledge.metadata.editor.types.list': '목록',
+  'knowledge.metadata.editor.types.number': '숫자',
+  'knowledge.metadata.editor.types.time': '시간',
+  'knowledge.metadata.modal.loading': '불러오는 중…',
+  'knowledge.metadata.modal.emptyTitle': '메타데이터 필드가 없습니다',
+  'knowledge.metadata.modal.emptyDescription':
+    '필드 추가를 눌러 메타데이터를 정의하세요.',
+  'knowledge.metadata.modal.addField': '필드 추가',
+  'knowledge.metadata.modal.optionalValues': '선택 가능한 값',
+  'knowledge.chunks.toolbar.addChunk': '청크 추가',
+  'knowledge.chunks.modal.addTitle': '새 청크 추가',
+  'knowledge.chunks.modal.addChunk': '청크 추가',
+  'knowledge.chunks.modal.imageUploaderTitle': '청크 이미지 업로드',
+  'knowledge.chunks.modal.content': '청크 내용',
+  'knowledge.chunks.modal.contentPlaceholder': '청크 내용을 입력하세요…',
+  'knowledge.chunks.edit.content': '청크 내용',
+  'knowledge.chunks.edit.contentPlaceholder': '청크 내용을 입력하세요…',
+  'knowledge.chunks.edit.imageTooltip':
+    '이미지 청크의 이미지를 업로드하거나 교체하세요.',
+  'knowledge.settings.embeddingIncompatible':
+    '선택한 모델이 기존 청크와 호환되지 않습니다. 다른 모델을 선택하거나 문서를 다시 파싱하세요.',
+  'knowledge.settings.fields.embeddingModelTooltip':
+    '이 지식 베이스의 기본 임베딩 모델입니다. 변경 시 저장 전에 기존 청크 벡터와의 호환성을 확인합니다. 기존 벡터는 다시 생성되지 않습니다.',
+  'knowledge.settings.fields.pipelineTooltip':
+    '문서를 처리할 기존 데이터 파이프라인을 선택하세요. 파이프라인에서 파싱 과정을 맞춤 설정할 수 있습니다.',
+  'knowledge.settings.fields.layoutParserTooltip':
+    '비전 모델로 PDF 레이아웃과 구조를 분석하여 제목, 텍스트 블록, 이미지와 표를 찾습니다. 일반 텍스트 방식은 PDF에서 텍스트만 추출합니다. PDF 문서에만 적용됩니다.',
+  'knowledge.settings.fields.maxTokenTooltip':
+    '청크 생성 시 권장하는 토큰 수 기준입니다. 다음 구절을 합치면 기준을 넘게 될 때까지 짧은 구절들을 합칩니다.',
+  'knowledge.settings.fields.autoMetadataTooltip':
+    '문서에서 메타데이터를 자동으로 추출합니다. 활성화하면 AI 모델이 미리 정의된 필드 템플릿에 따라 메타데이터를 추출합니다.',
+  'knowledge.settings.graphrag.enableTooltip':
+    '지식 베이스의 모든 청크로 지식 그래프를 만들어 여러 단계를 거치는 복잡한 질문에 더 잘 답하도록 합니다. 많은 토큰과 시간이 필요할 수 있습니다.',
+  'knowledge.settings.graphrag.methodTooltipLight':
+    '간단하고 빠른 검색 증강 생성 방식인 LightRAG의 개체 및 관계 추출 프롬프트를 사용합니다.',
+  'knowledge.settings.graphrag.methodTooltipGeneral':
+    '그래프 기반의 모듈형 검색 증강 생성 시스템인 Microsoft GraphRAG의 개체 및 관계 추출 프롬프트를 사용합니다.',
+  'knowledge.settings.graphrag.resolutionTooltip':
+    '파싱 중 의미가 같은 개체를 병합해 지식 그래프를 정리하고 정확도를 높입니다.',
+  'knowledge.settings.graphrag.community': '커뮤니티 보고서 생성',
+  'knowledge.settings.graphrag.communityTooltip':
+    '청크를 계층형 커뮤니티로 묶고 LLM으로 각 커뮤니티의 요약을 생성합니다.',
+  'knowledge.settings.raptor.clusteringMethodTooltip':
+    'GMM은 가우시안 혼합 군집화를, AHC는 계층적 군집화를 사용합니다. 다음 RAPTOR 실행부터 변경 사항이 적용됩니다.',
+  'knowledge.settings.raptor.enable': 'RAPTOR 검색 강화 사용',
+  'knowledge.settings.raptor.enableTooltip':
+    'RAPTOR는 여러 단계의 추론이 필요한 복잡한 질의응답에 주로 사용합니다. 지식 베이스의 문서 페이지에서 생성 > RAPTOR를 실행하세요.',
+  'knowledge.search.config.vectorSimilarityWeightTooltip':
+    '키워드 유사도에 벡터 유사도 또는 재정렬 점수를 결합할 때 사용합니다.',
+  'knowledge.search.config.topKTooltip':
+    '처음 검색하거나 재정렬 모델로 보낼 청크 수입니다.',
 } as const

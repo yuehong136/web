@@ -1,3 +1,4 @@
+import { ownerPage } from '@/utils/owner-filter'
 import { toast } from '@/lib/toast'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -42,6 +43,7 @@ export const useKnowledgeListPage = () => {
   // Null until the user picks a view; small collections then open as cards.
   const [viewChoice, setViewChoice] = useState<CollectionView | null>(null)
   const [groupBy, setGroupBy] = useState<KnowledgeGroupBy>('content')
+  const [owners, setOwners] = useState<string[]>([])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [sortDesc, setSortDesc] = useState(true)
   const [timeFormat, setTimeFormat] = useState<KnowledgeTimeFormat>('detailed')
@@ -55,14 +57,29 @@ export const useKnowledgeListPage = () => {
   const keywords = useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS)
 
   // Paging, sort and keywords are part of the query key, so changes refetch.
-  const { knowledgeBases, total, isLoading, isFetching, isError, refetch } =
-    useFetchKnowledgeList({
-      page: currentPage,
-      page_size: pageSize,
-      orderby: 'update_time',
-      desc: sortDesc,
-      keywords,
-    })
+  const {
+    knowledgeBases: rows,
+    total: available,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useFetchKnowledgeList({
+    // The dataset client collects this window in validated pages of 100.
+    page: owners.length ? 1 : currentPage,
+    page_size: owners.length ? Number.MAX_SAFE_INTEGER : pageSize,
+    owner_ids: owners.length ? owners : undefined,
+    orderby: 'update_time',
+    desc: sortDesc,
+    keywords,
+  })
+  const { rows: knowledgeBases, total } = ownerPage(
+    rows,
+    available,
+    owners,
+    currentPage,
+    pageSize,
+  )
   const { deleteKnowledge } = useDeleteKnowledge()
   const viewMode: CollectionView =
     viewChoice ?? (total <= GRID_DEFAULT_MAX_ITEMS ? 'grid' : 'list')
@@ -77,8 +94,12 @@ export const useKnowledgeListPage = () => {
     setCurrentPage(1)
   }, [])
 
-  // Keyword search is the only server filter the list offers.
-  const hasActiveSearch = searchQuery.trim() !== ''
+  const hasActiveSearch = owners.length > 0 || searchQuery.trim() !== ''
+  const changeOwners = (next: string[]) => {
+    setOwners(next)
+    setCurrentPage(1)
+    setSelectedIds([])
+  }
 
   const openCreate = useCallback(
     () => navigate(knowledgePaths.create),
@@ -183,6 +204,8 @@ export const useKnowledgeListPage = () => {
     setTimeFormat,
     searchQuery,
     setSearchQuery: changeSearchQuery,
+    owners,
+    changeOwners,
     hasActiveSearch,
     currentPage,
     setCurrentPage,

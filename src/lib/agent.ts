@@ -138,14 +138,9 @@ export function countFlowNodes(
 
 export function formatVersionLabel(
   version: AgentVersionSummary,
-  index: number,
+  fallback: string,
 ): string {
-  return (
-    version.title ||
-    version.description ||
-    version.version_id ||
-    `版本 ${index + 1}`
-  )
+  return version.title || version.description || version.version_id || fallback
 }
 
 function slugify(value: string): string {

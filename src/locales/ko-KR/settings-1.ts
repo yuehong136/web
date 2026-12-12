@@ -318,4 +318,17 @@ export const translations = {
   'settings.models.modelCatalog.clearThinking': '추론 내용 지우기',
   'settings.models.modelCatalog.documents': '최대 문서 수',
   'settings.models.modelCatalog.characters': '최대 문자 수',
+  'settings.models.form.maxTokens': '최대 토큰 수(0 허용)',
+  'settings.models.discovery.duplicate':
+    '이미 후보 목록에 있는 모델 이름입니다.',
+  'settings.models.discovery.addToSelection': '선택 목록에 추가',
+  'settings.models.discovery.customModels': '사용자 지정 모델 초안',
+  'settings.models.instances.add': '인스턴스 추가',
+  'settings.models.instances.addModel': '모델 추가',
+  'settings.models.defaultFields.rerank.label': '재정렬 모델',
+  'settings.models.defaultFields.rerank.hint':
+    '검색 결과의 순위를 매기는 기본 모델입니다. 재정렬을 지원하는 제공업체를 선택하세요.',
+  'settings.models.defaultFields.rerank.missing':
+    '설정하지 않으면 검색 결과의 순서가 유지됩니다.',
+  'settings.profile.pageDescription': '이름, 아바타, 로그인 정보를 관리하세요.',
 } as const

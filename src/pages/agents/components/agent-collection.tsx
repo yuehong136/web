@@ -1,3 +1,4 @@
+import { useOwnerFilter } from '@/hooks/use-owner-filter'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, Clock, GitBranch, Tag } from 'lucide-react'
 import {
@@ -34,6 +35,8 @@ export type AgentTimeFormat = 'detailed' | 'compact' | 'relative'
 export type AgentKindFilter = 'all' | AgentCanvasType
 
 interface AgentFilterBarProps {
+  owners: string[]
+  onOwnersChange: (owners: string[]) => void
   keyword: string
   onKeywordChange: (value: string) => void
   kind: AgentKindFilter
@@ -53,6 +56,8 @@ interface AgentFilterBarProps {
 
 /** Search, type and tag chips, one sort/time menu and the list/grid switch. */
 export function AgentFilterBar({
+  owners,
+  onOwnersChange,
   keyword,
   onKeywordChange,
   kind,
@@ -69,6 +74,7 @@ export function AgentFilterBar({
   onViewChange,
 }: AgentFilterBarProps) {
   const { t } = useTranslation()
+  const owner = useOwnerFilter(owners)
   const tagOptions = [
     ...new Set([...tagCounts.map(({ tag }) => tag), ...tags]),
   ].map((tag) => ({
@@ -86,6 +92,7 @@ export function AgentFilterBar({
         placeholder: t('agents.searchPlaceholder'),
       }}
       filters={[
+        owner,
         {
           key: 'kind',
           label: t('agents.type'),
@@ -104,7 +111,8 @@ export function AgentFilterBar({
         },
       ]}
       onFilterChange={(key, value) => {
-        if (key === 'kind')
+        if (key === 'owner') onOwnersChange(value)
+        else if (key === 'kind')
           onKindChange((value[0] as AgentCanvasType | undefined) ?? 'all')
         else onTagsChange(value)
       }}

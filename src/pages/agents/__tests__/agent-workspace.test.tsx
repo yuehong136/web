@@ -18,6 +18,14 @@ const mock = vi.hoisted(() => ({
   failed: false,
 }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock('@/hooks/use-team-request', () => ({
+  useFetchJoinedTeams: () => ({
+    joinedTeams: [
+      { tenant_id: 'luna', nickname: 'Luna', role: 'normal' },
+      { tenant_id: 'pending', nickname: 'Invitation', role: 'invite' },
+    ],
+  }),
+}))
 vi.mock('@/hooks/use-agent-request', () => ({
   useFetchAgentList: (parameters: unknown) => mock.list(parameters),
   useFetchAgentTags: () => ({ data: [] }),
@@ -314,4 +322,83 @@ it('gives the empty state the create, template and import paths without duplicat
   expect(path('Import JSON')).toBeTruthy()
   await click(path('Create from template'))
   expect(router.state.location.pathname).toBe('/agent-templates')
+})
+
+it('keeps selected owners through language changes and recovers from an empty match', async () => {
+  mock.list.mockReturnValue({
+    agents: [{ ...flow, tenant_id: 'self' }],
+    total: 1,
+    isLoading: false,
+    isError: false,
+    refetch: mock.refetch,
+  })
+  await render()
+  await click(button('Owner'))
+  expect(document.body.textContent).not.toContain('Invitation')
+  const luna = [
+    ...document.querySelectorAll<HTMLElement>('[role=menuitemcheckbox]'),
+  ].find((el) => el.textContent === 'Luna')
+  await click(luna!)
+  expect(mock.list.mock.lastCall?.[0].owner_ids).toEqual(['luna'])
+  expect(container.textContent).toContain('No matching projects')
+  await act(async () => {
+    await changeLanguage('ko-KR')
+  })
+  expect(container.textContent).toContain('소유자Luna')
+  expect(container.textContent).toContain('일치하는 프로젝트가 없습니다')
+  await click(button('검색 및 필터 초기화'))
+  expect(mock.list.mock.lastCall?.[0].owner_ids).toBeUndefined()
+  expect(container.textContent).toContain('Research')
+})
+
+it('relabels creation, update and missing times without discarding the release draft', async () => {
+  const { QueryClient, QueryClientProvider } =
+    await import('@tanstack/react-query')
+  const { VersionDialog } = await import('@/pages/agent/version-dialog')
+  const client = new QueryClient()
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <VersionDialog
+          canvasId="workflow"
+          title="Pipeline 版本"
+          versions={[
+            { id: 'v1', name: 'A', createdAt: 1764000000000 },
+            {
+              id: 'v2',
+              name: 'B',
+              createdAt: '',
+              updatedAt: '2025-02-01T00:00:00Z',
+            },
+            { id: 'v3', name: 'C', createdAt: 'unknown' },
+          ]}
+          tokenReady
+          onPublish={vi.fn()}
+          onOpenExplore={vi.fn()}
+          onOpenWebhook={vi.fn()}
+        />
+      </QueryClientProvider>,
+    ),
+  )
+  const draft = document.querySelector('textarea')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value',
+    )!.set!.call(draft, '发布 초안')
+    draft.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  for (const [locale, created, updated, missing] of [
+    ['en-US', 'Created:', 'Updated:', 'No time info'],
+    ['zh-CN', '创建时间：', '更新时间：', '无时间信息'],
+    ['ko-KR', '생성 시간:', '수정 시간:', '시간 정보 없음'],
+  ] as const) {
+    await act(async () => {
+      await changeLanguage(locale)
+    })
+    expect(document.body.textContent).toContain(created)
+    expect(document.body.textContent).toContain(updated)
+    expect(document.body.textContent).toContain(missing)
+    expect(document.querySelector('textarea')?.value).toBe('发布 초안')
+  }
 })

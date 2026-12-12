@@ -33,4 +33,47 @@ export const translations = {
   'memory.config.userPrompt': '사용자 프롬프트',
   'memory.pagination.previous': '이전',
   'memory.pagination.next': '다음',
+  'memory.page.title': '메모리 저장소',
+  'memory.page.results': '메모리 저장소 {{count}}개',
+  'memory.page.create': '메모리 저장소 만들기',
+  'memory.common.clear': '초기화',
+  'memory.filters.raw': '원문',
+  'memory.filters.semantic': '의미 기억',
+  'memory.filters.episodic': '일화 기억',
+  'memory.filters.procedural': '절차 기억',
+  'memory.filters.rawDescription': '사용자와 에이전트가 나눈 대화 원문입니다.',
+  'memory.filters.semanticDescription':
+    '사용자와 세상에 관한 일반 지식과 사실입니다.',
+  'memory.filters.episodicDescription':
+    '시간 정보가 기록된 개별 사건과 경험입니다.',
+  'memory.filters.proceduralDescription': '학습한 기술, 습관과 절차입니다.',
+  'memory.filters.searchPlaceholder': '메모리 저장소 검색…',
+  'memory.filters.searchTypePlaceholder': '메모리 유형 검색…',
+  'memory.filters.selectTypePlaceholder': '메모리 유형 선택…',
+  'memory.filters.noTypeFound': '해당하는 메모리 유형이 없습니다.',
+  'memory.filters.required': '필수',
+  'memory.filters.tooltip':
+    '원문은 대화 원본이며 기본 필수 항목입니다. 의미 기억은 일반 지식과 사실, 일화 기억은 시간 정보가 있는 사건과 경험, 절차 기억은 학습한 기술과 습관을 저장합니다.',
+  'memory.fields.descriptionPlaceholder': '설명을 입력하세요',
+  'memory.fields.graph': '그래프',
+  'memory.config.forgettingPolicy': '망각 정책',
+  'memory.empty.listTitle': '아직 메모리 저장소가 없습니다',
+  'memory.empty.listDescription':
+    '첫 메모리 저장소를 만들어 AI가 대화를 기억하도록 하세요.',
+  'memory.empty.startTitle': '에이전트에 메모리를 추가하세요',
+  'memory.empty.searchTitle': '일치하는 메모리 저장소가 없습니다',
+  'memory.empty.searchDescription': '검색어나 필터를 변경하세요.',
+  'memory.empty.createDescription':
+    '메모리 유형, 저장 방식과 메모리 추출 모델을 선택하세요.',
+  'memory.empty.createCta': '만들기',
+  'memory.empty.agentTitle': '에이전트에서 메모리 사용',
+  'memory.empty.agentDescription':
+    '에이전트는 검색 및 메시지 단계에서 메모리를 읽고 씁니다.',
+  'memory.empty.agentCta': '에이전트 열기',
+  'memory.empty.createCardDescription': '대화, 사실과 기술을 기억합니다',
+  'memory.validation.memoryTypeRequired': '메모리 유형을 하나 이상 선택하세요.',
+  'memory.dialog.createDescription': '기본 정보와 모델을 설정하세요.',
+  'memory.dialog.editDescription': '메모리 이름과 아바타를 변경하세요.',
+  'memory.fields.embeddingModelTooltip':
+    '의미 유사도 검색과 메모리 검색을 위해 텍스트를 벡터로 변환합니다.',
 } as const

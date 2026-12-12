@@ -126,4 +126,41 @@ export const translations = {
   'chat.generationPreset.precise': '정밀',
   'chat.generationPreset.balance': '균형',
   'chat.generationPreset.custom': '사용자 정의',
+  'chat.thread.thinking': '생각 중…',
+  'chat.settings.emptyResponseTip':
+    '관련 검색 결과가 없을 때 표시할 답변입니다.',
+  'chat.settings.crossLanguages': '다국어 검색',
+  'chat.settings.crossLanguagesTip': '검색할 언어를 선택하세요.',
+  'chat.thread.thought': '생각 완료',
+  'chat.thread.thoughtFor_one': '{{count}}초 동안 생각함',
+  'chat.thread.thoughtFor_other': '{{count}}초 동안 생각함',
+  'chat.thread.seconds_one': '{{count}}초',
+  'chat.thread.seconds_other': '{{count}}초',
+  'chat.thread.moreSources': '{{count}}개 더 보기',
+  'chat.settings.title': '채팅 설정',
+  'chat.settings.loading': '설정을 불러오는 중…',
+  'chat.settings.saveSuccess': '설정을 저장했습니다',
+  'chat.settings.saveError': '설정을 저장하지 못했습니다',
+  'chat.settings.emptyResponsePlaceholder':
+    '예시 — 관련 정보를 찾지 못했습니다.',
+  'chat.settings.prologue': '첫 인사말',
+  'chat.settings.prologueTip': '대화를 시작할 때 표시할 인사말입니다.',
+  'chat.settings.quote': '인용 표시',
+  'chat.settings.quoteTip': '답변에 인용된 출처를 표시합니다.',
+  'chat.settings.tocEnhance': '목차 활용',
+  'chat.settings.tocEnhanceTip': '문서의 목차를 활용해 검색 정확도를 높입니다.',
+  'chat.settings.similarityThresholdTip':
+    '유사도가 이 기준값보다 높은 내용만 검색합니다.',
+  'chat.settings.vectorSimilarityWeightTip':
+    '벡터 검색과 전문 검색의 가중치를 조절합니다.',
+  'chat.settings.vectorWeight': '벡터 {{value}}',
+  'chat.settings.fullTextWeight': '전문 {{value}}',
+  'chat.settings.topNTip': '검색으로 반환할 최대 청크 수입니다.',
+  'chat.settings.refineMultiturnTip':
+    '대화 맥락을 활용해 후속 질문을 구체화합니다.',
+  'chat.settings.useKnowledgeGraphTip':
+    '지식 그래프를 활용해 검색과 추론을 개선합니다.',
+  'chat.settings.topK': '후보 구절 수(Top K)',
+  'chat.settings.topKTip':
+    '순위를 매기기 전에 검색할 최대 후보 수입니다. 반환할 구절 수는 Top N으로 제한합니다.',
 } as const

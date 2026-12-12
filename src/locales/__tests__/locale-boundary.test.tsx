@@ -174,3 +174,81 @@ it('gates a new domain, exposes a translated retry and keeps an existing draft o
   expect(input.value).toBe('kept draft')
   expect(container.textContent).toBe('Save')
 })
+
+it('translates metadata types in place without translating user keys or values', async () => {
+  const { MetadataFieldTable } =
+    await import('@/pages/knowledge/metadata/components/metadata-field-table')
+  const { root, container } = mount()
+  for (const [locale, expected] of [
+    ['zh-CN', '值类型 数字'],
+    ['en-US', 'Value type Number'],
+    ['ko-KR', '값 유형 숫자'],
+  ] as const) {
+    await act(async () =>
+      root.render(
+        <IsolatedLocaleBoundary locale={locale} namespaces={['knowledge']}>
+          <MetadataFieldTable
+            data={[
+              {
+                field: 'Quarter',
+                description: '',
+                valueType: 'number',
+                values: ['2026'],
+              },
+            ]}
+            isLoading={false}
+            isSettingMode={false}
+            allowRemoveValue={false}
+            onEdit={() => {}}
+            onDelete={() => {}}
+            onRemoveValue={() => {}}
+          />
+        </IsolatedLocaleBoundary>,
+      ),
+    )
+    expect(container.textContent).toContain(expected)
+    expect(container.textContent).toContain('Quarter')
+    expect(container.textContent).toContain('2026')
+  }
+})
+
+it('relabels document facets with the same options and selected status', async () => {
+  const { useFilterCollections } =
+    await import('@/pages/knowledge/documents/hooks/use-document-filters')
+  const options = {
+    suffix: { pdf: 1 },
+    run_status: { '3': 1 },
+    metadata: { Quarter: { '2026': 1 } },
+  }
+  const selected = ['4']
+  function Facets() {
+    const filters = useFilterCollections(options, selected)
+    return (
+      <>
+        {filters.map(({ field, label, list }) => (
+          <span key={field}>
+            {label} {list.map((item) => item.label).join(' ')}
+          </span>
+        ))}
+      </>
+    )
+  }
+  const { root, container } = mount()
+  for (const [locale, type, status, metadata] of [
+    ['en-US', 'File type', 'Task status', 'Metadata'],
+    ['ko-KR', '파일 유형', '작업 상태', '메타데이터'],
+    ['zh-CN', '文件类型', '任务状态', '元数据'],
+  ] as const) {
+    await act(async () =>
+      root.render(
+        <IsolatedLocaleBoundary locale={locale} namespaces={['knowledge']}>
+          <Facets />
+        </IsolatedLocaleBoundary>,
+      ),
+    )
+    expect(container.textContent).toContain(type + ' PDF')
+    expect(container.textContent).toContain(status)
+    expect(container.textContent).toContain(metadata + ' Quarter')
+    if (locale === 'ko-KR') expect(container.textContent).toContain('완료 실패')
+  }
+})

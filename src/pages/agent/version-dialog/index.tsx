@@ -11,7 +11,7 @@ import { agentVersionQueryOptions } from '@/hooks/use-agent-query'
 import { resolveLocalizedText } from '@/lib/agent'
 import { downloadJsonFile } from '@/lib/download'
 import { toast } from '@/lib/toast'
-import { copyToClipboard, formatTimestampDetailed } from '@/lib/utils'
+import { copyToClipboard } from '@/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2,
@@ -31,7 +31,8 @@ import { exportDsl } from '../utils/dsl-bridge'
 interface Version {
   id: string
   name: string
-  createdAt: string
+  createdAt: string | number
+  updatedAt?: string | number
   description?: string
   release?: boolean
 }
@@ -65,7 +66,11 @@ export function VersionDialog({
   onOpenWebhook,
   onOpenExplore,
 }: PublishConfirmDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const timestamp = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+  })
   const queryClient = useQueryClient()
   const [releaseNote, setReleaseNote] = useState('')
   const [hasPublished, setHasPublished] = useState(false)
@@ -109,9 +114,24 @@ export function VersionDialog({
     }
   }
 
-  const publishedAtLabel = lastPublishedAt
-    ? formatTimestampDetailed(lastPublishedAt)
-    : t('agent.delivery.version.neverPublished')
+  const versionTime = ({ createdAt, updatedAt }: Version) => {
+    const created = new Date(createdAt).getTime()
+    if (Number.isFinite(created))
+      return t('agent.delivery.version.created', {
+        time: timestamp.format(created),
+      })
+    const updated = new Date(updatedAt ?? '').getTime()
+    if (Number.isFinite(updated))
+      return t('agent.delivery.version.updated', {
+        time: timestamp.format(updated),
+      })
+    return t('agent.delivery.version.noTime')
+  }
+
+  const publishedAtLabel =
+    lastPublishedAt && Number.isFinite(new Date(lastPublishedAt).getTime())
+      ? timestamp.format(lastPublishedAt)
+      : t('agent.delivery.version.neverPublished')
   const showSuccess = hasPublished && Boolean(publishedShareUrl)
 
   return (
@@ -124,11 +144,11 @@ export function VersionDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="grid max-h-[70vh] gap-space-lg overflow-auto px-space-lg pb-space-lg lg:grid-cols-[0.9fr_1.1fr]">
-          <section className="space-y-space-lg">
+        <div className="grid max-h-[70vh] grid-cols-1 gap-space-lg overflow-auto px-space-lg pb-space-lg lg:grid-cols-[0.9fr_1.1fr]">
+          <section className="min-w-0 space-y-space-lg">
             <div className="rounded-radius-lg border border-line bg-sunken p-space-base">
               <div className="flex items-start justify-between gap-space-sm">
-                <div>
+                <div className="min-w-0 wrap-anywhere">
                   <p className="text-sm text-fg-subtle">
                     {t('agent.delivery.version.asset')}
                   </p>
@@ -211,7 +231,7 @@ export function VersionDialog({
             ) : null}
           </section>
 
-          <section className="space-y-space-sm">
+          <section className="min-w-0 space-y-space-sm">
             <div className="flex items-center gap-space-xs text-sm font-medium text-fg">
               <History className="h-4 w-4" />
               {t('agent.delivery.version.history')}
@@ -228,14 +248,13 @@ export function VersionDialog({
                     className="rounded-radius-lg border border-line bg-sunken p-space-base"
                   >
                     <div className="flex items-start justify-between gap-space-sm">
-                      <div>
+                      <div className="min-w-0 wrap-anywhere">
                         <p className="font-medium text-fg">{version.name}</p>
                         <p className="mt-space-xs text-sm text-fg-muted">
-                          {version.createdAt ||
-                            t('agent.delivery.version.noTime')}
+                          {versionTime(version)}
                         </p>
                       </div>
-                      <div className="flex items-center gap-space-xs">
+                      <div className="flex shrink-0 items-center gap-space-xs">
                         {version.release ? (
                           <Badge tone="success">
                             {t('agent.delivery.version.releasedBadge')}
@@ -255,7 +274,7 @@ export function VersionDialog({
                       </div>
                     </div>
                     {version.description ? (
-                      <p className="mt-space-sm text-sm text-fg-subtle">
+                      <p className="mt-space-sm text-sm wrap-anywhere text-fg-subtle">
                         {version.description}
                       </p>
                     ) : null}

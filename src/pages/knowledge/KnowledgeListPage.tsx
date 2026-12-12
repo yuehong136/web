@@ -28,7 +28,7 @@ export const KnowledgeListPage: FC = () => {
   const pageStats = getKnowledgePageStats(page.knowledgeBases)
   const state = page.isError
     ? 'error'
-    : page.isLoading && page.knowledgeBases.length === 0
+    : (page.isLoading || page.isFetching) && page.knowledgeBases.length === 0
       ? 'loading'
       : page.knowledgeBases.length === 0
         ? 'empty'
@@ -52,6 +52,8 @@ export const KnowledgeListPage: FC = () => {
         filterBar={
           firstUse ? null : (
             <KnowledgeListFilterBar
+              owners={page.owners}
+              onOwnersChange={page.changeOwners}
               search={page.searchQuery}
               onSearchChange={page.setSearchQuery}
               sortDescending={page.sortDesc}
@@ -92,9 +94,14 @@ export const KnowledgeListPage: FC = () => {
               action={
                 <Button
                   variant="outline"
-                  onClick={() => page.setSearchQuery('')}
+                  onClick={() => {
+                    page.setSearchQuery('')
+                    page.changeOwners([])
+                  }}
                 >
-                  {t('knowledge.list.empty.clearSearch')}
+                  {page.owners.length
+                    ? t('common.clearSearchAndFilters')
+                    : t('knowledge.list.empty.clearSearch')}
                 </Button>
               }
             />

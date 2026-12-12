@@ -1,3 +1,4 @@
+import { ownerPage } from '@/utils/owner-filter'
 import { AGENTS_PAGE_SIZE } from './agents-route-data'
 import { useAuthStore } from '@/stores/auth'
 import { AgentTagEditor } from './components/agent-tag-editor'
@@ -51,6 +52,7 @@ export default function AgentsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const currentUserId = useAuthStore((state) => state.user?.id)
+  const [owners, setOwners] = useState<string[]>([])
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [flowToEditTags, setFlowToEditTags] = useState<AgentFlow | null>(null)
   const [page, setPage] = useState(1)
@@ -65,8 +67,10 @@ export default function AgentsPage() {
   const [flowToRename, setFlowToRename] = useState<AgentFlow | null>(null)
 
   const listQuery = useFetchAgentList({
-    page,
+    // With owner_ids the agent endpoint returns the complete authorized list.
+    page: owners.length ? 1 : page,
     page_size: pageSize,
+    owner_ids: owners.length ? owners : undefined,
     keywords: keyword,
     tags: selectedTags,
     canvas_type: kind === 'all' ? undefined : kind,
@@ -79,14 +83,17 @@ export default function AgentsPage() {
   const renameAgent = useRenameAgent()
   const deleteAgent = useDeleteAgent()
 
+  const { rows: list, total } = useMemo(
+    () => ownerPage(listQuery.agents, listQuery.total, owners, page, pageSize),
+    [listQuery.agents, listQuery.total, owners, page, pageSize],
+  )
   const sortedAgents = useMemo(() => {
-    const list = listQuery.agents || []
     return [...list].sort((a, b) =>
       sortDesc
         ? (b.update_time || 0) - (a.update_time || 0)
         : (a.update_time || 0) - (b.update_time || 0),
     )
-  }, [listQuery.agents, sortDesc])
+  }, [list, sortDesc])
 
   const handleCreate = async (payload: {
     title: string
@@ -147,15 +154,17 @@ export default function AgentsPage() {
     setFlowToRename(null)
   }
 
-  const filtered = Boolean(keyword || kind !== 'all' || selectedTags.length)
+  const filtered = Boolean(
+    owners.length || keyword || kind !== 'all' || selectedTags.length,
+  )
   const [viewMode, setViewMode] = useCollectionView(
     'agents',
-    listQuery.isLoading && !sortedAgents.length ? undefined : listQuery.total,
+    listQuery.isLoading && !sortedAgents.length ? undefined : total,
     filtered,
   )
   const pageState: 'content' | 'loading' | 'empty' | 'error' = listQuery.isError
     ? 'error'
-    : listQuery.isLoading && !sortedAgents.length
+    : (listQuery.isLoading || listQuery.isFetching) && !sortedAgents.length
       ? 'loading'
       : !sortedAgents.length
         ? 'empty'
@@ -164,6 +173,7 @@ export default function AgentsPage() {
   const showCreateActions = pageState !== 'empty' || filtered
   const firstUse = !showCreateActions
   const resetFilters = () => {
+    setOwners([])
     setKeyword('')
     setKind('all')
     setSelectedTags([])
@@ -174,8 +184,8 @@ export default function AgentsPage() {
     <>
       <CollectionTemplate
         title={t('agents.center')}
-        count={listQuery.total}
-        countLabel={t('agents.resultCount', { count: listQuery.total })}
+        count={total}
+        countLabel={t('agents.resultCount', { count: total })}
         actions={
           <>
             <Button variant="ghost" onClick={() => navigate('/agents/log')}>
@@ -206,6 +216,11 @@ export default function AgentsPage() {
         filterBar={
           firstUse ? undefined : (
             <AgentFilterBar
+              owners={owners}
+              onOwnersChange={(value) => {
+                setPage(1)
+                setOwners(value)
+              }}
               keyword={keyword}
               onKeywordChange={(value) => {
                 setPage(1)
@@ -224,6 +239,7 @@ export default function AgentsPage() {
               }}
               onClearFilters={() => {
                 setPage(1)
+                setOwners([])
                 setKind('all')
                 setSelectedTags([])
               }}
@@ -268,7 +284,7 @@ export default function AgentsPage() {
           <Pager
             page={page}
             pageSize={pageSize}
-            total={listQuery.total}
+            total={total}
             onPageChange={setPage}
             pageSizeOptions={PAGE_SIZES}
             onPageSizeChange={(size) => {
