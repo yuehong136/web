@@ -16,6 +16,12 @@ import { StatusDot } from '@/components/studio/collection-identity'
 import { SearchExecutionPhase } from '@/types/search'
 import { SEARCH_PHASE_TONE } from './search-phase-tone'
 
+// Only the owner's button can request the share UI. This loads code only.
+// An explicit click still opens the dialog, and issuing a link is a separate action.
+function prepareShareDialog() {
+  void import('../../share/search-share-dialog').catch(() => undefined)
+}
+
 interface SearchDetailHeaderProps {
   appName: string
   /** Search app id: keeps the avatar tone the same as on the list. */
@@ -35,7 +41,8 @@ interface SearchDetailHeaderProps {
   onBack: () => void
   onClear: () => void
   onToggleMindmap: () => void
-  onShare?: () => void
+  onShare?: (trigger: HTMLButtonElement) => void
+  loadingShare?: boolean
   onExport: () => void
   onToggleSettings: () => void
 }
@@ -59,6 +66,7 @@ const SearchDetailHeader: FC<SearchDetailHeaderProps> = ({
   onClear,
   onToggleMindmap,
   onShare,
+  loadingShare,
   onExport,
   onToggleSettings,
 }) => {
@@ -162,11 +170,24 @@ const SearchDetailHeader: FC<SearchDetailHeaderProps> = ({
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={onShare}
+              aria-haspopup="dialog"
+              aria-busy={loadingShare || undefined}
+              onPointerEnter={prepareShareDialog}
+              onFocus={prepareShareDialog}
+              onClick={(event) => {
+                if (!loadingShare) onShare(event.currentTarget)
+              }}
               title={t('searchPage.workspace.share')}
               aria-label={t('searchPage.workspace.share')}
             >
-              <Share2 className="size-icon-sm" aria-hidden="true" />
+              <Share2
+                className={
+                  loadingShare
+                    ? 'size-icon-sm motion-safe:animate-pulse'
+                    : 'size-icon-sm'
+                }
+                aria-hidden="true"
+              />
             </Button>
           )}
           {hasTurns ? (

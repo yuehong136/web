@@ -298,6 +298,15 @@ const button = (name: string, scope: ParentNode = host) =>
       (candidate.getAttribute('aria-label') ?? candidate.textContent) === name,
   )!
 const click = (name: string) => act(async () => button(name).click())
+async function openShareDialog() {
+  await act(async () => {
+    button('Share app details').click()
+    await vi.dynamicImportSettled()
+  })
+  const dialog = document.querySelector('[role="dialog"]')
+  expect(dialog).not.toBeNull()
+  return dialog!
+}
 // A mutation notification is scheduled separately from a summary's animation frame.
 async function shareAction(dialog: Element, label: string, status: string) {
   await act(async () => button(label, dialog).click())
@@ -537,6 +546,24 @@ it('preserves an interrupted answer and adds its question to a pending draft wit
   expect(streams).toHaveLength(1)
 })
 
+it('keeps the draft focused if the reader resumes typing while the share UI loads', async () => {
+  const create = vi.spyOn(searchAPI, 'createShare')
+  await renderPage()
+  await type('Research outline')
+  const trigger = button('Share app details')
+  expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
+  await act(async () => {
+    trigger.click()
+    input().focus()
+    await vi.dynamicImportSettled()
+  })
+  expect(trigger.hasAttribute('aria-busy')).toBe(false)
+  expect(document.activeElement).toBe(input())
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(input().value).toBe('Research outline')
+  expect(create).not.toHaveBeenCalled()
+})
+
 it('retains drafts and active rounds across refetches and shares only the issued detail link', async () => {
   const create = vi
     .spyOn(searchAPI, 'createShare')
@@ -564,8 +591,7 @@ it('retains drafts and active rounds across refetches and shares only the issued
   const writeText = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('isSecureContext', true)
   vi.stubGlobal('navigator', { clipboard: { writeText } })
-  await click('Share app details')
-  const dialog = document.querySelector('[role="dialog"]')!
+  const dialog = await openShareDialog()
   expect(dialog.textContent).toContain('Research desk')
   expect(dialog.textContent).not.toMatch(/Unsent|A question|Final answer/)
   expect(create).not.toHaveBeenCalled()
@@ -662,8 +688,7 @@ it('keeps authorized private reading separate from issuing a link as the persona
   expect(button('Share app details')).toBeUndefined()
   page.detail.searchApp.tenant_id = owner.tenant_id
   await renderPage()
-  await click('Share app details')
-  expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+  await openShareDialog()
   await act(async () =>
     useAuthStore.getState().setUser({ ...owner, id: 'member' }),
   )
@@ -678,8 +703,7 @@ it('does not offer a private URL when the server denies issuing a detail link', 
     .mockRejectedValue(new APIError(403, 'FORBIDDEN', 'private access details'))
   await renderPage()
   await type('Keep my draft')
-  await click('Share app details')
-  const dialog = document.querySelector('[role="dialog"]')!
+  const dialog = await openShareDialog()
   await shareAction(
     dialog,
     'Create link',

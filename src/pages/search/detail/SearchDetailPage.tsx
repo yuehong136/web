@@ -29,7 +29,7 @@ import {
   useTranscript,
   useTranscriptIds,
 } from '@/lib/chat/transcript-store'
-import { SearchShareDialog } from '../share/search-share-dialog'
+import type { SearchShareDialog } from '../share/search-share-dialog'
 import { formatDate } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import SearchDetailHeader from './components/search-detail-header'
@@ -139,7 +139,26 @@ function SearchSession({
   const canShare = Boolean(
     userId && userId === searchApp.tenant_id && userId === searchApp.created_by,
   )
-  const [sharing, setSharing] = useState(false)
+  const [ShareDialog, setShareDialog] = useState<typeof SearchShareDialog>()
+  const [loadingShare, setLoadingShare] = useState(false)
+  const openShare = useCallback(
+    async (trigger: HTMLButtonElement) => {
+      // Pointer clicks do not focus buttons in WebKit. A slow import must
+      // never steal focus from someone who has resumed writing their query.
+      trigger.focus({ preventScroll: true })
+      setLoadingShare(true)
+      try {
+        const dialog = await import('../share/search-share-dialog')
+        if (trigger.isConnected && trigger === document.activeElement)
+          setShareDialog(() => dialog.SearchShareDialog)
+      } catch {
+        if (trigger.isConnected) toast.error(t('common.failed'))
+      } finally {
+        setLoadingShare(false)
+      }
+    },
+    [t],
+  )
   const { settingsOpen, setSettingsOpen } = useSearchStore()
   const {
     basicInfo,
@@ -382,8 +401,11 @@ function SearchSession({
 
   return (
     <div className="flex h-full flex-col bg-surface">
-      {sharing && canShare && (
-        <SearchShareDialog app={searchApp} onClose={() => setSharing(false)} />
+      {ShareDialog && canShare && (
+        <ShareDialog
+          app={searchApp}
+          onClose={() => setShareDialog(undefined)}
+        />
       )}
       <SearchDetailHeader
         appName={searchApp.name}
@@ -403,7 +425,8 @@ function SearchSession({
         onBack={handleBack}
         onClear={handleClear}
         onToggleMindmap={handleToggleMindmap}
-        onShare={canShare ? () => setSharing(true) : undefined}
+        onShare={canShare ? openShare : undefined}
+        loadingShare={loadingShare}
         onExport={handleExport}
         onToggleSettings={handleToggleSettings}
       />
