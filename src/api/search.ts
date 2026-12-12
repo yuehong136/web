@@ -1,5 +1,5 @@
 import type { ReferenceMetadataConfig } from '@/types/reference-metadata'
-import { apiClient } from './client'
+import { apiClient, APIError } from './client'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
 import { API_BASE_URL } from '@/constants'
 import type { SearchApp, SearchAppListItem } from '@/types/search'
@@ -12,7 +12,67 @@ import type {
 
 const sdkBase = { baseURL: `${API_BASE_URL}/api` }
 
+type SharedDetail = Pick<SearchApp, 'id' | 'name' | 'description'> & {
+  search_config: Partial<
+    Pick<
+      SearchApp['search_config'],
+      'summary' | 'related_search' | 'use_kg' | 'web_search' | 'query_mindmap'
+    >
+  >
+}
+
 export const searchAPI = {
+  createShare: async (id: string) => {
+    const result = await apiClient.post<{ search_id: string; beta: string }>(
+      `/searches/${encodeURIComponent(id)}/share`,
+      undefined,
+      { ...sdkBase, cache: 'no-store' },
+    )
+    if (
+      result?.search_id !== id ||
+      typeof result.beta !== 'string' ||
+      !result.beta.trim()
+    )
+      throw new APIError(502, 'INVALID_SHARE', 'Invalid share')
+    return result.beta
+  },
+
+  revokeShare: async (id: string) => {
+    const result = await apiClient.delete<boolean>(
+      `/searches/${encodeURIComponent(id)}/share`,
+      sdkBase,
+    )
+    if (result !== true)
+      throw new APIError(502, 'INVALID_SHARE', 'Unconfirmed revocation')
+  },
+
+  sharedDetail: async (
+    id: string,
+    beta: string,
+    signal: AbortSignal,
+  ): Promise<SharedDetail> => {
+    if (!id.trim() || !beta.trim())
+      throw new APIError(401, 'MISSING_SHARE', 'Missing share')
+    const detail = await apiClient.get<SharedDetail>('/searchbots/detail', {
+      ...sdkBase,
+      params: { search_id: id },
+      signal,
+      skipAuth: true,
+      headers: { Authorization: `Bearer ${beta}` },
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      redirect: 'error',
+    })
+    if (
+      detail?.id !== id ||
+      typeof detail.name !== 'string' ||
+      !detail.search_config
+    )
+      throw new APIError(502, 'INVALID_SHARE', 'Invalid share')
+    return detail
+  },
+
   // 获取搜索应用列表
   list: (
     params?: ListSearchRequest,
@@ -114,11 +174,7 @@ export const searchAPI = {
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('auth')
         : null
-    const token =
-      searchAuth ||
-      (typeof localStorage !== 'undefined'
-        ? localStorage.getItem('auth_token')
-        : null)
+    const token = searchAuth?.trim()
     return apiClient.post(
       '/v1/searchbots/mindmap',
       {

@@ -88,6 +88,14 @@ const leaveForDocument: LoaderFunction = ({ request }) =>
 
 const standaloneRoutes: RouteObject[] = [
   ...authRoutes,
+  {
+    path: ROUTES.SEARCH_SHARE,
+    handle: routeMeta(undefined, 'searchApp'),
+    ...lazyPage(
+      () => import('@/pages/search/share/shared-search-page'),
+      'SharedSearchPage',
+    ),
+  },
   { path: ROUTES.AGENT_SHARE, loader: leaveForDocument },
   { path: ROUTES.CHAT_WIDGET, loader: leaveForDocument },
   ...embedRoutes,

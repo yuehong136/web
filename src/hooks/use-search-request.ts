@@ -21,6 +21,8 @@ export const searchKeys = {
   lists: () => [...searchKeys.all, 'list'] as const,
   list: (params: Record<string, unknown>) =>
     [...searchKeys.lists(), params] as const,
+  shared: (id: string, visit: string, generation: number) =>
+    [...searchKeys.all, 'shared', id, visit, generation] as const,
   details: () => [...searchKeys.all, 'detail'] as const,
   detail: (id: string) => [...searchKeys.details(), id] as const,
   configs: () => [...searchKeys.all, 'config'] as const,

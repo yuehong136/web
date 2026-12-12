@@ -1,4 +1,18 @@
 export const searchWorkspaceResource = {
+  sharing: {
+    description:
+      'Anyone with the link can see the saved name, description and enabled features of “{{name}}”. They cannot search or view your sessions. Creating a new link disables the previous one.',
+    create: 'Create link',
+    copy: 'Copy link',
+    revoke: 'Revoke link',
+    created: 'Link ready. Copy it before closing.',
+    revoked: 'Link revoked.',
+    failed: 'Could not confirm the change. Try again.',
+    unavailable: 'Shared details unavailable',
+    requestNew: 'Check the link or ask the owner for a new one.',
+    readOnly: 'Shared search · View only',
+    web: 'Web search',
+  },
   workspace: {
     savedScope: 'Saved search scope',
     roundScope: 'Scope for this round',
@@ -59,7 +73,7 @@ export const searchWorkspaceResource = {
     missing: 'This search app is unavailable.',
     back: 'Back to search apps',
     clear: 'Clear this session',
-    share: 'Copy link to search app',
+    share: 'Share app details',
     shared: 'App link copied without your session.',
     copyFailed: 'Could not copy. Try again.',
     openMindmap: 'Open mind map',

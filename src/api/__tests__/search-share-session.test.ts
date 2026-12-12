@@ -77,10 +77,7 @@ test('shared mindmap 401 never clears the product session, including missing or 
       )
       assert.equal(storage.get(STORAGE_KEYS.USER_INFO), 'fixture-user')
       assert.equal(logouts.length, 0)
-      assert.equal(
-        sentAuthorization,
-        `Bearer ${auth || 'fixture-product-session'}`,
-      )
+      assert.equal(sentAuthorization, auth ? `Bearer ${auth}` : undefined)
     }
   } finally {
     apiClient.setAuthToken(null)
@@ -89,4 +86,39 @@ test('shared mindmap 401 never clears the product session, including missing or 
       else Reflect.deleteProperty(globalThis, key)
     }
   }
+})
+
+test('shared details are verified against the requested app and only use the bearer entry', async (t) => {
+  const controller = new AbortController()
+  let calls = 0
+  t.mock.method(
+    apiClient,
+    'get',
+    async (
+      path: string,
+      options: RequestInit & { params: unknown; skipAuth: boolean },
+    ) => {
+      assert.equal(path, '/searchbots/detail')
+      assert.deepEqual(options.params, { search_id: 'a' })
+      assert.equal(options.skipAuth, true)
+      assert.equal(options.credentials, 'omit')
+      assert.equal(options.signal, controller.signal)
+      assert.deepEqual(options.headers, { Authorization: 'Bearer visitor' })
+      calls++
+      return {
+        id: calls === 1 ? 'b' : 'a',
+        name: 'Example',
+        search_config: { summary: true },
+      }
+    },
+  )
+  await assert.rejects(searchAPI.sharedDetail('a', '', controller.signal))
+  assert.equal(calls, 0)
+  await assert.rejects(
+    searchAPI.sharedDetail('a', 'visitor', controller.signal),
+  )
+  assert.equal(
+    (await searchAPI.sharedDetail('a', 'visitor', controller.signal)).id,
+    'a',
+  )
 })
