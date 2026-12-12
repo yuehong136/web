@@ -120,7 +120,12 @@ it('keeps the QR out of Query and expires it even with a hung poll, then rejects
     .mockRejectedValueOnce({
       details: { error_code: 'CHANNEL_NOT_ACCESSIBLE' },
     })
+    .mockRejectedValueOnce({
+      details: { error_code: 'INVALID_CHANNEL_CONFIGURATION' },
+    })
     .mockResolvedValueOnce({ ...response(), status: 'connected' })
+    .mockResolvedValueOnce({ ...response(), status: 'error' })
+    .mockImplementationOnce(async () => response())
   let panel!: ReturnType<typeof useChannelPairing>
   function Panel() {
     panel = useChannelPairing('channel', scope)
@@ -152,12 +157,18 @@ it('keeps the QR out of Query and expires it even with a hung poll, then rejects
     await act(async () => finish({ ...response(), generation: 3 }))
     await tick(10)
     expect(panel.status).toBe('changed')
-    for (const status of ['unavailable', 'denied', 'connected']) {
+    for (const status of ['unavailable', 'denied', 'changed', 'connected']) {
       await act(async () => panel.refresh())
       await tick(10)
       expect(panel.status).toBe(status)
       expect(panel.src).toBeUndefined()
     }
+    await tick(2010)
+    expect(panel.status).toBe('error')
+    expect(panel.src).toBeUndefined()
+    await tick(4010)
+    expect(panel.status).toBe('qr')
+    expect(Boolean(panel.src)).toBe(true)
   } finally {
     await act(async () => root.unmount())
     client.clear()

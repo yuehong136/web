@@ -15,7 +15,7 @@ const pairingFailure = (error: unknown): Status => {
     case 'channel.errorCodes.CHANNEL_NOT_ACCESSIBLE':
     case 'channel.errorCodes.CHANNEL_TARGET_NOT_ACCESSIBLE':
       return 'denied'
-    case 'INVALID_CHANNEL_CONFIGURATION':
+    case 'channel.errorCodes.INVALID_CHANNEL_CONFIGURATION':
       return 'changed'
     default:
       return 'unavailable'
@@ -52,13 +52,16 @@ export const useChannelPairing = (id: string, scope: ChannelPairingScope) => {
     networkMode: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    refetchInterval: ({ state: { data } }) =>
-      data &&
-      ['waiting', 'connecting', 'qr', 'connected', 'disconnected'].includes(
-        data,
-      )
+    refetchInterval: ({ state: { data } }) => {
+      // A device logout reports error briefly before the gateway restarts.
+      if (data === 'error') return 4000
+      return data &&
+        ['waiting', 'connecting', 'qr', 'connected', 'disconnected'].includes(
+          data,
+        )
         ? 2000
-        : false,
+        : false
+    },
     queryFn: async ({ signal }): Promise<Status> => {
       let snapshot: ChannelPairing
       try {
