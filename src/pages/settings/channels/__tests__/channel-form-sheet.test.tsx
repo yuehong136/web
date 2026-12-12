@@ -6,8 +6,8 @@ import type { ChatChannel, RenderableProviderManifest } from '@/api/channel'
 import {
   chooseOption,
   findOption,
-  installRadixSelectDom,
-} from '@/components/ui/__tests__/helpers/radix-select'
+  installFloatingDom,
+} from '@/components/ui/__tests__/helpers/floating-dom'
 import { setProductLanguage } from '@/locales/i18n'
 import { ChannelFormSheet } from '../components/channel-form-sheet'
 
@@ -80,7 +80,7 @@ let root: Root | undefined
 let restoreDom: (() => void) | undefined
 
 beforeEach(async () => {
-  restoreDom = installRadixSelectDom()
+  restoreDom = installFloatingDom()
   await setProductLanguage('en-US')
 })
 

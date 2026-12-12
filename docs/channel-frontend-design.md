@@ -34,7 +34,7 @@ src/pages/settings/channels/
   form-spec.ts          新增·纯函数    服务端 FieldSpec → 表单值 ⇄ 提交体
   form-model.ts         瘦身           只剩 binding 助手 + defaults + zod 工厂
   components/
-    provider-fields.tsx 改写           按 field.kind 分发到既有 Radix 原语
+    provider-fields.tsx 改写           按 field.kind 分发到共享 ui 控件
     channel-form-sheet.tsx  拆分       310 → ≤250 行（软分级要求）
     channel-runtime-banner.tsx  新增   从 sheet 抽出的运行状态条
     channel-basics-section.tsx  新增   从 sheet 抽出的基础字段区
