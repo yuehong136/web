@@ -26,7 +26,7 @@ export const koreanTranslationStatus = {
   },
   chat: {
     translated: 123,
-    englishFallback: 141,
+    englishFallback: 144,
   },
   agent: {
     translated: 341,
@@ -42,7 +42,7 @@ export const koreanTranslationStatus = {
   },
   knowledge: {
     translated: 406,
-    englishFallback: 821,
+    englishFallback: 822,
   },
   'document-create': {
     translated: 0,
@@ -58,7 +58,7 @@ export const koreanTranslationStatus = {
   },
   search: {
     translated: 93,
-    englishFallback: 139,
+    englishFallback: 150,
   },
   memory: {
     translated: 33,
@@ -66,15 +66,15 @@ export const koreanTranslationStatus = {
   },
   studio: {
     translated: 52,
-    englishFallback: 255,
+    englishFallback: 254,
   },
   mcp: {
     translated: 18,
     englishFallback: 167,
   },
   settings: {
-    translated: 219,
-    englishFallback: 1174,
+    translated: 224,
+    englishFallback: 1172,
   },
   sandbox: {
     translated: 4,
@@ -82,7 +82,7 @@ export const koreanTranslationStatus = {
   },
   channel: {
     translated: 9,
-    englishFallback: 142,
+    englishFallback: 179,
   },
   skills: {
     translated: 40,
