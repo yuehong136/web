@@ -57,7 +57,10 @@ export function buildConnectionCandidate(
   )
     throw Error('raw-credential-required')
   const endpoint = (baseUrl ?? String(fields.api_base ?? '')).trim()
-  const resolvedRegion = resolveInstanceRegion(provider, endpoint, region)
+  const resolvedRegion =
+    provider === 'Google Cloud' && typeof fields.google_region === 'string'
+      ? fields.google_region
+      : resolveInstanceRegion(provider, endpoint, region)
   let envelope: Record<string, unknown> = {}
   if (
     typeof credential === 'object' &&

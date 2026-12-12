@@ -337,6 +337,7 @@ test('Vertex keeps the private envelope identical for verification and saving', 
     const probe = buildConnectionCandidate('Google Cloud', ...args)
     const { instance } = buildInstancePayload('Google Cloud', 'vertex', ...args)
     assert.deepEqual(instance, { ...probe, instance_name: 'vertex' })
+    assert.equal(instance.region, expected)
     assert.equal(instance.base_url, '')
     assert.deepEqual(JSON.parse(instance.api_key), {
       google_project_id: 'project',

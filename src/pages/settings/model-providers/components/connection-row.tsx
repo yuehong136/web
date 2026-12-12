@@ -67,6 +67,7 @@ export function ConnectionRow({
       onError: (error) => setFailure(error),
     })
   }
+  const google = instance.provider_name === 'Google Cloud'
   const active = instance.status === 'active'
   const name =
     instance.instance_name === 'default'
@@ -209,14 +210,16 @@ export function ConnectionRow({
               nameInput.current?.focus()
               return
             }
+            const nextRegion = google ? region.trim() : region
             const changes = {
               ...(nextName !== instance.instance_name && {
                 instance_name: nextName,
               }),
-              ...(baseUrl !== instance.base_url && { base_url: baseUrl }),
-              ...(region !== instance.region && { region }),
-              ...(key && { api_key: key }),
-              ...(clear && { clear_api_key: true }),
+              ...(!google &&
+                baseUrl !== instance.base_url && { base_url: baseUrl }),
+              ...(nextRegion !== instance.region && { region: nextRegion }),
+              ...(key && { api_key: google ? key.trim() : key }),
+              ...(!google && clear && { clear_api_key: true }),
             }
             if (!Object.keys(changes).length) {
               toggleEditing()
@@ -272,49 +275,81 @@ export function ConnectionRow({
           </div>
           <div className="flex flex-col gap-space-xs sm:col-span-2">
             <Label htmlFor={`key-${instance.id}`}>
-              {t('settings.models.instances.credential')}
+              {t(
+                google
+                  ? 'settings.models.form.serviceAccountKey'
+                  : 'settings.models.instances.credential',
+              )}
             </Label>
             <Input
               id={`key-${instance.id}`}
               type="password"
+              aria-describedby={google ? `key-hint-${instance.id}` : undefined}
               disabled={clear}
               autoComplete="new-password"
               value={key}
               onChange={(event) => setKey(event.target.value)}
               placeholder={t('settings.models.localModel.editKeyHint')}
             />
-            <label
-              htmlFor={`clear-${instance.id}`}
-              className="flex items-center gap-space-sm text-sm text-fg-muted"
-            >
-              <Checkbox
-                id={`clear-${instance.id}`}
-                disabled={!!key}
-                checked={clear}
-                onCheckedChange={(checked) => setClear(checked === true)}
+            {google ? (
+              <p
+                id={`key-hint-${instance.id}`}
+                className="text-xs text-fg-muted"
+              >
+                {t('settings.models.form.vertexKeyHint')}
+              </p>
+            ) : (
+              <label
+                htmlFor={`clear-${instance.id}`}
+                className="flex items-center gap-space-sm text-sm text-fg-muted"
+              >
+                <Checkbox
+                  id={`clear-${instance.id}`}
+                  disabled={!!key}
+                  checked={clear}
+                  onCheckedChange={(checked) => setClear(checked === true)}
+                />
+                {t('settings.models.instances.clearKey')}
+              </label>
+            )}
+          </div>
+          {!google && (
+            <div className="flex flex-col gap-space-xs">
+              <Label htmlFor={`url-${instance.id}`}>
+                {t('settings.models.instances.baseUrl')}
+              </Label>
+              <Input
+                id={`url-${instance.id}`}
+                value={baseUrl}
+                onChange={(event) => setBaseUrl(event.target.value)}
               />
-              {t('settings.models.instances.clearKey')}
-            </label>
-          </div>
-          <div className="flex flex-col gap-space-xs">
-            <Label htmlFor={`url-${instance.id}`}>
-              {t('settings.models.instances.baseUrl')}
-            </Label>
-            <Input
-              id={`url-${instance.id}`}
-              value={baseUrl}
-              onChange={(event) => setBaseUrl(event.target.value)}
-            />
-          </div>
+            </div>
+          )}
           <div className="flex flex-col gap-space-xs">
             <Label htmlFor={`region-${instance.id}`}>
-              {t('settings.models.instances.region')}
+              {t(
+                google
+                  ? 'settings.models.form.region'
+                  : 'settings.models.instances.region',
+              )}
             </Label>
             <Input
               id={`region-${instance.id}`}
+              aria-describedby={
+                google ? `location-hint-${instance.id}` : undefined
+              }
+              required={google}
               value={region}
               onChange={(event) => setRegion(event.target.value)}
             />
+            {google && (
+              <p
+                id={`location-hint-${instance.id}`}
+                className="text-xs text-fg-muted"
+              >
+                {t('settings.models.form.vertexRegionHint')}
+              </p>
+            )}
           </div>
           <div className="flex justify-end gap-space-sm sm:col-span-2">
             <Button
