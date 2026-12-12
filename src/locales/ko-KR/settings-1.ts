@@ -12,6 +12,15 @@ export const translations = {
   'settings.models.form.apiServer': 'API 서버',
   'settings.models.form.groupId': '그룹 ID',
   'settings.models.connection.validate': '연결 테스트',
+  'settings.models.connection.verifiedModel':
+    '{{name}} 모델로 연결을 확인했습니다.',
+  'settings.models.connection.invalid':
+    '연결 테스트에 실패했습니다. 설정을 확인한 후 다시 시도하세요.',
+  'settings.models.instances.nameTaken':
+    '이 공급업체에 같은 이름의 인스턴스가 있습니다. 다른 이름을 입력하세요.',
+  'settings.models.instances.invalidName':
+    '이름에 @ 또는 /를 사용할 수 없으며 . 또는 ..만 입력할 수 없습니다.',
+  'settings.models.localModel.editTitle': '{{provider}} 모델 편집',
   'settings.models.allProviders': '전체',
   'settings.models.instances.name': '인스턴스 이름',
   'settings.models.instances.editModelTypes': '모델 유형 편집',

@@ -217,6 +217,16 @@ test('encodes management identities, preserves empty instance catalogs, and send
     region: '',
   })
   await modelProvidersAPI.setDefault('ocr', '')
+  await modelProvidersAPI.updateInstance('a/b', 'stable-id', {
+    instance_name: 'backup',
+  })
+  assert.equal(
+    calls[3].url.pathname,
+    '/api/v1/providers/a%2Fb/instances/stable-id',
+  )
+  assert.deepEqual(JSON.parse(String(calls[3].init?.body)), {
+    instance_name: 'backup',
+  })
   assert.equal(calls[0].url.pathname, '/api/v1/providers/a%2Fb/instances')
   assert.deepEqual(JSON.parse(String(calls[0].init?.body)).model_ids, [])
   assert.equal(
@@ -376,6 +386,33 @@ test('connection sends a read-only typed candidate and rejects malformed verific
     { verified: true, model_name: 'custom', model_type: 'invalid' },
   ])
     await assert.rejects(modelProvidersAPI.verifyConnection('a/b', candidate))
+})
+
+test('checks the saved instance without sending a credential and requires a verified model', async (t) => {
+  let wire: unknown = {
+    verified: true,
+    model_name: 'custom',
+    model_type: 'chat',
+  }
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      assert.equal(
+        new URL(String(input)).pathname,
+        '/api/v1/providers/a%2Fb/instances/stable-id/connection',
+      )
+      assert.equal(init?.method, 'GET')
+      assert.ok(!init?.body)
+      return response(wire)
+    },
+  )
+  assert.deepEqual(
+    await modelProvidersAPI.verifyInstance('a/b', 'stable-id'),
+    wire,
+  )
+  wire = { verified: false }
+  await assert.rejects(modelProvidersAPI.verifyInstance('a/b', 'stable-id'))
 })
 
 test('discovers paginated candidates using body-only credentials, stable names and strict metadata', async (t) => {

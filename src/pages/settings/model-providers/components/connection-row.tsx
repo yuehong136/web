@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { KeyRound, MapPin } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
+import { APIError } from '@/api/client'
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import type { ModelInstance } from '@/api/llm-provider-types'
 import { Button } from '@/components/ui/button'
@@ -38,6 +41,17 @@ export function ConnectionRow({
   onEditingChange: (editing: boolean) => void
 }) {
   const { t } = useTranslation()
+  const nameInput = useRef<HTMLInputElement>(null)
+  const [draftName, setDraftName] = useState(instance.instance_name)
+  const [nameError, setNameError] = useState<
+    'nameTaken' | 'invalidName' | null
+  >(null)
+  const check = useMutation({
+    meta: { errorFeedback: MutationErrorFeedback.Local },
+    mutationFn: () =>
+      modelProvidersAPI.verifyInstance(instance.provider_name, instance.id),
+    retry: false,
+  })
   const [key, setKey] = useState('')
   const [baseUrl, setBaseUrl] = useState(instance.base_url)
   const [region, setRegion] = useState(instance.region)
@@ -47,6 +61,7 @@ export function ConnectionRow({
   const mutation = useModelProviderMutation()
   const perform = (operation: () => Promise<unknown>, done?: () => void) => {
     setFailure(null)
+    check.reset()
     mutation.mutate(operation, {
       onSuccess: done,
       onError: (error) => setFailure(error),
@@ -58,6 +73,9 @@ export function ConnectionRow({
       ? t('common.modelPicker.defaultConnection')
       : instance.instance_name
   const toggleEditing = () => {
+    check.reset()
+    setDraftName(instance.instance_name)
+    setNameError(null)
     setKey('')
     setClear(false)
     setBaseUrl(instance.base_url)
@@ -103,26 +121,37 @@ export function ConnectionRow({
             </span>
           )}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-space-xs">
+        <div className="flex max-w-full flex-wrap items-center gap-space-xs">
           <Switch
             aria-label={t('settings.models.instances.enabled', {
               name: instance.instance_name,
             })}
             checked={active}
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || check.isPending || editing}
             onCheckedChange={(next) =>
               perform(() =>
                 modelProvidersAPI.updateInstance(
                   instance.provider_name,
-                  instance.instance_name,
+                  instance.id,
                   { status: next ? 'active' : 'inactive' },
                 ),
               )
             }
           />
+          {!editing && active && modelCount !== 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={mutation.isPending}
+              loading={check.isPending}
+              onClick={() => check.mutate()}
+            >
+              {t('settings.models.connection.validate')}
+            </Button>
+          )}
           <InstanceModelForm
             provider={instance.provider_name}
-            instance={instance.instance_name}
+            instance={instance.id}
             trigger={
               <Button size="sm" variant="ghost">
                 {t('settings.models.instances.addModel')}
@@ -132,6 +161,7 @@ export function ConnectionRow({
           <Button
             size="sm"
             variant="ghost"
+            disabled={mutation.isPending || check.isPending}
             aria-expanded={editing}
             onClick={toggleEditing}
           >
@@ -140,6 +170,7 @@ export function ConnectionRow({
           <Button
             size="sm"
             variant="ghost"
+            disabled={mutation.isPending || check.isPending}
             className="text-danger-fg"
             onClick={() => {
               setFailure(null)
@@ -150,30 +181,95 @@ export function ConnectionRow({
           </Button>
         </div>
       </div>
+      {!editing && active && check.isSuccess && (
+        <output className="text-sm break-words text-fg">
+          {t('settings.models.connection.verifiedModel', {
+            name: check.data.model_name,
+          })}
+        </output>
+      )}
+      {!editing && active && check.isError && (
+        <p role="alert" className="text-sm text-danger-fg">
+          {t('settings.models.connection.invalid')}
+        </p>
+      )}
       {editing ? (
         <form
           className="grid gap-space-sm rounded-radius-lg bg-sunken p-space-md sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault()
-            perform(
+            if (mutation.isPending) return
+            const nextName = draftName.trim()
+            if (
+              !nextName ||
+              ['.', '..'].includes(nextName) ||
+              /[@/]/.test(nextName)
+            ) {
+              setNameError('invalidName')
+              nameInput.current?.focus()
+              return
+            }
+            const changes = {
+              ...(nextName !== instance.instance_name && {
+                instance_name: nextName,
+              }),
+              ...(baseUrl !== instance.base_url && { base_url: baseUrl }),
+              ...(region !== instance.region && { region }),
+              ...(key && { api_key: key }),
+              ...(clear && { clear_api_key: true }),
+            }
+            if (!Object.keys(changes).length) {
+              toggleEditing()
+              return
+            }
+            setFailure(null)
+            setNameError(null)
+            check.reset()
+            mutation.mutate(
               () =>
                 modelProvidersAPI.updateInstance(
                   instance.provider_name,
-                  instance.instance_name,
-                  {
-                    api_key: key,
-                    base_url: baseUrl,
-                    region,
-                    clear_api_key: clear,
-                  },
+                  instance.id,
+                  changes,
                 ),
-              () => {
-                setKey('')
-                onEditingChange(false)
+              {
+                onSuccess: () => {
+                  setKey('')
+                  onEditingChange(false)
+                },
+                onError: (error) => {
+                  if (
+                    'instance_name' in changes &&
+                    error instanceof APIError &&
+                    error.status === 409
+                  ) {
+                    setNameError('nameTaken')
+                    nameInput.current?.focus()
+                  } else setFailure(error)
+                },
               },
             )
           }}
         >
+          <div className="sm:col-span-2">
+            <Input
+              ref={nameInput}
+              id={`name-${instance.id}`}
+              label={t('settings.models.instances.name')}
+              maxLength={128}
+              required
+              value={draftName}
+              error={
+                nameError
+                  ? t(`settings.models.instances.${nameError}`)
+                  : undefined
+              }
+              onChange={(event) => {
+                setDraftName(event.target.value)
+                setNameError(null)
+              }}
+            />
+          </div>
           <div className="flex flex-col gap-space-xs sm:col-span-2">
             <Label htmlFor={`key-${instance.id}`}>
               {t('settings.models.instances.credential')}
@@ -181,13 +277,19 @@ export function ConnectionRow({
             <Input
               id={`key-${instance.id}`}
               type="password"
+              disabled={clear}
               autoComplete="new-password"
               value={key}
               onChange={(event) => setKey(event.target.value)}
               placeholder={t('settings.models.localModel.editKeyHint')}
             />
-            <label className="flex items-center gap-space-sm text-sm text-fg-muted">
+            <label
+              htmlFor={`clear-${instance.id}`}
+              className="flex items-center gap-space-sm text-sm text-fg-muted"
+            >
               <Checkbox
+                id={`clear-${instance.id}`}
+                disabled={!!key}
                 checked={clear}
                 onCheckedChange={(checked) => setClear(checked === true)}
               />
@@ -256,7 +358,7 @@ export function ConnectionRow({
             () =>
               modelProvidersAPI.deleteInstance(
                 instance.provider_name,
-                instance.instance_name,
+                instance.id,
               ),
             () => setRemoving(false),
           )

@@ -29,6 +29,18 @@ function invalid(): never {
   )
 }
 
+function verifiedModel(response: unknown) {
+  const decoded = z
+    .object({
+      verified: z.literal(true),
+      model_name: z.string().min(1),
+      model_type: modelTypeSchema,
+    })
+    .safeParse(response)
+  if (!decoded.success) invalid()
+  return decoded.data
+}
+
 /** A partial page must never become an authoritative model or credential inventory. */
 function createInventory(rest: { baseURL: string }) {
   return async function inventory<T>(
@@ -147,16 +159,15 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         candidate,
         { ...rest, signal },
       )
-      const decoded = z
-        .object({
-          verified: z.literal(true),
-          model_name: z.string().min(1),
-          model_type: modelTypeSchema,
-        })
-        .safeParse(response)
-      if (!decoded.success) invalid()
-      return decoded.data
+      return verifiedModel(response)
     },
+    verifyInstance: async (provider: string, instance: string) =>
+      verifiedModel(
+        await apiClient.get(`${instancePath(provider, instance)}/connection`, {
+          ...rest,
+          cache: 'no-store',
+        }),
+      ),
     createInstance: (
       provider: string,
       input: InstanceInput,

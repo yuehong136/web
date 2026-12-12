@@ -41,7 +41,7 @@ export function ModelRowActions({
       />
       <InstanceModelForm
         provider={model.provider_name}
-        instance={model.instance_name}
+        instance={model.instance_id}
         model={model}
         trigger={
           <Button

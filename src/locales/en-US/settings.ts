@@ -84,6 +84,7 @@ export default {
         catalogHint: 'Leave blank to use the provider catalog.',
       },
       connection: {
+        verifiedModel: 'Connection verified with {{name}}.',
         validate: 'Test connection',
         valid: 'Connection verified',
         invalid:
@@ -94,6 +95,10 @@ export default {
       },
       allProviders: 'All',
       instances: {
+        nameTaken:
+          'This provider already has an instance with that name. Choose another name.',
+        invalidName:
+          'Enter a name without @ or /. A name cannot be . or .. alone.',
         name: 'Instance name',
         add: 'Add instance',
         addModel: 'Add model',

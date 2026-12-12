@@ -80,6 +80,7 @@ export default {
         catalogHint: '留空使用供应商模型目录。',
       },
       connection: {
+        verifiedModel: '已通过 {{name}} 验证连接。',
         validate: '测试连接',
         valid: '连接验证通过',
         invalid: '连接测试失败，请检查配置后重试。',
@@ -88,6 +89,8 @@ export default {
       },
       allProviders: '全部',
       instances: {
+        nameTaken: '该供应商下已有同名实例，请换一个名称。',
+        invalidName: '请输入实例名称，不能包含 @ 或 /，也不能只填 . 或 ..。',
         name: '实例名称',
         add: '添加实例',
         addModel: '添加模型',
