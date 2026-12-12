@@ -69,7 +69,15 @@ export const useFetchDialogList = (
     setPagination((prev) => ({ ...prev, current: 1 }))
   }, [])
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    error,
+    refetch,
+    isPlaceholderData,
+  } = useQuery({
     ...dialogListQueryOptions({
       keywords: debouncedSearchString,
       page: pagination.current,
@@ -87,6 +95,7 @@ export const useFetchDialogList = (
     /** Nothing to show yet (first load); see fetching for refreshes. */
     loading: isLoading,
     fetching: isFetching,
+    filtering: debouncedSearchString !== searchString || isPlaceholderData,
     isError,
     error,
     refetch,
@@ -222,23 +231,27 @@ export const useDeleteDialogApps = () => {
 
   return useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
-    mutationFn: (dialogIds: string[]) => dialogAPI.bulkDeleteChats(dialogIds),
-    onSuccess: (_, dialogIds) => {
-      // 从缓存中移除
-      dialogIds.forEach((dialogId) => {
-        queryClient.removeQueries({
-          queryKey: dialogKeys.detail(dialogId),
-        })
+    mutationFn: dialogAPI.deleteSelected,
+    onSuccess: ({ deleted, failed }) => {
+      deleted.forEach((id) => {
+        queryClient.removeQueries({ queryKey: dialogKeys.detail(id) })
       })
-
-      // 使对话应用列表查询失效
-      queryClient.invalidateQueries({ queryKey: dialogKeys.all })
-
-      toast.success(i18n.t('studio.feedback.deleted'))
+      if (failed.length) {
+        toast.error(
+          i18n.t('studio.feedback.deletePartial', {
+            deleted: deleted.length,
+            failed: failed.length,
+          }),
+        )
+      } else {
+        toast.success(i18n.t('studio.feedback.deleted'))
+      }
     },
     onError: () => {
       toast.error(i18n.t('studio.feedback.deleteFailed'))
     },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: dialogKeys.lists() }),
   })
 }
 

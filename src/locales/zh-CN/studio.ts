@@ -157,6 +157,8 @@ export default {
       updated: '应用已更新',
       saveFailed: '应用保存失败，请重试。',
       deleted: '应用已删除',
+      deletePartial:
+        '已删除 {{deleted}} 个应用。另有 {{failed}} 个未删除，可核对后重试。',
       deleteFailed: '应用删除失败，请重试。',
       exported: '模板已导出',
       exportFailed: '模板导出失败，请重试。',

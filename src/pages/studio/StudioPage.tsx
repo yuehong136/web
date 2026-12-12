@@ -47,6 +47,7 @@ export function StudioPage() {
     data,
     loading,
     fetching,
+    filtering,
     isError,
     refetch,
     searchString,
@@ -80,7 +81,7 @@ export function StudioPage() {
   )
   const state = isError
     ? 'error'
-    : loading && !data.dialogs.length
+    : filtering || (loading && !data.dialogs.length)
       ? 'loading'
       : !apps.length
         ? 'empty'
@@ -97,6 +98,7 @@ export function StudioPage() {
     store.openProjectTypeModal()
   }
   const resetFilters = () => {
+    store.clearSelection()
     handleInputChange('')
     store.setFilter({ status: [] })
   }
@@ -110,20 +112,34 @@ export function StudioPage() {
     navigate(`${ROUTES.STUDIO_CREATE_APP}?${params}`)
   }
   const deleteApp = (app: DialogApp) => {
-    if (!deleteApps.isPending) setDeletion({ ids: [app.id], name: app.name })
+    if (!filtering && !deleteApps.isPending)
+      setDeletion({ ids: [app.id], name: app.name })
   }
   const confirmDelete = () => {
-    if (!deletion || deleteApps.isPending) return
+    if (!deletion?.ids.length || deleteApps.isPending) return
     const ids = deletion.ids
     deleteApps.mutate(ids, {
-      onSuccess: () => {
+      onSuccess: ({ deleted, failed }) => {
         const current = useStudioStore.getState()
-        current.selectAll(current.selectedIds.filter((id) => !ids.includes(id)))
-        setDeletion(null)
+        current.selectAll(
+          current.selectedIds.filter((id) => !deleted.includes(id)),
+        )
+        // The retry confirmation must never include a successful deletion.
+        setDeletion(failed.length ? { ids: failed } : null)
       },
     })
   }
   const selectedIds = store.selectedIds
+  const lastPage = Math.max(1, Math.ceil(data.total / pagination.pageSize))
+  if (
+    !loading &&
+    !isError &&
+    !fetching &&
+    !filtering &&
+    pagination.current > lastPage
+  ) {
+    setPagination({ ...pagination, current: lastPage })
+  }
 
   return (
     <>
@@ -150,7 +166,10 @@ export function StudioPage() {
           firstUse ? undefined : (
             <StudioFilterBar
               search={searchString}
-              onSearchChange={handleInputChange}
+              onSearchChange={(value) => {
+                if (value !== searchString) store.clearSelection()
+                handleInputChange(value)
+              }}
               sortDescending={sortDesc}
               onSortDescendingChange={setSortDesc}
               view={view}
@@ -222,7 +241,7 @@ export function StudioPage() {
                 variant="ghost"
                 size="sm"
                 className="text-danger-fg"
-                disabled={deleteApps.isPending}
+                disabled={filtering || fetching || deleteApps.isPending}
                 onClick={() => setDeletion({ ids: [...selectedIds] })}
               >
                 <Trash2 className="size-icon-sm" aria-hidden="true" />
@@ -276,7 +295,15 @@ export function StudioPage() {
         cancelLabel={t('common.cancel')}
         confirmLabel={t('common.delete')}
         onConfirm={confirmDelete}
-      />
+      >
+        {deletion && !deletion.name && (
+          <ul className="max-h-40 list-inside list-disc overflow-auto text-sm break-all text-fg-muted">
+            {deletion.ids.map((id) => (
+              <li key={id}>{apps.find((app) => app.id === id)?.name || id}</li>
+            ))}
+          </ul>
+        )}
+      </ConfirmDialog>
       <ImportTemplateDialog
         isOpen={importOpen}
         onClose={() => setImportOpen(false)}
