@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Check,
@@ -13,6 +13,12 @@ import { toast } from '@/lib/toast'
 import { cn, copyToClipboard } from '@/lib/utils'
 import { downloadTextFile } from '@/lib/download'
 import { CodeHighlight } from '@/components/chat/code-highlight'
+import {
+  CodeBlock as CodeFrame,
+  CodeBlockActions,
+  CodeBlockHeader,
+  CodeBlockTitle,
+} from '@/components/ui/code-block'
 import { MessageAction } from '@/components/patterns/chat/message'
 import {
   Dialog,
@@ -31,11 +37,48 @@ export interface CodeBlockProps {
   language?: string
   /** 是否显示顶部「语言标签 + 工具条」头部，默认显示 */
   showHeader?: boolean
+  /** Tool errors keep their status when the result is opened. */
+  variant?: 'default' | 'destructive'
   /** 流式输出时开启节流，降低高频高亮开销 */
   streaming?: boolean
   /** Longer code folds to this many lines until expanded; 0 never folds. */
   foldAfter?: number
   className?: string
+}
+
+// shadcn/ui CodeBlockCopyButton with the thread's labelled tooltip, local
+// clipboard fallback and translated success announcement / failure feedback.
+function CodeBlockCopyButton({ value }: { value: string }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return undefined
+    const timeout = setTimeout(() => setCopied(false), 1500)
+    return () => clearTimeout(timeout)
+  }, [copied])
+  const label = copied ? t('common.copied') : t('common.copy')
+  return (
+    <>
+      <MessageAction
+        data-slot="code-block-copy-button"
+        data-copied={copied || undefined}
+        label={label}
+        onClick={() => {
+          void copyToClipboard(value)
+            .then(() => setCopied(true))
+            .catch(() => {
+              setCopied(false)
+              toast.error(t('common.copyFailed'))
+            })
+        }}
+      >
+        {copied ? <Check /> : <Copy />}
+      </MessageAction>
+      <span aria-live="polite" className="sr-only">
+        {copied ? label : ''}
+      </span>
+    </>
+  )
 }
 
 const FALLBACK_LANGUAGE = 'text'
@@ -83,7 +126,19 @@ const EXTENSIONS: Record<string, string> = {
 export const codeFileExtension = (language: string) =>
   EXTENSIONS[language] ?? 'txt'
 
-const lineCount = (code: string) => code.replace(/\n$/, '').split('\n').length
+// Count source lines, not wrapped rows. A trailing newline from the Markdown
+// renderer closes the last line. Keep it in the preview, including blank lines.
+function codeBounds(code: string, foldAfter: number) {
+  let lines = 1
+  let previewEnd = code.length
+  let newline = code.indexOf('\n')
+  while (newline >= 0 && newline < code.length - 1) {
+    if (lines === foldAfter) previewEnd = newline + 1
+    lines++
+    newline = code.indexOf('\n', newline + 1)
+  }
+  return { lines, previewEnd }
+}
 
 /**
  * 基于 Shiki 的代码块组件。高亮在 Web Worker 里完成（`code-highlight-client`），
@@ -101,6 +156,7 @@ export const CodeBlock = memo(function CodeBlock({
   code,
   language,
   showHeader = true,
+  variant,
   streaming = false,
   foldAfter = 30,
   className,
@@ -109,61 +165,45 @@ export const CodeBlock = memo(function CodeBlock({
   const rootAppearance = useResolvedAppearance()
   const scope = useThemeScope()
   const appearance = scope?.appearance ?? rootAppearance
-  const [copied, setCopied] = useState(false)
   const [wrap, setWrap] = useState(false)
   const [unfolded, setUnfolded] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const expandButton = useRef<HTMLButtonElement>(null)
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(
-    () => () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
-    },
-    [],
-  )
+  const body = useRef<HTMLDivElement>(null)
+  const bodyId = useId()
   const normalizedLanguage = (language || FALLBACK_LANGUAGE).toLowerCase()
-  const lines = lineCount(code)
-  const folded = !streaming && foldAfter > 0 && lines > foldAfter && !unfolded
-
-  const handleCopy = useCallback(async () => {
-    try {
-      await copyToClipboard(code)
-      setCopied(true)
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
-      copyTimerRef.current = setTimeout(() => setCopied(false), 1500)
-    } catch {
-      setCopied(false)
-      toast.error(t('common.copyFailed', '复制失败'))
-    }
-  }, [code, t])
+  const { lines, previewEnd } = useMemo(
+    () => codeBounds(code, foldAfter),
+    [code, foldAfter],
+  )
+  const canFold = !streaming && previewEnd < code.length
+  const folded = canFold && !unfolded
 
   return (
-    <div
+    <CodeFrame
+      variant={variant}
+      size={showHeader ? 'default' : 'sm'}
       data-code-mode={appearance.resolvedMode}
       data-code-preset={appearance.preset}
       data-wrap={wrap || undefined}
       data-folded={folded || undefined}
-      style={{ '--code-fold-lines': foldAfter } as React.CSSProperties}
-      className={cn(
-        // clip, not hidden: a hidden overflow would trap the sticky header.
-        'code-block group relative my-2 overflow-clip rounded-lg border border-line-subtle bg-code-bg text-code-fg',
-        className,
-      )}
+      className={cn('code-block my-2', className)}
     >
       {showHeader && (
         // Opaque: code scrolls under the sticky header.
-        <div className="code-block-header sticky top-0 z-[1] flex min-h-[var(--control-height)] items-center justify-between gap-space-sm border-b border-line-subtle bg-code-bg [background-image:linear-gradient(var(--color-fill-muted),var(--color-fill-muted))] ps-space-md pe-space-xs">
-          <span className="flex min-w-0 items-baseline gap-space-sm font-mono text-xs text-fg-subtle">
+        <CodeBlockHeader className="code-block-header sticky top-0 z-[1] min-h-[var(--control-height)] justify-between border-b border-line-subtle bg-code-bg [background-image:linear-gradient(var(--color-fill-muted),var(--color-fill-muted))] ps-space-md pe-space-xs">
+          <CodeBlockTitle className="flex items-baseline gap-space-sm font-mono text-xs font-normal text-fg-subtle">
             <span className="lowercase">{normalizedLanguage}</span>
             {streaming && (
               <span className="tabular-nums" data-code-lines>
                 {t('chat.code.lines', { count: lines })}
               </span>
             )}
-          </span>
+          </CodeBlockTitle>
           {!streaming && (
-            <div className="flex shrink-0 items-center">
+            <CodeBlockActions>
               <MessageAction
+                data-slot="code-block-wrap-button"
                 label={t('chat.code.wrap')}
                 aria-pressed={wrap}
                 onClick={() => setWrap((value) => !value)}
@@ -191,29 +231,32 @@ export const CodeBlock = memo(function CodeBlock({
               >
                 <Maximize2 />
               </MessageAction>
-              <MessageAction
-                label={copied ? t('common.copied') : t('common.copy', '复制')}
-                onClick={() => void handleCopy()}
-              >
-                {copied ? <Check /> : <Copy />}
-              </MessageAction>
-            </div>
+              <CodeBlockCopyButton value={code} />
+            </CodeBlockActions>
           )}
-        </div>
+        </CodeBlockHeader>
       )}
-      <div className="code-block-body">
+      <div ref={body} id={bodyId} className="code-block-body">
         <CodeHighlight
-          code={code}
+          code={folded ? code.slice(0, previewEnd) : code}
           language={normalizedLanguage}
           streaming={streaming}
         />
       </div>
-      {!streaming && foldAfter > 0 && lines > foldAfter && (
+      {canFold && (
         <button
           type="button"
+          data-slot="code-block-fold-button"
+          aria-controls={bodyId}
           className="code-block-fold flex w-full items-center justify-center gap-space-xs border-t border-line-subtle py-space-xs text-xs text-fg-muted transition-colors hover:bg-fill-hover hover:text-fg"
           aria-expanded={!folded}
-          onClick={() => setUnfolded((value) => !value)}
+          onClick={(event) => {
+            // The button moves below the new lines. Keep keyboard focus on
+            // the code in view without scrolling back to the first line.
+            if (folded && event.detail === 0)
+              body.current?.querySelector('pre')?.focus({ preventScroll: true })
+            setUnfolded((value) => !value)
+          }}
         >
           {folded ? (
             <>
@@ -237,22 +280,22 @@ export const CodeBlock = memo(function CodeBlock({
               </DialogTitle>
             </DialogHeader>
             <DialogBody>
-              <div
+              <CodeFrame
                 data-code-mode={appearance.resolvedMode}
                 data-wrap={wrap || undefined}
-                className="code-block overflow-clip rounded-lg border border-line-subtle bg-code-bg text-code-fg"
+                className="code-block"
               >
                 <CodeHighlight
                   code={code}
                   language={normalizedLanguage}
                   streaming={false}
                 />
-              </div>
+              </CodeFrame>
             </DialogBody>
           </DialogContent>
         </Dialog>
       )}
-    </div>
+    </CodeFrame>
   )
 })
 

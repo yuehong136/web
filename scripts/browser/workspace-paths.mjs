@@ -3,6 +3,7 @@ import {
   verifyComposerControls,
   verifyChartControls,
   verifyCitationPreview,
+  verifyReturnToLatest,
 } from './workspace-controls.mjs'
 import assert from 'node:assert/strict'
 
@@ -270,7 +271,9 @@ async function verifyWideTable(page, checks) {
       const frame = log.querySelector('.chat-table-scroll')
       const column = box(log.querySelector('.chat-transcript'))
       const bubble = box(
-        log.querySelector('[data-message-role="user"] .chat-message-body'),
+        log.querySelector(
+          '[data-message-role="user"] [data-slot="bubble-content"]',
+        ),
       )
       return {
         logOverflow: log.scrollWidth - log.clientWidth,
@@ -437,6 +440,7 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   await verifyWideTable(page, checks)
   await page.screenshot({ path: `${output}/home-context-dark-en.png` })
   networks.HomeAnswer = await network(page)
+  await verifyReturnToLatest(page, checks)
   await verifyHomeResources(page, { output, state, checks })
   networks.HomeArtifacts = await network(page)
   await verifyArtifactErrors(page, { baseURL, state, checks })

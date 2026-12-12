@@ -41,7 +41,7 @@ afterEach(async () => {
 })
 
 describe('reference retrieval score placement', () => {
-  // 引用卡片上的评分是一行等宽小字，带朗读用的名称，不是彩色徽标
+  // 评分名称应当始终可读，以免被误解为回答的置信度
   it.each([0, 0.92, 0.65, 0.3])(
     'shows the %s score in the citation card as quiet named text',
     async (similarity) => {
@@ -62,9 +62,8 @@ describe('reference retrieval score placement', () => {
       )
       expect(score?.className).toContain('text-fg-subtle')
       expect(score?.getAttribute('style')).toBeNull()
-      expect(score?.querySelector('.sr-only')?.textContent?.trim()).toBe(
-        i18n.t('chat.citation.relevance'),
-      )
+      expect(score?.querySelector('.sr-only')).toBeNull()
+      expect(score?.closest('.sr-only')).toBeNull()
     },
   )
 

@@ -158,8 +158,9 @@ function RuntimeMessageRow({
     isStreaming,
   )
 
+  // An active Trace or input prompt already describes the ongoing work.
+  // Reserve the generic thinking indicator above for an empty turn.
   const hasAnswer =
-    isStreaming ||
     Boolean(answerContent.trim()) ||
     Boolean(answerThinking) ||
     references.length > 0 ||
@@ -171,7 +172,7 @@ function RuntimeMessageRow({
   ) : useTextTyping ? (
     <TypingText text={mainContent} onComplete={() => setTyped(true)} />
   ) : (
-    <div className="space-y-space-sm">
+    <div className="space-y-space-sm" data-runtime-chat-row>
       {isUser ? (
         <>
           {message.content ? (
@@ -186,6 +187,7 @@ function RuntimeMessageRow({
           {message.logEvents?.length ? (
             <RuntimeTracePanel
               events={message.logEvents}
+              messageError={message.error}
               loading={isStreaming}
             />
           ) : null}
@@ -245,6 +247,9 @@ function RuntimeMessageRow({
             </output>
           ) : message.error ? (
             <output
+              data-run-error={
+                (!message.interrupted && !message.locallyStopped) || undefined
+              }
               className={
                 message.interrupted || message.locallyStopped
                   ? 'block text-xs break-words text-warning-fg'

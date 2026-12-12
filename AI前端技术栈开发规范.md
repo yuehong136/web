@@ -124,14 +124,16 @@
 
 ### 组件从哪里来
 
-[AI Elements](https://ui.shadcn.com/docs/ai-elements) 是一组可以按需引入、阅读和修改的 AI 界面组件。它给我们提供输入、消息、工具、引用等交互的实现参考。把它放进项目时，先画清楚组件接收什么数据、发出什么动作。服务端协议、会话身份和消息存储由业务层决定。
+[shadcn/ui AI Elements](https://ui.shadcn.com/docs/ai-elements) 将真实组件和组合示例放在一起。能接入现有数据和操作的部件直接使用官方源码。先看[源码清单与 21 个模式的采用边界](docs/ai-elements.md)，可以找到上游版本、对应入口和本地改动。
 
-| 需求                         | 本地选择                                                                                                                                             | 为什么这样做                                                                                   |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 一组有摘要的可展开步骤       | [Trace](src/components/patterns/chat/trace.tsx) 参考 [shadcn Trace](https://ui.shadcn.com/docs/components/base/trace)，内部用原生 `details`          | 浏览器处理开合与键盘操作。事件更新时保留阅读者的展开选择                                       |
-| 带上传和运行状态的输入与消息 | [PromptInput](src/components/patterns/chat/prompt-input.tsx) 和 [Message](src/components/patterns/chat/message.tsx) 在 Vercel AI Elements 源码上适配 | 保留 Apache 2.0 来源与修改说明，接入现有上传流程和 XMarkdown。这两处无需引入 AI SDK 的消息存储 |
-| 可查证的回答                 | 参考 [Inline Citation](https://ui.shadcn.com/docs/ai-elements/base/inline-citation)，用本地引用解析和预览                                            | 一段文字可以关联多个检索片段，原文权限、文件定位和跨轮导航都需要领域数据                       |
-| 收集缺少的参数               | 先读 [Questionnaire](https://ui.shadcn.com/docs/components/base/questionnaire) 的交互，再看 [Agent 表单](src/pages/agent/features/form-sheet/)       | 借鉴填答与回看方式。提交、校验与恢复仍取决于对应节点合同，参考原型不代表已经接入               |
+| 需求                 | 本地选择                                                                                             | 需要保留的行为                                                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 检索、思考和工具执行 | [Trace](src/components/ui/trace.tsx) 与 [CodeBlock](src/components/ui/code-block.tsx)                | [RunTrace](src/components/patterns/chat/trace.tsx) 保留用户的手动选择，Agent 画布里的空格键可以开关步骤。                                   |
+| 输入与附件           | [InputGroup](src/components/ui/input-group.tsx) 和 [Attachment](src/components/ui/attachment.tsx)    | [PromptInput](src/components/patterns/chat/prompt-input.tsx) 继续管理组合输入、粘贴和拖放，附件删除后键盘可以继续操作。                     |
+| 对话与消息           | [Message](src/components/ui/message.tsx) 和 [Bubble](src/components/ui/bubble.tsx)                   | [消息适配层](src/components/patterns/chat/message.tsx) 保留已有动作接口和可选头像，正文仍由 XMarkdown 渲染。                                |
+| 核对证据             | [InlineCitation](src/components/patterns/chat/inline-citation.tsx) 组合 HoverCard、Button 和 Popover | 悬停时可以继续打字。点击、键盘或触屏可固定、翻页、复制和进入面板。关闭后回到原编号。                                                        |
+| 浏览技能文件         | [技能目录](src/pages/skills/skill-file-tree.tsx) 采用官方 File Tree 示例                             | 切换历史记录后能看到当前文件，并保留无关目录的折叠状态。                                                                                    |
+| 收集缺少的参数       | [Agent 表单](src/pages/agent/features/form-sheet/)                                                   | 节点定义提交、校验与恢复方式。引入 [Questionnaire](https://ui.shadcn.com/docs/components/base/questionnaire) 还需核对这些操作及其额外依赖。 |
 
 基础控件也要选择合适的层次。原生元素能表达语义时直接利用它。可组合的选择器、滑块和标签页等复杂交互优先在 [ui](src/components/ui/) 内封装 Base UI。[shadcn 配置](components.json) 选择 `base-nova`，便于比对上游源码。落地时核对本地令牌、焦点、超长文案、依赖和产物增量，避免生成命令覆盖已有适配。
 

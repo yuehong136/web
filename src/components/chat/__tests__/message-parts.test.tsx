@@ -375,3 +375,84 @@ it('groups back-to-back citations into one chip whose card pages through them', 
     messageId: 'm1',
   })
 })
+
+it('keeps normal superscripts and code examples separate from citations and retrieval hits', async () => {
+  const references = [
+    { id: 'a', content: 'First passage', document_name: 'First.md' },
+    { id: 'b', content: 'Second passage', document_name: 'Second.md' },
+    { id: 'c', content: 'Third passage', document_name: 'Third.md' },
+  ]
+  const view = vi.fn()
+  const example = 'Area is x<sup>2</sup>. Example: `[ID:0]`.'
+  const render = (content: string) =>
+    act(async () =>
+      root.render(
+        <MessageParts
+          content={content}
+          references={references}
+          run={{ phase: 'completed' }}
+          onViewReference={view}
+        />,
+      ),
+    )
+  await render(example)
+  expect(host.querySelector('sup')?.textContent).toBe('2')
+  expect(host.querySelector('code')?.textContent).toContain('[ID:0]')
+  expect(
+    host.querySelector(
+      '[data-citation-chip], [data-source-toggle], [data-source-chunk], [data-source-preview]',
+    ),
+  ).toBeNull()
+  const all = host.querySelector<HTMLButtonElement>('[data-retrieval-summary]')!
+  expect(all.textContent).toContain('Retrieved 3 chunks')
+  expect(all.textContent).toContain('Not cited')
+  await act(async () => all.click())
+  expect(view).toHaveBeenLastCalledWith(references[0], references, {
+    view: 'chunks',
+    cited: [],
+    messageId: undefined,
+  })
+  await render(`${example} Actual claim [ID:1].`)
+  expect(host.querySelector('sup')?.textContent).toBe('2')
+  expect(host.querySelectorAll('[data-citation-chip]')).toHaveLength(1)
+  expect(
+    host.querySelector('[data-citation-chip]')?.getAttribute('aria-label'),
+  ).toBe('Citation 2: Second.md')
+  expect(host.querySelector('[data-retrieval-summary]')?.textContent).toContain(
+    'Retrieved 3 chunks, cited 1',
+  )
+})
+
+it('keeps imported footnotes and example IDs separate from real passage links', async () => {
+  const references = [
+    { id: 'a', content: 'Only retrieved', document_name: 'First.md' },
+    { id: 'b', content: 'Cited', document_name: 'Second.md' },
+  ]
+  const content = [
+    'Footnotes <inline-citation>0</inline-citation> and <INLINE-CITATION-1>0</INLINE-CITATION-1>.',
+    'Example <code>[ID:0]</code>.',
+    '    const format = "[ID:0]";',
+    'Actual claim [ID:1].',
+  ].join('\n\n')
+  await act(async () =>
+    root.render(
+      <MessageParts
+        content={content}
+        references={references}
+        run={{ phase: 'completed' }}
+        onViewReference={() => {}}
+      />,
+    ),
+  )
+  const body = host.querySelector('.markdown-content')!
+  expect(body.textContent).toContain('Footnotes 0 and 0.')
+  expect(body.textContent).toContain('Example [ID:0].')
+  expect(body.textContent).toContain('const format = "[ID:0]";')
+  expect(body.querySelectorAll('[data-citation-chip]')).toHaveLength(1)
+  expect(
+    body.querySelector('[data-citation-chip]')?.getAttribute('aria-label'),
+  ).toBe('Citation 2: Second.md')
+  expect(host.querySelector('[data-retrieval-summary]')?.textContent).toContain(
+    'Retrieved 2 chunks, cited 1',
+  )
+})

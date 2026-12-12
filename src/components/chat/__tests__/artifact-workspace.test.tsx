@@ -403,6 +403,9 @@ it('keeps evidence, artifact and their scroll positions while tabs change with m
   const source = host.querySelector<HTMLElement>(
     '[data-evidence-body]:has([data-reference-chunk])',
   )!
+  expect(
+    [...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent),
+  ).toEqual(['Sources1', 'All chunks1'])
   source.scrollTop = 87
   await click('[data-artifact-card]')
   const artifactPanel = host.querySelector<HTMLElement>(

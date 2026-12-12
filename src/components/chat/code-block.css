@@ -39,12 +39,16 @@
   margin: 0;
   padding: var(--space-base) var(--space-md);
   overflow-x: auto;
+  /* Replacing plain text with tokens must not re-anchor the chat log. */
+  overflow-anchor: none;
   font-size: var(--text-sm);
   line-height: var(--reading-line-height, 1.65);
   background-color: transparent !important;
 }
 
 .code-block .shiki code {
+  /* XMarkdown injects a high-specificity line-height: 2 after this sheet. */
+  line-height: inherit !important;
   font-family: var(
     --font-code,
     ui-monospace,
@@ -67,15 +71,4 @@
 .code-block.code-block[data-wrap] :is(pre, code) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-/* A folded block shows its first lines and fades into the "show the rest"
- * control; the fold size comes from the component (--code-fold-lines). */
-.code-block[data-folded] .code-block-body {
-  max-height: calc(
-    var(--code-fold-lines, 30) * 1.65 * 0.875rem * var(--text-scale, 1) +
-      var(--space-base) * 2
-  );
-  overflow: hidden;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent);
 }

@@ -28,7 +28,7 @@ import { StatusDot } from '@/components/studio/collection-identity'
 import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { cn } from '@/lib/utils'
 import {
-  REFERENCE_PATTERN,
+  withoutCitationMarkers,
   withoutPartialCitation,
 } from '@/utils/reference-utils'
 import { extractThinkContent } from '@/utils/think-utils'
@@ -272,8 +272,11 @@ function SearchTurnItem({
       </div>
       {!expanded && (
         <p className="mt-space-xs line-clamp-2 text-sm leading-relaxed wrap-anywhere text-fg-muted">
-          {withoutPartialCitation(extractThinkContent(turn.summary).mainContent)
-            .replace(REFERENCE_PATTERN, '')
+          {withoutCitationMarkers(
+            withoutPartialCitation(
+              extractThinkContent(turn.summary).mainContent,
+            ),
+          )
             .replace(/##\d+\$\$/g, '')
             .trim() || t('searchPage.workspace.collapsed')}
         </p>

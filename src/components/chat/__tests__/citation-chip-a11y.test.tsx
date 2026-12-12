@@ -47,6 +47,35 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+const pointAtMarker = async (
+  type: 'pointerover' | 'pointerout',
+  draft: HTMLInputElement,
+) => {
+  const button = trigger()!
+  await act(async () => {
+    button.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerType: 'mouse' }),
+    )
+    button.dispatchEvent(
+      new MouseEvent(type === 'pointerover' ? 'mouseenter' : 'mouseleave', {
+        relatedTarget: draft,
+        clientX: 120,
+        clientY: 80,
+      }),
+    )
+    if (type === 'pointerout')
+      draft.dispatchEvent(
+        new MouseEvent('mousemove', {
+          bubbles: true,
+          clientX: 200,
+          clientY: 200,
+        }),
+      )
+    await vi.advanceTimersByTimeAsync(150)
+  })
+  await act(async () => vi.advanceTimersByTimeAsync(10))
+}
+
 describe('CitationChip accessibility', () => {
   it('is a native button named after the citation number and document', async () => {
     await act(async () =>
@@ -66,7 +95,14 @@ describe('CitationChip accessibility', () => {
   it('falls back to the unknown document name and localizes to English', async () => {
     const unnamed = { ...chunk, document_name: '', reference_index: 3 }
     await act(async () =>
-      root.render(<CitationChip chunks={[unnamed]} references={[unnamed]} />),
+      root.render(
+        <CitationChip
+          chunks={[unnamed]}
+          references={[unnamed]}
+          onViewDetail={vi.fn()}
+          onCopy={vi.fn()}
+        />,
+      ),
     )
     expect(trigger()!.getAttribute('aria-label')).toBe('引用 3：未知文档')
 
@@ -86,6 +122,7 @@ describe('CitationChip accessibility', () => {
       'button:Copy',
       'a:Open document',
       'button:View in panel',
+      'button:Close',
     ])
   })
 
@@ -101,26 +138,113 @@ describe('CitationChip accessibility', () => {
     )
     const draft = container.querySelector('input')!
     const button = trigger()!
-    const point = async (type: string) => {
-      await act(async () => {
-        button.dispatchEvent(
-          new PointerEvent(type, { bubbles: true, pointerType: 'mouse' }),
-        )
-        await vi.advanceTimersByTimeAsync(450)
-      })
-      await act(async () => vi.advanceTimersByTimeAsync(10))
-    }
+    const preview = () =>
+      document.querySelector(
+        '[data-slot="hover-card-content"] [data-citation-card]',
+      )
     draft.focus()
-    await point('pointerover')
-    expect(popover()).not.toBeNull()
-    expect(document.activeElement).toBe(draft)
-    await point('pointerout')
+    await pointAtMarker('pointerover', draft)
+    expect(preview()?.textContent).toContain('harness.pdf')
     expect(popover()).toBeNull()
     expect(document.activeElement).toBe(draft)
-    await point('pointerover')
+    await pointAtMarker('pointerout', draft)
+    expect(preview()).toBeNull()
+    expect(popover()).toBeNull()
+    expect(document.activeElement).toBe(draft)
+    await pointAtMarker('pointerover', draft)
+    expect(preview()).not.toBeNull()
     await act(async () => button.click())
-    await point('pointerout')
+    await pointAtMarker('pointerout', draft)
     expect(popover()).not.toBeNull()
+    expect(preview()).toBeNull()
+    expect(document.querySelectorAll('[data-citation-card]')).toHaveLength(1)
+  })
+
+  it('pins a hovered group on its next source and restores focus from the close control', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const pair = [
+      chunk,
+      {
+        ...chunk,
+        id: 'chunk-1',
+        document_name: 'second.md',
+        content: 'Second',
+        similarity: 0,
+      },
+    ]
+    await act(async () =>
+      root.render(
+        <>
+          <input aria-label="Draft" />
+          <CitationChip chunks={pair} references={pair} />
+        </>,
+      ),
+    )
+    const draft = container.querySelector('input')!
+    draft.focus()
+    await pointAtMarker('pointerover', draft)
+    expect(document.activeElement).toBe(draft)
+    const next = () =>
+      document.querySelector<HTMLButtonElement>('[data-citation-action=next]')!
+    const prev = () =>
+      document.querySelector<HTMLButtonElement>(
+        '[data-citation-action=previous]',
+      )!
+    expect(prev().tabIndex).toBe(-1)
+    expect(next().tabIndex).toBe(0)
+    await act(async () => next().click())
+    await pointAtMarker('pointerout', draft)
+    expect(trigger()?.getAttribute('aria-expanded')).toBe('true')
+    expect(document.querySelectorAll('[data-citation-card]')).toHaveLength(1)
+    expect(popover()?.textContent).toContain('second.md')
+    expect(popover()?.textContent).toContain('相关度 0%')
+    expect(prev().tabIndex).toBe(0)
+    expect(next().tabIndex).toBe(-1)
+    const press = async (key: string) =>
+      act(async () => {
+        next().dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key,
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      })
+    await press('ArrowRight')
+    expect(popover()?.textContent).toContain('second.md')
+    await press('ArrowLeft')
+    expect(popover()?.textContent).toContain('harness.pdf')
+    expect(popover()?.querySelector('[data-reference-details]')).toBeNull()
+    expect(popover()?.querySelector('[data-citation-action=copy]')).toBeNull()
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('[data-citation-close]')!
+        .click(),
+    )
+    await act(async () => vi.advanceTimersByTimeAsync(400))
+    expect(document.querySelector('[data-citation-card]')).toBeNull()
+    expect(trigger()?.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger())
+  })
+
+  it('leaves an explicitly opened citation in charge when passing another marker', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await act(async () =>
+      root.render(
+        <>
+          <input aria-label="Draft" />
+          <CitationChip chunks={[chunk]} references={[chunk]} />
+          <CitationChip chunks={[chunk]} references={[chunk]} />
+        </>,
+      ),
+    )
+    const second =
+      container.querySelectorAll<HTMLButtonElement>('sup > button')[1]
+    await act(async () => second.click())
+    await pointAtMarker('pointerover', container.querySelector('input')!)
+    expect(second.getAttribute('aria-expanded')).toBe('true')
+    expect(document.querySelectorAll('[data-citation-card]')).toHaveLength(1)
+    expect(document.querySelector('[data-slot=hover-card-content]')).toBeNull()
   })
 
   it('opens a named popover and returns focus to the marker on Escape', async () => {

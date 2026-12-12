@@ -24,15 +24,9 @@ export interface ReferenceMatch {
  */
 export type ReferenceGroup = ReferenceMatch[]
 
-/**
- * 引用匹配正则表达式
- * 匹配 [ID:数字] 格式
- */
-export const REFERENCE_PATTERN = /\[ID:(\d+)\]/g
-
 /** 正文是否带有 `[ID:n]` 引用标记（不论能否解析到引用） */
 export const hasCitationMarkers = (text: string): boolean =>
-  new RegExp(REFERENCE_PATTERN.source).test(text)
+  findAllReferenceMatches(text).length > 0
 
 /**
  * Streaming text can stop mid-marker (`[ID:1`); drop that unfinished tail
@@ -41,26 +35,93 @@ export const hasCitationMarkers = (text: string): boolean =>
 export const withoutPartialCitation = (text: string): string =>
   text.replace(/\[(?:I(?:D(?::\d*)?)?)?$/, '')
 
-/**
- * 查找文本中所有的引用匹配
- * @param text 要搜索的文本
- * @returns 所有引用匹配的数组
- */
+// A fence can span multiple stream frames. Backtick spans close only with
+// a run of equal length. A lone backtick in a sentence must not hide later sources.
+const ANSWER_TOKENS = [
+  /^ {0,3}(?:>[ \t]{0,4})*(?<delimiter>`{3,}(?!`)(?=[^`\n]*$)|~{3,})(?<suffix>[^\n]*)/,
+  /(?<ticks>`+)/,
+  /\n(?:[ \t]*\r?\n)+/,
+  /\[ID:(?<id>\d+)\]/,
+  /^(?<indent> {4}| {0,3}\t)/,
+  /<(?<closing>\/?)(?<tag>[a-zA-Z]+)(?:\s[^<>]*)?>/,
+]
+  .map((pattern) => pattern.source)
+  .join('|')
+
+function escapedAt(text: string, index: number): boolean {
+  let start = index
+  while (start && text[start - 1] === '\\') start--
+  return (index - start) % 2 !== 0
+}
+
+/** Visible protocol markers, with offsets in the unmodified Markdown. */
 export function findAllReferenceMatches(text: string): ReferenceMatch[] {
+  if (!text.includes('[ID:')) return []
   const matches: ReferenceMatch[] = []
-  const regex = new RegExp(REFERENCE_PATTERN.source, 'g')
-  let match
-
-  while ((match = regex.exec(text)) !== null) {
-    matches.push({
-      id: match[1],
-      fullMatch: match[0],
-      start: match.index,
-      end: match.index + match[0].length,
-    })
+  let fence = ''
+  let htmlCode = ''
+  let blockStart = text.match(/^(?:[ \t]*\r?\n)*/)?.[0].length ?? 0
+  let span: { length: number; firstMatch: number } | undefined
+  const tokens = new RegExp(ANSWER_TOKENS, 'gm')
+  for (let token = tokens.exec(text); token; token = tokens.exec(text)) {
+    const raw = token[0]
+    const { delimiter, suffix, ticks, id, indent, closing, tag } = token.groups!
+    if (fence) {
+      if (delimiter?.startsWith(fence) && !suffix.trim()) fence = ''
+    } else if (htmlCode) {
+      if (closing && tag.toLowerCase() === htmlCode) htmlCode = ''
+    } else if (delimiter) {
+      fence = delimiter
+      span = undefined
+    } else if (tag) {
+      const name = tag.toLowerCase()
+      if (
+        !span &&
+        !closing &&
+        (name === 'code' || name === 'pre') &&
+        !escapedAt(text, token.index) &&
+        !raw.endsWith('/>')
+      )
+        htmlCode = name
+    } else if (indent) {
+      // Four spaces start a code block only at a block boundary, not
+      // on a continuation line in a paragraph. Leave the newline to the lexer.
+      if (token.index !== blockStart) continue
+      const end = text.indexOf('\n', tokens.lastIndex)
+      if (end < 0) break
+      blockStart = end + 1
+      tokens.lastIndex = end
+    } else if (ticks) {
+      if (span?.length === ticks.length) {
+        matches.length = span.firstMatch
+        span = undefined
+      } else if (!span && !escapedAt(text, token.index)) {
+        span = { length: ticks.length, firstMatch: matches.length }
+      }
+    } else if (!id) {
+      blockStart = tokens.lastIndex
+      span = undefined
+    } else if (!escapedAt(text, token.index)) {
+      matches.push({
+        id,
+        fullMatch: raw,
+        start: token.index,
+        end: token.index + raw.length,
+      })
+    }
   }
-
   return matches
+}
+
+/** A plain-text preview omits citations but keeps literals such as code examples. */
+export function withoutCitationMarkers(text: string): string {
+  let result = ''
+  let cursor = 0
+  for (const match of findAllReferenceMatches(text)) {
+    result += text.slice(cursor, match.start)
+    cursor = match.end
+  }
+  return result + text.slice(cursor)
 }
 
 /**

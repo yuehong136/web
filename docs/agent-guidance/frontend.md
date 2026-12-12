@@ -50,16 +50,16 @@
 ### 回答、轨迹和证据
 
 - [ChatTranscript](../../src/components/chat/chat-transcript.tsx) 适合消息列表。[SearchTurnList](../../src/pages/search/detail/components/search-turn-list.tsx) 以搜索轮次组织摘要和命中。共享内容渲染、执行语义和引用行为，保留不同任务的信息结构。
-- [RunTimeline](../../src/components/chat/run-timeline.tsx) 将已观察事件交给 [Trace](../../src/components/patterns/chat/trace.tsx)。折叠时仍指出失败和未确认项。不要从正文猜测模型隐式思考、工具成功或百分比。完成、断流和取消的依据见 [Streaming](runtime.md#streaming)。
+- [RunTimeline](../../src/components/chat/run-timeline.tsx) 通过 [RunTrace](../../src/components/patterns/chat/trace.tsx) 将已观察事件交给 [Trace](../../src/components/ui/trace.tsx)。在画布里验证空格键与 Enter，手动展开应保持阅读位置。折叠时仍指出失败和未确认项。不要从正文猜测模型隐式思考、工具成功或百分比。完成、断流和取消的依据见 [Streaming](runtime.md#streaming)。
 - 正文保留紧凑的编号，文件身份和片段放在预览与来源区。用原编号找片段，用本轮首次引用顺序翻页。未引用命中留在「全部片段」。跨轮切换要同时传递消息、引用集合和目标视图，见 [CitationChip](../../src/components/chat/citation-chip.tsx) 和 [EvidencePanel](../../src/components/chat/evidence-panel.tsx)。
 - 宽屏可以并排读写，窄屏侧滑层要能关闭并回到触发点。悬停预览不移动焦点，触屏与键盘也能固定查看。保留已打开成果的滚动位置，非当前面板退出焦点和布局。范围结束时释放对象 URL、订阅和临时文档。
 - 富文本经过 [StreamingXMarkdown](../../src/components/chat/streaming-x-markdown.tsx)。代码高亮交给 [Worker 客户端](../../src/components/chat/code-highlight-client.ts)，失败仍可读和复制纯文本。模型输出与工具结果按 [Security](runtime.md#security) 处理，分享入口还要遵守 [Embed](runtime.md#embed)。
 
 ### 组件选型和迁移
 
-原生控件能满足需求时，优先利用浏览器已有语义。例如过程摘要可用 `details`，互斥选择可用具名 radio。需要组合、定位或复杂键盘交互时从现有组件开始。工作区用 [Base UI](https://base-ui.com/react/handbook/composition) 处理组合和焦点，按子路径导入并隔离在 [ui](../../src/components/ui/)。页面传递明确的值、动作与可访问名称。
+原生控件能满足需求时，优先利用浏览器已有语义。例如静态上下文清单可用 `details`，互斥选择可用具名 radio。需要组合、定位或复杂键盘交互时从现有组件开始。工作区用 [Base UI](https://base-ui.com/react/handbook/composition) 处理组合和焦点，按子路径导入并隔离在 [ui](../../src/components/ui/)。页面传递明确的值、动作与可访问名称。
 
-[components.json](../../components.json) 对应 shadcn 的 `base-nova`。引入上游源码前，对比依赖、样式、键盘行为和既有组件，保留本地适配、令牌与来源声明。参考 [AI Elements](https://ui.shadcn.com/docs/ai-elements) 组合输入、消息和执行轨迹。已有 Message 与 PromptInput 保留原始许可及修改说明。领域请求继续由现有客户端和流处理层负责。
+[components.json](../../components.json) 对应 shadcn 的 `base-nova`。引入上游源码前，对比依赖、样式、键盘行为和既有组件，保留本地适配、令牌与来源声明。优先采用可直接接入的官方组件源码和组合示例。具体来源、业务边界和升级复测见 [AI Elements 实现清单](../ai-elements.md)。领域请求继续由现有客户端和流处理层负责。
 
 | 迁移对象                                              | 验证行为                                                                                                                                                      |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -73,7 +73,7 @@
 
 - **改变某项设置**。固定候选使用 [Select](../../src/components/ui/select.tsx)，需要检索时使用 [可搜索单选](../../src/components/ui/select-with-search.tsx) 或 [多选](../../src/components/ui/multi-select-with-search.tsx)。让触发器始终显示已选项。清空搜索词、没有匹配项与清除选择分别处理。
 - **执行动作**。对资源重命名、复制或删除用 [ActionMenu](../../src/components/ui/action-menu.tsx)。需要输入查询和分组检索的入口复用基于 Autocomplete 的 [Command](../../src/components/ui/command.tsx)。[命令面板](../../src/lib/commands/command-palette.tsx) 在搜索框里用 Tab 和 Shift+Tab 切换范围，组合输入和空结果下按 Enter 都不能执行动作。
-- **在原位置核对**。用 [Popover](../../src/components/ui/popover.tsx) 展示引用或参数的局部详情。浮层沿用触发点的[局部主题与挂载目标](../../src/components/ui/portal-theme.ts)，在明暗混合预览和原生模态内部都要检查最终位置。
+- **在原位置核对**。[行内引用](../../src/components/patterns/chat/inline-citation.tsx) 的鼠标预览使用 HoverCard。点击、键盘和触屏共享同一个触发按钮，通过 [Popover](../../src/components/ui/popover.tsx) 固定可操作的详情。浮层沿用触发点的[局部主题与挂载目标](../../src/components/ui/portal-theme.ts)，在明暗混合预览和原生模态内部都要检查最终位置。
 - **进入一段独立操作**。独立编辑使用 [ModalContent](../../src/components/ui/modal-primitives.tsx)，侧边编辑使用 [Sheet](../../src/components/ui/sheet.tsx)。需要先确认后继续的操作使用 [ConfirmDialog](../../src/components/ui/confirm-dialog.tsx)。在上层菜单和下层表单之间切换时保留草稿。若触发点随删除消失，把焦点移到下一可操作行或添加入口。
 
 ### 布局、视觉与可访问性

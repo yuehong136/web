@@ -1,18 +1,17 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CHUNK_CONTENT_PURIFY } from '@/components/knowledge/chunk-content'
 import { Copy, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+  InlineCitation,
+  useInlineCitationActions,
+} from '@/components/patterns/chat/inline-citation'
+import { useScrollableRegion } from '@/hooks/use-scrollable-region'
 import { SafeHtml } from '@/components/ui/safe-html'
 import {
   formatRetrievalScore,
   readRetrievalScore,
 } from '@/lib/knowledge/retrieval-score'
-import { cn } from '@/lib/utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { getChunkByRefId } from '@/utils/reference-utils'
 import { ReferenceMetadataBadges } from './reference-metadata-badges'
@@ -25,11 +24,10 @@ import { getCitationNumber, parseCitationIds } from './citation-utils'
 import { CitationPager } from './citation-pager'
 import { SourceTile } from './source-tile'
 import { useActiveCitation } from './chat-workspace-context'
-import { useHoverPopover } from './use-hover-popover'
 import { ChunkExcerpt } from '@/components/chat/chunk-excerpt'
 
 const ICON_BUTTON =
-  'inline-flex size-7 shrink-0 items-center justify-center rounded-radius-md text-fg-subtle transition-colors hover:bg-fill-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none'
+  'inline-flex size-8 pointer-coarse:size-9 shrink-0 items-center justify-center rounded-radius-md text-fg-muted transition-colors hover:bg-fill-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none'
 
 export interface CitationActions {
   /** Open the chunk in the evidence panel (or the caller's detail sheet). */
@@ -56,6 +54,7 @@ function CitationCard({
   onViewDetail,
 }: CitationCardProps) {
   const { t, i18n } = useTranslation()
+  const { pin, openDetail } = useInlineCitationActions()
   const name = chunk.document_name || t('sources.unknownDocument')
   const score = readRetrievalScore(chunk.similarity)
   const original = getOriginalSource(chunk)
@@ -73,76 +72,111 @@ function CitationCard({
     .filter(Boolean)
     .join(' · ')
   const text = toPlainText(chunk.content)
+  const region = useScrollableRegion<HTMLDivElement>(name, chunk)
   return (
-    <div className="flex flex-col gap-space-sm" data-citation-card={chunk.id}>
-      <div className="flex min-w-0 items-center gap-space-sm">
-        <SourceTile chunk={chunk} size="sm" />
-        <span
-          className="min-w-0 flex-1 truncate text-sm font-medium text-fg"
-          title={name}
-        >
-          {name}
-        </span>
-        {score !== null && (
-          <span className="shrink-0 font-mono text-xs text-fg-subtle tabular-nums">
-            <span className="sr-only">{t('chat.citation.relevance')} </span>
-            {formatRetrievalScore(
-              score,
-              i18n.resolvedLanguage ?? i18n.language,
-            )}
-          </span>
-        )}
-      </div>
-      {isTable ? (
-        <SafeHtml
-          className="chunk-content max-h-32 overflow-auto rounded-radius-md bg-sunken p-space-sm text-xs text-fg"
-          html={chunk.content || ''}
-          options={CHUNK_CONTENT_PURIFY}
-        />
-      ) : (
-        <ChunkExcerpt
-          chunk={chunk}
-          max={200}
-          className="m-0 line-clamp-4 text-xs leading-relaxed text-fg-muted"
-          empty={t('sources.noContent')}
-        />
-      )}
-      <ReferenceMetadataBadges metadata={chunk.document_metadata} />
-      <div className="-mb-space-xs flex min-w-0 items-center gap-space-2xs text-xs text-fg-subtle">
-        <CitationPager position={position} count={count} onStep={onStep} />
-        <span className="min-w-0 truncate">{location}</span>
-        <span className="flex-1" />
-        <button
-          type="button"
-          className={ICON_BUTTON}
-          aria-label={t('sources.copy')}
-          title={t('sources.copy')}
-          disabled={!text}
-          onClick={() => onCopy?.(text)}
-        >
-          <Copy aria-hidden className="size-icon-sm" />
-        </button>
-        {link && (
-          <a
-            className={ICON_BUTTON}
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={t(link.labelKey)}
-            title={t(link.hintKey)}
+    <div
+      className="flex min-h-0 min-w-0 flex-col gap-space-sm"
+      data-citation-card={chunk.id}
+    >
+      <div className="flex min-w-0 shrink-0 items-start gap-space-sm pe-8">
+        <SourceTile chunk={chunk} size="sm" className="mt-space-2xs" />
+        <div className="min-w-0 flex-1">
+          <span
+            className="line-clamp-3 text-sm leading-snug font-medium text-fg [line-break:anywhere]"
+            aria-live={count > 1 ? 'polite' : undefined}
+            title={name}
           >
-            <ExternalLink aria-hidden className="size-icon-sm" />
-          </a>
-        )}
-        <button
-          type="button"
-          data-reference-details
-          className="shrink-0 rounded-radius-sm px-space-xs py-space-2xs font-medium text-accent-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus"
-          onClick={() => onViewDetail?.(chunk)}
-        >
-          {t('chat.citation.viewInPanel')}
-        </button>
+            {name}
+          </span>
+          <div className="mt-space-2xs flex flex-wrap items-baseline gap-x-space-sm text-xs text-fg-muted">
+            <span>{location}</span>
+            {score !== null && (
+              <span className="text-fg-subtle tabular-nums">
+                {t('chat.citation.relevance')}{' '}
+                {formatRetrievalScore(
+                  score,
+                  i18n.resolvedLanguage ?? i18n.language,
+                )}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
+      <div
+        key={chunk.id}
+        {...region}
+        className="min-h-8 overflow-auto overscroll-contain rounded-radius-sm focus-ring"
+      >
+        {isTable ? (
+          <SafeHtml
+            className="chunk-content rounded-radius-md bg-sunken p-space-sm text-xs text-fg"
+            html={chunk.content || ''}
+            options={CHUNK_CONTENT_PURIFY}
+          />
+        ) : (
+          <ChunkExcerpt
+            chunk={chunk}
+            max={200}
+            className="m-0 line-clamp-5 text-sm leading-relaxed text-fg"
+            empty={t('sources.noContent')}
+          />
+        )}
+        <ReferenceMetadataBadges metadata={chunk.document_metadata} />
+      </div>
+      {(count > 1 || (onCopy && text) || link || onViewDetail) && (
+        <div className="-mx-space-base -mb-space-base flex shrink-0 flex-wrap items-center justify-between gap-space-xs border-t border-line-subtle bg-overlay px-space-sm py-space-xs text-xs">
+          <CitationPager
+            position={position}
+            count={count}
+            onStep={(delta) => {
+              pin(delta > 0 ? 'next' : 'previous')
+              onStep(delta)
+            }}
+          />
+          <div className="ms-auto flex flex-wrap items-center">
+            {onCopy && text && (
+              <button
+                type="button"
+                data-citation-action="copy"
+                className={ICON_BUTTON}
+                aria-label={t('sources.copy')}
+                title={t('sources.copy')}
+                onClick={() => {
+                  pin('copy')
+                  onCopy(text)
+                }}
+              >
+                <Copy aria-hidden className="size-icon-sm" />
+              </button>
+            )}
+            {link && (
+              <a
+                className={ICON_BUTTON}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t(link.labelKey)}
+                title={t(link.hintKey)}
+              >
+                <ExternalLink aria-hidden className="size-icon-sm" />
+              </a>
+            )}
+            {onViewDetail && (
+              <button
+                type="button"
+                data-reference-details
+                className="min-h-8 rounded-radius-md px-space-sm font-medium text-accent-fg hover:bg-fill-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus pointer-coarse:min-h-9"
+                onClick={() => {
+                  openDetail()
+                  onViewDetail(chunk)
+                }}
+              >
+                {t('chat.citation.viewInPanel')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -164,17 +198,7 @@ export function CitationChip({
   onCopy,
 }: CitationChipProps) {
   const { t } = useTranslation()
-  const {
-    open,
-    onOpenChange,
-    hoverProps,
-    allowFocus,
-    pinPreview,
-    onTriggerClick,
-  } = useHoverPopover()
   const [position, setPosition] = useState(0)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const openingDetail = useRef(false)
   const selected = useActiveCitation()
   const first = chunks[0]
   const name = first.document_name || t('sources.unknownDocument')
@@ -187,81 +211,29 @@ export function CitationChip({
           count: chunks.length - 1,
         })
       : single
-  // Every opening starts at the first source, however the card was closed.
-  if (!open && position !== 0) setPosition(0)
-  const current = chunks[Math.min(position, chunks.length - 1)]
+  const index = Math.min(position, chunks.length - 1)
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <sup className="citation-chip-anchor">
-        <PopoverTrigger asChild>
-          <button
-            ref={trigger}
-            type="button"
-            aria-label={label}
-            aria-current={
-              selected && chunks.includes(selected) ? 'true' : undefined
-            }
-            data-citation-chip
-            data-citation-number={numbers.join(',')}
-            {...hoverProps}
-            onClick={onTriggerClick}
-            className={cn(
-              'citation-chip inline-flex h-5 max-w-full min-w-5 cursor-pointer items-center justify-center gap-space-2xs rounded-radius-sm bg-citation-bg px-space-xs align-baseline font-mono text-xs leading-none font-medium text-citation-fg tabular-nums',
-              'transition-colors hover:bg-citation-bg-hover motion-reduce:transition-none',
-              'aria-expanded:bg-accent-solid aria-expanded:text-accent-on-solid',
-              'aria-[current=true]:bg-accent-solid aria-[current=true]:text-accent-on-solid',
-              'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus',
-            )}
-          >
-            {numbers[0]}
-            {chunks.length > 1 && <span>+{chunks.length - 1}</span>}
-          </button>
-        </PopoverTrigger>
-      </sup>
-      <PopoverContent
-        aria-label={label}
-        className="w-80 max-w-[calc(100vw-2rem)] rounded-radius-lg p-space-base"
-        align="start"
-        collisionPadding={8}
-        sideOffset={8}
-        {...hoverProps}
-        onFocus={pinPreview}
-        initialFocus={allowFocus}
-        finalFocus={() => {
-          // The workspace now owns focus. A delayed popover close should
-          // not pull it back out of the newly opened evidence panel.
-          const restore = !openingDetail.current && allowFocus()
-          openingDetail.current = false
-          // A pinned preview may have opened with the composer focused.
-          // Escape belongs to the marker that took over the preview.
-          return restore ? trigger.current : false
-        }}
-      >
-        <CitationCard
-          chunk={current}
-          references={references}
-          position={position}
-          count={chunks.length}
-          onStep={(delta) =>
-            setPosition((value) =>
-              Math.max(0, Math.min(chunks.length - 1, value + delta)),
-            )
-          }
-          onCopy={onCopy}
-          onViewDetail={(chunk) => {
-            openingDetail.current = true
-            onOpenChange(false)
-            trigger.current?.focus({ preventScroll: true })
-            onViewDetail?.(chunk)
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <InlineCitation
+      numbers={numbers}
+      label={label}
+      selected={selected && chunks.includes(selected)}
+      onStart={() => setPosition(0)}
+    >
+      <CitationCard
+        chunk={chunks[index]}
+        references={references}
+        position={index}
+        count={chunks.length}
+        onStep={(delta) => setPosition(index + delta)}
+        onCopy={onCopy}
+        onViewDetail={onViewDetail}
+      />
+    </InlineCitation>
   )
 }
 
 /**
- * The `sup` renderer for XMarkdown: `<sup>3</sup>` or a grouped `<sup>1,2</sup>`
+ * The XMarkdown renderer for a single marker or a group of adjacent markers
  * becomes a chip. Ids no chunk answers to stay plain superscripts, numbered
  * like the chips (id + 1), so protocol text never shows and nothing points
  * at the wrong chunk.
@@ -270,7 +242,7 @@ export function createCitationChipComponent(
   references: ReferenceChunk[],
   actions: CitationActions,
 ) {
-  return function CitationSup({ children }: { children?: ReactNode }) {
+  return function CitationMarker({ children }: { children?: ReactNode }) {
     const ids = parseCitationIds(String(children ?? ''))
     if (!ids) return <sup>{children}</sup>
     const chunks = [

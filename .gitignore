@@ -30,6 +30,7 @@ deploy.zip
 web-deploy.tar.gz
 
 docs/*
+!docs/ai-elements.md
 !docs/agent-guidance/
 !docs/agent-guidance/**
 !docs/acceptance/

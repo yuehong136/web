@@ -91,6 +91,13 @@ export async function verifyCitationPreview(
   const card = page.locator('[data-citation-card]')
   await marker.hover()
   await card.waitFor()
+  assert.equal(
+    await page
+      .locator('[data-slot="hover-card-content"] [data-citation-card]')
+      .count(),
+    1,
+  )
+  assert.equal(await page.locator('[data-citation-close]').count(), 0)
   await focused(page, input)
   await page.mouse.move(1, 1)
   await card.waitFor({ state: 'hidden' })
@@ -99,11 +106,13 @@ export async function verifyCitationPreview(
   await card.waitFor()
   await marker.click()
   await page.mouse.move(1, 1)
-  // Stay away longer than the 200 ms hover-close interval.
+  // Stay away beyond the hover exit delay and closing transition.
   await page.waitForTimeout(350)
   assert.ok(await card.isVisible())
+  assert.equal(await card.count(), 1)
+  assert.equal(await marker.getAttribute('aria-expanded'), 'true')
   await page.screenshot({ path: `${output}/citation-pinned-en.png` })
-  await page.keyboard.press('Escape')
+  await page.locator('[data-citation-close]').click()
   await card.waitFor({ state: 'hidden' })
   await focused(page, marker)
   await marker.press('Enter')
@@ -118,7 +127,7 @@ export async function verifyCitationPreview(
   await focused(page, marker)
   assert.equal(await input.inputValue(), draft)
   checks.push(
-    'Passive citation previews keep the draft focused. Pointer pinning and keyboard activation survive pointer exit and return focus on Escape',
+    'Passive citation previews keep the draft focused. Click keeps one card open after pointer exit. Explicit close and keyboard Escape return focus to the marker',
   )
 }
 
@@ -202,4 +211,37 @@ export async function verifyChartControls(page, chart, checks) {
   checks.push(
     'Chart opens on its keyboard-accessible tab. Closing returns focus to its card. Closing and changing scope both release the blob URL.',
   )
+}
+
+/** Check real geometry at reading width as well as keyboard focus after the jump. */
+export async function verifyReturnToLatest(page, checks) {
+  const viewport = page.viewportSize()
+  const log = page.getByRole('log').first()
+  const jump = page.locator('[data-chat-jump-to-latest]').first()
+  try {
+    await page.setViewportSize({ width: 390, height: 710 })
+    await log.evaluate((node) => node.scrollTo({ top: 0, behavior: 'instant' }))
+    await jump.waitFor({ timeout: 4000 })
+    const box = await log.boundingBox()
+    const button = await jump.boundingBox()
+    assert.ok(
+      button.y >= box.y + box.height - 1,
+      'Return control covers the answer',
+    )
+    await jump.press('Enter')
+    await jump.waitFor({ state: 'hidden', timeout: 4000 })
+    await focused(page, log)
+    await page.waitForFunction(
+      (node) =>
+        node.firstElementChild.getBoundingClientRect().bottom <=
+        node.getBoundingClientRect().bottom + 1,
+      await log.elementHandle(),
+      { timeout: 4000 },
+    )
+    checks.push(
+      'Return to latest stays clear of a narrow answer and restores the reading focus at the end',
+    )
+  } finally {
+    await page.setViewportSize(viewport)
+  }
 }

@@ -1,6 +1,16 @@
-import { useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Plus, RotateCcw, Upload, X } from 'lucide-react'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentGroup,
+  AttachmentMedia,
+  AttachmentTitle,
+} from '@/components/ui/attachment'
 import { Button } from '@/components/ui/button'
 import type { UploadFile } from '@/config/chat'
 import { cn } from '@/lib/utils'
@@ -36,30 +46,6 @@ export interface PromptInputAttachmentsProps {
   className?: string
 }
 
-function FileText({
-  name,
-  status,
-  failed,
-}: {
-  name: string
-  status: string
-  failed: boolean
-}) {
-  return (
-    <>
-      <span className="block truncate text-sm text-fg">{name}</span>
-      <span
-        className={cn(
-          'block truncate text-xs',
-          failed ? 'text-danger-fg' : 'text-fg-subtle',
-        )}
-      >
-        {status}
-      </span>
-    </>
-  )
-}
-
 /**
  * The attachment tray inside a prompt input: pick, drop or paste files; each
  * file shows its kind, name and upload status and can be retried or removed.
@@ -79,6 +65,39 @@ export function PromptInputAttachments({
   className,
 }: PromptInputAttachmentsProps) {
   const picker = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const emptyPicker = useRef<HTMLButtonElement>(null)
+  const prefix = useId()
+  const pendingFocus = useRef<{ trigger: HTMLElement; index: number } | null>(
+    null,
+  )
+
+  // Retry appends a new upload. Restore focus only if the initiating button
+  // disappeared and the user hasn't already moved somewhere else.
+  useLayoutEffect(() => {
+    const pending = pendingFocus.current
+    pendingFocus.current = null
+    if (!pending || pending.trigger.isConnected) return
+    const doc = pending.trigger.ownerDocument
+    if (doc.activeElement !== doc.body) return
+    const actions = list.current?.querySelectorAll<HTMLButtonElement>(
+      '[data-slot=attachment-action]',
+    )
+    const target =
+      actions?.[Math.min(pending.index, actions.length - 1)] ??
+      picker.current?.form?.querySelector<HTMLTextAreaElement>(
+        'textarea.prompt-input-textarea:not(:disabled)',
+      ) ??
+      emptyPicker.current
+    target?.focus()
+  }, [files])
+
+  function retainFocus(trigger: HTMLElement, index: number) {
+    if (trigger === trigger.ownerDocument.activeElement) {
+      pendingFocus.current = { trigger, index }
+    }
+  }
+
   const room = Math.max(0, maxCount - files.length)
   const pick = () => picker.current?.click()
   return (
@@ -108,76 +127,106 @@ export function PromptInputAttachments({
         </Button>
       </header>
       {files.length > 0 ? (
-        <ul className="scrollbar-none flex items-center gap-space-md overflow-x-auto px-space-base py-space-base">
-          {files.map((file) => {
-            const failed = file.status === 'error'
+        <AttachmentGroup ref={list}>
+          {files.map((file, index) => {
+            const status = describe(file)
+            const nameId = `${prefix}-name-${index}`
+            const statusId = `${prefix}-status-${index}`
+            const percent = Math.round(file.percent ?? 0)
+            const text = (
+              <span className="block min-w-0 flex-1">
+                <AttachmentTitle
+                  id={nameId}
+                  title={file.name}
+                  className={
+                    file.status === 'uploading' ? 'text-shimmer' : undefined
+                  }
+                >
+                  {file.name}
+                </AttachmentTitle>
+                <AttachmentDescription
+                  id={statusId}
+                  title={status}
+                  className={
+                    file.status === 'error' ? 'text-danger-fg' : undefined
+                  }
+                >
+                  {status}
+                </AttachmentDescription>
+              </span>
+            )
             return (
               <li
                 key={file.uid}
                 data-status={file.status}
-                className="relative flex w-64 shrink-0 items-center gap-space-sm rounded-radius-md border border-line-subtle bg-surface py-space-sm ps-space-sm pe-space-2xs"
+                aria-labelledby={nameId}
+                aria-describedby={statusId}
+                className="w-64 max-w-full shrink-0 snap-start"
               >
-                <FileKindTile
-                  name={file.response?.name ?? file.name}
-                  size="lg"
-                />
-                {failed && onRetry ? (
-                  // A failed file retries from anywhere on its text, too.
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    onClick={() => onRetry(file.uid)}
-                    className="min-w-0 flex-1 cursor-pointer text-start outline-hidden"
-                  >
-                    <FileText name={file.name} status={describe(file)} failed />
-                  </button>
-                ) : (
-                  <span className="min-w-0 flex-1">
-                    <FileText
-                      name={file.name}
-                      status={describe(file)}
-                      failed={failed}
+                <Attachment state={file.status}>
+                  <AttachmentMedia>
+                    <FileKindTile
+                      name={file.response?.name ?? file.name}
+                      size="lg"
+                      className="size-full"
                     />
-                  </span>
-                )}
-                {file.status === 'uploading' && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-space-sm bottom-0 h-0.5 overflow-hidden rounded-radius-full bg-line-subtle"
-                  >
-                    <span
-                      className="block h-full bg-line-focus transition-[width] duration-(--motion-fast) motion-reduce:transition-none"
-                      style={{ width: `${Math.round(file.percent ?? 0)}%` }}
-                    />
-                  </span>
-                )}
-                <span className="flex shrink-0 self-start">
-                  {failed && onRetry && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={labels.retry(file.name)}
-                      onClick={() => onRetry(file.uid)}
-                    >
-                      <RotateCcw aria-hidden="true" className="size-icon-sm" />
-                    </Button>
+                  </AttachmentMedia>
+                  <AttachmentContent>
+                    {file.status === 'error' && onRetry ? (
+                      <button
+                        type="button"
+                        aria-label={labels.retry(file.name)}
+                        aria-describedby={statusId}
+                        onClick={(event) => {
+                          retainFocus(event.currentTarget, files.length - 1)
+                          onRetry(file.uid)
+                        }}
+                        className="flex w-full min-w-0 cursor-pointer items-center gap-space-sm rounded-radius-md text-start focus-ring hover:bg-fill-hover"
+                      >
+                        {text}
+                        <RotateCcw
+                          aria-hidden="true"
+                          className="size-icon-sm shrink-0 text-danger-fg"
+                        />
+                      </button>
+                    ) : (
+                      text
+                    )}
+                  </AttachmentContent>
+                  {file.status === 'uploading' && (
+                    <span className="absolute inset-x-space-sm bottom-0 h-0.5 overflow-hidden rounded-radius-full">
+                      <progress
+                        max={100}
+                        value={percent}
+                        aria-labelledby={nameId}
+                        aria-valuetext={status}
+                        className="block h-full w-full accent-line-focus"
+                      />
+                    </span>
                   )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={labels.remove(file.name)}
-                    onClick={() => onRemove(file.uid)}
-                  >
-                    <X aria-hidden="true" className="size-icon-sm" />
-                  </Button>
-                </span>
+                  <AttachmentActions>
+                    <AttachmentAction
+                      type="button"
+                      aria-label={labels.remove(file.name)}
+                      aria-describedby={statusId}
+                      onKeyDown={(event) => {
+                        if (event.repeat && event.key === 'Enter')
+                          event.preventDefault()
+                      }}
+                      onClick={(event) => {
+                        retainFocus(event.currentTarget, index)
+                        onRemove(file.uid)
+                      }}
+                    >
+                      <X aria-hidden="true" className="size-icon-sm" />
+                    </AttachmentAction>
+                  </AttachmentActions>
+                </Attachment>
               </li>
             )
           })}
           {room > 0 && (
-            <li className="shrink-0">
+            <li className="shrink-0 snap-start">
               <Button
                 type="button"
                 variant="ghost"
@@ -190,9 +239,10 @@ export function PromptInputAttachments({
               </Button>
             </li>
           )}
-        </ul>
+        </AttachmentGroup>
       ) : (
         <button
+          ref={emptyPicker}
           type="button"
           onClick={pick}
           className="flex w-full flex-col items-center px-space-base py-space-lg text-center outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus focus-visible:ring-inset"

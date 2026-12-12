@@ -21,6 +21,7 @@ import SearchSummaryCard from '@/pages/search/detail/components/search-summary-c
 import { ShareMessageList } from '@/pages/agent/share/share-message-list'
 import { AgentRuntimeStatus } from '@/pages/agent/features/runtime-workbench/types'
 import { createRuntimeRows } from '@/pages/agent/features/runtime-workbench/runtime-transcript'
+import { prepareAnswer } from '@/utils/message-utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import type { ChunkData } from '@/pages/knowledge/document-chunks/types'
 import type { UploadedFileInfo } from '@/config/chat'
@@ -278,7 +279,7 @@ describe('actual image consumers and authenticated resource ownership', () => {
       <>
         <ReferenceImageList
           referenceChunks={references}
-          messageContent="answer[ID:3]"
+          cited={prepareAnswer('answer[ID:3]', references).cited}
         />
         <ImageCarousel
           chunks={references}
@@ -297,7 +298,7 @@ describe('actual image consumers and authenticated resource ownership', () => {
     await render(
       <ReferenceImageList
         referenceChunks={[chunk]}
-        messageContent="answer[ID:0]"
+        cited={[chunk]}
         onImageClick={onImageClick}
       />,
     )
@@ -311,7 +312,7 @@ describe('actual image consumers and authenticated resource ownership', () => {
     await render(
       <ReferenceImageList
         referenceChunks={[chunk]}
-        messageContent="answer[ID:0]"
+        cited={[chunk]}
         onImageClick={onImageClick}
       />,
     )
@@ -334,12 +335,8 @@ describe('actual image consumers and authenticated resource ownership', () => {
       />,
     )
     expect(container.querySelector('img[src="blob:owned-1"]')).not.toBeNull()
-    await render(
-      <ReferenceImageList
-        messageContent="result[ID:0]"
-        referenceChunks={[{ ...chunk, doc_type_kwd: 'text' }]}
-      />,
-    )
+    const text = { ...chunk, doc_type_kwd: 'text' }
+    await render(<ReferenceImageList cited={[text]} referenceChunks={[text]} />)
     expect(container.querySelector('img')).toBeNull()
   })
   it('public Agent transcript cannot reuse a signed-in image lease', async () => {

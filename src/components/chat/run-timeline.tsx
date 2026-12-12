@@ -1,16 +1,25 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Check,
-  ChevronRight,
   LoaderCircle,
   Minus,
   Plug,
+  Search,
   Wrench,
   X,
   Zap,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Trace } from '@/components/patterns/chat/trace'
+import { RunTrace } from '@/components/patterns/chat/trace'
+import {
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from '@/components/ui/trace'
 import { CodeBlock } from './CodeBlock'
 import { ReasoningDisclosure } from './reasoning-disclosure'
 import {
@@ -18,6 +27,7 @@ import {
   type AgentTimelineNode,
   type RunPhase,
 } from '@/lib/streaming'
+import { useScrollableRegion } from '@/hooks/use-scrollable-region'
 import { cn } from '@/lib/utils'
 import '@/components/chat/app-chat-message.css'
 
@@ -71,7 +81,7 @@ const STATUS_ICON: Record<StepStatus, ReactNode> = {
 /** Check, spinner, cross or dash in a small tinted dot; the status is also written out. */
 function StepDot({ status }: { status: StepStatus }) {
   return (
-    <span
+    <TraceIcon
       className={cn(
         'grid size-4.5 shrink-0 place-items-center rounded-radius-full',
         status === 'success' && 'bg-success-soft text-success-fg',
@@ -81,7 +91,7 @@ function StepDot({ status }: { status: StepStatus }) {
       )}
     >
       {STATUS_ICON[status]}
-    </span>
+    </TraceIcon>
   )
 }
 
@@ -92,38 +102,51 @@ function StepSummary({
   tool,
   meta,
   duration,
+  interactive = true,
 }: {
   status: StepStatus
+  interactive?: boolean
   label: ReactNode
   tool?: ReactNode
   meta?: ReactNode
   duration?: string | null
 }) {
-  return (
-    <summary className="run-step-heading">
+  const line = (
+    <TraceLine
+      status={
+        status === 'loading'
+          ? 'running'
+          : status === 'error'
+            ? 'error'
+            : undefined
+      }
+    >
       <StepDot status={status} />
       <span className="flex min-w-0 flex-wrap items-center gap-x-space-sm gap-y-space-2xs">
-        <span
+        <TraceTitle
           className={cn(
-            'min-w-0 [overflow-wrap:anywhere]',
+            'overflow-visible [overflow-wrap:anywhere] whitespace-normal',
             status === 'loading' && !tool && 'text-shimmer',
           )}
         >
           {label}
-        </span>
+        </TraceTitle>
         {tool}
         {(meta || duration) && (
-          <span className="inline-flex min-w-0 items-baseline gap-space-xs">
+          <TraceDescription className="inline-flex min-w-0 shrink items-baseline gap-space-xs">
             {meta}
             {duration && <span className="run-step-duration">{duration}</span>}
-          </span>
+          </TraceDescription>
         )}
       </span>
-      <ChevronRight
-        aria-hidden="true"
-        className="run-step-chevron size-icon-xs shrink-0 text-fg-subtle"
-      />
-    </summary>
+    </TraceLine>
+  )
+  return interactive ? (
+    <TraceCollapsibleTrigger className="run-step-heading">
+      {line}
+    </TraceCollapsibleTrigger>
+  ) : (
+    <div className="run-step-heading flex items-center">{line}</div>
   )
 }
 
@@ -169,7 +192,7 @@ function ToolStep({
       : null
   return (
     <li className="run-step" data-step-status={status}>
-      <details>
+      <TraceCollapsible>
         <StepSummary
           status={status}
           label={label}
@@ -197,7 +220,7 @@ function ToolStep({
           }
           duration={duration}
         />
-        <div className="run-step-content">
+        <TraceCollapsibleContent keepMounted className="run-step-content">
           {payload ? (
             <>
               {typeof payload.reasoning === 'string' && payload.reasoning && (
@@ -217,6 +240,7 @@ function ToolStep({
                         code={stringify(payload[key])}
                         language="json"
                         showHeader={false}
+                        variant={key === 'error' ? 'destructive' : 'default'}
                         className="max-h-72 overflow-auto"
                       />
                     </div>
@@ -234,8 +258,8 @@ function ToolStep({
               )}
             </p>
           )}
-        </div>
-      </details>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
     </li>
   )
 }
@@ -270,8 +294,45 @@ function TraceSummary({
   const failed = statuses.filter((status) => status === 'error').length
   const pending = statuses.filter((status) => status === 'unconfirmed').length
   const active = retrieving || statuses.includes('loading')
+  // State the active or failed operation. Keep arguments and results behind
+  // the disclosure, and avoid attributing several outcomes to a single name.
+  const attention = statuses.flatMap((status, index) =>
+    status === 'success' ? [] : [steps[index]],
+  )
+  const tool =
+    !retrieving && !interrupted && attention.length === 1
+      ? attention[0].metadata?.toolName
+      : undefined
+  if (!steps.length && retrieval) {
+    return (
+      <>
+        <span
+          className={cn(
+            retrieving && 'text-shimmer',
+            interrupted && 'text-warning-fg',
+          )}
+        >
+          {t(
+            retrieving
+              ? 'chat.retrieving.inProgress'
+              : interrupted
+                ? 'chat.retrieving.interrupted'
+                : 'chat.steps.retrieval',
+          )}
+        </span>
+        {hits !== undefined && (
+          <span>{t('chat.steps.hits', { count: hits })}</span>
+        )}
+      </>
+    )
+  }
   return (
     <>
+      {tool && (
+        <span className="run-trace-operation" title={tool}>
+          {tool}
+        </span>
+      )}
       <span>{t('chat.runTimeline.count', { count })}</span>
       {active && (
         <span className="text-shimmer">
@@ -304,15 +365,41 @@ function TraceSummary({
   )
 }
 
-/** Knowledge retrieval as the first step: running, how many passages it found, its log. */
-function RetrievalStep({ status, content, hits }: RetrievalStepData) {
+const retrievalStatus = (status: RetrievalStepData['status']): StepStatus =>
+  status === 'loading'
+    ? 'loading'
+    : status === 'complete'
+      ? 'success'
+      : 'unconfirmed'
+
+function RetrievalLog({ content }: { content: string }) {
   const { t } = useTranslation()
-  const stepStatus: StepStatus =
-    status === 'loading'
-      ? 'loading'
-      : status === 'complete'
-        ? 'success'
-        : 'unconfirmed'
+  const region = useScrollableRegion<HTMLDivElement>(
+    t('chat.steps.retrieval'),
+    content,
+  )
+  return (
+    <div
+      {...region}
+      className="run-step-content max-h-64 scroll-my-space-sm overflow-y-auto overscroll-contain whitespace-pre-wrap focus-ring"
+    >
+      {content}
+    </div>
+  )
+}
+
+function RetrievalStep({
+  status,
+  content,
+  hits,
+  open,
+  onOpenChange,
+}: RetrievalStepData & {
+  open: boolean
+  onOpenChange: (next: boolean) => void
+}) {
+  const { t } = useTranslation()
+  const stepStatus = retrievalStatus(status)
   return (
     <li
       className="run-step"
@@ -320,8 +407,9 @@ function RetrievalStep({ status, content, hits }: RetrievalStepData) {
       data-step-kind="retrieval"
       aria-busy={status === 'loading' || undefined}
     >
-      <details>
+      <TraceCollapsible open={open} onOpenChange={onOpenChange}>
         <StepSummary
+          interactive={Boolean(content)}
           status={stepStatus}
           label={
             <span aria-live="polite">
@@ -335,17 +423,19 @@ function RetrievalStep({ status, content, hits }: RetrievalStepData) {
             </span>
           }
           meta={
-            status === 'complete' && hits ? (
+            status === 'complete' && hits !== undefined ? (
               <span className="run-step-meta">
                 {t('chat.steps.hits', { count: hits })}
               </span>
             ) : undefined
           }
         />
-        <div className="run-step-content max-h-64 overflow-y-auto overscroll-contain whitespace-pre-wrap">
-          {content || t('chat.runTimeline.noToolDetail')}
-        </div>
-      </details>
+        {content && (
+          <TraceCollapsibleContent keepMounted>
+            <RetrievalLog content={content} />
+          </TraceCollapsibleContent>
+        )}
+      </TraceCollapsible>
     </li>
   )
 }
@@ -368,28 +458,50 @@ export function RunTimeline({
   retrieval?: RetrievalStepData | null
 }) {
   const { t } = useTranslation()
+  // A retrieval that started on its own can gain tool steps mid-stream.
+  // Keep the same outer trigger and carry an open log into the new list.
+  const [logOpen, setLogOpen] = useState(false)
   const steps = phase
     ? nodes.filter((node) => node.kind !== 'answer' && node.kind !== 'error')
     : []
   if (!steps.length && !retrieval) return null
+  const single = !steps.length && retrieval
   return (
     <section
       data-run-phase={phase}
       data-run-timeline
+      data-step-kind={single ? 'retrieval' : undefined}
+      data-step-status={single ? retrievalStatus(single.status) : undefined}
       aria-label={t('chat.runTimeline.title')}
     >
-      <Trace
+      <RunTrace
         title={t('chat.runTimeline.title')}
+        icon={single ? <Search /> : undefined}
+        onOpenChange={single ? setLogOpen : undefined}
         summary={
           <TraceSummary steps={steps} phase={phase} retrieval={retrieval} />
         }
       >
-        {retrieval && <RetrievalStep {...retrieval} />}
-        {phase &&
-          steps.map((node) => (
-            <ToolStep key={node.id} node={node} phase={phase} />
-          ))}
-      </Trace>
+        {single ? (
+          single.content ? (
+            <RetrievalLog content={single.content} />
+          ) : null
+        ) : (
+          <ol className="run-steps">
+            {retrieval && (
+              <RetrievalStep
+                {...retrieval}
+                open={logOpen}
+                onOpenChange={setLogOpen}
+              />
+            )}
+            {phase &&
+              steps.map((node) => (
+                <ToolStep key={node.id} node={node} phase={phase} />
+              ))}
+          </ol>
+        )}
+      </RunTrace>
     </section>
   )
 }

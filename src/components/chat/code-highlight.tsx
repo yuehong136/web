@@ -1,32 +1,14 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime'
 import { toJsxRuntime } from 'hast-util-to-jsx-runtime'
+import { CodeBlockContent } from '@/components/ui/code-block'
+import type { HighlightedCode } from './code-highlight-protocol'
 import { highlightInWorker } from '@/components/chat/code-highlight-client'
 
 interface CodeHighlightProps {
   code: string
   language: string
   streaming: boolean
-}
-/**
- * The code before its colours arrive, and for good where there is no worker.
- * It takes the highlighted block's own class, so that it has the same box,
- * font and line height and nothing moves when the colours come.
- */
-function PlainCode({ code }: { code: string }) {
-  return (
-    <pre className="shiki">
-      <code>{code}</code>
-    </pre>
-  )
 }
 /**
  * How long a streamed block waits between two highlighting passes. Each pass
@@ -41,22 +23,16 @@ interface Block {
   language: string
 }
 
-/**
- * What was written after the pass on screen. It is shown plain at the end of
- * the highlighted code, in the same element, so the text of a streamed block
- * is always complete and only its colours wait for the worker (the split
- * into a settled and an unsettled part that opencode's worker uses). It
- * comes through context: a chunk then renders this one text and not the
- * highlighted lines above it.
- */
-const WrittenSince = createContext('')
-function HighlightedCodeElement(props: ComponentProps<'code'>) {
-  const tail = useContext(WrittenSince)
-  return (
-    <code {...props}>
-      {props.children}
-      {tail}
-    </code>
+/** Keep one keyboard-scrollable viewport as the worker finishes. Only take
+ * tokens from Shiki's pre > code tree, falling back to text for other shapes. */
+function renderTokens({ tree }: HighlightedCode): ReactNode {
+  const pre = tree.children[0]
+  if (pre?.type !== 'element' || pre.tagName !== 'pre') return null
+  const code = pre.children[0]
+  if (code?.type !== 'element' || code.tagName !== 'code') return null
+  return toJsxRuntime(
+    { type: 'root', children: code.children },
+    { Fragment, jsx, jsxs },
   )
 }
 
@@ -134,14 +110,7 @@ function useHighlighted({
         if (!state.mounted) return
         setShown({
           ...block,
-          node:
-            result &&
-            toJsxRuntime(result.tree, {
-              Fragment,
-              jsx,
-              jsxs,
-              components: { code: HighlightedCodeElement },
-            }),
+          node: result && renderTokens(result),
         })
         if (state.due) pass()
       })
@@ -177,12 +146,13 @@ export function CodeHighlight(props: CodeHighlightProps) {
   // fence is closed for display and arrives as a finished, empty block.
   const language = props.code.trim() ? props.language : null
   const pass = useHighlighted({ ...props, language })
-  // A pass for other text (an answer written again) is not shown under it.
-  if (!pass || !props.code.startsWith(pass.code))
-    return <PlainCode code={props.code} />
+  // The token tree is cached. Only append the tail written since that pass.
+  // Never combine a previous answer's highlights with a rewritten answer.
+  const visible = pass && props.code.startsWith(pass.code) ? pass : null
   return (
-    <WrittenSince.Provider value={props.code.slice(pass.code.length)}>
-      {pass.node}
-    </WrittenSince.Provider>
+    <CodeBlockContent className="shiki">
+      {visible?.node}
+      {visible ? props.code.slice(visible.code.length) : props.code}
+    </CodeBlockContent>
   )
 }

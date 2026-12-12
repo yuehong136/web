@@ -276,10 +276,10 @@ const IncompleteMarkdownToken: React.FC<ComponentProps> = ({ domNode }) => {
 
 /**
  * Base components map for XMarkdown integration.
- * Merge with additional components (like `sup` for references) when needed:
+ * Merge with additional components (like `inline-citation` for references) when needed:
  *
  * ```tsx
- * <XMarkdown components={{ ...markdownCodeComponents, sup: SupComponent }}>
+ * <XMarkdown components={{ ...markdownCodeComponents, "inline-citation": CitationMarker }}>
  * ```
  */
 export const markdownCodeComponents: MarkdownComponents = {

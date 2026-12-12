@@ -1,3 +1,4 @@
+import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { memo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RunPhase } from '@/lib/streaming'
@@ -90,7 +91,13 @@ export const TranscriptRow = memo(function TranscriptRow({
         aria-label={t(`chat.transcript.${role}`)}
       >
         <MessageContent aria-busy={phase === 'running' || undefined}>
-          {body}
+          {role === 'user' ? (
+            <Bubble align="end" className="chat-user-bubble">
+              <BubbleContent>{body}</BubbleContent>
+            </Bubble>
+          ) : (
+            body
+          )}
         </MessageContent>
         {(actions || meta) && (
           <MessageActions persistent={persistent}>
