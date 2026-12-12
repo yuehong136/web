@@ -1,7 +1,7 @@
 import { ingestDatasetDocuments } from './knowledge-document-ingest'
 import { changeDatasetDocumentStatus } from './knowledge-document-status'
 import type { Document, DocumentFilter, IDocumentInfoFilter } from '@/types/api'
-import { apiClient } from './client'
+import { APIError, apiClient } from './client'
 import { downloadDocumentFile } from './document-files'
 import {
   parseDatasetDocuments,
@@ -166,6 +166,7 @@ export const knowledgeDocumentAPI = {
     page?: number
     size?: number
     keywords?: string
+    id?: string
     available_int?: number
   }): Promise<LegacyChunkList> =>
     apiClient
@@ -177,6 +178,7 @@ export const knowledgeDocumentAPI = {
             page: params.page,
             page_size: params.size,
             keywords: params.keywords,
+            ...(params.id ? { id: params.id } : {}),
             available:
               params.available_int === undefined
                 ? undefined
@@ -248,7 +250,15 @@ export const knowledgeDocumentAPI = {
         },
         sdkBase,
       )
-      .then(() => true),
+      .then((result) => {
+        if (result !== true)
+          throw new APIError(
+            502,
+            'INVALID_CHUNK_STATUS',
+            'Missing status confirmation',
+          )
+        return true
+      }),
 
   deleteChunks: (params: {
     kb_id: string

@@ -17,9 +17,9 @@ export function useDocumentStatusActions(
   const { t } = useTranslation()
   const { changeStatus, isLoading: isChangingStatus } =
     useChangeDocumentStatus()
-  const ownerRef = useRef({ active: false })
+  const ownerRef = useRef({ active: false, pending: false })
   useLayoutEffect(() => {
-    const owner = { active: true }
+    const owner = { active: true, pending: false }
     ownerRef.current = owner
     return () => {
       owner.active = false
@@ -29,6 +29,8 @@ export function useDocumentStatusActions(
   const change = useCallback(
     async (docIds: string[], status: DocumentEnableStatus, bulk: boolean) => {
       const owner = ownerRef.current
+      if (!owner.active || owner.pending) return
+      owner.pending = true
       let response: unknown
       let accepted = false
       const request = {
@@ -45,12 +47,21 @@ export function useDocumentStatusActions(
         response = await changeStatus(captured)
         accepted = true
       } catch (error) {
+        if (
+          error instanceof APIError &&
+          (error.status === 403 || error.code === '109')
+        ) {
+          if (owner.active) toast.error(t('common.errors.forbidden'))
+          return
+        }
         response =
           error instanceof APIError &&
           error.status === 200 &&
           error.code === '500'
             ? error.details
             : undefined
+      } finally {
+        owner.pending = false
       }
       if (!owner.active) return
       const outcome = getDocumentStatusOutcome(request, response, accepted)

@@ -92,6 +92,7 @@ function DocumentsPage() {
   const columns = useDocumentTableColumns({
     chunksHref,
     onToggleStatus: actions.handleToggleStatus,
+    statusPending: actions.isChangingStatus,
     onShowChunkMethodModal: pageModals.handleShowChunkMethodModal,
     onRetryParse: pageModals.handleStartParse,
   })
@@ -102,6 +103,7 @@ function DocumentsPage() {
     onClose: inspector.close,
     canDownload,
     onToggleStatus: actions.handleToggleStatus,
+    statusPending: actions.isChangingStatus,
     handlers,
   })
 

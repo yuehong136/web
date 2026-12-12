@@ -67,7 +67,7 @@ test('chunk management uses canonical RESTful routes and preserves the UI model'
     config?: RequestConfig,
   ) => {
     calls.push({ method: 'PATCH', endpoint, data, config })
-    return {}
+    return true
   }) as typeof apiClient.patch
   apiClient.delete = (async (endpoint: string, config?: RequestConfig) => {
     calls.push({ method: 'DELETE', endpoint, config })
@@ -103,7 +103,7 @@ test('chunk management uses canonical RESTful routes and preserves the UI model'
       kb_id: 'kb-1',
       doc_id: 'doc-1',
       chunk_ids: ['chunk-1'],
-      available_int: 1,
+      available_int: 0,
     })
     await knowledgeDocumentAPI.deleteChunks({
       kb_id: 'kb-1',
@@ -138,7 +138,26 @@ test('chunk management uses canonical RESTful routes and preserves the UI model'
     keywords: undefined,
     available: false,
   })
+  assert.deepEqual(calls[3]?.data, { chunk_ids: ['chunk-1'], available_int: 0 })
   assert.deepEqual(calls[4]?.config?.data, { chunk_ids: ['chunk-1'] })
+})
+
+test('chunk status requires confirmation even on a successful HTTP response', async () => {
+  const originalPatch = apiClient.patch
+  apiClient.patch = (async () => ({})) as typeof apiClient.patch
+  try {
+    await assert.rejects(
+      knowledgeDocumentAPI.switchChunks({
+        kb_id: 'kb',
+        doc_id: 'doc',
+        chunk_ids: ['chunk'],
+        available_int: 0,
+      }),
+      APIError,
+    )
+  } finally {
+    apiClient.patch = originalPatch
+  }
 })
 
 test('chunk image replacement serializes only the PATCH mode and propagates business failure', async () => {

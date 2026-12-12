@@ -27,11 +27,20 @@ export function ChunkBulkBar({
     <BulkActionBar
       count={selectedCount}
       onClear={onClearSelection}
-      // One line (shrink-to-fit beside `left-1/2` would wrap), above the pager.
+      // Keep actions above the pager and use a shorter count on phones.
       className="bottom-[calc(var(--control-height)+var(--space-md))] w-max"
-      label={t('knowledge.chunks.toolbar.selectedChunks', {
-        count: selectedCount,
-      })}
+      label={
+        <>
+          <span className="hidden sm:inline">
+            {t('knowledge.chunks.toolbar.selectedChunks', {
+              count: selectedCount,
+            })}
+          </span>
+          <span className="sm:hidden">
+            {t('common.patterns.bulk.selected', { count: selectedCount })}
+          </span>
+        </>
+      }
     >
       <Button
         variant="ghost"
@@ -39,7 +48,10 @@ export function ChunkBulkBar({
         onClick={onBulkEnable}
         disabled={disabled}
       >
-        <CheckCircle className="size-icon-sm" aria-hidden="true" />
+        <CheckCircle
+          className="size-icon-sm max-sm:hidden"
+          aria-hidden="true"
+        />
         {t('knowledge.chunks.toolbar.enable')}
       </Button>
       <Button
@@ -48,7 +60,7 @@ export function ChunkBulkBar({
         onClick={onBulkDisable}
         disabled={disabled}
       >
-        <Ban className="size-icon-sm" aria-hidden="true" />
+        <Ban className="size-icon-sm max-sm:hidden" aria-hidden="true" />
         {t('knowledge.chunks.toolbar.disable')}
       </Button>
       <Button
@@ -58,7 +70,7 @@ export function ChunkBulkBar({
         disabled={disabled}
         className="text-danger-fg"
       >
-        <Trash2 className="size-icon-sm" aria-hidden="true" />
+        <Trash2 className="size-icon-sm max-sm:hidden" aria-hidden="true" />
         {t('knowledge.chunks.toolbar.delete')}
       </Button>
     </BulkActionBar>

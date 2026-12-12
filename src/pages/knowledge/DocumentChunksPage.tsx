@@ -112,6 +112,7 @@ const DocumentChunksContent = () => {
             variant={sourceShowing ? 'secondary' : 'ghost'}
             size="sm"
             onClick={() => panel.togglePanel('source')}
+            aria-label={t('knowledge.chunks.workspace.source')}
             aria-pressed={sourceShowing}
             disabled={!list.docInfo}
           >

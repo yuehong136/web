@@ -6,7 +6,9 @@ import {
   useState,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
+import { APIError } from '@/api/client'
+import { knowledgeAPI } from '@/api/knowledge'
+import { toast } from '@/lib/toast'
 import type { ChunkData } from '../types'
 import { useChunkActions } from './use-chunk-actions'
 import { useChunkAddForm } from './use-chunk-add-form'
@@ -21,7 +23,13 @@ interface UseDocumentChunksControllerOptions {
 }
 
 type Operation =
-  'create' | 'save' | 'toggle' | 'bulkSwitch' | 'delete' | 'metadata'
+  | 'loadEdit'
+  | 'create'
+  | 'save'
+  | 'toggle'
+  | 'bulkSwitch'
+  | 'delete'
+  | 'metadata'
 
 export const useDocumentChunksController = (
   options: UseDocumentChunksControllerOptions = {},
@@ -89,31 +97,36 @@ export const useDocumentChunksController = (
     [list.kbId, list.docId],
   )
 
-  const interaction = useRef({
+  const interactionSnapshot = {
+    loadEdit: JSON.stringify([
+      list.page,
+      list.pageSize,
+      list.filterStatus,
+      list.searchKeyword,
+      list.debouncedSearchKeyword,
+      editForm.session,
+    ]),
     create: addForm.session,
     save: editForm.session,
     metadata: metaForm.session,
     selectedIds: selection.selectedChunkIds.join('\0'),
     deletingChunkId,
-  })
+  }
+  const interaction = useRef(interactionSnapshot)
   useLayoutEffect(() => {
-    interaction.current = {
-      create: addForm.session,
-      save: editForm.session,
-      metadata: metaForm.session,
-      selectedIds: selection.selectedChunkIds.join('\0'),
-      deletingChunkId,
-    }
-  }, [
-    addForm.session,
-    deletingChunkId,
-    editForm.session,
-    metaForm.session,
-    selection.selectedChunkIds,
-  ])
+    interaction.current = interactionSnapshot
+  })
   const pending = Object.fromEntries(
     (
-      ['create', 'save', 'toggle', 'bulkSwitch', 'delete', 'metadata'] as const
+      [
+        'loadEdit',
+        'create',
+        'save',
+        'toggle',
+        'bulkSwitch',
+        'delete',
+        'metadata',
+      ] as const
     ).map((operation) => [
       operation,
       pendingOperations.generation === generation &&
@@ -142,6 +155,7 @@ export const useDocumentChunksController = (
       const isCurrent = () => {
         if (scope.current?.generation !== generation) return false
         if (
+          operation === 'loadEdit' ||
           operation === 'create' ||
           operation === 'save' ||
           operation === 'metadata'
@@ -172,8 +186,13 @@ export const useDocumentChunksController = (
       publishPending()
       try {
         await work(isCurrent)
-      } catch {
-        if (isCurrent()) toast.error(t(errorKey))
+      } catch (error) {
+        if (isCurrent()) {
+          const forbidden =
+            error instanceof APIError &&
+            (error.status === 403 || error.code === '109')
+          toast.error(t(forbidden ? 'common.errors.forbidden' : errorKey))
+        }
       } finally {
         if (locks.current.get(operation) === generation)
           locks.current.delete(operation)
@@ -223,10 +242,42 @@ export const useDocumentChunksController = (
 
   const handleStartEdit = useCallback(
     (chunk: ChunkData) => {
-      startEdit(chunk)
-      onStartEdit?.()
+      if (!list.debouncedSearchKeyword) {
+        startEdit(chunk)
+        onStartEdit?.()
+        return
+      }
+      // Search results can contain a highlighted excerpt. Never save it as
+      // the source text. Read the unhighlighted row by its scoped ID first.
+      return runOperation(
+        'loadEdit',
+        'knowledge.chunks.list.loadError',
+        async (isCurrent) => {
+          const result = await knowledgeAPI.document.listChunks({
+            kb_id: list.kbId!,
+            doc_id: list.docId!,
+            id: chunk.chunk_id,
+          })
+          if (!isCurrent()) return
+          const original = result.chunks.find(
+            (row) =>
+              row.chunk_id === chunk.chunk_id && row.doc_id === list.docId,
+          )
+          if (!original || result.doc.id !== list.docId)
+            throw new Error('Chunk unavailable')
+          startEdit(original)
+          onStartEdit?.()
+        },
+      )
     },
-    [onStartEdit, startEdit],
+    [
+      list.debouncedSearchKeyword,
+      list.docId,
+      list.kbId,
+      onStartEdit,
+      runOperation,
+      startEdit,
+    ],
   )
 
   const handleToggleChunkStatus = useCallback(
@@ -311,14 +362,31 @@ export const useDocumentChunksController = (
           ? 'knowledge.chunks.errors.bulkEnable'
           : 'knowledge.chunks.errors.bulkDisable'
       await runOperation('bulkSwitch', errorMessageKey, async (isCurrent) => {
-        await actions.bulkSwitchChunks({
-          chunkIds: selection.selectedChunkIds,
-          availableInt,
-        })
+        const ids = selection.selectedChunkIds
+        try {
+          await actions.bulkSwitchChunks({ chunkIds: ids, availableInt })
+        } catch (error) {
+          if (isCurrent()) {
+            const rows = list.readCurrentPage()
+            if (rows) {
+              // Only offer to retry visible rows still in the wrong state.
+              const remaining = rows.filter(
+                (row) =>
+                  ids.includes(row.chunk_id) &&
+                  row.available_int !== availableInt,
+              )
+              selection.selectAll(
+                true,
+                remaining.map((row) => row.chunk_id),
+              )
+            }
+          }
+          throw error
+        }
         if (isCurrent()) selection.clear()
       })
     },
-    [actions, runOperation, selection],
+    [actions, list, runOperation, selection],
   )
 
   const handleBulkEnable = useCallback(
@@ -378,7 +446,12 @@ export const useDocumentChunksController = (
     list,
     selection,
     addForm,
-    editForm,
+    editForm: {
+      ...editForm,
+      selectedChunk: editForm.isEditMode
+        ? editForm.selectedChunk
+        : (list.chunks.find((row) => row.chunk_id === selectedChunkId) ?? null),
+    },
     metaForm,
     actions,
     pending,

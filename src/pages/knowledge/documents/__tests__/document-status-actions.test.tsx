@@ -201,7 +201,35 @@ describe('document status actions and original request ownership', () => {
     expect(callback).not.toHaveBeenCalled()
   })
 
-  it.each([401, 109, 422, 500])(
+  it('keeps the selection on denial and blocks overlapping status changes until readback', async () => {
+    let deny!: (reason: unknown) => void
+    mocks.changeStatus.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          deny = reject
+        }),
+    )
+    await act(async () => state.selectDoc('a', true))
+    let first!: Promise<void>
+    await act(async () => {
+      first = actions.handleBulkDisable(['a'])
+      await actions.handleToggleStatus(rows[0])
+    })
+    expect(mocks.changeStatus).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      deny(new APIError(200, '109', 'private'))
+      await first
+    })
+    expect([...state.selectedDocs]).toEqual(['a'])
+    expect(mocks.error.mock.calls[0][0]).toContain('common.errors.forbidden')
+    expect(mocks.warning).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
+    mocks.changeStatus.mockResolvedValue({ a: { status: '0' } })
+    await act(async () => actions.handleBulkDisable(['a']))
+    expect([...state.selectedDocs]).toEqual([])
+  })
+
+  it.each([401, 109, 403, 422, 500])(
     'status %s produces safe feedback and refreshes original cache',
     async (code) => {
       const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
@@ -215,10 +243,19 @@ describe('document status actions and original request ownership', () => {
         await actions.handleBulkEnable(['a', 'b'])
       })
       expect(mocks.success).not.toHaveBeenCalled()
-      expect(mocks.warning.mock.calls[0][0]).toContain(
-        '"successCount":0,"errorCount":2',
-      )
-      expect(JSON.stringify(mocks.warning.mock.calls)).not.toContain('unsafe')
+      if (code === 109 || code === 403) {
+        expect(mocks.error.mock.calls[0][0]).toContain(
+          'common.errors.forbidden',
+        )
+        expect(mocks.warning).not.toHaveBeenCalled()
+      } else {
+        expect(mocks.warning.mock.calls[0][0]).toContain(
+          '"successCount":0,"errorCount":2',
+        )
+      }
+      expect(
+        JSON.stringify([mocks.warning.mock.calls, mocks.error.mock.calls]),
+      ).not.toContain('unsafe')
       for (const queryKey of [
         documentKeys.datasetLists('one'),
         documentKeys.filter('one'),
