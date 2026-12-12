@@ -103,6 +103,7 @@ export interface InstanceInput extends ConnectionCandidate {
   instance_name: string
 }
 export interface InstanceUpdate {
+  instance_name?: string
   api_key?: string
   base_url?: string
   region?: string

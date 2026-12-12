@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   instances: vi.fn(),
   models: vi.fn(),
   editModelTypes: vi.fn(),
+  updateInstance: vi.fn(),
+  verifyInstance: vi.fn(),
   deleteProvider: vi.fn(),
   deleteInstance: vi.fn(),
   deleteModel: vi.fn(),
@@ -317,7 +319,7 @@ it.each(['instance', 'model'])(
     const dialog = await confirm()
     expect(operation).toHaveBeenCalledWith(
       'OpenAI',
-      'default',
+      'instance-a',
       ...(scope === 'model' ? ['Referenced model'] : []),
     )
     expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
@@ -329,6 +331,63 @@ it.each(['instance', 'model'])(
     expect(dialog.isConnected).toBe(true)
   },
 )
+
+it('tests the saved connection and retries a rejected rename without a credential', async () => {
+  mocks.instances.mockResolvedValue([instance('primary')])
+  mocks.models.mockResolvedValue([{ ...model, instance_name: 'primary' }])
+  mocks.verifyInstance
+    .mockRejectedValueOnce(new Error('private'))
+    .mockResolvedValue({ model_name: model.name })
+  mocks.updateInstance
+    .mockRejectedValueOnce(new APIError(409, '409', 'private'))
+    .mockResolvedValue({})
+  await render()
+  await flush()
+  await flush()
+  const row = () => container.querySelector('[data-slot="connection-row"]')!
+  const click = async (text: string) => {
+    const button = [...row().querySelectorAll('button')].find(
+      (b) => b.textContent === text,
+    )!
+    await act(async () => button.click())
+    await flush()
+  }
+  await click('Test connection')
+  expect(row().querySelector('[role="alert"]')?.textContent).toContain(
+    'Connection test failed',
+  )
+  expect(row().textContent).not.toContain('private')
+  await click('Test connection')
+  expect(mocks.verifyInstance).toHaveBeenCalledWith('OpenAI', 'instance-a')
+  expect(row().querySelector('output')?.textContent).toContain(model.name)
+  await click('Edit')
+  const input = row().querySelector<HTMLInputElement>('#name-instance-a')!
+  const change = (name: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, name)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  await change('a/b')
+  await click('Save')
+  expect(mocks.updateInstance).not.toHaveBeenCalled()
+  await change('taken')
+  await click('Save')
+  expect(input.value).toBe('taken')
+  expect(document.activeElement).toBe(input)
+  expect(row().textContent).toContain('already has an instance')
+  expect(row().textContent).not.toContain('private')
+  await change('backup')
+  await click('Save')
+  expect(mocks.updateInstance).toHaveBeenLastCalledWith(
+    'OpenAI',
+    'instance-a',
+    { instance_name: 'backup' },
+  )
+  expect(row().querySelector('form')).toBeNull()
+})
 
 it('edits only the registered types, keeps a rejected draft, and refreshes inventory and defaults', async () => {
   mocks.instances.mockResolvedValue([
@@ -405,7 +464,7 @@ it('edits only the registered types, keeps a rejected draft, and refreshes inven
   await flush()
   expect(mocks.editModelTypes).toHaveBeenLastCalledWith(
     'OpenAI',
-    'Primary connection',
+    'instance-a',
     'Registered/model',
     ['embedding'],
   )
@@ -494,7 +553,7 @@ it('asks before turning off a model that is a default and names the use', async 
   await confirm()
   expect(mocks.setModelStatus).toHaveBeenCalledExactlyOnceWith(
     'OpenAI',
-    'default',
+    'instance-a',
     'Referenced model',
     MODEL_ID,
     false,

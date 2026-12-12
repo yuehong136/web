@@ -131,7 +131,7 @@ export function ProviderModels({
       () =>
         modelProvidersAPI.setModelStatus(
           provider,
-          model.instance_name,
+          model.instance_id,
           model.name,
           model.id,
           next,
@@ -369,7 +369,7 @@ export function ProviderModels({
               () =>
                 modelProvidersAPI.deleteModel(
                   provider,
-                  model.instance_name,
+                  model.instance_id,
                   model.name,
                 ),
               () => setPendingAction(null),

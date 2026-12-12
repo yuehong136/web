@@ -173,3 +173,46 @@ describe('lazy locale resource registry', () => {
     }
   })
 })
+
+it.each(localeCodes)(
+  'renders model editing, username limits, top values and channel copy in %s',
+  async (locale) => {
+    const instance = createInstance()
+    await instance.init({
+      lng: locale,
+      fallbackLng: false,
+      resources: {
+        [locale]: {
+          translation: await loadLocaleResource(locale, [
+            'settings',
+            'common',
+            'knowledge',
+            'channel',
+          ]),
+        },
+      },
+    })
+    expect(instance.t('knowledge.search.badges.topK', { value: 37 })).toContain(
+      '37',
+    )
+    expect(instance.t('common.nicknameValidation.nameMaxLength')).toContain(
+      '100',
+    )
+    expect(
+      instance.t('settings.models.connection.verifiedModel', {
+        name: 'demo-name',
+      }),
+    ).toContain('demo-name')
+    for (const key of [
+      'common.nicknameValidation.nameInvalidCharacters',
+      'settings.models.instances.editModelTypes',
+      'settings.models.instances.nameTaken',
+      'settings.models.instances.invalidName',
+      'settings.nav.channels',
+      'channel.title',
+    ]) {
+      expect(instance.t(key)).not.toBe(key)
+      expect(instance.t(key).trim()).not.toBe('')
+    }
+  },
+)
