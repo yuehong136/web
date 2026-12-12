@@ -158,10 +158,33 @@ const toStart = (
 const startBody = (request: FeishuStartRequest) =>
   request.inClient ? { in_client: true } : undefined
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * The sign-in page reads these before anyone is signed in, so an answer of
+ * another shape (a proxy's own page, an empty list) must not reach it: it
+ * fails the query, and the page offers the password as it does while the
+ * options load.
+ */
+const toLoginOptions = (value: unknown): LoginOptions => {
+  if (
+    isRecord(value) &&
+    isRecord(value.password) &&
+    typeof value.password.enabled === 'boolean' &&
+    isRecord(value.feishu) &&
+    typeof value.feishu.enabled === 'boolean'
+  )
+    return value as unknown as LoginOptions
+  throw new Error('The sign-in options answer has an unexpected shape.')
+}
+
 export const webLoginAPI = {
   /** Which sign-in methods the page offers; never carries credentials. */
-  getOptions: (): Promise<LoginOptions> =>
-    apiClient.get('/auth/login-options', anonymous),
+  getOptions: async (): Promise<LoginOptions> =>
+    toLoginOptions(
+      await apiClient.get<unknown>('/auth/login-options', anonymous),
+    ),
 
   startFeishu: async (
     request: FeishuStartRequest = {},
@@ -177,7 +200,9 @@ export const webLoginAPI = {
   completeFeishu: async (
     callback: FeishuCallback,
   ): Promise<FeishuSessionResult> =>
-    toSession(await apiClient.post('/auth/feishu/complete', callback, anonymous)),
+    toSession(
+      await apiClient.post('/auth/feishu/complete', callback, anonymous),
+    ),
 
   /** Create the account or file the request, as the registration mode says. */
   registerFeishu: async (ticket: string): Promise<FeishuSessionResult> =>
