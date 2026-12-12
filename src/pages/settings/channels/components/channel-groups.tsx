@@ -1,6 +1,10 @@
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { ChatChannel } from '@/api/channel'
+import {
+  supportsQrPairing,
+  type ChatChannel,
+  type RenderableProviderManifest,
+} from '@/api/channel'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { countFaulted } from '../utils'
@@ -9,6 +13,7 @@ import { ProviderLogo } from './provider-logo'
 
 interface ChannelGroupsProps {
   channels: ChatChannel[]
+  providers: RenderableProviderManifest[]
   busy: boolean
   onEdit: (channel: ChatChannel) => void
   onToggle: (channel: ChatChannel, enabled: boolean) => void
@@ -31,6 +36,7 @@ interface ChannelGroupsProps {
  */
 export const ChannelGroups = ({
   channels,
+  providers,
   busy,
   onEdit,
   onToggle,
@@ -49,6 +55,7 @@ export const ChannelGroups = ({
   return (
     <div className="space-y-space-base">
       {[...groups.entries()].map(([provider, rows]) => {
+        const manifest = providers.find((item) => item.provider === provider)
         const faulted = countFaulted(rows)
 
         return (
@@ -80,7 +87,7 @@ export const ChannelGroups = ({
                 size="sm"
                 variant="ghost"
                 className="ml-auto"
-                disabled={busy}
+                disabled={busy || !manifest}
                 onClick={() => onAdd(provider)}
               >
                 <Plus className="size-icon-sm" aria-hidden="true" />
@@ -93,6 +100,8 @@ export const ChannelGroups = ({
                 <ChannelRow
                   key={channel.id}
                   channel={channel}
+                  canEdit={Boolean(manifest)}
+                  qrPairing={supportsQrPairing(manifest)}
                   busy={busy}
                   onEdit={onEdit}
                   onToggle={onToggle}

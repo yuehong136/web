@@ -6,6 +6,25 @@ export default {
     overview:
       'Channel credentials are stored only on the server. Once enabled, an independent Channel Runtime receives messages and invokes the bound MultiRAG target.',
     providers: {
+      discord: {
+        name: 'Discord',
+        description:
+          'Receive messages through Discord Gateway. Enable Message Content in the developer portal.',
+      },
+      line: {
+        name: 'LINE',
+        description:
+          'Receive signed HTTPS callbacks at /api/v1/chat-channels/callbacks/line/{binding_id}.',
+      },
+      telegram: {
+        name: 'Telegram',
+        description:
+          'Remove any existing webhook before enabling Bot API polling.',
+      },
+      whatsapp: {
+        name: 'WhatsApp',
+        description: 'Enable the channel, then scan a QR code with WhatsApp.',
+      },
       dingtalk: {
         name: 'DingTalk',
         description:
@@ -56,6 +75,7 @@ export default {
       delete: 'Delete',
       cancel: 'Cancel',
       retry: 'Retry',
+      saveChanges: 'Save changes',
       saveDraft: 'Save draft',
       verify: 'Test connection',
       verifying: 'Testing…',
@@ -82,12 +102,14 @@ export default {
       editTitle: 'Edit channel',
       description:
         'Save a draft first, then enable it after confirming credentials and the binding.',
+      editDescription:
+        'Before changing the binding, check that the new target can receive messages from this channel.',
       basicSection: 'Basics',
       connectionSection: 'Platform connection',
       bindingSection: 'MultiRAG binding',
     },
     connected: {
-      title: 'Connected channels ({{count}})',
+      title: 'Saved channels ({{count}})',
     },
     filter: {
       placeholder: 'Search channels or platforms…',
@@ -105,13 +127,28 @@ export default {
     gallery: {
       title: 'Available channels',
       description:
-        'Pick a platform to connect. The list comes from the server, so a new channel needs no frontend release.',
+        'Choose a platform and select the app that will reply to messages.',
       connect: 'Connect',
-      connectedCount: '{{count}} connected',
+      connectedCount: '{{count}} saved',
     },
     fields: {
       name: { label: 'Channel name' },
       provider: { label: 'Channel type' },
+      'credential/bot_id': {
+        label: 'Bot ID',
+      },
+      'credential/bot_token': {
+        label: 'Bot token',
+      },
+      'credential/channel_id': {
+        label: 'Channel ID',
+      },
+      'credential/channel_secret': {
+        label: 'Channel secret',
+      },
+      'credential/access_token': {
+        label: 'Access token',
+      },
       app_id: {
         label: 'App ID',
         description: 'The App ID from the Feishu Open Platform.',
@@ -156,7 +193,7 @@ export default {
       allowed_user_ids: {
         label: 'Allowed user IDs',
         description:
-          'Optional. One user ID per line or comma separated; empty falls back to the app visibility scope.',
+          'Optional. Enter one user ID per line or separate IDs with commas.',
         placeholder: 'user_xxx',
       },
     },
@@ -205,6 +242,34 @@ export default {
       privateChatOnlyDescription:
         'Group messages will not invoke the bound target.',
     },
+    pairing: {
+      setup:
+        'Save and enable the channel, then choose Pair in the list. Changing the binding may require a new scan.',
+      saved: 'Draft saved. Enable the channel in the list, then choose Pair.',
+      title: 'Link a WhatsApp device',
+      open: 'Pair',
+      status: 'View status',
+      close: 'Close',
+      refresh: 'Refresh',
+      alt: 'Temporary WhatsApp pairing QR code',
+      private: 'Keep this code private. Refresh here if it expires.',
+      states: {
+        waiting:
+          'Waiting for the channel to start. If this continues, check the channel service.',
+        connecting: 'Connecting to WhatsApp…',
+        qr: 'On your phone, open WhatsApp and choose Linked devices → Link a device. Scan the code above.',
+        expired: 'This code has expired. Refresh to get a new one.',
+        connected: 'WhatsApp is connected. No scan needed.',
+        disconnected: 'Connection lost. Waiting for WhatsApp to reconnect.',
+        error:
+          'Connection failed. Refresh or disable and re-enable this channel if the problem persists.',
+        denied:
+          'You do not have access to this pairing. Contact your administrator.',
+        changed:
+          'The binding or channel state has changed. Close this window and check the channel again.',
+        unavailable: 'Pairing is unavailable. Refresh in a moment.',
+      },
+    },
     runtime: {
       label: 'Runtime',
       unknown: 'Unknown',
@@ -251,11 +316,16 @@ export default {
         'This channel type cannot self-check yet. Save it and watch the runtime status instead.',
       CHANNEL_VERIFICATION_THROTTLED:
         'That was just checked. Give it a few seconds.',
+      CHANNEL_PAIRING_UNAVAILABLE:
+        'Pairing is unavailable. Refresh in a moment.',
       CHANNEL_OPERATION_FAILED:
         'The server failed to process the request. Contact your operators with the time it happened.',
     },
     messages: {
       saved: 'Channel draft saved',
+      updated: 'Channel updated',
+      readFailed:
+        'Could not check the latest channel state. Your edits are still here. Try again.',
       saveFailed: 'Unable to save the channel',
       enabled: 'Channel enabled',
       disabled: 'Channel disabled',

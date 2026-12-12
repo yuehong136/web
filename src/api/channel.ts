@@ -70,6 +70,7 @@ export const CHANNEL_ERROR_CODES = [
   'CHANNEL_VERIFICATION_UNAVAILABLE',
   'CHANNEL_VERIFICATION_NOT_SUPPORTED',
   'CHANNEL_VERIFICATION_THROTTLED',
+  'CHANNEL_PAIRING_UNAVAILABLE',
   'CHANNEL_OPERATION_FAILED',
 ] as const
 
@@ -177,6 +178,7 @@ export interface ChannelProviderForm {
 export interface ChannelProviderManifest {
   provider: ChannelProvider
   display_name: string
+  pairing?: string | null
   /**
    * Server-owned copy for a provider nobody has connected yet, with an
    * optional key so a local translation can win. Both optional on the wire: a
@@ -207,6 +209,9 @@ export interface ChannelProviderManifest {
 }
 
 export interface ChannelBinding {
+  /** Required for pairing. Never substitute the channel's generation. */
+  id?: string
+  generation?: number
   target_type: ChannelTargetType
   target_id: string
   target_revision_id: string | null
@@ -219,6 +224,31 @@ export interface ChannelBinding {
    */
   revision_stale?: boolean | null
 }
+
+export interface ChannelPairingScope {
+  binding_id: string
+  generation: number
+}
+
+export interface ChannelPairing extends ChannelPairingScope {
+  status:
+    | 'waiting'
+    | 'connecting'
+    | 'qr'
+    | 'connected'
+    | 'disconnected'
+    | 'expired'
+    | 'error'
+  qr_data_url: string | null
+  expires_at: number | null
+}
+
+export const supportsQrPairing = (manifest?: ChannelProviderManifest) =>
+  manifest?.provider === 'whatsapp' &&
+  manifest.pairing === 'qr' &&
+  Array.isArray(manifest.form?.fields) &&
+  manifest.form?.fields?.length === 0 &&
+  manifest.form.version === 1
 
 export interface ChannelRuntime {
   binding_id: string | null
@@ -380,8 +410,11 @@ export const channelAPI = {
     >('/chat-channels/providers', sdkBase)
     const items = normalizeList(response).items.filter(
       (manifest): manifest is RenderableProviderManifest =>
-        (manifest.form?.fields?.length ?? 0) > 0 &&
-        (manifest.form?.version ?? 1) <= SUPPORTED_FORM_VERSION,
+        supportsQrPairing(manifest) ||
+        (manifest.provider !== 'whatsapp' &&
+          Array.isArray(manifest.form?.fields) &&
+          manifest.form.fields.length > 0 &&
+          (manifest.form.version ?? 1) <= SUPPORTED_FORM_VERSION),
     )
     return { items }
   },
@@ -442,6 +475,20 @@ export const channelAPI = {
       undefined,
       sdkBase,
     )
+  },
+
+  async pairing(
+    id: string,
+    scope: ChannelPairingScope,
+    signal: AbortSignal,
+  ): Promise<ChannelPairing> {
+    return apiClient.get(`/chat-channels/${encodeURIComponent(id)}/pairing`, {
+      ...sdkBase,
+      params: { binding_id: scope.binding_id, generation: scope.generation },
+      cache: 'no-store',
+      timeout: 8000,
+      signal,
+    })
   },
 
   async runtime(id: string): Promise<ChannelRuntime> {

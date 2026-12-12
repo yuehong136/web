@@ -258,6 +258,7 @@ export const ChannelsPage = () => {
           ) : (
             <ChannelGroups
               channels={visibleChannels}
+              providers={providersUnavailable ? [] : providers}
               busy={busy}
               onEdit={openEdit}
               onToggle={handleToggle}
@@ -285,7 +286,7 @@ export const ChannelsPage = () => {
         <ChannelFormSheet
           open
           onOpenChange={setSheetOpen}
-          providers={providers}
+          providers={providersUnavailable ? [] : providers}
           channel={selectedChannel}
           initialProvider={creatingProvider}
         />

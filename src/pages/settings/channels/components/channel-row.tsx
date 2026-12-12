@@ -23,11 +23,14 @@ import {
   isBindingRevisionStale,
   isChannelEnabled,
 } from '../utils'
+import { ChannelPairingDialog } from './channel-pairing-dialog'
 import { HEALTH_DOT, HEALTH_TEXT } from './channel-status'
 
 interface ChannelRowProps {
   channel: ChatChannel
   busy: boolean
+  qrPairing?: boolean
+  canEdit?: boolean
   onEdit: (channel: ChatChannel) => void
   onToggle: (channel: ChatChannel, enabled: boolean) => void
   onDelete: (channel: ChatChannel) => void
@@ -48,6 +51,8 @@ interface ChannelRowProps {
 export const ChannelRow = ({
   channel,
   busy,
+  qrPairing = false,
+  canEdit = true,
   onEdit,
   onToggle,
   onDelete,
@@ -56,6 +61,8 @@ export const ChannelRow = ({
   const enabled = isChannelEnabled(channel.status)
   const health = channelHealth(channel)
   const targetType = channel.binding?.target_type
+  const binding = channel.binding
+  const canEnable = Boolean(binding) && (qrPairing || channel.secret.configured)
   const stale = isBindingRevisionStale(channel.binding)
   const errorCode = channel.runtime?.last_error_code
 
@@ -90,6 +97,7 @@ export const ChannelRow = ({
           ) : null}
         </div>
         <p className="truncate text-xs text-fg-subtle">
+          <span className="sm:hidden">{t(`channel.health.${health}`)} · </span>
           {targetType ? (
             <>
               {t(
@@ -121,6 +129,28 @@ export const ChannelRow = ({
         {formatHeartbeatAge(channel.runtime?.heartbeat_at, i18n.language)}
       </span>
 
+      {qrPairing && binding && !stale ? (
+        !enabled ? (
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy}
+            onClick={() => onToggle(channel, true)}
+          >
+            {t('channel.actions.enable')}
+          </Button>
+        ) : binding.enabled && binding.id && binding.generation ? (
+          <ChannelPairingDialog
+            key={JSON.stringify([channel.id, binding.id, binding.generation])}
+            id={channel.id}
+            name={channel.name}
+            scope={{ binding_id: binding.id, generation: binding.generation }}
+            connected={health === 'connected'}
+            disabled={busy}
+          />
+        ) : null
+      ) : null}
+
       {/* Three always-visible buttons per row is thirty controls at ten rows,
           two of them destructive. A menu keeps the row scannable and puts a
           deliberate click in front of delete. */}
@@ -136,12 +166,12 @@ export const ChannelRow = ({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="right">
-          <DropdownMenuItem onClick={() => onEdit(channel)}>
+          <DropdownMenuItem disabled={!canEdit} onClick={() => onEdit(channel)}>
             <Pencil className="size-icon-sm" aria-hidden="true" />
             {t('channel.actions.edit')}
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={!channel.binding || !channel.secret.configured}
+            disabled={!enabled && (!canEnable || stale)}
             onClick={() => onToggle(channel, !enabled)}
           >
             {enabled ? (

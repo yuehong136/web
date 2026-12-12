@@ -404,6 +404,7 @@
 ### ARCH-6 channel 管理页：provider 知识散落在客户端，三处独立断裂
 
 - **状态**：部分完成：前端三步（CHN-P5/P6/P7）已完成；CHN-P15 新 provider 的本地管理链路已验收，真实供应商与生产 Runtime 验收另由后端账本跟踪。
+- **2026-12-12（CHN-P19）**：设置页支持 WhatsApp 草稿、启停与按绑定代次扫码，配对结果和失效恢复见[渠道设计](channel-frontend-design.md#7-whatsapp-配对arch-6chn-p192026-12-12)。中英同步补齐现役平台说明。真实供应商和生产部署由后端账本另行跟踪。
 - **当前复核（2026-11-09）**：下列旧问题为立项快照。当前 `form-spec.ts` 按服务端字段组装，`form-model.ts` 与 `provider-fields.tsx` 共用选中 manifest；`channelAPI.listProviders()` 过滤不支持的表单版本，不再有飞书编译分支。Discord、Telegram、LINE、WeCom 的 v1 manifest 使用现有控件即可创建、编辑；本次仅补单按钮触发器组合和通用空状态文案，未增加静态 provider 表单或能力清单。
 - **问题**：这个页面号称由服务端 `config_schema` 驱动，实际是「飞书特例 + 通用回退」双轨，且回退那条路走不通。三处独立断裂，修好任一条都不够：
   1. **渲染断裂**：`src/pages/settings/channels/form-model.ts:148` 按 `manifest.provider === 'feishu'` 分支，唯一的 `$ref` 解析器（`:106-114`）只在飞书分支里被调用；`:153` 把 required 硬编码成 `new Set(['app_id','app_secret'])`；`:186-188` 对 `app_id` 特判。第二个 provider 走通用分支拿到的是根级 `{credential: {$ref}}`，会渲染出**一个明文输入框**，凭据字段一个都不出现。
