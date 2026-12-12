@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildProviderFormCandidate } from '../provider-form-candidate'
-import { buildConnectionCandidate } from '../instance-payload'
+import {
+  buildConnectionCandidate,
+  buildInstancePayload,
+} from '../instance-payload'
 import {
   changeProviderDraft,
   createProviderDraft,
@@ -303,4 +306,43 @@ test('special cloud models register all selected capabilities in one atomic cand
     changeProviderDraft(spark, 'modelType', 'tts,chat').sparkApiKey,
     'key',
   )
+})
+
+test('Vertex keeps the private envelope identical for verification and saving', () => {
+  for (const [modelName, input, expected] of [
+    ['gemini-2.5-flash', ' Eu ', 'eu'],
+    ['gemini-2.5-flash', 'uS', 'us'],
+    ['gemini-2.5-flash', 'us-central1', 'us-central1'],
+    ['gemini-2.5-flash', 'global', 'global'],
+    ['claude-model', 'EU', 'EU'],
+  ]) {
+    const account = JSON.stringify({ type: 'service_account', label: '测试' })
+    const result = buildProviderFormCandidate(
+      'Google Cloud',
+      {
+        ...createProviderDraft('Google Cloud'),
+        modelName,
+        modelType: 'chat,image2text',
+        googleProjectId: ' project ',
+        googleRegion: input,
+        googleServiceAccountKey: account,
+        apiKey: 'unrelated',
+        baseUrl: 'https://unrelated.invalid',
+      },
+      false,
+      true,
+    )
+    assert.ok(result.ok)
+    const args = [result.apiKey, result.baseUrl, result.fields, ''] as const
+    const probe = buildConnectionCandidate('Google Cloud', ...args)
+    const { instance } = buildInstancePayload('Google Cloud', 'vertex', ...args)
+    assert.deepEqual(instance, { ...probe, instance_name: 'vertex' })
+    assert.equal(instance.base_url, '')
+    assert.deepEqual(JSON.parse(instance.api_key), {
+      google_project_id: 'project',
+      google_region: expected,
+      google_service_account_key: account,
+    })
+    assert.deepEqual(instance.custom_model?.model_types, ['chat', 'image2text'])
+  }
 })
