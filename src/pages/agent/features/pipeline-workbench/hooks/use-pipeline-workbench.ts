@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { APIError } from '@/api/client-types'
 import { agentAPI } from '@/api/agent'
 import { useCancelDataflow, useFetchAgent } from '@/hooks/use-agent-request'
 import { agentQueryKeys } from '@/hooks/use-agent-query'
@@ -27,14 +28,14 @@ import {
   buildPipelineSummary,
   downloadJsonFile,
   findFirstPipelineRunFile,
-  findLastFailureMessage,
   findPipelineEndOutput,
-  isPipelineCompleted,
-  isPipelineEndOutputEmpty,
+  pipelineTraceStatus,
   resolvePipelineRunMessageId,
 } from '../utils'
 
 const PIPELINE_TRACE_INTERVAL = 2000
+const EMPTY_TRACE_WAIT = 60_000
+const TRACE_WAIT = 30 * 60_000
 
 interface UsePipelineWorkbenchOptions {
   canvasId?: string
@@ -63,6 +64,7 @@ export function usePipelineWorkbench({
     PipelineRuntimeStatus.IDLE,
   )
   const [messageId, setMessageId] = useState<string>('')
+  const [watchSince, setWatchSince] = useState(0)
   const [lastRunAt, setLastRunAt] = useState<number>()
   const [lastError, setLastError] = useState<string>()
   const [lastTaskId, setLastTaskId] = useState<string>()
@@ -72,7 +74,10 @@ export function usePipelineWorkbench({
 
   const traceQuery = useQuery<AgentTraceItem[]>({
     queryKey: agentQueryKeys.pipelineTrace(canvasId, messageId),
-    enabled: Boolean(canvasId && messageId),
+    enabled: Boolean(
+      canvasId && messageId && status === PipelineRuntimeStatus.RUNNING,
+    ),
+    retry: false,
     queryFn: async () =>
       adaptAgentTraceItems(
         await agentAPI.fetchTrace(canvasId || '', messageId),
@@ -86,29 +91,69 @@ export function usePipelineWorkbench({
   })
 
   const trace = useMemo(() => traceQuery.data || [], [traceQuery.data])
-  const completed = useMemo(() => isPipelineCompleted(trace), [trace])
-  const endOutput = useMemo(() => findPipelineEndOutput(trace), [trace])
-  const outputAvailable = useMemo(
-    () => completed && !isPipelineEndOutputEmpty(trace),
-    [completed, trace],
+  const endOutput = useMemo(
+    () =>
+      status === PipelineRuntimeStatus.SUCCESS
+        ? findPipelineEndOutput(trace)
+        : undefined,
+    [status, trace],
   )
-
-  const failure = findLastFailureMessage(trace)
-  if (status === PipelineRuntimeStatus.RUNNING && (completed || failure)) {
-    setStatus(
-      completed ? PipelineRuntimeStatus.SUCCESS : PipelineRuntimeStatus.ERROR,
-    )
-    if (!completed) setLastError(failure)
+  const outputAvailable =
+    endOutput !== undefined && endOutput !== null && endOutput !== ''
+  const terminal = pipelineTraceStatus(trace)
+  const unconfirmed = t('agent.pipelineRun.notices.unconfirmed')
+  if (
+    status === PipelineRuntimeStatus.RUNNING &&
+    messageId &&
+    !traceQuery.isFetching
+  ) {
+    if (traceQuery.isError) {
+      setStatus(PipelineRuntimeStatus.INTERRUPTED)
+      setLastError(unconfirmed)
+    } else if (terminal) {
+      setStatus(terminal)
+      if (terminal === PipelineRuntimeStatus.ERROR)
+        setLastError(t('agent.runtime.runFailed'))
+      if (terminal === PipelineRuntimeStatus.STOPPED)
+        setLastError(t('agent.runtime.pipelineRunStopped'))
+    } else if (
+      traceQuery.dataUpdatedAt - watchSince >=
+      (trace.length ? TRACE_WAIT : EMPTY_TRACE_WAIT)
+    ) {
+      setStatus(PipelineRuntimeStatus.INTERRUPTED)
+      setLastError(unconfirmed)
+    }
   }
+
   useEffect(() => {
     if (
       status === PipelineRuntimeStatus.SUCCESS ||
-      status === PipelineRuntimeStatus.ERROR
+      status === PipelineRuntimeStatus.ERROR ||
+      status === PipelineRuntimeStatus.STOPPED
     ) {
       const attempt = owner.current.current
       if (attempt) owner.finish(attempt)
     }
   }, [owner, status])
+
+  const handleRefresh = async () => {
+    const attempt = owner.current.current
+    if (!attempt?.taskId || !owner.owns(attempt) || traceQuery.isFetching)
+      return
+    if (messageId) {
+      const result = await traceQuery.refetch()
+      if (
+        !owner.owns(attempt) ||
+        attempt.controller.signal.aborted ||
+        result.isError
+      )
+        return
+    }
+    setWatchSince(Date.now())
+    setMessageId(attempt.taskId)
+    setLastError(undefined)
+    setStatus(PipelineRuntimeStatus.RUNNING)
+  }
 
   const resolveCanvasTitle = useMemo(
     () => resolveLocalizedText(agent?.title, t('agent.unnamedAsset')),
@@ -155,6 +200,7 @@ export function usePipelineWorkbench({
         return
       }
 
+      clearPipelineState()
       if (!findNodeByName(Operator.Tokenizer)) {
         const message = t('agent.pipelineRun.notices.tokenizerRequired')
         setLastError(message)
@@ -170,9 +216,8 @@ export function usePipelineWorkbench({
         BeginQuery
       >
       const nextInputs = buildBeginQueryWithObject(currentInputs, values)
-      updateNodeForm(BeginId, nextInputs, ['inputs'])
+      if (beginNode) updateNodeForm(BeginId, nextInputs, ['inputs'])
 
-      clearPipelineState()
       const attempt = owner.begin()
       const isActive = () =>
         owner.owns(attempt) && !attempt.controller.signal.aborted
@@ -181,6 +226,7 @@ export function usePipelineWorkbench({
       const saved = await saveCurrentGraph()
       if (!isActive()) return
       if (!saved) {
+        setLastError(t('agent.pipelineRun.notices.saveFailed'))
         setStatus(PipelineRuntimeStatus.ERROR)
         return
       }
@@ -219,30 +265,48 @@ export function usePipelineWorkbench({
           await response.body?.cancel()
           return
         }
-        const resolvedMessageId = await resolvePipelineRunMessageId(response)
+        const resolvedMessageId = await resolvePipelineRunMessageId(response, {
+          signal: abortController.signal,
+          onMessageId: (id) => {
+            if (!isActive()) return
+            // Preserve the queued task for Stop even while the SSE tail is pending.
+            attempt.taskId = id
+            setLastTaskId(id)
+            onViewChange(PipelineWorkbenchView.LOG)
+          },
+        })
         if (!isActive()) return
-
-        if (resolvedMessageId) {
-          // Debug ingestion returns the actual enqueued Task ID as message_id.
-          attempt.taskId = resolvedMessageId
-          setMessageId(resolvedMessageId)
-          setLastTaskId(resolvedMessageId)
-          onViewChange(PipelineWorkbenchView.LOG)
-        } else {
-          // i18n-ignore: internal error; the catch below shows pipelineStartFailed instead
-          throw new Error('未从 Pipeline 接口拿到 message_id')
-        }
+        if (!resolvedMessageId)
+          throw new APIError(
+            response.status,
+            'MISSING_ID',
+            'Missing message_id',
+          )
+        setWatchSince(Date.now())
+        setMessageId(resolvedMessageId)
       } catch (error) {
         if (!isActive()) return
-        owner.finish(attempt)
         const isAbort =
           error instanceof DOMException && error.name === 'AbortError'
+        if (
+          !isAbort &&
+          attempt.taskId &&
+          (!(error instanceof APIError) ||
+            error.code === 'INCOMPLETE_STREAM' ||
+            error.code === 'INVALID_STREAM')
+        ) {
+          setStatus(PipelineRuntimeStatus.INTERRUPTED)
+          setLastError(unconfirmed)
+          return
+        }
+        owner.finish(attempt)
         const errorMessage = t(
           isAbort
             ? 'agent.runtime.pipelineRunStopped'
-            : 'agent.runtime.pipelineStartFailed',
+            : attempt.taskId
+              ? 'agent.runtime.runFailed'
+              : 'agent.runtime.pipelineStartFailed',
         )
-
         setLastError(errorMessage)
         setStatus(
           isAbort ? PipelineRuntimeStatus.STOPPED : PipelineRuntimeStatus.ERROR,
@@ -262,6 +326,7 @@ export function usePipelineWorkbench({
       owner,
       saveCurrentGraph,
       t,
+      unconfirmed,
       updateNodeForm,
     ],
   )
@@ -290,14 +355,13 @@ export function usePipelineWorkbench({
   }, [clearPipelineState])
 
   const handleDownloadOutput = useCallback(() => {
-    const output = findPipelineEndOutput(trace)
-    if (isPipelineEndOutputEmpty(trace) || output === undefined) {
+    if (!outputAvailable) {
       toast.error(t('agent.pipelineRun.notices.noDownloadableOutput'))
       return
     }
     const filename = `${resolveCanvasTitle || 'pipeline-output'}.json`
-    downloadJsonFile(output, filename)
-  }, [resolveCanvasTitle, t, trace])
+    downloadJsonFile(endOutput, filename)
+  }, [endOutput, outputAvailable, resolveCanvasTitle, t])
 
   const handleOpenResult = useCallback(() => {
     if (!outputAvailable) {
@@ -378,6 +442,8 @@ export function usePipelineWorkbench({
     handleRun,
     handleCancel,
     handleReset,
+    handleRefresh,
+    refreshing: traceQuery.isFetching,
     handleDownloadOutput,
     handleOpenResult,
   }

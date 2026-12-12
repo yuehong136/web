@@ -76,16 +76,18 @@ export const parserFileTypeOrder: ParserFileTypeValue[] = [
   ParserFileType.Email,
   ParserFileType.TextMarkdown,
   ParserFileType.TextCode,
+  ParserFileType.Html,
   ParserFileType.Doc,
   ParserFileType.Docx,
   ParserFileType.Slides,
   ParserFileType.Audio,
   ParserFileType.Video,
-  ParserFileType.Html,
 ]
 
 export const parserDefaultVisibleFileTypes: ParserFileTypeValue[] =
-  parserFileTypeOrder.slice(0, 9)
+  parserFileTypeOrder.filter(
+    (type) => type !== ParserFileType.Audio && type !== ParserFileType.Video,
+  )
 
 export const parserOutputs: OutputMap = {
   markdown: { type: 'string', value: '' },

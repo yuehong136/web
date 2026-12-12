@@ -1,7 +1,4 @@
-import get from 'lodash/get.js'
-import isEmpty from 'lodash/isEmpty.js'
 import { downloadJsonFile } from '@/lib/download'
-import { assertResponse, readSSEStream } from '@/lib/streaming'
 import type { AgentTraceItem } from '@/types/agent'
 import {
   PipelineRuntimeStatus,
@@ -17,18 +14,66 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
+function lastRow(item?: AgentTraceItem) {
+  const row: unknown = Array.isArray(item?.trace)
+    ? item.trace.at(-1)
+    : undefined
+  return isRecord(row) ? row : undefined
+}
+
+export function pipelineStepStatus(item: AgentTraceItem) {
+  const row = lastRow(item)
+  const progress = row?.progress
+  const status = String(item.status || '').toLowerCase()
+  if (
+    ['cancelled', 'canceled', 'stopped'].includes(status) ||
+    (typeof progress === 'number' &&
+      progress < 0 &&
+      typeof row?.message === 'string' &&
+      row.message.endsWith('[CANCEL]'))
+  )
+    return 'stopped'
+  if (
+    ['fail', 'failed', 'error'].includes(status) ||
+    (typeof progress === 'number' && progress < 0)
+  )
+    return 'error'
+  if (progress === 1) return 'success'
+  if (typeof progress === 'number') return 'running'
+  return status
+}
+
+export function pipelineTraceStatus(trace?: AgentTraceItem[]) {
+  if (!Array.isArray(trace)) return
+  for (const item of trace) {
+    const status = pipelineStepStatus(item)
+    if (status === 'stopped') return PipelineRuntimeStatus.STOPPED
+    if (status === 'error') return PipelineRuntimeStatus.ERROR
+  }
+  const end = trace.at(-1)
+  if (end?.component_id !== END_COMPONENT_ID) return
+  const row = lastRow(end)
+  // Older snapshots contain only the final message. When progress is
+  // supplied, only a completed END can supply output.
+  if (
+    row?.progress === 1 ||
+    (row?.progress === undefined &&
+      typeof row?.message === 'string' &&
+      row.message.trim() &&
+      !['running', 'pending'].includes(pipelineStepStatus(end)))
+  )
+    return PipelineRuntimeStatus.SUCCESS
+  return undefined
+}
+
+export function isPipelineCompleted(trace?: AgentTraceItem[]): boolean {
+  return pipelineTraceStatus(trace) === PipelineRuntimeStatus.SUCCESS
+}
+
 export function findPipelineEndOutput(trace?: AgentTraceItem[]): unknown {
-  if (!Array.isArray(trace)) {
-    return undefined
-  }
-
-  const endNode = trace.find((item) => item?.component_id === END_COMPONENT_ID)
-  const message = get(endNode, 'trace.0.message') as string | undefined
-
-  if (!message || isEmpty(message)) {
-    return undefined
-  }
-
+  if (!isPipelineCompleted(trace)) return undefined
+  const message = lastRow(trace?.at(-1))?.message
+  if (typeof message !== 'string' || !message.trim()) return undefined
   try {
     return JSON.parse(message)
   } catch {
@@ -41,38 +86,14 @@ export function isPipelineEndOutputEmpty(trace?: AgentTraceItem[]): boolean {
   return output === undefined || output === null || output === ''
 }
 
-export function isPipelineCompleted(trace?: AgentTraceItem[]): boolean {
-  if (!Array.isArray(trace) || trace.length === 0) {
-    return false
-  }
-
-  const latest = trace[trace.length - 1]
-  const message = get(latest, 'trace.0.message') as string | undefined
-  return latest?.component_id === END_COMPONENT_ID && !isEmpty(message)
-}
-
-export function findLastFailureMessage(
-  trace?: AgentTraceItem[],
-): string | undefined {
-  if (!Array.isArray(trace)) {
-    return undefined
-  }
-
-  for (let index = trace.length - 1; index >= 0; index -= 1) {
-    const item = trace[index]
-    const status = String(item?.status || '').toLowerCase()
-    if (status === 'fail' || status === 'failed' || status === 'error') {
-      const message =
-        (typeof item?.message === 'string' ? item.message : undefined) ||
-        (get(item, 'trace.0.message') as string | undefined)
-
-      if (message) {
-        return message
-      }
-    }
-  }
-
-  return undefined
+export function findLastFailureMessage(trace?: AgentTraceItem[]) {
+  const item = trace?.findLast(
+    (step) =>
+      step.component_id !== END_COMPONENT_ID &&
+      pipelineStepStatus(step) === 'error',
+  )
+  const message = item?.message || lastRow(item)?.message
+  return typeof message === 'string' ? message : undefined
 }
 
 export { downloadJsonFile }
@@ -105,59 +126,10 @@ export function buildPipelineSummary(params: {
   }
 }
 
-export function extractMessageIdFromPayload(
-  payload: unknown,
-): string | undefined {
-  if (!isRecord(payload)) {
-    return undefined
-  }
-
-  const directMessageId = payload.message_id
-  if (typeof directMessageId === 'string' && directMessageId) {
-    return directMessageId
-  }
-
-  const data = payload.data
-  if (!isRecord(data)) {
-    return undefined
-  }
-
-  const nestedMessageId = data.message_id
-  return typeof nestedMessageId === 'string' && nestedMessageId
-    ? nestedMessageId
-    : undefined
-}
-
-export async function resolvePipelineRunMessageId(
-  response: Response,
-): Promise<string | undefined> {
-  await assertResponse(response)
-
-  const contentType = response.headers.get('content-type')?.toLowerCase() || ''
-  if (contentType.includes('json')) {
-    try {
-      return extractMessageIdFromPayload((await response.json()) as unknown)
-    } catch {
-      return undefined
-    }
-  }
-
-  // Keep draining after the ID is found until the stream signals completion.
-  return new Promise<string | undefined>((resolve, reject) => {
-    let found: string | undefined
-    readSSEStream(response, {
-      acceptLegacyDataFrames: true,
-      onEvent: (event) => {
-        if (found) return
-        const candidate = extractMessageIdFromPayload(event)
-        if (candidate) {
-          found = candidate
-          resolve(candidate)
-        }
-      },
-    }).then(() => resolve(found), reject)
-  })
-}
+export {
+  extractMessageIdFromPayload,
+  resolvePipelineRunMessageId,
+} from './pipeline-response'
 
 type PipelineInputItem = Record<string, unknown> & { key?: string }
 

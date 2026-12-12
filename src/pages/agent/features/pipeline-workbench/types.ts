@@ -52,6 +52,8 @@ export interface PipelineRuntimeController {
   handleRun: (values: BeginQuery[]) => Promise<void>
   handleCancel: () => Promise<void>
   handleReset: () => void
+  refreshing: boolean
+  handleRefresh: () => Promise<void>
   handleDownloadOutput: () => void
   handleOpenResult: () => void
 }
