@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+import { getCurrentLanguage, productLocaleRuntime } from '@/locales/i18n'
 import { useOwnerFilter } from '@/hooks/use-owner-filter'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, Clock, GitBranch, Tag } from 'lucide-react'
@@ -201,6 +203,12 @@ function AgentMeta({
   compact?: boolean
 }) {
   const { t } = useTranslation()
+  // The date helpers read the runtime snapshot, committed after i18next changes language.
+  useSyncExternalStore(
+    productLocaleRuntime.subscribe,
+    getCurrentLanguage,
+    getCurrentLanguage,
+  )
   const timestamp = flow.update_time
   const valid =
     Number.isFinite(timestamp) && timestamp >= 0 && timestamp <= 4102444800000

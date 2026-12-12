@@ -279,3 +279,21 @@ it('finds an owner after a full page of personal bases and clears the filter', a
   expect(mocks.list.mock.lastCall?.[0].owner_ids).toBeUndefined()
   expect(container.textContent).toContain('Manuals')
 })
+
+it('updates visible dates when the locale changes without a new list response', async () => {
+  await render()
+  await act(async () => {
+    await changeLanguage('ko-KR')
+  })
+  const time = container.querySelector('time')!
+  expect(time.textContent).toBe(
+    new Intl.DateTimeFormat('ko-KR', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).format(new Date(time.dateTime)),
+  )
+})
