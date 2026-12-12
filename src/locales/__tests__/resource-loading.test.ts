@@ -187,6 +187,7 @@ it.each(localeCodes)(
             'settings',
             'common',
             'knowledge',
+            'search',
             'channel',
           ]),
         },
@@ -203,8 +204,13 @@ it.each(localeCodes)(
         name: 'demo-name',
       }),
     ).toContain('demo-name')
+    expect(
+      instance.t('settings.models.localModel.editTitle', { provider: 'Demo' }),
+    ).toContain('Demo')
     for (const key of [
       'common.nicknameValidation.nameInvalidCharacters',
+      'knowledge.search.topResults',
+      'searchPage.workspace.topResults',
       'settings.models.instances.editModelTypes',
       'settings.models.instances.nameTaken',
       'settings.models.instances.invalidName',
