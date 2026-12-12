@@ -1,130 +1,66 @@
-/**
- * 消息处理工具函数
- * 用于处理聊天消息中的引用格式转换、图片轮播等功能
- */
-
 import {
+  getChunkByRefId,
   groupConsecutiveReferences,
   shouldShowCarousel,
   type ReferenceGroup,
 } from './reference-utils'
 import type { ReferenceChunk } from './reference-replacer'
 
-/**
- * 处理后的内容类型
- */
-export interface ProcessedContent {
-  /** 处理后的内容（连续图片引用被替换为占位符） */
-  content: string
-  /** 需要渲染为轮播的分组（按顺序） */
-  carouselGroups: ReferenceGroup[]
+/** Only protocol markers get a custom renderer. An ordinary x<sup>2</sup> stays math. */
+function availableCitationTag(content: string) {
+  const base = 'inline-citation'
+  if (!content.includes('<')) return base
+  // XMarkdown dispatches every matching HTML element to the custom renderer.
+  // A tag already present in an imported document must stay ordinary content.
+  const used = new Set<string>()
+  for (const [, name] of content.matchAll(/<\/?(inline-citation(?:-\d+)?)\b/gi))
+    used.add(name.toLowerCase())
+  let tag = base
+  for (let suffix = 1; used.has(tag); suffix++) tag = base + '-' + suffix
+  return tag
 }
 
 /**
- * 将内容中的 [ID:x] 引用转换为 <sup>x</sup> 格式
- * 供 XMarkdown 组件处理渲染为上标引用标记
- *
- * @param content 原始内容
- * @returns 转换后的内容
- *
- * @example
- * convertReferencesToSup('文本[ID:0]更多[ID:1]')
- * // 返回: '文本<sup>0</sup>更多<sup>1</sup>'
+ * Build the source list and the visible answer from exactly the same markers.
+ * Each carousel sits between two Markdown parts. No model-provided placeholder
+ * (including an example in a code block) can split a part.
  */
-export const convertReferencesToSup = (content: string): string => {
-  if (!content) return ''
-
-  const replaceReferenceInPlainText = (text: string): string => {
-    return text.replace(/\[ID:(\d+)\]/g, '<sup>$1</sup>')
-  }
-
-  return content
-    .split(/(```[\s\S]*?```)/g)
-    .map((fencedSegment) => {
-      if (fencedSegment.startsWith('```') && fencedSegment.endsWith('```')) {
-        return fencedSegment
-      }
-
-      return fencedSegment
-        .split(/(`[^`\n]+`)/g)
-        .map((inlineSegment) => {
-          if (inlineSegment.startsWith('`') && inlineSegment.endsWith('`')) {
-            return inlineSegment
-          }
-          return replaceReferenceInPlainText(inlineSegment)
-        })
-        .join('')
-    })
-    .join('')
-}
-
-/**
- * 处理内容中的引用，将连续图片引用替换为轮播占位符
- * 返回处理后的内容和需要渲染的轮播组信息
- *
- * @param content 原始内容
- * @param references 引用 chunk 数据
- * @returns 处理结果，包含处理后的内容和轮播组
- *
- * @example
- * const { content, carouselGroups } = processContentForCarousel(
- *   '图片[ID:0][ID:1][ID:2]文字',
- *   references
- * )
- * // content: '图片<carousel-placeholder></carousel-placeholder>文字'
- * // carouselGroups: [[ref0, ref1, ref2]]
- */
-export const processContentForCarousel = (
-  content: string,
-  references: ReferenceChunk[],
-): ProcessedContent => {
-  if (!content || references.length === 0) {
-    return { content, carouselGroups: [] }
-  }
-
+export function prepareAnswer(content: string, references: ReferenceChunk[]) {
   const groups = groupConsecutiveReferences(content)
+  const citationTag = groups.length ? availableCitationTag(content) : null
+  const cited = new Set<ReferenceChunk>()
+  const parts: string[] = []
   const carouselGroups: ReferenceGroup[] = []
-  let processedContent = content
-
-  // 从后往前处理，避免位置偏移问题
-  for (let i = groups.length - 1; i >= 0; i--) {
-    const group = groups[i]
-    if (shouldShowCarousel(group, references)) {
-      carouselGroups.unshift(group) // 保持顺序
-
-      // 计算要替换的文本范围
-      const startPos = group[0].start
-      const endPos = group[group.length - 1].end
-
-      // 替换为占位符标记（用于分割内容）
-      processedContent =
-        processedContent.slice(0, startPos) +
-        '<carousel-placeholder></carousel-placeholder>' +
-        processedContent.slice(endPos)
+  let markdown = ''
+  let cursor = 0
+  for (const group of groups) {
+    for (const { id } of group) {
+      const chunk = getChunkByRefId(id, references)
+      if (chunk) cited.add(chunk)
     }
+    markdown += content.slice(cursor, group[0].start)
+    cursor = group[group.length - 1].end
+    if (shouldShowCarousel(group, references)) {
+      parts.push(markdown)
+      markdown = ''
+      carouselGroups.push(group)
+      continue
+    }
+    // Keep sentence punctuation with the claim, ahead of the grouped chip.
+    while (
+      cursor < content.length &&
+      /[。．，、；：！？.,;:!?]/.test(content[cursor])
+    ) {
+      markdown += content[cursor++]
+    }
+    const ids = group.map(({ id }) => id).join(',')
+    markdown += `<${citationTag}>${ids}</${citationTag}>`
   }
-
-  return { content: processedContent, carouselGroups }
-}
-
-/**
- * 轮播占位符标记
- * 用于在处理后的内容中标识轮播位置
- */
-export const CAROUSEL_PLACEHOLDER =
-  '<carousel-placeholder></carousel-placeholder>'
-
-/**
- * 检查内容是否包含轮播占位符
- */
-export const hasCarouselPlaceholder = (content: string): boolean => {
-  return content.includes(CAROUSEL_PLACEHOLDER)
-}
-
-/**
- * 按轮播占位符分割内容
- * 返回内容片段数组，用于在占位符位置插入轮播组件
- */
-export const splitByCarouselPlaceholder = (content: string): string[] => {
-  return content.split(CAROUSEL_PLACEHOLDER)
+  parts.push(markdown + content.slice(cursor))
+  return {
+    parts,
+    carouselGroups,
+    cited: [...cited],
+    citationTag,
+  }
 }

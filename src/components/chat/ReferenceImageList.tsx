@@ -7,7 +7,7 @@ import {
   CarouselPrevious,
 } from '@/components/ui/carousel'
 import { cn } from '@/lib/utils'
-import { findAllReferenceMatches, isImageChunk } from '@/utils/reference-utils'
+import { isImageChunk } from '@/utils/reference-utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import {
   DocumentImage,
@@ -17,7 +17,7 @@ import 'react-photo-view/dist/react-photo-view.css'
 
 export interface ReferenceImageListProps {
   referenceChunks?: ReferenceChunk[]
-  messageContent: string
+  cited: ReferenceChunk[]
   onImageClick?: (chunk: ReferenceChunk, index: number) => void
   className?: string
 }
@@ -34,25 +34,19 @@ const getButtonVisibilityClass = (count: number) =>
 
 export const ReferenceImageList = ({
   referenceChunks = [],
-  messageContent,
+  cited,
   onImageClick,
   className,
 }: ReferenceImageListProps) => {
-  const indices = useMemo(
-    () => findAllReferenceMatches(messageContent).map((m) => Number(m.id)),
-    [messageContent],
-  )
   const images = useMemo(
     () =>
       referenceChunks
         .map((chunk, idx) => ({ chunk, idx }))
         .filter(
-          ({ chunk, idx }) =>
-            indices.includes(chunk.reference_index ?? idx) &&
-            isImageChunk(chunk) &&
-            chunk.image_id,
+          ({ chunk }) =>
+            cited.includes(chunk) && isImageChunk(chunk) && chunk.image_id,
         ),
-    [referenceChunks, indices],
+    [referenceChunks, cited],
   )
   if (!images.length) return null
   const navigation = getButtonVisibilityClass(images.length)

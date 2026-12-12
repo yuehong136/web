@@ -178,7 +178,9 @@ it('keeps a manually collapsed step closed and never completes the next iteratio
       />,
     ),
   )
-  const summary = host.querySelector<HTMLElement>('.run-trace > summary')!
+  const summary = host.querySelector<HTMLElement>('.run-trace > button')!
+  expect(summary.textContent).toContain('Find policies')
+  expect(summary.textContent).not.toContain('days')
   await act(async () => summary.click())
   const first = host.querySelector<HTMLButtonElement>(
     '.runtime-timeline button',
@@ -237,8 +239,120 @@ it('shows a failure once without treating its text as an answer or a stopped tas
   )
   expect(drawn.texts).toEqual([])
   expect(host.textContent?.match(/No matching tool/g)).toHaveLength(1)
-  expect(host.querySelector('.run-trace > summary')?.textContent).toContain(
+  expect(host.querySelector('.run-trace > button')?.textContent).toContain(
     '1 failed',
   )
   expect(host.textContent).not.toContain('Stopped')
+})
+
+it('identifies a failed operation and only marks an exact, expanded duplicate of the run error', async () => {
+  const start = {
+    component_id: 'node-id',
+    component_type: 'Tool',
+    component_name: 'Check calendar',
+  }
+  const transcript = createRuntimeTranscript([
+    {
+      id: 'failed-step',
+      role: 'assistant',
+      content: '',
+      error: 'Calendar unavailable',
+      logEvents: [
+        { event: 'node_started', data: { ...start, inputs: { day: 0 } } },
+        {
+          event: 'node_finished',
+          data: {
+            ...start,
+            error: 'Calendar unavailable',
+            outputs: { available: false },
+          },
+        },
+      ],
+    },
+  ])
+  await act(async () =>
+    root.render(
+      <RuntimeChatMessageList
+        canvasId="canvas"
+        rows={transcript.rows}
+        status={AgentRuntimeStatus.ERROR}
+        onSubmitAwaitingInputs={() => {}}
+      />,
+    ),
+  )
+  const summary = host.querySelector<HTMLButtonElement>('.run-trace > button')!
+  expect(summary.textContent).toContain('Check calendar')
+  expect(summary.textContent).toContain('1 failed')
+  expect(summary.textContent).not.toMatch(/day|Calendar unavailable/)
+  await act(async () => summary.click())
+  expect(host.querySelector('[data-run-error]')?.textContent).toBe(
+    'Calendar unavailable',
+  )
+  const details = host.querySelector('[data-repeats-run-error]')!
+  expect(
+    [...details.querySelectorAll('pre')].map((el) => el.textContent),
+  ).toEqual([
+    'Calendar unavailable',
+    '{\n  "day": 0\n}',
+    '{\n  "available": false\n}',
+  ])
+  const step = host.querySelector<HTMLButtonElement>(
+    '.runtime-timeline-item button',
+  )!
+  await act(async () => step.click())
+  expect(host.querySelector('[data-repeats-run-error]')).toBeNull()
+  await act(async () => step.click())
+  await act(async () =>
+    transcript.updateMessage('failed-step', (message) => ({
+      ...message,
+      error: 'Run stopped unexpectedly',
+    })),
+  )
+  expect(host.querySelector('[data-repeats-run-error]')).toBeNull()
+  expect(host.textContent).toContain('Calendar unavailable')
+  expect(host.querySelector('[data-run-error]')?.textContent).toBe(
+    'Run stopped unexpectedly',
+  )
+})
+
+it('uses the observed operation instead of a second thinking placeholder before the first token', async () => {
+  const transcript = createRuntimeTranscript([
+    {
+      id: 'streaming',
+      role: 'assistant',
+      content: '',
+      isStreaming: true,
+      logEvents: [
+        {
+          event: 'node_started',
+          data: {
+            component_id: 'search',
+            component_name: 'Find handbook',
+            inputs: { query: 'request' },
+          },
+        },
+      ],
+    },
+  ])
+  await act(async () =>
+    root.render(
+      <RuntimeChatMessageList
+        canvasId="canvas"
+        rows={transcript.rows}
+        status={AgentRuntimeStatus.RUNNING}
+        onSubmitAwaitingInputs={() => {}}
+      />,
+    ),
+  )
+  const trace = host.querySelector('.run-trace > button')
+  expect(trace?.textContent).toContain('Find handbook')
+  expect(host.querySelector('output[aria-label]')).toBeNull()
+  await act(async () =>
+    transcript.updateMessage('streaming', (message) => ({
+      ...message,
+      content: 'First line',
+    })),
+  )
+  expect(host.textContent).toContain('First line')
+  expect(host.querySelector('.run-trace > button')).toBe(trace)
 })

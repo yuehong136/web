@@ -59,44 +59,10 @@
     margin-top: var(--space-sm);
   }
 }
-.chat-transcript-message {
-  min-width: 0;
-}
-.chat-message-body {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-[data-message-role='user'] .chat-transcript-message {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-/* Studio's test chat shows the app and the user beside their messages. */
-.chat-transcript-message[data-has-avatar] {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: var(--space-sm);
-}
-[data-message-role='user'] .chat-transcript-message[data-has-avatar] {
-  flex-direction: row-reverse;
-  align-items: flex-start;
-}
-.chat-message-avatar {
-  flex: none;
-}
-.chat-message-column {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-[data-message-role='user'] .chat-message-column {
-  align-items: flex-end;
-}
-[data-message-role='user'] .chat-message-body,
 .chat-user-bubble {
   max-width: min(82%, 36rem);
+}
+.chat-user-bubble > [data-slot='bubble-content'] {
   padding: var(--space-sm) var(--space-md);
   border-radius: calc(var(--radius-xl) + var(--space-xs));
   background: var(--color-fill-muted);
@@ -108,23 +74,21 @@
   overflow-wrap: anywhere;
 }
 .chat-message-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2xs);
   min-height: var(--control-height-sm);
-  margin-top: var(--space-xs);
   margin-inline-start: calc(var(--space-xs) * -1);
-  color: var(--color-fg-subtle);
 }
-[data-message-role='user'] .chat-message-actions {
+.chat-transcript-message[data-align='end'] .chat-message-actions {
+  align-self: flex-end;
+  justify-content: flex-end;
   margin-inline: 0 calc(var(--space-xs) * -1);
 }
 .chat-message-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin-inline-start: var(--space-sm);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--color-fg-subtle);
-  white-space: nowrap;
 }
 /* The last answer keeps its actions; earlier ones reveal them on hover or
    keyboard focus. Touch screens have no hover, so they always show. */
@@ -199,54 +163,39 @@
   color: var(--color-fg-muted);
   font-size: var(--text-sm);
 }
-.run-trace > summary {
-  width: fit-content;
-  max-width: 100%;
-}
 .run-trace-summary {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2xs) var(--space-sm);
+}
+.run-trace-operation {
+  max-width: min(100%, 18rem);
+  overflow: hidden;
+  color: var(--color-fg);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .run-trace-summary > span + span::before {
   content: '·';
   margin-inline-end: var(--space-sm);
   color: var(--color-fg-subtle);
 }
-/* Steps: retrieval and tool calls, one line each behind a hairline. */
+/* The Trace slots provide the vertical rule and disclosure arrow. */
 .run-steps {
   display: grid;
   gap: var(--space-2xs);
-  margin: var(--space-xs) 0 0;
-  margin-inline-start: calc(var(--spacing-icon-sm) / 2 - 0.5px);
+  margin: 0;
   padding: 0;
   list-style: none;
-  border-inline-start: 1px solid var(--color-line);
 }
 .run-step {
   min-width: 0;
-  padding-inline-start: var(--space-base);
 }
 .run-step-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-height: 1.75rem;
-  min-width: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  list-style: none;
-}
-.run-step-heading::-webkit-details-marker {
-  display: none;
-}
-.run-step-heading:hover {
-  color: var(--color-fg);
-}
-.run-step-heading:focus-visible {
-  outline: 2px solid var(--color-line-focus);
-  outline-offset: 2px;
+  min-height: var(--control-height-sm);
 }
 .run-step-tool {
   display: inline-flex;
@@ -280,24 +229,11 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
-.run-step-chevron {
-  margin-inline-start: auto;
-  transition: transform 200ms ease;
-}
-details[open] > .run-step-heading .run-step-chevron {
-  transform: rotate(90deg);
-}
 .run-step-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
-  margin: var(--space-2xs) 0 var(--space-sm);
-  padding-inline-start: calc(var(--spacing-icon-md) - 2px);
-  color: var(--color-fg-muted);
   overflow-wrap: anywhere;
-}
-/* Reduced motion follows the app setting (data-motion), not only the system. */
-:where([data-motion='reduced']) .run-step-chevron {
-  transition: none;
 }
 
 /* Answer Markdown: lists, tables and emphasis in the reading column.
@@ -315,7 +251,12 @@ details[open] > .run-step-heading .run-step-chevron {
   color: var(--color-fg);
 }
 /* Inline citations: a chip on the text baseline, not a raised superscript. */
+.message-parts .markdown-content :is(p, div, li):has(> .citation-chip-anchor) {
+  /* Discourage stranding a lone marker on the next line. */
+  text-wrap: pretty;
+}
 .citation-chip-anchor {
+  top: auto;
   font-size: inherit;
   line-height: inherit;
   vertical-align: baseline;
@@ -323,6 +264,17 @@ details[open] > .run-step-heading .run-step-chevron {
 .citation-chip {
   margin-inline: var(--space-2xs);
   vertical-align: 0.0625rem;
+}
+
+.citation-card {
+  max-width: min(var(--available-width), 100vw - 1rem);
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .citation-chip {
+    min-width: 1.5rem;
+    height: 1.5rem;
+  }
 }
 
 /* The 2px caret after streaming text. */

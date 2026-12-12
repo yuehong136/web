@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import { useHomeStore } from '@/stores/home'
 import { starterSets } from '../constants'
 import { useHomeAttachmentsContext } from '../hooks/use-home-attachments'
@@ -43,16 +44,18 @@ export function HomeStarters({
         const included = lines.includes(prompt)
         return (
           <li key={key} className="min-w-0">
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               title={prompt}
               disabled={included}
               onClick={() => onPick(editing ? `${draft}\n\n${prompt}` : prompt)}
-              className="inline-flex min-h-[var(--control-height)] w-full items-center justify-center gap-space-xs rounded-radius-full border border-line-subtle bg-surface px-space-base py-space-xs text-sm text-fg-muted focus-ring transition-colors hover:border-ai-line hover:bg-ai-glow hover:text-fg disabled:opacity-50"
+              className="min-h-[var(--control-height)] w-full gap-space-xs rounded-radius-full border-line-subtle px-space-base font-normal whitespace-normal text-fg-muted hover:border-ai-line hover:bg-ai-glow hover:text-fg"
             >
               <Icon aria-hidden className="size-icon-sm shrink-0 text-ai-fg" />
               {t(`home.starters.${key}`)}
-            </button>
+            </Button>
           </li>
         )
       })}

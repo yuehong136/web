@@ -106,26 +106,28 @@ export function EvidencePanel({
       data-workspace-resources
     >
       <div className="flex shrink-0 items-stretch gap-space-sm border-b border-line ps-space-md pe-space-sm">
-        <TabsList className="scrollbar-none min-w-0 overflow-x-auto border-b-0">
-          <TabsTrigger value="sources" disabled={!reference}>
-            {t('sources')}
-            {reference && (
-              <span className="font-mono text-xs font-normal text-fg-subtle">
-                {citedCount}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="chunks" disabled={!reference}>
-            {t('chunks')}
-            {reference && (
-              <span className="font-mono text-xs font-normal text-fg-subtle">
-                {count}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="artifacts" disabled={!artifact}>
-            {t('artifacts')}
-          </TabsTrigger>
+        <TabsList className="scrollbar-none min-w-0 gap-space-sm overflow-x-auto border-b-0">
+          {reference && (
+            <>
+              <TabsTrigger value="sources">
+                {t('sources')}
+                {citedCount > 0 && (
+                  <span className="font-mono text-xs font-normal text-fg-subtle">
+                    {citedCount}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="chunks">
+                {t('chunks')}
+                <span className="font-mono text-xs font-normal text-fg-subtle">
+                  {count}
+                </span>
+              </TabsTrigger>
+            </>
+          )}
+          {artifact && (
+            <TabsTrigger value="artifacts">{t('artifacts')}</TabsTrigger>
+          )}
         </TabsList>
         <Button
           type="button"

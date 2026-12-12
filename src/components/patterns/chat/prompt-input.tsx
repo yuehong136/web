@@ -8,7 +8,7 @@
  * caller uploads files handed over by paste or drop through `onFiles`); the
  * submit button is the shared send/stop morph; Enter is IME-safe; the
  * textarea is measured by rows only where CSS `field-sizing` is missing;
- * design tokens instead of shadcn colours.
+ * shadcn/ui InputGroup provides the field and its block addons.
  */
 import {
   createContext,
@@ -26,6 +26,11 @@ import {
   type KeyboardEvent,
   type TextareaHTMLAttributes,
 } from 'react'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupTextarea,
+} from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
 import {
   COMPOSER_PILL,
@@ -86,7 +91,7 @@ export function PromptInput({
     <PromptInputContext.Provider value={context}>
       <form
         noValidate
-        className={cn('prompt-input', className)}
+        className={className}
         {...props}
         onSubmit={(event) => {
           event.preventDefault()
@@ -103,7 +108,7 @@ export function PromptInput({
           onFiles(event.dataTransfer.files)
         }}
       >
-        {children}
+        <InputGroup className="prompt-input">{children}</InputGroup>
       </form>
     </PromptInputContext.Provider>
   )
@@ -206,7 +211,7 @@ export const PromptInputTextarea = forwardRef<
   useLayoutEffect(resize, [resize, value])
 
   return (
-    <textarea
+    <InputGroupTextarea
       ref={element}
       rows={minRows}
       value={value}
@@ -235,7 +240,7 @@ export const PromptInputTextarea = forwardRef<
         if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)
           return
         event.preventDefault()
-        submit()
+        if (!event.repeat) submit()
       }}
       onPaste={(event) => {
         onPaste?.(event)
@@ -253,7 +258,13 @@ export function PromptInputHeader({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('prompt-input-header', className)} {...props} />
+  return (
+    <InputGroupAddon
+      align="block-start"
+      className={cn('prompt-input-header', className)}
+      {...props}
+    />
+  )
 }
 
 /** Under the draft: tools on the start side, configuration and send at the end. */
@@ -261,7 +272,13 @@ export function PromptInputFooter({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('prompt-input-footer', className)} {...props} />
+  return (
+    <InputGroupAddon
+      align="block-end"
+      className={cn('prompt-input-footer', className)}
+      {...props}
+    />
+  )
 }
 
 export function PromptInputTools({

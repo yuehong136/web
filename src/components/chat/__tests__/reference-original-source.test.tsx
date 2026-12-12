@@ -38,7 +38,14 @@ const link = (scope: ParentNode, text: string) =>
 
 async function openPopover(chunk: ReferenceChunk) {
   await act(async () =>
-    root.render(<CitationChip chunks={[chunk]} references={[chunk]} />),
+    root.render(
+      <CitationChip
+        chunks={[chunk]}
+        references={[chunk]}
+        onViewDetail={vi.fn()}
+        onCopy={vi.fn()}
+      />,
+    ),
   )
   await act(async () =>
     container.querySelector<HTMLButtonElement>('sup > button')!.click(),
@@ -165,7 +172,7 @@ describe('original source links', () => {
         (element) =>
           element.getAttribute('aria-label') ?? element.textContent?.trim(),
       ),
-    ).toEqual(['复制', '在面板中查看'])
+    ).toEqual(['复制', '在面板中查看', '关闭'])
 
     const sheet = await openSheet(unsafe)
     expect(sheet.querySelector('a')).toBeNull()

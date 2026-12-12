@@ -45,27 +45,35 @@ it('only shows actual steps, keeps user disclosure choice, and makes unfinished 
     root.render(<RunTimeline nodes={[node]} phase="running" />),
   )
   // Each step is one line: its arguments and result stay behind the disclosure.
-  const trace = host.querySelector<HTMLDetailsElement>('.run-trace')!
-  expect(trace.open).toBe(false)
-  const summary = trace.querySelector('summary')!
+  const trace = host.querySelector<HTMLElement>('.run-trace')!
+  const summary = trace.querySelector<HTMLButtonElement>(':scope > button')!
+  expect(summary.getAttribute('aria-expanded')).toBe('false')
   expect(summary.textContent).toContain('1 step')
+  expect(summary.textContent).toContain('lookup')
   expect(summary.textContent).not.toContain('fixture')
   expect(summary.textContent).toContain('Running')
   await act(async () => summary.click())
-  const disclosure = trace.querySelector('details')!
-  expect(disclosure.open).toBe(false)
-  expect(disclosure.querySelector('summary code')?.textContent).toBe('lookup')
-  disclosure.open = true
+  const disclosure = trace.querySelector<HTMLButtonElement>('.run-step button')!
+  expect(disclosure.getAttribute('aria-expanded')).toBe('false')
+  expect(disclosure.querySelector('code')?.textContent).toBe('lookup')
+  await act(async () => disclosure.click())
+  const details = document.getElementById(
+    disclosure.getAttribute('aria-controls')!,
+  )!
+  expect(details.textContent).toContain('fixture')
+  await act(async () => summary.click())
+  expect(summary.getAttribute('aria-expanded')).toBe('false')
+  await act(async () => summary.click())
   expect(host.querySelector('[data-step-status="loading"]')).not.toBeNull()
   expect(host.querySelector('.text-shimmer')?.textContent).toBe('Running')
   await act(async () =>
     root.render(<RunTimeline nodes={[node]} phase="locallyStopped" />),
   )
-  expect(trace.open).toBe(true)
-  expect(trace.querySelector('details')).toBe(disclosure)
+  expect(summary.getAttribute('aria-expanded')).toBe('true')
+  expect(trace.querySelector('.run-step button')).toBe(disclosure)
   expect(summary.textContent).toContain('1 unconfirmed')
   expect(summary.textContent).not.toContain('Running')
-  expect(disclosure.open).toBe(true)
+  expect(disclosure.getAttribute('aria-expanded')).toBe('true')
   expect(host.querySelector('[data-step-status="unconfirmed"]')).not.toBeNull()
   expect(host.querySelector('.animate-spin')).toBeNull()
   expect(host.textContent).not.toContain('Completed')
@@ -110,11 +118,12 @@ it('summarizes a list result as a count and shows the observed duration', async 
       />,
     ),
   )
-  const summary = host.querySelector('.run-step summary')!
+  const summary = host.querySelector('.run-step button')!
   expect(summary.textContent).toContain('Returned 3 items')
   expect(summary.querySelector('.run-step-duration')?.textContent).toBe('0.4s')
   // No approval controls: the web backend cannot pause a tool for confirmation.
-  expect(host.querySelectorAll('button')).toHaveLength(0)
+  expect(host.querySelectorAll('button')).toHaveLength(2)
+  expect(host.querySelector('button:not([aria-expanded])')).toBeNull()
 })
 
 it('leads with retrieval: it shimmers while running, then reports the hits and keeps its log', async () => {
@@ -133,6 +142,14 @@ it('leads with retrieval: it shimmers while running, then reports the hits and k
   expect(step().querySelector('.text-shimmer')?.textContent).toBe(
     'Retrieving...',
   )
+  const trigger = step().querySelector('button')!
+  expect(step().querySelectorAll('button')).toHaveLength(1)
+  await act(async () => trigger.click())
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  const logPanel = document.getElementById(
+    trigger.getAttribute('aria-controls')!,
+  )!
+  expect(logPanel.textContent).toContain(log)
   await act(async () =>
     root.render(
       <RunTimeline
@@ -142,18 +159,23 @@ it('leads with retrieval: it shimmers while running, then reports the hits and k
       />,
     ),
   )
+  expect(host.querySelector('.run-trace > button')).toBe(trigger)
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  expect(step().querySelector('button')?.getAttribute('aria-expanded')).toBe(
+    'true',
+  )
   expect(step().dataset.stepStatus).toBe('success')
-  expect(step().querySelector('summary')?.textContent).toContain(
+  expect(step().querySelector('button')?.textContent).toContain(
     'Searched knowledge',
   )
-  expect(step().querySelector('summary')?.textContent).toContain(
+  expect(step().querySelector('button')?.textContent).toContain(
     '4 passages found',
   )
   // Retrieval comes first, before the tool calls of the same answer
   const steps = [...host.querySelectorAll('.run-step')]
   expect(steps[0]).toBe(step())
   expect(steps).toHaveLength(2)
-  expect(step().querySelector('details')?.textContent).toContain(
+  expect(step().querySelector('.run-step-content')?.textContent).toContain(
     'Matched 4 passages',
   )
   await act(async () =>
@@ -166,9 +188,37 @@ it('leads with retrieval: it shimmers while running, then reports the hits and k
   )
   expect(step().dataset.stepStatus).toBe('unconfirmed')
   expect(step().textContent).toContain('Retrieval interrupted')
-  expect(host.querySelector('.run-trace > summary')?.textContent).toContain(
+  expect(step().querySelector('[aria-live]')?.textContent).toContain(
     'Retrieval interrupted',
   )
+  expect(step().querySelector('button')).toBeNull()
+})
+
+it('reports observed zero hits without inventing a disclosure for an empty log', async () => {
+  await act(async () =>
+    root.render(
+      <RunTimeline
+        nodes={[]}
+        retrieval={{ status: 'complete', content: '', hits: 0 }}
+      />,
+    ),
+  )
+  const summary = host.querySelector('.run-trace-summary')!
+  expect(summary.textContent).toContain('0 passages found')
+  expect(summary.textContent).toContain('Searched knowledge')
+  expect(host.querySelector('button')).toBeNull()
+  await act(async () =>
+    root.render(
+      <RunTimeline
+        nodes={[]}
+        retrieval={{ status: 'complete', content: 'Finished' }}
+      />,
+    ),
+  )
+  expect(host.querySelector('.run-trace-summary')?.textContent).not.toContain(
+    '0 passages found',
+  )
+  expect(host.querySelectorAll('button')).toHaveLength(1)
 })
 
 it('summarizes observed outcomes without hiding a failed tool behind a successful answer', async () => {
@@ -192,9 +242,9 @@ it('summarizes observed outcomes without hiding a failed tool behind a successfu
       />,
     ),
   )
-  const trace = host.querySelector<HTMLDetailsElement>('.run-trace')!
-  expect(trace.open).toBe(false)
-  const summary = trace.querySelector('summary')!
+  const trace = host.querySelector<HTMLElement>('.run-trace')!
+  const summary = trace.querySelector<HTMLButtonElement>(':scope > button')!
+  expect(summary.getAttribute('aria-expanded')).toBe('false')
   expect(summary.textContent).toContain('4 步')
   expect(summary.textContent).toContain('命中 4 个片段')
   expect(summary.textContent).toContain('1 步失败')

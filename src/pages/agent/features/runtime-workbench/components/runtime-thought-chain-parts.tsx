@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Badge, badgeLook } from '@/components/ui/badge'
-import { JsonViewer } from '../../../form/components/json-viewer'
+import { useScrollableRegion } from '@/hooks/use-scrollable-region'
+import { cn } from '@/lib/utils'
 import {
   Bot,
   Braces,
@@ -138,42 +139,25 @@ export function RuntimeThoughtPayload({
   tone?: 'default' | 'error'
 }) {
   const content = stringifyValue(value)
-
-  if (!content) {
-    return null
-  }
-
+  const region = useScrollableRegion<HTMLPreElement>(label, content)
+  if (!content) return null
+  const error = tone === 'error'
+  const emptyObject = !error && isRecord(value) && !Object.keys(value).length
   return (
-    <div className="space-y-space-xs rounded-radius-md border border-line-subtle bg-sunken p-space-sm">
-      <div
-        className={
-          tone === 'error'
-            ? 'text-xs font-medium text-danger-fg'
-            : 'text-xs font-medium text-fg-muted'
-        }
-      >
-        {label}
-      </div>
-      {isRecord(value) || Array.isArray(value) ? (
-        <JsonViewer
-          data={value}
-          className={
-            tone === 'error'
-              ? 'max-h-44 max-w-full bg-danger-soft break-words whitespace-pre-wrap text-danger-fg'
-              : 'max-h-44 max-w-full bg-surface break-words whitespace-pre-wrap text-fg-muted'
-          }
-        />
-      ) : (
-        <pre
-          className={
-            tone === 'error'
-              ? 'max-h-44 max-w-full overflow-auto rounded-radius-sm bg-danger-soft p-space-sm text-xs break-words whitespace-pre-wrap text-danger-fg'
-              : 'max-h-44 max-w-full overflow-auto rounded-radius-sm bg-surface p-space-sm text-xs break-words whitespace-pre-wrap text-fg-muted'
-          }
-        >
-          {content}
-        </pre>
+    <div
+      className={cn(
+        'min-w-0 rounded-radius-md px-space-sm py-space-xs text-xs',
+        error ? 'bg-danger-soft text-danger-fg' : 'bg-sunken text-fg-muted',
+        emptyObject ? 'flex items-baseline gap-space-sm' : 'space-y-space-xs',
       )}
+    >
+      <div className="font-medium">{label}</div>
+      <pre
+        {...region}
+        className="max-h-44 max-w-full scroll-my-space-sm overflow-auto rounded-radius-sm [overflow-wrap:anywhere] whitespace-pre-wrap focus-ring"
+      >
+        {isRecord(value) ? <code>{content}</code> : content}
+      </pre>
     </div>
   )
 }

@@ -94,19 +94,25 @@ export function EvidenceSourceDetail({
           isCited ? 'border-line-focus' : 'border-line',
         )}
       >
-        <header className="flex min-w-0 items-center gap-space-base">
+        <header className="flex min-w-0 items-start gap-space-sm">
           <SourceTile chunk={chunk} size="md" />
-          <div className="min-w-0 flex-1" aria-live="polite" aria-atomic="true">
-            <h3 className="truncate text-sm font-medium text-fg" title={name}>
+          <div className="min-w-0 flex-1">
+            <h3
+              className="text-sm font-medium text-fg [line-break:anywhere]"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               {name}
             </h3>
-            <p className="truncate text-xs text-fg-subtle">{where}</p>
+            <div className="flex flex-wrap items-center justify-between gap-x-space-xs">
+              <p className="text-xs text-fg-muted">{where}</p>
+              <CitationPager
+                position={position}
+                count={sequence.length}
+                onStep={(delta) => onSelectChunk(sequence[position + delta])}
+              />
+            </div>
           </div>
-          <CitationPager
-            position={position}
-            count={sequence.length}
-            onStep={(delta) => onSelectChunk(sequence[position + delta])}
-          />
         </header>
         <Watermark content={watermarkContent} fontSize={12} gap={[80, 80]}>
           {content.includes('<') ? (

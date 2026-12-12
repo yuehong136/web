@@ -17,6 +17,7 @@ import {
 interface RuntimeThoughtChainProps {
   nodes: RuntimeThoughtChainNode[]
   compact?: boolean
+  messageError?: string
 }
 
 const formatElapsedTime = (elapsedTime?: number) => {
@@ -30,6 +31,7 @@ const formatElapsedTime = (elapsedTime?: number) => {
 export function RuntimeThoughtChain({
   nodes,
   compact = false,
+  messageError,
 }: RuntimeThoughtChainProps) {
   const { t } = useTranslation()
   // A user's choice wins over new frames that update the active step.
@@ -62,34 +64,49 @@ export function RuntimeThoughtChain({
     const inputSummary = summarizeValue(node.inputs, '', t)
     const outputSummary = summarizeValue(node.outputs, '', t)
     const ActionIcon = getActionIcon(node.actionKind)
+    const open = expandedKeys.includes(node.key)
+    const name = resolveRuntimeThoughtNodeName(node, t)
 
     return {
       key: node.key,
       title: (
         <span className="flex min-w-0 items-center gap-space-xs">
-          <Badge
-            {...badgeLook(ACTION_BADGE_MAP[node.actionKind])}
-            className="shrink-0"
+          {!compact && (
+            <Badge
+              {...badgeLook(ACTION_BADGE_MAP[node.actionKind])}
+              className="shrink-0"
+            >
+              {t(node.actionLabelKey)}
+            </Badge>
+          )}
+          <span
+            className="line-clamp-2 min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere] whitespace-normal text-fg"
+            title={name}
           >
-            {t(node.actionLabelKey)}
-          </Badge>
-          <span className="min-w-0 truncate text-sm font-medium text-fg">
-            {resolveRuntimeThoughtNodeName(node, t)}
+            {name}
           </span>
-          {elapsed ? (
+          {compact ? <RuntimeStatusBadge status={node.status} /> : null}
+          {!compact && elapsed ? (
             <span className="shrink-0 text-xs text-fg-subtle">{elapsed}</span>
           ) : null}
         </span>
       ),
       description: (
         <div className="space-y-space-xs text-xs text-fg-muted">
-          <div className="flex min-w-0 flex-wrap items-center gap-space-xs">
-            <RuntimeStatusBadge status={node.status} />
-            {node.componentType && !compact ? (
-              <span>{node.componentType}</span>
-            ) : null}
+          <div className="flex min-w-0 flex-wrap items-baseline gap-space-xs">
+            {compact ? (
+              <>
+                <span>{t(node.actionLabelKey)}</span>
+                {elapsed && <span className="tabular-nums">· {elapsed}</span>}
+              </>
+            ) : (
+              <>
+                <RuntimeStatusBadge status={node.status} />
+                {node.componentType && <span>{node.componentType}</span>}
+              </>
+            )}
           </div>
-          {inputSummary && outputSummary ? (
+          {!open && inputSummary && outputSummary ? (
             <div className="line-clamp-1 break-all">
               {t('agent.runtimePanel.thoughtChain.ioSummary', {
                 input: inputSummary,
@@ -107,7 +124,17 @@ export function RuntimeThoughtChain({
         </span>
       ),
       content: hasContent ? (
-        <div className="space-y-space-sm">
+        <div
+          className="space-y-space-sm"
+          data-repeats-run-error={
+            (open && node.error && node.error === messageError) || undefined
+          }
+        >
+          <RuntimeThoughtPayload
+            label={t('agent.runtimePanel.thoughtChain.error')}
+            value={node.error}
+            tone="error"
+          />
           <RuntimeThoughtPayload
             label={t('agent.runtimePanel.thoughtChain.thoughts')}
             value={node.thoughts}
@@ -119,11 +146,6 @@ export function RuntimeThoughtChain({
           <RuntimeThoughtPayload
             label={t('agent.runtime.output')}
             value={node.outputs}
-          />
-          <RuntimeThoughtPayload
-            label={t('agent.runtimePanel.thoughtChain.error')}
-            value={node.error}
-            tone="error"
           />
         </div>
       ) : undefined,

@@ -1,13 +1,18 @@
 import { memo, useMemo } from 'react'
+import { CircleAlert, LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Trace } from '@/components/patterns/chat/trace'
+import { RunTrace } from '@/components/patterns/chat/trace'
 import type { INodeEvent } from '../../../hooks/use-node-loading'
-import { buildRuntimeThoughtChainNodes } from '../thought-chain-utils'
+import {
+  buildRuntimeThoughtChainNodes,
+  resolveRuntimeThoughtNodeName,
+} from '../thought-chain-utils'
 import { RuntimeThoughtChain } from './runtime-thought-chain'
 
 interface RuntimeTracePanelProps {
   events: INodeEvent[]
   loading: boolean
+  messageError?: string
 }
 
 /** Keep a response's steps in the transcript after the workspace moves on
@@ -15,6 +20,7 @@ interface RuntimeTracePanelProps {
 export const RuntimeTracePanel = memo(function RuntimeTracePanel({
   events,
   loading,
+  messageError,
 }: RuntimeTracePanelProps) {
   const { t } = useTranslation()
   const nodes = useMemo(
@@ -25,12 +31,34 @@ export const RuntimeTracePanel = memo(function RuntimeTracePanel({
   const failed = nodes.filter((node) => node.status === 'error').length
   const running = nodes.filter((node) => node.status === 'loading').length
   const pending = nodes.some((node) => node.status === 'abort')
+  // A single outstanding operation can be named without suggesting which
+  // of several simultaneous steps failed. Arguments stay inside the step.
+  const attention = nodes.filter((node) => node.status !== 'success')
+  const operation =
+    attention.length === 1 &&
+    attention[0].componentName &&
+    attention[0].componentName !== attention[0].componentId
+      ? resolveRuntimeThoughtNodeName(attention[0], t)
+      : undefined
 
   return (
-    <Trace
+    <RunTrace
+      contentClassName="run-step ms-0 border-s-0 ps-0"
       title={t('agent.runtimePanel.logPanel.nodeTimeline')}
+      icon={
+        failed ? (
+          <CircleAlert className="text-danger-fg" />
+        ) : running ? (
+          <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+        ) : undefined
+      }
       summary={
         <>
+          {operation && (
+            <span className="run-trace-operation" title={operation}>
+              {operation}
+            </span>
+          )}
           <span>
             {t('agent.runtimePanel.tracePanel.stepCount', {
               count: nodes.length,
@@ -58,9 +86,8 @@ export const RuntimeTracePanel = memo(function RuntimeTracePanel({
         </>
       }
     >
-      <li className="run-step max-h-80 overflow-auto">
-        <RuntimeThoughtChain nodes={nodes} compact />
-      </li>
-    </Trace>
+      {/* The transcript scrolls. Each long payload already bounds its own scroll. */}
+      <RuntimeThoughtChain nodes={nodes} compact messageError={messageError} />
+    </RunTrace>
   )
 })

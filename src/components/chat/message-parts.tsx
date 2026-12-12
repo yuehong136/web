@@ -11,23 +11,16 @@ import { StreamingXMarkdown } from './streaming-x-markdown'
 import { RunTimeline, type RetrievalStepData } from './run-timeline'
 import { AnswerIdentity, type AnswerIdentityProps } from './answer-identity'
 import { useBrandGlyphRunState } from '@/components/layout/brand-glyph'
-import { getCitedChunks, groupAdjacentCitations } from './citation-utils'
 import type { EvidenceOptions } from './chat-workspace-context'
 import { ArtifactMessageContext } from '@/components/chat/artifact-message-context'
 import { ContextManifestSummary } from '@/components/chat/context-manifest-summary'
 import type { ContextManifest } from '@/lib/ai-workspace/contracts'
 import type { AgentTimelineNode, RunPhase } from '@/lib/streaming'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
-import {
-  convertReferencesToSup,
-  processContentForCarousel,
-} from '@/utils/message-utils'
+import { prepareAnswer } from '@/utils/message-utils'
 import { extractThinkContent } from '@/utils/think-utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
-import {
-  hasCitationMarkers,
-  withoutPartialCitation,
-} from '@/utils/reference-utils'
+import { withoutPartialCitation } from '@/utils/reference-utils'
 import '@/components/chat/app-chat-message.css'
 import '@/styles/typography.css'
 
@@ -85,8 +78,13 @@ export const MessageParts = memo(function MessageParts({
     ? withoutPartialCitation(fallback.mainContent)
     : fallback.mainContent
   const glyphState = useBrandGlyphRunState(isStreaming, Boolean(mainContent))
+  const answer = useMemo(
+    () => prepareAnswer(mainContent, references),
+    [mainContent, references],
+  )
+  const { parts, carouselGroups, citationTag } = answer
   // Stable while streaming text grows, so the citation chips keep their identity.
-  const citedKey = getCitedChunks(mainContent, references)
+  const citedKey = answer.cited
     .map((chunk) => references.indexOf(chunk))
     .join(',')
   const cited = useMemo(
@@ -94,15 +92,12 @@ export const MessageParts = memo(function MessageParts({
       citedKey ? citedKey.split(',').map((index) => references[+index]) : [],
     [citedKey, references],
   )
-  // 引用数据随终帧到达：在此之前（流式中、终帧前停止、历史对不上）[ID:n] 先转成
-  // 不可交互的编号角标，引用到达后再变成芯片，正文里不出现协议文本；正文不带 [ID:n]
-  // 时不接管模型自己写的 <sup>
-  const hasCitations = references.length > 0 || hasCitationMarkers(mainContent)
+  // Until the final frame supplies the chunks, markers are plain numbers.
   const citationComponents = useMemo(
     () =>
-      hasCitations
+      citationTag
         ? {
-            sup: createCitationChipComponent(references, {
+            [citationTag]: createCitationChipComponent(references, {
               onViewDetail: (chunk) =>
                 onViewReference(chunk, references, { cited, messageId }),
               onCopy: (text) =>
@@ -114,16 +109,9 @@ export const MessageParts = memo(function MessageParts({
             }),
           }
         : undefined,
-    [hasCitations, references, cited, messageId, onViewReference, t],
+    [citationTag, references, cited, messageId, onViewReference, t],
   )
   const markdownComponents = useMarkdownComponents(citationComponents)
-  const { content: processedContent, carouselGroups } = useMemo(
-    () => processContentForCarousel(mainContent, references),
-    [mainContent, references],
-  )
-  const markdown = hasCitations
-    ? groupAdjacentCitations(convertReferencesToSup(processedContent))
-    : processedContent
   const renderPart = (part: string, key?: string) => (
     <StreamingXMarkdown
       key={key}
@@ -134,22 +122,6 @@ export const MessageParts = memo(function MessageParts({
       isStreaming={isStreaming}
     />
   )
-  const parts: ReactNode[] = []
-  if (carouselGroups.length) {
-    markdown
-      .split(/<carousel-placeholder[^>]*><\/carousel-placeholder>/g)
-      .forEach((part, index) => {
-        if (part.trim()) parts.push(renderPart(part, `text-${index}`))
-        if (index < carouselGroups.length)
-          parts.push(
-            <CarouselWrapper
-              key={`carousel-${index}`}
-              group={carouselGroups[index]}
-              chunks={references}
-            />,
-          )
-      })
-  }
   const retrieval: RetrievalStepData | null =
     fallback.retrievalStatus === 'none'
       ? null
@@ -216,7 +188,18 @@ export const MessageParts = memo(function MessageParts({
                 : 'bubble-copy-text markdown-content prose max-w-none'
             }
           >
-            {carouselGroups.length ? parts : renderPart(markdown)}
+            {carouselGroups.length
+              ? parts.flatMap((part, index) => [
+                  part.trim() && renderPart(part, `text-${index}`),
+                  carouselGroups[index] && (
+                    <CarouselWrapper
+                      key={`carousel-${index}`}
+                      group={carouselGroups[index]}
+                      chunks={references}
+                    />
+                  ),
+                ])
+              : renderPart(parts[0])}
           </div>
         )}
         {isStreaming &&
@@ -231,7 +214,7 @@ export const MessageParts = memo(function MessageParts({
           <>
             <ReferenceImageList
               referenceChunks={references}
-              messageContent={mainContent}
+              cited={cited}
               onImageClick={(chunk) =>
                 onViewReference(chunk, references, { cited, messageId })
               }

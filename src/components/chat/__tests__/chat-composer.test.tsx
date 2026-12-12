@@ -64,11 +64,36 @@ it('submits a normal Enter exactly once and leaves modified Enter to the editor'
     { ctrlKey: true },
     { altKey: true },
     { metaKey: true },
+    { repeat: true },
   ])
     await key(options)
   expect(send).not.toHaveBeenCalled()
   await key()
   expect(send).toHaveBeenCalledExactlyOnceWith('draft')
+})
+
+it('focuses the draft from the empty toolbar while leaving tool clicks alone', async () => {
+  const select = vi.fn()
+  await render({ kind: 'ready' }, 'draft', {
+    slots: {
+      leading: (
+        <button type="button" onClick={select}>
+          Tool
+        </button>
+      ),
+    },
+  })
+  const footer = host.querySelector<HTMLElement>(
+    '[data-slot="input-group-addon"][data-align="block-end"]',
+  )!
+  const tool = footer.querySelector('button')!
+  tool.focus()
+  await act(async () => tool.click())
+  expect(select).toHaveBeenCalledOnce()
+  expect(document.activeElement).toBe(tool)
+  await act(async () => footer.click())
+  expect(document.activeElement).toBe(host.querySelector('textarea'))
+  expect(send).not.toHaveBeenCalled()
 })
 
 it('IME candidate confirmation, keyCode 229 and Process never submit or clear a draft', async () => {

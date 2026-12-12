@@ -1,11 +1,16 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronRight, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+  TraceDescription,
+} from '@/components/ui/trace'
 import { cn } from '@/lib/utils'
 import { markdownConfig } from './MarkdownCodeBlock'
 import { StreamingXMarkdown } from './streaming-x-markdown'
@@ -86,56 +91,57 @@ export const ReasoningDisclosure = memo(function ReasoningDisclosure({
   useLayoutEffect(() => {
     if (thinking && body.current)
       body.current.scrollTop = body.current.scrollHeight
-  }, [content, thinking])
+  }, [content, thinking, open])
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      data-reasoning={thinking ? 'thinking' : 'complete'}
-      className="text-sm text-reasoning-fg"
-    >
-      <CollapsibleTrigger className="group inline-flex min-h-[var(--control-height-sm)] max-w-full items-center gap-space-xs rounded-radius-sm text-start hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line-focus">
-        <Sparkles
-          aria-hidden="true"
-          className="size-icon-sm shrink-0 text-ai-to"
-        />
-        {thinking ? (
-          <span aria-live="polite" className="text-shimmer">
-            {t('chat.thread.thinking')}
-          </span>
-        ) : (
-          <span>
-            {elapsed
-              ? t('chat.thread.thoughtFor', { count: elapsed })
-              : t('chat.thread.thought')}
-          </span>
-        )}
-        {thinking && elapsed && (
-          <span className="font-mono text-xs text-fg-subtle">
-            {t('chat.thread.seconds', { count: elapsed })}
-          </span>
-        )}
-        <ChevronRight
-          aria-hidden="true"
-          className="size-icon-xs shrink-0 text-fg-subtle transition-transform group-data-panel-open:rotate-90 motion-reduce:transition-none"
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="ms-[calc(var(--spacing-icon-sm)/2)] mt-space-xs border-s border-reasoning-line ps-space-md text-reasoning-fg">
-        <div
-          ref={body}
-          className={cn(
-            'reasoning-markdown prose prose-sm max-w-none text-fg-muted',
-            thinking && 'max-h-48 overflow-y-auto overscroll-contain',
-          )}
-        >
-          <StreamingXMarkdown
-            paragraphTag="div"
-            config={markdownConfig}
-            content={content}
-            isStreaming={thinking}
-          />
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+    <Trace>
+      <TraceCollapsible
+        open={open}
+        onOpenChange={setOpen}
+        data-reasoning={thinking ? 'thinking' : 'complete'}
+        className="text-sm text-reasoning-fg"
+      >
+        <TraceCollapsibleTrigger className="min-h-[var(--control-height-sm)]">
+          <TraceLine
+            status={thinking ? 'running' : undefined}
+            className="text-reasoning-fg"
+          >
+            <TraceIcon className="text-ai-to">
+              <Sparkles />
+            </TraceIcon>
+            <TraceTitle
+              aria-live="polite"
+              className={thinking ? 'text-shimmer' : undefined}
+            >
+              {thinking
+                ? t('chat.thread.thinking')
+                : elapsed
+                  ? t('chat.thread.thoughtFor', { count: elapsed })
+                  : t('chat.thread.thought')}
+            </TraceTitle>
+            {thinking && elapsed && (
+              <TraceDescription className="font-mono text-xs">
+                {t('chat.thread.seconds', { count: elapsed })}
+              </TraceDescription>
+            )}
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className="border-reasoning-line text-reasoning-fg">
+          <div
+            ref={body}
+            className={cn(
+              'reasoning-markdown prose prose-sm max-w-none text-fg-muted',
+              thinking && 'max-h-48 overflow-y-auto overscroll-contain',
+            )}
+          >
+            <StreamingXMarkdown
+              paragraphTag="div"
+              config={markdownConfig}
+              content={content}
+              isStreaming={thinking}
+            />
+          </div>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   )
 })

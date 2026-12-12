@@ -4,11 +4,9 @@
  * licensed under the Apache License, Version 2.0
  * (http://www.apache.org/licenses/LICENSE-2.0).
  *
- * Modified for this app: answers render with our own Markdown (XMarkdown)
- * and run parts instead of Streamdown, so `MessageResponse` and branches are
- * left out; an optional avatar slot; the thread look (answers without a
- * bubble, user turns as a compact bubble) comes from design tokens in
- * app-chat-message.css.
+ * Modified for this app. The shadcn/ui Message primitives own layout.
+ * The thread supplies XMarkdown and run parts, and keeps the AI Elements
+ * action API. User bubbles use the theme tokens in app-chat-message.css.
  */
 import type {
   ButtonHTMLAttributes,
@@ -17,6 +15,12 @@ import type {
   Ref,
 } from 'react'
 import { Button } from '@/components/ui/button'
+import {
+  Message as MessageRoot,
+  MessageAvatar,
+  MessageContent as MessageBody,
+  MessageFooter,
+} from '@/components/ui/message'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import '@/components/chat/app-chat-message.css'
@@ -38,21 +42,30 @@ export function Message({
   ...props
 }: MessageProps) {
   return (
-    <article
+    <MessageRoot
+      align={from === 'user' ? 'end' : 'start'}
       data-from={from}
       data-has-avatar={avatar ? true : undefined}
-      className={cn('chat-transcript-message', className)}
+      className={cn(
+        'chat-transcript-message',
+        !avatar && 'flex-col gap-space-xs',
+        className,
+      )}
       {...props}
     >
       {avatar ? (
         <>
-          <span className="chat-message-avatar">{avatar}</span>
-          <div className="chat-message-column">{children}</div>
+          <MessageAvatar className="chat-message-avatar">
+            {avatar}
+          </MessageAvatar>
+          <div className="chat-message-column flex min-w-0 flex-1 flex-col gap-space-xs">
+            {children}
+          </div>
         </>
       ) : (
         children
       )}
-    </article>
+    </MessageRoot>
   )
 }
 
@@ -61,7 +74,12 @@ export function MessageContent({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('chat-message-body', className)} {...props} />
+  return (
+    <MessageBody
+      className={cn('chat-message-body gap-0', className)}
+      {...props}
+    />
+  )
 }
 
 export type MessageActionsProps = HTMLAttributes<HTMLDivElement> & {
@@ -78,8 +96,11 @@ export function MessageActions({
   ...props
 }: MessageActionsProps) {
   return (
-    <div
-      className={cn('chat-message-actions', className)}
+    <MessageFooter
+      className={cn(
+        'chat-message-actions gap-space-2xs self-start px-0 text-fg-subtle',
+        className,
+      )}
       data-persistent={persistent || undefined}
       {...props}
     />

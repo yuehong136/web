@@ -2,13 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   getCitationNumber,
-  getCitedChunks,
   getSourceBadge,
   getSourceTitle,
-  groupAdjacentCitations,
   parseCitationIds,
 } from '../citation-utils'
-import { convertReferencesToSup } from '@/utils/message-utils'
+import { prepareAnswer } from '@/utils/message-utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 
 const chunk = (id: string, extra: Partial<ReferenceChunk> = {}) =>
@@ -17,12 +15,12 @@ const chunk = (id: string, extra: Partial<ReferenceChunk> = {}) =>
 test('cited chunks follow first citation order, once each, and ignore unknown ids', () => {
   const references = [chunk('a'), chunk('b'), chunk('c')]
   assert.deepEqual(
-    getCitedChunks('x[ID:2] y[ID:0][ID:2] z[ID:9]', references).map(
+    prepareAnswer('x[ID:2] y[ID:0][ID:2] z[ID:9]', references).cited.map(
       (item) => item.id,
     ),
     ['c', 'a'],
   )
-  assert.deepEqual(getCitedChunks('no markers', references), [])
+  assert.deepEqual(prepareAnswer('no markers', references).cited, [])
 })
 
 test('keyed references resolve by their key and keep their own numbers', () => {
@@ -30,7 +28,7 @@ test('keyed references resolve by their key and keep their own numbers', () => {
     chunk('a', { reference_index: 4, reference_key: '4' }),
     chunk('b', { reference_index: 7, reference_key: '7' }),
   ]
-  const cited = getCitedChunks('[ID:7] then [ID:0]', references)
+  const cited = prepareAnswer('[ID:7] then [ID:0]', references).cited
   // [ID:0] has no keyed chunk: no positional fallback to another chunk
   assert.deepEqual(
     cited.map((item) => item.id),
@@ -52,19 +50,18 @@ test('source badges name the file type, web results and unnamed chunks', () => {
 })
 
 test('back-to-back citations become one marker; code and spaced citations stay apart', () => {
-  const markdown = convertReferencesToSup(
+  const markdown = prepareAnswer(
     'a[ID:0][ID:1][ID:0]. b [ID:2] [ID:3] `[ID:4][ID:5]`',
+    [],
   )
   assert.equal(
-    groupAdjacentCitations(markdown),
-    'a.<sup>0,1,0</sup> b <sup>2</sup> <sup>3</sup> `[ID:4][ID:5]`',
+    markdown.parts[0],
+    'a.<inline-citation>0,1,0</inline-citation> b <inline-citation>2</inline-citation> <inline-citation>3</inline-citation> `[ID:4][ID:5]`',
   )
   // Sentence punctuation moves in front of the chip so it never wraps alone.
   assert.equal(
-    groupAdjacentCitations(
-      convertReferencesToSup('遗忘[ID:0]。下一句[ID:1][ID:2]，'),
-    ),
-    '遗忘。<sup>0</sup>下一句，<sup>1,2</sup>',
+    prepareAnswer('遗忘[ID:0]。下一句[ID:1][ID:2]，', []).parts[0],
+    '遗忘。<inline-citation>0</inline-citation>下一句，<inline-citation>1,2</inline-citation>',
   )
   assert.deepEqual(parseCitationIds('0,1,0'), ['0', '1', '0'])
   assert.deepEqual(parseCitationIds(' 7 '), ['7'])
@@ -77,4 +74,23 @@ test('chips show the document name without its extension', () => {
   assert.equal(getSourceTitle('检索白皮书 v2.pdf'), '检索白皮书 v2')
   assert.equal(getSourceTitle('README'), 'README')
   assert.equal(getSourceTitle('.env'), '.env')
+})
+
+test('image groups split only at real markers and preserve literal placeholders', () => {
+  const references = [
+    chunk('a', { doc_type: 'image' }),
+    chunk('b', { doc_type: 'image' }),
+  ]
+  const example =
+    '`[ID:0][ID:1]` `<carousel-placeholder></carousel-placeholder>`'
+  const prepared = prepareAnswer(
+    `${example} before[ID:1][ID:0]after`,
+    references,
+  )
+  assert.deepEqual(prepared.parts, [`${example} before`, 'after'])
+  assert.deepEqual(prepared.cited, [references[1], references[0]])
+  assert.deepEqual(
+    prepared.carouselGroups.map((group) => group.map(({ id }) => id)),
+    [['1', '0']],
+  )
 })

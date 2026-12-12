@@ -108,12 +108,18 @@ it('shows the code plain until its colours arrive, in the same box', async () =>
   await render('const answer = 42', 'ts', false)
   expect(asked()).toEqual([['const answer = 42', 'ts']])
   // The plain block takes the highlighted block's class: nothing moves.
-  expect(host.querySelector('pre')?.className).toBe('shiki')
+  const viewport = host.querySelector('pre')!
+  expect(viewport.classList.contains('shiki')).toBe(true)
+  expect(viewport.dataset.slot).toBe('code-block-content')
+  expect(viewport.tabIndex).toBe(0)
+  viewport.focus()
   expect(host.textContent).toBe('const answer = 42')
   expect(coloured()).toBeUndefined()
 
   await answer(0)
-  expect(host.querySelector('pre')?.className).toBe('shiki')
+  expect(host.querySelector('pre')).toBe(viewport)
+  expect(document.activeElement).toBe(viewport)
+  expect(viewport.querySelector('pre, code code')).toBeNull()
   expect(coloured()).toBe('const answer = 42')
 })
 
@@ -127,6 +133,32 @@ it('stays plain when the worker gives nothing', async () => {
   await render('const answer = 43', 'ts', false)
   await answer(1)
   expect(coloured()).toBe('const answer = 43')
+})
+
+it('keeps only the selected lines when a highlight arrives after folding', async () => {
+  const preview = 'const first = 1\n'
+  const full = preview + 'const second = 2\n'
+  await render(full, 'ts', true)
+  await wait(0)
+  const viewport = host.querySelector('pre')!
+  viewport.focus()
+
+  await render(preview, 'ts', false)
+  await answer(0)
+  expect(viewport.textContent).toBe(preview)
+  expect(coloured()).toBeUndefined()
+  expect(asked().at(-1)?.[0]).toBe(preview.trimEnd())
+
+  // Expand again before the preview pass returns. Its colours can be used
+  // immediately, with the rest of the code visible in the same viewport.
+  await render(full, 'ts', false)
+  await answer(1)
+  expect(coloured()).toBe(preview.trimEnd())
+  expect(viewport.textContent).toBe(full)
+  await answer(2)
+  expect(coloured()).toBe(full.trimEnd())
+  expect(viewport.textContent).toBe(full)
+  expect(document.activeElement).toBe(viewport)
 })
 
 it('waits longer between passes as a streamed block grows', async () => {

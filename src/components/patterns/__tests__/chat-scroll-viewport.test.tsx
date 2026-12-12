@@ -423,6 +423,82 @@ describe('reading earlier messages', () => {
     },
   )
 
+  it.each([0, 100])(
+    'keeps a Trace expansion in place across animation frames with %i px of new text',
+    async (answerGrowth) => {
+      await loadHistory(1000)
+      const section = document.createElement('div')
+      section.dataset.slot = 'trace-collapsible'
+      const trigger = document.createElement('button')
+      trigger.dataset.slot = 'trace-collapsible-trigger'
+      trigger.setAttribute('aria-expanded', 'false')
+      const icon = document.createElement('span')
+      trigger.append(icon)
+      const panel = document.createElement('div')
+      panel.dataset.slot = 'trace-collapsible-content'
+      section.append(trigger, panel)
+      log().firstElementChild!.append(section)
+      let height = 30
+      Object.defineProperty(section, 'getBoundingClientRect', {
+        value: () => DOMRect.fromRect({ height }),
+      })
+      trigger.onclick = () => {
+        trigger.setAttribute('aria-expanded', 'true')
+        panel.setAttribute('data-starting-style', '')
+        height += 120
+      }
+      await act(async () => icon.click())
+      await resize(1120)
+      expect(scrollTop).toBe(600)
+      expect(jumpButton()?.textContent).toBe('回到最新')
+      panel.removeAttribute('data-starting-style')
+      height += 200
+      await resize(1320 + answerGrowth)
+      expect(scrollTop).toBe(600)
+      expect(jumpButton()?.textContent).toBe(
+        answerGrowth ? '有新内容' : '回到最新',
+      )
+      await resize(1550)
+      expect(jumpButton()?.textContent).toBe('有新内容')
+    },
+  )
+
+  it.each([
+    ['wrap', 'aria-pressed', 0],
+    ['wrap', 'aria-pressed', 80],
+    ['fold', 'aria-expanded', 0],
+    ['fold', 'aria-expanded', 80],
+  ] as const)(
+    'preserves reading position after %s (%s) with %i px of concurrent text',
+    async (action, attribute, answerGrowth) => {
+      await loadHistory(1000)
+      const section = document.createElement('div')
+      section.dataset.slot = 'code-block'
+      const trigger = document.createElement('button')
+      trigger.dataset.slot = `code-block-${action}-button`
+      trigger.setAttribute(attribute, 'false')
+      section.append(trigger)
+      log().firstElementChild!.append(section)
+      let height = 200
+      Object.defineProperty(section, 'getBoundingClientRect', {
+        value: () => DOMRect.fromRect({ height }),
+      })
+      trigger.onclick = () => {
+        trigger.setAttribute(attribute, 'true')
+        height += 180
+      }
+      await act(async () => trigger.click())
+      await resize(1180 + answerGrowth)
+      expect(scrollTop).toBe(600)
+      expect(jumpButton()?.textContent).toBe(
+        answerGrowth ? '有新内容' : '回到最新',
+      )
+      height += 90
+      await resize(1270 + answerGrowth)
+      expect(jumpButton()?.textContent).toBe('有新内容')
+    },
+  )
+
   it('keeps the position when content grows after the reader scrolls up', async () => {
     await loadHistory(1000)
     await userScrollTo(300)

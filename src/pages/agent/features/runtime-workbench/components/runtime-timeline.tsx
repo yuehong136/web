@@ -1,6 +1,12 @@
-import { useId, type ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import type { ReactNode } from 'react'
+import {
+  TraceCollapsible,
+  TraceCollapsibleTrigger,
+  TraceCollapsibleContent,
+  TraceLine,
+  TraceTitle,
+  TraceIcon,
+} from '@/components/ui/trace'
 import './runtime-timeline.css'
 
 export type RuntimeTimelineStatus = 'loading' | 'success' | 'error' | 'abort'
@@ -36,7 +42,6 @@ export function RuntimeTimeline({
   line?: 'solid' | 'dashed'
   compact?: boolean
 }) {
-  const id = useId()
   return (
     <ol
       className="runtime-timeline"
@@ -45,8 +50,24 @@ export function RuntimeTimeline({
     >
       {items.map((item, index) => {
         const open = expandedKeys.includes(item.key)
-        const contentId = `${id}-${index}`
         const last = index === items.length - 1
+        const heading = (
+          <TraceLine
+            status={
+              item.status === 'loading'
+                ? 'running'
+                : item.status === 'error'
+                  ? 'error'
+                  : undefined
+            }
+            className="w-full"
+          >
+            <TraceTitle className="flex-1">{item.title}</TraceTitle>
+          </TraceLine>
+        )
+        const description = item.description ? (
+          <div className="mt-space-2xs">{item.description}</div>
+        ) : null
         return (
           <li
             key={item.key}
@@ -54,56 +75,41 @@ export function RuntimeTimeline({
             data-status={item.status}
           >
             <span className="runtime-timeline-rail" aria-hidden="true">
-              <span
-                className="runtime-timeline-icon"
+              <TraceIcon
+                className="runtime-timeline-icon size-6"
                 data-blink={item.blink || undefined}
               >
                 {item.icon}
-              </span>
+              </TraceIcon>
               {!last && <span className="runtime-timeline-line" />}
             </span>
             <div className="min-w-0 flex-1 pb-[var(--runtime-timeline-gap)]">
               {item.content ? (
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  aria-controls={open ? contentId : undefined}
-                  onClick={() =>
+                <TraceCollapsible
+                  open={open}
+                  onOpenChange={(next) =>
                     onExpand(
-                      open
-                        ? expandedKeys.filter((key) => key !== item.key)
-                        : [...expandedKeys, item.key],
+                      next
+                        ? [...expandedKeys, item.key]
+                        : expandedKeys.filter((key) => key !== item.key),
                       item.key,
                     )
                   }
-                  className="flex w-full min-w-0 items-center gap-space-xs rounded-radius-sm text-start outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus"
                 >
-                  <span className="min-w-0 flex-1">{item.title}</span>
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn(
-                      'size-icon-sm shrink-0 text-fg-subtle transition-transform duration-(--motion-fast) motion-reduce:transition-none',
-                      open && 'rotate-90',
-                    )}
-                  />
-                </button>
+                  <TraceCollapsibleTrigger className="w-full focus-ring-inset">
+                    {heading}
+                  </TraceCollapsibleTrigger>
+                  {description}
+                  <TraceCollapsibleContent className="ms-0 border-s-0 ps-0">
+                    {item.content}
+                  </TraceCollapsibleContent>
+                </TraceCollapsible>
               ) : (
-                item.title
+                <>
+                  {heading}
+                  {description}
+                </>
               )}
-              {item.description ? (
-                <div className="mt-space-2xs">{item.description}</div>
-              ) : null}
-              {item.content && open ? (
-                <div
-                  id={contentId}
-                  className={cn(
-                    'max-w-full overflow-auto pt-space-sm',
-                    compact && 'max-h-80',
-                  )}
-                >
-                  {item.content}
-                </div>
-              ) : null}
               {item.footer ? (
                 <div className="pt-space-xs">{item.footer}</div>
               ) : null}
