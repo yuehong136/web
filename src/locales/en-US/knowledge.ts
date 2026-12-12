@@ -844,6 +844,7 @@ export default {
         parser: 'Parser',
         metadata: 'Metadata',
         enabled: 'Enabled',
+        retrieval: 'Retrieval',
         taskStatus: 'Task status',
         createdAt: 'Created at',
         actions: 'Actions',
@@ -1347,8 +1348,10 @@ export default {
         create: 'Failed to create chunk. Try again.',
         save: 'Failed to save chunk. Try again.',
         delete: 'Failed to delete chunk. Try again.',
-        bulkEnable: 'Failed to enable chunks. Try again.',
-        bulkDisable: 'Failed to disable chunks. Try again.',
+        bulkEnable:
+          'Some changes could not be confirmed. Check which chunks are enabled before retrying.',
+        bulkDisable:
+          'Some changes could not be confirmed. Check which chunks are disabled before retrying.',
         bulkDelete: 'Failed to delete chunks. Try again.',
         saveMeta: 'Failed to save metadata. Try again.',
       },

@@ -134,6 +134,7 @@ export const DocumentStatusBadge: FC<{
 }
 
 interface DocumentEnableSwitchProps {
+  disabled?: boolean
   document: Document
   onToggle: () => void
 }
@@ -141,6 +142,7 @@ interface DocumentEnableSwitchProps {
 export const DocumentEnableSwitch: FC<DocumentEnableSwitchProps> = ({
   document,
   onToggle,
+  disabled,
 }) => {
   const { t } = useTranslation()
   const isEnabled = document.status === '1'
@@ -152,6 +154,7 @@ export const DocumentEnableSwitch: FC<DocumentEnableSwitchProps> = ({
     <Tooltip content={label}>
       <Switch
         size="sm"
+        disabled={disabled}
         checked={isEnabled}
         onCheckedChange={onToggle}
         aria-label={label}

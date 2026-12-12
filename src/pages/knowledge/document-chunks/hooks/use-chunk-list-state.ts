@@ -57,6 +57,14 @@ export const useChunkListState = () => {
     return undefined
   }, [filterStatus])
 
+  const queryKey = documentKeys.chunkList(
+    docId,
+    page,
+    pageSize,
+    debouncedSearchKeyword,
+    availableInt,
+    kbId,
+  )
   const {
     data: chunkListData,
     isFetching,
@@ -65,14 +73,7 @@ export const useChunkListState = () => {
     error,
     refetch: refetchChunkList,
   } = useQuery({
-    queryKey: documentKeys.chunkList(
-      docId,
-      page,
-      pageSize,
-      debouncedSearchKeyword,
-      availableInt,
-      kbId,
-    ),
+    queryKey,
     enabled: Boolean(kbId && docId),
     meta: { kbId, docId },
     gcTime: 0,
@@ -160,6 +161,14 @@ export const useChunkListState = () => {
     isPlaceholderData,
     error,
     refetchChunkList,
+    readCurrentPage: () => {
+      const state = queryClient.getQueryState<typeof chunkListData>(queryKey)
+      return state?.status === 'success' &&
+        state.fetchStatus === 'idle' &&
+        !state.isInvalidated
+        ? state.data?.chunks
+        : undefined
+    },
     delayedRefetchChunkList,
   }
 }

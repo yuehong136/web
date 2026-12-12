@@ -19,6 +19,7 @@ import {
 interface UseDocumentTableColumnsProps {
   /** Path of a document's chunk page; the name links there. */
   chunksHref: (doc: Document) => string
+  statusPending?: boolean
   onToggleStatus: (doc: Document) => void
   onShowChunkMethodModal: (doc: Document) => void
   /** Retry from a failed status (may ask to confirm a re-parse). */
@@ -70,6 +71,7 @@ function DocumentNameCell({
 export function useDocumentTableColumns({
   chunksHref,
   onToggleStatus,
+  statusPending,
   onShowChunkMethodModal,
   onRetryParse,
 }: UseDocumentTableColumnsProps): DataTableColumn<Document>[] {
@@ -116,10 +118,20 @@ export function useDocumentTableColumns({
         header: t('knowledge.documents.table.taskStatus'),
         width: '10rem',
         cell: (record) => (
-          <DocumentStatusBadge
-            document={record}
-            onRetry={() => onRetryParse(record)}
-          />
+          <div className="flex flex-col items-start gap-space-xs">
+            <DocumentStatusBadge
+              document={record}
+              onRetry={() => onRetryParse(record)}
+            />
+            <div className="flex items-center gap-space-xs text-xs text-fg-muted md:hidden">
+              {t('knowledge.documents.table.retrieval')}
+              <DocumentEnableSwitch
+                document={record}
+                disabled={statusPending}
+                onToggle={() => onToggleStatus(record)}
+              />
+            </div>
+          </div>
         ),
       },
       {
@@ -145,11 +157,19 @@ export function useDocumentTableColumns({
         cell: (record) => (
           <DocumentEnableSwitch
             document={record}
+            disabled={statusPending}
             onToggle={() => onToggleStatus(record)}
           />
         ),
       },
     ],
-    [chunksHref, onRetryParse, onShowChunkMethodModal, onToggleStatus, t],
+    [
+      chunksHref,
+      onRetryParse,
+      onShowChunkMethodModal,
+      onToggleStatus,
+      statusPending,
+      t,
+    ],
   )
 }

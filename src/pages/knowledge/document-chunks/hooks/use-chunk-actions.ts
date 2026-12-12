@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { knowledgeAPI } from '@/api/knowledge'
+import { documentKeys } from '@/hooks/use-document-request'
 import {
   evictDocumentImage,
   getDocumentImageEpoch,
@@ -11,7 +12,6 @@ interface UseChunkActionsOptions {
   kbId: string | undefined
   docId: string | undefined
   onMutationSuccess: () => void
-  onBulkMutationSuccess?: () => void
 }
 
 interface ChunkOwner {
@@ -39,7 +39,6 @@ export const useChunkActions = ({
   kbId,
   docId,
   onMutationSuccess,
-  onBulkMutationSuccess,
 }: UseChunkActionsOptions) => {
   const ownerKey = `${kbId}:${docId}`
   const [scope, setScope] = useState({ key: ownerKey, generation: 0 })
@@ -56,19 +55,25 @@ export const useChunkActions = ({
   const ownerGeneration = scope.generation
 
   // The request carries its owner, even if a later render updates mutation options.
-  const capture = <T>(params: T, bulk = false): OwnedRequest<T> => {
+  const capture = <T>(params: T): OwnedRequest<T> => {
     if (!kbId || !docId) throw new Error('Document owner is required')
     return {
       request: { ...params, kb_id: kbId, doc_id: docId },
       onSuccess: () => {
         if (owner.current?.generation !== ownerGeneration) return
         onMutationSuccess()
-        if (bulk) {
-          onBulkMutationSuccess?.()
-        }
       },
     }
   }
+
+  // A failed batch may already have written some rows. Reconcile the
+  // original document before the caller offers a retry, even after navigation.
+  const queryClient = useQueryClient()
+  const refresh = ({ request }: { request: ChunkOwner }) =>
+    queryClient.invalidateQueries({
+      queryKey: documentKeys.documentChunkList(request.doc_id),
+      predicate: (query) => query.meta?.kbId === request.kb_id,
+    })
 
   const switchChunkMutation = useMutation({
     meta: mutationMeta,
@@ -78,7 +83,7 @@ export const useChunkActions = ({
       chunk_ids: string[]
       available_int: number
     }>) => knowledgeAPI.document.switchChunks(request),
-    onSuccess: complete,
+    onSettled: (_data, _error, variables) => refresh(variables),
   })
   const bulkSwitchChunksMutation = useMutation({
     meta: mutationMeta,
@@ -88,7 +93,7 @@ export const useChunkActions = ({
       chunk_ids: string[]
       available_int: number
     }>) => knowledgeAPI.document.switchChunks(request),
-    onSuccess: complete,
+    onSettled: (_data, _error, variables) => refresh(variables),
   })
   const setChunkMutation = useMutation({
     meta: mutationMeta,
@@ -113,7 +118,7 @@ export const useChunkActions = ({
       }
       return result
     },
-    onSuccess: complete,
+    onSuccess: (_data, variables) => refresh(variables),
   })
   const deleteChunksMutation = useMutation({
     meta: mutationMeta,
@@ -152,13 +157,10 @@ export const useChunkActions = ({
       ),
     bulkSwitchChunks: (params: { chunkIds: string[]; availableInt: number }) =>
       bulkSwitchChunksMutation.mutateAsync(
-        capture(
-          {
-            chunk_ids: [...params.chunkIds],
-            available_int: params.availableInt,
-          },
-          true,
-        ),
+        capture({
+          chunk_ids: [...params.chunkIds],
+          available_int: params.availableInt,
+        }),
       ),
     setChunk: (params: {
       chunkId: string
