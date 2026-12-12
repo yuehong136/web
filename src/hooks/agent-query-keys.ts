@@ -33,13 +33,8 @@ export const agentQueryKeys = {
     [...agentQueryKeys.all, 'session', canvasId, sessionId] as const,
   avatar: (id: string) => [...agentQueryKeys.all, 'avatar', id] as const,
   sse: (id: string) => [...agentQueryKeys.all, 'sse', id] as const,
-  externalInputs: (id: string, betaToken?: string) =>
-    [
-      ...agentQueryKeys.all,
-      'external-inputs',
-      id,
-      betaToken || 'missing-beta',
-    ] as const,
+  externalInputs: (id: string, visit: string) =>
+    [...agentQueryKeys.all, 'external-inputs', id, visit] as const,
   webhookTrace: (id: string, params: AgentWebhookTraceRequest) =>
     [...agentQueryKeys.all, 'webhook-trace', id, params] as const,
   deliveryToken: () => [...agentQueryKeys.all, 'delivery-token'] as const,

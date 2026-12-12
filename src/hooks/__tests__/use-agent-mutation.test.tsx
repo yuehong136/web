@@ -1,5 +1,12 @@
 import { act } from 'react'
-import { MemoryRouter } from 'react-router-dom'
+import { useWatchAgentChange } from '@/pages/agent/hooks/use-watch-agent-change'
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useNavigate,
+  type NavigateFunction,
+} from 'react-router-dom'
 import { useFetchDataOnMount } from '@/pages/agent/hooks/use-fetch-data'
 import useGraphStore from '@/pages/agent/store'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -245,7 +252,6 @@ describe('editor draft ownership during save readback', () => {
       return null
     }
     // The real query hook resolves its id from the route.
-    const { Routes, Route } = await import('react-router-dom')
     try {
       await act(async () =>
         root.render(
@@ -302,5 +308,103 @@ describe('editor draft ownership during save readback', () => {
       useGraphStore.setState({ nodes: [], edges: [] })
       container.remove()
     }
+  })
+})
+
+describe('agent route ownership', () => {
+  it('drops pending edits and selection before a blank canvas can autosave', async () => {
+    vi.useFakeTimers()
+    agentApiMock.setAgent.mockReset()
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    })
+    for (const id of ['A', 'B']) {
+      client.setQueryData(agentQueryKeys.detail(id), {
+        id,
+        title: id,
+        dsl: {
+          graph: {
+            nodes:
+              id === 'A'
+                ? [
+                    {
+                      id: 'Agent:A',
+                      type: 'agentNode',
+                      position: { x: 0, y: 0 },
+                      data: {
+                        label: 'Agent',
+                        form: { sys_prompt: 'Private A' },
+                      },
+                    },
+                  ]
+                : [],
+            edges: [],
+          },
+        },
+      })
+    }
+    const root = createRoot(document.createElement('div'))
+    let navigate!: NavigateFunction
+    function Harness() {
+      navigate = useNavigate()
+      const { hydrated } = useFetchDataOnMount()
+      useWatchAgentChange(hydrated)
+      return null
+    }
+    try {
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <MemoryRouter initialEntries={['/agent/A']}>
+              <Routes>
+                <Route path="/agent/:id" element={<Harness />} />
+              </Routes>
+            </MemoryRouter>
+          </QueryClientProvider>,
+        ),
+      )
+      await act(async () => {
+        useGraphStore
+          .getState()
+          .updateNodeForm('Agent:A', { sys_prompt: 'Draft A' })
+        useGraphStore.setState({ selectedNodeIds: ['Agent:A'] })
+      })
+      await act(async () => {
+        await navigate('/agent/B')
+      })
+      expect(useGraphStore.getState().selectedNodeIds).toEqual([])
+      expect(
+        useGraphStore.getState().nodes.map((node) => node.id),
+      ).not.toContain('Agent:A')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(21000)
+      })
+      expect(agentApiMock.setAgent).not.toHaveBeenCalled()
+      await act(async () => {
+        await navigate('/agent/A')
+      })
+      expect(useGraphStore.getState().nodes[0].data.form.sys_prompt).toBe(
+        'Private A',
+      )
+      agentApiMock.setAgent.mockResolvedValueOnce({ id: 'A', update_time: 123 })
+      await act(async () => {
+        useGraphStore
+          .getState()
+          .updateNodeForm('Agent:A', { sys_prompt: 'Save A' })
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(21000)
+      })
+      expect(agentApiMock.setAgent).toHaveBeenCalledTimes(1)
+      expect(agentApiMock.setAgent.mock.calls[0][0]).toMatchObject({
+        id: 'A',
+        title: 'A',
+      })
+    } finally {
+      await act(async () => root.unmount())
+      client.clear()
+      vi.useRealTimers()
+    }
+    expect(useGraphStore.getState().nodes).toEqual([])
   })
 })
