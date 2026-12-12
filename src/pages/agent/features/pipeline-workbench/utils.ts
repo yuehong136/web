@@ -30,7 +30,7 @@ export function pipelineStepStatus(item: AgentTraceItem) {
     (typeof progress === 'number' &&
       progress < 0 &&
       typeof row?.message === 'string' &&
-      row.message.endsWith('[CANCEL]'))
+      row.message.includes('[CANCEL]'))
   )
     return 'stopped'
   if (

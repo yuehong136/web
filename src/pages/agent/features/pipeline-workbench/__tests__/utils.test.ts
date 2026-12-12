@@ -500,6 +500,10 @@ test('only confirmed END output is viewable; a failed step beats a JSON error sn
     pipelineTraceStatus([end(-1, 'interrupted[CANCEL]')]),
     PipelineRuntimeStatus.STOPPED,
   )
+  assert.equal(
+    pipelineTraceStatus([end(-1, '[CANCEL] Dataflow cancelled.')]),
+    PipelineRuntimeStatus.STOPPED,
+  )
   assert.equal(pipelineTraceStatus([end(-1)]), PipelineRuntimeStatus.ERROR)
   assert.equal(pipelineTraceStatus([end(1, '')]), PipelineRuntimeStatus.SUCCESS)
   assert.equal(isPipelineEndOutputEmpty([end(1, '')]), true)
