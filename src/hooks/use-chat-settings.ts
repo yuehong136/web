@@ -12,7 +12,11 @@ import type { DialogApp } from '@/types/api'
 import type { ReferenceMetadataConfig } from '@/types/reference-metadata'
 import type { ChatSettings } from '@/components/chat/chat-settings.types'
 import { defaultChatSettings } from '@/components/chat/chat-settings.constants'
-import type { MetadataFilterMode } from '@/components/chat/MetadataFilter'
+import {
+  getMetadataMode,
+  toMetadataCondition,
+  type ChatFilter,
+} from '@/components/chat/metadata-config'
 import { detectMatchingPreset, resolveGenerationPreset } from '@/constants/llm'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 
@@ -39,28 +43,9 @@ export function dialogToSettings(
     reference_metadata?: ReferenceMetadataConfig
   }
 
-  // 解析元数据过滤设置
-  let metadataFilterMode: MetadataFilterMode = 'disabled'
-  let metadataCondition = defaultChatSettings.metadataCondition
-
-  // 从 dialog 中读取 meta_data_filter (如果存在)
-  const metaDataFilter = (dialog as any).meta_data_filter
-  if (metaDataFilter) {
-    if (
-      metaDataFilter.method === 'manual' ||
-      (metaDataFilter.manual && metaDataFilter.manual.length > 0)
-    ) {
-      metadataFilterMode = 'manual'
-      metadataCondition = {
-        logic: metaDataFilter.logic || 'and',
-        conditions: (metaDataFilter.manual || []).map((item: any) => ({
-          name: item.key || item.name || '',
-          comparison_operator: item.op || item.comparison_operator || 'is',
-          value: item.value || '',
-        })),
-      }
-    }
-  }
+  const metadataFilter = structuredClone(
+    (dialog as DialogApp & { meta_data_filter?: ChatFilter }).meta_data_filter,
+  )
 
   return {
     // 聊天设置
@@ -83,19 +68,20 @@ export function dialogToSettings(
     tavilyApiKey: promptConfig.tavily_api_key || '',
 
     // 知识库
-    kbIds: dialog.kb_ids || [],
+    kbIds: [...(dialog.kb_ids ?? [])],
 
     // 元数据过滤
-    metadataFilterMode,
-    metadataCondition,
-    referenceMetadata: promptConfig.reference_metadata,
+    metadataFilter,
+    metadataFilterMode: getMetadataMode(metadataFilter),
+    metadataCondition: toMetadataCondition(metadataFilter),
+    referenceMetadata: structuredClone(promptConfig.reference_metadata),
 
     // 提示工程
     systemPrompt: promptConfig.system || '',
     similarityThreshold: dialog.similarity_threshold ?? 0.2,
     vectorSimilarityWeight: dialog.vector_similarity_weight ?? 0.3,
     topN: dialog.top_n ?? 8,
-    crossLanguages: promptConfig.cross_languages || [],
+    crossLanguages: [...(promptConfig.cross_languages ?? [])],
     variables: (promptConfig.parameters || []).map((p) => ({
       key: p.key || '',
       optional: p.optional || false,

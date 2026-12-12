@@ -1,3 +1,4 @@
+import type { ChatFilter } from '@/components/chat/metadata-config'
 import type { ReferenceMetadataConfig } from '@/types/reference-metadata'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 export interface AppLLMSetting {
@@ -53,6 +54,7 @@ export interface AppConfig {
   search_mode: AppSearchMode | null
   similarity_threshold: number
   vector_similarity_weight: number
+  meta_data_filter?: ChatFilter
   top_n: number
   top_k: number
   rerank_id: string | null

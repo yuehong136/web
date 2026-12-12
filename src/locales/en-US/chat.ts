@@ -281,7 +281,12 @@ export default {
         'Use the knowledge graph to improve retrieval and reasoning',
       reasoning: 'Deep thinking',
       reasoningTip: 'Enable deep reasoning for complex questions',
-      topKTip: 'Maximum number of candidates considered when reranking',
+      topK: 'Candidate passages (Top K)',
+      topKTip:
+        'Retrieve up to this many candidates before ranking. Top N limits the passages returned.',
+      topKLegacy:
+        'Saved value {{value}} is outside 1–2048. Retrieval uses 1024 until you choose a new value.',
+      variableInvalid: 'Enter a unique name for each variable.',
       crossLanguages: 'Cross-language',
       crossLanguagesTip: 'Choose the languages to retrieve across',
       languages: {

@@ -2,7 +2,7 @@ import {
   getMetadataMode,
   toMetadataCondition,
   toMetadataSemiAutoFields,
-} from './search-metadata-config'
+} from '@/components/chat/metadata-config'
 import { ReferenceMetadataSettings } from '@/components/chat/reference-metadata-settings'
 import { memo, useCallback, useMemo, type FC } from 'react'
 import { Button } from '@/components/ui/button'

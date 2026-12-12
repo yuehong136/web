@@ -5,7 +5,7 @@ import type {
   MetadataSemiAutoField,
 } from '@/components/chat/MetadataFilter'
 export const getMetadataMode = (
-  metaDataFilter?: SearchConfig['meta_data_filter'],
+  metaDataFilter?: ChatFilter,
 ): MetadataFilterMode => {
   if (
     metaDataFilter?.method === 'auto' ||
@@ -14,24 +14,25 @@ export const getMetadataMode = (
   ) {
     return metaDataFilter.method
   }
+  if (!metaDataFilter?.method && metaDataFilter?.manual?.length) return 'manual'
   return 'disabled'
 }
 
 export const toMetadataCondition = (
-  metaDataFilter?: SearchConfig['meta_data_filter'],
+  metaDataFilter?: ChatFilter,
 ): MetadataCondition => {
   return {
     logic: metaDataFilter?.logic || 'and',
     conditions: (metaDataFilter?.manual || []).map((item) => ({
-      name: item.key || '',
-      comparison_operator: item.op || 'is',
-      value: item.value || '',
+      name: item.key || item.name || '',
+      comparison_operator: item.op || item.comparison_operator || 'is',
+      value: item.value ?? '',
     })),
   }
 }
 
 export const toMetadataSemiAutoFields = (
-  metaDataFilter?: SearchConfig['meta_data_filter'],
+  metaDataFilter?: ChatFilter,
 ): MetadataSemiAutoField[] => {
   return (metaDataFilter?.semi_auto || [])
     .map((item) => {
@@ -39,4 +40,17 @@ export const toMetadataSemiAutoFields = (
       return { key: item.key, op: item.op }
     })
     .filter((item) => Boolean(item.key))
+}
+
+export type ChatFilter = Omit<
+  NonNullable<SearchConfig['meta_data_filter']>,
+  'manual'
+> & {
+  manual?: Array<{
+    key: string
+    op: string
+    value?: string | number | boolean
+    name?: string
+    comparison_operator?: string
+  }>
 }

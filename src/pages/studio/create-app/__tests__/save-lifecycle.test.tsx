@@ -17,6 +17,7 @@ import { dialogKeys } from '@/hooks/use-dialog-apps'
 import { dialogToSettings, useChatSettings } from '@/hooks/use-chat-settings'
 import { llmKeys } from '@/hooks/use-llm-request'
 import { settingsToDialogUpdate } from '@/hooks/chat-settings-payload'
+import { normalizeDialogConfig } from '../data'
 import { createInitialConfig } from '../constants'
 import { buildChatSaveRequest } from '../save-payload'
 import { useCreateAppSave } from '../hooks/use-create-app-save'
@@ -151,6 +152,64 @@ describe('Studio save and readback', () => {
     expect(settings.presencePenaltyEnabled).toBe(false)
     expect(settings.frequencyPenaltyEnabled).toBe(false)
     expect(settings.maxTokensEnabled).toBe(false)
+  })
+
+  it('keeps nested retrieval settings private and preserves imported Top K on unrelated edits', () => {
+    const source = {
+      ...response(fixture()),
+      top_k: 3000,
+      top_n: 8,
+      rerank_id: 'rank-A',
+      tenant_rerank_id: 'stale',
+      dataset_ids: ['kb-A'],
+      kb_ids: ['kb-A'],
+      meta_data_filter: {
+        method: 'manual' as const,
+        logic: 'and' as const,
+        manual: [{ key: 'score', op: '>', value: 0 }],
+      },
+      prompt_config: {
+        ...fixture().prompt_config,
+        reference_metadata: { include: true, fields: ['score'] },
+        parameters: [{ key: 'topic', optional: true }],
+      },
+    }
+    const { config: a } = normalizeDialogConfig(source)
+    const { config: b } = normalizeDialogConfig(source)
+    a.kb_ids.push('kb-B')
+    a.prompt_config.parameters[0].optional = false
+    a.prompt_config.reference_metadata?.fields?.push('year')
+    a.rerank_id = 'rank-B'
+    a.top_k = 73
+    a.top_n = 5
+    const changed = buildChatSaveRequest(a, '')
+    expect(changed).toMatchObject({
+      dataset_ids: ['kb-A', 'kb-B'],
+      top_k: 73,
+      top_n: 5,
+      rerank_id: 'rank-B',
+    })
+    expect(changed).not.toHaveProperty('tenant_rerank_id')
+    b.description = 'Only a description'
+    const studio = buildChatSaveRequest(b, '')
+    const explore = settingsToDialogUpdate(dialogToSettings(source, ''), '')
+    for (const saved of [studio, explore]) {
+      expect(saved).toMatchObject({
+        dataset_ids: ['kb-A'],
+        top_k: 3000,
+        top_n: 8,
+        rerank_id: 'rank-A',
+        meta_data_filter: source.meta_data_filter,
+        prompt_config: {
+          reference_metadata: { include: true, fields: ['score'] },
+        },
+      })
+      expect(saved).not.toHaveProperty('tenant_rerank_id')
+    }
+    expect(b.prompt_config.parameters).toEqual([
+      { key: 'topic', optional: true },
+    ])
+    expect(normalizeDialogConfig({}).config.top_k).toBe(1024)
   })
 
   it('round-trips Explore reference settings when saving an unrelated field', () => {

@@ -87,6 +87,7 @@ export const buildChatSaveRequest = (
           ),
     },
     dataset_ids: config.kb_ids || [],
+    meta_data_filter: config.meta_data_filter,
     top_n: config.top_n,
     top_k: config.top_k,
     do_refer: config.do_refer,

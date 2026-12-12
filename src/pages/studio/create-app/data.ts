@@ -42,10 +42,12 @@ interface DialogDetailResponse {
   icon?: string
   llm_id?: string
   llm_setting?: DialogLLMSettingResponse | null
+  dataset_ids?: string[]
   kb_ids?: string[]
   search_mode?: unknown
   similarity_threshold?: number
   vector_similarity_weight?: number
+  meta_data_filter?: AppConfig['meta_data_filter']
   top_n?: number
   top_k?: number
   rerank_id?: string | null
@@ -171,16 +173,19 @@ export const normalizeDialogConfig = (data: DialogDetailResponse) => {
         ? false
         : llmSetting?.max_tokens !== undefined,
     },
-    kb_ids: data.kb_ids || [],
+    kb_ids: [...(data.dataset_ids ?? data.kb_ids ?? [])],
     search_mode: normalizeDialogSearchMode(data.search_mode),
     similarity_threshold: data.similarity_threshold ?? 0.2,
     vector_similarity_weight: data.vector_similarity_weight ?? 0.3,
+    meta_data_filter: data.meta_data_filter?.method
+      ? structuredClone(data.meta_data_filter)
+      : undefined,
     top_n: data.top_n || 8,
-    top_k: data.top_k || 1024,
+    top_k: data.top_k ?? 1024,
     rerank_id: data.rerank_id || null,
     do_refer: data.do_refer || '1',
     prompt_config: {
-      reference_metadata: promptConfig.reference_metadata,
+      reference_metadata: structuredClone(promptConfig.reference_metadata),
       prologue: promptConfig.prologue || '您好，我是您的助手！',
       empty_response: promptConfig.empty_response || '',
       quote: promptConfig.quote ?? data.do_refer !== '0',
@@ -191,8 +196,8 @@ export const normalizeDialogConfig = (data: DialogDetailResponse) => {
       use_kg: Boolean(promptConfig.use_kg),
       reasoning: Boolean(promptConfig.reasoning),
       tavily_api_key: promptConfig.tavily_api_key || '',
-      cross_languages: promptConfig.cross_languages || [],
-      parameters: promptConfig.parameters || [],
+      cross_languages: [...(promptConfig.cross_languages ?? [])],
+      parameters: structuredClone(promptConfig.parameters ?? []),
     },
   }
 

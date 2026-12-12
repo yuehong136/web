@@ -15,12 +15,16 @@ export function settingsToDialogUpdate(
   models?: MyLLMProvider,
 ): Partial<DialogApp> & { dataset_ids: string[] } {
   // 构建 meta_data_filter
-  let metaDataFilter: any = { method: 'disabled' }
+  let metaDataFilter = {
+    ...settings.metadataFilter,
+    method: settings.metadataFilterMode,
+  }
   if (
     settings.metadataFilterMode === 'manual' &&
     settings.metadataCondition.conditions?.length
   ) {
     metaDataFilter = {
+      ...metaDataFilter,
       method: 'manual',
       logic: settings.metadataCondition.logic || 'and',
       manual: settings.metadataCondition.conditions.map((c) => ({
@@ -35,9 +39,9 @@ export function settingsToDialogUpdate(
     {
       systemPrompt: settings.systemPrompt,
       parameters: settings.variables
-        .filter((v) => v.key)
+        .filter((v) => v.key.trim())
         .map((v) => ({
-          key: v.key,
+          key: v.key.trim(),
           optional: v.optional,
         })),
     },
