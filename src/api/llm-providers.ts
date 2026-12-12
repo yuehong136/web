@@ -2,6 +2,9 @@ import { z } from 'zod'
 import { API_BASE_URL } from '@/constants'
 import { apiClient, APIError } from './client'
 import {
+  catalogModelSchema,
+  providerPresetSchema,
+  type CatalogModel,
   providerSchema,
   modelTypeSchema,
   instanceSchema,
@@ -94,6 +97,88 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
   const rest = { baseURL: `${origin}/api` }
   const inventory = createInventory(rest)
   return {
+    async catalog(
+      provider: string,
+      region: string,
+      signal?: AbortSignal,
+    ): Promise<CatalogModel[]> {
+      if (provider) {
+        const rows = await inventory(
+          `${providerPath(provider)}/models`,
+          providerPresetSchema,
+          (row) => row.model_name,
+          { region },
+          signal,
+        )
+        return rows.map(({ model_name, ...row }) => ({
+          ...row,
+          name: model_name,
+          alias: [],
+        }))
+      }
+      const response: unknown = await apiClient.get('/v1/all-models', {
+        ...rest,
+        signal,
+        withEnvelope: true,
+      })
+      const parsed = z
+        .object({
+          total: z.number().int().nonnegative().safe(),
+          data: z.array(catalogModelSchema),
+        })
+        .safeParse(response)
+      if (!parsed.success || parsed.data.total !== parsed.data.data.length)
+        invalid()
+      const names = new Set<string>()
+      for (const row of parsed.data.data) {
+        for (const name of [row.name, ...row.alias]) {
+          const key = name.toLowerCase()
+          if (names.has(key)) invalid()
+          names.add(key)
+        }
+      }
+      return parsed.data.data
+    },
+    async catalogDetail(
+      provider: string,
+      region: string,
+      name: string,
+      signal?: AbortSignal,
+    ): Promise<CatalogModel> {
+      if (provider) {
+        const response: unknown = await apiClient.get(
+          `${providerPath(provider)}/models/${encodeURIComponent(name)}`,
+          { ...rest, signal, params: { region } },
+        )
+        const parsed = catalogModelSchema
+          .extend({
+            provider_name: z.literal(provider),
+            region: z.literal(region),
+            name: z.literal(name),
+            is_tools: z.boolean(),
+            max_tokens: z.number().int().nonnegative(),
+          })
+          .safeParse(response)
+        if (!parsed.success) invalid()
+        return parsed.data
+      }
+      const selector = btoa(
+        String.fromCharCode(...new TextEncoder().encode(name)),
+      )
+      const response: unknown = await apiClient.get(
+        `/v1/all-models/${encodeURIComponent(selector)}`,
+        { ...rest, signal },
+      )
+      const parsed = catalogModelSchema.safeParse(response)
+      if (
+        !parsed.success ||
+        ![parsed.data.name, ...parsed.data.alias].some(
+          (key) => key.toLowerCase() === name.toLowerCase(),
+        )
+      )
+        invalid()
+      return parsed.data
+    },
     discoverModels: async (
       provider: string,
       input: ModelDiscoveryInput,

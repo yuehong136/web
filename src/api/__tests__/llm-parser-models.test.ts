@@ -1,9 +1,8 @@
 import { hasSelectedModelCapability } from '@/stores/model'
-import { projectTenantModels } from '@/api/llm'
+import { llmAPI, projectTenantModels } from '@/api/llm'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { APIError, apiClient } from '@/api/client'
-import { llmAPI } from '@/api/llm'
 import { modelProvidersAPI } from '@/api/llm-providers'
 
 const fixtureId = (index: number) => index.toString(16).padStart(32, 'a')
@@ -507,5 +506,67 @@ test('does not deliver discovery from a previous owner or cancelled request', as
       1,
       controller.signal,
     ),
+  )
+})
+
+test('reads the static catalog without tenant IDs, encoding an exact UTF-8 alias as one segment', async (t) => {
+  const alias = 'aa?aa>中文/模型a'
+  const item = {
+    name: 'org/model',
+    alias: [alias],
+    model_types: ['audio_generation'],
+    max_tokens: 0,
+  }
+  let count = 0
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (url: string, init?: RequestInit) => {
+      assert.equal(init?.method, 'GET')
+      assert.ok(!init?.body)
+      if (!count++) {
+        assert.equal(new URL(url).pathname, '/api/v1/all-models')
+        return Response.json({ code: 0, data: [item], total: 1 })
+      }
+      assert.equal(
+        new URL(url).pathname,
+        '/api/v1/all-models/YWE%2FYWE%2B5Lit5paHL%2BaooeWei2E%3D',
+      )
+      return response(item)
+    },
+  )
+  assert.deepEqual(await modelProvidersAPI.catalog('', ''), [item])
+  assert.deepEqual(await modelProvidersAPI.catalogDetail('', '', alias), item)
+  assert.equal(count, 2)
+})
+
+test('rejects partial catalogs, conflicting aliases and wrong scopes before showing a result', async (t) => {
+  const row = { name: 'one', alias: ['other'], model_types: ['chat'] }
+  const replies = [
+    Response.json({ code: 0, data: [row], total: 2 }),
+    Response.json({
+      code: 0,
+      data: [row, { name: 'Other', model_types: ['tts'] }],
+      total: 2,
+    }),
+    response(row),
+    response({
+      ...row,
+      provider_name: 'SILICONFLOW',
+      region: 'cn',
+      max_tokens: 0,
+      is_tools: false,
+    }),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => replies.shift())
+  await assert.rejects(modelProvidersAPI.catalog('', ''), APIError)
+  await assert.rejects(modelProvidersAPI.catalog('', ''), APIError)
+  await assert.rejects(
+    modelProvidersAPI.catalogDetail('', '', 'absent'),
+    APIError,
+  )
+  await assert.rejects(
+    modelProvidersAPI.catalogDetail('SILICONFLOW', 'intl', 'one'),
+    APIError,
   )
 })

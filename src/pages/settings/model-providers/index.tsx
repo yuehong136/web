@@ -33,6 +33,7 @@ import {
   ModelDiscoveryDialog,
   supportsModelDiscovery,
 } from './components/model-discovery-dialog'
+import { ModelCatalogDialog } from './components/model-catalog-dialog'
 import { ProviderCatalogDialog } from './components/provider-catalog-dialog'
 import { ProviderDetail } from './components/provider-detail'
 import { gatewayIndex } from './components/provider-health'
@@ -222,13 +223,16 @@ export function ModelProvidersPage() {
         width="wide"
         description={t('settings.models.workspace.description')}
         actions={
-          <Button
-            size="sm"
-            leftIcon={<Plus aria-hidden className="size-icon-sm" />}
-            onClick={() => setCatalogOpen(true)}
-          >
-            {t('settings.models.connectProvider')}
-          </Button>
+          <>
+            <ModelCatalogDialog />
+            <Button
+              size="sm"
+              leftIcon={<Plus aria-hidden className="size-icon-sm" />}
+              onClick={() => setCatalogOpen(true)}
+            >
+              {t('settings.models.connectProvider')}
+            </Button>
+          </>
         }
       >
         {body}
