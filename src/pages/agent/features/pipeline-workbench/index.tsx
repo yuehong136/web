@@ -39,6 +39,10 @@ export function PipelineWorkbench({
     currentView: view,
   }
 
+  const timelineNotice =
+    view === PipelineWorkbenchView.LOG && !controller.hasLogs
+      ? controller.lastError
+      : undefined
   const stopActive =
     controller.status === PipelineRuntimeStatus.RUNNING ||
     controller.status === PipelineRuntimeStatus.PREPARING
@@ -64,7 +68,13 @@ export function PipelineWorkbench({
 
         <PipelineHeader
           canvasId={controller.canvasId}
-          summary={summary}
+          summary={
+            timelineNotice ||
+            (view === PipelineWorkbenchView.RUN &&
+              controller.status === PipelineRuntimeStatus.ERROR)
+              ? { ...summary, lastError: undefined }
+              : summary
+          }
           onClose={() => onOpenChange(false)}
           disabled={stopActive || controller.cancelling}
           onReset={() => {
@@ -150,10 +160,16 @@ export function PipelineWorkbench({
                 }
                 padding="default"
               >
-                <DataflowTimeline
-                  trace={controller.trace}
-                  loading={controller.loading}
-                />
+                {timelineNotice ? (
+                  <output className="block text-sm text-fg-muted">
+                    {timelineNotice}
+                  </output>
+                ) : (
+                  <DataflowTimeline
+                    trace={controller.trace}
+                    loading={controller.loading}
+                  />
+                )}
               </SectionCard>
             </div>
           </TabsContent>

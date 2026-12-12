@@ -349,6 +349,7 @@ test('JSON and SSE stop on failure even with an ID and a later success marker', 
   for (const body of [
     { code: 109, data: { message_id: 'wrong' } },
     { retcode: 100, message_id: 'wrong' },
+    { retcode: 0, data: false, message_id: 'wrong' },
     { code: 0, data: { code: 1, message_id: 'wrong' } },
     { event: 'error', message: 'denied' },
     { event: 'workflow_finished', data: { status: 'failed' } },

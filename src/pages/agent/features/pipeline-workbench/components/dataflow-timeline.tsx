@@ -1,3 +1,4 @@
+import { Flag } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Accordion,
@@ -118,12 +119,18 @@ export function DataflowTimeline({ trace, loading }: DataflowTimelineProps) {
                   resolveBorderClass(status, loading),
                 )}
               >
-                <OperatorIcon
-                  className="size-4"
-                  name={
-                    (item.component_name as string) || item.component_id || ''
-                  }
-                />
+                {item.component_id === 'END' ? (
+                  <Flag className="size-4" aria-hidden />
+                ) : (
+                  <OperatorIcon
+                    className="size-4"
+                    name={
+                      item.component_id?.split(':')[0] ||
+                      item.component_name ||
+                      ''
+                    }
+                  />
+                )}
               </div>
             </div>
 

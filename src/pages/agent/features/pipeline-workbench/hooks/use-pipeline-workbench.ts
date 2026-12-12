@@ -72,16 +72,17 @@ export function usePipelineWorkbench({
     useState<PipelineRuntimeController['uploadedFile']>()
   const owner = useTaskRunOwner(canvasId)
 
+  // The first ID is usable immediately. Only a clean acknowledgement
+  // (or a manual log refresh after interruption) can confirm the result.
+  const traceId = lastTaskId || ''
   const traceQuery = useQuery<AgentTraceItem[]>({
-    queryKey: agentQueryKeys.pipelineTrace(canvasId, messageId),
+    queryKey: agentQueryKeys.pipelineTrace(canvasId, traceId),
     enabled: Boolean(
-      canvasId && messageId && status === PipelineRuntimeStatus.RUNNING,
+      canvasId && traceId && status === PipelineRuntimeStatus.RUNNING,
     ),
     retry: false,
     queryFn: async () =>
-      adaptAgentTraceItems(
-        await agentAPI.fetchTrace(canvasId || '', messageId),
-      ),
+      adaptAgentTraceItems(await agentAPI.fetchTrace(canvasId || '', traceId)),
     refetchInterval: () =>
       status === PipelineRuntimeStatus.RUNNING
         ? PIPELINE_TRACE_INTERVAL
@@ -140,7 +141,7 @@ export function usePipelineWorkbench({
     const attempt = owner.current.current
     if (!attempt?.taskId || !owner.owns(attempt) || traceQuery.isFetching)
       return
-    if (messageId) {
+    if (traceId) {
       const result = await traceQuery.refetch()
       if (
         !owner.owns(attempt) ||
