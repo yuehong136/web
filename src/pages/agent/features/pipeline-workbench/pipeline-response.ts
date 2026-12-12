@@ -25,6 +25,7 @@ function checkFrame(frame: unknown, status: number) {
     const failed =
       ['error', 'fail', 'failed'].includes(state) ||
       item.event === 'error' ||
+      item.data === false ||
       item.error ||
       item.error_code ||
       [item.code, item.retcode].some((code) => code !== undefined && code !== 0)

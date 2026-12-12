@@ -22,6 +22,11 @@ export function PipelineRunPanel({ controller }: PipelineRunPanelProps) {
     status,
     lastError,
   } = controller
+  const errorTitle = t(
+    controller.lastTaskId
+      ? 'agent.pipelineRun.outputPanel.errorTitle'
+      : 'agent.pipelineRun.runPanel.startFailed',
+  )
   const [quickFiles, setQuickFiles] = useState<unknown[]>([])
 
   const handleQuickStart = useCallback(async () => {
@@ -68,10 +73,7 @@ export function PipelineRunPanel({ controller }: PipelineRunPanelProps) {
         </SectionCard>
 
         {status === PipelineRuntimeStatus.ERROR && lastError ? (
-          <SectionCard
-            title={t('agent.pipelineRun.runPanel.startFailed')}
-            padding="default"
-          >
+          <SectionCard title={errorTitle} padding="default">
             <p className="text-sm text-danger-fg">{lastError}</p>
           </SectionCard>
         ) : null}
@@ -113,10 +115,7 @@ export function PipelineRunPanel({ controller }: PipelineRunPanelProps) {
       </SectionCard>
 
       {status === PipelineRuntimeStatus.ERROR && lastError ? (
-        <SectionCard
-          title={t('agent.pipelineRun.runPanel.startFailed')}
-          padding="default"
-        >
+        <SectionCard title={errorTitle} padding="default">
           <p className="text-sm text-danger-fg">{lastError}</p>
         </SectionCard>
       ) : null}
