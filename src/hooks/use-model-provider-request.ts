@@ -13,6 +13,8 @@ import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 
 export const modelProviderKeys = {
   all: ['model-providers'] as const,
+  catalog: (provider: string, region: string, name?: string) =>
+    [...modelProviderKeys.all, 'catalog', provider, region, name] as const,
   providers: () => [...modelProviderKeys.all, 'configured'] as const,
   instances: (provider: string) =>
     [...modelProviderKeys.all, 'instances', provider] as const,
@@ -35,6 +37,27 @@ export const modelDefaultsQueryOptions = () =>
     queryKey: modelProviderKeys.defaults(),
     queryFn: ({ signal }) => modelProvidersAPI.defaults(signal),
   })
+export const useCatalogModels = (provider: string, region: string) =>
+  useQuery({
+    queryKey: modelProviderKeys.catalog(provider, region),
+    queryFn: ({ signal }) =>
+      modelProvidersAPI.catalog(provider, region, signal),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  })
+
+export const useCatalogDetail = (
+  provider: string,
+  region: string,
+  name: string,
+) =>
+  useQuery({
+    queryKey: modelProviderKeys.catalog(provider, region, name),
+    queryFn: ({ signal }) =>
+      modelProvidersAPI.catalogDetail(provider, region, name, signal),
+    retry: false,
+  })
+
 export const useModelProviders = () => useQuery(modelProvidersQueryOptions())
 export const useProviderInstances = (provider: string) =>
   useQuery({

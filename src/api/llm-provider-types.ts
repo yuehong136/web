@@ -116,3 +116,32 @@ export interface InstanceModelInput {
   max_tokens: number
   is_tools: boolean
 }
+
+/** Metadata is independent of tenant IDs. Static types include modalities beyond the registration enum. */
+const catalogName = z
+  .string()
+  .min(1)
+  .refine((value) => value === value.trim())
+const limit = z.number().int().nonnegative().safe()
+export const catalogModelSchema = z.object({
+  name: catalogName,
+  model_types: z.array(catalogName).nonempty(),
+  alias: z.array(catalogName).default([]),
+  max_tokens: limit.optional(),
+  max_completion_tokens: limit.optional(),
+  max_dimension: limit.optional(),
+  dimensions: z.array(limit).optional(),
+  max_documents: limit.optional(),
+  max_chars: limit.optional(),
+  thinking: z
+    .object({ default_value: z.boolean(), clear_thinking: z.boolean() })
+    .optional(),
+  is_tools: z.boolean().optional(),
+})
+export type CatalogModel = z.infer<typeof catalogModelSchema>
+export const providerPresetSchema = z.object({
+  model_name: catalogName,
+  model_types: capabilities,
+  max_tokens: limit,
+  is_tools: z.boolean(),
+})
