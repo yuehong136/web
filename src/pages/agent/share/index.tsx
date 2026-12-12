@@ -1,6 +1,5 @@
 import { useShareStartup } from './use-share-startup'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { WorkspacePageTemplate } from '@/components/page-templates'
 import {
@@ -33,7 +32,8 @@ import { ShareChatViewport } from './share-chat-viewport'
 import { downloadShareAttachment } from './download-attachment'
 import { ShareMessageList } from './share-message-list'
 import { ShareParameterDialog } from './share-parameter-dialog'
-import { parseAgentShareAccess } from './access'
+import type { AgentShareAccess } from './access'
+import { useShareVisit } from './use-share-visit'
 import { useSharedAgentRunner } from './use-shared-agent-runner'
 import {
   buildShareInputsPayload,
@@ -50,12 +50,12 @@ const collectUploadedFiles = (values: ShareFormValues) =>
   )
 
 export default function AgentSharePage() {
+  const { access, visit } = useShareVisit()
+  return <SharedSession key={visit} access={access} />
+}
+
+function SharedSession({ access }: { access: AgentShareAccess }) {
   const { t } = useTranslation()
-  const [searchParams] = useSearchParams()
-  const access = useMemo(
-    () => parseAgentShareAccess(searchParams),
-    [searchParams],
-  )
   const shareQuery = useFetchExternalAgentInputs(
     access.agentId,
     access.betaToken,

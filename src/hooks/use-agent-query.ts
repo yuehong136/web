@@ -34,7 +34,11 @@ function useResolvedAgentId(id?: string) {
 export const agentDetailQueryOptions = (agentId: string) =>
   queryOptions({
     queryKey: agentQueryKeys.detail(agentId),
-    queryFn: async () => adaptAgentFlow(await agentAPI.fetchAgent(agentId)),
+    queryFn: async () => {
+      const agent = adaptAgentFlow(await agentAPI.fetchAgent(agentId))
+      if (agent.id !== agentId) throw new Error('Unexpected agent detail ID')
+      return agent
+    },
   })
 
 export const useFetchAgent = (id?: string) => {
@@ -48,8 +52,8 @@ export const useFetchAgent = (id?: string) => {
   const isInitialLoading = query.isPending || (query.isFetching && !query.data)
 
   return {
-    agent: query.data,
-    data: query.data,
+    agent: query.isError ? undefined : query.data,
+    data: query.isError ? undefined : query.data,
     isLoading: isInitialLoading,
     isFetching: query.isFetching,
     isError: query.isError,

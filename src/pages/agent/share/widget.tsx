@@ -1,6 +1,5 @@
 import { useShareStartup } from './use-share-startup'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -28,7 +27,8 @@ import {
   type RuntimeAttachment,
 } from '../features/runtime-workbench/types'
 import type { BeginQuery } from '../types'
-import { parseAgentShareAccess } from './access'
+import type { AgentShareAccess } from './access'
+import { useShareVisit } from './use-share-visit'
 import { downloadShareAttachment } from './download-attachment'
 import { ShareComposer } from './share-composer'
 import { ShareChatViewport } from './share-chat-viewport'
@@ -54,12 +54,8 @@ const collectUploadedFiles = (values: ShareFormValues) =>
   )
 
 export default function AgentWidgetPage() {
-  const [searchParams] = useSearchParams()
+  const { access, visit } = useShareVisit()
   const isStandalone = useIsStandaloneWidgetPreview()
-  const access = useMemo(
-    () => parseAgentShareAccess(searchParams),
-    [searchParams],
-  )
 
   useTransparentDocument()
 
@@ -76,7 +72,11 @@ export default function AgentWidgetPage() {
         'reference',
       ]}
     >
-      <WidgetTheme theme={access.theme} settings={access.widgetSettings}>
+      <WidgetTheme
+        key={visit}
+        theme={access.theme}
+        settings={access.widgetSettings}
+      >
         {access.mode === 'master' && isStandalone ? (
           <WidgetStandalonePreview muted={access.widgetSettings.muteWidget}>
             <WidgetChatWindow access={access} shellVariant="panel" />
@@ -103,7 +103,7 @@ function WidgetChatWindow({
   access,
   shellVariant = 'iframe',
 }: {
-  access: ReturnType<typeof parseAgentShareAccess>
+  access: AgentShareAccess
   shellVariant?: 'iframe' | 'panel'
 }) {
   const { t } = useTranslation()

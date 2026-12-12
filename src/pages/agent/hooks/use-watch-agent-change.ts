@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import useGraphStore from '../store'
 import { useSaveGraph } from './use-save-graph'
 import { useParams } from 'react-router-dom'
-import { useFetchAgent } from './use-fetch-data'
+import {
+  useFetchAgent,
+  hasGraphEdits,
+  type HydratedGraph,
+} from './use-fetch-data'
 import { formatRelativeTime } from '@/lib/utils'
 
 // 格式化时间显示
@@ -11,12 +15,12 @@ const formatDate = (timestamp: number) => {
 }
 
 // 监听画布变化并自动保存
-export const useWatchAgentChange = () => {
+export const useWatchAgentChange = (hydrated: HydratedGraph) => {
   const { id } = useParams<{ id: string }>()
   const [time, setTime] = useState<string>()
   const nodes = useGraphStore((state) => state.nodes)
   const edges = useGraphStore((state) => state.edges)
-  const { saveGraph } = useSaveGraph(id, false) // 不显示toast
+  const { saveGraph } = useSaveGraph(id, false, hydrated) // 不显示toast
   const { data: flowDetail } = useFetchAgent()
 
   // 保存后更新时间显示
@@ -36,9 +40,15 @@ export const useWatchAgentChange = () => {
   // 监听节点和边的变化，防抖保存
   useEffect(() => {
     const timer = setTimeout(async () => {
-      if (!id || !flowDetail?.title) return
-
-      console.debug('[autosave] saving after 20s without edits')
+      const baseline = hydrated.current
+      if (
+        !id ||
+        baseline?.id !== id ||
+        flowDetail?.id !== id ||
+        !flowDetail.title ||
+        !hasGraphEdits({ nodes, edges }, baseline)
+      )
+        return
 
       try {
         // 获取title
@@ -51,14 +61,13 @@ export const useWatchAgentChange = () => {
         if (ret?.update_time) {
           setSaveTime(ret.update_time)
         }
-        console.debug('[autosave] saved')
       } catch (error) {
         console.error('[autosave] save failed:', error)
       }
     }, 20000) // 20秒防抖
 
     return () => clearTimeout(timer)
-  }, [nodes, edges, id, flowDetail, saveGraph, setSaveTime])
+  }, [nodes, edges, id, flowDetail, saveGraph, setSaveTime, hydrated])
 
   return displayedTime
 }

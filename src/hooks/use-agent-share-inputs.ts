@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { agentAPI } from '@/api/agent'
@@ -22,8 +23,11 @@ export const useFetchExternalAgentInputs = (
 ) => {
   const params = useParams<{ id: string }>()
   const resolvedCanvasId = canvasId || params.id || ''
+  // Share and widget remount the visitor session on every access change.
+  const visit = useId()
   const query = useQuery({
-    queryKey: agentQueryKeys.externalInputs(resolvedCanvasId, betaToken),
+    queryKey: agentQueryKeys.externalInputs(resolvedCanvasId, visit),
+    gcTime: 0,
     enabled: Boolean(resolvedCanvasId) && Boolean(betaToken),
     retry: false,
     queryFn: async () =>
@@ -36,7 +40,7 @@ export const useFetchExternalAgentInputs = (
   })
 
   return {
-    data: query.data ?? emptyShare,
+    data: query.isSuccess ? query.data : emptyShare,
     ready: query.isSuccess,
     isLoading: query.isFetching,
     isError: query.isError,

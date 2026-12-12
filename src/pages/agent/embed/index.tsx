@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import { ScopedTheme } from '@/themes'
 import { useRouteLocale } from '@/locales/use-route-locale'
 import { useEmbedAccess } from './use-embed-access'
@@ -21,13 +22,14 @@ import type { EmbedInbound, EmbedThemeValue } from './protocol'
 type AuthState = 'pending' | 'authorised' | 'expired'
 
 export default function AgentEmbedPage() {
+  const { id } = useParams()
   const { access, error } = useEmbedAccess()
 
   if (error || !access) {
     return <EmbedAccessError message={error ?? 'Embed access misconfigured.'} />
   }
 
-  return <EmbedRoot access={access} />
+  return <EmbedRoot key={id} access={access} />
 }
 
 function EmbedRoot({ access }: { access: EmbedAccess }) {

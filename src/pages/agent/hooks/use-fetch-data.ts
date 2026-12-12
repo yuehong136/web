@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useParams } from 'react-router-dom'
 import isEqual from 'lodash/isEqual'
 import useGraphStore from '@/pages/agent/store'
 import { useFetchAgent as useFetchAgentQuery } from '@/hooks/use-agent-query'
@@ -6,7 +7,37 @@ import { isPipelineFlow } from '@/lib/agent'
 import { AgentCanvasType } from '@/types/agent'
 import { useSetGraphInfo } from './use-set-graph'
 import { deserializeDslToGraph } from '../operators'
-import type { IFlow } from '../types'
+import type { IFlow, IGraph } from '../types'
+
+export type HydratedGraph = RefObject<(IGraph & { id: string }) | null>
+
+// React Flow also updates selection and measurements while mounting a canvas.
+function editableGraph({ nodes, edges }: IGraph) {
+  return {
+    nodes: nodes.map(({ id, type, parentId, position, data, style }) => ({
+      id,
+      type,
+      parentId,
+      position,
+      data,
+      style,
+    })),
+    edges: edges.map(
+      ({ id, source, target, sourceHandle, targetHandle, data, type }) => ({
+        id,
+        source,
+        target,
+        sourceHandle,
+        targetHandle,
+        data,
+        type,
+      }),
+    ),
+  }
+}
+
+export const hasGraphEdits = (current: IGraph, baseline: IGraph) =>
+  !isEqual(editableGraph(current), editableGraph(baseline))
 
 // 获取Canvas详情的Hook
 export const useFetchAgent = () => {
@@ -17,26 +48,26 @@ export const useFetchAgent = () => {
 export const useFetchDataOnMount = () => {
   const { data, loading } = useFetchAgent()
   const setGraphInfo = useSetGraphInfo()
-  const hydrated = useRef<{
-    id: string
-    nodes: unknown
-    edges: unknown
-  } | null>(null)
+  const { id } = useParams()
+  const hydrated = useRef<HydratedGraph['current']>(null)
 
-  useEffect(() => {
-    if (!data?.id || !data?.dsl) {
+  useLayoutEffect(
+    () => () => {
+      hydrated.current = null
+      useGraphStore.setState(useGraphStore.getInitialState())
+    },
+    [id],
+  )
+
+  useLayoutEffect(() => {
+    if (!data?.id || data.id !== id || !data.dsl) {
       return
     }
 
     const current = useGraphStore.getState()
     const previous = hydrated.current
     // A save invalidates detail while the editor may already contain a newer draft.
-    if (
-      previous?.id === data.id &&
-      (!isEqual(current.nodes, previous.nodes) ||
-        !isEqual(current.edges, previous.edges))
-    )
-      return
+    if (previous?.id === data.id && hasGraphEdits(current, previous)) return
 
     setGraphInfo(
       deserializeDslToGraph(data.dsl, {
@@ -47,7 +78,11 @@ export const useFetchDataOnMount = () => {
     )
     const graph = useGraphStore.getState()
     hydrated.current = { id: data.id, nodes: graph.nodes, edges: graph.edges }
-  }, [setGraphInfo, data])
+  }, [setGraphInfo, data, id])
 
-  return { loading, flowDetail: data }
+  return {
+    loading,
+    flowDetail: data?.id === id && data?.dsl ? data : undefined,
+    hydrated,
+  }
 }

@@ -5,7 +5,14 @@ import { toast } from '@/lib/toast'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useSetAgent } from '@/hooks/use-agent-mutation'
 
-export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
+import type { HydratedGraph } from './use-fetch-data'
+import useGraphStore from '../store'
+
+export const useSaveGraph = (
+  agentId?: string,
+  showMessage: boolean = true,
+  hydratedRef?: HydratedGraph,
+) => {
   const { buildDslData } = useBuildDslData()
   const { setAgent, isLoading } = useSetAgent({
     showToast: showMessage,
@@ -30,6 +37,8 @@ export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
       }
 
       try {
+        const { nodes, edges } = useGraphStore.getState()
+        if (hydratedRef && hydratedRef.current?.id !== agentId) return null
         const dsl = buildDslData(currentNodes, {
           globalVariables: options?.globalVariables,
         })
@@ -43,12 +52,19 @@ export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
             : {}),
         })
 
+        if (result && hydratedRef?.current?.id === agentId) {
+          hydratedRef.current = {
+            id: agentId,
+            nodes: currentNodes ?? nodes,
+            edges,
+          }
+        }
         return result
       } catch {
         return null
       }
     },
-    [agentId, buildDslData, setAgent, showMessage],
+    [agentId, buildDslData, setAgent, showMessage, hydratedRef],
   )
 
   return { saveGraph, buildDslData, loading: isLoading }

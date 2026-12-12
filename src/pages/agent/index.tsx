@@ -62,19 +62,28 @@ const WebhookSheet = lazy(() =>
 )
 
 export default function AgentEditorPage() {
+  const { id } = useParams()
+  return <AgentEditorSession key={id} />
+}
+
+function AgentEditorSession() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const { id = '' } = useParams<{ id: string }>()
-  const { flowDetail, loading } = useFetchDataOnMount()
-  const { saveGraph, buildDslData, loading: saving } = useSaveGraph(id)
+  const { flowDetail, loading, hydrated } = useFetchDataOnMount()
+  const {
+    saveGraph,
+    buildDslData,
+    loading: saving,
+  } = useSaveGraph(id, true, hydrated)
   const editorMode: 'agent' | 'pipeline' = isPipelineFlow(flowDetail)
     ? 'pipeline'
     : 'agent'
   const deliveryToken = useAgentDeliveryToken(
     Boolean(flowDetail?.id) && editorMode === 'agent',
   )
-  const autosaveLabel = useWatchAgentChange()
+  const autosaveLabel = useWatchAgentChange(hydrated)
   const versionQuery = useFetchVersionList(id)
   const webhookUrl = useBuildWebhookUrl()
 
@@ -189,8 +198,7 @@ export default function AgentEditorPage() {
         flowDetail?.title,
         t('agent.unnamedAsset', '未命名资产'),
       )
-    await saveGraph(nextTitle)
-    setTitleDirty(false)
+    if (await saveGraph(nextTitle)) setTitleDirty(false)
   }
 
   const handlePublish = async (note: string) => {
