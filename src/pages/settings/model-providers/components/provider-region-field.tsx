@@ -21,6 +21,8 @@ export function ProviderRegionField({
   urls?: Record<string, string>
 }) {
   const { t } = useTranslation()
+  // Google Cloud has a required location beside its service account.
+  if (provider === 'Google Cloud') return null
   const id = 'model-instance-region'
   return (
     <>
