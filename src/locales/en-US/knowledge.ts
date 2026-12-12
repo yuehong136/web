@@ -761,11 +761,13 @@ export default {
         documentDisabled: 'Document disabled.',
         bulkEnablePartial:
           'Enable result: {{successCount}} confirmed, {{errorCount}} failed or unconfirmed. Refresh and retry.',
-        bulkEnableSuccess: 'Enabled {{count}} documents.',
+        bulkEnableSuccess_one: 'Enabled {{count}} document.',
+        bulkEnableSuccess_other: 'Enabled {{count}} documents.',
         bulkEnableError: 'Failed to enable documents. Try again.',
         bulkDisablePartial:
           'Disable result: {{successCount}} confirmed, {{errorCount}} failed or unconfirmed. Refresh and retry.',
-        bulkDisableSuccess: 'Disabled {{count}} documents.',
+        bulkDisableSuccess_one: 'Disabled {{count}} document.',
+        bulkDisableSuccess_other: 'Disabled {{count}} documents.',
         bulkDisableError: 'Failed to disable documents. Try again.',
         renameSuccess: 'Document renamed.',
         renameError: 'Failed to rename. Try again.',
@@ -889,7 +891,8 @@ export default {
         previewSource: 'Preview original',
       },
       bulkActions: {
-        selected: '{{count}} documents selected',
+        selected_one: '{{count}} document selected',
+        selected_other: '{{count}} documents selected',
         enable: 'Enable',
         disable: 'Disable',
         startParse: 'Start parsing',
@@ -1330,6 +1333,9 @@ export default {
     chunks: {
       tags: chunkTags,
       workspace: {
+        documentDisabled:
+          'This document is disabled. You can still edit chunks. Enable the document first to make its chunks searchable.',
+        openDocuments: 'Open documents',
         source: 'Source preview',
         previewUnavailable:
           'The source document is currently unavailable. Try again or close the preview to keep reviewing chunks.',

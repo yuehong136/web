@@ -727,11 +727,13 @@ export default {
         documentDisabled: '文档已禁用',
         bulkEnablePartial:
           '启用结果：已确认 {{successCount}} 个，失败或未确认 {{errorCount}} 个，请刷新后重试',
-        bulkEnableSuccess: '成功启用 {{count}} 个文档',
+        bulkEnableSuccess_one: '成功启用 {{count}} 个文档',
+        bulkEnableSuccess_other: '成功启用 {{count}} 个文档',
         bulkEnableError: '批量启用失败，请重试',
         bulkDisablePartial:
           '禁用结果：已确认 {{successCount}} 个，失败或未确认 {{errorCount}} 个，请刷新后重试',
-        bulkDisableSuccess: '成功禁用 {{count}} 个文档',
+        bulkDisableSuccess_one: '成功禁用 {{count}} 个文档',
+        bulkDisableSuccess_other: '成功禁用 {{count}} 个文档',
         bulkDisableError: '批量禁用失败，请重试',
         renameSuccess: '文档已重命名',
         renameError: '重命名失败，请重试',
@@ -849,7 +851,8 @@ export default {
         previewSource: '预览原文',
       },
       bulkActions: {
-        selected: '已选择 {{count}} 个文档',
+        selected_one: '已选择 {{count}} 个文档',
+        selected_other: '已选择 {{count}} 个文档',
         enable: '启用',
         disable: '禁用',
         startParse: '开始解析',
@@ -1262,6 +1265,9 @@ export default {
     chunks: {
       tags: chunkTags,
       workspace: {
+        documentDisabled:
+          '文档已停用。仍可编辑分块。要启用分块，请先启用文档。',
+        openDocuments: '返回文档列表',
         source: '原文对照',
         previewUnavailable:
           '暂时无法读取原文。可以重试，或关闭预览继续审阅切片。',

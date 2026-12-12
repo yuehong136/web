@@ -28,6 +28,7 @@ interface ChunkListProps {
   summary?: ReactNode
   /** Leaves room under the last card for the floating bulk bar. */
   hasSelection?: boolean
+  documentDisabled?: boolean
   isMutationPending?: boolean
   isRefreshing?: boolean
   onRefetch: () => void
@@ -56,6 +57,7 @@ export const ChunkList = ({
   sourceVisible = false,
   summary,
   hasSelection = false,
+  documentDisabled = false,
   isMutationPending = false,
   isRefreshing = false,
   onRefetch,
@@ -126,6 +128,7 @@ export const ChunkList = ({
                     sourceVisible &&
                     Boolean(chunk.positions?.length)
                   }
+                  documentDisabled={documentDisabled}
                   isMutationPending={isMutationPending}
                   textMode={textMode}
                   onSelectChunk={onSelectChunk}

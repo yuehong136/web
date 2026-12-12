@@ -282,6 +282,7 @@ export const useDocumentChunksController = (
 
   const handleToggleChunkStatus = useCallback(
     async (chunk: ChunkData) => {
+      if (list.documentDisabled && chunk.available_int !== 1) return
       await runOperation(
         'toggle',
         'knowledge.chunks.errors.toggleStatus',
@@ -293,7 +294,7 @@ export const useDocumentChunksController = (
         },
       )
     },
-    [actions, runOperation],
+    [actions, list.documentDisabled, runOperation],
   )
 
   const handleCreateChunk = useCallback(async () => {
@@ -357,6 +358,7 @@ export const useDocumentChunksController = (
   const mutateSelectedChunksStatus = useCallback(
     async (availableInt: number, errorKey: 'bulkEnable' | 'bulkDisable') => {
       if (selection.selectedChunkIds.length === 0) return
+      if (list.documentDisabled && availableInt === 1) return
       const errorMessageKey =
         errorKey === 'bulkEnable'
           ? 'knowledge.chunks.errors.bulkEnable'

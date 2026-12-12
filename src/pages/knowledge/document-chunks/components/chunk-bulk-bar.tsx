@@ -10,6 +10,7 @@ interface ChunkBulkBarProps {
   /** Opens the delete confirmation. */
   onBulkDeleteClick: () => void
   onClearSelection: () => void
+  documentDisabled?: boolean
   disabled?: boolean
 }
 
@@ -20,6 +21,7 @@ export function ChunkBulkBar({
   onBulkDisable,
   onBulkDeleteClick,
   onClearSelection,
+  documentDisabled = false,
   disabled = false,
 }: ChunkBulkBarProps) {
   const { t } = useTranslation()
@@ -46,7 +48,7 @@ export function ChunkBulkBar({
         variant="ghost"
         size="sm"
         onClick={onBulkEnable}
-        disabled={disabled}
+        disabled={disabled || documentDisabled}
       >
         <CheckCircle
           className="size-icon-sm max-sm:hidden"
