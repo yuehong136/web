@@ -196,11 +196,13 @@ export default function PipelineResultPage() {
     <ConsolePageTemplate
       header={
         <PageHeader
+          wrapActions
           title={t('flow.pipelineResult.title')}
           description={t('flow.pipelineResult.description')}
           actions={
             <>
               <Button
+                size="sm"
                 variant="outline"
                 onClick={() =>
                   navigate(`/agent/${encodeURIComponent(agentId)}`)
@@ -210,6 +212,7 @@ export default function PipelineResultPage() {
                 {t('flow.pipelineResult.backPipeline')}
               </Button>
               <Button
+                size="sm"
                 variant="outline"
                 disabled={!outputAvailable}
                 onClick={() =>
@@ -306,7 +309,7 @@ export default function PipelineResultPage() {
               />
             }
             padding="none"
-            className="overflow-hidden"
+            className="overflow-hidden [&>div:first-child]:flex-wrap max-sm:[&>div:first-child]:px-space-sm"
           >
             <div className="min-h-0">
               {!outputAvailable ? (
