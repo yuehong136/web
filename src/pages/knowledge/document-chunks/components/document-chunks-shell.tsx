@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ExternalLink, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { PageErrorState } from '@/components/patterns'
+import { PageEmptyState, PageErrorState } from '@/components/patterns'
 import {
   ResizableHandle,
   ResizablePanel,
@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DocumentPreview } from '@/components/knowledge/document-preview'
 import { usePreviewResource } from '@/hooks/use-preview-resource'
 import { previewErrorMessageKey } from '@/lib/knowledge/preview-error'
+import { isDocumentDisabled } from '../utils'
 import type { ChunkData, ChunkListDocument, ChunkPanelTab } from '../types'
 
 /** The workspace splits once it is this wide; narrower, the panel is a sheet. */
@@ -25,7 +26,19 @@ interface PreviewProps {
 }
 
 const DocumentPreviewPane = (props: PreviewProps) => {
+  const { t } = useTranslation()
   const [attempt, setAttempt] = useState(0)
+  // The source endpoint excludes disabled documents. Unmount any old
+  // resource and keep the chunks available for review and editing.
+  if (isDocumentDisabled(props.docInfo)) {
+    return (
+      <PageEmptyState
+        compact
+        title={t('knowledge.chunks.workspace.previewDisabled')}
+        description={null}
+      />
+    )
+  }
   return (
     <PreviewContent
       key={attempt}

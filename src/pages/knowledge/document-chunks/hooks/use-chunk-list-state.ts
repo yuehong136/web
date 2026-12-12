@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom'
 import { knowledgeAPI } from '@/api/knowledge'
 import { documentKeys } from '@/hooks/use-document-request'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { isDocumentDisabled } from '../utils'
 import type {
   ChunkData,
   ChunkFilterStatus,
@@ -156,8 +157,7 @@ export const useChunkListState = () => {
     filteredChunks,
     total,
     docInfo,
-    documentDisabled:
-      String(docInfo?.status) === '0' || docInfo?.enabled === false,
+    documentDisabled: isDocumentDisabled(docInfo),
     loading,
     isRefreshing: isFetching && Boolean(chunkListData),
     isPlaceholderData,

@@ -1267,6 +1267,7 @@ export default {
       workspace: {
         documentDisabled:
           '文档已停用。仍可编辑分块。要启用分块，请先启用文档。',
+        previewDisabled: '文档已停用，暂时无法预览原文。',
         openDocuments: '返回文档列表',
         source: '原文对照',
         previewUnavailable:

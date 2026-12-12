@@ -166,7 +166,8 @@ const DocumentChunksContent = () => {
       >
         {list.documentDisabled && (
           <Alert
-            role="status"
+            aria-live="polite"
+            aria-atomic="true"
             variant="info"
             className="mx-space-md mt-space-sm shrink-0 text-sm"
           >
