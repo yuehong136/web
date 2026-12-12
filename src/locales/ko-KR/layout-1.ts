@@ -39,4 +39,6 @@ export const translations = {
   'layout.nav.agents': '에이전트',
   'layout.nav.studio': '스튜디오',
   'layout.nav.tools': '도구',
+  'layout.pageTitles.loginMethods': '로그인 방법',
+  'layout.pageTitles.loginSignup': '로그인 및 가입',
 } as const

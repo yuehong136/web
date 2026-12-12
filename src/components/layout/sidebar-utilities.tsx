@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils'
 import { usePendingTeamInvitations } from '@/hooks/use-pending-team-invitations'
 import { useTeamStore } from '@/stores/team'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import { suppressAutoSignIn } from '@/pages/auth/feishu/flow-storage'
 
 /** Shared account and appearance controls for global and settings navigation. */
 export const SidebarUtilities = ({
@@ -63,6 +64,8 @@ export const SidebarUtilities = ({
     ? '/home'
     : location.pathname
   const handleLogout = async () => {
+    // Inside the Feishu client the sign-in page would sign straight back in.
+    suppressAutoSignIn()
     try {
       await logout()
     } catch (error) {

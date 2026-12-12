@@ -8,6 +8,8 @@ export const ROUTES = {
   HOME: '/home',
   LOGIN: '/auth/login',
   REGISTER: '/auth/register',
+  /** Must equal the redirect URI registered with Feishu (see the backend config). */
+  FEISHU_CALLBACK: '/auth/feishu/callback',
   KNOWLEDGE: '/knowledge',
   SKILLS: '/skills',
   MEMORY: '/memory',
@@ -29,6 +31,7 @@ export const ROUTES = {
   SYSTEM: '/system',
   SETTINGS: '/settings',
   SETTINGS_PROFILE: '/settings/profile',
+  SETTINGS_LOGIN_METHODS: '/settings/login-methods',
   SETTINGS_MODEL_PROVIDERS: '/settings/model-providers',
 } as const
 

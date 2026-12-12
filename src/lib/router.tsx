@@ -47,6 +47,14 @@ const authRoutes: RouteObject[] = [
     handle: routeMeta(undefined, 'login'),
     ...lazyPage(() => import('@/pages/auth/LoginPage'), 'LoginPage'),
   },
+  {
+    path: ROUTES.FEISHU_CALLBACK,
+    handle: routeMeta(undefined, 'login'),
+    ...lazyPage(
+      () => import('@/pages/auth/FeishuCallbackPage'),
+      'FeishuCallbackPage',
+    ),
+  },
 ]
 
 if (import.meta.env.VITE_ENABLE_REGISTRATION === 'true') {
@@ -432,6 +440,14 @@ function settingsRoutes(): RouteObject {
         lazyPage(() => import('@/pages/settings/profile'), 'ProfilePage'),
       ),
       page(
+        'login-methods',
+        'loginMethods',
+        lazyPage(
+          () => import('@/pages/settings/login-methods'),
+          'LoginMethodsPage',
+        ),
+      ),
+      page(
         'team',
         'team',
         lazyPage(() => import('@/pages/team'), 'TeamPage'),
@@ -522,6 +538,14 @@ function settingsRoutes(): RouteObject {
         'admin',
         'userManagement',
         lazyPage(() => import('@/pages/settings/admin'), 'AdminUsersPage'),
+      ),
+      page(
+        'login-signup',
+        'loginSignup',
+        lazyPage(
+          () => import('@/pages/settings/login-signup'),
+          'LoginSignupPage',
+        ),
       ),
       page(
         'sandbox',

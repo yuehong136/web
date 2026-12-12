@@ -90,6 +90,8 @@ export default {
       apiDocs: 'API 文档',
       team: '团队',
       userManagement: '用户管理',
+      loginMethods: '登录方式',
+      loginSignup: '登录与注册',
       sandbox: '代码执行环境',
       systemStatus: '系统状态',
       login: '登录',

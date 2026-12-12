@@ -41,6 +41,8 @@ export interface TranslationContracts {
     'pageTitles.knowledgeRetrieval': undefined
     'pageTitles.knowledgeSettings': undefined
     'pageTitles.login': undefined
+    'pageTitles.loginMethods': undefined
+    'pageTitles.loginSignup': undefined
     'pageTitles.mcp': undefined
     'pageTitles.memory': undefined
     'pageTitles.memoryBatches': undefined

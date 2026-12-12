@@ -231,6 +231,7 @@ it('defaults Settings to Profile, preserves its return location, and orders acco
   expect(links).toEqual([
     // Account, models, integrations, administration.
     'Profile',
+    'Sign-in methods',
     'Appearance',
     'Model providers',
     'Model gateway',
@@ -241,6 +242,7 @@ it('defaults Settings to Profile, preserves its return location, and orders acco
     'API docs',
     'Team',
     'User management',
+    'Sign-in & sign-up',
     'Sandbox execution',
     'System status',
   ])

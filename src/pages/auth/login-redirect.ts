@@ -19,7 +19,8 @@ export function getSafeLoginRedirect(from: unknown): string {
 
     if (
       target.pathname === ROUTES.LOGIN ||
-      target.pathname === ROUTES.REGISTER
+      target.pathname === ROUTES.REGISTER ||
+      target.pathname === ROUTES.FEISHU_CALLBACK
     ) {
       return ROUTES.HOME
     }
