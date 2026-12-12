@@ -23,7 +23,7 @@ export const translations = {
   'searchPage.workspace.onlyDocument': '{{name}}만 보기',
   'searchPage.workspace.candidateMatches':
     '후보 구절 {{count}}개 · 문서 {{documents}}개',
-  'searchPage.workspace.share': '검색 앱 링크 복사',
+  'searchPage.workspace.share': '앱 세부 정보 공유',
   'searchPage.workspace.shared':
     '앱 링크를 복사했습니다. 이 세션은 포함되지 않습니다.',
   'searchPage.workspace.turnCount_one': '검색 {{count}}회',

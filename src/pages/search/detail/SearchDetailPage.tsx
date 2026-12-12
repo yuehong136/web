@@ -29,7 +29,8 @@ import {
   useTranscript,
   useTranscriptIds,
 } from '@/lib/chat/transcript-store'
-import { copyToClipboard, formatDate } from '@/lib/utils'
+import { SearchShareDialog } from '../share/search-share-dialog'
+import { formatDate } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import SearchDetailHeader from './components/search-detail-header'
 import { SearchDraftComposer } from './components/search-draft-composer'
@@ -51,6 +52,20 @@ import {
 } from './export/search-session-export'
 
 export const SearchDetailPage: FC = () => {
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  const { t } = useTranslation()
+  if (params.has('shared_id') || params.has('auth'))
+    return (
+      <PageErrorState
+        title={t('searchPage.sharing.unavailable')}
+        description={t('searchPage.sharing.requestNew')}
+      />
+    )
+  return <PrivateSearchDetail />
+}
+
+function PrivateSearchDetail() {
   const user = useAuthStore((state) => state.user)
   const location = useLocation()
   const { t } = useTranslation()
@@ -73,7 +88,6 @@ export const SearchDetailPage: FC = () => {
     searchApp?.tenant_id,
     searchApp?.id,
     location.pathname,
-    new URLSearchParams(location.search).get('shared_id'),
   ])
   // Clearing releases the evidence dock as well as the answers. It keeps
   // unsent text, whereas navigating to another app starts with a new draft.
@@ -121,7 +135,11 @@ function SearchSession({
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const location = useLocation()
+  const userId = useAuthStore((state) => state.user?.id)
+  const canShare = Boolean(
+    userId && userId === searchApp.tenant_id && userId === searchApp.created_by,
+  )
+  const [sharing, setSharing] = useState(false)
   const { settingsOpen, setSettingsOpen } = useSearchStore()
   const {
     basicInfo,
@@ -239,17 +257,6 @@ function SearchSession({
     [appliedConfig.kb_ids, names, handleToggleSettings],
   )
 
-  const handleShare = useCallback(async () => {
-    try {
-      // Only the app has a URL. Session text is local and query strings
-      // may carry entry credentials.
-      await copyToClipboard(window.location.origin + location.pathname)
-      toast.success(t('searchPage.workspace.shared'))
-    } catch {
-      toast.error(t('searchPage.workspace.copyFailed'))
-    }
-  }, [location.pathname, t])
-
   const exportAppName = searchApp?.name || basicInfo.name
   const handleExport = useCallback(() => {
     // Read when asked for, so the page does not follow every round's text.
@@ -357,10 +364,6 @@ function SearchSession({
     [refine],
   )
 
-  const isShareMode = useMemo(
-    () => new URLSearchParams(location.search).has('shared_id'),
-    [location.search],
-  )
   const canOpenMindmap = Boolean(
     hasTurns &&
     mindmapSource.enabled &&
@@ -379,6 +382,9 @@ function SearchSession({
 
   return (
     <div className="flex h-full flex-col bg-surface">
+      {sharing && canShare && (
+        <SearchShareDialog app={searchApp} onClose={() => setSharing(false)} />
+      )}
       <SearchDetailHeader
         appName={searchApp.name}
         appId={searchApp.id}
@@ -397,7 +403,7 @@ function SearchSession({
         onBack={handleBack}
         onClear={handleClear}
         onToggleMindmap={handleToggleMindmap}
-        onShare={handleShare}
+        onShare={canShare ? () => setSharing(true) : undefined}
         onExport={handleExport}
         onToggleSettings={handleToggleSettings}
       />
@@ -492,7 +498,6 @@ function SearchSession({
           question={mindmapSource.question}
           kbIds={mindmapSource.kbIds}
           searchId={searchApp.id}
-          isShareMode={isShareMode}
           fallbackChunks={mindmapSource.chunks}
         />
 

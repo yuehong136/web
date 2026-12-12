@@ -1,4 +1,18 @@
 export const searchWorkspaceResource = {
+  sharing: {
+    description:
+      '任何拿到链接的人都能查看「{{name}}」已保存的名称、描述和启用的功能，无法搜索或查看你的会话。生成新链接后，旧链接将失效。',
+    create: '生成链接',
+    copy: '复制链接',
+    revoke: '撤销链接',
+    created: '链接已生成，请在关闭前复制。',
+    revoked: '链接已撤销。',
+    failed: '未能确认更改，请重试。',
+    unavailable: '无法查看分享详情',
+    requestNew: '请检查链接，或联系应用所有者获取新链接。',
+    readOnly: '搜索应用 · 只读分享',
+    web: '联网搜索',
+  },
   workspace: {
     savedScope: '已保存的检索范围',
     roundScope: '本轮检索范围',
@@ -54,7 +68,7 @@ export const searchWorkspaceResource = {
     missing: '搜索应用不存在或已被删除。',
     back: '返回搜索列表',
     clear: '清空当前会话',
-    share: '复制搜索应用链接',
+    share: '分享应用详情',
     shared: '已复制应用链接，不含当前会话',
     copyFailed: '暂时无法复制，请重试。',
     openMindmap: '打开思维导图',

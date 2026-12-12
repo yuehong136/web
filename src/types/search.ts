@@ -58,6 +58,7 @@ export interface SearchConfig {
 }
 
 export interface SearchApp {
+  created_by?: string
   id: string
   name: string
   description?: string

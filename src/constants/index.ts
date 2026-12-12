@@ -15,6 +15,7 @@ export const ROUTES = {
   MEMORY: '/memory',
   EXPLORE: '/explore',
   SEARCH: '/search',
+  SEARCH_SHARE: '/search/share',
   TOOLS: '/tools',
   AUTO_FILL: '/tools/auto-fill',
   AGENTS: '/agents',

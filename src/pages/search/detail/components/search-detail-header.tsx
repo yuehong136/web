@@ -35,7 +35,7 @@ interface SearchDetailHeaderProps {
   onBack: () => void
   onClear: () => void
   onToggleMindmap: () => void
-  onShare: () => void
+  onShare?: () => void
   onExport: () => void
   onToggleSettings: () => void
 }
@@ -158,15 +158,17 @@ const SearchDetailHeader: FC<SearchDetailHeaderProps> = ({
               <BrainCircuit className="size-icon-sm" aria-hidden="true" />
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onShare}
-            title={t('searchPage.workspace.share')}
-            aria-label={t('searchPage.workspace.share')}
-          >
-            <Share2 className="size-icon-sm" aria-hidden="true" />
-          </Button>
+          {onShare && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onShare}
+              title={t('searchPage.workspace.share')}
+              aria-label={t('searchPage.workspace.share')}
+            >
+              <Share2 className="size-icon-sm" aria-hidden="true" />
+            </Button>
+          )}
           {hasTurns ? (
             <Button
               variant="ghost"
