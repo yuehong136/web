@@ -1,9 +1,13 @@
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
 import { knowledgeAPI } from '@/api/knowledge'
+import { searchAPI } from '@/api/search'
+import { useAuthStore } from '@/stores/auth'
+import { searchDetailData } from '../../search-route-data'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { setProductLanguage } from '@/locales/i18n'
@@ -27,6 +31,7 @@ const page = vi.hoisted(() => {
   }
   return {
     renders: 0,
+    fetchDetail: vi.fn(),
     scopeKey: '',
     libraries: [
       { id: 'kb-1', name: 'Research library' },
@@ -38,6 +43,7 @@ const page = vi.hoisted(() => {
       searchApp: {
         id: 'search-1',
         tenant_id: 'tenant-1',
+        created_by: 'tenant-1',
         name: 'Research desk',
         create_time: 0,
         update_time: 0,
@@ -66,7 +72,10 @@ const page = vi.hoisted(() => {
 })
 vi.mock('@/hooks/use-search-request', async (original) => ({
   ...(await original<typeof import('@/hooks/use-search-request')>()),
-  useFetchSearchAppDetail: () => page.detail,
+  useFetchSearchAppDetail: () => {
+    page.fetchDetail()
+    return page.detail
+  },
 }))
 vi.mock('@/hooks/use-knowledge-request', () => ({
   useFetchKnowledgeList: () => ({ knowledgeBases: page.libraries }),
@@ -177,10 +186,25 @@ const settle = () =>
     await new Promise<void>((resolve) => setImmediate(resolve))
   })
 
+const owner = {
+  id: 'tenant-1',
+  tenant_id: 'tenant-1',
+  username: 'Owner',
+  email: 'owner@example.invalid',
+  is_active: true,
+  created_at: '',
+  updated_at: '',
+}
+let client: QueryClient
 let root: Root
 let host: HTMLDivElement
 beforeEach(async () => {
   stubChatDOM()
+  client = new QueryClient()
+  useAuthStore.getState().setUser(owner)
+  page.detail.searchApp.created_by = owner.id
+  page.detail.searchApp.tenant_id = owner.tenant_id
+  page.fetchDetail.mockClear()
   page.renders = 0
   page.detail.isLoading = false
   page.detail.isError = false
@@ -229,21 +253,22 @@ beforeEach(async () => {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await renderPage()
 })
-const renderPage = () =>
+const renderPage = (entry = '/search/search-1') =>
   act(async () =>
     root.render(
-      <MemoryRouter
-        initialEntries={['/search/search-1?auth=test-entry#hidden']}
-      >
-        <Link to="/search/search-2">Other app</Link>
-        <SearchDetailPage />
-      </MemoryRouter>,
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Link to="/search/search-2">Other app</Link>
+          <SearchDetailPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
     ),
   )
 afterEach(async () => {
   await act(async () => root.unmount())
+  client.clear()
+  useAuthStore.getState().setUser(null)
   host.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -267,12 +292,22 @@ const ask = async (question: string) => {
   })
   await settle()
 }
-const button = (name: string) =>
-  [...host.querySelectorAll('button')].find(
+const button = (name: string, scope: ParentNode = host) =>
+  [...scope.querySelectorAll('button')].find(
     (candidate) =>
       (candidate.getAttribute('aria-label') ?? candidate.textContent) === name,
   )!
 const click = (name: string) => act(async () => button(name).click())
+// A mutation notification is scheduled separately from a summary's animation frame.
+async function shareAction(dialog: Element, label: string, status: string) {
+  await act(async () => button(label, dialog).click())
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(dialog.querySelector('[role="status"]')?.textContent).toBe(status)
+  })
+}
 const rounds = () =>
   [...host.querySelectorAll('section[aria-busy]')].map((section) => ({
     busy: section.getAttribute('aria-busy') === 'true',
@@ -283,6 +318,7 @@ const rounds = () =>
   }))
 
 it('opens the evidence tab requested by the summary with its original turn and citations', async () => {
+  await renderPage()
   await ask('Find my notes')
   streams[0].finish('Answer [ID:0]')
   await settle()
@@ -296,6 +332,7 @@ it('opens the evidence tab requested by the summary with its original turn and c
 })
 
 it('renders only the composer for a key press, and only the summary being written for a chunk', async () => {
+  await renderPage()
   expect(host.querySelector('h1')?.textContent).toBe(
     'What would you like to find?',
   )
@@ -358,6 +395,7 @@ it('renders only the composer for a key press, and only the summary being writte
 })
 
 it('opens a new round alone, keeps the reader’s choices while a summary streams, and renders no other round for a chunk', async () => {
+  await renderPage()
   await ask('First question')
   streams[0].finish(
     '<think>Private reasoning</think>First summary. [ID:0] ##1$$',
@@ -443,6 +481,7 @@ it('opens a new round alone, keeps the reader’s choices while a summary stream
 })
 
 it('uses the saved scope for both visible context and retrieval until changes are saved', async () => {
+  await renderPage()
   page.settings.config = { ...page.settings.appliedConfig, kb_ids: ['kb-2'] }
   page.settings.isDirty = true
   await renderPage()
@@ -467,6 +506,7 @@ it('uses the saved scope for both visible context and retrieval until changes ar
 })
 
 it('lets readers draft without a saved scope and clears the draft on app navigation', async () => {
+  await renderPage()
   page.settings.appliedConfig = { ...page.settings.config, kb_ids: [] }
   await renderPage()
   await ask('Unsent question')
@@ -479,6 +519,7 @@ it('lets readers draft without a saved scope and clears the draft on app navigat
 })
 
 it('preserves an interrupted answer and adds its question to a pending draft without sending it', async () => {
+  await renderPage()
   await ask('Original question')
   streams[0].chunk('Partial answer')
   streams[0].interrupt()
@@ -496,7 +537,12 @@ it('preserves an interrupted answer and adds its question to a pending draft wit
   expect(streams).toHaveLength(1)
 })
 
-it('retains a running round across background refetches, and copies only the app URL', async () => {
+it('retains drafts and active rounds across refetches and shares only the issued detail link', async () => {
+  const create = vi
+    .spyOn(searchAPI, 'createShare')
+    .mockResolvedValue('issued-detail')
+  const revoke = vi.spyOn(searchAPI, 'revokeShare').mockResolvedValue(undefined)
+  await renderPage()
   await ask('A question')
   streams[0].chunk('Partial answer')
   await settle()
@@ -518,13 +564,39 @@ it('retains a running round across background refetches, and copies only the app
   const writeText = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('isSecureContext', true)
   vi.stubGlobal('navigator', { clipboard: { writeText } })
-  await click('Copy link to search app')
-  expect(writeText).toHaveBeenCalledExactlyOnceWith(
-    window.location.origin + '/search/search-1',
+  await click('Share app details')
+  const dialog = document.querySelector('[role="dialog"]')!
+  expect(dialog.textContent).toContain('Research desk')
+  expect(dialog.textContent).not.toMatch(/Unsent|A question|Final answer/)
+  expect(create).not.toHaveBeenCalled()
+  expect(writeText).not.toHaveBeenCalled()
+  await shareAction(
+    dialog,
+    'Create link',
+    'Link ready. Copy it before closing.',
   )
+  expect(create).toHaveBeenCalledExactlyOnceWith('search-1')
+  expect(writeText).not.toHaveBeenCalled()
+  await shareAction(
+    dialog,
+    'Copy link',
+    'App link copied without your session.',
+  )
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(
+    window.location.origin +
+      '/search/share#shared_id=search-1&auth=issued-detail',
+  )
+  await shareAction(dialog, 'Revoke link', 'Link revoked.')
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('search-1')
+  expect(button('Copy link', dialog)).toBeUndefined()
+  expect(input()).toBe(draft)
+  expect(input().value).toBe('Unsent')
+  expect(rounds()[0].summary).toBe('Final answer')
+  expect(streams).toHaveLength(1)
 })
 
 it('keeps unsent work on a network outage and releases the session if access is revoked', async () => {
+  await renderPage()
   await ask('Original question')
   streams[0].finish('Published answer')
   await settle()
@@ -549,4 +621,78 @@ it('keeps unsent work on a network outage and releases the session if access is 
   await renderPage()
   expect(input().value).toBe('')
   expect(rounds()).toEqual([])
+})
+
+it.each([
+  '?auth=test-entry#hidden',
+  '?shared_id=search-1',
+  '?auth=&shared_id=search-1',
+])(
+  'rejects legacy credentials %s before prefetch or private rendering even for the owner',
+  async (suffix) => {
+    const entry = '/search/search-1' + suffix
+    const query = vi.spyOn(client, 'query')
+    searchDetailData({
+      params: { id: 'search-1' },
+      url: new URL(entry, window.location.origin),
+      queryClient: client,
+    })
+    await renderPage(entry)
+    expect(host.textContent).toContain('Shared details unavailable')
+    expect(host.textContent).not.toMatch(
+      /Research desk|Research library|test-entry/,
+    )
+    expect(query).not.toHaveBeenCalled()
+    expect(page.fetchDetail).not.toHaveBeenCalled()
+    expect(page.renders).toBe(0)
+    expect(input()).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  },
+)
+
+it('keeps authorized private reading separate from issuing a link as the personal owner', async () => {
+  const create = vi.spyOn(searchAPI, 'createShare')
+  page.detail.searchApp.created_by = 'peer'
+  await renderPage()
+  expect(input()).not.toBeNull()
+  expect(button('Share app details')).toBeUndefined()
+  page.detail.searchApp.created_by = owner.id
+  page.detail.searchApp.tenant_id = 'another-tenant'
+  await renderPage()
+  expect(button('Share app details')).toBeUndefined()
+  page.detail.searchApp.tenant_id = owner.tenant_id
+  await renderPage()
+  await click('Share app details')
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+  await act(async () =>
+    useAuthStore.getState().setUser({ ...owner, id: 'member' }),
+  )
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(button('Share app details')).toBeUndefined()
+  expect(create).not.toHaveBeenCalled()
+})
+
+it('does not offer a private URL when the server denies issuing a detail link', async () => {
+  const create = vi
+    .spyOn(searchAPI, 'createShare')
+    .mockRejectedValue(new APIError(403, 'FORBIDDEN', 'private access details'))
+  await renderPage()
+  await type('Keep my draft')
+  await click('Share app details')
+  const dialog = document.querySelector('[role="dialog"]')!
+  await shareAction(
+    dialog,
+    'Create link',
+    'Could not confirm the change. Try again.',
+  )
+  expect(create).toHaveBeenCalledExactlyOnceWith('search-1')
+  expect(dialog.textContent).not.toContain('private access details')
+  expect(button('Copy link', dialog)).toBeUndefined()
+  expect(input().value).toBe('Keep my draft')
+  expect(streams).toHaveLength(0)
+  page.detail.isError = true
+  page.detail.error = new APIError(403, 'FORBIDDEN', 'no access')
+  await renderPage()
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(input()).toBeNull()
 })
