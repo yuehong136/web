@@ -156,6 +156,8 @@ export const useChunkListState = () => {
     filteredChunks,
     total,
     docInfo,
+    documentDisabled:
+      String(docInfo?.status) === '0' || docInfo?.enabled === false,
     loading,
     isRefreshing: isFetching && Boolean(chunkListData),
     isPlaceholderData,

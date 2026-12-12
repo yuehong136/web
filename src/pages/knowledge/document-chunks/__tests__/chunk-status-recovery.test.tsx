@@ -10,6 +10,7 @@ let root: Root
 let client: QueryClient
 let controller: ReturnType<typeof useDocumentChunksController>
 let status: number[]
+let documentStatus: string
 
 function Harness() {
   const value = useDocumentChunksController()
@@ -58,7 +59,7 @@ function response(id?: string, keywords?: string) {
       meta_fields: {},
       suffix: 'txt',
       run: '3',
-      status: '1',
+      status: documentStatus,
       create_date: '',
       update_date: '',
       create_time: 1,
@@ -81,6 +82,7 @@ async function waitUntil(check: () => void) {
   )
 }
 beforeEach(async () => {
+  documentStatus = '1'
   status = [1, 1]
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.spyOn(knowledgeAPI.document, 'listChunks').mockImplementation(
@@ -175,4 +177,41 @@ it('reads the source instead of editing search highlights, and discards a late e
     await operation
   })
   expect(controller.editForm.isEditMode).toBe(false)
+})
+
+it('blocks enabling under a disabled parent, preserves editing and disabling, and recovers on a fresh read', async () => {
+  const patch = vi
+    .spyOn(knowledgeAPI.document, 'switchChunks')
+    .mockResolvedValue(true)
+  documentStatus = '0'
+  status = [0, 0]
+  await act(async () => {
+    await controller.list.refetchChunkList()
+  })
+  await waitUntil(() => expect(controller.list.documentDisabled).toBe(true))
+  await act(async () => controller.handleSelectAll(true))
+  await act(async () => {
+    await controller.handleToggleChunkStatus(controller.list.chunks[0])
+    await controller.handleBulkEnable()
+  })
+  expect(patch).not.toHaveBeenCalled()
+  expect(controller.selection.selectedCount).toBe(2)
+  await act(async () => controller.handleStartEdit(controller.list.chunks[0]))
+  expect(controller.editForm.isEditMode).toBe(true)
+  await act(async () => controller.editForm.reset())
+  await act(async () => controller.handleBulkDisable())
+  expect(patch).toHaveBeenLastCalledWith(
+    expect.objectContaining({ available_int: 0 }),
+  )
+  documentStatus = '1'
+  await act(async () => {
+    await controller.list.refetchChunkList()
+  })
+  await waitUntil(() => expect(controller.list.documentDisabled).toBe(false))
+  await act(async () =>
+    controller.handleToggleChunkStatus(controller.list.chunks[0]),
+  )
+  expect(patch).toHaveBeenLastCalledWith(
+    expect.objectContaining({ available_int: 1 }),
+  )
 })

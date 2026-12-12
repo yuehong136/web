@@ -123,7 +123,7 @@ export function useDocumentTableColumns({
               document={record}
               onRetry={() => onRetryParse(record)}
             />
-            <div className="flex items-center gap-space-xs text-xs text-fg-muted md:hidden">
+            <div className="flex items-center gap-space-xs text-xs whitespace-nowrap text-fg-muted md:hidden">
               {t('knowledge.documents.table.retrieval')}
               <DocumentEnableSwitch
                 document={record}

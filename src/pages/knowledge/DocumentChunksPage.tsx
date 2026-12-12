@@ -1,9 +1,10 @@
 import { Info, PanelsRightBottom, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { DetailTemplate } from '@/components/page-templates'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
 import { Button, Tooltip } from '@/components/ui'
+import { Alert } from '@/components/ui/alert'
 import { ROUTES } from '@/constants'
 import { useFetchKnowledgeDetail } from '@/hooks/use-knowledge-request'
 import { DocumentStatusBadge } from './documents/document-status-cell'
@@ -163,6 +164,21 @@ const DocumentChunksContent = () => {
         }
         configPanel={<DocumentParserPanel docInfo={list.docInfo} />}
       >
+        {list.documentDisabled && (
+          <Alert
+            role="status"
+            variant="info"
+            className="mx-space-md mt-space-sm shrink-0 text-sm"
+          >
+            {t('knowledge.chunks.workspace.documentDisabled')}{' '}
+            <Link
+              className="font-medium underline underline-offset-2"
+              to={`${ROUTES.KNOWLEDGE}/${id}/documents`}
+            >
+              {t('knowledge.chunks.workspace.openDocuments')}
+            </Link>
+          </Alert>
+        )}
         <ChunkToolbar
           knowledgeIds={list.kbId ? [list.kbId] : []}
           textMode={list.textMode}
@@ -194,6 +210,7 @@ const DocumentChunksContent = () => {
           sourceVisible={sourceShowing}
           summary={searchSummary}
           hasSelection={selection.hasSelected}
+          documentDisabled={list.documentDisabled}
           isMutationPending={disabled}
           isRefreshing={list.isRefreshing}
           onRefetch={() => list.refetchChunkList()}
@@ -211,6 +228,7 @@ const DocumentChunksContent = () => {
           onPreviewImage={c.setPreviewImageId}
         />
         <ChunkBulkBar
+          documentDisabled={list.documentDisabled}
           selectedCount={selection.selectedCount}
           onBulkEnable={c.handleBulkEnable}
           onBulkDisable={c.handleBulkDisable}

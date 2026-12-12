@@ -15,6 +15,7 @@ interface ChunkListRowProps {
   isSelected: boolean
   /** The source panel shows this chunk's highlighted position. */
   isLocated?: boolean
+  documentDisabled?: boolean
   isMutationPending?: boolean
   textMode: TextMode
   onSelectChunk: (chunk: ChunkData) => void
@@ -71,6 +72,7 @@ export const ChunkListRow = ({
   isActive,
   isSelected,
   isLocated = false,
+  documentDisabled = false,
   isMutationPending = false,
   textMode,
   onSelectChunk,
@@ -172,7 +174,7 @@ export const ChunkListRow = ({
           >
             <Switch
               checked={available}
-              disabled={isMutationPending}
+              disabled={isMutationPending || (documentDisabled && !available)}
               size="sm"
               className="ml-space-xs"
               onCheckedChange={() => onToggleChunkStatus(chunk)}
