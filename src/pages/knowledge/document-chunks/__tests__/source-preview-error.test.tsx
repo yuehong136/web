@@ -87,3 +87,26 @@ it.each<[string, () => Promise<Response>, string]>([
   )
   expect(retry).toBeDefined()
 })
+
+it('explains a disabled document without fetching its protected source or reporting deletion', async () => {
+  const request = vi.fn()
+  vi.stubGlobal('fetch', request)
+  await act(async () =>
+    root.render(
+      <DocumentChunksWorkspace
+        previewOpen
+        onClosePreview={() => undefined}
+        docId="doc-1"
+        docInfo={
+          { name: 'report.pdf', type: 'pdf', status: '0' } as ChunkListDocument
+        }
+        selectedChunk={null}
+      >
+        <p>chunks</p>
+      </DocumentChunksWorkspace>,
+    ),
+  )
+  expect(document.body.textContent).toContain('文档已停用，暂时无法预览原文。')
+  expect(document.body.textContent).not.toContain('文档不存在或已被删除。')
+  expect(request).not.toHaveBeenCalled()
+})

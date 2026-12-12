@@ -1335,6 +1335,8 @@ export default {
       workspace: {
         documentDisabled:
           'This document is disabled. You can still edit chunks. Enable the document first to make its chunks searchable.',
+        previewDisabled:
+          'Source preview is unavailable while the document is disabled.',
         openDocuments: 'Open documents',
         source: 'Source preview',
         previewUnavailable:
