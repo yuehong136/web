@@ -256,7 +256,7 @@ function CatalogBrowser() {
                   disabled={!current}
                   onClick={() => goTo(current - 1)}
                 >
-                  {t('settings.models.discovery.previous')}
+                  {t('common.previousPage')}
                 </Button>
                 <span className="tabular-nums">
                   {current + 1} / {lastPage + 1}
@@ -267,7 +267,7 @@ function CatalogBrowser() {
                   disabled={current >= lastPage}
                   onClick={() => goTo(current + 1)}
                 >
-                  {t('settings.models.discovery.next')}
+                  {t('common.nextPage')}
                 </Button>
               </div>
             )}
