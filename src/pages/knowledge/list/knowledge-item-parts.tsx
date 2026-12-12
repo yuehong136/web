@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+import { getCurrentLanguage, productLocaleRuntime } from '@/locales/i18n'
 import { useTranslation } from 'react-i18next'
 import {
   Clock,
@@ -48,6 +50,12 @@ function KnowledgeUpdated({
   knowledgeBase: KnowledgeBase
   timeFormat: KnowledgeTimeFormat
 }) {
+  // The date helpers read the runtime snapshot, committed after i18next changes language.
+  useSyncExternalStore(
+    productLocaleRuntime.subscribe,
+    getCurrentLanguage,
+    getCurrentLanguage,
+  )
   if (!knowledgeBase.update_time) return null
   return (
     <span className="inline-flex min-w-0 items-center gap-space-xs">

@@ -155,6 +155,16 @@ it('retains search and list preferences across theme and locale updates without 
   await act(async () => changeLanguage('zh-CN'))
   expect(container.querySelector('input[type=search]')).toBe(search)
   expect(search.value).toBe('Research')
+  expect(container.querySelector('time')?.textContent).toBe(
+    new Intl.DateTimeFormat('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).format(flow.update_time),
+  )
   expect(
     container
       .querySelector('button[aria-label="列表视图"]')
