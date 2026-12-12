@@ -112,6 +112,12 @@ export function ProviderFormFields({
       {getProviderFields(provider, d, local).map((field) => {
         const id = field.id ?? `${prefix}-${field.name}`
         const label = t(`settings.models.form.${field.label}`)
+        const hint =
+          field.name === 'googleRegion'
+            ? t('settings.models.form.vertexRegionHint')
+            : field.name === 'googleServiceAccountKey'
+              ? t('settings.models.form.vertexKeyHint')
+              : undefined
         return (
           <div className="space-y-space-sm" key={field.name}>
             <Label htmlFor={id}>{label}</Label>
@@ -190,6 +196,7 @@ export function ProviderFormFields({
                 id={id}
                 type={field.kind === 'secret' ? 'password' : 'text'}
                 autoComplete="off"
+                aria-describedby={hint ? `${id}-hint` : undefined}
                 required={field.required}
                 value={d[field.name]}
                 onChange={(e) => change(field.name, e.target.value)}
@@ -197,6 +204,11 @@ export function ProviderFormFields({
                   field.placeholder ? t(field.placeholder) : undefined
                 }
               />
+            )}
+            {hint && (
+              <p id={`${id}-hint`} className="text-sm text-fg-muted">
+                {hint}
+              </p>
             )}
           </div>
         )

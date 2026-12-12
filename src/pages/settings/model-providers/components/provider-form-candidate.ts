@@ -94,14 +94,20 @@ export function buildProviderFormCandidate(
         fish_audio_refid: d.fishAudioRefId.trim(),
       })
       break
-    case 'Google Cloud':
+    case 'Google Cloud': {
       model()
+      const region = d.googleRegion.trim()
       Object.assign(fields, {
         google_project_id: d.googleProjectId.trim(),
-        google_region: d.googleRegion.trim(),
+        google_region:
+          !d.modelName.includes('claude') && /^(eu|us)$/i.test(region)
+            ? region.toLowerCase()
+            : region,
         google_service_account_key: d.googleServiceAccountKey.trim(),
       })
-      break
+      // Do not merge generic key or endpoint drafts into a service account.
+      return { ok: true, apiKey: '', fields }
+    }
     case 'Azure-OpenAI':
       model(buildModelTypesWithVision(d.modelType, d.vision).join(','))
       Object.assign(fields, {
