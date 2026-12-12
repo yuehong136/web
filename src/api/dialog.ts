@@ -1,4 +1,4 @@
-import { apiClient } from './client'
+import { apiClient, APIError } from './client'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
 import { API_BASE_URL, STORAGE_KEYS } from '@/constants'
 import type { DialogApp, DialogImportResult } from '@/types/api'
@@ -103,6 +103,18 @@ const buildChatListPath = (params?: DialogListParams) => {
   return queryString ? `/chats?${queryString}` : '/chats'
 }
 
+function selectedIds(chatIds: string[]) {
+  const ids = [...new Set(chatIds)]
+  if (
+    !ids.length ||
+    ids.some(
+      (id) => !id.trim() || id !== id.trim() || id === '.' || id === '..',
+    )
+  )
+    throw new APIError(400, 'INVALID_SELECTION', 'Invalid selection')
+  return ids
+}
+
 export const dialogAPI = {
   // RESTful chat 管理接口：/api/v1/chats。
   listChats: async (
@@ -160,12 +172,38 @@ export const dialogAPI = {
   },
 
   deleteChat: (chatId: string): Promise<boolean> =>
-    apiClient.delete(`/chats/${chatId}`, sdkBase),
+    apiClient.delete(`/chats/${encodeURIComponent(chatId)}`, sdkBase),
 
-  bulkDeleteChats: (
-    chatIds: string[],
-  ): Promise<{ success_count?: number; errors?: string[] }> =>
-    apiClient.delete('/chats', { ...sdkBase, data: { ids: chatIds } }),
+  bulkDeleteChats: async (chatIds: string[]) => {
+    const ids = selectedIds(chatIds)
+    return apiClient.delete<{
+      success_count: number
+      failed_ids?: string[]
+      errors?: string[]
+    }>('/chats', { ...sdkBase, data: { ids } })
+  },
+
+  deleteSelected: async (chatIds: string[]) => {
+    const ids = selectedIds(chatIds)
+    if (ids.length === 1) {
+      if ((await dialogAPI.deleteChat(ids[0])) === true)
+        return { deleted: ids, failed: [] as string[] }
+    } else {
+      const result = await dialogAPI.bulkDeleteChats(ids)
+      const failed = result?.failed_ids ?? []
+      if (
+        Array.isArray(failed) &&
+        failed.every((id) => ids.includes(id)) &&
+        new Set(failed).size === failed.length &&
+        result?.success_count > 0 &&
+        result.success_count + failed.length === ids.length &&
+        (!result.errors?.length || failed.length)
+      ) {
+        return { deleted: ids.filter((id) => !failed.includes(id)), failed }
+      }
+    }
+    throw new APIError(502, 'INVALID_DELETE_RESULT', 'Invalid delete result')
+  },
 
   // 兼容本地现有页面/Hook 的命名；内部已切到 RESTful chats。
   list: async (params?: DialogListParams): Promise<DialogListResponse> => {
