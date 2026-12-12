@@ -170,7 +170,7 @@ export default {
       saveFailed: 'Could not save the app. Try again.',
       deleted: 'Apps deleted',
       deletePartial:
-        'Deleted {{deleted}}. Review the {{failed}} remaining apps before retrying.',
+        'Deleted {{deleted}}. {{failed}} remaining. Review the selection before retrying.',
       deleteFailed: 'Could not delete the apps. Try again.',
       exported: 'Templates exported',
       exportFailed: 'Could not export templates. Try again.',

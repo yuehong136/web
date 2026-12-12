@@ -13,7 +13,7 @@ import type { DialogApp } from '@/types/api'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 const api = vi.hoisted(() => ({
   list: vi.fn(),
-  bulkDeleteChats: vi.fn(),
+  deleteSelected: vi.fn(),
   exportTemplates: vi.fn(),
   createChat: vi.fn(),
   updateChat: vi.fn(),
@@ -140,7 +140,10 @@ beforeEach(async () => {
   })
   vi.clearAllMocks()
   api.list.mockResolvedValue({ dialogs: apps, total: 20 })
-  api.bulkDeleteChats.mockResolvedValue(true)
+  api.deleteSelected.mockImplementation(async (ids: string[]) => ({
+    deleted: ids,
+    failed: [],
+  }))
   api.createChat.mockResolvedValue({ ...apps[0], id: 'created' })
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -226,9 +229,7 @@ it('selects only visible page IDs while preserving selection from another page',
 })
 it('keeps the destructive confirmation and selection on failure, then clears only deleted IDs after success', async () => {
   useStudioStore.setState({ selectedIds: ['one'] })
-  api.bulkDeleteChats.mockRejectedValueOnce(
-    new Error('sensitive-delete-detail'),
-  )
+  api.deleteSelected.mockRejectedValueOnce(new Error('sensitive-delete-detail'))
   await render()
   const toolbar = container.querySelector<HTMLElement>(
     '[role="toolbar"][aria-label="Bulk actions"]',
@@ -245,7 +246,7 @@ it('keeps the destructive confirmation and selection on failure, then clears onl
   expect(toast.success).not.toHaveBeenCalled()
   await click(button('Delete', document.querySelector('[role="alertdialog"]')!))
   await settle()
-  expect(api.bulkDeleteChats).toHaveBeenNthCalledWith(2, ['one'])
+  expect(api.deleteSelected.mock.calls[1][0]).toEqual(['one'])
   expect(document.querySelector('[role="alertdialog"]')).toBeNull()
   expect(useStudioStore.getState().selectedIds).toEqual([])
 })
@@ -519,4 +520,28 @@ it('gives a first-time studio three start paths instead of header actions', asyn
   await act(async () => useStudioStore.getState().closeCreateAppModal())
   await click(path('Start from a template'))
   expect(router.state.location.pathname).toBe('/agent-templates')
+})
+
+it('retains the failed name across a refresh and only retries that ID', async () => {
+  useStudioStore.setState({ selectedIds: ['one', 'two'] })
+  await render()
+  api.deleteSelected.mockResolvedValueOnce({
+    deleted: ['one'],
+    failed: ['two'],
+  })
+  api.list.mockResolvedValue({ dialogs: [], total: 0 })
+  await click(button('Delete', container.querySelector('[role="toolbar"]')!))
+  const confirmation = () => document.querySelector('[role="alertdialog"]')!
+  await click(button('Delete', confirmation()))
+  await settle()
+  expect(confirmation().textContent).toContain('Beta')
+  expect(confirmation().textContent).not.toContain('Alpha')
+  expect(useStudioStore.getState().selectedIds).toEqual(['two'])
+  await click(button('Delete', confirmation()))
+  await settle()
+  expect(api.deleteSelected.mock.calls.map(([ids]) => ids)).toEqual([
+    ['one', 'two'],
+    ['two'],
+  ])
+  expect(useStudioStore.getState().selectedIds).toEqual([])
 })

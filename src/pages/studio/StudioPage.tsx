@@ -1,5 +1,7 @@
 import { STUDIO_APPS_PAGE_SIZE } from './studio-route-data'
 import { useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import type { DialogListResponse } from '@/api/dialog'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Download, Plus, Trash2, Upload } from 'lucide-react'
@@ -21,6 +23,7 @@ import { TemplateStartRow } from './components/template-start-row'
 import { useStudioStore } from '@/stores/studio'
 import { useCollectionView } from '@/stores/collection-view'
 import {
+  dialogKeys,
   useFetchDialogList,
   useDeleteDialogApps,
   useExportDialogApps,
@@ -34,9 +37,11 @@ export function StudioPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const store = useStudioStore()
+  const client = useQueryClient()
   const [deletion, setDeletion] = useState<{
     ids: string[]
     name?: string
+    names?: Map<string, string>
   } | null>(null)
   const [sortDesc, setSortDesc] = useState(true)
   const [importOpen, setImportOpen] = useState(false)
@@ -115,6 +120,18 @@ export function StudioPage() {
     if (!filtering && !deleteApps.isPending)
       setDeletion({ ids: [app.id], name: app.name })
   }
+  const deleteSelection = () => {
+    // A failed app may disappear during the list refresh. Keep its name in
+    // the confirmation, including selections from previously visited pages.
+    const names = new Map<string, string>()
+    for (const [, page] of client.getQueriesData<DialogListResponse>({
+      queryKey: dialogKeys.lists(),
+    })) {
+      for (const app of page?.dialogs ?? []) names.set(app.id, app.name)
+    }
+    for (const app of apps) names.set(app.id, app.name)
+    setDeletion({ ids: [...store.selectedIds], names })
+  }
   const confirmDelete = () => {
     if (!deletion?.ids.length || deleteApps.isPending) return
     const ids = deletion.ids
@@ -125,7 +142,7 @@ export function StudioPage() {
           current.selectedIds.filter((id) => !deleted.includes(id)),
         )
         // The retry confirmation must never include a successful deletion.
-        setDeletion(failed.length ? { ids: failed } : null)
+        setDeletion(failed.length ? { ...deletion, ids: failed } : null)
       },
     })
   }
@@ -242,7 +259,7 @@ export function StudioPage() {
                 size="sm"
                 className="text-danger-fg"
                 disabled={filtering || fetching || deleteApps.isPending}
-                onClick={() => setDeletion({ ids: [...selectedIds] })}
+                onClick={deleteSelection}
               >
                 <Trash2 className="size-icon-sm" aria-hidden="true" />
                 {t('common.delete')}
@@ -299,7 +316,7 @@ export function StudioPage() {
         {deletion && !deletion.name && (
           <ul className="max-h-40 list-inside list-disc overflow-auto text-sm break-all text-fg-muted">
             {deletion.ids.map((id) => (
-              <li key={id}>{apps.find((app) => app.id === id)?.name || id}</li>
+              <li key={id}>{deletion.names?.get(id) || id}</li>
             ))}
           </ul>
         )}
