@@ -1,6 +1,6 @@
 import { useModelIdentity } from '@/components/models/model-identity'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
-import { ResourceChip } from '@/components/patterns/resource-card'
+import { ResourceChip } from '@/components/patterns/resource-parts'
 
 /**
  * An app's model on a card: provider logo and model name, resolved from the

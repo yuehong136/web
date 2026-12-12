@@ -3,7 +3,8 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Button } from '@/components/ui/button'
 import { NavigationFlyout } from '@/components/patterns/navigation-flyout'
 import { SecondaryNavigationContent } from '@/components/patterns/secondary-navigation-content'
 
@@ -22,6 +23,7 @@ const Harness = () => {
           <SecondaryNavigationContent
             title="Knowledge"
             currentPath="/knowledge"
+            quickActions={<Button>Search</Button>}
             onNavigate={() => setOpen(false)}
             groups={[
               {
@@ -93,24 +95,38 @@ it('previews secondary navigation on mouse hover without moving focus, and close
   expect(document.activeElement).toBe(search)
 })
 
-it('opens with ArrowRight, focuses its first destination, and restores the primary link with Escape', async () => {
-  await act(async () => {
-    trigger().focus()
-    trigger().dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+it.each([false, true])(
+  'moves ArrowRight to the first destination and returns Escape to the link (preview open: %s)',
+  async (preview) => {
+    if (preview) {
+      await pointer(trigger(), 'pointerover')
+      await settle()
+      expect(panel()).toBeTruthy()
+    }
+    await act(async () => {
+      trigger().focus()
+      trigger().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      )
+    })
+    // Base UI schedules the initial focus after layout, on an animation frame.
+    await vi.waitFor(() =>
+      expect(document.activeElement?.textContent).toBe('Knowledge libraries'),
     )
-  })
-  await settle()
-  expect(document.activeElement?.textContent).toBe('Knowledge libraries')
-  await act(async () =>
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-    ),
-  )
-  await settle()
-  expect(panel()).toBeNull()
-  expect(document.activeElement).toBe(trigger())
-})
+    expect(trigger().getAttribute('aria-controls')).toBe(panel()?.id)
+    expect(trigger().getAttribute('aria-expanded')).toBe('true')
+    await act(async () =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      ),
+    )
+    await vi.waitFor(() => {
+      expect(panel()).toBeNull()
+      expect(document.activeElement).toBe(trigger())
+      expect(trigger().getAttribute('aria-expanded')).toBe('false')
+    })
+  },
+)
 
 it('does not open on touch hover and closes when a secondary destination is chosen', async () => {
   await pointer(trigger(), 'pointerover', 'touch')

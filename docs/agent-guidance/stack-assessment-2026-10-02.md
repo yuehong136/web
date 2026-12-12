@@ -1,5 +1,7 @@
 # 指令与技术栈评估 · 2026-10-02
 
+> 本文保留当时的方案和验证条件。当前 Web 实现请从[维护指南](frontend.md#组件选型和迁移)进入。
+
 本文是有日期的选型依据，不是每次任务的必读规则，也不替代[工程路线图](../engineering-modernization-roadmap.md)的进度账本。版本来自本次 package/lock、已安装依赖和 npm registry 的检查；执行升级时需重新核实。
 
 > **实施后的阅读提示**：下文候选表、兼容阻塞和“本次验证边界”记录升级前的评估。后续已完成 TS 7、Vite/React、Query/Zustand、Ant Design X、Lexical、分栏组件、Hooks 7、ESLint 10 和 Tailwind 4 升级；Node 构建基线为 24、Firefox 支持下限为 128。当前依赖以 package/lock 为准，实际验收和剩余限制见[HYG-2 升级队列](../engineering-modernization-roadmap.md#2026-10-02-技术栈升级队列)。

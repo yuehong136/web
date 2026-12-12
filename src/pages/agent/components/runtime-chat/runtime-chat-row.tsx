@@ -17,7 +17,8 @@ import type {
 } from '../../features/runtime-workbench/types'
 import { hideRawA2UICommandContent } from '../../features/runtime-workbench/utils'
 import type { BeginQuery } from '../../types'
-import { AgentXCardRenderer, type AgentXCardActionPayload } from '../../x-card'
+import type { AgentXCardActionPayload } from '../../x-card'
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import {
   shouldShowRuntimeBubbleLoading,
   shouldShowRuntimeMessageFooter,
@@ -33,6 +34,11 @@ import {
 // The form a paused run asks its visitor to fill in. Most conversations never
 // show one, and it brings the form library with it, so it loads on demand.
 const AwaitingInputsForm = lazy(() => import('../../debug-content'))
+
+const AgentXCardRenderer = lazyPanel(async () => ({
+  default: (await import('../../x-card/agent-x-card-renderer'))
+    .AgentXCardRenderer,
+}))
 
 export interface RuntimeChatRowHandlers {
   onSubmitAwaitingInputs: (
@@ -109,7 +115,8 @@ function RuntimeMessageRow({
     [message.content],
   )
   const thinkContent = message.thinking || fallback.thinkContent
-  const mainContent = fallback.mainContent
+  const errorOnly = !isUser && message.error === message.content
+  const mainContent = errorOnly ? '' : fallback.mainContent
   const hasXCard = Boolean(
     message.xCardCommands?.length && message.xCardSurfaceIds?.length,
   )
@@ -119,7 +126,7 @@ function RuntimeMessageRow({
   // The answer reads reasoning and retrieval out of the text itself; a card's
   // raw command is the one thing kept from it.
   const commandHidden = visibleMainContent !== mainContent
-  const answerContent = commandHidden ? '' : message.content || ''
+  const answerContent = commandHidden || errorOnly ? '' : message.content || ''
   const answerThinking = commandHidden ? thinkContent : message.thinking
   const useTextTyping =
     !isUser &&
@@ -178,9 +185,8 @@ function RuntimeMessageRow({
         <>
           {message.logEvents?.length ? (
             <RuntimeTracePanel
-              messages={[message]}
+              events={message.logEvents}
               loading={isStreaming}
-              placement="message"
             />
           ) : null}
 
@@ -194,12 +200,14 @@ function RuntimeMessageRow({
               density={compact ? 'compact' : undefined}
               notice={
                 <>
-                  <AgentXCardRenderer
-                    commands={message.xCardCommands}
-                    surfaceIds={message.xCardSurfaceIds}
-                    status={message.xCardStatus}
-                    onAction={onXCardAction}
-                  />
+                  {hasXCard ? (
+                    <AgentXCardRenderer
+                      commands={message.xCardCommands}
+                      surfaceIds={message.xCardSurfaceIds}
+                      status={message.xCardStatus}
+                      onAction={onXCardAction}
+                    />
+                  ) : null}
                   <RuntimeAttachmentList
                     message={message}
                     onDownloadAttachment={onDownloadAttachment}
@@ -231,8 +239,24 @@ function RuntimeMessageRow({
             </div>
           ) : null}
 
-          {message.error ? (
-            <p className="text-xs text-danger-fg">{message.error}</p>
+          {message.serverCancelled ? (
+            <output className="block text-xs break-words text-fg-muted">
+              {t('chat.stream.serverCancelled')}
+            </output>
+          ) : message.error ? (
+            <output
+              className={
+                message.interrupted || message.locallyStopped
+                  ? 'block text-xs break-words text-warning-fg'
+                  : 'block text-xs break-words text-danger-fg'
+              }
+            >
+              {message.interrupted
+                ? t('agent.runtimePanel.progress.unconfirmed')
+                : message.locallyStopped
+                  ? t('agent.runtime.runStopped')
+                  : message.error}
+            </output>
           ) : null}
         </>
       )}

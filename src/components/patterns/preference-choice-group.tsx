@@ -16,6 +16,7 @@ export function PreferenceChoiceGroup<T extends string>({
   description,
   value,
   choices,
+  variant = 'card',
   onChange,
   className,
 }: {
@@ -23,10 +24,12 @@ export function PreferenceChoiceGroup<T extends string>({
   description?: string
   value: T
   choices: readonly PreferenceChoice<T>[]
+  variant?: 'card' | 'swatch'
   onChange: (value: T) => void
   className?: string
 }) {
   const name = useId()
+  const compact = variant === 'swatch'
   return (
     <fieldset className="min-w-0 space-y-space-base">
       <legend className="text-sm font-semibold text-fg">{label}</legend>
@@ -45,6 +48,12 @@ export function PreferenceChoiceGroup<T extends string>({
               id={`${name}-${choice.value}`}
               className="peer sr-only"
               type="radio"
+              aria-labelledby={`${name}-label-${choice.value}`}
+              aria-describedby={
+                choice.description
+                  ? `${name}-description-${choice.value}`
+                  : undefined
+              }
               name={name}
               value={choice.value}
               checked={value === choice.value}
@@ -54,14 +63,34 @@ export function PreferenceChoiceGroup<T extends string>({
               {choice.preview && (
                 <span aria-hidden="true">{choice.preview}</span>
               )}
-              <span className="flex min-w-0 items-start gap-space-sm p-space-base">
+              <span
+                className={cn(
+                  'flex min-w-0',
+                  compact
+                    ? 'items-center gap-space-2xs p-space-sm'
+                    : 'items-start gap-space-sm p-space-base',
+                )}
+              >
                 {choice.icon && <span className="shrink-0">{choice.icon}</span>}
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">
+                  <span
+                    id={`${name}-label-${choice.value}`}
+                    className={cn(
+                      'block font-medium wrap-anywhere',
+                      compact ? 'text-xs @md:text-sm' : 'text-sm',
+                    )}
+                  >
                     {choice.label}
                   </span>
                   {choice.description && (
-                    <span className="mt-space-xs block text-xs leading-relaxed text-fg-muted">
+                    <span
+                      id={`${name}-description-${choice.value}`}
+                      className={
+                        compact
+                          ? 'sr-only'
+                          : 'mt-space-xs block text-xs leading-relaxed text-fg-muted'
+                      }
+                    >
                       {choice.description}
                     </span>
                   )}
@@ -70,7 +99,8 @@ export function PreferenceChoiceGroup<T extends string>({
                   aria-hidden="true"
                   className={cn(
                     'size-icon-sm shrink-0 text-accent-fg',
-                    value !== choice.value && 'invisible',
+                    value !== choice.value &&
+                      (compact ? 'hidden' : 'invisible'),
                   )}
                 />
               </span>

@@ -1,12 +1,10 @@
 /**
  * Designer「试运行」对话框:选模型 + 粘样本源料(+ 若骨架引用了变量则填样本值)→ 逐节
  * 调 LLM 真填值 → 用 ReportFrame 出一份真报告。验证骨架到报告的整条链路,不写回画布。
- *
- * 同 AiSkeletonDialog:渲染成 Designer Sheet 内部覆盖层(absolute inset-0),不 portal 到
- * body——Designer 是 Radix 模态 Sheet,portal 弹窗会被 pointer-events:none 挡住并误触外部关闭。
  */
-import { Loader2, Play, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { ReportPreviewDialog, ReportTaskDialog } from './report-task-dialog'
+import { Loader2, Play } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -37,6 +35,8 @@ export function RunDialog({
   onClose,
 }: RunDialogProps) {
   const { t } = useTranslation()
+  const sourceId = useId()
+  const sourceRef = useRef<HTMLTextAreaElement>(null)
   const { options, knownOptions, isLoading, isError, refetch } =
     useChatModelOptions()
   const [model, setModel] = useState('')
@@ -87,33 +87,7 @@ export function RunDialog({
     }
   }, [status, t])
 
-  // ESC 分层退出(Designer 的 onEscapeKeyDown 已拦住 Sheet 关闭):成品→退回输入、
-  // 表单→关对话框、运行中→忽略(避免误取消在途的昂贵填值)。
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || busy) return
-      if (showResult) cancel()
-      else onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, busy, showResult, cancel, onClose])
-
   if (!open) return null
-
-  // 成品:整屏覆盖呈现,报告全宽展示;ESC/返回退回输入而非销毁(见 RunResult)。
-  if (showResult) {
-    return (
-      <RunResult
-        schema={result}
-        failedRegions={failedRegions}
-        failedSections={failedSections}
-        onBack={cancel}
-        onClose={onClose}
-      />
-    )
-  }
 
   const handleRun = () => {
     if (!text.trim()) {
@@ -133,170 +107,153 @@ export function RunDialog({
   }
 
   return (
-    <dialog
-      open
-      aria-modal="true"
-      aria-label={t('flow.htmlReportRunTitle', 'Trial run')}
-      className="absolute inset-0 z-20 m-0 flex h-full w-full max-w-none items-center justify-center border-0 bg-transparent p-space-lg"
-    >
-      {busy ? (
-        <div className="absolute inset-0 bg-scrim backdrop-blur-xs" />
-      ) : (
-        <button
-          type="button"
-          aria-label={t('common.close', 'Close')}
-          className="absolute inset-0 bg-scrim backdrop-blur-xs"
-          onClick={onClose}
-        />
+    <ReportTaskDialog
+      title={t('flow.htmlReportRunTitle', 'Trial run')}
+      description={t(
+        'flow.htmlReportRunDesc',
+        'Fill the template with sample input to preview a real report.',
       )}
-
-      <div className="relative z-10 flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-radius-lg border border-line bg-surface shadow-elevation-high">
-        <div className="shrink-0 px-space-lg pt-space-lg pb-space-sm">
-          <div className="flex items-start justify-between gap-space-sm">
-            <h2 className="text-base font-semibold text-fg">
-              {t('flow.htmlReportRunTitle', 'Trial run')}
-            </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={busy}
-              aria-label={t('common.close', 'Close')}
-              className="text-fg-subtle hover:text-fg disabled:opacity-50"
-            >
-              <X className="size-icon-sm" />
-            </button>
-          </div>
-          <p className="mt-space-2xs text-sm text-fg-muted">
-            {t(
-              'flow.htmlReportRunDesc',
-              'Fill the template with sample input to preview a real report.',
-            )}
+      busy={busy}
+      onClose={onClose}
+      sourceRef={sourceRef}
+    >
+      <div className="min-h-0 flex-1 space-y-space-md overflow-auto px-space-lg pb-space-md">
+        <div className="space-y-space-xs">
+          <p className="text-xs text-fg-muted">
+            {t('flow.htmlReportAiModel', 'Model')}
           </p>
+          <ModelSelect
+            ariaLabel={t('flow.htmlReportAiModel', 'Model')}
+            value={model}
+            options={options}
+            knownOptions={knownOptions}
+            loading={isLoading}
+            error={isError}
+            onRetry={refetch}
+            disabled={busy || isLoading || options.length === 0}
+            placeholder={t(
+              'flow.htmlReportAiModelEmpty',
+              'No chat model available',
+            )}
+            onChange={setModel}
+          />
         </div>
 
-        <div className="min-h-0 flex-1 space-y-space-md overflow-auto px-space-lg pb-space-md">
+        <div className="space-y-space-xs">
+          <Label htmlFor={sourceId} className="text-xs text-fg-muted">
+            {t('flow.htmlReportRunSource', 'Sample source text')}
+          </Label>
+          <Textarea
+            id={sourceId}
+            ref={sourceRef}
+            rows={10}
+            value={text}
+            disabled={busy}
+            placeholder={t(
+              'flow.htmlReportRunSourcePlaceholder',
+              'Paste sample upstream text the model should fill from…',
+            )}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+
+        {variableRefs.length > 0 && (
           <div className="space-y-space-xs">
             <Label className="text-xs text-fg-muted">
-              {t('flow.htmlReportAiModel', 'Model')}
+              {t('flow.htmlReportRunVariables', 'Sample variable values')}
             </Label>
-            <ModelSelect
-              value={model}
-              options={options}
-              knownOptions={knownOptions}
-              loading={isLoading}
-              error={isError}
-              onRetry={refetch}
-              disabled={busy || isLoading || options.length === 0}
-              placeholder={t(
-                'flow.htmlReportAiModelEmpty',
-                'No chat model available',
-              )}
-              onChange={setModel}
-            />
+            {variableRefs.map((ref) => (
+              <div key={ref} className="flex items-center gap-space-xs">
+                <code className="shrink-0 text-xs text-fg-subtle">{ref}</code>
+                <Input
+                  aria-label={ref}
+                  inputSize="sm"
+                  value={samples[ref] ?? ''}
+                  disabled={busy}
+                  onChange={(e) =>
+                    setSamples((prev) => ({
+                      ...prev,
+                      [ref]: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+            ))}
           </div>
+        )}
 
-          <div className="space-y-space-xs">
-            <Label className="text-xs text-fg-muted">
-              {t('flow.htmlReportRunSource', 'Sample source text')}
-            </Label>
-            <Textarea
-              rows={10}
-              value={text}
-              disabled={busy}
-              placeholder={t(
-                'flow.htmlReportRunSourcePlaceholder',
-                'Paste sample upstream text the model should fill from…',
-              )}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </div>
+        {busy && (
+          <output className="flex items-center gap-space-xs text-xs text-fg-subtle">
+            <Loader2 className="size-icon-sm animate-spin" />
+            <span>
+              {progress.total === 0
+                ? t('flow.htmlReportRunStarting', 'Starting…')
+                : progress.phase === 'expand'
+                  ? t('flow.htmlReportRunExpanding', {
+                      current: progress.current,
+                      total: progress.total,
+                      defaultValue:
+                        'Expanding generative region {{current}}/{{total}}…',
+                    })
+                  : t('flow.htmlReportRunProgress', {
+                      current: progress.current,
+                      total: progress.total,
+                      defaultValue: 'Filling section {{current}}/{{total}}…',
+                    })}
+            </span>
+          </output>
+        )}
 
-          {variableRefs.length > 0 && (
-            <div className="space-y-space-xs">
-              <Label className="text-xs text-fg-muted">
-                {t('flow.htmlReportRunVariables', 'Sample variable values')}
-              </Label>
-              {variableRefs.map((ref) => (
-                <div key={ref} className="flex items-center gap-space-xs">
-                  <code className="shrink-0 text-xs text-fg-subtle">{ref}</code>
-                  <Input
-                    inputSize="sm"
-                    value={samples[ref] ?? ''}
-                    disabled={busy}
-                    onChange={(e) =>
-                      setSamples((prev) => ({
-                        ...prev,
-                        [ref]: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {busy && (
-            <div
-              className="flex items-center gap-space-xs text-xs text-fg-subtle"
-              aria-live="polite"
-              aria-busy="true"
-            >
-              <Loader2 className="size-icon-sm animate-spin" />
-              <span>
-                {progress.total === 0
-                  ? t('flow.htmlReportRunStarting', 'Starting…')
-                  : progress.phase === 'expand'
-                    ? t('flow.htmlReportRunExpanding', {
-                        current: progress.current,
-                        total: progress.total,
-                        defaultValue:
-                          'Expanding generative region {{current}}/{{total}}…',
-                      })
-                    : t('flow.htmlReportRunProgress', {
-                        current: progress.current,
-                        total: progress.total,
-                        defaultValue: 'Filling section {{current}}/{{total}}…',
-                      })}
-              </span>
-            </div>
-          )}
-
-          {status === 'error' && (
-            <p className="text-xs text-danger-fg" role="alert">
-              {t('flow.htmlReportRunError', 'Trial run failed')}
-            </p>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center justify-end gap-space-sm border-t border-line-subtle px-space-lg py-space-base">
-          {busy ? (
-            <Button variant="outline" size="sm" onClick={cancel}>
-              {t('flow.htmlReportAiCancel', 'Cancel')}
-            </Button>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              {t('common.close', 'Close')}
-            </Button>
-          )}
-          <Button
-            variant="default"
-            size="sm"
-            disabled={busy || !text.trim() || !model}
-            leftIcon={
-              busy ? (
-                <Loader2 className="size-icon-sm animate-spin" />
-              ) : (
-                <Play className="size-icon-sm" />
-              )
-            }
-            onClick={handleRun}
-          >
-            {busy
-              ? t('flow.htmlReportRunRunning', 'Running…')
-              : t('flow.htmlReportRunStart', 'Run')}
-          </Button>
-        </div>
+        {status === 'error' && (
+          <p className="text-xs text-danger-fg" role="alert">
+            {t('flow.htmlReportRunError', 'Trial run failed')}
+          </p>
+        )}
       </div>
-    </dialog>
+
+      <div className="flex shrink-0 items-center justify-end gap-space-sm border-t border-line-subtle px-space-lg py-space-base">
+        {busy ? (
+          <Button type="button" variant="outline" size="sm" onClick={cancel}>
+            {t('flow.htmlReportAiCancel', 'Cancel')}
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            {t('common.close', 'Close')}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="default"
+          size="sm"
+          disabled={busy || !text.trim() || !model}
+          leftIcon={
+            busy ? (
+              <Loader2 className="size-icon-sm animate-spin" />
+            ) : (
+              <Play className="size-icon-sm" />
+            )
+          }
+          onClick={handleRun}
+        >
+          {busy
+            ? t('flow.htmlReportRunRunning', 'Running…')
+            : t('flow.htmlReportRunStart', 'Run')}
+        </Button>
+      </div>
+      {showResult && (
+        <ReportPreviewDialog
+          title={t('flow.htmlReportRunResult', 'Trial run result')}
+          onClose={cancel}
+        >
+          <RunResult
+            schema={result}
+            failedRegions={failedRegions}
+            failedSections={failedSections}
+            onBack={cancel}
+            onClose={onClose}
+          />
+        </ReportPreviewDialog>
+      )}
+    </ReportTaskDialog>
   )
 }

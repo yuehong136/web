@@ -11,6 +11,7 @@ import type { AgentFlow } from '@/types/agent'
 import type { EmbedNavigateTarget } from './protocol'
 import type { EmbedShowKey } from './use-embed-access'
 import { EmbedHostActionsCard } from './embed-host-actions-card'
+import { RUNTIME_STATUS_LABEL } from '../components/runtime-status'
 import { EmbedRuntimeCard } from './embed-runtime-card'
 import type { EmbedRuntimeSummary } from './embed-runtime-rail-types'
 
@@ -65,10 +66,7 @@ export function EmbedRuntimeRail({
   const showSettings = show.has('settings')
   const hasHostActions =
     showExplore || showPublish || showWebhook || showVariables || showSettings
-  const statusLabel = t(
-    `agent.runtime.${runtimeSummary.status}`,
-    runtimeSummary.status,
-  )
+  const statusLabel = t(RUNTIME_STATUS_LABEL[runtimeSummary.status])
 
   return (
     <div className="grid h-full min-h-0 auto-rows-max gap-space-lg overflow-y-auto overscroll-contain p-space-lg pb-space-2xl">

@@ -26,5 +26,4 @@ export type {
 } from './field-array-records'
 export { SchemaDialog } from './schema-dialog'
 export { SchemaPanel } from './schema-panel'
-export { GroupedSelectWithSecondaryMenu } from './select-with-secondary-menu'
-export { StructuredOutputSecondaryMenu } from './structured-output-secondary-menu'
+export { VariableSelect } from './variable-select'

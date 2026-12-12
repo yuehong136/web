@@ -284,7 +284,9 @@ describe('log pagination request ownership', () => {
     expect(knowledgeAPI.logs.listFileLogs).toHaveBeenLastCalledWith(
       expect.objectContaining({ kb_id: 'a', page: 2, page_size: 10 }),
     )
-    const input = container.querySelector('input')!
+    const search = () =>
+      container.querySelector<HTMLInputElement>('input[type="search"]')!
+    const input = search()
     await act(async () => {
       Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
@@ -293,6 +295,7 @@ describe('log pagination request ownership', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await settle()
+    expect(search().value).toBe('private-search')
     await act(async () => next().click())
     await settle()
     vi.mocked(knowledgeAPI.logs.listFileLogs).mockClear()
@@ -305,6 +308,6 @@ describe('log pagination request ownership', () => {
       keywords: '',
       operation_status: undefined,
     })
-    expect(container.querySelector('input')!.value).toBe('')
+    expect(search().value).toBe('')
   })
 })

@@ -5,12 +5,14 @@ import { Dialog, DialogContent } from '../dialog'
 import {
   Select,
   SelectContent,
+  SelectGroup,
+  SelectLabel,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '../select'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../sheet'
-import { findOption, installRadixSelectDom } from './helpers/radix-select'
+import { findOption, installFloatingDom } from './helpers/floating-dom'
 import { stubNativeDialog } from './native-dialog'
 import { ScopedTheme } from '@/themes/scoped-theme'
 
@@ -18,7 +20,8 @@ let root: Root | undefined
 let restoreDom: (() => void) | undefined
 
 beforeEach(() => {
-  restoreDom = installRadixSelectDom()
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  restoreDom = installFloatingDom()
 })
 
 afterEach(async () => {
@@ -26,6 +29,7 @@ afterEach(async () => {
   root = undefined
   restoreDom?.()
   document.body.innerHTML = ''
+  vi.unstubAllGlobals()
 })
 
 async function render(ui: ReactNode) {
@@ -79,7 +83,12 @@ function trigger() {
 }
 
 function listbox() {
-  return document.querySelector<HTMLElement>('[role="listbox"]')
+  // Closed lists may stay mounted for typeahead but must be hidden and inert.
+  return (
+    [...document.querySelectorAll<HTMLElement>('[role="listbox"]')].find(
+      (list) => !list.closest('[hidden], [inert]'),
+    ) ?? null
+  )
 }
 
 async function press(key: string, target = document.activeElement) {
@@ -87,7 +96,7 @@ async function press(key: string, target = document.activeElement) {
     target?.dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
     )
-    // Radix moves focus between options on a timer.
+    // Let focus settle after positioning or closing a popup.
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 }
@@ -102,6 +111,29 @@ async function pointer(type: string, target: Element) {
         pointerType: 'mouse',
       }),
     )
+    // Dispatch the compatibility events that a browser synthesizes for mice.
+    if (type === 'pointerdown' || type === 'pointerup') {
+      target.dispatchEvent(
+        new MouseEvent(type === 'pointerdown' ? 'mousedown' : 'mouseup', {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+        }),
+      )
+    }
+    if (type === 'pointerdown') {
+      await new Promise(requestAnimationFrame)
+    }
+    if (type === 'pointerup') {
+      target.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          detail: 1,
+        }),
+      )
+    }
   })
 }
 
@@ -129,11 +161,11 @@ test('the trigger and its list expose combobox and listbox semantics', async () 
   expect(combobox?.getAttribute('aria-controls')).toBe(list?.id)
   const options = Array.from(
     list?.querySelectorAll('[role="option"]') ?? [],
-  ).map((option) => [option.textContent, option.getAttribute('data-state')])
+  ).map((option) => [option.textContent, option.getAttribute('aria-selected')])
   expect(options).toEqual([
-    ['Apple', 'checked'],
-    ['Banana', 'unchecked'],
-    ['Cherry', 'unchecked'],
+    ['Apple', 'true'],
+    ['Banana', 'false'],
+    ['Cherry', 'false'],
   ])
 })
 
@@ -255,7 +287,9 @@ test('the open list carries the scoped theme of its subtree', async () => {
   )
   await openWithKeyboard()
 
-  expect(listbox()?.getAttribute('data-theme')).toBe('dark')
+  expect(listbox()?.closest('[data-theme]')?.getAttribute('data-theme')).toBe(
+    'dark',
+  )
 })
 
 function ValueSelect({
@@ -442,4 +476,98 @@ test('a scoped portal container inside the dialog keeps priority and appearance'
     await new Promise((resolve) => setTimeout(resolve, 0))
     vi.unstubAllGlobals()
   }
+})
+
+test('a filtered group keeps the selected ID, updates its label and never restores the initial value', async () => {
+  const picked = vi.fn()
+  const view = (value: string, label?: string) => (
+    <form>
+      <Select name="fruit" value={value} onValueChange={picked}>
+        <SelectTrigger aria-label="Fruit">
+          <SelectValue placeholder="Choose" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectLabel>In season</SelectLabel>
+            {fruitItems[0]}
+            <>
+              {label && (
+                <SelectItem value="banana">
+                  <span>{label}</span>
+                </SelectItem>
+              )}
+            </>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </form>
+  )
+  const formValues = () =>
+    new FormData(document.querySelector('form')!).getAll('fruit')
+  await render(view('apple', 'Banana'))
+  expect(formValues()).toEqual(['apple'])
+  await openWithKeyboard()
+  expect(
+    listbox()?.querySelector('[role="group"]')?.getAttribute('aria-labelledby'),
+  ).toBeTruthy()
+  await render(view('banana', 'Banana'))
+  await render(view('banana'))
+  expect(trigger()?.textContent).toBe('Banana')
+  expect(formValues()).toEqual(['banana'])
+  await render(view('banana', '香蕉'))
+  expect(trigger()?.textContent).toBe('香蕉')
+  expect(formValues()).toEqual(['banana'])
+  await render(view('missing'))
+  expect(trigger()?.textContent).toBe('missing')
+  expect(formValues()).toEqual(['missing'])
+  expect(picked).not.toHaveBeenCalled()
+})
+
+test('closed typeahead respects disabled options and does not submit the form', async () => {
+  const picked = vi.fn()
+  const submit = vi.fn()
+  await render(
+    <form onSubmit={submit}>
+      <Select value="apple" onValueChange={picked}>
+        <SelectTrigger aria-label="Fruit">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem disabled value="berry">
+            Berry
+          </SelectItem>
+          {fruitItems}
+        </SelectContent>
+      </Select>
+    </form>,
+  )
+  await act(async () => {
+    trigger()?.focus()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  await press('b')
+  expect(picked).toHaveBeenCalledExactlyOnceWith('banana')
+  expect(trigger()?.textContent).toBe('Apple')
+  expect(submit).not.toHaveBeenCalled()
+})
+
+test('disabling only the trigger while results load closes the popup and excludes the field', async () => {
+  const picked = vi.fn()
+  const view = (busy: boolean) => (
+    <form>
+      <Select name="fruit" value="apple" onValueChange={picked}>
+        <SelectTrigger aria-label="Fruit" disabled={busy}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>{fruitItems}</SelectContent>
+      </Select>
+    </form>
+  )
+  await render(view(false))
+  await openWithKeyboard()
+  await render(view(true))
+  expect(trigger()?.disabled).toBe(true)
+  expect(listbox()).toBeNull()
+  expect(new FormData(document.querySelector('form')!).has('fruit')).toBe(false)
+  expect(picked).not.toHaveBeenCalled()
 })

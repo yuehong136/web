@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { selectFixtureApp } from './workspace-controls.mjs'
 import { installWorkspaceFixtures } from './workspace-fixtures.mjs'
 
 const apiEnvelope = (data) => JSON.stringify({ code: 0, message: '', data })
@@ -233,17 +234,6 @@ async function measurePhase(page, name, phases, action) {
   phases[name] = await resourceSnapshot(page, start)
 }
 
-async function selectApp(page) {
-  await page
-    .getByRole('button', { name: 'Select connectors or apps', exact: true })
-    .click()
-  await page.getByRole('button', { name: 'Apps', exact: true }).click()
-  await page
-    .getByRole('button', { name: /^Research assistant(?:\s|$)/ })
-    .first()
-    .click()
-}
-
 async function send(page, text, sentinel) {
   const input = page.locator('textarea').first()
   await input.fill(text)
@@ -262,7 +252,7 @@ async function send(page, text, sentinel) {
 
 async function measureIncrements(page, name, state, phases) {
   await measurePhase(page, 'plainAnswer', phases, async () => {
-    if (name === 'Home') await selectApp(page)
+    if (name === 'Home') await selectFixtureApp(page)
     await send(page, 'Measure plain answer resources', 'RESOURCE_PROFILE_BASE')
   })
   await measurePhase(page, 'firstEvidence', phases, async () => {

@@ -1,6 +1,11 @@
-import React from 'react'
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Settings as SettingsIcon, X } from 'lucide-react'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '@/components/ui/sheet'
 
 import { Button } from '@/components/ui/button'
 import type { LLMModel, MetadataCondition } from '@/types/api'
@@ -83,43 +88,19 @@ export const ConfigPanelSheet: React.FC<ConfigPanelSheetProps> = (props) => {
 
   const metadataIssue = getMetadataFilterIssue(draft)
 
-  if (!open) return null
-
   return (
-    <div
-      className="absolute inset-y-0 right-0 z-40 flex justify-end"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose()
-        }
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
       }}
     >
-      <div className="flex h-full w-[440px] max-w-[calc(100vw-2rem)] flex-col border-l border-line bg-surface">
-        <div className="border-b border-line px-space-lg py-space-base">
-          <div className="flex items-start justify-between gap-space-base">
-            <div className="flex items-start gap-space-sm">
-              <SettingsIcon className="mt-0.5 h-4 w-4 text-fg-muted" />
-              <div>
-                <h3 className="text-base font-semibold text-fg">
-                  {t('knowledge.search.configTitle')}
-                </h3>
-                <p className="mt-space-xs text-xs text-fg-subtle">
-                  {t('knowledge.search.currentMode', {
-                    mode: searchModeLabel,
-                  })}
-                </p>
-              </div>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onClose}
-              className="shrink-0 text-fg-subtle hover:text-fg-muted"
-              aria-label={t('knowledge.common.cancel')}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-[28rem]">
+        <div className="border-b border-line px-space-lg py-space-base pr-space-2xl">
+          <SheetTitle>{t('knowledge.search.configTitle')}</SheetTitle>
+          <SheetDescription>
+            {t('knowledge.search.currentMode', { mode: searchModeLabel })}
+          </SheetDescription>
         </div>
 
         <div className="scrollbar-thin min-h-0 flex-1 space-y-space-xl overflow-y-auto px-space-lg py-space-lg">
@@ -212,7 +193,7 @@ export const ConfigPanelSheet: React.FC<ConfigPanelSheetProps> = (props) => {
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   )
 }

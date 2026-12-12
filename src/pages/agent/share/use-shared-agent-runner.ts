@@ -3,8 +3,9 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { agentAPI } from '@/api/agent'
 import { agentRunErrorKey } from '../runtime-errors'
-import { consumeRuntimeStream } from '../features/runtime-workbench/runtime-stream'
-import { normalizeRuntimeEvent } from '../features/runtime-workbench/utils'
+import { consumeRuntimeRun } from '../features/runtime-workbench/runtime-stream'
+import { AgentRuntimeStatus } from '../features/runtime-workbench/types'
+import type { NormalizedRuntimeEvent } from '../features/runtime-workbench/utils'
 import { createRuntimeEventReducer } from '../features/runtime-workbench/runtime-events'
 import {
   useRuntimeMessageCount,
@@ -40,9 +41,13 @@ export function useSharedAgentRunner({
   const hasMessages = useRuntimeMessageCount(transcript.rows) > 0
   const [events] = useState(createRuntimeEventReducer)
   const [sessionId, setSessionId] = useState<string | null>(null)
-  const [isRunning, setIsRunning] = useState(false)
+  const [status, setStatus] = useState(AgentRuntimeStatus.IDLE)
+  const isRunning = status === AgentRuntimeStatus.RUNNING
   const [lastError, setLastError] = useState<string>()
-  const abortControllerRef = useRef<AbortController | null>(null)
+  const activeRun = useRef<{
+    controller: AbortController
+    assistantId: string
+  } | null>(null)
   // Read when a run starts, so a page that builds this inline keeps one runner.
   const buildInputsRef = useRef(buildInputs)
   useLayoutEffect(() => {
@@ -53,13 +58,13 @@ export function useSharedAgentRunner({
   if (previousScope !== scope) {
     setPreviousScope(scope)
     setSessionId(null)
-    setIsRunning(false)
+    setStatus(AgentRuntimeStatus.IDLE)
     setLastError(undefined)
   }
   useLayoutEffect(() => {
     return () => {
-      abortControllerRef.current?.abort()
-      abortControllerRef.current = null
+      activeRun.current?.controller.abort()
+      activeRun.current = null
       events.reset()
     }
   }, [events, scope])
@@ -81,8 +86,7 @@ export function useSharedAgentRunner({
   }, [transcript])
 
   const handleRuntimeEvent = useCallback(
-    (assistantId: string, raw: unknown) => {
-      const event = normalizeRuntimeEvent(raw)
+    (assistantId: string, event: NormalizedRuntimeEvent) => {
       if (event.sessionId) setSessionId(event.sessionId)
 
       // A reader of a shared run is never shown the backend's own error text.
@@ -96,6 +100,7 @@ export function useSharedAgentRunner({
         transcript.updateMessage(assistantId, step.change, {
           defer: step.streamed,
         })
+      return Boolean(step.failure)
     },
     [events, t, transcript],
   )
@@ -118,7 +123,7 @@ export function useSharedAgentRunner({
       a2ui?: Array<Record<string, unknown>>
       metadata?: Record<string, unknown>
     }) => {
-      if (!agentId || !betaToken || isRunning || abortControllerRef.current) {
+      if (!agentId || !betaToken || isRunning || activeRun.current) {
         return
       }
 
@@ -137,11 +142,11 @@ export function useSharedAgentRunner({
 
       const assistantId = appendAssistantPlaceholder()
       const abortController = new AbortController()
-      abortControllerRef.current = abortController
-      setIsRunning(true)
+      activeRun.current = { controller: abortController, assistantId }
+      setStatus(AgentRuntimeStatus.RUNNING)
       setLastError(undefined)
       const isActive = () =>
-        abortControllerRef.current === abortController &&
+        activeRun.current?.controller === abortController &&
         !abortController.signal.aborted
 
       try {
@@ -165,37 +170,42 @@ export function useSharedAgentRunner({
           await response.body?.cancel()
           return
         }
-        // No signal here on purpose: the catch below relies on the AbortError
-        // thrown by the fetch body stream to render the stopped state.
-        await consumeRuntimeStream(response, (event) => {
-          if (isActive()) handleRuntimeEvent(assistantId, event)
+        const outcome = await consumeRuntimeRun(response, {
+          isActive,
+          sessionId,
+          signal: abortController.signal,
+          onEvent: (event) => handleRuntimeEvent(assistantId, event),
         })
-
         if (!isActive()) return
+        const unconfirmed =
+          outcome === AgentRuntimeStatus.INTERRUPTED
+            ? t('agent.runtimePanel.progress.unconfirmed')
+            : undefined
+        if (unconfirmed) setLastError(unconfirmed)
+        setStatus(outcome)
         transcript.updateMessage(assistantId, (message) => ({
           ...message,
+          ...(unconfirmed && { error: unconfirmed, interrupted: true }),
+          // Local Stop releases the active run before aborting; only a
+          // confirmed server cancellation reaches this branch.
+          ...(outcome === AgentRuntimeStatus.STOPPED && {
+            serverCancelled: true,
+          }),
           isStreaming: false,
         }))
       } catch (error) {
-        if (abortControllerRef.current !== abortController) return
-        const isAbortError =
-          error instanceof DOMException && error.name === 'AbortError'
-        const errorMessage = isAbortError
-          ? t('agent.runtime.runStopped')
-          : t(agentRunErrorKey(error))
-
+        if (!isActive()) return
+        const errorMessage = t(agentRunErrorKey(error))
+        setStatus(AgentRuntimeStatus.ERROR)
         setLastError(errorMessage)
         transcript.updateMessage(assistantId, (message) => ({
           ...message,
-          content: message.content,
           error: errorMessage,
           isStreaming: false,
         }))
       } finally {
-        if (abortControllerRef.current === abortController) {
-          setIsRunning(false)
-          abortControllerRef.current = null
-        }
+        if (activeRun.current?.controller === abortController)
+          activeRun.current = null
       }
     },
     [
@@ -213,8 +223,22 @@ export function useSharedAgentRunner({
   )
 
   const stop = useCallback(() => {
-    abortControllerRef.current?.abort()
-  }, [])
+    const run = activeRun.current
+    if (!run) return
+    // Release ownership before cancelling so a late read cannot settle the
+    // next turn or replace the partial answer with a network error.
+    activeRun.current = null
+    run.controller.abort()
+    setStatus(AgentRuntimeStatus.STOPPED)
+    const notice = t('agent.runtime.runStopped')
+    setLastError(notice)
+    transcript.updateMessage(run.assistantId, (message) => ({
+      ...message,
+      isStreaming: false,
+      locallyStopped: true,
+      error: notice,
+    }))
+  }, [t, transcript])
 
   const submitXCardAction = useCallback(
     async (payload: AgentXCardActionPayload) => {
@@ -242,13 +266,13 @@ export function useSharedAgentRunner({
   )
 
   const reset = useCallback(() => {
-    abortControllerRef.current?.abort()
-    abortControllerRef.current = null
+    activeRun.current?.controller.abort()
+    activeRun.current = null
     events.reset()
     transcript.setMessages([])
     setSessionId(null)
     setLastError(undefined)
-    setIsRunning(false)
+    setStatus(AgentRuntimeStatus.IDLE)
   }, [events, transcript])
 
   const appendAssistantMessage = useCallback(
@@ -285,6 +309,7 @@ export function useSharedAgentRunner({
       /** The thread's rows; read through the transcript hooks. */
       rows: transcript.rows,
       hasMessages,
+      status,
       isRunning,
       lastError,
       sessionId,
@@ -297,6 +322,7 @@ export function useSharedAgentRunner({
     }),
     [
       hasMessages,
+      status,
       isRunning,
       lastError,
       appendAssistantMessage,

@@ -129,8 +129,8 @@ npm run preview
 | ---------- | ----------------------------------------------------------------------- |
 | 应用       | React 19 · TypeScript 7（strict）· Vite 8 · React Router                |
 | 状态与传输 | TanStack Query · Zustand · 共享 API 客户端 · SSE / `eventsource-parser` |
-| 界面       | Tailwind CSS 4 · Radix UI · 语义化设计令牌 · Lucide                     |
-| AI 交互    | Ant Design X / XMarkdown · XYFlow · AntV G6 · Monaco · Lexical          |
+| 界面       | Tailwind CSS 4 · shadcn/ui + Base UI · 语义令牌 · Lucide                |
+| AI 交互    | AI Elements 适配 · XMarkdown · XYFlow · AntV G6 · Monaco · Lexical      |
 | 内容       | 文档预览 · KaTeX · Mermaid · Recharts · DOMPurify                       |
 | 语言与验证 | i18next · Node test / tsx · Vitest · ESLint                             |
 | 桌面预览   | Electron · Rolldown · 类型化 preload bridge                             |
@@ -171,7 +171,7 @@ docs/                 架构、规范、路线图与验收记录
 scripts/              测试清单、文件大小与 bundle 检查
 ```
 
-业务流程留在页面与 feature 容器中，共享 UI 遵循 `ui → patterns → page-templates`。TanStack Query 管服务器状态，Zustand 管 UI 状态，流式 chunk 不写入 Query cache。HTML 和嵌入内容通过净化或沙箱边界处理。实现规则见 [`AGENTS.md`](./AGENTS.md) 与[专题指南](./docs/agent-guidance/frontend.md)。
+页面与功能模块负责业务流程。[共享组件](./src/components/)提供基础控件和对话交互模式。[shadcn 配置](./components.json)选用 Base UI。TanStack Query 管服务器状态，Zustand 管 UI 状态，流式 chunk 不写入 Query cache。HTML 和嵌入内容通过净化或沙箱边界处理。实现规则见 [`AGENTS.md`](./AGENTS.md) 与[专题指南](./docs/agent-guidance/frontend.md)。
 
 <a id="desktop-preview"></a>
 
@@ -195,7 +195,7 @@ Electron 基础复用 Web renderer，提供任务导向的 Workbench、命令面
 | [主题开发](./src/themes/development-guide.md)                                                               | 设计令牌、样式生成与组件主题               |
 | [知识库设置](./src/pages/knowledge/settings/README.md) · [元数据](./src/pages/knowledge/metadata/README.md) | 解析、GraphRAG 与元数据配置合同            |
 | [Client Platform](./docs/client-platform/README.md)                                                         | Web/Desktop 架构、合同与发布边界           |
-| [团队手册](./AI前端技术栈开发规范.md)                                                                       | 规则背后的理由与示例                       |
+| [团队手册](./AI前端技术栈开发规范.md)                                                                       | AI 交互、工程取舍与评审实例                |
 
 <a id="contributing"></a>
 

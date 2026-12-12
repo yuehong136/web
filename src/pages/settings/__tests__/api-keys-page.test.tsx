@@ -121,7 +121,7 @@ const openRowMenu = (label = 'Second key 的操作') =>
     const trigger = rowTrigger(label)
     trigger.focus()
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
   })
 const requestAction = async (item: string, label?: string) => {

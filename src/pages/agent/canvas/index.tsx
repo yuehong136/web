@@ -149,13 +149,6 @@ function AgentCanvasInner({
   const { ref, showImage, hideImage, imgVisible, mouse } = useMoveNote()
 
   useHideFormSheetOnNodeDeletion({ hideFormDrawer })
-  const [contextMenu, setContextMenu] = useState<{
-    open: boolean
-    x: number
-    y: number
-    nodeId?: string | null
-  }>({ open: false, x: 0, y: 0, nodeId: null })
-
   // 下拉菜单状态
   const { visible, hideModal, showModal } = useSetModalState()
   const [dropdownPosition, setDropdownPosition] = useState({ x: 0, y: 0 })
@@ -192,19 +185,6 @@ function AgentCanvasInner({
     reactFlowInstance,
   )
 
-  const handleNodeContextMenu = useCallback(
-    (e: React.MouseEvent, node: { id: string }) => {
-      e.preventDefault()
-      setContextMenu({
-        open: true,
-        x: e.clientX,
-        y: e.clientY,
-        nodeId: node.id,
-      })
-    },
-    [],
-  )
-
   const handleCloseSingleDebug = useCallback(() => {
     setSingleDebugNodeId(null)
   }, [])
@@ -212,7 +192,6 @@ function AgentCanvasInner({
   // 画布点击处理
   const onPaneClick = useCallback(() => {
     hideFormDrawer()
-    setContextMenu((prev) => ({ ...prev, open: false }))
     if (visible && !shouldPreventClose()) {
       removePlaceholderNode()
       hideModal()
@@ -326,64 +305,65 @@ function AgentCanvasInner({
           nodeElapsedMap: railNodeElapsedMap,
         }}
       >
-        <ReactFlow
-          connectionMode={ConnectionMode.Loose}
-          nodes={nodes}
-          onNodesChange={onNodesChange}
-          edges={edges}
-          onEdgesChange={onEdgesChange}
-          fitView
-          onConnect={handleConnect}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          onConnectStart={onConnectStart}
-          onConnectEnd={onConnectEnd}
-          onMove={onMove}
-          onNodeClick={onNodeClick}
-          onNodeContextMenu={handleNodeContextMenu}
-          onPaneClick={onPaneClick}
-          onInit={setReactFlowInstance}
-          onSelectionChange={onSelectionChange}
-          nodeOrigin={nodeOrigin}
-          isValidConnection={isValidConnection}
-          onEdgeMouseEnter={onEdgeMouseEnter}
-          onEdgeMouseLeave={onEdgeMouseLeave}
-          className="h-full"
-          // xyflow 13 infers the scheme from the DOM; pin the app's resolved one.
-          forceColorMode={isDark ? 'dark' : 'light'}
-          // v13 raises edges of selected nodes by default; keep v12 layering.
-          elevateEdgesOnSelect={false}
-          defaultEdgeOptions={defaultEdgeOptions}
-          deleteKeyCode={deleteKeyCode}
-          onBeforeDelete={handleBeforeDelete}
-          proOptions={reactFlowProOptions}
-          ariaLabelConfig={ariaLabelConfig}
-        >
-          <AgentBackground />
-          {/* The glow is an AI moment: only while a run is in progress. */}
-          {railSendLoading ? (
-            <Spotlight className="z-0" opcity={0.7} coverage={70} />
-          ) : null}
-          <Controls
-            position="bottom-center"
-            orientation="horizontal"
-            className={controlsClassName}
+        <CanvasContextMenu onDebug={handleShowSingleDebug}>
+          <ReactFlow
+            connectionMode={ConnectionMode.Loose}
+            nodes={nodes}
+            onNodesChange={onNodesChange}
+            edges={edges}
+            onEdgesChange={onEdgesChange}
+            fitView
+            onConnect={handleConnect}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onConnectStart={onConnectStart}
+            onConnectEnd={onConnectEnd}
+            onMove={onMove}
+            onNodeClick={onNodeClick}
+            onPaneClick={onPaneClick}
+            onInit={setReactFlowInstance}
+            onSelectionChange={onSelectionChange}
+            nodeOrigin={nodeOrigin}
+            isValidConnection={isValidConnection}
+            onEdgeMouseEnter={onEdgeMouseEnter}
+            onEdgeMouseLeave={onEdgeMouseLeave}
+            className="h-full"
+            // xyflow 13 infers the scheme from the DOM; pin the app's resolved one.
+            forceColorMode={isDark ? 'dark' : 'light'}
+            // v13 raises edges of selected nodes by default; keep v12 layering.
+            elevateEdgesOnSelect={false}
+            defaultEdgeOptions={defaultEdgeOptions}
+            deleteKeyCode={deleteKeyCode}
+            onBeforeDelete={handleBeforeDelete}
+            proOptions={reactFlowProOptions}
+            ariaLabelConfig={ariaLabelConfig}
           >
-            <TooltipProvider delayDuration={200}>
-              <TooltipRoot>
-                <TooltipTrigger asChild>
-                  <ControlButton
-                    onClick={showImage}
-                    aria-label={t('flow.note', '笔记')}
-                  >
-                    <NotebookPen aria-hidden className="fill-none" />
-                  </ControlButton>
-                </TooltipTrigger>
-                <TooltipContent>{t('flow.note', '笔记')}</TooltipContent>
-              </TooltipRoot>
-            </TooltipProvider>
-          </Controls>
-        </ReactFlow>
+            <AgentBackground />
+            {/* The glow is an AI moment: only while a run is in progress. */}
+            {railSendLoading ? (
+              <Spotlight className="z-0" opcity={0.7} coverage={70} />
+            ) : null}
+            <Controls
+              position="bottom-center"
+              orientation="horizontal"
+              className={controlsClassName}
+            >
+              <TooltipProvider delayDuration={200}>
+                <TooltipRoot>
+                  <TooltipTrigger asChild>
+                    <ControlButton
+                      onClick={showImage}
+                      aria-label={t('flow.note', '笔记')}
+                    >
+                      <NotebookPen aria-hidden className="fill-none" />
+                    </ControlButton>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('flow.note', '笔记')}</TooltipContent>
+                </TooltipRoot>
+              </TooltipProvider>
+            </Controls>
+          </ReactFlow>
+        </CanvasContextMenu>
         {/* 下拉节点选择菜单 */}
         {visible && (
           <HandleContext.Provider
@@ -446,14 +426,6 @@ function AgentCanvasInner({
             onViewChange={(next) => onRuntimeWorkbenchViewChange(next)}
           />
         )}
-
-        <CanvasContextMenu
-          open={contextMenu.open}
-          position={{ x: contextMenu.x, y: contextMenu.y }}
-          nodeId={contextMenu.nodeId}
-          onOpenChange={(open) => setContextMenu((prev) => ({ ...prev, open }))}
-          onDebug={handleShowSingleDebug}
-        />
 
         <SingleDebugSheet
           open={Boolean(singleDebugNodeId)}

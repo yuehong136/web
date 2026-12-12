@@ -12,14 +12,20 @@ export type LogDetailSource =
       mode: 'session'
       canvasId: string
       sessionId: string
-      controller?: AgentRuntimeController
     }
 
 export interface LogDetailViewModel {
   sessionId?: string
   sessionName?: string
   source?: string
-  status: 'running' | 'success' | 'error' | 'unknown' | 'idle'
+  status:
+    | 'running'
+    | 'success'
+    | 'error'
+    | 'unknown'
+    | 'idle'
+    | 'stopped'
+    | 'interrupted'
   errorMessage?: string
   inputs: BeginQuery[]
   files: RuntimeAttachment[]
@@ -29,6 +35,5 @@ export interface LogDetailViewModel {
   traceRun: TraceRunViewModel
   traceUnavailableReason?:
     'no-message-id' | 'redis-evicted' | 'fetching' | undefined
-  canRetry: boolean
   rawSession?: unknown
 }

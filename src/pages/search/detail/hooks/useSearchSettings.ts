@@ -34,6 +34,12 @@ const normalizeModelConfig = (
   return {
     ...buildDefaultConfig(),
     ...rawConfig,
+    // A partial or malformed scope must not silently broaden a search.
+    kb_ids:
+      Array.isArray(rawConfig.kb_ids) &&
+      rawConfig.kb_ids.every((id) => typeof id === 'string' && id.trim())
+        ? rawConfig.kb_ids
+        : [],
     llm_setting: Object.keys(rawConfig.llm_setting ?? {}).length
       ? rawConfig.llm_setting
       : undefined,

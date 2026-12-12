@@ -297,7 +297,14 @@ describe('Studio test chat rendering', () => {
   })
 
   it('anchors the newest question and marks the answer the reader stopped', async () => {
-    props.transcript = thread(conversation)
+    const withPhase = (runPhase: PreviewMessage['runPhase']) =>
+      conversation.map((message) =>
+        message.id === 'preview-2' ? { ...message, runPhase } : message,
+      )
+    props.transcript = thread(withPhase('running'))
+    props.handleStopOutput = vi.fn(() => {
+      props.transcript.setMessages(withPhase('locallyStopped'))
+    })
     props.isStreaming = true
     props.status = 'streaming'
     await render()

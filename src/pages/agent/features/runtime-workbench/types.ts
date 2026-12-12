@@ -1,4 +1,5 @@
 import type { TranscriptStore } from '@/lib/chat/transcript-store'
+import type { RuntimeChatDraft } from '../../components/runtime-chat/types'
 import type { INodeEvent } from '../../hooks/use-node-loading'
 import type { BeginQuery } from '../../types'
 import type {
@@ -21,6 +22,7 @@ export enum AgentRuntimeStatus {
   SUCCESS = 'success',
   ERROR = 'error',
   STOPPED = 'stopped',
+  INTERRUPTED = 'interrupted',
 }
 
 export interface RuntimeAttachment {
@@ -49,6 +51,9 @@ export interface RuntimeMessage {
   files?: RuntimeAttachment[]
   reference?: unknown
   error?: string
+  interrupted?: boolean
+  locallyStopped?: boolean
+  serverCancelled?: boolean
   isStreaming?: boolean
   xCardCommands?: AgentXCardCommand[]
   xCardSurfaceIds?: string[]
@@ -89,6 +94,10 @@ export interface AgentRuntimeController {
   isTaskMode: boolean
   sessionId?: string
   viewingSessionId?: string
+  /** A deliberate session change resets drafts. An SSE session ID does not. */
+  draftRevision: number
+  recoverableDraft?: RuntimeChatDraft
+  creatingSession: boolean
   /** The conversation's rows; read through the transcript hooks. */
   rows: TranscriptStore<RuntimeMessage>
   logEvents: INodeEvent[]
@@ -107,7 +116,10 @@ export interface AgentRuntimeController {
   nodeElapsedMap: Record<string, number>
   lastError?: string
   handleRun: (values: BeginQuery[]) => Promise<void>
-  handleSendMessage: (request: StartRuntimeRequest) => Promise<void>
+  handleSendMessage: (
+    request: StartRuntimeRequest,
+    onAccepted?: () => void,
+  ) => Promise<void>
   handleSubmitAwaitingInputs: (
     messageId: string,
     values: BeginQuery[],

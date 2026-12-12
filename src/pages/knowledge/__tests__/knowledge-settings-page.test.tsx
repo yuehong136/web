@@ -103,7 +103,9 @@ function field(label: string): HTMLElement {
     x.textContent?.replace(/^\*/, '').startsWith(label),
   )
   expect(el, label).toBeDefined()
-  return el!.parentElement!
+  const item = el!.closest<HTMLElement>('[data-slot="form-item"]')
+  expect(item, label).not.toBeNull()
+  return item!
 }
 async function input(label: string, value: string) {
   const el =
@@ -639,10 +641,12 @@ it('preserves a hydrated pipeline, saves via ext, and clears it when switching b
       : originalGet(path, config),
   )
   stored.pipeline_id = pipelineId
+  const pipeline = () =>
+    document.querySelector<HTMLInputElement>(
+      'input[role="combobox"][aria-label="Search pipelines"]',
+    )?.value
   await reload()
-  await waitForPage(() =>
-    expect(document.body.textContent).toContain('Document pipeline'),
-  )
+  await waitForPage(() => expect(pipeline()).toBe('Document pipeline'))
   expect(document.body.textContent).not.toContain('Foreign pipeline')
   await input('Knowledge base name', '中文知识库 2026')
   await save()
@@ -653,9 +657,7 @@ it('preserves a hydrated pipeline, saves via ext, and clears it when switching b
   expect(writes[0]).not.toHaveProperty('chunk_method')
   expect(writes[0]).not.toHaveProperty('parser_config')
   await reload()
-  await waitForPage(() =>
-    expect(document.body.textContent).toContain('Document pipeline'),
-  )
+  await waitForPage(() => expect(pipeline()).toBe('Document pipeline'))
   await act(async () =>
     document
       .querySelector<HTMLButtonElement>('[role=radio][value="1"]')!

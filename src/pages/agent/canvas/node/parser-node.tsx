@@ -84,7 +84,7 @@ function ParserNodeCollapsible({ items }: { items: ParserSetupSummary[] }) {
         ))}
 
         {hiddenItems.length > 0 ? (
-          <CollapsibleContent className="data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up overflow-hidden">
+          <CollapsibleContent className="overflow-hidden data-closed:animate-collapsible-up data-open:animate-collapsible-down">
             {hiddenItems.map((item, idx) => (
               <ParserSummaryCard
                 key={`${item.fileFormat || 'parser'}-${idx + visibleItems.length}`}
@@ -99,28 +99,23 @@ function ParserNodeCollapsible({ items }: { items: ParserSetupSummary[] }) {
         {hiddenItems.length > 0 ? (
           <div className="border-t border-line-subtle pt-space-sm">
             <CollapsibleTrigger
-              asChild
               onClick={(event) => event.stopPropagation()}
-              className="block cursor-pointer"
+              type="button"
+              className={cn(
+                'mx-auto flex size-5 cursor-pointer items-center justify-center rounded-radius-full bg-fg-muted text-fg-inverse shadow-elevation-low transition-colors',
+                isOpen && 'bg-fg',
+              )}
+              aria-label={
+                isOpen
+                  ? t('common.collapse', 'Collapse')
+                  : t('common.expand', 'Expand')
+              }
             >
-              <button
-                type="button"
-                className={cn(
-                  'mx-auto flex size-5 items-center justify-center rounded-radius-full bg-fg-muted text-fg-inverse shadow-elevation-low transition-colors',
-                  isOpen && 'bg-fg',
-                )}
-                aria-label={
-                  isOpen
-                    ? t('common.collapse', 'Collapse')
-                    : t('common.expand', 'Expand')
-                }
-              >
-                {isOpen ? (
-                  <ChevronUp className="size-3.5" />
-                ) : (
-                  <ChevronDown className="size-3.5" />
-                )}
-              </button>
+              {isOpen ? (
+                <ChevronUp className="size-3.5" />
+              ) : (
+                <ChevronDown className="size-3.5" />
+              )}
             </CollapsibleTrigger>
           </div>
         ) : null}

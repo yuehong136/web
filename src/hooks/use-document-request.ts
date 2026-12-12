@@ -31,7 +31,7 @@ export const documentKeys = {
   datasetLists: (id: string) => [...documentKeys.lists(), id] as const,
   documentChunks: (id: string) => [...documentKeys.all, 'chunks', id] as const,
   documentChunkList: (id: string) => ['documentChunks', id] as const,
-  list: (knowledgeBaseId: string, params: Record<string, any>) =>
+  list: (knowledgeBaseId: string, params: Record<string, unknown>) =>
     [...documentKeys.lists(), knowledgeBaseId, params] as const,
   details: () => [...documentKeys.all, 'detail'] as const,
   detail: (id: string) => [...documentKeys.details(), id] as const,
@@ -132,7 +132,8 @@ export const useFetchDocumentList = (
     staleTime: 30 * 1000, // 30秒内数据被视为新鲜
     gcTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
-    // 智能轮询：根据查询结果动态决定是否轮询
+    // Polling keeps the current key's data. A different filter or page must
+    // not expose selectable rows from the previous request.
     refetchInterval: enableSmartPolling
       ? (query) => {
           const docs = query.state.data?.docs || []
@@ -142,8 +143,6 @@ export const useFetchDocumentList = (
           return hasParsingDocs ? pollingInterval : false
         }
       : false,
-    // 使用 placeholderData 防止轮询时闪烁
-    placeholderData: (previousData) => previousData,
   })
 
   return {

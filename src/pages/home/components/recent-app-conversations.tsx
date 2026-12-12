@@ -1,9 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
-import { ResourceCard } from '@/components/patterns/resource-card'
 import { useFetchConversationsByDialog } from '@/hooks/use-chat-request'
 import { useHomeStore } from '@/stores/home'
-import { ContinueSection, useRelativeTime } from './continue-section'
+import {
+  ContinueRow,
+  ContinueSection,
+  useRelativeTime,
+} from './continue-section'
 
 /** Continue an existing app conversation using its real server summary. */
 export function RecentAppConversations() {
@@ -23,24 +26,24 @@ export function RecentAppConversations() {
         .sort((first, second) => second.update_time - first.update_time)
         .slice(0, 3)
         .map((conversation) => (
-          <ResourceCard
+          <ContinueRow
             key={conversation.id}
             name={
               conversation.name ||
               conversation.title ||
               t('home.skillPanel.unnamedConversation')
             }
-            // The app answers these conversations, so its identity leads the card.
+            // The app answers these conversations, so its identity leads the row.
             leading={
               <EntityAvatar
                 name={app.name}
                 src={app.icon}
                 seed={app.id}
                 badge="chat"
-                size="lg"
+                size="md"
               />
             }
-            eyebrow={[
+            description={[
               app.name,
               relativeTime(
                 conversation.update_time || conversation.update_date,

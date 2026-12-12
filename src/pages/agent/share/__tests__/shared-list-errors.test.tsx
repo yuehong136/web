@@ -8,6 +8,7 @@ import enAgent from '@/locales/en-US/agent'
 import zhAgent from '@/locales/zh-CN/agent'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import type { RuntimeRows } from '../../features/runtime-workbench/runtime-transcript'
+import { AgentRuntimeStatus } from '../../features/runtime-workbench/types'
 import { useSharedAgentRunner } from '../use-shared-agent-runner'
 
 let root: Root
@@ -83,11 +84,13 @@ for (const frame of [
   { code: 100, message: 'private strict range error', data: false },
   {
     event: 'error',
+    message_id: 'answer',
     session_id: 'list-session',
     data: { error: 'private strict range error' },
   },
   {
     event: 'workflow_finished',
+    message_id: 'answer',
     data: { outputs: { _ERROR: 'private strict range error' } },
   },
 ]) {
@@ -102,9 +105,11 @@ for (const frame of [
       const expected = (language === 'en-US' ? enAgent : zhAgent).agent.runtime
         .runFailed
       expect(runner.lastError).toBe(expected)
+      expect(runner.status).toBe(AgentRuntimeStatus.ERROR)
       expect(runner.rows.getMessages().at(-1)?.error).toBe(expected)
       expect(runner.rows.getMessages().at(-1)?.content).toBe(expected)
       expect(runner.isRunning).toBe(false)
+      expect(JSON.stringify(runner.rows.getMessages())).not.toContain('private')
       expect(container.textContent).not.toContain('private')
     },
   )
@@ -121,6 +126,7 @@ it('lenient empty list is a successful result', async () => {
   expect(runner.rows.getMessages().at(-1)?.content).toBe('[]')
   expect(runner.rows.getMessages().at(-1)?.error).toBeUndefined()
   expect(runner.lastError).toBeUndefined()
+  expect(runner.status).toBe(AgentRuntimeStatus.SUCCESS)
 })
 it('HTTP failure keeps private error text out of share feedback', async () => {
   await mount()
@@ -128,6 +134,16 @@ it('HTTP failure keeps private error text out of share feedback', async () => {
     new Error('private server error'),
   )
   await act(async () => runner.submit({ query: 'list', values: {} }))
+  expect(runner.lastError).toBe(enAgent.agent.runtime.runFailed)
+  expect(container.textContent).not.toContain('private')
+})
+
+it('does not attribute a generic 503 to delegation', async () => {
+  await mount()
+  vi.spyOn(agentAPI, 'runExternalAgent').mockResolvedValue(
+    Response.json({ retmsg: 'private server failure' }, { status: 503 }),
+  )
+  await act(async () => runner.submit({ query: 'tool', values: {} }))
   expect(runner.lastError).toBe(enAgent.agent.runtime.runFailed)
   expect(container.textContent).not.toContain('private')
 })
@@ -205,6 +221,7 @@ it('splits two committed pause rounds, resumes with trusted scope and ignores ol
     expect(answer.awaitingInputs).toBeUndefined()
     expect(answer.files?.[0]?.name).toBe('report.txt')
     expect(prompt.content).toBe('')
+    expect(runner.status).toBe(AgentRuntimeStatus.WAITING_INPUT)
     expect(prompt.tips).toBe(`Prompt ${round}`)
     expect(prompt.messageId).toBe(`source-${round}-wait`)
     expect(prompt.awaitingInputs?.[0]?.value).toBe(0)
@@ -224,32 +241,20 @@ it('splits two committed pause rounds, resumes with trusted scope and ignores ol
     user_id: 'visitor',
     inputs,
   })
-  let controller!: ReadableStreamDefaultController<Uint8Array>
+  const cancel = vi.fn()
   spy.mockResolvedValueOnce(
-    new Response(
-      new ReadableStream({
-        start(value) {
-          controller = value
-        },
-      }),
-      { headers: { 'Content-Type': 'text/event-stream' } },
-    ),
+    new Response(new ReadableStream({ cancel }), {
+      headers: { 'Content-Type': 'text/event-stream' },
+    }),
   )
   let pending!: Promise<void>
   await act(async () => {
     pending = runner.submit({ query: 'old', values: {} })
-    await Promise.resolve()
   })
   await act(async () => runner.reset())
-  await act(async () => {
-    controller.enqueue(
-      new TextEncoder().encode(
-        'data:{"event":"user_inputs","session_id":"foreign","data":{"inputs":{"x":{}}}}\n\n',
-      ),
-    )
-    controller.close()
-    await pending
-  })
+  await pending
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(runner.status).toBe(AgentRuntimeStatus.IDLE)
   expect(runner.rows.getMessages()).toEqual([])
   expect(runner.sessionId).toBeNull()
   expect(runner.isRunning).toBe(false)
@@ -298,4 +303,152 @@ it('changing shared agent scope rejects the old response and permits the new ses
     session_id: null,
   })
   expect(runner.rows.getMessages().at(-1)?.content).toBe('New')
+})
+
+it('keeps a partial answer unconfirmed after EOF and isolates later runs by session', async () => {
+  await mount()
+  const spy = vi.spyOn(agentAPI, 'runExternalAgent')
+  spy.mockResolvedValueOnce(
+    response([
+      { event: 'message', session_id: 'first', data: { content: 'Partial' } },
+      { event: 'message_end', session_id: 'other', data: {} },
+    ]),
+  )
+  await act(async () => runner.submit({ query: 'a', values: {} }))
+  expect(runner.status).toBe(AgentRuntimeStatus.INTERRUPTED)
+  expect(runner.rows.getMessages().at(-1)).toMatchObject({
+    content: 'Partial',
+    interrupted: true,
+    isStreaming: false,
+  })
+  expect(runner.sessionId).toBe('first')
+  spy.mockResolvedValueOnce(
+    response([
+      {
+        event: 'message',
+        session_id: 'other',
+        data: { content: 'wrong session' },
+      },
+      { event: 'message', session_id: 'first', data: { content: 'Result' } },
+      {
+        event: 'workflow_finished',
+        session_id: 'first',
+        data: { outputs: {} },
+      },
+    ]),
+  )
+  await act(async () => runner.submit({ query: 'b', values: {} }))
+  expect(spy.mock.calls[1]?.[0]?.session_id).toBe('first')
+  expect(runner.status).toBe(AgentRuntimeStatus.SUCCESS)
+  expect(runner.lastError).toBeUndefined()
+  expect(runner.rows.getMessages()[1]).toMatchObject({
+    content: 'Partial',
+    interrupted: true,
+  })
+  expect(runner.rows.getMessages().at(-1)?.content).toBe('Result')
+  expect(container.textContent).not.toContain('wrong session')
+})
+
+it('releases an open response, preserves partial text and lets the visitor submit again after Stop', async () => {
+  await mount()
+  const cancel = vi.fn()
+  const spy = vi.spyOn(agentAPI, 'runExternalAgent')
+  spy.mockResolvedValueOnce(
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              'data: {"event":"message","data":{"content":"So far"}}\n\n',
+            ),
+          )
+        },
+        cancel,
+      }),
+      { headers: { 'Content-Type': 'text/event-stream' } },
+    ),
+  )
+  let pending!: Promise<void>
+  await act(async () => {
+    pending = runner.submit({ query: 'draft', values: {} })
+  })
+  expect(runner.status).toBe(AgentRuntimeStatus.RUNNING)
+  await act(async () => runner.stop())
+  await pending
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(spy.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+  expect(runner.status).toBe(AgentRuntimeStatus.STOPPED)
+  expect(runner.rows.getMessages().at(-1)).toMatchObject({
+    content: 'So far',
+    locallyStopped: true,
+    isStreaming: false,
+  })
+  spy.mockResolvedValueOnce(
+    response([{ event: 'message', data: { content: 'Next' } }], true),
+  )
+  await act(async () => runner.submit({ query: 'next', values: {} }))
+  expect(runner.status).toBe(AgentRuntimeStatus.SUCCESS)
+  expect(runner.rows.getMessages().at(-1)?.content).toBe('Next')
+})
+
+it('preserves confirmed failure when frames follow it or the connection stays open', async () => {
+  await mount()
+  const cancel = vi.fn()
+  vi.spyOn(agentAPI, 'runExternalAgent').mockResolvedValueOnce(
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              [
+                { event: 'message', data: { content: 'Partial' } },
+                { code: 500, message: 'private error' },
+                { event: 'message', data: { content: 'ignored' } },
+                { event: 'message_end', data: {} },
+              ]
+                .map((frame) => 'data: ' + JSON.stringify(frame) + '\n\n')
+                .join(''),
+            ),
+          )
+        },
+        cancel,
+      }),
+      { headers: { 'Content-Type': 'text/event-stream' } },
+    ),
+  )
+  await act(async () => runner.submit({ query: 'test', values: {} }))
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(runner.status).toBe(AgentRuntimeStatus.ERROR)
+  expect(runner.rows.getMessages().at(-1)).toMatchObject({
+    content: 'Partial',
+    error: enAgent.agent.runtime.runFailed,
+    isStreaming: false,
+  })
+  expect(container.textContent).not.toContain('private error')
+})
+
+it('keeps the partial answer after an explicit session cancellation without reporting success or failure', async () => {
+  await mount()
+  const cancelled = 'Task has been canceled'
+  vi.spyOn(agentAPI, 'runExternalAgent').mockResolvedValue(
+    response([
+      { event: 'message', session_id: 'current', data: { content: 'Partial' } },
+      {
+        event: 'error',
+        code: 100,
+        message: cancelled,
+        session_id: 'current',
+        data: { error: cancelled },
+      },
+    ]),
+  )
+  await act(async () => runner.submit({ query: 'go', values: {} }))
+  expect(runner.status).toBe(AgentRuntimeStatus.STOPPED)
+  expect(runner.lastError).toBeUndefined()
+  expect(runner.rows.getMessages().at(-1)).toMatchObject({
+    content: 'Partial',
+    isStreaming: false,
+    serverCancelled: true,
+  })
+  expect(JSON.stringify(runner.rows.getMessages())).not.toContain(cancelled)
 })

@@ -22,18 +22,24 @@ export function getShareInputEntries(inputs?: AgentShareSummary['inputs']) {
   }))
 }
 
+// Widget query parameters arrive as strings. In particular, "false" must
+// stay unchecked and must not turn into a truthy string on first submit.
+const asBoolean = (value: unknown) =>
+  value === true ||
+  value === 1 ||
+  (typeof value === 'string' && /^(true|1)$/i.test(value.trim()))
+
 export function getDefaultShareInputValue(
   field: AgentShareInputField,
+  preset?: string,
 ): ShareFormValue {
-  if (field.value !== undefined) {
-    return field.value
-  }
+  const value = preset ?? field.value
+  if (field.type === BeginQueryType.Boolean) return asBoolean(value)
+  if (value !== undefined) return value
 
   switch (field.type) {
     case BeginQueryType.Integer:
       return ''
-    case BeginQueryType.Boolean:
-      return false
     case BeginQueryType.File:
       return []
     case BeginQueryType.Options:
@@ -54,7 +60,10 @@ export function buildInitialShareValues(
       .filter(({ field }) => !isRetiredWorkflowInputType(field.type))
       .map(({ key, field }) => [
         key,
-        presetData[key] ?? getDefaultShareInputValue(field),
+        getDefaultShareInputValue(
+          field,
+          Object.hasOwn(presetData, key) ? presetData[key] : undefined,
+        ),
       ]),
   )
 }
@@ -77,14 +86,16 @@ export function buildShareInputsPayload(
   )
 }
 
+export const isEmptyShareValue = (value: unknown) => {
+  if (Array.isArray(value)) {
+    return value.length === 0
+  }
+  return value === undefined || value === null || value === ''
+}
+
 export function formatShareInputSummary(values: ShareFormValues) {
   return Object.entries(values)
-    .filter(([, value]) => {
-      if (Array.isArray(value)) {
-        return value.length > 0
-      }
-      return value !== undefined && value !== null && value !== ''
-    })
+    .filter(([, value]) => !isEmptyShareValue(value))
     .map(([key, value]) => {
       if (Array.isArray(value)) {
         return `${key}: ${value

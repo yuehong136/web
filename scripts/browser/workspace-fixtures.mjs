@@ -9,12 +9,25 @@ export async function installWorkspaceFixtures(context) {
     roles: [],
     permissions: [],
   }
+  const model = {
+    id: 'a'.repeat(32),
+    name: 'fixture-model',
+    provider_id: 'fixture',
+    provider_name: 'Fixture',
+    instance_id: 'instance',
+    instance_name: 'primary',
+    model_types: ['chat'],
+    status: 'active',
+    effective_status: 'active',
+    max_tokens: 8192,
+    is_tools: false,
+  }
   const app = {
     id: 'fixture-app',
     tenant_id: 'fixture',
     name: 'Research assistant',
     description: 'Fixture research',
-    llm_id: 'fixture-model',
+    llm_id: model.id,
     dataset_ids: ['fixture-kb'],
     kb_names: ['Research library'],
     status: '1',
@@ -197,20 +210,20 @@ export async function installWorkspaceFixtures(context) {
       return
     }
     if (pathname.endsWith('/users/me')) data = user
-    else if (pathname.endsWith('/llm/my_llms'))
+    else if (pathname.endsWith('/v1/models'))
+      data = { items: [model], total: 1, page: 1, page_size: 100 }
+    else if (pathname.endsWith('/v1/models/default'))
       data = {
-        Fixture: {
-          tags: '',
-          llm: [
-            {
-              name: 'fixture-model',
-              type: 'chat',
-              status: '1',
-              available: true,
-              used_token: 0,
-            },
-          ],
-        },
+        models: [
+          {
+            model_type: 'chat',
+            model_id: model.id,
+            model_provider: model.provider_name,
+            model_instance: model.instance_name,
+            model_name: model.name,
+            enable: true,
+          },
+        ],
       }
     else if (pathname.endsWith('/chats')) data = { chats: [app], total: 1 }
     else if (pathname.endsWith('/chats/fixture-app')) data = app

@@ -1,5 +1,9 @@
 import { mergeSurfaceIds } from '../../x-card'
-import { shouldStoreRuntimeThoughtEvent } from './thought-chain-utils'
+import type { INodeEvent } from '../../hooks/use-node-loading'
+import {
+  runtimeStepError,
+  shouldStoreRuntimeThoughtEvent,
+} from './thought-chain-utils'
 import type { RuntimeMessage } from './types'
 import {
   consumeRuntimeMessageChunk,
@@ -16,6 +20,31 @@ type AnswerState = ReturnType<typeof consumeRuntimeMessageChunk>['nextState']
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
+
+// Keep the reader's trace useful without retaining raw tool arguments,
+// intermediate results, debug traces or backend failures in the transcript.
+function readerStep(
+  { event, data }: INodeEvent,
+  failureText: string,
+): INodeEvent | undefined {
+  if (
+    event !== 'node_started' &&
+    event !== 'node_finished' &&
+    event !== 'workflow_finished'
+  )
+    return
+  const { component_id, component_name, component_type, elapsed_time } = data
+  return {
+    event,
+    data: {
+      ...(typeof component_id === 'string' && { component_id }),
+      ...(typeof component_name === 'string' && { component_name }),
+      ...(typeof component_type === 'string' && { component_type }),
+      ...(typeof elapsed_time === 'number' && { elapsed_time }),
+      ...(runtimeStepError(data) && { error: failureText }),
+    },
+  }
+}
 
 /** What one frame of a run means for the answer row and for the run. */
 export interface RuntimeEventStep {
@@ -60,32 +89,43 @@ export function createRuntimeEventReducer(): RuntimeEventReducer {
     },
     reduce(assistantId, event, failureText) {
       const changes: RuntimeMessageChange[] = []
-      const { logEvent } = event
+      const { logEvent, outputContent: output } = event
+      const reader = failureText !== undefined
+      const reported =
+        event.errorMessage ||
+        (event.event === 'workflow_finished'
+          ? runtimeStepError(event.data)
+          : undefined)
+      const failure = reported
+        ? (failureText ?? reported)
+        : event.event === 'error'
+          ? failureText
+          : undefined
 
-      if (
+      // A terminal error contributes exactly one safe failure step below.
+      const trace =
         logEvent &&
-        shouldStoreRuntimeThoughtEvent(logEvent.event, logEvent.data)
-      )
+        (reader
+          ? failure
+            ? undefined
+            : readerStep(logEvent, failureText)
+          : logEvent)
+      if (trace && shouldStoreRuntimeThoughtEvent(trace.event, trace.data))
         changes.push((message) => ({
           ...message,
           logEvents: [
             ...(message.logEvents || []),
-            { event: logEvent.event, data: logEvent.data },
+            { event: trace.event, data: trace.data },
           ],
         }))
 
-      const output = event.outputContent
-      if (event.event === 'node_finished' && output)
+      // Interim node outputs belong to the editor. A published answer comes
+      // from message events or the final workflow output.
+      if (!reader && event.event === 'node_finished' && output)
         changes.push((message) => ({
           ...message,
           content: message.content || output,
         }))
-
-      const failure = event.errorMessage
-        ? (failureText ?? event.errorMessage)
-        : event.event === 'error'
-          ? failureText
-          : undefined
 
       if (failure) {
         changes.push((message) => ({
@@ -137,11 +177,6 @@ export function createRuntimeEventReducer(): RuntimeEventReducer {
           isRecord(event.data) && isRecord(event.data.outputs)
             ? event.data.outputs
             : undefined
-        const reported =
-          typeof outputs?._ERROR === 'string' && outputs._ERROR
-            ? outputs._ERROR
-            : undefined
-        const runError = reported ? (failureText ?? reported) : undefined
         changes.push((message) => ({
           ...message,
           files: mergeRuntimeAttachments(
@@ -149,11 +184,9 @@ export function createRuntimeEventReducer(): RuntimeEventReducer {
             outputs?.attachment,
             outputs?.downloads,
           ),
-          content: message.content || runError || output || '',
-          error: runError ?? message.error,
+          content: message.content || output || '',
           isStreaming: false,
         }))
-        if (runError) return step(event, changes, runError, false)
       } else if (event.event === 'user_inputs') {
         const payload = isRecord(event.data) ? event.data : {}
         changes.push((message) => applyRuntimeUserInputs(message, payload))

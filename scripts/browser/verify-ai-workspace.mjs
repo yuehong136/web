@@ -5,6 +5,7 @@ import { mkdirSync, rmSync, writeFileSync, createWriteStream } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { installWorkspaceFixtures } from './workspace-fixtures.mjs'
+import { verifyLoginControls } from './workspace-controls.mjs'
 import { verifyWorkspacePaths } from './workspace-paths.mjs'
 import { profileRouteLoads } from './profile-route-loads.mjs'
 import { verifyHttpHome } from './verify-http-home.mjs'
@@ -75,9 +76,26 @@ try {
   page.setDefaultTimeout(10000)
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  // React reports render-phase store updates to the console without throwing.
+  // Keep the assertion independent of error responses exercised by fixtures.
+  page.on('console', (message) => {
+    if (
+      message.type() === 'error' &&
+      /Cannot update a component .*while rendering a different component/.test(
+        message.text(),
+      )
+    ) {
+      errors.push('React received a cross-component update during render')
+    }
+  })
   await context.tracing.start({ screenshots: true, snapshots: true })
   try {
     const result = await verifyWorkspacePaths(page, { baseURL, output, state })
+    await verifyLoginControls(browser, {
+      baseURL,
+      output,
+      checks: result.checks,
+    })
     assert.deepEqual(errors, [], 'Browser page errors')
     const httpHome = await verifyHttpHome(browser, { baseURL, output })
     const routeLoads = production

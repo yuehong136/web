@@ -51,6 +51,7 @@ test('runtime trace events make a streaming message renderable', () => {
 test('assistant streaming artifacts make messages renderable', () => {
   const cases: Array<Partial<RuntimeMessage>> = [
     { content: 'answer' },
+    { serverCancelled: true },
     { thinking: 'thinking' },
     {
       xCardCommands: [{ version: 'v0.9' } as never],

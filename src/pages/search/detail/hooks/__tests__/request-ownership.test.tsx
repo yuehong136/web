@@ -1,6 +1,7 @@
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { llmAPI } from '@/api/llm'
 import { knowledgeAPI } from '@/api/knowledge'
 import { conversationAPI } from '@/api/conversation'
 import { useTranscript } from '@/lib/chat/transcript-store'
@@ -274,4 +275,42 @@ it('clearing or changing apps aborts refinement ownership and resets its selecte
   })
   await act(async () => current.clear())
   expect(current.retrieval.sizes).toEqual({})
+})
+
+it('recovers only the passages after an interrupted first retrieval and keeps every source available', async () => {
+  const docs = [
+    { doc_id: 'a', doc_name: 'A', count: 1 },
+    { doc_id: 'b', doc_name: 'B', count: 1 },
+  ]
+  const test = vi
+    .spyOn(knowledgeAPI.retrievalTest, 'test')
+    .mockRejectedValueOnce(new Error('disconnected'))
+    .mockResolvedValueOnce({ ...empty, doc_aggs: docs, total: 2 })
+    .mockResolvedValueOnce({ ...empty, doc_aggs: docs.slice(0, 1), total: 1 })
+  await act(async () => root.render(<Surface value={app('A')} />))
+  await act(async () => current.search('Original'))
+  const id = turns()[0].id
+  expect(current.retrieval.sources[id]).toBeUndefined()
+  await act(async () => current.retrieval.refine(id, {}))
+  expect(test.mock.calls[1][0]).toEqual(test.mock.calls[0][0])
+  expect(current.retrieval.sources[id]).toEqual(docs)
+  await act(async () => current.retrieval.refine(id, { docIds: ['a'] }))
+  expect(current.retrieval.sources[id]).toEqual(docs)
+  expect(turns()[0].total).toBe(1)
+  expect(conversationAPI.generateRelatedQuestions).not.toHaveBeenCalled()
+})
+
+it('starts retrieval immediately with the saved reranker and without fetching a model inventory', async () => {
+  const value = app('rerank')
+  value.search_config.use_rerank = true
+  value.search_config.rerank_id = 'saved-reranker'
+  const inventory = vi.spyOn(llmAPI, 'list').mockResolvedValue({})
+  const retrieve = vi
+    .spyOn(knowledgeAPI.retrievalTest, 'test')
+    .mockResolvedValue(empty)
+  await act(async () => root.render(<Surface value={value} />))
+  await act(async () => current.search('Question'))
+  expect(inventory).not.toHaveBeenCalled()
+  expect(retrieve.mock.calls[0][0].rerank_id).toBe('saved-reranker')
+  expect(turns()[0].rerankModelId).toBe('saved-reranker')
 })

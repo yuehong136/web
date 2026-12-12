@@ -1,4 +1,3 @@
-export { AgentXCardRenderer } from './agent-x-card-renderer'
 export {
   A2UI_CATALOG_ID,
   XCardStatus,

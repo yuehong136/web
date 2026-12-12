@@ -2,164 +2,128 @@ import { useTranslation } from 'react-i18next'
 import { ExternalLink, Plus, RotateCcw, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
-import { StatusDot } from '@/components/studio/collection-identity'
 import { Button } from '@/components/ui/button'
 import { useFetchAgent } from '@/hooks/use-agent-request'
 import { resolveLocalizedText } from '@/lib/agent'
-import { cn, formatRelativeTime } from '@/lib/utils'
-import {
-  AgentRuntimeStatus,
-  RuntimeWorkbenchView,
-  type AgentRuntimeController,
-  type RuntimeWorkbenchSummary,
-} from '../types'
+import { RuntimeWorkbenchView, type AgentRuntimeController } from '../types'
 import { SessionPicker } from './session-picker'
-import { AgentRunMode } from '../../../components/agent-run-mode'
-import {
-  RUNTIME_STATUS_LABEL,
-  RUNTIME_STATUS_TONE,
-} from '../../../components/runtime-status'
 
 interface RuntimeHeaderProps {
-  summary: RuntimeWorkbenchSummary
   controller: AgentRuntimeController
   onClose: () => void
   onReset: () => void
   onViewChange: (view: RuntimeWorkbenchView) => void
+  historyId?: string
 }
 
 export function RuntimeHeader({
-  summary,
   controller,
   onClose,
   onReset,
   onViewChange,
+  historyId,
 }: RuntimeHeaderProps) {
   const { t } = useTranslation()
-  // Same query the editor already loaded: the run belongs to this agent.
   const { agent } = useFetchAgent(controller.canvasId)
   const agentName = resolveLocalizedText(agent?.title, t('agent.unnamedAsset'))
-  const visibleSessionId = controller.viewingSessionId || summary.sessionId
-  const visibleSessionName =
-    controller.viewingSessionId &&
-    controller.viewingSessionId !== summary.sessionId
-      ? t('agent.runtimePanel.header.historySession')
-      : summary.sessionName || t('agent.runtimePanel.header.liveUnnamed')
+  const visibleSessionId = historyId || controller.sessionId
+  const session = historyId
+    ? t('agent.runtimePanel.header.historySession')
+    : controller.summary.sessionName ||
+      t('agent.runtimePanel.header.liveUnnamed')
+  const newSession = t('agent.runtimePanel.header.newSession')
+  const reset = t('agent.runtimePanel.header.reset')
+  const explore = t('agent.runtime.viewInExplore')
+  const busy = controller.loading || controller.creatingSession
 
   return (
-    <div className="border-b border-line px-space-md py-space-sm">
-      <div className="flex items-start justify-between gap-space-sm">
-        <div className="flex min-w-0 items-start gap-space-sm">
-          <EntityAvatar
-            name={agentName}
-            src={agent?.avatar}
-            seed={controller.canvasId}
-            badge="agent"
-          />
-          <div className="min-w-0 space-y-space-xs">
-            <div className="flex flex-wrap items-center gap-x-space-sm gap-y-space-2xs">
-              <h2 className="text-base font-medium text-fg">
-                {t('agent.runtimePanel.header.title')}
-              </h2>
-              <StatusDot
-                tone={RUNTIME_STATUS_TONE[summary.status]}
-                label={t(RUNTIME_STATUS_LABEL[summary.status])}
-              />
-            </div>
-            <AgentRunMode mode={visibleSessionId ? 'session' : 'draft'} />
-            <p className="text-sm text-fg-muted">
-              {summary.lastRunAt
-                ? t('agent.runtimePanel.header.lastRunAt', {
-                    time: formatRelativeTime(summary.lastRunAt),
-                  })
-                : t('agent.runtimePanel.header.idleDescription')}
-            </p>
-            {summary.lastError ? (
-              <p
-                className={cn(
-                  'text-xs',
-                  summary.status === AgentRuntimeStatus.ERROR
-                    ? 'text-danger-fg'
-                    : 'text-fg-subtle',
-                )}
-              >
-                {summary.lastError}
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-space-xs">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-fg-muted hover:text-fg"
-            onClick={onReset}
-            title={t('agent.runtimePanel.header.reset')}
-            aria-label={t('agent.runtimePanel.header.reset')}
-          >
-            <RotateCcw className="size-icon-sm" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-fg-muted hover:text-fg"
-            onClick={onClose}
-            title={t('agent.runtimePanel.header.close')}
-            aria-label={t('agent.runtimePanel.header.close')}
-          >
-            <X className="size-icon-sm" />
-          </Button>
-        </div>
+    <header className="flex shrink-0 items-center gap-space-sm px-space-md pt-space-md pb-space-xs">
+      <EntityAvatar
+        name={agentName}
+        src={agent?.avatar}
+        seed={controller.canvasId}
+        badge="agent"
+      />
+      <div className="min-w-0 flex-1">
+        <h2
+          className="truncate text-sm font-semibold text-fg"
+          title={agentName}
+        >
+          {agentName}
+        </h2>
+        <p className="truncate text-xs text-fg-muted" title={visibleSessionId}>
+          {visibleSessionId ? session : t('agent.runtime.mode.draft')}
+        </p>
       </div>
-
-      <div className="mt-space-sm flex flex-wrap items-center justify-between gap-space-sm rounded-radius-md border border-line-subtle bg-sunken px-space-sm py-space-xs">
-        <div className="min-w-0">
-          <p className="truncate text-xs font-medium text-fg">
-            {t('agent.runtimePanel.header.currentSession', {
-              name: visibleSessionName,
-            })}
-          </p>
-          <p className="truncate font-mono text-xs text-fg-subtle">
-            {visibleSessionId ||
-              t('agent.runtimePanel.header.sessionIdPending')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-space-xs">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void controller.handleCreateSession()
-            }}
-          >
-            <Plus className="size-icon-sm" />
-            {t('agent.runtimePanel.header.newSession')}
+      <div className="flex shrink-0 items-center gap-space-2xs">
+        <SessionPicker
+          canvasId={controller.canvasId}
+          currentSessionId={controller.sessionId}
+          viewingSessionId={historyId}
+          onSelect={(sessionId) => {
+            controller.handleSwitchViewingSession(sessionId)
+            onViewChange(
+              sessionId
+                ? RuntimeWorkbenchView.LOG
+                : controller.isTaskMode && !controller.hasMessages
+                  ? RuntimeWorkbenchView.RUN
+                  : RuntimeWorkbenchView.CONVERSATION,
+            )
+          }}
+        />
+        {controller.canvasId && visibleSessionId ? (
+          <Button asChild variant="ghost" size="icon-sm">
+            <Link
+              title={explore}
+              aria-label={explore}
+              to={`/agent/${controller.canvasId}/explore?sessionId=${encodeURIComponent(visibleSessionId)}`}
+            >
+              <ExternalLink aria-hidden />
+            </Link>
           </Button>
-          <SessionPicker
-            canvasId={controller.canvasId}
-            currentSessionId={summary.sessionId}
-            viewingSessionId={controller.viewingSessionId}
-            onSelect={(sessionId) => {
-              controller.handleSwitchViewingSession(sessionId)
-              onViewChange(RuntimeWorkbenchView.LOG)
-            }}
-          />
-          {controller.canvasId && visibleSessionId ? (
-            <Button asChild variant="ghost" size="sm">
-              <Link
-                to={`/agent/${controller.canvasId}/explore?sessionId=${encodeURIComponent(visibleSessionId)}`}
-              >
-                <ExternalLink className="size-icon-sm" />
-                {t('agent.runtime.viewInExplore')}
-              </Link>
+        ) : null}
+        {!historyId && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              title={newSession}
+              aria-label={newSession}
+              loading={controller.creatingSession}
+              disabled={busy}
+              onClick={() => void controller.handleCreateSession()}
+            >
+              <Plus aria-hidden />
             </Button>
-          ) : null}
-        </div>
+            {(controller.hasMessages ||
+              controller.hasLogs ||
+              controller.lastError) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onReset}
+                disabled={busy}
+                title={reset}
+                aria-label={reset}
+              >
+                <RotateCcw aria-hidden />
+              </Button>
+            )}
+          </>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onClose}
+          title={t('agent.runtimePanel.header.close')}
+          aria-label={t('agent.runtimePanel.header.close')}
+        >
+          <X aria-hidden />
+        </Button>
       </div>
-    </div>
+    </header>
   )
 }

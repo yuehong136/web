@@ -25,28 +25,25 @@ export const traceWorkbenchMessages = {
   },
   emptyState: {
     noMessageId: {
-      title: 'Missing message id',
-      description:
-        'This session has no real message id to look up the Redis Trace.',
+      title: 'Missing message ID',
+      description: 'A message ID is required to look up this trace.',
     },
     redisEvicted: {
-      title: 'Trace unrecoverable',
-      description:
-        'Redis returned no Trace data. It may have expired or was never written at runtime.',
+      title: 'No trace available',
+      description: 'The trace may have expired or may never have been saved.',
     },
     backendEmpty: {
-      title: 'Backend returned an empty Trace',
-      description:
-        'The Trace request succeeded, but the backend returned an empty payload.',
+      title: 'No steps available',
+      description: 'This run returned no steps.',
     },
     queryError: {
-      title: 'Trace query failed',
+      title: 'Could not load the trace',
       description:
-        'The Trace request failed. Refresh or check the backend trace endpoint.',
+        'Refresh the trace. If the problem persists, try again later.',
     },
     loading: {
       title: 'Loading Trace',
-      description: 'Reading the session detail and the final Redis Trace.',
+      description: 'Reading the session and its steps.',
     },
   },
   header: {
@@ -56,10 +53,10 @@ export const traceWorkbenchMessages = {
     toolCount_other: '{{count}} tools',
   },
   tabs: {
-    payload: 'Payload',
-    context: 'Prompt & Context',
+    payload: 'Input',
+    context: 'Context',
     output: 'Output',
-    raw: 'Raw JSON',
+    raw: 'JSON',
     errors: 'Errors',
   },
   spanTree: {
@@ -82,8 +79,7 @@ export const traceWorkbenchMessages = {
   },
   errorPanel: {
     empty: 'No errors recorded for this node',
-    emptyHint:
-      'If the answer looks wrong but the Trace is clean, check Payload and Raw JSON.',
+    emptyHint: 'If the answer looks wrong, check Input and JSON.',
     spanError: 'Node error',
   },
   insight: {

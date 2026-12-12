@@ -148,3 +148,97 @@ it('keeps the rows as they are when the caller renders with new handlers, and ca
   expect(first).not.toHaveBeenCalled()
   expect(second).toHaveBeenCalledWith('a1', expect.any(Array))
 })
+
+it('keeps a manually collapsed step closed and never completes the next iteration on disconnection', async () => {
+  const start = {
+    event: 'node_started',
+    data: {
+      component_id: 'lookup',
+      component_type: 'Tool',
+      component_name: 'Find policies',
+      inputs: { days: 0 },
+    },
+  }
+  const transcript = createRuntimeTranscript([
+    {
+      id: 'a',
+      role: 'assistant',
+      content: 'Partial answer',
+      logEvents: [start],
+      isStreaming: true,
+    },
+  ])
+  await act(async () =>
+    root.render(
+      <RuntimeChatMessageList
+        canvasId="canvas"
+        rows={transcript.rows}
+        status={AgentRuntimeStatus.RUNNING}
+        onSubmitAwaitingInputs={() => {}}
+      />,
+    ),
+  )
+  const summary = host.querySelector<HTMLElement>('.run-trace > summary')!
+  await act(async () => summary.click())
+  const first = host.querySelector<HTMLButtonElement>(
+    '.runtime-timeline button',
+  )!
+  expect(first.getAttribute('aria-expanded')).toBe('true')
+  await act(async () => first.click())
+  await act(async () =>
+    transcript.updateMessage('a', (row) => ({
+      ...row,
+      isStreaming: false,
+      interrupted: true,
+      error: 'stale translation',
+      logEvents: [
+        start,
+        {
+          event: 'node_finished',
+          data: { component_id: 'lookup', outputs: { found: false } },
+        },
+        start,
+      ],
+    })),
+  )
+  expect(first.getAttribute('aria-expanded')).toBe('false')
+  expect(first.hasAttribute('aria-controls')).toBe(false)
+  expect(summary.textContent).toContain('2 steps')
+  expect(summary.textContent).toContain('Unconfirmed')
+  expect(summary.textContent).not.toContain('Completed')
+  expect(host.textContent).not.toContain('stale translation')
+  expect(host.textContent).toContain('before completion was confirmed')
+  expect(
+    [...host.querySelectorAll<HTMLElement>('.runtime-timeline-item')].map(
+      (step) => step.dataset.status,
+    ),
+  ).toEqual(['success', 'abort'])
+})
+
+it('shows a failure once without treating its text as an answer or a stopped task', async () => {
+  const transcript = createRuntimeTranscript([
+    {
+      id: 'err',
+      role: 'assistant',
+      content: 'No matching tool',
+      error: 'No matching tool',
+      logEvents: [{ event: 'error', data: {} }],
+    },
+  ])
+  await act(async () =>
+    root.render(
+      <RuntimeChatMessageList
+        canvasId="canvas"
+        rows={transcript.rows}
+        status={AgentRuntimeStatus.ERROR}
+        onSubmitAwaitingInputs={() => {}}
+      />,
+    ),
+  )
+  expect(drawn.texts).toEqual([])
+  expect(host.textContent?.match(/No matching tool/g)).toHaveLength(1)
+  expect(host.querySelector('.run-trace > summary')?.textContent).toContain(
+    '1 failed',
+  )
+  expect(host.textContent).not.toContain('Stopped')
+})

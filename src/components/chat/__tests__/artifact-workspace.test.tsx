@@ -22,8 +22,8 @@ vi.mock('@/components/layout/ai-workspace', () => ({
     open: boolean
   }) => (
     <div>
-      <main>{children}</main>
-      {open && detail}
+      <main data-workspace-main>{children}</main>
+      {open && <div data-workspace-detail>{detail}</div>}
     </div>
   ),
 }))
@@ -358,6 +358,42 @@ it('leaves SVG and unknown types as a download fallback and keeps failed downloa
   )
 })
 
+it('moves focus to opened dock evidence and closes on Escape within the panel', async () => {
+  await render()
+  const opener = host.querySelector<HTMLButtonElement>('[data-open-evidence]')!
+  opener.focus()
+  await click('[data-open-evidence]')
+  const selected = host.querySelector<HTMLElement>(
+    '[role="tab"][aria-selected="true"]',
+  )!
+  expect(document.activeElement).toBe(selected)
+  await act(async () => {
+    selected.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+  })
+  expect(host.querySelector('[data-workspace-detail]')).toBeNull()
+})
+
+it('focuses the dock on artifact click, never on completion while typing', async () => {
+  const pending = deferred<Response>()
+  fetchFile.mockReturnValue(pending.promise)
+  await render()
+  const draft = host.querySelector<HTMLInputElement>('input')!
+  draft.focus()
+  await click('[data-artifact-card]')
+  const selected = host.querySelector('[role="tab"][aria-selected="true"]')!
+  expect(document.activeElement).toBe(selected)
+  draft.focus()
+  pending.resolve(fileResponse('{}', 'report.json', 'application/json'))
+  await settle()
+  expect(host.querySelector('pre')?.textContent).toBe('{}')
+  expect(document.activeElement).toBe(draft)
+  expect(draft.value).toBe('Keep my draft')
+  await click('[data-artifact-card]')
+  expect(document.activeElement).toBe(selected)
+})
+
 it('keeps evidence, artifact and their scroll positions while tabs change with mouse or keyboard', async () => {
   fetchFile.mockResolvedValue(
     fileResponse('Code body', 'report.txt', 'text/plain'),
@@ -387,16 +423,13 @@ it('keeps evidence, artifact and their scroll positions while tabs change with m
     )
     await vi.waitFor(() => expect(document.activeElement).toBe(tabs[1]))
   })
-  // Radix tabs select on pointer down, as a mouse click does
-  const select = (tab: HTMLElement) =>
-    tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
-  await act(async () => select(tabs[0]))
+  await act(async () => tabs[0].click())
   expect(tabs[0].getAttribute('aria-selected')).toBe('true')
   expect(
     host.querySelector('[data-evidence-body]:has([data-reference-chunk])'),
   ).toBe(source)
   expect(source.scrollTop).toBe(87)
-  await act(async () => select(tabs[2]))
+  await act(async () => tabs[2].click())
   expect(
     host.querySelector('[data-artifact-panel] [data-context-panel-body]'),
   ).toBe(artifactPanel)

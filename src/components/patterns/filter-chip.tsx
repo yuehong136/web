@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import {
   ActionMenu,
+  ActionMenuCheckboxItem,
   ActionMenuContent,
   ActionMenuItem,
   ActionMenuLabel,
@@ -73,27 +74,15 @@ export function FilterChip({ filter, onChange }: FilterChipProps) {
       </ActionMenuRadioGroup>
     )
   } else {
-    items = filter.options.map((option) => {
-      const checked = filter.value.includes(option.value)
-      return (
-        <ActionMenuItem
-          key={option.value}
-          role="menuitemcheckbox"
-          aria-checked={checked}
-          onSelect={(event) => {
-            event.preventDefault()
-            toggle(option.value)
-          }}
-        >
-          {option.label}
-          <span className="ml-auto flex size-icon-sm items-center justify-center">
-            {checked ? (
-              <Check className="size-icon-sm" aria-hidden="true" />
-            ) : null}
-          </span>
-        </ActionMenuItem>
-      )
-    })
+    items = filter.options.map((option) => (
+      <ActionMenuCheckboxItem
+        key={option.value}
+        checked={filter.value.includes(option.value)}
+        onCheckedChange={() => toggle(option.value)}
+      >
+        {option.label}
+      </ActionMenuCheckboxItem>
+    ))
   }
   return (
     <ActionMenu>

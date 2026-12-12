@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/sheet'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
 import { AgentRuntimeStatus } from '../../features/runtime-workbench/types'
+import { RUNTIME_STATUS_LABEL } from '../../components/runtime-status'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 
 interface ExploreWorkspaceProps {
@@ -170,7 +171,7 @@ export function ExploreWorkspace({
                   {t(
                     status === AgentRuntimeStatus.STOPPED
                       ? 'agent.explore.outputDisconnected'
-                      : `agent.runtime.${status}`,
+                      : RUNTIME_STATUS_LABEL[status],
                   )}
                 </Badge>
               ) : null}

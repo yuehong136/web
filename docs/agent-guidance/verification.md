@@ -26,6 +26,15 @@ UI 变更检查明暗主题、键盘交互及受影响流程。新增或改变 s
 
 本地检查失败后，修复本次引入的问题并重跑受影响检查；已有/无关失败记录原因，不顺手扩成无关修复。只有代码、环境或风险变化才扩大或重复验证。
 
+### AI 界面怎样验收
+
+- 先确认[浏览器夹具](../../scripts/browser/workspace-fixtures.mjs)与当前模型、应用、权限和流事件合同相符。成功路径要真的走到可提交状态。验证误发送时，先证明合法提交能产生一次请求，再证明编辑、选来源、切语言和输入法确认不会多发。
+- 结合[工作区交互](../../scripts/browser/workspace-paths.mjs)与[普通 HTTP 检查](../../scripts/browser/verify-http-home.mjs)，对比操作前后的草稿、请求次数、面板资源、焦点与可见错误。按影响覆盖窄屏、键盘、断流和失败恢复。模拟组合事件与实际输入法、缩窄视口与浏览器缩放分别记录。
+- 用[工作区控件检查](../../scripts/browser/workspace-controls.mjs)验证模型选择、命令范围、键盘返回与引用固定预览。再按改动补查编辑侧栏里嵌套选择器的 Esc 顺序、窄屏搜索过滤、知识库零命中后修改范围，以及分享表单取消后不会误发。直接操作最终按钮或链接，单独给图标派发事件可能漏掉真实遮挡。
+- 改动懒加载、Worker 或依赖预构建时，在独立安装、没有 Vite 缓存的副本上运行 `npm run test:browser`。第一次收到代码块时，检查高亮、草稿和成果面板能否同时保留。若页面突然回到首页，检查开发服务器日志里是否有新增依赖触发的整页刷新。热缓存会掩盖这类故障。
+- 先运行 `npm run build`，再用 `npm run test:browser:production` 测这份产物。检查结果中的场景列表、页面错误、截图和实际断言。受控 HTTP/SSE 可以证明浏览器如何处理给定响应。真实检索质量、工具效果和远端取消另行验证。
+- 快速排查性能可用 `npm run profile:perf -- --runs 1 --profiles fast,mid` 和 `npm run check:perf-budget -- --time report`。单轮只能筛查问题，时间指标在这里仅报告。性能对比要固定数据、设备与场景，多轮查看中位数和波动。保留原有预算与场景工作量，避免让缺失模型、空列表或提前返回造成假改善。
+
 ## Toolchain
 
 - `tsc` 使用 TypeScript 7 原生编译器；`typescript` npm alias 保留官方 TS 6 Compiler API 给 ESLint 等消费者，`tsc6` 可用于兼容性诊断。具体 alias/版本以 package/lock 为准。不要把 Compiler API 消费者改成导入 native 包，也不要因它们的 peer 需求恢复旧版构建编译器。
@@ -57,7 +66,7 @@ npm run verify:test-inventory # 校验所有 test/spec 文件都有唯一正式�
 npm run test:unit    # 运行 src 与 tooling 的全部 Node/Vitest 单元测试
 npm run test:ci      # CI 正式测试入口：inventory + src/tooling/desktop 全量测试
 npm run test:browser # 独立启动 Vite 与 Chromium，执行受控 HTTP/SSE 工作区检查
-npm run test:browser:production # 先 build，再对生产产物执行相同浏览器检查
+npm run test:browser:production # 使用已有 dist，需先另行运行 npm run build
 npm run profile:routes # build 后统计首次访问的静态 JS/CSS 闭包：入口、Login/Home/Search/Agent（含工作台外壳）、分享页与浮窗
 npm run test:agent-t1 # tsx 跑 node --test：agent serializer + adapter
 npm run test:design-tokens # tsx 跑 node --test：设计令牌工具（调色板、token 取值）

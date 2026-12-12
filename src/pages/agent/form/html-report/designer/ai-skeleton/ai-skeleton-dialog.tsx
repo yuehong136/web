@@ -1,14 +1,10 @@
 /**
  * 「AI 从报告文本生成骨架」对话框:选模型 + 粘贴报告全文 → 流式生成 → 回写草稿。
  * 产物是组件骨架(SkeletonSchema),生成成功后由父组件 reset 整个画布。
- *
- * 注意:这里渲染成 Designer Sheet **内部**的覆盖层(absolute inset-0),而非
- * portal 到 body 的弹窗。Designer 是 Radix 模态 Sheet,会把 body 设成
- * pointer-events:none 并把 body 外点击当作「外部点击」——若用 portal 弹窗,既点不动
- * 又会误关 Sheet。留在 Sheet 子树内即可正常交互、焦点也由 Sheet 的 FocusScope 兜住。
  */
-import { Loader2, Sparkles, X } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { ReportTaskDialog } from '../report-task-dialog'
+import { Loader2, Sparkles } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -35,6 +31,8 @@ export function AiSkeletonDialog({
   onClose,
 }: AiSkeletonDialogProps) {
   const { t } = useTranslation()
+  const sourceId = useId()
+  const sourceRef = useRef<HTMLTextAreaElement>(null)
   const { options, knownOptions, isLoading, isError, refetch } =
     useChatModelOptions()
   const [text, setText] = useState('')
@@ -88,192 +86,155 @@ export function AiSkeletonDialog({
   }
 
   return (
-    <dialog
-      open
-      aria-modal="true"
-      aria-label={t(
-        'flow.htmlReportAiDialogTitle',
-        'Generate from report text',
+    <ReportTaskDialog
+      title={t('flow.htmlReportAiDialogTitle', 'Generate from report text')}
+      description={t(
+        'flow.htmlReportAiDialogDesc',
+        'Paste a complete report; the model builds a reusable template structure for you.',
       )}
-      className="absolute inset-0 z-20 m-0 flex h-full w-full max-w-none items-center justify-center border-0 bg-transparent p-space-lg"
+      busy={busy}
+      onClose={close}
+      sourceRef={sourceRef}
     >
-      {busy ? (
-        <div className="absolute inset-0 bg-scrim backdrop-blur-xs" />
-      ) : (
-        <button
-          type="button"
-          aria-label={t('common.close', 'Close')}
-          className="absolute inset-0 bg-scrim backdrop-blur-xs"
-          onClick={close}
-        />
-      )}
-
-      <div className="relative z-10 flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-radius-lg border border-line bg-surface shadow-elevation-high">
-        <div className="shrink-0 px-space-lg pt-space-lg pb-space-sm">
-          <div className="flex items-start justify-between gap-space-sm">
-            <h2 className="text-base font-semibold text-fg">
-              {t('flow.htmlReportAiDialogTitle', 'Generate from report text')}
-            </h2>
-            <button
-              type="button"
-              onClick={close}
-              disabled={busy}
-              aria-label={t('common.close', 'Close')}
-              className="text-fg-subtle hover:text-fg disabled:opacity-50"
-            >
-              <X className="size-icon-sm" />
-            </button>
-          </div>
-          <p className="mt-space-2xs text-sm text-fg-muted">
-            {t(
-              'flow.htmlReportAiDialogDesc',
-              'Paste a complete report; the model builds a reusable template structure for you.',
+      <div className="min-h-0 flex-1 space-y-space-md overflow-auto px-space-lg pb-space-md">
+        <div className="space-y-space-xs">
+          <p className="text-xs text-fg-muted">
+            {t('flow.htmlReportAiModel', 'Model')}
+          </p>
+          <ModelSelect
+            ariaLabel={t('flow.htmlReportAiModel', 'Model')}
+            value={model}
+            options={options}
+            knownOptions={knownOptions}
+            loading={isLoading}
+            error={isError}
+            onRetry={refetch}
+            disabled={busy || isLoading || options.length === 0}
+            placeholder={t(
+              'flow.htmlReportAiModelEmpty',
+              'No chat model available',
             )}
+            onChange={setModel}
+          />
+        </div>
+
+        <div className="space-y-space-xs">
+          <Label id={modeLabelId} className="text-xs text-fg-muted">
+            {t('flow.htmlReportAiExtractionMode', 'Extraction mode')}
+          </Label>
+          <SegmentedControl
+            fullWidth
+            disabled={busy}
+            aria-labelledby={modeLabelId}
+            value={mode}
+            onValueChange={setMode}
+            options={[
+              {
+                value: 'detailed',
+                label: t('flow.htmlReportAiModeDetailed', 'Detailed semantics'),
+              },
+              {
+                value: 'layout',
+                label: t('flow.htmlReportAiModeLayout', 'Layout first'),
+              },
+            ]}
+          />
+          <p className="text-xs text-fg-subtle">
+            {mode === 'layout'
+              ? t(
+                  'flow.htmlReportAiModeLayoutHelp',
+                  'Keeps only the layout; each block becomes a generative region (role + component) re-derived per subject — best for reusing one layout across subjects.',
+                )
+              : t(
+                  'flow.htmlReportAiModeDetailedHelp',
+                  'Concrete blocks with titles and labels taken from the sample and kept fixed — best for the same subject with new data.',
+                )}
           </p>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-space-md overflow-auto px-space-lg pb-space-md">
-          <div className="space-y-space-xs">
-            <Label className="text-xs text-fg-muted">
-              {t('flow.htmlReportAiModel', 'Model')}
-            </Label>
-            <ModelSelect
-              value={model}
-              options={options}
-              knownOptions={knownOptions}
-              loading={isLoading}
-              error={isError}
-              onRetry={refetch}
-              disabled={busy || isLoading || options.length === 0}
-              placeholder={t(
-                'flow.htmlReportAiModelEmpty',
-                'No chat model available',
-              )}
-              onChange={setModel}
-            />
-          </div>
-
-          <div className="space-y-space-xs">
-            <Label id={modeLabelId} className="text-xs text-fg-muted">
-              {t('flow.htmlReportAiExtractionMode', 'Extraction mode')}
-            </Label>
-            <SegmentedControl
-              fullWidth
-              aria-labelledby={modeLabelId}
-              value={mode}
-              onValueChange={setMode}
-              options={[
-                {
-                  value: 'detailed',
-                  label: t(
-                    'flow.htmlReportAiModeDetailed',
-                    'Detailed semantics',
-                  ),
-                },
-                {
-                  value: 'layout',
-                  label: t('flow.htmlReportAiModeLayout', 'Layout first'),
-                },
-              ]}
-            />
-            <p className="text-xs text-fg-subtle">
-              {mode === 'layout'
-                ? t(
-                    'flow.htmlReportAiModeLayoutHelp',
-                    'Keeps only the layout; each block becomes a generative region (role + component) re-derived per subject — best for reusing one layout across subjects.',
-                  )
-                : t(
-                    'flow.htmlReportAiModeDetailedHelp',
-                    'Concrete blocks with titles and labels taken from the sample and kept fixed — best for the same subject with new data.',
-                  )}
-            </p>
-          </div>
-
-          <div className="space-y-space-xs">
-            <Label className="text-xs text-fg-muted">
-              {t('flow.htmlReportAiSource', 'Report text')}
-            </Label>
-            <Textarea
-              rows={12}
-              value={text}
-              disabled={busy}
-              placeholder={t(
-                'flow.htmlReportAiSourcePlaceholder',
-                'Paste the full report text here…',
-              )}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </div>
-
-          {hasContent && !busy && (
-            <p className="text-xs text-warning-fg">
-              {t(
-                'flow.htmlReportAiReplaceWarn',
-                'Generating will replace the current canvas content',
-              )}
-            </p>
-          )}
-
-          {busy && (
-            <div
-              className="flex items-center gap-space-xs text-xs text-fg-subtle"
-              aria-live="polite"
-              aria-busy="true"
-            >
-              <Loader2 className="size-icon-sm animate-spin" />
-              <span>
-                {progress.phase === 'sections' && progress.total > 0
-                  ? t('flow.htmlReportAiSectionProgress', {
-                      current: progress.current,
-                      total: progress.total,
-                      defaultValue: 'Building section {{current}}/{{total}}…',
-                    })
-                  : t('flow.htmlReportAiOutlining', 'Planning sections…')}
-              </span>
-            </div>
-          )}
-
-          {status === 'error' && error && (
-            <p className="text-xs text-danger-fg" role="alert">
-              {error === 'parse'
-                ? t(
-                    'flow.htmlReportAiErrorParse',
-                    'Could not parse the model output, please try again',
-                  )
-                : t('flow.htmlReportAiErrorGeneric', 'Generation failed')}
-            </p>
-          )}
+        <div className="space-y-space-xs">
+          <Label htmlFor={sourceId} className="text-xs text-fg-muted">
+            {t('flow.htmlReportAiSource', 'Report text')}
+          </Label>
+          <Textarea
+            id={sourceId}
+            ref={sourceRef}
+            rows={12}
+            value={text}
+            disabled={busy}
+            placeholder={t(
+              'flow.htmlReportAiSourcePlaceholder',
+              'Paste the full report text here…',
+            )}
+            onChange={(e) => setText(e.target.value)}
+          />
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-space-sm border-t border-line-subtle px-space-lg py-space-base">
-          {busy ? (
-            <Button variant="outline" size="sm" onClick={cancel}>
-              {t('flow.htmlReportAiCancel', 'Cancel')}
-            </Button>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={close}>
-              {t('common.close', 'Close')}
-            </Button>
-          )}
-          <Button
-            variant="default"
-            size="sm"
-            disabled={busy || !text.trim() || !model}
-            leftIcon={
-              busy ? (
-                <Loader2 className="size-icon-sm animate-spin" />
-              ) : (
-                <Sparkles className="size-icon-sm" />
-              )
-            }
-            onClick={handleGenerate}
-          >
-            {busy
-              ? t('flow.htmlReportAiGenerating', 'Generating…')
-              : t('flow.htmlReportAiRun', 'Generate')}
-          </Button>
-        </div>
+        {hasContent && !busy && (
+          <p className="text-xs text-warning-fg">
+            {t(
+              'flow.htmlReportAiReplaceWarn',
+              'Generating will replace the current canvas content',
+            )}
+          </p>
+        )}
+
+        {busy && (
+          <output className="flex items-center gap-space-xs text-xs text-fg-subtle">
+            <Loader2 className="size-icon-sm animate-spin" />
+            <span>
+              {progress.phase === 'sections' && progress.total > 0
+                ? t('flow.htmlReportAiSectionProgress', {
+                    current: progress.current,
+                    total: progress.total,
+                    defaultValue: 'Building section {{current}}/{{total}}…',
+                  })
+                : t('flow.htmlReportAiOutlining', 'Planning sections…')}
+            </span>
+          </output>
+        )}
+
+        {status === 'error' && error && (
+          <p className="text-xs text-danger-fg" role="alert">
+            {error === 'parse'
+              ? t(
+                  'flow.htmlReportAiErrorParse',
+                  'Could not parse the model output, please try again',
+                )
+              : t('flow.htmlReportAiErrorGeneric', 'Generation failed')}
+          </p>
+        )}
       </div>
-    </dialog>
+
+      <div className="flex shrink-0 items-center justify-end gap-space-sm border-t border-line-subtle px-space-lg py-space-base">
+        {busy ? (
+          <Button type="button" variant="outline" size="sm" onClick={cancel}>
+            {t('flow.htmlReportAiCancel', 'Cancel')}
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" size="sm" onClick={close}>
+            {t('common.close', 'Close')}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="default"
+          size="sm"
+          disabled={busy || !text.trim() || !model}
+          leftIcon={
+            busy ? (
+              <Loader2 className="size-icon-sm animate-spin" />
+            ) : (
+              <Sparkles className="size-icon-sm" />
+            )
+          }
+          onClick={handleGenerate}
+        >
+          {busy
+            ? t('flow.htmlReportAiGenerating', 'Generating…')
+            : t('flow.htmlReportAiRun', 'Generate')}
+        </Button>
+      </div>
+    </ReportTaskDialog>
   )
 }

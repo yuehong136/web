@@ -1,31 +1,27 @@
-import { useRef } from 'react'
+import { useRef, type MouseEvent } from 'react'
 
-/**
- * Returns focus to the element that had it when a programmatically opened
- * Radix dialog closes. Without a Dialog.Trigger, Radix has nothing to refocus
- * and focus falls to <body>. When that element lived in a popup that has since
- * closed (a citation popover's 详情 button), focus goes to the control that
- * opened the popup instead.
- */
+/** WebKit does not focus a button on pointer click. Give the workspace a
+ * stable return target before opening a dock or sheet moves focus away. */
+export function withTriggerFocus(open: () => void) {
+  return (event: MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.focus({ preventScroll: true })
+    open()
+  }
+}
+
+/** A sheet may outlive its opener (e.g. a link inside a citation popup).
+ * Save both the focused control and the popup trigger before initial focus.
+ * Base UI owns the actual transfer, including focus-visible and scroll. */
 export function useReturnFocus() {
   const targets = useRef<HTMLElement[]>([])
 
   return {
-    onOpenAutoFocus: () => {
+    initialFocus: () => {
       targets.current = getReturnFocusTargets()
+      return true
     },
-    onCloseAutoFocus: (event: Event) => {
-      const candidates = targets.current
-      targets.current = []
-      for (const target of candidates) {
-        if (!target.isConnected) continue
-        target.focus()
-        if (document.activeElement === target) {
-          event.preventDefault()
-          return
-        }
-      }
-    },
+    finalFocus: () =>
+      targets.current.find((target) => target.isConnected) ?? true,
   }
 }
 

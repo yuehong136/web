@@ -161,7 +161,7 @@ it('retains the editor when the card dropdown unmounts', async () => {
   )!
   await act(async () =>
     menu.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     ),
   )
   await click('agents.editTags')

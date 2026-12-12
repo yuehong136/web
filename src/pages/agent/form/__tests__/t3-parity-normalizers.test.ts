@@ -46,7 +46,7 @@ import {
   serializeBeginInputsForStore,
 } from '../begin/utils'
 
-test('query variable type filtering keeps agent structured output drilldown entry', () => {
+test('query variable type filtering offers matching structured fields without their incompatible parent', () => {
   const groups: QueryVariableOptionGroup[] = [
     {
       label: 'Agent',
@@ -66,11 +66,23 @@ test('query variable type filtering keeps agent structured output drilldown entr
     },
   ]
 
-  const filtered = filterQueryVariableOptionGroupsByTypes(groups, ['number'])
+  const schemas = new Map([
+    [
+      'Agent:demo@structured',
+      {
+        properties: { score: { type: 'number' }, title: { type: 'string' } },
+      },
+    ],
+  ])
+  const filtered = filterQueryVariableOptionGroupsByTypes(
+    groups,
+    ['number'],
+    schemas,
+  )
 
   assert.deepEqual(
     filtered.flatMap((group) => group.options.map((option) => option.value)),
-    ['Agent:demo@structured'],
+    ['Agent:demo@structured.score'],
   )
 })
 

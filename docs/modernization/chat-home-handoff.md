@@ -1,5 +1,7 @@
 # C2 / A6 / D2 Home 与共享聊天展示交接
 
+> 本文记录当时的交付。下文 Sender 等组件选型仅适用于该基线。当前实现见 [ChatComposer](../../src/components/chat/chat-composer.tsx) 与[前端指南](../agent-guidance/frontend.md#ui)。
+
 基线：`f7767371e87ce59208a28b5e8ee2761f7e741fa1`。共享 checkout；未暂存、提交或推送。C1 请求/运行合同另见 [run-semantics-handoff.md](run-semantics-handoff.md)。
 
 ## 最终行为

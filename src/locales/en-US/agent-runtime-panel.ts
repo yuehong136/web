@@ -1,57 +1,72 @@
 export const runtimePanelMessages = {
   workbench: {
     title: 'Agent runtime workbench',
-    description:
-      'Configure Begin inputs and review run messages and the node execution timeline',
+    description: 'Set starting values, review responses and inspect each step.',
     runTab: 'Run',
     conversationTab: 'Conversation',
     stop: 'Stop',
   },
+  progress: {
+    interrupted: 'Interrupted',
+    unconfirmed:
+      'The connection ended before completion was confirmed. Check the output before starting another run.',
+    editMessage: 'Edit last message',
+    editInputs: 'Review inputs',
+    respond: 'Provide input',
+    reviewSteps: 'Review steps',
+    openAnswer: 'View response',
+    stepFailed: 'Error in {{name}}',
+    observed: 'Unconfirmed',
+    reviewRun: 'Run details',
+    openLatest: 'Back to current run',
+    history: 'Viewing saved logs',
+    loadFailed: 'Could not load recent sessions.',
+    loadingSessions: 'Loading sessions…',
+    waitingForFirstStep: 'Waiting for the first event',
+    noEvents: 'No node events were recorded for this run.',
+    stepCount_one: '{{count}} step recorded',
+    stepCount_other: '{{count}} steps recorded',
+  },
   header: {
-    title: 'Agent run and step debugging',
-    historySession: 'Past session',
-    liveUnnamed: 'Live · Untitled',
-    idleDescription:
-      'Set the Begin inputs here, then review the conversation and the node timeline.',
+    historySession: 'Saved session',
+    liveUnnamed: 'Current session',
     lastRunAt: 'Last run {{time}}',
     reset: 'Clear this run',
     close: 'Close the run workbench',
-    currentSession: 'Current session: {{name}}',
-    sessionIdPending: 'The session_id arrives from the backend after a run',
     newSession: 'New session',
   },
   sessionPicker: {
-    trigger: 'Switch session',
+    trigger: 'Session history',
     recentSessions: 'Recent sessions',
-    hint: 'Only changes which session the Log shows; the current run is not affected.',
-    backToLive: 'Back to Live',
+    hint: 'Open saved logs without changing the current run.',
+    backToLive: 'Current run',
     unnamedSession: 'Untitled session',
-    liveBadge: 'Live',
+    liveBadge: 'Current',
     noTime: 'No time info',
     empty: 'No past sessions',
   },
   runPanel: {
     taskModeHint:
-      'The Begin node is in task mode. Submitting the inputs starts a test run right away.',
+      'Check these inputs before starting the task. Tools may take action during the run.',
     chatModeHint:
-      'Submit the Begin inputs to open a session, then keep sending test messages.',
+      'Set the starting values, then send your message in Conversation.',
     noInputFields:
-      'The Begin node has no extra input fields. You can still submit this page to go straight to the session.',
+      'This agent has no required setup. Send a message to test it.',
   },
   chatBox: {
     downloadFailed: 'Attachment download failed',
-    emptyTitle: 'No run messages yet',
+    emptyTitle: 'Test your agent',
     emptyDescription:
-      'Submit the start inputs on the Run tab, then send test messages here. Regular agents use the latest graph in the editor.',
+      'Send a message to see its response and follow each step.',
     taskModeDescription:
-      'In task mode, submit the start inputs on the Run tab first. Messages and the execution trace appear here after the run.',
+      'Start the task on the Run tab to see its response and steps here.',
   },
   chatPanel: {
     emptyTitle: 'No messages yet',
     emptyDescription: 'Send the first message to start the session.',
     taskModeTitle: 'Task mode session',
     taskModeDescription:
-      'Submit the start inputs on the Run tab first. Messages and the execution trace appear here after the run.',
+      'Start the task on the Run tab to see its response and steps here.',
     placeholder: 'Type a test message...',
     attachmentMissingDocId:
       'This attachment has no doc_id and cannot be downloaded',
@@ -84,8 +99,6 @@ export const runtimePanelMessages = {
   tracePanel: {
     stepCount_one: '{{count}} step',
     stepCount_other: '{{count}} steps',
-    toolCount_one: '{{count}} tool',
-    toolCount_other: '{{count}} tools',
     failedCount_one: '{{count}} failed',
     failedCount_other: '{{count}} failed',
     runningCount_one: '{{count}} running',
@@ -97,7 +110,7 @@ export const runtimePanelMessages = {
   controller: {
     missingCanvasForSave:
       'Missing canvas ID, so the current run context cannot be saved',
-    saveFailed: 'Save failed, so the runtime workbench cannot open',
+    saveFailed: 'Could not save the draft. Check the canvas and try again.',
     inputsSynced: 'Run inputs synced. Start typing test messages',
     missingCanvasForSession:
       'Missing canvas ID, so a session cannot be created',
@@ -107,14 +120,11 @@ export const runtimePanelMessages = {
     copyRawJson: 'Copy Raw JSON',
     downloadTrace: 'Download Trace',
     copyTracePaths: 'Copy Trace paths',
-    refetchTrace: 'Fetch Trace again',
-    retry: 'Retry',
-    continueInSession: 'Continue in this session',
+    refetchTrace: 'Refresh trace',
     noLatestOutput: 'No recent output to show.',
     latestOutput: 'Latest output',
     downloadJson: 'Download JSON',
-    runError: 'Run error',
-    noInputs: 'This run has no Begin inputs to show.',
+    noInputs: 'No starting values were recorded for this run.',
     noTranscript: 'This session has no messages to show.',
   },
   formSheet: {

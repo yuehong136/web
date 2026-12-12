@@ -1,4 +1,4 @@
-import { useContext, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useSyncExternalStore } from 'react'
 import { QueryClientContext } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Bot } from 'lucide-react'
@@ -11,21 +11,43 @@ import type { MyLLMProvider } from '@/stores/model'
 import { llmKeys } from '@/hooks/use-llm-request'
 
 const EMPTY: MyLLMProvider = {}
-const noop = () => () => {}
+const noop = () => {}
+
 /** Identity may use authorized cached metadata; rendering never probes a provider. */
 export function useModelIdentity(snapshot: ModelIdentitySnapshot) {
   const client = useContext(QueryClientContext)
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      if (!client) return noop
+      const key = llmKeys.myLLMs()
+      // Query creation can notify the cache during another component's render.
+      // Only reread the model list, after the current render has returned.
+      return client.getQueryCache().subscribe(({ type, query }) => {
+        if (type !== 'added' && type !== 'removed' && type !== 'updated') return
+        if (
+          query.queryKey.length === key.length &&
+          key.every((part, index) => part === query.queryKey[index])
+        ) {
+          queueMicrotask(notify)
+        }
+      })
+    },
+    [client],
+  )
   const providers = useSyncExternalStore(
-    client ? (listener) => client.getQueryCache().subscribe(listener) : noop,
+    subscribe,
     () => client?.getQueryData<MyLLMProvider>(llmKeys.myLLMs()) ?? EMPTY,
     () => EMPTY,
   )
   return resolveMessageModelIdentity(snapshot, providers)
 }
 export function ModelIdentityLogo(snapshot: ModelIdentitySnapshot) {
-  const identity = useModelIdentity(snapshot)
-  return identity.provider ? (
-    <ProviderIcon provider={identity.provider} size={24} className="size-6" />
+  const { provider } = useModelIdentity(snapshot)
+  return <ModelLogo provider={provider} />
+}
+function ModelLogo({ provider }: { provider?: string }) {
+  return provider ? (
+    <ProviderIcon provider={provider} size={24} className="size-6" />
   ) : (
     <Bot aria-hidden className="size-6 text-fg-muted" />
   )
@@ -41,7 +63,7 @@ export function ModelIdentity({
       className="inline-flex min-w-0 items-center gap-space-xs text-fg"
       data-model-identity
     >
-      {showLogo && <ModelIdentityLogo {...snapshot} />}
+      {showLogo && <ModelLogo provider={identity.provider} />}
       <span className="min-w-0 break-words">
         {identity.label ??
           t(

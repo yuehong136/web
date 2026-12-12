@@ -1,8 +1,16 @@
 import * as React from 'react'
 import { useThemeScope } from '@/themes/scoped-theme'
 
+// Native modal dialogs live in the browser's top layer. A descendant popup
+// sent outside that layer is inert, regardless of its z-index.
+export const NativeDialogPortalContext =
+  React.createContext<HTMLDialogElement | null>(null)
+
 export function usePortalContainer() {
-  return useThemeScope()?.container ?? undefined
+  const dialog = React.useContext(NativeDialogPortalContext)
+  const scope = useThemeScope()?.container
+  if (dialog && !dialog.contains(scope ?? null)) return dialog
+  return scope ?? undefined
 }
 
 export type PortalTheme = 'light' | 'dark'
@@ -39,16 +47,25 @@ export function getActiveElementPortalTheme(): PortalTheme | undefined {
   return getElementPortalTheme(document.activeElement)
 }
 
+const noTheme = () => undefined
+const noSubscription = () => noTheme
+
 export function useActivePortalTheme(
   active: boolean,
   explicitTheme?: string | null,
 ): PortalTheme | undefined {
-  const theme = React.useSyncExternalStore(
-    subscribePortalTheme,
-    getActiveElementPortalTheme,
-    () => undefined,
+  const scoped = useThemeScope()
+  const known =
+    resolvePortalTheme(explicitTheme) ?? scoped?.appearance.resolvedMode
+  // Most rows have a closed dialog. Keep those rows out of the document's
+  // focus and mutation subscriptions. A scoped portal follows its provider.
+  const observe = active && !known
+  const inherited = React.useSyncExternalStore(
+    observe ? subscribePortalTheme : noSubscription,
+    observe ? getActiveElementPortalTheme : noTheme,
+    noTheme,
   )
-  return resolvePortalTheme(explicitTheme) ?? (active ? theme : undefined)
+  return known ?? inherited
 }
 
 function subscribePortalTheme(listener: () => void) {

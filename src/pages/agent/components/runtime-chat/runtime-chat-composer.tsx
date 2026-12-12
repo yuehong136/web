@@ -1,7 +1,10 @@
-import { useCallback, useState } from 'react'
+import { type Ref, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Paperclip, X } from 'lucide-react'
-import { ChatComposer } from '@/components/chat/chat-composer'
+import {
+  ChatComposer,
+  type ChatComposerRef,
+} from '@/components/chat/chat-composer'
 import { Button } from '@/components/ui/button'
 import { FileIcon } from '@/components/ui/file-icon'
 import { cn } from '@/lib/utils'
@@ -18,7 +21,8 @@ import {
 
 type DraftUpdate = (draft: RuntimeChatDraft) => RuntimeChatDraft
 
-interface RuntimeChatComposerProps {
+export interface RuntimeChatComposerProps {
+  composerRef?: Ref<ChatComposerRef>
   canvasId?: string
   status: AgentRuntimeStatus
   disabled?: boolean
@@ -40,6 +44,7 @@ interface RuntimeChatComposerProps {
 }
 
 export function RuntimeChatComposer({
+  composerRef,
   canvasId,
   status,
   isTaskMode = false,
@@ -58,7 +63,9 @@ export function RuntimeChatComposer({
   const controlled = controlledDraft !== undefined
   const draft = controlledDraft ?? localDraft
   const { content: value, files } = draft
-  const loading = status === AgentRuntimeStatus.RUNNING
+  const loading =
+    status === AgentRuntimeStatus.RUNNING ||
+    status === AgentRuntimeStatus.PREPARING
   const sendDisabled =
     disabled || (!isTaskMode && !value.trim() && files.length === 0)
 
@@ -115,6 +122,7 @@ export function RuntimeChatComposer({
         )}
       >
         <ChatComposer
+          ref={composerRef}
           value={value}
           onChange={(content) => {
             updateDraft((current) => ({ ...current, content }))

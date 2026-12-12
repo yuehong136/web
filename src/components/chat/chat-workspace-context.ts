@@ -26,3 +26,10 @@ export const ChatWorkspaceContext = createContext<ChatWorkspaceActions | null>(
   null,
 )
 export const useChatWorkspace = () => useContext(ChatWorkspaceContext)
+
+// Isolate navigation updates from the transcript. Only the chips and source
+// strip need the selection; chunk ids alone could match another answer.
+export const ActiveCitationContext = createContext<ReferenceChunk | undefined>(
+  undefined,
+)
+export const useActiveCitation = () => useContext(ActiveCitationContext)

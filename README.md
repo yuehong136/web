@@ -123,8 +123,8 @@ npm run preview
 | ----------------------- | ------------------------------------------------------------------------- |
 | Application             | React 19 · TypeScript 7 (strict) · Vite 8 · React Router                  |
 | State & transport       | TanStack Query · Zustand · shared API client · SSE / `eventsource-parser` |
-| Interface               | Tailwind CSS 4 · Radix UI · semantic design tokens · Lucide               |
-| AI surfaces             | Ant Design X / XMarkdown · XYFlow · AntV G6 · Monaco · Lexical            |
+| Interface               | Tailwind CSS 4 · shadcn/ui + Base UI · semantic tokens · Lucide           |
+| AI surfaces             | AI Elements adaptations · XMarkdown · XYFlow · AntV G6 · Monaco · Lexical |
 | Content                 | Document previews · KaTeX · Mermaid · Recharts · DOMPurify                |
 | Language & verification | i18next · Node test / tsx · Vitest · ESLint                               |
 | Desktop preview         | Electron · Rolldown · typed preload bridge                                |
@@ -165,7 +165,7 @@ docs/                 Architecture, guidance, roadmap and acceptance
 scripts/              Test inventory, file-size and bundle checks
 ```
 
-Business flows live in pages and feature containers; shared UI follows `ui → patterns → page-templates`. TanStack Query owns server state, Zustand owns UI state, and stream chunks stay outside the Query cache. HTML and embedded content pass through sanitization or sandbox boundaries. Implementation rules live in [`AGENTS.md`](./AGENTS.md) and the [topic guides](./docs/agent-guidance/frontend.md).
+Pages and features own business flows. Shared controls and chat patterns live in [components](./src/components/). The [shadcn configuration](./components.json) targets Base UI. TanStack Query owns server state, Zustand owns UI state, and stream chunks stay outside the Query cache. HTML and embedded content pass through sanitization or sandbox boundaries. Implementation rules live in [`AGENTS.md`](./AGENTS.md) and the [topic guides](./docs/agent-guidance/frontend.md).
 
 ## Desktop preview
 
@@ -186,7 +186,7 @@ For local builds and platform limitations, follow [`desktop/README.md`](./deskto
 | [Theme development](./src/themes/development-guide.md)                                                                | Design tokens, generated styles and component theming               |
 | [Knowledge settings](./src/pages/knowledge/settings/README.md) · [Metadata](./src/pages/knowledge/metadata/README.md) | Parsing, GraphRAG and metadata configuration contracts              |
 | [Client Platform](./docs/client-platform/README.md)                                                                   | Web/Desktop architecture, contracts and release boundaries          |
-| [Team handbook](./AI前端技术栈开发规范.md)                                                                            | Rationale and examples behind the rules                             |
+| [Team handbook](./AI前端技术栈开发规范.md)                                                                            | AI interactions, engineering choices and review examples            |
 
 ## Contributing
 

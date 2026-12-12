@@ -17,7 +17,7 @@ function SummaryMetric({
   tone?: 'default' | 'error' | 'warning'
 }) {
   return (
-    <div className="min-w-0 border-r border-line-subtle px-space-base py-space-sm last:border-r-0">
+    <div className="min-w-0 border-r border-line-subtle px-space-base py-space-sm last:col-span-2 last:border-r-0 @min-[37rem]/trace:last:col-span-1">
       <div className="text-xs text-fg-subtle">{label}</div>
       <div
         className={cn(
@@ -39,7 +39,7 @@ export function TraceSummaryStrip({ summary }: TraceSummaryStripProps) {
   const { t } = useTranslation()
 
   return (
-    <div className="grid shrink-0 grid-cols-2 border-b border-line bg-surface md:grid-cols-5">
+    <div className="grid shrink-0 grid-cols-3 border-b border-line bg-surface @min-[37rem]/trace:grid-cols-5">
       <SummaryMetric label={t('agent.trace.node')} value={summary.spanCount} />
       <SummaryMetric
         label={t('agent.trace.tool')}

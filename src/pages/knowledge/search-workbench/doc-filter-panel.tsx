@@ -1,12 +1,13 @@
+import { Label } from '@/components/ui/label'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronUp, FileText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import type { RetrievalDocAgg } from './types'
+import type { RetrievalDocOption } from './types'
 
 interface DocFilterPanelProps {
-  options: RetrievalDocAgg[]
+  options: RetrievalDocOption[]
   selectedDocIds: string[]
   open: boolean
   onToggle: () => void
@@ -27,13 +28,14 @@ export function DocFilterPanel({
   const { t } = useTranslation()
   if (!options.length && !selectedDocIds.length) return null
   return (
-    <div className="mt-space-base border-t border-line pt-space-base">
+    <div className="mt-space-xs border-y border-line-subtle py-space-xs">
       <div className="flex flex-wrap items-center justify-between gap-space-sm">
         <button
+          type="button"
           onClick={onToggle}
           aria-expanded={open}
-          aria-controls="search-document-options"
-          className="flex items-center gap-space-xs text-sm font-medium text-fg-muted hover:text-fg"
+          aria-controls={open ? 'search-document-options' : undefined}
+          className="flex min-h-[var(--control-height-sm)] items-center gap-space-xs rounded-radius-sm text-sm font-medium text-fg-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-line-focus"
         >
           <FileText className="size-icon-sm" />
           <span>{t('knowledge.search.docFilter')}</span>
@@ -44,17 +46,19 @@ export function DocFilterPanel({
             <ChevronDown className="size-icon-sm" />
           )}
         </button>
-        <div className="flex items-center gap-space-sm">
+        <div className="flex flex-wrap items-center gap-space-sm">
           {selectedDocIds.length > 0 && (
             <Button size="sm" variant="ghost" onClick={onClear}>
               {t('knowledge.search.scope.clearDocuments')}
             </Button>
           )}
-          {options.length > 0 && (
-            <Button size="sm" variant="outline" onClick={onSelectAll}>
-              {t('knowledge.search.scope.selectListed')}
-            </Button>
-          )}
+          {open &&
+            options.length > 1 &&
+            selectedDocIds.length !== options.length && (
+              <Button size="sm" variant="outline" onClick={onSelectAll}>
+                {t('knowledge.search.scope.selectListed')}
+              </Button>
+            )}
         </div>
       </div>
       {open && (
@@ -67,10 +71,10 @@ export function DocFilterPanel({
           </p>
           <div className="flex flex-wrap gap-space-xs">
             {options.map((doc) => (
-              <label
+              <Label
                 key={doc.doc_id}
                 htmlFor={`search-document-${doc.doc_id}`}
-                className="flex cursor-pointer items-center gap-space-xs rounded-radius-full border border-line bg-sunken px-space-sm py-space-xs hover:bg-raised-hover"
+                className="flex max-w-full min-w-0 cursor-pointer items-center gap-space-xs rounded-radius-full border border-line bg-sunken px-space-sm py-space-xs hover:bg-raised-hover"
               >
                 <Checkbox
                   id={`search-document-${doc.doc_id}`}
@@ -79,10 +83,10 @@ export function DocFilterPanel({
                     onDocFilter(doc.doc_id, checked === true)
                   }
                 />
-                <span className="max-w-xs truncate text-sm text-fg-muted">
+                <span className="max-w-xs min-w-0 truncate text-sm text-fg-muted">
                   {doc.doc_name}
                 </span>
-              </label>
+              </Label>
             ))}
           </div>
         </div>

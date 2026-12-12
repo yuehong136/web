@@ -49,6 +49,7 @@ const renderPanel = (results: RetrievalResultView[]) =>
   act(async () =>
     root.render(
       <ResultPanel
+        kbId="kb"
         hasSearched
         docOptions={[]}
         onRetry={vi.fn()}
@@ -162,4 +163,32 @@ describe('retrieval test scores', () => {
     expect(preview).toContain('Text: 0.0%')
     expect(preview).not.toContain('Unavailable')
   })
+})
+
+it('shows the reported page and opens only a matching dataset source through the document viewer', async () => {
+  const view = (id: string, kbId = 'kb') => ({
+    ...valid,
+    id,
+    doc: {
+      ...valid.doc,
+      id,
+      datasetId: kbId,
+      name: 'Policy & terms.pdf',
+      page: 7,
+    },
+  })
+  await renderPanel([
+    view('doc/number 2'),
+    view('outside', 'another-base'),
+    view('..'),
+    view(''),
+  ])
+  const links = container.querySelectorAll('article a')
+  expect(links).toHaveLength(1)
+  expect(links[0].getAttribute('href')).toBe(
+    '/document/doc%2Fnumber%202/preview?name=Policy+%26+terms.pdf',
+  )
+  expect(links[0].getAttribute('target')).toBe('_blank')
+  expect(links[0].getAttribute('rel')).toBe('noopener noreferrer')
+  expect(cards()[0]).toContain('p. 7')
 })

@@ -19,7 +19,7 @@ function normalizeSearchValue(value?: string | null) {
   return value?.trim().toLowerCase() ?? ''
 }
 
-function buildSearchText(option: VariableOptionItem) {
+export function buildVariableSearchText(option: VariableOptionItem) {
   return [option.parentLabel, option.label, option.value, option.type]
     .filter(Boolean)
     .join(' ')
@@ -50,7 +50,9 @@ export function filterVariableOptionGroups(
           ...option,
           parentLabel: option.parentLabel ?? group.title,
         }))
-        .filter((option) => buildSearchText(option).includes(normalizedQuery)),
+        .filter((option) =>
+          buildVariableSearchText(option).includes(normalizedQuery),
+        ),
     }))
     .filter((group) => group.options.length > 0)
 }

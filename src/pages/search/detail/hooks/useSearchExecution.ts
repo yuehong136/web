@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { getMutationErrorNotice } from '@/lib/mutation-error-feedback'
 import { conversationAPI } from '@/api/conversation'
 import { knowledgeAPI } from '@/api/knowledge'
-import { llmAPI } from '@/api/llm'
 import { searchAPI } from '@/api/search'
 import { extractReferencesFromSSEData } from '@/utils/reference-replacer'
 import type { TranscriptWriteOptions } from '@/lib/chat/transcript-store'
@@ -41,20 +40,6 @@ const isRunningPhase = (phase: SearchExecutionPhase) => {
   )
 }
 
-interface RawModelItem {
-  id?: string
-  name?: string
-  llm_name?: string
-  type?: string
-  mdl_type?: string
-  available?: boolean
-  status?: string
-}
-
-interface RawProviderPayload {
-  llm?: RawModelItem[]
-}
-
 export const useSearchExecution = (
   searchApp: SearchApp | null,
   appliedConfig?: SearchConfig,
@@ -82,8 +67,6 @@ export const useSearchExecution = (
     setPhase(SearchExecutionPhase.IDLE)
   }
   const { transcript } = scope
-  const rerankModelNameByIdRef = useRef<Record<string, string>>({})
-  const rerankModelMapLoadedRef = useRef(false)
 
   /**
    * Every write to a round. With `defer` (streamed text) it is kept at once
@@ -123,33 +106,6 @@ export const useSearchExecution = (
     [transcript],
   )
 
-  const ensureRerankModelMap = useCallback(async () => {
-    if (rerankModelMapLoadedRef.current) return
-    const response = await llmAPI.list({ available: true })
-    const modelMap: Record<string, string> = {}
-
-    Object.values(response as Record<string, unknown>).forEach(
-      (providerValue) => {
-        const payload = providerValue as RawProviderPayload | RawModelItem[]
-        const llmList = Array.isArray(payload) ? payload : payload?.llm || []
-
-        llmList.forEach((model) => {
-          const modelType = model.mdl_type || model.type
-          if (modelType !== 'rerank') return
-          if (model.available === false || model.status === '0') return
-
-          const displayName = model.llm_name || model.name || model.id
-          if (!displayName) return
-          if (model.id) modelMap[model.id] = displayName
-          modelMap[displayName] = displayName
-        })
-      },
-    )
-
-    rerankModelNameByIdRef.current = modelMap
-    rerankModelMapLoadedRef.current = true
-  }, [])
-
   const search = useCallback(
     async (query: string, options?: SearchRuntimeOptions) => {
       const effectiveConfig = appliedConfig || searchApp?.search_config
@@ -180,18 +136,6 @@ export const useSearchExecution = (
         sourceMode,
       )
       const rerankModelId = config.use_rerank ? config.rerank_id || '' : ''
-      let rerankModelName = rerankModelId
-      if (rerankModelId) {
-        try {
-          await ensureRerankModelMap()
-          rerankModelName =
-            rerankModelNameByIdRef.current[rerankModelId] || rerankModelId
-        } catch {
-          rerankModelName = rerankModelId
-        }
-      }
-
-      if (!ownsRequest()) return
       const newTurn: SearchTurn = {
         id: turnId,
         query: query.trim(),
@@ -202,7 +146,9 @@ export const useSearchExecution = (
         mindmapEnabled: Boolean(config.query_mindmap),
         rerankEnabled: Boolean(config.use_rerank),
         rerankModelId,
-        rerankModelName,
+        // The name is only needed in Settings. Do not block submission or
+        // cancellation on a model inventory request.
+        rerankModelName: '',
         kbIdsSnapshot: [...config.kb_ids],
         summary: '',
         summaryReferences: [],
@@ -306,39 +252,56 @@ export const useSearchExecution = (
                   options,
                 )
 
-              // Signal passed through on purpose: the original loop did its
-              // own `signal.aborted → reader.cancel() → break`, and the catch
-              // below checks the aborted boolean, not the AbortError type.
-              await readSSEStream<SSEEnvelope>(response, {
-                signal,
-                onEvent: (data) => {
-                  if (!ownsRequest() || signal.aborted) return
-                  const chunk = consumeStreamingAnswerChunk(streamState, data)
-                  streamState = chunk.nextState
-                  if (chunk.isFinal && !chunk.isDone && !streamState.failure) {
-                    updateTurn(turnId, {
-                      summaryReferences: extractReferencesFromSSEData(
-                        chunk.payload,
-                      ),
-                    })
-                  }
-                  if (chunk.isDone || chunk.isFinal) {
-                    streamState = finalizeStreamingAnswerState(streamState)
-                  }
+              try {
+                await readSSEStream<SSEEnvelope>(response, {
+                  signal,
+                  onEvent: (data) => {
+                    if (!ownsRequest() || signal.aborted) return
+                    const chunk = consumeStreamingAnswerChunk(
+                      streamState,
+                      data,
+                      { textMode: 'rest' },
+                    )
+                    streamState = chunk.nextState
+                    if (
+                      chunk.isFinal &&
+                      !chunk.isDone &&
+                      !streamState.failure
+                    ) {
+                      updateTurn(turnId, {
+                        summaryReferences: extractReferencesFromSSEData(
+                          chunk.payload,
+                        ),
+                      })
+                    }
+                    if (chunk.isDone || chunk.isFinal) {
+                      streamState = finalizeStreamingAnswerState(streamState)
+                    }
 
-                  // Several chunks inside one frame are drawn once.
-                  writeSummary({ defer: true })
-                },
-              })
+                    // Several chunks inside one frame are drawn once.
+                    writeSummary({ defer: true })
+                  },
+                })
+              } catch (error) {
+                if (!ownsRequest() || signal.aborted) return
+                // A transport failure cannot change a terminal frame that
+                // was already received. Otherwise keep the partial answer.
+                if (streamState.phase === 'streaming') {
+                  failureNoticeKey = 'chat.stream.interrupted'
+                  throw error
+                }
+              }
 
-              if (!ownsRequest()) return
+              if (!ownsRequest() || signal.aborted) return
               streamState = finalizeStreamingAnswerState(streamState)
               // The end of the stream is drawn at once, not with a frame.
               writeSummary()
-              // 已生成的摘要保留；失败只给固定文案，不展示后端错误原文
-              const failureNotice = getStreamingAnswerFailureNotice(streamState)
-              if (failureNotice) {
-                failureNoticeKey = failureNotice
+              // final:true can supply citations, but only data:true confirms
+              // completion. EOF without it must not start follow-up generation.
+              if (streamState.phase !== 'completed') {
+                failureNoticeKey =
+                  getStreamingAnswerFailureNotice(streamState) ??
+                  'chat.stream.interrupted'
                 throw new Error('Summary stream did not complete')
               }
             })()
@@ -395,9 +358,7 @@ export const useSearchExecution = (
         setPhase(SearchExecutionPhase.COMPLETE)
       } catch (error: unknown) {
         if (!ownsRequest()) return
-        const aborted =
-          signal.aborted || (error as { name?: string })?.name === 'AbortError'
-        if (aborted) {
+        if (signal.aborted) {
           updateTurn(turnId, {
             isStreaming: false,
             phase: SearchExecutionPhase.STOPPED,
@@ -429,7 +390,6 @@ export const useSearchExecution = (
       captureSources,
       registerRetrieval,
       resultSize,
-      ensureRerankModelMap,
       searchApp,
       t,
       transcript,

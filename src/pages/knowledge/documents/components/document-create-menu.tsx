@@ -25,9 +25,13 @@ export function DocumentCreateMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button>
+        <Button
+          aria-label={t('documentCreate.menu')}
+          className="max-sm:px-space-sm"
+        >
           <Plus className="size-icon-sm" aria-hidden="true" />
-          {t('documentCreate.menu')}
+          <span className="hidden sm:inline">{t('documentCreate.menu')}</span>
+          <span className="sm:hidden">{t('common.add')}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="right">

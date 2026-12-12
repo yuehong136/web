@@ -50,7 +50,7 @@ export function TraceHeader({
     : undefined
 
   return (
-    <header className="flex min-h-[64px] items-center justify-between gap-space-base border-b border-line bg-surface px-space-lg py-space-base">
+    <header className="flex min-h-[64px] shrink-0 items-center justify-between gap-space-base border-b border-line bg-surface px-space-lg py-space-base">
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-space-sm">
           <Badge {...badgeLook(STATUS_VARIANT_MAP[viewModel.status])}>
@@ -78,12 +78,12 @@ export function TraceHeader({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-space-xs">
-        <span className="hidden text-xs text-fg-subtle xl:inline-flex">
+        <span className="hidden text-xs text-fg-subtle @min-[48rem]/trace:inline-flex">
           {t('agent.traceWorkbench.header.spanCount', {
             count: viewModel.summary.spanCount,
           })}
         </span>
-        <span className="hidden text-xs text-fg-subtle xl:inline-flex">
+        <span className="hidden text-xs text-fg-subtle @min-[48rem]/trace:inline-flex">
           {t('agent.traceWorkbench.header.toolCount', {
             count: viewModel.summary.toolCallCount,
           })}

@@ -26,12 +26,12 @@ export function MemoryMessageInspector({
   memoryId,
   message,
   onClose,
-  onCloseAutoFocus,
+  finalFocus,
 }: {
   memoryId: string
   message: MemoryMessage | null
   onClose: () => void
-  onCloseAutoFocus?: (event: Event) => void
+  finalFocus?: () => HTMLElement | null
 }) {
   const { t } = useTranslation()
   const { copyWithFeedback } = useCopyFeedback()
@@ -54,7 +54,7 @@ export function MemoryMessageInspector({
       }}
     >
       <SheetContent
-        onCloseAutoFocus={onCloseAutoFocus}
+        finalFocus={finalFocus}
         className="flex w-full flex-col gap-0 p-0 sm:max-w-xl"
         closeLabel={t('common.close')}
       >

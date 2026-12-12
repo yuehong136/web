@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
-  ResourceCheckbox,
   ResourceLeading,
   ResourceName,
   type ResourceItemProps,
 } from './resource-parts'
+import { ResourceCheckbox } from './resource-checkbox'
 import { useResourceMotion, useResourcePresence } from './resource-presence'
 
 export interface ResourceGridProps {
@@ -145,31 +145,7 @@ export function ResourceCard({
   )
 }
 
-/** A small rounded fact on a card: a provider logo plus model, a count… */
-export function ResourceChip({
-  icon,
-  children,
-  className,
-}: {
-  icon?: ReactNode
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <span
-      data-slot="resource-chip"
-      className={cn(
-        'inline-flex h-5.5 max-w-full min-w-0 items-center gap-space-2xs rounded-full border border-line-subtle bg-sunken px-space-sm text-xs text-fg-muted',
-        className,
-      )}
-    >
-      {icon ? (
-        <span className="flex shrink-0 [&_svg]:size-3">{icon}</span>
-      ) : null}
-      <span className="truncate">{children}</span>
-    </span>
-  )
-}
+export { ResourceChip } from './resource-parts'
 
 export interface ResourceCreateCardProps {
   label: string

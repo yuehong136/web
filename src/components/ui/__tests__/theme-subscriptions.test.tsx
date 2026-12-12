@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React, { act, useRef } from 'react'
+import { act, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useNearestPortalTheme, useActivePortalTheme } from '../portal-theme'
@@ -79,4 +79,26 @@ it('subscribes to theme preference updates from another control', async () => {
   expect(container.textContent).toBe('true')
   await act(async () => setTheme(Theme.LIGHT))
   expect(container.textContent).toBe('false')
+})
+
+it('only observes the document while an open portal needs the focused theme', async () => {
+  function Probe({ active, explicit }: { active: boolean; explicit?: string }) {
+    return <output>{useActivePortalTheme(active, explicit)}</output>
+  }
+  const observe = vi.spyOn(MutationObserver.prototype, 'observe')
+  const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect')
+  try {
+    await act(async () => root.render(<Probe active={false} />))
+    expect(observe).not.toHaveBeenCalled()
+    await act(async () => root.render(<Probe active explicit="dark" />))
+    expect(container.querySelector('output')?.textContent).toBe('dark')
+    expect(observe).not.toHaveBeenCalled()
+    await act(async () => root.render(<Probe active />))
+    expect(observe).toHaveBeenCalledTimes(1)
+    await act(async () => root.render(<Probe active={false} />))
+    expect(disconnect).toHaveBeenCalledTimes(1)
+  } finally {
+    observe.mockRestore()
+    disconnect.mockRestore()
+  }
 })

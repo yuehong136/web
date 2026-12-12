@@ -84,7 +84,7 @@ export function TraceInsightPanel({ span }: { span?: TraceSpanViewModel }) {
   ].slice(0, 12)
 
   return (
-    <div className="grid gap-space-base p-space-lg xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+    <div className="grid gap-space-base p-space-lg @min-[48rem]/details:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <section className="min-h-0 overflow-hidden rounded-radius-md bg-surface">
         <div className="flex items-center gap-space-xs border-b border-line-subtle px-space-base py-space-sm">
           <Search className="size-3.5 text-fg-subtle" />

@@ -2,6 +2,7 @@ import { useAuthStore } from '@/stores'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { agentAPI } from '@/api/agent'
+import { isAbortError } from '@/api/request-abort'
 import { toast } from '@/lib/toast'
 import type { AgentSession, CreateAgentSessionInput } from '@/types/agent'
 import { agentRunErrorKey } from '../../runtime-errors'
@@ -11,7 +12,7 @@ import {
   type RuntimeMessage,
 } from '../../features/runtime-workbench/types'
 import {
-  consumeRuntimeStream,
+  consumeRuntimeRun,
   createLocalRuntimeMessageId,
 } from '../../features/runtime-workbench/runtime-stream'
 import type {
@@ -22,6 +23,7 @@ import type {
 } from '../types'
 import { buildExploreSessionName } from '../utils'
 import type { useExploreRequestOwner } from './use-explore-request-owner'
+import type { useExploreRuntimeEvents } from './use-explore-runtime-events'
 
 export function useExploreRunRequest({
   owner,
@@ -50,12 +52,9 @@ export function useExploreRunRequest({
     request: ExploreRequestOwner,
     updater: (view: ExploreSessionView) => ExploreSessionView,
   ) => void
-  handleRuntimeEvent: (
-    thread: RuntimeTranscript,
-    assistantId: string,
-    event: unknown,
-    sessionId: string,
-  ) => boolean | undefined
+  handleRuntimeEvent: ReturnType<
+    typeof useExploreRuntimeEvents
+  >['handleRuntimeEvent']
   resetRuntimeEventState: () => void
   refetchSession: (canvasId: string, sessionId: string) => void
 }) {
@@ -146,51 +145,45 @@ export function useExploreRunRequest({
           await response.body?.cancel()
           return
         }
-        let acceptedEvent = false
-        let foreignEvent = false
-        await consumeRuntimeStream(response, (event) => {
-          if (
-            owner.active.current === request &&
-            owner.owns(request) &&
-            !request.controller.signal.aborted
-          ) {
-            const accepted = handleRuntimeEvent(
-              thread,
-              assistantId,
-              event,
-              request.sessionId,
-            )
-            if (accepted === true) acceptedEvent = true
-            if (accepted === false) foreignEvent = true
-          }
+        const isActive = () =>
+          owner.active.current === request &&
+          owner.owns(request) &&
+          !request.controller.signal.aborted
+        const status = await consumeRuntimeRun(response, {
+          isActive,
+          sessionId: request.sessionId,
+          signal: request.controller.signal,
+          onEvent: (event) => handleRuntimeEvent(thread, assistantId, event),
         })
-        if (!owner.owns(request) || request.controller.signal.aborted) return
-        if (foreignEvent && !acceptedEvent)
-          throw new Error('Foreign session stream')
+        if (!isActive()) return
+        const notice =
+          status === AgentRuntimeStatus.INTERRUPTED
+            ? t('agent.runtimePanel.progress.unconfirmed')
+            : undefined
         thread.updateMessage(assistantId, (message) => ({
           ...message,
+          ...(notice ? { error: notice, interrupted: true } : {}),
           isStreaming: false,
         }))
         updateRequest(request, (view) => ({
           ...view,
-          status:
-            view.status === AgentRuntimeStatus.ERROR
-              ? view.status
-              : AgentRuntimeStatus.SUCCESS,
+          status,
+          lastError:
+            status === AgentRuntimeStatus.STOPPED
+              ? t('agent.runtime.stopped')
+              : (notice ?? view.lastError),
         }))
         refetchSession(request.selection.canvasId, request.sessionId)
       } catch (error) {
         if (!owner.owns(request)) return
-        const stopped =
-          request.controller.signal.aborted ||
-          (error instanceof Error && error.name === 'AbortError')
+        const stopped = request.controller.signal.aborted || isAbortError(error)
         const message = t(
           stopped ? 'agent.runtime.listeningStopped' : agentRunErrorKey(error),
         )
         if (request.assistantId)
           thread.updateMessage(request.assistantId, (row) => ({
             ...row,
-            error: message,
+            error: stopped ? undefined : message,
             isStreaming: false,
           }))
         updateRequest(request, (view) => ({

@@ -29,6 +29,8 @@ export type StreamingAnswerFailureNotice =
 export interface StreamingAnswerState {
   /** Raw accumulation; may hold backend error text, so render content/thinking. */
   fullAnswer: string
+  /** A legacy string snapshot excludes the think tags added from root flags. */
+  stringSnapshot?: string
   content: string
   thinking: string
   phase: StreamingAnswerPhase
@@ -43,6 +45,11 @@ export interface StreamingAnswerChunkResult {
 }
 
 export interface StreamingAnswerChunkOptions {
+  /**
+   * REST applications and search mark deltas with final:false. Agent message
+   * content is always a delta. Older, unmarked answers can be snapshots.
+   */
+  textMode?: 'rest' | 'delta' | 'auto'
   /**
    * Treat the backend `**ERROR**:` sentinel in answer text as a failure.
    * Defaults to true; Agent runtime events opt out until their stream
@@ -62,13 +69,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null
 }
 
-const mergeAnswerText = (previous: string, incoming: string): string => {
-  if (!incoming) return previous
-  if (previous && incoming.startsWith(previous)) {
-    return incoming
-  }
-  return previous + incoming
-}
+const legacySuffix = (previous: string, incoming: string): string =>
+  previous && incoming.startsWith(previous)
+    ? incoming.slice(previous.length)
+    : incoming
 
 const hasUnclosedThinkTag = (value: string): boolean => {
   return extractThinkContent(value).status === 'thinking'
@@ -201,7 +205,10 @@ export const finalizeStreamingAnswerState = (
 export const consumeStreamingAnswerChunk = (
   previousState: StreamingAnswerState,
   rawChunk: unknown,
-  { detectErrorText = true }: StreamingAnswerChunkOptions = {},
+  {
+    detectErrorText = true,
+    textMode = 'auto',
+  }: StreamingAnswerChunkOptions = {},
 ): StreamingAnswerChunkResult => {
   if (!isRecord(rawChunk)) {
     return {
@@ -214,7 +221,14 @@ export const consumeStreamingAnswerChunk = (
 
   const payload = rawChunk.data
 
-  if (payload === true) {
+  const retcode =
+    typeof rawChunk.retcode === 'number'
+      ? rawChunk.retcode
+      : typeof rawChunk.code === 'number'
+        ? rawChunk.code
+        : 0
+
+  if (payload === true && retcode === 0) {
     return {
       nextState:
         previousState.phase === 'streaming'
@@ -231,13 +245,6 @@ export const consumeStreamingAnswerChunk = (
     return { nextState: previousState, isDone: false, isFinal: false, payload }
   }
 
-  const retcode =
-    typeof rawChunk.retcode === 'number'
-      ? rawChunk.retcode
-      : typeof rawChunk.code === 'number'
-        ? rawChunk.code
-        : 0
-
   // Error frames keep the partial answer; their text is never surfaced.
   if (retcode !== 0) {
     return {
@@ -253,18 +260,30 @@ export const consumeStreamingAnswerChunk = (
   }
 
   let nextFullAnswer = previousState.fullAnswer
+  let stringSnapshot = previousState.stringSnapshot
   let isFinal = false
   const startToThink = rawChunk.start_to_think === true
   const endToThink = rawChunk.end_to_think === true
 
   if (typeof payload === 'string') {
+    // The model service sends cumulative strings and separate, empty marker
+    // frames. Comparing a snapshot to text with inserted tags can replay
+    // private reasoning into the visible answer after end_to_think.
+    const previous = stringSnapshot ?? previousState.fullAnswer
+    const suffix =
+      textMode === 'delta' ? payload : legacySuffix(previous, payload)
+    if (
+      textMode !== 'delta' &&
+      (stringSnapshot !== undefined || startToThink || endToThink)
+    )
+      stringSnapshot = previous + suffix
     if (startToThink) {
-      nextFullAnswer = applyThinkStartMarker(nextFullAnswer, payload)
+      nextFullAnswer = applyThinkStartMarker(nextFullAnswer, suffix)
     }
     if (endToThink) {
       nextFullAnswer = applyThinkEndMarker(nextFullAnswer)
     }
-    nextFullAnswer = mergeAnswerText(nextFullAnswer, payload)
+    nextFullAnswer += suffix
   } else if (isRecord(payload)) {
     const streamPayload = payload as StreamingPayload
     const answer =
@@ -284,15 +303,21 @@ export const consumeStreamingAnswerChunk = (
     isFinal = streamPayload.final === true
 
     if (answer) {
-      nextFullAnswer = isFinal
-        ? replaceWithFinalAnswer(nextFullAnswer, answer)
-        : mergeAnswerText(nextFullAnswer, answer)
+      if (isFinal)
+        nextFullAnswer = replaceWithFinalAnswer(nextFullAnswer, answer)
+      else if (
+        textMode === 'delta' ||
+        (textMode === 'rest' && streamPayload.final === false)
+      )
+        nextFullAnswer += answer
+      else nextFullAnswer += legacySuffix(nextFullAnswer, answer)
     }
   }
 
   const think = extractThinkContentStrict(nextFullAnswer)
   const nextState: StreamingAnswerState = {
     fullAnswer: nextFullAnswer,
+    ...(stringSnapshot !== undefined ? { stringSnapshot } : {}),
     content: think.content,
     thinking: think.thinking,
     phase: 'streaming',

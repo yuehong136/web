@@ -14,9 +14,11 @@ const partOfDay = (hour: number) =>
  * draw on once those counts have loaded) and the page's one heading.
  */
 export function HomeGreeting({
+  appName,
   knowledgeTotal,
   mcpTotal,
 }: {
+  appName?: string
   knowledgeTotal: number | null
   mcpTotal: number | null
 }) {
@@ -29,30 +31,34 @@ export function HomeGreeting({
     mcpTotal ? t('home.greeting.mcp', { count: mcpTotal }) : null,
   ].filter((item): item is string => Boolean(item))
   return (
-    <div className="flex flex-col items-center gap-space-base text-center">
+    <div className="flex flex-col items-center gap-space-sm text-center">
       <p
         data-home-greeting
-        className="inline-flex max-w-full items-center gap-space-sm rounded-radius-full border border-ai-line bg-ai-glow py-space-xs ps-space-xs pe-space-base text-xs text-accent-fg"
+        className="flex max-w-full flex-wrap items-center justify-center gap-x-space-sm gap-y-space-2xs text-sm text-fg-muted"
       >
-        <BrandGlyph className="size-4 text-fg" />
-        <span className="min-w-0 truncate">
-          {t(`home.greeting.${partOfDay(hour)}`)}
-          {resources.length > 0 &&
-            ` · ${
-              resources.length === 2
-                ? t('home.greeting.availableBoth', {
-                    first: resources[0],
-                    second: resources[1],
-                  })
-                : t('home.greeting.availableOne', { item: resources[0] })
-            }`}
-        </span>
+        <BrandGlyph className="size-5 shrink-0 text-fg" />
+        <span>{t(`home.greeting.${partOfDay(hour)}`)}</span>
+        {resources.length > 0 && (
+          <span className="text-balance max-sm:basis-full max-sm:text-xs">
+            <span className="max-sm:hidden" aria-hidden="true">
+              {' · '}
+            </span>
+            {resources.length === 2
+              ? t('home.greeting.availableBoth', {
+                  first: resources[0],
+                  second: resources[1],
+                })
+              : t('home.greeting.availableOne', { item: resources[0] })}
+          </span>
+        )}
       </p>
-      <h1 className="text-2xl font-semibold tracking-tight text-pretty text-fg sm:text-3xl">
+      <h1 className="text-2xl font-semibold tracking-tight text-pretty text-fg sm:text-4xl">
         {t('home.empty.title')}
       </h1>
       <p className="max-w-xl text-sm text-pretty text-fg-subtle">
-        {t('home.empty.description')}
+        {appName
+          ? t('home.empty.appDescription', { name: appName })
+          : t('home.empty.description')}
       </p>
     </div>
   )

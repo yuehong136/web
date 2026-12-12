@@ -25,9 +25,12 @@ export interface SearchMode {
   weights?: string
 }
 
-export interface RetrievalDocAgg {
+export interface RetrievalDocOption {
   doc_name: string
   doc_id: string
+}
+
+export interface RetrievalDocAgg extends RetrievalDocOption {
   count: number
 }
 
@@ -35,7 +38,13 @@ export interface RetrievalResultView {
   id: string
   text: string
   highlight?: string
-  doc: { id: string; name: string; extension: string }
+  doc: {
+    id: string
+    name: string
+    extension: string
+    datasetId: string
+    page?: number
+  }
   /** 有效评分在 [0, 1] 内，0 是真实评分；null 是缺失或无效（含超出范围），显示“不可用”，不按 0 计 */
   scores: {
     combined: number | null

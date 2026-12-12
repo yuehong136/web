@@ -14,6 +14,7 @@ import type { ArtifactRef } from '@/lib/ai-workspace/contracts'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { isArtifactUrl } from '@/lib/agent/artifact-url'
 import {
+  ActiveCitationContext,
   ChatWorkspaceContext,
   type EvidenceOptions,
 } from '@/components/chat/chat-workspace-context'
@@ -185,6 +186,7 @@ export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
           visible.open ? (
             <EvidencePanel
               tab={visible.tab}
+              returnFocusTargets={visible.returnFocusTargets}
               onTabChange={setTab}
               reference={visible.reference}
               artifact={visible.artifact}
@@ -196,7 +198,15 @@ export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
           ) : null
         }
       >
-        {children}
+        <ActiveCitationContext
+          value={
+            visible.open && visible.tab === 'sources'
+              ? visible.reference?.chunk
+              : undefined
+          }
+        >
+          {children}
+        </ActiveCitationContext>
       </AiWorkspace>
     </ChatWorkspaceContext>
   )

@@ -245,9 +245,11 @@ export function SessionChat({
             onSend={onSend}
             onStop={onStop}
           />
-          <p className="px-space-md pb-space-base text-center text-xs text-fg-muted">
-            {t('agent.explore.composerHint')}
-          </p>
+          <output className="block px-space-md pb-space-base text-center text-xs text-fg-muted">
+            {status === AgentRuntimeStatus.STOPPED && runError
+              ? runError
+              : t('agent.explore.composerHint')}
+          </output>
         </div>
       ) : null}
 

@@ -25,7 +25,10 @@ import {
   readSSEStream,
   type SSEEnvelope,
 } from '@/lib/streaming'
-import { extractReferencesFromSSEData } from '@/utils/reference-replacer'
+import {
+  mergeFrameReferences,
+  readFrameReferences,
+} from '@/lib/chat/answer-references'
 import { configSignature, type PreviewStatus } from '../editor-state'
 import type { AppConfig, PreviewMessage } from '../types'
 import { buildPrologueMessages } from '../utils'
@@ -96,16 +99,21 @@ export function useCreateAppPreview(options: PreviewOptions) {
   }, [options.savedConfig, options.dialogId, t, transcript])
   // Streamed text waits for a frame; an outcome (stopped, completed, failed)
   // is drawn together with the text that arrived before it, never ahead of it.
-  const drawPending = useCallback(
-    () => transcript.setMessages((messages) => messages),
+  const settleAnswer = useCallback(
+    (runPhase: 'completed' | 'interrupted' | 'failed' | 'locallyStopped') =>
+      transcript.setMessages((messages) => {
+        const last = messages.at(-1)
+        if (last?.runPhase !== 'running') return messages
+        return [...messages.slice(0, -1), { ...last, runPhase }]
+      }),
     [transcript],
   )
   const handleStopOutput = useCallback(() => {
     owner.current++
     abortRef.current?.abort()
     abortRef.current = null
-    drawPending()
     if (busyRef.current) {
+      settleAnswer('locallyStopped')
       setStatus('interrupted')
       setRunDetails((previous) =>
         previous
@@ -118,7 +126,7 @@ export function useCreateAppPreview(options: PreviewOptions) {
       )
     }
     busyRef.current = false
-  }, [drawPending])
+  }, [settleAnswer])
 
   useEffect(
     () => () => handleStopOutput(),
@@ -195,9 +203,12 @@ export function useCreateAppPreview(options: PreviewOptions) {
       const history = historyOverride ?? transcript.getMessages()
       const assistantId = `preview-${run}-${uuidv4()}`
       let appended = false
-      const finish = (nextStatus: PreviewStatus) => {
-        if (owner.current !== run) return
-        drawPending()
+      let streamState = createInitialStreamingAnswerState()
+      const finish = (nextStatus: 'completed' | 'interrupted' | 'failed') => {
+        if (owner.current !== run || !busyRef.current) return
+        busyRef.current = false
+        abortRef.current = null
+        settleAnswer(nextStatus)
         setStatus(nextStatus)
         setRunDetails({
           ...baseDetails,
@@ -219,16 +230,18 @@ export function useCreateAppPreview(options: PreviewOptions) {
           setPreviewConversationId(conversationId)
         }
         if (owner.current !== run) return
+        const question = {
+          id: `user-${uuidv4()}`,
+          role: 'user' as const,
+          content: content.trim(),
+        }
         transcript.setMessages([
           ...history,
-          {
-            id: `user-${uuidv4()}`,
-            role: 'user',
-            content: content.trim(),
-          },
+          { ...question, modelIdentity: baseDetails.modelIdentity },
           {
             id: assistantId,
             role: 'assistant',
+            runPhase: 'running',
             content: '',
             modelIdentity: baseDetails.modelIdentity,
           },
@@ -247,14 +260,14 @@ export function useCreateAppPreview(options: PreviewOptions) {
             messages: [
               ...history
                 .filter((message) => !message.id.startsWith('prologue-'))
-                .map(({ role, content, modelIdentity }) => ({
+                .map(({ id, role, content, modelIdentity }) => ({
+                  ...(role === 'user' ? { id } : {}),
                   role,
                   content,
                   ...modelIdentityPayload(modelIdentity),
                 })),
               {
-                role: 'user',
-                content: content.trim(),
+                ...question,
                 ...modelIdentityPayload(baseDetails.modelIdentity),
               },
             ],
@@ -264,15 +277,25 @@ export function useCreateAppPreview(options: PreviewOptions) {
         )
         if (owner.current !== run) return
         await assertSSEResponse(response)
-        let streamState = createInitialStreamingAnswerState()
         await readSSEStream<SSEEnvelope>(response, {
           signal: controller.signal,
           onEvent: (data) => {
-            if (owner.current !== run) return
-            const chunk = consumeStreamingAnswerChunk(streamState, data)
+            if (owner.current !== run || streamState.phase !== 'streaming')
+              return
+            const chunk = consumeStreamingAnswerChunk(streamState, data, {
+              textMode: 'rest',
+            })
             streamState = chunk.nextState
-            if (chunk.isDone) return
-            const references = extractReferencesFromSSEData(chunk.payload)
+            if (chunk.isDone) {
+              // The server already confirmed persistence; do not wait for a socket close.
+              finish('completed')
+              controller.abort()
+              return
+            }
+            const references =
+              streamState.failure?.kind === 'error_frame'
+                ? null
+                : readFrameReferences(chunk.payload)
             transcript.setMessages(
               (previous) =>
                 previous.map((message) =>
@@ -281,35 +304,35 @@ export function useCreateAppPreview(options: PreviewOptions) {
                         ...message,
                         content: streamState.content,
                         thinking: streamState.thinking,
-                        ...(references.length ? { references } : {}),
+                        references: mergeFrameReferences(
+                          message.references ?? [],
+                          references,
+                          chunk.isFinal && !streamState.failure,
+                        ),
                       }
                     : message,
                 ),
               // Kept at once, drawn with the next frame.
               { defer: true },
             )
+            const failure = getStreamingAnswerFailureNotice(streamState)
+            if (failure) {
+              finish(
+                failure === 'chat.stream.failed' ? 'failed' : 'interrupted',
+              )
+              controller.abort()
+            }
           },
         })
-        const failure = getStreamingAnswerFailureNotice(streamState)
-        finish(
-          failure === 'chat.stream.interrupted'
-            ? 'interrupted'
-            : failure
-              ? 'failed'
-              : 'completed',
-        )
+        // final:true supplies an answer snapshot, only data:true confirms completion.
+        if (!controller.signal.aborted) finish('interrupted')
       } catch {
-        if (owner.current !== run) return
-        finish(controller.signal.aborted ? 'interrupted' : 'failed')
+        if (owner.current !== run || controller.signal.aborted) return
+        finish(streamState.content.trim() ? 'interrupted' : 'failed')
         if (!appended) toast.error(t('studio.editor.sessionFailed'))
-      } finally {
-        if (owner.current === run) {
-          abortRef.current = null
-          busyRef.current = false
-        }
       }
     },
-    [t, label, provider, transcript, draft, setDraft, drawPending],
+    [t, label, provider, transcript, draft, setDraft, settleAnswer],
   )
 
   const handleRetryPreview = useCallback(() => {

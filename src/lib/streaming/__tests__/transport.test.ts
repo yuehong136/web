@@ -182,6 +182,7 @@ test('readSSEStream keeps reading past [DONE] instead of treating it as the end'
 
 test('Agent framing unwraps legacy JSON and stops at a wrapped DONE sentinel', async () => {
   const events: unknown[] = []
+  let done = 0
   const end = await readSSEStream(
     sseResponse([
       'data:     \n\n',
@@ -191,6 +192,9 @@ test('Agent framing unwraps legacy JSON and stops at a wrapped DONE sentinel', a
     ]),
     {
       acceptLegacyDataFrames: true,
+      onLegacyDone: () => {
+        done += 1
+      },
       parseErrorMode: 'throw',
       onEvent: (event) => events.push(event),
     },
@@ -199,6 +203,7 @@ test('Agent framing unwraps legacy JSON and stops at a wrapped DONE sentinel', a
   assert.deepEqual(events, [
     { event: 'user_inputs', data: { inputs: { confirmed: { value: false } } } },
   ])
+  assert.equal(done, 1)
   assert.deepEqual(end, { reason: 'eof' })
 })
 

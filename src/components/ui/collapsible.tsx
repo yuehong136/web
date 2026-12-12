@@ -1,33 +1,24 @@
-'use client'
+import { Collapsible as Disclosure } from '@base-ui/react/collapsible'
 
-import * as CollapsiblePrimitive from '@radix-ui/react-collapsible'
-
-function Collapsible({
+export function Collapsible({
+  onOpenChange,
   ...props
-}: React.ComponentProps<typeof CollapsiblePrimitive.Root>) {
-  return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />
-}
-
-function CollapsibleTrigger({
-  ...props
-}: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleTrigger>) {
+}: Omit<Disclosure.Root.Props, 'onOpenChange'> & {
+  onOpenChange?: (open: boolean) => void
+}) {
   return (
-    <CollapsiblePrimitive.CollapsibleTrigger
-      data-slot="collapsible-trigger"
+    <Disclosure.Root
+      data-slot="collapsible"
       {...props}
+      onOpenChange={(open) => onOpenChange?.(open)}
     />
   )
 }
 
-function CollapsibleContent({
-  ...props
-}: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>) {
-  return (
-    <CollapsiblePrimitive.CollapsibleContent
-      data-slot="collapsible-content"
-      {...props}
-    />
-  )
+export function CollapsibleTrigger(props: Disclosure.Trigger.Props) {
+  return <Disclosure.Trigger data-slot="collapsible-trigger" {...props} />
 }
 
-export { Collapsible, CollapsibleTrigger, CollapsibleContent }
+export function CollapsibleContent(props: Disclosure.Panel.Props) {
+  return <Disclosure.Panel data-slot="collapsible-content" {...props} />
+}

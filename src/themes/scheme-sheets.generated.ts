@@ -3,4 +3,4 @@
  */
 
 /** Changes whenever the generated scheme style sheets do. */
-export const SCHEME_SHEET_VERSION = '8ca1caef'
+export const SCHEME_SHEET_VERSION = '3644e60c'

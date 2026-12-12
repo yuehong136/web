@@ -6,6 +6,7 @@ import {
   type ChatComposerRef,
 } from '@/components/chat/chat-composer'
 import { PromptInputButton } from '@/components/patterns/chat/prompt-input'
+import { SearchScope, type SearchScopeProps } from './search-scope'
 import { useSearchDictation } from '../hooks/use-search-dictation'
 // The search question is the page's hero: the tide ring while it has focus.
 import '@/components/patterns/chat/tide-composer.css'
@@ -16,8 +17,8 @@ export interface SearchComposerProps {
   isSearching: boolean
   placeholder?: string
   variant?: 'hero' | 'dock'
-  /** Kept for existing callers; the app's configured knowledge bases own scope. */
-  enableSemanticMode?: boolean
+  scope?: SearchScopeProps
+  unsaved?: boolean
   /** Changes when a start path filled in the question: the composer takes focus. */
   prefillVersion?: number
   /** The question being written; the page's draft owns it. */
@@ -30,6 +31,8 @@ function SearchComposer({
   onStop,
   isSearching,
   placeholder,
+  scope,
+  unsaved,
   variant = 'dock',
   prefillVersion,
   value,
@@ -37,6 +40,7 @@ function SearchComposer({
 }: SearchComposerProps) {
   const { t } = useTranslation()
   const composer = useRef<ChatComposerRef>(null)
+  const needsScope = scope?.ids.length === 0
   const appendTranscript = useCallback(
     (transcript: string) =>
       update(value.trim() ? `${value} ${transcript}` : transcript),
@@ -44,8 +48,11 @@ function SearchComposer({
   )
   const dictation = useSearchDictation(appendTranscript)
   useEffect(() => {
-    if (prefillVersion && !isSearching) composer.current?.focus()
-  }, [prefillVersion, isSearching])
+    if (!prefillVersion) return
+    const input = composer.current?.inputElement
+    input?.focus()
+    input?.setSelectionRange(input.value.length, input.value.length)
+  }, [prefillVersion])
   const submit = (message: string) => {
     if (isSearching || !message.trim()) return
     // A refused search keeps the question for another try.
@@ -60,7 +67,14 @@ function SearchComposer({
       onSubmit={submit}
       placeholder={placeholder ?? t('searchPage.workspace.placeholder')}
       state={
-        isSearching ? { kind: 'running', stop: onStop } : { kind: 'ready' }
+        isSearching
+          ? { kind: 'running', stop: onStop }
+          : needsScope
+            ? {
+                kind: 'blocked',
+                reason: t('searchPage.workspace.scopeRequired'),
+              }
+            : { kind: 'ready' }
       }
       autoSize={{ minRows: variant === 'hero' ? 2 : 1, maxRows: 7 }}
       labels={{
@@ -69,28 +83,33 @@ function SearchComposer({
       }}
       slots={{
         leading: (
-          <PromptInputButton
-            iconOnly
-            pressed={dictation.recording}
-            aria-label={t(
-              dictation.recording
-                ? 'searchPage.workspace.stopRecording'
-                : 'searchPage.workspace.speech',
-            )}
-            onClick={dictation.recording ? dictation.stop : dictation.start}
-          >
-            {dictation.recording ? (
-              <AudioLines aria-hidden="true" />
-            ) : (
-              <Mic aria-hidden="true" />
-            )}
-          </PromptInputButton>
+          <>
+            {scope && <SearchScope {...scope} />}
+            <PromptInputButton
+              iconOnly
+              pressed={dictation.recording}
+              aria-label={t(
+                dictation.recording
+                  ? 'searchPage.workspace.stopRecording'
+                  : 'searchPage.workspace.speech',
+              )}
+              onClick={dictation.recording ? dictation.stop : dictation.start}
+            >
+              {dictation.recording ? (
+                <AudioLines aria-hidden="true" />
+              ) : (
+                <Mic aria-hidden="true" />
+              )}
+            </PromptInputButton>
+          </>
         ),
-        hint: `${t(
-          dictation.recording
-            ? 'searchPage.workspace.recording'
-            : 'searchPage.workspace.inputHint',
-        )} · ${t('searchPage.workspace.sendHint')}`,
+        hint: dictation.recording
+          ? t('searchPage.workspace.recording')
+          : isSearching
+            ? t('searchPage.workspace.nextDraft')
+            : unsaved
+              ? t('searchPage.workspace.unsavedScope')
+              : t('searchPage.workspace.inputHint'),
       }}
     />
   )

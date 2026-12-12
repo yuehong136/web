@@ -1,18 +1,23 @@
-import { Button } from '@/components/ui/button'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
 import { ShareInputField } from './share-input-field'
-import type {
-  ShareFormValue,
-  ShareFormValues,
-  getShareInputEntries,
+import {
+  isEmptyShareValue,
+  isRequiredShareInput,
+  type ShareFormValue,
+  type ShareFormValues,
+  type getShareInputEntries,
 } from './utils'
 
 type ShareInputEntry = ReturnType<typeof getShareInputEntries>[number]
@@ -23,7 +28,7 @@ interface ShareParameterDialogProps {
   description?: string
   entries: ShareInputEntry[]
   values: ShareFormValues
-  error?: string
+  confirmLabel: string
   theme?: string | null
   disabled?: boolean
   onOpenChange: (open: boolean) => void
@@ -38,7 +43,7 @@ export function ShareParameterDialog({
   description,
   entries,
   values,
-  error,
+  confirmLabel,
   theme,
   disabled,
   onOpenChange,
@@ -47,62 +52,99 @@ export function ShareParameterDialog({
   onSubmit,
 }: ShareParameterDialogProps) {
   const { t } = useTranslation()
+  const alertId = useId()
+  const fields = useRef<HTMLDivElement>(null)
+  const [invalid, setInvalid] = useState<ShareInputEntry>()
+  const missing =
+    invalid && isEmptyShareValue(values[invalid.key]) ? invalid : undefined
   const hasRetiredInput = entries.some(({ field }) =>
     isRetiredWorkflowInputType(field.type),
   )
+  const changeOpen = (next: boolean) => {
+    if (!next) setInvalid(undefined)
+    onOpenChange(next)
+  }
+  const confirm = () => {
+    const first = entries.find(
+      ({ key, field }) =>
+        isRequiredShareInput(field) && isEmptyShareValue(values[key]),
+    )
+    // Each attempt returns focus to the field, including repeated submits.
+    setInvalid(first && { ...first })
+    if (!first) onSubmit()
+  }
+  useLayoutEffect(() => {
+    if (open && missing) {
+      fields.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus()
+    }
+  }, [open, missing])
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="xl" theme={theme} className="overflow-hidden">
-        <DialogHeader>
-          <DialogTitle>
-            {title ?? t('agent.share.parameters', 'Run parameters')}
-          </DialogTitle>
-          <DialogDescription
-            className={hasRetiredInput ? 'text-danger-fg' : undefined}
-          >
-            {hasRetiredInput
-              ? t('flow.retiredInputRunHint')
-              : (description ??
-                t(
-                  'agent.share.parameterDialogDescription',
-                  'Fill Begin inputs to continue.',
-                ))}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="max-h-[64vh] space-y-space-md overflow-auto px-space-lg pb-space-lg">
-          {entries.map(({ key, field }) => (
-            <ShareInputField
-              key={key}
-              fieldKey={key}
-              field={field}
-              value={values[key]}
-              disabled={disabled}
-              onChange={onChange}
-              onUpload={onUpload}
-            />
-          ))}
-
-          {error ? (
-            <div className="rounded-radius-md border border-danger-line bg-danger-soft p-space-sm text-sm text-danger-fg">
-              {error}
-            </div>
-          ) : null}
-
-          <div className="flex justify-end gap-space-sm">
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent
+        modal
+        size="xl"
+        theme={theme}
+        className="max-h-[calc(100dvh-2rem)] overflow-hidden"
+      >
+        <DialogBody className="px-0 pb-space-md">
+          <DialogHeader>
+            <DialogTitle>{title ?? t('agent.share.parameters')}</DialogTitle>
+            <DialogDescription
+              className={hasRetiredInput ? 'text-danger-fg' : undefined}
+            >
+              {hasRetiredInput
+                ? t('flow.retiredInputRunHint')
+                : (description ?? t('agent.share.parameterDialogDescription'))}
+            </DialogDescription>
+          </DialogHeader>
+          <div ref={fields} className="space-y-space-md px-space-lg">
+            {entries.map(({ key, field }) => (
+              <ShareInputField
+                key={key}
+                fieldKey={key}
+                field={field}
+                value={values[key]}
+                disabled={disabled}
+                errorId={missing?.key === key ? alertId : undefined}
+                onChange={onChange}
+                onUpload={onUpload}
+              />
+            ))}
+          </div>
+        </DialogBody>
+        <DialogFooter className="flex-col items-stretch">
+          {missing && (
+            <p
+              id={alertId}
+              role="alert"
+              className="max-h-[20dvh] overflow-y-auto text-sm wrap-anywhere text-danger-fg"
+            >
+              {t('agent.share.requiredInput', {
+                name: missing.field.label || missing.key,
+              })}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-space-sm">
             <Button
+              type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => changeOpen(false)}
               disabled={disabled}
             >
-              {t('common.cancel', '取消')}
+              {t('common.cancel')}
             </Button>
-            <Button onClick={onSubmit} disabled={disabled || hasRetiredInput}>
-              {t('common.confirm', '确认')}
+            <Button
+              type="button"
+              onClick={confirm}
+              disabled={disabled || hasRetiredInput}
+            >
+              {confirmLabel}
             </Button>
           </div>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

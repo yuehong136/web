@@ -117,7 +117,7 @@ export const ReasoningDisclosure = memo(function ReasoningDisclosure({
         )}
         <ChevronRight
           aria-hidden="true"
-          className="size-icon-xs shrink-0 text-fg-subtle transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
+          className="size-icon-xs shrink-0 text-fg-subtle transition-transform group-data-panel-open:rotate-90 motion-reduce:transition-none"
         />
       </CollapsibleTrigger>
       <CollapsibleContent className="ms-[calc(var(--spacing-icon-sm)/2)] mt-space-xs border-s border-reasoning-line ps-space-md text-reasoning-fg">

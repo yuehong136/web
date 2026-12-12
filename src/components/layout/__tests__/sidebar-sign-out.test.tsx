@@ -65,7 +65,7 @@ it('keeps the sign-in page from signing straight back in after a sign-out', asyn
   await act(async () => {
     trigger.focus()
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
     await flush()
   })

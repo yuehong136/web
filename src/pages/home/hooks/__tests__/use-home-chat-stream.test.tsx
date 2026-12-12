@@ -368,7 +368,11 @@ it('loads the opening of a new conversation and keeps streaming after adopting i
   })
   expect(completion.mock.calls[0][0].messages).toEqual([
     { role: 'assistant', content: '你好，我是助手' },
-    { role: 'user', content: '第一条' },
+    {
+      role: 'user',
+      content: '第一条',
+      id: chat.transcript.getMessages()[1].id,
+    },
   ])
 
   // HomePage 把新会话写回选中项；这是本次发送自己的会话，流式不受影响
@@ -568,6 +572,24 @@ it('keeps a stopped answer and streams the next send into its own message', asyn
   expect(toast.error).not.toHaveBeenCalled()
 })
 
+it.each(['app', 'model'])(
+  'can stop a %s turn before its stream module is ready without sending',
+  async (mode) => {
+    const completion = vi.spyOn(conversationAPI, 'completion')
+    if (mode === 'model')
+      await select(null, { selectedApp: null, selectedModelId: 'qwen-plus' })
+    await act(async () => {
+      const pending = chat.sendMessage('cancel before transport')
+      chat.stopStreaming()
+      await pending
+    })
+    expect(streamMCPAgentChat).not.toHaveBeenCalled()
+    expect(completion).not.toHaveBeenCalled()
+    expect(chat.isStreaming).toBe(false)
+    expect(chat.transcript.getMessages().at(-1)?.status?.kind).toBe('stopped')
+  },
+)
+
 it('updates MCP answers by message id and drops updates from a stopped run', async () => {
   await select(null, { selectedApp: null, selectedModelId: 'qwen-plus' })
   const runs: Array<{ emit: (text: string) => void; finish: () => void }> = []
@@ -766,6 +788,7 @@ it('captures app bindings before conversation creation and never submits unrelat
     session_id: 'actual-thread',
     messages: [
       {
+        id: chat.transcript.getMessages()[0].id,
         role: 'user',
         content: 'question',
         model_identity: { reference: 'bound-model', label: 'bound-model' },

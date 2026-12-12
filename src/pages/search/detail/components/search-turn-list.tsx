@@ -4,12 +4,12 @@ import {
   useTranscriptMessage,
 } from '@/lib/chat/transcript-store'
 import type { ChunkResult, DocAgg } from '@/types/search'
-import type { ReferenceChunk } from '@/utils/reference-replacer'
 import type { SearchTranscript } from '../hooks/search-transcript'
 import SearchTurnItem, { type SearchTurnItemProps } from './search-turn-item'
 
 export interface SearchTurnListProps {
   transcript: SearchTranscript
+  knowledgeNames?: ReadonlyMap<string, string>
   /** What the reader opened or closed; a round without an entry is open when it is the latest. */
   expandedByTurnId: Readonly<Record<string, boolean>>
   /** null or no entry means all documents of the round. */
@@ -22,12 +22,9 @@ export interface SearchTurnListProps {
   onDocFilterChange: (turnId: string, docIds: string[] | null) => void
   onResultSizeChange: (turnId: string, size: number) => void
   onRetryResults: (turnId: string) => void
-  onAskRelated: (question: string) => void
+  onPrefill: (question: string) => void
   onViewChunkDetail: (chunk: ChunkResult, allChunks: ChunkResult[]) => void
-  onViewSummaryReference: (
-    chunk: ReferenceChunk,
-    allChunks: ReferenceChunk[],
-  ) => void
+  onViewSummaryReference: SearchTurnItemProps['onViewSummaryReference']
 }
 
 /**
@@ -38,6 +35,7 @@ export interface SearchTurnListProps {
  */
 export const SearchTurnList = memo(function SearchTurnList({
   transcript,
+  knowledgeNames,
   expandedByTurnId,
   docFilterByTurnId,
   resultSizes,
@@ -48,7 +46,7 @@ export const SearchTurnList = memo(function SearchTurnList({
   onDocFilterChange,
   onResultSizeChange,
   onRetryResults,
-  onAskRelated,
+  onPrefill,
   onViewChunkDetail,
   onViewSummaryReference,
 }: SearchTurnListProps) {
@@ -60,7 +58,7 @@ export const SearchTurnList = memo(function SearchTurnList({
     onDocFilterChange,
     onResultSizeChange,
     onRetryResults,
-    onAskRelated,
+    onPrefill,
     onViewChunkDetail,
     onViewSummaryReference,
   })
@@ -70,7 +68,7 @@ export const SearchTurnList = memo(function SearchTurnList({
       onDocFilterChange,
       onResultSizeChange,
       onRetryResults,
-      onAskRelated,
+      onPrefill,
       onViewChunkDetail,
       onViewSummaryReference,
     }
@@ -93,8 +91,8 @@ export const SearchTurnList = memo(function SearchTurnList({
     (turnId: string) => handlers.current.onRetryResults(turnId),
     [],
   )
-  const askRelated = useCallback(
-    (question: string) => handlers.current.onAskRelated(question),
+  const prefill = useCallback(
+    (question: string) => handlers.current.onPrefill(question),
     [],
   )
   const viewChunkDetail = useCallback(
@@ -102,17 +100,16 @@ export const SearchTurnList = memo(function SearchTurnList({
       handlers.current.onViewChunkDetail(chunk, allChunks),
     [],
   )
-  const viewSummaryReference = useCallback(
-    (chunk: ReferenceChunk, allChunks: ReferenceChunk[]) =>
-      handlers.current.onViewSummaryReference(chunk, allChunks),
-    [],
-  )
+  const viewSummaryReference = useCallback<
+    SearchTurnListProps['onViewSummaryReference']
+  >((...args) => handlers.current.onViewSummaryReference(...args), [])
   const latest = ids.length - 1
   return ids.map((id, index) => (
     <SearchTurnRow
       key={id}
       id={id}
       transcript={transcript}
+      knowledgeNames={knowledgeNames}
       index={index}
       isLatest={index === latest}
       expanded={expandedByTurnId[id] ?? index === latest}
@@ -125,7 +122,7 @@ export const SearchTurnList = memo(function SearchTurnList({
       onDocFilterChange={changeDocFilter}
       onResultSizeChange={changeResultSize}
       onRetryResults={retryResults}
-      onAskRelated={askRelated}
+      onPrefill={prefill}
       onViewChunkDetail={viewChunkDetail}
       onViewSummaryReference={viewSummaryReference}
     />

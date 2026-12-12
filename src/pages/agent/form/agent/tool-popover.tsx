@@ -50,7 +50,11 @@ export function AgentToolPopover({ node }: AgentToolPopoverProps) {
           {t('flow.addTools', 'Add Tools')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-space-md" align="start">
+      <PopoverContent
+        aria-label={t('flow.addTools')}
+        className="w-80 p-space-xs"
+        align="start"
+      >
         <Tabs defaultValue={ToolType.Common} className="space-y-space-sm">
           <TabsList>
             <TabsTrigger value={ToolType.Common}>

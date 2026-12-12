@@ -361,9 +361,8 @@ export function consumeRuntimeMessageChunk(
   previousState: StreamingAnswerState | undefined,
   payload: unknown,
 ): StreamingAnswerChunkResult {
-  // Agent message events are their own dialect: content stays a delta even
-  // with `final`, and error text is kept as-is. Only the chat reducer's
-  // delta/think merging is reused until a shared Agent run reducer lands.
+  // Agent message.content is a delta even with final:true. Only message_end
+  // carries the completed message's references and attachments.
   const isMessage = isRecord(payload) && typeof payload.content === 'string'
   const mappedPayload = isMessage
     ? {
@@ -376,7 +375,7 @@ export function consumeRuntimeMessageChunk(
   const result = consumeStreamingAnswerChunk(
     previousState || createInitialStreamingAnswerState(),
     { retcode: 0, data: mappedPayload },
-    { detectErrorText: false },
+    { detectErrorText: false, textMode: isMessage ? 'delta' : 'auto' },
   )
 
   return isMessage && payload.final === true

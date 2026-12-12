@@ -30,6 +30,8 @@ const LOADERS: Record<LazyScheme, () => Promise<{ default: string }>> = {
   clay: () => import('./schemes/clay.css?inline'),
   iris: () => import('./schemes/iris.css?inline'),
   amber: () => import('./schemes/amber.css?inline'),
+  pine: () => import('./schemes/pine.css?inline'),
+  paperBlue: () => import('./schemes/paperBlue.css?inline'),
 }
 const isLazyScheme = (scheme: string): scheme is LazyScheme =>
   Object.hasOwn(LOADERS, scheme)
@@ -41,17 +43,15 @@ interface SchemeSheet {
   sheet: CSSStyleSheet
   /** Which generator output the sheet holds; unknown for a legacy cache. */
   version: string | undefined
-  /** Absent when the bootstrap installed the sheet from the cache. */
+  /** Older pre-paint scripts provided only the constructed sheet. */
   css?: string
 }
 
 declare global {
   interface Window {
     /** The sheet the pre-paint bootstrap installed, so that it is reused. */
-    __appearanceSchemeSheet?: {
+    __appearanceSchemeSheet?: SchemeSheet & {
       preset: string
-      version?: string
-      sheet: CSSStyleSheet
     }
   }
 }
@@ -74,8 +74,17 @@ function installed(): Map<string, SchemeSheet> {
   if (!bootstrapAdopted) {
     bootstrapAdopted = true
     const early = window.__appearanceSchemeSheet
-    if (early)
-      sheets.set(early.preset, { sheet: early.sheet, version: early.version })
+    if (early) {
+      // Switching to another preset replaces the single cache entry. Keep the
+      // original text too, so switching back can restore it without a fetch.
+      sheets.set(early.preset, {
+        sheet: early.sheet,
+        version: early.version,
+        css: early.css,
+      })
+      if (early.css && early.version)
+        cached = `${early.preset}:${early.version}`
+    }
   }
   return sheets
 }
@@ -159,7 +168,7 @@ export function ensureAllSchemeSheets(): Promise<unknown> {
 export function cacheSchemeForNextVisit(scheme: string): void {
   if (!supported()) return
   const entry = scheme === DEFAULT_SCHEME ? undefined : installed().get(scheme)
-  // No CSS of our own: the bootstrap installed this sheet from the cache.
+  // A sheet may still be loading or come from an older pre-paint script.
   if (scheme !== DEFAULT_SCHEME && !entry?.css) return
   const key = `${scheme}:${entry?.version ?? ''}`
   if (cached === key) return

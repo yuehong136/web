@@ -46,7 +46,6 @@ export const ReparseConfirmModal: FC<ReparseConfirmModalProps> = ({
   const { t } = useTranslation()
   const titleId = useId()
   const contentRef = useRef<HTMLDivElement>(null)
-  const returnFocusRef = useRef<HTMLElement | null>(null)
   const { deleteChunks, applyMetadataSettings } = options
 
   const stats = useMemo(() => {
@@ -84,7 +83,7 @@ export const ReparseConfirmModal: FC<ReparseConfirmModalProps> = ({
   }
 
   useLayoutEffect(() => {
-    // Native disabled buttons lose focus; keep it in Radix's modal scope.
+    // Keep focus inside the dialog when all actions are temporarily disabled.
     if (open && isLoading) contentRef.current?.focus()
   }, [open, isLoading])
 
@@ -93,7 +92,11 @@ export const ReparseConfirmModal: FC<ReparseConfirmModalProps> = ({
   return (
     <Sheet
       open={open}
-      onOpenChange={(next) => !next && !isLoading && onClose()}
+      disablePointerDismissal={isLoading}
+      onOpenChange={(next, details) => {
+        if (isLoading) details.cancel()
+        else if (!next) onClose()
+      }}
     >
       <SheetContent
         ref={contentRef}
@@ -101,16 +104,6 @@ export const ReparseConfirmModal: FC<ReparseConfirmModalProps> = ({
         aria-busy={isLoading}
         aria-labelledby={titleId}
         aria-describedby={undefined}
-        onOpenAutoFocus={() => {
-          returnFocusRef.current = document.activeElement as HTMLElement | null
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          if (returnFocusRef.current?.isConnected)
-            returnFocusRef.current.focus()
-        }}
-        onEscapeKeyDown={(event) => isLoading && event.preventDefault()}
-        onInteractOutside={(event) => isLoading && event.preventDefault()}
         className="top-1/2 right-auto bottom-auto left-1/2 h-auto w-[calc(100%-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-xl border-0 bg-surface p-0 shadow-2xl sm:max-w-[480px]"
       >
         {/* Close button */}

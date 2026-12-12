@@ -1,5 +1,5 @@
 import { useShareStartup } from './use-share-startup'
-import { useCallback, useMemo, useRef, useState, type WheelEvent } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
@@ -23,11 +23,15 @@ import {
   useRuntimeAwaitsInput,
   useSettledRuntimeRows,
 } from '../features/runtime-workbench/runtime-transcript'
-import type { RuntimeAttachment } from '../features/runtime-workbench/types'
+import {
+  AgentRuntimeStatus,
+  type RuntimeAttachment,
+} from '../features/runtime-workbench/types'
 import type { BeginQuery } from '../types'
 import { parseAgentShareAccess } from './access'
 import { downloadShareAttachment } from './download-attachment'
 import { ShareComposer } from './share-composer'
+import { ShareChatViewport } from './share-chat-viewport'
 import { ShareMessageList } from './share-message-list'
 import { ShareParameterDialog } from './share-parameter-dialog'
 import { useSharedAgentRunner } from './use-shared-agent-runner'
@@ -37,12 +41,10 @@ import {
   WidgetStandalonePreview,
   useTransparentDocument,
 } from './widget-shell'
-import { isEmptyShareValue, runnerStatusFromState } from './widget-utils'
 import {
   buildShareInputsPayload,
   formatShareInputSummary,
   getShareInputEntries,
-  isRequiredShareInput,
   type ShareFormValues,
 } from './utils'
 
@@ -133,7 +135,6 @@ function WidgetChatWindow({
     buildInputs: (values) =>
       buildShareInputsPayload(shareQuery.data.inputs || {}, values),
   })
-  const status = runnerStatusFromState(runner.isRunning, runner.lastError)
   const awaitsInput = useRuntimeAwaitsInput(runner.rows)
   const endsWithAnswer = useTranscript(
     runner.rows,
@@ -142,13 +143,11 @@ function WidgetChatWindow({
   useWidgetResponseSound(
     runner.isRunning,
     access.widgetSettings.muteWidget,
-    endsWithAnswer && !runner.lastError,
+    endsWithAnswer && runner.status === AgentRuntimeStatus.SUCCESS,
   )
   const {
     formValues,
     setFormValues,
-    formError,
-    setFormError,
     parameterDialogOpen,
     setParameterDialogOpen,
     beginReady,
@@ -160,51 +159,14 @@ function WidgetChatWindow({
     access,
     inputs: shareQuery.data.inputs,
     inputCount: inputEntries.length,
-    title: shareQuery.data.title,
+    ready: shareQuery.ready,
     isTaskMode,
     isWebhookMode,
     runner,
-    startTaskMessage: t('agent.share.startTask', '启动任务'),
+    startTaskMessage: t('agent.share.startTask'),
   })
 
-  const handleScrollPassthrough = useCallback(
-    (event: WheelEvent<HTMLDivElement>) => {
-      const element = event.currentTarget
-      const isAtTop = element.scrollTop === 0
-      const isAtBottom =
-        element.scrollTop + element.clientHeight >= element.scrollHeight - 1
-
-      if ((isAtTop && event.deltaY < 0) || (isAtBottom && event.deltaY > 0)) {
-        event.preventDefault()
-        window.parent.postMessage(
-          {
-            type: 'SCROLL_PASSTHROUGH',
-            deltaY: event.deltaY,
-          },
-          '*',
-        )
-      }
-    },
-    [],
-  )
   const displayRows = useSettledRuntimeRows(runner.rows, !access.streaming)
-
-  const validateInputs = useCallback(() => {
-    const missing = inputEntries.find(({ key, field }) => {
-      return isRequiredShareInput(field) && isEmptyShareValue(formValues[key])
-    })
-
-    if (missing) {
-      setFormError(
-        t('agent.share.requiredInput', '请填写必填输入：{{name}}', {
-          name: missing.field.label || missing.key,
-        }),
-      )
-      return false
-    }
-
-    return true
-  }, [formValues, inputEntries, setFormError, t])
 
   const submitConversation = useCallback(
     async (content: string) => {
@@ -270,10 +232,6 @@ function WidgetChatWindow({
   )
 
   const handleParameterSubmit = useCallback(async () => {
-    if (!validateInputs()) {
-      return
-    }
-
     setParameterDialogOpen(false)
     setBeginReady(true)
 
@@ -284,8 +242,7 @@ function WidgetChatWindow({
         values: formValues,
         files: [],
         userMessage:
-          formatShareInputSummary(formValues) ||
-          t('agent.share.startTask', '启动任务'),
+          formatShareInputSummary(formValues) || t('agent.share.startTask'),
       })
       return
     }
@@ -306,7 +263,6 @@ function WidgetChatWindow({
     setPendingMessage,
     submitConversation,
     t,
-    validateInputs,
   ])
 
   const handleSubmitAwaitingInputs = useCallback(
@@ -346,15 +302,12 @@ function WidgetChatWindow({
   if (!access.agentId || !access.betaToken) {
     return (
       <WidgetShell
-        title={t('agent.share.agentWidget', 'Agent Widget')}
+        title={t('agent.share.agentWidget')}
         variant={shellVariant}
         settings={access.widgetSettings}
       >
         <div className="p-space-lg text-sm text-danger-fg">
-          {t(
-            'agent.share.widgetMissingAccess',
-            '缺少 shared_id 或 auth，无法加载浮窗。',
-          )}
+          {t('agent.share.widgetMissingAccess')}
         </div>
       </WidgetShell>
     )
@@ -362,9 +315,7 @@ function WidgetChatWindow({
 
   return (
     <WidgetShell
-      title={
-        shareQuery.data.title || t('agent.share.agentWidget', 'Agent Widget')
-      }
+      title={shareQuery.data.title || t('agent.share.agentShare')}
       avatar={
         access.visibleAvatar
           ? { src: shareQuery.data.avatar, seed: access.agentId }
@@ -373,35 +324,43 @@ function WidgetChatWindow({
       variant={shellVariant}
       settings={access.widgetSettings}
     >
-      <div
-        className="min-h-0 flex-1 overflow-auto"
-        onWheel={handleScrollPassthrough}
+      <ShareChatViewport
+        key={access.agentId}
+        rows={displayRows}
+        sessionId={runner.sessionId}
+        running={runner.isRunning}
+        widget
       >
         {shareQuery.isLoading ? (
           <div className="p-space-lg text-sm text-fg-muted">
-            {t('agent.share.loadingTitle', '正在准备公共运行页')}
+            {t('agent.share.loadingTitle')}
           </div>
         ) : shareQuery.isError ? (
-          <div className="p-space-lg text-sm text-danger-fg">
-            {t(
-              'agent.share.widgetLoadFailed',
-              '分享信息加载失败，请检查 shared_id 与 auth。',
-            )}
+          <div className="space-y-space-base p-space-lg text-sm">
+            <p role="alert" className="text-danger-fg">
+              {t('agent.share.widgetLoadFailed')}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void shareQuery.refetch()}
+            >
+              {t('common.refresh')}
+            </Button>
           </div>
         ) : isWebhookMode ? (
           <div className="p-space-lg">
             <div className="rounded-radius-md border border-line bg-sunken p-space-base text-sm text-fg-muted">
-              {t(
-                'agent.share.webhookWidgetHint',
-                'Webhook Agent 通过外部 HTTP 请求触发，不使用浮窗对话输入框。',
-              )}
+              {t('agent.share.webhookWidgetHint')}
             </div>
           </div>
         ) : (
           <ShareMessageList
             canvasId={access.agentId}
             rows={displayRows}
-            status={status}
+            status={runner.status}
+            className="px-space-base"
             title={shareQuery.data.title}
             prologue={shareQuery.data.prologue}
             compactText
@@ -410,19 +369,19 @@ function WidgetChatWindow({
             onDownloadAttachment={handleDownloadAttachment}
           />
         )}
-      </div>
+      </ShareChatViewport>
 
       {isWebhookMode ? null : isTaskMode ? (
         <div className="border-t border-line-subtle p-space-base">
           <div className="flex items-center justify-between gap-space-sm">
-            <Badge identity={7}>{t('agent.share.task', 'Task')}</Badge>
+            <Badge identity={7}>{t('agent.share.task')}</Badge>
             <Button
               size="sm"
               variant="outline"
               onClick={() => setParameterDialogOpen(true)}
               disabled={runner.isRunning || uploading}
             >
-              {t('agent.share.parameters', '运行参数')}
+              {t('agent.share.parameters')}
             </Button>
           </div>
         </div>
@@ -451,29 +410,28 @@ function WidgetChatWindow({
         open={parameterDialogOpen}
         title={
           isTaskMode
-            ? t('agent.share.taskParameters', '启动任务参数')
-            : t('agent.share.conversationParameters', '会话参数')
+            ? t('agent.share.taskParameters')
+            : t('agent.share.conversationParameters')
         }
         description={
           isTaskMode
-            ? t(
-                'agent.share.taskParametersDescription',
-                '填写 Begin inputs 后立即启动任务。',
-              )
-            : t(
-                'agent.share.conversationParametersDescription',
-                '填写 Begin inputs 后继续当前会话。',
-              )
+            ? t('agent.share.taskParametersDescription')
+            : t('agent.share.conversationParametersDescription')
         }
         entries={inputEntries}
         values={formValues}
-        error={formError}
+        confirmLabel={
+          isTaskMode
+            ? t('agent.share.startTask')
+            : pendingMessage !== null
+              ? t('agent.share.send')
+              : t('common.confirm')
+        }
         theme={access.theme}
         disabled={runner.isRunning || uploading}
         onOpenChange={setParameterDialogOpen}
         onChange={(key, value) => {
           setFormValues((previous) => ({ ...previous, [key]: value }))
-          setFormError(undefined)
         }}
         onUpload={async (key, files) => {
           const result = await uploadCanvasFile({

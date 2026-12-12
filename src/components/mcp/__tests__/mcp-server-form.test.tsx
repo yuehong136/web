@@ -55,21 +55,14 @@ const tab = (name: string) =>
   Array.from(
     container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
   ).find((element) => element.textContent?.startsWith(name))!
-const click = (element: HTMLElement) =>
-  act(async () => {
-    if (element.getAttribute('role') === 'tab')
-      element.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
-      )
-    else element.click()
-  })
+const click = (element: HTMLElement) => act(async () => element.click())
 const settle = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
 it('uses native arrow-key tabs and preserves draft headers and JSON variables across panel changes', async () => {
-  tab('Basic').focus()
+  await act(async () => tab('Basic').focus())
   await act(async () =>
     tab('Basic').dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),

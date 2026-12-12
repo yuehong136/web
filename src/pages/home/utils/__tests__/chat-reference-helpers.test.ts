@@ -4,10 +4,12 @@ import type { ReferenceChunk } from '@/utils/reference-replacer'
 import {
   alignHistoryReferences,
   hasCitationMarkers,
+} from '../chat-reference-helpers'
+import {
   mergeFrameReferences,
   readFrameReferences,
   reconcileReferences,
-} from '../chat-reference-helpers'
+} from '@/lib/chat/answer-references'
 
 const chunk = (
   index: number,

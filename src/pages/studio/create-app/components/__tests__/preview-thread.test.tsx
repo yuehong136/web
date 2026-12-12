@@ -78,7 +78,7 @@ const conversation: PreviewMessage[] = [
 ]
 const streaming: PreviewMessage[] = [
   ...conversation.slice(0, 4),
-  { id: 'preview-2', role: 'assistant', content: 'Part' },
+  { id: 'preview-2', role: 'assistant', content: 'Part', runPhase: 'running' },
 ]
 
 const thread = (
@@ -87,9 +87,6 @@ const thread = (
 ) => (
   <PreviewThread
     transcript={transcript}
-    isStreaming={false}
-    status="completed"
-    stoppedMessageId={null}
     canRegenerate
     onRegenerate={() => {}}
     onViewReference={() => {}}
@@ -165,11 +162,9 @@ it('keeps the rows, turns and actions as the shared list draws them', async () =
 it('shows the thinking line until the first text, and no actions while the answer streams', async () => {
   const transcript = createTranscriptStore<PreviewMessage>([
     ...conversation.slice(0, 4),
-    { id: 'preview-2', role: 'assistant', content: '' },
+    { id: 'preview-2', role: 'assistant', content: '', runPhase: 'running' },
   ])
-  await act(async () =>
-    root.render(thread(transcript, { isStreaming: true, status: 'streaming' })),
-  )
+  await act(async () => root.render(thread(transcript)))
   const active = () => answers()[2]
   expect(active().getAttribute('data-run-phase')).toBe('running')
   expect(active().querySelector('output')).not.toBeNull()
@@ -190,37 +185,43 @@ it('shows the thinking line until the first text, and no actions while the answe
 
 it('gives the outcome of the run to the newest answer and renders only that one', async () => {
   const transcript = createTranscriptStore(streaming)
-  const outcome = (props: Partial<PreviewThreadProps>) =>
-    act(async () => root.render(thread(transcript, props)))
-  await outcome({ isStreaming: true, status: 'streaming' })
+  const outcome = (runPhase: PreviewMessage['runPhase']) =>
+    act(async () =>
+      transcript.setMessages((messages) =>
+        messages.map((message) =>
+          message.id === 'preview-2' ? { ...message, runPhase } : message,
+        ),
+      ),
+    )
+  await act(async () => root.render(thread(transcript)))
   drawn.length = 0
 
-  await outcome({ status: 'interrupted', stoppedMessageId: 'preview-2' })
+  await outcome('locallyStopped')
   expect(phases()).toEqual(['completed', 'completed', 'locallyStopped'])
   expect(drawn).toEqual(['Part'])
   // The partial answer stays and can be acted on.
   expect(answers()[2].querySelector('[aria-label="Regenerate"]')).not.toBeNull()
 
-  await outcome({ status: 'interrupted', stoppedMessageId: 'preview-1' })
+  await outcome('interrupted')
   expect(phases()).toEqual(['completed', 'completed', 'interrupted'])
-  await outcome({ status: 'failed' })
+  await outcome('failed')
   expect(phases()).toEqual(['completed', 'completed', 'failed'])
-  await outcome({ status: 'completed' })
+  await outcome('completed')
   expect(phases()).toEqual(['completed', 'completed', 'completed'])
   expect(drawn).toEqual(['Part', 'Part', 'Part', 'Part'])
 
   // A changed configuration takes the regenerate action away, there only.
   drawn.length = 0
-  await outcome({ status: 'completed', canRegenerate: false })
+  await act(async () =>
+    root.render(thread(transcript, { canRegenerate: false })),
+  )
   expect(host.querySelector('[aria-label="Regenerate"]')).toBeNull()
   expect(drawn).toEqual([])
 })
 
 it('renders only the answer being written when a chunk arrives', async () => {
   const transcript = createTranscriptStore(streaming)
-  await act(async () =>
-    root.render(thread(transcript, { isStreaming: true, status: 'streaming' })),
-  )
+  await act(async () => root.render(thread(transcript)))
   expect(drawn).toEqual(['Opening', 'First answer', 'Part'])
   drawn.length = 0
   const before = rows()
@@ -253,4 +254,18 @@ it('renders no answer when the pane hands over new handlers, and calls the lates
   expect(latest.onViewReference).toHaveBeenCalledExactlyOnceWith(source, [
     source,
   ])
+})
+
+it('preserves a partial turn when the next question starts', async () => {
+  const transcript = createTranscriptStore<PreviewMessage>(
+    streaming.map((message) =>
+      message.id === 'preview-1'
+        ? { ...message, runPhase: 'interrupted' }
+        : message,
+    ),
+  )
+  await act(async () => root.render(thread(transcript)))
+  expect(phases()).toEqual(['completed', 'interrupted', 'running'])
+  await act(async () => transcript.setMessages(grow('More')))
+  expect(phases()).toEqual(['completed', 'interrupted', 'running'])
 })

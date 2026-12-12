@@ -1,4 +1,4 @@
-import React from 'react'
+import * as React from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/constants'
 import { PlatformKind, useApplicationComposition } from '@/platform'
@@ -28,7 +28,7 @@ const CommandContext = React.createContext<CommandContextValue | undefined>(
   undefined,
 )
 
-// The palette (cmdk, its entity lists) is fetched the first time it opens.
+// The palette including its entity lists is fetched the first time it opens.
 const CommandPalette = React.lazy(() =>
   import('./command-palette').then((module) => ({
     default: module.CommandPalette,

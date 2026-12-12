@@ -189,13 +189,12 @@ export function WebhookSheet({
   }, [flowId])
 
   return (
-    <Sheet open onOpenChange={hideModal} modal={false}>
+    <Sheet open onOpenChange={hideModal} modal={false} disablePointerDismissal>
       <SheetContent
         showOverlay={false}
         className={cn(
           'top-20 flex h-[calc(100vh-5rem)] w-[min(720px,90vw)] flex-col',
         )}
-        onInteractOutside={(event) => event.preventDefault()}
       >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-space-sm">

@@ -1,51 +1,60 @@
-/**
- * RadioGroup 组件
- * 基于 Radix UI Radio Group 封装
- */
-
 import * as React from 'react'
-import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
+import { RadioGroup as Group } from '@base-ui/react/radio-group'
+import { Radio } from '@base-ui/react/radio'
 import { Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const RadioGroup = React.forwardRef<
-  React.ElementRef<typeof RadioGroupPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof RadioGroupPrimitive.Root>
->(({ className, ...props }, ref) => {
+  HTMLDivElement,
+  Omit<React.ComponentPropsWithoutRef<'div'>, 'defaultValue'> & {
+    value?: string
+    defaultValue?: string
+    name?: string
+    required?: boolean
+    disabled?: boolean
+    onValueChange?: (value: string) => void
+  }
+>(({ className, onValueChange, ...props }, ref) => {
   return (
-    <RadioGroupPrimitive.Root
+    <Group<string>
+      onValueChange={(value) => onValueChange?.(value)}
       className={cn('grid gap-space-sm', className)}
       {...props}
       ref={ref}
     />
   )
 })
-RadioGroup.displayName = RadioGroupPrimitive.Root.displayName
+RadioGroup.displayName = 'RadioGroup'
 
 const RadioGroupItem = React.forwardRef<
-  React.ElementRef<typeof RadioGroupPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof RadioGroupPrimitive.Item>
->(({ className, ...props }, ref) => {
+  HTMLButtonElement,
+  React.HTMLAttributes<HTMLElement> & { value: string; disabled?: boolean }
+>(({ className, value, ...props }, ref) => {
   return (
-    <RadioGroupPrimitive.Item
+    <Radio.Root
+      nativeButton
+      value={value}
+      render={
+        <button aria-label={props['aria-label']} type="button" value={value} />
+      }
       ref={ref}
       className={cn(
         'aspect-square size-icon-sm shrink-0 rounded-radius-full border transition-colors duration-(--motion-fast) motion-reduce:transition-none',
-        'border-line-strong bg-surface data-[state=unchecked]:hover:border-line-strong',
+        'border-line-strong bg-surface data-unchecked:hover:border-line-strong',
         'ring-offset-surface',
         'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus focus-visible:ring-offset-2',
         'disabled:cursor-not-allowed disabled:opacity-50',
-        'data-[state=checked]:border-accent-solid data-[state=checked]:bg-surface',
+        'data-checked:border-accent-solid data-checked:bg-surface',
         className,
       )}
       {...props}
     >
-      <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
+      <Radio.Indicator className="flex items-center justify-center">
         <Circle className="size-2 fill-accent-solid text-accent-solid" />
-      </RadioGroupPrimitive.Indicator>
-    </RadioGroupPrimitive.Item>
+      </Radio.Indicator>
+    </Radio.Root>
   )
 })
-RadioGroupItem.displayName = RadioGroupPrimitive.Item.displayName
+RadioGroupItem.displayName = 'RadioGroupItem'
 
 export { RadioGroup, RadioGroupItem }

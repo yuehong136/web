@@ -12,6 +12,8 @@ export const COLOR_SCHEMES = [
   'clay',
   'iris',
   'amber',
+  'pine',
+  'paperBlue',
 ] as const
 export type ColorScheme = (typeof COLOR_SCHEMES)[number]
 /** Part of the main style sheet; the others are installed on demand. */
@@ -114,6 +116,23 @@ export const SCHEME_SEEDS: Record<ColorScheme, SchemeSeed> = {
         solid: { light: 0.72, dark: 0.74 },
       },
     },
+  },
+  // Pale green paper and ink actions keep the pine accent for navigation and citations.
+  pine: {
+    neutral: { h: 165, c: 0.0075 },
+    accent: { h: 177, c: 0.13, solid: { light: 0.49, dark: 0.62 } },
+    ai: { hues: [169, 205, 245], c: 0.125 },
+    action: 'ink',
+    surface: 'tint',
+  },
+  // The legacy "paper" preference still belongs to Clay.
+  paperBlue: {
+    neutral: { h: 78, c: 0.019 },
+    accent: { h: 254, c: 0.17, solid: { light: 0.48, dark: 0.62 } },
+    ai: { hues: [232, 261, 295], c: 0.15 },
+    action: 'accent',
+    surface: 'tint',
+    status: { info: { h: 220, c: 0.15, solid: { light: 0.56, dark: 0.6 } } },
   },
 }
 

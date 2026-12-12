@@ -89,7 +89,6 @@ const RailLinks = ({
                 sideOffset={12}
                 delayDuration={100}
                 asChild
-                portal
                 disabled={!collapsed}
               >
                 <Link
@@ -188,7 +187,6 @@ export const ContextRail = ({
               sideOffset={12}
               delayDuration={100}
               asChild
-              portal
               disabled={!collapsed}
             >
               <Button
@@ -231,7 +229,6 @@ export const ContextRail = ({
             sideOffset={12}
             delayDuration={100}
             asChild
-            portal
           >
             <Button
               variant="ghost"

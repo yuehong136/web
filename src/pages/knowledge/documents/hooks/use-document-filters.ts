@@ -76,6 +76,7 @@ export const isSameFilterValue = (
 
 export function useFilterCollections(
   filterOptions: DocumentListState['filterOptions'],
+  selectedStatuses?: DocumentListState['filterValue']['run'],
 ): FilterCollection[] {
   const { t } = useTranslation()
 
@@ -112,35 +113,34 @@ export function useFilterCollections(
         }))
       : []
 
-    const fileStatus: FilterType[] = []
-
-    if (filterOptions.run_status) {
-      Object.entries(filterOptions.run_status).forEach(([status, count]) => {
-        const labelKey = runStatusOptions.find(
-          (o) => o.value === status,
-        )?.labelKey
-
-        fileStatus.push({
-          id: status,
-          label: labelKey
-            ? t(labelKey)
-            : t('knowledge.documents.filters.statusFallback', { status }),
-          count,
-        })
-      })
+    // A settled parse can remove the last document from a facet. Preserve
+    // the user's restriction until they clear it, without guessing a count.
+    const counts = filterOptions.run_status ?? {}
+    const emptyCount = filterOptions.metadata?.[EMPTY_METADATA_FIELD]?.true
+    const statuses = new Set(Object.keys(counts))
+    if (emptyCount) statuses.add(EMPTY_METADATA_FIELD)
+    if (Array.isArray(selectedStatuses)) {
+      for (const status of selectedStatuses) statuses.add(status)
     }
-
-    const emptyMetadataInfo = filterOptions.metadata?.[EMPTY_METADATA_FIELD]
-    if (emptyMetadataInfo) {
-      const emptyCount = emptyMetadataInfo.true ?? 0
-      if (emptyCount > 0) {
-        fileStatus.push({
-          id: EMPTY_METADATA_FIELD,
+    const fileStatus: FilterType[] = Array.from(statuses, (status) => {
+      if (status === EMPTY_METADATA_FIELD) {
+        return {
+          id: status,
           label: t('knowledge.documents.filters.noMetadata'),
           count: emptyCount,
-        })
+        }
       }
-    }
+      const labelKey = runStatusOptions.find(
+        (o) => o.value === status,
+      )?.labelKey
+      return {
+        id: status,
+        label: labelKey
+          ? t(labelKey)
+          : t('knowledge.documents.filters.statusFallback', { status }),
+        count: counts[status],
+      }
+    })
 
     const metaDataList: FilterType[] = filterOptions.metadata
       ? Object.entries(filterOptions.metadata)
@@ -178,7 +178,7 @@ export function useFilterCollections(
         list: metaDataList,
       },
     ]
-  }, [filterOptions, t])
+  }, [filterOptions, selectedStatuses, t])
 }
 
 export function useFilterGroup(): Record<string, string[]> {

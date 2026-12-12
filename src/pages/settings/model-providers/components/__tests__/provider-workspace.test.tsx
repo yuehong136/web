@@ -112,7 +112,7 @@ const confirm = async () => {
 beforeEach(async () => {
   native = stubNativeDialog()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  // Radix measures the checkbox in the connection form.
+  // The form measures the checkbox in the connection form.
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -310,9 +310,7 @@ it.each(['instance', 'model'])(
       ].at(-1) as HTMLButtonElement
       await act(async () => actions.click())
       const remove = [
-        ...document.querySelectorAll(
-          '[data-radix-popper-content-wrapper] button',
-        ),
+        ...document.querySelectorAll('[role="dialog"] button'),
       ].find((button) => button.textContent === 'Delete') as HTMLButtonElement
       await act(async () => remove.click())
     }

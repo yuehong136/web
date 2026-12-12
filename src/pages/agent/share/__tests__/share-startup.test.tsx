@@ -2,6 +2,8 @@
 import { act, StrictMode, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { adaptAgentShareSummary } from '../../adapters/share'
+import { AgentDialogueMode } from '../../constant'
 import { useShareStartup } from '../use-share-startup'
 import { parseAgentShareAccess } from '../access'
 import type { AgentShareSummary } from '@/types/agent'
@@ -16,12 +18,14 @@ function Probe({
   id = 'first',
   inputs,
   task = true,
+  ready = true,
   webhook = false,
   running = false,
 }: {
   id?: string
   inputs?: AgentShareSummary['inputs']
   task?: boolean
+  ready?: boolean
   webhook?: boolean
   running?: boolean
 }) {
@@ -29,7 +33,7 @@ function Probe({
     access: id === 'first' ? access : { ...access, agentId: id },
     inputs,
     inputCount: Object.keys(inputs ?? {}).length,
-    title: 'Test',
+    ready,
     isTaskMode: task,
     isWebhookMode: webhook,
     runner: { submit, isRunning: running },
@@ -102,5 +106,37 @@ it('starts the next asset independently and supports an explicit reset', async (
 it('does not auto-run conversation or webhook modes', async () => {
   await act(async () => root.render(<Probe task={false} />))
   await act(async () => root.render(<Probe webhook />))
+  expect(submit).not.toHaveBeenCalled()
+})
+
+it.each(['Webhook', 'webhook'])(
+  'recognizes %s as an external trigger on both share surfaces',
+  (mode) => {
+    expect(adaptAgentShareSummary({ mode }).mode).toBe(
+      AgentDialogueMode.Webhook,
+    )
+  },
+)
+
+it('waits for settings and locale, then starts a task once even without a title', async () => {
+  await act(async () => root.render(<Probe ready={false} />))
+  expect(submit).not.toHaveBeenCalled()
+  await act(async () => root.render(<Probe ready />))
+  expect(submit).toHaveBeenCalledTimes(1)
+  expect(adaptAgentShareSummary({ mode: 'task' }).title).toBe('')
+})
+it('drops a dismissed pending send and revalidates edits before the next turn', async () => {
+  const inputs = { budget: { type: 'integer', required: true } }
+  await act(async () => root.render(<Probe task={false} inputs={inputs} />))
+  await act(async () => {
+    startup.setPendingMessage('original')
+    startup.setFormValues({ budget: 0 })
+    startup.setBeginReady(true)
+  })
+  await act(async () => startup.setParameterDialogOpen(false))
+  expect(startup.pendingMessage).toBeNull()
+  expect(startup.beginReady).toBe(true)
+  await act(async () => startup.setFormValues({ budget: '' }))
+  expect(startup.beginReady).toBe(false)
   expect(submit).not.toHaveBeenCalled()
 })

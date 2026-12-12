@@ -139,3 +139,23 @@ test('live split pause keeps latest answer output, unique transcript IDs and its
     answer_completed: false,
   })
 })
+
+for (const status of [
+  AgentRuntimeStatus.INTERRUPTED,
+  AgentRuntimeStatus.STOPPED,
+]) {
+  test(`a ${status} run can inspect its recorded steps without claiming a result`, () => {
+    const viewModel = buildLiveLogDetailViewModel({
+      controllerStatus: status,
+      currentMessageId: 'message-1',
+      messages: [{ id: 'row-1', role: 'assistant', content: 'Partial text' }],
+      beginInputs: [],
+      traceItems: [
+        { component_id: 'lookup', component_name: 'Lookup', status: 'success' },
+      ],
+    })
+    assert.equal(viewModel.status, status)
+    assert.equal(viewModel.traceItems.length, 1)
+    assert.equal(viewModel.latestOutput?.value, 'Partial text')
+  })
+}

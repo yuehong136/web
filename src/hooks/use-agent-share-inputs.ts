@@ -2,8 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { agentAPI } from '@/api/agent'
 import { adaptAgentShareSummary } from '@/pages/agent/adapters/share'
-import type { AgentExternalInputs } from '@/types/agent'
+import type { AgentShareSummary } from '@/types/agent'
 import { agentQueryKeys } from './agent-query-keys'
+
+const emptyShare: AgentShareSummary = {
+  title: '',
+  mode: 'conversation',
+  inputs: {},
+}
 
 /**
  * What a shared agent asks of its visitor. A module of its own: the shared
@@ -27,16 +33,11 @@ export const useFetchExternalAgentInputs = (
           betaToken || '',
         ),
       ),
-    placeholderData: () =>
-      ({
-        title: 'Agent Share',
-        mode: 'conversation',
-        inputs: {},
-      }) satisfies AgentExternalInputs,
   })
 
   return {
-    data: query.data || ({} as AgentExternalInputs),
+    data: query.data ?? emptyShare,
+    ready: query.isSuccess,
     isLoading: query.isFetching,
     isError: query.isError,
     error: query.error,

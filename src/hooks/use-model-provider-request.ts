@@ -8,8 +8,7 @@ import { apiClient } from '@/api/client'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import { llmKeys } from '@/hooks/use-llm-request'
 import { teamKeys } from '@/hooks/use-team-request'
-import { skillKeys } from '@/hooks/use-skill-request'
-import { skillCoreKeys } from '@/hooks/use-skill-core-request'
+import { skillKeys, skillCoreKeys } from '@/hooks/skill-query-keys'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 
 export const modelProviderKeys = {

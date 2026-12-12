@@ -96,7 +96,7 @@ describe('selected model presentation', () => {
     expect(trigger.textContent).toBe('gpt-test · primary')
     await act(async () => trigger.click())
     const option = Array.from(
-      document.querySelectorAll<HTMLElement>('[cmdk-item]'),
+      document.querySelectorAll<HTMLElement>('[role="option"]'),
     ).find((item) => item.getAttribute('data-value') === fixtureId(103))!
     await act(async () => option.click())
     expect(props.onChange).toHaveBeenCalledWith('llm_id', fixtureId(103))
@@ -115,7 +115,7 @@ describe('selected model presentation', () => {
     expect(trigger.textContent).toBe('gpt-test')
     await act(async () => trigger.click())
     const option = document.querySelector<HTMLElement>(
-      `[cmdk-item][data-value="${fixtureId(102)}"]`,
+      `[role="option"][data-value="${fixtureId(102)}"]`,
     )!
     expect(option.querySelector('svg.lucide-check')).not.toBeNull()
   })
@@ -132,11 +132,11 @@ describe('selected model presentation', () => {
     expect(trigger.textContent).toBe('gpt-test')
     await act(async () => trigger.click())
     expect(
-      document.querySelector(`[cmdk-item][data-value="${fixtureId(102)}"]`)
+      document.querySelector(`[role="option"][data-value="${fixtureId(102)}"]`)
         ?.textContent,
     ).toBe('gpt-testChat8K context')
     expect(
-      document.querySelector(`[cmdk-item][data-value="${fixtureId(103)}"]`),
+      document.querySelector(`[role="option"][data-value="${fixtureId(103)}"]`),
     ).toBeNull()
     expect(props.onChange).not.toHaveBeenCalled()
   })

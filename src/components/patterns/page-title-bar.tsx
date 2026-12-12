@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -26,7 +26,7 @@ export interface PageTitleBarProps {
   /**
    * `page` is the template's own 48px header row. `workbench` is the same
    * content laid into the shell card header: one line, the subline beside
-   * the title, crumbs and subline dropped on narrow screens.
+   * the title, only the nearest ancestor retained on narrow screens.
    */
   placement?: 'page' | 'workbench'
   className?: string
@@ -75,17 +75,28 @@ export function PageTitleBar({
             : 'basis-60 flex-col gap-space-2xs',
         )}
       >
-        <div className="flex min-w-0 items-center gap-space-xs">
+        <div
+          className={cn(
+            'flex min-w-0 items-center gap-space-xs',
+            workbench && 'max-md:flex-1',
+          )}
+        >
           {crumbs.length ? (
             <nav
               aria-label={t('common.patterns.breadcrumb')}
               className={cn(
                 'flex min-w-0 shrink items-center gap-space-xs text-sm text-fg-muted',
-                workbench && 'max-md:hidden',
+                workbench && 'max-md:max-w-1/2',
               )}
             >
               {crumbs.map((crumb, index) => (
-                <Fragment key={index}>
+                <span
+                  key={index}
+                  className={cn(
+                    'contents',
+                    workbench && index < crumbs.length - 1 && 'max-md:hidden',
+                  )}
+                >
                   {crumb.to ? (
                     <Link
                       to={crumb.to}
@@ -94,12 +105,21 @@ export function PageTitleBar({
                       {crumb.label}
                     </Link>
                   ) : (
-                    <span className="truncate">{crumb.label}</span>
+                    <span
+                      className="truncate"
+                      title={
+                        typeof crumb.label === 'string'
+                          ? crumb.label
+                          : undefined
+                      }
+                    >
+                      {crumb.label}
+                    </span>
                   )}
                   <span aria-hidden="true" className="text-fg-subtle">
                     /
                   </span>
-                </Fragment>
+                </span>
               ))}
             </nav>
           ) : null}

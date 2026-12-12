@@ -79,36 +79,59 @@ Mutation 错误归属通过 `MutationErrorFeedback` 明确标注：`Global` 由 
 
 ## Streaming
 
-### AI 流式 UI（强制）
+### 从响应读到终态
 
-流式是产品核心（聊天、Agent 运行时、日志工作台、结构化输出）。规则：
+对话、搜索、Agent 与日志可以共享传输层。各自的协议决定什么叫完成，界面只呈现已观察到的事实。
 
-1. **流式 chunk 不进 Query cache**。用 Zustand 临时字段或 `useRef` 缓冲；流结束后再 `queryClient.setQueryData` 写回。
-2. **订阅与任务生命周期分开**。每条连接有明确的 `AbortController` 所有者；页面卸载或订阅 key 改变时清理旧订阅。`abort` 只证明本地连接终止；用户“停止任务”应走已有后端取消合同并确认结果，不能据此把服务端任务标成已取消。持久 Run/跨页面 owner 的生命周期依实际后端能力处理，详见 [平台合同](../client-platform/CONTRACTS.md)。
-3. **SSE 用 `eventsource-parser`**，不要手写 `\n\n` 拆分。
-4. **重连 / 续传**：服务端支持 `Last-Event-ID` 时续传；否则在 store 里把流标记为 `interrupted`，前端给出"重试"入口，**不要静默重发**。
-5. **生成式 UI**：结构化输出与 tool-call payload 走 `src/pages/agent/operators/`、`pages/agent/adapters/` 的注册表。新节点渲染器加在那里，**不要**在页面组件里 switch case。
-6. **Suspense 边界**仅用于*首屏*加载。流式进度归 store/UI，不写在 suspending fallback 里。
-7. **可访问性**：流式文字容器加 `aria-live="polite"`、流式期间 `aria-busy="true"`；流式期间**禁止**抢焦点。
-8. **Token / 成本统计**：归口在 `lib/agent/` 聚合器，不在组件里现算。
+1. **建立订阅**。请求方为每条连接持有 `AbortController`。把同一信号传给请求与读取过程。切换订阅或卸载时清理旧读取，使用身份、会话与运行标识隔离晚到事件。跨页保留的任务由实际拥有者管理，见[平台合同](../client-platform/CONTRACTS.md)。
+2. **读取事件**。领域 API 获取响应，按协议使用 [assertSSEResponse 与 readSSEStream](../../src/lib/streaming/transport.ts)。共享层通过 `eventsource-parser` 处理分帧，调用方处理类型化事件。不要按换行手拆字节流。排队回执和事件流按接口约定区分。
+3. **归并内容**。按协议区分累计正文、增量、结构化部分输出和终态。使用 [answer reducer](../../src/lib/streaming/answer-reducer.ts) 的回答以 `data: true` 为完成信号，已经发生的错误不会被这个信号覆盖。显示可安全呈现的字段，原始累积串可能包含上游错误或敏感信息。其他协议使用各自声明的终态。
+4. **通知视图**。增量放在所属运行的临时状态或[消息存储](../../src/lib/chat/transcript-store.ts)，不进入 Query cache。可将多次通知合并到一帧，终态立即交付最后的内容。只有存在可缓存服务端资源时，才按领域合同更新或失效相应 Query。
+5. **维持阅读**。等待中的预览或编辑器可使用局部 Suspense 边界。运行进度来自真实事件，保留已到达的正文、选区和输入焦点。用简短状态或步骤摘要配合 `aria-live`，给正在更新的区域按需设置 `aria-busy`。避免逐字播报和多处重复播报。
 
-新增 SSE 消费面复用 `src/lib/streaming/`（`readSSEStream`、`assertSSEResponse`、类型化 envelope、answer reducer），不手写解码/解析循环。见 [流式运行时设计](../streaming-runtime-design.md)。
+### 从哪一帧判断完成
+
+| 消费侧                                                                           | 正文和引用                                                                                                                                                    | 如何结束本轮                                                                                                                                                |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [应用对话](../../src/pages/home/utils/app-answer-stream.ts) 等 REST 回答         | `textMode: 'rest'` 中显式 `final: false` 是增量，连续相同的字也要保留。`final: true` 的非空正文是快照，空正文沿用已收到的内容。成功的最终引用快照可以清空引用 | 继续等 `data: true`。只收到最终快照就断线，保留内容并提示未确认                                                                                             |
+| [模型与 MCP](../../src/pages/home/utils/mcp-agent-stream.ts)                     | 按时间线事件合并正文和工具步骤。只向本轮助手消息写入                                                                                                          | 按时间线的完成或错误事件收口。停止后保留已出现的步骤                                                                                                        |
+| [Agent 运行](../../src/pages/agent/features/runtime-workbench/runtime-stream.ts) | `message` 是增量。`message_end` 可附带引用和附件。按会话过滤事件，拒绝其他会话的结果                                                                          | `message_end`、`workflow_finished` 或协议的 `[DONE]` 提供结束依据。若本轮有 `user_inputs` 则等待继续输入。明确错误或服务端取消优先，单独 EOF 不足以确认成功 |
+
+发送时锁定身份、会话和当前轮次。首页先显示本轮消息，按需加载对应的流处理代码，加载完成时再次核对请求归属与停止信号。重试与重新生成要保留原问题和引用的关联，避免用当前最后一条消息定位旧回答。测试时分别覆盖首帧之前、已有正文时和完成帧之后的切换与停止。
+
+### 停止、取消和恢复
+
+[Run 生命周期](../../src/lib/streaming/run-lifecycle.ts) 按一次运行观察到的首个终态收口，迟到或重复帧不能改写该终态。
+
+| 观察                 | 可呈现的状态            | 后续动作                                           |
+| -------------------- | ----------------------- | -------------------------------------------------- |
+| 正在接收             | `running`               | 按支持的能力提供停止接收或取消任务                 |
+| 本地用户主动停止读取 | `locallyStopped`        | 保留已收到的内容。即使连接关闭，远端任务也可能继续 |
+| 收到取消请求回执     | `cancelRequested`       | 仍在等待终态，有可能先收到正常完成或失败           |
+| 服务端确认取消       | `serverCancelled`       | 才能明确展示服务端已取消                           |
+| 协议确认成功或失败   | `completed` 或 `failed` | 保留可读输出，失败展示安全的错误类别和可行操作     |
+| 未观察到终态就断流   | `interrupted`           | 在没有可用续传合同时说明中断，提供显式恢复入口     |
+
+仅在服务支持游标、去重和恢复语义时按约定使用 `Last-Event-ID` 等机制续传。不要静默重发原请求，尤其是包含写操作的工具调用。重连订阅、重试生成、重做工具操作要让用户能区分。更多背景见[流式运行时设计](../streaming-runtime-design.md)。
 
 ### Tool Calling 与结构化输出
 
-- JSON Schema 是唯一真相源。Schema → 表单/渲染走 `jsonjoy-builder` / `schema-editor` / `pages/agent/features/form-sheet/`。
-- Tool-call 请求/响应 shape 在 `types/agent.ts`，**不在页面里重新定义**。
-- 部分输出走相同渲染器注册表；缺失字段渲染为骨架，不渲染为错误。
-- MCP 工具集成走 `src/components/mcp/`、`src/pages/mcp-servers/`、`src/hooks/use-mcp-request.ts`。**任何有副作用的 MCP 工具调用都必须在 UI 上做二次确认**。
+- Agent 节点身份、序列化和渲染适配复用 [operators](../../src/pages/agent/operators/) 和 [adapters](../../src/pages/agent/adapters/)。工具事件与结果分别查看[流式类型](../../src/lib/streaming/types.ts)和 [MCP 类型](../../src/types/mcp.ts)，避免在页面复制协议。
+- 以 JSON Schema 声明字段和校验，复用 [Schema 编辑](../../src/pages/agent/form/components/schema-panel.tsx) 与[节点表单](../../src/pages/agent/features/form-sheet/)。部分输出允许缺字段。收到终态后再判断完整性。未知操作、未验证参数和不可信 HTML 不能直接执行，见 [Security](#security)。
+- MCP 接入复用 [MCP 组件](../../src/components/mcp/)、[设置页](../../src/pages/settings/mcp/) 和[请求 hook](../../src/hooks/use-mcp-request.ts)。**有副作用的 MCP 工具调用必须在产品界面二次确认**。确认前说明对象、变化和影响范围。确认后由服务端鉴权，执行结果以真实回执为准。
+- Token 用量和成本使用协议提供的统计或领域聚合结果。缺失与零值分开，估算需标明。不要在多个视图重复累加同一次调用，也不要记录原始 prompt、敏感参数或凭证。
 
 ## Embed
 
 ### Agent Share / Widget 嵌入
 
-agent share 表面（`src/pages/agent/share/` 及相关运行时组件）通过 iframe 外嵌。修改时：
+[分享页](../../src/pages/agent/share/index.tsx) 与浮窗可以独立打开，也能通过 iframe 嵌入。加载、填写、运行、等待补充、终止和失败要分别呈现。任务模式只在元数据与语言就绪、允许自动启动且无需填写时自动运行一次。Webhook 页面不自动触发运行。
+
+- 用户主动上滚时保留阅读位置。提交前聚焦首个未填必填项，校验保留合法的 `false` 和 `0`。关闭参数弹窗时清除待发送动作。仅在确认完成时给出成功反馈。
+- 公开运行结果沿用 [事件归并](../../src/pages/agent/features/runtime-workbench/runtime-events.ts) 与[分享运行器](../../src/pages/agent/share/use-shared-agent-runner.ts)。执行步骤只展示允许公开的元数据。错误文案按确定的类别翻译，普通 503 无法说明授权服务故障。禁止透传原始工具参数、中间输出或异常详情。
 
 - 主题统一走 `scoped-theme.tsx`，**不得**用全局 CSS override。
-- 跨域消息使用类型化 `postMessage` envelope，新事件扩展类型映射，不使用 untyped 消息。当前发送入口见 `src/pages/agent/share/widget.tsx` 与 `widget-shell.tsx`；不要假设存在独立的 `lib/agent/embed/` 模块。
+- 跨域消息使用类型化 `postMessage`，新事件扩展类型映射。[嵌入代码生成器](../../src/pages/agent/share/access.ts) 按来源域和所属 iframe 窗口识别消息。用同页两个实例验证展开、关闭与滚动互不干扰。脚本和宿主页样式保存在已复制的片段中，旧页面更新这两部分需要重新生成并替换片段。
 - 外部展示的附件必须走已有的代理/下载链路，**不得**直接给内部 blob 存储 URL。
 - Widget bundle 必须懒加载重型依赖（Lexical、Monaco、mermaid、pdf-highlighter）。合并前用 `npm run build` 与 `npm run check:bundle-size` 校核体积（Share、Widget 各有预算）。
 - 分享页和浮窗是独立的 HTML 文档与入口：`agent/share/index.html`、`chats/widget/index.html` 对应 `src/entrypoints/share.tsx`、`widget.tsx`，由 `mountEmbeddedPage` 挂载，只带该页面、Query、提示和语言包，不带工作台、命令面板和登录会话启动。清单在 `scripts/vite/embedded-documents.mjs`，新增外嵌文档要同时改这里、`src/entrypoints/embedded-document.ts` 和 Desktop 的 `OMITTED_RENDERER_DOCUMENTS`。

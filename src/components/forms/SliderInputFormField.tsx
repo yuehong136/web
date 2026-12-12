@@ -47,6 +47,7 @@ export function SliderInputFormField({
   percentage = false,
 }: SliderInputFormFieldProps) {
   const form = useFormContext()
+  const labelId = React.useId()
   const documentScope = useDocumentParserFields()
   const dualOverlap =
     documentScope && name === 'parser_config.overlapped_percent'
@@ -123,6 +124,7 @@ export function SliderInputFormField({
             )}
           >
             <FormLabel
+              id={labelId}
               tooltip={tooltip}
               className={cn(
                 'pt-1.5 text-sm text-fg-muted',
@@ -137,35 +139,47 @@ export function SliderInputFormField({
                 isHorizontal ? 'min-w-0 flex-1' : 'w-full',
               )}
             >
-              <FormControl>
-                <Slider
-                  value={[rawValue]}
-                  onValueChange={handleSliderChange}
-                  min={min}
-                  max={max}
-                  step={step}
-                  disabled={disabled}
-                  className="flex-1"
-                />
-              </FormControl>
+              <Slider
+                aria-labelledby={labelId}
+                aria-valuetext={percentage ? `${displayValue}%` : undefined}
+                value={[rawValue]}
+                onValueChange={handleSliderChange}
+                min={min}
+                max={max}
+                step={step}
+                disabled={disabled}
+                className="flex-1"
+              />
               <div className="flex shrink-0 items-center">
-                <input
-                  type="number"
-                  value={displayValue}
-                  onChange={handleInputChange}
-                  min={displayMin}
-                  max={displayMax}
-                  step={displayStep}
-                  disabled={disabled}
-                  className={cn(
-                    'h-7 w-16 rounded-md border border-border bg-background px-2 text-center text-sm',
-                    'focus:border-primary focus:ring-1 focus:ring-primary focus:outline-hidden',
-                    '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
-                    disabled && 'cursor-not-allowed opacity-50',
-                  )}
-                />
+                <FormControl>
+                  <input
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    type="number"
+                    aria-labelledby={
+                      percentage ? `${labelId} ${labelId}-unit` : undefined
+                    }
+                    value={displayValue}
+                    onChange={handleInputChange}
+                    min={displayMin}
+                    max={displayMax}
+                    step={displayStep}
+                    disabled={disabled}
+                    className={cn(
+                      'min-h-[var(--control-height-sm)] w-16 rounded-radius-md border border-line bg-surface px-space-xs text-center text-sm text-fg',
+                      'focus:border-line-focus focus:ring-1 focus:ring-line-focus focus:outline-hidden',
+                      '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
+                      disabled && 'cursor-not-allowed opacity-50',
+                    )}
+                  />
+                </FormControl>
                 {percentage && (
-                  <span className="ml-1 text-sm text-fg-muted">%</span>
+                  <span
+                    id={`${labelId}-unit`}
+                    className="ml-1 text-sm text-fg-muted"
+                  >
+                    %
+                  </span>
                 )}
               </div>
             </div>

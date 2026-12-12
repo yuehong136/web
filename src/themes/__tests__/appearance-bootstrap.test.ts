@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { runInNewContext } from 'node:vm'
-import { normalizeAppearance } from '../appearance'
+import {
+  APPEARANCE_PRESETS,
+  DEFAULT_APPEARANCE,
+  normalizeAppearance,
+} from '../appearance'
 
 const script = await readFile(
   new URL('../../../public/theme-init.js', import.meta.url),
@@ -178,6 +182,7 @@ function bootstrapSheets(storage: Record<string, string>) {
       preset: string
       version?: string
       sheet: FakeSheet
+      css?: string
     }
     [key: string]: unknown
   } = {
@@ -201,7 +206,9 @@ const cachedScheme = (preset: string, css: string, version = 'v1') =>
   JSON.stringify({ preset, version, css })
 
 test('bootstrap installs the cached scheme before React through a constructable sheet', () => {
-  for (const preset of ['mist', 'custom']) {
+  for (const preset of APPEARANCE_PRESETS) {
+    if (preset === DEFAULT_APPEARANCE.preset) continue
+    assert.equal(normalizeAppearance({ preset }).preset, preset)
     const css = `[data-preset='${preset}'] { --color-fg: red; }`
     const { attributes, sheets, installed } = bootstrapSheets({
       appearance: JSON.stringify({ preset }),
@@ -212,6 +219,7 @@ test('bootstrap installs the cached scheme before React through a constructable 
     assert.equal(sheets[0].css, css)
     // The app reuses this sheet, and replaces it if the version is older.
     assert.equal(installed?.sheet, sheets[0])
+    assert.equal(installed?.css, css)
     assert.equal(installed?.preset, preset)
     assert.equal(installed?.version, 'v1')
   }

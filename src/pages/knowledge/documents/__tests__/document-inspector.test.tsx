@@ -6,18 +6,30 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import type { Document } from '@/types/api'
+import { documentKeys } from '@/hooks/use-document-request'
 import { KnowledgeDocumentsPage } from '../KnowledgeDocumentsPage'
+import { KnowledgeSearchPage } from '../../KnowledgeSearchPage'
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   getFilter: vi.fn(),
   getKnowledge: vi.fn(),
+  search: vi.fn(),
 }))
 vi.mock('@/api/knowledge', () => ({
   knowledgeAPI: {
-    document: { list: mocks.list, getFilter: mocks.getFilter },
+    document: {
+      list: mocks.list,
+      getFilter: mocks.getFilter,
+      listChunks: async () => ({ chunks: [] }),
+    },
+    metadata: { getKeys: async () => [] },
+    retrievalTest: { test: mocks.search },
     knowledgeBase: { get: mocks.getKnowledge },
   },
+}))
+vi.mock('@/api/llm', () => ({
+  llmAPI: { list: async () => ({}) },
 }))
 vi.mock('@/hooks/use-abilities', () => ({
   useAbilities: () => ({ canDownloadInTenant: () => true }),
@@ -92,6 +104,10 @@ async function render(entry = '/knowledge/kb/documents') {
         element: <KnowledgeDocumentsPage />,
       },
       {
+        path: '/knowledge/:id/search',
+        element: <KnowledgeSearchPage />,
+      },
+      {
         path: '/knowledge/:id/documents/:docId/chunks',
         element: <h1>Chunks</h1>,
       },
@@ -113,6 +129,8 @@ async function render(entry = '/knowledge/kb/documents') {
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   nativeDialog = stubNativeDialog()
+  Object.values(mocks).forEach((mock) => mock.mockReset())
+  mocks.search.mockResolvedValue({ total: 0, chunks: [], doc_aggs: [] })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     () => ({
       width: 1400,
@@ -166,7 +184,7 @@ async function openRowMenu(name: string) {
   )!
   await act(async () => {
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
   })
 }
@@ -320,4 +338,261 @@ it('opens the upload dialog once for the create flow import step', async () => {
   const dialog = document.querySelector('dialog[open]')
   expect(dialog?.textContent).toContain('Upload documents')
   expect(router.state.location.search).toBe('')
+})
+
+function findButton(parent: ParentNode, label: string) {
+  return [...parent.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === label,
+  )
+}
+
+const toolbar = '[data-slot="bulk-action-bar"]'
+async function selectFirstRow() {
+  const first = container.querySelector<HTMLElement>('tbody [role="checkbox"]')!
+  await act(async () => first.click())
+  expect(container.querySelector(toolbar)).not.toBeNull()
+}
+
+it('status shortcuts filter on the server and never expose a previous selection while the response is pending', async () => {
+  await render()
+  await selectFirstRow()
+  const failed = findButton(container, '1 Failed')!
+  const pending = Promise.withResolvers<{ docs: Document[]; total: number }>()
+  mocks.list.mockReturnValueOnce(pending.promise)
+  await act(async () => failed.click())
+  expect(mocks.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      kb_id: 'kb',
+      page: 1,
+      filter_params: expect.objectContaining({ run_status: ['4'] }),
+    }),
+  )
+  expect(failed.getAttribute('aria-pressed')).toBe('true')
+  expect(container.querySelector(toolbar)).toBeNull()
+  expect(container.querySelector('tbody tr')).toBeNull()
+  await act(async () =>
+    pending.resolve({ docs: [doc('notes', { run: '4' })], total: 1 }),
+  )
+  await settle()
+  expect(container.querySelector('tbody tr')?.textContent).toContain(
+    'notes.pdf',
+  )
+  await act(async () => failed.click())
+  expect(failed.getAttribute('aria-pressed')).toBe('false')
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(2)
+})
+
+it('preserves missing metadata and unfamiliar server status filters when toggling a parse status', async () => {
+  mocks.getFilter.mockResolvedValue({
+    filter: {
+      run_status: { '5': 1, '4': 2 },
+      metadata: { empty_metadata: { true: 3 } },
+    },
+  })
+  await render()
+  const summary = container.querySelector(
+    '[data-slot="document-status-summary"]',
+  )!
+  const options = summary.querySelectorAll('button')
+  expect(options).toHaveLength(3)
+  expect(options[1].textContent).toContain('Status 5')
+  for (const option of [options[1], options[2], options[0]]) {
+    await act(async () => option.click())
+  }
+  expect(mocks.list.mock.lastCall?.[0].filter_params).toMatchObject({
+    run_status: ['5', '4'],
+    return_empty_metadata: true,
+  })
+  await act(async () => options[0].click())
+  expect(
+    [...options].map((button) => button.getAttribute('aria-pressed')),
+  ).toEqual(['false', 'true', 'true'])
+  // Returning to this combination is a cache hit. Refresh the active query.
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: documentKeys.datasetLists('kb'),
+    })
+  })
+  expect(mocks.list.mock.lastCall?.[0].filter_params).toMatchObject({
+    run_status: ['5'],
+    return_empty_metadata: true,
+  })
+})
+
+it('shows only observed percentages and refreshes facets when a parse finishes', async () => {
+  mocks.list.mockResolvedValue({
+    docs: [
+      doc('active', { run: '1', progress: -1 }),
+      doc('queued', { run: '1', progress: 0 }),
+    ],
+    total: 2,
+  })
+  mocks.getFilter.mockResolvedValueOnce({ filter: { run_status: { '1': 2 } } })
+  await render()
+  const rows = container.querySelectorAll('tbody tr')
+  expect(rows[0].textContent).toContain('Running')
+  expect(rows[0].textContent).not.toContain('%')
+  expect(rows[1].textContent).toContain('0%')
+  expect(mocks.getFilter).toHaveBeenCalledTimes(1)
+  mocks.list.mockResolvedValue({
+    docs: [doc('active'), doc('queued', { run: '4' })],
+    total: 2,
+  })
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: documentKeys.datasetLists('kb'),
+    })
+  })
+  await settle()
+  await settle()
+  expect(mocks.getFilter).toHaveBeenCalledTimes(2)
+  expect(findButton(container, '1 Failed')).toBeDefined()
+})
+
+it.each([
+  { run: '1' },
+  { run: '4' },
+  { chunk_num: 0 },
+  { status: '0' },
+  { kb_id: 'other' },
+])(
+  'does not offer a scoped test for an ineligible row %j',
+  async (overrides) => {
+    mocks.list.mockResolvedValue({
+      docs: [doc('ineligible', overrides)],
+      total: 1,
+    })
+    await render()
+    await act(async () =>
+      container.querySelector<HTMLElement>('tbody td:nth-child(3)')!.click(),
+    )
+    expect(panel()?.querySelector('h2')?.textContent).toBe('ineligible.pdf')
+    expect(
+      findButton(panel()!, 'Test retrieval in this document'),
+    ).toBeUndefined()
+    expect(mocks.search).not.toHaveBeenCalled()
+  },
+)
+
+it('hands only IDs to retrieval, waits for a real submit, and reapplies settings to the submitted question', async () => {
+  const router = await render()
+  await act(async () =>
+    container.querySelector<HTMLElement>('tbody td:nth-child(3)')!.click(),
+  )
+  await act(async () =>
+    findButton(panel()!, 'Test retrieval in this document')!.click(),
+  )
+  await settle()
+  expect(router.state.location.pathname).toBe('/knowledge/kb/search')
+  expect(router.state.location.search).toBe('')
+  expect(router.state.location.state).toEqual({
+    retrievalSource: { kbId: 'kb', docId: 'report' },
+  })
+  const input = container.querySelector('textarea')!
+  const scope = document.getElementById(
+    input.getAttribute('aria-describedby')!,
+  )!
+  expect(scope.textContent).toContain('report.pdf')
+  const fill = (text: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+      )!.set!.call(input, text)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const enter = (extra: KeyboardEventInit = {}) =>
+    act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+          ...extra,
+        }),
+      )
+    })
+  await fill('First question')
+  await enter({ isComposing: true })
+  await enter({ keyCode: 229 })
+  await enter({ shiftKey: true })
+  await enter({ repeat: true })
+  expect(mocks.search).not.toHaveBeenCalled()
+  await enter()
+  expect(mocks.search).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      kb_ids: ['kb'],
+      doc_ids: ['report'],
+      question: 'First question',
+    }),
+    { signal: expect.any(AbortSignal) },
+  )
+  expect(container.textContent).toContain('No relevant results')
+  await fill('Unsent question')
+  await act(async () => findButton(container, 'Settings')!.click())
+  const sheet = document.querySelector('[role="dialog"]')!
+  await act(async () => findButton(sheet, 'Apply')!.click())
+  expect(mocks.search).toHaveBeenCalledTimes(2)
+  expect(mocks.search.mock.lastCall?.[0]).toMatchObject({
+    question: 'First question',
+    doc_ids: ['report'],
+  })
+  expect(input.value).toBe('Unsent question')
+  await act(async () =>
+    findButton(container, 'Clear document restriction')!.click(),
+  )
+  expect(mocks.search.mock.lastCall?.[0]).toMatchObject({
+    question: 'First question',
+    doc_ids: null,
+  })
+  expect(input.value).toBe('Unsent question')
+  // With no matches in the broader search, the starting file is still selectable.
+  await act(async () => findButton(container, 'Document filter')!.click())
+  const docLabel = container.querySelector<HTMLLabelElement>(
+    'label[for="search-document-report"]',
+  )!
+  expect(docLabel.textContent).toBe('report.pdf')
+  await act(async () => docLabel.click())
+  expect(mocks.search.mock.lastCall?.[0]).toMatchObject({
+    question: 'First question',
+    doc_ids: ['report'],
+  })
+})
+
+it('a completed parse does not silently broaden a running-only view', async () => {
+  mocks.list.mockResolvedValue({ docs: [doc('job', { run: '1' })], total: 1 })
+  mocks.getFilter.mockResolvedValueOnce({ filter: { run_status: { '1': 1 } } })
+  await render()
+  await act(async () => findButton(container, '1 Running')!.click())
+  await settle()
+  mocks.list.mockResolvedValue({ docs: [], total: 0 })
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: documentKeys.datasetLists('kb'),
+    })
+  })
+  await settle()
+  await settle()
+  expect(mocks.getFilter).toHaveBeenCalledTimes(2)
+  const selected = container.querySelector(
+    '[data-slot="document-status-summary"] [aria-pressed="true"]',
+  )
+  expect(selected?.textContent).toBe('Running')
+  expect(mocks.list.mock.lastCall?.[0].filter_params.run_status).toEqual(['1'])
+  expect(container.querySelector('tbody tr')).toBeNull()
+})
+
+it('changing pages cannot leave a hidden selection available to bulk commands', async () => {
+  mocks.list.mockImplementation(async ({ page }) => ({
+    docs: [doc(page === 1 ? 'first' : 'second')],
+    total: 21,
+  }))
+  await render()
+  await selectFirstRow()
+  await act(async () =>
+    container.querySelector<HTMLElement>('button[aria-label="Next"]')!.click(),
+  )
+  await settle()
+  expect(container.textContent).toContain('second.pdf')
+  expect(container.querySelector(toolbar)).toBeNull()
 })

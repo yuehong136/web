@@ -1,13 +1,18 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { GroupedSelectWithSecondaryMenu } from '../components/select-with-secondary-menu'
+import { VariableSelect } from '../components/variable-select'
+import useGraphStore from '../../store'
+import { Operator } from '../../constant'
+import { buildGraphNode } from '../../operators'
+import type { RAGFlowNodeType } from '../../types'
 import { setProductLanguage } from '@/locales/i18n'
 
 vi.mock('../../hooks/use-get-begin-query', () => ({
   useBuildPromptVariableOptions: () => [
     {
       label: 'Inputs',
+      title: 'Inputs',
       options: [
         { label: 'Uploads', value: 'Begin:input@uploads', type: 'array<file>' },
         {
@@ -16,7 +21,7 @@ vi.mock('../../hooks/use-get-begin-query', () => ({
           type: 'array<string>',
         },
         {
-          label: 'Structured',
+          label: 'structured',
           value: 'Agent:previous@structured',
           type: 'object',
         },
@@ -25,10 +30,6 @@ vi.mock('../../hooks/use-get-begin-query', () => ({
   ],
 }))
 
-vi.mock('../../hooks/use-build-structured-output', () => ({
-  useShowSecondaryMenu: () => () => false,
-  useFindAgentStructuredOutputLabel: () => () => undefined,
-}))
 let root: Root
 let container: HTMLDivElement
 beforeEach(async () => {
@@ -49,6 +50,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await act(async () => root.unmount())
+  useGraphStore.setState({ nodes: [] })
   container.remove()
   vi.unstubAllGlobals()
 })
@@ -56,11 +58,12 @@ it('searches duplicate labels while selecting the explicit variable identity', a
   const onChange = vi.fn()
   await act(async () =>
     root.render(
-      <GroupedSelectWithSecondaryMenu
+      <VariableSelect
         onChange={onChange}
         options={[
           {
             label: 'Variables',
+            title: 'Variables',
             options: [
               { label: 'Same label', value: 'alpha.output' },
               { label: 'Same label', value: 'beta.output' },
@@ -79,11 +82,13 @@ it('searches duplicate labels while selecting the explicit variable identity', a
     container.querySelector<HTMLButtonElement>('[role="combobox"]')!.click(),
   )
   expect(
-    [...document.querySelectorAll('[cmdk-item]')].map((item) =>
+    [...document.querySelectorAll('[role="option"]')].map((item) =>
       item.getAttribute('data-value'),
     ),
-  ).toEqual(['alpha.output', 'beta.output', 'object.output'])
-  const input = document.querySelector<HTMLInputElement>('[cmdk-input]')!
+  ).toEqual(['alpha.output', 'beta.output', 'object.leaf'])
+  const input = document.querySelector<HTMLInputElement>(
+    'input[role="combobox"]',
+  )!
   await act(async () => {
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
@@ -91,7 +96,7 @@ it('searches duplicate labels while selecting the explicit variable identity', a
     )!.set!.call(input, 'Same label')
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  expect(document.querySelectorAll('[cmdk-item]')).toHaveLength(2)
+  expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
   await act(async () =>
     document.querySelector<HTMLElement>('[data-value="beta.output"]')!.click(),
   )
@@ -102,6 +107,31 @@ it('offers array<File> in the actual Visual Input File field and stores the exac
   const { QueryVariable } = await import('../components/query-variable')
   const { Form } = await import('@/components/ui/form')
   const { useForm } = await import('react-hook-form')
+  const property = { type: 'array', items: { type: 'file' } }
+  const structured = {
+    type: 'object',
+    properties: {
+      report: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            files: property,
+            text: { type: 'string' },
+          },
+        },
+      },
+      attachments: property,
+    },
+  }
+  useGraphStore.setState({
+    nodes: [
+      buildGraphNode(Operator.Agent, {
+        id: 'Agent:previous',
+        form: { outputs: { structured } },
+      }) as RAGFlowNodeType,
+    ],
+  })
   let read!: () => string
   function VisualFileConsumer() {
     const form = useForm({ defaultValues: { visual_files_var: '' } })
@@ -120,11 +150,14 @@ it('offers array<File> in the actual Visual Input File field and stores the exac
   await act(async () =>
     container.querySelector<HTMLButtonElement>('[role=combobox]')!.click(),
   )
-  const values = [...document.querySelectorAll('[cmdk-item]')].map((item) =>
+  const values = [...document.querySelectorAll('[role="option"]')].map((item) =>
     item.getAttribute('data-value'),
   )
   expect(values).toContain('Begin:input@uploads')
-  expect(values).toContain('Agent:previous@structured')
+  expect(values).not.toContain('Agent:previous@structured')
+  expect(values).not.toContain('Agent:previous@structured.report.text')
+  expect(values).toContain('Agent:previous@structured.report.files')
+  expect(values).toContain('Agent:previous@structured.attachments')
   expect(values).not.toContain('Begin:input@strings')
   await act(async () =>
     document
@@ -132,6 +165,39 @@ it('offers array<File> in the actual Visual Input File field and stores the exac
       .click(),
   )
   expect(read()).toBe('Begin:input@uploads')
+  const trigger =
+    container.querySelector<HTMLButtonElement>('[role="combobox"]')!
+  expect(trigger.id).toBe(container.querySelector('label')!.htmlFor)
+  await act(async () => trigger.click())
+  const input = document.querySelector<HTMLInputElement>(
+    'input[role="combobox"]',
+  )!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, 'report files')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(document.querySelectorAll('[role="option"]')).toHaveLength(1)
+  await act(async () => {
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  expect(read()).toBe('Agent:previous@structured.report.files')
+  expect(trigger.textContent).toContain('structured.report.files')
+  const clear = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Clear"]',
+  )!
+  expect(trigger.contains(clear)).toBe(false)
+  await act(async () => clear.click())
+  expect(read()).toBe('')
+  expect(document.activeElement).toBe(trigger)
 })
 
 it('limits File compatibility to exact file arrays and preserves null-safe structured entries and array boundaries', async () => {

@@ -16,6 +16,10 @@ const overview = vi.hoisted(() => ({
     mcpTotal: null as number | null,
   },
 }))
+const tray = vi.hoisted(() => ({ enabled: true, readyCount: 0 }))
+vi.mock('../../hooks/use-home-attachments', () => ({
+  useHomeAttachmentsContext: () => tray,
+}))
 const focus = vi.hoisted(() => vi.fn())
 
 vi.mock('../../hooks/use-home-overview', () => ({
@@ -66,7 +70,7 @@ const older = { ...app, id: 'app-2', name: 'Older app', update_time: 20 }
 let root: Root
 let host: HTMLDivElement
 const onInputChange = vi.fn()
-const render = () =>
+const render = (draft = '', pending = false) =>
   act(async () =>
     root.render(
       <MemoryRouter initialEntries={['/home']}>
@@ -75,7 +79,8 @@ const render = () =>
             path="/home"
             element={
               <WelcomeSection
-                inputValue=""
+                inputValue={draft}
+                isSendPending={pending}
                 onInputChange={onInputChange}
                 onSend={() => undefined}
               />
@@ -98,6 +103,7 @@ beforeEach(async () => {
     knowledgeTotal: 3,
     mcpTotal: 2,
   }
+  tray.readyCount = 0
   onInputChange.mockReset()
   focus.mockReset()
   host = document.createElement('div')
@@ -114,7 +120,7 @@ afterEach(async () => {
 it('greets with the page heading once and only the counts that loaded', async () => {
   await render()
   const headings = [...host.querySelectorAll('h1')].map((h) => h.textContent)
-  expect(headings).toEqual(['What can AI help you with today?'])
+  expect(headings).toEqual(['What are you working on?'])
   const chip = host.querySelector('[data-home-greeting]')!
   expect(chip.querySelector('[data-brand-glyph]')).not.toBeNull()
   expect(chip.textContent).toMatch(
@@ -143,11 +149,63 @@ it('fills the draft from a starter and returns focus to the composer', async () 
   expect(focus).toHaveBeenCalled()
 })
 
+it('appends instructions without replacing a draft, duplicating them or sending', async () => {
+  const initial = '  Is the plan affordable?'
+  await render(initial)
+  const cite = () =>
+    host.querySelector<HTMLButtonElement>(
+      '[aria-label="Add instructions to your draft"] button',
+    )!
+  expect(cite().textContent).toBe('Cite sources')
+  await act(async () => cite().click())
+  const updated = onInputChange.mock.calls[0][0]
+  expect(updated).toBe(
+    initial +
+      '\n\nCite the source of each key claim. If a claim lacks evidence, say so.',
+  )
+  await render(updated)
+  expect(cite().disabled).toBe(true)
+  await render(updated, true)
+  expect(cite()).toBeNull()
+  expect(onInputChange).toHaveBeenCalledTimes(1)
+})
+
+it('offers lookup in the selected app without pretending files are available', async () => {
+  useHomeStore.getState().selectApp(app, null)
+  await render()
+  expect(host.textContent).not.toContain('Drop in a file')
+  const lookup = host.querySelector<HTMLButtonElement>(
+    '[aria-label="Ways to start"] button',
+  )!
+  expect(lookup.textContent).toBe('Find evidence')
+  await act(async () => lookup.click())
+  expect(onInputChange).toHaveBeenCalledWith(
+    expect.stringContaining('knowledge base'),
+  )
+})
+
+it('suggests a comparison only when multiple uploaded files are ready', async () => {
+  tray.readyCount = 1
+  await render()
+  expect(host.textContent).toContain('Read this file')
+  tray.readyCount = 2
+  await render()
+  expect(host.textContent).not.toContain('Read this file')
+  const compare = host.querySelector<HTMLButtonElement>(
+    '[aria-label="Ways to start"] button',
+  )!
+  expect(compare.textContent).toBe('Compare files')
+  await act(async () => compare.click())
+  expect(onInputChange).toHaveBeenCalledWith(
+    expect.stringContaining('attached files'),
+  )
+})
+
 it('continues the most recent apps and knowledge bases', async () => {
   await render()
   const section = host.querySelector('section')!
   expect(section.querySelector('h2')?.textContent).toBe('Continue working')
-  const cards = [...section.querySelectorAll('[data-slot="resource-card"]')]
+  const cards = [...section.querySelectorAll('li')]
   expect(cards.map((card) => card.querySelector('h3')?.textContent)).toEqual([
     'Product handbook',
     'Research desk',
@@ -165,11 +223,7 @@ it('continues the most recent apps and knowledge bases', async () => {
   useHomeStore.getState().reset()
   await render()
   await act(async () =>
-    host
-      .querySelector<HTMLButtonElement>(
-        '[data-slot="resource-card"] h3 button',
-      )!
-      .click(),
+    host.querySelector<HTMLButtonElement>('section h3 button')!.click(),
   )
   expect(host.textContent).toContain('Knowledge page')
 })

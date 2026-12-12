@@ -195,9 +195,13 @@ it('preserves embedded creation and toggle messages, including every access para
 it('restores document styles after StrictMode cleanup and actual unmount', async () => {
   const original = {
     html: document.documentElement.style.background,
+    colorScheme: document.documentElement.style.colorScheme,
     body: document.body.style.background,
     margin: document.body.style.margin,
   }
+  container.id = 'root'
+  container.style.background = 'teal'
+  document.documentElement.style.colorScheme = 'dark'
   document.documentElement.style.background = 'red'
   document.body.style.background = 'blue'
   document.body.style.margin = '12px'
@@ -212,11 +216,16 @@ it('restores document styles after StrictMode cleanup and actual unmount', async
     expect(document.documentElement.style.backgroundColor).toBe('transparent')
     expect(document.body.style.backgroundColor).toBe('transparent')
     expect(document.body.style.margin).toBe('0px')
+    expect(container.style.backgroundColor).toBe('transparent')
+    expect(document.documentElement.style.colorScheme).toBe('normal')
     await act(async () => root.render(null))
     expect(document.documentElement.style.background).toBe('red')
     expect(document.body.style.background).toBe('blue')
     expect(document.body.style.margin).toBe('12px')
+    expect(container.style.background).toBe('teal')
+    expect(document.documentElement.style.colorScheme).toBe('dark')
   } finally {
+    document.documentElement.style.colorScheme = original.colorScheme
     document.documentElement.style.background = original.html
     document.body.style.background = original.body
     document.body.style.margin = original.margin

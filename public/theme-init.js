@@ -30,10 +30,19 @@
     paper: 'clay',
     ocean: 'celadon',
   }
+  var presets = [
+    'ink',
+    'mist',
+    'celadon',
+    'clay',
+    'iris',
+    'amber',
+    'pine',
+    'paperBlue',
+    'custom',
+  ]
   var preset =
-    ['ink', 'mist', 'celadon', 'clay', 'iris', 'amber', 'custom'].indexOf(
-      preferences.preset,
-    ) >= 0
+    presets.indexOf(preferences.preset) >= 0
       ? preferences.preset
       : legacyPresets[preferences.preset] || 'ink'
   var mode = preferences.mode == null ? legacyTheme : preferences.mode
@@ -145,6 +154,7 @@
               ? cached.version
               : undefined,
           sheet: sheet,
+          css: schemeCSS,
         }
       }
     } catch (_error) {

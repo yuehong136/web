@@ -1,25 +1,10 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useWatch } from 'react-hook-form'
-import { X, Check, ChevronsUpDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
-import { Badge } from '@/components/ui/badge'
+import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
 import {
   FormField,
   FormItem,
@@ -44,7 +29,6 @@ export function TagSetItem({
   const { t } = useTranslation()
   const form = useFormContext()
   const { knowledgeBases } = useFetchKnowledgeList({ page_size: 1000 })
-  const [open, setOpen] = useState(false)
 
   // 过滤出解析器类型为 'tag' 的知识库
   const tagKnowledgeOptions = useMemo(() => {
@@ -65,17 +49,6 @@ export function TagSetItem({
           ? field.value
           : []
 
-        const handleSelect = (value: string) => {
-          const newValues = selectedValues.includes(value)
-            ? selectedValues.filter((v) => v !== value)
-            : [...selectedValues, value]
-          field.onChange(newValues)
-        }
-
-        const handleRemove = (value: string) => {
-          field.onChange(selectedValues.filter((v) => v !== value))
-        }
-
         return (
           <FormItem
             className={cn('flex items-center gap-1 space-y-0', className)}
@@ -94,86 +67,20 @@ export function TagSetItem({
               {t('knowledge.settings.fields.tagSet')}
             </FormLabel>
             <div className="w-3/4">
-              <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={open}
-                      className="h-auto min-h-9 w-full justify-between py-1.5"
-                      type="button"
-                    >
-                      <div className="flex flex-wrap gap-1">
-                        {selectedValues.length > 0 ? (
-                          selectedValues.map((value) => {
-                            const option = tagKnowledgeOptions.find(
-                              (opt) => opt.value === value,
-                            )
-                            return (
-                              <Badge
-                                key={value}
-
-                                className="mr-1"
-                              >
-                                {option?.label || value}
-                                <button
-                                  type="button"
-                                  className="ml-1 rounded-full outline-hidden hover:bg-sunken"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleRemove(value)
-                                  }}
-                                >
-                                  <X className="h-3 w-3" />
-                                </button>
-                              </Badge>
-                            )
-                          })
-                        ) : (
-                          <span className="text-fg-subtle">
-                            {t('knowledge.settings.fields.tagSetPlaceholder')}
-                          </span>
-                        )}
-                      </div>
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className="w-[300px] p-0" align="start">
-                  <Command>
-                    <CommandInput
-                      placeholder={t(
-                        'knowledge.settings.fields.tagSetSearchPlaceholder',
-                      )}
-                    />
-                    <CommandList>
-                      <CommandEmpty>
-                        {t('knowledge.settings.fields.tagSetEmpty')}
-                      </CommandEmpty>
-                      <CommandGroup>
-                        {tagKnowledgeOptions.map((option) => (
-                          <CommandItem
-                            key={option.value}
-                            value={option.value}
-                            onSelect={() => handleSelect(option.value)}
-                          >
-                            <Check
-                              className={cn(
-                                'mr-2 h-4 w-4',
-                                selectedValues.includes(option.value)
-                                  ? 'opacity-100'
-                                  : 'opacity-0',
-                              )}
-                            />
-                            {option.label}
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
+              <FormControl>
+                <MultiSelectWithSearch
+                  value={selectedValues}
+                  options={tagKnowledgeOptions}
+                  onChange={field.onChange}
+                  ref={field.ref}
+                  allowClear
+                  placeholder={t('knowledge.settings.fields.tagSetPlaceholder')}
+                  searchPlaceholder={t(
+                    'knowledge.settings.fields.tagSetSearchPlaceholder',
+                  )}
+                  emptyText={t('knowledge.settings.fields.tagSetEmpty')}
+                />
+              </FormControl>
               {tagKnowledgeOptions.length === 0 && (
                 <p className="mt-1 text-xs text-fg-subtle">
                   {t('knowledge.settings.fields.tagSetTip')}

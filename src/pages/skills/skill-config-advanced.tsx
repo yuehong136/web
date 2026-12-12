@@ -22,7 +22,7 @@ export function SkillConfigAdvanced({
         className="group flex w-full items-center justify-between gap-space-sm rounded-radius-lg px-space-md py-space-md text-sm font-medium text-fg transition-colors hover:bg-fill-hover focus-visible:ring-2 focus-visible:ring-line-focus focus-visible:outline-none"
       >
         {t('skills.advanced')}
-        <ChevronDown className="size-icon-sm shrink-0 text-fg-muted transition-transform group-data-[state=open]:rotate-180" />
+        <ChevronDown className="size-icon-sm shrink-0 text-fg-muted transition-transform group-data-panel-open:rotate-180" />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="flex flex-col gap-space-lg border-t border-line-subtle p-space-md">

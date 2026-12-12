@@ -10,9 +10,10 @@ import {
   type StreamingAnswerState,
 } from '@/lib/streaming'
 import {
-  extractReferencesFromSSEData,
-  type ReferenceChunk,
-} from '@/utils/reference-replacer'
+  mergeFrameReferences,
+  readFrameReferences,
+} from '@/lib/chat/answer-references'
+import type { ReferenceChunk } from '@/utils/reference-replacer'
 
 export interface ExploreStreamState {
   answer: StreamingAnswerState
@@ -43,7 +44,9 @@ export function consumeExploreStreamEvent(
   const code = event.retcode ?? event.code
   const eventType = payload.type ?? event.type
   const serverPhase = getServerRunPhase(String(eventType))
-  const chunk = consumeStreamingAnswerChunk(state.answer, event)
+  const chunk = consumeStreamingAnswerChunk(state.answer, event, {
+    textMode: 'rest',
+  })
   const phase =
     (typeof code === 'number' && code !== 0) ||
     eventType === 'error' ||
@@ -51,10 +54,14 @@ export function consumeExploreStreamEvent(
       ? 'failed'
       : (serverPhase ??
         (chunk.nextState.phase === 'completed' ? 'completed' : state.phase))
-  const references = extractReferencesFromSSEData(payload)
+  const references = phase === 'failed' ? null : readFrameReferences(payload)
   return {
     answer: chunk.nextState,
-    references: references.length ? references : state.references,
+    references: mergeFrameReferences(
+      state.references,
+      references,
+      chunk.isFinal && !chunk.isDone,
+    ),
     phase,
     runId: state.runId ?? runId,
   }

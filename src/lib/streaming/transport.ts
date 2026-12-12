@@ -65,6 +65,8 @@ export interface ReadSSEStreamOptions<T> {
   onParseError?: (rawData: string, error: unknown) => void
   /** Accept an extra `data:` layer and stop at the legacy `[DONE]` sentinel. */
   acceptLegacyDataFrames?: boolean
+  /** Distinguishes an explicit legacy terminator from an unconfirmed EOF. */
+  onLegacyDone?: () => void
 }
 
 export async function readSSEStream<T = unknown>(
@@ -118,6 +120,7 @@ export async function readSSEStream<T = unknown>(
         continue
       }
       if (acceptLegacyDataFrames && rawData === '[DONE]') {
+        options.onLegacyDone?.()
         await reader.cancel()
         return { reason: 'eof' }
       }

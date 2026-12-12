@@ -118,7 +118,9 @@ it('a completed body never loses small updates and preserves actual citation mar
       dataset_id: 'kb-1',
     },
   ]
-  const view = vi.fn()
+  // Like a WebKit pointer click, click() does not implicitly focus the button.
+  // The workspace captures the opener synchronously when view is called.
+  const view = vi.fn(() => document.activeElement)
   const render = (content: string) =>
     act(async () =>
       root.render(
@@ -137,14 +139,26 @@ it('a completed body never loses small updates and preserves actual citation mar
   )
   await render('Evidence [ID:0].')
   expect(host.querySelector('.markdown-content')?.textContent).toContain('.')
-  // One source line under the answer: the inline chip names the document
+  // The numbered marker keeps the full name for screen readers. The first
+  // cited document is visible below the answer without expanding anything.
   const chip = host.querySelector<HTMLButtonElement>(
     'sup [data-citation-chip]',
   )!
-  expect(chip.textContent).toContain('Evidence')
-  expect(chip.querySelector('[data-slot="file-kind-tile"]')?.textContent).toBe(
-    'PDF',
-  )
+  expect(chip.textContent).toBe('1')
+  expect(chip.getAttribute('aria-label')).toBe('Citation 1: Evidence.pdf')
+  const preview = host.querySelector<HTMLButtonElement>(
+    '[data-source-preview]',
+  )!
+  expect(preview.textContent).toContain('Evidence')
+  expect(
+    preview.querySelector('[data-slot="file-kind-tile"]')?.textContent,
+  ).toBe('PDF')
+  await act(async () => preview.click())
+  expect(view).toHaveLastReturnedWith(preview)
+  expect(view).toHaveBeenCalledWith(references[0], references, {
+    cited: references,
+    messageId: undefined,
+  })
   // The source pill expands to the cited sources; each opens its evidence
   const toggle = host.querySelector<HTMLButtonElement>(
     '[data-source-strip] [data-source-toggle]',
@@ -158,18 +172,21 @@ it('a completed body never loses small updates and preserves actual citation mar
   )!
   expect(source.getAttribute('aria-label')).toBe('Citation 1: Evidence.pdf')
   await act(async () => source.click())
+  expect(view).toHaveLastReturnedWith(source)
   expect(view).toHaveBeenLastCalledWith(references[0], references, {
     cited: [references[0]],
     messageId: undefined,
   })
-  await act(async () =>
-    host.querySelector<HTMLButtonElement>('[data-retrieval-summary]')!.click(),
-  )
-  expect(view).toHaveBeenLastCalledWith(references[0], references, {
-    view: 'chunks',
-    cited: [references[0]],
-    messageId: undefined,
-  })
+  for (const selector of ['[data-retrieval-summary]', '[data-source-all]']) {
+    const button = host.querySelector<HTMLButtonElement>(selector)!
+    await act(async () => button.click())
+    expect(view).toHaveLastReturnedWith(button)
+    expect(view).toHaveBeenLastCalledWith(references[0], references, {
+      view: 'chunks',
+      cited: [references[0]],
+      messageId: undefined,
+    })
+  }
 })
 
 it('historical tool rows without a result never become invented completed steps', async () => {
@@ -328,12 +345,12 @@ it('groups back-to-back citations into one chip whose card pages through them', 
     ...host.querySelectorAll<HTMLButtonElement>('sup [data-citation-chip]'),
   ]
   expect(chips).toHaveLength(2)
-  expect(chips[0].textContent).toBe('PDFRetrieval paper+1')
+  expect(chips[0].textContent).toBe('1+1')
   expect(chips[0].dataset.citationNumber).toBe('1,2')
   expect(chips[0].getAttribute('aria-label')).toBe(
     'Citation 1: Retrieval paper.pdf, and 1 more source',
   )
-  expect(chips[1].textContent).toBe('MDnotes')
+  expect(chips[1].textContent).toBe('3')
   await act(async () => chips[0].click())
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
   const card = document.querySelector<HTMLElement>('[role="dialog"]')!

@@ -124,10 +124,11 @@ export function useExploreSessionChat({
   const { transcript } = visible
   useEffect(() => () => transcript.dispose(), [transcript])
   const hasHistory = !isNew && sessionQuery.data?.id === sessionId
+  const historyStatus = hasHistory
+    ? extractSessionStatus(sessionQuery.data)
+    : undefined
   const historyFailure =
-    hasHistory && extractSessionStatus(sessionQuery.data) === 'error'
-      ? t('agent.runtime.runFailed')
-      : undefined
+    historyStatus === 'error' ? t('agent.runtime.runFailed') : undefined
   const needsHistory = Boolean(!isNew && sessionId && !visible.hasLocalMessages)
   const runSource = useExploreRunSource(
     canvasId,
@@ -434,6 +435,19 @@ export function useExploreSessionChat({
     visible.latestTaskId,
   ])
 
+  let { status, lastError } = visible
+  if (!visible.hasLocalMessages && status === AgentRuntimeStatus.IDLE) {
+    if (historyFailure) {
+      status = AgentRuntimeStatus.ERROR
+      lastError = historyFailure
+    } else if (historyStatus === 'stopped') {
+      status = AgentRuntimeStatus.STOPPED
+      lastError = t('agent.runtime.stopped')
+    } else if (history.at(-1)?.awaitingInputs?.length) {
+      status = AgentRuntimeStatus.WAITING_INPUT
+    }
+  }
+
   return {
     agent: agentQuery.data,
     session: hasHistory ? sessionQuery.data : undefined,
@@ -442,10 +456,7 @@ export function useExploreSessionChat({
     isTaskMode,
     /** The thread's rows; read through the transcript hooks. */
     rows,
-    status:
-      !visible.hasLocalMessages && historyFailure
-        ? AgentRuntimeStatus.ERROR
-        : visible.status,
+    status,
     loading: visible.status === AgentRuntimeStatus.RUNNING,
     loadingSession,
     sessionError,
@@ -461,10 +472,7 @@ export function useExploreSessionChat({
       : undefined,
     retrySource: needsDraftSource ? agentQuery.refetch : runSource.retry,
     canSend,
-    lastError:
-      !visible.hasLocalMessages && historyFailure
-        ? historyFailure
-        : visible.lastError,
+    lastError,
     currentMessageId: visible.currentMessageId,
     latestTaskId: visible.latestTaskId,
     parameterDialogOpen: visible.parameterDialogOpen,

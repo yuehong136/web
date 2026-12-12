@@ -8,7 +8,6 @@ import {
   MessageParts,
   type MessagePartsProps,
 } from '@/components/chat/message-parts'
-import { ContextManifestSummary } from '@/components/chat/context-manifest-summary'
 import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
 import type { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import {
@@ -116,19 +115,10 @@ function useCopy(text: string) {
 }
 
 function HomeQuestionRow({ message }: { message: ChatMessage }) {
-  const { id, content, contextManifest } = message
+  // Both messages keep the same immutable snapshot. Expose it once with
+  // the answer's model attribution, even when generation is interrupted.
+  const { id, content } = message
   const copy = useCopy(content)
-  const body = useMemo(
-    () => (
-      <div className="space-y-space-sm">
-        {content}
-        {contextManifest && (
-          <ContextManifestSummary manifest={contextManifest} />
-        )}
-      </div>
-    ),
-    [content, contextManifest],
-  )
   const actions = useMemo(
     () =>
       content.trim() ? (
@@ -143,7 +133,7 @@ function HomeQuestionRow({ message }: { message: ChatMessage }) {
       ) : undefined,
     [content, copy],
   )
-  return <TranscriptRow id={id} from="user" body={body} actions={actions} />
+  return <TranscriptRow id={id} from="user" body={content} actions={actions} />
 }
 
 function HomeAnswerRow({

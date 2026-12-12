@@ -47,7 +47,7 @@ export const authResource = {
         '已登录{{provider}}网页版时会一键返回；未登录可以在授权页扫码。',
       feishuFailed: '没能连上服务器，稍后再试。',
       noMethods: '这里还没有开启任何登录方式，请联系管理员。',
-      enterToContinue: '继续',
+      enterToContinue: '按 Enter 继续',
       selfHosted: '私有化部署 · 数据留在你的环境',
       noAccountFeishu: '没有账号？用{{provider}}继续，按提示申请开通。',
       noAccountAskAdmin: '没有账号？请向管理员申请。',
@@ -94,7 +94,8 @@ export const authResource = {
         },
         'not-in-scope': {
           title: '{{provider}}提示你还不在这个应用的可用范围里。',
-          description: '管理员在{{provider}}管理后台把你加进去后，再试一次就行。',
+          description:
+            '管理员在{{provider}}管理后台把你加进去后，再试一次就行。',
         },
         'tenant-not-allowed': {
           title:
@@ -108,8 +109,7 @@ export const authResource = {
             '{{brand}} 只读取你的姓名、头像和{{provider}}账号标识，用来确认你是谁。',
         },
         expired: {
-          title:
-            '这次登录请求过期了，可能停留太久，或在别的标签页已经登录。',
+          title: '这次登录请求过期了，可能停留太久，或在别的标签页已经登录。',
           description: '重新开始一次就好。',
         },
         'account-disabled': {
@@ -155,15 +155,18 @@ export const authResource = {
         },
         'not-a-member': {
           title: '你的 {{brand}} 账号还不是这个组织的成员。',
-          description: '把下面的信息发给管理员，加入组织后再用{{provider}}登录。',
+          description:
+            '把下面的信息发给管理员，加入组织后再用{{provider}}登录。',
         },
         'directory-inactive': {
           title: '{{provider}}通讯录显示你目前不在职或账号已冻结。',
           description: '在组织里恢复后才能登录；有疑问请联系管理员。',
         },
         'identity-conflict': {
-          title: '这个{{provider}}账号在你的组织里对应着另一个 {{brand}} 账号。',
-          description: '为了不混用两个账号，这次没有登录。请管理员核对关联关系。',
+          title:
+            '这个{{provider}}账号在你的组织里对应着另一个 {{brand}} 账号。',
+          description:
+            '为了不混用两个账号，这次没有登录。请管理员核对关联关系。',
         },
         'enterprise-unavailable': {
           title: '你的组织的{{provider}}连接暂时不可用。',
@@ -196,7 +199,8 @@ export const authResource = {
       },
       link: {
         title: '关联已有账号',
-        description: '输入那个账号的邮箱和密码。验证一次，以后两种方式都能登录。',
+        description:
+          '输入那个账号的邮箱和密码。验证一次，以后两种方式都能登录。',
         email: '原账号邮箱',
         password: '原账号密码',
         submit: '验证并关联',
@@ -224,41 +228,23 @@ export const authResource = {
       },
     },
     register: {
-      title: '创建您的账户',
-      description: '三步完成工作区账户设置。',
+      title: '创建账户',
+      description: '填写你的昵称和登录邮箱。',
       stepOf: '第 {{current}} 步，共 {{total}} 步',
-      percentComplete: '已完成 {{percent}}%',
-      steps: {
-        personal: {
-          title: '个人信息',
-          description: '您的称呼和用于登录的邮箱',
-        },
-        account: {
-          title: '账户安全',
-          description: '为账户设置密码',
-        },
-        work: {
-          title: '工作信息',
-          description: '选填，用于个性化您的工作区',
-        },
-      },
       nickname: '昵称',
-      nicknamePlaceholder: '请输入您的昵称',
-      passwordPlaceholder: '设置一个密码',
-      passwordHint: '至少 4 位字符',
+      nicknamePlaceholder: '输入昵称',
+      passwordTitle: '设置密码',
+      passwordHint: '至少输入 4 个字符。',
       confirmPassword: '确认密码',
       confirmPasswordPlaceholder: '再次输入密码',
-      company: '公司（选填）',
-      companyPlaceholder: '您的公司名称',
-      role: '职位（选填）',
-      rolePlaceholder: '您的职位名称',
+      passwordMismatch: '两次输入的密码不一致，请重新确认。',
       previous: '上一步',
       next: '下一步',
       submit: '创建账户',
-      submitting: '创建中...',
+      submitting: '正在创建账户…',
       haveAccount: '已有账户？',
-      signIn: '立即登录',
-      failed: '账号创建失败，请检查填写的信息后重试。',
+      signIn: '登录',
+      failed: '未能创建账户，请检查填写的信息后重试。',
     },
   },
 } as const

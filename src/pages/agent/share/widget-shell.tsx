@@ -1,6 +1,6 @@
 import { playWidgetSound } from './widget-sound'
 import type { WidgetSettings } from './widget-settings'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { Button } from '@/components/ui/button'
@@ -173,30 +173,31 @@ export function WidgetShell({
 }
 
 export function useTransparentDocument() {
-  const originalRef = useRef<{
-    htmlBackground: string
-    bodyBackground: string
-    bodyMargin: string
-  } | null>(null)
-
-  useEffect(() => {
-    originalRef.current = {
-      htmlBackground: document.documentElement.style.background,
-      bodyBackground: document.body.style.background,
-      bodyMargin: document.body.style.margin,
+  useLayoutEffect(() => {
+    const html = document.documentElement.style
+    const body = document.body.style
+    const root = document.getElementById('root')?.style
+    const original = {
+      html: html.background,
+      colorScheme: html.colorScheme,
+      body: body.background,
+      margin: body.margin,
+      root: root?.background,
     }
-    document.documentElement.style.background = 'transparent'
-    document.body.style.background = 'transparent'
-    document.body.style.margin = '0'
-
+    // An iframe with a different color scheme from its host can get an
+    // opaque canvas even when its own elements are transparent. WidgetTheme
+    // applies the selected scheme inside the document.
+    html.colorScheme = 'normal'
+    html.background = 'transparent'
+    body.background = 'transparent'
+    body.margin = '0'
+    if (root) root.background = 'transparent'
     return () => {
-      if (!originalRef.current) {
-        return
-      }
-      document.documentElement.style.background =
-        originalRef.current.htmlBackground
-      document.body.style.background = originalRef.current.bodyBackground
-      document.body.style.margin = originalRef.current.bodyMargin
+      html.background = original.html
+      html.colorScheme = original.colorScheme
+      body.background = original.body
+      body.margin = original.margin
+      if (root) root.background = original.root ?? ''
     }
   }, [])
 }

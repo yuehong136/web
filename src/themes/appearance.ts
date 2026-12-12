@@ -24,7 +24,7 @@ export const Theme = {
 } as const
 export type Theme = (typeof Theme)[keyof typeof Theme]
 export type ResolvedTheme = 'light' | 'dark'
-/** The six generated schemes plus the brand scheme built from `custom`. */
+/** The generated schemes plus the brand scheme built from `custom`. */
 export const APPEARANCE_PRESETS = [...COLOR_SCHEMES, 'custom'] as const
 export type AppearancePreset = ColorScheme | 'custom'
 export { ACTION_STYLES, CONTRAST_LEVELS, DEFAULT_CUSTOM_SEED }

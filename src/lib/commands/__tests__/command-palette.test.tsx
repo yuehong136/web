@@ -143,9 +143,10 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-const input = () => document.querySelector<HTMLInputElement>('[cmdk-input]')!
+const input = () =>
+  document.querySelector<HTMLInputElement>('input[role="combobox"]')!
 const headings = () =>
-  Array.from(document.querySelectorAll('[cmdk-group-heading]')).map(
+  Array.from(document.querySelectorAll('[data-command-heading]')).map(
     (heading) => heading.textContent,
   )
 const press = (key: string, init: KeyboardEventInit = {}) =>
@@ -192,7 +193,7 @@ describe('CommandPalette', () => {
     ])
     await type('harness')
     expect(headings()).toEqual(['Conversations', 'Knowledge bases', 'Apps'])
-    const rows = Array.from(document.querySelectorAll('[cmdk-item]')).map(
+    const rows = Array.from(document.querySelectorAll('[role="option"]')).map(
       (item) => item.textContent,
     )
     expect(rows[0]).toContain('How does Harness avoid forgetting?')
@@ -200,7 +201,7 @@ describe('CommandPalette', () => {
     expect(rows[1]).toContain('Harness benchmarks')
     expect(rows).toContainEqual(expect.stringContaining('Harness handbook'))
     expect(rows).toContainEqual(expect.stringContaining('Citation checks'))
-    expect(document.querySelector('[cmdk-item] mark')?.textContent).toBe(
+    expect(document.querySelector('[role="option"] mark')?.textContent).toBe(
       'Harness',
     )
   })
@@ -210,7 +211,7 @@ describe('CommandPalette', () => {
     await type('harness')
     const selected = () =>
       document
-        .querySelector('[cmdk-item][aria-selected="true"]')
+        .querySelector('[role="option"][data-highlighted]')
         ?.getAttribute('data-value')
     expect(selected()).toBe('conversation c-1')
     await press('ArrowDown')
@@ -235,7 +236,7 @@ describe('CommandPalette', () => {
     await press('Tab', { shiftKey: true })
     await press('Tab', { shiftKey: true })
     expect(headings()).toEqual(['Go to', 'Commands'])
-    expect(document.activeElement).toBe(input())
+    await vi.waitFor(() => expect(document.activeElement).toBe(input()))
   })
 
   it('opens from a focused field with Ctrl+K but leaves other shortcuts to typing', async () => {
@@ -264,7 +265,7 @@ describe('CommandPalette', () => {
       )
     })
     expect(document.querySelector('[data-command-palette]')).not.toBeNull()
-    expect(document.activeElement).toBe(input())
+    await vi.waitFor(() => expect(document.activeElement).toBe(input()))
   })
 
   it('leaves Ctrl+K to an editor that handled it', async () => {

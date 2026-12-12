@@ -1,10 +1,8 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { FileText, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { FileKindTile } from '@/components/patterns/file-kind-tile'
 import {
   Select,
   SelectContent,
@@ -12,7 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Tooltip } from '@/components/ui/tooltip'
 
 import {
   PageEmptyState,
@@ -27,16 +24,18 @@ import type { SearchError } from './hooks/use-search-execution'
 import { PAGE_SIZE_OPTIONS } from './constants'
 import type {
   RetrievalDocAgg,
+  RetrievalDocOption,
   RetrievalResultView,
   SearchRequestScope,
 } from './types'
 import { hasUnavailableScore } from './utils'
 
 interface ResultPanelProps {
+  kbId?: string
   hasSearched: boolean
   searchError?: SearchError
   requestScope?: SearchRequestScope
-  docOptions: RetrievalDocAgg[]
+  docOptions: RetrievalDocOption[]
   onRetry: () => void
   onOpenConfig: () => void
   isSearching: boolean
@@ -56,6 +55,7 @@ interface ResultPanelProps {
 }
 
 export const ResultPanel: React.FC<ResultPanelProps> = ({
+  kbId,
   hasSearched,
   searchError,
   requestScope,
@@ -80,68 +80,29 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
   const { t } = useTranslation()
 
   return (
-    <section className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden p-space-lg">
-      <div className="scrollbar-thin max-h-1/2 shrink-0 overflow-y-auto pb-space-base">
-        <div className="flex flex-wrap items-start justify-between gap-space-base">
-          <div className="min-w-0">
-            <div className="flex items-center gap-space-sm">
-              <FileText
-                className="size-icon-md text-fg-muted"
-                aria-hidden="true"
-              />
-              <h2 className="text-base font-semibold text-fg">
-                {t('knowledge.search.resultsTitle')}
-              </h2>
-            </div>
-            <div className="mt-space-xs flex flex-wrap items-center gap-space-sm text-sm text-fg-muted">
-              <span className={isSearching ? 'text-shimmer' : undefined}>
-                {isSearching
-                  ? t('knowledge.search.searching')
-                  : searchError
-                    ? t('knowledge.search.errors.title')
-                    : !hasSearched
-                      ? t('knowledge.search.startTitle')
-                      : t('knowledge.search.candidateTotal', {
-                          count: totalResults,
-                        })}
-              </span>
-              {!searchError && selectedDocIds.length > 0 && (
-                <Badge identity={6} className="text-xs">
-                  {t('knowledge.search.filteredDocs', {
-                    count: selectedDocIds.length,
-                  })}
-                </Badge>
-              )}
+    <section
+      data-scroll-root="retrieval-results"
+      className="scroll-area flex min-w-0 flex-1 flex-col p-space-md @4xl/retrieval:overflow-y-auto @4xl/retrieval:p-space-lg"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-space-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-space-sm">
+          <h2 className="text-base font-semibold text-fg">
+            {t('knowledge.search.resultsTitle')}
+          </h2>
+          {hasSearched && !isSearching && !searchError && (
+            <output className="text-xs text-fg-muted tabular-nums">
+              {t('knowledge.search.candidateTotal', { count: totalResults })}
               {docAggs.length > 0 && (
                 <>
-                  <span className="text-fg-subtle">
-                    {t('knowledge.search.source')}
-                  </span>
-                  {docAggs.slice(0, 3).map((doc) => (
-                    <Tooltip
-                      key={doc.doc_id}
-                      content={`${doc.doc_name}: ${t('knowledge.search.chunksCount', { count: doc.count })}`}
-                    >
-                      <span className="inline-flex h-5.5 max-w-40 min-w-0 items-center gap-space-xs rounded-radius-full border border-line-subtle bg-sunken pr-space-sm pl-space-2xs text-xs text-fg-muted">
-                        <FileKindTile name={doc.doc_name} size="xs" />
-                        <span className="truncate">{doc.doc_name}</span>
-                      </span>
-                    </Tooltip>
-                  ))}
-                  {docAggs.length > 3 && (
-                    <Badge variant="outline" className="text-xs">
-                      {t('knowledge.search.moreDocs', {
-                        count: docAggs.length - 3,
-                      })}
-                    </Badge>
-                  )}
+                  {' '}
+                  ·{' '}
+                  {t('knowledge.search.sourceCount', { count: docAggs.length })}
                 </>
               )}
-            </div>
-          </div>
+            </output>
+          )}
         </div>
-
-        <div className="mt-space-sm flex items-center gap-space-sm">
+        <div className="flex items-center gap-space-sm">
           <span className="text-sm text-fg-muted">
             {t('knowledge.search.topResults')}
           </span>
@@ -167,22 +128,28 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
             </SelectContent>
           </Select>
         </div>
-
-        {requestScope && (
-          <SearchScopeSummary scope={requestScope} docOptions={docOptions} />
-        )}
-        <DocFilterPanel
-          options={docOptions}
-          selectedDocIds={selectedDocIds}
-          open={showDocFilter}
-          onToggle={onToggleDocFilter}
-          onDocFilter={onDocFilter}
-          onClear={onClearDocFilter}
-          onSelectAll={onSelectAllDocs}
-        />
       </div>
+      {requestScope && (
+        <>
+          <p className="mt-space-sm max-h-20 overflow-y-auto text-sm wrap-anywhere text-fg">
+            {t('knowledge.search.querySummary', {
+              query: requestScope.question,
+            })}
+          </p>
+          <SearchScopeSummary scope={requestScope} docOptions={docOptions} />
+          <DocFilterPanel
+            options={docOptions}
+            selectedDocIds={selectedDocIds}
+            open={showDocFilter}
+            onToggle={onToggleDocFilter}
+            onDocFilter={onDocFilter}
+            onClear={onClearDocFilter}
+            onSelectAll={onSelectAllDocs}
+          />
+        </>
+      )}
 
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto py-space-lg">
+      <div className="mt-space-md flex-1">
         {isSearching ? (
           <PageLoadingState
             title={t('knowledge.search.searching')}
@@ -216,11 +183,14 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
             description={t('knowledge.search.noResultsDescription')}
             icon={<Search className="size-icon-lg" />}
             action={
-              <span className="text-sm text-fg-muted">
-                {t('knowledge.search.querySummary', {
-                  query: requestScope?.question,
-                })}
-              </span>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onOpenConfig}
+                aria-haspopup="dialog"
+              >
+                {t('knowledge.search.errors.reviewConfig')}
+              </Button>
             }
             aria-live="polite"
           />
@@ -234,6 +204,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
             {results.map((result, index) => (
               <RetrievalResultCard
                 key={result.id}
+                kbId={kbId}
                 result={result}
                 order={index + 1}
                 highlight={highlight}

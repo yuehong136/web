@@ -44,7 +44,7 @@ export function AnswerIdentity({
         : 'chat.transcript.assistant',
     )
   return (
-    <div
+    <span
       className="flex min-w-0 items-center gap-space-sm text-xs text-fg-subtle"
       data-answer-identity
     >
@@ -76,6 +76,6 @@ export function AnswerIdentity({
         <span className="min-w-0 truncate">{label}</span>
       </span>
       {time && <span className="shrink-0 font-mono">{time}</span>}
-    </div>
+    </span>
   )
 }

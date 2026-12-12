@@ -1,10 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/constants'
-import { ResourceCard } from '@/components/patterns/resource-card'
 import { useHomeStore } from '@/stores/home'
 import type { DialogApp, KnowledgeBase } from '@/types/api'
-import { ContinueSection, useRelativeTime } from './continue-section'
+import {
+  ContinueRow,
+  ContinueSection,
+  useRelativeTime,
+} from './continue-section'
 import { ModelChip } from './model-chip'
 
 const LIMIT = 3
@@ -14,8 +17,8 @@ type RecentItem =
   | { kind: 'knowledge'; knowledge: KnowledgeBase; time: number }
 
 /**
- * Recently updated chat apps and knowledge bases. An app card starts a chat
- * with that app here; a knowledge card opens the knowledge base. There is no
+ * Recently updated chat apps and knowledge bases. An app row starts a chat
+ * with that app here; a knowledge row opens the knowledge base. There is no
  * cross-app conversation list, so conversations appear once an app is chosen.
  */
 export function HomeRecentWork({
@@ -53,16 +56,16 @@ export function HomeRecentWork({
         if (item.kind === 'app') {
           const { app } = item
           return (
-            <ResourceCard
+            <ContinueRow
               key={`app-${app.id}`}
               name={app.name}
-              description={app.description || undefined}
               avatar={{ src: app.icon, seed: app.id, badge: 'chat' }}
-              eyebrow={eyebrow(
+              description={eyebrow(
                 t('home.continue.app'),
                 relativeTime(app.update_time),
+                app.description,
               )}
-              chips={
+              meta={
                 app.llm_id ? <ModelChip reference={app.llm_id} /> : undefined
               }
               onOpen={() => selectApp(app, null)}
@@ -71,18 +74,18 @@ export function HomeRecentWork({
         }
         const { knowledge } = item
         return (
-          <ResourceCard
+          <ContinueRow
             key={`knowledge-${knowledge.id}`}
             name={knowledge.name}
-            description={knowledge.description || undefined}
             avatar={{
               src: knowledge.avatar,
               seed: knowledge.id,
               badge: 'knowledge',
             }}
-            eyebrow={eyebrow(
+            description={eyebrow(
               t('home.continue.knowledge'),
               relativeTime(knowledge.update_time),
+              knowledge.description,
             )}
             meta={
               <>
@@ -109,5 +112,5 @@ export function HomeRecentWork({
 const toMillis = (value?: number) =>
   !value ? 0 : value > 1_000_000_000_000 ? value : value * 1000
 
-const eyebrow = (kind: string, time: string) =>
-  [kind, time].filter(Boolean).join(' · ')
+const eyebrow = (kind: string, time: string, description?: string | null) =>
+  [kind, time, description].filter(Boolean).join(' · ')

@@ -1,11 +1,11 @@
-import React from 'react'
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, Layers, Search, Zap } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Slider } from '@/components/ui/slider'
+import { SliderWithInput } from '@/components/ui/slider-with-input'
 
 import {
   DISABLED_SEARCH_MODES,
@@ -150,17 +150,18 @@ export const SearchModeSection: React.FC<SearchModeSectionProps> = ({
         </p>
       </div>
       <RadioGroup
+        aria-label={t('knowledge.search.config.mode')}
         value={searchMode.type}
         onValueChange={handleModeChange}
-        className="space-y-2"
+        className="gap-space-sm"
       >
         {options.map((option) => {
           const disabled = DISABLED_SEARCH_MODES.has(option.value)
           const selected = searchMode.type === option.value
           return (
             <div key={option.value}>
-              <label
-                className={`flex items-start gap-space-sm rounded-radius-md border px-space-sm py-space-sm transition-colors ${
+              <Label
+                className={`flex items-start gap-space-sm rounded-radius-md border p-space-sm font-normal transition-colors ${
                   selected
                     ? 'border-line-focus bg-surface'
                     : 'border-transparent hover:bg-canvas'
@@ -171,8 +172,8 @@ export const SearchModeSection: React.FC<SearchModeSectionProps> = ({
                   disabled={disabled}
                   className="mt-0.5"
                 />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-space-xs">
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-space-xs">
                     {option.icon}
                     <span className="text-sm font-medium text-fg">
                       {option.label}
@@ -182,43 +183,25 @@ export const SearchModeSection: React.FC<SearchModeSectionProps> = ({
                         {t('knowledge.search.config.unavailable')}
                       </Badge>
                     )}
-                  </div>
-                  <p className="mt-1 text-xs text-fg-subtle">
+                  </span>
+                  <span className="mt-1 block text-xs text-fg-muted">
                     {option.description}
-                  </p>
-                </div>
-              </label>
+                  </span>
+                </span>
+              </Label>
 
               {searchMode.type === 'hybrid' && option.value === 'hybrid' && (
                 <div className="mt-space-sm ml-space-lg space-y-space-md border-l border-line pl-space-base">
-                  <div>
-                    <label className="mb-2 block text-xs text-fg-muted">
-                      {t('knowledge.search.config.vectorWeight')}
-                    </label>
-                    <div className="flex items-center space-x-3">
-                      <Slider
-                        min={0}
-                        max={1}
-                        step={0.01}
-                        value={[hybridDense]}
-                        onValueChange={(value) =>
-                          handleHybridDenseChange(Number(value[0]))
-                        }
-                        className="flex-1"
-                      />
-                      <Input
-                        type="number"
-                        min="0"
-                        max="1"
-                        step="0.01"
-                        value={hybridDense}
-                        onChange={(event) =>
-                          handleHybridDenseChange(Number(event.target.value))
-                        }
-                        className="h-7 w-16 text-center text-xs"
-                      />
-                    </div>
-                  </div>
+                  <SliderWithInput
+                    label={t('knowledge.search.config.vectorWeight')}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    precision={2}
+                    showSwitch={false}
+                    value={hybridDense}
+                    onChange={handleHybridDenseChange}
+                  />
                   <ReadonlyWeightBar
                     label={t('knowledge.search.config.sparseWeight')}
                     value={hybridSparse}
@@ -229,34 +212,16 @@ export const SearchModeSection: React.FC<SearchModeSectionProps> = ({
 
               {searchMode.type === 'fusion' && option.value === 'fusion' && (
                 <div className="mt-space-sm ml-space-lg space-y-space-md border-l border-line pl-space-base">
-                  <div>
-                    <label className="mb-2 block text-xs text-fg-muted">
-                      {t('knowledge.search.config.fusionTextWeight')}
-                    </label>
-                    <div className="flex items-center space-x-3">
-                      <Slider
-                        min={0}
-                        max={1}
-                        step={0.01}
-                        value={[fusionTextWeight]}
-                        onValueChange={(value) =>
-                          handleFusionTextChange(Number(value[0]))
-                        }
-                        className="flex-1"
-                      />
-                      <Input
-                        type="number"
-                        min="0"
-                        max="1"
-                        step="0.01"
-                        value={fusionTextWeight}
-                        onChange={(event) =>
-                          handleFusionTextChange(Number(event.target.value))
-                        }
-                        className="h-7 w-16 text-center text-xs"
-                      />
-                    </div>
-                  </div>
+                  <SliderWithInput
+                    label={t('knowledge.search.config.fusionTextWeight')}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    precision={2}
+                    showSwitch={false}
+                    value={fusionTextWeight}
+                    onChange={handleFusionTextChange}
+                  />
                   <ReadonlyWeightBar
                     label={t('knowledge.search.config.fusionVectorWeight')}
                     value={fusionVectorWeight}

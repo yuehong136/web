@@ -293,7 +293,7 @@ beforeEach(async () => {
     items: [],
   })
   await setProductLanguage('en-US')
-  // Radix measures switches and checkboxes; jsdom has no ResizeObserver.
+  // jsdom has no ResizeObserver for measured controls.
   vi.stubGlobal(
     'ResizeObserver',
     class {

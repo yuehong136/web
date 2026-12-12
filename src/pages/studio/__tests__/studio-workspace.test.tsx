@@ -78,12 +78,12 @@ const projectTypeRadios = () => [
 ]
 const labelled = (label: string) =>
   container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
-/** Radix menus open from the keyboard in jsdom (no pointer events). */
+/** Open a menu through its keyboard interaction. */
 const openMenu = (trigger: HTMLElement) =>
   act(async () => {
     trigger.focus()
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
   })
 const menuItem = (text: string) =>

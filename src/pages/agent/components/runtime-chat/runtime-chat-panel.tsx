@@ -14,11 +14,20 @@ import {
 } from '../../features/runtime-workbench/types'
 import type { BeginQuery } from '../../types'
 import type { AgentXCardActionPayload } from '../../x-card'
-import { RuntimeChatComposer } from './runtime-chat-composer'
+import {
+  RuntimeChatComposer,
+  type RuntimeChatComposerProps,
+} from './runtime-chat-composer'
 import { RuntimeChatMessageList } from './runtime-chat-message-list'
 import type { RuntimeChatComposerMode, RuntimeChatSendRequest } from './types'
 
+export type RuntimeComposerControls = Pick<
+  RuntimeChatComposerProps,
+  'draft' | 'onDraftChange' | 'composerRef'
+>
+
 interface RuntimeChatPanelProps {
+  composer?: RuntimeComposerControls
   canvasId?: string
   userAvatar?: ReactNode
   userId?: string
@@ -42,6 +51,7 @@ interface RuntimeChatPanelProps {
 }
 
 export function RuntimeChatPanel({
+  composer,
   canvasId,
   rows,
   userAvatar,
@@ -74,7 +84,7 @@ export function RuntimeChatPanel({
     <section className="flex h-full min-h-0 flex-1 flex-col bg-surface">
       <div className="flex min-h-0 flex-1 flex-col">
         {empty ? (
-          <div className="flex h-full min-h-[240px] items-center justify-center p-space-lg">
+          <div className="flex h-full min-h-0 items-center justify-center overflow-auto p-space-md">
             <PageEmptyState
               scene={AppScene.WORKSPACE}
               compact={isCompact}
@@ -117,6 +127,7 @@ export function RuntimeChatPanel({
 
       {showComposer ? (
         <RuntimeChatComposer
+          {...composer}
           canvasId={canvasId}
           status={status}
           disabled={awaitsInput}

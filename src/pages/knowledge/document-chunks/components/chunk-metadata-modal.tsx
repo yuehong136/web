@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Plus, Save, Tag, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button, Input } from '@/components/ui'
@@ -36,33 +36,17 @@ export const ChunkMetadataModal = ({
   canSubmit = true,
 }: ChunkMetadataModalProps) => {
   const { t } = useTranslation()
-  const returnFocus = useRef<HTMLElement | null>(null)
 
   return (
     <ModalRoot
       open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen && !isPending) onClose()
+      disablePointerDismissal={isPending}
+      onOpenChange={(nextOpen, details) => {
+        if (isPending) details.cancel()
+        else if (!nextOpen) onClose()
       }}
     >
-      <ModalContent
-        className="max-w-2xl p-space-lg"
-        onOpenAutoFocus={() => {
-          returnFocus.current =
-            document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null
-        }}
-        onCloseAutoFocus={(event) => {
-          if (returnFocus.current?.isConnected) {
-            event.preventDefault()
-            returnFocus.current.focus()
-          }
-        }}
-        onEscapeKeyDown={(event) => {
-          if (isPending) event.preventDefault()
-        }}
-      >
+      <ModalContent className="max-w-2xl p-space-lg">
         <div className="mb-space-sm flex items-start justify-between gap-space-base">
           <ModalTitle className="text-lg font-semibold">
             {t('knowledge.chunks.modal.metadataTitle')}

@@ -1,42 +1,81 @@
-'use client'
-
 import * as React from 'react'
-import * as PopoverPrimitive from '@radix-ui/react-popover'
-
+import { Popover as Primitive } from '@base-ui/react/popover'
 import { cn } from '@/lib/utils'
-import { useActivePortalTheme, usePortalContainer } from './portal-theme'
+import { usePortalContainer } from './portal-theme'
 import { popoverMotionClass } from './overlay-motion'
 
-const Popover = PopoverPrimitive.Root
+export const Popover = Primitive.Root
 
-const PopoverTrigger = PopoverPrimitive.Trigger
+type TriggerProps = Primitive.Trigger.Props & {
+  asChild?: boolean
+  ref?: React.Ref<HTMLElement>
+}
 
-const PopoverAnchor = PopoverPrimitive.Anchor
-
-const PopoverContent = React.forwardRef<
-  React.ComponentRef<typeof PopoverPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
->(({ className, align = 'center', sideOffset = 4, ...props }, ref) => {
-  const portalContainer = usePortalContainer()
-  const theme = useActivePortalTheme(true)
-
+/** Keep a single interactive node and its existing handlers and ref. */
+export function PopoverTrigger({
+  asChild,
+  children,
+  render,
+  ...props
+}: TriggerProps) {
+  const element =
+    asChild && React.isValidElement(children) ? children : undefined
   return (
-    <PopoverPrimitive.Portal container={portalContainer}>
-      <PopoverPrimitive.Content
-        ref={ref}
-        data-theme={theme}
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          'z-50 w-72 rounded-radius-xl border border-line bg-overlay p-space-md text-fg shadow-elevation-medium outline-hidden',
-          popoverMotionClass,
-          className,
-        )}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
+    <Primitive.Trigger
+      {...props}
+      render={element ?? render}
+      {...(!element && { children })}
+    />
   )
-})
-PopoverContent.displayName = PopoverPrimitive.Content.displayName
+}
 
-export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor }
+type ContentProps = Omit<Primitive.Popup.Props, 'className'> &
+  Pick<
+    Primitive.Positioner.Props,
+    | 'align'
+    | 'alignOffset'
+    | 'side'
+    | 'sideOffset'
+    | 'collisionPadding'
+    | 'anchor'
+  > & {
+    className?: string
+    ref?: React.Ref<HTMLDivElement>
+    positionerClassName?: string
+  }
+
+export function PopoverContent({
+  className,
+  positionerClassName,
+  side = 'bottom',
+  align = 'center',
+  alignOffset,
+  sideOffset = 4,
+  collisionPadding = 8,
+  anchor,
+  ...props
+}: ContentProps) {
+  const container = usePortalContainer()
+  return (
+    <Primitive.Portal container={container}>
+      <Primitive.Positioner
+        className={cn('isolate z-[1000]', positionerClassName)}
+        anchor={anchor}
+        side={side}
+        sideOffset={sideOffset}
+        align={align}
+        alignOffset={alignOffset}
+        collisionPadding={collisionPadding}
+      >
+        <Primitive.Popup
+          className={cn(
+            'max-h-(--available-height) w-72 max-w-(--available-width) overflow-auto rounded-radius-xl border border-line bg-overlay p-space-md text-fg shadow-elevation-medium outline-hidden',
+            popoverMotionClass,
+            className,
+          )}
+          {...props}
+        />
+      </Primitive.Positioner>
+    </Primitive.Portal>
+  )
+}

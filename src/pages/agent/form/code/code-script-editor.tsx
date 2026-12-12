@@ -1,32 +1,24 @@
 import { configureMonacoLoader } from '@/components/jsonjoy-builder/lib/configure-monaco-loader'
 import { useMonacoTheme } from '@/components/jsonjoy-builder/hooks/use-monaco-theme'
 import { Button } from '@/components/ui/button'
-import {
-  TooltipContent,
-  TooltipProvider,
-  TooltipRoot,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { KbdShortcut } from '@/components/ui/kbd'
+import { Tooltip } from '@/components/ui/tooltip'
 import MonacoEditor, {
   type BeforeMount,
   type OnMount,
 } from '@monaco-editor/react'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
+import {
+  ModalRoot,
+  ModalTitle,
+  ModalDescription,
+  ModalClose,
+  ModalContent,
+  ModalTrigger,
+} from '@/components/ui/modal-primitives'
 import { cn } from '@/lib/utils'
-import {
-  dialogPanelMotionClass,
-  scrimMotionClass,
-} from '@/components/ui/overlay-motion'
-import * as TooltipPrimitive from '@radix-ui/react-tooltip'
+import { dialogPanelMotionClass } from '@/components/ui/overlay-motion'
 import { Code2, Loader2, Maximize2, Minimize2 } from 'lucide-react'
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createCodeEditorOptions,
@@ -45,22 +37,6 @@ interface CodeScriptEditorProps {
   onBlur?: () => void
 }
 
-interface EditorActionTooltipProps {
-  label: string
-  children: ReactNode
-}
-
-function EditorActionTooltip({ label, children }: EditorActionTooltipProps) {
-  return (
-    <TooltipRoot>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipPrimitive.Portal>
-        <TooltipContent side="bottom">{label}</TooltipContent>
-      </TooltipPrimitive.Portal>
-    </TooltipRoot>
-  )
-}
-
 export function CodeScriptEditor({
   value,
   language,
@@ -68,6 +44,11 @@ export function CodeScriptEditor({
   onBlur,
 }: CodeScriptEditorProps) {
   const { t } = useTranslation()
+  const expandLabel = t('flow.codeEditorExpand', 'Open wide code editor')
+  const collapseLabel = t(
+    'flow.codeEditorCollapse',
+    'Return to node configuration',
+  )
   const [isExpanded, setIsExpanded] = useState(false)
   const { currentTheme, defineMonacoThemes } = useMonacoTheme()
   const monacoRef = useRef<Parameters<BeforeMount>[0] | null>(null)
@@ -146,151 +127,127 @@ export function CodeScriptEditor({
   )
 
   return (
-    <TooltipProvider delayDuration={300}>
-      <DialogPrimitive.Root open={isExpanded} onOpenChange={setIsExpanded}>
-        <div className="overflow-hidden rounded-radius-lg border border-line bg-surface shadow-elevation-low">
-          <div className="flex items-center justify-between border-b border-line-subtle bg-sunken px-space-sm py-space-xs">
-            <div className="flex min-w-0 items-center gap-space-sm">
-              <Code2 className="size-icon-sm shrink-0 text-fg-muted" />
-              <span className="text-sm font-medium text-fg">
-                {t('flow.code', 'Code')}
-              </span>
-              <span className="rounded-radius-sm border border-line-subtle bg-surface px-space-xs py-space-xs text-xs font-medium text-fg-muted">
-                {languageLabel}
-              </span>
-            </div>
-
-            <TooltipRoot>
-              <TooltipTrigger asChild>
-                <DialogPrimitive.Trigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t(
-                      'flow.codeEditorExpand',
-                      'Open wide code editor',
-                    )}
-                  >
-                    <Maximize2 className="size-icon-sm" />
-                  </Button>
-                </DialogPrimitive.Trigger>
-              </TooltipTrigger>
-              <TooltipPrimitive.Portal>
-                <TooltipContent side="left">
-                  {t('flow.codeEditorExpand', 'Open wide code editor')}
-                </TooltipContent>
-              </TooltipPrimitive.Portal>
-            </TooltipRoot>
+    <ModalRoot
+      open={isExpanded}
+      onOpenChange={setIsExpanded}
+      disablePointerDismissal
+    >
+      <div className="overflow-hidden rounded-radius-lg border border-line bg-surface shadow-elevation-low">
+        <div className="flex items-center justify-between border-b border-line-subtle bg-sunken px-space-sm py-space-xs">
+          <div className="flex min-w-0 items-center gap-space-sm">
+            <Code2 className="size-icon-sm shrink-0 text-fg-muted" />
+            <span className="text-sm font-medium text-fg">
+              {t('flow.code', 'Code')}
+            </span>
+            <span className="rounded-radius-sm border border-line-subtle bg-surface px-space-xs py-space-xs text-xs font-medium text-fg-muted">
+              {languageLabel}
+            </span>
           </div>
 
+          <Tooltip
+            asChild
+            content={expandLabel}
+            side="left"
+            delayDuration={300}
+          >
+            <ModalTrigger
+              aria-label={expandLabel}
+              render={<Button type="button" variant="ghost" size="icon-sm" />}
+            >
+              <Maximize2 aria-hidden className="size-icon-sm" />
+            </ModalTrigger>
+          </Tooltip>
+        </div>
+
+        <MonacoEditor
+          height={320}
+          language={language}
+          value={value}
+          theme={currentTheme}
+          beforeMount={handleBeforeMount}
+          onMount={handleInlineMount}
+          onChange={(nextValue) => onChange(nextValue ?? '')}
+          loading={loading}
+          options={editorOptions}
+        />
+      </div>
+
+      <ModalContent
+        backdropClassName="z-[70]"
+        ref={expandedContentRef}
+        tabIndex={-1}
+        className={cn(
+          'z-[71] flex h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[1600px] flex-col overflow-hidden rounded-radius-lg bg-surface xl:h-[90dvh] xl:w-[90vw]',
+          dialogPanelMotionClass,
+        )}
+        initialFocus={() => {
+          expandedContentRef.current?.focus({ preventScroll: true })
+          focusExpandedEditor()
+          return false
+        }}
+      >
+        <header className="flex shrink-0 items-center justify-between border-b border-line-subtle bg-sunken px-space-base py-space-sm">
+          <div className="flex min-w-0 items-center gap-space-sm">
+            <span className="flex size-icon-xl shrink-0 items-center justify-center rounded-radius-md bg-accent-soft text-accent-fg">
+              <Code2 className="size-icon-sm" />
+            </span>
+            <div className="min-w-0">
+              <ModalTitle className="truncate text-base font-semibold text-fg">
+                {t('flow.codeEditorTitle', 'Code editor')}
+              </ModalTitle>
+              <ModalDescription className="sr-only">
+                {t(
+                  'flow.codeEditorDescription',
+                  'Edit the current Code node script in a focused workspace.',
+                )}
+              </ModalDescription>
+            </div>
+            <span className="rounded-radius-sm border border-line-subtle bg-surface px-space-xs py-space-xs text-xs font-medium text-fg-muted">
+              {languageLabel}
+            </span>
+          </div>
+
+          <Tooltip
+            asChild
+            content={collapseLabel}
+            side="bottom"
+            delayDuration={300}
+          >
+            <ModalClose
+              aria-label={collapseLabel}
+              render={<Button type="button" variant="ghost" size="icon-sm" />}
+            >
+              <Minimize2 aria-hidden className="size-icon-sm" />
+            </ModalClose>
+          </Tooltip>
+        </header>
+
+        <div className="min-h-0 flex-1">
           <MonacoEditor
-            height={320}
+            height="100%"
             language={language}
             value={value}
             theme={currentTheme}
             beforeMount={handleBeforeMount}
-            onMount={handleInlineMount}
+            onMount={handleExpandedMount}
             onChange={(nextValue) => onChange(nextValue ?? '')}
             loading={loading}
             options={editorOptions}
           />
         </div>
 
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay
-            className={cn(
-              'fixed inset-0 z-[70] bg-background/80 backdrop-blur-xs',
-              scrimMotionClass,
-            )}
-          />
-          <DialogPrimitive.Content
-            ref={expandedContentRef}
-            tabIndex={-1}
-            className={cn(
-              'fixed top-1/2 left-1/2 z-[71] flex h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-[1600px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-radius-lg border border-line bg-surface shadow-elevation-high focus:outline-hidden xl:h-[90vh] xl:w-[90vw]',
-              dialogPanelMotionClass,
-            )}
-            onOpenAutoFocus={(event) => {
-              event.preventDefault()
-              expandedContentRef.current?.focus()
-              focusExpandedEditor()
-            }}
-            onPointerDownOutside={(event) => event.preventDefault()}
-          >
-            <header className="flex shrink-0 items-center justify-between border-b border-line-subtle bg-sunken px-space-base py-space-sm">
-              <div className="flex min-w-0 items-center gap-space-sm">
-                <span className="flex size-icon-xl shrink-0 items-center justify-center rounded-radius-md bg-accent-soft text-accent-fg">
-                  <Code2 className="size-icon-sm" />
-                </span>
-                <div className="min-w-0">
-                  <DialogPrimitive.Title className="truncate text-base font-semibold text-fg">
-                    {t('flow.codeEditorTitle', 'Code editor')}
-                  </DialogPrimitive.Title>
-                  <DialogPrimitive.Description className="sr-only">
-                    {t(
-                      'flow.codeEditorDescription',
-                      'Edit the current Code node script in a focused workspace.',
-                    )}
-                  </DialogPrimitive.Description>
-                </div>
-                <span className="rounded-radius-sm border border-line-subtle bg-surface px-space-xs py-space-xs text-xs font-medium text-fg-muted">
-                  {languageLabel}
-                </span>
-              </div>
-
-              <EditorActionTooltip
-                label={t(
-                  'flow.codeEditorCollapse',
-                  'Return to node configuration',
-                )}
-              >
-                <DialogPrimitive.Close asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t(
-                      'flow.codeEditorCollapse',
-                      'Return to node configuration',
-                    )}
-                  >
-                    <Minimize2 className="size-icon-sm" />
-                  </Button>
-                </DialogPrimitive.Close>
-              </EditorActionTooltip>
-            </header>
-
-            <div className="min-h-0 flex-1">
-              <MonacoEditor
-                height="100%"
-                language={language}
-                value={value}
-                theme={currentTheme}
-                beforeMount={handleBeforeMount}
-                onMount={handleExpandedMount}
-                onChange={(nextValue) => onChange(nextValue ?? '')}
-                loading={loading}
-                options={editorOptions}
-              />
-            </div>
-
-            <footer className="flex shrink-0 items-center justify-between border-t border-line-subtle bg-sunken px-space-base py-space-xs text-xs text-fg-muted">
-              <span>
-                {t('flow.codeEditorLineCount', 'Lines: {{count}}', {
-                  count: lineCount,
-                })}
-              </span>
-              <span className="hidden items-center gap-space-xs sm:flex">
-                <kbd className="rounded-radius-sm border border-line bg-surface px-space-xs py-space-xs font-mono text-xs text-fg">
-                  Esc
-                </kbd>
-                {t('flow.codeEditorEscapeHint', 'Return to node configuration')}
-              </span>
-            </footer>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
-    </TooltipProvider>
+        <footer className="flex shrink-0 items-center justify-between border-t border-line-subtle bg-sunken px-space-base py-space-xs text-xs text-fg-muted">
+          <span>
+            {t('flow.codeEditorLineCount', 'Lines: {{count}}', {
+              count: lineCount,
+            })}
+          </span>
+          <span className="hidden items-center gap-space-xs sm:flex">
+            <KbdShortcut keys="Esc" />
+            {t('flow.codeEditorEscapeHint', 'Return to node configuration')}
+          </span>
+        </footer>
+      </ModalContent>
+    </ModalRoot>
   )
 }

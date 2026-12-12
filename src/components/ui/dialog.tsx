@@ -2,9 +2,13 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
-import { Slot } from '@radix-ui/react-slot'
+import { Slot } from '@/components/ui/slot'
 import { cn } from '@/lib/utils'
-import { useActivePortalTheme, usePortalContainer } from './portal-theme'
+import {
+  NativeDialogPortalContext,
+  useActivePortalTheme,
+  usePortalContainer,
+} from './portal-theme'
 import {
   dialogPanelMotionClass,
   scrimMotionClass,
@@ -48,7 +52,7 @@ export interface DialogTriggerProps extends React.ButtonHTMLAttributes<HTMLButto
   asChild?: boolean
 }
 
-/** DreamJira overlay: a flat scrim, no blur. */
+/** A flat scrim keeps the surrounding context visible. */
 export const dialogOverlayClass = `fixed inset-0 bg-scrim ${scrimMotionClass}`
 
 /** The 32px ghost close button shared by Dialog, Sheet and ConfirmDialog. */
@@ -103,6 +107,7 @@ const syncDialogLabels = (
 
 /** Open dialogs, outermost first; only the last one answers Escape. */
 const openDialogStack: symbol[] = []
+let priorOverflow = ''
 
 export const Dialog: React.FC<DialogProps> = ({
   open,
@@ -128,14 +133,18 @@ export const DialogTrigger: React.FC<DialogTriggerProps> = ({
   }
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    context.onOpenChange(true)
     onClick?.(e)
+    if (!e.defaultPrevented) context.onOpenChange(true)
   }
 
   const Comp = asChild ? Slot : 'button'
 
   return (
-    <Comp {...props} onClick={handleClick}>
+    <Comp
+      {...(asChild ? {} : { type: 'button' as const })}
+      {...props}
+      onClick={handleClick}
+    >
       {children}
     </Comp>
   )
@@ -150,26 +159,18 @@ export const DialogClose: React.FC<
   }
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    context.onOpenChange(false)
     onClick?.(e)
+    if (!e.defaultPrevented) context.onOpenChange(false)
   }
 
   return (
-    <button onClick={handleClick} {...props}>
+    <button type="button" onClick={handleClick} {...props}>
       {children}
     </button>
   )
 }
 
-/**
- * Dialog 内容容器
- *
- * 现代化设计：
- * - 毛玻璃遮罩
- * - 圆角卡片
- * - 流畅动画
- * - 灵活的内容布局
- */
+/** Native modal descendants need to portal into the same browser top layer. */
 export const DialogContent: React.FC<DialogContentProps> = ({
   className,
   children,
@@ -191,6 +192,13 @@ export const DialogContent: React.FC<DialogContentProps> = ({
   const portalContainer = usePortalContainer()
   const scopedTheme = useActivePortalTheme(open, theme)
   const dialogRef = React.useRef<HTMLDialogElement>(null)
+  const [portalHost, setPortalHost] = React.useState<HTMLDialogElement | null>(
+    null,
+  )
+  const attachDialog = React.useCallback((node: HTMLDialogElement | null) => {
+    dialogRef.current = node
+    setPortalHost(node)
+  }, [])
   const contentRef = React.useRef<HTMLDivElement>(null)
   const labels = React.useRef<DialogLabels>({ title: null, description: null })
   const id = React.useId()
@@ -222,6 +230,7 @@ export const DialogContent: React.FC<DialogContentProps> = ({
     syncDialogLabels(dialogRef.current, labels.current)
   })
 
+  // React replaces the native dialog when a ScopedTheme portal mounts.
   React.useLayoutEffect(() => {
     const element = dialogRef.current
     const returnFocus =
@@ -231,9 +240,9 @@ export const DialogContent: React.FC<DialogContentProps> = ({
         : null)
     if (!open || !modal || !element) return
     element.showModal()
-    // showModal owns initial focus and Tab isolation in browsers. Only fill a
-    // missing initial target; do not replace an autofocus target chosen by it.
-    if (!element.contains(document.activeElement)) {
+    // Chromium can initially focus the scrim even with tabIndex=-1. Keep
+    // the browser's choice only if it is inside the actual dialog panel.
+    if (!contentRef.current?.contains(document.activeElement)) {
       const candidates = [
         ...(contentRef.current?.querySelectorAll<HTMLElement>(
           'button, input, textarea, select, a[href], summary, [tabindex]',
@@ -256,8 +265,9 @@ export const DialogContent: React.FC<DialogContentProps> = ({
           if (returnFocus.isConnected) returnFocus.focus()
         })
     }
-  }, [open, modal, returnFocusRef])
+  }, [open, modal, returnFocusRef, portalContainer])
 
+  const closeFromEscape = React.useEffectEvent(() => onOpenChange(false))
   // Handle escape key: only the topmost open dialog closes. Every open dialog
   // listens on document and the outer one registered first, so without the
   // stack Escape in a nested dialog would close its parent instead.
@@ -267,29 +277,36 @@ export const DialogContent: React.FC<DialogContentProps> = ({
     openDialogStack.push(token)
     const handleEscape = (event: KeyboardEvent) => {
       if (openDialogStack.at(-1) !== token) return
-      // Nested Radix layers (menus, alert dialogs) mark Escape they consumed.
-      if (event.key === 'Escape' && !event.defaultPrevented) {
+      // Nested layers handle their own Escape, and IME can dismiss candidates.
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !event.isComposing
+      ) {
         // Avoid a second native cancel after closing this controlled modal.
         if (modal) event.preventDefault()
-        onOpenChange(false)
+        closeFromEscape()
       }
     }
     document.addEventListener('keydown', handleEscape)
-    document.body.style.overflow = 'hidden'
+    if (openDialogStack.length === 1) {
+      priorOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
 
     return () => {
       document.removeEventListener('keydown', handleEscape)
       openDialogStack.splice(openDialogStack.indexOf(token), 1)
       // The page scrolls again only once the last dialog has closed.
-      if (!openDialogStack.length) document.body.style.overflow = 'unset'
+      if (!openDialogStack.length) document.body.style.overflow = priorOverflow
     }
-  }, [open, modal, onOpenChange])
+  }, [open, modal])
 
   // Handle overlay click
   if (!open) return null
   const content = (
     <dialog
-      ref={dialogRef}
+      ref={attachDialog}
       open={modal ? undefined : true}
       onCancel={(event) => {
         event.preventDefault()
@@ -303,7 +320,7 @@ export const DialogContent: React.FC<DialogContentProps> = ({
           ? 'justify-end p-0'
           : 'items-center justify-center p-4',
       )}
-      aria-modal="true"
+      aria-modal={modal || undefined}
     >
       {/* Overlay */}
       {closeOnOverlayClick ? (
@@ -349,7 +366,9 @@ export const DialogContent: React.FC<DialogContentProps> = ({
         )}
 
         <DialogAccessibilityContext.Provider value={accessibility}>
-          {children}
+          <NativeDialogPortalContext.Provider value={portalHost}>
+            {children}
+          </NativeDialogPortalContext.Provider>
         </DialogAccessibilityContext.Provider>
       </div>
     </dialog>

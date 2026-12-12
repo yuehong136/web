@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { CHUNK_CONTENT_PURIFY } from '@/components/knowledge/chunk-content'
-import { ChevronLeft, ChevronRight, Copy, ExternalLink } from 'lucide-react'
+import { Copy, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   Popover,
@@ -21,12 +21,10 @@ import {
   getOriginalSourceLink,
   toPlainText,
 } from './reference-meta'
-import {
-  getCitationNumber,
-  getSourceTitle,
-  parseCitationIds,
-} from './citation-utils'
+import { getCitationNumber, parseCitationIds } from './citation-utils'
+import { CitationPager } from './citation-pager'
 import { SourceTile } from './source-tile'
+import { useActiveCitation } from './chat-workspace-context'
 import { useHoverPopover } from './use-hover-popover'
 import { ChunkExcerpt } from '@/components/chat/chunk-excerpt'
 
@@ -111,33 +109,7 @@ function CitationCard({
       )}
       <ReferenceMetadataBadges metadata={chunk.document_metadata} />
       <div className="-mb-space-xs flex min-w-0 items-center gap-space-2xs text-xs text-fg-subtle">
-        {count > 1 && (
-          <span className="flex shrink-0 items-center">
-            <button
-              type="button"
-              className={ICON_BUTTON}
-              aria-label={t('chat.citation.previous')}
-              title={t('chat.citation.previous')}
-              disabled={position === 0}
-              onClick={() => onStep(-1)}
-            >
-              <ChevronLeft aria-hidden className="size-icon-sm" />
-            </button>
-            <span className="font-mono tabular-nums" aria-live="polite">
-              {position + 1}/{count}
-            </span>
-            <button
-              type="button"
-              className={ICON_BUTTON}
-              aria-label={t('chat.citation.next')}
-              title={t('chat.citation.next')}
-              disabled={position === count - 1}
-              onClick={() => onStep(1)}
-            >
-              <ChevronRight aria-hidden className="size-icon-sm" />
-            </button>
-          </span>
-        )}
+        <CitationPager position={position} count={count} onStep={onStep} />
         <span className="min-w-0 truncate">{location}</span>
         <span className="flex-1" />
         <button
@@ -182,8 +154,8 @@ export interface CitationChipProps extends CitationActions {
 }
 
 /**
- * An inline citation: file tile, document name and “+N” for citations written
- * back to back. Hover (mouse) previews the card; click or Enter opens it.
+ * A compact number preserves the line while references arrive. File names
+ * remain in the accessible label, preview and source strip.
  */
 export function CitationChip({
   chunks,
@@ -192,10 +164,18 @@ export function CitationChip({
   onCopy,
 }: CitationChipProps) {
   const { t } = useTranslation()
-  const { open, onOpenChange, hoverProps, preventHoverFocus } =
-    useHoverPopover()
+  const {
+    open,
+    onOpenChange,
+    hoverProps,
+    allowFocus,
+    pinPreview,
+    onTriggerClick,
+  } = useHoverPopover()
   const [position, setPosition] = useState(0)
   const trigger = useRef<HTMLButtonElement>(null)
+  const openingDetail = useRef(false)
+  const selected = useActiveCitation()
   const first = chunks[0]
   const name = first.document_name || t('sources.unknownDocument')
   const numbers = chunks.map((chunk) => getCitationNumber(chunk, references))
@@ -218,25 +198,23 @@ export function CitationChip({
             ref={trigger}
             type="button"
             aria-label={label}
+            aria-current={
+              selected && chunks.includes(selected) ? 'true' : undefined
+            }
             data-citation-chip
             data-citation-number={numbers.join(',')}
             {...hoverProps}
+            onClick={onTriggerClick}
             className={cn(
-              'citation-chip inline-flex h-5 max-w-full cursor-pointer items-center gap-space-xs rounded-radius-full border border-line-subtle bg-sunken ps-0.5 pe-space-sm align-baseline text-xs leading-none font-normal text-fg-muted',
-              'transition-colors hover:border-line-focus hover:text-fg motion-reduce:transition-none',
-              'aria-expanded:border-line-focus aria-expanded:bg-accent-soft aria-expanded:text-fg',
+              'citation-chip inline-flex h-5 max-w-full min-w-5 cursor-pointer items-center justify-center gap-space-2xs rounded-radius-sm bg-citation-bg px-space-xs align-baseline font-mono text-xs leading-none font-medium text-citation-fg tabular-nums',
+              'transition-colors hover:bg-citation-bg-hover motion-reduce:transition-none',
+              'aria-expanded:bg-accent-solid aria-expanded:text-accent-on-solid',
+              'aria-[current=true]:bg-accent-solid aria-[current=true]:text-accent-on-solid',
               'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus',
             )}
           >
-            <SourceTile chunk={first} size="xs" className="rounded-full" />
-            <span className="max-w-40 min-w-0 truncate">
-              {getSourceTitle(name)}
-            </span>
-            {chunks.length > 1 && (
-              <span className="font-mono text-fg-subtle">
-                +{chunks.length - 1}
-              </span>
-            )}
+            {numbers[0]}
+            {chunks.length > 1 && <span>+{chunks.length - 1}</span>}
           </button>
         </PopoverTrigger>
       </sup>
@@ -244,9 +222,20 @@ export function CitationChip({
         aria-label={label}
         className="w-80 max-w-[calc(100vw-2rem)] rounded-radius-lg p-space-base"
         align="start"
+        collisionPadding={8}
         sideOffset={8}
         {...hoverProps}
-        onOpenAutoFocus={preventHoverFocus}
+        onFocus={pinPreview}
+        initialFocus={allowFocus}
+        finalFocus={() => {
+          // The workspace now owns focus. A delayed popover close should
+          // not pull it back out of the newly opened evidence panel.
+          const restore = !openingDetail.current && allowFocus()
+          openingDetail.current = false
+          // A pinned preview may have opened with the composer focused.
+          // Escape belongs to the marker that took over the preview.
+          return restore ? trigger.current : false
+        }}
       >
         <CitationCard
           chunk={current}
@@ -260,6 +249,7 @@ export function CitationChip({
           }
           onCopy={onCopy}
           onViewDetail={(chunk) => {
+            openingDetail.current = true
             onOpenChange(false)
             trigger.current?.focus({ preventScroll: true })
             onViewDetail?.(chunk)

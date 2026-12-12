@@ -140,7 +140,7 @@ const openMenu = async (trigger: HTMLElement) => {
   await act(async () => {
     trigger.focus()
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
   })
   await act(async () => {

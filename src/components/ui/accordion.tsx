@@ -1,15 +1,41 @@
 'use client'
 
 import * as React from 'react'
-import * as AccordionPrimitive from '@radix-ui/react-accordion'
+import { Accordion as AccordionPrimitive } from '@base-ui/react/accordion'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const Accordion = AccordionPrimitive.Root
+type AccordionProps = Omit<
+  React.HTMLAttributes<HTMLDivElement>,
+  'defaultValue'
+> &
+  (
+    | { type: 'single'; collapsible: true; defaultValue?: string }
+    | { type: 'multiple'; defaultValue?: string[] }
+  )
+
+function Accordion(props: AccordionProps) {
+  if (props.type === 'multiple') {
+    const { type: _type, ...rest } = props
+    return <AccordionPrimitive.Root multiple {...rest} />
+  }
+  const {
+    type: _type,
+    collapsible: _collapsible,
+    defaultValue,
+    ...rest
+  } = props
+  return (
+    <AccordionPrimitive.Root
+      defaultValue={defaultValue === undefined ? [] : [defaultValue]}
+      {...rest}
+    />
+  )
+}
 
 const AccordionItem = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Item>
+  React.HTMLAttributes<HTMLDivElement> & { value: string }
 >(({ className, ...props }, ref) => (
   <AccordionPrimitive.Item
     ref={ref}
@@ -21,13 +47,13 @@ AccordionItem.displayName = 'AccordionItem'
 
 const AccordionTrigger = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>
+  React.ComponentPropsWithoutRef<'button'>
 >(({ className, children, ...props }, ref) => (
   <AccordionPrimitive.Header className="flex">
     <AccordionPrimitive.Trigger
       ref={ref}
       className={cn(
-        'flex flex-1 items-center justify-between py-space-base font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180',
+        'flex flex-1 items-center justify-between py-space-base font-medium transition-all hover:underline [&[data-panel-open]>svg]:rotate-180',
         className,
       )}
       {...props}
@@ -37,20 +63,20 @@ const AccordionTrigger = React.forwardRef<
     </AccordionPrimitive.Trigger>
   </AccordionPrimitive.Header>
 ))
-AccordionTrigger.displayName = AccordionPrimitive.Trigger.displayName
+AccordionTrigger.displayName = 'AccordionTrigger'
 
 const AccordionContent = React.forwardRef<
-  React.ElementRef<typeof AccordionPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Content>
+  React.ElementRef<typeof AccordionPrimitive.Panel>,
+  React.ComponentPropsWithoutRef<'div'>
 >(({ className, children, ...props }, ref) => (
-  <AccordionPrimitive.Content
+  <AccordionPrimitive.Panel
     ref={ref}
-    className="overflow-hidden text-sm transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"
+    className="overflow-hidden text-sm transition-all data-ending-style:animate-accordion-up data-open:animate-accordion-down"
     {...props}
   >
     <div className={cn('pt-0 pb-space-base', className)}>{children}</div>
-  </AccordionPrimitive.Content>
+  </AccordionPrimitive.Panel>
 ))
-AccordionContent.displayName = AccordionPrimitive.Content.displayName
+AccordionContent.displayName = 'AccordionContent'
 
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent }

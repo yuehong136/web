@@ -1,8 +1,9 @@
-import React from 'react'
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 
-import { SplitDetailPageTemplate } from '@/components/page-templates'
+import { useDocumentSource } from './search-workbench/hooks/use-document-source'
+import type { RetrievalDocOption } from './search-workbench/types'
 import { KnowledgeSectionTemplate } from './components/knowledge-section-template'
 import { useMetadataFieldKeys } from '@/hooks/use-metadata'
 import { metadataConfigToFields } from '@/lib/metadata-config'
@@ -23,7 +24,13 @@ import {
   type SearchConfigState,
 } from './search-workbench'
 
-const KnowledgeSearchWorkbench: React.FC<{ id?: string }> = ({ id }) => {
+function KnowledgeSearchWorkbench({
+  id,
+  initialDocument,
+}: {
+  id?: string
+  initialDocument?: RetrievalDocOption
+}) {
   const { t } = useTranslation()
   const metadataKeysQuery = useMetadataFieldKeys(id)
   const { knowledgeBase: currentKnowledgeBase } = useFetchKnowledgeDetail(id)
@@ -31,6 +38,7 @@ const KnowledgeSearchWorkbench: React.FC<{ id?: string }> = ({ id }) => {
   const params = useSearchParamsState()
   const execution = useSearchExecution({
     kbId: id,
+    initialDocument,
     searchParams: params.searchParams,
     searchMode: params.searchMode,
     selectedLanguages: params.selectedLanguages,
@@ -117,8 +125,9 @@ const KnowledgeSearchWorkbench: React.FC<{ id?: string }> = ({ id }) => {
       execution.commitConfigPageSize(nextConfig.pageSize)
       configPanel.closePanel()
 
-      if (execution.hasSearched && execution.query.trim()) {
+      if (execution.requestScope) {
         void execution.runSearch({
+          question: execution.requestScope.question,
           pageSize: nextConfig.pageSize,
           config: {
             searchParams: nextConfig.searchParams,
@@ -134,7 +143,12 @@ const KnowledgeSearchWorkbench: React.FC<{ id?: string }> = ({ id }) => {
 
   const configSnapshot = createConfigSnapshot()
   const previewPanel = useResultPreviewPanel({
-    result: preview.selectedResult,
+    kbId: id,
+    result:
+      preview.selectedResult &&
+      execution.results.includes(preview.selectedResult)
+        ? preview.selectedResult
+        : null,
     highlightEnabled: params.searchParams.highlight,
     isMarkdownPreview: preview.isMarkdownPreview,
     onTogglePreview: preview.togglePreview,
@@ -147,13 +161,17 @@ const KnowledgeSearchWorkbench: React.FC<{ id?: string }> = ({ id }) => {
       inspector={previewPanel}
       bodyScroll="none"
     >
-      <SplitDetailPageTemplate
-        className="flex-1"
-        leftWidth={420}
-        minLeft={360}
-        leftPane={
+      <div className="scroll-area @container/retrieval min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex min-h-full max-w-[92rem] min-w-0 flex-col @4xl/retrieval:h-full @4xl/retrieval:flex-row">
           <SearchPanel
             query={execution.query}
+            submittedQuery={execution.requestScope?.question}
+            documentNames={execution.selectedDocIds.map(
+              (id) =>
+                execution.docOptions.find((doc) => doc.doc_id === id)
+                  ?.doc_name ?? id,
+            )}
+            onClearDocuments={execution.handleClearDocFilter}
             isSearching={execution.isSearching}
             searchModeLabel={searchModeLabel}
             activeConfigBadges={params.activeConfigBadges}
@@ -161,55 +179,51 @@ const KnowledgeSearchWorkbench: React.FC<{ id?: string }> = ({ id }) => {
             onSearch={execution.handleSearchSubmit}
             onOpenConfig={openConfigPanel}
           />
-        }
-        rightPane={
-          <div className="relative h-full min-h-0 overflow-hidden bg-surface">
-            <ResultPanel
-              hasSearched={execution.hasSearched}
-              searchError={execution.searchError}
-              requestScope={execution.requestScope}
-              docOptions={execution.docOptions}
-              onRetry={execution.retrySearch}
-              onOpenConfig={openConfigPanel}
-              isSearching={execution.isSearching}
-              results={execution.results}
-              totalResults={execution.totalResults}
-              docAggs={execution.docAggs}
-              selectedDocIds={execution.selectedDocIds}
-              showDocFilter={execution.showDocFilter}
-              highlight={params.searchParams.highlight}
-              pageSize={execution.pageSize}
-              onToggleDocFilter={execution.toggleDocFilter}
-              onDocFilter={execution.handleDocFilter}
-              onClearDocFilter={execution.handleClearDocFilter}
-              onSelectAllDocs={execution.handleSelectAllDocs}
-              onOpenResultPreview={(result) => {
-                closeConfigPanel()
-                preview.openPreview(result)
-              }}
-              onPageSizeChange={execution.handlePageSizeChange}
-            />
-
-            <ConfigPanelSheet
-              open={configPanel.open}
-              onClose={closeConfigPanel}
-              onApply={handleApplyConfig}
-              initialConfig={configSnapshot}
-              advancedOpen={configPanel.advancedOpen}
-              onToggleAdvanced={configPanel.toggleAdvanced}
-              rerankModels={rerankQuery.data ?? []}
-              rerankLoading={rerankQuery.isLoading}
-              rerankError={rerankErrorText}
-              onRetryModels={rerankQuery.refetch}
-              metadataFields={metadataFields}
-              metadataFieldsLoading={metadataKeysQuery.isLoading}
-              metadataFieldsError={Boolean(metadataKeysQuery.error)}
-              onRetryMetadataFields={() => {
-                void metadataKeysQuery.refetch()
-              }}
-            />
-          </div>
-        }
+          <ResultPanel
+            kbId={id}
+            hasSearched={execution.hasSearched}
+            searchError={execution.searchError}
+            requestScope={execution.requestScope}
+            docOptions={execution.docOptions}
+            onRetry={execution.retrySearch}
+            onOpenConfig={openConfigPanel}
+            isSearching={execution.isSearching}
+            results={execution.results}
+            totalResults={execution.totalResults}
+            docAggs={execution.docAggs}
+            selectedDocIds={execution.selectedDocIds}
+            showDocFilter={execution.showDocFilter}
+            highlight={params.searchParams.highlight}
+            pageSize={execution.pageSize}
+            onToggleDocFilter={execution.toggleDocFilter}
+            onDocFilter={execution.handleDocFilter}
+            onClearDocFilter={execution.handleClearDocFilter}
+            onSelectAllDocs={execution.handleSelectAllDocs}
+            onOpenResultPreview={(result) => {
+              closeConfigPanel()
+              preview.openPreview(result)
+            }}
+            onPageSizeChange={execution.handlePageSizeChange}
+          />
+        </div>
+      </div>
+      <ConfigPanelSheet
+        open={configPanel.open}
+        onClose={closeConfigPanel}
+        onApply={handleApplyConfig}
+        initialConfig={configSnapshot}
+        advancedOpen={configPanel.advancedOpen}
+        onToggleAdvanced={configPanel.toggleAdvanced}
+        rerankModels={rerankQuery.data ?? []}
+        rerankLoading={rerankQuery.isLoading}
+        rerankError={rerankErrorText}
+        onRetryModels={rerankQuery.refetch}
+        metadataFields={metadataFields}
+        metadataFieldsLoading={metadataKeysQuery.isLoading}
+        metadataFieldsError={Boolean(metadataKeysQuery.error)}
+        onRetryMetadataFields={() => {
+          void metadataKeysQuery.refetch()
+        }}
       />
     </KnowledgeSectionTemplate>
   )
@@ -217,7 +231,14 @@ const KnowledgeSearchWorkbench: React.FC<{ id?: string }> = ({ id }) => {
 
 const KnowledgeSearchPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
-  return <KnowledgeSearchWorkbench key={id} id={id} />
+  const source = useDocumentSource(id)
+  return (
+    <KnowledgeSearchWorkbench
+      key={JSON.stringify([id, source?.doc_id])}
+      id={id}
+      initialDocument={source}
+    />
+  )
 }
 
 export { KnowledgeSearchPage }

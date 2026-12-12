@@ -118,7 +118,7 @@ const handlers = () => ({
   onDocFilterChange: vi.fn(),
   onResultSizeChange: vi.fn(),
   onRetryResults: vi.fn(),
-  onAskRelated: vi.fn(),
+  onPrefill: vi.fn(),
   onViewChunkDetail: vi.fn(),
   onViewSummaryReference: vi.fn(),
 })
@@ -154,9 +154,10 @@ const sectionsOf = () => [...host.querySelectorAll('section[aria-busy]')]
 /** With a summary a round keeps its passages closed until asked for. */
 const openPassages = () =>
   act(async () => {
-    for (const toggle of host.querySelectorAll('button'))
-      if (toggle.textContent?.startsWith('Show retrieved passages'))
-        toggle.click()
+    for (const toggle of host.querySelectorAll<HTMLButtonElement>(
+      '[role="tab"]',
+    ))
+      if (toggle.textContent?.startsWith('Passages')) toggle.click()
   })
 
 let root: Root
@@ -210,8 +211,9 @@ it('renders only the round being written, and in it only the summary, when a chu
   await act(async () => root.render(list(transcript)))
   expect(drawn.rounds).toEqual(['one', 'two'])
   expect(drawn.summaries).toEqual(['Summary one', 'Part'])
-  expect(drawn.sources).toEqual(['doc-one', 'doc-two'])
+  expect(drawn.sources).toEqual([])
   await openPassages()
+  expect(drawn.sources).toEqual(['doc-one', 'doc-two'])
   expect(drawn.passages).toEqual(['chunk-one', 'chunk-two'])
   forget()
   const sections = sectionsOf()
@@ -303,8 +305,10 @@ it('renders no round when the page hands over new handlers, and calls the latest
   expect(latest.onRetryResults).toHaveBeenCalledExactlyOnceWith('two')
 
   await act(async () => button('More about one?').click())
-  expect(latest.onAskRelated).toHaveBeenCalledExactlyOnceWith('More about one?')
+  expect(latest.onPrefill).toHaveBeenCalledExactlyOnceWith('More about one?')
 
+  expect(button('Inspect chunk-two')).toBeUndefined()
+  await act(async () => root.render(list(transcript, latest)))
   await act(async () => button('Inspect chunk-two').click())
   expect(latest.onViewChunkDetail).toHaveBeenCalledExactlyOnceWith(
     transcript.getMessages()[1].chunks[0],
@@ -330,10 +334,33 @@ it('adds a round without rendering the ones before it', async () => {
   // The first round is no longer the latest, so it renders once for that.
   expect(drawn.rounds).toEqual(['one', 'two'])
   expect(drawn.summaries).toEqual([''])
-  expect(drawn.sources).toEqual(['doc-two'])
+  expect(drawn.sources).toEqual([])
   forget()
   await act(async () =>
     transcript.setMessages((turns) => [...turns, round('three')]),
   )
   expect(drawn.rounds).toEqual(['two', 'three'])
+})
+
+it('keeps the submitted scope on every round without showing private process text in collapsed previews', async () => {
+  const transcript = createSearchTranscript([
+    round('one', {
+      summary: '<think>internal trace</think>Visible answer',
+      kbIdsSnapshot: ['kb-old'],
+    }),
+    round('two', { kbIdsSnapshot: ['kb-new'] }),
+  ])
+  const knowledgeNames = new Map([
+    ['kb-old', 'Old library'],
+    ['kb-new', 'New library'],
+  ])
+  await act(async () =>
+    root.render(list(transcript, { knowledgeNames, expandedByTurnId: {} })),
+  )
+  const [older, latest] = sectionsOf()
+  expect(older.textContent).toContain('Old library')
+  expect(older.textContent).toContain('Visible answer')
+  expect(older.textContent).not.toContain('internal trace')
+  expect(older.textContent).not.toContain('New library')
+  expect(latest.textContent).toContain('New library')
 })

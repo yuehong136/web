@@ -52,7 +52,12 @@ export default {
     },
     runTimeline: {
       title: 'Run activity',
-      count: '{{count}} steps',
+      count_one: '{{count}} step',
+      count_other: '{{count}} steps',
+      failed_one: '{{count}} failed',
+      failed_other: '{{count}} failed',
+      unconfirmed_one: '{{count}} unconfirmed',
+      unconfirmed_other: '{{count}} unconfirmed',
       analysis: 'Tool analysis',
       error: 'Tool error',
       status: {

@@ -154,6 +154,8 @@ export default {
     searchPlaceholder: 'Search...',
     namePlaceholder: 'Enter a name',
     descriptionPlaceholder: 'Enter a description',
+    fieldHelp: 'Field help',
+    missingVariables: 'Missing variables: {{names}}',
     promptPlaceholder: 'Enter a prompt, or type / to quickly insert variables',
 
     // Others

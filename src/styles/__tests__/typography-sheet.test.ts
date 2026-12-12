@@ -101,12 +101,12 @@ test('the main sheet does not generate the typography rules', async () => {
   // Every rule of the plugin excludes `.not-prose`; none is left.
   assert.doesNotMatch(css, /not-prose/u)
   assert.doesNotMatch(css, /--tw-prose-invert-body/u)
-  // The shared Markdown overrides are unlayered and stay global.
-  assert.match(css, /\.prose pre code \{/u)
+  // Overrides must also stay out of non-Markdown routes.
+  assert.doesNotMatch(css, /\.prose pre code \{|--tw-prose-body:/u)
   assert.match(css, /\.max-w-none \{/u)
 })
 
-test('the typography sheet holds the listed classes in its own layer and nothing else', async () => {
+test('the typography sheet ships layered typography and its unlayered reading styles together', async () => {
   const sheet = await read('styles/typography.css')
   const compiler = await compile(sheet, { base: styles, onDependency() {} })
   // The build plugin scans no file for this sheet (`source(none)`). Scanning
@@ -115,6 +115,11 @@ test('the typography sheet holds the listed classes in its own layer and nothing
   const css = compiler.build([])
   const blocks = [...css.matchAll(/@layer ([\w-]+) \{/gu)].map((m) => m[1])
   assert.deepEqual(blocks, ['typography'])
+  const reading = css.slice(0, css.indexOf('@layer typography {'))
+  assert.match(reading, /\.prose pre code \{/u)
+  assert.match(reading, /--tw-prose-body: var\(--color-fg\)/u)
+  assert.match(reading, /background-color: var\(--color-code-bg\)/u)
+  assert.doesNotMatch(reading, /!important/u)
   assert.match(css, /\.prose \{\s*color: var\(--tw-prose-body\);/u)
   assert.match(css, /\.prose-sm \{/u)
   assert.match(css, /--tw-prose-body: var\(--tw-prose-invert-body\)/u)

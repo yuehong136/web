@@ -1,5 +1,5 @@
 import type { VariableOptionGroup } from '@/components/prompt-editor/types'
-import { AgentStructuredOutputField, Operator } from '../../constant'
+import { structuredFields } from '../../utils/structured-variables'
 
 export type QueryVariableOptionGroup = VariableOptionGroup
 
@@ -27,25 +27,6 @@ function normalizeVariableType(type?: string) {
 
 function isArrayLikeType(type: string) {
   return type === 'array' || type.startsWith('array<')
-}
-
-function isAgentStructuredValue(value?: string) {
-  if (typeof value !== 'string') {
-    return false
-  }
-
-  const [nodeId, field] = value.split('@')
-
-  if (!nodeId || !field) {
-    return false
-  }
-
-  return (
-    nodeId.startsWith(`${Operator.Agent}:`) &&
-    (field === AgentStructuredOutputField ||
-      field.startsWith(`${AgentStructuredOutputField}.`) ||
-      field.startsWith(`${AgentStructuredOutputField}[`))
-  )
 }
 
 export function isQueryVariableTypeMatch(
@@ -89,29 +70,33 @@ export function isQueryVariableTypeMatch(
   })
 }
 
+/** Expand first so a typed field can pick a valid leaf without selecting its object. */
 export function filterQueryVariableOptionGroupsByTypes(
   groups: QueryVariableOptionGroup[],
   filters: string[] = [],
+  schemas: ReadonlyMap<string, unknown> = new Map(),
 ) {
-  if (!filters.length) {
-    return groups
-  }
-
   return groups
-    .map((group) => ({
-      ...group,
-      options: group.options.filter((option) => {
-        const typedOption = option as { type?: string; value: string }
-
-        // Keep Agent structured-output entries so users can drill into them
-        // via the secondary menu even when the outer type is "object".
-        if (isAgentStructuredValue(typedOption.value)) {
-          return true
+    .map((group) => {
+      const options = group.options.flatMap((option) => {
+        const { children, ...parent } = option
+        if (children?.length) {
+          return children.map((child) => ({
+            ...parent,
+            ...child,
+            label: `${option.label}.${child.label}`,
+          }))
         }
-
-        return isQueryVariableTypeMatch(typedOption.type, filters)
-      }),
-    }))
+        const schema = schemas.get(option.value)
+        return schema ? [option, ...structuredFields(option, schema)] : [option]
+      })
+      return {
+        ...group,
+        options: options.filter((option) =>
+          isQueryVariableTypeMatch(option.type, filters),
+        ),
+      }
+    })
     .filter((group) => group.options.length > 0)
 }
 

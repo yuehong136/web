@@ -5,13 +5,11 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { useMemo } from 'react'
 import { useFormContext } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useBuildPromptVariableOptions } from '../../hooks/use-get-begin-query'
-import { GroupedSelectWithSecondaryMenu } from './select-with-secondary-menu'
+import { VariableSelect } from './variable-select'
 import {
-  filterQueryVariableOptionGroupsByTypes,
   normalizeVariableReference,
   type QueryVariableOptionGroup,
 } from './query-variable-utils'
@@ -43,21 +41,6 @@ export function QueryVariable({
   const form = useFormContext()
   const promptOptionGroups = useBuildPromptVariableOptions(nodeId)
 
-  const options = useMemo(() => {
-    return filterQueryVariableOptionGroupsByTypes(
-      optionGroups || promptOptionGroups,
-      types,
-    ).map((group) => ({
-      label: group.label,
-      options: group.options.map((option) => ({
-        label: option.label,
-        value: option.value,
-        parentLabel: group.title,
-        type: (option as { type?: string }).type,
-      })),
-    }))
-  }, [optionGroups, promptOptionGroups, types])
-
   return (
     <FormField
       control={form.control}
@@ -68,8 +51,10 @@ export function QueryVariable({
             <FormLabel>{label || t('flow.query', 'Query')}</FormLabel>
           )}
           <FormControl>
-            <GroupedSelectWithSecondaryMenu
-              options={options}
+            <VariableSelect
+              ref={field.ref}
+              onBlur={field.onBlur}
+              options={optionGroups ?? promptOptionGroups}
               value={normalizeVariableReference(field.value)}
               onChange={(val) => {
                 const nextValue = normalizeVariableReference(val)
@@ -78,7 +63,7 @@ export function QueryVariable({
               }}
               placeholder={t('flow.selectVariable', 'Select variable')}
               triggerClassName={triggerClassName}
-              types={types as never}
+              types={types}
             />
           </FormControl>
           <FormMessage />

@@ -22,7 +22,6 @@ import { DocumentEmptyState } from './components/document-empty-state'
 import { DocumentFilterBar } from './components/document-filter-bar'
 import { useDocumentInspectorPanel } from './components/document-inspector'
 import { DocumentPageModals } from './components/document-page-modals'
-import { DocumentStatusSummary } from './components/document-status-summary'
 import { PAGE_SIZE_OPTIONS } from './constants'
 import {
   DocumentActionCell,
@@ -35,7 +34,6 @@ import {
   useDocumentActions,
   useDocumentListState,
   useDocumentPageModals,
-  useFilterCollections,
 } from './hooks/index'
 import { useDocumentDropUpload } from './hooks/use-document-drop-upload'
 import { useDocumentInspector } from './hooks/use-document-inspector'
@@ -51,7 +49,6 @@ function DocumentsPage() {
   const navigate = useNavigate()
   const { knowledgeBase: currentKnowledgeBase } = useFetchKnowledgeDetail(kbId)
   const listState = useDocumentListState()
-  const filterCollections = useFilterCollections(listState.filterOptions)
   const actions = useDocumentActions(
     () => {
       listState.clearSelection()
@@ -110,27 +107,24 @@ function DocumentsPage() {
 
   const { documents } = listState
   const selectedIds = useMemo(
-    () => Array.from(listState.selectedDocs),
-    [listState.selectedDocs],
+    () => listState.selectedDocuments.map((doc) => doc.id),
+    [listState.selectedDocuments],
   )
-  const state = listState.isError
-    ? 'error'
-    : listState.isLoading && documents.length === 0
-      ? 'loading'
-      : 'content'
-  const empty = !listState.isLoading && documents.length === 0
+  // A pending keyword change belongs to a different set of documents.
+  const loading =
+    listState.searchKeywords !== listState.debouncedKeywords ||
+    listState.isLoading
+  const state = loading ? 'loading' : listState.isError ? 'error' : 'content'
+  const empty = documents.length === 0
 
   return (
     <>
       <KnowledgeSectionTemplate
         title={t('knowledge.documents.title')}
-        count={listState.total}
+        count={state === 'content' ? listState.total : undefined}
         countLabel={t('knowledge.documents.totalDocuments', {
           count: listState.total,
         })}
-        subline={
-          <DocumentStatusSummary filterOptions={listState.filterOptions} />
-        }
         actions={
           <>
             <GenerateButton
@@ -146,10 +140,15 @@ function DocumentsPage() {
             />
             <Button
               variant="ghost"
+              className="max-lg:size-8 max-lg:p-0"
+              aria-label={t('knowledge.documents.manageMetadata')}
+              title={t('knowledge.documents.manageMetadata')}
               onClick={() => pageModals.setMetadataModalOpen(true)}
             >
               <Tag className="size-icon-sm" aria-hidden="true" />
-              {t('knowledge.documents.manageMetadata')}
+              <span className="hidden lg:inline">
+                {t('knowledge.documents.manageMetadata')}
+              </span>
             </Button>
             <DocumentCreateMenu
               onOpenUpload={() => upload.openUpload()}
@@ -157,12 +156,7 @@ function DocumentsPage() {
             />
           </>
         }
-        toolbar={
-          <DocumentFilterBar
-            listState={listState}
-            filterCollections={filterCollections}
-          />
-        }
+        toolbar={<DocumentFilterBar listState={listState} />}
         state={state}
         loadingState={
           <PageLoadingState
@@ -225,7 +219,9 @@ function DocumentsPage() {
                     const next = new Set(ids)
                     for (const id of selectedIds)
                       if (!next.has(id)) listState.selectDoc(id, false)
-                    for (const id of ids) listState.selectDoc(id, true)
+                    for (const id of ids)
+                      if (!listState.selectedDocs.has(id))
+                        listState.selectDoc(id, true)
                   },
                   rowLabel: (doc) =>
                     t('knowledge.documents.selectDocument', { name: doc.name }),
@@ -249,10 +245,7 @@ function DocumentsPage() {
                 total={listState.total}
                 onPageChange={listState.setPage}
                 pageSizeOptions={PAGE_SIZE_OPTIONS}
-                onPageSizeChange={(size) => {
-                  listState.setPageSize(size)
-                  listState.setPage(1)
-                }}
+                onPageSizeChange={listState.setPageSize}
               />
             </SectionFooter>
           </>

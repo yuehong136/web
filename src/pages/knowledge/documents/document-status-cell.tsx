@@ -29,8 +29,8 @@ const STATUS_TEXT: Record<TaskStatus, string> = {
   [TaskStatus.FAIL]: 'text-danger-fg',
 }
 
-const knownStatus = (run: string): TaskStatus =>
-  run in TaskStatusConfig ? (run as TaskStatus) : TaskStatus.UNSTART
+const knownStatus = (run: string): run is TaskStatus =>
+  Object.hasOwn(TaskStatusConfig, run)
 
 export function StatusDot({
   status,
@@ -61,10 +61,24 @@ export const DocumentStatusBadge: FC<{
   onRetry?: () => void
 }> = ({ document, onRetry }) => {
   const { t } = useTranslation()
-  const status = knownStatus(document.run)
+  const status = document.run
+  if (!knownStatus(status)) {
+    return (
+      <span className="text-xs text-fg-muted">
+        {status
+          ? t('knowledge.documents.filters.statusFallback', { status })
+          : t('knowledge.documents.unknown')}
+      </span>
+    )
+  }
 
-  if (status === TaskStatus.RUNNING) {
-    const percent = Math.round((document.progress || 0) * 100)
+  if (
+    status === TaskStatus.RUNNING &&
+    Number.isFinite(document.progress) &&
+    document.progress >= 0 &&
+    document.progress <= 1
+  ) {
+    const percent = Math.round(document.progress * 100)
     return (
       <span
         data-status={status}

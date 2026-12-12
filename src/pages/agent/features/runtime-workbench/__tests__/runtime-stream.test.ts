@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
+import test from 'node:test'
+import { consumeRuntimeRun } from '../runtime-stream'
+import { AgentRuntimeStatus } from '../types'
+
+const headers = { 'Content-Type': 'text/event-stream' }
+const encode = (frame: unknown) =>
+  new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`)
+const isActive = () => true
+
+for (const [event, expected] of [
+  ['message', AgentRuntimeStatus.INTERRUPTED],
+  ['message_end', AgentRuntimeStatus.SUCCESS],
+  ['workflow_finished', AgentRuntimeStatus.SUCCESS],
+  ['user_inputs', AgentRuntimeStatus.WAITING_INPUT],
+] as const) {
+  test(`a broken connection after ${event} respects the last confirmed state`, async () => {
+    let source!: ReadableStreamDefaultController<Uint8Array>
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        source = controller
+        source.enqueue(encode({ event, data: {} }))
+      },
+    })
+    const { signal } = new AbortController()
+    const result = await consumeRuntimeRun(new Response(stream, { headers }), {
+      isActive,
+      signal,
+      onEvent() {
+        source.error(new Error('connection lost'))
+        return false
+      },
+    })
+    assert.equal(result, expected)
+    assert.equal(getEventListeners(signal, 'abort').length, 0)
+  })
+}
+
+test('a new run learns its session once and ignores a foreign terminal', async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(source) {
+      source.enqueue(encode({ event: 'message', session_id: 'A' }))
+      source.enqueue(
+        encode({ event: 'message_end', data: { session_id: 'B' } }),
+      )
+      source.close()
+    },
+  })
+  const received: string[] = []
+  const result = await consumeRuntimeRun(new Response(stream, { headers }), {
+    isActive,
+    onEvent(event) {
+      received.push(event.event)
+      return false
+    },
+  })
+  assert.equal(result, AgentRuntimeStatus.INTERRUPTED)
+  assert.deepEqual(received, ['message'])
+})
+
+test('only a cancellation belonging to this run can stop it', async () => {
+  const message = 'Task has been canceled'
+  const stream = new ReadableStream<Uint8Array>({
+    start(source) {
+      source.enqueue(encode({ event: 'message', data: { content: message } }))
+      source.enqueue(
+        encode({ event: 'error', session_id: 'other', code: 100, message }),
+      )
+      source.enqueue(
+        encode({
+          event: 'workflow_finished',
+          data: { outputs: { content: message } },
+        }),
+      )
+      source.close()
+    },
+  })
+  const received: string[] = []
+  const result = await consumeRuntimeRun(new Response(stream, { headers }), {
+    isActive,
+    sessionId: 'current',
+    onEvent(event) {
+      received.push(event.event)
+      return false
+    },
+  })
+  assert.equal(result, AgentRuntimeStatus.SUCCESS)
+  assert.deepEqual(received, ['message', 'workflow_finished'])
+})
+
+test('a failure mentioning cancellation is still a failure', async () => {
+  const failure = {
+    event: 'error',
+    code: 100,
+    message: 'Task has been canceled elsewhere',
+    data: { error: 'Task has been canceled elsewhere' },
+  }
+  const result = await consumeRuntimeRun(
+    new Response(encode(failure), { headers }),
+    {
+      isActive,
+      onEvent(event) {
+        assert.equal(event.errorMessage, failure.message)
+        return true
+      },
+    },
+  )
+  assert.equal(result, AgentRuntimeStatus.ERROR)
+})
+
+test('a failure closes the reader without aborting the request owner or consuming late text', async () => {
+  const { signal } = new AbortController()
+  const stream = new ReadableStream<Uint8Array>({
+    start(source) {
+      source.enqueue(encode({ event: 'error', code: 100 }))
+      source.enqueue(encode({ event: 'message', data: { content: 'late' } }))
+    },
+  })
+  const received: string[] = []
+  const result = await consumeRuntimeRun(new Response(stream, { headers }), {
+    isActive,
+    signal,
+    onEvent(event) {
+      received.push(event.event)
+      return event.event === 'error'
+    },
+  })
+  assert.equal(result, AgentRuntimeStatus.ERROR)
+  assert.deepEqual(received, ['error'])
+  assert.equal(signal.aborted, false)
+  assert.equal(getEventListeners(signal, 'abort').length, 0)
+})
+
+test('a handler failure propagates even after partial text and removes the listener', async () => {
+  const { signal } = new AbortController()
+  const response = new Response(
+    'data: {"event":"message"}\n\ndata: {"event":"message_end"}\n\n',
+    { headers },
+  )
+  await assert.rejects(
+    consumeRuntimeRun(response, {
+      isActive,
+      signal,
+      onEvent(event) {
+        if (event.event === 'message_end') throw new Error('handler')
+        return false
+      },
+    }),
+    /handler/,
+  )
+  assert.equal(getEventListeners(signal, 'abort').length, 0)
+})

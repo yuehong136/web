@@ -1,4 +1,4 @@
-import React from 'react'
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { MetadataCondition } from '@/types/api'
@@ -73,9 +73,6 @@ export const useSearchParamsState = (): UseSearchParamsResult => {
     const badges = [
       t('knowledge.search.badges.threshold', {
         value: searchParams.similarity_threshold.toFixed(2),
-      }),
-      t('knowledge.search.badges.vectorWeight', {
-        value: searchParams.vector_similarity_weight.toFixed(2),
       }),
       t('knowledge.search.badges.topK', { value: searchParams.top_k }),
     ]

@@ -88,27 +88,33 @@ export function session(id: string, content = `${id} history`): AgentSession {
 
 export function stream() {
   let controller!: ReadableStreamDefaultController<Uint8Array>
+  const cancel = vi.fn()
   const body = new ReadableStream<Uint8Array>({
     start(value) {
       controller = value
     },
+    cancel,
   })
   const response = new Response(body, {
     headers: { 'Content-Type': 'text/event-stream' },
   })
   return {
     response,
+    cancel,
+    // Once the reader is gone the producer can no longer deliver queued frames.
     emit(frame: unknown) {
+      if (cancel.mock.calls.length) return
       controller.enqueue(
         new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`),
       )
     },
     done() {
+      if (cancel.mock.calls.length) return
       controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
       controller.close()
     },
     end() {
-      controller.close()
+      if (!cancel.mock.calls.length) controller.close()
     },
     fail(error: Error) {
       controller.error(error)

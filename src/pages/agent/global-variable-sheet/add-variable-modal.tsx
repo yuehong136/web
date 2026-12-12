@@ -3,16 +3,21 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { X } from 'lucide-react'
 import type { AgentGlobalVariable } from '@/types/agent'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
+  dialogCloseClass,
   DialogFooter,
   DialogHeader,
-  DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  ModalClose,
+  ModalContent,
+  ModalDescription,
+  ModalRoot,
+  ModalTitle,
+} from '@/components/ui/modal-primitives'
 import {
   Form,
   FormControl,
@@ -123,20 +128,20 @@ export function AddVariableModal({
   )
 
   return (
-    <Dialog open={visible} onOpenChange={(open) => !open && hideModal()}>
-      <DialogContent size="md" className="overflow-hidden">
+    <ModalRoot open={visible} onOpenChange={(open) => !open && hideModal()}>
+      <ModalContent className="flex max-w-lg flex-col overflow-hidden">
         <DialogHeader>
-          <DialogTitle>
+          <ModalTitle className="pr-space-2xl text-lg leading-7 font-semibold text-fg">
             {defaultValues
               ? t('flow.editVariable', '编辑变量')
               : t('flow.addVariable', '添加变量')}
-          </DialogTitle>
-          <DialogDescription>
+          </ModalTitle>
+          <ModalDescription className="mt-space-xs text-sm text-fg-muted">
             {t(
               'flow.conversationVariableFormDescription',
               '配置 Agent 运行时可通过 env.* 引用的会话变量。',
             )}
-          </DialogDescription>
+          </ModalDescription>
         </DialogHeader>
 
         <Form {...form}>
@@ -265,7 +270,10 @@ export function AddVariableModal({
             </DialogFooter>
           </form>
         </Form>
-      </DialogContent>
-    </Dialog>
+        <ModalClose className={dialogCloseClass} aria-label={t('common.close')}>
+          <X className="size-icon-sm" aria-hidden />
+        </ModalClose>
+      </ModalContent>
+    </ModalRoot>
   )
 }

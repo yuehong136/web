@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { ChatScrollViewport } from '@/components/patterns/chat/chat-scroll-viewport'
 import { PageLoadingState } from '@/components/patterns/page-states'
+import { useFetchConversationsByDialog } from '@/hooks/use-chat-request'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import {
   stableSelector,
@@ -69,6 +70,28 @@ export function ChatSection(props: ChatSectionProps) {
 
 type HomeTranscriptState = TranscriptState<ChatMessage>
 
+// Read from the same app-scoped list as the sidebar. A saved conversation
+// may have been renamed or contain only the app's opening message.
+function SavedThreadTitle({
+  appId,
+  conversationId,
+  question,
+}: {
+  appId: string
+  conversationId: string
+  question?: string
+}) {
+  const { t } = useTranslation()
+  const { conversations } = useFetchConversationsByDialog(appId)
+  const saved = conversations.find(({ id }) => id === conversationId)
+  return (
+    saved?.name?.trim() ||
+    saved?.title?.trim() ||
+    question ||
+    t('desktop.conversations.untitled')
+  )
+}
+
 // What the header, the turn rail and the scroll anchor read from the thread.
 // Each keeps its previous value while a chunk only grows the answer's text,
 // so the section around the thread does not render per chunk.
@@ -124,6 +147,7 @@ function ChatSectionContent({
   )
   const thread = useRef<HTMLDivElement>(null)
   const selectedApp = useHomeStore((state) => state.selectedApps[0])
+  const conversationId = useHomeStore((state) => state.selectedConversationId)
   const selectedModelId = useHomeStore((state) => state.selectedModelId)
   const fullWidth = useHomeChatOptions((state) => state.fullWidth)
   const column = fullWidth ? 'w-full' : 'mx-auto w-full max-w-2xl'
@@ -133,7 +157,17 @@ function ChatSectionContent({
   }))
   const turns = useTranscript(transcript, selectors.turns)
   const latestAnswer = useTranscript(transcript, selectors.latestAnswer)
-  const title = turns[0]?.question.trim()
+  const question = turns[0]?.question.trim()
+  const title =
+    selectedApp && conversationId ? (
+      <SavedThreadTitle
+        appId={selectedApp.id}
+        conversationId={conversationId}
+        question={question}
+      />
+    ) : (
+      question
+    )
   return (
     <div className="app-chat-area home-chat-area flex min-h-0 flex-1 flex-col">
       <ChatThreadHeader

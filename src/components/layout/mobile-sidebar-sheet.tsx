@@ -55,12 +55,11 @@ export const MobileSidebarSheet = ({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         id={id}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
+        finalFocus={() => {
           const trigger = returnFocusRef?.current
-          trigger?.focus()
-          if (!trigger || document.activeElement !== trigger)
-            fallbackFocusRef?.current?.focus()
+          if (trigger?.isConnected && !trigger.matches(':disabled, [hidden]'))
+            return trigger
+          return fallbackFocusRef?.current
         }}
         side="left"
         showCloseButton={false}

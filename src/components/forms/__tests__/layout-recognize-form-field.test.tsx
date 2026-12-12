@@ -64,7 +64,7 @@ async function open() {
 async function choose(value: string) {
   await act(async () =>
     document
-      .querySelector<HTMLElement>(`[cmdk-item][data-value="${value}"]`)!
+      .querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`)!
       .click(),
   )
 }

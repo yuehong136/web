@@ -1,7 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type FC } from 'react'
 import { usePageEntityTitle } from '@/components/layout/route-document'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { APIError } from '@/api/client-types'
 import { Button } from '@/components/ui/button'
 import {
   PageLoadingState,
@@ -9,8 +10,10 @@ import {
   PageErrorState,
 } from '@/components/patterns/page-states'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
+import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
 import { useAuthStore } from '@/stores/auth'
+import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
 import { useFetchSearchAppDetail } from '@/hooks/use-search-request'
 import { useSearchStore } from '@/stores/search'
 import { ROUTES } from '@/constants'
@@ -18,6 +21,7 @@ import {
   SearchExecutionMode,
   SearchSourceMode,
   type ChunkResult,
+  type SearchApp,
 } from '@/types/search'
 import { useChatDraft } from '@/lib/chat/draft-store'
 import {
@@ -31,7 +35,7 @@ import SearchDetailHeader from './components/search-detail-header'
 import { SearchDraftComposer } from './components/search-draft-composer'
 import SearchStarterView from './components/search-starter-view'
 import { SearchTurnList } from './components/search-turn-list'
-import SearchSettingsSheet from './components/SearchSettingsSheet'
+import { SearchSettingsDrawer } from './components/search-settings-drawer'
 import SearchMindmapDrawer from './mindmap/mindmap-drawer'
 import {
   sameMindmapSource,
@@ -46,25 +50,79 @@ import {
   downloadSearchSessionMarkdown,
 } from './export/search-session-export'
 
-export const SearchDetailPage: React.FC = () => {
+export const SearchDetailPage: FC = () => {
   const user = useAuthStore((state) => state.user)
   const location = useLocation()
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { searchApp, isLoading, isError, error, refetch } =
+    useFetchSearchAppDetail()
+  // A background fetch must not discard the draft on a temporary outage.
+  // An inaccessible app must also release its evidence, even with cached data.
+  const transient =
+    error instanceof APIError &&
+    (error.status === 0 ||
+      error.status === 408 ||
+      error.status === 429 ||
+      error.status >= 500)
+  const unavailable = isError && (!searchApp || !transient)
+  usePageEntityTitle(unavailable ? undefined : searchApp?.name)
+  const identity = JSON.stringify([
+    user?.id,
+    user?.tenant_id,
+    searchApp?.tenant_id,
+    searchApp?.id,
+    location.pathname,
+    new URLSearchParams(location.search).get('shared_id'),
+  ])
+  // Clearing releases the evidence dock as well as the answers. It keeps
+  // unsent text, whereas navigating to another app starts with a new draft.
+  const [session, setSession] = useState(0)
+  const resetEvidence = useCallback(() => setSession((value) => value + 1), [])
+  if (isLoading && !searchApp)
+    return <PageLoadingState title={t('common.loading')} description={null} />
+  if (unavailable)
+    return (
+      <PageErrorState
+        title={t('searchPage.workspace.failed')}
+        description={null}
+        onRetry={() => void refetch()}
+      />
+    )
+  if (!searchApp)
+    return (
+      <PageEmptyState
+        title={t('searchPage.workspace.missing')}
+        action={
+          <Button variant="outline" onClick={() => navigate(ROUTES.SEARCH)}>
+            {t('searchPage.workspace.back')}
+          </Button>
+        }
+      />
+    )
+
   return (
-    <ChatWorkspace
-      scopeKey={`${user?.id ?? ''}:${user?.tenant_id ?? ''}:${location.pathname}`}
-    >
-      <SearchDetailContent />
+    <ChatWorkspace scopeKey={`${identity}:${session}`}>
+      <SearchSession
+        key={identity}
+        searchApp={searchApp}
+        onClearEvidence={resetEvidence}
+      />
     </ChatWorkspace>
   )
 }
 
-const SearchDetailContent: React.FC = () => {
+function SearchSession({
+  searchApp,
+  onClearEvidence,
+}: {
+  searchApp: SearchApp
+  onClearEvidence: () => void
+}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const { settingsOpen, setSettingsOpen } = useSearchStore()
-  const { searchApp, isLoading, isError, refetch } = useFetchSearchAppDetail()
-  usePageEntityTitle(searchApp?.name)
   const {
     basicInfo,
     config,
@@ -101,12 +159,18 @@ const SearchDetailContent: React.FC = () => {
   const executionMode = SearchExecutionMode.DEEP_RESEARCH
   const sourceMode = SearchSourceMode.KNOWLEDGE_BASE
 
-  const kbCount = appliedConfig?.kb_ids?.length || 0
+  const { knowledgeBases } = useFetchKnowledgeList({ page_size: 1000 })
+  const names = useMemo(
+    () => new Map(knowledgeBases.map((kb) => [kb.id, kb.name])),
+    [knowledgeBases],
+  )
+  const kbCount = appliedConfig.kb_ids.length
   const hasTurns = turnIds.length > 0
 
   const handleSearch = useCallback(
     (query: string) => {
-      if (!searchApp || !kbCount) {
+      if (isSearching) return false
+      if (!kbCount) {
         toast.error(t('searchPage.feedback.knowledgeRequired'))
         return false
       }
@@ -116,29 +180,45 @@ const SearchDetailContent: React.FC = () => {
       })
       return true
     },
-    [executionMode, search, sourceMode, searchApp, kbCount, t],
+    [executionMode, isSearching, search, sourceMode, kbCount, t],
   )
 
   const handleClear = useCallback(() => {
     clear()
     setDocFilterByTurnId({})
-  }, [clear])
+    setPrefillVersion((value) => value + 1)
+    onClearEvidence()
+  }, [clear, onClearEvidence])
 
   const handleOpenChunkDetail = useCallback(
     (chunk: ChunkResult, chunks: ChunkResult[]) => {
-      const mappedChunk = toReferenceChunk(chunk)
-      const mappedChunks = chunks.map(toReferenceChunk)
-      workspace.viewReference(mappedChunk, mappedChunks)
+      const index = chunks.indexOf(chunk)
+      if (index < 0) return
+      const references = chunks.map(toReferenceChunk)
+      workspace.viewReference(references[index], references)
     },
     [workspace],
   )
 
-  const handlePrefillFromCard = useCallback(
+  const handleSummaryReference = useCallback<
+    MessagePartsProps['onViewReference']
+  >(
+    (chunk, references, options) =>
+      workspace.viewReference(chunk, references, options?.messageId, options),
+    [workspace],
+  )
+
+  // Suggestions and prior questions are editable. Never submit, interrupt
+  // the current run, overwrite a draft, or insert hidden answer context.
+  const handlePrefill = useCallback(
     (query: string) => {
-      setQueryDraft(query)
+      const text = draft.getState()
+      if (text.trim() !== query.trim() && !text.endsWith(`\n${query}`)) {
+        setQueryDraft(text.trim() ? `${text}\n${query}` : query)
+      }
       setPrefillVersion((prev) => prev + 1)
     },
-    [setQueryDraft],
+    [draft, setQueryDraft],
   )
 
   const handleBack = useCallback(() => navigate(ROUTES.SEARCH), [navigate])
@@ -150,14 +230,25 @@ const SearchDetailContent: React.FC = () => {
     }
   }, [setSettingsOpen, settingsOpen])
 
+  const scope = useMemo(
+    () => ({
+      ids: appliedConfig.kb_ids,
+      names,
+      onSettings: handleToggleSettings,
+    }),
+    [appliedConfig.kb_ids, names, handleToggleSettings],
+  )
+
   const handleShare = useCallback(async () => {
     try {
-      await copyToClipboard(window.location.href)
+      // Only the app has a URL. Session text is local and query strings
+      // may carry entry credentials.
+      await copyToClipboard(window.location.origin + location.pathname)
       toast.success(t('searchPage.workspace.shared'))
     } catch {
       toast.error(t('searchPage.workspace.copyFailed'))
     }
-  }, [t])
+  }, [location.pathname, t])
 
   const exportAppName = searchApp?.name || basicInfo.name
   const handleExport = useCallback(() => {
@@ -286,28 +377,6 @@ const SearchDetailContent: React.FC = () => {
 
   if (!canOpenMindmap && mindmapOpen) setMindmapOpen(false)
 
-  if (isLoading)
-    return <PageLoadingState title={t('common.loading')} description={null} />
-  if (isError)
-    return (
-      <PageErrorState
-        title={t('searchPage.workspace.failed')}
-        description={null}
-        onRetry={() => void refetch()}
-      />
-    )
-  if (!searchApp)
-    return (
-      <PageEmptyState
-        title={t('searchPage.workspace.missing')}
-        action={
-          <Button variant="outline" onClick={() => navigate(ROUTES.SEARCH)}>
-            {t('searchPage.workspace.back')}
-          </Button>
-        }
-      />
-    )
-
   return (
     <div className="flex h-full flex-col bg-surface">
       <SearchDetailHeader
@@ -343,37 +412,41 @@ const SearchDetailContent: React.FC = () => {
                 isSearching={isSearching}
                 draft={draft}
                 prefillVersion={prefillVersion}
-                onPrefill={handlePrefillFromCard}
+                onPrefill={handlePrefill}
+                scope={scope}
+                unsaved={isDirty}
               />
             ) : (
-              <div className="mx-auto max-w-6xl space-y-space-base pb-space-base">
-                <div className="flex flex-wrap items-center justify-between gap-space-sm rounded-radius-lg border border-line-subtle bg-sunken px-space-base py-space-xs">
-                  <p className="text-xs text-fg-muted">
-                    {t('searchPage.workspace.turnCount', {
-                      count: turnIds.length,
-                    })}
-                  </p>
-                  <div className="flex items-center gap-space-xs">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleExpandAllTurns}
-                      disabled={allExpanded}
-                      className="h-7 px-space-sm text-xs"
-                    >
-                      {t('searchPage.workspace.expandAll')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleCollapseAllTurns}
-                      disabled={allCollapsed}
-                      className="h-7 px-space-sm text-xs"
-                    >
-                      {t('searchPage.workspace.collapseAll')}
-                    </Button>
+              <div className="mx-auto max-w-4xl space-y-space-base pb-space-base">
+                {turnIds.length > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-space-xs border-b border-line-subtle pb-space-sm">
+                    <p className="text-xs text-fg-muted">
+                      {t('searchPage.workspace.turnCount', {
+                        count: turnIds.length,
+                      })}
+                    </p>
+                    <div className="flex items-center gap-space-xs">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleExpandAllTurns}
+                        disabled={allExpanded}
+                        className="h-7 px-space-sm text-xs"
+                      >
+                        {t('searchPage.workspace.expandAll')}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleCollapseAllTurns}
+                        disabled={allCollapsed}
+                        className="h-7 px-space-sm text-xs"
+                      >
+                        {t('searchPage.workspace.collapseAll')}
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <SearchTurnList
                   transcript={transcript}
@@ -387,9 +460,10 @@ const SearchDetailContent: React.FC = () => {
                   onDocFilterChange={handleDocFilterChange}
                   onResultSizeChange={handleResultSizeChange}
                   onRetryResults={handleRetryResults}
-                  onAskRelated={handleSearch}
+                  onPrefill={handlePrefill}
+                  knowledgeNames={names}
                   onViewChunkDetail={handleOpenChunkDetail}
-                  onViewSummaryReference={workspace.viewReference}
+                  onViewSummaryReference={handleSummaryReference}
                 />
               </div>
             )}
@@ -397,9 +471,12 @@ const SearchDetailContent: React.FC = () => {
 
           {hasTurns ? (
             <footer className="shrink-0 bg-surface px-space-base py-space-sm">
-              <div className="mx-auto max-w-5xl">
+              <div className="mx-auto max-w-4xl">
                 <SearchDraftComposer
                   draft={draft}
+                  scope={scope}
+                  unsaved={isDirty}
+                  prefillVersion={prefillVersion}
                   onSearch={handleSearch}
                   onStop={stop}
                   isSearching={isSearching}
@@ -419,7 +496,8 @@ const SearchDetailContent: React.FC = () => {
           fallbackChunks={mindmapSource.chunks}
         />
 
-        <SearchSettingsSheet
+        <SearchSettingsDrawer
+          knowledgeBases={knowledgeBases}
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
           name={basicInfo.name}

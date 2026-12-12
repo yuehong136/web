@@ -31,7 +31,7 @@ function formatShortId(value?: string) {
 
 function DetailRow({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="grid grid-cols-[96px_1fr] gap-space-sm border-b border-line-subtle py-space-xs last:border-b-0">
+    <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-space-sm border-b border-line-subtle py-space-xs last:border-b-0">
       <div className="text-xs text-fg-subtle">{label}</div>
       <div className="min-w-0 text-xs break-words text-fg">{value}</div>
     </div>
@@ -73,7 +73,7 @@ export function TraceSpanDetail({ span }: { span?: TraceSpanViewModel }) {
                   duration: formatTraceDuration(span.duration, t),
                 })}
               </span>
-              <span className="inline-flex min-w-0 items-center">
+              <span className="inline-flex min-w-0 items-center gap-space-xs">
                 {t('agent.traceWorkbench.spanDetail.id')}{' '}
                 <span className="truncate font-mono">
                   {formatShortId(span.id)}
@@ -96,7 +96,7 @@ export function TraceSpanDetail({ span }: { span?: TraceSpanViewModel }) {
         ) : null}
       </div>
 
-      <div className="grid border-t border-line-subtle px-space-lg py-space-sm md:grid-cols-2 md:gap-x-space-xl">
+      <div className="grid border-t border-line-subtle px-space-lg py-space-sm @min-[34rem]/details:grid-cols-2 @min-[34rem]/details:gap-x-space-xl">
         {span.componentId ? (
           <DetailRow
             label={t('agent.traceWorkbench.spanDetail.component')}

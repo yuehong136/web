@@ -169,8 +169,10 @@ export function ShareEmbedDialog({
     return buildAgentEmbedCode({
       ...shareOptions,
       embedType,
+      frameTitle: t('agent.share.agentShare', { lng: locale }),
+      launcherTitle: t('agent.share.openWidget', { lng: locale }),
     })
-  }, [agentId, betaToken, embedType, shareOptions])
+  }, [agentId, betaToken, embedType, locale, shareOptions, t])
 
   const handleCopySharedId = async () => {
     try {

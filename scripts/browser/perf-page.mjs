@@ -150,7 +150,7 @@ function sseScript() {
 /**
  * A fresh context with controlled API fixtures, the in-page observers and
  * optional CPU and network throttling. `auth: false` leaves the visitor signed
- * out and answers every API call with an empty result.
+ * out with the password-only sign-in flow.
  */
 export async function openProfiledPage(
   browser,
@@ -166,13 +166,25 @@ export async function openProfiledPage(
     await installWorkspaceFixtures(context)
     await installProfileOverrides(context)
   } else
-    await context.route(/\/(?:api\/)?v1\//, (route) =>
-      route.fulfill({
+    await context.route(/\/(?:api\/)?v1\//, (route) => {
+      const data = new URL(route.request().url()).pathname.endsWith(
+        '/auth/login-options',
+      )
+        ? {
+            password: { enabled: true, registration: false },
+            feishu: {
+              enabled: false,
+              domain: 'feishu',
+              registration: 'approval',
+            },
+          }
+        : []
+      return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ code: 0, message: '', data: [] }),
-      }),
-    )
+        body: JSON.stringify({ code: 0, message: '', data }),
+      })
+    })
   await context.addInitScript(observerScript)
   await context.addInitScript(sseScript)
   const page = await context.newPage()

@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { Eye, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -24,7 +23,6 @@ export const ChunkImagePreviewModal = ({
   onClose,
 }: ChunkImagePreviewModalProps) => {
   const { t } = useTranslation()
-  const returnFocus = useRef<HTMLElement | null>(null)
   const image = useDocumentImage(
     previewImageId ? { kind: 'dataset', imageId: previewImageId } : null,
   )
@@ -36,22 +34,7 @@ export const ChunkImagePreviewModal = ({
         if (!nextOpen) onClose()
       }}
     >
-      <ModalContent
-        className="p-space-lg"
-        aria-describedby={undefined}
-        onOpenAutoFocus={() => {
-          returnFocus.current =
-            document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null
-        }}
-        onCloseAutoFocus={(event) => {
-          if (returnFocus.current?.isConnected) {
-            event.preventDefault()
-            returnFocus.current.focus()
-          }
-        }}
-      >
+      <ModalContent className="p-space-lg" aria-describedby={undefined}>
         <div className="mb-space-lg flex items-center justify-between gap-space-base">
           <ModalTitle className="text-lg font-semibold">
             {t('knowledge.chunks.modal.imagePreviewTitle')}

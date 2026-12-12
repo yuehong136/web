@@ -1,11 +1,10 @@
-import React from 'react'
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { APIError } from '@/api/client-types'
 import type { FeishuOutcome, LoginOptions } from '@/api/web-login'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { Button } from '@/components/ui/button'
-import { KbdShortcut } from '@/components/ui/kbd'
 import { ROUTES } from '@/constants'
 import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
 import { useLoginOptions } from '@/hooks/use-web-login-request'
@@ -302,8 +301,7 @@ export function LoginConversation({ desktop }: { desktop: boolean }) {
   const footer = (
     <>
       {passwordEnabled ? (
-        <span className="hidden items-center gap-space-2xs sm:inline-flex">
-          <KbdShortcut keys="Enter" />
+        <span className="hidden sm:inline">
           {t('auth.conversation.enterToContinue')}
         </span>
       ) : null}

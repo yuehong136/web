@@ -14,22 +14,35 @@ import {
 import type { LexicalEditor } from 'lexical'
 import { act, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { installFloatingDom } from '@/components/ui/__tests__/helpers/floating-dom'
 import { EnterKeyPlugin } from '../enter-key-plugin'
 import { PasteHandlerPlugin } from '../paste-handler-plugin'
 
-it('retains Chinese composition and multiline paste with the prompt input plugins', async () => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-  vi.stubGlobal('DragEvent', class extends Event {})
-  vi.stubGlobal('ClipboardEvent', class extends Event {})
-  const caretRect = Object.getOwnPropertyDescriptor(
-    Range.prototype,
-    'getBoundingClientRect',
-  )
+const caretRect = Object.getOwnPropertyDescriptor(
+  Range.prototype,
+  'getBoundingClientRect',
+)
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('scrollBy', vi.fn())
   Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
     configurable: true,
-    value: () => new DOMRect(),
+    value: () => new DOMRect(15, 20, 2, 16),
   })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  if (caretRect)
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', caretRect)
+  else Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+})
+
+it('retains Chinese composition and multiline paste with the prompt input plugins', async () => {
+  vi.stubGlobal('DragEvent', class extends Event {})
+  vi.stubGlobal('ClipboardEvent', class extends Event {})
   let editor: LexicalEditor | undefined
   function CaptureEditor() {
     const [instance] = useLexicalComposerContext()
@@ -127,10 +140,6 @@ it('retains Chinese composition and multiline paste with the prompt input plugin
   } finally {
     await act(async () => root.unmount())
     container.remove()
-    vi.unstubAllGlobals()
-    if (caretRect)
-      Object.defineProperty(Range.prototype, 'getBoundingClientRect', caretRect)
-    else Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
   }
 })
 
@@ -143,7 +152,6 @@ it(
   { timeout: 60_000 },
   async () => {
     const { PromptEditor } = await import('..')
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
@@ -170,10 +178,111 @@ it(
       expect(editable.getAttribute('aria-invalid')).toBe('true')
       editable.focus()
       expect(document.activeElement).toBe(editable)
+      await act(async () =>
+        root.render(
+          <PromptEditor
+            showToolbar={false}
+            value="{missing@value}"
+            aria-describedby="browser-task-error"
+          />,
+        ),
+      )
+      const descriptions =
+        editable.getAttribute('aria-describedby')?.split(' ') ?? []
+      expect(descriptions[0]).toBe('browser-task-error')
+      expect(document.getElementById(descriptions[1])?.textContent).toContain(
+        'missing@value',
+      )
     } finally {
       await act(async () => root.unmount())
       container.remove()
-      vi.unstubAllGlobals()
     }
   },
 )
+
+it('connects the switch label and selects a variable with editor focus and arrow keys', async () => {
+  const { PromptEditor } = await import('..')
+  const { setProductLanguage } = await import('@/locales/i18n')
+  await setProductLanguage('en-US')
+  const restoreDom = installFloatingDom()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const onChange = vi.fn()
+  try {
+    await act(async () =>
+      root.render(
+        <PromptEditor
+          multiLine={false}
+          onChange={onChange}
+          options={['First', 'Second'].map((title) => ({
+            title,
+            label: title,
+            options: [{ label: 'Answer', value: `${title}@answer` }],
+          }))}
+        />,
+      ),
+    )
+    const toggle =
+      container.querySelector<HTMLButtonElement>('[role="switch"]')!
+    const label = container.querySelector('label')!
+    expect(label.control).toBe(toggle)
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    await act(async () => label.click())
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    const editor = container.querySelector<HTMLElement>('[role="textbox"]')!
+    expect(editor.getAttribute('aria-label')).toBe('Prompt')
+    expect(editor.getAttribute('aria-autocomplete')).toBe('list')
+    const insert = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Insert variable"]',
+    )!
+    await act(async () => {
+      editor.focus()
+      insert.click()
+    })
+    const activeOption = () =>
+      document.getElementById(
+        editor.getAttribute('aria-activedescendant') || '',
+      )
+    const list = document.getElementById(
+      editor.getAttribute('aria-controls') || '',
+    )
+    expect(list?.getAttribute('role')).toBe('listbox')
+    const listLabel = document.getElementById(
+      list?.getAttribute('aria-labelledby') || '',
+    )
+    expect(listLabel?.textContent).toBe('Insert variable')
+    expect(activeOption()?.getAttribute('aria-label')).toBe('First / Answer')
+    const press = async (key: string) => {
+      await act(async () => {
+        editor.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            bubbles: true,
+            cancelable: true,
+            key,
+          }),
+        )
+      })
+    }
+    await press('ArrowDown')
+    expect(document.activeElement).toBe(editor)
+    expect(activeOption()?.getAttribute('aria-label')).toBe('Second / Answer')
+    expect(list?.querySelectorAll('[aria-selected=true]')).toHaveLength(1)
+    await press('Enter')
+    expect(onChange).toHaveBeenLastCalledWith(' {Second@answer}')
+    expect(editor.hasAttribute('aria-activedescendant')).toBe(false)
+    expect(editor.hasAttribute('aria-controls')).toBe(false)
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    restoreDom()
+  }
+})

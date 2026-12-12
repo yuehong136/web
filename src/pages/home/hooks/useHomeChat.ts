@@ -25,23 +25,9 @@ import { toast } from '@/lib/toast'
 import { useSubmitGate } from '@/hooks/use-submit-gate'
 import { answerStatusTone } from '@/lib/chat/answer-status'
 import type { MCPChatServiceRequest } from '@/api/mcp-chat-service'
-import { conversationAPI } from '@/api/conversation'
 import type { AnswerStatusKind } from '@/pages/home/types'
 import {
-  assertSSEResponse,
-  consumeStreamingAnswerChunk,
-  createInitialStreamingAnswerState,
-  readSSEStream,
-  type SSEEnvelope,
-} from '@/lib/streaming'
-import { streamMCPAgentChat } from '../utils/mcp-agent-stream'
-import {
-  mergeFrameReferences,
-  readFrameReferences,
-} from '../utils/chat-reference-helpers'
-import {
   answerStatusMessageKey,
-  answerVerdict,
   classifyAnswerError,
   resolveAnswerKind,
   settleAnswerMessage,
@@ -273,80 +259,28 @@ export const useHomeChat = ({
           (msg) => ({
             role: msg.role,
             content: msg.content,
-            // A regenerated turn sends its branch; ids keep stored references.
-            ...(regenerate ? { id: msg.id } : {}),
+            // The server keys each reply's references by the original question ID.
+            ...(msg.role === 'user' ? { id: msg.id } : {}),
             ...modelIdentityPayload(msg.modelIdentity),
           }),
         )
 
-        const response = await conversationAPI.completion(
-          {
+        const { streamAppAnswer } = await import('../utils/app-answer-stream')
+        if (!ownsRequest() || signal.aborted) return
+        const end = await streamAppAnswer({
+          request: {
             chat_id: selectedApp.id,
             session_id: conversationId,
             messages: requestMessages,
             ...(regenerate ? { regenerate } : {}),
             quote: true,
           },
-          { signal },
-        )
-        if (!ownsRequest()) return
-
-        await assertSSEResponse(response)
-
-        let streamState = createInitialStreamingAnswerState()
-
-        const end = await readSSEStream<SSEEnvelope>(response, {
           signal,
-          onEvent: (data) => {
-            // 归属已被收回（停止、切换、卸载）或回答已有结论后，晚到的帧一律丢弃
+          messageId: aiMessageId,
+          onFrame: (verdict, update) => {
             if (!ownsRequest() || owner.verdict) return
-            const chunk = consumeStreamingAnswerChunk(streamState, data)
-            streamState = chunk.nextState
-            owner.verdict = answerVerdict(streamState)
-            if (chunk.isDone) return
-
-            // 错误帧（retcode 非 0）不是引用快照；未失败的终帧是本轮的权威引用，
-            // 可以清空，增量帧的空快照不清空已有引用
-            const frameReferences =
-              streamState.failure?.kind === 'error_frame'
-                ? null
-                : readFrameReferences(chunk.payload)
-            const authoritative =
-              chunk.isFinal && streamState.phase !== 'failed'
-            // 失败时 reducer 已剥离错误原文，这里只保留已生成的正文
-            const cleanContent = streamState.content
-            const thinking = streamState.thinking
-
-            // 只更新本次请求的 AI 消息，不再按"最后一条 assistant"定位；
-            // 流式帧延后到下一帧显示，同一帧内的多个 chunk 只渲染一次
-            updateMessages((prev) => {
-              const index = prev.findIndex((msg) => msg.id === aiMessageId)
-              if (index < 0) return prev
-              const target = prev[index]
-              // 引用没变时沿用原数组，下面的比较据此跳过无效刷新
-              const existingReferences = target.references || []
-              const references = mergeFrameReferences(
-                existingReferences,
-                frameReferences,
-                authoritative,
-              )
-
-              const sameContent = target.content === cleanContent
-              const sameThinking = (target.thinking || '') === thinking
-              const sameReferences = references === existingReferences
-              if (sameContent && sameThinking && sameReferences) {
-                return prev
-              }
-
-              const newMsgs = [...prev]
-              newMsgs[index] = {
-                ...target,
-                content: cleanContent,
-                references,
-                thinking,
-              }
-              return newMsgs
-            }, STREAMED)
+            owner.verdict = verdict
+            if (update) updateMessages(update, STREAMED)
           },
         })
         if (!ownsRequest()) return
@@ -357,7 +291,6 @@ export const useHomeChat = ({
       } catch (error) {
         // 已失去归属的请求不再报错，也不改写其他目标的消息
         if (!ownsRequest()) return
-        console.error('Error sending app message:', error)
         // 正文与引用保留，错误只作为分类状态显示
         settleAnswer(
           owner,
@@ -440,6 +373,9 @@ export const useHomeChat = ({
           delta_stream: true,
         }
 
+        // 只有发起模型对话才需要执行时间线。模块加载期间用户仍可停止或切换会话。
+        const { streamMCPAgentChat } = await import('../utils/mcp-agent-stream')
+        if (!ownsRequest() || owner.controller.signal.aborted) return
         const end = await streamMCPAgentChat({
           request,
           signal: owner.controller.signal,
@@ -471,7 +407,6 @@ export const useHomeChat = ({
         )
       } catch (error) {
         if (!ownsRequest()) return
-        console.error('Error sending message:', error)
         // 正文与已收到的执行步骤保留，错误只作为分类状态显示
         settleAnswer(
           owner,

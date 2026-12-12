@@ -1,6 +1,7 @@
 import { act, createRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ScopedTheme } from '@/themes/scoped-theme'
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,31 @@ afterEach(async () => {
   native.restore()
 })
 describe('opt-in modal dialog focus', () => {
+  it('keeps an initially open modal in the top layer when its scoped portal mounts', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    await act(async () =>
+      root.render(
+        <ScopedTheme theme="dark">
+          <Dialog open onOpenChange={() => {}}>
+            <DialogContent modal>
+              <DialogTitle>Editor</DialogTitle>
+              <input aria-label="Name" />
+            </DialogContent>
+          </Dialog>
+        </ScopedTheme>,
+      ),
+    )
+    const dialog = container.querySelector<HTMLDialogElement>(
+      '[data-theme="dark"] dialog',
+    )
+    expect(dialog?.open).toBe(true)
+    expect(dialog?.contains(document.activeElement)).toBe(true)
+  })
+
   it('restores a persistent caller without requiring an explicit ref', async () => {
     const trigger = document.createElement('button')
     document.body.append(trigger)
@@ -183,6 +209,10 @@ describe('opt-in modal dialog focus', () => {
   })
 
   it('delegates Tab isolation to native modal mode and focuses an enabled content target', async () => {
+    native.showModal.mockImplementation(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+      this.querySelector('button')?.focus()
+    })
     const origin = document.createElement('button')
     document.body.append(origin)
     origin.focus()
@@ -260,7 +290,7 @@ describe('opt-in modal dialog focus', () => {
     },
   )
 
-  it('lets a real nested Radix menu consume Escape without closing the dialog', async () => {
+  it('lets a nested action menu consume Escape without closing the dialog', async () => {
     const onOpenChange = vi.fn()
     const onMenuChange = vi.fn()
     await act(async () =>
@@ -279,7 +309,7 @@ describe('opt-in modal dialog focus', () => {
       ),
     )
     const menu = document.querySelector('[role="menu"]')!
-    expect(menu).not.toBeNull()
+    expect(menu?.closest('dialog')).toBe(document.querySelector('dialog'))
     const escape = new KeyboardEvent('keydown', {
       key: 'Escape',
       bubbles: true,

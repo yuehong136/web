@@ -43,11 +43,11 @@ const click = async (element: Element | null | undefined) => {
   })
 }
 const option = (text: string) =>
-  [...document.querySelectorAll('[cmdk-item]')].find((el) =>
+  [...document.querySelectorAll('[role="option"]')].find((el) =>
     el.textContent?.includes(text),
   )
 const search = async (text: string) => {
-  const input = document.querySelector('[cmdk-input]')!
+  const input = document.querySelector('input[role="combobox"]')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
@@ -134,7 +134,7 @@ it('ignores an older search response and keeps search available for an empty res
   await act(async () => resolveOld({ kbs: [kb('obsolete')], total: 1 }))
   await flush()
   expect(option('obsolete')).toBeUndefined()
-  expect(document.querySelector('[cmdk-input]')).toBeTruthy()
+  expect(document.querySelector('input[role="combobox"]')).toBeTruthy()
 })
 
 it('resolves saved selections outside the current page and fails closed while unresolved', async () => {

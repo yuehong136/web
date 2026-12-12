@@ -13,6 +13,7 @@ import {
 } from 'lexical'
 
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -20,7 +21,7 @@ import { useBuildPromptVariableOptions } from '@/pages/agent/hooks/use-get-begin
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import { Variable } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EnterKeyPlugin } from './enter-key-plugin'
 import { PasteHandlerPlugin } from './paste-handler-plugin'
@@ -32,6 +33,7 @@ import { PromptAssist } from '@/components/patterns/prompt-assist'
 import { VariableNode } from './variable-node'
 import { VariableOnChangePlugin } from './variable-on-change-plugin'
 import VariablePickerMenuPlugin from './variable-picker-plugin'
+import { useExpandedVariableOptions } from '@/pages/agent/hooks/use-build-structured-output'
 
 // Catch any errors that occur during Lexical updates and log them
 // or throw them as needed. If you don't throw them, Lexical will
@@ -111,6 +113,7 @@ function PromptContent({
   toolbarAction,
 }: PromptContentProps) {
   const [editor] = useLexicalComposerContext()
+  const mergePathId = useId()
   const [isFocused, setIsFocused] = useState(false)
   const isEditorEmpty = useIsEditorEmpty(editor)
   const { t } = useTranslation()
@@ -161,23 +164,26 @@ function PromptContent({
             isFocused ? 'border-accent-line' : 'border-line',
           )}
         >
-          <Tooltip content={<p>{t('flow.mergePathTip')}</p>}>
-            <label className="flex min-w-0 cursor-pointer items-center gap-space-xs text-xs text-fg-muted">
+          <span className="flex min-w-0 items-center gap-space-xs">
+            <Tooltip asChild content={<p>{t('flow.mergePathTip')}</p>}>
               <Switch
+                id={mergePathId}
                 size="sm"
                 checked={pathAutoMergeEnabled}
                 onCheckedChange={onPathAutoMergeChange}
                 onMouseDown={(e) => e.preventDefault()}
-                aria-label={t('flow.mergePath', 'Merge path')}
               />
-              <span className="truncate">
-                {t('flow.mergePath', 'Merge path')}
-              </span>
-            </label>
-          </Tooltip>
+            </Tooltip>
+            <Label
+              htmlFor={mergePathId}
+              className="cursor-pointer truncate text-xs font-normal text-fg-muted"
+            >
+              {t('flow.mergePath', 'Merge path')}
+            </Label>
+          </span>
           <span className="flex shrink-0 items-center gap-space-2xs">
             {toolbarAction}
-            <Tooltip content={<p>{t('flow.insertVariableTip')}</p>}>
+            <Tooltip asChild content={<p>{t('flow.insertVariableTip')}</p>}>
               <Button
                 type="button"
                 variant="ghost"
@@ -196,6 +202,8 @@ function PromptContent({
       <div className="relative">
         <ContentEditable
           {...accessibilityProps}
+          ariaAutoComplete="list"
+          ariaMultiline={multiLine}
           className={cn(
             'prompt-editor-content relative w-full px-space-sm text-base text-fg focus-visible:outline-hidden',
             {
@@ -264,10 +272,14 @@ export function PromptEditor({
     () => (options.length > 0 ? options : defaultOptions),
     [defaultOptions, options],
   )
-  const resolvedOptions = useMemo(
-    () => [...baseOptions, ...extraOptions],
-    [baseOptions, extraOptions],
+  const resolvedOptions = useExpandedVariableOptions(
+    useMemo(
+      () => [...baseOptions, ...extraOptions],
+      [baseOptions, extraOptions],
+    ),
   )
+  const { t } = useTranslation()
+  const missingReferencesId = useId()
   const missingReferences = useMemo(
     () => extractMissingVariableReferences(value, resolvedOptions),
     [resolvedOptions, value],
@@ -301,8 +313,14 @@ export function PromptEditor({
             <PromptContent
               accessibilityProps={{
                 id,
-                'aria-label': ariaLabel,
-                'aria-describedby': ariaDescribedBy,
+                'aria-label': ariaLabel ?? t('flow.prompt'),
+                'aria-describedby':
+                  [
+                    ariaDescribedBy,
+                    missingReferences.length > 0 && missingReferencesId,
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined,
                 'aria-invalid': ariaInvalid,
               }}
               showToolbar={showToolbar}
@@ -336,8 +354,10 @@ export function PromptEditor({
         ></VariableOnChangePlugin>
       </LexicalComposer>
       {missingReferences.length > 0 ? (
-        <p className="text-xs text-warning-fg">
-          {`Missing variables: ${missingReferences.join(', ')}`}
+        <p id={missingReferencesId} className="text-xs text-warning-fg">
+          {t('common.missingVariables', {
+            names: missingReferences.join(', '),
+          })}
         </p>
       ) : null}
     </div>

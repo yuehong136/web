@@ -1,17 +1,13 @@
 import { Button } from '@/components/ui/button'
 import { X } from 'lucide-react'
-import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useExpandedVariableOptions } from '../../hooks/use-build-structured-output'
 import { useFieldArray, useFormContext } from 'react-hook-form'
 import { JsonSchemaDataType } from '../../constant'
 import { useBuildPromptVariableOptions } from '../../hooks/use-get-begin-query'
 import type { FormListHeaderProps } from './dynamic-form-header'
 import { DynamicFormHeader } from './dynamic-form-header'
 import { QueryVariable } from './query-variable'
-import {
-  filterQueryVariableOptionGroupsByTypes,
-  flattenQueryVariableOptions,
-} from './query-variable-utils'
-
 type QueryVariableListProps = {
   name?: string
   types?: (typeof JsonSchemaDataType)[keyof typeof JsonSchemaDataType][]
@@ -26,11 +22,9 @@ export function QueryVariableList({
   const form = useFormContext()
   const optionGroups = useBuildPromptVariableOptions()
 
-  const availableValues = useMemo(() => {
-    return flattenQueryVariableOptions(
-      filterQueryVariableOptionGroupsByTypes(optionGroups, types),
-    )
-  }, [optionGroups, types])
+  const { t } = useTranslation()
+  const available = useExpandedVariableOptions(optionGroups, types)
+  const firstValue = available[0]?.options[0]?.value
 
   const { fields, remove, append } = useFieldArray({
     name,
@@ -42,8 +36,8 @@ export function QueryVariableList({
       <DynamicFormHeader
         label={label}
         tooltip={tooltip}
-        onClick={() => append({ input: availableValues.at(0)?.value ?? '' })}
-        disabled={!availableValues.length}
+        onClick={() => append({ input: firstValue ?? '' })}
+        disabled={firstValue === undefined}
       />
       <div className="space-y-space-lg">
         {fields.map((field, index) => {
@@ -59,6 +53,7 @@ export function QueryVariableList({
               />
               <Button
                 type="button"
+                aria-label={t('common.remove')}
                 variant="ghost"
                 onClick={() => remove(index)}
               >

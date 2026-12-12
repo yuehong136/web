@@ -55,14 +55,8 @@ export function ShareMessageList({
         <PageEmptyState
           scene={AppScene.WORKSPACE}
           compact
-          title={title || t('agent.share.agentShare', 'Agent Share')}
-          description={
-            prologue ||
-            t(
-              'agent.share.emptyDescription',
-              'Type a message or submit parameters to start.',
-            )
-          }
+          title={title || t('agent.share.agentShare')}
+          description={prologue || t('agent.share.emptyDescription')}
         />
       </div>
     )

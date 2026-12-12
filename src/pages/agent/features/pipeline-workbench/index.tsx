@@ -7,7 +7,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { cn } from '@/lib/utils'
 import { FileOutput, NotebookText, Play, Square } from 'lucide-react'
 import { SectionCard } from '@/components/patterns'
 import { DataflowTimeline } from './components/dataflow-timeline'
@@ -45,15 +44,16 @@ export function PipelineWorkbench({
     controller.status === PipelineRuntimeStatus.PREPARING
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      modal={false}
+      disablePointerDismissal
+    >
       <SheetContent
         showOverlay={false}
         showCloseButton={false}
-        className={cn(
-          'top-20 flex h-auto max-w-[680px] min-w-[420px] flex-col gap-0 overflow-hidden p-0 sm:max-w-[680px]',
-          'w-[40vw]',
-        )}
-        onInteractOutside={(event) => event.preventDefault()}
+        className="flex h-auto w-full max-w-full flex-col gap-0 overflow-hidden p-0 sm:w-[clamp(28rem,40vw,42rem)] sm:max-w-full"
       >
         <SheetTitle className="sr-only">
           {t('agent.pipelineRun.header.title')}
@@ -66,7 +66,11 @@ export function PipelineWorkbench({
           canvasId={controller.canvasId}
           summary={summary}
           onClose={() => onOpenChange(false)}
-          onReset={controller.handleReset}
+          disabled={stopActive || controller.cancelling}
+          onReset={() => {
+            controller.handleReset()
+            onViewChange(PipelineWorkbenchView.RUN)
+          }}
         />
 
         <Tabs
@@ -77,8 +81,8 @@ export function PipelineWorkbench({
           className="flex min-h-0 flex-1 flex-col"
         >
           <div className="border-b border-line px-space-md py-space-sm">
-            <div className="flex items-center justify-between gap-space-sm">
-              <TabsList className="w-full justify-start">
+            <div className="flex flex-wrap items-center justify-between gap-space-sm">
+              <TabsList className="min-w-0 flex-1 justify-start gap-space-sm overflow-x-auto sm:gap-space-md">
                 <TabsTrigger value={PipelineWorkbenchView.RUN}>
                   <Play className="mr-space-xs size-4" />
                   {t('agent.pipelineRun.workbench.tabs.run')}
@@ -118,6 +122,7 @@ export function PipelineWorkbench({
 
           <TabsContent
             value={PipelineWorkbenchView.RUN}
+            forceMount
             className="mt-0 min-h-0 flex-1 overflow-auto"
           >
             <PipelineRunPanel controller={controller} />

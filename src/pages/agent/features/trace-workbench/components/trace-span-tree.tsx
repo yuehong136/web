@@ -62,14 +62,14 @@ export function TraceSpanTree({
   const { t } = useTranslation()
 
   return (
-    <div className="max-h-[calc(100vh-260px)] overflow-auto">
+    <div className="@container/tree max-h-[40dvh] overflow-auto @min-[48rem]/trace:max-h-full">
       <div className="border-b border-line-subtle px-space-base py-space-sm">
         <h4 className="text-sm font-semibold text-fg">
           {t('agent.traceWorkbench.spanTree.title')}
         </h4>
         <div className="mt-space-xs grid grid-cols-[32px_minmax(0,1fr)] text-[11px] text-fg-subtle">
           <span />
-          <span className="grid grid-cols-[minmax(132px,0.92fr)_minmax(100px,1fr)_72px]">
+          <span className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)_72px]">
             <span>{t('agent.trace.node')}</span>
             <span>{t('agent.traceWorkbench.spanTree.waterfall')}</span>
             <span className="text-right">

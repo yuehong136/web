@@ -196,6 +196,9 @@ it('document options survive narrower results and zero matches, and Clear preser
     params.setMetadataMode('auto')
   })
   await search()
+  expect(execution.showDocFilter).toBe(false)
+  await act(async () => button('Document filter').click())
+  expect(execution.showDocFilter).toBe(true)
   await act(async () => button('Document filter').click())
   expect(execution.showDocFilter).toBe(false)
   // A successful response does not immediately force the collapsed panel open.
@@ -261,16 +264,17 @@ it('business failure is visible and safe; Retry repeats the failed request inclu
 
 it('a late result cannot overwrite the latest scope or failure', async () => {
   let resolveOld!: (response: Response) => void
+  let oldSignal: AbortSignal | undefined
   vi.stubGlobal(
     'fetch',
     vi
       .fn()
-      .mockImplementationOnce(
-        () =>
-          new Promise<Response>((resolve) => {
-            resolveOld = resolve
-          }),
-      )
+      .mockImplementationOnce((_request, options) => {
+        oldSignal = options.signal
+        return new Promise<Response>((resolve) => {
+          resolveOld = resolve
+        })
+      })
       .mockResolvedValue(envelope({ code: 102, message: 'failed' })),
   )
   await act(async () => {
@@ -279,10 +283,12 @@ it('a late result cannot overwrite the latest scope or failure', async () => {
   await act(async () => {
     execution.handleSearchSubmit()
   })
+  expect(oldSignal?.aborted).toBe(false)
   await act(async () => {
     execution.setQuery('New question')
   })
   await act(async () => execution.handleSearchSubmit())
+  expect(oldSignal?.aborted).toBe(true)
   await act(async () => resolveOld(envelope({ code: 0, data: result })))
   expect(execution.requestScope?.question).toBe('New question')
   expect(execution.searchError).toBe('failed')
@@ -311,8 +317,12 @@ it.each(['manual', 'semi_auto'] as const)(
         />,
       ),
     )
-    expect(button('Apply').disabled).toBe(true)
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    const sheet = document.querySelector('[role="dialog"]')!
+    const submit = [...sheet.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Apply',
+    )
+    expect(submit?.disabled).toBe(true)
+    expect(sheet.querySelector('[role="alert"]')?.textContent).toContain(
       mode === 'manual' ? 'Add at least one complete' : 'Select at least one',
     )
     expect(apply).not.toHaveBeenCalled()
@@ -372,3 +382,23 @@ it('an HTTP-200 authorization failure explains access rather than an empty searc
   expect(container.textContent).not.toContain('No relevant results')
   expect(container.textContent).not.toContain('private tenant details')
 })
+
+it.each([{ doc_id: 'outside' }, { kb_id: 'another' }])(
+  'rejects mismatched evidence for a document test %j',
+  async (ids) => {
+    await search()
+    wire = {
+      code: 0,
+      data: {
+        ...result,
+        chunks: [{ ...result.chunks[0], ...ids, text: 'Out of scope' }],
+      },
+    }
+    await act(async () => execution.handleDocFilter('a', true))
+    expect(execution.searchError).toBe('scopeMismatch')
+    expect(execution.results).toHaveLength(0)
+    expect(container.textContent).not.toContain('Out of scope')
+    expect(container.textContent).not.toContain('No relevant results')
+    expect(container.textContent).toContain('Version one.pdf')
+  },
+)

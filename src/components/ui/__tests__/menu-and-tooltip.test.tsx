@@ -6,8 +6,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../dropdown-menu'
-import { AppTooltipProvider, Tooltip, TooltipPortalScope } from '../tooltip'
-import { installRadixSelectDom } from './helpers/radix-select'
+import { AppTooltipProvider, Tooltip, FormTooltip } from '../tooltip'
+import { installFloatingDom } from './helpers/floating-dom'
 import { byRole, createReactHarness, press } from './helpers/react-harness'
 
 const { render, cleanup } = createReactHarness()
@@ -15,8 +15,8 @@ let restoreDom: (() => void) | undefined
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-  // Radix menus call layout and pointer-capture APIs jsdom lacks.
-  restoreDom = installRadixSelectDom()
+  // Floating menus call layout and pointer-capture APIs jsdom lacks.
+  restoreDom = installFloatingDom()
 })
 
 afterEach(async () => {
@@ -24,7 +24,7 @@ afterEach(async () => {
   restoreDom?.()
 })
 
-test('DropdownMenu keeps its API on Radix: keyboard opening and item onClick', async () => {
+test('DropdownMenu opens from the keyboard and dispatches one item click', async () => {
   const onRowClick = vi.fn()
   const onEdit = vi.fn()
   await render(
@@ -76,28 +76,30 @@ test('Tooltip renders a shortcut and can stay out of the way', async () => {
   const button = document.querySelector('button')!
   // asChild: the button itself is the trigger, not a wrapping span.
   expect(button.parentElement?.tagName).toBe('DIV')
-  expect(button.getAttribute('data-state')).toBe('closed')
+  expect(button.hasAttribute('data-popup-open')).toBe(false)
   await act(async () => button.focus())
-  // Radix repeats the label for assistive technology, so compare the set.
-  await vi.waitFor(() =>
-    expect(
-      new Set(
-        Array.from(document.querySelectorAll('kbd')).map(
-          (key) => key.textContent,
-        ),
-      ),
-    ).toEqual(new Set(['Ctrl', 'B'])),
-  )
+  await vi.waitFor(() => expect(byRole('tooltip')).toHaveLength(1))
+  expect(button.getAttribute('aria-describedby')).toBe(byRole('tooltip')[0].id)
+  expect(
+    Array.from(document.querySelectorAll('kbd')).map((key) => key.textContent),
+  ).toEqual(['Ctrl', 'B'])
   // A disabled tooltip renders its child untouched.
   const plain = Array.from(document.querySelectorAll('span')).find(
     (node) => node.textContent === 'Plain',
   )
-  expect(plain?.hasAttribute('data-state')).toBe(false)
+  expect(plain?.hasAttribute('data-popup-open')).toBe(false)
 })
 
 const hover = (element: Element) =>
   act(async () => {
-    element.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }))
+    element.dispatchEvent(
+      new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }),
+    )
+    element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    element.dispatchEvent(new MouseEvent('mouseenter'))
+    element.dispatchEvent(
+      new MouseEvent('mousemove', { bubbles: true, clientX: 5, clientY: 8 }),
+    )
   })
 const pair = (
   <>
@@ -114,60 +116,59 @@ test('Tooltips under AppTooltipProvider share one provider', async () => {
   await render(<AppTooltipProvider>{pair}</AppTooltipProvider>)
   const [one, two] = Array.from(document.querySelectorAll('button'))
   await hover(one)
-  await vi.waitFor(() =>
-    expect(one.getAttribute('data-state')).toBe('delayed-open'),
-  )
+  await vi.waitFor(() => expect(one.hasAttribute('data-popup-open')).toBe(true))
   // One provider knows a tooltip is already showing, so the next opens at once.
   await hover(two)
-  expect(two.getAttribute('data-state')).toBe('instant-open')
+  expect(two.hasAttribute('data-popup-open')).toBe(true)
 })
 
-test('Tooltip outside AppTooltipProvider still brings its own provider', async () => {
+test('Tooltip outside AppTooltipProvider keeps its own delay', async () => {
   await render(pair)
   const [one, two] = Array.from(document.querySelectorAll('button'))
   await hover(one)
-  await vi.waitFor(() =>
-    expect(one.getAttribute('data-state')).toBe('delayed-open'),
-  )
+  await vi.waitFor(() => expect(one.hasAttribute('data-popup-open')).toBe(true))
   await hover(two)
-  expect(two.getAttribute('data-state')).toBe('closed')
-  await vi.waitFor(() =>
-    expect(two.getAttribute('data-state')).toBe('delayed-open'),
-  )
+  expect(two.hasAttribute('data-popup-open')).toBe(false)
+  await vi.waitFor(() => expect(two.hasAttribute('data-popup-open')).toBe(true))
 })
 
-test('Tooltip inside a portal scope leaves the box its trigger is in', async () => {
-  // A row with `content-visibility` clips an in-place label and re-bases its
-  // fixed position; the scope sends the label to the portal container.
+test('a portalled tooltip escapes clipping and leaves existing descriptions intact', async () => {
   await render(
-    <>
-      <div data-box="plain">
-        <Tooltip content="In place" asChild>
-          <button type="button">Plain</button>
-        </Tooltip>
-      </div>
-      <TooltipPortalScope>
-        <div data-box="contained">
-          <Tooltip content="Portalled" asChild>
-            <button type="button">Contained</button>
-          </Tooltip>
-        </div>
-      </TooltipPortalScope>
-    </>,
+    <div data-box="contained">
+      <span id="field-hint">Always visible</span>
+      <Tooltip content="Portalled" asChild>
+        <button type="button" aria-describedby="field-hint">
+          Contained
+        </button>
+      </Tooltip>
+    </div>,
   )
-  const button = (text: string) =>
-    Array.from(document.querySelectorAll('button')).find(
-      (element) => element.textContent === text,
-    )!
-  // Radix repeats the label for assistive technology inside the card.
-  const card = (text: string) =>
-    Array.from(document.querySelectorAll('.z-50')).find((element) =>
-      element.textContent?.startsWith(text),
-    )
-  await act(async () => button('Plain').focus())
-  await vi.waitFor(() => expect(card('In place')).toBeDefined())
-  expect(card('In place')?.closest('[data-box]')).not.toBeNull()
-  await act(async () => button('Contained').focus())
-  await vi.waitFor(() => expect(card('Portalled')).toBeDefined())
-  expect(card('Portalled')?.closest('[data-box]')).toBeNull()
+  const button = document.querySelector('button')!
+  await act(async () => button.focus())
+  await vi.waitFor(() => expect(byRole('tooltip')).toHaveLength(1))
+  const [card] = byRole('tooltip')
+  expect(card.textContent).toBe('Portalled')
+  expect(card.closest('[data-box]')).toBeNull()
+  expect(button.getAttribute('aria-describedby')).toBe('field-hint ' + card.id)
+  await press('Escape', button)
+  await vi.waitFor(() => expect(byRole('tooltip')).toHaveLength(0))
+  expect(button.getAttribute('aria-describedby')).toBe('field-hint')
+  expect(document.activeElement).toBe(button)
+})
+
+test('form help opens on keyboard focus and never submits the form', async () => {
+  const submitted = vi.fn()
+  await render(
+    <form onSubmit={submitted}>
+      <FormTooltip tooltip="Help text" />
+    </form>,
+  )
+  const target = document.querySelector<HTMLElement>('.cursor-help')!
+  expect(target.tabIndex).toBe(0)
+  await act(async () => target.focus())
+  await vi.waitFor(() =>
+    expect(byRole('tooltip')[0]?.textContent).toBe('Help text'),
+  )
+  await act(async () => target.click())
+  expect(submitted).not.toHaveBeenCalled()
 })

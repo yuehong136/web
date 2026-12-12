@@ -1,8 +1,8 @@
 /** Korean preview; untranslated keys use explicit per-domain English fallback. */
 export const koreanTranslationStatus = {
   common: {
-    translated: 58,
-    englishFallback: 116,
+    translated: 65,
+    englishFallback: 111,
   },
   layout: {
     translated: 42,
@@ -13,24 +13,24 @@ export const koreanTranslationStatus = {
     englishFallback: 0,
   },
   auth: {
-    translated: 129,
-    englishFallback: 30,
+    translated: 146,
+    englishFallback: 3,
   },
   desktop: {
     translated: 6,
     englishFallback: 59,
   },
   home: {
-    translated: 3,
-    englishFallback: 107,
+    translated: 29,
+    englishFallback: 93,
   },
   chat: {
-    translated: 44,
-    englishFallback: 215,
+    translated: 123,
+    englishFallback: 141,
   },
   agent: {
-    translated: 58,
-    englishFallback: 603,
+    translated: 341,
+    englishFallback: 330,
   },
   agents: {
     translated: 12,
@@ -41,8 +41,8 @@ export const koreanTranslationStatus = {
     englishFallback: 734,
   },
   knowledge: {
-    translated: 276,
-    englishFallback: 952,
+    translated: 406,
+    englishFallback: 821,
   },
   'document-create': {
     translated: 0,
@@ -57,8 +57,8 @@ export const koreanTranslationStatus = {
     englishFallback: 58,
   },
   search: {
-    translated: 31,
-    englishFallback: 185,
+    translated: 93,
+    englishFallback: 139,
   },
   memory: {
     translated: 33,
@@ -89,8 +89,8 @@ export const koreanTranslationStatus = {
     englishFallback: 142,
   },
   appearance: {
-    translated: 11,
-    englishFallback: 53,
+    translated: 69,
+    englishFallback: 1,
   },
   sources: {
     translated: 7,

@@ -175,11 +175,39 @@ function openStream() {
     send: (frame: unknown) =>
       controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`)),
     close: () => controller.close(),
+    fail: (name = 'Error') =>
+      controller.error(new DOMException('private transport details', name)),
   }
 }
 
 /** Lets the reader of the stream take what was sent, without any timer. */
 const delivered = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+it('keeps repeated REST summary deltas and then replaces the text with the final cited answer', async () => {
+  const stream = openStream()
+  let pending!: Promise<void>
+  await act(async () => {
+    pending = execution.search('Question?')
+    await delivered()
+    stream.send({ code: 0, data: { answer: 'Echo', final: false } })
+    stream.send({ code: 0, data: { answer: 'Echo!', final: false } })
+    await delivered()
+  })
+  expect(kept()[0].summary).toBe('EchoEcho!')
+  const reference = { chunks: [{ id: 'one', content: 'Citation only' }] }
+  await act(async () => {
+    stream.send({
+      code: 0,
+      data: { answer: 'EchoEcho! [ID:0]', reference, final: true },
+    })
+    stream.send({ code: 0, data: true })
+    stream.close()
+    await pending
+  })
+  expect(drawn()[0].summary).toBe('EchoEcho! [ID:0]')
+  expect(drawn()[0].summaryReferences).toEqual(reference.chunks)
+  expect(execution.phase).toBe(SearchExecutionPhase.COMPLETE)
+})
 
 it('keeps a streamed chunk at once, draws it with the next frame or the timer, and draws the end of the stream at once', async () => {
   // Frames and the fallback timer run only when the test says so.
@@ -291,3 +319,41 @@ it('stopping draws the streamed text that was still waiting for a frame', async 
   })
   expect(execution.phase).toBe(SearchExecutionPhase.STOPPED)
 })
+
+it.each([
+  { final: true, answer: 'Answer with citations [ID:0]' },
+  { final: false, answer: 'Unfinished answer' },
+  { final: false, answer: '' },
+])(
+  'never treats EOF after $answer (final = $final) as completion',
+  async ({ final, answer }) => {
+    frames = [{ code: 0, data: { answer, final } }]
+    await act(async () => execution.search('Question?'))
+    expect(drawn()[0]).toMatchObject({
+      summary: answer,
+      phase: SearchExecutionPhase.ERROR,
+      isStreaming: false,
+      errorMessageKey: 'chat.stream.interrupted',
+    })
+  },
+)
+
+it.each(['Error', 'AbortError'])(
+  'preserves visible text when the reader rejects with %s and keeps transport details private',
+  async (name) => {
+    const stream = openStream()
+    let search!: Promise<void>
+    await act(async () => {
+      search = execution.search('Question?')
+      stream.send({ code: 0, data: { answer: 'Visible reply' } })
+      await delivered()
+      stream.fail(name)
+      await search
+    })
+    expect(drawn()[0]).toMatchObject({
+      summary: 'Visible reply',
+      errorMessageKey: 'chat.stream.interrupted',
+    })
+    expect(JSON.stringify(drawn())).not.toContain('private transport details')
+  },
+)

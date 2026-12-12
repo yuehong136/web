@@ -18,6 +18,7 @@ interface PipelineHeaderProps {
   summary: PipelineWorkbenchSummary
   onClose: () => void
   onReset: () => void
+  disabled?: boolean
 }
 
 export function PipelineHeader({
@@ -25,6 +26,7 @@ export function PipelineHeader({
   summary,
   onClose,
   onReset,
+  disabled,
 }: PipelineHeaderProps) {
   const { t } = useTranslation()
   const { agent } = useFetchAgent(canvasId)
@@ -71,16 +73,16 @@ export function PipelineHeader({
               </p>
             ) : null}
             {summary.lastError ? (
-              <p
+              <output
                 className={cn(
-                  'text-xs',
+                  'block text-xs',
                   summary.status === PipelineRuntimeStatus.ERROR
                     ? 'text-danger-fg'
                     : 'text-fg-subtle',
                 )}
               >
                 {summary.lastError}
-              </p>
+              </output>
             ) : null}
           </div>
         </div>
@@ -91,6 +93,7 @@ export function PipelineHeader({
             variant="ghost"
             size="icon-sm"
             className="text-fg-muted hover:text-fg"
+            disabled={disabled}
             onClick={onReset}
             title={t('agent.pipelineRun.header.reset')}
             aria-label={t('agent.pipelineRun.header.reset')}

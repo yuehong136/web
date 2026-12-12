@@ -165,7 +165,6 @@ export const Sidebar = ({
               sideOffset={12}
               delayDuration={100}
               asChild
-              portal
             >
               {link}
             </Tooltip>
@@ -178,7 +177,6 @@ export const Sidebar = ({
             sideOffset={12}
             delayDuration={100}
             asChild
-            portal
           >
             <ActionMenuTrigger asChild>
               <Button
@@ -233,7 +231,6 @@ function RailNewChat() {
         shortcut={keys}
         side="right"
         asChild
-        portal
       >
         <button
           type="button"

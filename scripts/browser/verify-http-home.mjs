@@ -1,3 +1,4 @@
+import { selectFixtureApp } from './workspace-controls.mjs'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { installWorkspaceFixtures } from './workspace-fixtures.mjs'
@@ -38,14 +39,27 @@ export async function verifyHttpHome(browser, { baseURL, output }) {
     assert.equal(capabilities.getRandomValues, 'function')
     const input = page.locator('textarea[aria-label]').first()
     await input.waitFor()
+    const welcome = page.locator('[data-home-composer="welcome"]')
+    await welcome.getByText('fixture-model', { exact: true }).first().waitFor()
     await page
-      .getByRole('button', { name: 'Select connectors or apps', exact: true })
+      .getByRole('button', { name: 'Compare options', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Apps', exact: true }).click()
+    assert.equal(
+      await input.evaluate((el) => el === document.activeElement),
+      true,
+    )
+    const draft = await input.inputValue()
+    assert.match(draft, /Compare these options/)
+    const cite = page.getByRole('button', { name: 'Cite sources', exact: true })
+    await cite.click()
+    assert.ok((await input.inputValue()).startsWith(draft + '\n\n'))
+    assert.ok(await cite.isDisabled())
+    assert.equal(state.completions, 0)
+    await input.fill('')
+    await selectFixtureApp(page)
     await page
-      .getByRole('button', { name: /Research assistant/ })
-      .first()
-      .click()
+      .getByRole('button', { name: 'Find evidence', exact: true })
+      .waitFor()
     await input.fill('Check HTTP conversation IDs')
     await input.press('Enter')
     await page.locator('[data-run-phase="completed"]').last().waitFor()
@@ -66,10 +80,7 @@ export async function verifyHttpHome(browser, { baseURL, output }) {
       .last()
       .getByRole('button', { name: 'Copy', exact: true })
       .last()
-    const label = page
-      .locator('[data-side][data-state$="open"]')
-      .filter({ hasText: 'Copy' })
-      .first()
+    const label = page.getByRole('tooltip').filter({ hasText: 'Copy' }).first()
     const measure = (card) => {
       const box = card.getBoundingClientRect()
       const trigger = document.activeElement.getBoundingClientRect()

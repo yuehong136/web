@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import {
@@ -11,6 +11,7 @@ import {
   DEFAULT_PAGE_SIZE,
   EMPTY_METADATA_FIELD,
   SEARCH_DEBOUNCE_MS,
+  TaskStatus,
 } from '../constants'
 import {
   isSameFilterValue,
@@ -58,8 +59,8 @@ export function useDocumentListState(): DocumentListState {
     }
   }, [filterValue])
 
-  const { documents, total, isLoading, isFetching, isError, refetch } =
-    useFetchDocumentList({
+  const request = useMemo(
+    () => ({
       knowledgeBaseId: kbId,
       page,
       page_size: pageSize,
@@ -68,21 +69,50 @@ export function useDocumentListState(): DocumentListState {
       desc: sortConfig.desc,
       filter_params: documentFilter,
       enableSmartPolling: true,
-    })
+    }),
+    [kbId, page, pageSize, debouncedKeywords, sortConfig, documentFilter],
+  )
+  const { documents, total, isLoading, isFetching, isError, refetch } =
+    useFetchDocumentList(request)
 
   const {
     filterOptions,
     isLoading: filterOptionsLoading,
     refetch: refreshFilterOptions,
   } = useFetchDocumentFilter(kbId)
-  const filterCollections = useFilterCollections(filterOptions)
+  const filterCollections = useFilterCollections(filterOptions, filterValue.run)
+
+  // The document list polls during parsing. Refresh whole-base facets only
+  // when a running row leaves that state, including a filtered-out completion.
+  const previousRunning = useRef<{
+    request: typeof request
+    ids: string[]
+  }>(undefined)
+  useEffect(() => {
+    if (isLoading || isError) return
+    const ids = documents
+      .filter((doc) => doc.run === TaskStatus.RUNNING)
+      .map((doc) => doc.id)
+    const previous = previousRunning.current
+    previousRunning.current = { request, ids }
+    if (
+      previous?.request === request &&
+      previous.ids.some((id) => !ids.includes(id))
+    ) {
+      void refreshFilterOptions()
+    }
+  }, [request, documents, isLoading, isError, refreshFilterOptions])
 
   if (filterOptions) {
     const next = sanitizeFilterValueByCollections(
       filterValue,
       filterCollections,
     )
-    if (!isSameFilterValue(filterValue, next)) setFilterValue(next)
+    if (!isSameFilterValue(filterValue, next)) {
+      setFilterValue(next)
+      setSelectedDocs(new Set())
+      setPage(1)
+    }
   }
 
   const filterCount = useMemo(() => {
@@ -105,11 +135,12 @@ export function useDocumentListState(): DocumentListState {
   }, [filterValue])
 
   const hasActiveFilters = filterCount > 0 || searchKeywords.trim() !== ''
-  const allSelected =
-    documents.length > 0 && selectedDocs.size === documents.length
   const selectedDocuments = useMemo(() => {
     return documents.filter((doc) => selectedDocs.has(doc.id))
   }, [documents, selectedDocs])
+
+  const allSelected =
+    documents.length > 0 && selectedDocuments.length === documents.length
 
   const selectDoc = useCallback((docId: string, checked: boolean) => {
     setSelectedDocs((prev) => {
@@ -153,18 +184,28 @@ export function useDocumentListState(): DocumentListState {
       metadata: {},
     })
     setSearchKeywords('')
+    clearSelection()
     setPage(1)
-  }, [])
+  }, [clearSelection])
 
-  const handleSetFilterValue = useCallback((value: FilterValue) => {
-    setFilterValue(value)
-    setPage(1)
-  }, [])
+  // Bulk operations must describe the rows the user can still see.
+  const handleSetFilterValue = useCallback(
+    (value: FilterValue) => {
+      setFilterValue(value)
+      clearSelection()
+      setPage(1)
+    },
+    [clearSelection],
+  )
 
-  const handleSetSearchKeywords = useCallback((keywords: string) => {
-    setSearchKeywords(keywords)
-    setPage(1)
-  }, [])
+  const handleSetSearchKeywords = useCallback(
+    (keywords: string) => {
+      setSearchKeywords(keywords)
+      clearSelection()
+      setPage(1)
+    },
+    [clearSelection],
+  )
 
   return {
     documents,
@@ -173,6 +214,7 @@ export function useDocumentListState(): DocumentListState {
     isFetching,
     isError,
     filterOptions,
+    filterCollections,
     filterOptionsLoading,
     searchKeywords,
     debouncedKeywords,
@@ -187,9 +229,20 @@ export function useDocumentListState(): DocumentListState {
     selectedDocuments,
     setSearchKeywords: handleSetSearchKeywords,
     setFilterValue: handleSetFilterValue,
-    setSortConfig,
-    setPage,
-    setPageSize,
+    setSortConfig: (next) => {
+      clearSelection()
+      setSortConfig(next)
+      setPage(1)
+    },
+    setPage: (next) => {
+      clearSelection()
+      setPage(next)
+    },
+    setPageSize: (next) => {
+      clearSelection()
+      setPageSize(next)
+      setPage(1)
+    },
     selectDoc,
     selectAll,
     clearSelection,

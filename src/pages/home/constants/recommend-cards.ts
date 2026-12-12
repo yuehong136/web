@@ -1,51 +1,26 @@
 import {
+  BookOpen,
   FileText,
   GitCompareArrows,
   Lightbulb,
+  ListChecks,
   NotebookPen,
+  Quote,
+  ScanSearch,
 } from 'lucide-react'
-import type { RecommendCard } from '../types'
 
-/** Prefill prompts; nothing runs until the user submits their draft. */
-export const recommendCards: RecommendCard[] = [
-  {
-    id: 1,
-    title: '请根据我的资料提炼核心结论，并逐条列出引用来源。',
-    titleKey: 'home.starters.summarizePrompt',
-    tag: '总结资料',
-    tagKey: 'home.starters.summarize',
-    descriptionKey: 'home.starters.summarizeHint',
-    icon: FileText,
-    tone: 'bg-avatar-6-bg text-avatar-6-fg',
-  },
-  {
-    id: 2,
-    title: '请比较这些方案的差异、依据和待确认的问题。',
-    titleKey: 'home.starters.comparePrompt',
-    tag: '对比方案',
-    tagKey: 'home.starters.compare',
-    descriptionKey: 'home.starters.compareHint',
-    icon: GitCompareArrows,
-    tone: 'bg-avatar-7-bg text-avatar-7-fg',
-  },
-  {
-    id: 3,
-    title: '请根据背景资料起草一份简明的行动方案，列出下一步。',
-    titleKey: 'home.starters.draftPrompt',
-    tag: '形成下一步',
-    tagKey: 'home.starters.draft',
-    descriptionKey: 'home.starters.draftHint',
-    icon: NotebookPen,
-    tone: 'bg-avatar-2-bg text-avatar-2-fg',
-  },
-  {
-    id: 4,
-    title: '请用通俗的语言解释这个概念，并举一个例子：',
-    titleKey: 'home.starters.explainPrompt',
-    tag: '解释概念',
-    tagKey: 'home.starters.explain',
-    descriptionKey: 'home.starters.explainHint',
-    icon: Lightbulb,
-    tone: 'bg-avatar-5-bg text-avatar-5-fg',
-  },
-]
+const summarize = { key: 'summarize', icon: FileText }
+const compare = { key: 'compare', icon: GitCompareArrows }
+const plan = { key: 'draft', icon: NotebookPen }
+const explain = { key: 'explain', icon: Lightbulb }
+const gaps = { key: 'gaps', icon: ScanSearch }
+const cite = { key: 'cite', icon: Quote }
+
+/** The actions describe the context a user actually selected, never inferred access. */
+export const starterSets = {
+  default: [summarize, compare, plan, explain],
+  app: [{ key: 'lookup', icon: BookOpen }, compare, gaps],
+  file: [{ key: 'read', icon: FileText }, gaps, plan],
+  files: [{ key: 'crossCheck', icon: GitCompareArrows }, summarize, gaps],
+  draft: [cite, gaps, { key: 'checklist', icon: ListChecks }],
+} as const

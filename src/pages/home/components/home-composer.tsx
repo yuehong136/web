@@ -6,7 +6,7 @@ import { useHomeStore } from '@/stores/home'
 import { findFirstEnabledModelByType } from '@/stores/model'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ChatInputBox } from './ChatInputBox'
-import { SkillPanel } from './SkillPanel'
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import { useAtTrigger } from '../hooks/useAtTrigger'
 import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
@@ -19,7 +19,14 @@ import {
   HomeAttachmentPill,
   HomeAttachmentTray,
 } from './home-attachments'
-import { McpRunOptions } from './mcp-run-options'
+
+// Loading either tool must leave the composer, draft and popover anchor in place.
+const SkillPanel = lazyPanel(async () => ({
+  default: (await import('./SkillPanel')).SkillPanel,
+}))
+const McpRunOptions = lazyPanel(async () => ({
+  default: (await import('./mcp-run-options')).McpRunOptions,
+}))
 
 export type HomeComposerRequest =
   { phase: 'idle' | 'preparing' } | { phase: 'running'; stop: () => void }
@@ -48,7 +55,7 @@ export function HomeComposer({
   const user = useAuthStore((state) => state.user)
   const ownInput = useRef<ChatComposerRef>(null)
   const sender = inputRef ?? ownInput
-  const atButtonRef = useRef<HTMLButtonElement>(null!)
+  const atButtonRef = useRef<HTMLButtonElement>(null)
   const {
     myLLMs,
     isLoading: modelsLoading,
@@ -65,19 +72,31 @@ export function HomeComposer({
     selectedModelId,
     selectedConversationId,
     selectApp,
+    selectConversation,
     removeApp,
     selectSkill,
     removeSkill,
     setSelectedModelId,
     startNewConversation,
   } = useHomeStore()
+  const locked = request.phase !== 'idle'
   const {
     skillPanelOpen,
     setSkillPanelOpen,
     handleInputChange: handleAtInput,
     removeAtSymbol,
-  } = useAtTrigger()
-  const locked = request.phase !== 'idle'
+    finalFocus,
+  } = useAtTrigger(sender, locked)
+  // Reopening a thread replaces the welcome composer. Its popup can no longer
+  // restore focus, and the docked composer may only mount after a lazy import.
+  useEffect(() => {
+    if (
+      placement === 'conversation' &&
+      selectedConversationId &&
+      document.activeElement === document.body
+    )
+      sender.current?.focus()
+  }, [placement, selectedConversationId, sender])
   // Model and MCP turns take files; app turns have no attachment contract.
   const shared = useHomeAttachmentsContext()
   const tray = shared?.enabled ? shared : null
@@ -128,7 +147,7 @@ export function HomeComposer({
   ])
   const change = (next: string) => {
     const cursor = sender.current?.inputElement?.selectionStart ?? next.length
-    if (!locked) handleAtInput(next, value, cursor)
+    handleAtInput(next, value, cursor)
     onChange(next)
   }
   const cleanAt = () => {
@@ -137,14 +156,19 @@ export function HomeComposer({
   }
   const chooseSkill = (server: MCPServer) => {
     if (!locked) {
-      selectSkill(server)
       cleanAt()
+      selectSkill(server)
     }
   }
   const chooseApp = (app: DialogApp, conversationId?: string | null) => {
     if (!locked) {
-      selectApp(app, conversationId)
       cleanAt()
+      // selectApp toggles the active app off. Its history changes only the thread.
+      if (conversationId && selectedAppIds.includes(app.id)) {
+        selectConversation(conversationId)
+      } else {
+        selectApp(app, conversationId)
+      }
       setSkillPanelOpen(false)
     }
   }
@@ -174,6 +198,8 @@ export function HomeComposer({
       hint={
         tray && trayStatus ? (
           <HomeAttachmentHint attachments={tray} />
+        ) : placement === 'welcome' && !value && !locked ? (
+          false
         ) : undefined
       }
       placeholder={t(
@@ -185,28 +211,28 @@ export function HomeComposer({
       selectedApps={selectedApps}
       onRemoveSkill={removeSkill}
       onRemoveApp={removeApp}
-      isSkillPanelOpen={skillPanelOpen && !locked}
-      onSkillPanelToggle={() => {
-        if (!locked) setSkillPanelOpen(!skillPanelOpen)
-      }}
+      isSkillPanelOpen={skillPanelOpen}
+      onSkillPanelToggle={setSkillPanelOpen}
       skillPanelRef={atButtonRef}
+      skillPanelFinalFocus={finalFocus}
       skillPanelContent={
-        <SkillPanel
-          open={skillPanelOpen && !locked}
-          onClose={() => setSkillPanelOpen(false)}
-          onSelectSkill={chooseSkill}
-          onSelectApp={chooseApp}
-          onStartNewConversation={() => {
-            if (!locked) {
-              startNewConversation()
-              setSkillPanelOpen(false)
-            }
-          }}
-          selectedSkillIds={selectedMCPIds}
-          selectedAppIds={selectedAppIds}
-          anchorRef={atButtonRef as RefObject<HTMLElement>}
-          direction={placement === 'welcome' ? 'down' : 'up'}
-        />
+        skillPanelOpen && (
+          <SkillPanel
+            onClose={() => setSkillPanelOpen(false)}
+            onSelectSkill={chooseSkill}
+            onSelectApp={chooseApp}
+            onStartNewConversation={() => {
+              if (!locked) {
+                cleanAt()
+                startNewConversation()
+                setSkillPanelOpen(false)
+              }
+            }}
+            selectedSkillIds={selectedMCPIds}
+            selectedAppIds={selectedAppIds}
+            selectedConversationId={selectedConversationId}
+          />
+        )
       }
       models={myLLMs}
       selectedModelId={
@@ -218,7 +244,13 @@ export function HomeComposer({
       onRetryModels={retryModels}
       isModelLocked={selectedAppIds.length > 0}
       variant={placement === 'welcome' ? 'welcome' : 'chat'}
-      contextManifest={contextManifest}
+      // The model picker already names the model. Show a separate scope
+      // disclosure when an app, inherited sources or tools add context.
+      contextManifest={
+        contextManifest.resources.some((resource) => resource.kind !== 'model')
+          ? contextManifest
+          : undefined
+      }
     />
   )
 }

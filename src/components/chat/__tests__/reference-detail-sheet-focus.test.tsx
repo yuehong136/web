@@ -17,7 +17,7 @@ const chunk: ReferenceChunk = {
 let root: Root
 let container: HTMLDivElement
 
-// Radix restores focus in a timeout after the content unmounts.
+// Let the focus manager finish restoring the opener.
 const settle = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))

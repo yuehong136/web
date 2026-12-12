@@ -3,15 +3,18 @@ import { useCurrentUserAvatar } from '@/hooks/use-current-user-avatar'
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/lib/toast'
+import type { RuntimeComposerControls } from '../../../components/runtime-chat/runtime-chat-panel'
+import { EMPTY_RUNTIME_CHAT_DRAFT } from '../../../components/runtime-chat/types'
 import { RuntimeChatPanel } from '../../../components/runtime-chat'
 import { downloadRuntimeAttachment } from '../../../components/runtime-chat/download-runtime-attachment'
 import type { AgentRuntimeController, RuntimeAttachment } from '../types'
 
 interface AgentChatBoxProps {
   controller: AgentRuntimeController
+  composer: RuntimeComposerControls
 }
 
-function AgentChatBoxBase({ controller }: AgentChatBoxProps) {
+function AgentChatBoxBase({ controller, composer }: AgentChatBoxProps) {
   const { t } = useTranslation()
   const user = useCurrentUserAvatar()
   // One node for every render, so a change of the run's status does not
@@ -51,7 +54,15 @@ function AgentChatBoxBase({ controller }: AgentChatBoxProps) {
       taskModeEmptyDescription={t(
         'agent.runtimePanel.chatBox.taskModeDescription',
       )}
-      onSend={controller.handleSendMessage}
+      composer={composer}
+      onSend={(submitted) =>
+        controller.handleSendMessage(submitted, () => {
+          // Edits made while the graph was being saved belong to the next run.
+          composer.onDraftChange?.((current) =>
+            current === submitted ? EMPTY_RUNTIME_CHAT_DRAFT : current,
+          )
+        })
+      }
       onStop={controller.handleStop}
       onSubmitAwaitingInputs={controller.handleSubmitAwaitingInputs}
       onXCardAction={controller.handleXCardAction}

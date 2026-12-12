@@ -22,6 +22,77 @@ afterEach(async () => {
 })
 
 describe('Explore selected session and creation ownership', () => {
+  it('restores a cancelled session without a fabricated failed answer or the raw server message', async () => {
+    const errors = 'Task has been canceled'
+    api.fetchSession.mockResolvedValueOnce({ ...session('B'), errors })
+    harness = await mountChat({ id: 'B', cached: [] })
+    await waitForState(() =>
+      expect(harness.chat.status).toBe(AgentRuntimeStatus.STOPPED),
+    )
+    expect(
+      harness.chat.rows.getMessages().map(({ content }) => content),
+    ).toEqual(['B history'])
+    expect(harness.chat.lastError).toBeTruthy()
+    expect(harness.chat.lastError).not.toContain(errors)
+    expect(harness.chat.canSend).toBe(true)
+
+    const next = stream()
+    api.runAgentSession.mockResolvedValueOnce(next.response)
+    const { pending } = await harness.start('continue')
+    expect(api.runAgentSession.mock.calls[0][0]).toMatchObject({
+      query: 'continue',
+      session_id: 'B',
+    })
+    expect(harness.chat.status).toBe(AgentRuntimeStatus.RUNNING)
+    expect(harness.chat.lastError).toBeUndefined()
+    await act(async () => {
+      next.emit({ event: 'message', data: { content: 'Resumed' } })
+      next.emit({ event: 'message_end', data: {} })
+      next.end()
+      await pending
+    })
+    expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
+    expect(harness.chat.rows.getMessages().at(-1)?.content).toBe('Resumed')
+  })
+
+  it('restores a saved pause and continues in its own session', async () => {
+    const pause = {
+      role: 'assistant',
+      id: 'saved',
+      content: 'First part',
+      runtime_pause: {
+        answer_completed: true,
+        tips: 'Continue?',
+        inputs: { approved: { type: 'boolean', value: false } },
+      },
+    }
+    api.fetchSession.mockResolvedValueOnce({
+      ...session('B'),
+      messages: [pause],
+    })
+    harness = await mountChat({ id: 'B', cached: [] })
+    await waitForState(() =>
+      expect(harness.chat.status).toBe(AgentRuntimeStatus.WAITING_INPUT),
+    )
+    const prompt = harness.chat.rows.getMessages().at(-1)!
+    expect(prompt.tips).toBe('Continue?')
+    const resumed = stream()
+    resumed.emit({ event: 'message_end', data: {} })
+    resumed.end()
+    api.runAgentSession.mockResolvedValueOnce(resumed.response)
+    await act(async () =>
+      harness.chat.handleSubmitAwaitingInputs(
+        prompt.id,
+        prompt.awaitingInputs!,
+      ),
+    )
+    expect(api.runAgentSession.mock.calls[0][0]).toMatchObject({
+      session_id: 'B',
+      inputs: { approved: { value: false } },
+    })
+    expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
+  })
+
   it('sends to B immediately after A -> B, with only B history', async () => {
     harness = await mountChat()
     await harness.select('B')
@@ -63,7 +134,7 @@ describe('Explore selected session and creation ownership', () => {
     expect(harness.onSessionReady).toHaveBeenCalledExactlyOnceWith(
       'new-session',
     )
-    body.end()
+    body.done()
     await act(async () => first.pending)
     expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
   })

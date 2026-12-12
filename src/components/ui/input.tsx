@@ -132,4 +132,35 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
 Input.displayName = 'Input'
 
+/** Small, fixed choices in embedded forms use the device picker.
+ * Changing a value updates the field in place and never submits the form. */
+export function NativeSelect({
+  className,
+  ...props
+}: Omit<React.ComponentProps<'select'>, 'multiple' | 'size'>) {
+  return (
+    <select
+      {...props}
+      className={cn(
+        inputVariants(),
+        'cursor-pointer pr-8 disabled:cursor-not-allowed',
+        className,
+      )}
+    />
+  )
+}
+
+/** Keep the browser's label, checked property and form submission behavior. */
+export function NativeCheckbox({
+  className,
+  ...props
+}: Omit<React.ComponentProps<'input'>, 'type'>) {
+  return (
+    <input
+      {...props}
+      type="checkbox"
+      className={cn('size-4 focus-ring', className)}
+    />
+  )
+}
 export { Input, inputVariants }

@@ -3,12 +3,11 @@ import { downloadJsonFile } from '@/lib/download'
 import { copyToClipboard } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import type { AgentTraceItem } from '@/types/agent'
-import { Copy, Download, RefreshCcw, RotateCcw } from 'lucide-react'
+import { Copy, Download, RefreshCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { LogDetailSource, LogDetailViewModel } from '../types'
+import type { LogDetailViewModel } from '../types'
 
 interface LogDetailActionsProps {
-  source: LogDetailSource
   viewModel: LogDetailViewModel
   onRefetchTrace: () => void
 }
@@ -34,7 +33,6 @@ async function copyText(
 }
 
 export function LogDetailActions({
-  source,
   viewModel,
   onRefetchTrace,
 }: LogDetailActionsProps) {
@@ -42,9 +40,8 @@ export function LogDetailActions({
   const copyFailedMessage = t('common.copyFailed')
   const rawJson = viewModel.rawSession || viewModel
   const terminalWithEmptyTrace =
-    (viewModel.status === 'success' || viewModel.status === 'error') &&
     viewModel.traceItems.length === 0 &&
-    viewModel.traceUnavailableReason !== 'no-message-id'
+    viewModel.traceUnavailableReason === 'redis-evicted'
 
   return (
     <div className="flex flex-wrap items-center gap-space-xs">
@@ -119,29 +116,6 @@ export function LogDetailActions({
         >
           <RefreshCcw className="size-4" />
           {t('agent.runtimePanel.logDetail.refetchTrace')}
-        </Button>
-      ) : null}
-      {source.mode === 'live' && viewModel.canRetry ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            void source.controller.handleRun(source.controller.beginInputs)
-          }}
-        >
-          <RotateCcw className="size-4" />
-          {t('agent.runtimePanel.logDetail.retry')}
-        </Button>
-      ) : null}
-      {source.mode === 'session' && source.controller ? (
-        <Button
-          type="button"
-          variant="default"
-          size="sm"
-          onClick={source.controller.handleAdoptViewingSession}
-        >
-          {t('agent.runtimePanel.logDetail.continueInSession')}
         </Button>
       ) : null}
     </div>

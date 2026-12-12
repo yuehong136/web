@@ -12,7 +12,7 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
-// Radix keeps inactive panels mounted but hidden and empty.
+// Only the active panel is available to the user, including with forceMount.
 const visiblePanel = () =>
   document.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')
 
@@ -129,6 +129,14 @@ test('SegmentedControl is a named radio group that keeps one choice', async () =
   expect(onChange).toHaveBeenCalledWith('list')
   expect(list.getAttribute('aria-checked')).toBe('true')
   expect(grid.getAttribute('aria-checked')).toBe('false')
+  await press('Home')
+  expect(document.activeElement).toBe(grid)
+  await press('End')
+  expect(document.activeElement).toBe(list)
+  await press('ArrowUp')
+  await press('ArrowDown')
+  expect(document.activeElement).toBe(list)
+  expect(onChange.mock.calls).toEqual([['list'], ['grid'], ['list']])
 })
 
 test('a text SegmentedControl takes form-field attributes and fills its row', async () => {
@@ -160,4 +168,34 @@ test('a text SegmentedControl takes form-field attributes and fills its row', as
   expect((delimiter as HTMLButtonElement).disabled).toBe(true)
   await act(async () => delimiter.click())
   expect(onChange).not.toHaveBeenCalled()
+})
+
+test('forceMount keeps a draft in an inactive panel without showing it', async () => {
+  await render(
+    <Tabs defaultValue="one">
+      <TabsList>
+        <TabsTrigger value="one">One</TabsTrigger>
+        <TabsTrigger value="two">Two</TabsTrigger>
+      </TabsList>
+      <TabsContent value="one" forceMount>
+        <input aria-label="Draft" />
+      </TabsContent>
+      <TabsContent value="two">Second</TabsContent>
+    </Tabs>,
+  )
+  const draft = document.querySelector('input')!
+  draft.value = 'keep'
+  await act(async () => byRole('tab')[1].click())
+  expect(
+    document.querySelectorAll('[role="tabpanel"][data-state="active"]'),
+  ).toHaveLength(1)
+  await vi.waitFor(() =>
+    expect(draft.closest('[role="tabpanel"]')?.hasAttribute('hidden')).toBe(
+      true,
+    ),
+  )
+  expect(draft.isConnected).toBe(true)
+  expect(visiblePanel()?.textContent).toBe('Second')
+  await act(async () => byRole('tab')[0].click())
+  expect(visiblePanel()?.querySelector('input')?.value).toBe('keep')
 })

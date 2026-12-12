@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Slot } from '@radix-ui/react-slot'
+import { Slot } from '@/components/ui/slot'
 import {
   Controller,
   type ControllerProps,
@@ -83,6 +83,7 @@ const FormItem = React.forwardRef<HTMLDivElement, FormItemProps>(
       <FormItemContext.Provider value={{ id }}>
         <div
           ref={ref}
+          data-slot="form-item"
           className={cn(
             'space-y-2',
             horizontal && 'flex items-center space-y-0',
@@ -108,24 +109,31 @@ const FormLabel = React.forwardRef<HTMLLabelElement, FormLabelProps>(
     ref,
   ) => {
     const { formItemId } = useFormField()
-
-    return (
+    const labelStyle = cn(
+      'text-sm text-fg-muted',
+      horizontal && 'w-1/4 shrink-0',
+      className,
+    )
+    const label = (
       <Label
         ref={ref}
-        className={cn(
-          'text-sm text-fg-muted',
-          horizontal && 'w-1/4 shrink-0',
-          className,
-        )}
+        className={tooltip ? 'min-w-0 text-inherit' : labelStyle}
         htmlFor={formItemId}
         {...props}
       >
         <span className="flex items-center gap-0.5">
           {required && <span className="text-danger-fg">*</span>}
           {children}
-          {tooltip && <FormTooltip tooltip={tooltip} />}
         </span>
       </Label>
+    )
+    if (!tooltip) return label
+    // Keep the label column's width, but give help its own focus target.
+    return (
+      <span className={cn('flex items-center gap-0.5', labelStyle)}>
+        {label}
+        <FormTooltip tooltip={tooltip} />
+      </span>
     )
   },
 )

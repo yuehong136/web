@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as AvatarPrimitive from '@radix-ui/react-avatar'
+import { AvatarPrimitive } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
 import {
   ENTITY_KIND_ICON,
@@ -170,7 +170,7 @@ export function EntityAvatar({
         />
       ) : null}
       <AvatarPrimitive.Fallback
-        delayMs={imageSrc ? 300 : undefined}
+        delay={imageSrc ? 300 : undefined}
         className={cn(
           'flex size-full items-center justify-center leading-none',
           toneClass,

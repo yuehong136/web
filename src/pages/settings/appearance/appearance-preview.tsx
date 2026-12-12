@@ -1,66 +1,90 @@
-import { ArrowUp, FileText, Sparkles } from 'lucide-react'
+import { useId, useState } from 'react'
+import { ChevronDown, ListChecks } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { FileKindTile } from '@/components/patterns/file-kind-tile'
 import { Button } from '@/components/ui/button'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+import type { AppearancePreset } from '@/themes'
 
-/** Sample content is intentionally labelled as a preview, never as a real run. */
-export function AppearancePreview() {
+/** Local example only. Changes to the workspace should keep the open source in view. */
+export function AppearancePreview({ preset }: { preset: AppearancePreset }) {
   const { t } = useTranslation()
+  const sourceId = useId()
+  const followUpId = useId()
+  const [showSource, setShowSource] = useState(false)
+  const [showFollowUp, setShowFollowUp] = useState(false)
   return (
     <section
       aria-label={t('appearance.preview')}
-      className="overflow-hidden rounded-radius-xl border border-line bg-surface shadow-elevation-low"
+      className="min-w-0 overflow-hidden rounded-radius-xl border border-line bg-surface shadow-elevation-low @4xl:sticky @4xl:top-0"
     >
-      <div className="flex items-center gap-space-sm border-b border-line-subtle px-space-lg py-space-base">
-        <Sparkles className="size-icon-sm text-accent-fg" />
-        <h2 className="text-sm font-semibold">{t('appearance.preview')}</h2>
-      </div>
-      <div className="space-y-space-lg p-space-lg">
-        <p className="text-xs text-fg-muted">
+      <div className="flex flex-wrap items-center justify-between gap-space-xs border-b border-line-subtle px-space-md py-space-base">
+        <h2 className="text-sm font-semibold">
           {t('appearance.previewDescription')}
-        </p>
-        <p className="ml-space-lg rounded-radius-lg bg-sunken p-space-base text-sm">
+        </h2>
+        <span className="rounded-radius-md bg-accent-soft px-space-sm py-space-2xs text-xs text-accent-fg">
+          {t(`appearance.presets.${preset}.name`)}
+        </span>
+      </div>
+      <div className="space-y-space-md p-space-md">
+        <p className="ml-auto w-fit max-w-[90%] rounded-radius-xl rounded-br-radius-sm bg-accent-soft px-space-base py-space-sm text-sm text-fg">
           {t('appearance.previewQuestion')}
         </p>
-        <div className="space-y-space-base">
-          <Sparkles className="size-icon-md text-fg-muted" aria-hidden="true" />
-          <p className="text-sm leading-relaxed text-fg">
-            {t('appearance.previewAnswer')}
+        <div className="space-y-space-sm">
+          <p className="flex items-center gap-space-xs text-xs text-fg-muted">
+            <ListChecks className="size-icon-sm text-ai-fg" aria-hidden />
+            {t('appearance.previewTrace')}
           </p>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<FileText className="size-icon-sm" />}
-              >
-                {t('appearance.previewSource')}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="max-w-[calc(100vw-2rem)] border-line bg-surface p-space-base shadow-elevation-medium">
-              <p className="mb-space-xs text-sm font-semibold">
-                {t('appearance.previewDocument')}
-              </p>
-              <p className="text-sm text-fg-muted">
-                {t('appearance.previewSourceDetail')}
-              </p>
-            </PopoverContent>
-          </Popover>
-        </div>
-        <div className="flex items-center gap-space-base rounded-radius-lg border border-line bg-surface p-space-base">
-          <span className="min-w-0 flex-1 text-sm text-fg-subtle">
-            {t('appearance.previewComposer')}
-          </span>
-          <span
-            aria-label={t('appearance.previewSend')}
-            className="flex size-8 shrink-0 items-center justify-center rounded-radius-full bg-action-bg text-action-fg"
+          <p className="font-medium text-fg">{t('appearance.previewAnswer')}</p>
+          <p className="[font-family:var(--font-reading)] text-sm leading-(--reading-line-height) text-fg">
+            {t('appearance.previewDetail')}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-auto bg-citation-bg whitespace-normal text-citation-fg hover:bg-citation-bg-hover"
+            leftIcon={<FileKindTile name="pdf" size="xs" />}
+            aria-expanded={showSource}
+            aria-controls={sourceId}
+            onClick={() => setShowSource(!showSource)}
           >
-            <ArrowUp className="size-icon-sm" />
-          </span>
+            {t('appearance.previewSource')}
+          </Button>
+          <blockquote
+            id={sourceId}
+            hidden={!showSource}
+            className="space-y-space-xs rounded-radius-lg bg-sunken p-space-base text-sm"
+          >
+            <p className="text-xs text-fg-muted">
+              {t('appearance.previewDocument')}
+            </p>
+            <mark className="bg-highlight-bg text-highlight-fg">
+              {t('appearance.previewSourceDetail')}
+            </mark>
+          </blockquote>
+        </div>
+        <div className="space-y-space-sm border-t border-line-subtle pt-space-base">
+          <Button
+            size="sm"
+            className="group h-auto rounded-radius-full whitespace-normal"
+            aria-expanded={showFollowUp}
+            aria-controls={followUpId}
+            onClick={() => setShowFollowUp(!showFollowUp)}
+            rightIcon={
+              <ChevronDown
+                className="size-icon-sm group-aria-expanded:rotate-180"
+                aria-hidden
+              />
+            }
+          >
+            {t('appearance.previewFollowUp')}
+          </Button>
+          <p
+            id={followUpId}
+            hidden={!showFollowUp}
+            className="text-sm leading-relaxed text-fg"
+          >
+            {t('appearance.previewCalculation')}
+          </p>
         </div>
       </div>
     </section>

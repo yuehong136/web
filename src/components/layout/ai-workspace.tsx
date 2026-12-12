@@ -196,7 +196,7 @@ export function AiWorkspace({
             'overflow-hidden p-0',
             phone ? 'h-5/6 rounded-t-radius-xl' : 'h-full w-full sm:max-w-xl',
           )}
-          onCloseAutoFocus={(event) => event.preventDefault()}
+          finalFocus={false}
         >
           <SheetTitle className="sr-only">{detailTitle}</SheetTitle>
           <SheetDescription className="sr-only">

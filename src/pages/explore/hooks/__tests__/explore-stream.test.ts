@@ -40,6 +40,51 @@ test('Explore confirms completion only from a terminal frame, preserving body an
   assert.equal(state.references.length, 1)
 })
 
+test('Explore appends repeated application deltas and keeps citations separate from the answer', async () => {
+  const chunks = [{ id: 'q', content: 'Source only' }]
+  const { state } = await run([
+    { code: 0, data: { answer: 'Twice', final: false } },
+    { code: 0, data: { answer: 'Twice [ID:0]', final: false } },
+    { code: 0, data: { answer: '', final: true, reference: { chunks } } },
+    { code: 0, data: true },
+  ])
+  assert.equal(state.phase, 'completed')
+  assert.equal(state.answer.content, 'TwiceTwice [ID:0]')
+  assert.deepEqual(state.references, chunks)
+})
+
+test('Explore clears an obsolete citation on an explicitly empty final reference', async () => {
+  const { state } = await run([
+    {
+      code: 0,
+      data: {
+        answer: 'Partial',
+        reference: { chunks: [{ id: 'q', content: 'Old' }] },
+      },
+    },
+    { code: 0, data: { answer: 'Final', final: true, reference: {} } },
+    { code: 0, data: true },
+  ])
+  assert.equal(state.answer.content, 'Final')
+  assert.deepEqual(state.references, [])
+})
+
+test('Explore renders only the new visible suffix of model-service string snapshots', async () => {
+  const { state, states } = await run([
+    { retcode: 0, data: '', start_to_think: true },
+    { retcode: 0, data: 'Internal [ID:5]' },
+    { retcode: 0, data: '', end_to_think: true },
+    { retcode: 0, data: 'Internal [ID:5]Answer' },
+    { retcode: 0, data: 'Internal [ID:5]Answer only' },
+    { retcode: 0, data: true },
+  ])
+  for (const frame of states)
+    assert.doesNotMatch(frame.answer.content, /Internal|ID:5/)
+  assert.equal(state.answer.content, 'Answer only')
+  assert.equal(state.answer.thinking, 'Internal [ID:5]')
+  assert.deepEqual(state.references, [])
+})
+
 test('a final body without a terminal frame and an empty EOF both remain interrupted', async () => {
   const final = await run([{ data: { answer: 'Partial', final: true } }])
   assert.equal(final.state.phase, 'interrupted')

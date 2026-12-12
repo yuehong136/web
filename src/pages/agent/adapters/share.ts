@@ -1,3 +1,4 @@
+import { AgentDialogueMode } from '../constant'
 import type {
   AgentExternalInputs,
   AgentShareInputField,
@@ -34,9 +35,12 @@ export function adaptAgentShareSummary(
 ): AgentShareSummary {
   return {
     avatar: payload?.avatar,
-    title: payload?.title || 'Agent Share',
+    title: payload?.title ?? '',
     prologue: payload?.prologue,
-    mode: payload?.mode || 'conversation',
+    mode:
+      payload?.mode === 'webhook'
+        ? AgentDialogueMode.Webhook
+        : payload?.mode || 'conversation',
     inputs: adaptAgentShareInputs(payload?.inputs),
   }
 }

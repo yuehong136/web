@@ -50,6 +50,19 @@ it('gathers streamed text and marks only that as deferrable', () => {
   })
 })
 
+it('keeps repeated Agent deltas including a final fragment and takes citations from message_end', () => {
+  const reference = { chunks: [{ id: 'only', content: 'Source text' }] }
+  const { message } = run([
+    { event: 'message', data: { content: 'OK' } },
+    { event: 'message', data: { content: 'OK' } },
+    { event: 'message', data: { content: 'OKOK [ID:0]', final: true } },
+    { event: 'message_end', data: { reference } },
+  ])
+  expect(message.content).toBe('OKOKOKOK [ID:0]')
+  expect(message.reference).toEqual(reference)
+  expect(message.answerCompleted).toBe(true)
+})
+
 it('keeps the text of two answers apart and forgets it on reset', () => {
   const events = createRuntimeEventReducer()
   const frame = (content: string) =>
@@ -160,3 +173,85 @@ it('keeps trace steps, cards and the wait for input on the answer', () => {
 it('leaves the row alone for a frame that only names the session', () => {
   expect(run([{ session_id: 's1' }]).steps[0].change).toBeUndefined()
 })
+
+it('keeps reader steps useful without previewing tool payloads as replies', () => {
+  const node = {
+    event: 'node_finished',
+    message_id: 'm1',
+    data: {
+      component_id: 'Tool:1',
+      component_name: 'Lookup',
+      component_type: 'Tool',
+      elapsed_time: 0,
+      inputs: { token: 'private input' },
+      thoughts: 'private thought',
+      outputs: { result: 'private intermediate result' },
+      trace: [{ error: 'private trace' }],
+    },
+  }
+  const reader = run([node], 'Run failed').message
+  expect(reader.content).toBe('')
+  expect(reader.logEvents).toEqual([
+    {
+      event: 'node_finished',
+      data: {
+        component_id: 'Tool:1',
+        component_name: 'Lookup',
+        component_type: 'Tool',
+        elapsed_time: 0,
+      },
+    },
+  ])
+  expect(JSON.stringify(reader)).not.toContain('private')
+  const final = run(
+    [
+      node,
+      {
+        event: 'workflow_finished',
+        message_id: 'm1',
+        data: {
+          inputs: node.data.inputs,
+          outputs: { content: 'Answer', trace: 'private' },
+        },
+      },
+    ],
+    'Run failed',
+  ).message
+  expect(final.content).toBe('Answer')
+  expect(JSON.stringify(final)).not.toContain('private')
+  expect(run([node]).message.logEvents?.[0].data).toEqual(node.data)
+})
+
+it.each(['error', 'workflow_finished', 'node_finished'])(
+  'excludes the raw %s frame from the reader row, even with a message id',
+  (event) => {
+    const { message, steps } = run(
+      [
+        { event: 'message', message_id: 'm1', data: { content: 'Partial' } },
+        {
+          event,
+          message_id: 'm1',
+          ...(event === 'error' && { code: 502, message: 'private error' }),
+          data: {
+            component_id: 'Tool:1',
+            error: 'private reason',
+            outputs: {
+              _ERROR: 'private stack',
+              content: 'private debug',
+              downloads: [{ name: 'private result' }],
+            },
+          },
+        },
+      ],
+      'Run failed',
+    )
+    expect(JSON.stringify(message)).not.toContain('private')
+    expect(message.content).toBe('Partial')
+    expect(message.logEvents).toHaveLength(1)
+    expect(message.logEvents?.[0].data.error).toBe('Run failed')
+    // A workflow may recover from the failure of one tool.
+    expect(steps.at(-1)?.failure).toBe(
+      event === 'node_finished' ? undefined : 'Run failed',
+    )
+  },
+)

@@ -8,7 +8,6 @@ import SearchDocFilterRail from '../search-doc-filter-rail'
 import SearchStarterView from '../search-starter-view'
 import SearchTurnItem from '../search-turn-item'
 vi.mock('../search-summary-card', () => ({ default: () => null }))
-// The antd-x Sender pulls ESM-only code the test runner cannot load.
 vi.mock('../search-composer', () => ({ default: () => null }))
 import {
   SearchExecutionMode,
@@ -120,7 +119,7 @@ it('labels a stopped round without claiming completion or configured steps as ex
         selectedDocIds={null}
         onToggleExpand={vi.fn()}
         onDocFilterChange={vi.fn()}
-        onAskRelated={vi.fn()}
+        onPrefill={vi.fn()}
         onViewChunkDetail={vi.fn()}
         onViewSummaryReference={vi.fn()}
       />,
@@ -129,6 +128,9 @@ it('labels a stopped round without claiming completion or configured steps as ex
   expect(container.textContent).toContain('Reception stopped')
   expect(container.textContent).not.toContain('Completed')
   expect(container.textContent).not.toContain('Reranked')
+  expect(container.textContent).toContain('No retrieval response was received.')
+  expect(container.textContent).not.toContain('No matching passages')
+  expect(container.textContent).not.toContain('0 matches')
 })
 
 it('shows each passage with its file kind and all three scores, never a missing score as zero', async () => {
@@ -185,9 +187,55 @@ it('offers start paths that prefill the question', async () => {
   )
   const paths = Array.from(container.querySelectorAll('li button'))
   expect(paths).toHaveLength(3)
-  expect(paths[0]?.textContent).toContain('Use this question')
+  expect(paths[0]?.textContent).toContain('Add to draft')
   await act(async () => (paths[1] as HTMLButtonElement).click())
   expect(onPrefill).toHaveBeenCalledWith(
-    expect.stringContaining('system architecture'),
+    expect.stringContaining('original passages'),
   )
+})
+
+it('filters document names locally and can isolate one match without losing off-page choices', async () => {
+  const change = vi.fn()
+  const docs = Array.from({ length: 120 }, (_, index) => ({
+    doc_id: String(index),
+    doc_name: `Source ${index}.pdf`,
+    count: 1,
+  }))
+  await act(async () =>
+    root.render(
+      <SearchDocFilterRail
+        docAggs={docs}
+        selectedDocIds={['0', '119']}
+        onSelectionChange={change}
+        hasSummary
+      />,
+    ),
+  )
+  const input = container.querySelector<HTMLInputElement>(
+    'input[type="search"]',
+  )!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, 'SOURCE 119')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(change).not.toHaveBeenCalled()
+  expect(container.querySelectorAll('[role="checkbox"]')).toHaveLength(1)
+  expect(container.textContent).toContain(
+    'The summary and its citations stay as written.',
+  )
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[role="checkbox"]')!.click(),
+  )
+  expect(change).toHaveBeenCalledWith(['0'])
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="Show only Source 119.pdf"]',
+      )!
+      .click(),
+  )
+  expect(change).toHaveBeenLastCalledWith(['119'])
 })

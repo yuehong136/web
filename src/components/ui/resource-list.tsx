@@ -4,7 +4,8 @@
  * 用于记忆库、知识库、工作室等页面的列表视图
  */
 
-import React, { memo } from 'react'
+import type * as React from 'react'
+import { memo, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronRight, MoreVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -106,40 +107,48 @@ export const ResourceListHeader: React.FC<ResourceListHeaderProps> = memo(
     onSelectAll,
     showSelect = true,
     gridCols = 'grid-cols-[2fr_repeat(5,1fr)_60px]',
-  }) => (
-    <div
-      className={cn(
-        'grid h-12 items-center gap-4 px-6',
-        'border-b border-line bg-sunken/30',
-        gridCols,
-      )}
-    >
-      {/* 名称列（含选择框） */}
-      <div className="flex items-center gap-3 text-xs font-medium tracking-wider text-fg-subtle uppercase">
-        {showSelect && onSelectAll && (
-          <Checkbox checked={allSelected} onCheckedChange={onSelectAll} />
+  }) => {
+    const { t } = useTranslation()
+    return (
+      <div
+        className={cn(
+          'grid h-12 items-center gap-4 px-6',
+          'border-b border-line bg-sunken/30',
+          gridCols,
         )}
-        <span>{columns[0]?.label || '名称'}</span>
-      </div>
-      {/* 中间列 */}
-      {columns.slice(1, -1).map((col) => (
-        <div
-          key={col.key}
-          className={cn(
-            'text-xs font-medium tracking-wider text-fg-subtle uppercase',
-            col.align === 'center' && 'text-center',
-            col.align === 'right' && 'text-right',
+      >
+        {/* 名称列（含选择框） */}
+        <div className="flex items-center gap-3 text-xs font-medium tracking-wider text-fg-subtle uppercase">
+          {showSelect && onSelectAll && (
+            <Checkbox
+              aria-label={t('common.patterns.table.selectAll')}
+              checked={allSelected}
+              onCheckedChange={onSelectAll}
+            />
           )}
-        >
-          {col.label}
+          <span>{columns[0]?.label || t('common.name')}</span>
         </div>
-      ))}
-      {/* 操作列 */}
-      <div className="text-right text-xs font-medium tracking-wider text-fg-subtle uppercase">
-        {columns[columns.length - 1]?.label || '操作'}
+        {/* 中间列 */}
+        {columns.slice(1, -1).map((col) => (
+          <div
+            key={col.key}
+            className={cn(
+              'text-xs font-medium tracking-wider text-fg-subtle uppercase',
+              col.align === 'center' && 'text-center',
+              col.align === 'right' && 'text-right',
+            )}
+          >
+            {col.label}
+          </div>
+        ))}
+        {/* 操作列 */}
+        <div className="text-right text-xs font-medium tracking-wider text-fg-subtle uppercase">
+          {columns[columns.length - 1]?.label ||
+            t('common.patterns.table.actions')}
+        </div>
       </div>
-    </div>
-  ),
+    )
+  },
 )
 ResourceListHeader.displayName = 'ResourceListHeader'
 
@@ -150,6 +159,16 @@ ResourceListHeader.displayName = 'ResourceListHeader'
 export const ResourceListBody: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => <div className="space-y-1 p-2">{children}</div>
+
+function selectingText(element: HTMLElement) {
+  const selection = element.ownerDocument.getSelection()
+  return Boolean(
+    selection &&
+    !selection.isCollapsed &&
+    (element.contains(selection.anchorNode) ||
+      element.contains(selection.focusNode)),
+  )
+}
 
 /**
  * 资源列表行
@@ -170,11 +189,24 @@ export const ResourceListRow: React.FC<ResourceListRowProps> = memo(
     className,
   }) => {
     const { t } = useTranslation()
-    const handleClick = (e: React.MouseEvent) => {
-      // 如果点击的是选择框或操作菜单，不触发行点击
-      if ((e.target as HTMLElement).closest('[data-stop-propagation]')) {
+    const nameId = useId()
+    const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+      // The name is the primary button. Extend its hit area to plain cells,
+      // leaving links, controls, portal actions and text selection alone.
+      const { target, currentTarget } = event
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        !(target instanceof Element) ||
+        !currentTarget.contains(target) ||
+        selectingText(currentTarget)
+      ) {
         return
       }
+      const control = target.closest(
+        'a, button, input, textarea, select, label, summary, [tabindex], [contenteditable], [data-stop-propagation]',
+      )
+      if (control && currentTarget.contains(control)) return
       onClick()
     }
 
@@ -197,13 +229,12 @@ export const ResourceListRow: React.FC<ResourceListRowProps> = memo(
         {/* 名称列 */}
         <div className="flex min-w-0 items-center gap-4">
           {onSelect && (
-            <div data-stop-propagation onClick={(e) => e.stopPropagation()}>
-              <Checkbox
-                checked={selected}
-                onCheckedChange={onSelect}
-                className="transition-transform duration-(--motion-fast) hover:scale-110"
-              />
-            </div>
+            <Checkbox
+              aria-label={t('common.patterns.select', { name })}
+              checked={selected}
+              onCheckedChange={onSelect}
+              className="transition-transform duration-(--motion-fast) hover:scale-110"
+            />
           )}
           {/* 头像 */}
           <div className="shrink-0 transition-transform duration-(--motion-panel) group-hover:scale-105">
@@ -212,11 +243,22 @@ export const ResourceListRow: React.FC<ResourceListRowProps> = memo(
           {/* 名称和描述 */}
           <div className="flex h-11 min-w-0 flex-1 flex-col justify-center">
             <div className="flex items-center gap-1.5">
-              <h3
-                className="truncate font-medium text-fg transition-colors duration-(--motion-panel) group-hover:text-accent-fg"
-                title={name}
-              >
-                {name}
+              <h3 className="min-w-0 font-medium text-fg transition-colors duration-(--motion-panel) group-hover:text-accent-fg">
+                <button
+                  id={nameId}
+                  type="button"
+                  className="block max-w-full cursor-pointer truncate rounded-radius-sm text-left focus-ring select-text"
+                  title={name}
+                  onClick={(event) => {
+                    if (
+                      event.detail === 0 ||
+                      !selectingText(event.currentTarget)
+                    )
+                      onClick()
+                  }}
+                >
+                  {name}
+                </button>
               </h3>
               <ChevronRight className="h-4 w-4 shrink-0 text-fg-subtle opacity-0 transition-all duration-(--motion-panel) group-hover:translate-x-0.5 group-hover:opacity-100" />
             </div>
@@ -235,18 +277,15 @@ export const ResourceListRow: React.FC<ResourceListRowProps> = memo(
         {children}
 
         {/* 操作列 */}
-        <div
-          className="flex justify-end"
-          data-stop-propagation
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="flex justify-end" data-stop-propagation>
           <ActionMenu>
             <ActionMenuTrigger asChild>
               <Button
                 variant="ghost"
                 size="icon-sm"
                 aria-label={t('common.more')}
-                className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                aria-describedby={nameId}
+                className="transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100 pointer-fine:data-popup-open:opacity-100"
               >
                 <MoreVertical className="size-icon-sm" />
               </Button>

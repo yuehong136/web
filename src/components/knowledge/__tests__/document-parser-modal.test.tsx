@@ -19,7 +19,7 @@ let client: QueryClient
 let modal: ReturnType<typeof useDocumentParserModal>
 let datasetId: string
 let wire: ReturnType<typeof canonical>
-let calls: { method: string; url: URL; body: any }[]
+let calls: { method: string; url: URL; body: unknown }[]
 let tenantModels: TenantModel[]
 let respond: (url: URL, init?: RequestInit) => Promise<Response>
 const originalScrollIntoView = Element.prototype.scrollIntoView
@@ -114,11 +114,10 @@ function numeric(label: string) {
     (item) => item.textContent?.trim() === label,
   )
   expect(el, label).toBeDefined()
-  const control = el!.parentElement!.querySelector<HTMLInputElement>(
-    'input[type="number"]',
-  )
-  expect(control).toBeDefined()
-  return control!
+  const control = el!.control
+  expect(control).toBeInstanceOf(HTMLInputElement)
+  expect(control).toHaveProperty('type', 'number')
+  return control as HTMLInputElement
 }
 async function save() {
   const form = document.querySelector('form')!
@@ -251,7 +250,13 @@ afterEach(async () => {
 
 it('opens actual nested children and percent units; no-op mounts no defaults into a PATCH', async () => {
   await open()
-  expect(numeric('Overlap percentage').value).toBe('10')
+  const overlap = numeric('Overlap percentage')
+  expect(overlap.value).toBe('10')
+  const thumb = overlap
+    .closest('[data-slot="form-item"]')!
+    .querySelector('input[type="range"]')!
+  expect(thumb.getAttribute('aria-labelledby')).toBe(overlap.labels![0].id)
+  expect(thumb.getAttribute('aria-valuetext')).toBe('10%')
   expect(
     [...document.querySelectorAll<HTMLInputElement>('input')].find(
       (input) => input.value === '\\n#',
@@ -520,7 +525,11 @@ it('retains a selected pipeline outside the first page, uses real owner/category
   }
   await open({ pipeline_id: pipelineId })
   await waitForCatalog()
-  expect(document.body.textContent).toContain('Owned pipeline')
+  await waitForState(() =>
+    expect(
+      document.querySelector<HTMLInputElement>('input[role="combobox"]')?.value,
+    ).toBe('Owned pipeline'),
+  )
   expect(document.body.textContent).not.toContain('Visible foreign team')
   expect(calls.some((call) => call.url.searchParams.get('page') === '2')).toBe(
     true,

@@ -1,4 +1,5 @@
-import React from 'react'
+import * as React from 'react'
+import { Label } from '@/components/ui/label'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronUp, Settings as SettingsIcon } from 'lucide-react'
 
@@ -38,6 +39,7 @@ export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
   onSelectRerank,
 }) => {
   const { t } = useTranslation()
+  const sizeId = React.useId()
 
   const updateParam = <K extends keyof SearchParams>(
     key: K,
@@ -49,6 +51,8 @@ export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
   return (
     <section className="border-t border-line pt-space-lg">
       <button
+        type="button"
+        aria-expanded={open}
         onClick={onToggle}
         className="mb-space-base flex w-full items-center justify-between text-sm font-semibold text-fg"
       >
@@ -67,10 +71,14 @@ export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
         <div className="space-y-space-lg">
           <div className="grid grid-cols-2 gap-space-base">
             <div>
-              <label className="mb-1 block text-xs font-medium text-fg-muted">
+              <Label
+                htmlFor={sizeId}
+                className="mb-1 block text-xs font-medium text-fg-muted"
+              >
                 {t('knowledge.search.topResults')}
-              </label>
+              </Label>
               <Input
+                id={sizeId}
                 type="number"
                 min="1"
                 max="100"
@@ -149,7 +157,7 @@ export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-space-sm">
-            <label className="flex cursor-pointer items-center gap-space-xs">
+            <Label className="flex cursor-pointer items-center gap-space-xs">
               <Checkbox
                 checked={searchParams.use_kg}
                 onCheckedChange={(checked) =>
@@ -159,9 +167,9 @@ export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
               <span className="text-xs text-fg-muted">
                 {t('knowledge.search.config.useKg')}
               </span>
-            </label>
+            </Label>
 
-            <label className="flex cursor-pointer items-center gap-space-xs">
+            <Label className="flex cursor-pointer items-center gap-space-xs">
               <Checkbox
                 checked={searchParams.highlight}
                 onCheckedChange={(checked) =>
@@ -171,9 +179,9 @@ export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
               <span className="text-xs text-fg-muted">
                 {t('knowledge.search.config.highlight')}
               </span>
-            </label>
+            </Label>
 
-            <label className="flex cursor-pointer items-center gap-space-xs">
+            <Label className="flex cursor-pointer items-center gap-space-xs">
               <Checkbox
                 checked={searchParams.keyword}
                 onCheckedChange={(checked) =>
@@ -183,7 +191,7 @@ export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
               <span className="text-xs text-fg-muted">
                 {t('knowledge.search.config.keyword')}
               </span>
-            </label>
+            </Label>
           </div>
         </div>
       )}

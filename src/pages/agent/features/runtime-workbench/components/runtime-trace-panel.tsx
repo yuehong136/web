@@ -1,206 +1,66 @@
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
-import {
-  Activity,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Circle,
-  Loader2,
-  XCircle,
-} from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { RuntimeMessage } from '../types'
-import {
-  buildRuntimeThoughtChainNodes,
-  resolveRuntimeThoughtNodeName,
-  type RuntimeThoughtChainNode,
-} from '../thought-chain-utils'
+import { Trace } from '@/components/patterns/chat/trace'
+import type { INodeEvent } from '../../../hooks/use-node-loading'
+import { buildRuntimeThoughtChainNodes } from '../thought-chain-utils'
 import { RuntimeThoughtChain } from './runtime-thought-chain'
 
 interface RuntimeTracePanelProps {
-  messages: Array<Pick<RuntimeMessage, 'logEvents'>>
-  loading?: boolean
-  className?: string
-  placement?: 'global' | 'message'
+  events: INodeEvent[]
+  loading: boolean
 }
 
-const formatStepSummary = (
-  messages: Array<Pick<RuntimeMessage, 'logEvents'>>,
-  loading?: boolean,
-) => {
-  const traceMessage = [...messages]
-    .reverse()
-    .find((message) => message.logEvents?.length)
-
-  if (!traceMessage?.logEvents?.length) {
-    return undefined
-  }
-
-  const nodes = buildRuntimeThoughtChainNodes(traceMessage.logEvents, loading)
-  if (!nodes.length) {
-    return undefined
-  }
-
-  const failed = nodes.filter((node) => node.status === 'error').length
-  const running = nodes.filter((node) => node.status === 'loading').length
-  const tools = nodes.filter((node) => node.actionKind === 'tool').length
-  const elapsed = nodes.reduce(
-    (total, node) => total + (node.elapsedTime || 0),
-    0,
-  )
-
-  return {
-    events: traceMessage.logEvents,
-    nodes,
-    failed,
-    running,
-    tools,
-    elapsed,
-  }
-}
-
-function RuntimeStepGlyph({ node }: { node: RuntimeThoughtChainNode }) {
-  if (node.status === 'loading') {
-    return (
-      <Loader2 className="size-3 animate-spin text-warning-fg motion-reduce:animate-none" />
-    )
-  }
-
-  if (node.status === 'error') {
-    return <XCircle className="size-3 text-danger-fg" />
-  }
-
-  if (node.status === 'success') {
-    return <CheckCircle2 className="size-3 text-success-fg" />
-  }
-
-  return <Circle className="size-3 text-fg-subtle" />
-}
-
-function RuntimeStepPreview({ nodes }: { nodes: RuntimeThoughtChainNode[] }) {
-  const { t } = useTranslation()
-  const visibleNodes = nodes.slice(0, 5)
-  const hiddenCount = nodes.length - visibleNodes.length
-
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-space-xs text-xs">
-      {visibleNodes.map((node) => (
-        <div
-          key={node.key}
-          className="inline-flex max-w-48 items-center gap-space-xs rounded-radius-sm bg-surface px-space-xs py-space-xs text-fg-muted"
-        >
-          <RuntimeStepGlyph node={node} />
-          <span className="truncate">
-            {resolveRuntimeThoughtNodeName(node, t)}
-          </span>
-        </div>
-      ))}
-      {hiddenCount > 0 ? (
-        <span className="text-fg-subtle">+{hiddenCount}</span>
-      ) : null}
-    </div>
-  )
-}
-
-export function RuntimeTracePanel({
-  messages,
-  loading = false,
-  className,
-  placement = 'global',
+/** Keep a response's steps in the transcript after the workspace moves on
+ * to a new run. A closed connection is not evidence that every step finished. */
+export const RuntimeTracePanel = memo(function RuntimeTracePanel({
+  events,
+  loading,
 }: RuntimeTracePanelProps) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const summary = useMemo(
-    () => formatStepSummary(messages, loading),
-    [loading, messages],
+  const nodes = useMemo(
+    () => buildRuntimeThoughtChainNodes(events, loading),
+    [events, loading],
   )
-
-  if (!summary) {
-    return null
-  }
-
-  const statusText = summary.failed
-    ? t('agent.runtimePanel.tracePanel.failedCount', { count: summary.failed })
-    : summary.running
-      ? t('agent.runtimePanel.tracePanel.runningCount', {
-          count: summary.running,
-        })
-      : t('agent.runtime.success')
-  const elapsedText =
-    summary.elapsed > 0 ? `${Number(summary.elapsed.toFixed(3))}s` : undefined
-
-  const content = (
-    <div
-      className={cn(
-        placement === 'message'
-          ? 'border-l border-line-subtle pl-space-sm'
-          : 'rounded-radius-md border border-line-subtle bg-sunken px-space-sm py-space-xs',
-      )}
-    >
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="h-auto w-full justify-start gap-space-sm px-0 py-space-xs text-fg-muted hover:bg-transparent hover:text-fg"
-        onClick={() => setOpen((previous) => !previous)}
-      >
-        {open ? (
-          <ChevronDown className="size-4 shrink-0" />
-        ) : (
-          <ChevronRight className="size-4 shrink-0" />
-        )}
-        <Activity className="size-4 shrink-0 text-accent-fg" />
-        <span className="font-mono text-xs text-fg">
-          {/* i18n-ignore: protocol span name */}
-          agent.run
-        </span>
-        <span className="text-xs text-fg-muted">
-          {t('agent.runtimePanel.tracePanel.stepCount', {
-            count: summary.nodes.length,
-          })}
-        </span>
-        {summary.tools ? (
-          <span className="text-xs text-fg-muted">
-            {t('agent.runtimePanel.tracePanel.toolCount', {
-              count: summary.tools,
-            })}
-          </span>
-        ) : null}
-        {elapsedText ? (
-          <span className="text-xs text-fg-muted">{elapsedText}</span>
-        ) : null}
-        <span className="text-xs text-fg-muted">{statusText}</span>
-      </Button>
-
-      {!open ? <RuntimeStepPreview nodes={summary.nodes} /> : null}
-
-      {open ? (
-        <div className="max-h-80 overflow-auto border-t border-line-subtle pt-space-sm">
-          <RuntimeThoughtChain
-            events={summary.events}
-            loading={loading}
-            surface="bare"
-          />
-        </div>
-      ) : null}
-    </div>
-  )
-
-  if (placement === 'message') {
-    return (
-      <div className={cn('mb-space-sm max-w-full', className)}>{content}</div>
-    )
-  }
+  if (!nodes.length) return null
+  const failed = nodes.filter((node) => node.status === 'error').length
+  const running = nodes.filter((node) => node.status === 'loading').length
+  const pending = nodes.some((node) => node.status === 'abort')
 
   return (
-    <div
-      className={cn('w-full border-b border-line-subtle bg-surface', className)}
+    <Trace
+      title={t('agent.runtimePanel.logPanel.nodeTimeline')}
+      summary={
+        <>
+          <span>
+            {t('agent.runtimePanel.tracePanel.stepCount', {
+              count: nodes.length,
+            })}
+          </span>
+          {running > 0 && (
+            <span className="text-shimmer">
+              {t('agent.runtimePanel.tracePanel.runningCount', {
+                count: running,
+              })}
+            </span>
+          )}
+          {failed > 0 && (
+            <span className="text-danger-fg">
+              {t('agent.runtimePanel.tracePanel.failedCount', {
+                count: failed,
+              })}
+            </span>
+          )}
+          {pending && (
+            <span className="text-warning-fg">
+              {t('agent.runtimePanel.progress.observed')}
+            </span>
+          )}
+        </>
+      }
     >
-      <div className="mx-auto w-full max-w-4xl px-space-lg py-space-sm">
-        {content}
-      </div>
-    </div>
+      <li className="run-step max-h-80 overflow-auto">
+        <RuntimeThoughtChain nodes={nodes} compact />
+      </li>
+    </Trace>
   )
-}
+})

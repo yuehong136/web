@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as SelectPrimitive from '@radix-ui/react-select'
+import { Select as Primitive } from '@base-ui/react/select'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -12,6 +12,10 @@ export interface SelectProps {
   placeholder?: string
   children?: React.ReactNode
   disabled?: boolean
+  name?: string
+  form?: string
+  required?: boolean
+  autoComplete?: string
 }
 
 export interface SelectTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -34,27 +38,15 @@ export interface SelectItemProps extends Omit<
 
 export interface SelectValueProps {
   placeholder?: string
-}
-
-interface ItemRegistry {
-  /** How many items per value are mounted. */
-  mounted: ReadonlyMap<string, number>
-  /** The last text of items that unmounted, e.g. filtered out by a search. */
-  labels: ReadonlyMap<string, React.ReactNode>
+  className?: string
 }
 
 interface SelectContextValue {
-  value: string
+  label: React.ReactNode
   placeholder?: string
-  disabled: boolean
   open: boolean
-  dialogContainer?: HTMLDialogElement
+  dialog?: HTMLDialogElement
   rootRef: React.RefObject<HTMLDivElement | null>
-  items: ItemRegistry
-  registerItem: (
-    value: string,
-    label: React.RefObject<React.ReactNode>,
-  ) => () => void
 }
 
 const SelectContext = React.createContext<SelectContextValue | null>(null)
@@ -65,113 +57,108 @@ function useSelectContext(component: string) {
   return context
 }
 
-/**
- * Radix Select behind the long-standing controlled API: `value` is always
- * controlled (`undefined` and `''` both show the placeholder) and
- * `onValueChange` only reports a pick the user made.
- */
-export const Select: React.FC<SelectProps> = ({
-  value,
+// Base UI mounts the list on demand. Read the declarative options (including
+// groups and fragments) without mounting every option just to show its label.
+function findSelection(children: React.ReactNode, value: string) {
+  let selected: SelectItemProps | undefined
+  let disabled = false
+  function visit(node: React.ReactNode) {
+    if (
+      !React.isValidElement<{ children?: React.ReactNode; disabled?: boolean }>(
+        node,
+      )
+    )
+      return
+    if (node.type === SelectTrigger) {
+      disabled = Boolean(node.props.disabled)
+    } else if (node.type === SelectItem) {
+      const option = node.props as SelectItemProps
+      if (value && option.value === value) selected = option
+    } else if (node.type !== Select) {
+      React.Children.forEach(node.props.children, visit)
+    }
+  }
+  React.Children.forEach(children, visit)
+  return { selected, disabled }
+}
+
+export function Select({
+  value = '',
   onValueChange,
   placeholder,
   children,
-  disabled = false,
-}) => {
+  disabled: disabledProp,
+  ...input
+}: SelectProps) {
   const rootRef = React.useRef<HTMLDivElement>(null)
+  const typing = React.useRef<KeyboardEvent | null>(null)
   const [open, setOpen] = React.useState(false)
-  const [dialogContainer, setDialogContainer] = React.useState<
-    HTMLDialogElement | undefined
-  >()
-  const handleOpenChange = (next: boolean) => {
-    // Native modal dialogs make siblings inert, including portals on body.
-    // Capture the nearest dialog from the event rather than reading a ref in render.
-    setDialogContainer(
-      next
-        ? (rootRef.current?.closest<HTMLDialogElement>('dialog[open]') ??
-            undefined)
-        : undefined,
-    )
-    setOpen(next)
-  }
-  // A list left open when the select becomes disabled would still accept a pick.
+  const [dialog, setDialog] = React.useState<HTMLDialogElement>()
+  const selection = React.useMemo(
+    () => findSelection(children, value),
+    [children, value],
+  )
+  const disabled = disabledProp || selection.disabled
   if (disabled && open) setOpen(false)
 
-  // Radix renders closed items off-document, so this knows on first paint
-  // whether the value has an item to show, and what an item said last.
-  const [items, setItems] = React.useState<ItemRegistry>(() => ({
-    mounted: new Map(),
-    labels: new Map(),
-  }))
-  const registerItem = React.useCallback(
-    (itemValue: string, label: React.RefObject<React.ReactNode>) => {
-      setItems((prev) => ({
-        ...prev,
-        mounted: new Map(prev.mounted).set(
-          itemValue,
-          (prev.mounted.get(itemValue) ?? 0) + 1,
-        ),
-      }))
-      return () => {
-        const lastLabel = label.current
-        setItems((prev) => {
-          const mounted = new Map(prev.mounted)
-          const count = (prev.mounted.get(itemValue) ?? 1) - 1
-          if (count > 0) mounted.set(itemValue, count)
-          else mounted.delete(itemValue)
-          return {
-            mounted,
-            labels: new Map(prev.labels).set(itemValue, lastLabel),
-          }
-        })
-      }
-    },
-    [],
-  )
-
-  const selected = value ?? ''
-  const handleValueChange = (next: string) => {
-    // Inside a <form>, Radix mirrors the value into a hidden native select
-    // that reports '' back whenever the value has no matching option yet
-    // (options still loading, a stale saved value). That is not a pick.
-    if (next === '' || disabled) return
-    onValueChange?.(next)
+  // Remember only this selection. Filtering may temporarily remove the option,
+  // while changing the controlled ID must never reveal a previous label.
+  const label = selection.selected?.children
+  const [last, setLast] = React.useState({ value, label })
+  if (last.value !== value || (label != null && label !== last.label)) {
+    setLast({ value, label })
   }
-
-  const context = React.useMemo<SelectContextValue>(
-    () => ({
-      value: selected,
-      placeholder,
-      disabled,
-      open,
-      dialogContainer,
-      rootRef,
-      items,
-      registerItem,
-    }),
-    [
-      selected,
-      placeholder,
-      disabled,
-      open,
-      dialogContainer,
-      items,
-      registerItem,
-    ],
+  const display = value
+    ? (label ?? (value === last.value ? last.label : null) ?? value)
+    : null
+  const context = React.useMemo(
+    () => ({ label: display, placeholder, open, dialog, rootRef }),
+    [display, placeholder, open, dialog],
   )
 
   return (
     <SelectContext.Provider value={context}>
-      {/* The wrapper keeps Radix's hidden native select out of the parent's layout. */}
-      <div ref={rootRef} className="relative">
-        <SelectPrimitive.Root
-          value={selected}
-          onValueChange={handleValueChange}
+      <div
+        ref={rootRef}
+        className="relative min-w-0"
+        onKeyDownCapture={(event) => {
+          typing.current =
+            !open && event.key.length === 1 ? event.nativeEvent : null
+        }}
+      >
+        <Primitive.Root<string>
+          {...input}
+          value={value || null}
+          onValueChange={(next, details) => {
+            // Closed typeahead and automatic resets when options change both
+            // report "none". Only the former runs during a key dispatch.
+            const picked =
+              details.reason === 'item-press' ||
+              typing.current?.currentTarget ||
+              details.event.type === 'input' ||
+              details.event.type === 'change'
+            typing.current = null
+            if (!picked || disabled || !next || next === value) {
+              details.cancel()
+              return
+            }
+            onValueChange?.(next)
+          }}
           open={open}
-          onOpenChange={handleOpenChange}
+          onOpenChange={(next) => {
+            if (next) {
+              // Hand-written native dialogs also make body portals inert.
+              setDialog(
+                rootRef.current?.closest<HTMLDialogElement>('dialog[open]') ??
+                  undefined,
+              )
+            }
+            setOpen(next)
+          }}
           disabled={disabled}
         >
           {children}
-        </SelectPrimitive.Root>
+        </Primitive.Root>
       </div>
     </SelectContext.Provider>
   )
@@ -180,171 +167,136 @@ export const Select: React.FC<SelectProps> = ({
 export const SelectTrigger = React.forwardRef<
   HTMLButtonElement,
   SelectTriggerProps
->(({ className, children, onKeyDown, ...props }, ref) => {
-  const { disabled } = useSelectContext('SelectTrigger')
-
-  return (
-    <SelectPrimitive.Trigger
-      ref={ref}
-      className={cn(
-        'group flex min-h-[var(--control-height)] w-full min-w-0 items-center justify-between gap-space-sm rounded-radius-md border border-line bg-surface px-[var(--control-padding-x)] py-space-2xs text-left text-sm text-fg outline-hidden transition-colors duration-(--motion-fast) hover:border-line-strong motion-reduce:transition-none',
-        'focus:border-line-focus focus-visible:ring-1 focus-visible:ring-line-focus data-[state=open]:border-line-focus',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        className,
-      )}
-      onKeyDown={(event) => {
-        onKeyDown?.(event)
-        // Radix still runs typeahead on a disabled trigger; keep the value put.
-        if (disabled || props.disabled) event.preventDefault()
-      }}
-      {...props}
-    >
-      {children}
-      <SelectPrimitive.Icon asChild>
-        <ChevronDown className="size-icon-sm shrink-0 text-fg-subtle transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
-      </SelectPrimitive.Icon>
-    </SelectPrimitive.Trigger>
-  )
-})
+>(({ className, children, onKeyDown, ...props }, ref) => (
+  <Primitive.Trigger
+    ref={ref}
+    type="button"
+    className={cn(
+      'group flex min-h-[var(--control-height)] w-full min-w-0 items-center justify-between gap-space-sm rounded-radius-md border border-line bg-surface px-[var(--control-padding-x)] py-space-2xs text-left text-sm text-fg outline-hidden transition-colors duration-(--motion-fast) hover:border-line-strong motion-reduce:transition-none',
+      'focus:border-line-focus focus-visible:ring-1 focus-visible:ring-line-focus data-popup-open:border-line-focus',
+      'disabled:cursor-not-allowed disabled:opacity-50',
+      className,
+    )}
+    onKeyDown={(event) => {
+      onKeyDown?.(event)
+      if (
+        event.defaultPrevented ||
+        event.nativeEvent.isComposing ||
+        event.keyCode === 229
+      )
+        event.preventBaseUIHandler()
+    }}
+    {...props}
+  >
+    {children}
+    <ChevronDown
+      aria-hidden
+      className="size-icon-sm shrink-0 text-fg-subtle transition-transform group-data-popup-open:rotate-180 motion-reduce:transition-none"
+    />
+  </Primitive.Trigger>
+))
 SelectTrigger.displayName = 'SelectTrigger'
 
-export const SelectValue: React.FC<SelectValueProps> = ({ placeholder }) => {
+export function SelectValue({ placeholder, className }: SelectValueProps) {
   const { t } = useTranslation()
-  const {
-    value,
-    placeholder: selectPlaceholder,
-    items,
-  } = useSelectContext('SelectValue')
-  // Radix shows the text of the matching item. With none mounted (options
-  // still loading, or filtered out by a search) show what that item said
-  // last, or the value itself, rather than nothing.
-  const fallback =
-    value !== '' && !items.mounted.has(value)
-      ? (items.labels.get(value) ?? value)
-      : undefined
-
+  const { label, placeholder: selectPlaceholder } =
+    useSelectContext('SelectValue')
   return (
-    <span className="min-w-0 flex-1 truncate">
-      <SelectPrimitive.Value
-        placeholder={
-          <span className="text-fg-subtle">
-            {placeholder || selectPlaceholder || t('common.selectPlaceholder')}
-          </span>
-        }
-      >
-        {fallback}
-      </SelectPrimitive.Value>
-    </span>
+    <Primitive.Value className={cn('min-w-0 flex-1 truncate', className)}>
+      {label ?? (
+        <span className="text-fg-subtle">
+          {placeholder || selectPlaceholder || t('common.selectPlaceholder')}
+        </span>
+      )}
+    </Primitive.Value>
   )
 }
 
-export const SelectContent: React.FC<SelectContentProps> = ({
-  children,
-  className,
-}) => {
-  const { open, rootRef, dialogContainer } = useSelectContext('SelectContent')
-  const portalContainer = usePortalContainer()
+const scrollArrow =
+  'flex shrink-0 cursor-default items-center justify-center py-space-xs'
+
+export function SelectContent({ children, className }: SelectContentProps) {
+  const { open, rootRef, dialog } = useSelectContext('SelectContent')
+  const scope = usePortalContainer()
   const theme = useNearestPortalTheme(rootRef, open)
-  // Keep a scoped target inside the dialog; an outer scope stays inherited
-  // when the popup moves into the dialog's native top layer.
-  const container =
-    dialogContainer &&
-    (!portalContainer || !dialogContainer.contains(portalContainer))
-      ? dialogContainer
-      : portalContainer
+  const container = dialog && !dialog.contains(scope ?? null) ? dialog : scope
 
   return (
-    <SelectPrimitive.Portal container={container}>
-      <SelectPrimitive.Content
-        position="popper"
+    <Primitive.Portal container={container}>
+      <Primitive.Positioner
         side="bottom"
         align="start"
         sideOffset={4}
-        data-theme={theme}
-        className={cn(
-          'relative z-[1000] max-h-[min(15rem,var(--radix-select-content-available-height))] max-w-[var(--radix-select-content-available-width)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-radius-xl border border-line bg-overlay text-sm text-fg shadow-elevation-medium',
-          selectMotionClass,
-          className,
-        )}
-        // Escape closes this list only. Legacy layers listen on document
-        // without checking defaultPrevented, so the key stops here.
-        onEscapeKeyDown={(event) => event.stopPropagation()}
+        alignItemWithTrigger={false}
+        className="z-[1000] max-w-(--available-width)"
       >
-        <SelectPrimitive.ScrollUpButton className="flex cursor-default items-center justify-center py-space-xs">
-          <ChevronUp className="size-icon-sm" />
-        </SelectPrimitive.ScrollUpButton>
-        <SelectPrimitive.Viewport className="p-space-xs">
-          {children}
-        </SelectPrimitive.Viewport>
-        <SelectPrimitive.ScrollDownButton className="flex cursor-default items-center justify-center py-space-xs">
-          <ChevronDown className="size-icon-sm" />
-        </SelectPrimitive.ScrollDownButton>
-      </SelectPrimitive.Content>
-    </SelectPrimitive.Portal>
+        <Primitive.Popup
+          data-theme={theme}
+          className={cn(
+            'relative flex max-h-[min(15rem,var(--available-height))] max-w-(--available-width) min-w-[min(var(--anchor-width),var(--available-width))] flex-col overflow-hidden rounded-radius-xl border border-line bg-overlay text-sm text-fg shadow-elevation-medium',
+            selectMotionClass,
+            className,
+          )}
+        >
+          <Primitive.ScrollUpArrow className={scrollArrow}>
+            <ChevronUp aria-hidden className="size-icon-sm" />
+          </Primitive.ScrollUpArrow>
+          <Primitive.List className="min-h-0 overflow-y-auto overscroll-contain p-space-xs">
+            {children}
+          </Primitive.List>
+          <Primitive.ScrollDownArrow className={scrollArrow}>
+            <ChevronDown aria-hidden className="size-icon-sm" />
+          </Primitive.ScrollDownArrow>
+        </Primitive.Popup>
+      </Primitive.Positioner>
+    </Primitive.Portal>
   )
 }
 
 export const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
-  ({ value, children, className, ...props }, ref) => {
-    const { registerItem } = useSelectContext('SelectItem')
-    const label = React.useRef<React.ReactNode>(children)
-    React.useLayoutEffect(() => {
-      label.current = children
-    })
-    React.useLayoutEffect(
-      () => registerItem(value, label),
-      [registerItem, value],
-    )
-
-    return (
-      <SelectPrimitive.Item
-        ref={ref}
-        value={value}
-        className={cn(
-          'relative flex min-h-[var(--control-height)] w-full cursor-pointer items-center rounded-radius-md py-space-xs pr-space-sm pl-space-xl text-sm text-fg outline-hidden select-none',
-          // The check mark carries the selection; colour only reinforces it.
-          'data-[state=checked]:font-medium data-[state=checked]:text-accent-fg',
-          'data-[highlighted]:bg-fill-hover',
-          'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
-          className,
-        )}
-        {...props}
-      >
-        <span className="absolute left-space-sm flex size-icon-sm items-center justify-center text-accent-solid">
-          <SelectPrimitive.ItemIndicator>
-            <Check className="size-icon-sm" />
-          </SelectPrimitive.ItemIndicator>
-        </span>
-        <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      </SelectPrimitive.Item>
-    )
-  },
+  ({ value, children, className, ...props }, ref) => (
+    <Primitive.Item
+      ref={ref}
+      value={value}
+      className={cn(
+        'relative flex min-h-[var(--control-height)] w-full cursor-pointer items-center rounded-radius-md py-space-xs pr-space-sm pl-space-xl text-sm text-fg outline-hidden select-none',
+        'data-highlighted:bg-fill-hover data-selected:font-medium data-selected:text-accent-fg',
+        'data-disabled:cursor-not-allowed data-disabled:opacity-50',
+        className,
+      )}
+      {...props}
+    >
+      <Primitive.ItemIndicator className="absolute left-space-sm flex size-icon-sm items-center justify-center text-accent-solid">
+        <Check aria-hidden className="size-icon-sm" />
+      </Primitive.ItemIndicator>
+      <Primitive.ItemText className="min-w-0 wrap-anywhere">
+        {children}
+      </Primitive.ItemText>
+    </Primitive.Item>
+  ),
 )
 SelectItem.displayName = 'SelectItem'
 
-export const SelectGroup: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => <SelectPrimitive.Group>{children}</SelectPrimitive.Group>
+export const SelectGroup = Primitive.Group
 
 /** Must sit inside a SelectGroup, which it labels. */
-export const SelectLabel: React.FC<{
-  children: React.ReactNode
-  className?: string
-}> = ({ children, className }) => (
-  <SelectPrimitive.Label
-    className={cn(
-      'pt-space-sm pr-space-sm pb-space-2xs pl-space-xl text-xs font-medium text-fg-subtle',
-      className,
-    )}
-  >
-    {children}
-  </SelectPrimitive.Label>
-)
+export function SelectLabel({ children, className }: SelectContentProps) {
+  return (
+    <Primitive.GroupLabel
+      className={cn(
+        'pt-space-sm pr-space-sm pb-space-2xs pl-space-xl text-xs font-medium text-fg-subtle',
+        className,
+      )}
+    >
+      {children}
+    </Primitive.GroupLabel>
+  )
+}
 
-export const SelectSeparator: React.FC<{ className?: string }> = ({
-  className,
-}) => (
-  <SelectPrimitive.Separator
-    className={cn('-mx-space-xs my-space-xs h-px bg-line', className)}
-  />
-)
+export function SelectSeparator({ className }: { className?: string }) {
+  return (
+    <Primitive.Separator
+      className={cn('-mx-space-xs my-space-xs h-px bg-line', className)}
+    />
+  )
+}

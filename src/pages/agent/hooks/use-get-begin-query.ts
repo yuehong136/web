@@ -57,15 +57,11 @@ export function useSelectBeginNodeDataInputs() {
  * 判断是否为任务模式
  */
 export function useIsTaskMode(isTask?: boolean) {
-  const getNode = useGraphStore((state) => state.getNode)
-
-  return useMemo(() => {
-    if (typeof isTask === 'boolean') {
-      return isTask
-    }
-    const node = getNode(BeginId)
-    return node?.data?.form?.mode === AgentDialogueMode.Task
-  }, [getNode, isTask])
+  return useGraphStore(
+    (state) =>
+      isTask ??
+      state.getNode(BeginId)?.data?.form?.mode === AgentDialogueMode.Task,
+  )
 }
 
 /**
@@ -87,9 +83,9 @@ export const useGetBeginNodeDataQuery = () => {
  * 获取 Begin 节点的 inputs 列表
  */
 export const useGetBeginNodeDataInputs = (): BeginQuery[] => {
-  const getNode = useGraphStore((state) => state.getNode)
-
-  const inputs = getNode(BeginId)?.data?.form?.inputs
+  const inputs = useGraphStore(
+    (state) => state.getNode(BeginId)?.data?.form?.inputs,
+  )
 
   const beginNodeDataInputs = useMemo(() => {
     return buildBeginInputListFromObject(inputs ?? {})

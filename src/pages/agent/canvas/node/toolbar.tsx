@@ -2,10 +2,10 @@ import { Button, type ButtonProps } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Copy, Play, Trash2 } from 'lucide-react'
 import type { PropsWithChildren } from 'react'
-import { memo, useCallback } from 'react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Operator } from '../../constant'
-import useGraphStore from '../../store'
+import { duplicateCanvasNode, removeCanvasNode } from './node-actions'
 
 interface ToolBarProps extends PropsWithChildren {
   selected?: boolean
@@ -40,30 +40,7 @@ export const ToolBar = memo(
     showCopy,
     className,
   }: ToolBarProps) => {
-    const { deleteNodeById, deleteIterationNodeById, duplicateNode } =
-      useGraphStore()
     const { t } = useTranslation()
-
-    const handleDelete = useCallback(
-      (e: React.MouseEvent) => {
-        e.stopPropagation()
-        if (label === Operator.Iteration || label === Operator.Loop) {
-          deleteIterationNodeById(id)
-        } else {
-          deleteNodeById(id)
-        }
-      },
-      [deleteIterationNodeById, deleteNodeById, id, label],
-    )
-
-    const handleDuplicate = useCallback(
-      (e: React.MouseEvent) => {
-        e.stopPropagation()
-        duplicateNode(id, label)
-      },
-      [duplicateNode, id, label],
-    )
-
     const toolbarVisible = selected
 
     return (
@@ -71,11 +48,12 @@ export const ToolBar = memo(
         {children}
         {label !== Operator.Begin && (
           <div
+            data-node-toolbar
             className={cn(
               'absolute -top-10 left-1/2 flex -translate-x-1/2 items-center gap-space-xs rounded-radius-md border border-line bg-surface px-space-xs py-space-xs shadow-elevation-low transition-opacity',
               toolbarVisible
                 ? 'pointer-events-auto opacity-100'
-                : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100',
+                : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100',
             )}
           >
             {showRun && (
@@ -89,7 +67,12 @@ export const ToolBar = memo(
             )}
             {showCopy && (
               <IconWrapper
-                onClick={handleDuplicate}
+                type="button"
+                data-copy
+                onClick={(event) => {
+                  event.stopPropagation()
+                  duplicateCanvasNode(id)
+                }}
                 title={t('flow.duplicateNode', 'Duplicate node')}
               >
                 <Copy className="size-3.5" />
@@ -97,7 +80,11 @@ export const ToolBar = memo(
             )}
             <IconWrapper
               className="hover:text-danger-fg"
-              onClick={handleDelete}
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation()
+                removeCanvasNode(id)
+              }}
               title={t('flow.deleteNode', 'Delete node')}
             >
               <Trash2 className="size-3.5" />

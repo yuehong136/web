@@ -49,7 +49,12 @@ export default {
     },
     runTimeline: {
       title: '运行动态',
-      count: '{{count}} 个步骤',
+      count_one: '{{count}} 步',
+      count_other: '{{count}} 步',
+      failed_one: '{{count}} 步失败',
+      failed_other: '{{count}} 步失败',
+      unconfirmed_one: '{{count}} 步未确认',
+      unconfirmed_other: '{{count}} 步未确认',
       analysis: '工具分析',
       error: '工具错误',
       status: {

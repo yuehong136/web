@@ -1,4 +1,4 @@
-import React, { memo, useId } from 'react'
+import { memo, useId, useState, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   Share2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { StatusDot } from '@/components/studio/collection-identity'
 import { SearchExecutionPhase } from '@/types/search'
@@ -39,7 +40,7 @@ interface SearchDetailHeaderProps {
   onToggleSettings: () => void
 }
 
-const SearchDetailHeader: React.FC<SearchDetailHeaderProps> = ({
+const SearchDetailHeader: FC<SearchDetailHeaderProps> = ({
   appName,
   appId,
   avatar,
@@ -63,6 +64,7 @@ const SearchDetailHeader: React.FC<SearchDetailHeaderProps> = ({
 }) => {
   const { t } = useTranslation()
   const exportDisabledReasonId = useId()
+  const [confirmClear, setConfirmClear] = useState(false)
   const mindmapLabel = canOpenMindmap
     ? mindmapOpen
       ? t('searchPage.workspace.closeMindmap')
@@ -73,7 +75,7 @@ const SearchDetailHeader: React.FC<SearchDetailHeaderProps> = ({
     : t('searchPage.workspace.openSettings')
 
   return (
-    <header className="shrink-0 border-b border-line-subtle bg-surface px-space-base py-space-sm">
+    <header className="@container shrink-0 border-b border-line-subtle bg-surface px-space-base py-space-sm">
       <div className="flex flex-wrap items-center justify-between gap-space-sm">
         <div className="flex min-w-0 flex-1 items-center gap-space-sm">
           <Button
@@ -85,24 +87,30 @@ const SearchDetailHeader: React.FC<SearchDetailHeaderProps> = ({
           >
             <ArrowLeft className="size-icon-sm" aria-hidden="true" />
           </Button>
-          <EntityAvatar
-            name={appName}
-            src={avatar}
-            seed={appId}
-            badge="search"
-            size="lg"
-          />
+          <div className="hidden @md:block">
+            <EntityAvatar
+              name={appName}
+              src={avatar}
+              seed={appId}
+              badge="search"
+              size="lg"
+            />
+          </div>
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold text-fg">
               {appName}
             </h2>
-            <p className="flex min-w-0 flex-wrap items-center gap-x-space-sm gap-y-space-2xs text-xs text-fg-subtle">
-              <StatusDot
-                tone={SEARCH_PHASE_TONE[phase]}
-                label={phaseLabel}
-                className="shrink-0"
-              />
-              <span aria-hidden="true">·</span>
+            <p className="hidden min-w-0 items-center gap-space-sm text-xs text-fg-subtle @md:flex">
+              {!hasTurns && (
+                <>
+                  <StatusDot
+                    tone={SEARCH_PHASE_TONE[phase]}
+                    label={phaseLabel}
+                    className="shrink-0"
+                  />
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
               {kbCount > 0 ? (
                 <span className="inline-flex shrink-0 items-center gap-space-xs">
                   <Database className="size-icon-xs" aria-hidden="true" />
@@ -131,14 +139,14 @@ const SearchDetailHeader: React.FC<SearchDetailHeaderProps> = ({
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={onClear}
+              onClick={() => setConfirmClear(true)}
               title={t('searchPage.workspace.clear')}
               aria-label={t('searchPage.workspace.clear')}
             >
               <RotateCcw className="size-icon-sm" aria-hidden="true" />
             </Button>
           ) : null}
-          {hasTurns ? (
+          {hasTurns && canOpenMindmap ? (
             <Button
               variant={mindmapOpen ? 'outline' : 'ghost'}
               size="icon-sm"
@@ -188,6 +196,20 @@ const SearchDetailHeader: React.FC<SearchDetailHeaderProps> = ({
           </Button>
         </div>
       </div>
+      {hasTurns && (
+        <ConfirmDialog
+          open={confirmClear}
+          onOpenChange={setConfirmClear}
+          title={t('searchPage.workspace.clear')}
+          description={t('searchPage.workspace.clearDescription')}
+          confirmLabel={t('searchPage.workspace.clear')}
+          variant="destructive"
+          onConfirm={() => {
+            setConfirmClear(false)
+            onClear()
+          }}
+        />
+      )}
     </header>
   )
 }

@@ -191,7 +191,9 @@ async function open() {
   )
 }
 async function search(query: string) {
-  const input = document.querySelector<HTMLInputElement>('[cmdk-input]')!
+  const input = document.querySelector<HTMLInputElement>(
+    'input[role="combobox"]',
+  )!
   await act(async () => {
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
@@ -210,7 +212,7 @@ it.each(['default', 'compact', 'minimal'] as const)(
     expect(trigger.textContent).toBe('same-model · primary')
     expect(trigger.querySelector(LOGO)).not.toBeNull()
     await open()
-    const candidates = document.querySelectorAll('[cmdk-item]')
+    const candidates = document.querySelectorAll('[role="option"]')
     expect(candidates).toHaveLength(2)
     expect(candidates[0].textContent).toContain('Vision')
     expect(candidates[0].textContent).toContain('Tool calling')
@@ -224,10 +226,10 @@ it('searches model names, providers and connection names without submitting pres
   await open()
   for (const query of ['same-model', 'DeepSeek']) {
     await search(query)
-    expect(document.querySelectorAll('[cmdk-item]')).toHaveLength(2)
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2)
   }
   await search('backup')
-  const candidates = document.querySelectorAll('[cmdk-item]')
+  const candidates = document.querySelectorAll('[role="option"]')
   expect(candidates).toHaveLength(1)
   expect(candidates[0].getAttribute('data-value')).toBe(fixtureId(103))
   await act(async () => (candidates[0] as HTMLElement).click())
@@ -238,7 +240,8 @@ it('keeps unavailable references visible and disabled without choosing a fallbac
   expect(container.textContent).toContain('missing · Unavailable')
   await open()
   const missing = document.querySelector('[data-value="missing@DeepSeek"]')!
-  expect(missing.getAttribute('data-disabled')).toBe('true')
+  expect(missing.getAttribute('aria-disabled')).toBe('true')
+  await act(async () => (missing as HTMLElement).click())
   expect(onSelect).not.toHaveBeenCalled()
 })
 it('offers a keyboard-focusable clear action outside the model trigger', async () => {
@@ -266,7 +269,7 @@ it('offers a keyboard-focusable clear action outside the model trigger', async (
   expect(clear.closest('[role="combobox"]')).toBeNull()
   await act(async () => clear.click())
   expect(onChange).toHaveBeenCalledExactlyOnceWith('')
-  expect(document.querySelector('[cmdk-root]')).toBeNull()
+  expect(document.querySelector('[data-command]')).toBeNull()
 })
 it('localizes capabilities, moves IDs into details and preserves toggle/removal callbacks', async () => {
   await setProductLanguage('zh-CN')
@@ -396,7 +399,7 @@ it('shows disabled saved models by name and logo without enabling them', async (
   expect(
     document
       .querySelector(`[data-value="${fixtureId(56)}"]`)
-      ?.getAttribute('data-disabled'),
+      ?.getAttribute('aria-disabled'),
   ).toBe('true')
   expect(onChange).not.toHaveBeenCalled()
 })

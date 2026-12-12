@@ -23,8 +23,13 @@ test('the global sheet no longer carries document preview overrides', async () =
     css,
     /pdf-highlighter-container|ppt-previewer|ppt-scroll-area|excel-csv-previewer|docx-preview|csv-preview/u,
   )
-  // Markdown overrides are shared by chat, skills and previews: still global.
-  assert.match(css, /\.prose pre code \{/u)
+  // The text preview imports the shared reading styles with the renderer.
+  assert.doesNotMatch(css, /\.prose pre code \{/u)
+  const preview = await readFile(
+    path.join(previews, 'text-preview.tsx'),
+    'utf8',
+  )
+  assert.ok(preview.includes("import '@/styles/typography.css'"))
 })
 
 test('marks on the PDF page tint the paper instead of using surface roles', async () => {

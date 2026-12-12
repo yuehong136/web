@@ -72,7 +72,9 @@ const startApp = async () => {
   let pending: ReturnType<typeof chat.sendMessage> = false
   await act(async () => {
     pending = chat.sendMessage('问题')
-    await flush()
+    await vi.waitFor(() =>
+      expect(conversationAPI.completion).toHaveBeenCalledOnce(),
+    )
   })
   const push = (...frames: unknown[]) =>
     act(async () => {
@@ -101,7 +103,7 @@ const sendMCP = async (response: Response) => {
   let pending: ReturnType<typeof chat.sendMessage> = false
   await act(async () => {
     pending = chat.sendMessage('问题')
-    await flush()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
   })
   return { fetchMock, pending }
 }

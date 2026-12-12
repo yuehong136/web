@@ -2,13 +2,21 @@ import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { apiClient } from '@/api/client'
 import { conversationAPI, type ConversationSession } from '@/api/conversation'
 import { toast } from '@/lib/toast'
 import { setProductLanguage } from '@/locales/i18n'
 import type { DialogApp } from '@/types/api'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { useHomeChat } from '../useHomeChat'
-import { answerFrame, delta, done, flush, openStream } from './stream-fixtures'
+import {
+  answerFrame,
+  delta,
+  done,
+  flush,
+  openStream,
+  sse,
+} from './stream-fixtures'
 
 // W4：引用按帧合并，增量帧的空数组不清空，终帧为准；历史引用只在能对齐时挂上
 
@@ -69,7 +77,9 @@ const startApp = async () => {
   let pending: ReturnType<typeof chat.sendMessage> = false
   await act(async () => {
     pending = chat.sendMessage('问题')
-    await flush()
+    await vi.waitFor(() =>
+      expect(conversationAPI.completion).toHaveBeenCalledOnce(),
+    )
   })
   const push = (...frames: unknown[]) =>
     act(async () => {
@@ -138,6 +148,22 @@ it.each<[string, Partial<ReferenceChunk>]>([
     expect(answer()?.status).toBeUndefined()
   },
 )
+
+it('retains repeated REST deltas when the final citation frame omits already sent text', async () => {
+  const { push, settle, stream } = await startApp()
+  await push(
+    { code: 0, data: { answer: 'Again', final: false } },
+    { code: 0, data: { answer: 'Again [ID:0]', final: false } },
+    {
+      code: 0,
+      data: { answer: '', final: true, reference: { chunks: [chunk(0)] } },
+    },
+    { code: 0, data: true },
+  )
+  await settle(stream.close)
+  expect(answer()?.content).toBe('AgainAgain [ID:0]')
+  expect(references()).toEqual([chunk(0)])
+})
 
 it('keeps the same references array while frames repeat the snapshot', async () => {
   const { push } = await startApp()
@@ -305,6 +331,65 @@ const shownReferences = () =>
   chat.transcript
     .getMessages()
     .map((msg) => msg.references?.map((item) => item.id) ?? [])
+
+it('retains the first reply’s citations when a later turn is retried and history is reopened', async () => {
+  const cited = { chunks: [chunk(1)] }
+  const retried = { chunks: [chunk(2)] }
+  const post = vi
+    .spyOn(apiClient, 'post')
+    .mockResolvedValueOnce(
+      sse(answerFrame('Answer [ID:0]', cited, { final: true }), done),
+    )
+    .mockResolvedValueOnce(sse(delta('Partial')))
+    .mockResolvedValueOnce(
+      sse(answerFrame('Retry [ID:0]', retried, { final: true }), done),
+    )
+  await act(async () => {
+    await chat.sendMessage('First')
+  })
+  const firstId = chat.transcript.getMessages()[0].id
+  expect(post.mock.calls[0][1].messages).toEqual([
+    expect.objectContaining({ role: 'user', content: 'First', id: firstId }),
+  ])
+  expect(references()).toEqual(cited.chunks)
+  await act(async () => {
+    await chat.sendMessage('Second')
+  })
+  expect(post.mock.calls[1][1].messages).toHaveLength(1)
+  expect(post.mock.calls[1][1].messages[0].id).not.toBe(firstId)
+  await act(async () => {
+    expect(chat.retryAnswer(answer()!.id)).toBe(true)
+    await flush()
+  })
+  const branch = post.mock.calls[2][1]
+  const secondId = chat.transcript.getMessages()[2].id
+  expect(branch.pass_all_history_messages).toBe(true)
+  expect(branch.messages).toMatchObject([
+    { role: 'user', content: 'First', id: firstId },
+    { role: 'assistant', content: 'Answer [ID:0]', id: firstId },
+    { role: 'user', content: 'Second', id: secondId },
+  ])
+  expect(answer()?.content).toBe('Retry [ID:0]')
+  // The server rebuilds reference groups from the saved replies by turn ID.
+  const saved = new Map([[post.mock.calls[0][1].messages[0].id, cited]])
+  histories.set('conversation-1', {
+    messages: [
+      ...branch.messages,
+      { id: secondId, role: 'assistant', content: answer()?.content },
+    ],
+    reference: [saved.get(branch.messages[1].id) ?? { chunks: [] }, retried],
+  })
+  await renderSurface({
+    ...appOptions,
+    selectedConversationId: 'conversation-2',
+  })
+  await renderSurface(appOptions)
+  expect(shownReferences()).toEqual([[], ['chunk-1'], [], ['chunk-2']])
+  expect(chat.transcript.getMessages()[0].id).toBe(firstId)
+  expect(new Set(chat.transcript.getMessages().map(({ id }) => id)).size).toBe(
+    4,
+  )
+})
 
 it('shows history references when every answer has its reference group', async () => {
   histories.set('conversation-2', {

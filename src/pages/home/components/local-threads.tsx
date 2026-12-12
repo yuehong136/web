@@ -2,7 +2,6 @@ import { History, Maximize2, Minimize2, SquarePen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
-import { ResourceCard } from '@/components/patterns/resource-card'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -15,7 +14,11 @@ import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import type { HomeLocalThread } from '../hooks/use-home-local-threads'
 import { useHomeChatOptions } from '../hooks/use-home-chat-options'
 import { homeMessageIdentity } from '../utils/model-identity'
-import { ContinueSection, useRelativeTime } from './continue-section'
+import {
+  ContinueRow,
+  ContinueSection,
+  useRelativeTime,
+} from './continue-section'
 
 /** The model that answered last, for the thread's identity. */
 function useThreadModel(thread: HomeLocalThread) {
@@ -43,16 +46,16 @@ function LocalThreadCard({
   const relativeTime = useRelativeTime()
   const model = useThreadModel(thread)
   return (
-    <ResourceCard
+    <ContinueRow
       name={thread.title}
       leading={
         model.provider ? (
-          <ProviderLogo provider={model.provider} size="lg" />
+          <ProviderLogo provider={model.provider} size="md" />
         ) : (
-          <EntityAvatar name={thread.title} kind="chat" tone="kind" size="lg" />
+          <EntityAvatar name={thread.title} kind="chat" tone="kind" size="md" />
         )
       }
-      eyebrow={[model.label, relativeTime(thread.updatedAt)]
+      description={[model.label, relativeTime(thread.updatedAt)]
         .filter(Boolean)
         .join(' · ')}
       meta={t('home.continue.messages', { count: thread.messages.length })}

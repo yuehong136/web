@@ -77,7 +77,7 @@ it('offers rename and delete from each conversation’s menu', async () => {
   await act(async () => {
     trigger.focus()
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
   })
   const item = [...document.querySelectorAll('[role="menuitem"]')].find(

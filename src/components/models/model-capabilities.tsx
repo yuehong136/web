@@ -120,7 +120,7 @@ export function ModelCapabilities({
         </span>
       ))}
       {hiddenLabels.length > 0 && (
-        <Tooltip content={hiddenLabels.join('\n')} asChild portal>
+        <Tooltip content={hiddenLabels.join('\n')} asChild>
           <span
             tabIndex={0}
             aria-label={hiddenLabels.join(', ')}

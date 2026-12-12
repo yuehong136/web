@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import {
@@ -30,6 +31,7 @@ export function SummaryList<T>({
   visibleCount = 3,
   className,
 }: SummaryListProps<T>) {
+  const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const visibleItems = items.slice(0, visibleCount)
   const hiddenItems = items.slice(visibleCount)
@@ -52,7 +54,7 @@ export function SummaryList<T>({
         )}
 
         {hiddenItems.length > 0 ? (
-          <CollapsibleContent className="data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up overflow-hidden">
+          <CollapsibleContent className="overflow-hidden data-closed:animate-collapsible-up data-open:animate-collapsible-down">
             {hiddenItems.map((item, index) =>
               renderItem(item, index + visibleItems.length, {
                 withDivider: true,
@@ -64,23 +66,19 @@ export function SummaryList<T>({
         {hiddenItems.length > 0 ? (
           <div className="border-t border-line-subtle pt-space-sm">
             <CollapsibleTrigger
-              asChild
               onClick={(event) => event.stopPropagation()}
-              className="block cursor-pointer"
+              type="button"
+              aria-label={isOpen ? t('common.collapse') : t('common.expand')}
+              className={cn(
+                'mx-auto flex size-5 cursor-pointer items-center justify-center rounded-radius-full bg-fg-muted text-fg-inverse shadow-elevation-low transition-colors',
+                isOpen && 'bg-fg',
+              )}
             >
-              <button
-                type="button"
-                className={cn(
-                  'mx-auto flex size-5 items-center justify-center rounded-radius-full bg-fg-muted text-fg-inverse shadow-elevation-low transition-colors',
-                  isOpen && 'bg-fg',
-                )}
-              >
-                {isOpen ? (
-                  <ChevronUp className="size-3.5" />
-                ) : (
-                  <ChevronDown className="size-3.5" />
-                )}
-              </button>
+              {isOpen ? (
+                <ChevronUp className="size-3.5" />
+              ) : (
+                <ChevronDown className="size-3.5" />
+              )}
             </CollapsibleTrigger>
           </div>
         ) : null}

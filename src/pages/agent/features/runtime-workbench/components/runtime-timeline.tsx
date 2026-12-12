@@ -32,7 +32,7 @@ export function RuntimeTimeline({
 }: {
   items: RuntimeTimelineItem[]
   expandedKeys: string[]
-  onExpand: (keys: string[]) => void
+  onExpand: (keys: string[], changedKey: string) => void
   line?: 'solid' | 'dashed'
   compact?: boolean
 }) {
@@ -67,12 +67,13 @@ export function RuntimeTimeline({
                 <button
                   type="button"
                   aria-expanded={open}
-                  aria-controls={contentId}
+                  aria-controls={open ? contentId : undefined}
                   onClick={() =>
                     onExpand(
                       open
                         ? expandedKeys.filter((key) => key !== item.key)
                         : [...expandedKeys, item.key],
+                      item.key,
                     )
                   }
                   className="flex w-full min-w-0 items-center gap-space-xs rounded-radius-sm text-start outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus"

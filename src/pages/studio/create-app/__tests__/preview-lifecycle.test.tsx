@@ -1,6 +1,7 @@
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { apiClient } from '@/api/client'
 import { conversationAPI, type ConversationSession } from '@/api/conversation'
 import { toast } from '@/lib/toast'
 import { setProductLanguage } from '@/locales/i18n'
@@ -21,9 +22,9 @@ function deferred<T>() {
   })
   return { promise, resolve }
 }
-const sse = (answer: string) =>
+const sse = (answer: string, reference?: unknown) =>
   new Response(
-    `data: ${JSON.stringify({ retcode: 0, data: { answer, final: true } })}\n\ndata: ${JSON.stringify({ retcode: 0, data: true })}\n\n`,
+    `data: ${JSON.stringify({ retcode: 0, data: { answer, reference, final: true } })}\n\ndata: ${JSON.stringify({ retcode: 0, data: true })}\n\n`,
     { headers: { 'content-type': 'text/event-stream' } },
   )
 let root: Root
@@ -209,6 +210,41 @@ describe('Studio preview request ownership', () => {
     await act(async () => preview.handleSendPreviewMessage('new session'))
     expect(create).toHaveBeenCalledWith('app-2', expect.any(String))
   })
+  it('resends the stored turn IDs when retrying after a cited answer', async () => {
+    vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue(
+      session('conversation-1'),
+    )
+    const cited = { chunks: [{ id: 'doc', content: 'Evidence' }] }
+    const post = vi
+      .spyOn(apiClient, 'post')
+      .mockResolvedValueOnce(sse('Reply [ID:0]', cited))
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(sse('Retried reply'))
+    await act(async () => root.render(<Harness />))
+    await act(async () => preview.handleSendPreviewMessage('First'))
+    const id = shown()[1].id
+    expect(post.mock.calls[0][1].messages).toMatchObject([
+      { id, role: 'user', content: 'First' },
+    ])
+    await act(async () => preview.handleSendPreviewMessage('Second'))
+    expect(preview.status).toBe('failed')
+    expect(post.mock.calls[1][1].messages).toMatchObject([
+      { id: shown()[3].id, role: 'user', content: 'Second' },
+    ])
+    await act(async () => preview.handleRetryPreview())
+    expect(preview.status).toBe('completed')
+    expect(post.mock.calls[2][1]).toMatchObject({
+      pass_all_history_messages: true,
+      messages: [
+        post.mock.calls[0][1].messages[0],
+        { id, role: 'assistant', content: 'Reply [ID:0]' },
+        { id: shown()[3].id, role: 'user', content: 'Second' },
+      ],
+    })
+    expect(shown()[2].references).toEqual(cited.chunks)
+    expect(shown()[4].content).toBe('Retried reply')
+  })
+
   it('retries the last turn explicitly without duplicating the user message', async () => {
     vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue(
       session('conversation-1'),
@@ -232,6 +268,7 @@ describe('Studio preview request ownership', () => {
     expect(complete.mock.calls[1][0].regenerate).toBe(true)
     expect(complete.mock.calls[1][0].messages).toEqual([
       {
+        id: shown().find((message) => message.role === 'user')?.id,
         role: 'user',
         content: 'question',
         model_identity: { reference: 'model-1', label: 'model-1' },
@@ -253,9 +290,9 @@ function liveSSE() {
     response: new Response(body, {
       headers: { 'content-type': 'text/event-stream' },
     }),
-    send: (data: unknown) =>
+    send: (data: unknown, code = 0) =>
       controller.enqueue(
-        encoder.encode(`data: ${JSON.stringify({ retcode: 0, data })}\n\n`),
+        encoder.encode(`data: ${JSON.stringify({ code, data })}\n\n`),
       ),
     end: () => controller.close(),
   }
@@ -305,11 +342,27 @@ describe('Studio preview streamed text', () => {
     vi.useRealTimers()
   })
 
-  const receive = (answer: string, final = false) =>
+  const receive = (answer: string, final = false, expected = answer) =>
     act(async () => {
       stream.send({ answer, final })
-      await until(() => shown().at(-1)?.content === answer)
+      await until(() => shown().at(-1)?.content === expected)
     })
+
+  it('keeps repeated REST fragments through an empty final answer with citations', async () => {
+    await receive('More')
+    await receive('More [ID:0]', false, 'MoreMore [ID:0]')
+    const reference = { chunks: [{ id: 'q', content: 'Only a citation' }] }
+    await act(async () => {
+      stream.send({ answer: '', reference, final: true })
+      stream.send(true)
+      await task
+    })
+    expect(drawn().messages.at(-1)).toMatchObject({
+      content: 'MoreMore [ID:0]',
+      references: reference.chunks,
+      runPhase: 'completed',
+    })
+  })
 
   it('keeps streamed text at once, draws it with the next frame, and draws an outcome at once', async () => {
     // The question and the empty answer are drawn at once, and the draft that
@@ -324,7 +377,7 @@ describe('Studio preview streamed text', () => {
 
     const rendered = renders
     await receive('Part')
-    await receive('Part two')
+    await receive(' two', false, 'Part two')
     expect(shown().at(-1)?.content).toBe('Part two')
     // No frame has passed: the interface still has what it drew last.
     expect(drawn()).toBe(before)
@@ -351,13 +404,56 @@ describe('Studio preview streamed text', () => {
     expect(frames.size).toBe(0)
   })
 
+  it.each([false, true])(
+    'keeps an unconfirmed response on EOF with final=%s',
+    async (final) => {
+      await receive('Partial answer', final)
+      await act(async () => {
+        stream.end()
+        await task
+      })
+      expect(preview.status).toBe('interrupted')
+      expect(drawn().messages.at(-1)).toMatchObject({
+        content: 'Partial answer',
+        runPhase: 'interrupted',
+      })
+      expect(preview.runDetails?.status).toBe('interrupted')
+      expect(frames.size).toBe(0)
+    },
+  )
+
+  it('accepts the confirmed outcome before the server closes the connection and clears obsolete citations', async () => {
+    await act(async () => {
+      stream.send({
+        answer: 'One',
+        reference: { chunks: [{ id: 'x', content: 'old' }] },
+      })
+      await until(() => shown().at(-1)?.references?.length === 1)
+      stream.send({ answer: 'One two', reference: { chunks: [] } })
+      await until(() => shown().at(-1)?.content === 'One two')
+      expect(shown().at(-1)?.references).toHaveLength(1)
+      stream.send({ answer: 'Final', final: true, reference: {} })
+      stream.send(true)
+      await task
+    })
+    expect(preview.status).toBe('completed')
+    expect(drawn().messages.at(-1)).toMatchObject({
+      content: 'Final',
+      runPhase: 'completed',
+      references: [],
+    })
+  })
+
   it('draws the text that arrived before a stop with it, and nothing after', async () => {
     await receive('Part')
     expect(drawn().messages.at(-1)?.content).toBe('')
 
     await act(async () => preview.handleStopOutput())
     expect(preview.status).toBe('interrupted')
-    expect(drawn().messages.at(-1)?.content).toBe('Part')
+    expect(drawn().messages.at(-1)).toMatchObject({
+      content: 'Part',
+      runPhase: 'locallyStopped',
+    })
     expect(frames.size).toBe(0)
 
     // A frame that was already on its way when the reader stopped.
@@ -374,6 +470,34 @@ describe('Studio preview streamed text', () => {
     expect(drawn().messages.at(-1)?.content).toBe('Part')
     expect(preview.status).toBe('interrupted')
   })
+
+  it.each(['', 'Part'])(
+    'settles a server error on an open stream with partial answer %j',
+    async (partial) => {
+      if (partial) await receive(partial)
+      const signal = vi.mocked(conversationAPI.completion).mock.calls[0][1]
+        ?.signal
+      await act(async () => {
+        stream.send(
+          { answer: 'Private failure', reference: { chunks: [] } },
+          500,
+        )
+        await until(() => Boolean(signal?.aborted))
+        await task
+      })
+      const expected = partial ? 'interrupted' : 'failed'
+      expect(preview.status).toBe(expected)
+      expect(preview.isStreaming).toBe(false)
+      expect(preview.runDetails?.status).toBe(expected)
+      expect(drawn().messages.at(-1)).toMatchObject({
+        content: partial,
+        runPhase: expected,
+      })
+      await act(async () => preview.handleStopOutput())
+      expect(drawn().messages.at(-1)?.runPhase).toBe(expected)
+      expect(frames.size).toBe(0)
+    },
+  )
 
   it('draws a failure with the text before it at once', async () => {
     await receive('Part')

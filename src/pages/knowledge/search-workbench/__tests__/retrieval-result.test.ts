@@ -82,3 +82,20 @@ test('the list keeps the retrieval order instead of re-sorting by score', () => 
     ],
   )
 })
+
+test('only a reported positive page number is presented as a source location', () => {
+  const readPage = (positions?: number[][]) =>
+    toRetrievalResultView({ ...base, positions }).doc.page
+  assert.equal(readPage(), undefined)
+  assert.equal(readPage([]), undefined)
+  assert.equal(readPage([[0]]), undefined)
+  assert.equal(readPage([[-1]]), undefined)
+  assert.equal(readPage([[1.4]]), undefined)
+  assert.equal(
+    readPage([
+      [7, 4, 31, 40, 57],
+      [8, 1, 5, 8, 11],
+    ]),
+    7,
+  )
+})

@@ -7,11 +7,13 @@ import {
   readRetrievalScore,
 } from '@/lib/knowledge/retrieval-score'
 import { cn } from '@/lib/utils'
-import { getCitationNumber } from './citation-utils'
+import { getCitationNumber, getSourceTitle } from './citation-utils'
 import { toPlainText, truncateText } from './reference-meta'
 import { SourceTile } from './source-tile'
+import { useActiveCitation } from './chat-workspace-context'
+import { withTriggerFocus } from './use-return-focus'
 
-const STACKED_TILES = 3
+const QUICK_SOURCES = 2
 const FOCUS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line-focus'
 
@@ -25,9 +27,8 @@ export interface SourceStripProps {
 }
 
 /**
- * One line under an answer: stacked file tiles with “N sources” (expands to
- * the cited sources) and the retrieval count, which opens every chunk in the
- * evidence panel.
+ * The first two cited passages open directly. The disclosure expands to the
+ * full list, and the retrieval count opens all chunks, including uncited ones.
  */
 export function SourceStrip({
   references,
@@ -38,6 +39,7 @@ export function SourceStrip({
   const { t, i18n } = useTranslation()
   const listId = useId()
   const [open, setOpen] = useState(false)
+  const selected = useActiveCitation()
   const locale = i18n.resolvedLanguage ?? i18n.language
   const sources = cited.length ? cited : references
   if (!sources.length) return null
@@ -48,47 +50,62 @@ export function SourceStrip({
       data-source-strip
       className="min-w-0 space-y-space-sm"
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-space-base gap-y-space-xs">
-        <button
-          type="button"
-          data-source-toggle
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen((value) => !value)}
-          className={cn(
-            'inline-flex h-[var(--control-height-sm)] shrink-0 items-center gap-space-sm rounded-radius-full border border-line ps-space-xs pe-space-base text-xs text-fg-muted transition-colors hover:bg-fill-hover hover:text-fg motion-reduce:transition-none',
-            FOCUS,
-          )}
-        >
-          {/* Overlapping colour swatches only; the labels would collide. */}
-          <span aria-hidden="true" className="flex">
-            {sources.slice(0, STACKED_TILES).map((chunk, index) => (
-              <SourceTile
-                key={`${chunk.dataset_id ?? ''}:${chunk.id}`}
-                chunk={chunk}
-                size="xs"
-                className={cn(
-                  'text-transparent ring-2 ring-surface',
-                  index > 0 && '-ms-space-xs',
-                )}
-              />
-            ))}
-          </span>
-          {sourcesLabel}
-          <ChevronDown
-            aria-hidden="true"
+      <div className="flex min-w-0 flex-wrap items-center gap-space-xs">
+        <div className="flex max-w-full min-w-0 items-center gap-space-xs">
+          <button
+            type="button"
+            data-source-toggle
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen((value) => !value)}
             className={cn(
-              'size-icon-xs text-fg-subtle transition-transform motion-reduce:transition-none',
-              open && 'rotate-180',
+              'inline-flex h-[var(--control-height-sm)] shrink-0 items-center gap-space-xs rounded-radius-md px-space-sm text-xs text-fg-muted transition-colors hover:bg-fill-hover hover:text-fg motion-reduce:transition-none',
+              FOCUS,
             )}
-          />
-        </button>
+          >
+            {sourcesLabel}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'size-icon-xs text-fg-subtle transition-transform motion-reduce:transition-none',
+                open && 'rotate-180',
+              )}
+            />
+          </button>
+          {!open &&
+            cited.slice(0, QUICK_SOURCES).map((chunk) => {
+              const number = getCitationNumber(chunk, references)
+              const name = chunk.document_name || t('sources.unknownDocument')
+              return (
+                <button
+                  key={number}
+                  type="button"
+                  data-source-preview={chunk.id}
+                  aria-current={selected === chunk || undefined}
+                  aria-label={`${t('chat.citation.viewInPanel')} · ${t('reference.marker.label', { index: number, name })}`}
+                  title={name}
+                  onClick={withTriggerFocus(() => onOpen(chunk))}
+                  className={cn(
+                    'inline-flex h-[var(--control-height-sm)] min-w-0 items-center gap-space-xs rounded-radius-md border border-line px-space-sm text-xs text-fg-muted hover:bg-fill-hover hover:text-fg',
+                    'aria-[current=true]:border-line-focus aria-[current=true]:bg-accent-soft aria-[current=true]:text-accent-fg',
+                    FOCUS,
+                  )}
+                >
+                  <SourceTile chunk={chunk} size="xs" />
+                  <span className="max-w-36 truncate">
+                    {getSourceTitle(name)}
+                  </span>
+                  <span className="font-mono text-citation-fg">{number}</span>
+                </button>
+              )
+            })}
+        </div>
         <button
           type="button"
           data-retrieval-summary
-          onClick={onShowAll}
+          onClick={withTriggerFocus(onShowAll)}
           className={cn(
-            'min-w-0 rounded-radius-sm text-start text-xs text-fg-subtle hover:text-fg',
+            'min-w-0 rounded-radius-sm px-space-sm py-space-xs text-start text-xs text-fg-subtle hover:text-fg',
             FOCUS,
           )}
         >
@@ -112,13 +129,15 @@ export function SourceStrip({
                   <button
                     type="button"
                     data-source-chunk={chunk.id}
+                    aria-current={selected === chunk || undefined}
                     aria-label={t('reference.marker.label', {
                       index: number,
                       name,
                     })}
-                    onClick={() => onOpen(chunk)}
+                    onClick={withTriggerFocus(() => onOpen(chunk))}
                     className={cn(
                       'flex w-full min-w-0 items-center gap-space-sm rounded-radius-lg border border-transparent px-space-sm py-space-xs text-start transition-colors hover:border-line-subtle hover:bg-fill-hover motion-reduce:transition-none',
+                      'aria-[current=true]:border-line-focus aria-[current=true]:bg-accent-soft',
                       FOCUS,
                     )}
                   >
@@ -149,7 +168,7 @@ export function SourceStrip({
         )}
         <button
           type="button"
-          onClick={onShowAll}
+          onClick={withTriggerFocus(onShowAll)}
           data-source-all
           className={cn(
             'mt-space-2xs inline-flex items-center gap-space-xs rounded-radius-md px-space-sm py-space-xs text-xs text-fg-muted hover:bg-fill-hover hover:text-fg',

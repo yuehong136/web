@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 import {
-  ResourceCheckbox,
   ResourceLeading,
   ResourceName,
   type ResourceItemProps,
 } from './resource-parts'
+import { ResourceCheckbox } from './resource-checkbox'
 import { useResourceMotion, useResourcePresence } from './resource-presence'
 
 /* Column widths shared by the header and every row so cells line up. */
@@ -179,7 +179,7 @@ export function ResourceRow({
           actionsVisibility === 'hover' &&
             !selected &&
             !current &&
-            'pointer-fine:opacity-0 pointer-fine:group-focus-within/row:opacity-100 pointer-fine:group-hover/row:opacity-100 pointer-fine:has-[[data-state=open]]:opacity-100',
+            'pointer-fine:opacity-0 pointer-fine:group-focus-within/row:opacity-100 pointer-fine:group-hover/row:opacity-100 pointer-fine:has-[[data-popup-open]]:opacity-100',
         )}
       >
         {actions}

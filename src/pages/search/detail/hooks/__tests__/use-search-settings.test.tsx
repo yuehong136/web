@@ -109,6 +109,18 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('blocks incomplete knowledge scopes instead of searching a different set', async () => {
+  const app = makeApp()
+  app.search_config.kb_ids = ['kept', ' ']
+  await renderApp(app)
+  expect(current.appliedConfig.kb_ids).toEqual([])
+  expect(current.config.kb_ids).toEqual([])
+  const next = makeApp('B')
+  Reflect.set(next.search_config, 'kb_ids', null)
+  await renderApp(next)
+  expect(current.appliedConfig.kb_ids).toEqual([])
+})
+
 it('submits explicit zero and false values, and clears the last saved override', async () => {
   const update = vi
     .spyOn(searchAPI, 'update')

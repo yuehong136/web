@@ -4,14 +4,17 @@ import { ChevronsUpDown, Plus, Trash2 } from 'lucide-react'
 import {
   type ChangeEventHandler,
   type FocusEventHandler,
+  type MouseEvent,
   forwardRef,
   memo,
   useCallback,
+  useRef,
   useState,
 } from 'react'
 import {
   type FieldPath,
   type UseFormReturn,
+  useController,
   useFieldArray,
   useFormContext,
 } from 'react-hook-form'
@@ -129,8 +132,16 @@ function CategorizeItemFields({ index }: { index: number }) {
   const { t } = useTranslation()
   const form = useFormContext<CategorizeFormValues>()
 
+  // The graph handle is part of the saved row, even when a legacy category
+  // has no UUID. Register it with the form without adding an editable field.
+  useController({
+    control: form.control,
+    name: `items.${index}.uuid`,
+    defaultValue: '',
+  })
+
   const buildFieldName = useCallback(
-    <TName extends 'name' | 'description' | 'uuid' | 'examples'>(name: TName) =>
+    <TName extends 'name' | 'description' | 'examples'>(name: TName) =>
       `items.${index}.${name}` as FieldPath<CategorizeFormValues>,
     [index],
   )
@@ -181,8 +192,6 @@ function CategorizeItemFields({ index }: { index: number }) {
         )}
       />
 
-      <input type="hidden" {...form.register(buildFieldName('uuid'))} />
-
       <DynamicStringForm
         name={buildFieldName('examples')}
         label={t('flow.examples', 'Examples')}
@@ -205,6 +214,8 @@ function InnerDynamicCategorize({ nodeId }: DynamicCategorizeProps) {
     name: 'items',
     control: form.control,
   })
+  const toggles = useRef<Array<HTMLButtonElement | null>>([])
+  const addButton = useRef<HTMLButtonElement>(null)
 
   const handleAdd = useCallback(() => {
     append({
@@ -220,9 +231,16 @@ function InnerDynamicCategorize({ nodeId }: DynamicCategorizeProps) {
   }, [append, nodeId, updateNodeInternals])
 
   const handleRemove = useCallback(
-    (index: number) => () => {
+    (index: number) => (event: MouseEvent<HTMLButtonElement>) => {
       const handleId = fields[index]?.uuid || `cat-${index}`
 
+      if (event.currentTarget.matches(':focus')) {
+        const next =
+          toggles.current[index + 1] ??
+          toggles.current[index - 1] ??
+          addButton.current
+        next?.focus()
+      }
       remove(index)
 
       if (nodeId) {
@@ -241,39 +259,48 @@ function InnerDynamicCategorize({ nodeId }: DynamicCategorizeProps) {
 
   return (
     <section className="space-y-space-base">
-      {fields.map((field, index) => (
-        <div key={field.id}>
-          <Collapsible defaultOpen>
-            <div className="flex items-center justify-between gap-space-sm pb-space-sm">
-              <span className="text-sm font-medium text-fg">
-                {form.watch(`items.${index}.name`) ||
-                  `${t('flow.categoryName', 'Category')} ${index + 1}`}
-              </span>
-              <div className="flex items-center gap-space-xs">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={handleRemove(index)}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
-                <CollapsibleTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon">
-                    <ChevronsUpDown className="size-4" />
+      {fields.map((field, index) => {
+        const name =
+          form.watch(`items.${index}.name`) ||
+          `${t('flow.categoryName', 'Category')} ${index + 1}`
+        return (
+          <div key={field.id}>
+            <Collapsible defaultOpen>
+              <div className="flex items-center justify-between gap-space-sm pb-space-sm">
+                <span className="text-sm font-medium text-fg">{name}</span>
+                <div className="flex items-center gap-space-xs">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${t('common.delete')} ${name}`}
+                    onClick={handleRemove(index)}
+                  >
+                    <Trash2 className="size-4" />
                   </Button>
-                </CollapsibleTrigger>
+                  <CollapsibleTrigger
+                    ref={(node) => {
+                      toggles.current[index] = node
+                    }}
+                    aria-label={name}
+                    render={
+                      <Button type="button" variant="ghost" size="icon" />
+                    }
+                  >
+                    <ChevronsUpDown className="size-4" />
+                  </CollapsibleTrigger>
+                </div>
               </div>
-            </div>
-            <CollapsibleContent>
-              <MemoizedCategorizeItemFields index={index} />
-            </CollapsibleContent>
-          </Collapsible>
-          <Separator className="mt-space-base" />
-        </div>
-      ))}
+              <CollapsibleContent>
+                <MemoizedCategorizeItemFields index={index} />
+              </CollapsibleContent>
+            </Collapsible>
+            <Separator className="mt-space-base" />
+          </div>
+        )
+      })}
 
-      <Button type="button" onClick={handleAdd}>
+      <Button ref={addButton} type="button" onClick={handleAdd}>
         <Plus className="size-4" />
         {t('flow.addCategory', 'Add Category')}
       </Button>

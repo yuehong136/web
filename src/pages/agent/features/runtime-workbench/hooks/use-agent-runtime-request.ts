@@ -10,10 +10,10 @@ import {
   RuntimeWorkbenchView,
   type RuntimeAttachment,
 } from '../types'
-import { normalizeRuntimeEvent, type NormalizedRuntimeEvent } from '../utils'
+import type { NormalizedRuntimeEvent } from '../utils'
 import type { RuntimeTranscript } from '../runtime-transcript'
 import {
-  consumeRuntimeStream,
+  consumeRuntimeRun,
   createLocalRuntimeMessageId,
 } from '../runtime-stream'
 
@@ -26,6 +26,7 @@ interface RuntimeRequest {
   appendUserMessage: boolean
   userMessageContent?: string
   skipSave?: boolean
+  onAccepted?: () => void
 }
 interface Options {
   canvasId?: string
@@ -33,11 +34,12 @@ interface Options {
   owner: ReturnType<typeof useTaskRunOwner>
   saveCurrentGraph: () => Promise<boolean>
   appendAssistantPlaceholder: () => string
-  handleRuntimeEvent: (id: string, event: NormalizedRuntimeEvent) => void
+  handleRuntimeEvent: (id: string, event: NormalizedRuntimeEvent) => boolean
   transcript: RuntimeTranscript
   setStatus: Dispatch<SetStateAction<AgentRuntimeStatus>>
   setLastRunAt: Dispatch<SetStateAction<number | undefined>>
   setLastError: Dispatch<SetStateAction<string | undefined>>
+  clearEventList: () => void
   setLatestTaskId: Dispatch<SetStateAction<string>>
   onViewChange: (view: RuntimeWorkbenchView) => void
   refetchSessions: () => unknown
@@ -54,6 +56,7 @@ export function useAgentRuntimeRequest({
   setStatus,
   setLastRunAt,
   setLastError,
+  clearEventList,
   setLatestTaskId,
   onViewChange,
   refetchSessions,
@@ -69,15 +72,19 @@ export function useAgentRuntimeRequest({
       appendUserMessage,
       userMessageContent,
       skipSave = false,
+      onAccepted,
     }: RuntimeRequest) => {
+      if (owner.current.current?.active) return
       if (!canvasId) {
         toast.error(t('agent.runtime.runFailed'))
         return
       }
       const authorId = useAuthStore.getState().user?.id
       const attempt = owner.begin()
-      // A new request has no task ID until its own SSE advertises one.
-      setLatestTaskId('')
+      // A new run has neither a task ID nor a timeline until its own events
+      // arrive. Older answers keep their own embedded trace.
+      clearEventList()
+      setLastRunAt(undefined)
       setLastError(undefined)
       const isActive = () =>
         owner.owns(attempt) && !attempt.controller.signal.aborted
@@ -87,10 +94,12 @@ export function useAgentRuntimeRequest({
           const saved = await saveCurrentGraph()
           if (!isActive()) return
           if (!saved) {
+            setLastError(t('agent.runtimePanel.controller.saveFailed'))
             setStatus(AgentRuntimeStatus.ERROR)
             return
           }
         }
+        onAccepted?.()
         if (appendUserMessage)
           transcript.setMessages((previous) => [
             ...previous,
@@ -124,26 +133,30 @@ export function useAgentRuntimeRequest({
           await response.body?.cancel()
           return
         }
-        let waitingForInput = false
-        await consumeRuntimeStream(response, (raw) => {
-          if (!isActive()) return
-          const event = normalizeRuntimeEvent(raw)
-          waitingForInput ||= event.event === 'user_inputs'
-          if (event.taskId) {
-            attempt.taskId = event.taskId
-            setLatestTaskId(event.taskId)
-          }
-          handleRuntimeEvent(assistantId, event)
+        const status = await consumeRuntimeRun(response, {
+          isActive,
+          sessionId,
+          signal: attempt.controller.signal,
+          onEvent: (event) => {
+            if (event.taskId) {
+              attempt.taskId = event.taskId
+              setLatestTaskId(event.taskId)
+            }
+            return handleRuntimeEvent(assistantId, event)
+          },
         })
         if (!isActive()) return
-        const settledStatus = waitingForInput
-          ? AgentRuntimeStatus.WAITING_INPUT
-          : AgentRuntimeStatus.SUCCESS
-        setStatus((current) =>
-          current === AgentRuntimeStatus.ERROR ? current : settledStatus,
-        )
+        const notice =
+          status === AgentRuntimeStatus.INTERRUPTED
+            ? t('agent.runtimePanel.progress.unconfirmed')
+            : undefined
+        if (notice) setLastError(notice)
+        if (status === AgentRuntimeStatus.STOPPED)
+          setLastError(t('agent.runtime.stopped'))
+        setStatus(status)
         transcript.updateMessage(assistantId, (message) => ({
           ...message,
+          ...(notice ? { error: notice, interrupted: true } : {}),
           isStreaming: false,
         }))
         void refetchSessions()
@@ -156,7 +169,6 @@ export function useAgentRuntimeRequest({
         if (attempt.assistantId)
           transcript.updateMessage(attempt.assistantId, (row) => ({
             ...row,
-            content: row.content,
             error: message,
             isStreaming: false,
           }))
@@ -169,6 +181,7 @@ export function useAgentRuntimeRequest({
     [
       appendAssistantPlaceholder,
       canvasId,
+      clearEventList,
       handleRuntimeEvent,
       onViewChange,
       owner,

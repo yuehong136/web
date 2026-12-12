@@ -125,6 +125,13 @@ const FRAMEWORK_PACKAGES =
 
 const ICON_PACKAGE = /[\\/]node_modules[\\/]lucide-react[\\/]/
 
+// Keep the primitives used on public routes independent of the heavier
+// keyboard, positioning and focus-management code used in the workspace.
+const BASE_RENDER =
+  /[\\/]node_modules[\\/]@base-ui[\\/]react[\\/](?:avatar|use-render|tooltip[\\/]provider|merge-props)[\\/]/
+const BASE_INTERACTIONS =
+  /[\\/]node_modules[\\/]@base-ui[\\/](?:utils|react[\\/](?:internals|utils|floating-ui-react|direction-provider|dialog|toolbar|field))[\\/]/
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, PROJECT_DIR, '')
@@ -219,6 +226,12 @@ export default defineConfig(({ mode }) => {
         'tailwind-merge',
         'class-variance-authority',
         'lucide-react',
+        // The first code block starts a worker outside the HTML entry scan.
+        // Discover its imports up front so Vite never reloads a live answer
+        // to re-optimize Shiki. Individual grammars still load on demand.
+        'shiki/core',
+        'shiki/engine/javascript',
+        'shiki/langs',
         // Transitive deps of react-pdf-highlighter (excluded below). They are
         // CJS or CJS-mixed packages that need esbuild's ESM interop wrapper
         // before the browser can do `import Draggable from 'react-draggable'`.
@@ -340,12 +353,18 @@ export default defineConfig(({ mode }) => {
               {
                 name: 'vendor-react',
                 test: FRAMEWORK_PACKAGES,
+                priority: 10,
               },
               {
                 name: 'icons',
                 test: ICON_PACKAGE,
                 minShareCount: 6,
               },
+              // Rolldown groups include their dependencies. Render must claim
+              // its helpers first, otherwise the login page also downloads the
+              // interaction layer. Menus, lists and cards stay with their users.
+              { name: 'base-render', test: BASE_RENDER, priority: 5 },
+              { name: 'base-interactions', test: BASE_INTERACTIONS },
             ],
           },
         },

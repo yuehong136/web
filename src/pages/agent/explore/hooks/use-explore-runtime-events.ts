@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { createRuntimeEventReducer } from '../../features/runtime-workbench/runtime-events'
 import type { RuntimeTranscript } from '../../features/runtime-workbench/runtime-transcript'
 import { AgentRuntimeStatus } from '../../features/runtime-workbench/types'
-import { normalizeRuntimeEvent } from '../../features/runtime-workbench/utils'
+import type { NormalizedRuntimeEvent } from '../../features/runtime-workbench/utils'
 
 /**
- * What a session page adds to the shared reading of a run's events: frames of
- * another session are refused, and a reader is shown a fixed failure text.
+ * Apply the current session's events with a localized failure message.
  */
 export function useExploreRuntimeEvents({
   setCurrentMessageId,
@@ -33,21 +32,8 @@ export function useExploreRuntimeEvents({
     (
       thread: RuntimeTranscript,
       assistantId: string,
-      rawEvent: unknown,
-      sessionId: string,
+      event: NormalizedRuntimeEvent,
     ) => {
-      const event = normalizeRuntimeEvent(rawEvent)
-
-      // Request ownership is checked by the caller, even for frames without IDs.
-      if (event.sessionId && event.sessionId !== sessionId) return false
-      if (
-        !event.event &&
-        !event.errorMessage &&
-        !event.messageId &&
-        !event.taskId
-      )
-        return undefined
-
       if (event.messageId) setCurrentMessageId(event.messageId)
       if (event.taskId) setLatestTaskId(event.taskId)
 
@@ -64,7 +50,7 @@ export function useExploreRuntimeEvents({
         thread.updateMessage(assistantId, step.change, {
           defer: step.streamed,
         })
-      return true
+      return Boolean(step.failure)
     },
     [events, setCurrentMessageId, setLastError, setLatestTaskId, setStatus, t],
   )

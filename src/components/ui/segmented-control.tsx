@@ -1,45 +1,11 @@
 import * as React from 'react'
-import * as RadioGroup from '@radix-ui/react-radio-group'
-import { cva } from 'class-variance-authority'
+import { RadioGroup } from '@base-ui/react/radio-group'
+import { Radio } from '@base-ui/react/radio'
 import { cn } from '@/lib/utils'
-
-/**
- * DreamJira segmented geometry (`cm-seg`): a subtle track with a 2px inset
- * and a raised surface for the chosen item. Shared with the segmented
- * variant of Tabs so view switches and section tabs look the same.
- */
-export const segmentedListVariants = cva(
-  'inline-flex max-w-full items-center gap-space-2xs rounded-radius-md bg-sunken p-space-2xs',
-  {
-    variants: {
-      disabled: { true: 'cursor-not-allowed opacity-50', false: '' },
-    },
-    defaultVariants: { disabled: false },
-  },
-)
-
-export const segmentedItemVariants = cva(
-  [
-    'inline-flex min-w-0 shrink-0 items-center justify-center gap-space-xs rounded-radius-sm px-space-sm text-sm font-medium whitespace-nowrap text-fg-muted',
-    'transition-colors duration-(--motion-fast) outline-hidden motion-reduce:transition-none',
-    'hover:text-fg focus-visible:ring-2 focus-visible:ring-line-focus',
-    'disabled:pointer-events-none disabled:opacity-50',
-    // Radix RadioGroup marks the pick with data-state=checked, Tabs with active.
-    'data-[state=active]:bg-surface data-[state=active]:text-fg data-[state=active]:ring-1 data-[state=active]:ring-line',
-    'data-[state=checked]:bg-surface data-[state=checked]:text-fg data-[state=checked]:ring-1 data-[state=checked]:ring-line',
-    "[&_svg:not([class*='size-'])]:size-icon-sm [&_svg]:shrink-0",
-  ],
-  {
-    variants: {
-      size: {
-        sm: 'h-[calc(var(--control-height-sm)-var(--space-xs))]',
-        md: 'h-[calc(var(--control-height)-var(--space-xs))]',
-      },
-      iconOnly: { true: 'aspect-square px-0', false: '' },
-    },
-    defaultVariants: { size: 'md', iconOnly: false },
-  },
-)
+import {
+  segmentedItemVariants,
+  segmentedListVariants,
+} from './segmented-variants'
 
 export interface SegmentedControlOption<T extends string = string> {
   value: T
@@ -69,7 +35,7 @@ export interface SegmentedControlProps<T extends string = string> extends Omit<
 
 /**
  * One choice out of a few, always visible: view switches, scopes, modes and
- * short form choices. It is a Radix radio group: Tab enters at the chosen
+ * short form choices. It is a radio group: Tab enters at the chosen
  * item, arrow keys move and choose, and the choice is exposed as a checked
  * radio, never by colour alone.
  * Name the group with `aria-label` or `aria-labelledby`; other attributes
@@ -84,15 +50,44 @@ export function SegmentedControl<T extends string = string>({
   fullWidth = false,
   disabled = false,
   className,
+  onKeyDown,
+  onKeyDownCapture,
   ...props
 }: SegmentedControlProps<T>) {
   return (
-    <RadioGroup.Root
+    <RadioGroup
       {...props}
       value={value}
       onValueChange={(next) => onValueChange(next as T)}
       disabled={disabled}
-      orientation="horizontal"
+      aria-orientation="horizontal"
+      onKeyDownCapture={(event) => {
+        onKeyDownCapture?.(event)
+        // A horizontal switch leaves vertical scrolling to its container.
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+          event.preventBaseUIHandler()
+      }}
+      onKeyDown={(event) => {
+        onKeyDown?.(event)
+        if (
+          event.defaultPrevented ||
+          event.key === 'ArrowUp' ||
+          event.key === 'ArrowDown'
+        ) {
+          event.preventBaseUIHandler()
+          return
+        }
+        if (event.key === 'Home' || event.key === 'End') {
+          event.preventDefault()
+          const choices =
+            event.currentTarget.querySelectorAll<HTMLButtonElement>(
+              'button[role="radio"]:enabled',
+            )
+          const target = choices[event.key === 'Home' ? 0 : choices.length - 1]
+          target?.focus()
+          target?.click()
+        }
+      }}
       className={cn(
         segmentedListVariants({ disabled }),
         fullWidth && 'flex w-full',
@@ -105,7 +100,11 @@ export function SegmentedControl<T extends string = string>({
             ? option.label
             : undefined
         return (
-          <RadioGroup.Item
+          <Radio.Root
+            nativeButton
+            render={
+              <button type="button" value={option.value} aria-label={name} />
+            }
             key={option.value}
             value={option.value}
             disabled={option.disabled}
@@ -122,9 +121,9 @@ export function SegmentedControl<T extends string = string>({
               </span>
             ) : null}
             {iconOnly ? null : <span className="truncate">{option.label}</span>}
-          </RadioGroup.Item>
+          </Radio.Root>
         )
       })}
-    </RadioGroup.Root>
+    </RadioGroup>
   )
 }

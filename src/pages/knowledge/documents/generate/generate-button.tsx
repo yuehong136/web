@@ -85,14 +85,17 @@ const GenerateButtonComponent: React.FC<GenerateButtonProps> = ({
         }
       >
         <PopoverTrigger asChild>
-          <div className="relative inline-flex">
-            <Button variant="outline" disabled={disabled}>
-              <WandSparkles
-                className={cn('size-icon-sm', hasRunning && 'animate-pulse')}
-                aria-hidden="true"
-              />
-              {t('knowledge.documents.generate.button')}
-            </Button>
+          <Button
+            type="button"
+            className="relative"
+            variant="outline"
+            disabled={disabled}
+          >
+            <WandSparkles
+              className={cn('size-icon-sm', hasRunning && 'animate-pulse')}
+              aria-hidden="true"
+            />
+            {t('knowledge.documents.generate.button')}
             {/* 状态指示圆点 */}
             {dotClass && !disabled && (
               <span
@@ -103,7 +106,7 @@ const GenerateButtonComponent: React.FC<GenerateButtonProps> = ({
                 )}
               />
             )}
-          </div>
+          </Button>
         </PopoverTrigger>
       </Tooltip>
       {/* Task controls, not menu items: a popover keeps them in the Tab order. */}

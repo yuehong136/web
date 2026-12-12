@@ -184,9 +184,9 @@ export function useDocumentPageModals({
   }, [deletingDocId, actions, onDeleted])
 
   const handleBulkDelete = useCallback(() => {
-    const docIds = Array.from(listState.selectedDocs)
+    const docIds = listState.selectedDocuments.map((doc) => doc.id)
     if (docIds.length) setBulkDeleteIds(docIds)
-  }, [listState.selectedDocs])
+  }, [listState.selectedDocuments])
 
   const cancelBulkDelete = useCallback(() => {
     if (!isBulkDeleting) setBulkDeleteIds(null)

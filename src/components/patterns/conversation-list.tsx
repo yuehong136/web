@@ -105,7 +105,7 @@ export function ConversationList({
                           variant="ghost"
                           size="icon-sm"
                           aria-label={actionsLabel?.(item) ?? item.label}
-                          className="absolute top-1/2 right-space-2xs -translate-y-1/2 opacity-0 group-focus-within/conversation:opacity-100 group-hover/conversation:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+                          className="absolute top-1/2 right-space-2xs -translate-y-1/2 opacity-0 group-focus-within/conversation:opacity-100 group-hover/conversation:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
                         >
                           <MoreHorizontal
                             aria-hidden="true"

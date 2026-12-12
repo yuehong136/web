@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import type { IDocumentInfoFilter } from '@/types/api'
+import { Check } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { TaskStatus, TaskStatusConfig } from '../constants'
 import { StatusDot } from '../document-status-cell'
+import type { FilterType } from '../types'
 
-// Ready first, then what needs attention.
-const ORDER: TaskStatus[] = [
+const ORDER: string[] = [
   TaskStatus.DONE,
   TaskStatus.RUNNING,
   TaskStatus.FAIL,
@@ -12,39 +13,73 @@ const ORDER: TaskStatus[] = [
   TaskStatus.CANCEL,
 ]
 
-/**
- * Whole-base parse counts beside the title ("4 completed · 1 running"), from
- * the filter facets the page already loads. Hidden until they arrive.
- */
+function priority({ id }: FilterType) {
+  const index = ORDER.indexOf(String(id))
+  return index < 0 ? ORDER.length : index
+}
+
+/** Facet counts cover the entire base. Unknown statuses and the server's
+ * missing-metadata filter stay selectable alongside ordinary parse states. */
 export function DocumentStatusSummary({
-  filterOptions,
+  options,
+  selected,
+  onChange,
 }: {
-  filterOptions: IDocumentInfoFilter | null
+  options: FilterType[]
+  selected: string[]
+  onChange: (statuses: string[]) => void
 }) {
   const { t } = useTranslation()
-  const counts = filterOptions?.run_status ?? {}
-  const items = ORDER.map((status) => ({
-    status,
-    count: Number(counts[status] ?? 0),
-  })).filter(({ count }) => count > 0)
+  const items = options
+    .filter(
+      ({ count, id }) =>
+        count === undefined || count > 0 || selected.includes(String(id)),
+    )
+    .sort((a, b) => priority(a) - priority(b))
   if (!items.length) return null
   return (
     <ul
       data-slot="document-status-summary"
       aria-label={t('knowledge.documents.statusSummary.label')}
-      className="flex flex-wrap items-center gap-x-space-md gap-y-space-2xs text-xs text-fg-muted"
+      className="flex min-w-0 flex-wrap items-center gap-space-xs"
     >
-      {items.map(({ status, count }) => (
-        <li key={status} className="inline-flex items-center gap-space-xs">
-          <StatusDot status={status} />
-          <span className="tabular-nums">
-            {t('knowledge.documents.statusSummary.item', {
-              count,
-              status: t(TaskStatusConfig[status].textKey),
-            })}
-          </span>
-        </li>
-      ))}
+      {items.map(({ id, label, count }) => {
+        const status = String(id)
+        const active = selected.includes(status)
+        return (
+          <li key={status}>
+            <button
+              type="button"
+              aria-pressed={active}
+              onClick={() =>
+                onChange(
+                  active
+                    ? selected.filter((value) => value !== status)
+                    : [...selected, status],
+                )
+              }
+              className={cn(
+                'inline-flex min-h-[var(--control-height-sm)] items-center gap-space-xs rounded-radius-full border px-space-sm text-xs font-medium tabular-nums outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus',
+                active
+                  ? 'border-line-focus bg-accent-soft text-accent-fg'
+                  : 'border-line-subtle text-fg-muted hover:bg-fill-hover hover:text-fg',
+              )}
+            >
+              {active ? (
+                <Check className="size-icon-xs" aria-hidden />
+              ) : Object.hasOwn(TaskStatusConfig, status) ? (
+                <StatusDot status={status as TaskStatus} />
+              ) : null}
+              {count === undefined
+                ? label
+                : t('knowledge.documents.statusSummary.item', {
+                    count,
+                    status: label,
+                  })}
+            </button>
+          </li>
+        )
+      })}
     </ul>
   )
 }

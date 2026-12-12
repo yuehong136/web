@@ -84,7 +84,6 @@ export const SidebarUtilities = ({
           sideOffset={12}
           delayDuration={100}
           asChild
-          portal
           disabled={!collapsed}
         >
           <ActionMenuTrigger asChild>

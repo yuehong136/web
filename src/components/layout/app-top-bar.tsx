@@ -84,7 +84,6 @@ export const AppTopBar = ({
                 sideOffset={12}
                 delayDuration={100}
                 asChild
-                portal
               >
                 <Button
                   ref={secondaryToggleRef}

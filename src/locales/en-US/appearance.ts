@@ -1,48 +1,36 @@
 export const appearanceResource = {
   appearance: {
     title: 'Appearance',
-    description:
-      'Make room for the way you work. Changes apply immediately on this device.',
+    description: 'Choose how the workspace looks and feels.',
     reset: 'Restore defaults',
     saved: 'Saved on this device',
     preset: 'Workspace style',
-    presetDescription:
-      'Choose a palette. Reading size and density stay yours to decide.',
+    typeSample: 'Aa',
+    presetDescription: '{{name}} · {{description}}',
     presets: {
       ink: {
         name: 'Ink',
-        description:
-          'Neutral grays with an ink primary; the accent marks selection, focus and citations. The default.',
+        description: 'Neutral gray and indigo. Default.',
       },
-      mist: {
-        name: 'Mist',
-        description:
-          'Cool blue-gray surfaces with a steel-blue primary, carried over from the previous default.',
-      },
+      mist: { name: 'Mist', description: 'Cool gray with steel blue accents.' },
       celadon: {
         name: 'Celadon',
-        description:
-          'Green-tinted grays and a calm celadon accent for search and reading.',
+        description: 'Green-gray with teal accents.',
       },
-      clay: {
-        name: 'Clay',
-        description:
-          'Warm paper with a clay accent; long answers are set in a serif for writing and research.',
+      clay: { name: 'Clay', description: 'Warm paper and serif answers.' },
+      iris: { name: 'Iris', description: 'Violet accents against soft gray.' },
+      amber: { name: 'Amber', description: 'Graphite with amber highlights.' },
+      pine: {
+        name: 'Pine Ink',
+        description: 'Pine green citations on a soft green tint.',
       },
-      iris: {
-        name: 'Iris',
-        description:
-          'Violet accents over violet-gray surfaces for building agents and creative work.',
-      },
-      amber: {
-        name: 'Amber',
-        description:
-          'Graphite surfaces with amber highlights for operations, data and development.',
+      paperBlue: {
+        name: 'Paper Blue',
+        description: 'Blue accents on warm paper.',
       },
       custom: {
         name: 'Custom',
-        description:
-          'Generate the whole palette from your brand color; contrast is checked the same way.',
+        description: 'Use your brand color.',
       },
     },
     mode: 'Color mode',
@@ -53,7 +41,7 @@ export const appearanceResource = {
     scales: { standard: 'Standard', larger: 'Larger', largest: 'Largest' },
     motion: 'Motion',
     motionDescription:
-      'Follow system reduces motion when the system turns animations off; Full motion always plays the thinking shimmer and glyph animations.',
+      'Follow system respects your device settings. Full motion always plays the thinking shimmer and glyph animations.',
     motions: {
       system: 'Follow system',
       reduced: 'Reduce motion',
@@ -61,7 +49,7 @@ export const appearanceResource = {
     },
     contrast: 'Contrast',
     contrastDescription:
-      'High contrast darkens secondary text, borders and focus rings for bright rooms or when you need crisper text.',
+      'High contrast makes secondary text, borders and focus rings easier to see.',
     contrasts: { standard: 'Standard', high: 'High' },
     action: 'Primary button color',
     actionDescription: 'Use ink or the accent for primary and send buttons.',
@@ -71,7 +59,7 @@ export const appearanceResource = {
       description: 'Saved on this device only.',
       color: 'Brand color',
       colorDescription:
-        'Sets the accent hue and vividness; lightness is computed for contrast.',
+        'Sets the accent hue and vividness. Lightness adjusts for contrast.',
       chroma: 'Vividness',
       neutral: 'Neutral tint',
       neutralDescription: 'Lets the grays carry a little of the brand color.',
@@ -80,16 +68,18 @@ export const appearanceResource = {
     languageDescription:
       'Applies to the interface. Your messages and model responses keep their own language.',
     preview: 'Live preview',
-    previewDescription: 'A sample conversation using your current preferences.',
-    previewQuestion: 'Help me find the key ideas in my research.',
-    previewAnswer:
-      'Start with the evidence. Group related findings, compare their sources, and turn the strongest ideas into your next step.',
-    previewSource: 'Research notes',
+    previewDescription: 'Sample conversation',
+    previewQuestion: 'Is the new search ready to launch?',
+    previewTrace: 'Checked the evaluation report',
+    previewAnswer: 'Hold off on the full rollout.',
+    previewDetail:
+      'Recall met the target at 92%, but the 95th percentile response time was 2.4 seconds, above the 2-second limit.',
+    previewSource: 'Search evaluation',
+    previewDocument: 'Evaluation report · Page 6',
     previewSourceDetail:
-      'Open sources from a reply to inspect the supporting material here.',
-    previewComposer: 'Ask a follow-up',
-    previewSend: 'Preview send button',
-    previewMenu: 'View a source',
-    previewDocument: 'Source detail',
+      'Recall was 92% (target ≥ 90%). P95 response time was 2.4 s (target ≤ 2 s).',
+    previewFollowUp: 'How much faster does it need to be?',
+    previewCalculation:
+      'Cut P95 response time by at least 0.4 seconds, or about 16.7% of the current 2.4 seconds.',
   },
 }

@@ -79,6 +79,14 @@ export function useSearchRetrieval(
                 signal: own.controller!.signal,
               })
         if (snapshots.current.get(turnId) !== own) return
+        // A retry can be the first successful response for a stopped or
+        // failed round. A filtered response must not narrow future choices.
+        if (!request.doc_ids)
+          setSources((values) =>
+            values[turnId]?.length
+              ? values
+              : { ...values, [turnId]: response.doc_aggs },
+          )
         updateTurn(turnId, {
           chunks: response.chunks as ChunkResult[],
           total: response.total,

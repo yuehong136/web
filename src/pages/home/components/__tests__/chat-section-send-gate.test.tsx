@@ -1,8 +1,13 @@
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { chatKeys } from '@/hooks/use-chat-request'
+import { llmKeys } from '@/hooks/use-llm-request'
 import { setProductLanguage } from '@/locales/i18n'
 import { createTranscriptStore } from '@/lib/chat/transcript-store'
+import { useHomeStore } from '@/stores/home'
+import type { DialogApp } from '@/types/api'
 import type { ChatMessage } from '../../types'
 import { ChatSection } from '../ChatSection'
 
@@ -27,9 +32,6 @@ vi.mock('@/components/chat/MarkdownCodeBlock', () => ({
   mergeMarkdownComponents: (components?: object) => components ?? {},
   useMarkdownComponents: (components?: object) => components ?? {},
 }))
-vi.mock('@/hooks/use-llm-request', () => ({
-  useFetchMyLLMs: () => ({ myLLMs: {}, isLoading: false }),
-}))
 vi.mock('@/hooks/use-model-provider-request', () => ({
   useDefaultModelReference: () => ({
     reference: '',
@@ -52,6 +54,7 @@ vi.mock('@/components/patterns/chat/chat-scroll-viewport', () => ({
 
 let root: Root
 let container: HTMLDivElement
+let client: QueryClient
 
 const transcript = createTranscriptStore<ChatMessage>()
 
@@ -62,15 +65,17 @@ const render = (props: {
 }) =>
   act(async () =>
     root.render(
-      <ChatSection
-        transcript={transcript}
-        inputValue="下一条草稿"
-        onInputChange={() => undefined}
-        onSend={() => undefined}
-        onStop={() => undefined}
-        isStreaming={false}
-        {...props}
-      />,
+      <QueryClientProvider client={client}>
+        <ChatSection
+          transcript={transcript}
+          inputValue="下一条草稿"
+          onInputChange={() => undefined}
+          onSend={() => undefined}
+          onStop={() => undefined}
+          isStreaming={false}
+          {...props}
+        />
+      </QueryClientProvider>,
     ),
   )
 
@@ -86,6 +91,8 @@ beforeEach(async () => {
     },
   )
   await setProductLanguage('zh-CN')
+  client = new QueryClient()
+  client.setQueryData(llmKeys.myLLMs(), {})
   inputBox = undefined
   container = document.createElement('div')
   document.body.append(container)
@@ -94,8 +101,47 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  client.clear()
+  transcript.setMessages([])
+  useHomeStore.getState().reset()
   container.remove()
   vi.unstubAllGlobals()
+})
+
+it('uses the selected app history title even before a user has spoken', async () => {
+  const app = { id: 'app-a', name: '研究助手' } as DialogApp
+  client.setQueryData(chatKeys.conversationsByDialog('app-a'), [
+    { id: 'other', name: '其他会话' },
+    { id: 'saved', name: '  继续研究  ' },
+    { id: 'unnamed', name: '  ' },
+  ])
+  client.setQueryData(chatKeys.conversationsByDialog('app-b'), [
+    { id: 'saved', title: '另一个应用的会话' },
+  ])
+  useHomeStore.getState().selectApp(app, 'saved')
+  transcript.setMessages([
+    { id: 'opening', role: 'assistant', content: '你好', timestamp: '' },
+  ])
+  const title = () => container.querySelector('h1')?.textContent
+  await render({ isLoadingHistory: true })
+  expect(title()).toBe('继续研究')
+  await render({})
+  expect(title()).toBe('继续研究')
+
+  await act(async () => useHomeStore.getState().selectConversation('unnamed'))
+  expect(title()).toBe('未命名对话')
+  await act(async () =>
+    transcript.setMessages([
+      { id: 'user', role: 'user', content: '第一个问题', timestamp: '' },
+    ]),
+  )
+  expect(title()).toBe('第一个问题')
+  await act(async () =>
+    useHomeStore.getState().selectApp({ ...app, id: 'app-b' }, 'saved'),
+  )
+  expect(title()).toBe('另一个应用的会话')
+  await act(async () => useHomeStore.getState().reset())
+  expect(title()).toBe('第一个问题')
 })
 
 it('blocks send without locking the scope while history loads', async () => {

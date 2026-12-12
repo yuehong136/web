@@ -16,7 +16,7 @@ const chunk: ReferenceChunk = {
 let root: Root
 let container: HTMLDivElement
 
-// Radix restores focus in a timeout after the content unmounts.
+// Wait for pending unmounts before checking the return target.
 const settle = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -42,6 +42,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  vi.useRealTimers()
   container.remove()
   vi.unstubAllGlobals()
 })
@@ -56,8 +57,8 @@ describe('CitationChip accessibility', () => {
     // 原生 button：Tab 可聚焦，Enter / Space 由浏览器转成点击
     expect(button.type).toBe('button')
     expect(button.tabIndex).toBe(0)
-    // The chip shows the document, the number is in its name.
-    expect(button.textContent).toContain('harness')
+    // The chip shows the number. Its full accessible name includes the file.
+    expect(button.textContent).toBe('1')
     expect(button.dataset.citationNumber).toBe('1')
     expect(button.getAttribute('aria-label')).toBe('引用 1：harness.pdf')
   })
@@ -88,6 +89,40 @@ describe('CitationChip accessibility', () => {
     ])
   })
 
+  it('leaves draft focus alone on hover and pins the card on the first click', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await act(async () =>
+      root.render(
+        <>
+          <input aria-label="Draft" />
+          <CitationChip chunks={[chunk]} references={[chunk]} />
+        </>,
+      ),
+    )
+    const draft = container.querySelector('input')!
+    const button = trigger()!
+    const point = async (type: string) => {
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, pointerType: 'mouse' }),
+        )
+        await vi.advanceTimersByTimeAsync(450)
+      })
+      await act(async () => vi.advanceTimersByTimeAsync(10))
+    }
+    draft.focus()
+    await point('pointerover')
+    expect(popover()).not.toBeNull()
+    expect(document.activeElement).toBe(draft)
+    await point('pointerout')
+    expect(popover()).toBeNull()
+    expect(document.activeElement).toBe(draft)
+    await point('pointerover')
+    await act(async () => button.click())
+    await point('pointerout')
+    expect(popover()).not.toBeNull()
+  })
+
   it('opens a named popover and returns focus to the marker on Escape', async () => {
     const onCopy = vi.fn()
     await act(async () =>
@@ -102,7 +137,9 @@ describe('CitationChip accessibility', () => {
 
     expect(button.getAttribute('aria-expanded')).toBe('true')
     expect(popover()?.getAttribute('aria-label')).toBe('引用 1：harness.pdf')
-    expect(popover()?.contains(document.activeElement)).toBe(true)
+    await vi.waitFor(() =>
+      expect(popover()?.contains(document.activeElement)).toBe(true),
+    )
     expect(popover()?.textContent).toContain('HarnessX 在五个基准上评测。')
 
     const copy = [...popover()!.querySelectorAll('button')].find(
@@ -121,7 +158,7 @@ describe('CitationChip accessibility', () => {
 
     expect(popover()).toBeNull()
     expect(button.getAttribute('aria-expanded')).toBe('false')
-    expect(document.activeElement).toBe(button)
+    await vi.waitFor(() => expect(document.activeElement).toBe(button))
   })
 
   it('keeps an unresolved citation as plain superscript text', async () => {

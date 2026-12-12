@@ -121,9 +121,8 @@ export function useHomeConversation() {
         )
         if (generation === generationRef.current)
           show(id, toChatMessages(detail))
-      } catch (error) {
+      } catch {
         if (generation !== generationRef.current) return
-        console.error('Failed to load conversation history:', error)
         toast.error(t('home.history.loadFailed'))
       } finally {
         settle(generation)

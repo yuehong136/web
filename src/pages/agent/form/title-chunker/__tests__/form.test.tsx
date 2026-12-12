@@ -64,9 +64,13 @@ async function mount(node: RAGFlowNodeType, key = 'initial') {
 }
 
 function expressions() {
-  return [...container.querySelectorAll<HTMLInputElement>('input')].filter(
-    (element) => element.type === 'text',
-  )
+  // Select also owns a form input for the chosen hierarchy. Only the
+  // registered expression fields are editable rules.
+  return [
+    ...container.querySelectorAll<HTMLInputElement>(
+      'input[name$=".expression"]',
+    ),
+  ]
 }
 
 async function click(text: string) {
@@ -144,9 +148,9 @@ it('keeps each mode and its exact rule count through edits, switching, saving an
     '^Appendix',
   ])
   // Remove the first rule, including its nested levels, then serialize group mode.
-  const removeRule = [...container.querySelectorAll('span')]
-    .find((element) => element.textContent === 'Rule 1')!
-    .parentElement!.querySelector('button')!
+  const removeRule = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Delete Rule 1"]',
+  )!
   await act(async () => removeRule.click())
   expect(expressions().map((element) => element.value)).toEqual(['^Appendix'])
   dsl = save()

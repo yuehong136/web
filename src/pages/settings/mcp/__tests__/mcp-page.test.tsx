@@ -234,7 +234,7 @@ const openMenu = (name = 'new-server') =>
     const trigger = button(`Actions for ${name}`)
     trigger.focus()
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
   })
 const menuItem = (text: string) =>

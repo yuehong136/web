@@ -1,3 +1,9 @@
+import {
+  selectFixtureApp,
+  verifyComposerControls,
+  verifyChartControls,
+  verifyCitationPreview,
+} from './workspace-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function preferenceMenu(page) {
@@ -48,17 +54,6 @@ async function colorMode(page, value) {
   )
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-}
-
-async function selectFixtureApp(page) {
-  await page
-    .getByRole('button', { name: 'Select connectors or apps', exact: true })
-    .click()
-  await page.getByRole('button', { name: 'Apps', exact: true }).click()
-  await page
-    .getByRole('button', { name: /^Research assistant(?:\s|$)/ })
-    .first()
-    .click()
 }
 
 async function verifyHomeResources(page, { output, state, checks }) {
@@ -204,39 +199,7 @@ async function verifyHomeResources(page, { output, state, checks }) {
     'Evidence and artifact tabs preserve their selected resource and mounted preview while the draft stays editable',
   )
 
-  const chart = card('chart.png')
-  await chart.click()
-  const image = page.locator('[data-artifact-panel] img')
-  await image.waitFor()
-  await image.evaluate((node) => node.decode())
-  const imageUrl = await image.getAttribute('src')
-  await page
-    .getByRole('button', { name: 'Return to answer', exact: true })
-    .click()
-  await page.locator('[data-artifact-panel]').waitFor({ state: 'detached' })
-  assert.ok(
-    await page.evaluate(
-      (url) => window.__workspaceFixtureEvidence.revokedUrls.includes(url),
-      imageUrl,
-    ),
-  )
-  assert.ok(await chart.evaluate((node) => node === document.activeElement))
-  await chart.click()
-  await page.locator('[data-artifact-panel] img').waitFor()
-  const scopedImageUrl = await page
-    .locator('[data-artifact-panel] img')
-    .getAttribute('src')
-  await selectFixtureApp(page)
-  await page.locator('[data-artifact-panel]').waitFor({ state: 'detached' })
-  assert.ok(
-    await page.evaluate(
-      (url) => window.__workspaceFixtureEvidence.revokedUrls.includes(url),
-      scopedImageUrl,
-    ),
-  )
-  checks.push(
-    'Closing a raster preview revokes its blob URL and restores card focus; changing the conversation scope also releases it',
-  )
+  await verifyChartControls(page, card('chart.png'), checks)
 }
 
 async function verifyArtifactErrors(page, { baseURL, state, checks }) {
@@ -352,6 +315,12 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   const welcomeInput = page.locator('textarea[aria-label]').first()
   await welcomeInput.fill('切换语言和外观后继续写的草稿')
   const welcomeNode = await welcomeInput.elementHandle()
+  await verifyComposerControls(page, {
+    input: welcomeInput,
+    output,
+    state,
+    checks,
+  })
   await locale(page, 'zh-CN')
   await locale(page, 'en-US')
   await colorMode(page, 'dark')
@@ -365,15 +334,14 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   assert.equal(await welcomeInput.inputValue(), '切换语言和外观后继续写的草稿')
   checks.push('Home locale/theme retain the same draft input')
   networks.Home = await network(page)
+  const beforePicker = state.completions
 
-  await page
-    .getByRole('button', { name: 'Select connectors or apps', exact: true })
-    .click()
-  await page.getByRole('button', { name: 'Apps', exact: true }).click()
-  await page
-    .getByRole('button', { name: /Research assistant/ })
-    .first()
-    .click()
+  await selectFixtureApp(page)
+  assert.equal(state.completions, beforePicker)
+  assert.equal(await welcomeInput.inputValue(), '切换语言和外观后继续写的草稿')
+  checks.push(
+    'Switching apps inside the composer preserves the draft without sending',
+  )
   await page.locator('[data-context-stage="selected"] summary').click()
   assert.match(
     await page.locator('[data-context-stage="selected"]').innerText(),
@@ -433,20 +401,38 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
     null,
   )
   // App answers go to the RESTful completion route, scoped by chat and session.
+  assert.equal(state.lastSubmission.messages.length, 1)
+  const question = state.lastSubmission.messages[0]
+  assert.equal(question.role, 'user')
+  assert.ok(typeof question.id === 'string' && question.id.length > 0)
   assert.equal(state.lastSubmission.chat_id, 'fixture-app')
   assert.equal(state.lastSubmission.session_id, 'fixture-conversation')
   assert.equal(state.lastSubmission.contextManifest, undefined)
   assert.equal(state.lastSubmission.mcp_ids, undefined)
-  const submittedCount = await page
-    .locator('[data-context-stage="submitted"]')
-    .count()
-  assert.equal(submittedCount, 2)
+  // The question and answer share a snapshot. Open it from the model row
+  // once and verify it still includes what the application inherited.
+  const snapshot = page.locator('[data-context-stage="submitted"]')
+  assert.equal(await snapshot.count(), 1)
+  const disclosure = snapshot.locator('summary')
+  assert.equal(await disclosure.locator('[data-answer-identity]').count(), 1)
+  assert.equal(
+    await page
+      .locator('[data-message-role="user"] [data-context-stage]')
+      .count(),
+    0,
+  )
+  await disclosure.press('Enter')
+  assert.match(await snapshot.innerText(), /Submitted with this turn/)
+  assert.match(await snapshot.innerText(), /Research library/)
+  assert.match(await snapshot.innerText(), /Availability unknown/)
+  await disclosure.press('Space')
+  assert.equal(await snapshot.evaluate((node) => node.open), false)
   assert.equal(state.completions, beforeComposition + 1)
   checks.push(
     'Simulated composition Enter does not submit; compositionend then Enter submits once (physical IME not tested)',
   )
   checks.push(
-    'Home app submission freezes a real scope without changing its API payload',
+    'Home sends one identified question for the selected app and session while keeping the context manifest local',
   )
   await verifyWideTable(page, checks)
   await page.screenshot({ path: `${output}/home-context-dark-en.png` })
@@ -493,6 +479,7 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   const marker = page.locator('[data-citation-chip]').first()
   assert.match(await marker.getAttribute('aria-label'), /^Citation 1:/)
   const markerOrigin = await marker.elementHandle()
+  await verifyCitationPreview(page, { input, marker, output, checks })
   await marker.click()
   await page.locator('[data-reference-details]').click()
   await page.locator('[data-workspace-detail]').waitFor()

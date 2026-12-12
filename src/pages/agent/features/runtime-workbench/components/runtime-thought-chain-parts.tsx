@@ -6,6 +6,7 @@ import {
   Bot,
   Braces,
   CircleCheck,
+  CircleHelp,
   Database,
   GitBranch,
   Loader2,
@@ -18,7 +19,7 @@ export const STATUS_LABEL_KEY_MAP: Record<string, string> = {
   loading: 'agent.runtime.running',
   success: 'agent.runtime.success',
   error: 'agent.runtime.error',
-  abort: 'agent.runtime.stopped',
+  abort: 'agent.runtimePanel.progress.observed',
 }
 
 export const STATUS_BADGE_MAP: Record<
@@ -122,7 +123,7 @@ const STATUS_ICONS: Record<string, typeof Loader2> = {
   loading: Loader2,
   success: CircleCheck,
   error: OctagonAlert,
-  abort: XCircle,
+  abort: CircleHelp,
 }
 
 export const getStatusIcon = (status: string) => STATUS_ICONS[status] || XCircle

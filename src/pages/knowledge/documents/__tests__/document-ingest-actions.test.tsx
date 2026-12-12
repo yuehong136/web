@@ -267,7 +267,7 @@ describe('document operations in actual list/actions/page-modal ownership', () =
     expect([...state.selectedDocs]).toEqual(['new'])
     expect(modals.reparseModalOpen).toBe(false)
   })
-  it('keeps Radix focus scope while busy, blocks Escape, and restores the keyboard opener after failure/cancel', async () => {
+  it('keeps focus in the dialog while busy, blocks Escape, and restores the keyboard opener after failure/cancel', async () => {
     let reject!: (error: Error) => void
     mocks.ingest.mockImplementation(
       () =>
@@ -282,7 +282,9 @@ describe('document operations in actual list/actions/page-modal ownership', () =
     opener.focus()
     await act(async () => opener.click())
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
-    expect(dialog.contains(document.activeElement)).toBe(true)
+    await vi.waitFor(() =>
+      expect(dialog.contains(document.activeElement)).toBe(true),
+    )
     await chooseKeep()
     await confirm()
     expect(document.activeElement).toBe(dialog)

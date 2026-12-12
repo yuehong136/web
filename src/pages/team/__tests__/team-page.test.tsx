@@ -151,7 +151,7 @@ it('removes a member through the shared confirm dialog', async () => {
   await act(async () => {
     trigger.focus()
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
   })
   const item = [

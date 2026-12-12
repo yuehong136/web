@@ -6,7 +6,7 @@ import { apiClient } from '@/api/client'
 import { queryClient } from '@/lib/query-client'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/types/api'
-import i18n from '@/locales/i18n'
+import { setProductLanguage } from '@/locales/i18n'
 import {
   evictDocumentImage,
   getDocumentImageEpoch,
@@ -107,7 +107,7 @@ describe('actual image consumers and authenticated resource ownership', () => {
     )
     queryClient.clear()
     session()
-    await i18n.changeLanguage('en-US')
+    await setProductLanguage('en-US')
     container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -257,7 +257,7 @@ describe('actual image consumers and authenticated resource ownership', () => {
       expect(URL.createObjectURL).not.toHaveBeenCalled()
       expect(container.textContent).not.toContain('PRIVATE')
       expect(container.querySelector('button')?.textContent).toBe('Retry image')
-      await act(async () => i18n.changeLanguage('zh-CN'))
+      await act(async () => setProductLanguage('zh-CN'))
       expect(container.textContent).toContain(
         status === 415 ? '图片数据无效' : '图片暂不可用',
       )
@@ -326,8 +326,9 @@ describe('actual image consumers and authenticated resource ownership', () => {
     const wire = { ...chunk, doc_type: 'table' }
     await render(
       <SearchSummaryCard
+        messageId="search-result"
         summary="result[ID:0]"
-        isStreaming={false}
+        phase="completed"
         references={[wire]}
         onViewDetail={() => {}}
       />,

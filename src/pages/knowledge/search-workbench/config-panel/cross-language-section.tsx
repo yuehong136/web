@@ -1,7 +1,8 @@
-import React from 'react'
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
 import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
 
 import { CROSS_LANGUAGE_OPTIONS } from '../constants'
@@ -16,10 +17,15 @@ export const CrossLanguageSection: React.FC<CrossLanguageSectionProps> = ({
   onChange,
 }) => {
   const { t } = useTranslation()
+  const id = React.useId()
+  const helpId = React.useId()
 
   return (
     <div>
-      <label className="mb-2 block text-xs font-medium text-fg-muted">
+      <Label
+        htmlFor={id}
+        className="mb-2 block text-xs font-medium text-fg-muted"
+      >
         {t('knowledge.search.config.crossLanguage')}
         {selectedLanguages.length > 0 && (
           <Badge className="ml-2 text-xs">
@@ -28,8 +34,10 @@ export const CrossLanguageSection: React.FC<CrossLanguageSectionProps> = ({
             })}
           </Badge>
         )}
-      </label>
+      </Label>
       <MultiSelectWithSearch
+        id={id}
+        aria-describedby={helpId}
         options={CROSS_LANGUAGE_OPTIONS}
         value={selectedLanguages}
         onChange={onChange}
@@ -40,7 +48,7 @@ export const CrossLanguageSection: React.FC<CrossLanguageSectionProps> = ({
         triggerClassName="min-h-10 bg-surface hover:bg-surface focus-visible:border-line-focus focus-visible:bg-surface focus-visible:ring-accent-soft"
       />
 
-      <div className="mt-1 text-xs text-fg-subtle">
+      <div id={helpId} className="mt-1 text-xs text-fg-subtle">
         {t('knowledge.search.config.languageHelp')}
       </div>
     </div>

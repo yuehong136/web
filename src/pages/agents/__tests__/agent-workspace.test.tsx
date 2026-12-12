@@ -217,7 +217,7 @@ it('keeps the selected asset in the delete dialog when the existing delete mutat
   )!
   await act(async () =>
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     ),
   )
   await settle()

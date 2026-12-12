@@ -54,7 +54,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
-  // Radix restores focus on the next task; finish that lifecycle in this DOM.
+  // Allow pending focus restoration to finish in this DOM.
   await new Promise((resolve) => setTimeout(resolve, 0))
   container.remove()
   vi.unstubAllGlobals()

@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { InputToolbar } from '../InputToolbar'
 import { ChatInputBox } from '../ChatInputBox'
-import { recommendCards } from '../../constants'
+import { starterSets } from '../../constants'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 
 const welcomeSectionSource = readFileSync(
@@ -129,10 +129,10 @@ describe('Home capability affordances', () => {
     // Trending-topic cards with hot-linked photos were removed (audit
     // shell-06); starters belong to the product, not to news headlines.
     expect(welcomeSectionSource).not.toMatch(/WaveText/)
-    for (const card of recommendCards) {
-      expect(card.titleKey).toMatch(/^home\.starters\./)
-      expect(card.hasImage ?? false).toBe(false)
-      expect(card.imageUrl).toBeUndefined()
+    for (const action of Object.values(starterSets).flat()) {
+      expect(action.key).toMatch(/^[a-zA-Z]+$/)
+      expect(action).not.toHaveProperty('imageUrl')
+      expect(action.icon).toBeDefined()
     }
   })
 })

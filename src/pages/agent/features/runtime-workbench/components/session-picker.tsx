@@ -12,8 +12,8 @@ import {
   extractSessionStatus,
   type AgentSessionRuntimeStatus,
 } from '@/pages/agent/adapters/session'
-import { ChevronsUpDown } from 'lucide-react'
-import { useId } from 'react'
+import { History } from 'lucide-react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface SessionPickerProps {
@@ -26,6 +26,7 @@ interface SessionPickerProps {
 const STATUS_LABEL_KEY_MAP = {
   success: 'agent.logDetail.status.success',
   error: 'agent.logDetail.status.error',
+  stopped: 'agent.runtime.stopped',
   unknown: 'agent.logDetail.status.unknown',
 } as const satisfies Record<AgentSessionRuntimeStatus, string>
 
@@ -35,6 +36,7 @@ const STATUS_VARIANT_MAP: Record<
 > = {
   success: 'success',
   error: 'destructive',
+  stopped: 'outline',
   unknown: 'outline',
 }
 
@@ -46,21 +48,35 @@ export function SessionPicker({
 }: SessionPickerProps) {
   const { t } = useTranslation()
   const idPrefix = useId()
+  const [open, setOpen] = useState(false)
+  const choose = (id?: string) => {
+    setOpen(false)
+    onSelect(id)
+  }
   const sessionsQuery = useFetchAgentSessions(canvasId)
   const sessions = sessionsQuery.data.sessions.slice(0, 12)
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
-          {t('agent.runtimePanel.sessionPicker.trigger')}
-          <ChevronsUpDown className="size-4" />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          title={t('agent.runtimePanel.sessionPicker.trigger')}
+          aria-label={t('agent.runtimePanel.sessionPicker.trigger')}
+        >
+          <History aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[360px] p-space-sm">
+      <PopoverContent
+        align="end"
+        aria-labelledby={idPrefix}
+        className="w-[min(360px,calc(100vw-2rem))] p-space-sm"
+      >
         <div className="mb-space-sm flex items-center justify-between gap-space-sm">
           <div>
-            <p className="text-sm font-medium text-fg">
+            <p id={idPrefix} className="text-sm font-medium text-fg">
               {t('agent.runtimePanel.sessionPicker.recentSessions')}
             </p>
             <p className="text-xs text-fg-subtle">
@@ -72,7 +88,7 @@ export function SessionPicker({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => onSelect(undefined)}
+              onClick={() => choose()}
             >
               {t('agent.runtimePanel.sessionPicker.backToLive')}
             </Button>
@@ -100,7 +116,7 @@ export function SessionPicker({
                         ? 'border-line-focus bg-sunken'
                         : 'border-line hover:bg-sunken',
                     )}
-                    onClick={() => onSelect(session.id)}
+                    onClick={() => choose(session.id)}
                   >
                     <div className="flex items-start justify-between gap-space-sm">
                       <div className="min-w-0">
@@ -131,8 +147,8 @@ export function SessionPicker({
                           {t(STATUS_LABEL_KEY_MAP[status])}
                         </Badge>
                         <span className="rounded-radius-full bg-sunken px-space-sm py-[2px] text-xs text-fg-muted">
-                          {session.message_count ||
-                            session.messages?.length ||
+                          {session.message_count ??
+                            session.messages?.length ??
                             0}
                         </span>
                       </div>
@@ -140,6 +156,25 @@ export function SessionPicker({
                   </button>
                 )
               })
+            ) : sessionsQuery.isError ? (
+              <div
+                role="alert"
+                className="space-y-space-sm p-space-md text-sm text-fg-muted"
+              >
+                <p>{t('agent.runtimePanel.progress.loadFailed')}</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void sessionsQuery.refetch()}
+                >
+                  {t('common.retry')}
+                </Button>
+              </div>
+            ) : sessionsQuery.isLoading ? (
+              <output className="block p-space-md text-sm text-fg-muted">
+                {t('agent.runtimePanel.progress.loadingSessions')}
+              </output>
             ) : (
               <p className="py-space-xl text-center text-sm text-fg-muted">
                 {t('agent.runtimePanel.sessionPicker.empty')}

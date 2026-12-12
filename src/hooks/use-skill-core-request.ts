@@ -2,20 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { skillCoreAPI, allCoreFiles, coreFileTree } from '@/api/skill-core'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 
-export const skillCoreKeys = {
-  all: ['skill-core'] as const,
-  spaces: () => [...skillCoreKeys.all, 'spaces'] as const,
-  models: () => [...skillCoreKeys.all, 'models'] as const,
-  protocols: () => [...skillCoreKeys.all, 'protocols'] as const,
-  space: (id: string) => [...skillCoreKeys.all, 'space', id] as const,
-  search: (space: string, query: string, page: number) =>
-    [...skillCoreKeys.all, 'search', space, query, page] as const,
-  children: (folder: string) =>
-    [...skillCoreKeys.all, 'children', folder] as const,
-  tree: (folder: string) => [...skillCoreKeys.all, 'tree', folder] as const,
-  file: (id: string) => [...skillCoreKeys.all, 'file', id] as const,
-  config: (space: string) => [...skillCoreKeys.all, 'config', space] as const,
-}
+import { skillCoreKeys } from './skill-query-keys'
+
+export { skillCoreKeys }
+
 export const useCoreModels = () =>
   useQuery({
     queryKey: skillCoreKeys.models(),

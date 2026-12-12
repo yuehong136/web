@@ -23,10 +23,10 @@ afterEach(async () => {
 })
 
 it.each([
-  ['fetching', '正在拉取终态 Trace...', 'Fetching the final Trace...'],
-  ['no-message-id', 'message_id', 'no real message_id'],
-  ['redis-evicted', 'Redis 中没有返回 Trace', 'Redis returned no Trace'],
-  [undefined, '暂无 Trace。', 'No Trace yet.'],
+  ['fetching', '正在加载执行记录…', 'Loading the trace…'],
+  ['no-message-id', '缺少消息 ID', 'A message ID is required'],
+  ['redis-evicted', '没有找到执行记录', 'No trace found'],
+  [undefined, '暂无执行记录。', 'No trace yet.'],
 ] as const)(
   'explains an empty trace (%s) in the current language',
   async (reason, zh, en) => {

@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, RefreshCw } from 'lucide-react'
+import { ChevronDown, RefreshCw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { FilterBar, type FilterDefinition } from '@/components/patterns'
 import { cn } from '@/lib/utils'
+import { DocumentStatusSummary } from './document-status-summary'
 import { FilterPopover } from '../document-filter-popover'
 import type { DocumentListState, FilterCollection } from '../types'
 
@@ -25,20 +26,16 @@ const chipOptions = (
 
 interface DocumentFilterBarProps {
   listState: DocumentListState
-  filterCollections: FilterCollection[]
 }
 
 /**
  * Search, status and file-type chips (with server counts), the nested
  * metadata filter, one sort menu and refresh — all server-side filters.
  */
-export function DocumentFilterBar({
-  listState,
-  filterCollections,
-}: DocumentFilterBarProps) {
+export function DocumentFilterBar({ listState }: DocumentFilterBarProps) {
   const { t } = useTranslation()
   const byField = (field: string) =>
-    filterCollections.find((collection) => collection.field === field)
+    listState.filterCollections.find((collection) => collection.field === field)
   const format = (label: string, count?: number) =>
     count === undefined
       ? label
@@ -53,12 +50,6 @@ export function DocumentFilterBar({
     0,
   )
   const filters: FilterDefinition[] = [
-    {
-      key: 'run',
-      label: t('knowledge.documents.filters.taskStatus'),
-      value: listValue('run'),
-      options: chipOptions(byField('run'), format),
-    },
     {
       key: 'type',
       label: t('knowledge.documents.filters.fileType'),
@@ -79,9 +70,6 @@ export function DocumentFilterBar({
       onFilterChange={(key, next) =>
         listState.setFilterValue({ ...value, [key]: next })
       }
-      onClearFilters={() =>
-        listState.setFilterValue({ ...value, run: [], type: [], metadata: {} })
-      }
       sort={{
         value: SORTS.some((sort) => sort.value === sortValue)
           ? sortValue
@@ -97,6 +85,11 @@ export function DocumentFilterBar({
       }}
       actions={
         <>
+          <DocumentStatusSummary
+            options={byField('run')?.list ?? []}
+            selected={listValue('run')}
+            onChange={(run) => listState.setFilterValue({ ...value, run })}
+          />
           {metadataCollection?.list.length || metadataCount ? (
             <FilterPopover
               filters={metadataCollection ? [metadataCollection] : []}
@@ -131,13 +124,35 @@ export function DocumentFilterBar({
               </Button>
             </FilterPopover>
           ) : null}
+          {listState.filterCount > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-xs text-fg-muted"
+              onClick={() =>
+                listState.setFilterValue({
+                  ...value,
+                  run: [],
+                  type: [],
+                  metadata: {},
+                })
+              }
+            >
+              <X aria-hidden className="size-icon-xs" />
+              {t('common.patterns.filterBar.clearFilters')}
+            </Button>
+          )}
           <Tooltip content={t('knowledge.common.refresh')}>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
               aria-label={t('knowledge.common.refresh')}
-              onClick={listState.refetch}
+              onClick={() => {
+                listState.refreshFilterOptions()
+                listState.refetch()
+              }}
             >
               <RefreshCw
                 className={cn(

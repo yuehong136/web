@@ -2,6 +2,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import {
   LexicalTypeaheadMenuPlugin,
   MenuOption,
+  type MenuRenderFn,
 } from '@lexical/react/LexicalTypeaheadMenuPlugin'
 import {
   $createTextNode,
@@ -10,35 +11,34 @@ import {
   COMMAND_PRIORITY_CRITICAL,
   TextNode,
 } from 'lexical'
-import type { JSX, ReactNode } from 'react'
-import React, {
-  createContext,
-  forwardRef,
+import type { ComponentPropsWithRef, JSX, ReactNode } from 'react'
+import {
+  useRef,
+  useState,
+  useId,
+  useLayoutEffect,
   useCallback,
-  useContext,
   useDeferredValue,
   useMemo,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import * as ReactDOM from 'react-dom'
-import { ChevronRight, Variable } from 'lucide-react'
+import { Variable } from 'lucide-react'
 
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { cn } from '@/lib/utils'
-import { StructuredOutputSecondaryMenu } from '@/pages/agent/form/components/structured-output-secondary-menu'
-import {
-  useFindAgentStructuredOutputLabel,
-  useShowSecondaryMenu,
-} from '@/pages/agent/hooks/use-build-structured-output'
-import { JsonSchemaDataType } from '@/pages/agent/constant'
 import { $createVariableNode } from './variable-node'
 import type { VariableOptionGroup, VariableOptionItem } from './types'
-import { filterVariableOptionGroups } from './utils'
+import {
+  buildVariableSearchText,
+  filterVariableOptionGroups,
+  flattenVariableOptions,
+} from './utils'
 
 if (typeof document !== 'undefined') {
   void import('./index.css')
 }
 
-const SelectedValueContext = createContext<string>('')
+type MenuState = Parameters<MenuRenderFn<VariableMenuOption>>[1]
 
 class VariableMenuOption extends MenuOption {
   label: string
@@ -67,182 +67,188 @@ class VariableMenuOption extends MenuOption {
     this.groupTitle = groupTitle
     this.insertMode = insertMode
   }
+
+  // Lexical owns the listbox and keeps DOM focus in the editor. Its arrow
+  // commands refer to these exact IDs and scroll the registered elements.
+  getOptionProps(
+    index: number,
+    menu: MenuState,
+  ): ComponentPropsWithRef<'button'> {
+    return {
+      ref: this.setRefElement,
+      id: `typeahead-item-${index}`,
+      type: 'button',
+      role: 'option',
+      tabIndex: -1,
+      'aria-label': `${this.groupTitle} / ${this.label}`,
+      'aria-selected': index === menu.selectedIndex,
+      onMouseDown: (event) => event.preventDefault(),
+      onMouseEnter: () => menu.setHighlightedIndex(index),
+      onClick: () => menu.selectOptionAndCleanUp(this),
+    }
+  }
 }
 
-const VariablePickerRow = forwardRef<
-  HTMLLIElement,
-  {
-    option: VariableMenuOption
-    label?: string
-    hasSubMenu?: boolean
-    className?: string
-    onClick?: () => void
-    onMouseEnter?: () => void
-  }
->(function VariablePickerRow(
-  { option, label, hasSubMenu, className, onClick, onMouseEnter },
-  ref,
-) {
-  const selectedValue = useContext(SelectedValueContext)
-  const isSelected = option.value === selectedValue
-
-  return (
-    <li
-      ref={ref}
-      role="option"
-      aria-label={option.label}
-      aria-selected={isSelected}
-      onMouseDown={(event) => event.preventDefault()}
-      onMouseEnter={onMouseEnter}
-      onClick={onClick}
-      className={cn(
-        'flex cursor-pointer items-center justify-between gap-space-sm rounded-radius-sm px-space-sm py-space-xs text-sm text-fg',
-        'hover:bg-fill-hover focus-visible:bg-fill-hover',
-        isSelected && 'bg-fill-hover',
-        className,
-      )}
-    >
-      <span className="min-w-0 flex-1 truncate">{label ?? option.label}</span>
-      <span className="shrink-0 text-xs text-fg-muted">{option.type}</span>
-      {hasSubMenu ? (
-        <ChevronRight className="ml-space-xs size-3.5 shrink-0 text-fg-muted" />
-      ) : null}
-    </li>
-  )
-})
-
-function VariablePickerGroup({
-  title,
-  options,
-  types,
-  selectOptionAndCleanUp,
-  setHighlightedIndex,
-  flattenedOptions,
-}: {
+interface VariableMenuGroup {
   title: string
   options: VariableMenuOption[]
-  types?: (typeof JsonSchemaDataType)[keyof typeof JsonSchemaDataType][]
-  selectOptionAndCleanUp: (option: VariableMenuOption) => void
-  setHighlightedIndex: (index: number) => void
-  flattenedOptions: VariableMenuOption[]
+  offset: number
+}
+
+function VariablePickerGroup({
+  group,
+  menu,
+}: {
+  group: VariableMenuGroup
+  menu: MenuState
 }) {
-  const showSecondaryMenu = useShowSecondaryMenu()
+  return (
+    <fieldset className="min-w-0 space-y-[2px]">
+      <legend className="px-space-xs py-space-xs text-xs font-medium tracking-wide text-fg-subtle uppercase">
+        {group.title}
+      </legend>
+      {group.options.map((option, position) => (
+        <button
+          key={option.value}
+          {...option.getOptionProps(group.offset + position, menu)}
+          className="flex w-full cursor-pointer items-center justify-between gap-space-sm rounded-radius-sm px-space-sm py-space-xs text-left text-sm text-fg hover:bg-fill-hover focus-visible:bg-fill-hover aria-selected:bg-fill-hover"
+        >
+          <span className="min-w-0 flex-1 break-all" dir="ltr">
+            {option.label}
+          </span>
+          <span className="shrink-0 text-xs text-fg-muted">{option.type}</span>
+        </button>
+      ))}
+    </fieldset>
+  )
+}
+
+function VariablePickerList({
+  groups,
+  menu,
+  anchor,
+}: {
+  groups: VariableMenuGroup[]
+  menu: MenuState
+  anchor: HTMLElement
+}) {
+  const [editor] = useLexicalComposerContext()
+  const { t } = useTranslation()
+  const listLabelId = useId()
+
+  // Lexical updates the active descendant on arrow commands, but a hover or
+  // a filtered result can also change the selected index without a key press.
+  const active =
+    menu.selectedIndex == null ? undefined : menu.options[menu.selectedIndex]
+  useLayoutEffect(() => {
+    const textbox = editor.getRootElement()
+    const id = active?.ref?.current?.id
+    if (!textbox || !id) return
+    textbox.setAttribute('aria-activedescendant', id)
+    return () => {
+      if (textbox.getAttribute('aria-activedescendant') === id) {
+        textbox.removeAttribute('aria-activedescendant')
+      }
+    }
+  }, [editor, active])
+
+  // Lexical resets the anchor's default aria-label on every reposition.
+  // Reference our localized label so a query change preserves its name.
+  useLayoutEffect(() => {
+    anchor.setAttribute('aria-labelledby', listLabelId)
+    return () => anchor.removeAttribute('aria-labelledby')
+  }, [anchor, listLabelId])
 
   return (
-    <ul role="group" aria-label={title} className="space-y-[2px]">
-      <li role="presentation" className="px-space-xs">
-        <div className="cursor-auto py-space-xs text-xs font-medium tracking-wide text-fg-subtle uppercase">
-          {title}
-        </div>
-      </li>
-
-      {options.map((option) => {
-        const handleHover = () => {
-          const nextIndex = flattenedOptions.findIndex(
-            (candidate) => candidate.value === option.value,
-          )
-          if (nextIndex >= 0) {
-            setHighlightedIndex(nextIndex)
-          }
-        }
-
-        if (showSecondaryMenu(option.value, option.label)) {
-          return (
-            <StructuredOutputSecondaryMenu
-              key={option.value}
-              ref={option.setRefElement}
-              data={option}
-              types={types}
-              click={(picked) =>
-                selectOptionAndCleanUp(
-                  Object.assign(
-                    new VariableMenuOption({
-                      ...option,
-                      groupTitle: option.groupTitle,
-                      label: String(picked.label),
-                      value: picked.value,
-                    }),
-                  ),
-                )
-              }
-            />
-          )
-        }
-
-        return (
-          <VariablePickerRow
-            key={option.value}
-            ref={option.setRefElement}
-            option={option}
-            onClick={() => selectOptionAndCleanUp(option)}
-            onMouseEnter={handleHover}
-          />
-        )
-      })}
-    </ul>
+    <div className="max-h-64 space-y-space-sm">
+      <span id={listLabelId} className="sr-only">
+        {t('flow.insertVariable')}
+      </span>
+      {groups.map((group) => (
+        <VariablePickerGroup
+          key={group.options[0].value}
+          group={group}
+          menu={menu}
+        />
+      ))}
+    </div>
   )
 }
 
 export interface VariablePickerMenuPluginProps {
   options?: VariableOptionGroup[]
-  types?: (typeof JsonSchemaDataType)[keyof typeof JsonSchemaDataType][]
 }
 
 export default function VariablePickerMenuPlugin({
   options = [],
-  types,
 }: VariablePickerMenuPluginProps): JSX.Element {
   const [editor] = useLexicalComposerContext()
-  const findAgentStructuredOutputLabel = useFindAgentStructuredOutputLabel()
-
-  const triggerFn = useCallback((text: string) => {
-    const triggerRegex = /(^|\s|\()([/]((?:[^/\s()])*))$/
-    const match = triggerRegex.exec(text)
-
-    if (match === null) {
-      return null
-    }
-
-    const mayLeadingWhitespace = match[1] ?? ''
-    const replaceableString = match[2]
-    const matchingString = match[3]
-
-    if (!replaceableString || matchingString === undefined) {
-      return null
-    }
-
-    return {
-      leadOffset: match.index + mayLeadingWhitespace.length,
-      matchingString,
-      replaceableString,
-    }
-  }, [])
-
-  const [queryString, setQueryString] = React.useState('')
-  const deferredQueryString = useDeferredValue(queryString)
-
-  const groupedOptions = useMemo(() => {
-    return filterVariableOptionGroups(options, deferredQueryString)
-      .map((group) => ({
-        ...group,
-        options: group.options.map(
-          (option) =>
-            new VariableMenuOption({
-              ...option,
-              groupTitle: group.title,
-              parentLabel: option.parentLabel ?? group.title,
-            }),
-        ),
-      }))
-      .filter((group) => group.options.length > 0)
-  }, [deferredQueryString, options])
-
-  const flattenedOptions = useMemo(
-    () => groupedOptions.flatMap((group) => group.options),
-    [groupedOptions],
+  const searchable = useMemo(
+    () => flattenVariableOptions(options).map(buildVariableSearchText),
+    [options],
   )
 
-  const scrollViewportRef = React.useRef<HTMLDivElement>(null)
+  const triggerFn = useCallback(
+    (text: string) => {
+      const triggerRegex = /(^|\s|\()([/]((?:[^/\s()])*))$/
+      const match = triggerRegex.exec(text)
+
+      if (match === null) {
+        return null
+      }
+
+      const mayLeadingWhitespace = match[1] ?? ''
+      const replaceableString = match[2]
+      const matchingString = match[3]
+
+      if (!replaceableString || matchingString === undefined) {
+        return null
+      }
+
+      // An empty Lexical menu can still own aria-controls and consume keys.
+      // Only open the popup when the editor has a matching candidate.
+      const query = matchingString.toLowerCase()
+      if (!searchable.some((text) => text.includes(query))) return null
+
+      return {
+        leadOffset: match.index + mayLeadingWhitespace.length,
+        matchingString,
+        replaceableString,
+      }
+    },
+    [searchable],
+  )
+
+  const [queryString, setQueryString] = useState('')
+  const deferredQueryString = useDeferredValue(queryString)
+
+  const { groupedOptions, flattenedOptions } = useMemo(() => {
+    const groupedOptions: VariableMenuGroup[] = []
+    const flattenedOptions: VariableMenuOption[] = []
+    for (const group of filterVariableOptionGroups(
+      options,
+      deferredQueryString,
+    )) {
+      if (group.options.length === 0) continue
+      const entries = group.options.map(
+        (option) =>
+          new VariableMenuOption({
+            ...option,
+            groupTitle: group.title,
+            parentLabel: option.parentLabel ?? group.title,
+          }),
+      )
+      groupedOptions.push({
+        title: group.title,
+        options: entries,
+        offset: flattenedOptions.length,
+      })
+      flattenedOptions.push(...entries)
+    }
+    return { groupedOptions, flattenedOptions }
+  }, [deferredQueryString, options])
+
+  const scrollViewportRef = useRef<HTMLDivElement>(null)
 
   const stopCanvasGesturePropagation = useCallback(
     (event: React.SyntheticEvent) => {
@@ -251,11 +257,10 @@ export default function VariablePickerMenuPlugin({
     [],
   )
 
-  const preventPopoverMouseDown = useCallback((event: React.MouseEvent) => {
-    // Prevent the ContentEditable from losing focus when clicking inside
-    // the popover — otherwise the Lexical selection becomes null and
-    // selection.insertNodes() silently no-ops on click.
-    event.preventDefault()
+  const handlePointerDown = useCallback((event: React.PointerEvent) => {
+    // Keep the caret while pressing the menu header or group labels. Touch
+    // must remain free to pan the scroll viewport.
+    if (event.pointerType === 'mouse') event.preventDefault()
     event.stopPropagation()
   }, [])
 
@@ -283,14 +288,6 @@ export default function VariablePickerMenuPlugin({
           return
         }
 
-        // When selecting an Agent structured-output sub-path, fall back to
-        // the structured output label resolver so the chip renders correctly.
-        const resolvedLabel =
-          findAgentStructuredOutputLabel(
-            selectedOption.value,
-            flattenedOptions as VariableOptionItem[],
-          )?.label ?? selectedOption.label
-
         if (selectedOption.insertMode === 'text') {
           if (nodeToRemove) {
             nodeToRemove.replace($createTextNode(selectedOption.value))
@@ -306,7 +303,7 @@ export default function VariablePickerMenuPlugin({
 
         const variableNode = $createVariableNode(
           selectedOption.value,
-          String(resolvedLabel),
+          selectedOption.label,
           selectedOption.parentLabel ?? selectedOption.groupTitle,
           selectedOption.type,
           selectedOption.variableIcon,
@@ -330,8 +327,48 @@ export default function VariablePickerMenuPlugin({
         closeMenu()
       })
     },
-    [editor, findAgentStructuredOutputLabel, flattenedOptions],
+    [editor],
   )
+
+  const renderMenu: MenuRenderFn<VariableMenuOption> = (
+    anchorElementRef,
+    menu,
+  ) => {
+    const anchor = anchorElementRef.current
+    if (!anchor) return null
+
+    return ReactDOM.createPortal(
+      <div
+        className="typeahead-popover nodrag nopan nowheel flex w-80 max-w-[calc(100dvw-2rem)] flex-col overflow-hidden rounded-radius-md border border-line bg-overlay shadow-lg"
+        onWheelCapture={trapPopoverScroll}
+        onPointerDown={handlePointerDown}
+        onTouchStart={stopCanvasGesturePropagation}
+        onTouchMove={stopCanvasGesturePropagation}
+      >
+        <div
+          aria-hidden
+          className="flex items-center gap-space-xs border-b border-line px-space-sm py-space-xs"
+        >
+          <Variable className="size-3.5 text-fg-muted" />
+          <span className="text-xs text-fg-muted">
+            {queryString ? `/${queryString}` : '/'}
+          </span>
+        </div>
+        <ScrollArea
+          className="typeahead-popover-scroll min-h-0 flex-1"
+          viewportClassName="typeahead-popover-scroll-viewport p-space-xs"
+          viewportRef={scrollViewportRef}
+        >
+          <VariablePickerList
+            groups={groupedOptions}
+            menu={menu}
+            anchor={anchor}
+          />
+        </ScrollArea>
+      </div>,
+      anchor,
+    )
+  }
 
   return (
     <LexicalTypeaheadMenuPlugin<VariableMenuOption>
@@ -340,61 +377,8 @@ export default function VariablePickerMenuPlugin({
       onSelectOption={onSelectOption}
       triggerFn={triggerFn}
       options={flattenedOptions}
-      menuRenderFn={(
-        anchorElementRef,
-        { selectOptionAndCleanUp, selectedIndex, setHighlightedIndex },
-      ) => {
-        if (!anchorElementRef.current || !flattenedOptions.length) {
-          return null
-        }
-
-        const selectedValue: string =
-          selectedIndex !== null
-            ? (flattenedOptions[selectedIndex]?.value ?? '')
-            : ''
-
-        return ReactDOM.createPortal(
-          <SelectedValueContext.Provider value={selectedValue}>
-            <div
-              className={cn(
-                'typeahead-popover nodrag nopan nowheel flex w-80 flex-col overflow-hidden rounded-radius-md border border-line bg-overlay shadow-lg',
-              )}
-              onWheelCapture={trapPopoverScroll}
-              onMouseDown={preventPopoverMouseDown}
-              onPointerDown={stopCanvasGesturePropagation}
-              onTouchStart={stopCanvasGesturePropagation}
-              onTouchMove={stopCanvasGesturePropagation}
-            >
-              <div className="flex items-center gap-space-xs border-b border-line px-space-sm py-space-xs">
-                <Variable className="size-3.5 text-fg-muted" />
-                <span className="text-xs text-fg-muted">
-                  {queryString ? `/${queryString}` : '/'}
-                </span>
-              </div>
-              <ScrollArea
-                className="typeahead-popover-scroll min-h-0 flex-1"
-                viewportClassName="typeahead-popover-scroll-viewport p-space-xs"
-                viewportRef={scrollViewportRef}
-              >
-                <div className="max-h-64 space-y-space-sm">
-                  {groupedOptions.map((group) => (
-                    <VariablePickerGroup
-                      key={group.title}
-                      title={group.title}
-                      options={group.options}
-                      types={types}
-                      selectOptionAndCleanUp={selectOptionAndCleanUp}
-                      setHighlightedIndex={setHighlightedIndex}
-                      flattenedOptions={flattenedOptions}
-                    />
-                  ))}
-                </div>
-              </ScrollArea>
-            </div>
-          </SelectedValueContext.Provider>,
-          anchorElementRef.current,
-        )
-      }}
+      preselectFirstItem={flattenedOptions.length > 0}
+      menuRenderFn={flattenedOptions.length ? renderMenu : undefined}
     />
   )
 }

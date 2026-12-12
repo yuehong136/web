@@ -1,139 +1,117 @@
-'use client'
-
 import * as React from 'react'
-import * as TooltipPrimitive from '@radix-ui/react-tooltip'
-import { cn } from '@/lib/utils'
+import { useTranslation } from 'react-i18next'
+import { Tooltip as Primitive } from '@base-ui/react/tooltip'
 import { CircleHelp } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { KbdShortcut } from './kbd'
 import { tooltipMotionClass } from './overlay-motion'
-import { useActivePortalTheme, usePortalContainer } from './portal-theme'
+import { usePortalContainer } from './portal-theme'
 
-const TooltipProvider = TooltipPrimitive.Provider
+export { TooltipProvider, AppTooltipProvider } from './tooltip-provider'
 
-const SharedTooltipProviderContext = React.createContext(false)
+// A trigger may already describe validation or a keyboard shortcut. Append
+// the id of the actual popup while visible, without a second offscreen copy.
+const Description = React.createContext<string | undefined>(undefined)
 
-/**
- * The application's single tooltip provider. `Tooltip` and `FormTooltip`
- * inside it reuse this provider instead of mounting one each.
- */
-export function AppTooltipProvider({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export function TooltipRoot({ children }: { children: React.ReactNode }) {
+  const id = React.useId()
+  const [open, setOpen] = React.useState(false)
   return (
-    <SharedTooltipProviderContext.Provider value>
-      <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
-    </SharedTooltipProviderContext.Provider>
+    <Primitive.Root onOpenChange={setOpen}>
+      <Description.Provider value={open ? id : undefined}>
+        {children}
+      </Description.Provider>
+    </Primitive.Root>
   )
 }
 
-/** Falls back to a provider of its own outside `AppTooltipProvider`. */
-function TooltipScope({
-  delayDuration,
+export function TooltipTrigger({
+  asChild,
   children,
+  delay,
 }: {
-  delayDuration: number
+  asChild?: boolean
   children: React.ReactNode
+  delay?: number
 }) {
-  const shared = React.useContext(SharedTooltipProviderContext)
-  if (shared) return <>{children}</>
+  const id = React.useContext(Description)
+  if (asChild && React.isValidElement<React.AriaAttributes>(children)) {
+    const description = children.props['aria-describedby']
+    const trigger = id
+      ? React.cloneElement(children, {
+          'aria-describedby': description ? `${description} ${id}` : id,
+        })
+      : children
+    return <Primitive.Trigger render={trigger} delay={delay} />
+  }
   return (
-    <TooltipProvider delayDuration={delayDuration}>{children}</TooltipProvider>
-  )
-}
-
-const TooltipRoot = TooltipPrimitive.Root
-
-const TooltipTrigger = TooltipPrimitive.Trigger
-
-/** DreamJira tooltip: a small surface card, not an inverted bubble. */
-const tooltipContentClass =
-  'z-50 max-w-sm overflow-auto rounded-radius-md border border-line bg-overlay px-space-sm py-space-xs text-xs leading-4 whitespace-pre-wrap text-fg shadow-elevation-medium'
-
-const TooltipContent = React.forwardRef<
-  React.ElementRef<typeof TooltipPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
-  <TooltipPrimitive.Content
-    ref={ref}
-    sideOffset={sideOffset}
-    className={cn(tooltipContentClass, tooltipMotionClass, className)}
-    {...props}
-  />
-))
-TooltipContent.displayName = TooltipPrimitive.Content.displayName
-
-/**
- * Tooltip content rendered into the theme scope's portal container, for
- * triggers inside clipped or transformed containers such as navigation rails.
- */
-const TooltipPortalContent = React.forwardRef<
-  React.ElementRef<typeof TooltipPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
->((props, ref) => {
-  const container = usePortalContainer()
-  const theme = useActivePortalTheme(true)
-  return (
-    <TooltipPrimitive.Portal container={container}>
-      <TooltipContent ref={ref} data-theme={theme} {...props} />
-    </TooltipPrimitive.Portal>
-  )
-})
-TooltipPortalContent.displayName = 'TooltipPortalContent'
-
-const TooltipPortalScopeContext = React.createContext(false)
-
-/**
- * For a region whose boxes clip what they paint and re-base `position: fixed`
- * (containment, `content-visibility`, a transform). A label rendered in place
- * there is put in the wrong spot and cut off, so `Tooltip` and `FormTooltip`
- * inside render into the portal container, as with `portal`.
- */
-export function TooltipPortalScope({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  return (
-    <TooltipPortalScopeContext.Provider value>
+    <Primitive.Trigger type="button" aria-describedby={id} delay={delay}>
       {children}
-    </TooltipPortalScopeContext.Provider>
+    </Primitive.Trigger>
   )
 }
 
 type TooltipSide = 'top' | 'bottom' | 'left' | 'right'
-
-export interface TooltipProps {
-  content: React.ReactNode
-  children: React.ReactNode
-  /** Preferred side; `position` is the older name for the same prop. */
+type Placement = {
   side?: TooltipSide
-  /** @deprecated Use `side`. */
-  position?: TooltipSide
   align?: 'start' | 'center' | 'end'
   sideOffset?: number
-  /** Keys shown after the label, e.g. `['Ctrl', 'B']`. */
+}
+
+export function TooltipContent({
+  side = 'top',
+  align = 'center',
+  sideOffset = 4,
+  className,
+  children,
+  ...props
+}: Placement & React.ComponentPropsWithRef<'div'>) {
+  const container = usePortalContainer()
+  const id = React.useContext(Description)
+  return (
+    <Primitive.Portal container={container}>
+      <Primitive.Positioner
+        side={side}
+        align={align}
+        sideOffset={sideOffset}
+        className="z-[1200]"
+      >
+        <Primitive.Popup
+          role="tooltip"
+          id={id}
+          className={cn(
+            'max-h-(--available-height) max-w-[min(24rem,var(--available-width))] overflow-auto rounded-radius-md border border-line bg-overlay px-space-sm py-space-xs text-xs leading-4 whitespace-pre-wrap text-fg shadow-elevation-medium',
+            tooltipMotionClass,
+            className,
+          )}
+          {...props}
+        >
+          {children}
+        </Primitive.Popup>
+      </Primitive.Positioner>
+    </Primitive.Portal>
+  )
+}
+
+export interface TooltipProps extends Placement {
+  content: React.ReactNode
+  children: React.ReactNode
+  /** @deprecated Use `side`. */
+  position?: TooltipSide
   shortcut?: string | readonly string[]
-  /**
-   * Use the child itself as the trigger. Without it the child is wrapped in a
-   * span, which suits text and disabled controls that cannot take focus.
-   */
+  /** Use the child as the trigger. Wrap text or disabled controls in a span otherwise. */
   asChild?: boolean
-  /** Render the label into the portal container instead of in place. */
-  portal?: boolean
-  /** Show the child without a tooltip. */
   disabled?: boolean
   delayDuration?: number
   className?: string
   /** @deprecated Has no effect. */
   delayHide?: number
-  /** @deprecated Has no effect; use `className`. */
+  /** @deprecated Use `className`. */
   maxWidth?: string
 }
 
-/** One-line API: a label, optional shortcut and side around a trigger. */
-export const Tooltip: React.FC<TooltipProps> = ({
+/** Portal every label out of clipped rows, within its theme and modal. */
+export function Tooltip({
   content,
   children,
   side,
@@ -142,78 +120,60 @@ export const Tooltip: React.FC<TooltipProps> = ({
   sideOffset,
   shortcut,
   asChild = false,
-  portal = false,
   disabled = false,
   delayDuration = 200,
   className,
-}) => {
-  const scoped = React.useContext(TooltipPortalScopeContext)
+}: TooltipProps) {
   if (disabled) return <>{children}</>
-  const Content = portal || scoped ? TooltipPortalContent : TooltipContent
   return (
-    <TooltipScope delayDuration={delayDuration}>
-      <TooltipRoot delayDuration={delayDuration}>
-        <TooltipTrigger asChild>
-          {asChild ? (
-            children
-          ) : (
-            <span className="inline-flex cursor-help">{children}</span>
-          )}
-        </TooltipTrigger>
-        <Content
-          side={side ?? position ?? 'top'}
-          align={align}
-          sideOffset={sideOffset}
-          className={cn(
-            shortcut && 'flex items-center gap-space-sm',
-            className,
-          )}
+    <TooltipRoot>
+      <TooltipTrigger asChild delay={delayDuration}>
+        {asChild ? (
+          children
+        ) : (
+          <span className="inline-flex cursor-help">{children}</span>
+        )}
+      </TooltipTrigger>
+      <TooltipContent
+        side={side ?? position}
+        align={align}
+        sideOffset={sideOffset}
+        className={cn(shortcut && 'flex items-center gap-space-sm', className)}
+      >
+        {shortcut ? (
+          <>
+            <span className="min-w-0">{content}</span>
+            <KbdShortcut keys={shortcut} />
+          </>
+        ) : (
+          content
+        )}
+      </TooltipContent>
+    </TooltipRoot>
+  )
+}
+
+export function FormTooltip({ tooltip }: { tooltip: React.ReactNode }) {
+  const { t } = useTranslation()
+  const id = React.useId()
+  const [open, setOpen] = React.useState(false)
+  const description = open ? id : undefined
+  return (
+    <Primitive.Root open={open} onOpenChange={setOpen}>
+      <Description.Provider value={description}>
+        <Primitive.Trigger
+          type="button"
+          delay={200}
+          closeOnClick={false}
+          aria-label={t('common.fieldHelp')}
+          aria-describedby={description}
+          onClick={() => setOpen((visible) => !visible)}
+          className="inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-radius-sm text-fg-subtle focus-ring transition-colors hover:bg-fill-hover hover:text-fg-muted"
         >
-          {shortcut ? (
-            <>
-              <span className="min-w-0">{content}</span>
-              <KbdShortcut keys={shortcut} />
-            </>
-          ) : (
-            content
-          )}
-        </Content>
-      </TooltipRoot>
-    </TooltipScope>
+          <CircleHelp aria-hidden className="size-icon-sm" />
+        </Primitive.Trigger>
+        <TooltipContent>{tooltip}</TooltipContent>
+      </Description.Provider>
+    </Primitive.Root>
   )
-}
-
-// 表单问号提示组件（与 ragflow 一致）
-export const FormTooltip: React.FC<{ tooltip: React.ReactNode }> = ({
-  tooltip,
-}) => {
-  const Content = React.useContext(TooltipPortalScopeContext)
-    ? TooltipPortalContent
-    : TooltipContent
-  return (
-    <TooltipScope delayDuration={200}>
-      <TooltipRoot delayDuration={200}>
-        <TooltipTrigger asChild>
-          <span
-            tabIndex={-1}
-            onClick={(e) => {
-              e.preventDefault()
-            }}
-            className="inline-flex cursor-help"
-          >
-            <CircleHelp className="ml-space-xs size-icon-xs text-fg-subtle transition-colors hover:text-fg-muted" />
-          </span>
-        </TooltipTrigger>
-        <Content>{tooltip}</Content>
-      </TooltipRoot>
-    </TooltipScope>
-  )
-}
-
-export {
-  TooltipRoot,
-  TooltipTrigger,
-  TooltipContent,
-  TooltipPortalContent,
-  TooltipProvider,
 }

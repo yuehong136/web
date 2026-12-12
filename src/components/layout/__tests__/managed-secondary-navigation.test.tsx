@@ -184,7 +184,7 @@ it('keeps the panel current in the rail preview while the secondary panel is col
     ),
   )
   const preview = document.querySelector<HTMLElement>(
-    '[data-radix-popper-content-wrapper]',
+    '[role="dialog"][data-navigation-flyout]',
   )!
   expect(topics(preview)?.textContent).toBe('First topic')
   await click(pageButton('Change the topic'))

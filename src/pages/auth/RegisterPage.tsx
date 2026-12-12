@@ -1,273 +1,272 @@
-import React from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
-import { useAuthStore } from '@/stores/auth'
-import { ROUTES } from '@/constants'
-import { Progress } from '@/components/ui/progress'
+import { Input, type InputProps } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { PlatformKind, usePlatform } from '@/platform'
+import { Spinner } from '@/components/ui/spinner'
+import { ROUTES } from '@/constants'
 import { nicknameSchema } from '@/pages/settings/profile/nickname'
+import { PlatformKind, usePlatform } from '@/platform'
+import { useAuthStore } from '@/stores/auth'
 import { AuthAlert } from './components/auth-alert'
-import { AuthHeading, LoginFrame } from './components/login-frame'
+import {
+  ConversationFrame,
+  ConversationHeading,
+} from './components/conversation-frame'
+import { isEmailAddress } from './login-steps'
 
-interface FormData {
-  nickname: string
-  email: string
-  password: string
-  confirmPassword: string
-  company: string
-  role: string
+type Field = 'nickname' | 'email' | 'password' | 'confirmPassword'
+type Issue = { field: Field; message: string }
+
+function RegisterField({
+  id,
+  label,
+  issue,
+  ...props
+}: InputProps & { id: Field; label: string; issue: Issue | null }) {
+  const { t } = useTranslation()
+  const error = issue?.field === id ? t(issue.message) : null
+  return (
+    <div className="space-y-space-xs">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        {...props}
+        id={id}
+        name={id}
+        inputSize="lg"
+        required
+        variant={error ? 'destructive' : undefined}
+        aria-invalid={!!error}
+        aria-describedby={error ? id + '-error' : undefined}
+      />
+      {error && (
+        <p id={id + '-error'} role="alert" className="text-sm text-danger-fg">
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }
 
-const steps = ['personal', 'account', 'work'] as const
-
-export const RegisterPage: React.FC = () => {
+export function RegisterPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const platform = usePlatform()
-  const { register: registerUser, isLoading } = useAuthStore()
-  const [currentStep, setCurrentStep] = React.useState(0)
-  const [formData, setFormData] = React.useState<FormData>({
+  const { register, isLoading } = useAuthStore()
+  const [accountStep, setAccountStep] = useState(false)
+  const [fields, setFields] = useState<Record<Field, string>>({
     nickname: '',
     email: '',
     password: '',
     confirmPassword: '',
-    company: '',
-    role: '',
   })
-  const [showPassword, _setShowPassword] = React.useState(false)
-  const [showConfirmPassword, _setShowConfirmPassword] = React.useState(false)
-  const [failed, setFailed] = React.useState(false)
-  const [nicknameError, setNicknameError] = React.useState<string>()
+  const [issue, setIssue] = useState<Issue | null>(null)
+  const [failed, setFailed] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
+  const pending = useRef(false)
+  const previousStep = useRef(accountStep)
 
-  const progress = ((currentStep + 1) / steps.length) * 100
-  const step = steps[currentStep]
+  useEffect(() => {
+    const changed = previousStep.current !== accountStep
+    previousStep.current = accountStep
+    if (!changed && !issue) return
+    const field = issue?.field ?? (accountStep ? 'password' : 'email')
+    const input = form.current?.elements.namedItem(field)
+    if (input instanceof HTMLInputElement) input.focus()
+  }, [accountStep, issue])
 
-  const handleInputChange = (field: keyof FormData, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }))
-  }
+  const bind = (id: Field) => ({
+    id,
+    issue,
+    value: fields[id],
+    disabled: isLoading,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      const value = event.currentTarget.value
+      setFields((prev) => ({ ...prev, [id]: value }))
+      if (issue?.field === id || id === 'password') setIssue(null)
+      setFailed(false)
+    },
+  })
 
-  const handleNext = () => {
-    if (step === 'personal') {
-      const result = nicknameSchema.safeParse(formData.nickname)
-      if (!result.success) {
-        setNicknameError(result.error.issues[0].message)
-        return
-      }
-    }
-    if (currentStep < steps.length - 1) {
-      setCurrentStep((prev) => prev + 1)
-    }
-  }
-
-  const handlePrevious = () => {
-    if (currentStep > 0) {
-      setCurrentStep((prev) => prev - 1)
-    }
-  }
-
-  const handleSubmit = async () => {
-    const nickname = nicknameSchema.safeParse(formData.nickname)
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (pending.current || isLoading) return
+    const nickname = nicknameSchema.safeParse(fields.nickname)
+    const email = fields.email.trim()
     if (!nickname.success) {
-      setNicknameError(nickname.error.issues[0].message)
-      setCurrentStep(0)
+      setIssue({ field: 'nickname', message: nickname.error.issues[0].message })
       return
     }
-    setFailed(false)
-    try {
-      // Only the fields the backend accepts are sent.
-      await registerUser({
-        nickname: nickname.data,
-        email: formData.email,
-        password: formData.password,
+    if (!isEmailAddress(email)) {
+      setIssue({ field: 'email', message: 'auth.login.validation.email' })
+      return
+    }
+    if (!accountStep) {
+      setIssue(null)
+      setAccountStep(true)
+      return
+    }
+    if (Array.from(fields.password).length < 4) {
+      setIssue({ field: 'password', message: 'auth.login.validation.password' })
+      return
+    }
+    if (fields.password !== fields.confirmPassword) {
+      setIssue({
+        field: 'confirmPassword',
+        message: 'auth.register.passwordMismatch',
       })
-      navigate(ROUTES.HOME)
-    } catch (error: any) {
-      console.error('Registration failed:', error.message || 'unknown error')
+      return
+    }
+
+    pending.current = true
+    setFailed(false)
+    setIssue(null)
+    try {
+      await register({
+        nickname: nickname.data,
+        email,
+        password: fields.password,
+      })
+      navigate(ROUTES.HOME, { replace: true })
+    } catch {
       setFailed(true)
+    } finally {
+      pending.current = false
     }
   }
 
   return (
-    <LoginFrame desktop={platform.kind === PlatformKind.DESKTOP}>
-      <AuthHeading
-        title={t('auth.register.title')}
-        description={t('auth.register.description')}
+    <ConversationFrame
+      desktop={platform.kind === PlatformKind.DESKTOP}
+      busy={isLoading}
+      footer={
+        <span>
+          {t('auth.register.haveAccount')}{' '}
+          <Link
+            to={ROUTES.LOGIN}
+            className="rounded-radius-sm font-medium text-accent-fg underline-offset-2 focus-ring hover:underline"
+          >
+            {t('auth.register.signIn')}
+          </Link>
+        </span>
+      }
+    >
+      <ConversationHeading
+        className="max-w-full [overflow-wrap:anywhere]"
+        title={
+          accountStep
+            ? t('auth.register.passwordTitle')
+            : t('auth.register.title')
+        }
+        description={
+          accountStep ? fields.email.trim() : t('auth.register.description')
+        }
       />
-
-      <div className="mb-space-lg">
-        <div className="mb-space-xs flex justify-between text-xs text-fg-subtle">
-          <span>
-            {t('auth.register.stepOf', {
-              current: currentStep + 1,
-              total: steps.length,
-            })}
-          </span>
-          <span>
-            {t('auth.register.percentComplete', {
-              percent: Math.round(progress),
-            })}
-          </span>
-        </div>
-        <Progress value={progress} />
-        <div className="mt-space-sm">
-          <h2 className="text-sm font-medium text-fg">
-            {t(`auth.register.steps.${step}.title`)}
-          </h2>
-          <p className="text-xs text-fg-muted">
-            {t(`auth.register.steps.${step}.description`)}
-          </p>
-        </div>
-      </div>
-
       <form
-        className="flex flex-col gap-space-base"
+        ref={form}
+        noValidate
+        onSubmit={submit}
         aria-busy={isLoading || undefined}
+        className="flex w-full max-w-sm flex-col gap-space-base"
       >
-        {failed ? (
+        <div className="flex items-center justify-center gap-space-sm text-xs text-fg-muted">
+          <span aria-live="polite" aria-atomic="true">
+            {t('auth.register.stepOf', {
+              current: accountStep ? 2 : 1,
+              total: 2,
+            })}
+          </span>
+          <span aria-hidden="true" className="flex gap-space-2xs">
+            <span className="h-1 w-6 rounded-radius-full bg-accent-solid" />
+            <span
+              className={
+                accountStep
+                  ? 'h-1 w-6 rounded-radius-full bg-accent-solid'
+                  : 'h-1 w-6 rounded-radius-full bg-line'
+              }
+            />
+          </span>
+        </div>
+        {failed && (
           <AuthAlert tone="error">{t('auth.register.failed')}</AuthAlert>
-        ) : null}
-        {step === 'personal' && (
+        )}
+        {accountStep ? (
           <>
-            <div>
-              <Label htmlFor="nickname">{t('auth.register.nickname')}</Label>
-              <Input
-                id="nickname"
-                value={formData.nickname}
-                onChange={(e) => {
-                  setNicknameError(undefined)
-                  handleInputChange('nickname', e.target.value)
-                }}
-                placeholder={t('auth.register.nicknamePlaceholder')}
-                required
-                aria-invalid={!!nicknameError}
-                aria-describedby={nicknameError ? 'nickname-error' : undefined}
-              />
-              {nicknameError && (
-                <p
-                  id="nickname-error"
-                  role="alert"
-                  className="mt-space-2xs text-sm text-danger-fg"
-                >
-                  {t(nicknameError)}
-                </p>
-              )}
-            </div>
-            <div>
-              <Label htmlFor="email">{t('auth.login.email')}</Label>
-              <Input
-                id="email"
-                type="email"
-                value={formData.email}
-                onChange={(e) => handleInputChange('email', e.target.value)}
-                placeholder={t('auth.login.emailPlaceholder')}
-              />
-            </div>
+            <RegisterField
+              {...bind('password')}
+              label={t('auth.login.password')}
+              type="password"
+              autoComplete="new-password"
+              minLength={4}
+              helpText={t('auth.register.passwordHint')}
+            />
+            <RegisterField
+              {...bind('confirmPassword')}
+              label={t('auth.register.confirmPassword')}
+              type="password"
+              autoComplete="new-password"
+              placeholder={t('auth.register.confirmPasswordPlaceholder')}
+            />
+          </>
+        ) : (
+          <>
+            <RegisterField
+              {...bind('nickname')}
+              label={t('auth.register.nickname')}
+              autoComplete="nickname"
+              placeholder={t('auth.register.nicknamePlaceholder')}
+            />
+            <RegisterField
+              {...bind('email')}
+              label={t('auth.login.email')}
+              autoComplete="email"
+              type="email"
+              placeholder={t('auth.login.emailPlaceholder')}
+            />
           </>
         )}
-
-        {step === 'account' && (
-          <>
-            <div>
-              <Label htmlFor="password">{t('auth.login.password')}</Label>
-              <Input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                value={formData.password}
-                onChange={(e) => handleInputChange('password', e.target.value)}
-                placeholder={t('auth.register.passwordPlaceholder')}
-              />
-              <p className="mt-space-2xs text-xs text-fg-subtle">
-                {t('auth.register.passwordHint')}
-              </p>
-            </div>
-            <div>
-              <Label htmlFor="confirmPassword">
-                {t('auth.register.confirmPassword')}
-              </Label>
-              <Input
-                id="confirmPassword"
-                type={showConfirmPassword ? 'text' : 'password'}
-                value={formData.confirmPassword}
-                onChange={(e) =>
-                  handleInputChange('confirmPassword', e.target.value)
-                }
-                placeholder={t('auth.register.confirmPasswordPlaceholder')}
-              />
-            </div>
-          </>
-        )}
-
-        {step === 'work' && (
-          <>
-            <div>
-              <Label htmlFor="company">{t('auth.register.company')}</Label>
-              <Input
-                id="company"
-                value={formData.company}
-                onChange={(e) => handleInputChange('company', e.target.value)}
-                placeholder={t('auth.register.companyPlaceholder')}
-              />
-            </div>
-            <div>
-              <Label htmlFor="role">{t('auth.register.role')}</Label>
-              <Input
-                id="role"
-                value={formData.role}
-                onChange={(e) => handleInputChange('role', e.target.value)}
-                placeholder={t('auth.register.rolePlaceholder')}
-              />
-            </div>
-          </>
-        )}
-
-        <div className="flex gap-space-sm pt-space-sm">
-          {currentStep > 0 && (
+        <div className="flex gap-space-sm">
+          {accountStep && (
             <Button
               type="button"
               variant="outline"
-              onClick={handlePrevious}
-              className="flex-1"
+              size="lg"
+              disabled={isLoading}
+              onClick={() => {
+                setIssue(null)
+                setFailed(false)
+                setAccountStep(false)
+              }}
             >
               {t('auth.register.previous')}
             </Button>
           )}
-          {currentStep < steps.length - 1 ? (
-            <Button type="button" onClick={handleNext} className="flex-1">
-              {t('auth.register.next')}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              onClick={handleSubmit}
-              className="flex-1"
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <>
-                  <Spinner size="sm" />
-                  {t('auth.register.submitting')}
-                </>
-              ) : (
-                t('auth.register.submit')
-              )}
-            </Button>
-          )}
+          <Button
+            type="submit"
+            size="lg"
+            className="min-w-0 flex-1"
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <>
+                <Spinner size="sm" />
+                {t('auth.register.submitting')}
+              </>
+            ) : accountStep ? (
+              t('auth.register.submit')
+            ) : (
+              t('auth.register.next')
+            )}
+          </Button>
         </div>
       </form>
-
-      <p className="mt-space-lg border-t border-line-subtle pt-space-base text-center text-sm text-fg-muted">
-        {t('auth.register.haveAccount')}{' '}
-        <Link
-          to={ROUTES.LOGIN}
-          className="rounded-radius-sm font-medium text-accent-fg underline-offset-2 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-line-focus"
-        >
-          {t('auth.register.signIn')}
-        </Link>
-      </p>
-    </LoginFrame>
+    </ConversationFrame>
   )
 }

@@ -1,72 +1,69 @@
-/**
- * @ 触发逻辑 Hook
- * 处理输入框中 @ 符号的检测和删除
- */
+import { useRef, useState, type RefObject } from 'react'
+import type { ChatComposerRef } from '@/components/chat/chat-composer'
 
-import { useState, useCallback } from 'react'
+/** A typed @ is pending only until the picker closes or commits a choice. */
+export function useAtTrigger(
+  composer: RefObject<ChatComposerRef | null>,
+  locked: boolean,
+) {
+  const [open, setOpen] = useState(false)
+  const marker = useRef<{ draft: string; position: number } | null>(null)
+  const returnToDraft = useRef(false)
+  const caret = useRef<number | null>(null)
+  if (locked && open) setOpen(false)
 
-export const useAtTrigger = () => {
-  const [atTriggerPosition, setAtTriggerPosition] = useState<number | null>(
-    null,
-  )
-  const [skillPanelOpen, setSkillPanelOpen] = useState(false)
+  function setSkillPanelOpen(next: boolean) {
+    marker.current = null
+    if (next) {
+      returnToDraft.current = false
+      caret.current = null
+    }
+    setOpen(next && !locked)
+  }
 
-  // 处理输入变化，检测 @ 符号
-  const handleInputChange = useCallback(
-    (
-      newValue: string,
-      prevValue: string,
-      cursorPosition: number,
-    ): { shouldOpenPanel: boolean } => {
-      // 检查是否新输入了 @ 符号
-      if (newValue.length > prevValue.length) {
-        const addedChar = newValue[cursorPosition - 1]
-        if (addedChar === '@') {
-          // 检查 @ 前面是否是空格、换行或字符串开头
-          const charBeforeAt =
-            cursorPosition > 1 ? newValue[cursorPosition - 2] : ''
-          const isAtStart = cursorPosition === 1
-          const isAfterWhitespace = /\s/.test(charBeforeAt)
+  function handleInputChange(next: string, previous: string, cursor: number) {
+    const position = cursor - 1
+    if (
+      locked ||
+      next === previous ||
+      next[position] !== '@' ||
+      // Backspacing the letter after a literal @ must not open a picker.
+      (next.length <= previous.length && previous[position] === '@') ||
+      (position > 0 && !/\s/.test(next[position - 1])) ||
+      // Accept inserting @ or replacing a selection, not pasting a sentence.
+      !previous.startsWith(next.slice(0, position)) ||
+      !previous.endsWith(next.slice(cursor)) ||
+      previous.length < next.length - 1
+    )
+      return
+    marker.current = { draft: next, position }
+    returnToDraft.current = true
+    caret.current = cursor
+    setOpen(true)
+  }
 
-          if (isAtStart || isAfterWhitespace || charBeforeAt === '') {
-            // 记录 @ 的位置，打开技能面板
-            setAtTriggerPosition(cursorPosition - 1)
-            setSkillPanelOpen(true)
-            return { shouldOpenPanel: true }
-          }
-        }
-      }
-      return { shouldOpenPanel: false }
-    },
-    [],
-  )
+  function removeAtSymbol(value: string) {
+    returnToDraft.current = true
+    const active = marker.current
+    marker.current = null
+    if (!active || active.draft !== value) return value
+    caret.current = active.position
+    return value.slice(0, active.position) + value.slice(active.position + 1)
+  }
 
-  // 删除用户输入的 @ 符号
-  const removeAtSymbol = useCallback(
-    (inputValue: string): string => {
-      if (atTriggerPosition !== null && inputValue[atTriggerPosition] === '@') {
-        const newValue =
-          inputValue.slice(0, atTriggerPosition) +
-          inputValue.slice(atTriggerPosition + 1)
-        setAtTriggerPosition(null)
-        return newValue
-      }
-      return inputValue
-    },
-    [atTriggerPosition],
-  )
-
-  // 重置状态
-  const resetAtTrigger = useCallback(() => {
-    setAtTriggerPosition(null)
-  }, [])
+  function finalFocus() {
+    const input = composer.current?.inputElement
+    if (!returnToDraft.current || !input) return true
+    if (caret.current !== null)
+      input.setSelectionRange(caret.current, caret.current)
+    return input
+  }
 
   return {
-    atTriggerPosition,
-    skillPanelOpen,
+    skillPanelOpen: open && !locked,
     setSkillPanelOpen,
     handleInputChange,
     removeAtSymbol,
-    resetAtTrigger,
+    finalFocus,
   }
 }

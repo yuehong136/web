@@ -21,6 +21,7 @@ import { useSaveGraph } from '../../../hooks/use-save-graph'
 import { useStopMessage } from '../../../hooks/use-stop-message'
 import useGraphStore from '../../../store'
 import { buildBeginQueryWithObject } from '../../../utils'
+import type { RuntimeChatDraft } from '../../../components/runtime-chat/types'
 import type { BeginQuery } from '../../../types'
 import { useTaskRunOwner } from '../../../hooks/use-task-run-owner'
 import { useAgentRuntimeRequest } from './use-agent-runtime-request'
@@ -66,7 +67,8 @@ export function useAgentRuntimeWorkbench({
   const isTaskMode = useIsTaskMode()
   const { agent } = useFetchAgent(canvasId)
   const sessionsQuery = useFetchAgentSessions(canvasId)
-  const { createAgentSession } = useCreateAgentSession(canvasId || '')
+  const { createAgentSession, isLoading: creatingSession } =
+    useCreateAgentSession(canvasId || '')
   const { saveGraph, loading: saving } = useSaveGraph(canvasId, false)
   const { stopMessage } = useStopMessage()
   const {
@@ -90,6 +92,8 @@ export function useAgentRuntimeWorkbench({
   const [lastError, setLastError] = useState<string>()
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [viewingSessionId, setViewingSessionId] = useState<string>()
+  const [draftRevision, setDraftRevision] = useState(0)
+  const [recoverableDraft, setRecoverableDraft] = useState<RuntimeChatDraft>()
 
   const owner = useTaskRunOwner(canvasId)
   const logEvents = useMemo(() => {
@@ -117,12 +121,14 @@ export function useAgentRuntimeWorkbench({
       events.reset()
       transcript.setMessages([])
       setSessionId(nextSessionId ?? null)
+      setViewingSessionId(undefined)
+      setRecoverableDraft(undefined)
+      setLastRunAt(undefined)
       clearEventList()
-      setCurrentMessageId('')
       setLastError(undefined)
       setStatus(AgentRuntimeStatus.IDLE)
     },
-    [clearEventList, events, owner, setCurrentMessageId, transcript],
+    [clearEventList, events, owner, transcript],
   )
 
   const resolveCanvasTitle = useMemo(() => {
@@ -180,7 +186,13 @@ export function useAgentRuntimeWorkbench({
         addEventList([event.logEvent], event.logEvent.message_id)
 
       // The author of a draft run sees the backend's own error text.
-      const step = events.reduce(assistantId, event)
+      const step = events.reduce(
+        assistantId,
+        event,
+        event.event === 'error' && !event.errorMessage
+          ? t('agent.runtime.runFailed')
+          : undefined,
+      )
       if (step.failure) {
         setLastError(step.failure)
         setStatus(AgentRuntimeStatus.ERROR)
@@ -189,8 +201,9 @@ export function useAgentRuntimeWorkbench({
         transcript.updateMessage(assistantId, step.change, {
           defer: step.streamed,
         })
+      return Boolean(step.failure)
     },
-    [addEventList, events, setCurrentMessageId, transcript],
+    [addEventList, events, setCurrentMessageId, t, transcript],
   )
 
   const runRequest = useAgentRuntimeRequest({
@@ -204,6 +217,7 @@ export function useAgentRuntimeWorkbench({
     setStatus,
     setLastRunAt,
     setLastError,
+    clearEventList,
     setLatestTaskId,
     onViewChange,
     refetchSessions: sessionsQuery.refetch,
@@ -211,91 +225,128 @@ export function useAgentRuntimeWorkbench({
 
   const handleRun = useCallback(
     async (values: BeginQuery[]) => {
+      if (creatingSession || owner.current.current?.active) return
       const beginNode = getNode(BeginId)
       const currentInputs = beginNode?.data?.form?.inputs || {}
       const nextInputs = buildBeginQueryWithObject(currentInputs, values)
 
-      clearRuntimeState(sessionId)
       updateNodeForm(BeginId, nextInputs, ['inputs'])
 
       if (isTaskMode) {
         await runRequest({
           content: '',
           runtimeInputs: nextInputs,
+          onAccepted: () => {
+            events.reset()
+            transcript.setMessages([])
+            setRecoverableDraft(undefined)
+          },
           appendUserMessage: false,
           skipSave: false,
         })
         return
       }
 
+      const attempt = owner.begin()
+      setLastError(undefined)
       setStatus(AgentRuntimeStatus.PREPARING)
-      const saved = await saveCurrentGraph()
-      if (!saved) {
+      try {
+        const saved = await saveCurrentGraph()
+        if (!owner.owns(attempt) || attempt.controller.signal.aborted) return
+        if (!saved) {
+          setLastError(t('agent.runtimePanel.controller.saveFailed'))
+          setStatus(AgentRuntimeStatus.ERROR)
+          return
+        }
+        setStatus(
+          transcript.rows.getMessages().at(-1)?.awaitingInputs?.length
+            ? AgentRuntimeStatus.WAITING_INPUT
+            : AgentRuntimeStatus.IDLE,
+        )
+        onViewChange(RuntimeWorkbenchView.CONVERSATION)
+        toast.success(t('agent.runtimePanel.controller.inputsSynced'))
+      } catch {
+        if (!owner.owns(attempt) || attempt.controller.signal.aborted) return
+        setLastError(t('agent.runtimePanel.controller.saveFailed'))
         setStatus(AgentRuntimeStatus.ERROR)
-        return
+      } finally {
+        owner.finish(attempt)
       }
-
-      setStatus(AgentRuntimeStatus.IDLE)
-      onViewChange(RuntimeWorkbenchView.CONVERSATION)
-      toast.success(t('agent.runtimePanel.controller.inputsSynced'))
     },
     [
-      clearRuntimeState,
+      creatingSession,
+      events,
       getNode,
       isTaskMode,
       onViewChange,
+      owner,
       runRequest,
       saveCurrentGraph,
-      sessionId,
       t,
+      transcript,
       updateNodeForm,
     ],
   )
 
   const handleSendMessage = useCallback(
-    async ({
-      content = '',
-      files = [],
-    }: {
-      content?: string
-      files?: RuntimeAttachment[]
-    }) => {
-      if (!content.trim() && files.length === 0) {
+    async (
+      {
+        content = '',
+        files = [],
+      }: {
+        content?: string
+        files?: RuntimeAttachment[]
+      },
+      onAccepted?: () => void,
+    ) => {
+      if (
+        creatingSession ||
+        owner.current.current?.active ||
+        (!content.trim() && files.length === 0)
+      ) {
         return
       }
 
+      setRecoverableDraft(undefined)
       await runRequest({
         content: content.trim(),
         files,
+        onAccepted: () => {
+          setRecoverableDraft({ content, files })
+          onAccepted?.()
+        },
         runtimeInputs: buildRuntimeInputObject(beginInputs),
         appendUserMessage: true,
       })
     },
-    [beginInputs, runRequest],
+    [beginInputs, creatingSession, owner, runRequest],
   )
 
   const handleSubmitAwaitingInputs = useCallback(
     async (messageId: string, values: BeginQuery[]) => {
-      transcript.setMessages((previous) =>
-        clearRuntimeAwaitingInputs(previous, messageId),
-      )
-
+      if (creatingSession || owner.current.current?.active) return
+      setRecoverableDraft(undefined)
       await runRequest({
         content: '',
+        onAccepted: () =>
+          transcript.setMessages((previous) =>
+            clearRuntimeAwaitingInputs(previous, messageId),
+          ),
         runtimeInputs: buildRuntimeInputObject(values),
         appendUserMessage: true,
         userMessageContent: formatRuntimeInputSummary(values),
       })
     },
-    [runRequest, transcript],
+    [creatingSession, owner, runRequest, transcript],
   )
 
   const handleXCardAction = useCallback(
     async (payload: AgentXCardActionPayload) => {
-      if (status === AgentRuntimeStatus.RUNNING) {
+      if (creatingSession || owner.current.current?.active) {
         return
       }
 
+      setRecoverableDraft(undefined)
       const actionInput = buildA2UIActionInput(payload)
 
       await runRequest({
@@ -308,7 +359,7 @@ export function useAgentRuntimeWorkbench({
         skipSave: true,
       })
     },
-    [beginInputs, runRequest, status],
+    [beginInputs, creatingSession, owner, runRequest],
   )
 
   const handleStop = useCallback(async () => {
@@ -339,27 +390,46 @@ export function useAgentRuntimeWorkbench({
 
   const handleCreateSession = useCallback(
     async (name?: string) => {
+      if (owner.current.current?.active) return
       if (!canvasId) {
         toast.error(t('agent.runtimePanel.controller.missingCanvasForSession'))
         return
       }
 
+      const attempt = owner.begin()
       try {
         const session = await createAgentSession({
           name: name || t('agent.runtime.newSession'),
           mode: 'draft',
         })
+        if (!owner.owns(attempt)) return
+        if (!session.id) throw new Error('Missing session ID')
         clearRuntimeState(session.id)
-        setViewingSessionId(undefined)
-        onViewChange(RuntimeWorkbenchView.CONVERSATION)
+        setDraftRevision((value) => value + 1)
+        onViewChange(
+          isTaskMode
+            ? RuntimeWorkbenchView.RUN
+            : RuntimeWorkbenchView.CONVERSATION,
+        )
         toast.success(t('agent.runtime.sessionCreated'))
       } catch (error) {
-        toast.error(
-          t(agentRunErrorKey(error, 'agent.runtime.createSessionFailed')),
-        )
+        if (owner.owns(attempt))
+          toast.error(
+            t(agentRunErrorKey(error, 'agent.runtime.createSessionFailed')),
+          )
+      } finally {
+        owner.finish(attempt)
       }
     },
-    [canvasId, clearRuntimeState, createAgentSession, onViewChange, t],
+    [
+      canvasId,
+      clearRuntimeState,
+      createAgentSession,
+      isTaskMode,
+      onViewChange,
+      owner,
+      t,
+    ],
   )
 
   const handleSwitchViewingSession = useCallback((id: string | undefined) => {
@@ -367,14 +437,14 @@ export function useAgentRuntimeWorkbench({
   }, [])
 
   const handleAdoptViewingSession = useCallback(() => {
-    if (!viewingSessionId) {
+    if (!viewingSessionId || owner.current.current?.active) {
       return
     }
 
     clearRuntimeState(viewingSessionId)
-    setViewingSessionId(undefined)
+    setDraftRevision((value) => value + 1)
     onViewChange(RuntimeWorkbenchView.CONVERSATION)
-  }, [clearRuntimeState, onViewChange, viewingSessionId])
+  }, [clearRuntimeState, onViewChange, owner, viewingSessionId])
 
   const summary = useRuntimeSummary(
     {
@@ -396,6 +466,8 @@ export function useAgentRuntimeWorkbench({
   if (previousCanvasId !== canvasId) {
     setPreviousCanvasId(canvasId)
     setSessionId(null)
+    setRecoverableDraft(undefined)
+    setLastRunAt(undefined)
     setViewingSessionId(undefined)
     setLastError(undefined)
     setStatus(AgentRuntimeStatus.IDLE)
@@ -411,6 +483,9 @@ export function useAgentRuntimeWorkbench({
     sessionId: sessionId || undefined,
     viewingSessionId,
     rows: transcript.rows,
+    draftRevision,
+    recoverableDraft,
+    creatingSession,
     logEvents,
     summary,
     currentMessageId,

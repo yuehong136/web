@@ -189,7 +189,7 @@ describe('ApplicationCommandProvider', () => {
     })
     await paletteLoaded()
     const paletteItem = Array.from(
-      document.querySelectorAll<HTMLElement>('[cmdk-item]'),
+      document.querySelectorAll<HTMLElement>('[role="option"]'),
     ).find((item) =>
       item.getAttribute('data-value')?.includes('view.sidebar.toggle'),
     )
@@ -226,10 +226,12 @@ describe('ApplicationCommandProvider', () => {
 
     await act(async () => trigger?.click())
     await paletteLoaded()
-    const input = document.querySelector<HTMLInputElement>('[cmdk-input]')
+    const input = document.querySelector<HTMLInputElement>(
+      'input[role="combobox"]',
+    )
     expect(document.activeElement).toBe(input)
     const selectedBefore = document
-      .querySelector<HTMLElement>('[cmdk-item][aria-selected="true"]')
+      .querySelector<HTMLElement>('[role="option"][data-highlighted]')
       ?.getAttribute('data-value')
 
     await act(async () => {
@@ -238,7 +240,7 @@ describe('ApplicationCommandProvider', () => {
       )
     })
     const selectedAfter = document
-      .querySelector<HTMLElement>('[cmdk-item][aria-selected="true"]')
+      .querySelector<HTMLElement>('[role="option"][data-highlighted]')
       ?.getAttribute('data-value')
     expect(selectedAfter).not.toBe(selectedBefore)
 
@@ -248,7 +250,7 @@ describe('ApplicationCommandProvider', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     const settingsItem = Array.from(
-      document.querySelectorAll<HTMLElement>('[cmdk-item]'),
+      document.querySelectorAll<HTMLElement>('[role="option"]'),
     ).find((item) =>
       item.getAttribute('data-value')?.includes('navigation.settings'),
     )
@@ -261,8 +263,9 @@ describe('ApplicationCommandProvider', () => {
     ).toBe('/settings')
 
     await act(async () => trigger?.click())
-    const reopenedInput =
-      document.querySelector<HTMLInputElement>('[cmdk-input]')
+    const reopenedInput = document.querySelector<HTMLInputElement>(
+      'input[role="combobox"]',
+    )
     await act(async () => {
       reopenedInput?.dispatchEvent(
         new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),

@@ -1,144 +1,178 @@
-'use client'
-
-import * as React from 'react'
-import { Command as CommandPrimitive } from 'cmdk'
+import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Search } from 'lucide-react'
-
+import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-const Command = React.forwardRef<
-  React.ComponentRef<typeof CommandPrimitive>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive>
->(({ className, ...props }, ref) => (
-  <CommandPrimitive
-    ref={ref}
-    className={cn(
-      'flex h-full w-full flex-col overflow-hidden rounded-radius-xl bg-overlay text-fg',
-      className,
-    )}
-    {...props}
-  />
-))
-Command.displayName = CommandPrimitive.displayName
-
-const CommandInput = React.forwardRef<
-  React.ComponentRef<typeof CommandPrimitive.Input>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
->(({ className, ...props }, ref) => (
-  <div
-    className="flex items-center gap-space-sm px-space-base"
-    data-cmdk-input-wrapper=""
-  >
-    <Search className="size-icon-sm shrink-0 text-fg-subtle" />
-    <CommandPrimitive.Input
-      ref={ref}
-      className={cn(
-        'flex min-h-[var(--control-height)] w-full border-0 bg-transparent py-space-sm text-sm outline-hidden placeholder:text-fg-subtle focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
-        className,
-      )}
-      {...props}
-    />
-  </div>
-))
-
-CommandInput.displayName = CommandPrimitive.Input.displayName
-
-const CommandList = React.forwardRef<
-  React.ComponentRef<typeof CommandPrimitive.List>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
->(({ className, ...props }, ref) => (
-  <CommandPrimitive.List
-    ref={ref}
-    className={cn('max-h-[300px] overflow-x-hidden overflow-y-auto', className)}
-    onWheel={(e) => e.stopPropagation()}
-    onMouseEnter={(e) => e.currentTarget.focus()}
-    tabIndex={-1}
-    {...props}
-  />
-))
-
-CommandList.displayName = CommandPrimitive.List.displayName
-
-const CommandEmpty = React.forwardRef<
-  React.ComponentRef<typeof CommandPrimitive.Empty>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Empty>
->((props, ref) => (
-  <CommandPrimitive.Empty
-    ref={ref}
-    className="py-space-lg text-center text-sm text-fg-subtle"
-    {...props}
-  />
-))
-
-CommandEmpty.displayName = CommandPrimitive.Empty.displayName
-
-const CommandGroup = React.forwardRef<
-  React.ComponentRef<typeof CommandPrimitive.Group>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Group>
->(({ className, ...props }, ref) => (
-  <CommandPrimitive.Group
-    ref={ref}
-    className={cn(
-      'overflow-hidden p-space-xs text-fg [&_[cmdk-group-heading]]:px-space-sm [&_[cmdk-group-heading]]:pt-space-sm [&_[cmdk-group-heading]]:pb-space-2xs [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-fg-subtle',
-      className,
-    )}
-    {...props}
-  />
-))
-
-CommandGroup.displayName = CommandPrimitive.Group.displayName
-
-const CommandSeparator = React.forwardRef<
-  React.ComponentRef<typeof CommandPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Separator>
->(({ className, ...props }, ref) => (
-  <CommandPrimitive.Separator
-    ref={ref}
-    className={cn('-mx-space-xs h-px bg-line', className)}
-    {...props}
-  />
-))
-CommandSeparator.displayName = CommandPrimitive.Separator.displayName
-
-const CommandItem = React.forwardRef<
-  React.ComponentRef<typeof CommandPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item>
->(({ className, ...props }, ref) => (
-  <CommandPrimitive.Item
-    ref={ref}
-    className={cn(
-      "relative flex min-h-[var(--control-height)] cursor-pointer items-center gap-space-sm rounded-radius-md px-space-sm py-space-xs text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected='true']:bg-fill-hover data-[selected=true]:text-fg [&_svg]:pointer-events-none [&_svg]:size-icon-sm [&_svg]:shrink-0",
-      className,
-    )}
-    {...props}
-  />
-))
-
-CommandItem.displayName = CommandPrimitive.Item.displayName
-
-const CommandShortcut = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLSpanElement>) => {
-  return (
-    <span
-      className={cn(
-        'ml-auto pl-space-md font-mono text-xs text-fg-subtle',
-        className,
-      )}
-      {...props}
-    />
-  )
+interface CommandEntry {
+  value: string
+  disabled?: boolean
 }
-CommandShortcut.displayName = 'CommandShortcut'
 
-export {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-  CommandShortcut,
+export interface CommandGroup<Item extends CommandEntry> {
+  id: string
+  heading?: ReactNode
+  items: Item[]
+}
+
+interface CommandProps<Item extends CommandEntry> {
+  groups: CommandGroup<Item>[]
+  /** Omit for remote results or when the owner already filters the groups. */
+  searchText?: (item: Item) => string
+  searchValue?: string
+  onSearchChange?: (value: string) => void
+  input: Pick<
+    ComponentProps<'input'>,
+    'ref' | 'aria-label' | 'aria-describedby' | 'onKeyDown' | 'className'
+  > & { placeholder: string }
+  actions?: ReactNode
+  toolbar?: ReactNode
+  multiple?: boolean
+  isSelected?: (item: Item) => boolean
+  onSelect: (item: Item) => void
+  children: (item: Item) => ReactNode
+  empty: ReactNode
+  footer?: ReactNode
+  className?: string
+  listClassName?: string
+}
+
+const normalize = (text: string) => text.normalize('NFKC').toLocaleLowerCase()
+const identity = (item: CommandEntry) => item.value
+
+/**
+ * One search box and a persistent results list inside a dialog or popover.
+ * The highlighted row belongs to Base UI. Only an explicit activation can
+ * change the owner's selection, which may include IDs outside this page.
+ */
+export function Command<Item extends CommandEntry>({
+  groups,
+  input,
+  actions,
+  toolbar,
+  searchText,
+  searchValue,
+  onSearchChange,
+  multiple,
+  isSelected,
+  onSelect,
+  children,
+  empty,
+  footer,
+  className,
+  listClassName,
+}: CommandProps<Item>) {
+  const label = input['aria-label'] ?? input.placeholder
+  return (
+    <Autocomplete.Root
+      inline
+      open
+      autoHighlight="always"
+      keepHighlight
+      loopFocus
+      items={groups.filter((group) => group.items.length > 0)}
+      itemToStringValue={identity}
+      value={searchValue}
+      onValueChange={(value, details) => {
+        if (
+          details.reason === 'input-change' ||
+          details.reason === 'input-clear'
+        ) {
+          onSearchChange?.(value)
+        } else {
+          details.cancel()
+        }
+      }}
+      filter={
+        searchText
+          ? (item: Item, query) => {
+              const haystack = normalize(searchText(item))
+              return normalize(query)
+                .trim()
+                .split(/\s+/)
+                .every((term) => haystack.includes(term))
+            }
+          : null
+      }
+    >
+      <div
+        data-command=""
+        className={cn(
+          'flex min-h-0 w-full flex-col overflow-hidden bg-overlay text-fg',
+          className,
+        )}
+      >
+        <div className="flex shrink-0 items-center gap-space-sm border-b border-line-subtle px-space-sm">
+          <Search
+            aria-hidden
+            className="ml-space-xs size-icon-sm shrink-0 text-fg-subtle"
+          />
+          <Autocomplete.Input
+            {...input}
+            aria-label={label}
+            className={cn(
+              'min-h-[var(--control-height-lg)] min-w-0 flex-1 border-0 bg-transparent px-0 py-space-sm text-sm outline-hidden placeholder:text-fg-subtle focus:ring-0',
+              input.className,
+            )}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                event.preventBaseUIHandler()
+                event.stopPropagation()
+                return
+              }
+              input.onKeyDown?.(event)
+              if (event.defaultPrevented) event.preventBaseUIHandler()
+              // Never submit an enclosing form, including for an empty list.
+              if (event.key === 'Enter') event.preventDefault()
+            }}
+          />
+          {actions}
+        </div>
+        {toolbar}
+        <Autocomplete.Empty className="text-center text-sm text-fg-subtle not-empty:py-space-lg">
+          {empty}
+        </Autocomplete.Empty>
+        <Autocomplete.List
+          aria-label={label}
+          aria-multiselectable={multiple || undefined}
+          className={cn(
+            'max-h-72 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain p-space-xs outline-hidden data-empty:p-0',
+            listClassName,
+          )}
+          onWheel={(event) => event.stopPropagation()}
+        >
+          {(group: CommandGroup<Item>) => (
+            <Autocomplete.Group key={group.id} items={group.items}>
+              {group.heading != null && (
+                <Autocomplete.GroupLabel
+                  data-command-heading=""
+                  className="px-space-sm pt-space-sm pb-space-xs text-xs font-medium text-fg-subtle"
+                >
+                  {group.heading}
+                </Autocomplete.GroupLabel>
+              )}
+              <Autocomplete.Collection>
+                {(item: Item) => (
+                  <Autocomplete.Item
+                    key={item.value}
+                    value={item}
+                    data-value={item.value}
+                    disabled={item.disabled}
+                    aria-selected={isSelected?.(item)}
+                    onClick={(event) => {
+                      event.preventBaseUIHandler()
+                      if (!item.disabled) onSelect(item)
+                    }}
+                    className="relative flex min-h-[var(--control-height)] cursor-pointer items-center gap-space-sm rounded-radius-md px-space-sm py-space-xs text-sm outline-hidden select-none aria-selected:bg-accent-soft data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-fill-hover data-highlighted:text-fg data-highlighted:inset-ring-1 data-highlighted:inset-ring-line-strong [&_svg]:pointer-events-none [&_svg]:shrink-0"
+                  >
+                    {children(item)}
+                  </Autocomplete.Item>
+                )}
+              </Autocomplete.Collection>
+            </Autocomplete.Group>
+          )}
+        </Autocomplete.List>
+        {footer}
+      </div>
+    </Autocomplete.Root>
+  )
 }

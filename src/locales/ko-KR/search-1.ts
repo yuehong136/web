@@ -1,7 +1,78 @@
 export const translations = {
-  'searchPage.workspace.topResults': '상위 결과 수',
+  'searchPage.workspace.savedScope': '저장된 검색 범위',
+  'searchPage.workspace.roundScope': '이번 검색 범위',
+  'searchPage.workspace.chooseScope': '지식 베이스 선택',
+  'searchPage.workspace.scopeRequired':
+    '검색하려면 지식 베이스를 선택하고 저장하세요. 질문은 미리 작성할 수 있습니다.',
+  'searchPage.workspace.unsavedScope':
+    '저장된 설정으로 검색합니다. 변경 사항을 적용하려면 저장하세요.',
+  'searchPage.workspace.nextDraft':
+    '검색 중에도 다음 질문을 작성할 수 있습니다.',
+  'searchPage.workspace.clearDescription':
+    '이 세션의 질문, 답변, 출처를 지웁니다. 보내지 않은 초안은 유지됩니다.',
+  'searchPage.workspace.addToDraft': '초안에 추가',
+  'searchPage.workspace.revise': '질문 수정',
+  'searchPage.workspace.emptyFilter':
+    '선택한 문서가 없습니다. 문서를 선택하거나 필터를 초기화하세요.',
+  'searchPage.workspace.unconfirmed': '검색 응답을 받지 못했습니다.',
+  'searchPage.workspace.filterHint':
+    '필터는 검색 구절에만 적용됩니다. 요약과 인용은 그대로 유지됩니다.',
+  'searchPage.workspace.findDocument': '문서 이름 검색',
+  'searchPage.workspace.noDocuments': '일치하는 문서 이름이 없습니다',
+  'searchPage.workspace.only': '이 문서만',
+  'searchPage.workspace.onlyDocument': '{{name}}만 보기',
   'searchPage.workspace.candidateMatches':
-    '후보: {{count}} · 문서: {{documents}}',
+    '후보 구절 {{count}}개 · 문서 {{documents}}개',
+  'searchPage.workspace.share': '검색 앱 링크 복사',
+  'searchPage.workspace.shared':
+    '앱 링크를 복사했습니다. 이 세션은 포함되지 않습니다.',
+  'searchPage.workspace.turnCount_one': '검색 {{count}}회',
+  'searchPage.workspace.turnCount_other': '검색 {{count}}회',
+  'searchPage.workspace.related': '더 알아볼 질문',
+  'searchPage.workspace.results': '검색 구절',
+  'searchPage.workspace.sources': '문서 필터',
+  'searchPage.workspace.inputHint': 'Enter로 검색 · Shift+Enter로 줄바꿈',
+  'searchPage.workspace.placeholder': '문서에 관한 질문을 입력하세요…',
+  'searchPage.workspace.starterDescription':
+    '지식 베이스에서 관련 구절을 찾고 답변의 출처를 확인하세요.',
+  'searchPage.workspace.starterCta': '초안에 추가',
+  'searchPage.workspace.phases.idle': '준비됨',
+  'searchPage.workspace.phases.retrieving': '검색 중',
+  'searchPage.workspace.phases.summarizing': '요약 작성 중',
+  'searchPage.workspace.phases.related': '추천 질문 생성 중',
+  'searchPage.workspace.phases.stopped': '수신 중지됨',
+  'searchPage.workspace.phases.interrupted': '결과 미확인',
+  'searchPage.workspace.clear': '이 세션 지우기',
+  'searchPage.workspace.round': '{{index}}번째 검색',
+  'searchPage.workspace.current': '현재',
+  'searchPage.workspace.expandAll': '모두 펼치기',
+  'searchPage.workspace.collapseAll': '모두 접기',
+  'searchPage.workspace.expandRound': '검색 펼치기',
+  'searchPage.workspace.collapseRound': '검색 접기',
+  'searchPage.workspace.details': '출처 검토',
+  'searchPage.workspace.starterTitle': '무엇을 찾으시나요?',
+  'searchPage.workspace.sendHint': 'Enter로 검색',
+  'searchPage.workspace.stop': '수신 중지',
+  'searchPage.workspace.speech': '질문 받아쓰기',
+  'searchPage.workspace.back': '검색 앱 목록으로 돌아가기',
+  'searchPage.workspace.starters.summarize.title': '핵심 내용 찾기',
+  'searchPage.workspace.starters.summarize.description':
+    '결론과 근거를 연결합니다.',
+  'searchPage.workspace.starters.summarize.query':
+    '이 자료의 핵심 내용 5개를 요약하고 근거가 되는 구절을 인용해 주세요.',
+  'searchPage.workspace.starters.locate.title': '원문 찾기',
+  'searchPage.workspace.starters.locate.description':
+    '필요한 구절을 정확히 찾습니다.',
+  'searchPage.workspace.starters.locate.query':
+    '다음 주장을 뒷받침하는 원문과 각 출처를 찾아 주세요.\n',
+  'searchPage.workspace.starters.compare.title': '문서 비교',
+  'searchPage.workspace.starters.compare.description':
+    '공통점과 차이점을 확인합니다.',
+  'searchPage.workspace.starters.compare.query':
+    '서로 다른 문서의 주장을 비교하고, 공통점과 차이점의 근거를 인용해 주세요.',
+  'searchPage.card.knowledgeBases_one': '지식 베이스 {{count}}개',
+  'searchPage.card.knowledgeBases_other': '지식 베이스 {{count}}개',
+  'searchPage.workspace.topResults': '상위 결과 수',
   'searchPage.workspace.regenerate': '재생성',
   'searchPage.workspace.phases.complete': '완료',
   'searchPage.workspace.phases.error': '실패',
@@ -15,6 +86,12 @@ export const translations = {
   'searchPage.settings.descriptionLabel': '설명',
   'searchPage.settings.similarity': '유사도 임계값',
   'searchPage.settings.vectorWeight': '벡터 유사도 가중치',
+  'searchPage.settings.vector': '벡터',
+  'searchPage.settings.fullText': '전문',
+  'searchPage.settings.topK': '후보 구절 수(Top K)',
+  'searchPage.settings.topKTip':
+    '순위 계산에 사용할 후보 구절 수를 제한합니다. 검색 구절 탭에서 표시할 개수를 조절할 수 있습니다.',
+  'searchPage.settings.topP': '샘플링 임계값(Top P)',
   'searchPage.settings.summary': 'AI 요약',
   'searchPage.settings.model': '모델',
   'searchPage.settings.precise': '정밀',

@@ -29,6 +29,7 @@ import { FullPreview } from './full-preview'
 import { ImportExportButtons } from './import-export-buttons'
 import { Inspector } from './inspector'
 import { Palette } from './palette'
+import { ReportPreviewDialog } from './report-task-dialog'
 import { RunDialog } from './run-dialog'
 import { useSkeletonDraft } from './use-skeleton-draft'
 import { makeId } from '../skeleton-utils'
@@ -110,10 +111,6 @@ export function Designer({
       <SheetContent
         showCloseButton={false}
         className="inset-0 flex h-full w-full max-w-none flex-col gap-0 p-0 sm:max-w-none"
-        // 试运行打开时，ESC 交给 RunDialog 自己分层退出，别一键关掉整个 Designer
-        onEscapeKeyDown={(e) => {
-          if (runOpen) e.preventDefault()
-        }}
       >
         <SheetTitle className="sr-only">
           {t('flow.htmlReportDesignerTitle', 'Report designer')}
@@ -233,10 +230,15 @@ export function Designer({
           </DndContext>
 
           {previewFull && (
-            <FullPreview
-              skeleton={state.present}
+            <ReportPreviewDialog
+              title={t('flow.htmlReportPreviewFull', 'Full preview')}
               onClose={() => setPreviewFull(false)}
-            />
+            >
+              <FullPreview
+                skeleton={state.present}
+                onClose={() => setPreviewFull(false)}
+              />
+            </ReportPreviewDialog>
           )}
         </div>
 

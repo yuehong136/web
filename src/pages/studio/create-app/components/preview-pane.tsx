@@ -89,7 +89,6 @@ export function PreviewPane(props: PreviewPaneProps) {
     onFocus,
   } = props
   const { t } = useTranslation()
-  const [stoppedMessageId, setStoppedMessageId] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [reference, setReference] = useState<{
     chunk: ReferenceChunk
@@ -108,10 +107,6 @@ export function PreviewPane(props: PreviewPaneProps) {
     },
     [blocked, isStreaming, handleSendPreviewMessage],
   )
-  const stop = useCallback(() => {
-    setStoppedMessageId(findLastAnswer(transcript.getMessages())?.id ?? null)
-    handleStopOutput()
-  }, [transcript, handleStopOutput])
   const requestStatus = status === 'failed' ? 'runFailed' : status
   const lastQuestion = useTranscript(transcript, selectLastQuestionId)
   return (
@@ -178,10 +173,7 @@ export function PreviewPane(props: PreviewPaneProps) {
         <PreviewThread
           transcript={transcript}
           app={savedConfig ?? undefined}
-          isStreaming={isStreaming}
-          status={status}
-          stoppedMessageId={stoppedMessageId}
-          canRegenerate={!blocked}
+          canRegenerate={!blocked && !isStreaming}
           onRegenerate={handleRetryPreview}
           onViewReference={viewReference}
         />
@@ -245,7 +237,7 @@ export function PreviewPane(props: PreviewPaneProps) {
           isStreaming={isStreaming}
           blocked={blocked}
           onSubmit={send}
-          onStop={stop}
+          onStop={handleStopOutput}
         />
       </div>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>

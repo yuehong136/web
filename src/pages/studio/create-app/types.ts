@@ -67,6 +67,8 @@ export interface TempAppConfig {
 }
 
 export interface PreviewMessage {
+  /** Local display state, never replayed to the model. */
+  runPhase?: import('@/lib/streaming').RunPhase
   modelIdentity?: import('@/lib/model-identity').ModelIdentitySnapshot
   role: 'user' | 'assistant'
   content: string

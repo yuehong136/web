@@ -109,7 +109,7 @@ const harness = createReactHarness()
 
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-  // Radix Switch measures its thumb.
+  // The switch observes its layout.
   vi.stubGlobal(
     'ResizeObserver',
     class {

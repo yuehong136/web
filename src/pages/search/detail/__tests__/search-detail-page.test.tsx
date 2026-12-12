@@ -1,9 +1,11 @@
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { Link, MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { APIError } from '@/api/client-types'
 import { knowledgeAPI } from '@/api/knowledge'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
+import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { setProductLanguage } from '@/locales/i18n'
 import { SearchDetailPage } from '../SearchDetailPage'
 
@@ -25,6 +27,11 @@ const page = vi.hoisted(() => {
   }
   return {
     renders: 0,
+    scopeKey: '',
+    libraries: [
+      { id: 'kb-1', name: 'Research library' },
+      { id: 'kb-2', name: 'Draft library' },
+    ],
     summaries: [] as string[],
     // Hook results stay the same objects across renders, as Query results do.
     detail: {
@@ -38,6 +45,7 @@ const page = vi.hoisted(() => {
       },
       isLoading: false,
       isError: false,
+      error: null as Error | null,
       refetch: () => undefined,
     },
     settings: {
@@ -51,7 +59,7 @@ const page = vi.hoisted(() => {
       isDirty: false,
     },
     workspace: {
-      viewReference: () => undefined,
+      viewReference: vi.fn(),
       viewArtifact: () => undefined,
     },
   }
@@ -59,6 +67,9 @@ const page = vi.hoisted(() => {
 vi.mock('@/hooks/use-search-request', async (original) => ({
   ...(await original<typeof import('@/hooks/use-search-request')>()),
   useFetchSearchAppDetail: () => page.detail,
+}))
+vi.mock('@/hooks/use-knowledge-request', () => ({
+  useFetchKnowledgeList: () => ({ knowledgeBases: page.libraries }),
 }))
 vi.mock('../hooks/useSearchSettings', () => ({
   useSearchSettings: () => {
@@ -70,21 +81,61 @@ vi.mock('@/components/chat/chat-workspace', async () => {
   const { ChatWorkspaceContext } =
     await import('@/components/chat/chat-workspace-context')
   return {
-    ChatWorkspace: ({ children }: { children: ReactNode }) => (
-      <ChatWorkspaceContext value={page.workspace}>
-        {children}
-      </ChatWorkspaceContext>
-    ),
+    ChatWorkspace: ({
+      children,
+      scopeKey,
+    }: {
+      children: ReactNode
+      scopeKey: string
+    }) => {
+      page.scopeKey = scopeKey
+      return (
+        <ChatWorkspaceContext value={page.workspace}>
+          {children}
+        </ChatWorkspaceContext>
+      )
+    },
   }
 })
 vi.mock('../components/SearchSettingsSheet', () => ({ default: () => null }))
 vi.mock('../mindmap/mindmap-drawer', () => ({ default: () => null }))
 vi.mock('../components/search-summary-card', async () => {
   const { memo } = await import('react')
+  const chunk = {
+    id: 'chunk-1',
+    document_id: 'doc-1',
+    dataset_id: 'kb-1',
+    document_name: 'Notes.pdf',
+    content: 'Evidence',
+  }
   return {
-    default: memo(function Card({ summary }: { summary: string }) {
+    default: memo(function Card({
+      summary,
+      messageId,
+      onViewDetail,
+    }: {
+      summary: string
+      messageId: string
+      onViewDetail: MessagePartsProps['onViewReference']
+    }) {
       page.summaries.push(summary)
-      return <p data-summary>{summary}</p>
+      return (
+        <>
+          <p data-summary>{summary}</p>
+          <button
+            type="button"
+            onClick={() =>
+              onViewDetail(chunk, [chunk], {
+                messageId,
+                cited: [chunk],
+                view: 'chunks',
+              })
+            }
+          >
+            All evidence
+          </button>
+        </>
+      )
     }),
   }
 })
@@ -103,6 +154,7 @@ function openStream() {
     controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`))
   return {
     body,
+    interrupt: () => controller.close(),
     chunk: (answer: string) =>
       send({ retcode: 0, data: { answer, reference: {} } }),
     finish: (answer: string) => {
@@ -130,6 +182,13 @@ let host: HTMLDivElement
 beforeEach(async () => {
   stubChatDOM()
   page.renders = 0
+  page.detail.isLoading = false
+  page.detail.isError = false
+  page.detail.error = null
+  page.settings.appliedConfig = page.detail.searchApp.search_config
+  page.settings.config = page.settings.appliedConfig
+  page.settings.isDirty = false
+  page.workspace.viewReference.mockClear()
   page.summaries.length = 0
   streams = []
   frames = []
@@ -170,14 +229,19 @@ beforeEach(async () => {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () =>
+  await renderPage()
+})
+const renderPage = () =>
+  act(async () =>
     root.render(
-      <MemoryRouter initialEntries={['/search/search-1']}>
+      <MemoryRouter
+        initialEntries={['/search/search-1?auth=test-entry#hidden']}
+      >
+        <Link to="/search/search-2">Other app</Link>
         <SearchDetailPage />
       </MemoryRouter>,
     ),
   )
-})
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
@@ -212,11 +276,24 @@ const click = (name: string) => act(async () => button(name).click())
 const rounds = () =>
   [...host.querySelectorAll('section[aria-busy]')].map((section) => ({
     busy: section.getAttribute('aria-busy') === 'true',
-    open: section.querySelector('h3')!.parentElement!.ariaExpanded === 'true',
+    open: section.querySelector('h3 button')!.ariaExpanded === 'true',
     question: section.querySelector('h3')!.textContent,
     status: section.querySelector('output')!.textContent,
     summary: section.querySelector('[data-summary]')?.textContent,
   }))
+
+it('opens the evidence tab requested by the summary with its original turn and citations', async () => {
+  await ask('Find my notes')
+  streams[0].finish('Answer [ID:0]')
+  await settle()
+  await click('All evidence')
+  expect(page.workspace.viewReference).toHaveBeenCalledTimes(1)
+  const [chunk, references, messageId, options] =
+    page.workspace.viewReference.mock.calls[0]
+  expect(messageId).toEqual(expect.any(String))
+  expect(references).toEqual([chunk])
+  expect(options).toEqual({ messageId, cited: [chunk], view: 'chunks' })
+})
 
 it('renders only the composer for a key press, and only the summary being written for a chunk', async () => {
   expect(host.querySelector('h1')?.textContent).toBe(
@@ -232,7 +309,7 @@ it('renders only the composer for a key press, and only the summary being writte
   await act(async () =>
     host.querySelectorAll<HTMLButtonElement>('li button')[1].click(),
   )
-  expect(input().value).toContain('system architecture')
+  expect(input().value).toMatch(/^Hello\nFind the original passages/)
   expect(document.activeElement).toBe(input())
 
   await ask('First question')
@@ -282,9 +359,13 @@ it('renders only the composer for a key press, and only the summary being writte
 
 it('opens a new round alone, keeps the reader’s choices while a summary streams, and renders no other round for a chunk', async () => {
   await ask('First question')
-  streams[0].finish('First summary.')
+  streams[0].finish(
+    '<think>Private reasoning</think>First summary. [ID:0] ##1$$',
+  )
   await settle()
   await ask('Second question')
+  expect(host.textContent).toContain('First summary.')
+  expect(host.textContent).not.toMatch(/Private reasoning|\[ID:0\]|##1\$\$/)
   expect(rounds().map(({ open, busy }) => ({ open, busy }))).toEqual([
     { open: false, busy: false },
     { open: true, busy: true },
@@ -344,9 +425,128 @@ it('opens a new round alone, keeps the reader’s choices while a summary stream
     summary: 'Kept',
   })
   expect(input().value).toBe('Fourth question')
+  const previousScope = page.scopeKey
   await click('Clear this session')
+  expect(rounds()).toHaveLength(3)
+  const confirm = [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      '[role="alertdialog"] button',
+    ),
+  ].find((item) => item.textContent === 'Clear this session')!
+  await act(async () => confirm.click())
   expect(rounds()).toEqual([])
+  expect(input().value).toBe('Fourth question')
+  expect(page.scopeKey).not.toBe(previousScope)
   expect(host.querySelector('h1')?.textContent).toBe(
     'What would you like to find?',
   )
+})
+
+it('uses the saved scope for both visible context and retrieval until changes are saved', async () => {
+  page.settings.config = { ...page.settings.appliedConfig, kb_ids: ['kb-2'] }
+  page.settings.isDirty = true
+  await renderPage()
+  expect(host.textContent).toContain('Research library')
+  expect(host.textContent).not.toContain('Draft library')
+  expect(host.textContent).toContain('This search uses saved settings')
+  await ask('Where?')
+  expect(
+    vi.mocked(knowledgeAPI.retrievalTest.test).mock.calls[0][0].kb_ids,
+  ).toEqual(['kb-1'])
+  const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string)
+  expect(body.kb_ids).toEqual(['kb-1'])
+  streams[0].finish('Here.')
+  await settle()
+  page.settings.appliedConfig = page.settings.config
+  page.settings.isDirty = false
+  await renderPage()
+  expect(host.querySelector('section[aria-busy]')?.textContent).toContain(
+    'Research library',
+  )
+  expect(host.querySelector('footer')?.textContent).toContain('Draft library')
+})
+
+it('lets readers draft without a saved scope and clears the draft on app navigation', async () => {
+  page.settings.appliedConfig = { ...page.settings.config, kb_ids: [] }
+  await renderPage()
+  await ask('Unsent question')
+  expect(input().value).toBe('Unsent question')
+  expect(button('Enter to search').disabled).toBe(true)
+  expect(streams).toHaveLength(0)
+  expect(knowledgeAPI.retrievalTest.test).not.toHaveBeenCalled()
+  await act(async () => host.querySelector('a')!.click())
+  expect(input().value).toBe('')
+})
+
+it('preserves an interrupted answer and adds its question to a pending draft without sending it', async () => {
+  await ask('Original question')
+  streams[0].chunk('Partial answer')
+  streams[0].interrupt()
+  await settle()
+  expect(rounds()[0]).toMatchObject({
+    status: 'Result unconfirmed',
+    summary: 'Partial answer',
+  })
+  await type('A different question')
+  await click('Revise question')
+  expect(input().value).toBe('A different question\nOriginal question')
+  expect(document.activeElement).toBe(input())
+  await click('Revise question')
+  expect(input().value).toBe('A different question\nOriginal question')
+  expect(streams).toHaveLength(1)
+})
+
+it('retains a running round across background refetches, and copies only the app URL', async () => {
+  await ask('A question')
+  streams[0].chunk('Partial answer')
+  await settle()
+  await type('Unsent')
+  const draft = input()
+  page.detail.isLoading = true
+  await renderPage()
+  expect(input()).toBe(draft)
+  expect(input().value).toBe('Unsent')
+  expect(rounds()[0]).toMatchObject({ busy: true, summary: 'Partial answer' })
+  streams[0].finish('Final answer')
+  await settle()
+  page.detail.isLoading = false
+  await renderPage()
+  expect(rounds()[0]).toMatchObject({
+    status: 'Completed',
+    summary: 'Final answer',
+  })
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('isSecureContext', true)
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  await click('Copy link to search app')
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(
+    window.location.origin + '/search/search-1',
+  )
+})
+
+it('keeps unsent work on a network outage and releases the session if access is revoked', async () => {
+  await ask('Original question')
+  streams[0].finish('Published answer')
+  await settle()
+  await type('Unsent')
+  page.detail.isError = true
+  page.detail.error = new APIError(
+    0,
+    'NETWORK_ERROR',
+    'private transport failure',
+  )
+  await renderPage()
+  expect(input().value).toBe('Unsent')
+  expect(rounds()[0].summary).toBe('Published answer')
+  page.detail.error = new APIError(403, 'FORBIDDEN', 'private access details')
+  await renderPage()
+  expect(host.querySelector('textarea')).toBeNull()
+  expect(host.textContent).not.toMatch(
+    /Published answer|private access details|Research desk/,
+  )
+  page.detail.isError = false
+  page.detail.error = null
+  await renderPage()
+  expect(input().value).toBe('')
+  expect(rounds()).toEqual([])
 })

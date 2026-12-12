@@ -203,6 +203,19 @@ test('consumeStreamingAnswerChunk completes on the data===true terminal frame', 
   assert.equal(result.nextState.failure, null)
 })
 
+test('an error code cannot confirm completion even if the payload is true', () => {
+  const state = consumeAll([{ data: { answer: 'Partial answer' } }])
+  for (const envelope of [{ code: 500 }, { retcode: 400 }]) {
+    const result = consumeStreamingAnswerChunk(state, {
+      ...envelope,
+      data: true,
+    })
+    assert.equal(result.isDone, false)
+    assert.equal(result.nextState.phase, 'failed')
+    assert.equal(result.nextState.content, 'Partial answer')
+  }
+})
+
 test('consumeStreamingAnswerChunk keeps partial content and fails on a non-zero retcode', () => {
   const seeded = consumeAll([{ retcode: 0, data: { answer: '部分内容' } }])
   const onError = consumeStreamingAnswerChunk(seeded, {
@@ -405,6 +418,61 @@ test('consumeStreamingAnswerChunk replaces on cumulative full-text payloads', ()
 
   assert.equal(second.nextState.content, '你好，世界')
   assert.equal(second.nextState.fullAnswer, '你好，世界')
+})
+
+test('REST marked deltas preserve identical and growing prefixes until a full final answer', () => {
+  let state = createInitialStreamingAnswerState()
+  const push = (data: unknown) => {
+    state = consumeStreamingAnswerChunk(
+      state,
+      { code: 0, data },
+      { textMode: 'rest' },
+    ).nextState
+  }
+  push({ answer: 'Go', final: false })
+  push({ answer: 'Go', final: false })
+  push({ answer: 'GoGo!', final: false })
+  assert.equal(state.content, 'GoGoGoGo!')
+  push({ answer: '', final: true, reference: { chunks: [] } })
+  assert.equal(state.content, 'GoGoGoGo!')
+  push({ answer: 'GoGoGoGo! [ID:1]', final: true })
+  push(true)
+  assert.equal(state.content, 'GoGoGoGo! [ID:1]')
+  assert.equal(state.phase, 'completed')
+})
+
+test('legacy cumulative snapshots omit boundary tags without replaying reasoning into the answer', () => {
+  let state = createInitialStreamingAnswerState()
+  for (const chunk of [
+    { data: '', start_to_think: true },
+    { data: 'Private' },
+    { data: 'Private thought [ID:7]' },
+    { data: '', end_to_think: true },
+    { data: 'Private thought [ID:7]Visible' },
+    { data: 'Private thought [ID:7]Visible reply' },
+    { data: 'Private thought [ID:7]Visible reply' },
+    { data: true },
+  ]) {
+    state = consumeStreamingAnswerChunk(state, {
+      retcode: 0,
+      ...chunk,
+    }).nextState
+    assert.doesNotMatch(state.content, /Private|thought|ID:7/)
+  }
+  assert.equal(state.content, 'Visible reply')
+  assert.equal(state.thinking, 'Private thought [ID:7]')
+})
+
+test('a REST consumer still accepts unmarked cumulative snapshots', () => {
+  let state = createInitialStreamingAnswerState()
+  for (const answer of ['Part', 'Part two', 'Part two']) {
+    state = consumeStreamingAnswerChunk(
+      state,
+      { retcode: 0, data: { answer } },
+      { textMode: 'rest' },
+    ).nextState
+  }
+  assert.equal(state.content, 'Part two')
 })
 
 test('consumeStreamingAnswerChunk handles bare string data with root think markers', () => {

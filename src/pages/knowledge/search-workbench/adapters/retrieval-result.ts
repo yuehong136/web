@@ -8,6 +8,13 @@ import type {
   RetrievalResultView,
 } from '../types'
 
+function firstPage(positions: RetrievalResult['positions']) {
+  const page = positions?.[0]?.[0]
+  return typeof page === 'number' && Number.isSafeInteger(page) && page > 0
+    ? page
+    : undefined
+}
+
 const getFileExtension = (fileName: string): string => {
   const lastDot = fileName.lastIndexOf('.')
   if (lastDot <= 0 || lastDot === fileName.length - 1) return 'txt'
@@ -23,6 +30,8 @@ export const toRetrievalResultView = (
   doc: {
     id: raw.doc_id,
     name: raw.docnm_kwd,
+    datasetId: raw.kb_id,
+    page: firstPage(raw.positions),
     extension: getFileExtension(raw.docnm_kwd),
   },
   // 缺失、null、NaN、非数字与超出 [0, 1] 的评分都记为 null（不可用），不再夹成 0 或 1

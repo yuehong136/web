@@ -109,7 +109,6 @@ export const ChunkSideSheet = ({
   title: string
   children: ReactNode
 }) => {
-  const returnFocus = useRef<HTMLElement | null>(null)
   return (
     <Sheet
       open={open}
@@ -122,16 +121,6 @@ export const ChunkSideSheet = ({
         showCloseButton={false}
         aria-describedby={undefined}
         className="flex h-full w-full max-w-xl flex-col gap-0 border-line bg-surface p-0 motion-reduce:transition-none sm:w-full sm:max-w-xl"
-        onOpenAutoFocus={() => {
-          returnFocus.current =
-            document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          returnFocus.current?.focus()
-        }}
       >
         <SheetTitle className="sr-only">{title}</SheetTitle>
         {children}

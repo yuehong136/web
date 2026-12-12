@@ -26,6 +26,8 @@ import {
 import { useFetchVersionList } from '@/hooks/use-agent-request'
 import { downloadJsonFile } from '@/lib/download'
 import { toast } from '@/lib/toast'
+import { AgentDialogueMode, BeginId } from './constant'
+import useGraphStore from './store'
 import { useFetchDataOnMount } from './hooks/use-fetch-data'
 import { useAgentDeliveryToken } from './hooks/use-agent-delivery-token'
 import { useWatchAgentChange } from './hooks/use-watch-agent-change'
@@ -243,14 +245,27 @@ export default function AgentEditorPage() {
 
   const openRuntimeWorkbench = useCallback(
     (view?: string) => {
-      const nextView =
-        view ||
-        (editorMode === 'pipeline' &&
+      let nextView = view || defaultRuntimeView
+      if (!view && editorMode === 'agent') {
+        const begin = useGraphStore.getState().getNode(BeginId)?.data.form
+        // A conversational agent without setup is ready to receive its first
+        // question. Reopening a run should also lead back to its answer.
+        if (
+          runtimeSummary.messageCount ||
+          (begin &&
+            (!begin.mode || begin.mode === AgentDialogueMode.Conversational) &&
+            !Object.keys(begin.inputs ?? {}).length)
+        ) {
+          nextView = RuntimeWorkbenchView.CONVERSATION
+        }
+      } else if (
+        !view &&
+        runtimeSummary.hasLogs &&
         (runtimeSummary.status === AgentRuntimeStatus.RUNNING ||
-          runtimeSummary.status === AgentRuntimeStatus.PREPARING) &&
-        runtimeSummary.hasLogs
-          ? PipelineWorkbenchView.LOG
-          : defaultRuntimeView)
+          runtimeSummary.status === AgentRuntimeStatus.PREPARING)
+      ) {
+        nextView = PipelineWorkbenchView.LOG
+      }
 
       setRuntimeWorkbenchView(nextView)
       setRuntimeWorkbenchOpen(true)
@@ -259,6 +274,7 @@ export default function AgentEditorPage() {
       defaultRuntimeView,
       editorMode,
       runtimeSummary.hasLogs,
+      runtimeSummary.messageCount,
       runtimeSummary.status,
     ],
   )

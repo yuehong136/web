@@ -9,6 +9,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 import type { RetrievalResultView } from './types'
+import { ResultSourceLink } from './result-source-link'
 import { formatResultScore } from './utils'
 
 // Static class strings so Tailwind sees each series colour.
@@ -72,6 +73,7 @@ function ScoreBar({
 }
 
 interface RetrievalResultCardProps {
+  kbId?: string
   result: RetrievalResultView
   order: number
   highlight: boolean
@@ -80,51 +82,58 @@ interface RetrievalResultCardProps {
 
 /** One retrieved chunk: rank, score bars, the matched text and its file. */
 export const RetrievalResultCard: React.FC<RetrievalResultCardProps> = ({
+  kbId,
   result,
   order,
   highlight,
   onOpen,
 }) => {
   const { t } = useTranslation()
-  const { scores } = result
+  const { scores, doc } = result
   const hasMore =
     result.text.length > 200 ||
     Boolean(result.highlight && result.highlight.length > 200)
 
   return (
-    <article className="flex flex-col gap-space-sm rounded-radius-xl border border-line-subtle bg-surface p-space-base transition-colors hover:border-line-strong">
-      <div className="flex flex-wrap items-start justify-between gap-space-base">
-        <div className="flex min-w-0 items-center gap-space-sm">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-radius-md bg-sunken font-mono text-xs font-semibold text-fg">
-            {order}
+    <article className="@container/hit flex flex-col gap-space-sm rounded-radius-xl border border-line-subtle bg-surface p-space-base transition-colors hover:border-line-strong">
+      <div className="flex min-w-0 items-center gap-space-sm">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-radius-md bg-sunken font-mono text-xs font-semibold text-fg">
+          {order}
+        </span>
+        <FileKindTile
+          name={doc.extension || doc.name}
+          size="sm"
+          className="hidden @xs/hit:inline-flex"
+        />
+        <h3
+          className="min-w-0 flex-1 text-sm font-medium text-fg @max-xs/hit:line-clamp-2 @max-xs/hit:wrap-anywhere @xs/hit:truncate"
+          title={doc.name}
+        >
+          {doc.name}
+        </h3>
+        {doc.page !== undefined && (
+          <span className="shrink-0 text-xs text-fg-muted">
+            {t('knowledge.documents.inspector.chunkPage', { page: doc.page })}
           </span>
-          <p className="truncate font-mono text-xs text-fg-subtle">
-            {t('knowledge.search.resultId', { id: result.id })}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-start justify-end gap-space-md">
-          <ScoreBar
-            series="combined"
-            label={t('knowledge.search.similarityShort')}
-            score={scores.combined}
-            tooltip={`${t('knowledge.search.similarity')}: ${formatResultScore(scores.combined, t)}`}
-          />
-          <ScoreBar
-            series="vector"
-            label={t('knowledge.search.vector')}
-            score={scores.vector}
-          />
-          <ScoreBar
-            series="term"
-            label={t('knowledge.search.text')}
-            score={scores.term}
-          />
-        </div>
+        )}
+        <ResultSourceLink kbId={kbId} doc={doc} />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="shrink-0 text-xs @max-xs/hit:size-8 @max-xs/hit:p-0"
+          onClick={onOpen}
+          title={t('knowledge.search.details')}
+        >
+          <PanelRight className="size-icon-sm" aria-hidden />
+          <span className="sr-only @xs/hit:not-sr-only">
+            {t('knowledge.search.details')}
+          </span>
+        </Button>
       </div>
-
       <button
         type="button"
-        className="block w-full rounded-radius-md p-space-xs text-left text-sm leading-relaxed text-fg-muted outline-hidden transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-line-focus"
+        className="block w-full rounded-radius-md p-space-xs text-left text-sm leading-relaxed wrap-anywhere text-fg outline-hidden transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-line-focus"
         onClick={onOpen}
       >
         <HighlightText
@@ -142,29 +151,30 @@ export const RetrievalResultCard: React.FC<RetrievalResultCardProps> = ({
       </button>
 
       <div className="flex flex-wrap items-center justify-between gap-space-sm border-t border-line-subtle pt-space-sm">
-        <div className="flex min-w-0 items-center gap-space-sm">
-          <FileKindTile
-            name={result.doc.extension || result.doc.name}
-            size="sm"
+        <div className="flex flex-wrap items-start gap-space-md">
+          <ScoreBar
+            series="combined"
+            label={t('knowledge.search.similarityShort')}
+            score={scores.combined}
+            tooltip={`${t('knowledge.search.similarity')}: ${formatResultScore(scores.combined, t)}`}
           />
-          <div className="min-w-0">
-            <div className="truncate text-sm font-medium text-fg-muted">
-              {result.doc.name}
-            </div>
-            <div className="text-xs text-fg-subtle">
-              {t('knowledge.search.fromDocument')}
-            </div>
-          </div>
+          <ScoreBar
+            series="vector"
+            label={t('knowledge.search.vector')}
+            score={scores.vector}
+          />
+          <ScoreBar
+            series="term"
+            label={t('knowledge.search.text')}
+            score={scores.term}
+          />
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="shrink-0 text-xs"
-          onClick={onOpen}
+        <p
+          className="min-w-0 truncate font-mono text-xs text-fg-subtle"
+          title={result.id}
         >
-          <PanelRight className="size-icon-sm" aria-hidden="true" />
-          {t('knowledge.search.details')}
-        </Button>
+          {t('knowledge.search.resultId', { id: result.id })}
+        </p>
       </div>
     </article>
   )

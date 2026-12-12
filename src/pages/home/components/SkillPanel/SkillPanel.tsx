@@ -1,184 +1,278 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
+import { ArrowLeft, LayoutGrid, Plug, Search, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { useFetchMCPServers } from '@/hooks/use-mcp-request'
-import { useDialogApps } from '@/hooks/use-dialog-apps'
-import { SkillList } from './SkillList'
-import { AppList } from './AppList'
 import type { MCPServer } from '@/types/mcp'
 import type { DialogApp } from '@/types/api'
+import { SkillList } from './SkillList'
+import { AppList } from './AppList'
+import { AppHistoryPanel } from './AppHistoryPanel'
 
 interface SkillPanelProps {
-  open: boolean
   onClose: () => void
   onSelectSkill: (server: MCPServer) => void
   onSelectApp: (app: DialogApp, conversationId?: string | null) => void
   onStartNewConversation: () => void
   selectedSkillIds: string[]
   selectedAppIds: string[]
-  anchorRef: React.RefObject<HTMLElement>
-  /** 面板弹出方向：down=向下弹出，up=向上弹出 */
-  direction: 'up' | 'down'
+  selectedConversationId: string | null
 }
 
-export const SkillPanel: React.FC<SkillPanelProps> = ({
-  open,
+type Section = 'skills' | 'apps'
+const sections = [
+  { key: 'skills', icon: Plug },
+  { key: 'apps', icon: LayoutGrid },
+] as const
+
+export function SkillPanel({
   onClose,
   onSelectSkill,
   onSelectApp,
   onStartNewConversation,
   selectedSkillIds,
   selectedAppIds,
-  anchorRef,
-  direction,
-}) => {
+  selectedConversationId,
+}: SkillPanelProps) {
   const { t } = useTranslation()
-  const [activeTab, setActiveTab] = useState<'skill' | 'app'>('skill')
-  const { data: serverData, isFetching: skillLoading } = useFetchMCPServers({
-    page_size: 100,
-    errorMessage: t('home.skillPanel.loadFailed'),
-    enabled: open && activeTab === 'skill',
-  })
-  const servers = useMemo(() => serverData?.mcp_servers ?? [], [serverData])
-  const [searchTerm, setSearchTerm] = useState('')
-  const panelRef = useRef<HTMLDivElement>(null)
+  const [section, setSection] = useState<Section>(
+    selectedAppIds.length ? 'apps' : 'skills',
+  )
+  const [history, setHistory] = useState<DialogApp | null>(null)
+  const [terms, setTerms] = useState({ skills: '', apps: '', history: '' })
+  const returnTo = useRef<string | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const scope = history ? 'history' : section
+  const term = terms[scope]
+  const searchLabel = t(
+    history
+      ? 'home.skillPanel.searchHistory'
+      : section === 'skills'
+        ? 'home.skillPanel.searchPlaceholder'
+        : 'home.skillPanel.searchApps',
+  )
 
-  // 获取对话应用列表 — 仅在面板打开时请求
-  const { data: dialogApps = [], isLoading: appsLoading } = useDialogApps({
-    enabled: open,
-  })
+  useLayoutEffect(() => {
+    // Keep touch screens usable without forcing the software keyboard open.
+    const target = returnTo.current
+    const historyButton =
+      target &&
+      Array.from(
+        list.current?.querySelectorAll<HTMLButtonElement>(
+          '[data-picker-history]',
+        ) ?? [],
+      ).find((item) => item.dataset.pickerHistory === target)
+    returnTo.current = null
+    if (historyButton) {
+      historyButton.focus()
+      return
+    }
+    if (list.current) list.current.scrollTop = 0
+    if (window.matchMedia?.('(pointer: coarse)').matches) {
+      // Drilling into history replaces the focused button. Keep focus inside.
+      list.current?.closest<HTMLElement>('[role="dialog"]')?.focus({
+        preventScroll: true,
+      })
+    } else {
+      input.current?.focus({ preventScroll: true })
+    }
+  }, [scope])
 
-  // 点击外部关闭
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        panelRef.current &&
-        !panelRef.current.contains(event.target as Node) &&
-        anchorRef.current &&
-        !anchorRef.current.contains(event.target as Node)
-      ) {
-        onClose()
+  const back = () => {
+    returnTo.current = history?.id ?? null
+    setHistory(null)
+  }
+
+  function navigate(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      event.stopPropagation()
+      return
+    }
+    const target = event.target as HTMLElement
+    const inSearch = target === input.current
+    if (
+      history &&
+      (event.key === 'Escape' || (event.key === 'ArrowLeft' && !inSearch))
+    ) {
+      event.stopPropagation()
+      event.preventDefault()
+      back()
+      return
+    }
+    if (event.key === 'ArrowRight' && target.hasAttribute('data-picker-item')) {
+      const owner = target.parentElement?.querySelector<HTMLButtonElement>(
+        '[data-picker-history]',
+      )
+      if (owner) {
+        event.preventDefault()
+        owner.click()
       }
+      return
     }
-
-    if (open) {
-      document.addEventListener('mousedown', handleClickOutside)
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [open, onClose, anchorRef])
-
-  // 过滤后的技能列表
-  const filteredServers = useMemo(() => {
-    if (!searchTerm) return servers
-    const term = searchTerm.toLowerCase()
-    return servers.filter(
-      (server) =>
-        server.name.toLowerCase().includes(term) ||
-        server.description?.toLowerCase().includes(term),
+    if (
+      !inSearch &&
+      !target.hasAttribute('data-picker-item') &&
+      !target.hasAttribute('data-picker-history')
     )
-  }, [servers, searchTerm])
-
-  // 过滤后的应用列表（只显示已激活的应用）
-  const filteredApps = useMemo(() => {
-    const activeApps = dialogApps.filter((app) => app.status === '1')
-    if (!searchTerm) return activeApps
-    const term = searchTerm.toLowerCase()
-    return activeApps.filter(
-      (app) =>
-        app.name.toLowerCase().includes(term) ||
-        app.description?.toLowerCase().includes(term),
+      return
+    const choices = Array.from(
+      list.current?.querySelectorAll<HTMLButtonElement>('[data-picker-item]') ??
+        [],
     )
-  }, [dialogApps, searchTerm])
-
-  if (!open) return null
+    if (inSearch && event.key === 'Enter') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) choices[0]?.click()
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const current =
+      target.parentElement?.querySelector<HTMLButtonElement>(
+        '[data-picker-item]',
+      )
+    const index = current ? choices.indexOf(current) : -1
+    const next =
+      event.key === 'ArrowDown'
+        ? index + 1
+        : index < 0
+          ? choices.length - 1
+          : index - 1
+    const destination = choices[next] ?? input.current
+    destination?.focus()
+  }
 
   return (
     <div
-      ref={panelRef}
-      className={cn(
-        'absolute left-0 z-50 w-80 overflow-hidden rounded-radius-lg border border-line bg-raised shadow-elevation-high',
-        direction === 'up' ? 'bottom-full mb-space-sm' : 'top-full mt-space-sm',
-      )}
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-space-sm"
+      onKeyDownCapture={navigate}
     >
-      {/* 搜索框 */}
-      <div className="border-b border-line p-3">
-        <div className="relative">
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
-          <input
-            type="text"
-            placeholder={t('home.skillPanel.searchPlaceholder')}
-            aria-label={t('home.skillPanel.searchPlaceholder')}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-lg border-none bg-sunken py-2 pr-3 pl-9 text-sm text-fg outline-hidden placeholder:text-fg-subtle"
-            autoFocus
+      <div className="flex min-w-0 shrink-0 items-center gap-space-sm">
+        {history ? (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('common.back')}
+              onClick={back}
+            >
+              <ArrowLeft aria-hidden className="size-icon-sm" />
+            </Button>
+            <h2 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold wrap-anywhere text-fg">
+              {t('home.skillPanel.historyTitle', { name: history.name })}
+            </h2>
+          </>
+        ) : (
+          <fieldset
+            aria-label={t('home.input.selectSkills')}
+            className="grid min-w-0 flex-1 grid-cols-2 gap-space-xs rounded-radius-lg bg-sunken p-space-2xs"
+          >
+            {sections.map(({ key, icon: Icon }) => (
+              <Button
+                key={key}
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-pressed={section === key}
+                onClick={() => setSection(key)}
+                className={cn(
+                  'min-w-0 gap-space-xs px-space-xs text-xs',
+                  section === key &&
+                    'bg-surface text-fg shadow-elevation-low hover:bg-surface',
+                )}
+              >
+                <Icon aria-hidden className="size-icon-sm" />
+                <span className="truncate">{t(`home.skillPanel.${key}`)}</span>
+              </Button>
+            ))}
+          </fieldset>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('common.close')}
+          onClick={onClose}
+        >
+          <X aria-hidden className="size-icon-sm" />
+        </Button>
+      </div>
+      <Input
+        ref={input}
+        type="search"
+        autoComplete="off"
+        aria-label={searchLabel}
+        aria-controls={id}
+        placeholder={searchLabel}
+        value={term}
+        onChange={(event) => {
+          setTerms({ ...terms, [scope]: event.currentTarget.value })
+          if (list.current) list.current.scrollTop = 0
+        }}
+        leftIcon={<Search aria-hidden className="size-icon-sm" />}
+        className="max-sm:text-base"
+      />
+      <div
+        ref={list}
+        id={id}
+        className="scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      >
+        {history ? (
+          <AppHistoryPanel
+            key={history.id}
+            app={history}
+            searchTerm={term}
+            currentId={
+              selectedAppIds.includes(history.id)
+                ? selectedConversationId
+                : null
+            }
+            onSelectNew={() => {
+              if (selectedAppIds.includes(history.id)) onStartNewConversation()
+              else onSelectApp(history, null)
+            }}
+            onSelectConversation={(threadId) => onSelectApp(history, threadId)}
           />
-        </div>
-      </div>
-
-      {/* 标签切换 */}
-      <div className="flex border-b border-line">
-        <button
-          onClick={() => {
-            setActiveTab('skill')
-            setSearchTerm('')
-          }}
-          className={cn(
-            'flex-1 py-2.5 text-sm font-medium transition-colors',
-            activeTab === 'skill'
-              ? 'border-b-2 border-fg text-fg'
-              : 'text-fg-subtle hover:text-fg-muted',
-          )}
-        >
-          {t('home.skillPanel.skills')}
-          {selectedSkillIds.length > 0 && (
-            <span className="ms-space-xs font-mono text-xs text-fg-subtle">
-              {t('home.skillPanel.selectedCount', {
-                count: selectedSkillIds.length,
-              })}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('app')
-            setSearchTerm('')
-          }}
-          className={cn(
-            'flex-1 py-2.5 text-sm font-medium transition-colors',
-            activeTab === 'app'
-              ? 'border-b-2 border-fg text-fg'
-              : 'text-fg-subtle hover:text-fg-muted',
-          )}
-        >
-          {t('home.skillPanel.apps')}
-        </button>
-      </div>
-
-      {/* 列表内容 */}
-      <div className="max-h-[300px] overflow-y-auto">
-        {activeTab === 'skill' ? (
+        ) : section === 'skills' ? (
           <SkillList
-            servers={filteredServers}
             selectedSkillIds={selectedSkillIds}
             onSelectSkill={onSelectSkill}
-            isLoading={skillLoading}
-            searchTerm={searchTerm}
+            searchTerm={term}
           />
         ) : (
           <AppList
-            apps={filteredApps}
             selectedAppIds={selectedAppIds}
             onSelectApp={onSelectApp}
-            onStartNewConversation={onStartNewConversation}
-            isLoading={appsLoading}
-            searchTerm={searchTerm}
+            onHistory={(app) => {
+              setTerms({ ...terms, history: '' })
+              setHistory(app)
+            }}
+            searchTerm={term}
           />
         )}
       </div>
+      {scope === 'skills' && selectedSkillIds.length > 0 && (
+        <div className="flex shrink-0 items-center justify-between gap-space-sm border-t border-line-subtle pt-space-sm">
+          <output className="pl-space-xs text-xs text-fg-muted">
+            {t('home.skillPanel.selectedCount', {
+              count: selectedSkillIds.length,
+            })}
+          </output>
+          <Button type="button" size="sm" onClick={onClose}>
+            {t('home.skillPanel.done')}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

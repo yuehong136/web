@@ -1,69 +1,92 @@
-'use client'
-
-import * as SliderPrimitive from '@radix-ui/react-slider'
 import * as React from 'react'
-
+import { Slider as Range } from '@base-ui/react/slider'
 import { cn } from '@/lib/utils'
 
-/**
- * Slider 组件 - 参考 ragflow 设计
- * Track: 使用半透明背景
- * Range: 使用主色调 (teal)
- * Thumb: 白色背景 + 主色调边框
- */
-const Slider = React.forwardRef<
-  React.ElementRef<typeof SliderPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>
->(({ className, ...props }, ref) => (
-  <SliderPrimitive.Root
-    ref={ref}
-    className={cn(
-      'relative flex w-full touch-none items-center select-none',
+type SliderProps = Omit<
+  React.HTMLAttributes<HTMLDivElement>,
+  'defaultValue' | 'onChange'
+> & {
+  value?: number[]
+  defaultValue?: number[]
+  min?: number
+  max?: number
+  step?: number
+  disabled?: boolean
+  name?: string
+  onValueChange?: (value: number[]) => void
+  onValueCommit?: (value: number[]) => void
+}
+
+const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
+  (
+    {
       className,
-    )}
-    {...props}
-  >
-    <SliderPrimitive.Track
-      className="relative h-2 w-full grow overflow-hidden rounded-full"
-      style={{ backgroundColor: 'var(--color-fill-pressed)' }}
-    >
-      <SliderPrimitive.Range
-        className="absolute"
-        style={{
-          backgroundColor: 'var(--color-accent-solid)',
-          height: '100%',
-        }}
-      />
-    </SliderPrimitive.Track>
-    <SliderPrimitive.Thumb
-      className="block h-5 w-5 rounded-full ring-offset-background transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
-      style={{
-        backgroundColor: 'var(--color-knob)',
-        border: '2px solid var(--color-accent-solid)',
+      value,
+      defaultValue,
+      onValueChange,
+      onValueCommit,
+      onKeyDown,
+      'aria-label': label,
+      'aria-labelledby': labelledBy,
+      'aria-describedby': describedBy,
+      'aria-valuetext': valueText,
+      ...props
+    },
+    ref,
+  ) => (
+    <Range.Root<number[]>
+      ref={ref}
+      className={cn(
+        'relative flex w-full touch-none items-center select-none',
+        className,
+      )}
+      largeStep={(props.step ?? 1) * 10}
+      onKeyDown={(event) => {
+        onKeyDown?.(event)
+        if (event.key === 'Enter') event.preventDefault()
       }}
+      value={value}
+      defaultValue={defaultValue ?? [props.min ?? 0]}
+      onValueChange={(next) => onValueChange?.(next)}
+      onValueCommitted={(next) => onValueCommit?.(next)}
+      {...props}
+    >
+      <Range.Control className="relative flex h-5 w-full items-center data-disabled:opacity-50">
+        <Range.Track className="relative h-2 w-full rounded-radius-full bg-fill-pressed">
+          <Range.Indicator className="absolute h-full rounded-radius-full bg-accent-solid" />
+          {(value ?? defaultValue ?? [0]).map((_, index) => (
+            <Range.Thumb
+              key={index}
+              index={index}
+              aria-label={label}
+              aria-labelledby={labelledBy}
+              aria-describedby={describedBy}
+              aria-valuetext={valueText}
+              className="size-5 rounded-radius-full border-2 border-accent-solid bg-knob focus-within:ring-2 focus-within:ring-line-focus focus-within:ring-offset-2 focus-within:ring-offset-surface"
+            />
+          ))}
+        </Range.Track>
+      </Range.Control>
+    </Range.Root>
+  ),
+)
+Slider.displayName = 'Slider'
+
+type FormSliderProps = Omit<SliderProps, 'value'> & {
+  onChange: (value: number) => void
+  value: number
+}
+
+const FormSlider = React.forwardRef<HTMLDivElement, FormSliderProps>(
+  ({ onChange, value, ...props }, ref) => (
+    <Slider
+      {...props}
+      ref={ref}
+      value={[value]}
+      onValueChange={([next]) => onChange(next)}
     />
-  </SliderPrimitive.Root>
-))
-Slider.displayName = SliderPrimitive.Root.displayName
-
-type FormSliderProps = Omit<
-  React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>,
-  'onChange' | 'value'
-> & { onChange: (value: number) => void; value: number }
-
-const FormSlider = React.forwardRef<
-  React.ElementRef<typeof SliderPrimitive.Root>,
-  FormSliderProps
->(({ onChange, value, ...props }, ref) => (
-  <Slider
-    ref={ref}
-    {...props}
-    value={[value]}
-    onValueChange={(vals) => {
-      onChange(vals[0])
-    }}
-  />
-))
+  ),
+)
 FormSlider.displayName = 'FormSlider'
 
 export { FormSlider, Slider }

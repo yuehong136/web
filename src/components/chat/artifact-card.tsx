@@ -7,6 +7,7 @@ import {
   resolveArtifactUrl,
 } from '@/components/chat/artifact-resource'
 import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
+import { withTriggerFocus } from '@/components/chat/use-return-focus'
 
 export function ArtifactCard({
   url,
@@ -45,7 +46,7 @@ export function ArtifactCard({
       className="my-space-sm inline-flex max-w-full items-center gap-space-md rounded-radius-lg border border-line-subtle bg-surface p-space-md text-left text-sm text-fg hover:bg-fill-hover focus-visible:outline focus-visible:outline-line-focus"
       data-artifact-card={artifact.id}
       data-artifact-message-id={messageId}
-      onClick={() => workspace?.viewArtifact(artifact)}
+      onClick={withTriggerFocus(() => workspace?.viewArtifact(artifact))}
     >
       <Icon
         className="size-icon-lg shrink-0 text-fg-muted"

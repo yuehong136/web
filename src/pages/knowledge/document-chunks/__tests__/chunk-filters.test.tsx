@@ -5,8 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   chooseOption,
-  installRadixSelectDom,
-} from '@/components/ui/__tests__/helpers/radix-select'
+  installFloatingDom,
+} from '@/components/ui/__tests__/helpers/floating-dom'
 import { setProductLanguage } from '@/locales/i18n'
 import { knowledgeAPI } from '@/api/knowledge'
 import { knowledgeKeys } from '@/hooks/use-knowledge-request'
@@ -129,7 +129,7 @@ function activeFilter() {
   )?.textContent
 }
 beforeEach(async () => {
-  restoreDom = installRadixSelectDom()
+  restoreDom = installFloatingDom()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   await setProductLanguage('en-US')
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

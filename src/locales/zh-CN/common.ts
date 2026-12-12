@@ -151,6 +151,8 @@ export default {
     searchPlaceholder: '搜索...',
     namePlaceholder: '请输入名称',
     descriptionPlaceholder: '请输入描述',
+    fieldHelp: '字段说明',
+    missingVariables: '找不到以下变量：{{names}}',
     promptPlaceholder: '请输入提示词，或输入 / 快速插入变量',
 
     // 其他

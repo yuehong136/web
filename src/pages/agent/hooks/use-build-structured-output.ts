@@ -1,12 +1,11 @@
 import get from 'lodash/get.js'
-import isPlainObject from 'lodash/isPlainObject.js'
 import type { ReactNode } from 'react'
-import { useCallback } from 'react'
-import {
-  AgentStructuredOutputField,
-  JsonSchemaDataType,
-  Operator,
-} from '../constant'
+import { useCallback, useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import type { VariableOptionGroup } from '@/components/prompt-editor/types'
+import { filterQueryVariableOptionGroupsByTypes } from '../form/components/query-variable-utils'
+import { structuredFields } from '../utils/structured-variables'
+import { AgentStructuredOutputField, Operator } from '../constant'
 import useGraphStore from '../store'
 
 function splitValue(value?: string) {
@@ -26,35 +25,40 @@ function getStructuredBaseValue(value?: string) {
   return nodeId ? `${nodeId}@${AgentStructuredOutputField}` : ''
 }
 
-function getStructuredDatatype(value: Record<string, any> | unknown) {
-  const dataType = get(value, 'type', JsonSchemaDataType.String) as string
-  const arrayItemsType = get(value, 'items.type', JsonSchemaDataType.String)
-
-  const compositeDataType =
-    dataType === 'array' ? `${dataType}<${arrayItemsType}>` : dataType
-
-  return { dataType, compositeDataType }
-}
-
-export function useShowSecondaryMenu() {
-  const { getOperatorTypeFromId } = useGraphStore((state) => state)
-
-  const showSecondaryMenu = useCallback(
-    (value: string, outputLabel: string) => {
-      const nodeId = getNodeId(value)
-      return (
-        getOperatorTypeFromId(nodeId) === Operator.Agent &&
-        outputLabel === AgentStructuredOutputField
-      )
-    },
-    [getOperatorTypeFromId],
+export function useExpandedVariableOptions(
+  groups: VariableOptionGroup[],
+  types?: string[],
+) {
+  const values = useMemo(
+    () =>
+      new Set(
+        groups.flatMap((group) => group.options.map((option) => option.value)),
+      ),
+    [groups],
   )
 
-  return showSecondaryMenu
+  // Observe the relevant schemas, not node positions or unrelated editor changes.
+  const schemas = useGraphStore(
+    useShallow((state) => {
+      const result = new Map<string, unknown>()
+      for (const node of state.nodes) {
+        if (node.data.label !== Operator.Agent) continue
+        const value = `${node.id}@${AgentStructuredOutputField}`
+        if (!values.has(value)) continue
+        const schema = node.data.form?.outputs?.[AgentStructuredOutputField]
+        if (schema) result.set(value, schema)
+      }
+      return result
+    }),
+  )
+  return useMemo(
+    () => filterQueryVariableOptionGroupsByTypes(groups, types, schemas),
+    [groups, types, schemas],
+  )
 }
 
 export function useGetStructuredOutputByValue() {
-  const { getNode } = useGraphStore((state) => state)
+  const getNode = useGraphStore((state) => state.getNode)
 
   const getStructuredOutput = useCallback(
     (value: string) => {
@@ -112,66 +116,30 @@ export function useFindAgentStructuredOutputLabel() {
 }
 
 export function useFindAgentStructuredOutputTypeByValue() {
-  const { getOperatorTypeFromId } = useGraphStore((state) => state)
+  const getOperatorTypeFromId = useGraphStore(
+    (state) => state.getOperatorTypeFromId,
+  )
   const filterStructuredOutput = useGetStructuredOutputByValue()
 
-  const findTypeByValue = useCallback(function findType(
-    values: unknown,
-    target: string,
-    path: string = '',
-  ): string | undefined {
-    const properties =
-      get(values, 'properties') || get(values, 'items.properties')
-
-    if (isPlainObject(values) && properties) {
-      for (const [key, value] of Object.entries(properties)) {
-        const nextPath = path ? `${path}.${key}` : key
-        const { dataType, compositeDataType } = getStructuredDatatype(value)
-
-        if (nextPath === target) {
-          return compositeDataType
-        }
-
-        if (['object', 'array'].includes(dataType)) {
-          const type = findType(value, target, nextPath)
-          if (type) {
-            return type
-          }
-        }
-      }
-    }
-    return undefined
-  }, [])
-
-  const findAgentStructuredOutputTypeByValue = useCallback(
+  return useCallback(
     (value?: string) => {
-      if (!value) return undefined
-      const fields = splitValue(value)
-      const nodeId = fields.at(0)
-      const jsonSchema = filterStructuredOutput(value)
-
-      if (
-        getOperatorTypeFromId(nodeId) === Operator.Agent &&
-        fields.at(1)?.startsWith(AgentStructuredOutputField)
-      ) {
-        const jsonSchemaFields = fields
-          .at(1)
-          ?.slice(AgentStructuredOutputField.length + 1)
-
-        if (jsonSchemaFields) {
-          return findTypeByValue(jsonSchema, jsonSchemaFields)
-        }
+      if (!value || getOperatorTypeFromId(getNodeId(value)) !== Operator.Agent)
+        return undefined
+      const root = {
+        value: getStructuredBaseValue(value),
+        label: AgentStructuredOutputField,
       }
-      return undefined
+      if (!value.startsWith(root.value + '.')) return undefined
+      return structuredFields(root, filterStructuredOutput(value)).find(
+        (field) => field.value === value,
+      )?.type
     },
-    [filterStructuredOutput, findTypeByValue, getOperatorTypeFromId],
+    [filterStructuredOutput, getOperatorTypeFromId],
   )
-
-  return findAgentStructuredOutputTypeByValue
 }
 
 export function useFindAgentStructuredOutputLabelByValue() {
-  const { getNode } = useGraphStore((state) => state)
+  const getNode = useGraphStore((state) => state.getNode)
 
   const findAgentStructuredOutputLabel = useCallback(
     (value?: string) => {

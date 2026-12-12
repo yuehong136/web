@@ -1,17 +1,8 @@
+import { useId } from 'react'
 import { Badge, badgeLook } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
+import { Input, NativeCheckbox, NativeSelect } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { BeginQueryType } from '../constant'
 import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
@@ -26,6 +17,7 @@ interface ShareInputFieldProps {
   field: AgentShareInputField
   value: ShareFormValue
   disabled?: boolean
+  errorId?: string
   onChange: (key: string, value: ShareFormValue) => void
   onUpload: (key: string, files: FileList) => Promise<void>
 }
@@ -39,10 +31,12 @@ export function ShareInputField({
   field,
   value,
   disabled,
+  errorId,
   onChange,
   onUpload,
 }: ShareInputFieldProps) {
   const { t } = useTranslation()
+  const id = useId()
   const label = field.label || field.name || fieldKey
   if (isRetiredWorkflowInputType(field.type)) {
     return (
@@ -54,15 +48,42 @@ export function ShareInputField({
   }
 
   const required = isRequiredShareInput(field)
-  const description = `${fieldKey} · ${field.type || BeginQueryType.Line}`
+  const description =
+    typeof field.description === 'string' ? field.description.trim() : ''
+  const control = {
+    id,
+    'aria-required':
+      (field.type !== BeginQueryType.Boolean && required) || undefined,
+    'aria-invalid': errorId ? true : undefined,
+    'aria-describedby':
+      [description && `${id}-description`, errorId].filter(Boolean).join(' ') ||
+      undefined,
+    disabled,
+  }
+  const selected = String(value ?? '')
+  const options = Array.isArray(field.options)
+    ? [...new Set(field.options.map(String))]
+    : []
   const fileList = asFileList(value)
 
   return (
     <div className="space-y-space-sm rounded-radius-lg border border-line bg-sunken/50 p-space-base">
       <div className="flex flex-wrap items-center justify-between gap-space-sm">
         <div>
-          <Label className="text-sm font-medium text-fg">{label}</Label>
-          <p className="mt-space-xs text-xs text-fg-muted">{description}</p>
+          <Label
+            htmlFor={id}
+            className="text-sm font-medium [overflow-wrap:anywhere] text-fg"
+          >
+            {label}
+          </Label>
+          {description && (
+            <p
+              id={`${id}-description`}
+              className="mt-space-xs text-xs [overflow-wrap:anywhere] text-fg-muted"
+            >
+              {description}
+            </p>
+          )}
         </div>
         <Badge {...badgeLook(required ? 'warning' : 'secondary')}>
           {required
@@ -75,46 +96,49 @@ export function ShareInputField({
         <Textarea
           value={typeof value === 'string' ? value : ''}
           rows={4}
-          disabled={disabled}
+          {...control}
           onChange={(event) => onChange(fieldKey, event.target.value)}
           placeholder={t('agent.share.inputTextPlaceholder', 'Enter text')}
         />
       ) : field.type === BeginQueryType.Options ? (
-        <Select
-          value={String(value ?? '')}
-          onValueChange={(nextValue) => onChange(fieldKey, nextValue)}
-          disabled={disabled}
+        <NativeSelect
+          {...control}
+          value={selected}
+          onChange={(event) => onChange(fieldKey, event.currentTarget.value)}
         >
-          <SelectTrigger>
-            <SelectValue
-              placeholder={t(
-                'agent.share.selectPlaceholder',
-                'Select an option',
-              )}
-            />
-          </SelectTrigger>
-          <SelectContent>
-            {(field.options || []).map((option) => (
-              <SelectItem key={String(option)} value={String(option)}>
-                {String(option)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <option value="" disabled={required}>
+            {t('agent.share.selectPlaceholder', 'Select an option')}
+          </option>
+          {selected && !options.includes(selected) && (
+            <option disabled value={selected}>
+              {selected}
+            </option>
+          )}
+          {options.filter(Boolean).map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </NativeSelect>
       ) : field.type === BeginQueryType.Boolean ? (
-        <label className="flex items-center gap-space-sm text-sm text-fg">
-          <Checkbox
-            checked={Boolean(value)}
-            disabled={disabled}
-            onCheckedChange={(checked) => onChange(fieldKey, Boolean(checked))}
+        <Label
+          htmlFor={id}
+          className="flex items-center gap-space-sm text-sm text-fg"
+        >
+          <NativeCheckbox
+            {...control}
+            checked={value === true}
+            onChange={(event) =>
+              onChange(fieldKey, event.currentTarget.checked)
+            }
           />
           {t('agent.share.enable', 'Enable')}
-        </label>
+        </Label>
       ) : field.type === BeginQueryType.File ? (
         <div className="space-y-space-sm">
           <Input
             type="file"
-            disabled={disabled}
+            {...control}
             multiple
             onChange={(event) => {
               if (event.target.files?.length) {
@@ -132,15 +156,9 @@ export function ShareInputField({
               ))}
             </div>
           ) : (
-            <Button
-              type="button"
-              variant="outline"
-              disabled
-              className="pointer-events-none"
-            >
-              <Upload className="mr-space-xs h-4 w-4" />
+            <p className="text-xs text-fg-muted">
               {t('agent.share.waitingUpload', 'Waiting for uploaded files')}
-            </Button>
+            </p>
           )}
         </div>
       ) : (
@@ -149,12 +167,12 @@ export function ShareInputField({
           value={
             typeof value === 'string' || typeof value === 'number' ? value : ''
           }
-          disabled={disabled}
+          {...control}
           onChange={(event) =>
             onChange(
               fieldKey,
-              field.type === BeginQueryType.Integer
-                ? Number(event.target.value)
+              field.type === BeginQueryType.Integer && event.target.value !== ''
+                ? event.target.valueAsNumber
                 : event.target.value,
             )
           }

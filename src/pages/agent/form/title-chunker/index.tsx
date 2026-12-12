@@ -91,17 +91,17 @@ function RuleCard({
     control,
     name: `${name}.${ruleIndex}.levels`,
   })
+  const ruleLabel = `${t('flow.rule')} ${ruleIndex + 1}`
 
   return (
     <Card padding="sm">
       <CardHeader className="flex-row items-center justify-between p-space-sm">
-        <span className="text-sm font-medium text-fg">
-          {t('flow.rule', 'Rule')} {ruleIndex + 1}
-        </span>
+        <span className="text-sm font-medium text-fg">{ruleLabel}</span>
         {canRemoveRule && (
           <Button
             type="button"
             variant="ghost"
+            aria-label={`${t('flow.delete')} ${ruleLabel}`}
             onClick={() => onRemoveRule(ruleIndex)}
           >
             <Trash2 className="size-4" />
@@ -136,6 +136,7 @@ function RuleCard({
               <Button
                 type="button"
                 variant="ghost"
+                aria-label={`${t('flow.delete')} ${ruleLabel} H${levelIndex + 1}`}
                 onClick={() => levelsFieldArray.remove(levelIndex)}
               >
                 <Trash2 className="size-4" />

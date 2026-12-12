@@ -1,41 +1,22 @@
 export const appearanceResource = {
   appearance: {
     title: '外观',
-    description: '为你的工作方式留出空间。修改会立即应用并保存在这台设备上。',
+    description: '选择工作台配色，调整阅读和操作偏好。',
     reset: '恢复默认',
     saved: '已保存在此设备',
     preset: '工作台风格',
-    presetDescription: '选择配色，阅读字号与信息密度仍可独立调整。',
+    typeSample: '字',
+    presetDescription: '{{name}} · {{description}}',
     presets: {
-      ink: {
-        name: '墨',
-        description:
-          '中性灰阶配墨色主按钮，强调色只用于选中、焦点与引用。默认风格。',
-      },
-      mist: {
-        name: '雾蓝',
-        description: '冷灰蓝底色与钢蓝主按钮，延续原来的默认风格。',
-      },
-      celadon: {
-        name: '青瓷',
-        description: '带绿意的灰底与沉静的青瓷色，适合检索与阅读。',
-      },
-      clay: {
-        name: '陶土',
-        description: '暖色纸面配陶土强调，长回答使用衬线字体，适合写作与研究。',
-      },
-      iris: {
-        name: '鸢尾',
-        description: '紫罗兰强调与紫灰底色，适合 Agent 编排与创作。',
-      },
-      amber: {
-        name: '琥珀',
-        description: '石墨底色配琥珀高亮，适合运维、数据与开发工作。',
-      },
-      custom: {
-        name: '自定义',
-        description: '用你的品牌色生成整套配色，对比度同样经过校验。',
-      },
+      ink: { name: '墨', description: '中性灰与靛蓝，默认风格。' },
+      mist: { name: '雾蓝', description: '冷灰底色，钢蓝点缀。' },
+      celadon: { name: '青瓷', description: '绿灰底色，青瓷色点缀。' },
+      clay: { name: '陶土', description: '暖色纸面，衬线体回答。' },
+      iris: { name: '鸢尾', description: '淡紫灰底，紫罗兰点缀。' },
+      amber: { name: '琥珀', description: '石墨底色，琥珀色高亮。' },
+      pine: { name: '松墨', description: '柔绿底色，松绿色引用。' },
+      paperBlue: { name: '纸蓝', description: '暖色纸面，蓝色引用。' },
+      custom: { name: '自定义', description: '从品牌色生成整套配色。' },
     },
     mode: '明暗模式',
     modes: { system: '跟随系统', light: '浅色', dark: '深色' },
@@ -45,11 +26,10 @@ export const appearanceResource = {
     scales: { standard: '标准', larger: '较大', largest: '最大' },
     motion: '动效',
     motionDescription:
-      '跟随系统时，系统关闭了动画效果就会减少动效；完整动效会始终播放思考流光和图形动画。',
+      '跟随系统时，关闭系统动画会减少动效。完整动效始终播放思考流光和图形动画。',
     motions: { system: '跟随系统', reduced: '减少动效', full: '完整动效' },
     contrast: '对比度',
-    contrastDescription:
-      '高对比会加深次要文字、描边和焦点环，适合强光环境或需要更清晰的文字时使用。',
+    contrastDescription: '高对比让次要文字、描边和焦点环更清晰。',
     contrasts: { standard: '标准', high: '高' },
     action: '主按钮颜色',
     actionDescription: '主按钮与发送按钮使用墨色或强调色。',
@@ -66,15 +46,18 @@ export const appearanceResource = {
     language: '界面语言',
     languageDescription: '只影响界面。你的消息与模型回答各自保留原有语言。',
     preview: '实时预览',
-    previewDescription: '以当前外观展示一段示例对话。',
-    previewQuestion: '帮我梳理研究资料中的关键观点。',
-    previewAnswer:
-      '从证据出发。归纳相关发现，对比不同来源，再把有依据的观点整理成下一步行动。',
-    previewSource: '研究笔记',
-    previewSourceDetail: '从回答打开来源，可以在这里查看支持观点的原始材料。',
-    previewComposer: '继续追问',
-    previewSend: '预览发送按钮',
-    previewMenu: '查看来源',
-    previewDocument: '来源详情',
+    previewDescription: '示例对话',
+    previewQuestion: '新版检索达到全量上线的条件了吗？',
+    previewTrace: '已核对检索评测报告',
+    previewAnswer: '建议暂缓全量上线',
+    previewDetail:
+      '本轮召回率达到 92%，已经达标。但 P95 响应时间为 2.4 秒，超过了 2 秒的上限。',
+    previewSource: '检索评测报告',
+    previewDocument: '评测报告 · 第 6 页',
+    previewSourceDetail:
+      '召回率为 92%（目标 ≥ 90%），P95 响应时间为 2.4 秒（目标 ≤ 2 秒）。',
+    previewFollowUp: '响应时间还要降多少？',
+    previewCalculation:
+      'P95 响应时间至少要缩短 0.4 秒，相当于在当前 2.4 秒的基础上降低约 16.7%。',
   },
 }

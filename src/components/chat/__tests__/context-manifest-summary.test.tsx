@@ -9,6 +9,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createContextManifest } from '@/lib/ai-workspace/contracts'
 import { setProductLanguage } from '@/locales/i18n'
+import { llmKeys } from '@/hooks/use-llm-request'
 import { ContextManifestSummary } from '@/components/chat/context-manifest-summary'
 
 const manifest = createContextManifest({
@@ -160,6 +161,51 @@ it('never exposes an unknown numeric reference, including outside a query provid
   expect(container.textContent).toBe('Saved model')
   expect(container.textContent).not.toContain('987654')
 })
+
+it('only follows the active account inventory and drops old labels on removal', async () => {
+  await setProductLanguage('en-US')
+  const first = new QueryClient()
+  const next = new QueryClient()
+  const inventory = (name: string) => ({
+    OpenAI: {
+      tags: 'chat',
+      llm: [{ id: 117, name, type: 'chat', used_token: 0 }],
+    },
+  })
+  const key = llmKeys.myLLMs()
+  const render = (client: QueryClient) => (
+    <QueryClientProvider client={client}>
+      <ModelIdentity reference="117" />
+    </QueryClientProvider>
+  )
+  first.setQueryData(key, inventory('First account'))
+  const reads = vi.spyOn(first, 'getQueryData')
+  await act(async () => root.render(render(first)))
+  expect(container.textContent).toBe('First account')
+
+  reads.mockClear()
+  await act(async () => {
+    first.setQueryData(['dialog', 'detail', 'app'], {})
+    first.setQueryData([...key, 'details'], inventory('Different query'))
+  })
+  expect(reads).not.toHaveBeenCalledWith(key)
+  expect(container.textContent).toBe('First account')
+  await act(async () => root.render(render(next)))
+  expect(container.textContent).toBe('Saved model')
+  await act(async () => {
+    first.setQueryData(key, inventory('Late update'))
+    next.setQueryData(key, inventory('Second account'))
+  })
+  expect(container.textContent).toBe('Second account')
+  await act(async () => next.removeQueries({ queryKey: key, exact: true }))
+  expect(container.textContent).toBe('Saved model')
+  expect(container.querySelector('[data-slot="provider-logo-mask"]')).toBeNull()
+  await act(async () => root.render(null))
+  reads.mockRestore()
+  first.clear()
+  next.clear()
+})
+
 it('keeps a message snapshot when a connection disappears and when current defaults change', async () => {
   const props = modelMessageProps({
     reference: '117',

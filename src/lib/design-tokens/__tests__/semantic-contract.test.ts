@@ -130,7 +130,7 @@ test('high contrast raises text contrast over the standard level', () => {
 })
 
 // The brand scheme takes any hue the user picks, so the generator must hold
-// the same contract across the whole input range, not just the six presets.
+// the same contract across the whole input range and the built-in presets.
 test('brand schemes meet WCAG 2.2 AA across hues, chroma and neutral tints', () => {
   const failures: string[] = []
   for (let accentHue = 0; accentHue < 360; accentHue += 15)

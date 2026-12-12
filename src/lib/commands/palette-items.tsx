@@ -46,7 +46,7 @@ export const groupInScope = (group: PaletteGroup, scope: PaletteScope) =>
   (scope === 'commands' && group === 'navigation')
 
 export interface PaletteItem {
-  /** Unique cmdk value; command items keep their command id in it. */
+  /** Stable item identity; command items keep their command id in it. */
   value: string
   group: PaletteGroup
   title: string

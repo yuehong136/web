@@ -1,5 +1,5 @@
 @layer base {
-  /* Native controls match the Radix Checkbox and RadioGroup in ui/. */
+  /* Native controls match the Checkbox and RadioGroup in ui/. */
   input[type='checkbox'],
   .form-checkbox {
     border-radius: var(--radius-sm);

@@ -54,7 +54,7 @@ describe('Search detail capability actions', () => {
       container.querySelector('[aria-label="返回搜索列表"]'),
     ).not.toBeNull()
     const shareButton =
-      container.querySelector<HTMLButtonElement>('[title="复制会话链接"]')
+      container.querySelector<HTMLButtonElement>('[title="复制搜索应用链接"]')
     expect(shareButton).not.toBeNull()
 
     await act(async () => shareButton?.click())

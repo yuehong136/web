@@ -31,19 +31,10 @@ import {
   type MetadataFilterMode,
   type MetadataSemiAutoField,
 } from '@/components/chat/MetadataFilter'
-import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
-import type { MetadataCondition } from '@/types/api'
+import type { KnowledgeBase, MetadataCondition } from '@/types/api'
 import type { SearchApp, SearchConfig } from '@/types/search'
 import ToggleRow from './toggle-row'
 import { useTranslation } from 'react-i18next'
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetDescription,
-} from '@/components/ui/sheet'
-import { ContextPanel } from '@/components/patterns/context-panel'
-import { useReturnFocus } from '@/components/chat/use-return-focus'
 import { useSearchModels } from '../hooks/use-search-models'
 import {
   SummaryPreset,
@@ -53,9 +44,9 @@ import {
   type LLMSettingField,
 } from './search-summary-presets'
 
-interface SearchSettingsSheetProps {
+export interface SearchSettingsFieldsProps {
+  knowledgeBases: KnowledgeBase[]
   open: boolean
-  onOpenChange: (open: boolean) => void
   name: string
   description?: string
   avatar?: string
@@ -64,9 +55,6 @@ interface SearchSettingsSheetProps {
   ) => void
   config: SearchConfig
   onConfigChange: (partial: Partial<SearchConfig>) => void
-  onSave: () => void
-  isSaving: boolean
-  isDirty: boolean
 }
 
 const CROSS_LANGUAGE_OPTIONS: SelectOptionGroup[] = [
@@ -82,22 +70,17 @@ const CROSS_LANGUAGE_OPTIONS: SelectOptionGroup[] = [
   'Turkish',
 ].map((language) => ({ label: language, value: language }))
 
-const SearchSettingsSheet: FC<SearchSettingsSheetProps> = ({
+const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
+  knowledgeBases,
   open,
-  onOpenChange,
   name,
   description,
   avatar,
   onBasicInfoChange,
   config,
   onConfigChange,
-  onSave,
-  isSaving,
-  isDirty,
 }) => {
-  const { knowledgeBases } = useFetchKnowledgeList({ page_size: 1000 })
   const { t } = useTranslation()
-  const returnFocus = useReturnFocus()
   const {
     chatModelProviders,
     rerankModels,
@@ -232,404 +215,357 @@ const SearchSettingsSheet: FC<SearchSettingsSheetProps> = ({
     [config.llm_setting, onConfigChange],
   )
 
-  if (!open) return null
-
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        showCloseButton={false}
-        className="h-full w-full overflow-hidden bg-surface p-0 sm:max-w-lg"
-        {...returnFocus}
-      >
-        <ContextPanel
-          width="full"
-          title={
-            <SheetTitle asChild>
-              <span>{t('searchPage.settings.title')}</span>
-            </SheetTitle>
+    <>
+      {modelsFailed && (
+        <div className="mb-space-base text-sm text-fg-muted">
+          {t('searchPage.settings.modelsFailed')}{' '}
+          <Button variant="ghost" size="sm" onClick={() => void retryModels()}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      )}
+      <section className="space-y-4 pb-space-lg">
+        <KnowledgeBaseSelector
+          selectedIds={config.kb_ids}
+          onChange={(kbIds) => onConfigChange({ kb_ids: kbIds })}
+          knowledgeBases={knowledgeBases}
+          label={t('searchPage.settings.knowledgeBases')}
+        />
+
+        <div className="space-y-space-sm">
+          <Label className="text-sm">{t('searchPage.settings.avatar')}</Label>
+          <AvatarUpload
+            value={avatar}
+            onChange={(value) => onBasicInfoChange({ avatar: value })}
+            tips={t('searchPage.settings.uploadHint')}
+            size={64}
+          />
+        </div>
+
+        <div className="space-y-space-sm">
+          <Label className="text-sm">
+            <span className="mr-1 text-danger-fg">*</span>
+            {t('searchPage.settings.name')}
+          </Label>
+          <Input
+            value={name}
+            onChange={(event) =>
+              onBasicInfoChange({ name: event.target.value })
+            }
+            placeholder={t('searchPage.settings.namePlaceholder')}
+            className="h-11"
+          />
+        </div>
+
+        <div className="space-y-space-sm">
+          <Label className="text-sm">
+            {t('searchPage.settings.descriptionLabel')}
+          </Label>
+          <Textarea
+            value={description || ''}
+            onChange={(event) =>
+              onBasicInfoChange({ description: event.target.value })
+            }
+            placeholder={t('searchPage.settings.descriptionPlaceholder')}
+            rows={3}
+            className="resize-none"
+          />
+        </div>
+      </section>
+
+      <Separator className="my-space-sm" />
+
+      <section className="space-y-4 py-space-lg">
+        <ReferenceMetadataSettings
+          datasetIds={config.kb_ids}
+          value={config.reference_metadata}
+          onChange={(reference_metadata) =>
+            onConfigChange({ reference_metadata })
           }
-          description={
-            <SheetDescription>
-              {t('searchPage.settings.description')}
-            </SheetDescription>
-          }
-          onClose={() => onOpenChange(false)}
-          closeLabel={t('searchPage.workspace.closeSettings')}
-          footer={
-            <Button
-              className="w-full"
-              loading={isSaving}
-              onClick={onSave}
-              disabled={isSaving || !isDirty}
-            >
-              {t('searchPage.settings.save')}
-            </Button>
-          }
-        >
-          {modelsFailed && (
-            <div className="mb-space-base text-sm text-fg-muted">
-              {t('searchPage.settings.modelsFailed')}{' '}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => void retryModels()}
+        />
+        <MetadataFilter
+          mode={metadataMode}
+          onModeChange={handleMetadataModeChange}
+          value={metadataCondition}
+          onChange={handleMetadataConditionChange}
+          metadataFields={metadataFields}
+          semiAutoFields={metadataSemiAutoFields}
+          onSemiAutoFieldsChange={handleMetadataSemiAutoFieldsChange}
+          enabledModes={['disabled', 'auto', 'semi_auto', 'manual']}
+        />
+      </section>
+
+      <Separator className="my-space-sm" />
+
+      <section className="space-y-4 py-space-lg">
+        <SliderWithInput
+          label={t('searchPage.settings.similarity')}
+          tooltip={t('searchPage.settings.similarityTip')}
+          value={config.similarity_threshold}
+          onChange={(value) => onConfigChange({ similarity_threshold: value })}
+          min={0}
+          max={1}
+          step={0.01}
+          precision={2}
+          showSwitch={false}
+        />
+
+        <div className="space-y-space-sm">
+          <SliderWithInput
+            label={t('searchPage.settings.vectorWeight')}
+            tooltip={t('searchPage.settings.vectorWeightTip')}
+            value={config.vector_similarity_weight}
+            onChange={(value) =>
+              onConfigChange({ vector_similarity_weight: value })
+            }
+            min={0}
+            max={1}
+            step={0.01}
+            precision={2}
+            showSwitch={false}
+          />
+          <div className="flex items-center justify-between px-space-xs text-xs text-fg-muted">
+            <span>
+              {t('searchPage.settings.vector')}{' '}
+              {config.vector_similarity_weight.toFixed(2)}
+            </span>
+            <span>
+              {t('searchPage.settings.fullText')}{' '}
+              {(1 - config.vector_similarity_weight).toFixed(2)}
+            </span>
+          </div>
+        </div>
+
+        <SliderWithInput
+          label={t('searchPage.settings.topK')}
+          tooltip={t('searchPage.settings.topKTip')}
+          value={config.top_k}
+          onChange={(value) => onConfigChange({ top_k: value })}
+          min={1}
+          max={128}
+          step={1}
+          precision={0}
+          showSwitch={false}
+        />
+      </section>
+
+      <Separator className="my-space-sm" />
+
+      <section className="space-y-4 py-space-lg">
+        <ToggleRow
+          label={t('searchPage.settings.summary')}
+          checked={config.summary}
+          onCheckedChange={(checked) => onConfigChange({ summary: checked })}
+        />
+
+        {config.summary ? (
+          <div className="space-y-4 pl-space-xs">
+            <div className="space-y-space-sm">
+              <Label className="text-sm">
+                {t('searchPage.settings.model')}
+              </Label>
+              <ChatModelSelector
+                models={chatModelProviders}
+                selectedModelName={config.chat_id || config.llm_id || null}
+                onSelect={(modelName) => {
+                  if (!modelName) {
+                    onConfigChange({
+                      chat_id: undefined,
+                      llm_id: undefined,
+                    })
+                    return
+                  }
+                  onConfigChange({ chat_id: modelName, llm_id: modelName })
+                }}
+                loading={modelLoading}
+                error={modelError}
+                variant="compact"
+                triggerClassName="w-full justify-between"
+              />
+            </div>
+
+            <div className="space-y-space-sm">
+              <Label className="text-sm">
+                {t('searchPage.settings.preset')}
+              </Label>
+              <Select
+                value={summaryPreset}
+                onValueChange={handleSummaryPresetChange}
               >
-                {t('common.retry')}
-              </Button>
-            </div>
-          )}
-          <section className="space-y-4 pb-space-lg">
-            <div className="space-y-space-sm">
-              <Label className="text-sm">
-                {t('searchPage.settings.avatar')}
-              </Label>
-              <AvatarUpload
-                value={avatar}
-                onChange={(value) => onBasicInfoChange({ avatar: value })}
-                tips={t('searchPage.settings.uploadHint')}
-                size={64}
-              />
-            </div>
-
-            <div className="space-y-space-sm">
-              <Label className="text-sm">
-                <span className="mr-1 text-danger-fg">*</span>
-                {t('searchPage.settings.name')}
-              </Label>
-              <Input
-                value={name}
-                onChange={(event) =>
-                  onBasicInfoChange({ name: event.target.value })
-                }
-                placeholder={t('searchPage.settings.namePlaceholder')}
-                className="h-11"
-              />
+                <SelectTrigger className="h-11 w-full rounded-radius-lg">
+                  <SelectValue placeholder={t('searchPage.settings.select')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SummaryPreset.PRECISE}>
+                    {t('searchPage.settings.precise')}
+                  </SelectItem>
+                  <SelectItem value={SummaryPreset.BALANCED}>
+                    {t('searchPage.settings.balanced')}
+                  </SelectItem>
+                  <SelectItem value={SummaryPreset.CREATIVE}>
+                    {t('searchPage.settings.creative')}
+                  </SelectItem>
+                  <SelectItem value={SummaryPreset.CUSTOM}>
+                    {t('searchPage.settings.custom')}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
-            <div className="space-y-space-sm">
-              <Label className="text-sm">
-                {t('searchPage.settings.descriptionLabel')}
-              </Label>
-              <Textarea
-                value={description || ''}
-                onChange={(event) =>
-                  onBasicInfoChange({ description: event.target.value })
-                }
-                placeholder={t('searchPage.settings.descriptionPlaceholder')}
-                rows={3}
-                className="resize-none"
-              />
-            </div>
-          </section>
-
-          <Separator className="my-space-sm" />
-
-          <section className="space-y-4 py-space-lg">
-            <KnowledgeBaseSelector
-              selectedIds={config.kb_ids}
-              onChange={(kbIds) => onConfigChange({ kb_ids: kbIds })}
-              knowledgeBases={knowledgeBases}
-              label={t('searchPage.settings.knowledgeBases')}
-            />
-
-            <ReferenceMetadataSettings
-              datasetIds={config.kb_ids}
-              value={config.reference_metadata}
-              onChange={(reference_metadata) =>
-                onConfigChange({ reference_metadata })
-              }
-            />
-            <MetadataFilter
-              mode={metadataMode}
-              onModeChange={handleMetadataModeChange}
-              value={metadataCondition}
-              onChange={handleMetadataConditionChange}
-              metadataFields={metadataFields}
-              semiAutoFields={metadataSemiAutoFields}
-              onSemiAutoFieldsChange={handleMetadataSemiAutoFieldsChange}
-              enabledModes={['disabled', 'auto', 'semi_auto', 'manual']}
-            />
-          </section>
-
-          <Separator className="my-space-sm" />
-
-          <section className="space-y-4 py-space-lg">
             <SliderWithInput
-              label={t('searchPage.settings.similarity')}
-              tooltip={t('searchPage.settings.similarityTip')}
-              value={config.similarity_threshold}
-              onChange={(value) =>
-                onConfigChange({ similarity_threshold: value })
+              label={t('searchPage.settings.temperature')}
+              tooltip={t('searchPage.settings.temperatureTip')}
+              value={getLLMValue('temperature')}
+              onChange={(value) => updateLLMField('temperature', true, value)}
+              enabled={config.llm_setting?.temperature !== undefined}
+              onEnabledChange={(enabled) =>
+                updateLLMField(
+                  'temperature',
+                  enabled,
+                  getLLMValue('temperature'),
+                )
+              }
+              min={0}
+              max={2}
+              step={0.01}
+              precision={2}
+            />
+
+            <SliderWithInput
+              label={t('searchPage.settings.topP')}
+              tooltip={t('searchPage.settings.topPTip')}
+              value={getLLMValue('top_p')}
+              onChange={(value) => updateLLMField('top_p', true, value)}
+              enabled={config.llm_setting?.top_p !== undefined}
+              onEnabledChange={(enabled) =>
+                updateLLMField('top_p', enabled, getLLMValue('top_p'))
               }
               min={0}
               max={1}
               step={0.01}
               precision={2}
-              showSwitch={false}
             />
-
-            <div className="space-y-space-sm">
-              <SliderWithInput
-                label={t('searchPage.settings.vectorWeight')}
-                tooltip={t('searchPage.settings.vectorWeightTip')}
-                value={config.vector_similarity_weight}
-                onChange={(value) =>
-                  onConfigChange({ vector_similarity_weight: value })
-                }
-                min={0}
-                max={1}
-                step={0.01}
-                precision={2}
-                showSwitch={false}
-              />
-              <div className="flex items-center justify-between px-space-xs text-xs text-fg-muted">
-                <span>vector {config.vector_similarity_weight.toFixed(2)}</span>
-                <span>
-                  full-text {(1 - config.vector_similarity_weight).toFixed(2)}
-                </span>
-              </div>
-            </div>
 
             <SliderWithInput
-              label="Top K"
-              tooltip={t('searchPage.settings.topKTip')}
-              value={config.top_k}
-              onChange={(value) => onConfigChange({ top_k: value })}
-              min={1}
-              max={128}
-              step={1}
-              precision={0}
-              showSwitch={false}
-            />
-          </section>
-
-          <Separator className="my-space-sm" />
-
-          <section className="space-y-4 py-space-lg">
-            <ToggleRow
-              label={t('searchPage.settings.summary')}
-              checked={config.summary}
-              onCheckedChange={(checked) =>
-                onConfigChange({ summary: checked })
+              label={t('searchPage.settings.presencePenalty')}
+              tooltip={t('searchPage.settings.presenceTip')}
+              value={getLLMValue('presence_penalty')}
+              onChange={(value) =>
+                updateLLMField('presence_penalty', true, value)
               }
+              enabled={config.llm_setting?.presence_penalty !== undefined}
+              onEnabledChange={(enabled) =>
+                updateLLMField(
+                  'presence_penalty',
+                  enabled,
+                  getLLMValue('presence_penalty'),
+                )
+              }
+              min={0}
+              max={2}
+              step={0.01}
+              precision={2}
             />
 
-            {config.summary ? (
-              <div className="space-y-4 pl-space-xs">
-                <div className="space-y-space-sm">
-                  <Label className="text-sm">
-                    {t('searchPage.settings.model')}
-                  </Label>
-                  <ChatModelSelector
-                    models={chatModelProviders}
-                    selectedModelName={config.chat_id || config.llm_id || null}
-                    onSelect={(modelName) => {
-                      if (!modelName) {
-                        onConfigChange({
-                          chat_id: undefined,
-                          llm_id: undefined,
-                        })
-                        return
-                      }
-                      onConfigChange({ chat_id: modelName, llm_id: modelName })
-                    }}
-                    loading={modelLoading}
-                    error={modelError}
-                    variant="compact"
-                    triggerClassName="w-full justify-between"
-                  />
-                </div>
+            <SliderWithInput
+              label={t('searchPage.settings.frequencyPenalty')}
+              tooltip={t('searchPage.settings.frequencyTip')}
+              value={getLLMValue('frequency_penalty')}
+              onChange={(value) =>
+                updateLLMField('frequency_penalty', true, value)
+              }
+              enabled={config.llm_setting?.frequency_penalty !== undefined}
+              onEnabledChange={(enabled) =>
+                updateLLMField(
+                  'frequency_penalty',
+                  enabled,
+                  getLLMValue('frequency_penalty'),
+                )
+              }
+              min={0}
+              max={2}
+              step={0.01}
+              precision={2}
+            />
+          </div>
+        ) : null}
 
-                <div className="space-y-space-sm">
-                  <Label className="text-sm">
-                    {t('searchPage.settings.preset')}
-                  </Label>
-                  <Select
-                    value={summaryPreset}
-                    onValueChange={handleSummaryPresetChange}
-                  >
-                    <SelectTrigger className="h-11 w-full rounded-radius-lg">
-                      <SelectValue
-                        placeholder={t('searchPage.settings.select')}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={SummaryPreset.PRECISE}>
-                        {t('searchPage.settings.precise')}
-                      </SelectItem>
-                      <SelectItem value={SummaryPreset.BALANCED}>
-                        {t('searchPage.settings.balanced')}
-                      </SelectItem>
-                      <SelectItem value={SummaryPreset.CREATIVE}>
-                        {t('searchPage.settings.creative')}
-                      </SelectItem>
-                      <SelectItem value={SummaryPreset.CUSTOM}>
-                        {t('searchPage.settings.custom')}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+        <ToggleRow
+          label={t('searchPage.settings.relatedQuestions')}
+          checked={config.related_search}
+          onCheckedChange={(checked) =>
+            onConfigChange({ related_search: checked })
+          }
+        />
+        <ToggleRow
+          label={t('searchPage.settings.mindmap')}
+          checked={!!config.query_mindmap}
+          onCheckedChange={(checked) =>
+            onConfigChange({ query_mindmap: checked })
+          }
+        />
+        <ToggleRow
+          label={t('searchPage.settings.knowledgeGraph')}
+          checked={config.use_kg}
+          onCheckedChange={(checked) => onConfigChange({ use_kg: checked })}
+        />
 
-                <SliderWithInput
-                  label={t('searchPage.settings.temperature')}
-                  tooltip={t('searchPage.settings.temperatureTip')}
-                  value={getLLMValue('temperature')}
-                  onChange={(value) =>
-                    updateLLMField('temperature', true, value)
-                  }
-                  enabled={config.llm_setting?.temperature !== undefined}
-                  onEnabledChange={(enabled) =>
-                    updateLLMField(
-                      'temperature',
-                      enabled,
-                      getLLMValue('temperature'),
-                    )
-                  }
-                  min={0}
-                  max={2}
-                  step={0.01}
-                  precision={2}
-                />
-
-                <SliderWithInput
-                  label="Top P"
-                  tooltip={t('searchPage.settings.topPTip')}
-                  value={getLLMValue('top_p')}
-                  onChange={(value) => updateLLMField('top_p', true, value)}
-                  enabled={config.llm_setting?.top_p !== undefined}
-                  onEnabledChange={(enabled) =>
-                    updateLLMField('top_p', enabled, getLLMValue('top_p'))
-                  }
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  precision={2}
-                />
-
-                <SliderWithInput
-                  label={t('searchPage.settings.presencePenalty')}
-                  tooltip={t('searchPage.settings.presenceTip')}
-                  value={getLLMValue('presence_penalty')}
-                  onChange={(value) =>
-                    updateLLMField('presence_penalty', true, value)
-                  }
-                  enabled={config.llm_setting?.presence_penalty !== undefined}
-                  onEnabledChange={(enabled) =>
-                    updateLLMField(
-                      'presence_penalty',
-                      enabled,
-                      getLLMValue('presence_penalty'),
-                    )
-                  }
-                  min={0}
-                  max={2}
-                  step={0.01}
-                  precision={2}
-                />
-
-                <SliderWithInput
-                  label={t('searchPage.settings.frequencyPenalty')}
-                  tooltip={t('searchPage.settings.frequencyTip')}
-                  value={getLLMValue('frequency_penalty')}
-                  onChange={(value) =>
-                    updateLLMField('frequency_penalty', true, value)
-                  }
-                  enabled={config.llm_setting?.frequency_penalty !== undefined}
-                  onEnabledChange={(enabled) =>
-                    updateLLMField(
-                      'frequency_penalty',
-                      enabled,
-                      getLLMValue('frequency_penalty'),
-                    )
-                  }
-                  min={0}
-                  max={2}
-                  step={0.01}
-                  precision={2}
-                />
-              </div>
+        <div className="space-y-space-sm">
+          <Label className="text-sm">
+            {t('searchPage.settings.crossLanguage')}
+            {(config.cross_languages?.length || 0) > 0 ? (
+              <span className="ml-space-xs rounded-radius-full bg-sunken px-space-sm py-0.5 text-xs text-fg-muted">
+                {t('searchPage.settings.languageCount', {
+                  count: config.cross_languages?.length ?? 0,
+                })}
+              </span>
             ) : null}
+          </Label>
+          <MultiSelectWithSearch
+            options={CROSS_LANGUAGE_OPTIONS}
+            value={config.cross_languages || []}
+            onChange={(languages) =>
+              onConfigChange({ cross_languages: languages })
+            }
+            placeholder={t('searchPage.settings.languagePlaceholder')}
+            emptyText={t('searchPage.settings.noLanguages')}
+            allowClear
+            maxDisplayItems={100}
+            triggerClassName="min-h-10 bg-surface hover:bg-surface focus-visible:border-line-focus focus-visible:bg-surface focus-visible:ring-accent-soft"
+          />
+          <p className="text-xs text-fg-subtle">
+            {t('searchPage.settings.languageTip')}
+          </p>
+        </div>
+      </section>
 
-            <ToggleRow
-              label={t('searchPage.settings.relatedQuestions')}
-              checked={config.related_search}
-              onCheckedChange={(checked) =>
-                onConfigChange({ related_search: checked })
-              }
-            />
-            <ToggleRow
-              label={t('searchPage.settings.mindmap')}
-              checked={!!config.query_mindmap}
-              onCheckedChange={(checked) =>
-                onConfigChange({ query_mindmap: checked })
-              }
-            />
-            <ToggleRow
-              label={t('searchPage.settings.knowledgeGraph')}
-              checked={config.use_kg}
-              onCheckedChange={(checked) => onConfigChange({ use_kg: checked })}
-            />
+      <Separator className="my-space-sm" />
 
-            <div className="space-y-space-sm">
-              <Label className="text-sm">
-                {t('searchPage.settings.crossLanguage')}
-                {(config.cross_languages?.length || 0) > 0 ? (
-                  <span className="ml-space-xs rounded-radius-full bg-sunken px-space-sm py-0.5 text-xs text-fg-muted">
-                    {t('searchPage.settings.languageCount', {
-                      count: config.cross_languages?.length ?? 0,
-                    })}
-                  </span>
-                ) : null}
-              </Label>
-              <MultiSelectWithSearch
-                options={CROSS_LANGUAGE_OPTIONS}
-                value={config.cross_languages || []}
-                onChange={(languages) =>
-                  onConfigChange({ cross_languages: languages })
-                }
-                placeholder={t('searchPage.settings.languagePlaceholder')}
-                emptyText={t('searchPage.settings.noLanguages')}
-                allowClear
-                maxDisplayItems={100}
-                triggerClassName="min-h-10 bg-surface hover:bg-surface focus-visible:border-line-focus focus-visible:bg-surface focus-visible:ring-accent-soft"
-              />
-              <p className="text-xs text-fg-subtle">
-                {t('searchPage.settings.languageTip')}
-              </p>
-            </div>
-          </section>
+      <section className="space-y-4 py-space-lg">
+        <ToggleRow
+          label={t('searchPage.settings.rerank')}
+          checked={config.use_rerank}
+          onCheckedChange={(checked) =>
+            onConfigChange({
+              use_rerank: checked,
+              rerank_id: checked ? config.rerank_id : '',
+            })
+          }
+        />
 
-          <Separator className="my-space-sm" />
-
-          <section className="space-y-4 py-space-lg">
-            <ToggleRow
-              label={t('searchPage.settings.rerank')}
-              checked={config.use_rerank}
-              onCheckedChange={(checked) =>
-                onConfigChange({
-                  use_rerank: checked,
-                  rerank_id: checked ? config.rerank_id : '',
-                })
-              }
-            />
-
-            {config.use_rerank ? (
-              <RerankModelSelector
-                models={rerankModels}
-                loading={modelLoading}
-                error={modelError}
-                selectedModelId={config.rerank_id || null}
-                onSelect={(modelId) =>
-                  onConfigChange({ rerank_id: modelId || '' })
-                }
-              />
-            ) : null}
-          </section>
-        </ContextPanel>
-      </SheetContent>
-    </Sheet>
+        {config.use_rerank ? (
+          <RerankModelSelector
+            models={rerankModels}
+            loading={modelLoading}
+            error={modelError}
+            selectedModelId={config.rerank_id || null}
+            onSelect={(modelId) => onConfigChange({ rerank_id: modelId || '' })}
+          />
+        ) : null}
+      </section>
+    </>
   )
 }
 
-export default memo(SearchSettingsSheet)
+export default memo(SearchSettingsFields)

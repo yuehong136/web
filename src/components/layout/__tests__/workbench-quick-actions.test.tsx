@@ -140,7 +140,7 @@ it('puts New chat and Search at the top of a chat panel; Search opens the palett
   expect(palette()).not.toBeNull()
   await act(async () =>
     document
-      .querySelector('[cmdk-input]')!
+      .querySelector('input[role="combobox"]')!
       .dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
       ),
@@ -176,14 +176,16 @@ it('closes the hover flyout before the palette takes focus', async () => {
     ),
   )
   const flyout = document.querySelector<HTMLElement>(
-    '[data-radix-popper-content-wrapper]',
+    '[role="dialog"][data-navigation-flyout]',
   )!
   await act(async () => button(actions(flyout)!, 'Search').click())
   await paletteLoaded()
   await settle()
   expect(document.querySelector('[data-workbench-quick-actions]')).toBeNull()
   expect(palette()).not.toBeNull()
-  expect(document.activeElement).toBe(document.querySelector('[cmdk-input]'))
+  expect(document.activeElement).toBe(
+    document.querySelector('input[role="combobox"]'),
+  )
 })
 
 it('stacks the palette over the mobile sheet with 44px entries', async () => {

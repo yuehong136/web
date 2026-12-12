@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { ComparisonOperators } from '@/components/chat/MetadataFilter'
 import { toRetrievalOperator } from './adapters/metadata-filter'
-import type { RetrievalDocAgg, SearchRequestScope } from './types'
+import type { RetrievalDocOption, SearchRequestScope } from './types'
 
 interface SearchScopeSummaryProps {
   scope: SearchRequestScope
-  docOptions: RetrievalDocAgg[]
+  docOptions: RetrievalDocOption[]
 }
 
 export function SearchScopeSummary({
@@ -24,11 +24,10 @@ export function SearchScopeSummary({
     (id) => docOptions.find((doc) => doc.doc_id === id)?.doc_name ?? id,
   )
   return (
-    <div
-      className="mt-space-sm space-y-space-xs text-xs break-words text-fg-muted"
-      aria-label={t('knowledge.search.scope.title')}
-    >
-      <p className="font-medium">{t('knowledge.search.scope.title')}</p>
+    <details className="mt-space-xs space-y-space-xs text-xs wrap-anywhere text-fg-muted">
+      <summary className="w-fit cursor-pointer rounded-radius-sm py-space-xs font-medium hover:text-fg focus-visible:ring-2 focus-visible:ring-line-focus">
+        {t('knowledge.search.scope.title')}
+      </summary>
       <p>
         {docNames.length
           ? t('knowledge.search.scope.documents', {
@@ -81,6 +80,6 @@ export function SearchScopeSummary({
       {docNames.length > 0 && metadata && (
         <p>{t('knowledge.search.scope.intersection')}</p>
       )}
-    </div>
+    </details>
   )
 }

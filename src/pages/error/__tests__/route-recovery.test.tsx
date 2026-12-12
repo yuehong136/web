@@ -56,7 +56,8 @@ const translations: Record<string, string> = {
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
   useTranslation: () => ({
-    t: (key: string, fallback?: string) => translations[key] ?? fallback ?? key,
+    t: (key: string, fallback?: string | Record<string, unknown>) =>
+      translations[key] ?? (typeof fallback === 'string' ? fallback : key),
   }),
 }))
 

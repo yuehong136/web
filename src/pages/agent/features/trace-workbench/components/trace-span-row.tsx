@@ -130,7 +130,7 @@ export function TraceSpanRow({
           selected ? 'bg-surface text-fg' : 'group-hover:bg-surface',
         )}
       >
-        <span className="grid min-w-0 grid-cols-[minmax(132px,0.92fr)_minmax(100px,1fr)_72px] items-center gap-space-sm">
+        <span className="grid min-w-0 grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)_72px] items-center gap-space-sm">
           <span className="flex min-w-0 items-start gap-space-sm">
             <span
               className={cn(
@@ -142,10 +142,13 @@ export function TraceSpanRow({
             </span>
             <span className="min-w-0">
               <span className="flex min-w-0 items-center gap-space-xs">
-                <span className="truncate text-sm font-medium">
+                <span
+                  className="truncate text-sm font-medium"
+                  title={span.name}
+                >
                   {span.name}
                 </span>
-                <span className="shrink-0 rounded-radius-full border border-line-subtle px-space-xs py-[1px] text-[11px] text-fg-subtle">
+                <span className="hidden shrink-0 rounded-radius-full border border-line-subtle px-space-xs py-[1px] text-[11px] text-fg-subtle @min-[28rem]/tree:inline">
                   {t(TRACE_SPAN_KIND_LABEL_KEYS[span.kind])}
                 </span>
               </span>

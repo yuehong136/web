@@ -3,6 +3,7 @@
 // returns a flat `metrics` map; perf-harness.mjs repeats them and takes medians.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { selectFixtureApp } from './workspace-controls.mjs'
 import {
   PROFILES,
   cdpMetrics,
@@ -16,7 +17,9 @@ export const COLD_ROUTES = {
   Login: {
     path: '/auth/login',
     auth: false,
-    ready: (page) => page.locator('input[type="password"]').first().waitFor(),
+    // Password entry follows the initial email step and requires user input.
+    ready: (page) =>
+      page.locator('input[type="email"][autocomplete="username"]').waitFor(),
   },
   Home: { path: '/home', ready: (page) => composer(page).waitFor() },
   Search: {
@@ -169,17 +172,6 @@ export async function coldLoad(browser, { baseURL, name, profile }) {
   } finally {
     await context.close()
   }
-}
-
-async function selectApp(page) {
-  await page
-    .getByRole('button', { name: 'Select connectors or apps', exact: true })
-    .click()
-  await page.getByRole('button', { name: 'Apps', exact: true }).click()
-  await page
-    .getByRole('button', { name: /^Research assistant(?:\s|$)/ })
-    .first()
-    .click()
 }
 
 const turnState = (page) =>
@@ -341,7 +333,7 @@ async function typingProbe(page, cdp, cpuProfile) {
  * had before there was a second surface, so its reports stay comparable.
  */
 export const STREAM_SURFACES = {
-  home: { path: '/home', prefix: 'stream', prepare: selectApp },
+  home: { path: '/home', prefix: 'stream', prepare: selectFixtureApp },
   // Explore opens on the first app of the fixture, so there is nothing to pick.
   explore: { path: '/explore', prefix: 'stream.explore' },
 }

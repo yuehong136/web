@@ -46,7 +46,7 @@ export const SelectedTags: FC<SelectedTagsProps> = ({
   }
 
   return (
-    <div className="mb-space-sm flex flex-wrap gap-space-xs">
+    <>
       {selectedMCPServers.map((server) => (
         <span key={`skill-${server.id}`} className={CHIP}>
           <EntityAvatar
@@ -90,6 +90,6 @@ export const SelectedTags: FC<SelectedTagsProps> = ({
           </button>
         </span>
       ))}
-    </div>
+    </>
   )
 }

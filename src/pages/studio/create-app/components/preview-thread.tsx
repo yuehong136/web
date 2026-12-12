@@ -18,9 +18,7 @@ import {
 } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
 import type { ModelIdentitySnapshot } from '@/lib/model-identity'
-import type { RunPhase } from '@/lib/streaming'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
-import type { PreviewStatus } from '../editor-state'
 import type { PreviewTranscript } from '../hooks/use-create-app-preview'
 import type { PreviewMessage } from '../types'
 import { findLastAnswer } from '../utils'
@@ -34,10 +32,6 @@ type ViewReference = (
 export interface PreviewThreadProps {
   transcript: PreviewTranscript
   app?: AppChatIdentity
-  isStreaming: boolean
-  status: PreviewStatus
-  /** The answer the reader stopped here, before the service confirmed it. */
-  stoppedMessageId: string | null
   /** Regenerating needs the saved draft to be the one under test. */
   canRegenerate: boolean
   onRegenerate: () => void
@@ -63,9 +57,6 @@ const NO_IDENTITY: ModelIdentitySnapshot = {}
 export const PreviewThread = memo(function PreviewThread({
   transcript,
   app,
-  isStreaming,
-  status,
-  stoppedMessageId,
   canRegenerate,
   onRegenerate,
   onViewReference,
@@ -83,16 +74,6 @@ export const PreviewThread = memo(function PreviewThread({
     (chunk, references) => handlers.current.onViewReference(chunk, references),
     [],
   )
-  // Only the newest answer has a phase of its own; the others are complete.
-  const lastPhase: RunPhase = isStreaming
-    ? 'running'
-    : status === 'failed'
-      ? 'failed'
-      : status === 'interrupted'
-        ? stoppedMessageId === lastAnswer
-          ? 'locallyStopped'
-          : 'interrupted'
-        : 'completed'
   return (
     <TranscriptList skipOffscreen>
       {ids.map((id) => {
@@ -104,8 +85,6 @@ export const PreviewThread = memo(function PreviewThread({
             transcript={transcript}
             app={app}
             latest={latest}
-            active={isStreaming && latest}
-            runPhase={latest ? lastPhase : 'completed'}
             canRegenerate={canRegenerate && latest}
             onRegenerate={regenerate}
             onViewReference={viewReference}
@@ -121,9 +100,6 @@ interface PreviewRowProps {
   app?: AppChatIdentity
   /** The newest answer: it keeps its actions visible. */
   latest: boolean
-  /** A run is in progress and this answer is the one it writes. */
-  active: boolean
-  runPhase: RunPhase
   canRegenerate: boolean
   onRegenerate: () => void
   onViewReference: ViewReference
@@ -161,14 +137,20 @@ function PreviewAnswerRow({
   message,
   app,
   latest,
-  active,
-  runPhase,
   canRegenerate,
   onRegenerate,
   onViewReference,
 }: Omit<PreviewRowProps, 'id'> & { message: PreviewMessage }) {
   const { t } = useTranslation()
-  const { id, content, thinking, references, modelIdentity } = message
+  const {
+    id,
+    content,
+    thinking,
+    references,
+    modelIdentity,
+    runPhase = 'completed',
+  } = message
+  const active = runPhase === 'running'
   const { avatar, header } = useMemo(
     () =>
       getAppChatMessageParts('assistant', app, modelIdentity ?? NO_IDENTITY),

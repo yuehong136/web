@@ -63,10 +63,22 @@ it('before-first-frame stop only detaches and repeated stop sends no request', a
   })
   expect(api.cancelTask).not.toHaveBeenCalled()
   expect(harness.chat.lastError).toBe('Stopped receiving output for this run.')
-  await act(async () => {
-    body.end()
-    await run.pending
-  })
+  await act(async () => run.pending)
+  expect(body.cancel).toHaveBeenCalledTimes(1)
+})
+
+it('an aborted transport before the response only detaches local output', async () => {
+  harness = await mountChat()
+  api.runAgentSession.mockRejectedValueOnce(
+    new DOMException('aborted', 'AbortError'),
+  )
+  const run = await harness.start()
+  await act(async () => run.pending)
+  expect(harness.chat.status).toBe(AgentRuntimeStatus.STOPPED)
+  expect(harness.chat.lastError).toBe('Stopped receiving output for this run.')
+  expect(harness.chat.rows.getMessages().at(-1)?.error).toBeUndefined()
+  expect(api.cancelTask).not.toHaveBeenCalled()
+  expect(notifications.error).not.toHaveBeenCalled()
 })
 
 it.each(['new-run', 'A-B-A'] as const)(

@@ -703,6 +703,7 @@ export default {
         largest: 'Largest files first',
       },
       inspector: {
+        testRetrieval: 'Test retrieval in this document',
         title: 'Document details',
         chunksAndTokens: '{{chunks}} chunks · {{tokens}} tokens',
         editMetadata: 'Edit',
@@ -977,7 +978,8 @@ export default {
         pipelineError: 'Could not load pipelines.',
         pipelineUnavailable:
           'The selected pipeline is unavailable. Its selection is retained.',
-        pipelineMore: 'Load more',
+        pipelinePage: 'Page {{page}}',
+        pipelinePageEmpty: 'No matching pipelines on this page.',
         untitledPipeline: 'Untitled pipeline',
         sourceParserHint:
           'This source type requires its automatic built-in parser.',
@@ -996,8 +998,9 @@ export default {
         parserPlaceholder: 'Select a parser',
         parserEmpty: 'No matching parsers',
         pipelinePlaceholder: 'Select a pipeline',
-        pipelineEmpty: 'No available pipelines',
-        pipelineTip: 'Select a configured data processing pipeline.',
+        pipelineEmpty: 'No matching pipelines',
+        pipelineTip:
+          'Select a pipeline from the results to change the saved choice.',
         metadataTitle: 'Metadata generation settings',
         metadataDescription:
           'Configure fields and rules for automatic metadata extraction. Changes affect newly parsed documents.',
@@ -1009,27 +1012,24 @@ export default {
       candidateTotal: 'Candidate matches: {{count}}',
       title: 'Retrieval test',
       description: 'Test retrieval quality and tune query parameters.',
-      queryTitle: 'Query',
-      queryDescription: 'Configure a retrieval task',
-      queryLabel: 'Query text',
+      sourceCount: 'Sources {{count}}',
+      draftNotice:
+        'Your edits are still a draft. Changing filters or settings reruns the last submitted query.',
+      queryLabel: 'Test question',
       queryPlaceholder: 'Enter a question or text to retrieve...',
       searchShortcut: 'Enter to search, Shift+Enter for newline',
       startSearch: 'Start retrieval',
-      advancedParams: 'Advanced retrieval parameters',
       settings: 'Settings',
-      adjustTip: 'Adjust parameters in settings.',
       resultsTitle: 'Results',
       searching: 'Searching...',
       foundResults: '{{count}} relevant chunks found',
-      filteredDocs: 'Limited to {{count}} documents',
       source: 'Source',
-      moreDocs: '+{{count}} documents',
       docFilter: 'Document filter',
       clear: 'Clear',
       all: 'All',
       startTitle: 'Start retrieval test',
       startDescription:
-        'Enter a question on the left, choose a retrieval mode, and test this knowledge base.',
+        'Ask a question a reader might have. Compare the returned passages with the source, then adjust the retrieval settings.',
       searchingDescription: 'Searching, please wait...',
       noResultsTitle: 'No relevant results',
       noResultsDescription:
@@ -1077,10 +1077,12 @@ export default {
         clearDocuments: 'Clear document restriction',
         selectListed: 'Select listed documents',
         documentHelp:
-          'Candidates come from returned search results. With no documents selected, the whole knowledge base is searched. Clearing the document restriction preserves metadata filtering.',
+          'Choose from the starting document and previous matches. Clearing the selection searches the entire knowledge base with your metadata filters.',
       },
       errors: {
         title: 'Search failed',
+        scopeMismatch:
+          'The returned passages fall outside the selected document scope. Check the source and retry.',
         graphScope:
           'Knowledge graph search does not support document or metadata restrictions yet. Turn it off in settings, or clear both restrictions before retrying.',
         reviewConfig: 'Review search settings',

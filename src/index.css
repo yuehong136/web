@@ -17,9 +17,6 @@
 /* 参考文献和引用相关样式 */
 @import './styles/reference.css';
 
-/* Markdown (.prose) 覆盖，全站共用 */
-@import './styles/markdown-prose.css';
-
 @layer base {
   :root {
     /* 边框圆角 */

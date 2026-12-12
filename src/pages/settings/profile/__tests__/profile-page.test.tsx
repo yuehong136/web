@@ -10,9 +10,9 @@ import { useAuthStore } from '@/stores/auth'
 import i18n from '@/locales/i18n'
 import type { UserProfile } from '@/types/api'
 import {
-  installRadixSelectDom,
+  installFloatingDom,
   chooseOption,
-} from '@/components/ui/__tests__/helpers/radix-select'
+} from '@/components/ui/__tests__/helpers/floating-dom'
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -291,7 +291,7 @@ it.each([
 )
 
 it('saves a different timezone only after the user chooses it', async () => {
-  const restore = installRadixSelectDom()
+  const restore = installFloatingDom()
   try {
     profile = { ...profile, timezone: 'Asia/Shanghai' }
     await render()

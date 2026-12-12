@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { Operator } from '../../constant'
-import type { INodeData } from '../../hooks/use-node-loading'
+import type { INodeData, INodeEvent } from '../../hooks/use-node-loading'
 
 const ACTION_LABEL_KEY_MAP = {
   action: 'agent.runtimePanel.thoughtChain.actions.action',
@@ -202,18 +202,19 @@ const collectNodeThoughts = (nodeEvents: Array<{ data: INodeData }>) => {
   return thoughts.length ? Array.from(new Set(thoughts)).join('\n') : undefined
 }
 
+export function runtimeStepError(data: unknown) {
+  if (!isRecord(data)) return
+  if (typeof data.error === 'string' && data.error.trim()) return data.error
+  const reported = isRecord(data.outputs) ? data.outputs._ERROR : undefined
+  if (typeof reported === 'string' && reported.trim()) return reported
+  return undefined
+}
+
 const getNodeError = (nodeEvents: Array<{ data: INodeData }>) => {
-  for (const event of nodeEvents) {
-    if (typeof event.data.error === 'string' && event.data.error.trim()) {
-      return event.data.error
-    }
-
-    const outputs = event.data.outputs
-    if (isRecord(outputs) && typeof outputs._ERROR === 'string') {
-      return outputs._ERROR
-    }
+  for (const { data } of nodeEvents) {
+    const error = runtimeStepError(data)
+    if (error) return error
   }
-
   return undefined
 }
 
@@ -231,67 +232,84 @@ export function shouldStoreRuntimeThoughtEvent(
 }
 
 export function buildRuntimeThoughtChainNodes(
-  events: Array<{ event: string; data: INodeData }> = [],
+  events: INodeEvent[] = [],
   running = false,
 ): RuntimeThoughtChainNode[] {
-  const visibleEvents = events.filter((item) => {
-    return shouldStoreRuntimeThoughtEvent(item.event, item.data)
-  })
-
-  const preferredEvents = visibleEvents.some(
-    (item) => item.event === 'node_started',
+  // A loop may start a second invocation of a completed node. Keep those
+  // invocations separate so an earlier success never completes a newer one.
+  type Invocation = [INodeEvent, ...INodeEvent[]]
+  const groups: Invocation[] = []
+  const latest = new Map<string, Invocation>()
+  const hasNodes = events.some(
+    ({ event }) => event === 'node_started' || event === 'node_finished',
   )
-    ? visibleEvents.filter(
-        (item) => item.event === 'node_started' || item.event === 'error',
-      )
-    : visibleEvents
-
-  const orderedEvents = preferredEvents.reduce<
-    Array<{ event: string; data: INodeData; index: number }>
-  >((result, item, index) => {
-    const componentId =
-      item.data.component_id || `${item.event || 'event'}-${index}`
-
+  for (const item of events) {
+    const { event, data } = item
+    if (!shouldStoreRuntimeThoughtEvent(event, data)) continue
+    const id = data.component_id
+    const previous = id ? latest.get(id) : undefined
     if (
-      result.every(
-        (existing) =>
-          (existing.data.component_id ||
-            `${existing.event || 'event'}-${existing.index}`) !== componentId,
+      previous &&
+      !(
+        event === 'node_started' &&
+        previous.some(
+          (step) => step.event === 'node_finished' || step.event === 'error',
+        )
       )
     ) {
-      result.push({ ...item, index })
+      previous.push(item)
+      continue
     }
+    // Completed workflows summarize the nodes. Keep a separate terminal
+    // error when it is the only evidence of a failure.
+    if (
+      hasNodes &&
+      event !== 'node_started' &&
+      event !== 'node_finished' &&
+      event !== 'error' &&
+      !getNodeError([item])
+    )
+      continue
+    const last = groups.at(-1)
+    if (
+      !id &&
+      event === 'error' &&
+      last?.[0]?.event === 'error' &&
+      !last[0].data.component_id
+    ) {
+      last.push(item)
+      continue
+    }
+    const group: Invocation = [item]
+    groups.push(group)
+    if (id) latest.set(id, group)
+  }
 
-    return result
-  }, [])
-
-  return orderedEvents.map((item) => {
+  return groups.map((nodeEvents, index) => {
+    const item = nodeEvents[0]
     const componentId =
-      item.data.component_id || `${item.event || 'event'}-${item.index}`
-    const nodeEvents = visibleEvents.filter((event) => {
-      const eventComponentId =
-        event.data.component_id ||
-        (event.event === item.event ? componentId : '')
-      return eventComponentId === componentId
-    })
+      item.data.component_id || `${item.event || 'event'}-${index}`
     const finishedEvent = nodeEvents.find(
       (event) => event.event === 'node_finished',
     )
     const error = getNodeError(nodeEvents)
-    const actionKind = resolveActionKind(item.data.component_type)
-    const status = error
-      ? 'error'
-      : finishedEvent || item.event === 'workflow_finished'
-        ? 'success'
-        : running
-          ? 'loading'
-          : 'abort'
+    const componentType =
+      item.data.component_type ?? finishedEvent?.data.component_type
+    const actionKind = resolveActionKind(componentType)
+    const status =
+      error || nodeEvents.some(({ event }) => event === 'error')
+        ? 'error'
+        : finishedEvent || item.event === 'workflow_finished'
+          ? 'success'
+          : running
+            ? 'loading'
+            : 'abort'
 
     return {
-      key: componentId,
+      key: `${index}:${componentId}`,
       componentId,
       ...getNodeDisplayName(item.data, item.event),
-      componentType: item.data.component_type,
+      componentType,
       actionKind,
       actionLabelKey: ACTION_LABEL_KEY_MAP[actionKind],
       eventName: item.event,

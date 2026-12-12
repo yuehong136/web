@@ -138,7 +138,7 @@ export interface TranslationContracts {
     'motions.reduced': undefined
     'motions.system': undefined
     preset: undefined
-    presetDescription: undefined
+    presetDescription: { description: string | number; name: string | number }
     'presets.amber.description': undefined
     'presets.amber.name': undefined
     'presets.celadon.description': undefined
@@ -153,16 +153,21 @@ export interface TranslationContracts {
     'presets.iris.name': undefined
     'presets.mist.description': undefined
     'presets.mist.name': undefined
+    'presets.paperBlue.description': undefined
+    'presets.paperBlue.name': undefined
+    'presets.pine.description': undefined
+    'presets.pine.name': undefined
     preview: undefined
     previewAnswer: undefined
-    previewComposer: undefined
+    previewCalculation: undefined
     previewDescription: undefined
+    previewDetail: undefined
     previewDocument: undefined
-    previewMenu: undefined
+    previewFollowUp: undefined
     previewQuestion: undefined
-    previewSend: undefined
     previewSource: undefined
     previewSourceDetail: undefined
+    previewTrace: undefined
     reset: undefined
     saved: undefined
     'scales.larger': undefined
@@ -170,6 +175,7 @@ export interface TranslationContracts {
     'scales.standard': undefined
     textScale: undefined
     title: undefined
+    typeSample: undefined
   }
   'chat.aiWorkspace': {
     app: undefined

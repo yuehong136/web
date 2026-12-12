@@ -48,6 +48,7 @@ export interface DocumentListState {
 
   // 筛选选项
   filterOptions: IDocumentInfoFilter | null
+  filterCollections: FilterCollection[]
   filterOptionsLoading: boolean
 
   // UI 状态

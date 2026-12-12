@@ -1,135 +1,150 @@
-import React from 'react'
+import { useId } from 'react'
+import { Label } from '@/components/ui/label'
 import { useTranslation } from 'react-i18next'
 import {
+  FileSearch,
+  Library,
   Loader2,
   Search,
-  SendHorizontal,
-  Settings as SettingsIcon,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react'
-
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 
 interface SearchPanelProps {
   query: string
+  submittedQuery?: string
   isSearching: boolean
   searchModeLabel: string
   activeConfigBadges: string[]
+  documentNames: string[]
+  onClearDocuments: () => void
   onQueryChange: (value: string) => void
   onSearch: () => void
   onOpenConfig: () => void
 }
 
-export const SearchPanel: React.FC<SearchPanelProps> = ({
+export function SearchPanel({
   query,
+  submittedQuery,
   isSearching,
   searchModeLabel,
   activeConfigBadges,
+  documentNames,
+  onClearDocuments,
   onQueryChange,
   onSearch,
   onOpenConfig,
-}) => {
+}: SearchPanelProps) {
   const { t } = useTranslation()
+  const inputId = useId()
+  const scopeId = useId()
+  const canSearch = Boolean(query.trim()) && !isSearching
+  const scoped = documentNames.length > 0
+  const ScopeIcon = scoped ? FileSearch : Library
 
   return (
-    <section className="flex h-full min-h-0 flex-col overflow-hidden p-space-lg">
-      <div className="flex items-start justify-between gap-space-base pb-space-lg">
-        <div className="flex items-start gap-space-sm">
-          <Search className="mt-1 h-5 w-5 text-accent-fg" />
-          <div>
-            <h2 className="text-base font-semibold text-fg">
-              {t('knowledge.search.queryTitle')}
-            </h2>
-            <p className="mt-1 text-xs text-fg-subtle">
-              {t('knowledge.search.queryDescription')}
-            </p>
-          </div>
-        </div>
+    <section className="flex min-w-0 flex-col gap-space-md border-b border-line-subtle p-space-md @4xl/retrieval:w-[36%] @4xl/retrieval:max-w-[26rem] @4xl/retrieval:shrink-0 @4xl/retrieval:overflow-y-auto @4xl/retrieval:border-r @4xl/retrieval:border-b-0 @4xl/retrieval:p-space-lg">
+      <div className="flex flex-wrap items-center justify-between gap-space-sm">
+        <Label htmlFor={inputId} className="text-base font-semibold text-fg">
+          {t('knowledge.search.queryLabel')}
+        </Label>
         <Button
+          type="button"
           variant="outline"
           size="sm"
+          aria-haspopup="dialog"
           onClick={onOpenConfig}
-          className="shrink-0"
         >
-          <SettingsIcon className="h-4 w-4" />
-          {searchModeLabel}
+          <SlidersHorizontal aria-hidden className="size-icon-sm" />
+          {t('knowledge.search.settings')}
         </Button>
       </div>
 
-      <div className="min-h-0 flex-1">
-        <div className="space-y-space-sm">
-          <label className="block text-sm font-medium text-fg">
-            {t('knowledge.search.queryLabel')}
-          </label>
-          <div className="relative rounded-radius-lg border border-line bg-surface transition-colors focus-within:border-line-focus">
-            <Textarea
-              variant="chat"
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault()
-                  onSearch()
-                }
-              }}
-              placeholder={t('knowledge.search.queryPlaceholder')}
-              className="h-[200px] resize-none px-space-base py-space-base pb-space-2xl leading-relaxed"
-            />
-            <span className="absolute right-space-2xl bottom-space-sm left-space-base truncate pr-space-md text-xs text-fg-subtle">
-              {t('knowledge.search.chars', { count: query.length })}
-              <span className="ml-space-sm hidden md:inline">
-                {t('knowledge.search.searchShortcut')}
-              </span>
-            </span>
+      <div className="flex flex-col gap-space-sm rounded-radius-xl border border-line bg-surface p-space-sm shadow-elevation-low focus-within:border-line-focus focus-within:ring-1 focus-within:ring-line-focus">
+        <div className="flex min-w-0 items-center gap-space-xs rounded-radius-md bg-sunken px-space-sm py-space-xs text-xs text-fg-muted">
+          <ScopeIcon aria-hidden className="size-icon-sm shrink-0" />
+          <span
+            id={scopeId}
+            className="max-h-20 min-w-0 flex-1 overflow-y-auto wrap-anywhere"
+          >
+            {scoped
+              ? t('knowledge.search.scope.documents', {
+                  count: documentNames.length,
+                  names: documentNames.join(', '),
+                })
+              : t('knowledge.search.scope.allDocuments')}
+          </span>
+          {scoped && (
             <Button
               type="button"
-              onClick={onSearch}
-              disabled={!query.trim() || isSearching}
-              size="icon-sm"
-              aria-label={t('knowledge.search.startSearch')}
-              title={t('knowledge.search.startSearch')}
-              className="absolute right-space-sm bottom-space-sm"
-            >
-              {isSearching ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <SendHorizontal className="h-4 w-4" />
-              )}
-            </Button>
-          </div>
-        </div>
-
-        <div className="mt-space-xl border-t border-line pt-space-base">
-          <div className="mb-space-sm flex items-center justify-between">
-            <h3 className="text-sm font-medium text-fg">
-              {t('knowledge.search.advancedParams')}
-            </h3>
-            <Button
               variant="ghost"
-              size="sm"
-              onClick={onOpenConfig}
-              className="h-7 px-space-xs text-xs"
+              size="icon-sm"
+              aria-label={t('knowledge.search.scope.clearDocuments')}
+              title={t('knowledge.search.scope.clearDocuments')}
+              onClick={onClearDocuments}
             >
-              {t('knowledge.search.settings')}
+              <X aria-hidden className="size-icon-sm" />
             </Button>
-          </div>
-          <div className="flex flex-wrap gap-space-xs">
-            {activeConfigBadges.map((badge) => (
-              <Badge
-                key={badge}
-
-                className="text-xs font-normal"
-              >
-                {badge}
-              </Badge>
-            ))}
-          </div>
-          <p className="mt-space-sm text-xs text-fg-subtle">
-            {t('knowledge.search.adjustTip')}
-          </p>
+          )}
+        </div>
+        <Textarea
+          id={inputId}
+          aria-describedby={scopeId}
+          variant="chat"
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key !== 'Enter' ||
+              event.shiftKey ||
+              event.nativeEvent.isComposing ||
+              event.keyCode === 229
+            )
+              return
+            event.preventDefault()
+            if (canSearch && !event.repeat) onSearch()
+          }}
+          placeholder={t('knowledge.search.queryPlaceholder')}
+          className="h-20 px-space-sm py-space-xs leading-relaxed focus:shadow-none focus:ring-0 @4xl/retrieval:h-36"
+        />
+        <div className="flex items-center justify-between gap-space-sm">
+          <span className="pl-space-sm text-xs text-fg-subtle tabular-nums">
+            {t('knowledge.search.chars', { count: query.length })}
+          </span>
+          <Button type="button" onClick={onSearch} disabled={!canSearch}>
+            {isSearching ? (
+              <Loader2
+                aria-hidden
+                className="size-icon-sm animate-spin motion-reduce:animate-none"
+              />
+            ) : (
+              <Search aria-hidden className="size-icon-sm" />
+            )}
+            {t('knowledge.search.startSearch')}
+          </Button>
         </div>
       </div>
+      {submittedQuery && submittedQuery !== query.trim() && (
+        <p className="text-xs leading-relaxed text-fg-muted">
+          {t('knowledge.search.draftNotice')}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-space-xs text-xs text-fg-muted">
+        <span className="font-medium text-fg">{searchModeLabel}</span>
+        {activeConfigBadges.map((badge) => (
+          <span
+            key={badge}
+            className="rounded-radius-md bg-sunken px-space-sm py-space-xs"
+          >
+            {badge}
+          </span>
+        ))}
+      </div>
+      <p className="hidden text-xs text-fg-subtle @4xl/retrieval:block">
+        {t('knowledge.search.searchShortcut')}
+      </p>
     </section>
   )
 }

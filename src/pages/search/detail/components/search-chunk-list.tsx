@@ -2,7 +2,7 @@ import { ReferenceMetadataBadges } from '@/components/chat/reference-metadata-ba
 import { CHUNK_CONTENT_PURIFY } from '@/components/knowledge/chunk-content'
 import { useTranslation } from 'react-i18next'
 import { memo, useState, type FC } from 'react'
-import { ChevronDown, ChevronUp, Layers, PanelRight } from 'lucide-react'
+import { ChevronDown, ChevronUp, PanelRight } from 'lucide-react'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
 import { Button } from '@/components/ui/button'
 import { SafeHtml } from '@/components/ui/safe-html'
@@ -36,9 +36,9 @@ const SearchChunkCard: FC<{
     chunk.docnm_kwd || t('searchPage.workspace.mapUntitledDocument')
 
   return (
-    <article className="flex flex-col gap-space-sm rounded-radius-xl border border-line-subtle bg-surface p-space-base transition-colors hover:border-line-strong">
+    <article className="flex min-w-0 flex-col gap-space-sm rounded-radius-xl border border-line-subtle bg-surface p-space-base wrap-anywhere transition-colors hover:border-line-strong">
       <div className="flex flex-wrap items-start justify-between gap-space-base">
-        <div className="flex min-w-0 items-center gap-space-sm">
+        <div className="flex max-w-full min-w-0 items-center gap-space-sm">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-radius-md bg-sunken font-mono text-xs font-semibold text-fg">
             {index + 1}
           </span>
@@ -137,28 +137,16 @@ const SearchChunkList: FC<SearchChunkListProps> = ({
   }
 
   return (
-    <div>
-      <div className="mb-space-sm flex items-center gap-space-xs">
-        <Layers className="size-icon-sm text-fg-subtle" aria-hidden="true" />
-        <span className="text-sm font-medium text-fg">
-          {t('searchPage.workspace.results')}
-        </span>
-        <span className="text-xs text-fg-subtle">
-          {t('searchPage.workspace.count', { count: chunks.length })}
-        </span>
-      </div>
-
-      <div className="space-y-space-sm">
-        {chunks.map((chunk, index) => (
-          <SearchChunkCard
-            key={`${chunk.chunk_id || chunk.doc_id || 'chunk'}-${index}`}
-            chunk={chunk}
-            index={index}
-            allChunks={chunks}
-            onViewDetail={onViewDetail}
-          />
-        ))}
-      </div>
+    <div className="min-w-0 space-y-space-sm">
+      {chunks.map((chunk, index) => (
+        <SearchChunkCard
+          key={`${chunk.chunk_id || chunk.doc_id || 'chunk'}-${index}`}
+          chunk={chunk}
+          index={index}
+          allChunks={chunks}
+          onViewDetail={onViewDetail}
+        />
+      ))}
     </div>
   )
 }

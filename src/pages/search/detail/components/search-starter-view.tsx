@@ -1,13 +1,15 @@
 import { memo } from 'react'
-import { ArrowRight, FileSearch, Files, ListChecks } from 'lucide-react'
+import { ArrowUpLeft, FileSearch, Files, ListChecks } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ChatDraft } from '@/lib/chat/draft-store'
-import { cn } from '@/lib/utils'
+import type { SearchScopeProps } from './search-scope'
 import { SearchDraftComposer } from './search-draft-composer'
 
 interface SearchStarterViewProps {
   isSearching: boolean
   prefillVersion: number
+  scope?: SearchScopeProps
+  unsaved?: boolean
   /** The page's draft; only the composer follows its text. */
   draft: ChatDraft
   onSearch: (query: string) => void
@@ -15,29 +17,17 @@ interface SearchStarterViewProps {
   onPrefill: (query: string) => void
 }
 
-// Start paths in the EmptyStart card style; static tint classes for Tailwind.
 const STARTERS = [
-  {
-    key: 'summarize',
-    Icon: ListChecks,
-    tone: 'bg-avatar-5-bg text-avatar-5-fg',
-  },
-  {
-    key: 'locate',
-    Icon: FileSearch,
-    tone: 'bg-avatar-6-bg text-avatar-6-fg',
-  },
-  {
-    key: 'compare',
-    Icon: Files,
-    tone: 'bg-avatar-7-bg text-avatar-7-fg',
-  },
+  { key: 'summarize', Icon: ListChecks },
+  { key: 'locate', Icon: FileSearch },
+  { key: 'compare', Icon: Files },
 ] as const
 
-/** A new session: the question, the composer as the hero, three start paths. */
 function SearchStarterView({
   isSearching,
   prefillVersion,
+  scope,
+  unsaved,
   draft,
   onSearch,
   onStop,
@@ -61,37 +51,38 @@ function SearchStarterView({
         onStop={onStop}
         isSearching={isSearching}
         prefillVersion={prefillVersion}
+        scope={scope}
+        unsaved={unsaved}
       />
-      <ul className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(13.75rem,100%),1fr))] gap-space-sm">
-        {STARTERS.map(({ key, Icon, tone }) => (
+      <ul className="mx-auto grid w-full grid-cols-1 gap-space-xs sm:grid-cols-3 sm:gap-space-sm">
+        {STARTERS.map(({ key, Icon }) => (
           <li key={key} className="min-w-0">
             <button
               type="button"
               onClick={() =>
                 onPrefill(t(`searchPage.workspace.starters.${key}.query`))
               }
-              className="flex h-full w-full flex-col items-start gap-space-sm rounded-radius-xl border border-line bg-surface p-space-md text-left outline-hidden transition-[border-color,box-shadow,transform] duration-(--motion-fast) hover:border-line-strong hover:shadow-elevation-medium focus-visible:ring-2 focus-visible:ring-line-focus motion-safe:hover:-translate-y-0.5"
+              className="group flex h-full w-full items-start gap-space-sm rounded-radius-lg p-space-base text-left outline-hidden transition-colors hover:bg-fill-hover focus-visible:ring-2 focus-visible:ring-line-focus"
             >
-              <span
-                className={cn(
-                  'flex size-9 items-center justify-center rounded-radius-lg',
-                  tone,
-                )}
-              >
-                <Icon className="size-icon-md" aria-hidden="true" />
-              </span>
-              <span className="flex flex-col gap-space-2xs">
-                <span className="text-sm font-semibold text-fg">
+              <Icon
+                className="mt-space-2xs size-icon-sm shrink-0 text-fg-muted"
+                aria-hidden
+              />
+              <span className="flex min-w-0 flex-1 flex-col gap-space-2xs">
+                <span className="text-sm font-medium text-fg">
                   {t(`searchPage.workspace.starters.${key}.title`)}
                 </span>
-                <span className="text-xs leading-relaxed text-fg-subtle">
+                <span className="text-xs leading-relaxed text-fg-muted">
                   {t(`searchPage.workspace.starters.${key}.description`)}
                 </span>
+                <span className="sr-only">
+                  {t('searchPage.workspace.starterCta')}
+                </span>
               </span>
-              <span className="mt-auto flex items-center gap-space-2xs text-xs font-medium text-accent-fg">
-                {t('searchPage.workspace.starterCta')}
-                <ArrowRight aria-hidden="true" className="size-3.5" />
-              </span>
+              <ArrowUpLeft
+                aria-hidden
+                className="mt-space-2xs size-icon-xs shrink-0 text-fg-subtle group-hover:text-fg"
+              />
             </button>
           </li>
         ))}

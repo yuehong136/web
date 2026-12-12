@@ -24,8 +24,9 @@ interface ChatInputBoxProps {
   onRemoveSkill: (id: string) => void
   onRemoveApp: (id: string) => void
   isSkillPanelOpen: boolean
-  onSkillPanelToggle: () => void
-  skillPanelRef: RefObject<HTMLButtonElement>
+  onSkillPanelToggle: (open: boolean) => void
+  skillPanelFinalFocus?: () => boolean | HTMLElement
+  skillPanelRef: RefObject<HTMLButtonElement | null>
   skillPanelContent: ReactNode
   models: MyLLMProvider | null
   selectedModelId: string
@@ -67,6 +68,7 @@ export function ChatInputBox({
   onSkillPanelToggle,
   skillPanelRef,
   skillPanelContent,
+  skillPanelFinalFocus,
   models,
   selectedModelId,
   onModelSelect,
@@ -114,7 +116,7 @@ export function ChatInputBox({
           selectedMCPServers.length ||
           selectedApps.length ||
           contextManifest ? (
-            <>
+            <div className="flex min-w-0 flex-wrap items-center gap-space-xs">
               <SelectedTags
                 selectedMCPServers={selectedMCPServers}
                 selectedApps={selectedApps}
@@ -125,7 +127,7 @@ export function ChatInputBox({
               {contextManifest && (
                 <ContextManifestSummary manifest={contextManifest} />
               )}
-            </>
+            </div>
           ) : undefined,
         leading: (
           <>
@@ -137,10 +139,12 @@ export function ChatInputBox({
               disabled={scopeLocked}
               onAtClick={onSkillPanelToggle}
               atButtonRef={skillPanelRef}
+              panel={skillPanelContent}
+              panelSide={variant === 'welcome' ? 'bottom' : 'top'}
+              panelFinalFocus={skillPanelFinalFocus}
               size="compact"
             />
             {leadingAddons}
-            {skillPanelContent}
           </>
         ),
         configuration: (

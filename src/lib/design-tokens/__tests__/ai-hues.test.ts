@@ -28,7 +28,9 @@ test('the other schemes keep their gradients', () => {
   assert.deepEqual(SCHEME_SEEDS.celadon.ai.hues, [160, 195, 235])
   assert.deepEqual(SCHEME_SEEDS.clay.ai.hues, [28, 52, 80])
   assert.deepEqual(SCHEME_SEEDS.amber.ai.hues, [48, 75, 100])
-  assert.equal(COLOR_SCHEMES.length, 6)
+  assert.deepEqual(SCHEME_SEEDS.pine.ai.hues, [169, 205, 245])
+  assert.deepEqual(SCHEME_SEEDS.paperBlue.ai.hues, [232, 261, 295])
+  assert.deepEqual(Object.keys(SCHEME_SEEDS), COLOR_SCHEMES)
 })
 
 test('custom gradients end at the accent and start from the side nearer 200°', () => {

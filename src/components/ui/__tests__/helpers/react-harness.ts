@@ -21,12 +21,20 @@ export function createReactHarness() {
   }
 }
 
-/** Dispatch a keydown and let Radix's focus timers run. */
+/** jsdom does not synthesize the click a native button or link gets on Enter. */
 export async function press(key: string, target = document.activeElement) {
   await act(async () => {
-    target?.dispatchEvent(
+    const unhandled = target?.dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
     )
+    if (
+      key === 'Enter' &&
+      unhandled &&
+      target instanceof HTMLElement &&
+      target.matches('button, a[href]')
+    ) {
+      target.click()
+    }
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 }

@@ -11,6 +11,7 @@ import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import en from '@/locales/en-US/chat'
 import zh from '@/locales/zh-CN/chat'
+import { resource as ko } from '@/locales/ko-KR/chat'
 
 // Reasoning steps render Markdown; the diagram vendor has an unresolved ESM import in Node.
 vi.mock('@/components/chat/mermaid-diagram', () => ({
@@ -44,17 +45,26 @@ it('only shows actual steps, keeps user disclosure choice, and makes unfinished 
     root.render(<RunTimeline nodes={[node]} phase="running" />),
   )
   // Each step is one line: its arguments and result stay behind the disclosure.
-  const disclosure = host.querySelector('details')!
+  const trace = host.querySelector<HTMLDetailsElement>('.run-trace')!
+  expect(trace.open).toBe(false)
+  const summary = trace.querySelector('summary')!
+  expect(summary.textContent).toContain('1 step')
+  expect(summary.textContent).not.toContain('fixture')
+  expect(summary.textContent).toContain('Running')
+  await act(async () => summary.click())
+  const disclosure = trace.querySelector('details')!
   expect(disclosure.open).toBe(false)
   expect(disclosure.querySelector('summary code')?.textContent).toBe('lookup')
   disclosure.open = true
-  expect(host.textContent).toContain('1 steps')
   expect(host.querySelector('[data-step-status="loading"]')).not.toBeNull()
   expect(host.querySelector('.text-shimmer')?.textContent).toBe('Running')
   await act(async () =>
     root.render(<RunTimeline nodes={[node]} phase="locallyStopped" />),
   )
-  expect(host.querySelector('details')).toBe(disclosure)
+  expect(trace.open).toBe(true)
+  expect(trace.querySelector('details')).toBe(disclosure)
+  expect(summary.textContent).toContain('1 unconfirmed')
+  expect(summary.textContent).not.toContain('Running')
   expect(disclosure.open).toBe(true)
   expect(host.querySelector('[data-step-status="unconfirmed"]')).not.toBeNull()
   expect(host.querySelector('.animate-spin')).toBeNull()
@@ -100,7 +110,7 @@ it('summarizes a list result as a count and shows the observed duration', async 
       />,
     ),
   )
-  const summary = host.querySelector('summary')!
+  const summary = host.querySelector('.run-step summary')!
   expect(summary.textContent).toContain('Returned 3 items')
   expect(summary.querySelector('.run-step-duration')?.textContent).toBe('0.4s')
   // No approval controls: the web backend cannot pause a tool for confirmation.
@@ -156,6 +166,45 @@ it('leads with retrieval: it shimmers while running, then reports the hits and k
   )
   expect(step().dataset.stepStatus).toBe('unconfirmed')
   expect(step().textContent).toContain('Retrieval interrupted')
+  expect(host.querySelector('.run-trace > summary')?.textContent).toContain(
+    'Retrieval interrupted',
+  )
+})
+
+it('summarizes observed outcomes without hiding a failed tool behind a successful answer', async () => {
+  await act(async () => setProductLanguage('zh-CN'))
+  await act(async () =>
+    root.render(
+      <RunTimeline
+        phase="completed"
+        retrieval={{ status: 'complete', hits: 4, content: 'private log' }}
+        nodes={[
+          {
+            ...node,
+            id: 'error',
+            status: 'error',
+            content: { error: 'private error' },
+          },
+          { ...node, id: 'retry', status: 'success' },
+          { ...node, id: 'missing' },
+          { ...node, id: 'answer', kind: 'answer', status: 'success' },
+        ]}
+      />,
+    ),
+  )
+  const trace = host.querySelector<HTMLDetailsElement>('.run-trace')!
+  expect(trace.open).toBe(false)
+  const summary = trace.querySelector('summary')!
+  expect(summary.textContent).toContain('4 步')
+  expect(summary.textContent).toContain('命中 4 个片段')
+  expect(summary.textContent).toContain('1 步失败')
+  expect(summary.textContent).toContain('1 步未确认')
+  expect(summary.textContent).not.toMatch(/private|fixture|%/)
+  expect(summary.querySelector('[aria-live="polite"]')).not.toBeNull()
+  await act(async () => setProductLanguage('en-US'))
+  expect(summary.textContent).toContain('4 steps')
+  expect(summary.textContent).toContain('1 failed')
+  expect(summary.textContent).toContain('1 unconfirmed')
 })
 
 it('code follows the nearest appearance scope and updates without replacing the block', async () => {
@@ -186,6 +235,7 @@ it('code follows the nearest appearance scope and updates without replacing the 
 it.each([
   ['en-US', en, 'Run activity', 'Unconfirmed'],
   ['zh-CN', zh, '运行动态', '未确认'],
+  ['ko-KR', ko, '실행 내역', '미확인'],
 ] as const)(
   'shared run activity renders without loading the Home catalog in %s',
   async (language, catalog, title, status) => {

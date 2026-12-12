@@ -101,6 +101,10 @@ for (const [code, key, status] of [
 
 test('unknown errors use safe fallback and never derive UI copy from details', () => {
   assert.equal(
+    agentRunErrorKey(new APIError(503, 'unknown', 'secret')),
+    'agent.runtime.runFailed',
+  )
+  assert.equal(
     agentRunErrorKey(new APIError(500, 'unknown', 'secret')),
     'agent.runtime.runFailed',
   )

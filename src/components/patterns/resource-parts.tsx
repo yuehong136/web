@@ -1,6 +1,4 @@
 import type { ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 import { EntityAvatar, type EntityAvatarSize } from './entity-avatar'
 import type { EntityKind } from './entity-kind'
@@ -50,24 +48,6 @@ export interface ResourceItemProps {
   className?: string
 }
 
-export function ResourceCheckbox({
-  name,
-  selection,
-}: {
-  name: string
-  selection: ResourceSelection
-}) {
-  const { t } = useTranslation()
-  return (
-    <Checkbox
-      checked={selection.checked}
-      disabled={selection.disabled}
-      onCheckedChange={(value) => selection.onCheckedChange(value === true)}
-      aria-label={selection.label ?? t('common.patterns.select', { name })}
-    />
-  )
-}
-
 export function ResourceLeading({
   name,
   avatar,
@@ -109,5 +89,31 @@ export function ResourceName({
     >
       {name}
     </button>
+  )
+}
+
+/** A small rounded fact on a card: a provider logo plus model, a count… */
+export function ResourceChip({
+  icon,
+  children,
+  className,
+}: {
+  icon?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <span
+      data-slot="resource-chip"
+      className={cn(
+        'inline-flex h-5.5 max-w-full min-w-0 items-center gap-space-2xs rounded-full border border-line-subtle bg-sunken px-space-sm text-xs text-fg-muted',
+        className,
+      )}
+    >
+      {icon ? (
+        <span className="flex shrink-0 [&_svg]:size-3">{icon}</span>
+      ) : null}
+      <span className="truncate">{children}</span>
+    </span>
   )
 }

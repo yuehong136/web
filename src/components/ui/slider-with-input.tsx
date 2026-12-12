@@ -5,27 +5,7 @@ import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
-import { HelpCircle } from 'lucide-react'
-import {
-  TooltipRoot as Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
-
-/**
- * LLM 参数控制组件 - Radix UI 版本
- *
- * 布局结构（参考 ragflow 的单行紧凑设计）：
- * [标签 ⓘ]
- * [Switch] [======Slider======] [Input]
- *
- * 特点：
- * 1. 开关控制参数是否启用
- * 2. 滑块用于快速调整
- * 3. 输入框用于精确输入数值
- * 4. 禁用时只显示关闭状态
- */
+import { FormTooltip } from './tooltip'
 
 export interface SliderWithInputProps {
   /** 参数标签 */
@@ -77,22 +57,22 @@ export const SliderWithInput: React.FC<SliderWithInputProps> = ({
   inputWidth = 70,
   precision = 2,
 }) => {
-  const handleSliderChange = (values: number[]) => {
-    onChange(values[0])
+  // A partially typed number (e.g. the minus sign in a penalty) is not
+  // a new parameter value. Let the native input keep it until blur.
+  const [draft, setDraft] = React.useState<string | null>(null)
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const { value: text, valueAsNumber: next } = event.currentTarget
+    setDraft(text)
+    if (Number.isFinite(next) && next >= min && next <= max && next !== value) {
+      onChange(next)
+    }
   }
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const inputValue = e.target.value
-    if (inputValue === '') {
-      onChange(min)
-      return
-    }
-    const numValue = parseFloat(inputValue)
-    if (!isNaN(numValue)) {
-      // 确保值在范围内
-      const clampedValue = Math.min(Math.max(numValue, min), max)
-      onChange(clampedValue)
-    }
+  const commit = (event: React.FocusEvent<HTMLInputElement>) => {
+    const next = event.currentTarget.valueAsNumber
+    setDraft(null)
+    if (!Number.isFinite(next)) return
+    const bounded = Math.max(min, Math.min(max, next))
+    if (bounded !== value) onChange(bounded)
   }
 
   const isActive = showSwitch ? enabled : true
@@ -102,27 +82,8 @@ export const SliderWithInput: React.FC<SliderWithInputProps> = ({
     <div className={cn('space-y-space-sm', className)}>
       {/* 标签行 */}
       <div className="flex items-center gap-space-xs">
-        <span
-          className="text-sm font-medium"
-          style={{ color: 'var(--color-fg)' }}
-        >
-          {label}
-        </span>
-        {tooltip && (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <HelpCircle
-                  className="h-3.5 w-3.5 cursor-help"
-                  style={{ color: 'var(--color-fg-subtle)' }}
-                />
-              </TooltipTrigger>
-              <TooltipContent>
-                <p className="max-w-xs text-xs">{tooltip}</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        )}
+        <span className="text-sm font-medium text-fg">{label}</span>
+        {tooltip && <FormTooltip tooltip={tooltip} />}
       </div>
 
       {/* 控件行：开关 + 滑块 + 输入框 */}
@@ -130,6 +91,7 @@ export const SliderWithInput: React.FC<SliderWithInputProps> = ({
         {/* 开关 */}
         {showSwitch && (
           <Switch
+            aria-label={label}
             checked={enabled}
             onCheckedChange={onEnabledChange}
             disabled={disabled}
@@ -139,8 +101,12 @@ export const SliderWithInput: React.FC<SliderWithInputProps> = ({
         {/* 滑块（仅在启用且非 inputOnly 模式时显示） */}
         {isActive && !inputOnly && (
           <Slider
+            aria-label={label}
             value={[value]}
-            onValueChange={handleSliderChange}
+            onValueChange={([next]) => {
+              setDraft(null)
+              onChange(next)
+            }}
             min={min}
             max={max}
             step={step}
@@ -153,7 +119,18 @@ export const SliderWithInput: React.FC<SliderWithInputProps> = ({
         {isActive && (
           <Input
             type="number"
-            value={inputOnly ? value : value.toFixed(displayPrecision)}
+            inputMode={step < 1 ? 'decimal' : 'numeric'}
+            aria-label={label}
+            value={
+              draft ?? (inputOnly ? value : value.toFixed(displayPrecision))
+            }
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                event.currentTarget.blur()
+              }
+            }}
             onChange={handleInputChange}
             min={min}
             max={max}

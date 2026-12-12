@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { COLOR_SCHEMES, DEFAULT_SCHEME } from '../color-schemes'
 
-const LAZY_SCHEMES = ['mist', 'celadon', 'clay', 'iris', 'amber'] as const
+const LAZY_SCHEMES = COLOR_SCHEMES.filter((name) => name !== DEFAULT_SCHEME)
 const schemeCSS = (scheme: string) =>
   `[data-preset='${scheme}'][data-theme='light'] { --color-fg: red; }`
 const sheetText = (sheet: CSSStyleSheet) =>
@@ -103,6 +104,30 @@ it('reuses the sheet the bootstrap installed and fetches nothing while it is cur
   expect(localStorage.getItem(sheets.SCHEME_CSS_STORAGE_KEY)).toBe(
     'cached by the app',
   )
+})
+
+it('restores the pre-paint cache when returning to the initial scheme', async () => {
+  const sheet = new CSSStyleSheet()
+  const css = schemeCSS('paperBlue')
+  sheet.replaceSync(css)
+  document.adoptedStyleSheets = [sheet]
+  window.__appearanceSchemeSheet = { preset: 'paperBlue', version, css, sheet }
+
+  await sheets.ensureSchemeSheet('paperBlue')
+  const write = vi.spyOn(Storage.prototype, 'setItem')
+  sheets.cacheSchemeForNextVisit('paperBlue')
+  expect(write).not.toHaveBeenCalled()
+  await sheets.ensureSchemeSheet('pine')
+  sheets.cacheSchemeForNextVisit('pine')
+  sheets.cacheSchemeForNextVisit('paperBlue')
+  expect(
+    JSON.parse(localStorage.getItem(sheets.SCHEME_CSS_STORAGE_KEY)!),
+  ).toEqual({
+    preset: 'paperBlue',
+    version,
+    css,
+  })
+  expect(fetched).toEqual({ pine: 1 })
 })
 
 it('replaces a bootstrap sheet cached from an older release, in place', async () => {

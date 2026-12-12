@@ -158,7 +158,7 @@ it('deletes a core space from its row menu after confirmation', async () => {
   await act(async () => {
     trigger.focus()
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
   })
   const item = [

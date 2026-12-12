@@ -1,4 +1,4 @@
-import React from 'react'
+import * as React from 'react'
 
 import { APIError } from '@/api/client'
 import { knowledgeAPI } from '@/api/knowledge'
@@ -7,6 +7,7 @@ import { toRetrievalResultViewList } from '../adapters/retrieval-result'
 import { DEFAULT_PAGE_SIZE, FUSION_DEFAULT_WEIGHTS } from '../constants'
 import type {
   RetrievalDocAgg,
+  RetrievalDocOption,
   RetrievalMetaDataFilter,
   RetrievalResultView,
   SearchConfigState,
@@ -17,6 +18,7 @@ import type {
 
 interface UseSearchExecutionInput {
   kbId: string | undefined
+  initialDocument?: RetrievalDocOption
   searchParams: SearchParams
   searchMode: SearchMode
   selectedLanguages: string[]
@@ -24,6 +26,7 @@ interface UseSearchExecutionInput {
 }
 
 interface SearchOverride {
+  question?: string
   pageSize?: number
   selectedDocIds?: string[]
   config?: Partial<
@@ -38,7 +41,8 @@ interface SearchOverride {
 }
 
 type SearchRequest = Parameters<typeof knowledgeAPI.retrievalTest.test>[0]
-export type SearchError = 'failed' | 'access' | 'network' | 'graphScope'
+export type SearchError =
+  'failed' | 'access' | 'network' | 'graphScope' | 'scopeMismatch'
 
 export interface UseSearchExecutionResult {
   query: string
@@ -47,7 +51,7 @@ export interface UseSearchExecutionResult {
   results: RetrievalResultView[]
   totalResults: number
   docAggs: RetrievalDocAgg[]
-  docOptions: RetrievalDocAgg[]
+  docOptions: RetrievalDocOption[]
   selectedDocIds: string[]
   showDocFilter: boolean
   pageSize: number
@@ -67,6 +71,7 @@ export interface UseSearchExecutionResult {
 
 export const useSearchExecution = ({
   kbId,
+  initialDocument,
   searchParams,
   searchMode,
   selectedLanguages,
@@ -77,14 +82,18 @@ export const useSearchExecution = ({
   const [results, setResults] = React.useState<RetrievalResultView[]>([])
   const [totalResults, setTotalResults] = React.useState(0)
   const [docAggs, setDocAggs] = React.useState<RetrievalDocAgg[]>([])
-  const [docOptions, setDocOptions] = React.useState<RetrievalDocAgg[]>([])
-  const [selectedDocIds, setSelectedDocIds] = React.useState<string[]>([])
-  const [showDocFilter, setShowDocFilter] = React.useState(true)
+  const [docOptions, setDocOptions] = React.useState<RetrievalDocOption[]>(
+    () => (initialDocument ? [initialDocument] : []),
+  )
+  const [selectedDocIds, setSelectedDocIds] = React.useState<string[]>(() =>
+    initialDocument ? [initialDocument.doc_id] : [],
+  )
+  const [showDocFilter, setShowDocFilter] = React.useState(false)
   const [pageSize, setPageSize] = React.useState(DEFAULT_PAGE_SIZE)
   const [hasSearched, setHasSearched] = React.useState(false)
   const [searchError, setSearchError] = React.useState<SearchError>()
   const [requestScope, setRequestScope] = React.useState<SearchRequestScope>()
-  const requestIdRef = React.useRef(0)
+  const pending = React.useRef<AbortController | null>(null)
   const lastRequestRef = React.useRef<SearchRequest | undefined>(undefined)
   const latestArgsRef = React.useRef({
     query,
@@ -118,74 +127,99 @@ export const useSearchExecution = ({
 
   React.useEffect(
     () => () => {
-      requestIdRef.current += 1
+      pending.current?.abort()
     },
     [kbId],
   )
 
-  const executeRequest = React.useCallback(async (data: SearchRequest) => {
-    const myRequestId = ++requestIdRef.current
-    lastRequestRef.current = data
-    setRequestScope({
-      question: data.question,
-      docIds: [...(data.doc_ids ?? [])],
-      metadata: data.meta_data_filter,
-      similarityThreshold: data.similarity_threshold ?? 0,
-    })
-    setIsSearching(true)
-    setHasSearched(true)
-    setSearchError(undefined)
-    // Graph retrieval currently receives dataset IDs only and may add sources
-    // outside doc_ids. Do not send a request that appears scoped but can broaden.
-    if (data.use_kg && (data.doc_ids?.length || data.meta_data_filter)) {
-      setSearchError('graphScope')
-      setResults([])
-      setTotalResults(0)
-      setDocAggs([])
-      setIsSearching(false)
-      return
-    }
-    try {
-      const response = await knowledgeAPI.retrievalTest.test(data)
-      if (myRequestId !== requestIdRef.current) return
-      setResults(toRetrievalResultViewList(response.chunks))
-      setTotalResults(response.total)
-      setDocAggs(response.doc_aggs)
-      // Keep choices from the broader result set so another source can still be
-      // selected, and zero matches never trap the user in a hidden restriction.
-      setDocOptions((previous) => {
-        if (!data.doc_ids?.length) return response.doc_aggs
-        const options = new Map(previous.map((doc) => [doc.doc_id, doc]))
-        for (const doc of response.doc_aggs) options.set(doc.doc_id, doc)
-        for (const id of data.doc_ids)
-          if (!options.has(id))
-            options.set(id, { doc_id: id, doc_name: id, count: 0 })
-        return [...options.values()]
+  const executeRequest = React.useCallback(
+    async (data: SearchRequest) => {
+      pending.current?.abort()
+      const controller = new AbortController()
+      pending.current = controller
+      const { signal } = controller
+      lastRequestRef.current = data
+      setRequestScope({
+        question: data.question,
+        docIds: [...(data.doc_ids ?? [])],
+        metadata: data.meta_data_filter,
+        similarityThreshold: data.similarity_threshold ?? 0,
       })
-    } catch (error) {
-      if (myRequestId !== requestIdRef.current) return
-      setSearchError(
-        error instanceof APIError &&
-          ([401, 403].includes(error.status) ||
-            ['109', 'UNAUTHORIZED', 'FORBIDDEN'].includes(error.code))
-          ? 'access'
-          : error instanceof APIError && [0, 408].includes(error.status)
-            ? 'network'
-            : 'failed',
-      )
+      setIsSearching(true)
+      setHasSearched(true)
+      setSearchError(undefined)
+      // No previous hit, source or preview belongs to the new request.
       setResults([])
       setTotalResults(0)
       setDocAggs([])
-    } finally {
-      if (myRequestId === requestIdRef.current) setIsSearching(false)
-    }
-  }, [])
+      // Graph retrieval currently receives dataset IDs only and may add sources
+      // outside doc_ids. Do not send a request that appears scoped but can broaden.
+      if (data.use_kg && (data.doc_ids?.length || data.meta_data_filter)) {
+        pending.current = null
+        setSearchError('graphScope')
+        setIsSearching(false)
+        return
+      }
+      try {
+        const response = await knowledgeAPI.retrievalTest.test(data, { signal })
+        if (signal.aborted) return
+        // A scoped test cannot present passages from a different document
+        // (or dataset) as evidence for the selected source.
+        if (data.doc_ids?.length) {
+          const allowed = new Set(data.doc_ids)
+          if (
+            response.chunks.some(
+              (hit) =>
+                !data.kb_ids.includes(hit.kb_id) || !allowed.has(hit.doc_id),
+            )
+          ) {
+            setSearchError('scopeMismatch')
+            return
+          }
+        }
+        setResults(toRetrievalResultViewList(response.chunks))
+        setTotalResults(response.total)
+        setDocAggs(response.doc_aggs)
+        // Keep choices from the broader result set so another source can still be
+        // selected, and zero matches never trap the user in a hidden restriction.
+        setDocOptions((previous) => {
+          const options = new Map<string, RetrievalDocOption>()
+          if (initialDocument)
+            options.set(initialDocument.doc_id, initialDocument)
+          if (data.doc_ids?.length) {
+            for (const doc of previous) options.set(doc.doc_id, doc)
+          }
+          for (const doc of response.doc_aggs) options.set(doc.doc_id, doc)
+          for (const id of data.doc_ids ?? [])
+            if (!options.has(id)) options.set(id, { doc_id: id, doc_name: id })
+          return [...options.values()]
+        })
+      } catch (error) {
+        if (signal.aborted) return
+        setSearchError(
+          error instanceof APIError &&
+            ([401, 403].includes(error.status) ||
+              ['109', 'UNAUTHORIZED', 'FORBIDDEN'].includes(error.code))
+            ? 'access'
+            : error instanceof APIError && [0, 408].includes(error.status)
+              ? 'network'
+              : 'failed',
+        )
+      } finally {
+        if (!signal.aborted) {
+          pending.current = null
+          setIsSearching(false)
+        }
+      }
+    },
+    [initialDocument],
+  )
 
   const runSearch = React.useCallback(
     async (override?: SearchOverride) => {
       if (!kbId) return
       const latest = latestArgsRef.current
-      const question = latest.query.trim()
+      const question = (override?.question ?? latest.query).trim()
       if (!question) return
       const config = override?.config
       const params = config?.searchParams ?? latest.searchParams

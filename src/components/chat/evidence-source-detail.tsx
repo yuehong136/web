@@ -18,6 +18,7 @@ import { toast } from '@/lib/toast'
 import { useAuthStore } from '@/stores'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { getCitationNumber } from './citation-utils'
+import { CitationPager } from './citation-pager'
 import { EvidenceScoreBars } from './evidence-score'
 import { EvidenceChunkRow } from './evidence-chunk-list'
 import { SourceTile } from './source-tile'
@@ -35,7 +36,8 @@ export interface EvidenceSourceDetailProps {
 const PILL =
   'h-[var(--control-height-sm)] rounded-radius-full border-line px-space-base text-xs'
 
-/** The selected source: file, where it sits, its scores, the passage, then the rest of the turn. */
+/** Read the passage before the retrieval scores. Follow the answer's
+ * citation order rather than the backend's ranking. */
 export function EvidenceSourceDetail({
   chunk,
   references,
@@ -70,6 +72,8 @@ export function EvidenceSourceDetail({
   }, [content, plain, t])
   const number = getCitationNumber(chunk, references)
   const isCited = !cited || cited.includes(chunk)
+  const sequence = cited?.length ? cited : references
+  const position = sequence.indexOf(chunk)
   const others = references.filter((item) => item !== chunk)
   const name = chunk.document_name || t('sources.unknownDocument')
   const original = getOriginalSource(chunk)
@@ -92,28 +96,32 @@ export function EvidenceSourceDetail({
       >
         <header className="flex min-w-0 items-center gap-space-base">
           <SourceTile chunk={chunk} size="md" />
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-sm font-medium text-fg">{name}</h3>
+          <div className="min-w-0 flex-1" aria-live="polite" aria-atomic="true">
+            <h3 className="truncate text-sm font-medium text-fg" title={name}>
+              {name}
+            </h3>
             <p className="truncate text-xs text-fg-subtle">{where}</p>
           </div>
+          <CitationPager
+            position={position}
+            count={sequence.length}
+            onStep={(delta) => onSelectChunk(sequence[position + delta])}
+          />
         </header>
-        <section aria-label={tw('scores')}>
-          <EvidenceScoreBars chunk={chunk} />
-        </section>
         <Watermark content={watermarkContent} fontSize={12} gap={[80, 80]}>
           {content.includes('<') ? (
             <SafeHtml
-              className="prose prose-sm max-w-none break-words text-fg-muted"
+              className="prose prose-sm max-w-none overflow-x-auto break-words text-fg"
               html={content}
               options={CHUNK_CONTENT_PURIFY_OPTIONS}
             />
           ) : marked ? (
             <HighlightText
               html={marked}
-              className="text-sm leading-relaxed break-words text-fg-muted"
+              className="text-sm leading-relaxed break-words text-fg"
             />
           ) : (
-            <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-fg-muted">
+            <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-fg">
               {content || t('sources.noContent')}
             </p>
           )}
@@ -150,6 +158,12 @@ export function EvidenceSourceDetail({
           </Button>
         </div>
         <ReferenceMetadataBadges metadata={chunk.document_metadata} />
+        <section
+          aria-label={tw('scores')}
+          className="border-t border-line-subtle pt-space-base"
+        >
+          <EvidenceScoreBars chunk={chunk} />
+        </section>
       </article>
       <details className="group rounded-radius-lg border border-line-subtle px-space-base py-space-sm">
         <summary className="cursor-pointer text-xs font-medium text-fg-muted">

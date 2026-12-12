@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react'
 
 // A pointer resting on the trigger previews it; moving away closes it again.
 const HOVER_OPEN_DELAY = 350
@@ -35,24 +41,41 @@ export function useHoverPopover() {
   const onPointerLeave = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse') return
     clearTimer()
-    if (!openedByHover.current) return
-    timer.current = setTimeout(() => {
-      openedByHover.current = false
-      setOpen(false)
-    }, HOVER_CLOSE_DELAY)
+    if (!open || !openedByHover.current) return
+    timer.current = setTimeout(() => setOpen(false), HOVER_CLOSE_DELAY)
   }
   const onOpenChange = (next: boolean) => {
     clearTimer()
-    openedByHover.current = false
+    // Keep the opening mode through the close animation. A passive preview
+    // must not move focus from the composer's input back to the marker.
+    if (next) openedByHover.current = false
     setOpen(next)
+  }
+  const pinPreview = () => {
+    clearTimer()
+    openedByHover.current = false
   }
   return {
     open,
     onOpenChange,
     hoverProps: { onPointerEnter, onPointerLeave },
-    /** Pass to `onOpenAutoFocus`: a hover preview keeps focus where it is. */
-    preventHoverFocus: (event: Event) => {
-      if (openedByHover.current) event.preventDefault()
+    pinPreview,
+    /** The first click after hovering pins the card instead of dismissing it. */
+    onTriggerClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (!open || !openedByHover.current) return
+      event.preventDefault()
+      if (
+        'preventBaseUIHandler' in event &&
+        typeof event.preventBaseUIHandler === 'function'
+      )
+        event.preventBaseUIHandler()
+      pinPreview()
+      if (event.detail === 0) {
+        const id = event.currentTarget.getAttribute('aria-controls')
+        if (id) document.getElementById(id)?.focus({ preventScroll: true })
+      }
     },
+    /** A passive preview never takes or restores focus. */
+    allowFocus: () => !openedByHover.current,
   }
 }

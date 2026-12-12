@@ -14,7 +14,7 @@ export function TraceIoPanel({ span, mode = 'both' }: TraceIoPanelProps) {
   const showOutput = mode === 'both' || mode === 'output'
 
   return (
-    <div className="grid items-start gap-space-base p-space-lg 2xl:grid-cols-2">
+    <div className="grid items-start gap-space-base p-space-lg @min-[58rem]/details:grid-cols-2">
       {showInput ? (
         <TraceJsonViewer
           title={t('agent.traceWorkbench.io.input')}
@@ -22,14 +22,16 @@ export function TraceIoPanel({ span, mode = 'both' }: TraceIoPanelProps) {
           emptyLabel={t('agent.traceWorkbench.io.inputEmpty')}
           height="min(520px, calc(100vh - 430px))"
           dedupeArrays
-          className={mode === 'input' ? '2xl:col-span-2' : undefined}
+          className={
+            mode === 'input' ? '@min-[58rem]/details:col-span-2' : undefined
+          }
         />
       ) : null}
       {showOutput ? (
         <div
           className={
             mode === 'output'
-              ? 'min-w-0 space-y-space-base 2xl:col-span-2'
+              ? 'min-w-0 space-y-space-base @min-[58rem]/details:col-span-2'
               : 'min-w-0 space-y-space-base'
           }
         >
@@ -43,7 +45,9 @@ export function TraceIoPanel({ span, mode = 'both' }: TraceIoPanelProps) {
             emptyLabel={t('agent.traceWorkbench.io.outputEmpty')}
             height="min(520px, calc(100vh - 430px))"
             dedupeArrays
-            className={mode === 'output' ? '2xl:col-span-2' : undefined}
+            className={
+              mode === 'output' ? '@min-[58rem]/details:col-span-2' : undefined
+            }
           />
         </div>
       ) : null}

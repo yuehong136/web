@@ -1,1 +1,1 @@
-export { recommendCards } from './recommend-cards'
+export { starterSets } from './recommend-cards'

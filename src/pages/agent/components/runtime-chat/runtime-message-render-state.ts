@@ -26,6 +26,7 @@ export function hasRuntimeMessageRenderableContent({
     message.files?.length ||
     message.awaitingInputs?.length ||
     message.error ||
+    message.serverCancelled ||
     message.tips ||
     referencesLength > 0,
   )

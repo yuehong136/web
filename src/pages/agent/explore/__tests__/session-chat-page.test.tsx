@@ -2,8 +2,8 @@ import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   chooseOption,
-  installRadixSelectDom,
-} from '@/components/ui/__tests__/helpers/radix-select'
+  installFloatingDom,
+} from '@/components/ui/__tests__/helpers/floating-dom'
 import { setProductLanguage } from '@/locales/i18n'
 import {
   api,
@@ -19,7 +19,7 @@ import type { AgentSession } from '@/types/agent'
 let page: Awaited<ReturnType<typeof mountPage>>
 let restoreDom: () => void
 beforeEach(async () => {
-  restoreDom = installRadixSelectDom()
+  restoreDom = installFloatingDom()
   resetAPI()
   await setProductLanguage('en-US')
   vi.stubGlobal(
@@ -49,25 +49,18 @@ function button(name: string, scope: ParentNode = page.container) {
   if (!element) throw new Error(`Missing button ${name}`)
   return element
 }
-async function type(value: string) {
-  const textarea = page.container.querySelector('textarea')
-  if (!textarea) throw new Error('Missing composer')
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLTextAreaElement.prototype,
-      'value',
-    )?.set?.call(textarea, value)
-    textarea.dispatchEvent(new Event('input', { bubbles: true }))
-  })
+function type(value: string) {
+  return changeInput(page.container.querySelector('textarea'), value)
 }
 
-async function changeInput(input: HTMLInputElement | null, value: string) {
+async function changeInput(
+  input: HTMLInputElement | HTMLTextAreaElement | null,
+  value: string,
+) {
   if (!input) throw new Error('Missing input')
   await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value',
-    )?.set?.call(input, value)
+    const prototype = Object.getPrototypeOf(input)
+    Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
@@ -77,10 +70,6 @@ function labeledInput(name: string) {
     document.body.querySelectorAll<HTMLLabelElement>('label'),
   ).find((element) => element.textContent === name)
   return label?.control instanceof HTMLInputElement ? label.control : null
-}
-
-async function selectOption(label: string, value: string) {
-  await chooseOption(button(label, document.body), value)
 }
 
 async function openDeleteConfirmation(name: string) {
@@ -98,8 +87,12 @@ async function confirmDelete(name: string) {
 
 async function escapePopup() {
   await act(async () =>
-    document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
     ),
   )
 }
@@ -154,6 +147,7 @@ it('deleting another conversation keeps the selected conversation stream alive',
   await waitForState(() =>
     expect(page.container.textContent).toContain('A answer after deleting B'),
   )
+  expect(page.container.textContent).toContain('Interrupted')
   expect(page.container.querySelector('textarea')?.disabled).toBe(false)
   expect(api.runAgentSession).toHaveBeenCalledTimes(1)
 })
@@ -224,8 +218,8 @@ it('keeps filters collapsed by default and preserves search, date, sort, and res
   expect(button('Filter and sort').getAttribute('aria-expanded')).toBe('true')
   await changeInput(labeledInput('From date'), '2026-10-01')
   await changeInput(labeledInput('To date'), '2026-10-03')
-  await selectOption('Sort by', 'Created')
-  await selectOption('Sort direction', 'Ascending')
+  await chooseOption(button('Sort by', document.body), 'Created')
+  await chooseOption(button('Sort direction', document.body), 'Ascending')
   await waitForState(() =>
     expect(latestParams()).toMatchObject({
       keywords: 'retrieval example',
@@ -237,7 +231,17 @@ it('keeps filters collapsed by default and preserves search, date, sort, and res
     }),
   )
 
-  await act(async () => button('Clear filters', document.body).click())
+  // The rail also has a reset action. Press the one inside the open filter
+  // dialog, where the user can see the values return to their defaults.
+  const filters = document.querySelector(
+    '[role="dialog"][aria-label="Filter and sort"]',
+  )!
+  const reset = button('Clear filters', filters)
+  await act(async () => {
+    reset.focus()
+    reset.click()
+  })
+  expect(button('Filter and sort').getAttribute('aria-expanded')).toBe('true')
   expect(
     page.container.querySelector<HTMLInputElement>(
       'input[aria-label="Search conversation content"]',
@@ -440,26 +444,65 @@ it('retains frames and completion queued before new-session URL promotion in Str
     expect(page.container.textContent).toContain('fast answer'),
   )
   expect(page.container.textContent).toContain('fast new question')
+  expect(page.container.textContent).toContain('Completed')
   expect(page.container.querySelector('textarea')?.disabled).toBe(false)
 })
 
-it('stopping output shows the owned feedback in details without claiming an execution error', async () => {
+it('labels an input request and disables ordinary sending until the form resumes the run', async () => {
   page = await mountPage()
-  await waitForState(() => expect(button('B')).toBeTruthy())
   const body = stream()
   api.runAgentSession.mockResolvedValueOnce(body.response)
-  await type('question')
+  await type('Start')
   await act(async () => button('Send').click())
-  await act(async () => button('Stop').click())
-  expect(page.container.textContent).toContain('Output disconnected')
-  await act(async () => button('Run details').click())
-  expect(document.body.textContent).toContain('No recorded errors')
-  expect(document.body.textContent).toContain('Stop request')
-  expect(document.body.textContent).not.toContain(
-    'An execution error was recorded',
+  await act(async () => {
+    body.emit({
+      event: 'user_inputs',
+      data: { inputs: { reply: { type: 'string' } } },
+    })
+    body.done()
+  })
+  await waitForState(() =>
+    expect(page.container.textContent).toContain('Waiting for input'),
   )
-  body.end()
+  expect(page.container.querySelector('textarea')?.disabled).toBe(true)
 })
+
+it.each(['local', 'server'])(
+  'shows %s stop feedback without claiming an execution error',
+  async (kind) => {
+    page = await mountPage()
+    await waitForState(() => expect(button('B')).toBeTruthy())
+    const body = stream()
+    api.runAgentSession.mockResolvedValueOnce(body.response)
+    await type('question')
+    await act(async () => button('Send').click())
+    const message = 'Task has been canceled'
+    if (kind === 'local') await act(async () => button('Stop').click())
+    else
+      await act(async () => {
+        body.emit({
+          event: 'error',
+          session_id: 'A',
+          code: 100,
+          message,
+          data: { error: message },
+        })
+      })
+    expect(page.container.textContent).toContain('Output disconnected')
+    const feedback = page.container.querySelector('section output')
+    expect(feedback?.textContent).toBe(
+      kind === 'local' ? 'Stopped receiving output for this run.' : 'Stopped',
+    )
+    await act(async () => button('Run details').click())
+    const details = document.querySelector('[role="dialog"]')?.textContent
+    expect(details).toContain('No recorded errors')
+    expect(details).toContain('Stop request')
+    expect(details).toContain(feedback?.textContent)
+    expect(details).not.toContain('An execution error was recorded')
+    expect(document.body.textContent).not.toContain(message)
+    body.end()
+  },
+)
 
 it('a delayed delete resolves against the current selection instead of the selection at click time', async () => {
   page = await mountPage()

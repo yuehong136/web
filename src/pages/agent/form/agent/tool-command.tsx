@@ -1,17 +1,10 @@
 import lowerFirst from 'lodash/lowerFirst'
-import { Plus } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFetchMCPServers } from '@/hooks/use-mcp-request'
-import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
+import { Button } from '@/components/ui/button'
+import { Command } from '@/components/ui/command'
 import OperatorIcon from '../../operator-icon'
 import { Operator } from '../../constant'
 import { getOperatorDefinition } from '../../operators/registry'
@@ -52,52 +45,43 @@ export function BuiltInToolCommand({
 }) {
   const { t } = useTranslation()
 
-  return (
-    <Command>
-      <CommandInput
-        placeholder={t(
-          'flow.typeCommandORsearch',
-          'Type a command or search...',
-        )}
-      />
-      <CommandList>
-        <CommandEmpty>
-          {t('flow.noResultsFound', 'No results found.')}
-        </CommandEmpty>
-        {toolMenus.map((group) => (
-          <CommandGroup
-            key={group.labelKey}
-            heading={t(group.labelKey, group.labelKey)}
-          >
-            {group.list.map((operator) => {
-              const isRetrieval = operator === Operator.Retrieval
-              const fallbackName =
-                getOperatorDefinition(operator)?.defaultName || operator
+  const groups = toolMenus.map((group) => ({
+    id: group.labelKey,
+    heading: t(group.labelKey),
+    items: group.list.map((operator) => ({
+      value: operator,
+      name: t(
+        `flow.${lowerFirst(operator)}`,
+        getOperatorDefinition(operator)?.defaultName || operator,
+      ),
+    })),
+  }))
 
-              return (
-                <CommandItem
-                  key={operator}
-                  className="flex items-center gap-space-sm"
-                  onSelect={() => onSelect(operator)}
-                >
-                  {isRetrieval ? (
-                    <span className="inline-flex size-4 items-center justify-center">
-                      <Plus className="size-4" />
-                    </span>
-                  ) : (
-                    <Checkbox
-                      checked={selectedToolNames.has(operator)}
-                      className="pointer-events-none"
-                    />
-                  )}
-                  <OperatorIcon name={operator} />
-                  <span>{t(`flow.${lowerFirst(operator)}`, fallbackName)}</span>
-                </CommandItem>
-              )
-            })}
-          </CommandGroup>
-        ))}
-      </CommandList>
+  return (
+    <Command
+      input={{ placeholder: t('flow.typeCommandORsearch') }}
+      groups={groups}
+      searchText={(item) => item.value + ' ' + item.name}
+      empty={t('flow.noResultsFound')}
+      multiple
+      isSelected={(item) =>
+        item.value !== Operator.Retrieval && selectedToolNames.has(item.value)
+      }
+      onSelect={(item) => onSelect(item.value)}
+    >
+      {(item) => (
+        <>
+          <OperatorIcon name={item.value} />
+          <span className="min-w-0 flex-1 truncate">{item.name}</span>
+          {item.value === Operator.Retrieval ? (
+            <Plus aria-hidden className="size-icon-sm" />
+          ) : (
+            selectedToolNames.has(item.value) && (
+              <Check aria-hidden className="size-icon-sm text-accent-fg" />
+            )
+          )}
+        </>
+      )}
     </Command>
   )
 }
@@ -110,51 +94,61 @@ export function McpToolCommand({
   onChange: (ids: string[]) => void
 }) {
   const { t } = useTranslation()
-  const { data } = useFetchMCPServers({ page_size: 200 })
+  const { data, isLoading, isError, refetch } = useFetchMCPServers({
+    page_size: 200,
+  })
   const selectedMcpIds = useMemo(
     () => new Set(selectedMcpIdList),
     [selectedMcpIdList],
   )
 
-  return (
-    <Command>
-      <CommandInput
-        placeholder={t(
-          'flow.typeCommandORsearch',
-          'Type a command or search...',
-        )}
-      />
-      <CommandList>
-        <CommandEmpty>
-          {t('flow.noResultsFound', 'No results found.')}
-        </CommandEmpty>
-        {(data?.mcp_servers || []).map((server) => {
-          const checked = selectedMcpIds.has(server.id)
+  const servers = (data?.mcp_servers ?? []).map((server) => ({
+    value: server.id,
+    name: server.name,
+    description: server.description,
+  }))
 
-          return (
-            <CommandItem
-              key={server.id}
-              className="flex items-center gap-space-sm"
-              onSelect={() => {
-                const nextIds = checked
-                  ? selectedMcpIdList.filter((id) => id !== server.id)
-                  : [...selectedMcpIdList, server.id]
-                onChange(nextIds)
-              }}
-            >
-              <Checkbox checked={checked} className="pointer-events-none" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm text-fg">{server.name}</div>
-                {server.description && (
-                  <div className="truncate text-xs text-fg-muted">
-                    {server.description}
-                  </div>
-                )}
-              </div>
-            </CommandItem>
-          )
-        })}
-      </CommandList>
+  return (
+    <Command
+      input={{ placeholder: t('flow.typeCommandORsearch') }}
+      groups={[{ id: 'mcp', items: servers }]}
+      searchText={(item) => [item.name, item.description].join(' ')}
+      empty={
+        isLoading ? (
+          t('common.loading')
+        ) : isError ? (
+          <Button type="button" variant="ghost" onClick={() => void refetch()}>
+            {t('common.retry')}
+          </Button>
+        ) : (
+          t('flow.noResultsFound')
+        )
+      }
+      multiple
+      isSelected={(item) => selectedMcpIds.has(item.value)}
+      onSelect={({ value }) =>
+        onChange(
+          selectedMcpIds.has(value)
+            ? selectedMcpIdList.filter((id) => id !== value)
+            : [...selectedMcpIdList, value],
+        )
+      }
+    >
+      {(item) => (
+        <>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{item.name}</span>
+            {item.description && (
+              <span className="block truncate text-xs text-fg-muted">
+                {item.description}
+              </span>
+            )}
+          </span>
+          {selectedMcpIds.has(item.value) && (
+            <Check aria-hidden className="size-icon-sm text-accent-fg" />
+          )}
+        </>
+      )}
     </Command>
   )
 }

@@ -2,14 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentShareSummary } from '@/types/agent'
 import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
 import type { AgentShareAccess } from './access'
-import { buildInitialShareValues, type ShareFormValues } from './utils'
+import {
+  buildInitialShareValues,
+  isEmptyShareValue,
+  isRequiredShareInput,
+  type ShareFormValues,
+} from './utils'
 import type { useSharedAgentRunner } from './use-shared-agent-runner'
 
 export function useShareStartup({
   access,
   inputs,
   inputCount,
-  title,
+  ready,
   isTaskMode,
   isWebhookMode = false,
   runner,
@@ -18,7 +23,7 @@ export function useShareStartup({
   access: AgentShareAccess
   inputs: AgentShareSummary['inputs'] | undefined
   inputCount: number
-  title?: string
+  ready: boolean
   isTaskMode: boolean
   isWebhookMode?: boolean
   runner: Pick<ReturnType<typeof useSharedAgentRunner>, 'isRunning' | 'submit'>
@@ -31,7 +36,6 @@ export function useShareStartup({
   const [formValues, setFormValues] = useState<ShareFormValues>(() =>
     buildInitialShareValues(inputs, data),
   )
-  const [formError, setFormError] = useState<string>()
   const [parameterDialogOpen, setParameterDialogOpen] = useState(false)
   const [beginReady, setBeginReady] = useState(inputCount === 0)
   const [pendingMessage, setPendingMessage] = useState<string | null>(null)
@@ -60,11 +64,10 @@ export function useShareStartup({
     setBeginReady(inputCount === 0)
     setPromptedBeginInputs(false)
     setPendingMessage(null)
-    setFormError(undefined)
     setParameterDialogOpen(false)
   }
   if (
-    title &&
+    ready &&
     !promptedBeginInputs &&
     !runner.isRunning &&
     inputCount > 0 &&
@@ -83,7 +86,7 @@ export function useShareStartup({
   }, [])
   useEffect(() => {
     if (
-      !title ||
+      !ready ||
       runner.isRunning ||
       inputCount > 0 ||
       !isTaskMode ||
@@ -104,7 +107,7 @@ export function useShareStartup({
     isTaskMode,
     isWebhookMode,
     runner,
-    title,
+    ready,
     startupScope,
     startupRevision,
     startTaskMessage,
@@ -112,11 +115,21 @@ export function useShareStartup({
   return {
     formValues,
     setFormValues,
-    formError,
-    setFormError,
     parameterDialogOpen,
-    setParameterDialogOpen,
-    beginReady: beginReady && !hasRetiredInput,
+    setParameterDialogOpen: (open: boolean) => {
+      // Dismissing a pending send leaves an editable draft. Reopening the
+      // settings later must not send that old message on confirmation.
+      if (!open) setPendingMessage(null)
+      setParameterDialogOpen(open)
+    },
+    beginReady:
+      ready &&
+      beginReady &&
+      !hasRetiredInput &&
+      !Object.entries(inputs ?? {}).some(
+        ([key, field]) =>
+          isRequiredShareInput(field) && isEmptyShareValue(formValues[key]),
+      ),
     setBeginReady,
     pendingMessage,
     setPendingMessage,

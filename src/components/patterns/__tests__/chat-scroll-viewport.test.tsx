@@ -383,6 +383,46 @@ describe('a sent question', () => {
 })
 
 describe('reading earlier messages', () => {
+  it('does not call a taller composer or a narrower reading area new content', async () => {
+    await loadHistory(1000)
+    await userScrollTo(300)
+    Object.defineProperty(log(), 'clientHeight', { value: 260 })
+    await resize(1000)
+    expect(jumpButton()?.textContent).toBe('回到最新')
+
+    Object.defineProperty(log(), 'clientWidth', { value: 320 })
+    await resize(1300)
+    expect(jumpButton()?.textContent).toBe('回到最新')
+    await resize(1500)
+    expect(jumpButton()?.textContent).toBe('有新内容')
+    expect(scrollTop).toBe(300)
+  })
+
+  it.each([0, 100])(
+    'keeps an opened disclosure in place with %i px of concurrent answer growth',
+    async (answerGrowth) => {
+      await loadHistory(1000)
+      const section = document.createElement('details')
+      const heading = document.createElement('summary')
+      heading.textContent = 'Context'
+      section.append(heading)
+      Object.defineProperty(section, 'getBoundingClientRect', {
+        value: () => DOMRect.fromRect({ height: section.open ? 350 : 30 }),
+      })
+      log().firstElementChild!.append(section)
+      await act(async () => heading.click())
+      expect(section.open).toBe(true)
+      await resize(1320 + answerGrowth)
+      expect(scrollTop).toBe(600)
+      expect(jumpButton()?.textContent).toBe(
+        answerGrowth ? '有新内容' : '回到最新',
+      )
+      await resize(1550)
+      expect(scrollTop).toBe(600)
+      expect(jumpButton()?.textContent).toBe('有新内容')
+    },
+  )
+
   it('keeps the position when content grows after the reader scrolls up', async () => {
     await loadHistory(1000)
     await userScrollTo(300)

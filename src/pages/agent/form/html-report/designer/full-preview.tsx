@@ -49,13 +49,13 @@ export function FullPreview({ skeleton, onClose }: FullPreviewProps) {
 
   return (
     <div className="absolute inset-0 z-10 flex flex-col bg-surface">
-      <div className="flex items-center gap-space-sm border-b border-line px-space-base py-space-sm">
+      <div className="flex shrink-0 flex-wrap items-center gap-space-sm border-b border-line px-space-base py-space-sm">
         <span className="text-sm font-medium text-fg">
           {report
             ? t('flow.htmlReportPreviewReportImported', 'Imported report')
             : t('flow.htmlReportPreview', 'Preview')}
         </span>
-        <div className="ml-auto flex items-center gap-space-xs">
+        <div className="ml-auto flex flex-wrap items-center gap-space-xs">
           {/* 文件选择是 @/components/ui 表达不了的语义,故此处用原生隐藏 input */}
           {/* eslint-disable-next-line no-restricted-syntax */}
           <input
@@ -67,6 +67,7 @@ export function FullPreview({ skeleton, onClose }: FullPreviewProps) {
           />
           {report && (
             <Button
+              type="button"
               variant="outline"
               size="sm"
               leftIcon={<RotateCcw className="size-icon-sm" />}
@@ -79,6 +80,7 @@ export function FullPreview({ skeleton, onClose }: FullPreviewProps) {
             </Button>
           )}
           <Button
+            type="button"
             variant="outline"
             size="sm"
             leftIcon={<FileUp className="size-icon-sm" />}
@@ -87,6 +89,7 @@ export function FullPreview({ skeleton, onClose }: FullPreviewProps) {
             {t('flow.htmlReportPreviewImportReport', 'Import report')}
           </Button>
           <Button
+            type="button"
             variant="ghost"
             size="icon-sm"
             onClick={onClose}

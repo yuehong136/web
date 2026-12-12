@@ -1,18 +1,18 @@
-import React from 'react'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
+import * as React from 'react'
+import {
+  ModalRoot,
+  ModalTitle,
+  ModalDescription,
+  ModalClose,
+  ModalContent,
+} from '@/components/ui/modal-primitives'
+import { X } from 'lucide-react'
 import { QueryClientContext } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
+import { Command } from '@/components/ui/command'
+import { Button } from '@/components/ui/button'
 import { KbdShortcut } from '@/components/ui/kbd'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { usePortalContainer } from '@/components/ui/portal-theme'
 import { usePaletteEntityItems } from './palette-entity-items'
 import {
   groupInScope,
@@ -43,39 +43,33 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onExecute,
 }) => {
   const { t } = useTranslation()
-  const container = usePortalContainer()
+  const inputRef = React.useRef<HTMLInputElement>(null)
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Portal container={container}>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim" />
-        <DialogPrimitive.Content
-          data-command-palette
-          className="fixed top-1/6 left-1/2 z-50 flex max-h-[calc(100dvh-var(--space-2xl))] w-[calc(100%-var(--space-xl))] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-radius-xl border border-line-subtle bg-overlay text-fg shadow-elevation-high focus:outline-hidden"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            const content = event.currentTarget
-            if (content instanceof HTMLElement)
-              content.querySelector<HTMLInputElement>('[cmdk-input]')?.focus()
-          }}
-        >
-          <DialogPrimitive.Title className="sr-only">
-            {t('desktop.commands.paletteLabel')}
-          </DialogPrimitive.Title>
-          <DialogPrimitive.Description className="sr-only">
-            {t('desktop.commands.paletteDescription')}
-          </DialogPrimitive.Description>
-          <PaletteBody
-            commands={commands}
-            onExecute={onExecute}
-            onClose={() => onOpenChange(false)}
-          />
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+    <ModalRoot open={open} onOpenChange={onOpenChange}>
+      <ModalContent
+        data-command-palette
+        className="top-[min(16dvh,6rem)] flex max-h-[calc(100dvh-min(16dvh,6rem)-var(--space-lg))] w-[calc(100%-var(--space-xl))] max-w-2xl translate-y-0 flex-col overflow-hidden border-line-subtle"
+        initialFocus={inputRef}
+      >
+        <ModalTitle className="sr-only">
+          {t('desktop.commands.paletteLabel')}
+        </ModalTitle>
+        <ModalDescription className="sr-only">
+          {t('desktop.commands.paletteDescription')}
+        </ModalDescription>
+        <PaletteBody
+          inputRef={inputRef}
+          commands={commands}
+          onExecute={onExecute}
+          onClose={() => onOpenChange(false)}
+        />
+      </ModalContent>
+    </ModalRoot>
   )
 }
 
 interface PaletteBodyProps {
+  inputRef: React.RefObject<HTMLInputElement | null>
   commands: ProductCommand[]
   onExecute: (command: ProductCommand) => void
   onClose: () => void
@@ -125,6 +119,7 @@ const groupLabels: Record<(typeof PALETTE_GROUPS)[number], string> = {
 }
 
 const PaletteResults = ({
+  inputRef,
   commands,
   onExecute,
   onClose,
@@ -153,114 +148,121 @@ const PaletteResults = ({
       ],
     )
   }
+  const groups = PALETTE_GROUPS.filter((group) =>
+    groupInScope(group, scope),
+  ).map((group) => ({
+    id: group,
+    heading: t(groupLabels[group]),
+    items: items.filter((item) => item.group === group),
+  }))
+
   return (
     <Command
-      shouldFilter={false}
-      loop
-      label={t('desktop.commands.paletteLabel')}
-      className="min-h-0 flex-1 rounded-none bg-transparent"
+      groups={groups}
+      className="flex-1 bg-transparent"
+      listClassName="max-h-96"
+      input={{
+        ref: inputRef,
+        'aria-label': t('desktop.commands.paletteLabel'),
+        'aria-describedby': hintsId,
+        placeholder: t('desktop.commands.searchPlaceholder'),
+        className: 'text-base',
+        onKeyDown: (event) => {
+          if (
+            event.key !== 'Tab' ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+          )
+            return
+          event.preventDefault()
+          event.stopPropagation()
+          cycleScope(event.shiftKey ? -1 : 1)
+        },
+      }}
+      searchValue={query}
+      onSearchChange={setQuery}
+      actions={
+        <ModalClose
+          aria-label={t('common.close')}
+          render={<Button type="button" variant="ghost" size="icon-sm" />}
+        >
+          <X aria-hidden className="size-icon-sm" />
+        </ModalClose>
+      }
+      toolbar={
+        <div className="shrink-0 overflow-x-auto px-space-sm pt-space-sm">
+          <SegmentedControl
+            size="sm"
+            aria-label={t('desktop.commands.palette.scope')}
+            value={scope}
+            onValueChange={setScope}
+            onClick={() => inputRef.current?.focus()}
+            options={PALETTE_SCOPES.map((value) => ({
+              value,
+              label: scopeLabel(value),
+            }))}
+            className="min-w-max"
+          />
+          <p className="sr-only" aria-live="polite">
+            {t('desktop.commands.palette.scopeAnnouncement', {
+              scope: scopeLabel(scope),
+            })}
+          </p>
+        </div>
+      }
+      empty={
+        entities.loading
+          ? t('desktop.commands.palette.searching')
+          : t('desktop.commands.empty')
+      }
+      onSelect={(item) => item.run()}
+      footer={
+        <footer
+          id={hintsId}
+          className="flex min-h-[var(--control-height)] shrink-0 flex-wrap items-center gap-x-space-md gap-y-space-2xs border-t border-line-subtle bg-sunken px-space-md py-space-2xs text-xs text-fg-subtle max-sm:hidden"
+        >
+          <span className="inline-flex items-center gap-space-xs">
+            <KbdShortcut keys={KEY_CAPS.select} />
+            {t('desktop.commands.palette.hints.select')}
+          </span>
+          <span className="inline-flex items-center gap-space-xs">
+            <KbdShortcut keys={KEY_CAPS.open} />
+            {t('desktop.commands.palette.hints.open')}
+          </span>
+          <span className="inline-flex items-center gap-space-xs">
+            <KbdShortcut keys={KEY_CAPS.scope} />
+            {t('desktop.commands.palette.hints.scope')}
+          </span>
+          <span className="inline-flex items-center gap-space-xs max-sm:hidden">
+            <KbdShortcut keys={KEY_CAPS.close} />
+            {t('desktop.commands.palette.hints.close')}
+          </span>
+          <output className="ml-auto">
+            {entities.loading ? t('desktop.commands.palette.searching') : null}
+          </output>
+        </footer>
+      }
     >
-      <div className="flex shrink-0 items-center gap-space-sm border-b border-line-subtle pr-space-sm [&>[data-cmdk-input-wrapper]]:min-w-0 [&>[data-cmdk-input-wrapper]]:flex-1">
-        <CommandInput
-          value={query}
-          onValueChange={setQuery}
-          placeholder={t('desktop.commands.searchPlaceholder')}
-          aria-describedby={hintsId}
-          className="min-h-[var(--control-height-lg)] text-base"
-          onKeyDown={(event) => {
-            if (
-              event.key !== 'Tab' ||
-              event.altKey ||
-              event.ctrlKey ||
-              event.metaKey
-            )
-              return
-            // Tab switches scope here; keep the dialog's focus trap out of it.
-            event.preventDefault()
-            event.stopPropagation()
-            cycleScope(event.shiftKey ? -1 : 1)
-          }}
-        />
-        <SegmentedControl
-          size="sm"
-          aria-label={t('desktop.commands.palette.scope')}
-          value={scope}
-          onValueChange={setScope}
-          options={PALETTE_SCOPES.map((value) => ({
-            value,
-            label: scopeLabel(value),
-          }))}
-          className="max-sm:hidden"
-        />
-      </div>
-      <p className="sr-only" aria-live="polite">
-        {t('desktop.commands.palette.scopeAnnouncement', {
-          scope: scopeLabel(scope),
-        })}
-      </p>
-      <CommandList className="max-h-96 min-h-0 flex-1 p-space-xs">
-        {entities.loading && items.length === 0 ? null : (
-          <CommandEmpty>{t('desktop.commands.empty')}</CommandEmpty>
-        )}
-        {PALETTE_GROUPS.filter((group) => groupInScope(group, scope)).map(
-          (group) => {
-            const groupItems = items.filter((item) => item.group === group)
-            if (!groupItems.length) return null
-            return (
-              <CommandGroup key={group} heading={t(groupLabels[group])}>
-                {groupItems.map((item) => (
-                  <CommandItem
-                    key={item.value}
-                    value={item.value}
-                    disabled={item.disabled}
-                    onSelect={item.run}
-                  >
-                    {item.icon}
-                    <span className="min-w-0 truncate">
-                      {highlightMatch(item.title, query)}
-                    </span>
-                    {item.subtitle ? (
-                      <span className="min-w-0 shrink-2 truncate text-xs text-fg-subtle">
-                        {item.subtitle}
-                      </span>
-                    ) : null}
-                    {item.meta || item.keys ? (
-                      <span className="ml-auto flex shrink-0 items-center gap-space-xs pl-space-sm text-xs text-fg-subtle">
-                        {item.meta}
-                        {item.keys ? <KbdShortcut keys={item.keys} /> : null}
-                      </span>
-                    ) : null}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )
-          },
-        )}
-      </CommandList>
-      <footer
-        id={hintsId}
-        className="flex min-h-[var(--control-height)] shrink-0 flex-wrap items-center gap-x-space-md gap-y-space-2xs border-t border-line-subtle bg-sunken px-space-md py-space-2xs text-xs text-fg-subtle"
-      >
-        <span className="inline-flex items-center gap-space-xs">
-          <KbdShortcut keys={KEY_CAPS.select} />
-          {t('desktop.commands.palette.hints.select')}
-        </span>
-        <span className="inline-flex items-center gap-space-xs">
-          <KbdShortcut keys={KEY_CAPS.open} />
-          {t('desktop.commands.palette.hints.open')}
-        </span>
-        <span className="inline-flex items-center gap-space-xs">
-          <KbdShortcut keys={KEY_CAPS.scope} />
-          {t('desktop.commands.palette.hints.scope')}
-        </span>
-        <span className="inline-flex items-center gap-space-xs max-sm:hidden">
-          <KbdShortcut keys={KEY_CAPS.close} />
-          {t('desktop.commands.palette.hints.close')}
-        </span>
-        <output className="ml-auto">
-          {entities.loading ? t('desktop.commands.palette.searching') : null}
-        </output>
-      </footer>
+      {(item) => (
+        <>
+          {item.icon}
+          <span className="min-w-0 truncate">
+            {highlightMatch(item.title, query)}
+          </span>
+          {item.subtitle ? (
+            <span className="min-w-0 shrink-2 truncate text-xs text-fg-subtle">
+              {item.subtitle}
+            </span>
+          ) : null}
+          {item.meta || item.keys ? (
+            <span className="ml-auto flex shrink-0 items-center gap-space-xs pl-space-sm text-xs text-fg-subtle">
+              {item.meta}
+              {item.keys ? <KbdShortcut keys={item.keys} /> : null}
+            </span>
+          ) : null}
+        </>
+      )}
     </Command>
   )
 }

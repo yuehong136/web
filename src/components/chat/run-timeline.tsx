@@ -10,6 +10,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Trace } from '@/components/patterns/chat/trace'
 import { CodeBlock } from './CodeBlock'
 import { ReasoningDisclosure } from './reasoning-disclosure'
 import {
@@ -101,17 +102,23 @@ function StepSummary({
   return (
     <summary className="run-step-heading">
       <StepDot status={status} />
-      <span
-        className={cn(
-          'min-w-0 shrink-0',
-          status === 'loading' && !tool && 'text-shimmer',
+      <span className="flex min-w-0 flex-wrap items-center gap-x-space-sm gap-y-space-2xs">
+        <span
+          className={cn(
+            'min-w-0 [overflow-wrap:anywhere]',
+            status === 'loading' && !tool && 'text-shimmer',
+          )}
+        >
+          {label}
+        </span>
+        {tool}
+        {(meta || duration) && (
+          <span className="inline-flex min-w-0 items-baseline gap-space-xs">
+            {meta}
+            {duration && <span className="run-step-duration">{duration}</span>}
+          </span>
         )}
-      >
-        {label}
       </span>
-      {tool}
-      {meta}
-      {duration && <span className="run-step-duration">{duration}</span>}
       <ChevronRight
         aria-hidden="true"
         className="run-step-chevron size-icon-xs shrink-0 text-fg-subtle"
@@ -241,6 +248,62 @@ export interface RetrievalStepData {
   hits?: number
 }
 
+/** Only summarize what the stream actually reported. A step can fail even
+ * when a later retry succeeds and the answer itself finishes normally. */
+function TraceSummary({
+  steps,
+  phase,
+  retrieval,
+}: {
+  steps: AgentTimelineNode[]
+  phase?: RunPhase
+  retrieval?: RetrievalStepData | null
+}) {
+  const { t } = useTranslation()
+  const count = steps.length + (retrieval ? 1 : 0)
+  const statuses = phase
+    ? steps.map((node) => getToolStepStatus(node, phase))
+    : []
+  const retrieving = retrieval?.status === 'loading'
+  const interrupted = retrieval?.status === 'interrupted'
+  const hits = retrieval?.status === 'complete' ? retrieval.hits : undefined
+  const failed = statuses.filter((status) => status === 'error').length
+  const pending = statuses.filter((status) => status === 'unconfirmed').length
+  const active = retrieving || statuses.includes('loading')
+  return (
+    <>
+      <span>{t('chat.runTimeline.count', { count })}</span>
+      {active && (
+        <span className="text-shimmer">
+          {t(
+            retrieving
+              ? 'chat.retrieving.inProgress'
+              : 'chat.runTimeline.status.loading',
+          )}
+        </span>
+      )}
+      {hits !== undefined && (
+        <span>{t('chat.steps.hits', { count: hits })}</span>
+      )}
+      {interrupted && (
+        <span className="text-warning-fg">
+          {t('chat.retrieving.interrupted')}
+        </span>
+      )}
+      {failed > 0 && (
+        <span className="text-danger-fg">
+          {t('chat.runTimeline.failed', { count: failed })}
+        </span>
+      )}
+      {pending > 0 && (
+        <span className="text-warning-fg">
+          {t('chat.runTimeline.unconfirmed', { count: pending })}
+        </span>
+      )}
+    </>
+  )
+}
+
 /** Knowledge retrieval as the first step: running, how many passages it found, its log. */
 function RetrievalStep({ status, content, hits }: RetrievalStepData) {
   const { t } = useTranslation()
@@ -308,24 +371,25 @@ export function RunTimeline({
   const steps = phase
     ? nodes.filter((node) => node.kind !== 'answer' && node.kind !== 'error')
     : []
-  const count = steps.length + (retrieval ? 1 : 0)
-  if (!count) return null
+  if (!steps.length && !retrieval) return null
   return (
     <section
       data-run-phase={phase}
       data-run-timeline
       aria-label={t('chat.runTimeline.title')}
     >
-      <h3 className="sr-only">
-        {t('chat.runTimeline.title')} · {t('chat.runTimeline.count', { count })}
-      </h3>
-      <ol className="run-steps">
+      <Trace
+        title={t('chat.runTimeline.title')}
+        summary={
+          <TraceSummary steps={steps} phase={phase} retrieval={retrieval} />
+        }
+      >
         {retrieval && <RetrievalStep {...retrieval} />}
         {phase &&
           steps.map((node) => (
             <ToolStep key={node.id} node={node} phase={phase} />
           ))}
-      </ol>
+      </Trace>
     </section>
   )
 }

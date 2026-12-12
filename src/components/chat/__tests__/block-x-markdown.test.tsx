@@ -87,6 +87,16 @@ const STREAMING = {
 }
 const TAIL = { ...STREAMING, tail: true }
 
+// The two React roots allocate different trigger ids. Normalize their identity
+// in document order, keeping duplicate ids, relationships and all other markup.
+const markup = (host: HTMLElement) => {
+  const ids = new Map<string, number>()
+  return host.innerHTML.replace(/base-ui-_r_[a-z0-9]+_/g, (id) => {
+    if (!ids.has(id)) ids.set(id, ids.size)
+    return `base-ui-${ids.get(id)}`
+  })
+}
+
 let hosts: HTMLDivElement[]
 let roots: Root[]
 const [library, blocks] = [0, 1]
@@ -129,7 +139,7 @@ it.each(Object.entries(DOCUMENTS))(
   'renders a finished document like the library: %s',
   async (_name, text) => {
     await render(text, STATIC)
-    expect(hosts[blocks].innerHTML).toBe(hosts[library].innerHTML)
+    expect(markup(hosts[blocks])).toBe(markup(hosts[library]))
     expect(hosts[blocks].textContent?.length).toBeGreaterThan(200)
   },
 )
@@ -145,13 +155,11 @@ it.each(Object.entries(DOCUMENTS))(
     if (name === 'definitions') expect(pieces).toBe(1)
     for (let length = 11; length < text.length; length += 11) {
       await render(text.slice(0, length), STREAMING)
-      expect(hosts[blocks].innerHTML, `at ${length}`).toBe(
-        hosts[library].innerHTML,
-      )
+      expect(markup(hosts[blocks]), `at ${length}`).toBe(markup(hosts[library]))
     }
     // The blocks stay when the stream ends, and still match.
     await render(text, STATIC)
-    expect(hosts[blocks].innerHTML).toBe(hosts[library].innerHTML)
+    expect(markup(hosts[blocks])).toBe(markup(hosts[library]))
   },
   30_000,
 )
@@ -195,7 +203,7 @@ const comparable = (host: HTMLElement) => {
   for (const span of copy.querySelectorAll(FADE))
     span.replaceWith(...span.childNodes)
   copy.normalize()
-  return copy.innerHTML
+  return markup(copy)
 }
 
 it.each([
@@ -226,7 +234,7 @@ it.each([
     expect(hidden).toBeGreaterThan(5)
     await render(DOCUMENT, getMarkdownStreamingOptions(false))
     expect(hosts[blocks].querySelector(CARET)).toBeNull()
-    expect(hosts[blocks].innerHTML).toBe(hosts[library].innerHTML)
+    expect(markup(hosts[blocks])).toBe(markup(hosts[library]))
   },
   30_000,
 )
@@ -333,5 +341,5 @@ it('takes the caret away at once when the stream ends and redoes the finished bl
       </XMarkdown>,
     ),
   )
-  expect(host.innerHTML).toBe(hosts[library].innerHTML)
+  expect(markup(host)).toBe(markup(hosts[library]))
 })

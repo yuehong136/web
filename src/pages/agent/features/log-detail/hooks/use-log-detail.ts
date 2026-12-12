@@ -102,12 +102,9 @@ function mapRuntimeStatus(
   if (status === AgentRuntimeStatus.SUCCESS) {
     return 'success'
   }
-  if (
-    status === AgentRuntimeStatus.ERROR ||
-    status === AgentRuntimeStatus.STOPPED
-  ) {
-    return 'error'
-  }
+  if (status === AgentRuntimeStatus.ERROR) return 'error'
+  if (status === AgentRuntimeStatus.STOPPED) return 'stopped'
+  if (status === AgentRuntimeStatus.INTERRUPTED) return 'interrupted'
   if (status === AgentRuntimeStatus.IDLE) {
     return 'idle'
   }
@@ -116,7 +113,12 @@ function mapRuntimeStatus(
 }
 
 function isTerminalStatus(status: LogDetailViewModel['status']) {
-  return status === 'success' || status === 'error'
+  return (
+    status === 'success' ||
+    status === 'error' ||
+    status === 'stopped' ||
+    status === 'interrupted'
+  )
 }
 
 export function buildLiveLogDetailViewModel(params: {
@@ -171,7 +173,6 @@ export function buildLiveLogDetailViewModel(params: {
           : terminal && params.traceItems.length === 0
             ? 'redis-evicted'
             : undefined,
-    canRetry: true,
   }
 }
 
@@ -227,7 +228,6 @@ export function buildSessionLogDetailViewModel(params: {
         : params.traceItems.length === 0
           ? 'redis-evicted'
           : undefined,
-    canRetry: false,
     rawSession: session,
   }
 }
@@ -317,5 +317,6 @@ export function useLogDetail(source: LogDetailSource) {
     isTraceError: traceQuery.isError,
     traceError: traceQuery.error,
     refetchTrace: traceQuery.refetch,
+    refetchSession: sessionQuery.refetch,
   }
 }

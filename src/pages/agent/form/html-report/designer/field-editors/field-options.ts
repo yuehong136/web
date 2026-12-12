@@ -41,8 +41,7 @@ export const TREND_OPTIONS: EnumOption[] = [
 
 /**
  * 指标卡图标选项。`value` 必须与 `renderer/icons.ts` 的 `ICON_SVGS` 键一致;
- * 首项 `'auto'` 是「自动」哨兵(不在 ICON_SVGS 中),渲染时回落到 label 关键词启发式
- * (Radix Select 不接受空串 value,故用 'auto' 而非 '')。
+ * 首项 `'auto'` 是「自动」哨兵(不在 ICON_SVGS 中),渲染时回落到 label 关键词启发式。
  */
 export const ICON_OPTIONS: EnumOption[] = [
   { value: 'auto', labelKey: 'flow.htmlReportIconAuto', fallback: 'Auto' },

@@ -18,6 +18,7 @@ export const EMBED_STATUS_VARIANT_MAP: Record<
   [AgentRuntimeStatus.SUCCESS]: 'success',
   [AgentRuntimeStatus.ERROR]: 'destructive',
   [AgentRuntimeStatus.STOPPED]: 'outline',
+  [AgentRuntimeStatus.INTERRUPTED]: 'warning',
 }
 
 export const isPipelineSummary = (

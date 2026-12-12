@@ -43,14 +43,15 @@ export const authResource = {
       continueWith: 'Continue with {{provider}}',
       enterPassword: 'Enter password',
       continueAs: 'Continue as {{name}}',
-      rememberedHint: 'The account last signed in with {{provider}} on this device',
+      rememberedHint:
+        'The account last signed in with {{provider}} on this device',
       openingFeishu: 'Opening the {{provider}} authorization page…',
       openingFeishuHint:
         'Signed in to {{provider}} on the web? You’ll be back in one step. Otherwise, scan the code on that page.',
       feishuFailed: 'Couldn’t reach the server. Try again in a moment.',
       noMethods:
         'No sign-in method is turned on here yet. Contact your administrator.',
-      enterToContinue: 'to continue',
+      enterToContinue: 'Press Enter to continue',
       selfHosted: 'Self-hosted · your data stays in your environment',
       noAccountFeishu: 'No account? Continue with {{provider}} to request one.',
       noAccountAskAdmin: 'No account? Ask your administrator.',
@@ -97,12 +98,14 @@ export const authResource = {
             'Link an account you already have, or send the request details to your administrator.',
         },
         rejected: {
-          title: 'An administrator declined access for this {{provider}} account.',
+          title:
+            'An administrator declined access for this {{provider}} account.',
           description:
             'Link an account you already have, or send the request details to your administrator if this looks wrong.',
         },
         'not-in-scope': {
-          title: '{{provider}} says you’re not in this app’s availability scope yet.',
+          title:
+            '{{provider}} says you’re not in this app’s availability scope yet.',
           description:
             'Once an administrator adds you in the {{provider}} admin console, try again.',
         },
@@ -162,7 +165,8 @@ export const authResource = {
             'Ask your administrator to check the {{provider}} sign-in settings.',
         },
         'link-required': {
-          title: 'Your organization lets only existing accounts into {{brand}}.',
+          title:
+            'Your organization lets only existing accounts into {{brand}}.',
           description:
             'Link that account once with its email and password, and {{provider}} takes you straight in afterwards. No account yet? Send the request details to your administrator.',
         },
@@ -172,7 +176,8 @@ export const authResource = {
             'Send the details below to your administrator, then sign in with {{provider}} once you’re set up.',
         },
         'not-a-member': {
-          title: 'Your {{brand}} account isn’t a member of this organization yet.',
+          title:
+            'Your {{brand}} account isn’t a member of this organization yet.',
           description:
             'Send the details below to your administrator, then sign in with {{provider}} once you’ve been added.',
         },
@@ -189,7 +194,8 @@ export const authResource = {
             'To keep the two accounts apart, you weren’t signed in. Ask your administrator to check the link.',
         },
         'enterprise-unavailable': {
-          title: 'Your organization’s {{provider}} connection isn’t working right now.',
+          title:
+            'Your organization’s {{provider}} connection isn’t working right now.',
           description:
             'An administrator needs to check the enterprise connection. Until then, sign in another way.',
         },
@@ -252,37 +258,21 @@ export const authResource = {
     },
     register: {
       title: 'Create your account',
-      description: 'Set up your workspace account in three short steps.',
+      description:
+        'Enter your display name and the email you’ll use to sign in.',
       stepOf: 'Step {{current}} of {{total}}',
-      percentComplete: '{{percent}}% complete',
-      steps: {
-        personal: {
-          title: 'About you',
-          description: 'Your name and the email you sign in with',
-        },
-        account: {
-          title: 'Account security',
-          description: 'Choose a password for this account',
-        },
-        work: {
-          title: 'Work details',
-          description: 'Optional, helps tailor your workspace',
-        },
-      },
       nickname: 'Display name',
       nicknamePlaceholder: 'Your display name',
-      passwordPlaceholder: 'Create a password',
-      passwordHint: 'At least 4 characters',
+      passwordTitle: 'Set a password',
+      passwordHint: 'Use at least 4 characters.',
       confirmPassword: 'Confirm password',
       confirmPasswordPlaceholder: 'Enter the password again',
-      company: 'Company (optional)',
-      companyPlaceholder: 'Your company name',
-      role: 'Role (optional)',
-      rolePlaceholder: 'Your job title',
+      passwordMismatch:
+        'Passwords don’t match. Enter the same password in both fields.',
       previous: 'Back',
       next: 'Next',
       submit: 'Create account',
-      submitting: 'Creating account...',
+      submitting: 'Creating account…',
       haveAccount: 'Already have an account?',
       signIn: 'Sign in',
       failed: 'Could not create the account. Check your details and try again.',

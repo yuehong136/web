@@ -131,6 +131,7 @@ it('offers attachments and MCP call options on model and MCP turns', async () =>
       url: 'https://fixture.invalid',
     }),
   )
+  await act(async () => vi.dynamicImportSettled())
   expect(byLabel('Connector call settings')).toBeTruthy()
 
   await act(async () => paperclip.click())

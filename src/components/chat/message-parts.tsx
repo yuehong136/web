@@ -170,6 +170,13 @@ export const MessageParts = memo(function MessageParts({
       cited,
       messageId,
     })
+  const attribution = identity && (
+    <AnswerIdentity
+      {...identity}
+      glyphState={glyphState}
+      glyphPulse={mainContent.length}
+    />
+  )
   return (
     <ArtifactMessageContext value={messageId ?? generatedMessageId}>
       <div
@@ -177,15 +184,12 @@ export const MessageParts = memo(function MessageParts({
         data-run-phase={run.phase}
         data-density={density === 'compact' ? 'compact' : undefined}
       >
-        {identity && (
-          <AnswerIdentity
-            {...identity}
-            glyphState={glyphState}
-            glyphPulse={mainContent.length}
-          />
-        )}
-        {contextManifest && (
-          <ContextManifestSummary manifest={contextManifest} />
+        {contextManifest ? (
+          <ContextManifestSummary manifest={contextManifest}>
+            {attribution}
+          </ContextManifestSummary>
+        ) : (
+          attribution
         )}
         <RunTimeline
           nodes={hasToolFlow ? chainNodes : []}

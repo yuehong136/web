@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { knowledgeAPI } from '@/api/knowledge'
 import { apiClient } from '@/api/client'
 import { queryClient } from '@/lib/query-client'
+import i18n, { ensureRouteNamespaces } from '@/locales/i18n'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/types/api'
 import { DocumentImage } from '@/components/knowledge/document-image'
@@ -564,6 +565,8 @@ it('cannot open or save empty metadata before the document has been read', async
 })
 
 it('allows a metadata dialog inside a sheet to own focus and escape independently', async () => {
+  await ensureRouteNamespaces('/knowledge/example/documents/example/chunks')
+  const addField = vi.fn()
   function NestedMetadata() {
     const [open, setOpen] = useState(false)
     const [sheetOpen, setSheetOpen] = useState(true)
@@ -578,7 +581,7 @@ it('allows a metadata dialog inside a sheet to own focus and escape independentl
           open={open}
           onClose={() => setOpen(false)}
           editingMeta={[{ id: 'field', key: 'owner', value: 'value' }]}
-          onAddMetaField={() => {}}
+          onAddMetaField={addField}
           onRemoveMetaField={() => {}}
           onUpdateMetaKey={() => {}}
           onUpdateMetaValue={() => {}}
@@ -591,22 +594,37 @@ it('allows a metadata dialog inside a sheet to own focus and escape independentl
   const edit = [...document.querySelectorAll('button')].find(
     (button) => button.textContent === 'Edit metadata',
   )!
-  await act(async () => edit.click())
+  await act(async () => {
+    edit.focus()
+    edit.click()
+  })
   const input = document.querySelector<HTMLInputElement>(
     '#chunk-meta-field-key',
   )!
+  const modal = input.closest('[role="dialog"]')!
+  const add = [...modal.querySelectorAll('button')].find(
+    (button) =>
+      button.textContent === i18n.t('knowledge.chunks.modal.addMetadataField'),
+  )!
+  await act(async () => add.click())
+  expect(addField).toHaveBeenCalledTimes(1)
   await act(async () => input.focus())
   expect(document.activeElement).toBe(input)
-  expect(input.closest('[role="dialog"]')?.getAttribute('style')).toContain(
-    'pointer-events: auto',
-  )
-  await act(async () =>
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-    ),
-  )
-  await waitForState(() =>
-    expect(document.querySelector('#chunk-meta-field-key')).toBeNull(),
-  )
-  expect(document.body.textContent).toContain('Edit metadata')
+  const escape = () =>
+    act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    })
+  await escape()
+  await waitForState(() => {
+    expect(modal.isConnected).toBe(false)
+    expect(document.activeElement).toBe(edit)
+  })
+  await escape()
+  await waitForState(() => expect(edit.isConnected).toBe(false))
 })

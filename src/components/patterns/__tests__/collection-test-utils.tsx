@@ -29,12 +29,12 @@ export const press = (element: Element, key: string) =>
     )
   })
 
-/** Radix menus open from the keyboard in jsdom, which has no pointer events. */
+/** ArrowDown opens the menu without relying on a browser-generated click in jsdom. */
 export const openMenu = (trigger: HTMLElement) =>
   act(async () => {
     trigger.focus()
     trigger.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     )
   })
 

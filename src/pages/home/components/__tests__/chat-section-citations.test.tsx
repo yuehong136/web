@@ -5,6 +5,7 @@ import { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import type { ChatMessage } from '../../types'
 import { createContextManifest } from '@/lib/ai-workspace/contracts'
+import { createHomeTurn } from '../../utils/home-context'
 import { useHomeStore } from '@/stores/home'
 import { createTranscriptStore } from '@/lib/chat/transcript-store'
 import { ChatSection } from '../ChatSection'
@@ -100,7 +101,7 @@ const render = (messages: ChatMessage[]) =>
     ),
   )
 
-// Radix 在超时里挂载/归还焦点
+// 等待浮层挂载和焦点归还
 const settle = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -172,9 +173,10 @@ it('numbers repeated, out-of-order and unknown citations by reference position',
   const unknown = markers().find((sup) => !sup.querySelector('button'))
   expect(unknown?.textContent).toBe('10')
 
-  // 芯片 3 写着 report：打开浮层，再从“在面板中查看”打开证据面板
+  // 正文只保留编号；打开浮层，再从“在面板中查看”打开证据面板
   const marker = container.querySelector<HTMLButtonElement>('sup button')!
-  expect(marker.textContent).toBe('PDFreport')
+  expect(marker.textContent).toBe('3')
+  expect(marker.getAttribute('aria-label')).toBe('引用 3：report.pdf')
   await act(async () => marker.click())
   await settle()
   const popover = document.querySelector('[role="dialog"]')!
@@ -184,6 +186,27 @@ it('numbers repeated, out-of-order and unknown citations by reference position',
   await settle()
   expect(evidenceText()).toContain('report.pdf')
   expect(evidenceText()).toContain('片段 2 的内容')
+  expect(marker.getAttribute('aria-current')).toBe('true')
+  const current = () =>
+    document.querySelector<HTMLElement>('[data-evidence-source]')!
+  const next = current().querySelector<HTMLButtonElement>(
+    '[aria-label="下一个来源"]',
+  )!
+  expect(current().dataset.evidenceSource).toBe('chunk-2')
+  next.focus()
+  await act(async () => next.click())
+  expect(current().dataset.evidenceSource).toBe('chunk-0')
+  expect(marker.hasAttribute('aria-current')).toBe(false)
+  // The middle uncited passage stays available in All chunks, outside this pager.
+  await act(async () => next.click())
+  expect(current().dataset.evidenceSource).toBe('chunk-3')
+  expect(next.getAttribute('aria-disabled')).toBe('true')
+  expect(document.activeElement).toBe(next)
+  await act(async () => next.click())
+  expect(current().dataset.evidenceSource).toBe('chunk-3')
+  expect(
+    container.querySelector('[data-citation-chip][aria-current]')?.textContent,
+  ).toBe('4')
 })
 
 it('lists cited sources under the answer with the numbers their citations show', async () => {
@@ -281,6 +304,38 @@ it('resolves an old numeric message title and provider independently from the cu
   } finally {
     useHomeStore.setState({ selectedModelId: previous })
   }
+})
+
+it('shows one inspectable snapshot per turn and keeps it open as text arrives', async () => {
+  const { userMessage, assistantMessage } = createHomeTurn({
+    content: 'Compare',
+    scope: { identity: 'owner', threadId: 'thread' },
+    resources: [
+      {
+        kind: 'knowledgeBase',
+        id: 'kb',
+        label: 'Reference collection',
+        origin: 'inherited',
+        availability: 'unknown',
+      },
+    ],
+  })
+  expect(userMessage.contextManifest).toBe(assistantMessage.contextManifest)
+  await render([userMessage, assistantMessage])
+  const selector = '[data-context-stage="submitted"]'
+  expect(container.querySelectorAll(selector)).toHaveLength(1)
+  const snapshot = container.querySelector<HTMLDetailsElement>(selector)!
+  expect(
+    snapshot.closest('[data-message-role]')?.getAttribute('data-message-role'),
+  ).toBe('assistant')
+  const summary = snapshot.querySelector('summary')!
+  expect(summary.querySelector('[data-answer-identity]')).not.toBeNull()
+  expect(summary.querySelector('button, a, input')).toBeNull()
+  await act(async () => summary.click())
+  await render([userMessage, { ...assistantMessage, content: 'First delta' }])
+  expect(container.querySelector(selector)).toBe(snapshot)
+  expect(snapshot.open).toBe(true)
+  expect(snapshot.textContent).toContain('Reference collection')
 })
 
 it('uses the submitted app model in the title and leaves unattributed history generic', async () => {

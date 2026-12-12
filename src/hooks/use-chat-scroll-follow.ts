@@ -87,8 +87,8 @@ export function useChatScrollFollow({
   const reserving = useRef(false)
   const spaceElement = useRef<HTMLElement | null>(null)
   const lastScrollTop = useRef(0)
-  /** How far the content ended below the view when last looked at. */
-  const below = useRef(0)
+  /** Document bottom relative to the top of the view, independent of composer height. */
+  const contentBottom = useRef(0)
   const pointerDown = useRef(false)
   /** When our own smooth scroll started; its in-between positions are not the reader's. */
   const smoothSince = useRef<number | null>(null)
@@ -154,7 +154,7 @@ export function useChatScrollFollow({
   const syncLatest = useCallback(
     (element: HTMLElement) => {
       const gap = gapBelow(element)
-      below.current = gap
+      contentBottom.current = gap + element.clientHeight
       const atLatest = gap <= LATEST_THRESHOLD_PX
       setIsFollowing(atLatest)
       if (atLatest) setHasNewContent(false)
@@ -297,6 +297,18 @@ export function useChatScrollFollow({
     const smoothScrolling = () =>
       smoothSince.current !== null &&
       performance.now() - smoothSince.current < SMOOTH_SCROLL_MAX_MS
+    let width = container.clientWidth
+    let disclosure: { section: HTMLDetailsElement; height: number } | null =
+      null
+    // A native summary click also covers Enter and Space. Measure before the
+    // browser expands it so a concurrent text delta can still be counted.
+    const onDisclosure = (event: MouseEvent) => {
+      if (event.defaultPrevented || !(event.target instanceof Element)) return
+      const section = event.target.closest('summary')?.parentElement
+      if (section instanceof HTMLDetailsElement && !section.open) {
+        disclosure = { section, height: section.getBoundingClientRect().height }
+      }
+    }
     const onResize = () => {
       // Sizes are observed after layout: the rows are at their real height.
       reserving.current = false
@@ -304,12 +316,32 @@ export function useChatScrollFollow({
       // alone does not say so: rows above the view that are laid out for the
       // first time (`content-visibility`) make it taller too, and the
       // browser's scroll anchoring moves the view along with them.
-      const grew = gapBelow(container) > below.current + 1
+      const expanded =
+        disclosure?.section.isConnected && disclosure.section.open
+          ? Math.max(
+              0,
+              disclosure.section.getBoundingClientRect().height -
+                disclosure.height,
+            )
+          : 0
+      disclosure = null
+      const bottom = endOf(container) - container.scrollTop
+      const grew =
+        width === container.clientWidth &&
+        bottom > contentBottom.current + expanded + 1
+      width = container.clientWidth
+      // Keep the newly opened section under the reader's pointer/focus.
+      if (
+        expanded > 0 &&
+        mode.current === 'follow' &&
+        bottom > container.clientHeight
+      )
+        mode.current = 'read'
       if (mode.current === 'anchor') holdAnchor(container)
       else if (mode.current === 'follow' && !isSelecting())
         scrollTo(container, latestTop(container), 'auto')
       if (smoothScrolling()) {
-        below.current = gapBelow(container)
+        contentBottom.current = endOf(container) - container.scrollTop
         return
       }
       const atLatest = syncLatest(container)
@@ -324,7 +356,7 @@ export function useChatScrollFollow({
       // the jump button doesn't flicker on the way.
       if (smoothScrolling()) {
         lastScrollTop.current = top
-        below.current = gapBelow(container)
+        contentBottom.current = endOf(container) - container.scrollTop
         return
       }
       const movedUp = top < lastScrollTop.current
@@ -356,6 +388,7 @@ export function useChatScrollFollow({
     }
     container.addEventListener('scroll', onScroll, { passive: true })
     container.addEventListener('scrollend', onScrollEnd)
+    container.addEventListener('click', onDisclosure)
     container.addEventListener('wheel', onTakeOver, { passive: true })
     container.addEventListener('touchstart', onTakeOver, { passive: true })
     container.addEventListener('keydown', onTakeOver)
@@ -371,6 +404,7 @@ export function useChatScrollFollow({
     return () => {
       container.removeEventListener('scroll', onScroll)
       container.removeEventListener('scrollend', onScrollEnd)
+      container.removeEventListener('click', onDisclosure)
       container.removeEventListener('wheel', onTakeOver)
       container.removeEventListener('touchstart', onTakeOver)
       container.removeEventListener('keydown', onTakeOver)
@@ -384,7 +418,7 @@ export function useChatScrollFollow({
   }, [
     container,
     content,
-    gapBelow,
+    endOf,
     holdAnchor,
     isSelecting,
     latestTop,

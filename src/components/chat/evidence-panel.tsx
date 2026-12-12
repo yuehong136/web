@@ -25,6 +25,7 @@ export interface EvidenceSelection {
 
 export interface EvidencePanelProps {
   tab: EvidenceTab
+  returnFocusTargets?: readonly HTMLElement[]
   onTabChange: (tab: EvidenceTab) => void
   reference?: EvidenceSelection
   artifact?: ArtifactRef
@@ -48,6 +49,7 @@ const BODY =
  */
 export function EvidencePanel({
   tab,
+  returnFocusTargets,
   onTabChange,
   reference,
   artifact,
@@ -57,8 +59,27 @@ export function EvidencePanel({
   onClose,
 }: EvidencePanelProps) {
   const { t } = useTypedTranslation('chat.aiWorkspace')
+  const panel = useRef<HTMLDivElement>(null)
   const sources = useRef<HTMLDivElement>(null)
   const chunk = reference?.chunk
+  // Only an explicit open supplies new targets. Loading an artifact or
+  // switching tabs must never interrupt typing in the main workspace.
+  useEffect(() => {
+    const dock = panel.current
+    if (!dock?.closest('[data-workspace-detail]')) return
+    // An unavailable tab becomes a registered Base UI tab during this
+    // commit. Wait for its roving index before moving keyboard focus.
+    queueMicrotask(() => {
+      if (
+        panel.current !== dock ||
+        !returnFocusTargets?.some((target) => target === document.activeElement)
+      )
+        return
+      dock
+        .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ?.focus({ preventScroll: true })
+    })
+  }, [returnFocusTargets])
   // Another chunk opens at its top, not at the scroll position of the last one.
   useEffect(() => {
     if (sources.current) sources.current.scrollTop = 0
@@ -67,7 +88,19 @@ export function EvidencePanel({
   const citedCount = reference?.cited?.length ?? count
   return (
     <Tabs
+      ref={panel}
       value={tab}
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          event.currentTarget.contains(event.target as Node) &&
+          event.currentTarget.closest('[data-workspace-detail]')
+        ) {
+          event.preventDefault()
+          onClose()
+        }
+      }}
       onValueChange={(value) => onTabChange(value as EvidenceTab)}
       className="flex h-full min-h-0 flex-col bg-surface"
       data-workspace-resources

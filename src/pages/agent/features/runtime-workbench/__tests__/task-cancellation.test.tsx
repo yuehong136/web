@@ -62,9 +62,12 @@ function deferred<T>() {
 }
 function stream() {
   let controller!: ReadableStreamDefaultController<Uint8Array>
+  const cancel = vi.fn()
   return {
+    cancel,
     response: new Response(
       new ReadableStream<Uint8Array>({
+        cancel,
         start(value) {
           controller = value
         },
@@ -77,7 +80,7 @@ function stream() {
       )
     },
     end() {
-      controller.close()
+      if (!cancel.mock.calls.length) controller.close()
     },
   }
 }
@@ -186,13 +189,13 @@ it('runtime clears the previous task ID before frames; stop never cancels the pr
   mocks.runAgent.mockResolvedValueOnce(current.response)
   const next = await hook.start()
   expect(hook.runtime.latestTaskId).toBe('')
+  expect(hook.runtime.logEvents).toEqual([])
+  expect(hook.runtime.startButNotFinishedNodeIds).toEqual([])
   await act(async () => hook.runtime.handleStop())
   expect(mocks.cancelTask).not.toHaveBeenCalled()
   expect(hook.runtime.status).toBe(AgentRuntimeStatus.STOPPED)
-  await act(async () => {
-    current.end()
-    await next.pending
-  })
+  await act(async () => next.pending)
+  expect(current.cancel).toHaveBeenCalledTimes(1)
   expect(hook.runtime.status).toBe(AgentRuntimeStatus.STOPPED)
 })
 
@@ -475,8 +478,121 @@ it('streamed text renders its own row and not the canvas that hosts the run', as
   )
   expect(hook.renders).toBe(settled)
   await act(async () => {
+    body.emit({ event: 'message_end', data: {} })
     body.end()
     await run.pending
   })
   expect(hook.runtime.status).toBe(AgentRuntimeStatus.SUCCESS)
+})
+
+it.each([
+  ['data: [DONE]', AgentRuntimeStatus.SUCCESS],
+  ['data: data: [DONE]', AgentRuntimeStatus.SUCCESS],
+  ['data: {"event":"workflow_finished","data":{}}', AgentRuntimeStatus.SUCCESS],
+  [
+    'data: {"event":"error","code":500,"message":"Task has been canceled","data":false}',
+    AgentRuntimeStatus.STOPPED,
+  ],
+  [
+    'data: {"event":"workflow_finished","data":{"outputs":"Task has been canceled"}}\n\ndata: [DONE]',
+    AgentRuntimeStatus.STOPPED,
+  ],
+  [
+    'data: {"event":"user_inputs","data":{"inputs":{"ok":{"value":false}}}}',
+    AgentRuntimeStatus.WAITING_INPUT,
+  ],
+  [
+    'data: {"event":"error","data":{}}\n\ndata: [DONE]',
+    AgentRuntimeStatus.ERROR,
+  ],
+  [
+    'data: {"event":"workflow_finished","data":{"outputs":{"_ERROR":"Run error"}}}\n\ndata: [DONE]',
+    AgentRuntimeStatus.ERROR,
+  ],
+  ['', AgentRuntimeStatus.INTERRUPTED],
+] as const)(
+  'settles actual editor output with %s as %s',
+  async (end, expected) => {
+    const hook = await mountWorkbench()
+    mocks.runAgent.mockResolvedValueOnce(
+      new Response(
+        'data: {"event":"message","data":{"content":"Partial answer"}}\n\n' +
+          end +
+          '\n\n',
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      ),
+    )
+    const run = await hook.start()
+    await act(async () => run.pending)
+    expect(hook.runtime.status).toBe(expected)
+    const row = hook.runtime.rows
+      .getMessages()
+      .find((message) => message.role === 'assistant')
+    expect(row?.content).toBe('Partial answer')
+    expect(row?.isStreaming).toBe(false)
+    if (expected === AgentRuntimeStatus.INTERRUPTED) {
+      expect(row?.error).toMatch(/before completion was confirmed/)
+      expect(hook.runtime.lastError).toBe(row?.error)
+    }
+    if (expected === AgentRuntimeStatus.STOPPED) {
+      expect(row?.error).toBeUndefined()
+      expect(hook.runtime.lastError).toBe('Stopped')
+    }
+    expect(mocks.runAgent).toHaveBeenCalledTimes(1)
+    expect(mocks.cancelTask).not.toHaveBeenCalled()
+  },
+)
+
+it('does not claim an unsent draft on failed graph save, and ignores duplicate sends during preparation', async () => {
+  const hook = await mountWorkbench()
+  const pending = deferred<boolean>()
+  const accepted = vi.fn()
+  mocks.saveGraph.mockReturnValueOnce(pending.promise)
+  await act(async () => {
+    const first = hook.runtime.handleSendMessage({ content: 'draft' }, accepted)
+    await hook.runtime.handleSendMessage({ content: 'duplicate' }, accepted)
+    pending.resolve(false)
+    await first
+  })
+  expect(mocks.saveGraph).toHaveBeenCalledTimes(1)
+  expect(mocks.runAgent).not.toHaveBeenCalled()
+  expect(accepted).not.toHaveBeenCalled()
+  expect(hook.runtime.status).toBe(AgentRuntimeStatus.ERROR)
+  expect(hook.runtime.lastError).toMatch(/save the draft/)
+  expect(hook.runtime.rows.getMessages()).toEqual([])
+})
+
+it('does not let a stale Begin save switch a stopped workbench back to idle', async () => {
+  const hook = await mountWorkbench()
+  const pending = deferred<boolean>()
+  mocks.saveGraph.mockReturnValueOnce(pending.promise)
+  await act(async () => {
+    const preparing = hook.runtime.handleRun([])
+    await hook.runtime.handleStop()
+    pending.resolve(true)
+    await preparing
+  })
+  expect(mocks.cancelTask).not.toHaveBeenCalled()
+  expect(mocks.runAgent).not.toHaveBeenCalled()
+  expect(hook.runtime.status).toBe(AgentRuntimeStatus.STOPPED)
+  expect(mocks.success).not.toHaveBeenCalled()
+})
+
+it('keeps the previous answer when updating Begin inputs or failing to save them', async () => {
+  const hook = await mountWorkbench()
+  mocks.runAgent.mockResolvedValueOnce(
+    new Response(
+      'data: {"event":"message","data":{"content":"Earlier answer"}}\n\ndata: [DONE]\n\n',
+      { headers: { 'Content-Type': 'text/event-stream' } },
+    ),
+  )
+  const first = await hook.start()
+  await act(async () => first.pending)
+  await act(async () => hook.runtime.handleRun([]))
+  expect(hook.runtime.rows.getMessages().at(-1)?.content).toBe('Earlier answer')
+  mocks.saveGraph.mockResolvedValueOnce(false)
+  await act(async () => hook.runtime.handleRun([]))
+  expect(hook.runtime.status).toBe(AgentRuntimeStatus.ERROR)
+  expect(hook.runtime.rows.getMessages().at(-1)?.content).toBe('Earlier answer')
+  expect(mocks.runAgent).toHaveBeenCalledTimes(1)
 })

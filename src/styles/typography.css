@@ -6,13 +6,14 @@
  * They sit in the `typography` layer, below `utilities`: every utility still
  * overrides them. This sheet states the layer order itself, because a
  * document can link it ahead of the main sheet (share and widget do). The
- * unlayered overrides in markdown-prose.css stay in the main sheet and beat
- * both.
+ * unlayered overrides in markdown-prose.css travel with this sheet, so
+ * the login screen and an empty workspace load neither set of rules.
  *
  * The class list here and the `@source not inline(...)` list in index.css are
  * the same list; typography-sheet.test.ts checks both against the source.
  */
 @import './layer-order.css';
+@import './markdown-prose.css';
 @reference 'tailwindcss';
 @reference '../themes/tailwind.css';
 

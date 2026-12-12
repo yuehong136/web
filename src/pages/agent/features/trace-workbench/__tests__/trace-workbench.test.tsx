@@ -87,8 +87,8 @@ test('trace empty state renders unavailable reason specific content', () => {
     <TraceEmptyState reason="query-error" />,
   )
 
-  assert.match(noMessageMarkup, /缺少 message id/)
-  assert.match(queryErrorMarkup, /Trace 查询失败/)
+  assert.match(noMessageMarkup, /缺少消息 ID/)
+  assert.match(queryErrorMarkup, /无法加载执行记录/)
 })
 
 test('trace debug bundle masks sensitive fields', () => {

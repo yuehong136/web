@@ -22,8 +22,10 @@ const [, MAX_TINT] = CUSTOM_SEED_LIMITS.neutralChroma
  */
 export function BrandSchemeSection({ seed }: { seed: CustomSchemeSeed }) {
   const { t } = useTranslation()
-  const [chroma, setChroma] = useState(seed.accentChroma)
-  const [tint, setTint] = useState(seed.neutralChroma)
+  // Only hold the drag in progress. Committed values come from the seed so a
+  // keyboard adjustment can update the palette without remounting the thumb.
+  const [chroma, setChroma] = useState<number>()
+  const [tint, setTint] = useState<number>()
   const update = (patch: Partial<CustomSchemeSeed>) =>
     setAppearance({ custom: { ...seed, ...patch } })
   const hex = brandHex(seed)
@@ -47,7 +49,7 @@ export function BrandSchemeSection({ seed }: { seed: CustomSchemeSeed }) {
             onChange={(event) => {
               const { h, c } = rgbToOklch(hexToRgb(event.target.value))
               const accentChroma = Math.min(MAX_CHROMA, Math.max(MIN_CHROMA, c))
-              setChroma(accentChroma)
+              setChroma(undefined)
               update({ accentHue: Math.round(h) % 360, accentChroma })
             }}
           />
@@ -63,9 +65,12 @@ export function BrandSchemeSection({ seed }: { seed: CustomSchemeSeed }) {
           min={MIN_CHROMA}
           max={MAX_CHROMA}
           step={0.005}
-          value={[chroma]}
+          value={[chroma ?? seed.accentChroma]}
           onValueChange={([value]) => setChroma(value)}
-          onValueCommit={([value]) => update({ accentChroma: value })}
+          onValueCommit={([value]) => {
+            setChroma(undefined)
+            update({ accentChroma: value })
+          }}
         />
       </SettingRow>
       <SettingRow
@@ -78,9 +83,12 @@ export function BrandSchemeSection({ seed }: { seed: CustomSchemeSeed }) {
           min={0}
           max={MAX_TINT}
           step={0.001}
-          value={[tint]}
+          value={[tint ?? seed.neutralChroma]}
           onValueChange={([value]) => setTint(value)}
-          onValueCommit={([value]) => update({ neutralChroma: value })}
+          onValueCommit={([value]) => {
+            setTint(undefined)
+            update({ neutralChroma: value })
+          }}
         />
       </SettingRow>
     </SettingSection>

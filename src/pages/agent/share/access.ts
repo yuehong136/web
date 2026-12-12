@@ -43,6 +43,8 @@ export interface BuildAgentShareUrlOptions {
 
 export interface BuildAgentEmbedCodeOptions extends BuildAgentShareUrlOptions {
   embedType: AgentEmbedType
+  frameTitle?: string
+  launcherTitle?: string
 }
 
 export function parseAgentShareAccess(
@@ -161,8 +163,19 @@ export function buildAgentWidgetShareUrl(options: BuildAgentShareUrlOptions) {
   return `${origin}${buildAgentWidgetSharePath(options)}`
 }
 
+// Text and URLs are interpolated only in double-quoted HTML attributes.
+function attribute(value: string) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+}
+
 export function buildAgentEmbedCode({
   embedType,
+  frameTitle = 'Cairvo',
+  launcherTitle = frameTitle,
   ...options
 }: BuildAgentEmbedCodeOptions) {
   if (embedType === 'widget') {
@@ -170,47 +183,53 @@ export function buildAgentEmbedCode({
       ...options,
       mode: 'master',
     })
-    const widgetOrigin = readUrlOrigin(widgetUrl)
 
+    // Bind the host to its own launcher and derive the window address from
+    // that same URL. An event payload never decides what the host embeds.
     return `<iframe
-  src="${widgetUrl}"
-  style="position:fixed;bottom:0;right:0;width:100px;height:100px;border:none;background:transparent;z-index:9999"
+  src="${attribute(widgetUrl)}"
+  title="${attribute(launcherTitle)}"
+  data-window-title="${attribute(frameTitle)}"
+  style="position:fixed;bottom:0;right:0;width:100px;height:100px;border:none;color-scheme:normal;background:transparent;z-index:9999"
   frameborder="0"
   allow="microphone;camera"
 ></iframe>
 <script>
-window.addEventListener('message',e=>{
-  if(e.origin!=='${widgetOrigin}')return;
-  if(e.data.type==='CREATE_CHAT_WINDOW'){
-    if(document.getElementById('chat-win'))return;
-    const i=document.createElement('iframe');
-    i.id='chat-win';i.src=e.data.src;
-    i.style.cssText='position:fixed;bottom:104px;right:24px;width:380px;height:500px;border:none;background:transparent;z-index:9998;display:none';
-    i.frameBorder='0';i.allow='microphone;camera';
-    document.body.appendChild(i);
-  }else if(e.data.type==='TOGGLE_CHAT'){
-    const w=document.getElementById('chat-win');
-    if(w)w.style.display=e.data.isOpen?'block':'none';
-  }else if(e.data.type==='SCROLL_PASSTHROUGH')window.scrollBy(0,e.data.deltaY);
-});
+((launcher) => {
+  if(!(launcher instanceof HTMLIFrameElement))return;
+  const url=new URL(launcher.src);
+  url.searchParams.set('mode','window');
+  let panel;
+  window.addEventListener('message',e=>{
+    if(e.origin!==url.origin||!e.data||!launcher.isConnected)return;
+    if(e.source===launcher.contentWindow){
+      if(e.data.type==='CREATE_CHAT_WINDOW'&&!panel){
+        panel=document.createElement('iframe');
+        panel.id='chat-win';
+        panel.src=url.href;
+        panel.title=launcher.dataset.windowTitle;
+        panel.style.cssText='position:fixed;bottom:104px;right:clamp(8px,100vw - 388px,24px);width:380px;max-width:calc(100vw - 16px);height:500px;max-height:calc(100vh - 112px);max-height:calc(100dvh - 112px);border:none;color-scheme:normal;background:transparent;z-index:9998;display:none';
+        panel.frameBorder='0';panel.allow='microphone;camera';
+        document.body.appendChild(panel);
+      }else if(e.data.type==='TOGGLE_CHAT'&&panel&&typeof e.data.isOpen==='boolean'){
+        panel.style.display=e.data.isOpen?'block':'none';
+      }
+    }else if(panel&&e.source===panel.contentWindow&&e.data.type==='SCROLL_PASSTHROUGH'&&Number.isFinite(e.data.deltaY)){
+      window.scrollBy(0,e.data.deltaY);
+    }
+  });
+})(document.currentScript.previousElementSibling);
 </script>`
   }
 
   const shareUrl = buildAgentFullscreenShareUrl(options)
 
   return `<iframe
-  src="${shareUrl}"
-  style="width:100%;height:100%;min-height:600px"
+  src="${attribute(shareUrl)}"
+  title="${attribute(frameTitle)}"
+  style="width:100%;height:100%;min-height:600px;min-height:min(600px,100dvh)"
   frameborder="0"
 ></iframe>`
-}
-
-function readUrlOrigin(url: string) {
-  try {
-    return new URL(url).origin
-  } catch {
-    return typeof window === 'undefined' ? '' : window.location.origin
-  }
 }
 
 export function buildAgentShareUrl(options: BuildAgentShareUrlOptions) {

@@ -1,28 +1,43 @@
 export default {
   home: {
     empty: {
-      title: 'What can AI help you with today?',
-      description:
-        'Ask directly and the model answers; @ an app to search its knowledge bases, or @ a connector (MCP service) to use its tools.',
+      title: 'What are you working on?',
+      description: 'Drop in a file or type @ to choose an app or connector.',
       suggestions: 'Ways to start',
+      appDescription: '{{name}} will answer. Type @ to switch apps.',
+      refinements: 'Add instructions to your draft',
     },
     starters: {
-      summarize: 'Understand the sources',
+      summarize: 'Summarize',
       summarizePrompt:
         'Summarize the main conclusions from my sources and cite the evidence for each one.',
-      compare: 'Compare the options',
+      compare: 'Compare options',
       comparePrompt:
         'Compare these options, their supporting evidence, and the questions still to resolve.',
-      draft: 'Plan the next step',
+      draft: 'Plan next steps',
       draftPrompt:
         'Draft a concise action plan from the background material and list the next steps.',
       explain: 'Explain a concept',
       explainPrompt:
         'Explain this concept in plain language and give one example:',
-      summarizeHint: 'Key conclusions, each with its source',
-      compareHint: 'Differences, evidence and trade-offs',
-      draftHint: 'Turn the background into a plan',
-      explainHint: 'Plain words, then an example',
+      read: 'Read this file',
+      readPrompt:
+        'Summarize the attached file. For each conclusion, quote the supporting passage and identify its section.',
+      crossCheck: 'Compare files',
+      crossCheckPrompt:
+        'Compare the attached files. Show where they agree, where they conflict and which file supports each claim.',
+      lookup: 'Find evidence',
+      lookupPrompt:
+        'Find relevant passages in this app’s knowledge base. Include the source of each passage and flag any gaps in the evidence.',
+      gaps: 'Flag gaps',
+      gapsPrompt:
+        'Separate confirmed facts from assumptions and list the questions that remain open.',
+      cite: 'Cite sources',
+      citePrompt:
+        'Cite the source of each key claim. If a claim lacks evidence, say so.',
+      checklist: 'Add a checklist',
+      checklistPrompt:
+        'End with a short checklist of next steps in priority order.',
     },
     greeting: {
       morning: 'Good morning',
@@ -47,8 +62,7 @@ export default {
       messages_other: '{{count}} messages',
     },
     input: {
-      welcomePlaceholder:
-        'Message me or assign a task — type @ to add an app or connector',
+      welcomePlaceholder: 'Ask a question or describe a task',
       chatPlaceholder: 'Type a message, press Enter to send',
       loadingHistory: 'Loading conversation history...',
       stop: 'Stop receiving',
@@ -88,7 +102,12 @@ export default {
     },
     skillPanel: {
       loadFailed: 'Failed to load connectors',
-      searchPlaceholder: 'Search connectors or apps',
+      searchPlaceholder: 'Search connectors',
+      searchApps: 'Search apps',
+      searchHistory: 'Search conversations',
+      loadAppsFailed: 'Couldn’t load apps.',
+      noHistoryMatch: 'No matching conversations',
+      done: 'Done',
       skills: 'Connectors',
       apps: 'Apps',
       noSkillMatch: 'No matching connectors',
@@ -99,9 +118,6 @@ export default {
       newConversation: 'Start a new conversation',
       noHistory: 'No conversation history',
       unnamedConversation: 'Untitled conversation',
-      minutesAgo: '{{count}} minutes ago',
-      hoursAgo: '{{count}} hours ago',
-      daysAgo: '{{count}} days ago',
       addInSettings: 'Add connectors in Settings',
       selectedCount: '{{count}} selected',
     },

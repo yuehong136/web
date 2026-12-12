@@ -7,7 +7,6 @@ import {
   MessageContent,
   MessageToolbar,
 } from '@/components/patterns/chat/message'
-import { TooltipPortalScope } from '@/components/ui/tooltip'
 import '@/components/chat/app-chat-message.css'
 
 export interface TranscriptItem {
@@ -49,11 +48,7 @@ export function TranscriptList({
       data-offscreen={skipOffscreen ? 'skip' : undefined}
       aria-label={t('chat.scroll.region')}
     >
-      {skipOffscreen ? (
-        <TooltipPortalScope>{children}</TooltipPortalScope>
-      ) : (
-        children
-      )}
+      {children}
     </ol>
   )
 }

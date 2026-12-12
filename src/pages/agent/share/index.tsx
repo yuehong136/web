@@ -21,10 +21,7 @@ import { copyToClipboard } from '@/lib/utils'
 import { useRouteLocale } from '@/locales/use-route-locale'
 import { ScopedTheme } from '@/themes'
 import { Copy, RotateCcw } from 'lucide-react'
-import {
-  AgentRuntimeStatus,
-  type RuntimeAttachment,
-} from '../features/runtime-workbench/types'
+import type { RuntimeAttachment } from '../features/runtime-workbench/types'
 import {
   buildRuntimeInputObject,
   formatRuntimeInputSummary,
@@ -32,6 +29,7 @@ import {
 import { AgentDialogueMode } from '../constant'
 import { useRuntimeAwaitsInput } from '../features/runtime-workbench/runtime-transcript'
 import { ShareComposer } from './share-composer'
+import { ShareChatViewport } from './share-chat-viewport'
 import { downloadShareAttachment } from './download-attachment'
 import { ShareMessageList } from './share-message-list'
 import { ShareParameterDialog } from './share-parameter-dialog'
@@ -41,18 +39,10 @@ import {
   buildShareInputsPayload,
   formatShareInputSummary,
   getShareInputEntries,
-  isRequiredShareInput,
   type ShareFormValues,
 } from './utils'
 import type { BeginQuery } from '../types'
 import type { AgentCanvasUploadResult } from '@/types/agent'
-
-const isEmptyValue = (value: unknown) => {
-  if (Array.isArray(value)) {
-    return value.length === 0
-  }
-  return value === undefined || value === null || value === ''
-}
 
 const collectUploadedFiles = (values: ShareFormValues) =>
   Object.values(values).flatMap((value) =>
@@ -84,7 +74,9 @@ export default function AgentSharePage() {
     () => getShareInputEntries(shareQuery.data.inputs),
     [shareQuery.data.inputs],
   )
+  const localeReady = useRouteLocale(access.locale)
   const isTaskMode = shareQuery.data.mode === AgentDialogueMode.Task
+  const isWebhookMode = shareQuery.data.mode === AgentDialogueMode.Webhook
 
   const runner = useSharedAgentRunner({
     agentId: access.agentId,
@@ -94,13 +86,10 @@ export default function AgentSharePage() {
     buildInputs: (values) =>
       buildShareInputsPayload(shareQuery.data.inputs || {}, values),
   })
-  const status = runnerStatusFromState(runner.isRunning, runner.lastError)
   const awaitsInput = useRuntimeAwaitsInput(runner.rows)
   const {
     formValues,
     setFormValues,
-    formError,
-    setFormError,
     parameterDialogOpen,
     setParameterDialogOpen,
     beginReady,
@@ -113,28 +102,25 @@ export default function AgentSharePage() {
     access,
     inputs: shareQuery.data.inputs,
     inputCount: inputEntries.length,
-    title: shareQuery.data.title,
+    ready: shareQuery.ready && localeReady,
     isTaskMode,
+    isWebhookMode,
     runner,
-    startTaskMessage: t('agent.share.startTask', '启动任务'),
+    startTaskMessage: t('agent.share.startTask'),
   })
 
-  useRouteLocale(access.locale)
-
   useEffect(() => {
-    if (!isTaskMode && shareQuery.data.prologue) {
+    if (!isTaskMode && !isWebhookMode && shareQuery.data.prologue) {
       runner.appendAssistantMessage(shareQuery.data.prologue)
     }
-  }, [isTaskMode, runner, shareQuery.data.prologue])
+  }, [isTaskMode, isWebhookMode, runner, shareQuery.data.prologue])
 
   const handleCopyLink = useCallback(async () => {
     try {
       await copyToClipboard(window.location.href)
-      toast.success(t('agent.share.copied', 'Share 链接已复制'))
+      toast.success(t('agent.share.copied'))
     } catch {
-      toast.error(
-        t('agent.share.copyFailed', '复制失败，请手动复制 Share 链接'),
-      )
+      toast.error(t('agent.share.copyFailed'))
     }
   }, [t])
 
@@ -144,9 +130,8 @@ export default function AgentSharePage() {
         ...previous,
         [key]: value as ShareFormValues[string],
       }))
-      setFormError(undefined)
     },
-    [setFormError, setFormValues],
+    [setFormValues],
   )
 
   const handleUpload = useCallback(
@@ -194,23 +179,6 @@ export default function AgentSharePage() {
     [access.agentId, t, uploadCanvasFile],
   )
 
-  const validateInputs = useCallback(() => {
-    const missing = inputEntries.find(({ key, field }) => {
-      return isRequiredShareInput(field) && isEmptyValue(formValues[key])
-    })
-
-    if (missing) {
-      setFormError(
-        t('agent.share.requiredInput', '请填写必填输入：{{name}}', {
-          name: missing.field.label || missing.key,
-        }),
-      )
-      return false
-    }
-
-    return true
-  }, [formValues, inputEntries, setFormError, t])
-
   const submitConversation = useCallback(
     async (content: string) => {
       const trimmed = content.trim()
@@ -257,10 +225,6 @@ export default function AgentSharePage() {
   )
 
   const handleParameterSubmit = useCallback(async () => {
-    if (!validateInputs()) {
-      return
-    }
-
     setParameterDialogOpen(false)
     setBeginReady(true)
 
@@ -271,8 +235,7 @@ export default function AgentSharePage() {
         values: formValues,
         files: collectUploadedFiles(formValues),
         userMessage:
-          formatShareInputSummary(formValues) ||
-          t('agent.share.startTask', '启动任务'),
+          formatShareInputSummary(formValues) || t('agent.share.startTask'),
       })
       return
     }
@@ -293,7 +256,6 @@ export default function AgentSharePage() {
     setPendingMessage,
     submitConversation,
     t,
-    validateInputs,
   ])
 
   const handleSubmitAwaitingInputs = useCallback(
@@ -341,11 +303,8 @@ export default function AgentSharePage() {
       <ScopedTheme theme={access.theme}>
         <PageEmptyState
           scene={AppScene.WORKSPACE}
-          title={t('agent.share.missingAssetTitle', '缺少分享资产 ID')}
-          description={t(
-            'agent.share.missingAssetDescription',
-            '当前链接缺少 `shared_id` 参数。`id` 与 `agent_id` 只作为旧入口别名，生成链接会统一使用 `shared_id`。',
-          )}
+          title={t('agent.share.missingAssetTitle')}
+          description={t('agent.share.missingAssetDescription')}
         />
       </ScopedTheme>
     )
@@ -356,26 +315,20 @@ export default function AgentSharePage() {
       <ScopedTheme theme={access.theme}>
         <PageEmptyState
           scene={AppScene.WORKSPACE}
-          title={t('agent.share.missingTokenTitle', '缺少分享访问令牌')}
-          description={t(
-            'agent.share.missingTokenDescription',
-            'Share 公共运行必须通过 `auth` 参数传入 beta token，并由外部接口写入 `Authorization: Bearer <beta>`。',
-          )}
+          title={t('agent.share.missingTokenTitle')}
+          description={t('agent.share.missingTokenDescription')}
         />
       </ScopedTheme>
     )
   }
 
-  if (shareQuery.isLoading) {
+  if (shareQuery.isLoading || !localeReady) {
     return (
       <ScopedTheme theme={access.theme}>
         <PageLoadingState
           scene={AppScene.WORKSPACE}
-          title={t('agent.share.loadingTitle', '正在准备公共运行页')}
-          description={t(
-            'agent.share.loadingDescription',
-            '正在读取 Agent 的 external inputs、发布模式和公共输入契约。',
-          )}
+          title={t('agent.share.loadingTitle')}
+          description={t('agent.share.loadingDescription')}
         />
       </ScopedTheme>
     )
@@ -386,13 +339,22 @@ export default function AgentSharePage() {
       <ScopedTheme theme={access.theme}>
         <PageErrorState
           scene={AppScene.WORKSPACE}
-          title={t('agent.share.loadFailedTitle', '分享信息加载失败')}
-          description={t(
-            'agent.share.loadFailedDescription',
-            '请检查链接中的 `shared_id` 与 `auth` 是否匹配，并确认 beta token 仍有效。',
-          )}
+          title={t('agent.share.loadFailedTitle')}
+          description={t('agent.share.loadFailedDescription')}
           onRetry={() => void shareQuery.refetch()}
           retryLabel={t('common.refresh', '刷新')}
+        />
+      </ScopedTheme>
+    )
+  }
+
+  if (isWebhookMode) {
+    return (
+      <ScopedTheme theme={access.theme}>
+        <PageEmptyState
+          scene={AppScene.WORKSPACE}
+          title={shareQuery.data.title || t('agent.share.agentShare')}
+          description={t('agent.share.webhookWidgetHint')}
         />
       </ScopedTheme>
     )
@@ -404,6 +366,10 @@ export default function AgentSharePage() {
         header={
           <PageHeader
             align="center"
+            compact
+            wrapActions
+            titleSize="md"
+            className="shrink-0 px-space-md sm:px-space-lg [&>div]:gap-y-space-sm"
             leading={
               access.visibleAvatar ? (
                 <EntityAvatar
@@ -416,34 +382,41 @@ export default function AgentSharePage() {
               ) : undefined
             }
             title={
-              shareQuery.data.title ||
-              t('agent.share.agentShare', 'Agent Share')
+              <span className="block truncate" title={shareQuery.data.title}>
+                {shareQuery.data.title || t('agent.share.agentShare')}
+              </span>
             }
             description={
-              shareQuery.data.prologue ||
-              t(
-                'agent.share.pageDescription',
-                '公共运行页只消费 shared_id 与 auth，不读取本地登录态。',
-              )
+              <span className="line-clamp-2 wrap-anywhere">
+                <Badge
+                  className="me-space-sm"
+                  {...badgeLook(isTaskMode ? 'purple' : 'blue')}
+                >
+                  {isTaskMode
+                    ? t('agent.share.task')
+                    : t('agent.share.conversation')}
+                </Badge>
+                {shareQuery.data.prologue || t('agent.share.pageDescription')}
+              </span>
             }
             actions={
               <>
-                <Badge {...badgeLook(isTaskMode ? 'purple' : 'blue')}>
-                  {isTaskMode
-                    ? t('agent.share.task', 'Task')
-                    : t('agent.share.conversation', 'Conversation')}
-                </Badge>
-                <Button variant="outline" onClick={() => void handleCopyLink()}>
-                  <Copy className="mr-space-xs" />
-                  {t('common.copy', '复制')}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleCopyLink()}
+                >
+                  <Copy aria-hidden />
+                  {t('agent.share.copyLink')}
                 </Button>
                 <Button
+                  size="sm"
                   variant="outline"
                   onClick={handleResetSession}
                   disabled={runner.isRunning}
                 >
-                  <RotateCcw className="mr-space-xs" />
-                  {t('agent.share.resetSession', '重置会话')}
+                  <RotateCcw aria-hidden />
+                  {t('agent.share.resetSession')}
                 </Button>
               </>
             }
@@ -451,18 +424,17 @@ export default function AgentSharePage() {
         }
       >
         <div className="flex h-full min-h-0 bg-surface px-space-md sm:px-space-lg">
-          <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-col">
-            {runner.lastError ? (
-              <div className="mt-space-base w-full rounded-radius-md border border-danger-fg bg-sunken p-space-sm text-sm text-danger-fg">
-                {runner.lastError}
-              </div>
-            ) : null}
-
-            <div className="min-h-0 flex-1 overflow-auto">
+          <div className="mx-auto flex min-h-0 w-full max-w-4xl min-w-0 flex-col">
+            <ShareChatViewport
+              key={access.agentId}
+              rows={runner.rows}
+              sessionId={runner.sessionId}
+              running={runner.isRunning}
+            >
               <ShareMessageList
                 canvasId={access.agentId}
                 rows={runner.rows}
-                status={status}
+                status={runner.status}
                 title={shareQuery.data.title}
                 prologue={shareQuery.data.prologue}
                 className="px-0 py-space-xl"
@@ -470,7 +442,7 @@ export default function AgentSharePage() {
                 onXCardAction={runner.submitXCardAction}
                 onDownloadAttachment={handleDownloadAttachment}
               />
-            </div>
+            </ShareChatViewport>
 
             {isTaskMode ? (
               <div className="shrink-0 border-t border-line-subtle bg-surface py-space-base">
@@ -478,11 +450,8 @@ export default function AgentSharePage() {
                   <div className="flex items-center gap-space-sm text-sm text-fg-muted">
                     <Badge identity={7}>{t('agent.share.task')}</Badge>
                     {runner.isRunning
-                      ? t('agent.share.taskRunning', '任务运行中')
-                      : t(
-                          'agent.share.taskModeHint',
-                          '任务模式通过 Begin inputs 启动运行',
-                        )}
+                      ? t('agent.share.taskRunning')
+                      : t('agent.share.taskModeHint')}
                   </div>
                   <div className="flex flex-wrap gap-space-sm">
                     {inputEntries.length > 0 ? (
@@ -491,7 +460,7 @@ export default function AgentSharePage() {
                         onClick={() => setParameterDialogOpen(true)}
                         disabled={runner.isRunning || uploading}
                       >
-                        {t('agent.share.parameters', '运行参数')}
+                        {t('agent.share.parameters')}
                       </Button>
                     ) : null}
                   </div>
@@ -526,23 +495,23 @@ export default function AgentSharePage() {
           open={parameterDialogOpen}
           title={
             isTaskMode
-              ? t('agent.share.taskParameters', '启动任务参数')
-              : t('agent.share.conversationParameters', '会话参数')
+              ? t('agent.share.taskParameters')
+              : t('agent.share.conversationParameters')
           }
           description={
             isTaskMode
-              ? t(
-                  'agent.share.taskParametersDescription',
-                  '填写 Begin inputs 后立即启动任务。',
-                )
-              : t(
-                  'agent.share.conversationParametersDescription',
-                  '填写 Begin inputs 后继续当前会话。',
-                )
+              ? t('agent.share.taskParametersDescription')
+              : t('agent.share.conversationParametersDescription')
           }
           entries={inputEntries}
           values={formValues}
-          error={formError}
+          confirmLabel={
+            isTaskMode
+              ? t('agent.share.startTask')
+              : pendingMessage !== null
+                ? t('agent.share.send')
+                : t('common.confirm')
+          }
           theme={access.theme}
           disabled={runner.isRunning || uploading}
           onOpenChange={setParameterDialogOpen}
@@ -555,19 +524,4 @@ export default function AgentSharePage() {
       </WorkspacePageTemplate>
     </ScopedTheme>
   )
-}
-
-function runnerStatusFromState(
-  isRunning: boolean,
-  lastError?: string,
-): AgentRuntimeStatus {
-  if (isRunning) {
-    return AgentRuntimeStatus.RUNNING
-  }
-
-  if (lastError) {
-    return AgentRuntimeStatus.ERROR
-  }
-
-  return AgentRuntimeStatus.IDLE
 }

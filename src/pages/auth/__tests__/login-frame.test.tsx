@@ -1,8 +1,7 @@
-import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LoginFrame } from '../components/login-frame'
+import { ConversationFrame } from '../components/conversation-frame'
 import { RegisterPage } from '../RegisterPage'
 import { PlatformKind, PlatformProvider } from '@/platform'
 import type { ApplicationComposition } from '@/platform'
@@ -30,18 +29,18 @@ const composition = (kind: PlatformKind): ApplicationComposition =>
     commandSource: Object.freeze({ subscribe: () => () => {} }),
   })
 
-describe('LoginFrame', () => {
+describe('ConversationFrame', () => {
   afterEach(async () => {
     await setProductLanguage('zh-CN')
   })
 
-  it('centres one card under the brand wordmark on web and desktop', async () => {
+  it('shares the brand and signed-out language controls on web and desktop', async () => {
     await setProductLanguage('en-US')
     for (const desktop of [false, true]) {
       const markup = renderToStaticMarkup(
-        <LoginFrame desktop={desktop}>
+        <ConversationFrame desktop={desktop}>
           <div>shared-login-form</div>
-        </LoginFrame>,
+        </ConversationFrame>,
       )
       expect(markup).toContain(
         `data-auth-frame="${desktop ? 'desktop' : 'web'}"`,
@@ -49,6 +48,7 @@ describe('LoginFrame', () => {
       expect(markup).toContain('data-brand-mark')
       expect(markup).toContain('Cairvo')
       expect(markup).toContain('shared-login-form')
+      expect(markup).toContain('<select')
       expect(markup).not.toContain('<img')
       expect(markup).not.toMatch(/bg-linear|from-|to-black/)
     }
@@ -65,9 +65,13 @@ describe('LoginFrame', () => {
     )
     expect(markup).toContain('data-auth-frame="web"')
     expect(markup).toContain('Create your account')
-    expect(markup).toContain('Step 1 of 3')
+    expect(markup).toContain('Step 1 of 2')
     expect(markup).toContain('Display name')
     expect(markup).toContain('Already have an account?')
-    expect(markup).not.toMatch(/[一-鿿]/)
+    // Language names stay in their own language, including on an English page.
+    expect(markup).toContain('>简体中文</option>')
+    expect(markup.replace(/<option\b[^>]*>[^<]*<\/option>/g, '')).not.toMatch(
+      /[一-鿿]/,
+    )
   })
 })

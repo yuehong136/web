@@ -1,16 +1,9 @@
-import React from 'react'
-import { Languages, Moon, Sun } from 'lucide-react'
+import * as React from 'react'
+import { Moon, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { BrandGlyph } from '@/components/layout/brand-glyph'
 import { BrandMark } from '@/components/layout/brand-mark'
-import {
-  ActionMenu,
-  ActionMenuContent,
-  ActionMenuRadioGroup,
-  ActionMenuRadioItem,
-  ActionMenuTrigger,
-} from '@/components/ui/action-menu'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { supportedLocales, type ProductLocale } from '@/locales/i18n'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores'
@@ -22,33 +15,26 @@ const FrameControls = () => {
   const language = useUIStore((state) => state.language)
   const setLanguage = useUIStore((state) => state.setLanguage)
   const dark = useIsDarkTheme()
-  const current = supportedLocales.find((locale) => locale.code === language)
   return (
     <div className="flex items-center gap-space-2xs">
-      <ActionMenu>
-        <ActionMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t('layout.sidebar.language')}
-          >
-            <Languages aria-hidden="true" />
-            <span className="hidden sm:inline">{current?.nativeLabel}</span>
-          </Button>
-        </ActionMenuTrigger>
-        <ActionMenuContent align="end" className="w-44">
-          <ActionMenuRadioGroup
-            value={language}
-            onValueChange={(value) => setLanguage(value as ProductLocale)}
-          >
-            {supportedLocales.map((locale) => (
-              <ActionMenuRadioItem key={locale.code} value={locale.code}>
-                {locale.nativeLabel}
-              </ActionMenuRadioItem>
-            ))}
-          </ActionMenuRadioGroup>
-        </ActionMenuContent>
-      </ActionMenu>
+      {/* eslint-disable-next-line jsx-a11y/no-onchange -- Switch language in place on keyboard selection. No navigation or focus change. */}
+      <select
+        aria-label={t('layout.sidebar.language')}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'sm' }),
+          'w-auto max-w-36 cursor-pointer bg-transparent pr-8',
+        )}
+        value={language}
+        onChange={(event) =>
+          setLanguage(event.currentTarget.value as ProductLocale)
+        }
+      >
+        {supportedLocales.map((locale) => (
+          <option key={locale.code} lang={locale.code} value={locale.code}>
+            {locale.nativeLabel}
+          </option>
+        ))}
+      </select>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -71,8 +57,8 @@ interface ConversationFrameProps extends React.PropsWithChildren {
 
 /**
  * Sign-in as a short conversation: the brand glyph, one sentence that says
- * where things stand, and the next step under it. Shared by the sign-in page
- * and Feishu's callback so a redirect never looks like a different product.
+ * where things stand, and the next step under it. Shared by sign-in, registration
+ * and Feishu's callback so users keep their language and theme controls.
  */
 export const ConversationFrame: React.FC<ConversationFrameProps> = ({
   desktop,
@@ -116,7 +102,10 @@ export const ConversationHeading = ({
   className?: string
 }) => (
   <div
-    className={cn('flex flex-col items-center gap-space-sm text-center', className)}
+    className={cn(
+      'flex flex-col items-center gap-space-sm text-center',
+      className,
+    )}
   >
     <h1
       className="text-2xl font-semibold tracking-tight text-balance text-fg sm:text-3xl"

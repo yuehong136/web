@@ -1,6 +1,5 @@
 export { SelectedTags } from './SelectedTags'
 export { InputToolbar } from './InputToolbar'
 export { ChatInputBox } from './ChatInputBox'
-export { SkillPanel, SkillList, AppList, AppHistoryPanel } from './SkillPanel'
 export { WelcomeSection } from './WelcomeSection'
 export { ChatSection } from './ChatSection'

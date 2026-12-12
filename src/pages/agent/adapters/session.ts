@@ -7,7 +7,12 @@ import type {
 import type { TraceRuntimeEvent } from './trace'
 import { extractTraceErrorMessage } from './trace'
 
-export type AgentSessionRuntimeStatus = 'success' | 'error' | 'unknown'
+export type AgentSessionRuntimeStatus =
+  'success' | 'error' | 'stopped' | 'unknown'
+
+/** Only compare fields the Agent protocol reserves for the task outcome. */
+export const isAgentTaskCancellation = (value: unknown) =>
+  value === 'Task has been canceled'
 
 export interface ExtractedSessionOutput {
   kind: 'text' | 'json'
@@ -372,6 +377,7 @@ export function extractSessionTitle(
 export function extractSessionStatus(
   session: AgentSession | undefined,
 ): AgentSessionRuntimeStatus {
+  if (isAgentTaskCancellation(session?.errors)) return 'stopped'
   if (typeof session?.errors === 'string' && session.errors.trim()) {
     return 'error'
   }
@@ -394,6 +400,7 @@ export function buildSessionErrorSummary(
   session: AgentSession | undefined,
   fallbackTrace?: AgentTraceItem[],
 ): string | undefined {
+  if (isAgentTaskCancellation(session?.errors)) return undefined
   if (typeof session?.errors === 'string' && session.errors.trim()) {
     return session.errors
   }

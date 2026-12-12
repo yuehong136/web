@@ -1,7 +1,15 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { Download, Edit2, Eye, ListTree, Tags, Trash2 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  Download,
+  Edit2,
+  Eye,
+  FileSearch,
+  ListTree,
+  Tags,
+  Trash2,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { InspectorPanelProps } from '@/components/patterns'
@@ -82,6 +90,7 @@ function DocumentDetails({
   handlers,
 }: DocumentDetailsProps) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const parserLabel = useDocumentParserLabel(document)
   const metadata = Object.entries(document.meta_fields ?? {})
   const uploader = document.nickname || document.created_by
@@ -128,6 +137,26 @@ function DocumentDetails({
           }
         />
       </dl>
+
+      {kbId &&
+        document.kb_id === kbId &&
+        document.id?.trim() &&
+        document.run === TaskStatus.DONE &&
+        document.status === '1' &&
+        document.chunk_num > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              navigate(`/knowledge/${encodeURIComponent(kbId)}/search`, {
+                state: { retrievalSource: { kbId, docId: document.id } },
+              })
+            }
+          >
+            <FileSearch aria-hidden className="size-icon-sm" />
+            {t('knowledge.documents.inspector.testRetrieval')}
+          </Button>
+        )}
 
       <Section title={t('knowledge.documents.inspector.parseLog')}>
         <DocumentParseSteps message={document.progress_msg} running={running} />

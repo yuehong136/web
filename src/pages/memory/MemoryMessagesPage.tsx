@@ -430,13 +430,11 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
         memoryId={memoryId}
         message={inspecting}
         onClose={() => setInspecting(null)}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          const target = inspectTrigger.current?.isConnected
+        finalFocus={() =>
+          inspectTrigger.current?.isConnected
             ? inspectTrigger.current
             : recallTrigger.current
-          target?.focus()
-        }}
+        }
       />
     </>
   )

@@ -1,7 +1,28 @@
 export const searchWorkspaceResource = {
   workspace: {
+    savedScope: 'Saved search scope',
+    roundScope: 'Scope for this round',
+    chooseScope: 'Choose knowledge bases',
+    scopeRequired:
+      'Choose and save a knowledge base to search. You can draft a question now.',
+    unsavedScope:
+      'This search uses saved settings. Save your changes to apply them.',
+    nextDraft: 'You can draft your next question while this search runs.',
+    clearDescription:
+      'This removes the questions, answers and sources in this session. Your unsent draft stays.',
+    addToDraft: 'Add to draft',
+    revise: 'Revise question',
+    emptyFilter:
+      'No documents selected. Choose a document or reset the filter to see all passages.',
+    unconfirmed: 'No retrieval response was received.',
+    filterHint:
+      'Filters change these passages only. The summary and its citations stay as written.',
+    findDocument: 'Find a document',
+    noDocuments: 'No matching document names',
+    only: 'Only',
+    onlyDocument: 'Show only {{name}}',
     topResults: 'Top results',
-    candidateMatches: 'Candidates: {{count}} · Documents: {{documents}}',
+    candidateMatches: 'Matches {{count}} · Documents {{documents}}',
     mapTitle: 'Question map',
     mapLoading: 'Generating a question map…',
     mapEmpty: 'No question map was returned.',
@@ -23,7 +44,7 @@ export const searchWorkspaceResource = {
       unavailable: 'Unavailable',
     },
     sourceDocument: 'Source document',
-    starterCta: 'Use this question',
+    starterCta: 'Add to draft',
 
     phases: {
       idle: 'Ready',
@@ -38,17 +59,16 @@ export const searchWorkspaceResource = {
     missing: 'This search app is unavailable.',
     back: 'Back to search apps',
     clear: 'Clear this session',
-    share: 'Copy session link',
-    shared: 'Link copied',
+    share: 'Copy link to search app',
+    shared: 'App link copied without your session.',
     copyFailed: 'Could not copy. Try again.',
     openMindmap: 'Open mind map',
     closeMindmap: 'Close mind map',
     noMindmap: 'No mind map is available for this round',
     openSettings: 'Search settings',
     closeSettings: 'Close settings',
-    turnCount_one: '{{count}} query. Expand a round to inspect its sources.',
-    turnCount_other:
-      '{{count}} queries. Expand a round to inspect its sources.',
+    turnCount_one: '{{count}} query.',
+    turnCount_other: '{{count}} queries.',
     expandAll: 'Expand all',
     collapseAll: 'Collapse all',
     expand: 'Expand',
@@ -61,24 +81,20 @@ export const searchWorkspaceResource = {
     collapseRound: 'Collapse round',
     collapsed: 'Expand this round to inspect its results.',
     summary: 'AI summary',
-    related: 'Follow-up questions',
+    related: 'Questions to explore',
     mindmap: 'Mind map',
     rerank: 'Reranking',
     retrieved: '{{count}} retrieved',
     summaryAvailable: 'Summary received',
     summaryPending: 'Summary not received',
-    showChunks: 'Show retrieved passages',
-    hideChunks: 'Hide retrieved passages',
-    count_one: '{{count}} passage',
-    count_other: '{{count}} passages',
-    results: 'Retrieved passages',
+    results: 'Passages',
     noResults:
       'No matching passages. Rephrase the query or adjust retrieval settings.',
-    sources: 'Sources',
+    sources: 'Filter documents',
     reset: 'Reset',
     details: 'Inspect source',
-    placeholder: 'Ask a question. Enter to send, Shift+Enter for a new line.',
-    inputHint: 'Searches the knowledge bases configured for this app.',
+    placeholder: 'Ask about your documents…',
+    inputHint: 'Enter to search · Shift+Enter for a new line',
     sendHint: 'Enter to search',
     stop: 'Stop receiving',
     recording: 'Listening',
@@ -90,7 +106,7 @@ export const searchWorkspaceResource = {
     failed: 'Search could not finish. Try again.',
     starterTitle: 'What would you like to find?',
     starterDescription:
-      'Search your knowledge bases, inspect the original passages, and build an answer from evidence.',
+      'Find passages in your knowledge bases and check the sources behind each answer.',
     starters: {
       summarize: {
         title: 'Find the main ideas',
@@ -102,13 +118,13 @@ export const searchWorkspaceResource = {
         title: 'Locate a detail',
         description: 'Find the exact passage you need.',
         query:
-          'Find the passages most relevant to system architecture and performance bottlenecks, ordered by relevance.',
+          'Find the original passages that support the following claim. Include the source for each one.\n',
       },
       compare: {
         title: 'Compare documents',
         description: 'See agreements, differences and trade-offs.',
         query:
-          'Compare how these documents approach feature design and suggest practical improvements with supporting evidence.',
+          'Compare the main arguments across these documents. Cite passages that show where they agree or differ.',
       },
     },
   },

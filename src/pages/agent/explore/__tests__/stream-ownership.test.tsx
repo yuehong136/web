@@ -94,7 +94,11 @@ describe('Explore request owns setup, frames and completion', () => {
         body.done()
         await request.pending
       })
-      expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
+      expect(harness.chat.status).toBe(
+        terminal === 'user_inputs'
+          ? AgentRuntimeStatus.WAITING_INPUT
+          : AgentRuntimeStatus.SUCCESS,
+      )
       expect(harness.chat.rows.getMessages().at(-1)?.content).toBe(
         'current ID-free',
       )
@@ -133,8 +137,13 @@ describe('Explore request owns setup, frames and completion', () => {
       current.end()
       await second.pending
     })
-    expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
-    expect(harness.chat.rows.getMessages().at(-1)?.content).toBe('new answer')
+    expect(harness.chat.status).toBe(AgentRuntimeStatus.INTERRUPTED)
+    expect(harness.chat.rows.getMessages().at(-1)).toMatchObject({
+      content: 'new answer',
+      interrupted: true,
+      isStreaming: false,
+      error: harness.chat.lastError,
+    })
   })
 
   it('foreign-only failure also uses the fixed Chinese feedback and ignores ID-free DONE envelopes', async () => {
@@ -349,7 +358,7 @@ describe('Explore request owns setup, frames and completion', () => {
     )
     expect(harness.chat.rows.getMessages().at(-1)?.content).toBe('new answer')
     expect(harness.chat.currentMessageId).toBe('new-message')
-    next.end()
+    next.done()
     await act(async () => second.pending)
     expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
   })
@@ -400,7 +409,7 @@ describe('Explore request owns setup, frames and completion', () => {
               },
         ),
       )
-      body.end()
+      // A terminal failure releases the input even if the socket stays open.
       await act(async () => request.pending)
       expect(harness.chat.status).toBe(AgentRuntimeStatus.ERROR)
       expect(harness.chat.lastError).toBeTruthy()
@@ -487,6 +496,7 @@ it('Explore splits completed answers from pauses and keeps zero/false on session
     await request.pending
   })
   const prompt = harness.chat.rows.getMessages().at(-1)!
+  expect(harness.chat.status).toBe(AgentRuntimeStatus.WAITING_INPUT)
   expect(harness.chat.rows.getMessages().at(-2)?.content).toBe('Completed')
   expect(prompt.content).toBe('')
   expect(prompt.messageId).toBe('message-wait')
@@ -510,6 +520,7 @@ it('Explore splits completed answers from pauses and keeps zero/false on session
     session_id: 'B',
     inputs: { count: { value: 0 }, approved: { value: false } },
   })
+  expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
   expect(
     harness.chat.rows
       .getMessages()

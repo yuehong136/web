@@ -1,7 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { extractSessionStatus } from '../session'
+import { buildSessionErrorSummary, extractSessionStatus } from '../session'
 import { buildRuntimeThoughtChainNodes } from '../../features/runtime-workbench/thought-chain-utils'
+
+test('saved task cancellation is distinct from errors and from the words of an answer', () => {
+  const errors = 'Task has been canceled'
+  const session = { id: 'stopped', errors }
+  assert.equal(extractSessionStatus(session), 'stopped')
+  assert.equal(buildSessionErrorSummary(session), undefined)
+  assert.equal(
+    extractSessionStatus({ ...session, errors: errors + ' elsewhere' }),
+    'error',
+  )
+  assert.equal(
+    extractSessionStatus({
+      id: 'ordinary',
+      messages: [
+        { role: 'user', content: errors },
+        { role: 'assistant', content: errors },
+      ],
+    }),
+    'success',
+  )
+})
 
 test('saved strict failure is an error even with a Begin prologue and no session.errors', () => {
   const dsl = {

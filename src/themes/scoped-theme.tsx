@@ -32,11 +32,13 @@ const ThemeScopeContext = createContext<ThemeScope | null>(null)
 export const useThemeScope = () => useContext(ThemeScopeContext)
 
 interface ScopedThemeProps extends Partial<Omit<Appearance, 'mode'>> {
+  as?: 'div' | 'span'
   theme?: string | null
   children: ReactNode
   className?: string
 }
 export function ScopedTheme({
+  as: Container = 'div',
   theme,
   preset,
   density,
@@ -54,7 +56,7 @@ export function ScopedTheme({
   )
   const parent = useThemeScope()
   const inherited = parent?.appearance ?? global
-  const [container, setContainer] = useState<HTMLDivElement | null>(null)
+  const [container, setContainer] = useState<HTMLElement | null>(null)
   const appearance = useMemo(
     () =>
       resolveAppearance(
@@ -96,7 +98,7 @@ export function ScopedTheme({
     else void ensureSchemeSheet(scopedPreset).catch(() => undefined)
   }, [scopedPreset, scopedSeed])
   return (
-    <div
+    <Container
       ref={setContainer}
       data-theme={appearance.resolvedMode}
       data-preset={appearance.preset}
@@ -112,6 +114,6 @@ export function ScopedTheme({
       <ThemeScopeContext.Provider value={scope}>
         {children}
       </ThemeScopeContext.Provider>
-    </div>
+    </Container>
   )
 }

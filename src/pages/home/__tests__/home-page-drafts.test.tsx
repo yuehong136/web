@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
 import type { UserInfo } from '@/types/api'
 import { createTranscriptStore } from '@/lib/chat/transcript-store'
+import { setProductLanguage } from '@/locales/i18n'
 import type { useHomeChat } from '../hooks'
 import type { ChatMessage } from '../types'
 import { HomePage } from '../HomePage'
@@ -21,6 +22,16 @@ let chatOptions: Parameters<typeof useHomeChat>[0]
 const sendMessage =
   vi.fn<(input: string, files?: string[]) => Promise<void> | false>()
 const startNewChat = vi.fn()
+const retryAnswer = vi.fn()
+const caughtError = vi.fn()
+let preload: () => void
+
+vi.mock('@/lib/idle', () => ({
+  whenSettled: (task: () => void) => {
+    preload = task
+    return () => undefined
+  },
+}))
 
 vi.mock('../hooks', () => ({
   useHomeChat: (options: Parameters<typeof useHomeChat>[0]) => {
@@ -31,6 +42,7 @@ vi.mock('../hooks', () => ({
       isLoadingHistory: false,
       isSendPending: false,
       sendMessage,
+      retryAnswer,
       stopStreaming: () => undefined,
       startNewChat,
     }
@@ -39,13 +51,6 @@ vi.mock('../hooks', () => ({
 
 vi.mock('../components/WelcomeSection', () => ({
   WelcomeSection: (props: SectionProps) => {
-    section = props
-    return null
-  },
-}))
-// The conversation view is fetched on demand; `settled` waits for it.
-vi.mock('../components/ChatSection', () => ({
-  ChatSection: (props: SectionProps) => {
     section = props
     return null
   },
@@ -64,21 +69,75 @@ const send = () => settled(() => section.onSend())
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  await setProductLanguage('zh-CN')
   sendMessage.mockReset()
   startNewChat.mockReset()
+  retryAnswer.mockReset()
+  caughtError.mockReset()
+  transcript.setMessages([])
   useHomeStore.getState().reset()
   useAuthStore.setState({
     user: { id: 'user-a', tenant_id: 'tenant-a' } as UserInfo,
   })
   host = document.createElement('div')
-  root = createRoot(host)
+  root = createRoot(host, { onCaughtError: caughtError })
   await act(async () => root.render(<HomePage />))
 })
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  vi.doUnmock('../components/ChatSection')
   useAuthStore.setState({ user: null })
   vi.unstubAllGlobals()
+})
+
+it('recovers a failed conversation import without resending the accepted message', async () => {
+  const failedImport = vi.fn(() => {
+    throw new Error('failed to fetch private chunk')
+  })
+  vi.doMock('../components/ChatSection', failedImport)
+  await settled(preload)
+  expect(failedImport).toHaveBeenCalledOnce()
+  expect(caughtError).not.toHaveBeenCalled()
+  expect(host.querySelector('output')).toBeNull()
+
+  sendMessage.mockImplementation((input) => {
+    transcript.setMessages([
+      { id: 'user', role: 'user', content: input, timestamp: '' },
+    ])
+    return Promise.resolve()
+  })
+  await type('已接收的问题')
+  await send()
+  await vi.dynamicImportSettled()
+  const retry = host.querySelector('output button')
+  expect(retry?.textContent).toBe('重试')
+  expect(host.textContent).not.toContain('private chunk')
+
+  vi.doMock('../components/ChatSection', () => ({
+    ChatSection: (props: SectionProps & { transcript: typeof transcript }) => {
+      section = props
+      return (
+        <p>
+          {props.transcript
+            .getMessages()
+            .map(({ content }) => content)
+            .join(' ')}
+        </p>
+      )
+    },
+  }))
+  await act(async () =>
+    transcript.setMessages((messages) => [
+      ...messages,
+      { id: 'reply', role: 'assistant', content: '后台已回答', timestamp: '' },
+    ]),
+  )
+  await settled(() => (retry as HTMLButtonElement).click())
+  expect(host.querySelector('p')?.textContent).toBe('已接收的问题 后台已回答')
+  expect(section.inputValue).toBe('')
+  expect(sendMessage).toHaveBeenCalledOnce()
+  expect(retryAnswer).not.toHaveBeenCalled()
 })
 
 it('keeps the draft when the send is rejected', async () => {

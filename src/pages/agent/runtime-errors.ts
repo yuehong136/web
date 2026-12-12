@@ -31,7 +31,5 @@ export function agentRunErrorKey(
   if (error.status === 403) return 'agent.runtime.authorization.accessDenied'
   if (error.status === 404 || error.status === 409)
     return 'agent.runtime.authorization.targetUnavailable'
-  if (error.status === 503)
-    return 'agent.runtime.authorization.serviceUnavailable'
   return fallback
 }

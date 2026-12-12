@@ -1,46 +1,46 @@
 import * as React from 'react'
-import * as TabsPrimitive from '@radix-ui/react-tabs'
+import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
 import { cn } from '@/lib/utils'
 import {
   segmentedItemVariants,
   segmentedListVariants,
-} from './segmented-control'
+} from './segmented-variants'
 
 type TabsVariant = 'underline' | 'segmented'
 
 const TabsVariantContext = React.createContext<TabsVariant>('underline')
 
-export type TabsProps = React.ComponentPropsWithoutRef<
-  typeof TabsPrimitive.Root
->
-
-export interface TabsListProps extends React.ComponentPropsWithoutRef<
-  typeof TabsPrimitive.List
+export interface TabsProps extends Omit<
+  React.HTMLAttributes<HTMLDivElement>,
+  'defaultValue'
 > {
-  /**
-   * `underline` (default) for section tabs over a panel; `segmented` for a
-   * compact switch inside toolbars and narrow panes.
-   */
+  value?: string
+  defaultValue?: string
+  onValueChange?: (value: string) => void
+  orientation?: 'horizontal' | 'vertical'
+}
+export interface TabsListProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: TabsVariant
 }
+export interface TabsTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  value: string
+}
+export interface TabsContentProps extends React.HTMLAttributes<HTMLDivElement> {
+  value: string
+  forceMount?: boolean
+}
 
-export type TabsTriggerProps = React.ComponentPropsWithoutRef<
-  typeof TabsPrimitive.Trigger
->
-
-export type TabsContentProps = React.ComponentPropsWithoutRef<
-  typeof TabsPrimitive.Content
->
-
-/**
- * Radix Tabs: arrow keys (and Home/End) move between triggers, the active
- * trigger owns the tab stop, and panels are labelled by their trigger.
- * `value`/`defaultValue`/`onValueChange` behave as before.
- */
-export const Tabs = React.forwardRef<
-  React.ElementRef<typeof TabsPrimitive.Root>,
-  TabsProps
->((props, ref) => <TabsPrimitive.Root ref={ref} {...props} />)
+export const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
+  ({ onValueChange, ...props }, ref) => (
+    <TabsPrimitive.Root
+      ref={ref}
+      {...props}
+      onValueChange={(value) => {
+        if (typeof value === 'string') onValueChange?.(value)
+      }}
+    />
+  ),
+)
 Tabs.displayName = 'Tabs'
 
 export const TabsList = React.forwardRef<
@@ -50,6 +50,7 @@ export const TabsList = React.forwardRef<
   <TabsVariantContext.Provider value={variant}>
     <TabsPrimitive.List
       ref={ref}
+      activateOnFocus
       data-variant={variant}
       className={cn(
         variant === 'segmented'
@@ -65,12 +66,19 @@ export const TabsList = React.forwardRef<
 TabsList.displayName = 'TabsList'
 
 export const TabsTrigger = React.forwardRef<
-  React.ElementRef<typeof TabsPrimitive.Trigger>,
+  HTMLButtonElement,
   TabsTriggerProps
 >(({ className, ...props }, ref) => {
   const variant = React.useContext(TabsVariantContext)
+  // The existing list skips disabled tabs with Arrow, Home and End. A Base
+  // UI Tab remains focusable while disabled, so leave unavailable choices
+  // outside its roving collection while retaining their accessible role.
+  const Trigger = props.disabled ? 'button' : TabsPrimitive.Tab
   return (
-    <TabsPrimitive.Trigger
+    <Trigger
+      {...(props.disabled
+        ? { role: 'tab', type: 'button' as const, 'aria-selected': false }
+        : {})}
       ref={ref}
       className={cn(
         variant === 'segmented'
@@ -81,7 +89,7 @@ export const TabsTrigger = React.forwardRef<
               'outline-hidden transition-colors duration-(--motion-fast) motion-reduce:transition-none',
               'focus-ring-inset hover:text-fg focus-visible:rounded-radius-sm',
               'disabled:pointer-events-none disabled:opacity-50',
-              'data-[state=active]:border-fg data-[state=active]:text-fg',
+              'data-active:border-fg data-active:text-fg',
               "[&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-icon-sm",
             ],
         className,
@@ -93,10 +101,23 @@ export const TabsTrigger = React.forwardRef<
 TabsTrigger.displayName = 'TabsTrigger'
 
 export const TabsContent = React.forwardRef<
-  React.ElementRef<typeof TabsPrimitive.Content>,
+  React.ElementRef<typeof TabsPrimitive.Panel>,
   TabsContentProps
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.Content
+>(({ className, forceMount, ...props }, ref) => (
+  <TabsPrimitive.Panel
+    keepMounted={forceMount}
+    render={(panelProps, state) => {
+      // A closing panel stays mounted during its exit. It has already ceded
+      // focus and must not share the active panel's layout or scroll area.
+      const hidden = state.hidden || state.transitionStatus === 'ending'
+      return (
+        <div
+          {...panelProps}
+          hidden={hidden}
+          data-state={hidden ? 'inactive' : 'active'}
+        />
+      )
+    }}
     ref={ref}
     className={cn('mt-space-sm focus-ring', className)}
     {...props}

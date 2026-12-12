@@ -1,759 +1,181 @@
-# Multi-RAG 前端技术栈开发规范（团队手册）
-
-面向团队成员的详尽规范。讲清楚**做什么、不做什么、为什么**。
-
-- 编码入口与按需导航统一见 [AGENTS.md](AGENTS.md)；[CLAUDE.md](CLAUDE.md) 仅导入该文件；专题规则在 `docs/agent-guidance/`，只读任务相关章节。本文保留理由与示例，不要求每次修改前通读。
-- 完成标准：实施目标、运行相关验证、查看结果并修复本次引入的失败；本地已授权工作连续完成，外部或不可逆动作遵循现有授权边界。
-- 设计令牌细节见 `src/themes/design-system.md` / `development-guide.md` / `migration-guide.md`
-- Agent 领域规则见 [运行时专题](docs/agent-guidance/runtime.md)，工程进度见 [工程路线图](docs/engineering-modernization-roadmap.md)
-
-文档目标读者：在这个仓库写代码、改代码、Review 代码的人。
-
----
-
-## 1. 项目定位与现状
-
-Multi-RAG Frontend 是企业级 AI 前端，覆盖：
-
-- 智能对话工作区（Chat / Search）
-- 知识库与文档处理
-- Agent / Pipeline 编排（Studio）
-- Agent Share Widget（外部 iframe 嵌入）
-- MCP Servers 接入与管理
-- 系统设置与资源管理
-
-实现规模和依赖版本以代码、测试 inventory 与锁文件为准；历史指标见工程路线图对应日期的快照。
-
-## 2. 技术栈一览
-
-具体版本以 [package.json](package.json) 和 [package-lock.json](package-lock.json) 为准；下表记录选型，不维护第二份版本快照。
-
-| 层              | 选型                                                                          |
-| --------------- | ----------------------------------------------------------------------------- |
-| 框架            | React                                                                         |
-| 语言            | TypeScript（strict）                                                          |
-| 构建            | Vite                                                                          |
-| 路由            | react-router-dom                                                              |
-| 服务器状态      | TanStack Query                                                                |
-| 客户端状态      | Zustand                                                                       |
-| 样式            | Tailwind CSS + 语义化 token                                                   |
-| 原子组件        | Radix UI                                                                      |
-| 表单            | react-hook-form + zod                                                         |
-| 图标            | 界面图标 lucide-react；品牌标识自有 SVG + @lobehub/icons-static-svg           |
-| 聊天 UI         | 自有 chat 组件（components/chat、patterns/chat）+ @ant-design/x-card（A2UI）  |
-| 画布            | @xyflow/react、@antv/g6                                                       |
-| 编辑器          | @monaco-editor/react、@lexical/react                                          |
-| Markdown        | @ant-design/x-markdown（聊天、预览、文档统一渲染）                            |
-| 流式            | eventsource-parser                                                            |
-| 拖拽            | @dnd-kit/core / sortable / utilities                                          |
-| 文档预览        | docx-preview、pptx-preview、mammoth、@js-preview/excel、react-pdf-highlighter |
-| 图表            | echarts（报告类图表）、@antv/g6（知识图谱）；轻量趋势用内联 SVG               |
-| 流程图          | mermaid                                                                       |
-| 净化            | DOMPurify                                                                     |
-| 国际化          | react-i18next + i18next + browser-languagedetector                            |
-| Toast / Command | sonner / cmdk                                                                 |
-| 可拖动分栏      | react-resizable-panels                                                        |
-
-**已正式弃用 / 不再使用**：
-
-- ❌ Next.js 体系（不写 SSR、不用 `next-intl`、不用 `next/image`、不用 `dynamic()`）
-- ❌ "layout/feature/forms" 旧目录叙事
-- ❌ Day.js 之外的旧 moment 系（避免新增）
-- ❌ Jest（正式测试使用 Node/tsx 与 Vitest，均由测试 inventory 收口）
-- ❌ Emotion / styled-components / 任意 CSS-in-JS（统一 Tailwind + token）
-- ❌ 把品牌/厂商标识画成界面图标或首字母块（统一走 `ProviderLogo`；界面图标默认 `lucide-react`，确需其他图标集时选维护活跃、可按需引入的）
-- ❌ Vite 7 时代的 `build.rollupOptions.output.manualChunks` 拆包配置（Vite 8 统一走 Rolldown `codeSplitting.groups`）
-
-## 3. 目录结构基线
-
-```
-src/
-├── api/              # 按领域拆分的 API 客户端
-├── components/
-│   ├── ui/           # 65+ 原子组件（Radix 封装，含 vendor/）
-│   ├── patterns/     # 页面结构块
-│   ├── page-templates/ # 6 个页面骨架
-│   ├── layout/       # AppShell + Layout
-│   ├── auth/ canvas/ chat/ dynamic-form/ environment/ feature/
-│   │ forms/ jsonjoy-builder/ knowledge/ mcp/ memory/ prompt-editor/ studio/
-│   └── spotlight.tsx
-├── pages/            # 路由模块
-├── hooks/            # use-*-request.ts 与跨页面 hooks
-├── stores/           # 13 个 Zustand stores
-├── themes/           # 设计令牌 + 主题生成 + 主题文档
-├── types/            # 全局类型
-├── lib/              # 领域工具与运行时工具
-├── locales/          # i18n 资源
-└── assets/
-```
-
-`pages/` 顶层模块：`agent`、`agents`、`ai-tools`、`auth`、`dashboard`、`dialog`、`document-preview`、`documents`、`environment-demo`、`explore`、`home`、`knowledge`、`mcp-servers`、`memory`、`search`、`settings`、`studio`、`system`、`team`、`theme-demo`、`workflow`。
-
-统一 `@/` 路径别名。
-
-### 为什么这样分
-
-- **`ui/` ↔ `patterns/` ↔ `page-templates/` ↔ `pages/` 四层**：把"原子组件 / 块 / 整页骨架 / 业务编排"分开，避免新成员每写一页就"复制粘贴一套白卡 + header + 间距"。这次重构的最大收益就是这条。
-- **`hooks/use-*-request.ts`**：统一 query/mutation 命名空间，让"领域 + 动作"一目了然，CR 时不用反复对接是不是 server state。
-- **`stores/` 与 `hooks/` 严格分工**：服务端状态走 Query，UI 状态走 Zustand。早期混着写导致 localStorage 配额超限的事故，靠这条规则收敛。
-
-## 4. 页面骨架与模板
+# MultiRAG Web · AI 产品与前端工程手册
 
-### 4.1 四层分工（强制）
+用户写到一半的问题、刚才核对的那段原文、已经执行的操作，都是工作的一部分。好的界面让人随时知道**这次会用什么、现在发生了什么、哪些结论有依据、接下来还能做什么**。
 
-| 层  | 目录                         | 职责                                                                                           |
-| --- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| L1  | `components/ui/`             | 单组件语义，纯展示                                                                             |
-| L2  | `components/patterns/`       | 页面结构块（PageHeader、PageToolbar、page-states、SettingsRail、StatCard、StudioPanelShell …） |
-| L3  | `components/page-templates/` | 整页骨架                                                                                       |
-| L4  | `pages/`                     | 业务编排，不自建视觉体系                                                                       |
+这份手册供产品、设计、工程和评审者共同使用。它提供取舍方法和可复现的例子。仓库约定从 [AGENTS.md](AGENTS.md) 进入，技术合同分别见[前端](docs/agent-guidance/frontend.md)、[运行时](docs/agent-guidance/runtime.md)和[验证](docs/agent-guidance/verification.md)。依赖版本、预算与测试清单由代码维护。
 
-### 4.2 页面模板选择
+## 先走完一个任务
 
-| 场景         | 模板                        | 典型                        |
-| ------------ | --------------------------- | --------------------------- |
-| Console      | `ConsolePageTemplate`       | 设置、系统、资源管理        |
-| Workspace    | `WorkspacePageTemplate`     | 首页、聊天、搜索            |
-| Studio       | `StudioPageTemplate`        | Agent Canvas、Prompt Studio |
-| Studio 三栏  | `StudioTriPanePageTemplate` | 左 + 中 + 右轨工作台        |
-| Split Detail | `SplitDetailPageTemplate`   | 列表/详情、检索工作台       |
-| List         | `ListPageTemplate`          | 可筛选资源列表              |
+假设用户上传两版差旅制度，问「试用期员工出差，最晚哪天要交报销单？」。这是一条设计演练，以下不预设文件内容或答案。
 
-**强制**：新页面优先选 template；页面层不重新发明整页布局。
+| 用户正在做什么 | 界面应提供什么                                                 | 怎样发现设计有问题                               |
+| -------------- | -------------------------------------------------------------- | ------------------------------------------------ |
+| 放入两份文件   | 分别显示是否就绪，允许移除或重试。两份就绪后可建议「对照文件」 | 第一份上传成功，第二份失败，界面仍暗示已比较两份 |
+| 补充限制条件   | 能直接编辑或追加要求，发送前能检查范围                         | 选应用时问题被发送，或新建议清掉了原文           |
+| 等待检索       | 有真实步骤时给出短摘要，出现问题时能展开查看                   | 先画一个百分比进度条，却说不出分母和完成事件     |
+| 阅读结论       | 日期、适用对象和例外紧邻依据。两版冲突时能分别核对             | 只能看到文件名，无法定位支持该句的原文           |
+| 回头查证       | 从编号到片段，再回到正在读的句子                               | 返回后滚到回答末尾，或打开的是下一轮同编号的证据 |
+| 继续处理       | 保留已收到内容和下一条草稿，能明确决定是否重试                 | 预览失败清空正文，重试再次触发外部动作           |
 
-### 4.3 反例（历史教训）
+**先确认能力是否能组合。** 目前首页的模型和 MCP 请求支持已上传的文件，应用对话使用应用绑定的知识库。若任务需要同时分析临时文件和应用私有知识，先核实后端是否接受这两种输入。没有这项能力时，在切换前说明哪些来源能带过去。示例指向设计目标，不能拿它证明某个组合已上线。
 
-> `/settings/*` 曾经被人在 `pages/settings/` 里再造了一套根布局，导致 header / 主题切换 / 路由保护要维护两份。这次重构强制拉回到主 `AppShell` 下作为场景内容。**永远不要再造第二根布局**。
+## 把工程决策放回用户的操作中
 
-## 5. 设计系统与设计令牌
+### 起草时，建议跟随材料变化
 
-### 5.1 基本原则
+[首页](src/pages/home/components/WelcomeSection.tsx) 把输入框、[建议](src/pages/home/components/home-starters.tsx)和最近工作放在一起。空草稿可以从一个任务开始，单个附件适合请求提炼，多份文件适合交叉核对。已选择应用时，询问它能查到的资料更有意义。一旦用户开始写，优先给出「附上出处」「标出疑点」等可追加的要求。
 
-1. **只用语义化 token**，不硬编码颜色
-2. **页面层**禁用 `bg-white`、`text-gray-*`、`border-gray-*`
-3. 普通视觉语义不写内联 `style`
-4. 深色模式自动适配，**禁用 `dark:` 前缀**
+建议的价值在于减少下一步输入。判断它有没有帮忙，可以观察用户是否仍需删掉大段模板、重新选资料或找回刚写的字。点击建议后焦点回到输入框，点击发送之前请求数应为零。
 
-### 5.2 必备 token 清单
+**一个容易忽略的故障。** 输入框通常在 form 里，里面的应用选择器也可能落在同一个 form。一个没有指定类型的按钮就能提交整份草稿。用已就绪的模型和非空草稿验证，依次打开选择器、输入关键词、按 Enter、切换应用、回到草稿。没有可用模型时发送可能本就被拦住，测不出这个问题。可运行的例子在 [workspace-paths](scripts/browser/workspace-paths.mjs) 和 [HTTP 首页检查](scripts/browser/verify-http-home.mjs)。
 
-颜色只有 128 个语义角色，由六套配色方案（墨、雾蓝、青瓷、陶土、鸢尾、琥珀）和用户的品牌色种子生成，全部方案共用同一组名字。常用：
+### 发送前后，区分三种事实
 
-- 表面：`canvas`（壳层）、`surface`（工作面）、`raised`、`overlay`、`sunken`；交互底 `fill-hover` / `fill-selected` / `fill-muted`
-- 文字与线：`fg` / `fg-muted` / `fg-subtle`，`line` / `line-subtle` / `line-strong` / `line-focus`
-- 主操作：`action-bg` / `action-bg-hover` / `action-fg`
-- 意图：`{accent,ai,neutral,success,warning,danger,info}-{fg,soft,soft-hover,line,solid,solid-hover,on-solid}`
-- AI 内容：`reasoning-*`、`tool-*`、`citation-*`、`highlight-*`、`caret`、`run-*`
-- 代码与图表：`code-*`、`syntax-*`、`viz-1..10`、`viz-axis`；身份色 `avatar-{1..8}-bg/fg`
-- 间距：`space-xs/sm/base/md/lg/xl/2xl`
-- 圆角：`radius-sm/md/lg/xl/full`
-- 阴影：`elevation-low/medium/high`
-- 图标：`icon-sm/md/lg/xl/2xl`
+| 界面可以说的话         | 证据                                   | 建议呈现                                   |
+| ---------------------- | -------------------------------------- | ------------------------------------------ |
+| 已选择                 | 当前选择器或应用配置                   | 输入区显示用户能更改的项，继承项按需展开   |
+| 随本轮提交             | 发出请求时捕获的选择和实际传输合同     | 本轮的上下文快照，后续修改只影响下一轮     |
+| 已检索、已调用、已引用 | 对应的服务端事件、工具结果或可解析引用 | 出现在相应步骤或句子旁，标明数量的具体含义 |
 
-> **意图色（强制）**：文字用 `-fg`，浅色块用 `-soft` + `-line` + `-fg`，实色块用 `-solid` + `-on-solid`；不要给角色加透明度来造浅色。`design-tokens/no-feedback-state-token` 继续拦截已删除的 `state-{success,warning,error,info}` 形式。规则见 [frontend 专题](docs/agent-guidance/frontend.md#ui)，体系说明见 `src/themes/design-system.md`。
+打开首页的应用选择器，选择一个绑定知识库的应用。在输入区展开「本轮上下文」，查看已选应用以及继承的模型和知识库。发送后，从回答的模型与时间栏展开同一轮的[上下文记录](src/components/chat/context-manifest-summary.tsx)。提问与回答共享一份记录，界面只保留这一个回看入口。切换到另一个模型时，已经显示的回答仍应指向原来那份记录。
 
-### 5.3 推荐 / 避免
+选择一个绑定知识库的应用，只能说明绑定关系。用「可用性未知」表达没有探测结果的状态。即使检索到了一个片段，也不能据此给正文里的任意一句话加引用。
 
-```tsx
-// ✅
-<div className="rounded-radius-lg border border-line bg-surface p-space-base">
-  <h2 className="text-fg font-medium">标题</h2>
-  <p className="text-fg-muted">说明</p>
-</div>
+[选择与快照](src/pages/home/utils/home-context.ts)解释了首页怎样区分应用继承与本轮选择。[本地会话](src/pages/home/hooks/use-home-local-threads.ts)在当前访问和身份范围内保留，应用历史由服务端维护。在「继续工作」里展示它们时，要让用户能判断打开的是资源、已有会话还是新的提问入口。
 
-// ❌
-<div className="bg-white border border-gray-200 p-4">
-  <h2 className="text-gray-900">标题</h2>
-  <p className="text-gray-600">说明</p>
-</div>
-```
+### 生成时，让阅读和操作互不打断
 
-修改配色方案种子（`color-schemes.ts`）或角色（`semantic-tokens.ts`）后必须 `npm run build:themes` 重生 CSS 与 JS，并跑 `npm run test:design-tokens`。详见 `src/themes/design-system.md`、`development-guide.md`、`migration-guide.md`。
+用户可能在回答的第一段选字，同时第二段还在生成。此时列表顺序、选区、当前阅读位置和下一条草稿都值得保护。新问题可以锚定在视口上方，用户自行上滚后给出返回最新位置的入口。[滚动行为](src/hooks/use-chat-scroll-follow.ts)与[消息存储](src/lib/chat/transcript-store.ts)分别处理视口和内容更新。
 
-### 5.4 作用域主题（agent share）
+一次事件到达，按下面的顺序检查实现。
 
-外嵌 widget 用 `src/themes/scoped-theme.tsx` 把 token 作用域限定到子树。**不要**用 `dark:` 或全局 CSS 覆盖外嵌视觉。
+1. **归属**。确认事件属于当前身份、线程和运行。旧会话的晚到帧不能落到新会话。
+2. **解释**。由领域适配层将传输帧转成业务事件，区分追加、替换、引用、工具、错误和完成信号。
+3. **更新**。先保存增量，再合并同一帧里的展示通知。列表订阅有序 ID，消息行订阅自己的内容。终态立即收口，避免后台标签页不绘制时丢掉最后一段。
+4. **呈现**。有内容先让人读。图表、代码高亮和文档预览可以后到。某个增强能力不可用时，保留原文、复制和可恢复操作。
 
-## 6. React 组件规范
+[执行轨迹](src/components/chat/run-timeline.tsx)的摘要回答「做了什么，有没有问题」。同步展示每个原始事件会淹没正文。用户展开后可以查看已观察步骤及其结果，默认折叠仍能发现失败。回答完成、工具失败和检索无结果可以同时成立。合法结果 `0` 和 `false` 也有信息量。
 
-### 6.1 组件形式
+### 核对时，区分编号、位置和数量
 
-- 函数组件 + TypeScript
-- 组件名 `PascalCase`
-- **默认命名导出**，仅遗留页面文件保留默认导出
-- Props 类型 `组件名 + Props`
+假设一次检索返回四个片段，正文先引用 3，再引用 1，又引用 3。此时有四个命中、两个不同的被引片段，以及三个引用位置。如果两个片段来自同一文件，来源文档只有一份。
 
-### 6.2 展示组件 vs 容器组件
+- 这里的 3 和 1 是显示编号。正文浮卡只在当前标记所包含的片段之间翻页。若这个标记只包含 3，浮卡就只展示 3。
+- 从 3 进入来源侧栏，读者看到**引用 3**，它在本轮被引片段中的位置是 **1/2**。再翻一页去引用 1。用真实的引用映射定位，不能按显示编号排序或直接取数组下标。
+- 「全部片段」适合检查遗漏和反例，保留未引用命中。没有对应片段时不给出错误的替代证据。
+- 相关性分数描述检索匹配，不能用它给整条答案打可信度分。缺少分数与分数为零分别呈现。
+- 多轮搜索中，打开证据要连同轮次、引用集合、目标资源和当前视图一起定位。返回正文时恢复原标记的焦点。
 
-**展示组件**（`components/ui`、`components/patterns`）：
+从 [citation-utils](src/components/chat/citation-utils.ts)、[编号预览](src/components/chat/citation-chip.tsx)、[证据面板](src/components/chat/evidence-panel.tsx) 和 [搜索轮次](src/pages/search/detail/components/search-turn-list.tsx) 可以沿着这条路径追踪。
 
-- 只接收 props
-- 不读 store、不发请求、不做页面级副作用
-- 局部 UI 态（开/关、hover）允许
+### 成果需要独立的操作空间
 
-**容器组件**（`pages/`、feature 目录）：
+一段回复内的短代码适合就地阅读。需要滚动、下载、对照、反复修改的长文档适合独立预览。宽屏可以把对话和成果同时放在手边，窄屏可以临时集中查看一份内容。两种呈现保留同一资源身份。
 
-- 编排 hooks、queries、mutations、store 读写
-- 组合展示组件
+切换来源与成果时，保留仍有价值的预览、滚动位置和输入框。隐藏的面板不再接收焦点。关闭或跨身份切换时释放临时 URL 与文档。预览遭遇无权限、资源不存在或服务暂时不可用时，分别说明可执行的恢复动作。正文仍然属于用户。
 
-```tsx
-import type { UserInfo } from '@/types/api'
+参见 [ChatWorkspace](src/components/chat/chat-workspace.tsx) 和[成果回归用例](src/components/chat/__tests__/artifact-workspace.test.tsx)。HTML、第三方链接和可下载内容的信任边界见[安全专题](docs/agent-guidance/runtime.md#security)。
 
-interface UserProfileProps {
-  user: UserInfo
-  className?: string
-}
+## 哪些操作需要先停下来
 
-export function UserProfile({ user, className }: UserProfileProps) {
-  return (
-    <div className={className}>
-      <h3 className="font-medium text-fg">{user.name}</h3>
-      <p className="text-fg-muted">{user.email}</p>
-    </div>
-  )
-}
-```
+设计工具调用时，先列清用户授权了什么、操作对象是什么、有无外部影响，以及服务端能提供哪些回执。
 
-### 6.3 文件大小硬约束
+| 场景                               | 建议的产品处理                                                                                     | 最常见的误判                           |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 读取已授权的资料                   | 交代查询范围和结果出处                                                                             | 把拥有读取权限当成资料确实参与回答     |
+| 缺少影响结果的参数                 | 就地追问，保留已填内容，允许修改                                                                   | 用默认值猜测收件人、目标环境或覆盖范围 |
+| 写入、对外发送或其他有副作用的工具 | 先预览对象、变化与范围，按[工具合同](docs/agent-guidance/runtime.md#streaming)确认，执行后展示回执 | 把模型输出的「已完成」当作系统完成记录 |
+| 断流或停止接收                     | 保留可读内容，说明已知的最后状态                                                                   | 把关闭连接解释为远端已取消             |
+| 用户要重试                         | 先辨认是重连、继续运行、重新生成还是重新执行                                                       | 上一个写操作结果未知，却自动再写一次   |
 
-| 行数    | 状态    | 操作     |
-| ------- | ------- | -------- |
-| < 300   | ✅ 理想 | —        |
-| 300–400 | ⚠️ 警告 | 考虑拆分 |
-| 400–600 | 🔶 注意 | 排期重构 |
-| > 600   | ❌ 禁止 | 必须拆   |
+表单、卡片、步骤和成果都是操作入口。用协议声明允许的交互，前端只渲染理解的类型和已验证的参数。未知类型可以显示安全摘要，缺字段时区分「仍在生成」与「最终结果不完整」。授权由服务端落实。这里描述设计评审方法，具体入口能否审批、撤销或续传以真实协议为准。
 
-**已知技术债（不得继续扩张）**：当前清单和行数以 `scripts/file-size-baseline.json` 为准，在册源文件不得增长。偿还债务后运行 `npm run lint:file-size:update`，只收紧基线；无需为无关小改动强制重构整个文件。
+## 选择合适的工作空间
 
-**正面参考**：`pages/studio/create-app/` 是把原来 2178 行的 `CreateAppPage.tsx` 拆模块的标准范例。
+先问用户此刻需要同时看见什么，再决定布局。页面模板能解决导航、状态和响应式问题，也可以组合、扩展或替换其中一部分。
 
-### 6.4 模块拆分
+| 任务                   | 推荐起点                           | 值得改变布局的信号                           |
+| ---------------------- | ---------------------------------- | -------------------------------------------- |
+| 快速提问或连续追问     | 单个输入中心，回答与来源同行       | 同一份资料在多轮里反复被打开                 |
+| 比较多份资料           | 保持答案可读，另开可定位的证据区   | 需要横向对照相同字段，适合比较表             |
+| 编辑成果               | 预览或画布与对话并置               | 编辑器需要完整快捷键，或屏幕容不下两侧正文   |
+| 排查 Agent 执行        | 在原节点位置展示运行结果和失败原因 | 必须跨节点追踪同一字段或比较两次运行         |
+| 管理知识、连接器和模型 | 可筛选列表、批量操作、就地预览     | 任务本身要求高密度扫描，卡片迫使用户不断滚动 |
 
-按职责拆出 hooks、子组件、类型和常量；仅在确有跨页复用时抬升到平台层。具体顺序由改动决定，不为行数机械创建空模块。
+人工检查时可以把窗口缩到手机宽度，把字号调大，再用键盘完成同一任务。能看到按钮只是第一步，关闭面板后还要知道自己刚才读到哪里。颜色和动效的选择见 [AI 工作区视觉与交互设计](src/themes/design-system.md)。
 
-## 7. TypeScript 规范
+### 同一份资料，三种工作方式
 
-- 公开函数参数与返回值必须有明确类型
-- 优先 `interface`，类型别名（`type`）用于联合类型与映射类型
-- **禁用 `any`**，必要时 `unknown` + 类型守卫
-- 领域实体优先复用 `src/types/`，不在页面里重定义后端 shape
-- 常量用枚举（`enum`），不用魔法字符串
+**在搜索里读答案。** [文档筛选](src/pages/search/detail/components/search-doc-filter-rail.tsx) 在窄屏把列表收起，给首条正文留位置。用户需要看清已选范围和如何清除限制。筛选为空时，保留改变条件的入口。收起面板后让键盘用户能从触发点继续。
 
-```ts
-// ✅
-export enum RunningStatus {
-  UNSTART = '0',
-  RUNNING = '1',
-  DONE = '3',
-  FAIL = '4',
-}
+**在知识库里调检索。** [检索测试](src/pages/knowledge/search-workbench/) 把正在编辑的问题与上次已提交的条件分开。修改问题再调 Top 值、缩小文档范围到零命中、失败后重试，都应能说清请求使用了哪一份输入。检查返回的候选总量和当前可见数量，验证较慢的旧结果不会覆盖新条件。
 
-interface AITranslateRequest {
-  zh_text: string
-  llm_name: string
-}
-```
+**在 Agent 里跟进任务。** [执行工作区](src/pages/agent/features/runtime-workbench/) 让用户在回答、执行步骤和待填写字段之间切换。收到输入请求时保留前一段输出。第一次按提交把焦点移到缺失项，接受合法的 0 和 false。用户关掉表单后，重新打开配置也不能顺便把上次的消息发出去。公开页面展示经过筛选的结果，调试数据留在具备权限的环境。
 
-## 8. API 与 Hooks
+## 把产品参考变成可验证的选择
 
-### 8.1 API 层（`src/api/`）
+观察其他产品时，先找到它降低了哪种操作成本，再问我们有没有相应的数据和权限。以下是三个可以在评审中复用的问题。
 
-按领域拆分（`agent.ts`、`conversation.ts`、`knowledge.ts`、`search.ts`、`system.ts`、`mcp.ts` …）。
+| 参考                                                                                                         | 值得研究的行为                           | 在 MultiRAG 里怎样验证                                                                         |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [ChatGPT 深度研究](https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt)                    | 选择资料范围、调整计划、跟踪和干预长任务 | 发出请求前能否检查来源？运行期间能否区分本地断开与远端取消？可编辑计划需要单独的服务端能力     |
+| [Gemini Notebook 的引用](https://support.google.com/gemininotebook/answer/16179559)                          | 从答案中的引文跳到原始上下文             | 用两轮同编号、不同资料的答案，检查打开位置、前后文和返回路径                                   |
+| [Claude Artifacts](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them) | 对话旁独立使用和修改成果                 | 阅读长成果时追问，再切去查证据。原来的阅读位置、未发问题和成果身份还在吗？版本管理另需存储合同 |
 
-- 页面**不直接** `fetch`，统一走 API client
-- 后端字段适配放 `lib/` 或 `pages/<feature>/adapters/`，不扩散到页面
+### 组件从哪里来
 
-### 8.2 Hooks 命名
+[AI Elements](https://ui.shadcn.com/docs/ai-elements) 是一组可以按需引入、阅读和修改的 AI 界面组件。它给我们提供输入、消息、工具、引用等交互的实现参考。把它放进项目时，先画清楚组件接收什么数据、发出什么动作。服务端协议、会话身份和消息存储由业务层决定。
 
-| 用途     | 模式                                       | 示例                    |
-| -------- | ------------------------------------------ | ----------------------- |
-| 查询     | `useFetch*` / `useGet*`                    | `useFetchKnowledgeList` |
-| 变更     | `useCreate*` / `useUpdate*` / `useDelete*` | `useCreateConversation` |
-| UI 状态  | `useSet*` / `useShow*` / `useToggle*`      | `useSetModalState`      |
-| 领域编排 | `use<Feature>`                             | `useCreateAppPage`      |
+| 需求                         | 本地选择                                                                                                                                             | 为什么这样做                                                                                   |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 一组有摘要的可展开步骤       | [Trace](src/components/patterns/chat/trace.tsx) 参考 [shadcn Trace](https://ui.shadcn.com/docs/components/base/trace)，内部用原生 `details`          | 浏览器处理开合与键盘操作。事件更新时保留阅读者的展开选择                                       |
+| 带上传和运行状态的输入与消息 | [PromptInput](src/components/patterns/chat/prompt-input.tsx) 和 [Message](src/components/patterns/chat/message.tsx) 在 Vercel AI Elements 源码上适配 | 保留 Apache 2.0 来源与修改说明，接入现有上传流程和 XMarkdown。这两处无需引入 AI SDK 的消息存储 |
+| 可查证的回答                 | 参考 [Inline Citation](https://ui.shadcn.com/docs/ai-elements/base/inline-citation)，用本地引用解析和预览                                            | 一段文字可以关联多个检索片段，原文权限、文件定位和跨轮导航都需要领域数据                       |
+| 收集缺少的参数               | 先读 [Questionnaire](https://ui.shadcn.com/docs/components/base/questionnaire) 的交互，再看 [Agent 表单](src/pages/agent/features/form-sheet/)       | 借鉴填答与回看方式。提交、校验与恢复仍取决于对应节点合同，参考原型不代表已经接入               |
 
-### 8.3 服务器状态走 TanStack Query
+基础控件也要选择合适的层次。原生元素能表达语义时直接利用它。可组合的选择器、滑块和标签页等复杂交互优先在 [ui](src/components/ui/) 内封装 Base UI。[shadcn 配置](components.json) 选择 `base-nova`，便于比对上游源码。落地时核对本地令牌、焦点、超长文案、依赖和产物增量，避免生成命令覆盖已有适配。
 
-```ts
-// ✅
-const { data, isLoading } = useFetchKnowledgeList(params)
-const createConversation = useCreateConversation()
+例如把链接放进按钮外观时，依照 [Base UI 的组合方式](https://base-ui.com/react/handbook/composition) 将属性交给最终节点。检查 DOM 里只有一个可交互元素，Tab 只停一次，链接能正常在新标签打开。现有 `asChild` 兼容层见 [Slot](src/components/ui/slot.tsx)。
 
-// ❌
-useEffect(() => {
-  loadKnowledgeList(params)
-}, [params])
-```
+评审浮层时走一条完整路径。在 Agent 的会话变量侧栏里编辑变量，再展开类型选择器。按一次 Esc 应关闭选择器，保留还没提交的编辑。再按一次回到列表，第三次才退出侧栏。删除一行后，焦点应落在能继续操作的位置。把这条路径再放到窄屏和局部深色预览里走一次，检查遮挡、滚动和主题继承。组件入口见[根据用户意图选控件](docs/agent-guidance/frontend.md#根据用户意图选控件)。
 
-合理设置 `staleTime`、`gcTime`；mutation 成功用 `queryClient.invalidateQueries` 失效，不要手写同步 cache。
+### 一个远程选择器为什么需要三份状态
 
-### 8.4 Agent 领域
+以知识库的解析流水线为例。用户原本选中 A，输入新的关键词，搜索返回第一页 B、C。此刻同时存在三个有效事实。
 
-Agent 相关复用：
+1. 选中值仍是 A。表单提交使用稳定 ID。已选项可能在第十页，名称可以独立加载。
+2. 输入框里是用户正在组合的文字。输入法确认前不发搜索，也不选中候选项。
+3. 候选 B、C 属于特定账号、租户、知识库、搜索词和页码。旧请求晚到时不能覆盖当前结果。
 
-- `src/types/agent.ts`
-- `src/hooks/use-agent-*.ts`
-- `src/pages/agent/operators/`（节点定义、序列化）
-- `src/pages/agent/adapters/`（前后端字段适配）
-- `src/pages/agent/features/form-sheet/`（schema → 表单）
-- `src/pages/agent/features/runtime-workbench/`（运行时）
-- `src/pages/agent/features/pipeline-workbench/`（pipeline）
-- `src/pages/agent/features/log-workbench/`（日志）
+按 Esc 应回到 A，明确选择 C 才会改值。断网、空结果或翻页时，也要保留 A。可以对照 [shadcn Combobox](https://ui.shadcn.com/docs/components/base/combobox)、[本地控件](src/components/ui/combobox.tsx)、[查询键与选中项回查](src/hooks/use-document-parser-pipelines.ts) 和[集成测试](src/components/knowledge/document-parser/__tests__/pipeline-selector.test.tsx) 理解各层职责。
 
-**禁止**在页面层新增第二套 Agent API 封装或回退到旧的平铺表单。
+## 从一次操作追到代码
 
-## 9. Zustand 规范
+| 排查问题                       | 入口                                                                                                                       | 要确认的边界                                                   |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 打开页面为什么等了两次         | [路由数据](src/lib/route-data.ts)、[APIClient](src/api/client.ts)                                                          | 预取和消费是否使用一致的 Query 配置，首屏有无不必要的串行等待  |
+| 最后一个词为什么丢了           | [流式专题](docs/agent-guidance/runtime.md#streaming)、[消息存储](src/lib/chat/transcript-store.ts)                         | 分帧、归并、通知和完成事件分开排查。断流时保留已收到的安全正文 |
+| 新节点收到部分参数后为什么报错 | [operators](src/pages/agent/operators/)、[adapters](src/pages/agent/adapters/)                                             | 运行中的部分输入与最终无效输入需要不同反馈。未知类型不能执行   |
+| 换肤时为什么丢了输入焦点       | [主题工程](src/themes/development-guide.md)、[语言服务](docs/agent-guidance/frontend.md#i18n)                              | 组件是否被重新挂载，样式与语言切换是否误改了资源身份           |
+| 分享与嵌入为什么行为不同       | [Share](src/entrypoints/share.tsx)、[Widget](src/entrypoints/widget.tsx)、[嵌入合同](docs/agent-guidance/runtime.md#embed) | 身份、凭证、语言和主题各自属于谁，卸载后还留下什么             |
 
-### 9.1 适合放进 store
+### 多一个能力意味着多一条失败路径
 
-- 主题、侧边栏折叠、当前选中节点
-- 画布局部编辑态、局部 UI 面板态
-- **流式 chunks 临时缓冲**（流结束后再写回 Query cache）
+给检索回答加「查看原文」时，先用最少的数据实现一次可访问的跳转。再逐项加入权限变化、文档被删除、定位信息缺失、预览超时和窄屏返回。每个分支都回答两个问题。用户还能读到什么？下一步动作会不会再次发送问题或执行工具？
 
-### 9.2 不放进 store
+例如片段仍有效但页码丢失时，可以展示片段并允许打开有权限的文档，明确说明无法定位。被撤权时停止展示受限资源，清理对应缓存和预览。不要用猜测的页码或别的同名文档补位。错误记录只需阶段、错误类别和必要的匿名统计，避免采集问题、文件正文、工具参数和链接中的凭证。
 
-- 列表接口响应
-- 搜索结果缓存
-- 任何能由 Query 管理的服务端状态
-- 重副作用逻辑
+## 如何评审一次改动
 
-### 9.3 持久化
+先演示正常路径，再主动打断它。下面的表可按改动选择几行，配合[验证矩阵](docs/agent-guidance/verification.md#scope)使用。
 
-只持久化 UI 偏好，**不**持久化大对象、列表、对话内容、prompt。早期一次错把对话历史 persist 到 localStorage，触发配额超限事故。
+| 尝试                                         | 观察                                     | 能说服评审者的证据                     |
+| -------------------------------------------- | ---------------------------------------- | -------------------------------------- |
+| 中文输入一半时选应用、搜索并按 Enter         | 草稿、焦点和请求次数                     | 浏览器回放与发送请求断言               |
+| 长历史里上滚，选中第一段文字，再让新内容到达 | 选区、视口与按键反馈                     | 同一份长历史下的前后录制与按键延迟     |
+| 在生成末尾断开，重连后收到迟到事件           | 最后一段可读，终态准确，副作用没有重复   | 帧序列测试与可见状态                   |
+| 只用键盘从第三条引用进入侧栏，切换成果再返回 | 焦点、片段归属、滚动位置和草稿           | 宽屏与窄屏真实操作，补测触屏           |
+| 长英文、放大文字、深色、减少动效             | 主操作仍可见，信息层级不依赖颜色或动画   | 同一内容在不同设置下的截图与键盘检查   |
+| 替换底层控件或引入重型预览                   | 其他入口有没有为它提前付出下载和渲染成本 | 生产路由闭包、首次触发开销和运行时预算 |
 
-### 9.4 React 19 selector 卫生
-
-```ts
-// ❌ 每次返回新对象 — getSnapshot 死循环
-const { a, b } = useStore((s) => ({ a: s.a, b: s.b }))
-
-// ✅ 用 useShallow
-import { useShallow } from 'zustand/react/shallow'
-const { a, b } = useStore(useShallow((s) => ({ a: s.a, b: s.b })))
-
-// ✅ 或拆原子 selector
-const a = useStore((s) => s.a)
-const b = useStore((s) => s.b)
-```
-
-## 10. 路由与页面
-
-### 10.1 页面职责
-
-页面只做：组织模板、调 hooks、处理交互、连业务组件。
-
-页面**不**做：自定义第二套 header、自建整页布局、直接处理后端字段差异。
-
-### 10.2 推荐写法
-
-```tsx
-import {
-  PageErrorState,
-  PageHeader,
-  PageLoadingState,
-} from '@/components/patterns'
-import { StudioPageTemplate } from '@/components/page-templates'
-import { Button } from '@/components/ui/button'
-
-export function ExampleStudioPage() {
-  const { data, isLoading, error } = useFetchExampleData()
-
-  if (isLoading) return <PageLoadingState title="加载中" />
-  if (error) return <PageErrorState title="加载失败" />
-
-  return (
-    <StudioPageTemplate
-      toolbar={
-        <PageHeader title="Agent Studio" actions={<Button>保存</Button>} />
-      }
-    >
-      <div className="p-space-lg">{/* 内容 */}</div>
-    </StudioPageTemplate>
-  )
-}
-```
-
-### 10.3 路由配置
-
-路由树使用一个无 `path` 的顶层分支统一承载共享 `ErrorFallback`；后代路由继承边界，嵌套 render / loader / lazy import 错误向上冒泡。顶层同时声明显式 `*` catch-all，呈现产品化 404。路由组件继续使用 `lazy` + `Suspense`：
-
-```tsx
-// 在 src/lib/router.tsx 中沿用现有 lazyNamed helper
-const KnowledgePage = lazyNamed(
-  () => import('@/pages/knowledge/KnowledgeListPage'),
-  'KnowledgeListPage',
-)
-{
-  errorElement: <ErrorFallback />,
-  children: [
-    {
-      path: '/knowledge',
-      element: <Suspense fallback={<PageLoadingState />}><KnowledgePage /></Suspense>,
-    },
-    { path: '*', element: <NotFoundPage /> },
-  ],
-}
-```
-
-应用根节点继续用共享 `ErrorBoundary` 覆盖 RouterProvider 之外的渲染失败；React / Router 捕获回调不得把原始 Error 写入 console。路由恢复页只展示固定的中英文产品文案，不显示原始 error message、details 或 stack。Mutation 失败通过 `MutationErrorFeedback` 明确归属：`Global` 由 QueryClient 统一显示去重 toast，`Local` 由业务面负责可恢复反馈，`Silent` 只用于预期取消或确实无需提示的后台动作；所有反馈都只允许固定 i18n 安全文案。
-
-## 11. React 19 时代的范式更新
-
-### 11.1 乐观反馈与表单
-
-先确定状态由 Query、表单还是流式运行时拥有，再选 API。TanStack Query 支持用 mutation variables 表达待提交 UI，或用 `onMutate` 更新缓存并在失败时恢复、结束时对账。已有可靠机制无需改成 `useOptimistic`；同一数据不维护两套乐观状态。
-
-使用 `useOptimistic` 时，更新必须处于 Action/Transition 中，异步 Action 等待真实操作完成。不能在普通点击回调里调用 optimistic setter 后仅发起 `mutate()`，便假定 pending 生命周期会自动关联。见 [React 文档](https://react.dev/reference/react/useOptimistic) 与 [Query 文档](https://tanstack.com/query/latest/docs/framework/react/guides/optimistic-updates)。
-
-表单默认复用 react-hook-form + zod；需要 React Action 提交模型时可选择 `useActionState`。不为追逐新 API 重写已验证的表单。
-
-### 11.2 Suspense、Compiler 与新能力
-
-`use()` 读取稳定来源的 promise/context；服务器数据保留 Query 所有权，不在 render 内创建请求 promise。
-
-React Compiler 当前未启用。可以针对高频消息渲染局部试点，以提交次数、长任务和交互延迟比较收益；通过回归后再扩展。不要因启用 Compiler 就批量删除已有手写记忆化。
-
-Activity 自 React 19.2 起已可用，但隐藏期间会清理 Effect，采用前需检查流订阅所有权。ViewTransition 的采用依据安装版本、浏览器支持与降级验证，不用“所有新能力都是实验态”的长期禁令。详见 [前端规则](docs/agent-guidance/frontend.md#ui)。
-
-## 12. AI 流式 UI（核心规范）
-
-流式是产品骨干（聊天、Agent runtime、日志工作台、结构化输出生成）。下面这套规范由实际事故和迭代沉淀而来。
-
-### 12.1 流式数据不进 Query cache
-
-**原因**：Query cache 设计假设是"完整的、可重放的快照"。流式 chunk 是部分的、瞬时的，写入 cache 会让其他订阅者看到半截数据并触发非预期重渲染。
-
-**做法**：用 Zustand 临时字段（如 `streamingMessages`）或 `useRef` 缓冲；终态确认后，通过所属领域的 query key factory 更新或失效完整快照。
-
-### 12.2 连接清理与任务取消
-
-每条连接有明确的 `AbortController` 所有者。页面卸载、订阅 key 变化时释放旧连接；`abort` 只表示本地断流，不能证明服务端任务停止。
-
-用户点击“停止任务”时调用既有后端取消接口并确认结果；无法确认时保留真实的未确认状态。跨页面持久任务由运行时 owner 管理，页面只订阅/退订。后端尚未提供的 durable Run 能力不得用前端状态伪造。详见 [运行时规则](docs/agent-guidance/runtime.md#streaming) 与 [平台合同](docs/client-platform/CONTRACTS.md)。
-
-### 12.3 SSE 解析
-
-用 `eventsource-parser`，不要手写 `\n\n` 拆分（边界 chunk 半截会丢事件）。
-
-### 12.4 重连与续传
-
-- 服务端支持 `Last-Event-ID` 时实现续传
-- 否则把流标记为 `interrupted`，前端给"重试"入口
-- **禁止**静默重发 — 用户会以为流已结束
-
-### 12.5 生成式 UI（Generative UI）
-
-结构化输出与 tool-call payload 渲染走 `pages/agent/operators/` 与 `pages/agent/adapters/` 的注册表。新节点渲染器**加注册表**，不在页面里 `switch (kind)`。
-
-部分输出渲染原则：缺失字段渲染为骨架（`<Skeleton />`），不渲染为错误。
-
-### 12.6 Suspense 与流式的边界
-
-- Suspense 仅用于*首屏*加载（拿到第一帧前）
-- 流式进度归 store/UI，不写在 suspending fallback 里
-- 路由 `errorElement` 兜 render / loader / lazy import 错误；流式运行中的协议或传输错误仍由运行时 UI 用 toast + 重试处理
-
-### 12.7 可访问性
-
-- 流式文字容器加 `aria-live="polite"`
-- 流式期间整个 message bubble 加 `aria-busy="true"`
-- 流式期间**禁止**抢焦点（屏读器会重读全段）
-
-### 12.8 Token / 成本
-
-`lib/agent/` 里聚合，UI 里不现算。生产环境向用户展示用量是 2026 现代 AI 前端的事实标准（控制成本 + 透明）。
-
-## 13. Tool Calling 与结构化输出
-
-### 13.1 单一真相源：JSON Schema
-
-Schema → 表单 / 渲染走：
-
-- `src/components/jsonjoy-builder/`
-- `src/components/ui/schema-editor`
-- `src/pages/agent/features/form-sheet/`
-
-新节点先定 schema，再让渲染器跟随。
-
-### 13.2 类型定义集中
-
-Tool-call 请求 / 响应 shape 在 `types/agent.ts`，**不在页面里重新定义**。
-
-### 13.3 部分输出与失败
-
-- 部分字段缺失：渲染骨架
-- 解析失败：展示原始 JSON + 重试入口（运营阶段需要排错）
-
-### 13.4 MCP 集成（已落地）
-
-走 `src/components/mcp/`、`src/pages/mcp-servers/`、`src/hooks/use-mcp-request.ts`。
-
-**强制**：任何有副作用的 MCP 工具调用必须在 UI 上做二次确认（写文件、发邮件、改数据库等）。
-
-## 14. Agent Share / Widget 嵌入
-
-agent share 表面（`src/pages/agent/share/` 与运行时组件）外嵌 iframe。
-
-### 14.1 主题作用域
-
-走 `src/themes/scoped-theme.tsx`，把 token 限定到子树。**不**用 `dark:`、**不**用全局 CSS override。
-
-### 14.2 跨域消息
-
-走 `src/pages/agent/share/widget.tsx` / `widget-shell.tsx` 的类型化 `postMessage` envelope。新事件加进类型映射，不要 untyped。
-
-### 14.3 附件链路
-
-外部展示的附件必须走代理 / 下载链路（已有），**不得**直接给内部 blob 存储 URL。
-
-### 14.4 Bundle 体积
-
-Widget bundle 是关键链路 — 重型依赖（Lexical、Monaco、mermaid、pdf-highlighter）必须懒加载，合并前 `npm run build` 校核体积。
-
-## 15. 多模态输入
-
-- **拖拽上传**：`react-dropzone` + `@dnd-kit/core`（如需排序）
-- **大文件**：分片 + 断点续传（`api/` 已封装）
-- **预览**：图（`react-photo-view`）/ PDF（`react-pdf-highlighter`）/ docx（`docx-preview` + `mammoth`）/ pptx（`pptx-preview`）/ Excel（`@js-preview/excel`）/ CSV（`papaparse`）
-
-## 16. 国际化（i18n）
-
-- 全部用户可见字符串走 `react-i18next`
-- locale 在 `src/locales/{en-US,zh-CN}/`，语言清单统一登记在 `src/locales/locale-registry.ts`
-- 按 feature 拆 namespace（`common`、`datasource`、`flow` …），新 namespace 单独建
-- 产品界面语言是全局产品级能力，不是单页面状态。统一入口在侧边栏，状态源是 `src/locales/locale-registry.ts` 的 `localeRegistry`，自动推导 `ProductLocale`、`supportedLocales`、初始化 resources；`src/locales/i18n.ts` 只负责 `setProductLanguage` / `getCurrentLanguage` / `applyRouteLocale` 等运行时服务，并同步到 `useUIStore.language`
-- 新增语言时只允许通过 `localeRegistry` 加语言元数据和资源入口，不在侧边栏、弹窗、share/embed 页面写死语言列表。`ensureLocaleLoaded()` 是未来切换动态 import / i18next backend 的预留入口，目前中英资源仍随主包加载
-- 默认语言由 `i18next-browser-languagedetector` 检测，**禁止**硬写 `lng`。所有进入 i18n 的语言码必须经 `normalizeLocale` 归一到 `zh-CN` / `en-US`
-- `src/locales/i18n.ts` 不要随意启用 `supportedLngs`、`cleanCode`、`nonExplicitSupportedLngs`。当前资源键是 `zh-CN` / `en-US`，错误组合会让 i18next 把合法语言判为 unsupported，典型现象是侧边栏显示 English，但页面 `t()` 仍回退中文。调整后必须确认浏览器控制台没有 `rejecting language code not found in supportedLngs`
-- 产品界面语言只保存在本地偏好，本阶段不写后端 `/setting`。模型回复语言、检索跨语言、工具参数 `language` 是业务语义，不能和产品界面语言耦合
-- `/agent/share`、`/chats/widget`、embed `set-locale` 使用 `applyRouteLocale` 做路由级临时语言，不能覆盖用户本地产品语言偏好
-- 切换语言必须同步 `document.documentElement.lang` 和 `dir`。日期、相对时间、数字格式化统一从 `getCurrentLanguage()` 派生，不要硬写 `toLocaleString('zh-CN')`
-- Agent / Canvas 中 operator id、DSL 字段、后端枚举、协议字段、第三方语言选项值不翻译；只翻译 UI label/description。节点已有自定义名称按用户数据显示，缺省名称才走 i18n fallback
-- 复数与插值用 i18next API，**禁止**字符串拼接
-- 接触 `src/components/layout`、`src/pages/agent`、`src/pages/agents` 用户可见文案后，至少执行 `npm run lint:i18n-agent`；改动 locale 服务后补跑 `npm run build`
-
-### 16.1 i18n 开发流程
-
-现代 AI 产品通常把“产品界面语言”做成全局产品能力，并和模型回复语言、用户内容语言分离。本项目开发时按下面流程执行：
-
-1. **需求阶段先分类**：把语言分成产品 UI 文案、用户/模型生成内容、业务参数语言三类。只有产品 UI 文案进入 `src/locales`；用户输入、LLM 输出、DSL、后端枚举、工具参数不翻译。
-2. **编码前确定 namespace**：通用短词才放 `common`；Agent、画布、数据源、知识库等领域文案放各自 namespace。新领域新建 namespace，避免 `common` 膨胀。
-3. **key 命名稳定语义化**：使用 `agent.share.resetSession`、`layout.sidebar.language` 这类语义 key，不用中文句子或完整英文句子当 key。同一概念复用同一 key，不为了局部页面制造近义重复 key。
-4. **资源同步**：新增 UI 文案必须同时补 `zh-CN` 和 `en-US`。新增第三语言时先补完整 namespace，再把语言加入 `localeRegistry`。fallback 只作为开发兜底；出现 `missingKey` 日志必须补 locale 文件，而不是只改调用处。
-5. **组件保持无语言业务逻辑**：组件只使用 `useTranslation()` + `t('namespace.key', fallback)`；禁止根据当前语言写 `if/else` 拼接文案，禁止在组件内维护第二套语言状态。
-6. **格式化跟随产品语言**：日期、时间、相对时间、数字、货币等格式化统一走 helper 或 `getCurrentLanguage()`，不要在页面中硬写 `zh-CN`、`en-US`。
-7. **公共嵌入隔离**：share、widget、embed、iframe 页面可通过 URL 或 postMessage 临时指定 locale，但只能影响当前路由，不能覆盖主应用本地产品语言。
-8. **验收标准**：文案改动验证所改表面的中英切换、无 `missingKey`，Agent/Layout 新文案跑 `npm run lint:i18n-agent`。语言服务或 share/widget 改动另验证刷新持久化、路由语言隔离及无 unsupported-language 警告。
-
-## 17. 实时能力（SSE / WebSocket）
-
-- 连接建立与销毁集中在 hook 内
-- 页面卸载必须清理（abort / close）
-- 流式状态**不写**全局 store，写局部或临时字段
-- 长任务统一抽象为 query / adapter / runtime hook，不散落在页面
-
-## 18. 测试
-
-### 18.1 现状
-
-- 测试分别运行在 `tsx --test`、Node test 与 Vitest；存量测试不做机械迁移
-- 覆盖：Agent serializer/adapter/runtime、设计令牌、共享流式运行时、API 契约、产品 capability、路由恢复、mutation 错误归属与安全边界
-- 正式入口为 `test:ci`：先校验 inventory，再执行 src/tooling/desktop 全量测试；`test:unit` 不含 Desktop，`test:agent-t1` 等专项脚本用于局部反馈
-- `test:product-ui` 同时承载产品能力、Search 导出和路由恢复合同；未知路由、懒加载/render 错误不泄露原始内容、权限拒绝、恢复动作/焦点与登录深链必须保持回归覆盖
-- `vitest.config.ts` 已落地；新增 Vitest 测试必须范围明确，不得替代现有正式门禁
-
-### 18.2 关键行为的回归覆盖
-
-- Serializer、adapter、registry、parser
-- `lib/` 下纯工具
-- 流式 reducer（chunk 合并逻辑）
-- API 端点、信封、响应归一化与关键页面状态切换
-
-新增或改变这些行为时补足回归；无行为变化或已有充分覆盖时不新增重复测试。纯文档只检查内容、链接、命令及 diff。具体门禁见 [验证矩阵](docs/agent-guidance/verification.md#scope)。
-
-### 18.3 不要
-
-- ❌ 引入 Jest（明确决定走 Vitest 路径，但存量尚未迁移）
-- ❌ 测实现细节，只测稳定外部行为
-- ❌ Mock 真实流（用 fixture）
-
-### 18.4 后续演进
-
-新增测试必须被 `verify:test-inventory` 分配唯一 lane，并由 `test:ci` 执行；仅加入某个专项脚本不够。是否统一测试运行时由 ENG-2 单独评估；在此之前保持 `tsx --test` / Node test / Vitest 并存，不做大面积框架替换。
-
-## 19. 性能
-
-### 19.1 记忆化
-
-- 仅在 props 稳定且收益明确时用 `useMemo` / `useCallback` / `memo`
-- Compiler 试点通过测量与回归后再调整对应组件的记忆化；采用边界见 [§11.2](#112-suspensecompiler-与新能力)。
-
-### 19.2 懒加载
-
-```ts
-// ✅ 路由级
-// 在 src/lib/router.tsx 中沿用现有 lazyNamed helper
-const KnowledgePage = lazyNamed(
-  () => import('@/pages/knowledge/KnowledgeListPage'),
-  'KnowledgeListPage',
-)
-
-// ✅ feature 级（重型依赖）
-const Monaco = lazy(() => import('@monaco-editor/react'))
-```
-
-重型依赖必须懒加载：Lexical、Monaco、mermaid、react-pdf-highlighter、docx-preview、pptx-preview、@js-preview/excel。
-
-### 19.3 列表
-
-- ≤ 200 行：可直接渲染
-- 超过 200 行：虚拟滚动（TanStack Table 虚拟化或手写）
-
-### 19.4 分栏
-
-用 `react-resizable-panels`，**不**自己算像素。
-
-### 19.5 Bundle
-
-- 当前中英 locale 资源静态加载；按语言分包是后续优化，通过 `ensureLocaleLoaded()` 统一接入
-- 监控 `npm run build` 输出，单 chunk > 500KB 必须分析
-- 使用 `npm run build:analyze` 生成 `dist/stats.html` 做 bundle treemap 分析；`stats.html` 与 `.map` 文件不得进入公开部署包
-- Vite 8 生产拆包通过 `build.rolldownOptions.output.codeSplitting.groups` 管理；调整前先量化，禁止无基线地整段删除或回退到 Rollup `manualChunks`
-- 关注 LCP（首屏首字节）与 TTI（流式 TPS、tokens/s）
-
-## 20. 可访问性（a11y）
-
-- 所有交互键盘可达，禁止鼠标专用交互
-- 焦点：
-  - Modal / Dialog / Sheet 用 Radix 自带 trap
-  - 流式 UI `aria-busy="true"` 时**禁止**抢焦点
-- 屏读器：流式文字 `aria-live="polite"`，紧急错误 `assertive`
-- 颜色不能是唯一信号 — 配图标 / 文字
-- 表单字段必有 `<label>` 关联
-
-## 21. 安全与隐私
-
-### 21.1 输入与输出
-
-- 模型产出 HTML 必须 DOMPurify
-- 用户输入流入 URL / innerHTML / query string 必须在边界编码
-
-### 21.2 持久化
-
-- **禁止**把对话内容、prompt、tool 输出写入 localStorage
-- 仅持久化 UI 偏好
-- IndexedDB 用于离线缓存时也要走加密 / 脱敏
-
-### 21.3 敏感字段
-
-- API key、token UI 上掩码
-- **不写日志**、**不发第三方**
-- Trace ID 可写日志；prompt 内容不可
-
-### 21.4 环境变量
-
-- 浏览器侧必须 `VITE_*` 前缀
-- **不得**内联密钥
-- `.env.example` 必须保持最新
-
-```bash
-VITE_API_BASE_URL=http://localhost:8000
-VITE_WS_BASE_URL=ws://localhost:8000
-VITE_APP_VERSION=0.9.8
-```
-
-## 22. 可观测性（观测与上报）
-
-- 前端 trace ID 透传（与后端 LLM trace 打通）
-- 错误上报含 model、token 元数据；**不含** prompt 原文
-- 性能埋点：流式 TTFB、tokens/s、TTI、LCP
-- 用户行为埋点用 feature 级 hook 包，不散落在组件
-
-## 23. Git 与协作
-
-### 23.1 分支
-
-- `feature/*`、`fix/*`、`docs/*`、`refactor/*`、`perf/*`、`chore/*`
-- 长期分支：`master`（主干）
-
-### 23.2 提交信息
-
-Conventional Commits：
-
-```
-feat(agent): support downloadable runtime attachments
-fix(agent-share): support multi-file uploads
-refactor(knowledge): split DocumentChunksPage hooks
-docs: refresh handbook for 2026 stack
-```
-
-### 23.3 提交前检查
-
-按 [验证矩阵](docs/agent-guidance/verification.md#scope) 选择检查，修复本次引入的失败后重跑受影响项。纯文档无需业务测试或 Web build；源码变更保留 lint/build 和对应专题门禁。CI 仍运行完整门禁。
-
-只暂存本任务文件，保留无关改动。UI 改动附明暗双主题截图；报告实际运行结果及未验证项，不用计划代替通过证据。
-
-### 23.4 PR
-
-- 标题简洁（< 70 字符）
-- Body 含摘要、变更范围、实际验证结果；UI 改动附双主题截图，无法验证时明确说明
-- **不**用 `--no-verify` 绕过 hook（除非用户明确）
-
-## 24. 文档导航
-
-- `CLAUDE.md` — Claude Code 导入入口，不维护独立规则
-- `AGENTS.md` — Agent 规则唯一入口
-- `docs/agent-guidance/` — 按需读取的前端、运行时与安全、验证专题（单一来源）
-- `AI前端技术栈开发规范.md`（本文）— 团队详尽手册
-- `src/themes/design-system.md` — 设计系统总论
-- `src/themes/development-guide.md` — token 开发指南
-- `src/themes/migration-guide.md` — token 迁移指南
-- [工程现代化路线图](docs/engineering-modernization-roadmap.md) — 工程债与进度账本
-- [流式运行时设计](docs/streaming-runtime-design.md) — SSE 共享运行时
-- [Channel 设计](docs/channel-frontend-design.md) — Channel 跨仓边界
-- [Client Platform](docs/client-platform/README.md) — Web/Desktop 架构与合同入口
-
-历史 Agent 计划、阶段总结不在当前 checkout 中；追溯时按相关代码和 Git 历史核实，不把缺失文档当成前置阅读要求。
-
-`README.md` / `README_zh.md` 是项目门面，不放规范细节。
-
-## 25. 常用命令汇总
-
-```bash
-npm install
-npm run dev               # 开发服务器，默认仅本机访问（5173）
-npm run dev:host          # 绑定 0.0.0.0，用于局域网联调
-npm run build             # tsc -b && vite build
-npm run build:analyze     # 生成 dist/stats.html bundle treemap（不部署）
-npm run preview           # 预览生产构建
-npm run lint              # eslint src
-npm run lint:all          # eslint .
-npm run lint:typed        # type-aware lint，先覆盖 Agent 关键目录
-npm run typecheck:agent-strict # Agent 关键目录严格类型检查
-npm run build:themes      # 重生 themes/{light,dark}.css
-npm run verify:test-inventory # 验证测试唯一 lane
-npm run test:ci           # src/tooling/desktop 完整测试
-npm run test:unit         # 不含 Desktop 的单元测试
-npm run test:agent-t1     # 跑 agent T1 相关测试
-npm run test:design-tokens # 设计令牌合同
-npm run test:streaming    # 共享流式运行时合同
-npm run test:api          # API 与 mutation 错误反馈合同
-npm run test:product-ui   # 产品能力、Search 导出与路由恢复合同
-npm run test:security     # 安全规则与渲染边界合同
-```
-
-## 26. 总结：什么是"现代 AI 前端"在这里的含义
-
-到 2026 年，"现代 AI 前端"的事实标准是：
-
-1. **流式优先**：非流式是例外
-2. **生成式 UI**：模型产出 → 注册表渲染，而不是页面 switch
-3. **Tool calling 与 MCP 一等公民**：UI 必须能呈现工具调用并做权限把关
-4. **可嵌入**：核心能力以 widget 形式可被外部宿主嵌入
-5. **多模态**：文本 + 文件 + 图 + 音频是默认输入
-6. **可观测可计量**：trace、token、cost 都向用户暴露
-7. **可访问**：流式 UI 不破坏屏读器与键盘体验
-8. **隐私优先**：对话内容不本地化、不三方化
-9. **类型 + Schema 驱动**：JSON Schema 是表单/渲染/校验的单一真相
-10. **测试关键映射**：序列化、解析、注册表必有测试
-
-本仓库的所有规则都在服务这十条。按本次影响面查阅相关章节，不把整份手册当作每次修改的检查清单。
+一份有用的交付说明应列出用户现在能完成的操作、已验证的失败路径、所用环境和未覆盖的真实服务。用受控数据可以验证交互和协议处理。检索质量、真实权限、服务端取消和用户是否更快完成任务，需要各自的证据。长期工程事项记在[工程路线图](docs/engineering-modernization-roadmap.md)。

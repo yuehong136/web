@@ -37,19 +37,22 @@ function DocumentNameCell({
   const chunks = record.chunk_num || 0
   return (
     <div className="flex min-w-0 items-center gap-space-sm">
-      <FileKindTile name={record.suffix || record.name} />
+      <FileKindTile
+        name={record.suffix || record.name}
+        className="max-sm:hidden"
+      />
       <div className="flex min-w-0 flex-col">
         <Tooltip
           content={t('knowledge.documents.viewChunksCount', { count: chunks })}
         >
           <Link
             to={href}
-            className="min-w-0 truncate rounded-radius-sm font-medium text-fg underline-offset-2 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-line-focus"
+            className="min-w-0 rounded-radius-sm font-medium text-fg underline-offset-2 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-line-focus max-sm:line-clamp-2 max-sm:wrap-anywhere max-sm:whitespace-normal sm:truncate"
           >
             {record.name}
           </Link>
         </Tooltip>
-        {record.size ? (
+        {Number.isFinite(record.size) && record.size >= 0 ? (
           <span className="truncate text-xs text-fg-subtle">
             {formatDocumentFileSize(record.size)}
           </span>
@@ -90,7 +93,9 @@ export function useDocumentTableColumns({
         hideBelow: 'sm',
         cell: (record) => (
           <span className="font-mono text-xs">
-            {record.chunk_num ? record.chunk_num.toLocaleString() : '—'}
+            {Number.isFinite(record.chunk_num) && record.chunk_num >= 0
+              ? record.chunk_num.toLocaleString()
+              : '—'}
           </span>
         ),
       },

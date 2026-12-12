@@ -1,10 +1,4 @@
-/**
- * 试运行成品:整屏覆盖呈现,报告在全宽视口里按自身宽度展示,而非挤在小卡片里。
- * 刻意复用 Designer「全屏预览」那套已验证的 `<div absolute inset-0 flex flex-col>` +
- * `flex-1` iframe 范式(不用 `<dialog>`,避开其 UA 默认尺寸/居中样式带来的撑不满问题)。
- *
- * 纯展示——进来已填好的 ReportSchema + 失败计数,出按钮回调。
- */
+/** 结果在独立预览层展示。返回时由上层保留输入和焦点。 */
 import { ArrowLeft, Download, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -33,7 +27,7 @@ export function RunResult({
   const hasWarn = failedRegions > 0 || failedSections > 0
   return (
     <div className="absolute inset-0 z-20 flex flex-col bg-surface">
-      <div className="flex items-center gap-space-sm border-b border-line px-space-base py-space-sm">
+      <div className="flex shrink-0 flex-wrap items-center gap-space-sm border-b border-line px-space-base py-space-sm">
         <span className="text-sm font-medium text-fg">
           {t('flow.htmlReportRunResult', 'Trial run result')}
         </span>
@@ -53,8 +47,9 @@ export function RunResult({
               })}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-space-xs">
+        <div className="ml-auto flex flex-wrap items-center gap-space-xs">
           <Button
+            type="button"
             variant="outline"
             size="sm"
             leftIcon={<ArrowLeft className="size-icon-sm" />}
@@ -63,6 +58,7 @@ export function RunResult({
             {t('flow.htmlReportRunBack', 'Back to inputs')}
           </Button>
           <Button
+            type="button"
             variant="outline"
             size="sm"
             leftIcon={<Download className="size-icon-sm" />}
@@ -71,6 +67,7 @@ export function RunResult({
             {t('flow.htmlReportRunExportStructure', 'Export structure')}
           </Button>
           <Button
+            type="button"
             variant="ghost"
             size="icon-sm"
             onClick={onClose}

@@ -102,6 +102,12 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('avoids repeating the model picker as a standalone scope disclosure', async () => {
+  await act(async () => root.render(<Surface />))
+  expect(useHomeStore.getState().selectedModelId).toBe('model-a')
+  expect(container.querySelector('[data-context-stage="selected"]')).toBeNull()
+})
+
 it('expands real selected scope and retains the live draft across language and model changes', async () => {
   useHomeStore.getState().selectSkill({
     id: 'server-a',
