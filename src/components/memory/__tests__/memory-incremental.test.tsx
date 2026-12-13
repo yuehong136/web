@@ -1,10 +1,13 @@
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { previewScope } from '../memory-discovery-plan'
 import { memoryAPI } from '@/api/memory'
 import { memoryDiscoveryNeedsPolling } from '@/hooks/use-memory-incremental'
 import {
   IncrementalHarness,
   newDiscovery,
+  newPreview,
+  source,
   caps,
 } from './memory-incremental-fixture'
 
@@ -92,6 +95,7 @@ it('queues a bounded part only on click and links created children to the existi
     expect.objectContaining({ limit: 1 }),
   )
   const link = h.host.querySelector<HTMLAnchorElement>('a[href*="?job="]')!
+  expect(link.textContent).toContain('memory.incremental.queue.inspect')
   expect(link.getAttribute('href')).toContain(
     `/memory/bank/maintenance?job=${h.discovery.batches[0].job_id}`,
   )
@@ -152,6 +156,8 @@ it('shows failed and whole-source blocked children without claiming covered or c
   )
   expect(h.host.textContent).toContain('memory.incremental.batchStates.failed')
   expect(h.host.textContent).toContain('memory.incremental.childNotCovered')
+  expect(h.host.textContent).toContain('memory.incremental.queue.modelFailure')
+  expect(h.host.querySelector('code')?.closest('details')?.open).toBe(false)
   expect(h.host.textContent).not.toContain(
     'memory.incremental.batchStates.analyzed',
   )
@@ -281,4 +287,173 @@ it('reads current coverage with saved exact scope and budgets only after the exp
   expect(
     h.host.querySelector<HTMLInputElement>('#incremental-scope-agent')!.value,
   ).toBe(' agent ')
+})
+
+it('groups by child identity and confirmation state without counting a failed or uncertain job as analyzed', async () => {
+  const states = [
+    'analyzed',
+    'unknown',
+    'running',
+    'created',
+    'analyzed',
+    'canceled',
+    'blocked',
+    'stale',
+    'submitted',
+    'failed',
+  ] as const
+  const template = h.discovery.batches[0]
+  h.discovery.batches = states.map((state, index) => ({
+    ...template,
+    state,
+    batch_id: `batch-${index}`,
+    ordinal: index + 1,
+    job_id: `job-${index}`,
+    job_state: state === 'analyzed' ? 'ready' : null,
+    error_code:
+      state === 'blocked' ? 'maintenance_input_budget_exceeded' : null,
+  }))
+  h.discovery.has_more = true
+  h.plans = [h.discovery]
+  await h.render()
+  await vi.waitFor(() =>
+    expect(h.host.querySelector('progress')).not.toBeNull(),
+  )
+  const meter = h.host.querySelector('progress')!
+  expect(meter.max).toBe(states.length)
+  expect(meter.value).toBe(2)
+  const groups = [...h.host.querySelectorAll('[data-slot="trace-collapsible"]')]
+  const names = groups.map(
+    (group) => group.querySelector('[data-slot="trace-title"]')?.textContent,
+  )
+  expect(names).toEqual(
+    ['attention', 'active', 'waiting', 'analyzed', 'canceled'].map(
+      (key) => `memory.incremental.queue.${key}`,
+    ),
+  )
+  expect(groups[0].textContent).toContain(
+    'memory.incremental.batchStates.stale',
+  )
+  expect(groups[0].textContent).toContain(
+    'memory.incremental.batchStates.unknown',
+  )
+  expect(groups[0].textContent).toContain('memory.incremental.queue.budget')
+  expect(groups[1].textContent).toContain(
+    'memory.incremental.batchStates.submitted',
+  )
+  expect(groups[3].querySelector('button')?.getAttribute('aria-expanded')).toBe(
+    'false',
+  )
+  expect(groups[3].querySelectorAll('a')).toHaveLength(2)
+  expect(groups[3].textContent).toContain('memory.incremental.openChild')
+  expect(h.host.querySelectorAll('a[href*="?job="]')).toHaveLength(2)
+  expect(memoryAPI.incremental.run).not.toHaveBeenCalled()
+  expect(memoryAPI.dreaming.publish).not.toHaveBeenCalled()
+})
+
+it('prioritizes an operator check even when the job is reported running', async () => {
+  h.discovery.batches[0] = {
+    ...h.discovery.batches[0],
+    state: 'running',
+    execution: {
+      state: 'needs_reconciliation',
+      attempt: 1,
+      queued_at: '',
+      heartbeat_at: null,
+      finished_at: null,
+      error_code: 'needs_operator',
+      needs_operator_reconciliation: true,
+    },
+  }
+  h.plans = [h.discovery]
+  await h.render()
+  await vi.waitFor(() =>
+    expect(h.host.querySelector('progress')).not.toBeNull(),
+  )
+  const first = h.host.querySelector('[data-slot="trace-collapsible"]')!
+  expect(first.querySelector('button')?.textContent).toContain(
+    'memory.incremental.queue.attention',
+  )
+  expect(first.textContent).toContain('memory.recovery.operatorRequired')
+  expect(first.textContent).toContain('needs_operator')
+  expect(h.host.querySelector('progress')!.value).toBe(0)
+})
+
+it('keeps preview read-only, distinguishes groups from progress and focuses explicit results', async () => {
+  await h.render()
+  await vi.waitFor(() =>
+    expect(h.button('memory.incremental.preview')).toBeDefined(),
+  )
+  await h.click('memory.incremental.preview')
+  await vi.waitFor(() =>
+    expect(document.activeElement?.textContent).toBe(
+      'memory.incremental.previewResult',
+    ),
+  )
+  expect(h.host.querySelector('progress')).toBeNull()
+  const group = h.host.querySelector('[data-slot="trace-collapsible"]')!
+  expect(group.querySelectorAll('summary')).toHaveLength(2)
+  expect(group.querySelector('button')?.getAttribute('aria-expanded')).toBe(
+    'true',
+  )
+  await act(async () => group.querySelector('button')!.click())
+  expect(group.querySelector('button')?.getAttribute('aria-expanded')).toBe(
+    'false',
+  )
+  expect(memoryAPI.incremental.create).not.toHaveBeenCalled()
+  await h.click('memory.incremental.createPlan')
+  await vi.waitFor(() =>
+    expect(document.activeElement?.textContent).toBe(
+      'memory.incremental.planDetail',
+    ),
+  )
+  expect(memoryAPI.incremental.run).not.toHaveBeenCalled()
+})
+
+it('counts unique primary versions, including neither repeated context nor a deferred plan slot in work to analyze', () => {
+  const preview = newPreview()
+  const version = source()
+  const blocked = { ...source('1002'), error_code: 'segment_parts_limit' }
+  const base = { context_sources: [source('context')], entry_ids: [] }
+  preview.batches = [
+    { ...base, ordinal: 0, primary_sources: [version] },
+    { ...base, ordinal: 1, primary_sources: [version] },
+    {
+      ...base,
+      ordinal: 2,
+      primary_sources: [blocked],
+      error_code: blocked.error_code,
+    },
+  ]
+  preview.blocked_sources = [blocked]
+  preview.counts.blocked = 2
+  preview.has_more = true
+  expect(previewScope(preview)).toEqual({ sources: 1, jobs: 2, blocked: 3 })
+})
+
+it('keeps the user’s current field focused if a preview request finishes after focus moved', async () => {
+  let resolve!: (value: ReturnType<typeof newPreview>) => void
+  vi.mocked(memoryAPI.incremental.preview).mockImplementation(
+    () =>
+      new Promise((done) => {
+        resolve = done
+      }),
+  )
+  await h.render()
+  await vi.waitFor(() =>
+    expect(h.button('memory.incremental.preview')).toBeDefined(),
+  )
+  await h.click('memory.incremental.preview')
+  await vi.waitFor(() =>
+    expect(memoryAPI.incremental.preview).toHaveBeenCalledOnce(),
+  )
+  const field = h.host.querySelector<HTMLInputElement>(
+    '#incremental-batchSize',
+  )!
+  field.focus()
+  await act(async () => resolve(h.preview))
+  await vi.waitFor(() =>
+    expect(h.button('memory.incremental.createPlan')).toBeDefined(),
+  )
+  expect(document.activeElement).toBe(field)
 })

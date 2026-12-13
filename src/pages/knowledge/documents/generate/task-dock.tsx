@@ -1,16 +1,11 @@
-/**
- * 常驻任务状态区
- *
- * 仅在有"需要关注"的任务时出现（运行中 / 失败）。
- * 已完成/未开始不占页面空间，收入顶部"生成"按钮下拉中查看。
- */
-
-import React, { memo } from 'react'
+import { memo, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, ListChecks, ListTodo } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { Button } from '@/components/ui'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Trace } from '@/components/ui/trace'
+import { TaskGroup } from '@/components/patterns/task-group'
+import { TASK_STATUS_CONFIG } from './constants'
 import {
   GenerateTaskType,
   GenerateTaskStatus,
@@ -31,14 +26,13 @@ interface TaskDockProps {
   onDelete: (type: GenerateTaskType) => void
 }
 
-function needsAttention(status: GenerateTaskStatus) {
-  return (
-    status === GenerateTaskStatus.Running ||
-    status === GenerateTaskStatus.Failed
-  )
-}
+const displayOrder = [
+  GenerateTaskStatus.Failed,
+  GenerateTaskStatus.Running,
+  GenerateTaskStatus.Completed,
+]
 
-const TaskDockComponent: React.FC<TaskDockProps> = ({
+const TaskDockComponent: FC<TaskDockProps> = ({
   kbId,
   graphStatus,
   raptorStatus,
@@ -56,51 +50,79 @@ const TaskDockComponent: React.FC<TaskDockProps> = ({
   const items = [
     { type: GenerateTaskType.GraphRAG, status: graphStatus, trace: graphTrace },
     { type: GenerateTaskType.Raptor, status: raptorStatus, trace: raptorTrace },
-  ].filter((i) => needsAttention(i.status))
+  ]
+    .filter((item) => item.status !== GenerateTaskStatus.Start)
+    .sort(
+      (a, b) => displayOrder.indexOf(a.status) - displayOrder.indexOf(b.status),
+    )
 
-  if (items.length === 0) return null
+  if (!items.length) return null
+  const active = items.some(
+    (item) => item.status !== GenerateTaskStatus.Completed,
+  )
 
   return (
-    <div
+    <Trace
       data-slot="generate-task-dock"
-      className="shrink-0 border-b border-line-subtle px-space-md py-space-sm"
+      className="scroll-area max-h-[min(38dvh,24rem)] shrink-0 overflow-y-auto border-b border-line-subtle px-space-md py-space-xs"
     >
-      <div className="mb-space-sm flex items-center justify-between">
-        <h4 className="text-sm font-medium text-fg">
-          {t('knowledge.documents.generate.tasksTitle')}
-        </h4>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-xs"
-          onClick={() => navigate(`/knowledge/${kbId}/logs`)}
-        >
-          <ExternalLink className="size-icon-xs" aria-hidden="true" />
-          {t('knowledge.documents.generate.viewLogs')}
-        </Button>
-      </div>
-
-      <div
-        className={cn(
-          'grid grid-cols-1 gap-space-sm',
-          items.length > 1 && 'md:grid-cols-2',
-        )}
+      <TaskGroup
+        key={kbId}
+        title={t('knowledge.documents.generate.tasksTitle')}
+        icon={
+          active ? <ListTodo /> : <ListChecks className="text-success-fg" />
+        }
+        autoOpen={active}
+        description={
+          <output aria-atomic="true" className="flex flex-wrap gap-x-space-sm">
+            {displayOrder.map((status) => {
+              const count = items.filter(
+                (item) => item.status === status,
+              ).length
+              if (!count) return null
+              const config = TASK_STATUS_CONFIG[status]
+              return (
+                <span key={status} className={config.textClass}>
+                  {t(config.textKey)} {count}
+                </span>
+              )
+            })}
+          </output>
+        }
+        actions={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ms-auto text-xs"
+            onClick={() =>
+              navigate(`/knowledge/${encodeURIComponent(kbId)}/logs`)
+            }
+          >
+            <ExternalLink className="size-icon-xs" aria-hidden="true" />
+            {t('knowledge.documents.generate.viewLogs')}
+          </Button>
+        }
       >
-        {items.map((item) => (
-          <TaskItem
-            key={item.type}
-            type={item.type}
-            status={item.status}
-            traceData={item.trace}
-            disabled={disabled}
-            isActionPending={isActionPending}
-            onRun={onRun}
-            onPause={onPause}
-            onDelete={onDelete}
-          />
-        ))}
-      </div>
-    </div>
+        <ul className="min-w-0 divide-y divide-line-subtle">
+          {items.map((item) => (
+            <li key={item.type}>
+              <TaskItem
+                compact
+                type={item.type}
+                status={item.status}
+                traceData={item.trace}
+                disabled={disabled}
+                isActionPending={isActionPending}
+                onRun={onRun}
+                onPause={onPause}
+                onDelete={onDelete}
+              />
+            </li>
+          ))}
+        </ul>
+      </TaskGroup>
+    </Trace>
   )
 }
 

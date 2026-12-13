@@ -39,6 +39,8 @@ export interface PromptInputAttachmentsProps {
   onRemove: (uid: string) => void
   onRetry?: (uid: string) => void
   onClose: () => void
+  /** Return to the first retry action when reopening a tray with failed uploads. */
+  focusFailedOnOpen?: boolean
   /** Files are being dragged over the page: the tray invites the drop. */
   dragging?: boolean
   /** Extra content after the files, e.g. a hint. */
@@ -60,6 +62,7 @@ export function PromptInputAttachments({
   onRemove,
   onRetry,
   onClose,
+  focusFailedOnOpen,
   dragging = false,
   footer,
   className,
@@ -67,6 +70,13 @@ export function PromptInputAttachments({
   const picker = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const emptyPicker = useRef<HTMLButtonElement>(null)
+  const focusRetry = useRef(focusFailedOnOpen)
+  useLayoutEffect(() => {
+    if (focusRetry.current)
+      list.current
+        ?.querySelector<HTMLButtonElement>('[data-status="error"] button')
+        ?.focus()
+  }, [])
   const prefix = useId()
   const pendingFocus = useRef<{ trigger: HTMLElement; index: number } | null>(
     null,

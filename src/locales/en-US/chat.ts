@@ -21,9 +21,11 @@ export default {
       serverConfirmed: 'Confirmed by server',
       used: 'Used in this answer',
       selectionNotice:
-        'Shows the selected scope. Actual use requires server confirmation.',
+        'Check the reply for citations and tool calls after sending.',
       snapshotNotice:
-        'This snapshot records what was submitted with the turn; it does not confirm that the model read it.',
+        'This snapshot records what was submitted. It does not confirm that the model read it.',
+      removeResource: 'Remove {{name}}',
+      observed: 'Activity this turn',
       ready: 'Ready',
       preparing: 'Preparing',
       failed: 'Failed',
@@ -32,9 +34,9 @@ export default {
       model: 'Model',
       app: 'App',
       knowledgeBase: 'Knowledge base',
-      tool: 'Tool',
+      tool: 'Tool server',
       file: 'File',
-      inherited: 'From conversation settings',
+      inherited: 'Set by the app',
       turn: 'This turn',
       preview: 'Preview',
       previewUnavailable:

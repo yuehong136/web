@@ -13,6 +13,7 @@ import { AnswerIdentity, type AnswerIdentityProps } from './answer-identity'
 import { useBrandGlyphRunState } from '@/components/layout/brand-glyph'
 import type { EvidenceOptions } from './chat-workspace-context'
 import { ArtifactMessageContext } from '@/components/chat/artifact-message-context'
+import { ContextActivity } from './context-activity'
 import { ContextManifestSummary } from '@/components/chat/context-manifest-summary'
 import type { ContextManifest } from '@/lib/ai-workspace/contracts'
 import type { AgentTimelineNode, RunPhase } from '@/lib/streaming'
@@ -157,7 +158,18 @@ export const MessageParts = memo(function MessageParts({
         data-density={density === 'compact' ? 'compact' : undefined}
       >
         {contextManifest ? (
-          <ContextManifestSummary manifest={contextManifest}>
+          <ContextManifestSummary
+            manifest={contextManifest}
+            activity={
+              <ContextActivity
+                steps={chainNodes}
+                phase={run.phase}
+                hits={showSources ? references.length : 0}
+                cited={cited.length}
+                onInspect={openChunks}
+              />
+            }
+          >
             {attribution}
           </ContextManifestSummary>
         ) : (

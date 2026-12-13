@@ -5,7 +5,10 @@ import { mkdirSync, rmSync, writeFileSync, createWriteStream } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { installWorkspaceFixtures } from './workspace-fixtures.mjs'
-import { verifyLoginControls } from './workspace-controls.mjs'
+import {
+  verifyLandscapeContext,
+  verifyLoginControls,
+} from './workspace-controls.mjs'
 import { verifyWorkspacePaths } from './workspace-paths.mjs'
 import { profileRouteLoads } from './profile-route-loads.mjs'
 import { verifyHttpHome } from './verify-http-home.mjs'
@@ -91,6 +94,7 @@ try {
   await context.tracing.start({ screenshots: true, snapshots: true })
   try {
     const result = await verifyWorkspacePaths(page, { baseURL, output, state })
+    await verifyLandscapeContext(browser, { baseURL, checks: result.checks })
     await verifyLoginControls(browser, {
       baseURL,
       output,

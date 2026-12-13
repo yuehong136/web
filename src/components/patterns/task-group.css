@@ -1,0 +1,10 @@
+/* Native progress uses different shadow parts in WebKit and Gecko. */
+.task-progress::-webkit-progress-bar {
+  background: transparent;
+}
+.task-progress::-webkit-progress-value {
+  background: var(--color-accent-solid);
+}
+.task-progress::-moz-progress-bar {
+  background: var(--color-accent-solid);
+}

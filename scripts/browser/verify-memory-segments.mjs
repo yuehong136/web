@@ -223,12 +223,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
           (url) => url.searchParams.get('batch') === fixture.discoveryId,
         )
         assert.equal(
-          await page
-            .getByRole('link', {
-              name: en ? 'Review original job' : '审核原任务',
-              exact: true,
-            })
-            .count(),
+          await page.locator('a[href*="/maintenance?job="]').count(),
           0,
         )
         const handles = fixture.plan.batches.map((batch) => [
@@ -239,11 +234,20 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         await button('Submit bounded child jobs', '提交有界子任务').click()
         await page
           .getByRole('link', {
-            name: en ? 'Review original job' : '审核原任务',
+            name: en ? 'Inspect original job' : '查看原任务',
             exact: true,
           })
           .first()
           .waitFor()
+        assert.equal(
+          await page
+            .getByRole('link', {
+              name: en ? 'Review original job' : '审核原任务',
+              exact: true,
+            })
+            .count(),
+          0,
+        )
         fixture.finish(0)
         await button('Read latest status', '读取最新状态').first().click()
         await page

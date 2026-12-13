@@ -1,13 +1,13 @@
 import { v4 as uuidv4 } from 'uuid'
 import { resolveHomeModelIdentity } from './model-identity'
 import type { MyLLMProvider } from '@/stores/model'
-import i18n from '@/locales/i18n'
+import type { UploadedFileInfo, UploadFile } from '@/config/chat'
+import i18n, { getCurrentLanguage } from '@/locales/i18n'
 import {
   createContextManifest,
   type ContextResource,
   type WorkspaceScope,
 } from '@/lib/ai-workspace/contracts'
-import { getCurrentLanguage } from '@/locales/i18n'
 import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
 import type { ChatMessage } from '@/pages/home/types'
@@ -19,6 +19,22 @@ export interface HomeContextSelection {
   selectedMCPServers?: readonly MCPServer[]
 }
 
+/** Do not retain upload objects, preview URLs or local paths with a turn. */
+export type HomeTurnFile = Pick<UploadedFileInfo, 'id' | 'name'>
+interface ContextFile extends HomeTurnFile {
+  availability?: ContextResource['availability']
+}
+
+/** Draft actions use stable client IDs, even for uploads without a server ID. */
+export function draftContextFiles(files: readonly UploadFile[]): ContextFile[] {
+  return files.map(({ uid, name, status }) => ({
+    id: uid,
+    name,
+    availability:
+      status === 'error' ? 'failed' : status === 'done' ? 'ready' : 'preparing',
+  }))
+}
+
 /** Mirror the two real transports: app configuration or explicit model/MCP IDs. */
 export function getHomeContextResources({
   selectedApp,
@@ -26,7 +42,10 @@ export function getHomeContextResources({
   selectedModelId,
   selectedMCPIds,
   selectedMCPServers = [],
-}: HomeContextSelection): ContextResource[] {
+  files = [],
+}: HomeContextSelection & {
+  files?: readonly ContextFile[]
+}): ContextResource[] {
   const resources: ContextResource[] = []
   const add = (
     kind: ContextResource['kind'],
@@ -63,6 +82,15 @@ export function getHomeContextResources({
     for (const id of new Set(selectedMCPIds)) {
       const server = selectedMCPServers.find((item) => item.id === id)
       add('tool', id, server?.name, 'turn')
+    }
+    for (const file of files) {
+      resources.push({
+        kind: 'file',
+        id: file.id,
+        label: file.name,
+        origin: 'turn',
+        availability: file.availability ?? 'ready',
+      })
     }
   }
   return resources

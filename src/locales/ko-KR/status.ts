@@ -1,8 +1,8 @@
 /** Korean preview; untranslated keys use explicit per-domain English fallback. */
 export const koreanTranslationStatus = {
   common: {
-    translated: 89,
-    englishFallback: 90,
+    translated: 99,
+    englishFallback: 89,
   },
   layout: {
     translated: 55,
@@ -21,11 +21,11 @@ export const koreanTranslationStatus = {
     englishFallback: 59,
   },
   home: {
-    translated: 29,
-    englishFallback: 93,
+    translated: 32,
+    englishFallback: 92,
   },
   chat: {
-    translated: 153,
+    translated: 155,
     englishFallback: 114,
   },
   agent: {
@@ -41,8 +41,8 @@ export const koreanTranslationStatus = {
     englishFallback: 732,
   },
   knowledge: {
-    translated: 502,
-    englishFallback: 733,
+    translated: 511,
+    englishFallback: 724,
   },
   'document-create': {
     translated: 0,
@@ -61,16 +61,16 @@ export const koreanTranslationStatus = {
     englishFallback: 115,
   },
   memory: {
-    translated: 69,
-    englishFallback: 892,
+    translated: 111,
+    englishFallback: 866,
   },
   studio: {
     translated: 52,
     englishFallback: 254,
   },
   mcp: {
-    translated: 18,
-    englishFallback: 167,
+    translated: 40,
+    englishFallback: 155,
   },
   settings: {
     translated: 255,

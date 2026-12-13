@@ -1,6 +1,9 @@
 @import 'tailwindcss' source(none);
 @import './themes/tailwind.css';
 @source './';
+/* ProviderLogo loads these files as images or masks. Their paths and embedded
+   class names are not application utilities. */
+@source not './assets/svg/llm';
 @source '../index.html';
 /* 测试、开发脚本和文档里的类名不是界面，不为它们生成样式。 */
 @source not './**/__tests__';
@@ -13,9 +16,6 @@
 /* 主题系统：主样式表只带默认配色，其余配色按需安装（themes/scheme-sheets.ts） */
 @import './themes/schemes/ink.css';
 @import './styles/selection-controls.css';
-
-/* 参考文献和引用相关样式 */
-@import './styles/reference.css';
 
 @layer base {
   :root {

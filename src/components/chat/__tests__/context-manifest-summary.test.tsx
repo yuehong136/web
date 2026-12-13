@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createContextManifest } from '@/lib/ai-workspace/contracts'
 import { setProductLanguage } from '@/locales/i18n'
 import { llmKeys } from '@/hooks/use-llm-request'
+import { stubChatDOM } from './chat-dom'
 import { ContextManifestSummary } from '@/components/chat/context-manifest-summary'
 
 const manifest = createContextManifest({
@@ -34,7 +35,7 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }))
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  stubChatDOM()
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -45,52 +46,107 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-it('discloses actual labels with submission and unknown-availability semantics', async () => {
-  await setProductLanguage('en-US')
-  await act(async () =>
-    root.render(<ContextManifestSummary manifest={manifest} />),
-  )
-  const details = container.querySelector('details')!
-  expect(details.open).toBe(false)
-  await act(async () => container.querySelector('summary')!.click())
-  expect(details.open).toBe(true)
-  expect(container.textContent).toContain('Submitted with this turn')
-  expect(container.textContent).toContain(
-    'does not confirm that the model read it',
-  )
-  expect(container.textContent).toContain('Availability unknown')
-  expect(container.textContent).toContain('真实工具名称')
-  expect(container.textContent).not.toContain('Used in this answer')
-})
+const trigger = () =>
+  container.querySelector<HTMLButtonElement>('[data-context-stage]')!
+const card = () => document.querySelector<HTMLElement>('[data-context-card]')!
+const inspect = async () => {
+  await act(async () => trigger().click())
+  return card()
+}
 
-it('switches UI language using the same instance while preserving the open disclosure and resource label', async () => {
+it('keeps a submitted snapshot read-only and distinguishes submission from actual usage', async () => {
   await setProductLanguage('en-US')
-  await act(async () =>
-    root.render(<ContextManifestSummary manifest={manifest} />),
-  )
-  const details = container.querySelector('details')!
-  details.open = true
-  await act(async () => setProductLanguage('zh-CN'))
-  expect(container.querySelector('details')).toBe(details)
-  expect(details.open).toBe(true)
-  expect(container.textContent).toContain('真实工具名称')
-  expect(container.textContent).not.toContain('Turn context')
-  expect(container.textContent).not.toContain('chat.aiWorkspace')
-})
-
-it('shows a selected scope before submission and hides an empty manifest', async () => {
-  await setProductLanguage('en-US')
+  const remove = vi.fn()
   await act(async () =>
     root.render(
-      <ContextManifestSummary
-        manifest={createContextManifest({ ...manifest, stage: 'selected' })}
-      />,
+      <ContextManifestSummary manifest={manifest} onRemove={remove} />,
     ),
   )
-  expect(container.textContent).toContain('Selected')
-  expect(container.textContent).toContain(
-    'Actual use requires server confirmation',
+  expect(trigger().type).toBe('button')
+  expect(card()).toBeNull()
+  const view = await inspect()
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+  expect(view.textContent).toContain('Submitted with this turn')
+  expect(view.textContent).toContain('does not confirm that the model read it')
+  expect(
+    view.querySelector('[data-context-availability="unknown"]')?.textContent,
+  ).toContain('真实工具名称')
+  expect(view.textContent).not.toContain('Used in this answer')
+  expect(
+    view.querySelector(
+      'li button, [role="progressbar"], [data-context-activity]',
+    ),
+  ).toBeNull()
+})
+
+it('switches UI language without remounting the open card or replacing resource labels', async () => {
+  await setProductLanguage('en-US')
+  await act(async () =>
+    root.render(<ContextManifestSummary manifest={manifest} />),
   )
+  const view = await inspect()
+  await act(async () => setProductLanguage('zh-CN'))
+  expect(card()).toBe(view)
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+  expect(view.textContent).toContain('真实工具名称')
+  expect(view.textContent).toContain('随本轮提交')
+  expect(view.textContent).not.toContain('chat.aiWorkspace')
+})
+
+it('only permits editable draft items, even while rendering a mixture of resource types', async () => {
+  await setProductLanguage('en-US')
+  const onRemove = vi.fn()
+  const resource = manifest.resources[0]
+  const draft = createContextManifest({
+    ...manifest,
+    stage: 'selected',
+    resources: [
+      resource,
+      {
+        ...resource,
+        kind: 'file',
+        id: 'local',
+        label: 'Draft.pdf',
+        availability: 'failed',
+      },
+      {
+        ...resource,
+        kind: 'knowledgeBase',
+        id: 'kb',
+        origin: 'inherited',
+        label: 'Library',
+      },
+    ],
+  })
+  await act(async () =>
+    root.render(
+      <ContextManifestSummary manifest={draft} onRemove={onRemove} />,
+    ),
+  )
+  const view = await inspect()
+  expect(view.textContent).toContain('Selected')
+  expect(view.textContent).toContain('Failed')
+  expect(
+    view.querySelector('[data-context-origin="inherited"] button'),
+  ).toBeNull()
+  const remove = view.querySelector<HTMLButtonElement>(
+    '[aria-label="Remove Draft.pdf"]',
+  )!
+  await act(async () => remove.click())
+  expect(onRemove).toHaveBeenCalledExactlyOnceWith(draft.resources[1])
+  expect(document.activeElement).toBe(view.querySelector('li button'))
+  const heldKey = new KeyboardEvent('keydown', {
+    key: 'Enter',
+    repeat: true,
+    bubbles: true,
+    cancelable: true,
+  })
+  document.activeElement!.dispatchEvent(heldKey)
+  expect(heldKey.defaultPrevented).toBe(true)
+  await act(async () =>
+    root.render(<ContextManifestSummary manifest={draft} />),
+  )
+  expect(card().querySelector('li button')).toBeNull()
   await act(async () =>
     root.render(
       <ContextManifestSummary
@@ -99,6 +155,7 @@ it('shows a selected scope before submission and hides an empty manifest', async
     ),
   )
   expect(container.textContent).toBe('')
+  expect(card()).toBeNull()
 })
 
 it('resolves old numeric context cards and application titles with the matching provider logo', async () => {
@@ -136,13 +193,14 @@ it('resolves old numeric context cards and application titles with the matching 
       </QueryClientProvider>,
     ),
   )
-  expect(container.textContent).not.toContain('117')
-  expect(container.querySelector('li [data-model-identity]')?.textContent).toBe(
+  const view = await inspect()
+  expect(view.textContent).not.toContain('117')
+  expect(view.querySelector('li [data-model-identity]')?.textContent).toBe(
     'gpt-test',
   )
   // OpenAI's single-colour mark is drawn as a mask in the text colour.
   expect(
-    container
+    view
       .querySelector('li [data-slot="provider-logo-mask"] [aria-hidden]')
       ?.getAttribute('style'),
   ).toContain('openai.svg')

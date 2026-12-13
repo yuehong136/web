@@ -30,6 +30,7 @@ test('app mode records inherited settings and excludes unsent free model/MCP cho
     selectedApp: app,
     selectedModelId: 'unsent-free-model',
     selectedMCPIds: ['unsent-tool'],
+    files: [{ id: 'unsent-file', name: 'private.pdf' }],
   })
   assert.deepEqual(
     resources.map(({ kind, id, label, origin }) => ({

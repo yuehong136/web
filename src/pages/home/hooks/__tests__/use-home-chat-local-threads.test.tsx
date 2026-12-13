@@ -70,7 +70,10 @@ const answerEveryTurn = () =>
       return { reason: 'eof' }
     })
 
-const ask = (question: string, files?: string[]) =>
+const ask = (
+  question: string,
+  files?: Parameters<typeof chat.sendMessage>[1],
+) =>
   act(async () => {
     await chat.sendMessage(question, files)
   })
@@ -105,13 +108,74 @@ it('sends attachment ids and the MCP call options with model and MCP turns', asy
     useHomeChatOptions.getState().setMcpTimeout(1500)
     useHomeChatOptions.getState().setVerboseToolUse(false)
   })
-  await ask('question', ['file-1', 'file-2'])
+  const files = [
+    { id: 'file-1', name: 'Draft.pdf' },
+    { id: 'file-2', name: 'Forecast.png' },
+  ]
+  await ask('question', files)
   const request = vi.mocked(streamMCPAgentChat).mock.calls[0][0].request
   expect(request.files).toEqual(['file-1', 'file-2'])
+  expect(JSON.stringify(request)).not.toMatch(
+    /Draft\.pdf|Forecast\.png|contextManifest/,
+  )
+  files[0].name = 'renamed'
+  const [question, answer] = chat.transcript.getMessages()
+  expect(question.contextManifest).toBe(answer.contextManifest)
+  expect(
+    answer.contextManifest?.resources.filter(
+      (resource) => resource.kind === 'file',
+    ),
+  ).toEqual([
+    {
+      id: 'file-1',
+      label: 'Draft.pdf',
+      availability: 'ready',
+      kind: 'file',
+      origin: 'turn',
+    },
+    {
+      id: 'file-2',
+      label: 'Forecast.png',
+      availability: 'ready',
+      kind: 'file',
+      origin: 'turn',
+    },
+  ])
   expect(request.mcp_timeout).toBe(1500)
   expect(request.verbose_tool_use).toBe(false)
   expect(request.mcp_ids).toEqual(['server-a'])
   expect(request.structured_output).toBe(true)
+})
+
+it('retries with the original upload IDs only when the model and connector set still match', async () => {
+  const stream = answerEveryTurn()
+  const files = [
+    { id: 'a', name: 'Draft.pdf' },
+    { id: 'b', name: 'Notes.txt' },
+  ]
+  await render({ selectedMCPIds: ['a', 'b'] })
+  await ask('read files', files)
+  const answer = chat.transcript.getMessages().at(-1)!
+  for (const change of [
+    { selectedModelId: 'other', selectedMCPIds: ['a', 'b'] },
+    { selectedMCPIds: ['a', 'other'] },
+    { selectedMCPIds: [] },
+  ]) {
+    await render(change)
+    expect(chat.retryAnswer(answer.id)).toBe(false)
+    expect(chat.transcript.getMessages().at(-1)).toBe(answer)
+    expect(stream).toHaveBeenCalledOnce()
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('original model'),
+    )
+  }
+  await render({ selectedMCPIds: ['b', 'a'] })
+  await act(async () => {
+    expect(chat.retryAnswer(answer.id)).toBe(true)
+  })
+  expect(stream).toHaveBeenCalledTimes(2)
+  expect(stream.mock.calls[1][0].request.files).toEqual(['a', 'b'])
+  expect(contents()).toEqual(['read files', 're: read files'])
 })
 
 it('keeps the MCP timeout inside the range the endpoint accepts', () => {

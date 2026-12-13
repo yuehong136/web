@@ -1,9 +1,8 @@
 export const memoryIncrementalMessages = {
   title: '增量批次',
-  description:
-    '预览符合范围的来源版本，显式提交有界批次，并跨任务查看分析覆盖。',
+  description: '先预览来源和任务分组，再分批提交分析。',
   boundary:
-    '覆盖仅表示来源版本已经分析，不代表事实正确、已经发布或跨来源关系已全部整合。审核和发布仍须显式操作。',
+    '分析覆盖仅表示这些来源版本已分析。事实与跨来源关系仍需核对，候选内容须人工审核后发布。',
   manualJobs: '审核任务与候选',
   unsupported: '此后端未声明支持增量整理，仍可使用现有任务审核。',
   managedRequired:
@@ -41,8 +40,7 @@ export const memoryIncrementalMessages = {
     selected_primary: '本次主来源版本',
     context: '上下文版本',
   },
-  tokenFit:
-    '预览仅规划版本，尚未读取正文或检查是否适配预算。子任务快照可能将整条来源延期；不会截断或摘要后声称已经覆盖。',
+  tokenFit: '尚未读取正文。提交分析时，超出预算的来源会整条暂缓。',
   hasMore: '本次上限之外仍有可选主来源版本。准备处理下一批时，请显式重新预览。',
   profile: '覆盖配置与来源依据',
   profileHint:
@@ -60,8 +58,7 @@ export const memoryIncrementalMessages = {
   noEligibleHint:
     '请查看已分析、在途与受阻数量，或调整范围和预算。这不代表所有物理来源都已分析。',
   createPlan: '保存批次计划',
-  createBoundary:
-    '保存仅记录元数据与固定子任务句柄，不读取正文、调用模型或提交子任务分析。',
+  createBoundary: '保存不会读取正文或调用模型，需另行提交分析。',
   creationUnknown:
     '尚未确认计划创建结果。请保留原请求 ID，从服务端查找；不要换请求重复创建。',
   knownRequest: '原创建请求 ID',
@@ -80,7 +77,25 @@ export const memoryIncrementalMessages = {
   planDetail: '当前计划与子任务',
   planState: '编排状态',
   progressBoundary:
-    '这里统计子任务数，与来源版本覆盖分开。入队或分析完成不代表候选已批准或发布；有效空结果也可完成分析。',
+    '仅统计本计划已完成分析的子任务，空结果也计入。审核和发布需单独操作。',
+  queue: {
+    plan: '计划分析 {{sources}} 个来源，分 {{jobs}} 批',
+    blocked: '{{blocked}} 个来源受阻',
+    modelFailure: '模型分析失败，请检查模型配置和任务状态。',
+    budget: '输入超出预算，请调整输入 token 上限后重新预览。',
+    failure: '分析失败，请先核对原任务详情。',
+    unknown: '结果尚未确认，请先读取最新状态。',
+    progress: '已分析 {{done}} / {{total}} 个子任务',
+    attention: '需要处理',
+    active: '进行中',
+    waiting: '待提交',
+    analyzed: '已分析',
+    canceled: '已取消',
+    inspect: '查看原任务',
+    identifiers: '计划 ID 与各状态计数',
+    batchId: '子任务 ID',
+    staleHint: '来源或配置已变化，请重新预览当前范围。',
+  },
   progress: {
     planned: '计划子任务',
     created: '已创建子任务',
@@ -96,7 +111,7 @@ export const memoryIncrementalMessages = {
   submitChildren: '提交有界子任务',
   retryOriginalRun: '重试原推进请求',
   runBoundary:
-    '仅此按钮推进计划中有界的一部分。刷新和轮询只读取，已有子任务保留固定任务 ID 与分析操作 ID。',
+    '每次只提交指定数量的子任务。刷新会保留原任务和操作 ID，不会重复提交。',
   runAccepted:
     '服务端已返回本次有界推进结果。请逐项检查排队、未知、失败或已分析状态；这不是发布完成。',
   runRecovery:

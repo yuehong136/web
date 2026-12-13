@@ -1,14 +1,26 @@
 import { useRef, type Ref } from 'react'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import { useHomeStore } from '@/stores/home'
 import { HomeComposer } from './home-composer'
 import { HomeGreeting } from './home-greeting'
 import { HomeStarters } from './home-starters'
 import { HomeRecentWork } from './home-recent-work'
-import { RecentAppConversations } from '@/pages/home/components/recent-app-conversations'
 import { useHomeOverview } from '../hooks/use-home-overview'
 import type { HomeLocalThread } from '../hooks/use-home-local-threads'
-import { LocalThreadCards } from './local-threads'
+
+// The active conversation already loads this module before the first thread can be saved.
+const LocalThreadCards = lazyPanel(async () => ({
+  default: (await import('./local-threads')).LocalThreadCards,
+}))
+
+const RecentAppConversations = lazyPanel(
+  async () => ({
+    default: (await import('./recent-app-conversations'))
+      .RecentAppConversations,
+  }),
+  false,
+)
 
 interface WelcomeSectionProps {
   inputValue: string
@@ -76,7 +88,7 @@ export function WelcomeSection({
           <RecentAppConversations />
         ) : (
           <>
-            {onOpenLocalThread && (
+            {onOpenLocalThread && localThreads.length > 0 && (
               <LocalThreadCards
                 threads={localThreads}
                 onOpen={onOpenLocalThread}

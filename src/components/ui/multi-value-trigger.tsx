@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Badge } from './badge'
 import { Button } from './button'
+import { InputGroupButton } from './input-group'
 import { PopoverTrigger } from './popover'
 
 export type PickerControlProps = Pick<
@@ -22,12 +23,14 @@ export type PickerControlProps = Pick<
  * native click path owns focus transfer and the disabled state. */
 export function PickerTrigger({
   children,
+  inputGroup,
   ...props
-}: PickerControlProps & { children: ReactNode }) {
+}: PickerControlProps & { children: ReactNode; inputGroup?: boolean }) {
+  const Trigger = inputGroup ? InputGroupButton : Button
   return (
     <PopoverTrigger asChild>
       {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- Select-only combobox with a dialog popup. A datalist would allow free text. */}
-      <Button
+      <Trigger
         {...props}
         type="button"
         variant="outline"
@@ -48,7 +51,7 @@ export function PickerTrigger({
         }}
       >
         {children}
-      </Button>
+      </Trigger>
     </PopoverTrigger>
   )
 }

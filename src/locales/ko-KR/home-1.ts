@@ -1,4 +1,10 @@
 export const translations = {
+  'home.attachments.errorHint':
+    '업로드에 실패한 파일을 다시 시도하거나 삭제한 후 전송하세요.',
+  'home.attachments.limitReached':
+    '파일은 최대 {{limit}}개까지 첨부할 수 있습니다. 초과한 파일은 업로드하지 않았습니다.',
+  'home.attachments.retryScopeChanged':
+    '원래 모델과 커넥터로 되돌린 후 다시 시도하거나 파일을 다시 첨부하여 새 메시지를 보내세요.',
   'home.tabs.video': '비디오',
   'home.input.selectSkills': '커넥터 또는 앱 선택',
   'home.input.removeSelection': '{{name}} 삭제',

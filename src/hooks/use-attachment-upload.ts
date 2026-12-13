@@ -227,6 +227,8 @@ export function useAttachmentUpload(previewMode: AttachmentPreviewMode) {
     [files, previewMode],
   )
 
+  // Drop/paste events may arrive in a batch before React renders the new rows.
+  const getFileCount = useCallback(() => filesRef.current.length, [])
   return {
     files,
     setFiles,
@@ -238,6 +240,7 @@ export function useAttachmentUpload(previewMode: AttachmentPreviewMode) {
     cancelAll,
     retry,
     getUploadedFiles,
+    getFileCount,
     uploading: files.some(
       (file) => file.status === AttachmentUploadStatus.Uploading,
     ),

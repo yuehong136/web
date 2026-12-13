@@ -138,7 +138,11 @@ export default {
       tooLarge: 'File {{name}} exceeds the size limit',
       uploadingHint: 'Uploading...',
       waitForUploads: 'Sending waits until the uploads finish.',
-      errorHint: 'Some files failed. Click a file to retry.',
+      errorHint: 'Retry or remove failed uploads before sending.',
+      limitReached:
+        'You can attach up to {{limit}} files. Extra files were skipped.',
+      retryScopeChanged:
+        'Restore the original model and connectors to retry, or attach the files again and send a new message.',
       ready_one: '{{count}} file ready to send',
       ready_other: '{{count}} files ready to send',
       dropTitle: 'Release to upload files',

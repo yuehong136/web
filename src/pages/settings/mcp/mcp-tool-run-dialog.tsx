@@ -1,33 +1,72 @@
-import { useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Play } from 'lucide-react'
+import {
+  ArrowRight,
+  CircleAlert,
+  CircleCheck,
+  Clock3,
+  LoaderCircle,
+  LockKeyhole,
+  Play,
+  ShieldQuestion,
+  Wrench,
+  X,
+} from 'lucide-react'
 import { mcpAPI } from '@/api/mcp'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from '@/components/ui/item'
 import { Label } from '@/components/ui/label'
+import {
+  ModalClose,
+  ModalContent,
+  ModalDescription,
+  ModalRoot,
+  ModalTitle,
+} from '@/components/ui/modal-primitives'
 import { Textarea } from '@/components/ui/textarea'
-import type { MCPTool, MCPToolCallContent } from '@/types/mcp'
+import {
+  Trace,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from '@/components/ui/trace'
+import type { MCPTool } from '@/types/mcp'
+import {
+  safeToolJson,
+  toolPreview,
+  toolReceipt,
+  type ToolReceipt,
+} from './mcp-tool-confirmation'
 import { parseToolArguments } from './mcp-utils'
 
 export interface ToolRunTarget {
   tool: MCPTool
   serverId: string
   serverName: string
+  /** Pointer activation does not focus the opener in every browser. */
+  returnFocus?: HTMLButtonElement
 }
 
-type RunResult =
-  | { status: 'success'; content: MCPToolCallContent[]; duration: number }
-  | { status: 'failed'; duration?: number }
+type Preview = ReturnType<typeof toolPreview>
+type Step =
+  | { phase: 'edit'; invalid?: boolean }
+  | { phase: 'review'; args: Record<string, unknown>; preview: Preview }
+  | { phase: 'running'; preview: Preview }
+  | {
+      phase: 'result'
+      preview: Preview
+      receipt: ToolReceipt
+      duration: number
+    }
 
-/** Calls one tool with JSON arguments and shows what it returned. */
 export function MCPToolRunDialog({
   target,
   onClose,
@@ -35,146 +74,379 @@ export function MCPToolRunDialog({
   target: ToolRunTarget | null
   onClose: () => void
 }) {
-  const { t } = useTranslation()
-  const [args, setArgs] = useState('')
-  const [invalid, setInvalid] = useState(false)
-  const [running, setRunning] = useState(false)
-  const [result, setResult] = useState<RunResult | null>(null)
-  const [previousTarget, setPreviousTarget] = useState(target)
-  if (previousTarget !== target) {
-    setPreviousTarget(target)
-    setArgs('')
-    setInvalid(false)
-    setResult(null)
-  }
+  // A closed or replaced target retires its approval, draft and pending result.
+  if (!target) return null
+  return (
+    <ToolSession
+      key={JSON.stringify([
+        target.serverId,
+        target.serverName,
+        target.tool.name,
+      ])}
+      target={target}
+      onClose={onClose}
+    />
+  )
+}
 
-  const run = async () => {
-    if (!target) return
-    const parsed = parseToolArguments(args)
-    if (!parsed) {
-      setInvalid(true)
+function ToolSession({
+  target,
+  onClose,
+}: {
+  target: ToolRunTarget
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const [draft, setDraft] = useState('')
+  const [step, setStep] = useState<Step>({ phase: 'edit' })
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const editButton = useRef<HTMLButtonElement>(null)
+  const status = useRef<HTMLDivElement>(null)
+  const consumed = useRef(false)
+  const argsId = useId()
+  const warningId = useId()
+  const { tool, serverName, serverId } = target
+
+  useLayoutEffect(() => {
+    if (step.phase === 'review')
+      editButton.current?.focus({ preventScroll: true })
+    else if (step.phase !== 'edit') status.current?.focus()
+  }, [step.phase])
+
+  const edit = () => {
+    setStep({ phase: 'edit' })
+    requestAnimationFrame(() => editor.current?.focus())
+  }
+  const review = () => {
+    const args = parseToolArguments(draft)
+    if (!args) {
+      setStep({ phase: 'edit', invalid: true })
+      editor.current?.focus()
       return
     }
-    setInvalid(false)
-    setRunning(true)
-    setResult(null)
-    const started = Date.now()
-    try {
-      const response = await mcpAPI.testTool({
-        mcp_id: target.serverId,
-        tool_name: target.tool.name,
-        arguments: parsed,
-        timeout: 30,
-      })
-      const duration = Date.now() - started
-      setResult(
-        response.isError
-          ? { status: 'failed', duration }
-          : { status: 'success', content: response.content ?? [], duration },
-      )
-    } catch {
-      setResult({ status: 'failed' })
-    } finally {
-      setRunning(false)
-    }
+    consumed.current = false
+    setStep({
+      phase: 'review',
+      args,
+      preview: toolPreview(args, tool.inputSchema),
+    })
   }
 
-  const argsId = 'mcp-tool-arguments'
+  const approve = async () => {
+    if (step.phase !== 'review' || consumed.current) return
+    consumed.current = true
+    const { args, preview } = step
+    setStep({ phase: 'running', preview })
+    const started = performance.now()
+    let receipt: ToolReceipt
+    try {
+      const response = await mcpAPI.testTool({
+        mcp_id: serverId,
+        tool_name: tool.name,
+        arguments: args,
+        timeout: 30,
+      })
+      receipt = toolReceipt(response, preview.masked)
+    } catch {
+      // A lost response does not imply the service rolled the action back.
+      receipt = { status: 'unconfirmed' }
+    }
+    setStep({
+      phase: 'result',
+      preview,
+      receipt,
+      duration: Math.round(performance.now() - started),
+    })
+  }
+
   return (
-    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle className="font-mono">{target?.tool.name}</DialogTitle>
-          <DialogDescription>
-            {t('mcp.tools.runOn', { server: target?.serverName ?? '' })}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody className="flex flex-col gap-space-base">
-          {target?.tool.description ? (
-            <p className="text-sm whitespace-pre-wrap text-fg-muted">
-              {target.tool.description}
-            </p>
-          ) : null}
-          {target?.tool.inputSchema ? (
-            <details className="text-sm">
-              <summary className="cursor-pointer text-fg-muted">
-                {t('mcp.tools.schema')}
-              </summary>
-              <pre className="mt-space-xs max-h-40 overflow-auto rounded-radius-md bg-sunken p-space-sm font-mono text-xs text-fg-muted">
-                {JSON.stringify(target.tool.inputSchema, null, 2)}
-              </pre>
-            </details>
-          ) : null}
-          <div className="flex flex-col gap-space-xs">
-            <Label htmlFor={argsId}>{t('mcp.tools.arguments')}</Label>
-            <Textarea
-              id={argsId}
-              value={args}
-              rows={5}
-              className="font-mono text-sm"
-              placeholder={t(
-                target?.tool.inputSchema
-                  ? 'mcp.tools.argumentsPlaceholder'
-                  : 'mcp.tools.noArguments',
-              )}
-              aria-invalid={invalid}
-              aria-describedby={invalid ? `${argsId}-error` : undefined}
-              onChange={(event) => {
-                setArgs(event.target.value)
-                setInvalid(false)
-              }}
-            />
-            {invalid ? (
-              <p
-                id={`${argsId}-error`}
-                role="alert"
-                className="text-xs text-danger-fg"
-              >
-                {t('mcp.tools.invalidArguments')}
-              </p>
-            ) : null}
+    <ModalRoot
+      open
+      disablePointerDismissal={step.phase !== 'edit'}
+      onOpenChange={(open, details) => {
+        if (open) return
+        if (step.phase === 'review' && details.reason === 'escape-key') {
+          details.cancel()
+          edit()
+        } else onClose()
+      }}
+    >
+      <ModalContent
+        className="flex max-w-xl flex-col overflow-x-hidden"
+        returnFocus={target.returnFocus}
+        initialFocus={(interaction) =>
+          interaction === 'touch' ? true : editor.current
+        }
+      >
+        <header className="flex max-h-[30dvh] shrink-0 items-start gap-space-md overflow-y-auto p-space-base sm:px-space-lg sm:pt-[min(3dvh,var(--space-lg))]">
+          <span className="hidden size-9 shrink-0 items-center justify-center rounded-radius-lg bg-sunken text-fg-muted min-[360px]:flex">
+            <Wrench className="size-icon-md" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <ModalTitle className="font-mono text-base font-semibold wrap-anywhere">
+              {tool.name}
+            </ModalTitle>
+            <ModalDescription className="text-sm wrap-anywhere text-fg-muted">
+              {t('mcp.tools.runOn', { server: serverName })}
+            </ModalDescription>
           </div>
-          {result ? (
-            <div className="flex flex-col gap-space-xs border-t border-line-subtle pt-space-sm">
-              <output
-                className={
-                  result.status === 'success'
-                    ? 'block text-sm font-medium text-success-fg'
-                    : 'block text-sm font-medium text-danger-fg'
-                }
-              >
-                {t(
-                  result.status === 'success'
-                    ? 'mcp.tools.runSucceeded'
-                    : 'mcp.tools.runFailed',
-                )}
-                {result.duration !== undefined ? (
-                  <span className="ml-space-sm font-normal text-fg-subtle tabular-nums">
-                    {t('mcp.common.milliseconds', { value: result.duration })}
-                  </span>
-                ) : null}
-              </output>
-              {result.status === 'success' && result.content.length > 0 ? (
-                <pre className="max-h-48 overflow-auto rounded-radius-md bg-sunken p-space-sm font-mono text-xs text-fg-muted">
-                  {JSON.stringify(result.content, null, 2)}
-                </pre>
-              ) : null}
-            </div>
-          ) : null}
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t('common.close')}
-          </Button>
-          <Button
-            loading={running}
-            leftIcon={<Play className="size-icon-sm" aria-hidden="true" />}
-            onClick={() => void run()}
+          <ModalClose
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size={step.phase === 'review' ? 'sm' : 'icon-sm'}
+              />
+            }
+            aria-label={t(
+              step.phase === 'review' ? 'common.cancel' : 'common.close',
+            )}
           >
-            {t('mcp.tools.run')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            {step.phase === 'review' ? t('common.cancel') : <X aria-hidden />}
+          </ModalClose>
+        </header>
+        <section
+          key={step.phase}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users must be able to scroll every argument before approving.
+          tabIndex={step.phase === 'edit' ? undefined : 0}
+          aria-label={t('mcp.tools.arguments')}
+          className="min-h-24 space-y-space-base overflow-y-auto overscroll-contain px-space-base pb-space-base focus-ring sm:px-space-lg sm:pb-[min(3dvh,var(--space-lg))]"
+        >
+          {(step.phase === 'edit' || step.phase === 'review') &&
+            tool.description && (
+              <p className="text-sm wrap-anywhere whitespace-pre-wrap text-fg-muted">
+                {tool.description}
+              </p>
+            )}
+          {step.phase === 'edit' ? (
+            <>
+              {tool.inputSchema && (
+                <details className="text-sm">
+                  <summary className="cursor-pointer rounded-radius-sm text-fg-muted focus-ring">
+                    {t('mcp.tools.schema')}
+                  </summary>
+                  <pre className="mt-space-xs rounded-radius-md bg-sunken p-space-sm font-mono text-xs wrap-anywhere whitespace-pre-wrap text-fg-muted">
+                    {safeToolJson(tool.inputSchema)}
+                  </pre>
+                </details>
+              )}
+              <div className="flex flex-col gap-space-xs">
+                <Label htmlFor={argsId}>{t('mcp.tools.arguments')}</Label>
+                <Textarea
+                  ref={editor}
+                  id={argsId}
+                  value={draft}
+                  rows={5}
+                  className="font-mono text-sm"
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder={t(
+                    tool.inputSchema
+                      ? 'mcp.tools.argumentsPlaceholder'
+                      : 'mcp.tools.noArguments',
+                  )}
+                  aria-invalid={step.invalid}
+                  aria-describedby={
+                    step.invalid ? `${argsId}-error` : undefined
+                  }
+                  onChange={(event) => {
+                    setDraft(event.target.value)
+                    if (step.invalid) setStep({ phase: 'edit' })
+                  }}
+                />
+                {step.invalid && (
+                  <p
+                    id={`${argsId}-error`}
+                    role="alert"
+                    className="text-xs text-danger-fg"
+                  >
+                    {t('mcp.tools.invalidArguments')}
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              {step.phase !== 'review' && (
+                <div tabIndex={-1} ref={status} className="outline-hidden">
+                  <RunStatus step={step} />
+                </div>
+              )}
+              <ArgumentPreview preview={step.preview} />
+            </>
+          )}
+        </section>
+        {/* shadcn/ui Confirmation: the decision is an Item outside the run Trace. */}
+        {step.phase === 'review' ? (
+          <div className="shrink-0 px-space-base pb-space-base sm:px-space-lg sm:pb-[min(3dvh,var(--space-lg))]">
+            <Item
+              variant="outline"
+              size="sm"
+              className="bg-sunken p-space-base"
+            >
+              <ItemMedia variant="icon" className="text-warning-fg">
+                <ShieldQuestion aria-hidden />
+              </ItemMedia>
+              <ItemContent id={warningId}>
+                <ItemTitle>{t('mcp.tools.confirm')}</ItemTitle>
+                <ItemDescription>{t('mcp.tools.effect')}</ItemDescription>
+              </ItemContent>
+              <ItemActions className="basis-full flex-wrap sm:ps-6 max-[360px]:[&>button]:grow">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  ref={editButton}
+                  aria-describedby={warningId}
+                  onClick={edit}
+                >
+                  {t('mcp.tools.edit')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  aria-describedby={warningId}
+                  onClick={(event) => {
+                    // A second click on Review can land here after layout changes.
+                    if (event.detail <= 1) void approve()
+                  }}
+                  leftIcon={<Play aria-hidden />}
+                >
+                  {t('mcp.tools.allowOnce')}
+                </Button>
+              </ItemActions>
+            </Item>
+          </div>
+        ) : (
+          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-space-sm border-t border-line px-space-base py-space-base sm:px-space-lg">
+            {step.phase === 'edit' ? (
+              <>
+                <ModalClose render={<Button type="button" variant="outline" />}>
+                  {t('common.cancel')}
+                </ModalClose>
+                <Button
+                  type="button"
+                  onClick={review}
+                  rightIcon={<ArrowRight aria-hidden />}
+                >
+                  {t('mcp.tools.review')}
+                </Button>
+              </>
+            ) : (
+              <>
+                {step.phase === 'result' && (
+                  <Button type="button" variant="outline" onClick={edit}>
+                    {t('mcp.tools.edit')}
+                  </Button>
+                )}
+                <ModalClose render={<Button type="button" />}>
+                  {t('common.close')}
+                </ModalClose>
+              </>
+            )}
+          </footer>
+        )}
+      </ModalContent>
+    </ModalRoot>
+  )
+}
+
+function ArgumentPreview({ preview }: { preview: Preview }) {
+  const { t } = useTranslation()
+  return (
+    <section className="space-y-space-sm">
+      <h3 className="text-sm font-medium">
+        {t('mcp.tools.parameterCount', { count: preview.rows.length })}
+      </h3>
+      {preview.rows.length > 0 && (
+        <dl className="divide-y divide-line-subtle rounded-radius-lg border border-line text-sm">
+          {preview.rows.map(({ name, text }) => (
+            <div
+              key={name}
+              className="grid gap-space-xs px-space-base py-[min(1dvh,var(--space-sm))] wrap-anywhere sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-space-md"
+            >
+              <dt className="font-mono text-xs leading-5 text-fg-muted">
+                {name}
+              </dt>
+              <dd className="whitespace-pre-wrap">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {preview.masked && (
+        <p className="flex items-start gap-space-xs text-xs leading-5 text-fg-muted">
+          <LockKeyhole aria-hidden className="mt-0.5 size-icon-xs shrink-0" />
+          {t('mcp.tools.masked')}
+        </p>
+      )}
+    </section>
+  )
+}
+
+const runFeedback = {
+  running: {
+    icon: LoaderCircle,
+    tone: 'animate-spin motion-reduce:animate-none',
+    label: 'mcp.tools.running',
+    state: 'running',
+  },
+  success: {
+    icon: CircleCheck,
+    tone: 'text-success-fg',
+    label: 'mcp.tools.runSucceeded',
+    state: undefined,
+  },
+  failed: {
+    icon: CircleAlert,
+    tone: 'text-danger-fg',
+    label: 'mcp.tools.runFailed',
+    state: 'error',
+  },
+  unconfirmed: {
+    icon: Clock3,
+    tone: 'text-warning-fg',
+    label: 'mcp.tools.unconfirmed',
+    state: undefined,
+  },
+} as const
+
+function RunStatus({
+  step,
+}: {
+  step: Extract<Step, { phase: 'running' | 'result' }>
+}) {
+  const { t } = useTranslation()
+  const status = step.phase === 'running' ? 'running' : step.receipt.status
+  const { icon: Icon, tone, label, state } = runFeedback[status]
+  return (
+    <Trace>
+      <output>
+        <TraceLine className="flex-wrap" status={state}>
+          <TraceIcon>
+            <Icon className={tone} />
+          </TraceIcon>
+          <TraceTitle className="whitespace-normal">{t(label)}</TraceTitle>
+          {step.phase === 'result' && (
+            <TraceDescription>
+              {t('mcp.common.milliseconds', { value: step.duration })}
+            </TraceDescription>
+          )}
+        </TraceLine>
+      </output>
+      {status !== 'success' && (
+        <p className="text-sm text-fg-muted">
+          {t(
+            status === 'running'
+              ? 'mcp.tools.inFlight'
+              : 'mcp.tools.beforeRetry',
+          )}
+        </p>
+      )}
+      {step.phase === 'result' && step.receipt.output && (
+        <pre className="rounded-radius-md bg-sunken p-space-sm font-mono text-xs wrap-anywhere whitespace-pre-wrap">
+          {step.receipt.output}
+        </pre>
+      )}
+    </Trace>
   )
 }

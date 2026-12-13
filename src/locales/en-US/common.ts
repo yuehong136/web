@@ -26,6 +26,17 @@ export default {
       actions: 'Actions for {{name}}',
       identity: 'Model ID: {{id}}',
       context: '{{value}} context',
+      task: {
+        both: 'Supports images and tools',
+        vision: 'Supports images',
+        tools: 'Supports tools',
+        visionUnknown: 'Vision unconfirmed',
+        toolsUnknown: 'Tool support unconfirmed',
+        bothUnknown: 'Vision and tools unconfirmed',
+        toolsOff: 'Tool calling disabled',
+        locked: 'Set by app',
+        appDefault: 'App default',
+      },
       capabilities: {
         chat: 'Chat',
         embedding: 'Embedding',

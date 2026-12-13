@@ -38,11 +38,16 @@ import { MemoryIncrementalForm } from './memory-incremental-form'
 import {
   MemoryDiscoveryCountsView,
   MemoryDiscoveryProfileView,
-  MemoryDiscoverySourcePlan,
   MemoryIncrementalBoundaries,
   MemoryIncrementalSaveBoundary,
 } from './memory-incremental-metadata'
+import { MemoryDiscoverySourcePlan } from './memory-discovery-plan'
 import { MemoryDiscoveryDetail } from './memory-incremental-detail'
+
+function showResult(element: HTMLElement) {
+  element.focus({ preventScroll: true })
+  element.scrollIntoView?.({ block: 'start' })
+}
 
 const commandId = () => `memory-discovery-${uuid()}`
 const rejected = (error: unknown) =>
@@ -78,6 +83,12 @@ export function MemoryIncrementalWorkspace({
   )
   const beginAction = useMemoryActionScope(memoryId, '', '')
   const formVersion = useRef(0)
+  const previewTitle = useRef<HTMLSpanElement>(null)
+  const planTitle = useRef<HTMLSpanElement>(null)
+  const focusRequest = useRef<{
+    kind: 'preview' | 'plan'
+    trigger: Element | null
+  } | null>(null)
   const [targetConflictEpoch, setTargetConflictEpoch] = useState(0)
   const [targetSourceOptions, setTargetSourceOptions] = useState<{
     ids: string[]
@@ -116,18 +127,45 @@ export function MemoryIncrementalWorkspace({
       : list.data?.discoveries[0]
     if (found) select(found.discovery_id)
   }, [discoveryId, requestId, recover.data, list.data, select])
+  // Move to an explicitly requested result, never to a background poll or
+  // an automatic restore. If the user has moved elsewhere, leave focus there.
+  useEffect(() => {
+    const request = focusRequest.current
+    if (!request) return
+    const title =
+      request.kind === 'preview' ? previewTitle.current : planTitle.current
+    if (!title) return
+    focusRequest.current = null
+    if (
+      document.activeElement === request.trigger ||
+      document.activeElement === document.body
+    )
+      showResult(title)
+  }, [accepted, discoveryId, detail.data])
+
+  const openPlan = (id: string) => {
+    if (id === discoveryId && planTitle.current) {
+      showResult(planTitle.current)
+      return
+    }
+    focusRequest.current = { kind: 'plan', trigger: document.activeElement }
+    select(id)
+  }
   const dirty = () => {
+    if (focusRequest.current?.kind === 'preview') focusRequest.current = null
     formVersion.current += 1
     setAccepted(null)
     setPreviewError('')
   }
   const readPreview = async (selection: MemoryDiscoverySelection) => {
+    const trigger = document.activeElement
     const current = beginAction(),
       version = formVersion.current
     setPreviewError('')
     try {
       const value = await preview.mutateAsync(selection)
       if (current() && version === formVersion.current) {
+        focusRequest.current = { kind: 'preview', trigger }
         setAccepted({ selection, preview: value })
         setTargetSourceOptions({
           selection,
@@ -193,6 +231,7 @@ export function MemoryIncrementalWorkspace({
       operation_id: commandId(),
       expected_preview_sha256: accepted.preview.preview_sha256,
     }
+    focusRequest.current = { kind: 'plan', trigger: document.activeElement }
     setAccepted(null)
     setParams((previous) => {
       const next = new URLSearchParams(previous)
@@ -227,6 +266,25 @@ export function MemoryIncrementalWorkspace({
   }
   return (
     <div className="space-y-space-lg">
+      {discoveryId &&
+        (detail.isPending ? (
+          <PageLoadingState />
+        ) : detail.isError || !detail.data ? (
+          <PageErrorState
+            description={t('memory.incremental.readFailed')}
+            onRetry={() => detail.refetch()}
+          />
+        ) : (
+          <MemoryDiscoveryDetail
+            key={discoveryId}
+            titleRef={planTitle}
+            memoryId={memoryId}
+            value={detail.data}
+            maxRuns={capabilities.max_runs_per_request}
+            onPreviewProfile={previewProfile}
+            onRefresh={() => void refresh()}
+          />
+        ))}
       <MemoryIncrementalForm
         memoryId={memoryId}
         targetCapability={targetCapability}
@@ -246,13 +304,21 @@ export function MemoryIncrementalWorkspace({
         </Alert>
       )}
       {accepted && !creationUnresolved && (
-        <SectionCard title={t('memory.incremental.previewResult')}>
+        <SectionCard
+          title={
+            <span
+              ref={previewTitle}
+              tabIndex={-1}
+              className="scroll-mt-9 rounded-radius-sm focus-ring"
+            >
+              {t('memory.incremental.previewResult')}
+            </span>
+          }
+        >
           <div className="space-y-space-base">
+            <MemoryDiscoverySourcePlan preview={accepted.preview} />
             <MemoryDiscoveryCountsView value={accepted.preview.counts} />
             <MemoryFragmentCoverage value={accepted.preview} />
-            <p className="text-xs text-fg-muted">
-              {t('memory.incremental.registeredOnly')}
-            </p>
             <MemoryIncrementalBoundaries
               hasMore={accepted.preview.has_more}
               tokenFit={accepted.preview.token_fit}
@@ -262,7 +328,6 @@ export function MemoryIncrementalWorkspace({
               profile={accepted.preview.profile}
               fingerprint={accepted.preview.profile_sha256}
             />
-            <MemoryDiscoverySourcePlan batches={accepted.preview.batches} />
             {!accepted.preview.batches.length && (
               <PageEmptyState
                 title={t('memory.incremental.noEligible')}
@@ -340,7 +405,7 @@ export function MemoryIncrementalWorkspace({
                     discoveryId === item.discovery_id ? 'secondary' : 'outline'
                   }
                   className="h-auto w-full flex-col items-start gap-space-xs text-left whitespace-normal"
-                  onClick={() => select(item.discovery_id)}
+                  onClick={() => openPlan(item.discovery_id)}
                 >
                   <span>
                     {t(`memory.incremental.discoveryStates.${item.state}`)}
@@ -367,7 +432,7 @@ export function MemoryIncrementalWorkspace({
               <Button
                 variant="outline"
                 disabled={!manualBatch.trim()}
-                onClick={() => select(manualBatch.trim())}
+                onClick={() => openPlan(manualBatch.trim())}
               >
                 {t('memory.dreaming.open')}
               </Button>
@@ -402,24 +467,6 @@ export function MemoryIncrementalWorkspace({
           </div>
         </div>
       </SectionCard>
-      {discoveryId &&
-        (detail.isPending ? (
-          <PageLoadingState />
-        ) : detail.isError || !detail.data ? (
-          <PageErrorState
-            description={t('memory.incremental.readFailed')}
-            onRetry={() => detail.refetch()}
-          />
-        ) : (
-          <MemoryDiscoveryDetail
-            key={discoveryId}
-            memoryId={memoryId}
-            value={detail.data}
-            maxRuns={capabilities.max_runs_per_request}
-            onPreviewProfile={previewProfile}
-            onRefresh={() => void refresh()}
-          />
-        ))}
     </div>
   )
 }

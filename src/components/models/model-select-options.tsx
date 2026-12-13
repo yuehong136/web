@@ -13,7 +13,16 @@ import { useTranslation } from 'react-i18next'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { ModelCapabilities } from './model-capabilities'
 
-export type ModelOption = SelectOption & { aliases?: string[] }
+export type ModelOption = SelectOption & {
+  aliases?: string[]
+  /** A view of the tenant catalogue, excluding credentials and endpoint data. */
+  capabilities?: {
+    provider: string
+    tools?: boolean
+    vision: boolean
+    tokens?: number
+  }
+}
 
 /** A provider group heading: logo tile and name (the name stays searchable). */
 export function ModelProviderGroupLabel({ provider }: { provider: string }) {
@@ -83,6 +92,14 @@ export function modelSelectOption(
   return {
     label: getLLMModelLabel(model),
     value: getLLMModelValue(model, provider, mode),
+    capabilities: {
+      provider,
+      tools: model.is_tools,
+      vision:
+        model.type === 'image2text' ||
+        !!model.model_types?.includes('image2text'),
+      tokens: model.max_tokens,
+    },
     aliases: [
       model.name,
       `${model.name}@${provider}`,

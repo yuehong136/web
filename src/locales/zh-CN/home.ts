@@ -122,7 +122,10 @@ export default {
       tooLarge: '文件 {{name}} 超过大小限制',
       uploadingHint: '上传中...',
       waitForUploads: '上传完成后才能发送',
-      errorHint: '部分文件上传失败，点击文件重试',
+      errorHint: '请重试或移除上传失败的文件，再发送。',
+      limitReached: '每次最多添加 {{limit}} 个文件，多出的文件未上传。',
+      retryScopeChanged:
+        '请恢复本轮的模型和连接器后重试，或重新添加附件后发送。',
       ready_other: '{{count}} 个文件待发送',
       dropTitle: '释放以上传文件',
       dropDescription: '支持图片、文档等格式',

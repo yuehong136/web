@@ -7,6 +7,7 @@ import { Popover, PopoverContent } from './popover'
 import { SearchOptions } from './search-options'
 import {
   getSelectOptions,
+  type SelectOption,
   type SelectOptionGroup,
 } from './select-with-search.utils'
 
@@ -28,6 +29,9 @@ export interface SelectWithSearchProps extends PickerControlProps {
   searchPlaceholder?: string
   ariaLabel?: string
   variant?: 'default' | 'compact' | 'minimal'
+  /** Use the smaller inline button when this control belongs to a composer. */
+  inputGroup?: boolean
+  renderIndicator?: (selected?: SelectOption) => ReactNode
   side?: 'top' | 'bottom'
 }
 
@@ -45,6 +49,8 @@ export function SelectWithSearch({
   searchPlaceholder,
   ariaLabel,
   variant = 'default',
+  inputGroup,
+  renderIndicator,
   side = 'bottom',
   id,
   ...control
@@ -52,6 +58,7 @@ export function SelectWithSearch({
   const { t } = useTranslation()
   const fallbackId = useId()
   const triggerId = id ?? fallbackId
+  const labelId = inputGroup ? `${triggerId}-value` : undefined
   const [open, setOpen] = useState(false)
   if (disabled && open) setOpen(false)
   const entries = options.flatMap(getSelectOptions)
@@ -72,8 +79,13 @@ export function SelectWithSearch({
       >
         <PickerTrigger
           {...control}
+          inputGroup={inputGroup}
           id={triggerId}
           aria-label={ariaLabel ?? control['aria-label']}
+          aria-describedby={
+            [labelId, control['aria-describedby']].filter(Boolean).join(' ') ||
+            undefined
+          }
           disabled={disabled}
           className={cn(
             'h-[var(--control-height)] w-full justify-between font-normal aria-expanded:border-line-focus',
@@ -93,20 +105,25 @@ export function SelectWithSearch({
             </span>
           )}
           {selected ? (
-            <span className="min-w-0 flex-1 truncate text-left">
+            <span id={labelId} className="min-w-0 flex-1 truncate text-left">
               {selected.label}
             </span>
           ) : (
-            <span className="min-w-0 flex-1 truncate text-left text-fg-subtle">
+            <span
+              id={labelId}
+              className="min-w-0 flex-1 truncate text-left text-fg-subtle"
+            >
               {(value && fallbackLabel) ||
                 placeholder ||
                 t('common.selectPlaceholder')}
             </span>
           )}
-          <ChevronDown
-            className="ml-auto size-icon-sm text-fg-subtle"
-            aria-hidden
-          />
+          {renderIndicator?.(selected) ?? (
+            <ChevronDown
+              className="ml-auto size-icon-sm text-fg-subtle"
+              aria-hidden
+            />
+          )}
         </PickerTrigger>
         {value && allowClear && (
           <button
@@ -141,6 +158,14 @@ export function SelectWithSearch({
         align="start"
         side={side}
         sideOffset={6}
+        onInputCapture={(event) => {
+          // Filtering an upward-opening picker can flip it below the composer
+          // mid-keystroke. Keep its initial height for this opening only.
+          // The popup's max-height still tracks the available viewport.
+          const popup = event.currentTarget
+          if (inputGroup && popup.dataset.side === 'top' && !popup.style.height)
+            popup.style.height = `${popup.offsetHeight}px`
+        }}
       >
         <SearchOptions
           options={options}

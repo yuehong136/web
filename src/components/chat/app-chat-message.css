@@ -37,10 +37,15 @@
    Only with scroll anchoring: rows above the view change height when first
    laid out, and without it the text being read would jump. */
 @supports (overflow-anchor: auto) {
-  .chat-transcript[data-offscreen='skip'] > li {
-    --chat-row-bleed: 8px;
+  /* Lay out the newest question and answer at their actual height. A 200px
+     placeholder can otherwise move the answer header out from under a tap
+     during the first layout in a short landscape viewport. */
+  .chat-transcript[data-offscreen='skip'] > li:nth-last-child(n + 3) {
     content-visibility: auto;
     contain-intrinsic-size: auto 200px;
+  }
+  .chat-transcript[data-offscreen='skip'] > li {
+    --chat-row-bleed: 8px;
     padding: var(--chat-row-bleed);
     padding-inline-end: calc(
       var(--chat-row-bleed) + var(--chat-wide-room, 0px)

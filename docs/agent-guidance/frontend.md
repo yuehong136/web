@@ -43,9 +43,9 @@
 
 [HomeComposer](../../src/pages/home/components/home-composer.tsx) 连接应用、工具、模型与附件，[ChatComposer](../../src/components/chat/chat-composer.tsx) 协调提交和停止，[PromptInput](../../src/components/patterns/chat/prompt-input.tsx) 提供表单语义。产品动作与协议字段按能力接入。
 
-- 输入建议只改草稿。已输入时保留原文，追加的操作要能辨认、能撤回或直接编辑。选中模型已由选择器说明时，避免额外展示一份同样的信息。应用继承的知识库、模型和工具需要能在发送前查看。提问和回答共享的[本轮上下文](../../src/components/chat/context-manifest-summary.tsx)只在回答一侧展开，保留与当时模型的对应关系。真实的引用与工具执行各自根据本轮事件呈现。
+- 输入建议只改草稿。已输入时保留原文，追加的操作要能辨认、能撤回或直接编辑。选中模型已由选择器说明时，避免额外展示一份同样的信息。发送前可核对应用指定的知识库和模型、自己选的连接器与附件。模型能力按服务端声明展示，缺少信息时保留未知状态。提问和回答共享的[本轮上下文](../../src/components/chat/context-manifest-summary.tsx)只在回答一侧展开，保留与当时模型的对应关系。真实的引用与工具执行各自根据本轮事件呈现。
 - 表单内的选择、切换、附件和历史入口显式使用 `type="button"`。区分输入法确认、候选选择、换行和发送。搜索框的 Enter 留给搜索，消息框遵循项目的 Enter 发送与 Shift+Enter 换行约定。
-- 跨语言、换肤、调整阅读字号、开关预览时保留输入节点、光标和草稿。切会话时按各自归属恢复或清理。选择与提交快照参考 [home-context](../../src/pages/home/utils/home-context.ts)。
+- 跨语言、换肤、调整阅读字号、开关预览时保留输入节点、光标和草稿。切会话时按各自归属恢复或清理。选择与提交快照参考 [home-context](../../src/pages/home/utils/home-context.ts)。[带附件重试](../../src/pages/home/hooks/use-home-retry.ts)只在身份、模型和连接器集合一致时复用原文件 ID。
 
 ### 回答、轨迹和证据
 
@@ -57,7 +57,7 @@
 
 ### 组件选型和迁移
 
-原生控件能满足需求时，优先利用浏览器已有语义。例如静态上下文清单可用 `details`，互斥选择可用具名 radio。需要组合、定位或复杂键盘交互时从现有组件开始。工作区用 [Base UI](https://base-ui.com/react/handbook/composition) 处理组合和焦点，按子路径导入并隔离在 [ui](../../src/components/ui/)。页面传递明确的值、动作与可访问名称。
+原生控件能满足需求时，优先利用浏览器已有语义。例如补充统计可用 `details`，互斥选择可用具名 radio。需要组合、定位或复杂键盘交互时从现有组件开始。工作区用 [Base UI](https://base-ui.com/react/handbook/composition) 处理组合和焦点，按子路径导入并隔离在 [ui](../../src/components/ui/)。页面传递明确的值、动作与可访问名称。
 
 [components.json](../../components.json) 对应 shadcn 的 `base-nova`。引入上游源码前，对比依赖、样式、键盘行为和既有组件，保留本地适配、令牌与来源声明。优先采用可直接接入的官方组件源码和组合示例。具体来源、业务边界和升级复测见 [AI Elements 实现清单](../ai-elements.md)。领域请求继续由现有客户端和流处理层负责。
 

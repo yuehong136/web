@@ -12,7 +12,11 @@ import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
 import { useAuthStore } from '@/stores/auth'
 import { createContextManifest } from '@/lib/ai-workspace/contracts'
-import { getHomeContextResources } from '@/pages/home/utils/home-context'
+import {
+  draftContextFiles,
+  getHomeContextResources,
+} from '@/pages/home/utils/home-context'
+import { fileKindOf } from '@/components/patterns/file-kind-tile'
 import { useHomeAttachmentsContext } from '../hooks/use-home-attachments'
 import {
   HomeAttachmentHint,
@@ -103,6 +107,13 @@ export function HomeComposer({
   const trayStatus = Boolean(
     tray && (tray.uploading || tray.hasError || tray.readyCount > 0),
   )
+  const needsVision = tray?.files.some((file) => {
+    if (file.status === 'error') return false
+    const type = file.response?.mime_type || file.type
+    return type && type !== 'application/octet-stream'
+      ? type.startsWith('image/')
+      : fileKindOf(file.name) === 'image'
+  })
   const contextManifest = createContextManifest({
     scope: {
       identity: `${user?.id ?? ''}:${user?.tenant_id ?? ''}`,
@@ -116,6 +127,7 @@ export function HomeComposer({
       selectedModelId,
       selectedMCPIds,
       selectedMCPServers,
+      files: tray ? draftContextFiles(tray.files) : [],
     }),
   })
   useEffect(() => {
@@ -181,7 +193,7 @@ export function HomeComposer({
       onStop={request.phase === 'running' ? request.stop : undefined}
       isStreaming={request.phase === 'running'}
       scopeLocked={locked}
-      sendBlocked={sendBlocked || Boolean(tray?.uploading)}
+      sendBlocked={sendBlocked || Boolean(tray?.uploading || tray?.hasError)}
       sendBlockedReason={
         tray?.uploading ? t('home.attachments.waitForUploads') : undefined
       }
@@ -193,7 +205,9 @@ export function HomeComposer({
           )}
         </>
       }
-      attachments={tray ? <HomeAttachmentTray attachments={tray} /> : undefined}
+      attachments={
+        tray?.open ? <HomeAttachmentTray attachments={tray} /> : undefined
+      }
       onPasteFile={tray ? tray.addPasted : undefined}
       hint={
         tray && trayStatus ? (
@@ -211,6 +225,7 @@ export function HomeComposer({
       selectedApps={selectedApps}
       onRemoveSkill={removeSkill}
       onRemoveApp={removeApp}
+      onRemoveFile={tray?.remove}
       isSkillPanelOpen={skillPanelOpen}
       onSkillPanelToggle={setSkillPanelOpen}
       skillPanelRef={atButtonRef}
@@ -243,9 +258,13 @@ export function HomeComposer({
       modelsError={modelsError ? t('common.modelPicker.loadFailed') : undefined}
       onRetryModels={retryModels}
       isModelLocked={selectedAppIds.length > 0}
+      modelTask={{
+        tools: !selectedApps.length && selectedMCPIds.length > 0,
+        vision: Boolean(needsVision),
+      }}
       variant={placement === 'welcome' ? 'welcome' : 'chat'}
       // The model picker already names the model. Show a separate scope
-      // disclosure when an app, inherited sources or tools add context.
+      // disclosure when an app, inherited sources, files or tools add context.
       contextManifest={
         contextManifest.resources.some((resource) => resource.kind !== 'model')
           ? contextManifest

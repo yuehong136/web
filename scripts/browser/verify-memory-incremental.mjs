@@ -159,7 +159,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         )
         await page
           .getByText(en ? 'Deferred / blocked' : '延期或受阻', { exact: true })
-          .last()
+          .filter({ visible: true })
+          .first()
           .waitFor()
         await page
           .getByRole('heading', {
@@ -276,12 +277,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         (url) => url.searchParams.get('batch') === fixture.discoveryId,
       )
       assert.equal(
-        await page
-          .getByRole('link', {
-            name: en ? 'Review original job' : '审核原任务',
-            exact: true,
-          })
-          .count(),
+        await page.locator('a[href*="/maintenance?job="]').count(),
         0,
       )
       await page.reload()
@@ -330,14 +326,22 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         )
         .fill('2')
       await button('Submit bounded child jobs', '提交有界子任务').click()
-      await page
-        .getByText('maintenance_input_budget_exceeded', { exact: false })
-        .waitFor()
+      const checkReason = async (reason) => {
+        const code = page.getByText(reason, { exact: true })
+        const toggle = page
+          .locator('details')
+          .filter({ has: code })
+          .locator(':scope > summary')
+        await toggle.waitFor()
+        assert.equal(await code.isVisible(), false)
+        await toggle.click()
+        await code.waitFor()
+        await toggle.click()
+      }
+      await checkReason('maintenance_input_budget_exceeded')
       fixture.setMixed()
       await button('Read latest status', '读取最新状态').first().click()
-      await page
-        .getByText('fixture_analysis_failed', { exact: false })
-        .waitFor()
+      await checkReason('fixture_analysis_failed')
       await page
         .getByRole('heading', {
           name: en ? 'Selected plan and child jobs' : '当前计划与子任务',

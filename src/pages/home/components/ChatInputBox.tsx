@@ -11,8 +11,21 @@ import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
 import type { MyLLMProvider } from '@/stores/model'
 import type { ContextManifest } from '@/lib/ai-workspace/contracts'
-import { ContextManifestSummary } from '@/components/chat/context-manifest-summary'
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import '@/components/patterns/chat/tide-composer.css'
+
+// The first draft has no scope to inspect. The same implementation is warmed
+// by the idle conversation preload and shared by submitted answers.
+const ContextManifestSummary = lazyPanel(
+  async () => ({
+    default: (await import('@/components/chat/context-manifest-summary'))
+      .ContextManifestSummary,
+  }),
+  <span
+    aria-busy="true"
+    className="h-7 w-20 rounded-radius-full bg-fill-muted"
+  />,
+)
 
 interface ChatInputBoxProps {
   inputValue: string
@@ -23,6 +36,7 @@ interface ChatInputBoxProps {
   selectedApps: DialogApp[]
   onRemoveSkill: (id: string) => void
   onRemoveApp: (id: string) => void
+  onRemoveFile?: (uid: string) => void
   isSkillPanelOpen: boolean
   onSkillPanelToggle: (open: boolean) => void
   skillPanelFinalFocus?: () => boolean | HTMLElement
@@ -35,6 +49,7 @@ interface ChatInputBoxProps {
   onRetryModels?: () => unknown
   modelsLoading: boolean
   isModelLocked: boolean
+  modelTask?: { tools: boolean; vision: boolean }
   onSend: () => void
   onStop?: () => void
   isStreaming?: boolean
@@ -64,6 +79,7 @@ export function ChatInputBox({
   selectedApps,
   onRemoveSkill,
   onRemoveApp,
+  onRemoveFile,
   isSkillPanelOpen,
   onSkillPanelToggle,
   skillPanelRef,
@@ -76,6 +92,7 @@ export function ChatInputBox({
   modelsError,
   onRetryModels,
   isModelLocked,
+  modelTask,
   onSend,
   onStop,
   isStreaming = false,
@@ -93,7 +110,8 @@ export function ChatInputBox({
   return (
     <ChatComposer
       ref={inputRef}
-      className="tide-composer"
+      // Keep all tool buttons reachable. Only the model name may shrink.
+      className="tide-composer [&_.chat-composer-toolbar>div:first-child]:min-w-max"
       value={inputValue}
       onChange={onInputChange}
       onSubmit={onSend}
@@ -125,7 +143,20 @@ export function ChatInputBox({
                 disabled={scopeLocked}
               />
               {contextManifest && (
-                <ContextManifestSummary manifest={contextManifest} />
+                <ContextManifestSummary
+                  manifest={contextManifest}
+                  onRemove={
+                    scopeLocked
+                      ? undefined
+                      : (resource) => {
+                          if (resource.kind === 'app') onRemoveApp(resource.id)
+                          if (resource.kind === 'tool')
+                            onRemoveSkill(resource.id)
+                          if (resource.kind === 'file')
+                            onRemoveFile?.(resource.id)
+                        }
+                  }
+                />
               )}
             </div>
           ) : undefined,
@@ -159,6 +190,8 @@ export function ChatInputBox({
             dropdownDirection={variant === 'welcome' ? 'down' : 'up'}
             triggerClassName="h-[var(--control-height-sm)] bg-transparent"
             disabled={scopeLocked || isModelLocked}
+            lockedByApp={isModelLocked}
+            task={modelTask}
           />
         ),
       }}

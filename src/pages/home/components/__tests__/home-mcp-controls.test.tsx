@@ -2,6 +2,7 @@ import { act, useEffect, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
+import { conversationAPI } from '@/api/conversation'
 import { uploadConfig } from '@/config/chat'
 import { toast } from '@/lib/toast'
 import { setProductLanguage } from '@/locales/i18n'
@@ -37,7 +38,6 @@ vi.mock('@/hooks/use-chat-request', () => ({
   useFetchConversationsByDialog: () => ({ conversations: [] }),
 }))
 vi.mock('../SkillPanel', () => ({ SkillPanel: () => null }))
-// The tray's picker loads the antd-x barrel, which Node cannot resolve.
 vi.mock('@/components/chat/ChatModelSelector', () => ({
   ChatModelSelector: () => null,
 }))
@@ -135,6 +135,7 @@ it('offers attachments and MCP call options on model and MCP turns', async () =>
   expect(byLabel('Connector call settings')).toBeTruthy()
 
   await act(async () => paperclip.click())
+  await act(async () => vi.dynamicImportSettled())
   expect(paperclip.getAttribute('aria-pressed')).toBe('true')
   expect(
     container.querySelector('section[aria-label="Attachments"]'),
@@ -163,6 +164,66 @@ it('refuses files over the size limit before uploading', async () => {
   await act(async () => attachments.add(big))
   expect(error).toHaveBeenCalledWith('File huge.pdf exceeds the size limit')
   expect(attachments.files).toEqual([])
+})
+
+const mockUploads = () => {
+  vi.spyOn(toast, 'success').mockImplementation(() => 1)
+  return vi
+    .spyOn(conversationAPI, 'uploadInfo')
+    .mockImplementation(async (file) => ({
+      id: 'id-' + file.name,
+      name: file.name,
+      created_at: 1,
+      created_by: 'fixture',
+      extension: 'pdf',
+      mime_type: 'application/pdf',
+      size: file.size,
+      preview_url: 'unneeded',
+    }))
+}
+
+it('counts pending uploads across batched paste and drop, then clears them on account change', async () => {
+  const upload = mockUploads()
+  const error = vi.spyOn(toast, 'error').mockImplementation(() => 1)
+  await render(<Composer />)
+  const files = Array.from(
+    { length: uploadConfig.maxCount + 2 },
+    (_, i) => new File(['x'], i + '.pdf'),
+  )
+  await act(async () => {
+    attachments.addPasted(files.slice(0, 2) as unknown as FileList)
+    attachments.addPasted(files.slice(2) as unknown as FileList)
+  })
+  expect(upload).toHaveBeenCalledTimes(uploadConfig.maxCount)
+  expect(attachments.files).toHaveLength(uploadConfig.maxCount)
+  expect(error).toHaveBeenCalledOnce()
+  expect(attachments.readyFiles()[0]).toEqual({ id: 'id-0.pdf', name: '0.pdf' })
+  await act(async () => useAuthStore.setState({ user: null }))
+  expect(attachments.readyFiles()).toEqual([])
+  expect(attachments.open).toBe(false)
+})
+
+it('holds the draft until failed uploads are retried or removed even with a closed tray', async () => {
+  mockUploads().mockRejectedValueOnce(new Error('failed'))
+  await render(<Composer />)
+  await act(async () => {
+    await attachments.add(new File(['x'], 'Bad.pdf'))
+    await attachments.add(new File(['x'], 'Good.pdf'))
+  })
+  const state = () =>
+    container
+      .querySelector('[data-composer-state]')
+      ?.getAttribute('data-composer-state')
+  expect(state()).toBe('blocked')
+  const hint = container.querySelector<HTMLButtonElement>(
+    '.chat-composer-hint button',
+  )!
+  await act(async () => hint.click())
+  await act(async () => vi.dynamicImportSettled())
+  expect(document.activeElement).toBe(byLabel('Retry Bad.pdf'))
+  await act(async () => byLabel('Retry Bad.pdf')!.click())
+  expect(attachments.readyFiles()).toHaveLength(2)
+  expect(state()).toBe('ready')
 })
 
 it('reopens this visit’s chats from the header and the new chat page', async () => {

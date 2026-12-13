@@ -200,12 +200,14 @@ export interface TranslationContracts {
     noOriginal: undefined
     noScore: undefined
     notCited: undefined
+    observed: undefined
     otherChunks: undefined
     preparing: undefined
     preview: undefined
     previewUnavailable: undefined
     readOnly: undefined
     ready: undefined
+    removeResource: { name: string | number }
     resize: undefined
     returnToAnswer: undefined
     revoked: undefined

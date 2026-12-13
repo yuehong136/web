@@ -1,26 +1,22 @@
-/**
- * 单个生成任务状态卡片
- *
- * - running/failed：完整卡片，进度条 + 可展开日志区
- * - start/completed：紧凑单行（在 Dock 中使用 compact 模式）
- */
-
-import React, { memo, useState, useCallback } from 'react'
+import { memo, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  CirclePause,
-  RotateCcw,
-  Network,
-  TreePine,
-  Play,
-  Trash2,
   ChevronDown,
-  ChevronUp,
+  CircleAlert,
+  CircleCheck,
+  CircleDot,
+  CircleStop,
+  Network,
+  Play,
+  RotateCcw,
+  Trash2,
+  TreePine,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui'
+import { Button } from '@/components/ui/button'
+import { TaskProgress } from '@/components/patterns/task-group'
+import { TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { Tooltip } from '@/components/ui/tooltip'
-import { Progress } from '@/components/ui/progress'
 import {
   GenerateTaskType,
   GenerateTaskStatus,
@@ -36,14 +32,66 @@ interface TaskItemProps {
   traceData: TraceInfo | null
   disabled?: boolean
   isActionPending?: boolean
-  /** 紧凑模式：已完成/未开始态在 Dock 中使用，折叠为单行 */
   compact?: boolean
   onRun: (type: GenerateTaskType) => void
   onPause: (taskId: string, type: GenerateTaskType) => void
   onDelete: (type: GenerateTaskType) => void
 }
 
-const TaskItemComponent: React.FC<TaskItemProps> = ({
+/** The latest line carries the current step or failure. Keep the whole log available. */
+function TaskLog({ message, failed }: { message: string; failed: boolean }) {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+  const id = useId()
+  const trimmed = message.trim()
+  if (!trimmed) return null
+  const latest = trimmed.slice(trimmed.lastIndexOf('\n') + 1)
+  return (
+    <div className="min-w-0 text-xs leading-relaxed text-fg-muted">
+      <button
+        type="button"
+        className="flex min-h-7 w-full min-w-0 cursor-pointer items-center gap-space-xs rounded-radius-sm text-left focus-ring hover:bg-fill-hover"
+        aria-label={t(
+          expanded
+            ? 'knowledge.documents.generate.collapse'
+            : 'knowledge.documents.generate.expandLogs',
+        )}
+        aria-describedby={id + '-latest'}
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        <ChevronDown
+          aria-hidden="true"
+          className={cn('size-icon-xs shrink-0', expanded && 'rotate-180')}
+        />
+        <span
+          id={id + '-latest'}
+          className={cn('truncate', failed && 'text-danger-fg')}
+        >
+          {latest}
+        </span>
+        <span className="ms-auto shrink-0 text-accent-fg">
+          {t(
+            expanded
+              ? 'knowledge.documents.generate.collapse'
+              : 'knowledge.documents.generate.expandLogs',
+          )}
+        </span>
+      </button>
+      <div
+        id={id}
+        hidden={!expanded}
+        className="scroll-area mt-space-xs max-h-40 overflow-y-auto rounded-radius-md bg-sunken p-space-sm wrap-anywhere whitespace-pre-wrap"
+      >
+        {message}
+      </div>
+    </div>
+  )
+}
+
+/** Adapts AI Elements' TodoLine to an independently managed generation task. */
+export const TaskItem = memo(function TaskItem({
   type,
   status,
   traceData,
@@ -53,257 +101,115 @@ const TaskItemComponent: React.FC<TaskItemProps> = ({
   onRun,
   onPause,
   onDelete,
-}) => {
+}: TaskItemProps) {
   const { t } = useTranslation()
-  const [logExpanded, setLogExpanded] = useState(false)
-  const typeConfig = TASK_TYPE_CONFIG[type]
-  const statusConfig = TASK_STATUS_CONFIG[status]
-  const Icon = IconMap[typeConfig.icon]
+  const config = TASK_TYPE_CONFIG[type]
+  const label = t(config.labelKey)
+  const state = TASK_STATUS_CONFIG[status]
+  const running = status === GenerateTaskStatus.Running
+  const failed = status === GenerateTaskStatus.Failed
+  const complete = status === GenerateTaskStatus.Completed
+  const Icon = failed
+    ? CircleAlert
+    : running
+      ? CircleDot
+      : complete
+        ? CircleCheck
+        : IconMap[config.icon]
 
+  // The service uses negative progress to signal failure. Only a confirmed
+  // completion can be shown as 100%, even when the last reported value rounds up.
+  const raw = traceData?.progress
   const percent =
-    status === GenerateTaskStatus.Failed
-      ? 100
-      : status === GenerateTaskStatus.Running && traceData
-        ? Math.max(0, Math.min(100, Math.round(traceData.progress * 100)))
-        : 0
+    running && raw != null && Number.isFinite(raw) && raw >= 0 && raw < 1
+      ? Math.min(99, Math.round(raw * 100))
+      : null
 
-  const canTrigger =
-    status === GenerateTaskStatus.Start ||
-    status === GenerateTaskStatus.Completed ||
-    status === GenerateTaskStatus.Failed
-
-  const handleAction = useCallback(() => {
-    if (canTrigger) onRun(type)
-  }, [canTrigger, onRun, type])
-
-  const taskId = traceData?.id
-  const handlePause = useCallback(() => {
-    if (taskId) onPause(taskId, type)
-  }, [taskId, onPause, type])
-
-  const handleDelete = useCallback(() => {
-    onDelete(type)
-  }, [onDelete, type])
-
-  const isQuiet =
-    status === GenerateTaskStatus.Start ||
-    status === GenerateTaskStatus.Completed
-
-  // 紧凑模式：已完成/未开始 → 单行内联
-  if (compact && isQuiet) {
-    return (
-      <div
-        className={cn(
-          'flex items-center justify-between rounded-lg border px-3 py-2 transition-colors',
-          statusConfig.bgClass,
-          statusConfig.borderClass,
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <Icon
-            className={cn('h-3.5 w-3.5 shrink-0', statusConfig.textClass)}
-          />
-          <span className="truncate text-sm font-medium text-fg">
-            {t(typeConfig.labelKey)}
-          </span>
-          <span
-            className={cn(
-              'shrink-0 rounded-full border px-1.5 py-0.5 text-xs',
-              statusConfig.textClass,
-              statusConfig.borderClass,
-            )}
-          >
-            {t(statusConfig.textKey)}
-          </span>
-        </div>
-        <div className="ml-2 flex shrink-0 items-center gap-1">
-          {canTrigger && (
-            <Tooltip content={t(statusConfig.actionTextKey)}>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 w-6 p-0"
-                aria-label={t(statusConfig.actionTextKey)}
-                onClick={handleAction}
-                disabled={disabled || isActionPending}
-              >
-                <Play className="h-3 w-3" />
-              </Button>
-            </Tooltip>
-          )}
-          {status === GenerateTaskStatus.Completed && (
-            <Tooltip content={t('knowledge.documents.generate.deleteResult')}>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 w-6 p-0"
-                aria-label={t('knowledge.documents.generate.deleteResult')}
-                onClick={handleDelete}
-                disabled={isActionPending}
-              >
-                <Trash2 className="h-3 w-3 text-danger-fg" />
-              </Button>
-            </Tooltip>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  // 完整卡片模式（running/failed，或下拉菜单中的所有状态）
   return (
-    <div
+    <fieldset
+      aria-label={label}
       className={cn(
-        'rounded-lg border p-3 transition-colors',
-        statusConfig.bgClass,
-        statusConfig.borderClass,
+        'min-w-0 space-y-space-xs',
+        compact
+          ? 'py-space-xs'
+          : 'rounded-radius-lg border border-line p-space-sm',
       )}
     >
-      {/* 标题行 */}
-      <div className="mb-1.5 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Icon className={cn('h-4 w-4', statusConfig.textClass)} />
-          <span className="text-sm font-medium text-fg">
-            {t(typeConfig.labelKey)}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-space-sm gap-y-space-xs">
+        <TraceLine
+          status={running ? 'running' : failed ? 'error' : undefined}
+          className="flex-wrap gap-y-space-xs"
+        >
+          <TraceIcon className={state.textClass}>
+            <Icon />
+          </TraceIcon>
+          <TraceTitle className="font-medium whitespace-normal text-fg">
+            {label}
+          </TraceTitle>
+          <span className={cn('text-xs tabular-nums', state.textClass)}>
+            {t(state.textKey)}
+            {percent != null && ` · ${percent}%`}
           </span>
-          <span
-            className={cn(
-              'rounded-full border px-1.5 py-0.5 text-xs',
-              statusConfig.textClass,
-              statusConfig.bgClass,
-              statusConfig.borderClass,
-            )}
-          >
-            {t(statusConfig.textKey)}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1">
-          {canTrigger && (
-            <Tooltip content={t(statusConfig.actionTextKey)}>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 w-7 p-0"
-                aria-label={t(statusConfig.actionTextKey)}
-                onClick={handleAction}
-                disabled={disabled || isActionPending}
-              >
-                {status === GenerateTaskStatus.Failed ? (
-                  <RotateCcw className="h-3.5 w-3.5" />
-                ) : (
-                  <Play className="h-3.5 w-3.5" />
-                )}
-              </Button>
-            </Tooltip>
+        </TraceLine>
+        <div className="ms-auto flex items-center gap-space-xs">
+          {running ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-xs"
+              disabled={!traceData?.id || isActionPending}
+              onClick={() => traceData?.id && onPause(traceData.id, type)}
+            >
+              <CircleStop aria-hidden="true" />
+              {t('knowledge.documents.generate.pause')}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant={failed ? 'outline' : 'ghost'}
+              size="sm"
+              className="text-xs"
+              disabled={disabled || isActionPending}
+              onClick={() => onRun(type)}
+            >
+              {failed ? (
+                <RotateCcw aria-hidden="true" />
+              ) : (
+                <Play aria-hidden="true" />
+              )}
+              {t(state.actionTextKey)}
+            </Button>
           )}
-          {status === GenerateTaskStatus.Running && (
-            <Tooltip content={t('knowledge.documents.generate.pause')}>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 w-7 p-0"
-                aria-label={t('knowledge.documents.generate.pause')}
-                onClick={handlePause}
-                disabled={isActionPending}
-              >
-                <CirclePause className="h-3.5 w-3.5 text-warning-fg" />
-              </Button>
-            </Tooltip>
-          )}
-          {status === GenerateTaskStatus.Completed && (
+          {complete && (
             <Tooltip content={t('knowledge.documents.generate.deleteResult')}>
               <Button
+                type="button"
                 variant="ghost"
-                size="sm"
-                className="h-7 w-7 p-0"
+                size="icon-sm"
                 aria-label={t('knowledge.documents.generate.deleteResult')}
-                onClick={handleDelete}
                 disabled={isActionPending}
+                onClick={() => onDelete(type)}
               >
-                <Trash2 className="h-3.5 w-3.5 text-danger-fg" />
+                <Trash2 className="text-danger-fg" aria-hidden="true" />
               </Button>
             </Tooltip>
           )}
         </div>
       </div>
-
-      {/* 描述行（仅 start/completed） */}
-      {isQuiet && (
-        <p className="mb-0 text-xs text-fg-subtle">
-          {t(typeConfig.descriptionKey)}
-        </p>
+      {percent != null && (
+        <TaskProgress label={label} max={100} value={percent} />
       )}
-
-      {/* 进度区（running/failed） */}
-      {(status === GenerateTaskStatus.Running ||
-        status === GenerateTaskStatus.Failed) && (
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <div className="flex-1">
-              <Progress
-                value={percent}
-                className="h-1.5"
-                style={
-                  status === GenerateTaskStatus.Failed
-                    ? ({
-                        '--progress-fill': 'var(--color-danger-fg)',
-                      } as React.CSSProperties)
-                    : undefined
-                }
-              />
-            </div>
-            {status === GenerateTaskStatus.Running && (
-              <span
-                className={cn(
-                  'min-w-[32px] text-right text-xs font-medium tabular-nums',
-                  statusConfig.textClass,
-                )}
-              >
-                {percent}%
-              </span>
-            )}
-          </div>
-
-          {/* 可展开日志区 */}
-          {traceData?.progress_msg && (
-            <div>
-              <div
-                className={cn(
-                  'overflow-hidden text-xs leading-relaxed whitespace-pre-line text-fg-subtle transition-all duration-(--motion-panel)',
-                  logExpanded
-                    ? 'scrollbar-thin max-h-[200px] overflow-y-auto'
-                    : 'max-h-[3.6em]',
-                )}
-              >
-                {traceData.progress_msg}
-              </div>
-              <button
-                type="button"
-                className={cn(
-                  'mt-1 flex items-center gap-0.5 text-xs transition-colors hover:opacity-80',
-                  statusConfig.textClass,
-                )}
-                onClick={() => setLogExpanded((v) => !v)}
-              >
-                {logExpanded ? (
-                  <>
-                    <ChevronUp className="h-3 w-3" />
-                    {t('knowledge.documents.generate.collapse')}
-                  </>
-                ) : (
-                  <>
-                    <ChevronDown className="h-3 w-3" />
-                    {t('knowledge.documents.generate.expandLogs')}
-                  </>
-                )}
-              </button>
-            </div>
-          )}
-        </div>
+      {!compact && !failed && !running && (
+        <p className="text-xs text-fg-subtle">{t(config.descriptionKey)}</p>
       )}
-    </div>
+      {traceData?.progress_msg && (running || failed) && (
+        <TaskLog
+          key={traceData.id}
+          message={traceData.progress_msg}
+          failed={failed}
+        />
+      )}
+    </fieldset>
   )
-}
-
-export const TaskItem = memo(TaskItemComponent)
+})

@@ -19,7 +19,7 @@ import { llmKeys } from '@/hooks/use-llm-request'
  * 401/429/5xx、业务错误帧）作为消息状态显示，正文、引用与执行步骤保留，
  * 只用固定文案提示，不展示后端错误原文，也不自动重发。
  */
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/lib/toast'
 import { useSubmitGate } from '@/hooks/use-submit-gate'
@@ -47,6 +47,7 @@ import {
   createHomeTurn,
   getHomeContextResources,
   type HomeContextSelection,
+  type HomeTurnFile,
 } from '@/pages/home/utils/home-context'
 
 interface UseHomeChatOptions extends HomeContextSelection {
@@ -324,7 +325,7 @@ export const useHomeChat = ({
 
   // 发送消息 - MCP 模式
   const sendMCPMessage = useCallback(
-    async (inputValue: string, files: string[]) => {
+    async (inputValue: string, files: readonly HomeTurnFile[]) => {
       const owner = claimRequest()
       const ownsRequest = () => requestRef.current === owner
 
@@ -336,6 +337,7 @@ export const useHomeChat = ({
           selectedModelId,
           selectedMCPIds,
           selectedMCPServers,
+          files,
         }),
       })
       const assistantMessageId = assistantMessage.id
@@ -368,7 +370,7 @@ export const useHomeChat = ({
           mcp_ids: [...selectedMCPIds],
           mcp_timeout: mcpTimeout,
           verbose_tool_use: verboseToolUse,
-          files,
+          files: files.map((file) => file.id),
           structured_output: selectedMCPIds.length > 0,
           delta_stream: true,
         }
@@ -439,7 +441,7 @@ export const useHomeChat = ({
   const sendMessage = useCallback(
     (
       inputValue: string,
-      files: string[] = [],
+      files: readonly HomeTurnFile[] = [],
       options: HomeSendOptions = {},
     ): Promise<void> | false => {
       if (!inputValue.trim() || isLoadingHistoryRef.current) return false
@@ -476,10 +478,16 @@ export const useHomeChat = ({
     ],
   )
 
+  const attachmentScope = useMemo(
+    () =>
+      isAppMode ? undefined : { identity, selectedModelId, selectedMCPIds },
+    [isAppMode, identity, selectedModelId, selectedMCPIds],
+  )
   const retryAnswer = useHomeRetry({
     messagesRef,
     updateMessages,
     send: sendMessage,
+    attachmentScope,
   })
 
   // 清空对话

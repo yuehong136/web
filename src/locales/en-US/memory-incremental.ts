@@ -1,9 +1,8 @@
 export const memoryIncrementalMessages = {
   title: 'Incremental batches',
-  description:
-    'Preview eligible source versions, submit a bounded batch, and track analysis across jobs.',
+  description: 'Preview source groups, then submit jobs in batches.',
   boundary:
-    'Coverage means source versions were analyzed. It does not establish factual accuracy, publication, or complete relationships across sources. Review and publication remain explicit.',
+    'Coverage tracks analyzed source versions. Verify facts and relationships across sources, then review and publish candidates manually.',
   manualJobs: 'Review jobs and candidates',
   unsupported:
     'This backend does not advertise incremental maintenance. Existing job review remains available.',
@@ -48,7 +47,7 @@ export const memoryIncrementalMessages = {
     context: 'Context versions',
   },
   tokenFit:
-    'This preview plans versions without reading their bodies or checking token fit. Child snapshots may defer a whole source; content is never truncated or summarized to claim coverage.',
+    'This preview groups sources without reading their bodies. Sources over budget are deferred in full at submission.',
   hasMore:
     'Additional eligible primary versions remain beyond this plan’s limit. Read a new preview explicitly when you are ready for another plan.',
   profile: 'Coverage settings and provenance',
@@ -68,7 +67,7 @@ export const memoryIncrementalMessages = {
     'Check analyzed, in-flight and blocked counts, or change the explicit range and budgets. This is not a claim that every physical source has been analyzed.',
   createPlan: 'Save batch plan',
   createBoundary:
-    'Saving records metadata and stable child handles. It does not read source bodies, call a model or submit child analysis.',
+    'Saving a plan does not read source text or call the model. Submit jobs separately.',
   creationUnknown:
     'The plan creation result is not yet confirmed. Keep this original request ID and find it on the server; do not create a replacement request.',
   knownRequest: 'Original creation request ID',
@@ -89,7 +88,28 @@ export const memoryIncrementalMessages = {
   planDetail: 'Selected plan and child jobs',
   planState: 'Orchestration state',
   progressBoundary:
-    'These are child-job counts, separate from source-version coverage. Queued or analyzed work does not mean candidates were approved or published. Valid empty output can still complete analysis.',
+    'Progress counts confirmed analyses in this plan, including valid empty results. Candidates still require review and publication.',
+  queue: {
+    plan: 'Sources to analyze · {{sources}}  /  Batches · {{jobs}}',
+    blocked: 'Blocked sources · {{blocked}}',
+    modelFailure: 'The model failed. Check its settings and the job status.',
+    budget:
+      'The input is too large. Adjust the token budget and preview again.',
+    failure:
+      'Analysis failed. Check the job details before submitting more work.',
+    unknown: 'Refresh the status before submitting any more work.',
+    progress: '{{done}} / {{total}} child jobs analyzed',
+    attention: 'Needs attention',
+    active: 'In progress',
+    waiting: 'Awaiting submission',
+    analyzed: 'Analyzed',
+    canceled: 'Canceled',
+    inspect: 'Inspect original job',
+    identifiers: 'Plan IDs and status counts',
+    batchId: 'Child job ID',
+    staleHint:
+      'The source or settings changed. Preview the current scope again.',
+  },
   progress: {
     planned: 'Planned children',
     created: 'Created children',
@@ -105,7 +125,7 @@ export const memoryIncrementalMessages = {
   submitChildren: 'Submit bounded child jobs',
   retryOriginalRun: 'Retry original submission',
   runBoundary:
-    'Only this button advances a bounded part of the saved plan. Refresh and polling only read. Existing children keep their fixed job and analysis IDs.',
+    'Submit only the specified number of jobs. Refreshing keeps the same job and operation IDs without resubmitting.',
   runAccepted:
     'The server returned this bounded submission. Inspect each child for queued, unknown, failed or analyzed state; this is not publication.',
   runRecovery:

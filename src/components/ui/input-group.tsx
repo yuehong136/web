@@ -6,6 +6,7 @@
  */
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 
 function InputGroup({
@@ -52,6 +53,25 @@ function InputGroupAddon({
   )
 }
 
+/** The sm variant used by shadcn's base/model-selector-demo. */
+function InputGroupButton({
+  className,
+  type = 'button',
+  variant = 'ghost',
+  ...props
+}: Omit<React.ComponentProps<typeof Button>, 'size'>) {
+  return (
+    <Button
+      type={type}
+      data-size="sm"
+      size="sm"
+      variant={variant}
+      className={cn('flex items-center gap-2 text-sm shadow-none', className)}
+      {...props}
+    />
+  )
+}
+
 function InputGroupTextarea({
   className,
   ...props
@@ -69,4 +89,4 @@ function InputGroupTextarea({
   )
 }
 
-export { InputGroup, InputGroupAddon, InputGroupTextarea }
+export { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea }

@@ -1,5 +1,7 @@
 import {
   selectFixtureApp,
+  verifyDraftContext,
+  verifySubmittedContext,
   verifyComposerControls,
   verifyChartControls,
   verifyCitationPreview,
@@ -345,15 +347,9 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   checks.push(
     'Switching apps inside the composer preserves the draft without sending',
   )
-  await page.locator('[data-context-stage="selected"] summary').click()
-  assert.match(
-    await page.locator('[data-context-stage="selected"]').innerText(),
-    /Research library/,
-  )
-  assert.match(
-    await page.locator('[data-context-stage="selected"]').innerText(),
-    /Availability unknown/,
-  )
+  await verifyDraftContext(page, welcomeInput)
+  assert.equal(await welcomeInput.inputValue(), '切换语言和外观后继续写的草稿')
+  assert.equal(state.completions, beforePicker)
   await page
     .getByRole('button', { name: 'Continue research', exact: true })
     .waitFor()
@@ -412,24 +408,10 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   assert.equal(state.lastSubmission.session_id, 'fixture-conversation')
   assert.equal(state.lastSubmission.contextManifest, undefined)
   assert.equal(state.lastSubmission.mcp_ids, undefined)
-  // The question and answer share a snapshot. Open it from the model row
-  // once and verify it still includes what the application inherited.
-  const snapshot = page.locator('[data-context-stage="submitted"]')
-  assert.equal(await snapshot.count(), 1)
-  const disclosure = snapshot.locator('summary')
-  assert.equal(await disclosure.locator('[data-answer-identity]').count(), 1)
-  assert.equal(
-    await page
-      .locator('[data-message-role="user"] [data-context-stage]')
-      .count(),
-    0,
+  await verifySubmittedContext(page)
+  checks.push(
+    'Opening context keeps the draft in place. The submitted card is read-only, reports citations and returns focus on Escape.',
   )
-  await disclosure.press('Enter')
-  assert.match(await snapshot.innerText(), /Submitted with this turn/)
-  assert.match(await snapshot.innerText(), /Research library/)
-  assert.match(await snapshot.innerText(), /Availability unknown/)
-  await disclosure.press('Space')
-  assert.equal(await snapshot.evaluate((node) => node.open), false)
   assert.equal(state.completions, beforeComposition + 1)
   checks.push(
     'Simulated composition Enter does not submit; compositionend then Enter submits once (physical IME not tested)',

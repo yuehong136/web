@@ -44,10 +44,6 @@ vi.mock('@/hooks/use-chat-request', () => ({
   useFetchConversationsByDialog: vi.fn(),
 }))
 vi.mock('../SkillPanel', () => ({ SkillPanel: () => null }))
-// The attachment tray loads the antd-x barrel, which Node cannot resolve.
-vi.mock('@/components/patterns/chat/prompt-input-attachments', () => ({
-  PromptInputAttachments: () => null,
-}))
 vi.mock('@/components/chat/ChatModelSelector', () => ({
   ChatModelSelector: (props: { loading?: boolean }) => (
     <output data-model-loading={props.loading} />
@@ -108,6 +104,15 @@ it('avoids repeating the model picker as a standalone scope disclosure', async (
   expect(container.querySelector('[data-context-stage="selected"]')).toBeNull()
 })
 
+const inspectContext = async () => {
+  await act(async () => vi.dynamicImportSettled())
+  const button = container.querySelector<HTMLButtonElement>(
+    '[data-context-stage="selected"]',
+  )!
+  await act(async () => button.click())
+  return document.querySelector<HTMLElement>('[data-context-card="selected"]')!
+}
+
 it('expands real selected scope and retains the live draft across language and model changes', async () => {
   useHomeStore.getState().selectSkill({
     id: 'server-a',
@@ -117,12 +122,12 @@ it('expands real selected scope and retains the live draft across language and m
   })
   await act(async () => root.render(<Surface />))
   const input = container.querySelector('textarea')!
-  const details = container.querySelector('details')!
-  await act(async () => container.querySelector('summary')!.click())
-  expect(details.open).toBe(true)
+  const details = await inspectContext()
   expect(details.textContent).toContain('model-a')
   expect(details.textContent).toContain('Actual server')
-  expect(details.textContent).toContain('Availability unknown')
+  expect(
+    details.querySelectorAll('[data-context-availability=unknown]'),
+  ).toHaveLength(2)
   expect(details.textContent).toContain('Selected')
   await act(async () => {
     useHomeStore.getState().setSelectedModelId('model-b')
@@ -130,11 +135,16 @@ it('expands real selected scope and retains the live draft across language and m
   })
   expect(container.querySelector('textarea')).toBe(input)
   expect(input.value).toBe('草稿 draft')
-  expect(container.querySelector('details')).toBe(details)
-  expect(details.open).toBe(true)
+  expect(document.querySelector('[data-context-card]')).toBe(details)
   expect(details.textContent).toContain('model-b')
   expect(details.textContent).not.toContain('model-a')
   expect(details.textContent).not.toContain('Turn context')
+  const remove = details.querySelector<HTMLButtonElement>('li button')!
+  await act(async () => remove.click())
+  expect(useHomeStore.getState().selectedMCPIds).toEqual([])
+  expect(document.querySelector('[data-context-card]')).toBeNull()
+  expect(document.activeElement).toBe(input)
+  expect(input.value).toBe('草稿 draft')
 })
 
 it('discloses app bindings and knowledge names rather than the unsent fallback model', async () => {
@@ -153,11 +163,14 @@ it('discloses app bindings and knowledge names rather than the unsent fallback m
     selectedMCPIds: ['unsent-server'],
   })
   await act(async () => root.render(<Surface />))
-  const details = container.querySelector('details')!
+  const details = await inspectContext()
   expect(details.textContent).toContain('Actual app')
   expect(details.textContent).toContain('bound-model')
   expect(details.textContent).toContain('Actual knowledge')
-  expect(details.textContent).toContain('From conversation settings')
+  expect(details.textContent).toContain('Set by the app')
+  expect(
+    details.querySelector('[data-context-origin="inherited"] button'),
+  ).toBeNull()
   expect(details.textContent).not.toContain('unsent-')
 })
 

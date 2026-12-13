@@ -61,6 +61,8 @@ export interface MemoryDiscoveryCounts {
   context: number
 }
 export interface MemoryDiscoveryPreviewBatch {
+  /** A deferred source can occupy a plan slot without being eligible for analysis. */
+  error_code?: string | null
   ordinal: number
   primary_sources: MemoryDiscoverySource[]
   context_sources: MemoryDiscoverySource[]

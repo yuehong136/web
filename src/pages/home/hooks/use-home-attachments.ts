@@ -9,6 +9,8 @@ import { useTranslation } from 'react-i18next'
 import { uploadConfig } from '@/config/chat'
 import { useMcpUpload } from '@/hooks/use-mcp-upload'
 import { toast } from '@/lib/toast'
+import { sameRequestIdentity } from '@/lib/request-identity'
+import { useAuthStore } from '@/stores/auth'
 
 /**
  * Files for the next model or MCP turn. Uploads go through the shared
@@ -32,7 +34,8 @@ export function useHomeAttachments(
     removeFile,
     retry,
     clearFiles,
-    getFileIds,
+    getFileCount,
+    getUploadedFiles,
   } = useMcpUpload()
   const [open, setOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -54,9 +57,19 @@ export function useHomeAttachments(
     (list: FileList) => {
       if (!enabled || list.length === 0) return
       setOpen(true)
-      for (const file of Array.from(list)) void add(file)
+      for (const file of Array.from(list)) {
+        if (getFileCount() >= uploadConfig.maxCount) {
+          toast.error(
+            t('home.attachments.limitReached', {
+              limit: uploadConfig.maxCount,
+            }),
+          )
+          break
+        }
+        void add(file)
+      }
     },
-    [add, enabled],
+    [add, enabled, getFileCount, t],
   )
 
   /** Clears the tray once a turn took the files. */
@@ -64,6 +77,14 @@ export function useHomeAttachments(
     clearFiles()
     setOpen(false)
   }, [clearFiles])
+
+  useEffect(
+    () =>
+      useAuthStore.subscribe((next, previous) => {
+        if (!sameRequestIdentity(next, previous)) reset()
+      }),
+    [reset],
+  )
 
   // Files dragged anywhere over Home open the tray; dropped anywhere, they upload.
   useEffect(() => {
@@ -121,7 +142,7 @@ export function useHomeAttachments(
     remove: removeFile,
     retry: (uid: string) => void retry(uid),
     reset,
-    fileIds: getFileIds,
+    readyFiles: () => getUploadedFiles().map(({ id, name }) => ({ id, name })),
   }
 }
 

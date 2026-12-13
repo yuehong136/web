@@ -339,11 +339,9 @@ it('opens a server in the side panel with Tools, Batch and Test tabs', async () 
   ).toEqual(['Tools', 'Batch', 'Test'])
   expect(mocks.fetchTools).toHaveBeenLastCalledWith(['new-server'], true, 30)
   await click(button('Run search'))
-  await click(
-    Array.from(
-      document.querySelectorAll<HTMLButtonElement>('dialog button'),
-    ).find((element) => element.textContent === 'Run')!,
-  )
+  await click(textButton('Review call'))
+  expect(mocks.testTool).not.toHaveBeenCalled()
+  await click(textButton('Allow once'))
   expect(mocks.testTool).toHaveBeenCalledExactlyOnceWith({
     mcp_id: 'new-server',
     tool_name: 'search',

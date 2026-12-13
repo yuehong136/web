@@ -33,6 +33,18 @@ export default {
       argumentsPlaceholder: 'For example: {"query": "weather"}',
       noArguments: 'This tool takes no arguments. Leave empty.',
       invalidArguments: 'Enter the arguments as a JSON object.',
+      review: 'Review call',
+      confirm: 'Allow this tool to run?',
+      effect:
+        'The server will receive these arguments. The tool may change data or send messages.',
+      edit: 'Edit arguments',
+      allowOnce: 'Allow once',
+      masked:
+        'Masked values are sent as entered. The response body will stay hidden.',
+      running: 'Running tool',
+      inFlight: 'Closing this window won’t stop the call.',
+      unconfirmed: 'Execution status unknown',
+      beforeRetry: 'Check the external service before running this tool again.',
       runSucceeded: 'Tool ran successfully',
       runFailed: 'The tool call failed',
     },

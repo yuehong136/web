@@ -136,16 +136,18 @@ export const HomePage = () => {
 
   // 处理发送：只有被接纳的那份草稿才清空，被拒绝时保留输入
   const handleSend = useCallback(() => {
+    if (attachments.enabled && (attachments.uploading || attachments.hasError))
+      return
     const origin = showWelcome
       ? readComposerOrigin(welcomeComposer.current)
       : null
     const accepted = sendMessage(
       inputValue,
-      attachments.enabled ? attachments.fileIds() : [],
+      attachments.enabled ? attachments.readyFiles() : [],
     )
     if (accepted === false) return
     clearDraft(draftKey, inputValue)
-    attachments.reset()
+    if (attachments.enabled) attachments.reset()
     if (!origin) return
     setDockFrom(origin)
     // The docked composer reads the origin once on mount; a send that never

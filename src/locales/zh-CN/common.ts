@@ -24,6 +24,17 @@ export default {
       actions: '{{name}} 的操作',
       identity: '模型 ID：{{id}}',
       context: '{{value}} 上下文',
+      task: {
+        both: '支持图片和工具调用',
+        vision: '支持图片输入',
+        tools: '支持工具调用',
+        visionUnknown: '图片能力待确认',
+        toolsUnknown: '工具调用待确认',
+        bothUnknown: '图片和工具能力待确认',
+        toolsOff: '未启用工具调用',
+        locked: '由应用指定',
+        appDefault: '应用默认模型',
+      },
       capabilities: {
         chat: '对话',
         embedding: '向量嵌入',

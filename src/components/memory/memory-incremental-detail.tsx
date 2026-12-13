@@ -1,7 +1,7 @@
 import type { MemoryTargetConfirmation } from '@/types/memory-targets'
 import { MemoryFragmentCoverage } from './memory-fragment-coverage'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { v4 as uuid } from 'uuid'
 import { memoryAPI } from '@/api/memory'
@@ -16,11 +16,10 @@ import type {
   MemoryDiscoveryRun,
   MemoryDiscoveryProfile,
 } from '@/types/memory-incremental'
-import { MemoryExecutionStatus } from './memory-execution-status'
+import { MemoryDiscoveryQueue } from './memory-discovery-queue'
 import {
   MemoryDiscoveryCountsView,
   MemoryDiscoveryProfileView,
-  MemoryDiscoverySourcePlan,
   MemoryIncrementalBoundaries,
 } from './memory-incremental-metadata'
 import { incrementalErrorKey } from '@/lib/memory-incremental'
@@ -28,12 +27,14 @@ import { incrementalErrorKey } from '@/lib/memory-incremental'
 const identity = () => `memory-discovery-${uuid()}`
 
 export function MemoryDiscoveryDetail({
+  titleRef,
   memoryId,
   value,
   maxRuns,
   onRefresh,
   onPreviewProfile,
 }: {
+  titleRef?: React.Ref<HTMLSpanElement>
   memoryId: string
   value: MemoryDiscovery
   maxRuns: number
@@ -107,62 +108,20 @@ export function MemoryDiscoveryDetail({
   const runError = run.isError && run.variables.operation_id === runId
   const cancelError = cancel.isError && cancel.variables === cancelId
   return (
-    <SectionCard title={t('memory.incremental.planDetail')}>
-      <div className="space-y-space-base">
-        <dl className="grid gap-space-sm text-sm md:grid-cols-2">
-          <dt>{t('memory.incremental.knownBatch')}</dt>
-          <dd className="font-mono break-all">{value.discovery_id}</dd>
-          <dt>{t('memory.incremental.knownRequest')}</dt>
-          <dd className="font-mono break-all">{value.operation_id}</dd>
-          <dt>{t('memory.incremental.planState')}</dt>
-          <dd>{t(`memory.incremental.discoveryStates.${value.state}`)}</dd>
-        </dl>
-        <Alert variant="info">{t('memory.incremental.progressBoundary')}</Alert>
-        <dl className="grid grid-cols-2 gap-space-base text-sm md:grid-cols-4">
-          {(
-            [
-              'planned',
-              'created',
-              'submitted',
-              'running',
-              'analyzed',
-              'failed',
-              'canceled',
-              'blocked',
-              'pending',
-            ] as const
-          ).map((key) => (
-            <div key={key}>
-              <dt className="text-xs text-fg-muted">
-                {t(`memory.incremental.progress.${key}`)}
-              </dt>
-              <dd className="font-medium">{value.progress[key]}</dd>
-            </div>
-          ))}
-        </dl>
-        <MemoryDiscoveryCountsView value={value.counts} snapshot />
-        <MemoryFragmentCoverage value={value} live />
-        <p className="text-xs text-fg-muted">
-          {t('memory.incremental.snapshotHint')}
-        </p>
-        <Button
-          variant="outline"
-          className="h-auto min-h-9 max-w-full text-left whitespace-normal"
-          onClick={() =>
-            onPreviewProfile(value.profile, value.target_preconditions)
-          }
+    <SectionCard
+      title={
+        <span
+          ref={titleRef}
+          tabIndex={-1}
+          className="scroll-mt-9 rounded-radius-sm focus-ring"
         >
-          {t('memory.incremental.previewSavedProfile')}
-        </Button>
-        <MemoryDiscoveryProfileView
-          profile={value.profile}
-          fingerprint={value.profile_sha256}
-        />
-        <MemoryIncrementalBoundaries
-          hasMore={value.has_more}
-          tokenFit={value.token_fit}
-        />
-        <div className="flex flex-wrap items-end gap-space-sm">
+          {t('memory.incremental.planDetail')}
+        </span>
+      }
+    >
+      <div className="space-y-space-base">
+        <MemoryDiscoveryQueue value={value} memoryId={memoryId} />
+        <div className="flex flex-wrap items-end gap-space-sm border-t border-line-subtle pt-space-base [&_button]:max-w-full [&_button]:whitespace-normal">
           <div className="space-y-space-xs">
             <Label htmlFor="incremental-run-limit">
               {t('memory.incremental.runLimit')}
@@ -209,7 +168,7 @@ export function MemoryDiscoveryDetail({
               value.state === 'stale' ||
               (value.state === 'canceled' && (!cancelId || cancelAcknowledged))
             }
-            className="h-auto min-h-9 max-w-full whitespace-normal"
+            className="h-auto min-h-9 max-w-full whitespace-normal text-danger-fg"
             onClick={() => void stop()}
           >
             {t(
@@ -251,69 +210,60 @@ export function MemoryDiscoveryDetail({
             <p className="font-mono text-xs break-all">{cancelId}</p>
           </Alert>
         )}
-        <ol className="space-y-space-base">
-          {value.batches.map((batch) => (
-            <li
-              key={batch.batch_id}
-              className="space-y-space-sm rounded-radius-lg border border-line p-space-base"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-space-sm">
-                <h3 className="text-sm font-medium">
-                  {t('memory.incremental.childOrdinal', {
-                    ordinal: batch.ordinal,
-                  })}{' '}
-                  · {t(`memory.incremental.batchStates.${batch.state}`)}
-                </h3>
-                {batch.job_id && batch.job_state && (
-                  <Button asChild variant="outline" size="sm">
-                    <Link
-                      to={`/memory/${encodeURIComponent(memoryId)}/maintenance?${new URLSearchParams({ job: batch.job_id, operation: batch.analysis_operation_id })}`}
-                    >
-                      {t('memory.incremental.openChild')}
-                    </Link>
-                  </Button>
-                )}
-              </div>
-              <p className="font-mono text-xs break-all">{batch.batch_id}</p>
-              {!batch.job_state && (
-                <p className="text-xs text-fg-muted">
-                  {t('memory.incremental.jobNotCreated')}
-                </p>
-              )}
-              {batch.error_code && (
-                <p className="text-xs text-warning-fg">
-                  {t('memory.incremental.errorCode')}: {batch.error_code}
-                </p>
-              )}
-              <MemoryExecutionStatus execution={batch.execution} />
-              {['blocked', 'stale', 'failed', 'unknown'].includes(
-                batch.state,
-              ) && (
-                <Alert variant="warning">
-                  {t('memory.incremental.childNotCovered')}
-                </Alert>
-              )}
-              <MemoryDiscoverySourcePlan batches={[batch]} />
-              <details className="text-xs">
-                <summary className="cursor-pointer">
-                  {t('memory.incremental.originalHandles')}
-                </summary>
-                <dl className="mt-space-sm grid gap-space-sm md:grid-cols-2">
-                  <dt>{t('memory.incremental.createHandle')}</dt>
-                  <dd className="font-mono break-all">
-                    {batch.create_operation_id}
-                  </dd>
-                  <dt>{t('memory.dreaming.analysisOperation')}</dt>
-                  <dd className="font-mono break-all">
-                    {batch.analysis_operation_id}
-                  </dd>
-                  <dt>{t('memory.dreaming.job')}</dt>
-                  <dd className="font-mono break-all">{batch.job_id}</dd>
-                </dl>
-              </details>
-            </li>
-          ))}
-        </ol>
+        <details className="min-w-0 rounded-radius-lg border border-line p-space-base">
+          <summary className="cursor-pointer rounded-radius-sm text-xs font-medium focus-ring">
+            {t('memory.incremental.queue.identifiers')}
+          </summary>
+          <div className="mt-space-base min-w-0 space-y-space-base">
+            <dl className="grid gap-space-sm text-sm md:grid-cols-2">
+              <dt>{t('memory.incremental.knownBatch')}</dt>
+              <dd className="font-mono break-all">{value.discovery_id}</dd>
+              <dt>{t('memory.incremental.knownRequest')}</dt>
+              <dd className="font-mono break-all">{value.operation_id}</dd>
+            </dl>
+            <dl className="grid grid-cols-2 gap-space-base text-sm md:grid-cols-4">
+              {(
+                [
+                  'planned',
+                  'created',
+                  'submitted',
+                  'running',
+                  'analyzed',
+                  'failed',
+                  'canceled',
+                  'blocked',
+                  'pending',
+                ] as const
+              ).map((key) => (
+                <div key={key}>
+                  <dt className="text-xs text-fg-muted">
+                    {t(`memory.incremental.progress.${key}`)}
+                  </dt>
+                  <dd className="font-medium">{value.progress[key]}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </details>
+        <MemoryDiscoveryCountsView value={value.counts} snapshot />
+        <MemoryFragmentCoverage value={value} live />
+        <Button
+          variant="outline"
+          className="h-auto min-h-9 max-w-full text-left whitespace-normal"
+          onClick={() =>
+            onPreviewProfile(value.profile, value.target_preconditions)
+          }
+        >
+          {t('memory.incremental.previewSavedProfile')}
+        </Button>
+        <MemoryDiscoveryProfileView
+          profile={value.profile}
+          fingerprint={value.profile_sha256}
+        />
+        <MemoryIncrementalBoundaries
+          hasMore={value.has_more}
+          tokenFit={value.token_fit}
+        />
       </div>
     </SectionCard>
   )

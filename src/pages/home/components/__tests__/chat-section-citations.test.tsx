@@ -324,18 +324,70 @@ it('shows one inspectable snapshot per turn and keeps it open as text arrives', 
   await render([userMessage, assistantMessage])
   const selector = '[data-context-stage="submitted"]'
   expect(container.querySelectorAll(selector)).toHaveLength(1)
-  const snapshot = container.querySelector<HTMLDetailsElement>(selector)!
+  const snapshot = container.querySelector<HTMLButtonElement>(selector)!
   expect(
     snapshot.closest('[data-message-role]')?.getAttribute('data-message-role'),
   ).toBe('assistant')
-  const summary = snapshot.querySelector('summary')!
-  expect(summary.querySelector('[data-answer-identity]')).not.toBeNull()
-  expect(summary.querySelector('button, a, input')).toBeNull()
-  await act(async () => summary.click())
+  expect(snapshot.querySelector('[data-answer-identity]')).not.toBeNull()
+  expect(snapshot.querySelector('button, a, input')).toBeNull()
+  await act(async () => snapshot.click())
+  const view = document.querySelector('[data-context-card]')!
   await render([userMessage, { ...assistantMessage, content: 'First delta' }])
   expect(container.querySelector(selector)).toBe(snapshot)
-  expect(snapshot.open).toBe(true)
-  expect(snapshot.textContent).toContain('Reference collection')
+  expect(snapshot.getAttribute('aria-expanded')).toBe('true')
+  expect(document.querySelector('[data-context-card]')).toBe(view)
+  expect(view.textContent).toContain('Reference collection')
+  expect(view.querySelector('[data-context-activity]')).toBeNull()
+})
+
+it('opens this reply’s cited and uncited passages from its context without exposing tool inputs', async () => {
+  const { assistantMessage } = createHomeTurn({
+    content: 'Compare',
+    scope: { identity: 'owner', threadId: 'thread' },
+    resources: [
+      {
+        kind: 'tool',
+        id: 'server',
+        label: 'Library',
+        availability: 'unknown',
+        origin: 'turn',
+      },
+    ],
+  })
+  await render([
+    {
+      ...assistantMessage,
+      isStreaming: false,
+      content: 'Approved [ID:1]',
+      references: [chunk(0), chunk(1)],
+      timelineNodes: [
+        { kind: 'system', id: 's', status: 'success', title: 'not a call' },
+        {
+          kind: 'tool',
+          id: 't1',
+          status: 'success',
+          title: 'Lookup',
+          content: { arguments: 'redacted content' },
+        },
+        { kind: 'tool', id: 't2', status: 'error', title: 'Lookup v2' },
+      ],
+    },
+  ])
+  const trigger = container.querySelector<HTMLButtonElement>(
+    '[data-context-stage]',
+  )!
+  await act(async () => trigger.click())
+  const activity = document.querySelector('[data-context-activity]')!
+  expect(activity.textContent).toContain('检索到 2 个片段，引用其中 1 个')
+  expect(activity.textContent).toContain('Lookup已完成')
+  expect(activity.textContent).toContain('Lookup v2失败')
+  expect(activity.textContent).not.toMatch(/not a call|redacted content/)
+  await act(async () => activity.querySelector('button')!.click())
+  await settle()
+  expect(document.querySelector('[data-context-card]')).toBeNull()
+  expect(
+    document.querySelectorAll('[data-evidence-chunks] button'),
+  ).toHaveLength(2)
 })
 
 it('uses the submitted app model in the title and leaves unattributed history generic', async () => {

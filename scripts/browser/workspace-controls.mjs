@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { openProfiledPage } from './perf-page.mjs'
+import { installWorkspaceFixtures } from './workspace-fixtures.mjs'
 
 async function focused(page, control) {
   await page.waitForFunction(
@@ -21,6 +22,109 @@ export async function selectFixtureApp(page) {
     .and(picker.locator('[data-picker-item]'))
     .click()
   await picker.waitFor({ state: 'hidden' })
+}
+
+export async function verifyDraftContext(page, input) {
+  const draftScope = page.locator('[data-context-stage="selected"]')
+  await draftScope.waitFor()
+  await draftScope.scrollIntoViewIfNeeded()
+  const start = await input.boundingBox()
+  await draftScope.press('Space')
+  const scopeCard = page.locator('[data-context-card="selected"]')
+  assert.match(await scopeCard.innerText(), /Research library/)
+  assert.match(await scopeCard.innerText(), /Set by the app/)
+  assert.equal(
+    await scopeCard.locator('[data-context-origin="inherited"] button').count(),
+    0,
+  )
+  assert.ok(
+    await scopeCard.locator('[data-context-availability="unknown"]').count(),
+  )
+  const end = await input.boundingBox()
+  assert.ok(
+    start && end && Math.abs(start.y - end.y) < 1,
+    'Opening the draft context moved the input',
+  )
+  await page.keyboard.press('Escape')
+  await scopeCard.waitFor({ state: 'hidden' })
+  await focused(page, draftScope)
+}
+
+export async function verifySubmittedContext(page) {
+  // The question and answer share a snapshot. Open it from the model row
+  // once and verify it still includes what the application inherited.
+  const snapshot = page.locator('[data-context-stage="submitted"]')
+  assert.equal(await snapshot.count(), 1)
+  assert.equal(await snapshot.locator('[data-answer-identity]').count(), 1)
+  assert.equal(
+    await page
+      .locator('[data-message-role="user"] [data-context-stage]')
+      .count(),
+    0,
+  )
+  await snapshot.press('Enter')
+  const receipt = page.locator('[data-context-card="submitted"]')
+  assert.match(await receipt.innerText(), /Submitted with this turn/)
+  assert.match(await receipt.innerText(), /Research library/)
+  assert.ok(
+    await receipt.locator('[data-context-availability="unknown"]').count(),
+  )
+  assert.equal(await receipt.locator('li button').count(), 0)
+  assert.match(
+    await receipt.locator('[data-context-activity] button').innerText(),
+    /Retrieved 1 chunk, cited 1/,
+  )
+  await page.keyboard.press('Escape')
+  await receipt.waitFor({ state: 'hidden' })
+  assert.equal(await snapshot.getAttribute('aria-expanded'), 'false')
+  await focused(page, snapshot)
+}
+
+/** Both rows must have their actual height before a touch hits the answer. */
+export async function verifyLandscapeContext(browser, { baseURL, checks }) {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    locale: 'en-US',
+    reducedMotion: 'reduce',
+  })
+  try {
+    await installWorkspaceFixtures(context)
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    let calls = 0
+    await page.route(/\/completions?$/, (route) => {
+      calls++
+      return route.fulfill({
+        contentType: 'text/event-stream',
+        body: [{ answer: 'Payment is due in 30 days.', final: true }, true]
+          .map((data) => `data: ${JSON.stringify({ retcode: 0, data })}\n\n`)
+          .join(''),
+      })
+    })
+    await page.goto(`${baseURL}/home`)
+    await selectFixtureApp(page)
+    const draft = page.locator('textarea[aria-label]').first()
+    await draft.fill('When is payment due?')
+    await draft.press('Enter')
+    await page.locator('[data-run-phase="completed"]').first().waitFor()
+    const trigger = page.locator('[data-context-stage="submitted"]')
+    await trigger.tap()
+    const card = page.locator('[role="dialog"] [data-context-card="submitted"]')
+    assert.match(await card.innerText(), /Research library/)
+    await page.keyboard.press('Escape')
+    await card.waitFor({ state: 'hidden' })
+    await focused(page, trigger)
+    assert.equal(calls, 1)
+    assert.deepEqual(errors, [])
+    checks.push(
+      'One tap opens the completed answer context at 844 × 390 without resubmitting',
+    )
+  } finally {
+    await context.close()
+  }
 }
 
 export async function verifyComposerControls(

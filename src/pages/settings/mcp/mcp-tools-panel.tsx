@@ -144,11 +144,12 @@ export function MCPToolsPanel({
                 size="sm"
                 aria-label={t('mcp.tools.runTool', { name: tool.name })}
                 leftIcon={<Play className="size-icon-sm" aria-hidden="true" />}
-                onClick={() =>
+                onClick={(event) =>
                   setRunning({
                     tool,
                     serverId: server.id,
                     serverName: server.name,
+                    returnFocus: event.currentTarget,
                   })
                 }
               >

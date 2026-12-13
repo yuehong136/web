@@ -14,6 +14,7 @@ import { EmptyStart } from '@/components/patterns/empty-start'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import { useFetchFactories } from '@/hooks/use-llm-request'
 import { useFetchGatewayCatalog } from '@/hooks/use-model-gateway-request'
 import {
@@ -35,11 +36,14 @@ import {
 } from './components/model-discovery-dialog'
 import { ModelCatalogDialog } from './components/model-catalog-dialog'
 import { ProviderCatalogDialog } from './components/provider-catalog-dialog'
-import { ProviderDetail } from './components/provider-detail'
 import { gatewayIndex } from './components/provider-health'
 import { ProviderList, type ModelsSelection } from './components/provider-list'
 import { ProviderRegionField } from './components/provider-region-field'
 import { SystemSetting } from './components/system-setting'
+
+const ProviderDetail = lazyPanel(async () => ({
+  default: (await import('./components/provider-detail')).ProviderDetail,
+}))
 
 /**
  * Settings › Models as one workspace: the default models and every connected

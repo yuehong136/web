@@ -1,10 +1,9 @@
-import { MemoryFragmentProvenance } from './memory-fragment-provenance'
 import { useTranslation } from 'react-i18next'
+import { cn } from '@/lib/utils'
 import { Alert } from '@/components/ui/alert'
 import type {
   MemoryDiscoveryCounts,
   MemoryDiscoveryProfile,
-  MemoryDiscoveryPreviewBatch,
 } from '@/types/memory-incremental'
 
 export function MemoryDiscoveryCountsView({
@@ -16,15 +15,15 @@ export function MemoryDiscoveryCountsView({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="space-y-space-sm">
-      <p className="text-sm font-medium">
+    <details className="@container/scope min-w-0 space-y-space-sm">
+      <summary className="cursor-pointer rounded-radius-sm text-xs font-medium text-fg-muted focus-ring hover:text-fg">
         {t(
           snapshot
             ? 'memory.incremental.snapshotCounts'
             : 'memory.incremental.currentCounts',
         )}
-      </p>
-      <dl className="grid grid-cols-2 gap-space-base text-sm md:grid-cols-4">
+      </summary>
+      <dl className="grid grid-cols-2 gap-space-sm text-sm @lg/scope:grid-cols-4 @3xl/scope:grid-cols-7">
         {(
           [
             'active',
@@ -36,11 +35,19 @@ export function MemoryDiscoveryCountsView({
             'context',
           ] as const
         ).map((key) => (
-          <div key={key}>
+          <div key={key} className="flex flex-col justify-between gap-space-xs">
             <dt className="text-xs text-fg-muted">
               {t(`memory.incremental.counts.${key}`)}
             </dt>
-            <dd className="font-medium">{value[key]}</dd>
+            <dd
+              className={cn(
+                'text-base font-semibold tabular-nums',
+                key === 'blocked' && value[key] > 0 && 'text-warning-fg',
+                key === 'selected_primary' && 'text-ai-fg',
+              )}
+            >
+              {value[key]}
+            </dd>
           </div>
         ))}
       </dl>
@@ -52,7 +59,14 @@ export function MemoryDiscoveryCountsView({
           {value.selected_fragments}
         </p>
       )}
-    </div>
+      <p className="text-xs text-fg-muted">
+        {t(
+          snapshot
+            ? 'memory.incremental.snapshotHint'
+            : 'memory.incremental.registeredOnly',
+        )}
+      </p>
+    </details>
   )
 }
 
@@ -132,56 +146,6 @@ export function MemoryDiscoveryProfileView({
   )
 }
 
-export function MemoryDiscoverySourcePlan({
-  batches,
-}: {
-  batches: MemoryDiscoveryPreviewBatch[]
-}) {
-  const { t } = useTranslation()
-  return (
-    <details className="text-xs">
-      <summary className="cursor-pointer font-medium">
-        {t('memory.incremental.sourcePlan', { count: batches.length })}
-      </summary>
-      <ol className="mt-space-sm space-y-space-sm">
-        {batches.map((batch) => (
-          <li
-            key={batch.ordinal}
-            className="space-y-space-xs rounded-radius-md border border-line p-space-sm"
-          >
-            <p className="font-medium">
-              {t('memory.incremental.childOrdinal', { ordinal: batch.ordinal })}
-            </p>
-            {(['primary_sources', 'context_sources'] as const).map((kind) => (
-              <div key={kind}>
-                <span>{t(`memory.incremental.${kind}`)}: </span>
-                {batch[kind].length ? (
-                  <ul className="space-y-space-sm">
-                    {batch[kind].map((source) => (
-                      <li
-                        key={source.fragment?.fragment_id ?? source.source_id}
-                        className="space-y-space-xs"
-                      >
-                        <p className="font-mono break-all">
-                          {source.source_id} [{source.source_revision}/
-                          {source.source_generation}]
-                        </p>
-                        <MemoryFragmentProvenance fragment={source.fragment} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <span>{t('memory.incremental.none')}</span>
-                )}
-              </div>
-            ))}
-          </li>
-        ))}
-      </ol>
-    </details>
-  )
-}
-
 export function MemoryIncrementalBoundaries({
   hasMore,
   tokenFit = 'not_checked',
@@ -194,7 +158,7 @@ export function MemoryIncrementalBoundaries({
   const { t } = useTranslation()
   return (
     <div className="space-y-space-sm">
-      <Alert variant="warning">
+      <Alert variant="warning" className="text-sm leading-relaxed">
         {t(
           tokenFit === 'checked_at_preview'
             ? 'memory.segments.previewBoundary'
