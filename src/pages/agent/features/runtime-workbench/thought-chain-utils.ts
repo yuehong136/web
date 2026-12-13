@@ -53,6 +53,7 @@ const TOOL_COMPONENT_TYPES = new Set<string>([
   Operator.GoogleScholar,
   Operator.GitHub,
   Operator.SearXNG,
+  Operator.KeenableSearch,
   Operator.TavilySearch,
   Operator.TavilyExtract,
   Operator.WenCai,

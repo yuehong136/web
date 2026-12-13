@@ -131,6 +131,9 @@ export const useInitializeOperatorParams = () => {
       [Operator.GoogleScholar]: initialGoogleScholarValues,
       [Operator.GitHub]: initialGithubValues,
       [Operator.SearXNG]: initialSearXNGValues,
+      [Operator.KeenableSearch]: getOperatorDefaultForm(
+        Operator.KeenableSearch,
+      ),
       [Operator.TavilySearch]: initialTavilyValues,
       [Operator.TavilyExtract]: initialTavilyExtractValues,
       [Operator.WenCai]: initialWenCaiValues,

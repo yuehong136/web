@@ -69,6 +69,7 @@ export const LucideIconMap: Record<string, typeof Bot> = {
   [Operator.GoogleScholar]: Search,
   [Operator.GitHub]: Code,
   [Operator.SearXNG]: Search,
+  [Operator.KeenableSearch]: Search,
   [Operator.TavilySearch]: Search,
   [Operator.TavilyExtract]: FileText,
   [Operator.WenCai]: Search,

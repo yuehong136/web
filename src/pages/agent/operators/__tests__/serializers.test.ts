@@ -1373,3 +1373,54 @@ test('deserializeDslToGraph reconstructs handle-driven edges from components-onl
     [Operator.Google],
   )
 })
+
+test('Keenable node and Agent tool survive an editor round trip without server credentials', () => {
+  const search = buildGraphNode(Operator.KeenableSearch, {
+    id: 'KeenableSearch:source',
+  })
+  assert.equal(search.type, 'ragNode')
+  assert.deepEqual(search.data.form, {
+    query: AgentGlobals.SysQuery,
+    mode: 'pro',
+    use_server_key: false,
+    site: '',
+    top_n: 10,
+    outputs: {
+      formalized_content: { value: '', type: 'string' },
+      json: { value: [], type: 'Array<Object>' },
+    },
+  })
+  const params = {
+    mode: 'realtime',
+    use_server_key: true,
+    top_n: 3,
+    site: 'example.org',
+  }
+  const expectedTools = [
+    {
+      component_name: Operator.KeenableSearch,
+      id: 'search',
+      name: 'Keenable',
+      params,
+    },
+  ]
+  const agent = buildGraphNode(Operator.Agent, {
+    id: 'Agent:search',
+    form: { tools: expectedTools },
+  })
+  const dsl = serializeGraphToDsl({
+    graph: { nodes: [search, agent], edges: [] },
+  })
+  const restored = deserializeDslToGraph(dsl).graph
+  assert.deepEqual(
+    restored.nodes.find((n) => n.id === search.id)?.data.form,
+    search.data.form,
+  )
+  const tools = dsl.components[agent.id]?.obj.params.tools
+  assert.ok(Array.isArray(tools))
+  assert.deepEqual(tools, expectedTools)
+  assert.equal(
+    JSON.stringify(dsl.components[search.id]).includes('api_key'),
+    false,
+  )
+})

@@ -10,6 +10,7 @@ import ExeSQLToolForm from './exesql-form'
 import GithubToolForm from './github-form'
 import GoogleToolForm from './google-form'
 import GoogleScholarToolForm from './google-scholar-form'
+import { KeenableToolForm } from '../keenable'
 import PubMedToolForm from './pubmed-form'
 import RetrievalToolForm from './retrieval-form'
 import SearXNGToolForm from './searxng-form'
@@ -38,6 +39,7 @@ export const ToolFormConfigMap: Partial<
   [Operator.PubMed]: PubMedToolForm,
   [Operator.Retrieval]: RetrievalToolForm,
   [Operator.SearXNG]: SearXNGToolForm,
+  [Operator.KeenableSearch]: KeenableToolForm,
   [Operator.TavilySearch]: TavilyToolForm,
   [Operator.TavilyExtract]: TavilyExtractToolForm,
   [Operator.WenCai]: WenCaiToolForm,

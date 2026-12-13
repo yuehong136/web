@@ -201,6 +201,16 @@ export const agentOperatorRegistry: OperatorRegistry = {
     defaultName: 'SearXNG',
     consumesBeginInputs: true,
   }),
+  [LegacyOperator.KeenableSearch]: defineOperator(
+    LegacyOperator.KeenableSearch,
+    {
+      category: AgentOperatorCategory.TOOL,
+      mode: AgentOperatorMode.AGENT,
+      defaultName: 'Keenable',
+      descriptionKey: 'flow.keenableSearchDescription',
+      consumesBeginInputs: true,
+    },
+  ),
   [LegacyOperator.TavilySearch]: defineOperator(LegacyOperator.TavilySearch, {
     category: AgentOperatorCategory.TOOL,
     mode: AgentOperatorMode.AGENT,

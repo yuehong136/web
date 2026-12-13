@@ -113,6 +113,7 @@ export function AccordionOperators({
         <AccordionContent className="flex flex-col gap-space-base text-fg">
           <OperatorItemList
             operators={[
+              Operator.KeenableSearch,
               Operator.TavilySearch,
               Operator.TavilyExtract,
               Operator.ExeSQL,

@@ -3,9 +3,6 @@ import { AgentGlobals } from './agent-globals'
 
 export { AgentGlobals } from './agent-globals'
 
-// ==================== 节点类型枚举 ====================
-// 使用常量对象替代enum以符合erasableSyntaxOnly要求
-
 export const Operator = {
   // 核心节点
   Begin: 'Begin',
@@ -44,6 +41,7 @@ export const Operator = {
   GoogleScholar: 'GoogleScholar',
   GitHub: 'GitHub',
   SearXNG: 'SearXNG',
+  KeenableSearch: 'KeenableSearch',
   TavilySearch: 'TavilySearch',
   TavilyExtract: 'TavilyExtract',
   WenCai: 'WenCai',
@@ -129,6 +127,7 @@ export const NodeMap: Record<string, string> = {
   [Operator.GoogleScholar]: 'ragNode',
   [Operator.GitHub]: 'ragNode',
   [Operator.SearXNG]: 'ragNode',
+  [Operator.KeenableSearch]: 'ragNode',
   [Operator.TavilySearch]: 'ragNode',
   [Operator.TavilyExtract]: 'ragNode',
   [Operator.WenCai]: 'ragNode',
@@ -1052,6 +1051,7 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.GoogleScholar]: [Operator.Begin, Operator.Retrieval],
   [Operator.GitHub]: [Operator.Begin, Operator.Retrieval],
   [Operator.SearXNG]: [Operator.Begin, Operator.Retrieval],
+  [Operator.KeenableSearch]: [Operator.Begin],
   [Operator.TavilySearch]: [Operator.Begin],
   [Operator.TavilyExtract]: [Operator.Begin],
   [Operator.WenCai]: [Operator.Begin],

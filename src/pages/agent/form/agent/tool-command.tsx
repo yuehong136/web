@@ -13,6 +13,7 @@ const toolMenus = [
   {
     labelKey: 'flow.search',
     list: [
+      Operator.KeenableSearch,
       Operator.TavilySearch,
       Operator.TavilyExtract,
       Operator.Google,

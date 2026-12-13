@@ -1,3 +1,4 @@
+import { initialKeenableValues } from '../constant/keenable'
 import { initialBrowserValues } from '../form/browser-use/constants'
 import merge from 'lodash/merge'
 import { prepareListOperationsForm } from '../form/list-operations/utils'
@@ -91,6 +92,7 @@ const operatorDefaultValues: Record<OperatorType, Record<string, unknown>> = {
   [Operator.GoogleScholar]: initialGoogleScholarValues,
   [Operator.GitHub]: initialGithubValues,
   [Operator.SearXNG]: initialSearXNGValues,
+  [Operator.KeenableSearch]: initialKeenableValues,
   [Operator.TavilySearch]: initialTavilyValues,
   [Operator.TavilyExtract]: initialTavilyExtractValues,
   [Operator.WenCai]: initialWenCaiValues,
