@@ -345,7 +345,7 @@ test('tags normalize tuples and scope rename/delete to the dataset', async (t) =
     async (path: string, config: RequestConfig) => {
       calls.push([path, config.params])
       return path.endsWith('/tags')
-        ? [['alpha', 2]]
+        ? [['alpha', 2], { key: 'gamma', count: 3 }]
         : [{ value: 'alpha', count: 5 }]
     },
   )
@@ -363,6 +363,7 @@ test('tags normalize tuples and scope rename/delete to the dataset', async (t) =
   )
   assert.deepEqual(await knowledgeAPI.tag.list('kb/1'), [
     { name: 'alpha', count: 2 },
+    { name: 'gamma', count: 3 },
   ])
   assert.deepEqual(await knowledgeAPI.tag.aggregate(['a', 'b']), [
     { value: 'alpha', count: 5 },

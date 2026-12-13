@@ -4,7 +4,7 @@ import { knowledgeRestConfig } from './knowledge-config'
 const tagsPath = (datasetId: string) =>
   `/v1/datasets/${encodeURIComponent(datasetId)}/tags`
 
-// The list and aggregation endpoints can return tuples or `{ value, count }`.
+// The list and aggregation endpoints can return tuples, `{ key, count }` or `{ value, count }`.
 // Normalize at the transport boundary; UI consumers never destructure wire data.
 const normalizeTags = (
   data: unknown,
@@ -12,7 +12,9 @@ const normalizeTags = (
   if (!Array.isArray(data))
     throw new APIError(502, 'INVALID_TAG_LIST', 'Invalid tag list')
   return data.flatMap((tag) => {
-    const value: unknown = Array.isArray(tag) ? tag[0] : tag?.value
+    const value: unknown = Array.isArray(tag)
+      ? tag[0]
+      : (tag?.value ?? tag?.key)
     const count: unknown = (Array.isArray(tag) ? tag[1] : tag?.count) ?? 0
     if (typeof value !== 'string' || !value) return []
     if (typeof count !== 'number' || !Number.isFinite(count) || count < 0)
