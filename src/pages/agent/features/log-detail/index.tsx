@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { TraceFailures } from '../trace-workbench/components/trace-failures'
 import { Button } from '@/components/ui/button'
 import { formatRelativeTime } from '@/lib/utils'
 import type { LogDetailSource } from './types'
@@ -10,10 +12,11 @@ import { TraceTimeline } from './components/trace-timeline'
 import { Transcript } from './components/transcript'
 import { useLogDetail } from './hooks/use-log-detail'
 
-export function LogDetail(props: LogDetailSource) {
+export function LogDetail(props: LogDetailSource & { children?: ReactNode }) {
   const { t } = useTranslation()
   const {
     viewModel,
+    liveTerminal,
     isLoading,
     isError,
     isTraceLoading,
@@ -48,6 +51,7 @@ export function LogDetail(props: LogDetailSource) {
     }
     return (
       <TraceWorkbench
+        key={viewModel.traceRun.runId}
         viewModel={viewModel.traceRun}
         isLoading={isLoading || isTraceLoading}
         onRefresh={() => {
@@ -64,76 +68,89 @@ export function LogDetail(props: LogDetailSource) {
   // hide that evidence, the local transcript, or the supplied inputs.
   const started = props.controller.summary.lastRunAt
   return (
-    <section className="space-y-space-sm border-t border-line pt-space-md">
-      <div className="flex flex-wrap items-center justify-between gap-space-sm">
-        <h3 className="text-sm font-semibold text-fg">
-          {t('agent.runtimePanel.progress.reviewRun')}
-        </h3>
-        {started && (
-          <span className="text-xs text-fg-muted">
-            {t('agent.runtimePanel.header.lastRunAt', {
-              time: formatRelativeTime(started),
-            })}
-          </span>
-        )}
-      </div>
-      {viewModel.sessionId && (
-        <p
-          className="truncate font-mono text-xs text-fg-subtle"
-          title={viewModel.sessionId}
-        >
-          {viewModel.sessionId}
-        </p>
+    <>
+      {liveTerminal && viewModel.status !== 'stopped' && (
+        <TraceFailures
+          key={viewModel.traceRun.runId}
+          viewModel={viewModel.traceRun}
+        />
       )}
-      {isError && (
-        <p role="alert" className="text-sm text-danger-fg">
-          {t('agent.traceWorkbench.emptyState.queryError.title')}
-        </p>
+      {props.children}
+      {liveTerminal && (
+        <section className="space-y-space-sm border-t border-line pt-space-md">
+          <div className="flex flex-wrap items-center justify-between gap-space-sm">
+            <h3 className="text-sm font-semibold text-fg">
+              {t('agent.runtimePanel.progress.reviewRun')}
+            </h3>
+            {started && (
+              <span className="text-xs text-fg-muted">
+                {t('agent.runtimePanel.header.lastRunAt', {
+                  time: formatRelativeTime(started),
+                })}
+              </span>
+            )}
+          </div>
+          {viewModel.sessionId && (
+            <p
+              className="truncate font-mono text-xs text-fg-subtle"
+              title={viewModel.sessionId}
+            >
+              {viewModel.sessionId}
+            </p>
+          )}
+          {isError && (
+            <p role="alert" className="text-sm text-danger-fg">
+              {t('agent.traceWorkbench.emptyState.queryError.title')}
+            </p>
+          )}
+          <LogDetailActions
+            viewModel={viewModel}
+            onRefetchTrace={() => void refetchTrace()}
+          />
+          <div className="divide-y divide-line-subtle">
+            {(
+              [
+                [
+                  'inputs',
+                  t('agent.logDetail.sections.inputs'),
+                  <InputsSummary
+                    inputs={viewModel.inputs}
+                    files={viewModel.files}
+                  />,
+                ],
+                [
+                  'output',
+                  t('agent.logDetail.sections.latestOutput'),
+                  <LatestOutput output={viewModel.latestOutput} />,
+                ],
+                [
+                  'messages',
+                  t('agent.logDetail.sections.transcript'),
+                  <Transcript messages={viewModel.transcript} />,
+                ],
+                [
+                  'trace',
+                  t('agent.trace.trace'),
+                  <TraceTimeline
+                    items={viewModel.traceItems}
+                    unavailableReason={viewModel.traceUnavailableReason}
+                  />,
+                ],
+              ] as const
+            ).map(([id, title, content]) => (
+              <details key={id} className="py-space-xs">
+                <summary className="cursor-pointer rounded-radius-sm py-space-sm text-sm font-medium text-fg focus-ring">
+                  {title}
+                </summary>
+                <div className="min-w-0 overflow-auto pb-space-sm">
+                  {content}
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
       )}
-      <LogDetailActions
-        viewModel={viewModel}
-        onRefetchTrace={() => void refetchTrace()}
-      />
-      <div className="divide-y divide-line-subtle">
-        {(
-          [
-            [
-              'inputs',
-              t('agent.logDetail.sections.inputs'),
-              <InputsSummary
-                inputs={viewModel.inputs}
-                files={viewModel.files}
-              />,
-            ],
-            [
-              'output',
-              t('agent.logDetail.sections.latestOutput'),
-              <LatestOutput output={viewModel.latestOutput} />,
-            ],
-            [
-              'messages',
-              t('agent.logDetail.sections.transcript'),
-              <Transcript messages={viewModel.transcript} />,
-            ],
-            [
-              'trace',
-              t('agent.trace.trace'),
-              <TraceTimeline
-                items={viewModel.traceItems}
-                unavailableReason={viewModel.traceUnavailableReason}
-              />,
-            ],
-          ] as const
-        ).map(([id, title, content]) => (
-          <details key={id} className="py-space-xs">
-            <summary className="cursor-pointer rounded-radius-sm py-space-sm text-sm font-medium text-fg focus-ring">
-              {title}
-            </summary>
-            <div className="min-w-0 overflow-auto pb-space-sm">{content}</div>
-          </details>
-        ))}
-      </div>
-    </section>
+    </>
   )
 }
 

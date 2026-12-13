@@ -139,6 +139,10 @@ export default defineConfig(({ mode }) => {
   const shouldAnalyze = env.VITE_ANALYZE === 'true' || mode === 'analyze'
   const appVersion = readPackageVersion()
   const appCommitSha = env.VITE_COMMIT_SHA || readGitCommitSha()
+  // Vite lists the static dependencies of every lazy page, including modules
+  // that had to load before the importer could run. Collect this build's actual
+  // static edges so a new diagnostic panel does not repeat them on every route.
+  const staticImports = new Map<string, readonly string[]>()
   const appBuildTime = new Date().toISOString()
 
   let adminTarget: string
@@ -157,6 +161,17 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       monacoStaticAssetsPlugin(),
       embeddedDocumentsPlugin(),
+      {
+        name: 'deduplicate-static-preloads',
+        apply: 'build',
+        generateBundle(_, bundle) {
+          staticImports.clear()
+          for (const chunk of Object.values(bundle)) {
+            if (chunk.type === 'chunk')
+              staticImports.set(chunk.fileName, chunk.imports)
+          }
+        },
+      },
       ...(shouldAnalyze
         ? [
             visualizer({
@@ -274,6 +289,19 @@ export default defineConfig(({ mode }) => {
     // ---------------------------------------------------------------------------
     build: {
       manifest: true,
+      modulePreload: {
+        resolveDependencies(_, deps, { hostType, hostId }) {
+          // Keep document preloads, styles and other lazy branches. Only the
+          // transitive static imports of this exact JS host are already loaded.
+          if (hostType !== 'js' || !staticImports.has(hostId)) return deps
+          const loaded = new Set<string>([hostId])
+          for (const file of loaded) {
+            for (const dependency of staticImports.get(file) ?? [])
+              loaded.add(dependency)
+          }
+          return deps.filter((file) => !loaded.has(file))
+        },
+      },
       // Match tsconfig target — modern syntax = smaller output
       target: 'es2023',
       // CSS follows the browserslist floor in package.json. Derived from

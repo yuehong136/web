@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { cn, copyToClipboard } from '@/lib/utils'
 import { formatTracePayload } from '../utils'
+import { maskSensitivePayload } from '@/pages/agent/adapters/trace-utils'
 
 const COLLAPSED_LINE_LIMIT = 80
 
@@ -79,11 +80,14 @@ export function TraceJsonViewer({
 }: TraceJsonViewerProps) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(true)
   const resolvedEmptyLabel =
     emptyLabel ?? t('agent.traceWorkbench.jsonViewer.notProvided')
   const payload = useMemo(
-    () => formatTracePayload(value, resolvedEmptyLabel, { dedupeArrays }),
+    () =>
+      formatTracePayload(maskSensitivePayload(value), resolvedEmptyLabel, {
+        dedupeArrays,
+      }),
     [dedupeArrays, resolvedEmptyLabel, value],
   )
   const lines = useMemo(() => payload.text.split('\n'), [payload.text])
@@ -164,11 +168,11 @@ export function TraceJsonViewer({
       >
         <pre className="grid grid-cols-[auto_minmax(0,1fr)] text-xs leading-6">
           {visibleLines.map((line, index) => (
-            <span key={`${index}-${line.text}`} className="contents">
+            <span key={index} className="contents">
               <span className="border-r border-line-subtle bg-sunken px-space-sm text-right font-mono text-fg-subtle select-none">
                 {line.number || ''}
               </span>
-              <code className="px-space-base font-mono break-words whitespace-pre-wrap text-fg-muted">
+              <code className="px-space-base font-mono wrap-anywhere whitespace-pre-wrap text-fg-muted">
                 {line.text || ' '}
               </code>
             </span>

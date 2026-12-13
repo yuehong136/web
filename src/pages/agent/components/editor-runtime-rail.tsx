@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { VersionTrigger } from '../version-dialog/entry'
 import { SectionCard } from '@/components/patterns'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { StatusDot } from '@/components/studio/collection-identity'
@@ -278,10 +279,10 @@ export function EditorRuntimeRail({
                 <Compass className="mr-space-xs h-4 w-4" />
                 {t('agent.embedRail.explore')}
               </Button>
-              <Button variant="outline" onClick={onOpenVersions}>
+              <VersionTrigger variant="outline" onOpen={onOpenVersions}>
                 <History className="mr-space-xs h-4 w-4" />
                 {t('agent.embedRail.publish')}
-              </Button>
+              </VersionTrigger>
               <Button variant="outline" onClick={onOpenWebhook}>
                 <Link2 className="mr-space-xs h-4 w-4" />
                 {t('agent.embedRail.webhook')}

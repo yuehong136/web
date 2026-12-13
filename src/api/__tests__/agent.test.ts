@@ -4,6 +4,63 @@ import { agentAPI } from '../agent'
 import { apiClient, type RequestConfig } from '../client'
 import { AgentCanvasCategory, AgentCanvasType } from '@/types/agent'
 
+test('version copies accept Go and Python confirmations of a new private Agent', async (t) => {
+  const dsl = {
+    components: {},
+    variables: {},
+    globals: {},
+    history: [],
+    messages: [],
+    retrieval: [],
+    reference: [],
+  }
+  const created = {
+    id: 'new',
+    title: 'Copy',
+    permission: 'me',
+    release: false,
+    canvas_category: 'agent_canvas',
+  }
+  let response: unknown
+  const transport = t.mock.method(
+    globalThis,
+    'fetch',
+    async (url: string, init?: RequestInit) => {
+      assert.ok(url.endsWith('/api/v1/agents'))
+      assert.equal(init?.method, 'POST')
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        title: 'Copy',
+        permission: 'me',
+        dsl,
+      })
+      return Response.json(response)
+    },
+  )
+  for (response of [
+    { code: 0, data: created },
+    { retcode: 0, retmsg: 'success', data: created },
+  ]) {
+    assert.equal(await agentAPI.createAgentFromVersion('Copy', dsl), 'new')
+  }
+  const unconfirmed = [
+    null,
+    {},
+    { ...created, id: '../other' },
+    { ...created, permission: 'team' },
+    { ...created, release: true },
+    { ...created, canvas_category: 'dataflow_canvas' },
+  ]
+  const errors = [
+    { code: 101, data: created },
+    { retcode: '0', data: created },
+    created,
+    ...unconfirmed.map((data) => ({ code: 0, data })),
+  ]
+  for (response of errors)
+    await assert.rejects(agentAPI.createAgentFromVersion('Copy', dsl))
+  assert.equal(transport.mock.calls.length, 2 + errors.length)
+})
+
 test('setAgent sends pipeline canvas_category when creating a pipeline', async () => {
   const originalPost = apiClient.post
   const calls: Array<{ endpoint: string; data: unknown }> = []

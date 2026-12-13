@@ -312,6 +312,43 @@ export const translations = {
   'agent.traceWorkbench.spanDetail.component': '구성 요소',
   'agent.traceWorkbench.spanDetail.parent': '상위 노드',
   'agent.traceWorkbench.spanDetail.message': '메시지',
+  'agent.traceWorkbench.diagnostic.failedAt': '{{name}} 실패',
+  'agent.traceWorkbench.diagnostic.run': '실행',
+  'agent.traceWorkbench.diagnostic.previous': '이전 실패 단계',
+  'agent.traceWorkbench.diagnostic.next': '다음 실패 단계',
+  'agent.traceWorkbench.diagnostic.locate': '캔버스에서 노드 보기',
+  'agent.traceWorkbench.diagnostic.missing':
+    '현재 캔버스에 이 노드가 없습니다.',
+  'agent.traceWorkbench.diagnostic.details': '단계 세부 정보 보기',
+  'agent.traceWorkbench.diagnostic.internal_one':
+    '프레임워크 프레임 {{count}}개',
+  'agent.traceWorkbench.diagnostic.internal_other':
+    '프레임워크 프레임 {{count}}개',
+  'agent.traceWorkbench.diagnostic.truncated': '호출 스택의 일부만 표시됩니다.',
+  'agent.traceWorkbench.diagnostic.total': '총 소요 시간 {{duration}}',
+  'agent.traceWorkbench.diagnostic.info': '실행 정보',
+  'agent.traceWorkbench.diagnostic.unknown':
+    '이 단계가 실패했지만 기록된 오류 메시지가 없습니다.',
+  'agent.traceWorkbench.diagnostic.advice.timeout':
+    '요청 시간이 초과되었습니다. 서비스 응답 속도와 시간 제한 설정을 확인하고, 재시도하기 전에 완료된 작업을 확인하세요.',
+  'agent.traceWorkbench.diagnostic.advice.limit':
+    '서비스의 요청 한도에 도달했습니다. 할당량과 재시도 간격, 완료된 작업을 확인하세요.',
+  'agent.traceWorkbench.diagnostic.advice.permission':
+    '연결에 사용한 인증 정보와 접근 권한을 확인하세요.',
+  'agent.traceWorkbench.diagnostic.advice.inputs':
+    '입력 필드와 형식이 이전 단계의 출력과 일치하는지 확인하세요.',
+  'agent.traceWorkbench.diagnostic.advice.syntax':
+    '표현식이나 스크립트의 문법을 확인하세요.',
+  'agent.traceWorkbench.diagnostic.advice.connection':
+    '서비스 주소와 연결 상태를 확인하고, 재시도하기 전에 완료된 작업을 확인하세요.',
+  'agent.traceWorkbench.diagnostic.advice.retrieval':
+    '지식베이스 접근 권한과 전달된 검색어를 확인하세요.',
+  'agent.traceWorkbench.diagnostic.advice.tool':
+    '도구의 인수와 접근 권한을 확인하세요. 다시 시도하기 전에 도구가 수행한 작업을 확인하세요.',
+  'agent.traceWorkbench.diagnostic.advice.model':
+    '모델 연결과 입력을 확인하세요. 다시 시도하기 전에 도구에서 이미 완료된 작업을 확인하세요.',
+  'agent.traceWorkbench.diagnostic.advice.general':
+    '입력을 이전 단계의 출력과 비교하세요. 다시 시도하기 전에 완료된 작업을 확인하세요.',
   'agent.traceWorkbench.errorPanel.empty': '이 노드에 기록된 오류가 없습니다.',
   'agent.traceWorkbench.errorPanel.emptyHint':
     '응답이 예상과 다르면 입력과 원본 JSON을 확인하세요.',
@@ -336,7 +373,7 @@ export const translations = {
   'agent.traceWorkbench.jsonViewer.copy': '{{title}} 복사',
   'agent.traceWorkbench.debug.title': '민감한 정보를 가린 디버그 데이터',
   'agent.traceWorkbench.debug.hint':
-    '문제 해결에만 사용하세요. 복사 전에 민감한 필드를 가립니다.',
+    '실행 단계와 스택 프레임 위치가 포함됩니다. 입력, 출력 및 오류 원문은 제외됩니다.',
   'agent.traceWorkbench.debug.copy': '디버그 데이터 복사',
   'agent.traceWorkbench.debug.copied': '디버그 데이터를 복사했습니다.',
   'agent.runtimePanel.header.lastRunAt': '최근 실행 {{time}}',
@@ -431,4 +468,72 @@ export const translations = {
   'agent.delivery.version.unnamed': '버전 {{number}}',
   'agent.delivery.version.noTime': '시간 정보 없음',
   'agent.delivery.version.releasedBadge': '게시됨',
+  'agent.delivery.checkpoint.title': '버전 및 게시',
+  'agent.delivery.checkpoint.draft': '현재 초안',
+  'agent.delivery.checkpoint.publishDraft': '초안 게시',
+  'agent.delivery.checkpoint.loading': '버전을 불러오는 중…',
+  'agent.delivery.checkpoint.listFailed': '버전 기록을 불러올 수 없습니다.',
+  'agent.delivery.checkpoint.unavailable':
+    '이 버전의 캔버스를 확인할 수 없습니다. 다른 버전을 선택하거나 다시 불러오세요.',
+  'agent.delivery.checkpoint.fetchFailed': '이 버전을 불러올 수 없습니다.',
+  'agent.delivery.checkpoint.draftMissing':
+    '현재 초안을 불러올 수 없습니다. 비교할 다른 버전을 선택하세요.',
+  'agent.delivery.checkpoint.missingId': '버전 ID 없음',
+  'agent.delivery.checkpoint.compareTo': '비교 대상',
+  'agent.delivery.checkpoint.from': '기준 버전',
+  'agent.delivery.checkpoint.versionChoice': '버전 선택',
+  'agent.delivery.checkpoint.noChanges':
+    '노드, 연결 및 비교 가능한 설정에 변경 사항이 없습니다.',
+  'agent.delivery.checkpoint.privacy':
+    '배치와 실행 기록은 비교에서 제외합니다. 프롬프트, 인증 정보, 출력 내용은 표시하지 않습니다.',
+  'agent.delivery.checkpoint.added': '추가',
+  'agent.delivery.checkpoint.removed': '삭제',
+  'agent.delivery.checkpoint.changed': '변경',
+  'agent.delivery.checkpoint.nodes': '노드',
+  'agent.delivery.checkpoint.connections': '연결',
+  'agent.delivery.checkpoint.variables': '전역 변수',
+  'agent.delivery.checkpoint.copy': '사본 만들기',
+  'agent.delivery.checkpoint.copyTitle': '이전 버전에서 사본 만들기',
+  'agent.delivery.checkpoint.copyName': '새 에이전트 이름',
+  'agent.delivery.checkpoint.copyDefault': '{{title}} · 사본',
+  'agent.delivery.checkpoint.copyHint':
+    '사본은 나만 볼 수 있습니다. 원래 초안과 게시된 버전은 그대로 유지됩니다.',
+  'agent.delivery.checkpoint.omitted':
+    '감지된 인증 정보, 업로드 파일, 변수 값, 실행 기록 및 공유 설정은 제외됩니다. 실행 전에 프롬프트와 설정을 확인하세요.',
+  'agent.delivery.checkpoint.source': '원본 버전',
+  'agent.delivery.checkpoint.copyDone': '비공개 사본을 만들었습니다.',
+  'agent.delivery.checkpoint.openCopy': '새 탭에서 사본 열기',
+  'agent.delivery.checkpoint.copyInList':
+    '에이전트 목록에서 사본을 확인할 수 있습니다.',
+  'agent.delivery.checkpoint.creating': '사본을 만드는 중…',
+  'agent.delivery.checkpoint.copyFailed':
+    '사본 생성 결과를 확인할 수 없습니다. 중복 생성을 피하려면 먼저 에이전트 목록에서 같은 이름의 사본을 찾아보세요.',
+  'agent.delivery.checkpoint.retryCopy': '확인 후 다시 만들기',
+  'agent.delivery.checkpoint.differentTitle':
+    '원본 에이전트와 다른 이름을 입력하세요.',
+  'agent.delivery.checkpoint.unsupported':
+    '이 버전을 안전하게 복사할 수 없습니다.',
+  'agent.delivery.checkpoint.exportFailed': '이 버전을 내보낼 수 없습니다.',
+  'agent.delivery.checkpoint.releaseSuccess':
+    '게시했습니다. 이제 공유 링크를 복사할 수 있습니다.',
+  'agent.delivery.checkpoint.fields.name': '이름',
+  'agent.delivery.checkpoint.fields.kind': '노드 유형',
+  'agent.delivery.checkpoint.fields.ports': '연결 포트',
+  'agent.delivery.checkpoint.fields.parent': '상위 노드',
+  'agent.delivery.checkpoint.fields.prompt': '프롬프트',
+  'agent.delivery.checkpoint.fields.message': '메시지 내용',
+  'agent.delivery.checkpoint.fields.model': '모델',
+  'agent.delivery.checkpoint.fields.sources': '검색 출처',
+  'agent.delivery.checkpoint.fields.tools': '도구',
+  'agent.delivery.checkpoint.fields.inputs': '입력 매개변수',
+  'agent.delivery.checkpoint.fields.outputs': '출력 구조',
+  'agent.delivery.checkpoint.fields.conditions': '분기 조건',
+  'agent.delivery.checkpoint.fields.memory': '대화 메모리',
+  'agent.delivery.checkpoint.fields.temperature': '온도',
+  'agent.delivery.checkpoint.fields.topK': '후보 수',
+  'agent.delivery.checkpoint.fields.topN': '반환 개수',
+  'agent.delivery.checkpoint.fields.threshold': '유사도 임계값',
+  'agent.delivery.checkpoint.fields.maxTokens': '최대 출력 길이',
+  'agent.delivery.checkpoint.fields.timeout': '시간 제한(초)',
+  'agent.delivery.checkpoint.fields.other': '기타 설정',
 } as const

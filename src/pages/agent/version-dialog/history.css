@@ -1,0 +1,60 @@
+/* The history list shares the dialog with the comparison. On short or narrow
+   screens it folds above the diff so the selected checkpoint stays in view. */
+@layer components {
+  .agent-version-history {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .agent-version-list {
+    border-bottom-width: 1px;
+  }
+
+  .agent-version-list > ol {
+    max-height: 32dvh;
+    padding: var(--space-sm);
+  }
+
+  .agent-version-link {
+    top: var(--space-lg);
+    bottom: calc(-1 * var(--space-xl));
+  }
+
+  .agent-version-comparison,
+  .agent-version-changes {
+    padding: var(--space-base) var(--space-md);
+  }
+
+  .agent-version-comparison {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (min-width: 48rem) {
+    .agent-version-history {
+      grid-template-columns: minmax(14rem, 34%) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .agent-version-list {
+      display: flex;
+      flex-direction: column;
+      border-bottom-width: 0;
+      border-inline-end-width: 1px;
+    }
+
+    .agent-version-list > ol {
+      flex: 1;
+      max-height: none;
+      padding: var(--space-base);
+    }
+
+    .agent-version-comparison,
+    .agent-version-changes {
+      padding: var(--space-md) var(--space-lg);
+    }
+
+    .agent-version-comparison {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+  }
+}

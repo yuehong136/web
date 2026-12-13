@@ -1,11 +1,4 @@
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { usePageEntityTitle } from '@/components/layout/route-document'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -19,11 +12,9 @@ import {
 import { useSetModalState } from '@/hooks/common-hooks'
 import {
   buildAgentCanvasPath,
-  formatVersionLabel,
   isPipelineFlow,
   resolveLocalizedText,
 } from '@/lib/agent'
-import { useFetchVersionList } from '@/hooks/use-agent-request'
 import { downloadJsonFile } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { AgentDialogueMode, BeginId } from './constant'
@@ -51,7 +42,7 @@ import {
   type PipelineWorkbenchSummary,
 } from './features/pipeline-workbench'
 import { SettingDialog } from './setting-dialog'
-import { VersionDialog } from './version-dialog'
+import { VersionEntry } from './version-dialog/entry'
 import { exportDsl } from './utils/dsl-bridge'
 
 // The webhook test sheet and its trace viewer load when it is first opened.
@@ -84,7 +75,6 @@ function AgentEditorSession() {
     Boolean(flowDetail?.id) && editorMode === 'agent',
   )
   const autosaveLabel = useWatchAgentChange(hydrated)
-  const versionQuery = useFetchVersionList(id)
   const webhookUrl = useBuildWebhookUrl()
 
   const [title, setTitle] = useState('')
@@ -94,7 +84,7 @@ function AgentEditorSession() {
     id,
     title,
   )
-  const [versionsOpen, setVersionsOpen] = useState(false)
+  const [versionsOpen, setVersionsOpen] = useState<'publish' | 'history'>()
   const [webhookOpen, setWebhookOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [globalVariablesOpen, setGlobalVariablesOpen] = useState(false)
@@ -177,20 +167,6 @@ function AgentEditorSession() {
     }
   }, [flowDetail, location.pathname, location.search, navigate])
 
-  const versions = useMemo(() => {
-    return versionQuery.data.map((version, index) => ({
-      id: version.id || version.version_id || `version-${index}`,
-      name: formatVersionLabel(
-        version,
-        t('agent.delivery.version.unnamed', { number: index + 1 }),
-      ),
-      createdAt: version.create_time || version.create_date || '',
-      updatedAt: version.update_time || version.update_date || '',
-      description: version.description,
-      release: Boolean(version.release),
-    }))
-  }, [versionQuery.data, t])
-
   const handleSave = async () => {
     if (!id) {
       return
@@ -207,7 +183,7 @@ function AgentEditorSession() {
 
   const handlePublish = async (note: string) => {
     if (!id) {
-      return
+      return false
     }
 
     try {
@@ -222,7 +198,7 @@ function AgentEditorSession() {
         toast.error(
           t('agent.editor.publishSaveFailed', '发布失败：当前画布保存未完成'),
         )
-        return
+        return false
       }
 
       const betaToken = await deliveryToken.ensureToken()
@@ -241,12 +217,14 @@ function AgentEditorSession() {
             })
           : t('agent.editor.publishSuccess', '发布成功'),
       )
+      return true
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
           : t('agent.editor.publishFailed', '发布失败'),
       )
+      return false
     }
   }
 
@@ -322,6 +300,7 @@ function AgentEditorSession() {
   return (
     <>
       <StudioPageTemplate
+        stackPanelOnNarrow
         toolbar={
           <AgentEditorHeader
             flow={flowDetail}
@@ -342,6 +321,11 @@ function AgentEditorSession() {
                 `${title || 'agent'}.json`,
               )
             }
+            onOpenHistory={
+              editorMode === 'agent'
+                ? () => setVersionsOpen('history')
+                : undefined
+            }
             onRun={() => openRuntimeWorkbench()}
           />
         }
@@ -353,7 +337,7 @@ function AgentEditorSession() {
             runtimeSummary={runtimeSummary}
             onOpenRuntime={openRuntimeWorkbench}
             onOpenExplore={() => navigate(`/agent/${id}/explore`)}
-            onOpenVersions={() => setVersionsOpen(true)}
+            onOpenVersions={() => setVersionsOpen('publish')}
             onOpenWebhook={() => setWebhookOpen(true)}
             onOpenSettings={settingState.showModal}
             onOpenShare={() => void handleOpenShare()}
@@ -374,9 +358,9 @@ function AgentEditorSession() {
       </StudioPageTemplate>
 
       {versionsOpen ? (
-        <VersionDialog
+        <VersionEntry
           canvasId={id}
-          hideModal={() => setVersionsOpen(false)}
+          hideModal={() => setVersionsOpen(undefined)}
           title={
             title ||
             resolveLocalizedText(
@@ -384,7 +368,9 @@ function AgentEditorSession() {
               t('agent.unnamedAsset', '未命名资产'),
             )
           }
-          versions={versions}
+          initialTab={versionsOpen}
+          canvasCategory={flowDetail.canvas_category}
+          draft={buildDslData}
           isPublished={Boolean(flowDetail.release)}
           lastPublishedAt={
             flowDetail.last_publish_time || flowDetail.release_time
@@ -394,7 +380,7 @@ function AgentEditorSession() {
           tokenReady={Boolean(deliveryToken.token)}
           onPublish={handlePublish}
           onOpenWebhook={() => {
-            setVersionsOpen(false)
+            setVersionsOpen(undefined)
             setWebhookOpen(true)
           }}
           onOpenExplore={() => navigate(`/agent/${id}/explore`)}

@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -10,7 +11,7 @@ import { TraceIoPanel } from './components/trace-io-panel'
 import { TraceRawPanel } from './components/trace-raw-panel'
 import { TraceSpanDetail } from './components/trace-span-detail'
 import { TraceSpanTree } from './components/trace-span-tree'
-import { TraceSummaryStrip } from './components/trace-summary-strip'
+import { TraceFailures } from './components/trace-failures'
 import { useTraceWorkbench } from './hooks/use-trace-workbench'
 import type { TraceWorkbenchProps } from './types'
 
@@ -22,6 +23,19 @@ export function TraceWorkbench({
 }: TraceWorkbenchProps) {
   const { t } = useTranslation()
   const state = useTraceWorkbench(viewModel)
+  const [tab, setTab] = useState('payload')
+  const detail = useRef<HTMLDivElement>(null)
+  const inspect = (spanId: string) => {
+    state.selectSpan(spanId)
+    setTab('errors')
+    requestAnimationFrame(() => {
+      const target = detail.current?.querySelector<HTMLElement>(
+        '[role=tab][aria-selected=true]',
+      )
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'center', inline: 'nearest' })
+    })
+  }
   const isEmpty = state.flatSpans.length === 0
   const emptyReason = isLoading ? 'loading' : viewModel.unavailableReason
 
@@ -37,7 +51,16 @@ export function TraceWorkbench({
         isLoading={isLoading}
         onRefresh={onRefresh}
       />
-      <TraceSummaryStrip summary={viewModel.summary} />
+      {viewModel.summary.errorCount > 0 && (
+        <div className="shrink-0 px-space-md py-space-base">
+          <TraceFailures
+            viewModel={viewModel}
+            selectedSpanId={state.selectedSpanId}
+            onSelect={state.selectSpan}
+            onInspect={inspect}
+          />
+        </div>
+      )}
 
       {isEmpty ? (
         <TraceEmptyState reason={emptyReason} />
@@ -52,10 +75,13 @@ export function TraceWorkbench({
             />
           </aside>
 
-          <div className="@container/details min-h-0 min-w-0 overflow-auto bg-canvas">
+          <div
+            ref={detail}
+            className="@container/details min-h-0 min-w-0 overflow-auto bg-canvas"
+          >
             <TraceSpanDetail span={state.selectedSpan} />
-            <Tabs defaultValue="payload" className="min-h-0">
-              <div className="px-space-lg pt-space-base">
+            <Tabs value={tab} onValueChange={setTab} className="min-h-0">
+              <div className="px-space-base pt-space-base">
                 <TabsList
                   aria-label={t('agent.trace.trace')}
                   className="w-full justify-start gap-space-xs overflow-x-auto @min-[23rem]/details:gap-space-sm @min-[32rem]/details:gap-space-md"
@@ -93,10 +119,7 @@ export function TraceWorkbench({
                 />
               </TabsContent>
               <TabsContent value="errors" className="mt-0">
-                <TraceErrorPanel
-                  viewModel={viewModel}
-                  span={state.selectedSpan}
-                />
+                <TraceErrorPanel span={state.selectedSpan} />
               </TabsContent>
             </Tabs>
             <TraceDebugActions

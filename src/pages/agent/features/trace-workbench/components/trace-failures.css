@@ -1,0 +1,15 @@
+@layer components {
+  [data-trace-failures] {
+    background-color: color-mix(
+      in oklab,
+      var(--color-danger-soft) 40%,
+      transparent
+    );
+  }
+
+  @media (pointer: coarse) {
+    .agent-trace-actions button {
+      min-height: 2.75rem;
+    }
+  }
+}

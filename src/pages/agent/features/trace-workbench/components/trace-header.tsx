@@ -1,12 +1,11 @@
-import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { ChevronDown, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, badgeLook } from '@/components/ui/badge'
+import { TraceSummaryStrip } from './trace-summary-strip'
+import { formatTraceDuration } from '../utils'
 import { Button } from '@/components/ui/button'
 import type { TraceRunViewModel } from '@/pages/agent/adapters/trace'
-import {
-  TRACE_RUN_STATUS_LABEL_KEYS,
-  TRACE_UNAVAILABLE_LABELS,
-} from '../constants'
+import { TRACE_RUN_STATUS_LABEL_KEYS } from '../constants'
 
 const STATUS_VARIANT_MAP: Record<
   TraceRunViewModel['status'],
@@ -45,28 +44,40 @@ export function TraceHeader({
   onRefresh,
 }: TraceHeaderProps) {
   const { t } = useTranslation()
-  const unavailable = viewModel.unavailableReason
-    ? TRACE_UNAVAILABLE_LABELS[viewModel.unavailableReason]
-    : undefined
-
+  const { summary } = viewModel
   return (
-    <header className="flex min-h-[64px] shrink-0 items-center justify-between gap-space-base border-b border-line bg-surface px-space-lg py-space-base">
-      <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-space-sm">
+    <header className="relative shrink-0 border-b border-line bg-surface">
+      <details className="group">
+        <summary className="flex min-h-12 min-w-0 cursor-pointer list-none flex-wrap items-center gap-x-space-sm gap-y-space-xs py-space-sm ps-space-md pe-12 text-xs text-fg-muted focus-ring [&::-webkit-details-marker]:hidden">
           <Badge {...badgeLook(STATUS_VARIANT_MAP[viewModel.status])}>
             {t(TRACE_RUN_STATUS_LABEL_KEYS[viewModel.status])}
           </Badge>
-          <h3 className="truncate text-sm font-semibold text-fg">
+          <span className="text-sm font-semibold text-fg">
             {t('agent.trace.trace')}
-          </h3>
-          {unavailable ? (
-            <span className="inline-flex min-w-0 items-center gap-space-xs text-xs text-warning-fg">
-              <AlertTriangle className="size-3.5 shrink-0" />
-              <span className="truncate">{t(unavailable.titleKey)}</span>
+          </span>
+          {summary.spanCount > 0 && (
+            <span>
+              {t('agent.traceWorkbench.header.spanCount', {
+                count: summary.spanCount,
+              })}
             </span>
-          ) : null}
-        </div>
-        <div className="mt-space-xs flex min-w-0 flex-wrap items-center gap-space-xs">
+          )}
+          {!!summary.totalDuration && (
+            <span className="tabular-nums">
+              {t('agent.traceWorkbench.diagnostic.total', {
+                duration: formatTraceDuration(summary.totalDuration, t),
+              })}
+            </span>
+          )}
+          <span className="sr-only">
+            {t('agent.traceWorkbench.diagnostic.info')}
+          </span>
+          <ChevronDown
+            aria-hidden
+            className="size-icon-sm group-open:rotate-180"
+          />
+        </summary>
+        <div className="flex flex-wrap items-center gap-space-xs px-space-md pb-space-sm">
           <TraceIdentifier
             label={t('agent.trace.session')}
             value={viewModel.sessionId}
@@ -76,31 +87,21 @@ export function TraceHeader({
             value={viewModel.messageId}
           />
         </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-space-xs">
-        <span className="hidden text-xs text-fg-subtle @min-[48rem]/trace:inline-flex">
-          {t('agent.traceWorkbench.header.spanCount', {
-            count: viewModel.summary.spanCount,
-          })}
-        </span>
-        <span className="hidden text-xs text-fg-subtle @min-[48rem]/trace:inline-flex">
-          {t('agent.traceWorkbench.header.toolCount', {
-            count: viewModel.summary.toolCallCount,
-          })}
-        </span>
-        {onRefresh ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('agent.trace.refresh')}
-            onClick={onRefresh}
-            loading={isLoading}
-          >
-            <RefreshCw className="size-3.5" />
-          </Button>
-        ) : null}
-      </div>
+        <TraceSummaryStrip summary={summary} />
+      </details>
+      {onRefresh && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="absolute end-space-sm top-space-sm"
+          aria-label={t('agent.trace.refresh')}
+          onClick={onRefresh}
+          loading={isLoading}
+        >
+          <RefreshCw aria-hidden />
+        </Button>
+      )}
     </header>
   )
 }

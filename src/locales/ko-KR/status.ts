@@ -29,7 +29,7 @@ export const koreanTranslationStatus = {
     englishFallback: 114,
   },
   agent: {
-    translated: 367,
+    translated: 447,
     englishFallback: 310,
   },
   agents: {
@@ -77,8 +77,8 @@ export const koreanTranslationStatus = {
     englishFallback: 1162,
   },
   sandbox: {
-    translated: 4,
-    englishFallback: 59,
+    translated: 79,
+    englishFallback: 0,
   },
   channel: {
     translated: 9,

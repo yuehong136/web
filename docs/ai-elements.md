@@ -6,6 +6,19 @@
 
 先在真实页面验证能否读完、核对来源、继续编辑或中断任务。再用测量结果优化加载和渲染。缩减注册表代码时只移除未使用的变体，保留键盘、触屏、焦点和必要的状态反馈。
 
+### 版本、失败定位与执行回执
+
+下表比较 `2fcc7f50` 和本轮改造后的 Web 生产构建。Chrome 159 在相同视口和受控接口下操作真实页面，改造后另用 WebKit 复测。请求次数能反映浏览器行为，无法证明远端服务完成了操作。
+
+| 想做的事                     | 改造前                                                                | 改造后                                                                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 查明某次修改影响了什么       | 在发布窗口查找一条历史记录，下载后自行核对                            | 从画布进入“版本历史”，选中版本即与当前草稿对照。可换成另一个版本，也能看到刚新增、尚未保存的节点。只移动节点不会产生差异。               |
+| 沿用旧版继续编辑             | 下载配置后再自行创建                                                  | 确认名称后创建私有、未发布的独立 Agent。请求结果不明时先核对列表，双击只发一次。原画布保留，发布操作明确针对当前草稿。                   |
+| 找到历史或当前运行的失败节点 | 展开日志后到步骤详情里找错误，再返回画布查节点                        | 顶部显示失败步骤、已知错误类型和建议。示例保留 2 个应用调用位置，另有 2 个框架调用可展开。定位后原节点居中并获得焦点，未发出的消息保留。 |
+| 判断沙箱是否真的跑通 Python  | 单条反馈无法核对进程结果，390 和 320 像素视口分别横溢 126 和 223 像素 | 测试区给出退出码和耗时，标准输出与错误输出分别查看和复制。两种宽度横溢都为零，测试过程中没有保存设置的请求。                             |
+
+版本工作区和运行日志在用户聚焦、指向或打开入口时加载。加载期间保留对话框标题与关闭途径。构建时只从动态导入的预加载列表移除调用模块已经静态导入的脚本，保留 HTML 入口、样式和其他分支的依赖。
+
 ### 选择、确认与任务进度
 
 以下对比使用 `a91ec44d` 和接入五项模式后的 Web 生产构建。Chrome 159 在相同的受控接口、视口和阅读字号下操作实际页面。触屏为模拟输入。请求计数记录浏览器发出的调用，无法据此推断外部服务的执行结果。
@@ -46,6 +59,7 @@
 
 | 上游源码                                                                 | SHA-256 前缀       | 本地实现和适配                                                                                                                                           |
 | ------------------------------------------------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [marker](https://ui.shadcn.com/r/styles/base-nova/marker.json)           | `6b0a6a0f510ac210` | [Marker](../src/components/ui/marker.tsx) 保留 Base UI 的 render、图标与内容插槽，分隔线、链接和图标规则随版本面板加载。                                 |
 | [trace](https://ui.shadcn.com/r/styles/base-nova/trace.json)             | `caf842955e70affe` | [Trace](../src/components/ui/trace.tsx) 保留八个部件，使用本地 Collapsible、Lucide 及[按需加载的动效](../src/components/ui/trace.css)。                  |
 | [hover-card](https://ui.shadcn.com/r/styles/base-nova/hover-card.json)   | `dbac09bf55d501e4` | [HoverCard](../src/components/ui/hover-card.tsx) 使用 Base UI Preview Card，跟随最近的主题和模态容器。                                                   |
 | [message](https://ui.shadcn.com/r/styles/base-nova/message.json)         | `64e9ae0f9d1e268b` | [Message](../src/components/ui/message.tsx) 以有名称的 article 承载头像、正文和操作。                                                                    |
@@ -59,7 +73,15 @@
 
 ## 21 个官方模式如何落到产品
 
-### 已接入的 16 个模式
+19 个模式已有产品入口。其中本轮的 3 个限定在能提供相应数据的场景，另有 2 个等待服务端提供可核对的记录。
+
+### 版本管理和诊断使用的 3 个模式
+
+- [Checkpoint](https://ui.shadcn.com/docs/ai-elements/base/checkpoint) 沿用 [CheckpointDemo](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/checkpoint-demo.tsx) 的 Marker 和操作按钮。示例的恢复动作截断本地消息列表。这里用[真实版本和当前草稿](../src/pages/agent/version-dialog/history.tsx)比较节点、端口、连线与配置，展示变化的字段和可公开的数值。创建副本从[已验证的快照](../src/pages/agent/version-dialog/snapshot.ts)重新生成 DSL，去除已知凭据、上传引用、运行值和分享状态。提示词仍是副本配置的一部分，自由文本需要人工检查。原地覆盖、会话分叉与撤销工具副作用都不在这个入口。
+- [Stack Trace](https://ui.shadcn.com/docs/ai-elements/base/stack-trace) 从 [StackTrace 示例](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/stack-trace-demo.tsx) 适配[应用帧和可折叠的框架帧](../src/pages/agent/features/trace-workbench/components/trace-stack.tsx)。[诊断适配器](../src/pages/agent/adapters/trace-diagnostics.ts)只识别错误中明确出现的 Node 和 Python 调用位置。没有帧时只显示能确认的错误与步骤。定位还需当前画布、节点身份与记录相符，过期或已变更的节点不跳转。
+- [Terminal](https://ui.shadcn.com/docs/ai-elements/base/terminal) 从 [CommandRow](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/terminal-demo.tsx) 适配 Trace 和 CodeBlock，在[管理端沙箱测试](../src/pages/settings/admin/sandbox/sandbox-terminal.tsx)显示一次固定 Python 探测。[完整回执](../src/pages/settings/admin/sandbox/sandbox-receipt.ts)必须包含状态、退出码、执行时间和两个输出流。通过还需要服务端判定成功、退出码为零、标准输出有独立的 `TEST_PASSED` 行。仅有连接标志或配置回显时显示无法验证。该入口不执行用户命令或解释聊天中的工具文本。
+
+### 对话、证据和任务管理使用的 16 个模式
 
 官方示例中的数据、状态和传输需要逐项核实。下面五个入口分别从 [ContextDemo](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/context-demo.tsx)、[ModelSelectorDemo](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/model-selector-demo.tsx)、[ConfirmationDemo](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/confirmation-demo.tsx)、[PlanBasic](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/plan-basic.tsx) 和 [QueueDemo](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/queue-demo.tsx) 提取可直接使用的部件和交互。MCP 手动调用使用现有 REST 接口，记忆与知识库使用已有批次、作业和进度记录。
 
@@ -82,17 +104,18 @@
 | [Suggestion](https://ui.shadcn.com/docs/ai-elements/base/suggestion)             | [首页建议](../src/pages/home/components/home-starters.tsx)                                                                                    | 沿用示例的小号轮廓按钮，选中后编辑草稿，发送仍需用户确认。                                                                                                                                                                  |
 | [File Tree](https://ui.shadcn.com/docs/ai-elements/base/file-tree)               | [技能文件](../src/pages/skills/skill-file-tree.tsx)                                                                                           | 采用递归 Collapsible 和 Button 结构。按实际路径分组，方向键可导航，历史切换只展开目标文件的祖先目录。                                                                                                                       |
 
-### 仍需要其他数据或操作能力的 5 个模式
+### 等待可靠记录的 2 个模式
 
-| 模式                                                                     | 保留的行为及理由                                                                                                                                    |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Checkpoint](https://ui.shadcn.com/docs/ai-elements/base/checkpoint)     | 编辑、重试和恢复草稿没有服务端快照，不能承诺回滚。                                                                                                  |
-| [Subagent](https://ui.shadcn.com/docs/ai-elements/base/subagent)         | 配置过工具或存在父子事件，都不足以断言一次实际的子 Agent 委派。                                                                                     |
-| [Stack Trace](https://ui.shadcn.com/docs/ai-elements/base/stack-trace)   | [错误详情](../src/pages/agent/features/trace-workbench/components/trace-error-panel.tsx) 沿用可展示的诊断信息。调用栈需要脱敏后的帧、文件名和行号。 |
-| [Terminal](https://ui.shadcn.com/docs/ai-elements/base/terminal)         | 展示工具返回的文本或 JSON。缺少命令、终端状态和退出码时，不把输出解释成命令会话。                                                                   |
-| [Test Results](https://ui.shadcn.com/docs/ai-elements/base/test-results) | 结果数组只代表返回条目，测试通过率要求有测试身份、套件和状态。                                                                                      |
+| 模式                                                                     | 保留的行为及理由                                                                                             |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| [Subagent](https://ui.shadcn.com/docs/ai-elements/base/subagent)         | 需要一次明确委派的主从运行标识、状态和结果，刷新后仍可按权限恢复。普通工具调用与父子节点继续显示在执行链路。 |
+| [Test Results](https://ui.shadcn.com/docs/ai-elements/base/test-results) | 需要版本化用例、期望结果和批次内逐项判定。单次知识库检索仍展示命中内容、排序和分数。                         |
 
 ## 升级时重点复测
+
+- [版本对比和副本](../src/pages/agent/version-dialog/__tests__/checkpoint.test.tsx)覆盖损坏快照、跨画布版本、配置脱敏和连线变更。另从画布复制节点后直接比较，检查未保存草稿、弹窗逐层退出和焦点回到原入口。
+- [失败诊断](../src/pages/agent/features/trace-workbench/__tests__/trace-diagnostics.test.tsx)检查缺失帧、多处失败、节点不再匹配和切换日志。320 像素宽时定位后画布仍可见，不额外提交运行或选择节点。
+- [沙箱回执](../src/pages/settings/admin/sandbox/__tests__/sandbox-receipt.test.ts)和[设置页](../src/pages/settings/admin/sandbox/__tests__/sandbox-page.test.tsx)检查异常退出、旧接口、不完整配置、敏感输出、切换提供方与旧请求晚到。编辑后清除旧回执，键盘可开关详情和复制各段输出。
 
 - [首页控件](../scripts/browser/workspace-controls.mjs)检查选模型、打开上下文与 Esc 归焦。带文件发送、重试时核对文件 ID、模型和连接器，上传失败后仍能找回草稿。在小屏、大字号下检查工具栏和回答旁的卡片。
 - [MCP 确认](../src/pages/settings/mcp/__tests__/mcp-tool-run-dialog.test.tsx)覆盖修改、取消、重复确认、旧请求晚到与未知结果。确认只绑定这一组实参，关闭窗口不会撤销已发出的调用。

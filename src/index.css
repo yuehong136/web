@@ -4,6 +4,8 @@
 /* ProviderLogo loads these files as images or masks. Their paths and embedded
    class names are not application utilities. */
 @source not './assets/svg/llm';
+/* The exported report is a standalone HTML document with its own CSS. */
+@source not './pages/agent/form/html-report/renderer';
 @source '../index.html';
 /* 测试、开发脚本和文档里的类名不是界面，不为它们生成样式。 */
 @source not './**/__tests__';
@@ -141,16 +143,6 @@
   }
 }
 
-@layer components {
-  .card {
-    @apply rounded-lg border border-border bg-card shadow-elevation-low;
-  }
-
-  .card:hover {
-    background-color: var(--color-raised-hover);
-  }
-}
-
 /* Scrollbars: thin and visible, so a region shows that it scrolls (Windows and
  * Electron have no overlay scrollbars). A flat thumb in the strong line colour
  * on a clear track; .scroll-quiet keeps the thumb clear until the region is
@@ -194,31 +186,6 @@
  * there; a heading is not a control, so it shows no focus ring. */
 [data-route-focus]:focus {
   outline: none;
-}
-
-/* 加载动画 */
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.spinner {
-  animation: spin 1s linear infinite;
 }
 
 /* 暗黑模式下的文本清晰度优化 */

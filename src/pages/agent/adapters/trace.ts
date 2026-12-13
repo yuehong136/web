@@ -23,6 +23,8 @@ import {
   maskSensitivePayload,
   mergeTraceAndRuntimeSpans,
   parseMaybeJson,
+  reportedError,
+  traceFailure,
   resolveRunStatus,
   resolveTraceKind,
   resolveUnavailableReason,
@@ -71,13 +73,18 @@ function normalizeTracePayload(payload: unknown): AgentTraceItem[] {
 export function adaptAgentTraceItem(
   payload: AgentTraceItem | undefined,
 ): AgentTraceItem {
-  const traces = (payload?.traces ||
-    (Array.isArray(payload?.trace) ? payload?.trace : [])) as AgentTraceItem[]
+  const traces = (
+    Array.isArray(payload?.traces)
+      ? payload.traces
+      : Array.isArray(payload?.trace)
+        ? payload?.trace
+        : []
+  ) as AgentTraceItem[]
 
   return {
     ...payload,
-    component_id: payload?.component_id || '',
-    component_name: payload?.component_name || '',
+    component_id: asString(payload?.component_id) ?? '',
+    component_name: asString(payload?.component_name) ?? '',
     status: payload?.status || 'unknown',
     trace: payload?.trace || traces,
     traces: traces.map(adaptAgentTraceItem),
@@ -153,10 +160,15 @@ export function extractTraceToolCalls(
         )
       })
       .map((row, rowIndex) => {
+        // A path can be a workflow label ("Agent-->Search"), but it may
+        // also contain a signed URL. Never promote a URL to a name or ID.
+        const label = asString(row.tool_name) ?? asString(row.path)
         const toolName =
-          asString(row.tool_name) ||
-          asString(row.path) ||
-          `tool-${rowIndex + 1}`
+          label &&
+          !/[\\/?#@\r\n]/.test(label) &&
+          maskSensitivePayload(label) === label
+            ? label
+            : `tool-${rowIndex + 1}`
         const error = getRowError(row)
         const rowStatus = mapTraceStatus(row.status)
         const status: TraceSpanStatus =
@@ -164,7 +176,7 @@ export function extractTraceToolCalls(
             ? 'error'
             : row.result === '...'
               ? 'running'
-              : rowStatus === 'unknown'
+              : rowStatus === 'unknown' && row.result !== undefined
                 ? 'success'
                 : rowStatus
 
@@ -179,6 +191,7 @@ export function extractTraceToolCalls(
           input: parseMaybeJson(row.arguments),
           output: parseMaybeJson(row.result),
           error,
+          diagnostic: traceFailure(row, status, error),
           message: asString(row.message),
           confidence: 'derived',
           children: [],
@@ -186,6 +199,15 @@ export function extractTraceToolCalls(
         } satisfies TraceSpanViewModel
       })
   })
+}
+
+function uniqueSpanId() {
+  const counts = new Map<string, number>()
+  return (key: string) => {
+    const count = (counts.get(key) ?? 0) + 1
+    counts.set(key, count)
+    return count === 1 ? key : `${key}:occurrence:${count}`
+  }
 }
 
 export function buildTraceSpansFromTraceItems(
@@ -196,15 +218,18 @@ export function buildTraceSpansFromTraceItems(
     return []
   }
 
+  const unique = uniqueSpanId()
   return items
     .filter((item) => {
       return Boolean(item.component_id || item.component_name || item.tool_name)
     })
     .map((item, index) => {
       const componentId = item.component_id || `trace-${index}`
-      const spanId = parentId
-        ? `${parentId}:node:${toStableId(componentId) || index}`
-        : `node:${toStableId(componentId) || index}`
+      const spanId = unique(
+        parentId
+          ? `${parentId}:node:${toStableId(componentId) || index}`
+          : `node:${toStableId(componentId) || index}`,
+      )
       const error = getItemError(item)
       const itemStatus = mapTraceStatus(item.status)
       const status = error || itemStatus === 'error' ? 'error' : itemStatus
@@ -224,15 +249,18 @@ export function buildTraceSpansFromTraceItems(
       return {
         id: spanId,
         parentId,
-        componentId,
+        componentId: item.component_id || undefined,
         componentType: asString(item.component_type),
         name: item.component_name || componentId,
-        kind: resolveTraceKind(item.component_name || componentId),
+        kind: resolveTraceKind(
+          asString(item.component_type) || item.component_name || componentId,
+        ),
         status,
         duration: asNumber(item.elapsed_time),
         input: item.inputs,
         output: item.outputs,
         error,
+        diagnostic: traceFailure(item, status, error),
         message: asString(item.message),
         confidence: 'exact',
         children,
@@ -249,49 +277,56 @@ export function buildTraceSpansFromRuntimeEvents(
     return []
   }
 
-  const orderedGroups: Array<{
-    key: string
+  type Invocation = {
     componentId?: string
     events: TraceRuntimeEvent[]
     firstIndex: number
-  }> = []
-
+    finished: boolean
+  }
+  const orderedGroups: Invocation[] = []
+  const latest = new Map<string, Invocation>()
   events.forEach((event, index) => {
-    const data = getRuntimeData(event)
-    const componentId = asString(data.component_id)
-    const key = componentId || `${event.event || 'event'}:${index}`
-    const existing = orderedGroups.find((group) => group.key === key)
-
-    if (existing) {
-      existing.events.push(event)
-      return
+    const componentId = asString(getRuntimeData(event).component_id)
+    let group = componentId ? latest.get(componentId) : undefined
+    if (
+      !group ||
+      (group.finished &&
+        (event.event === 'node_started' || event.event === 'node_finished'))
+    ) {
+      group = { componentId, events: [], firstIndex: index, finished: false }
+      orderedGroups.push(group)
+      if (componentId) latest.set(componentId, group)
     }
-
-    orderedGroups.push({
-      key,
-      componentId,
-      events: [event],
-      firstIndex: index,
-    })
+    group.events.push(event)
+    if (event.event === 'node_finished' || event.event === 'error')
+      group.finished = true
   })
 
+  const unique = uniqueSpanId()
   return orderedGroups.map((group) => {
     const firstData = getRuntimeData(group.events[0] || {})
     const lastEvent = group.events[group.events.length - 1]
     const lastData = getRuntimeData(lastEvent || {})
     const eventNames = group.events.map((event) => event.event || '')
-    const error = group.events
-      .map((event) => {
-        return asString(getRuntimeData(event).error) || asString(event.message)
-      })
-      .find(Boolean)
+    const failure = group.events.find((event) => {
+      const data = getRuntimeData(event)
+      return (
+        event.event === 'error' ||
+        reportedError(data) ||
+        mapTraceStatus(data.status) === 'error'
+      )
+    })
+    const failureData = failure && getRuntimeData(failure)
+    const error = failureData
+      ? (reportedError(failureData) ??
+        asString(failureData.message) ??
+        asString(failure?.message))
+      : undefined
     const hasFinished = eventNames.some((event) => {
       return event === 'node_finished' || event === 'workflow_finished'
     })
     const hasStarted = eventNames.some((event) => event === 'node_started')
-    const hasError =
-      Boolean(error) || eventNames.some((event) => event === 'error')
-    const status: TraceSpanStatus = hasError
+    const status: TraceSpanStatus = failure
       ? 'error'
       : hasFinished
         ? 'success'
@@ -309,9 +344,13 @@ export function buildTraceSpansFromRuntimeEvents(
       'runtime event'
 
     return {
-      id: `${options.source || 'runtime'}:${
-        componentId ? toStableId(componentId) : group.firstIndex
-      }`,
+      id: unique(
+        `${options.source || 'runtime'}:${
+          componentId
+            ? toStableId(componentId) || group.firstIndex
+            : group.firstIndex
+        }`,
+      ),
       componentId,
       componentType,
       name,
@@ -325,6 +364,7 @@ export function buildTraceSpansFromRuntimeEvents(
       input: collectRuntimeField(group.events, 'inputs'),
       output: collectRuntimeField(group.events, 'outputs'),
       error,
+      diagnostic: traceFailure(failureData ?? {}, status, error),
       message: group.events
         .map((event) => {
           return (
@@ -436,6 +476,19 @@ export function buildTraceDebugBundle(
     ? flatSpans.find((span) => span.id === options.selectedSpanId)
     : undefined
 
+  // The debug package is intended to be shared. Keep coordinates and
+  // execution facts, never copy the private transcript, tool I/O or errors.
+  const summarize = (span: TraceSpanViewModel) => ({
+    id: span.id,
+    parentId: span.parentId,
+    componentId: span.componentId,
+    componentType: span.componentType,
+    name: span.name,
+    kind: span.kind,
+    status: span.status,
+    duration: span.duration,
+    diagnostic: span.diagnostic,
+  })
   return maskSensitivePayload({
     version: 'trace-viewmodel-v1',
     run: {
@@ -447,9 +500,17 @@ export function buildTraceDebugBundle(
       unavailableReason: viewModel.unavailableReason,
     },
     summary: viewModel.summary,
-    issues: viewModel.issues,
-    selectedSpan,
-    spans: viewModel.spans,
-    raw: viewModel.raw,
+    issues: viewModel.issues.map(
+      ({ id, spanId, componentId, severity, source }) => ({
+        id,
+        spanId,
+        componentId,
+        severity,
+        source,
+      }),
+    ),
+    selectedSpan: selectedSpan && summarize(selectedSpan),
+    spans: flatSpans.map(summarize),
+    raw: '[MASKED]',
   }) as Record<string, unknown>
 }

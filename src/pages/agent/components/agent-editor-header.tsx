@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Download, Play, Save } from 'lucide-react'
+import { ArrowLeft, Download, History, Play, Save } from 'lucide-react'
 import { PageHeader } from '@/components/patterns'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { StatusDot } from '@/components/studio/collection-identity'
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { AgentFlow } from '@/types/agent'
 import type { AgentRuntimeStatus } from '../features/runtime-workbench/types'
+import { VersionTrigger } from '../version-dialog/entry'
 import { RUNTIME_STATUS_LABEL, RUNTIME_STATUS_TONE } from './runtime-status'
 
 export interface AgentEditorHeaderProps {
@@ -19,6 +20,7 @@ export interface AgentEditorHeaderProps {
   saving: boolean
   onBack: () => void
   onSave: () => void
+  onOpenHistory?: () => void
   onExport: () => void
   onRun: () => void
 }
@@ -37,6 +39,7 @@ export function AgentEditorHeader({
   saving,
   onBack,
   onSave,
+  onOpenHistory,
   onExport,
   onRun,
 }: AgentEditorHeaderProps) {
@@ -87,6 +90,20 @@ export function AgentEditorHeader({
             label={t(RUNTIME_STATUS_LABEL[runtimeStatus])}
             className="mr-space-xs"
           />
+          {onOpenHistory && (
+            <VersionTrigger
+              variant="ghost"
+              className="px-space-sm"
+              aria-label={t('agent.delivery.version.history')}
+              title={t('agent.delivery.version.history')}
+              onOpen={onOpenHistory}
+            >
+              <History aria-hidden className="size-icon-md" />
+              <span className="hidden xl:inline">
+                {t('agent.delivery.version.history')}
+              </span>
+            </VersionTrigger>
+          )}
           <Button
             variant="ghost"
             size="icon"

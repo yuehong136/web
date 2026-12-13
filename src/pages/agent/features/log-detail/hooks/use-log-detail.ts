@@ -238,14 +238,18 @@ export function useLogDetail(source: LogDetailSource) {
     source.mode === 'session' ? source.sessionId : undefined,
   )
 
-  // The log reads the live thread itself, so only this panel follows it.
-  const liveMessages = useTranscript(
-    source.mode === 'live' ? source.controller.rows : NO_ROWS,
-    (state) => state.messages,
-  )
+  // Keep the timeline mounted throughout a run. Subscribe to the full
+  // transcript only once there is a finished turn to inspect.
   const liveStatus =
     source.mode === 'live' ? mapRuntimeStatus(source.controller.status) : 'idle'
-  const liveTerminal = source.mode === 'live' && isTerminalStatus(liveStatus)
+  const liveTerminal =
+    source.mode === 'live' &&
+    source.controller.summary.lastRunAt !== undefined &&
+    isTerminalStatus(liveStatus)
+  const liveMessages = useTranscript(
+    liveTerminal ? source.controller.rows : NO_ROWS,
+    (state) => state.messages,
+  )
   const liveMessageId =
     source.mode === 'live'
       ? source.controller.currentMessageId ||
@@ -278,7 +282,7 @@ export function useLogDetail(source: LogDetailSource) {
         controllerSessionName: source.controller.summary.sessionName,
         beginInputs: source.controller.beginInputs,
         messages: liveMessages,
-        runtimeEvents: source.controller.logEvents,
+        runtimeEvents: liveTerminal ? source.controller.logEvents : undefined,
         currentMessageId: liveMessageId,
         traceItems: traceQuery.data,
         traceLoading: traceQuery.isLoading,
@@ -297,6 +301,7 @@ export function useLogDetail(source: LogDetailSource) {
   }, [
     liveMessageId,
     liveMessages,
+    liveTerminal,
     sessionLatestMessageId,
     sessionQuery.data,
     source,
@@ -308,6 +313,7 @@ export function useLogDetail(source: LogDetailSource) {
 
   return {
     viewModel,
+    liveTerminal,
     isLoading:
       source.mode === 'session' ? sessionQuery.isLoading : traceQuery.isLoading,
     isError:

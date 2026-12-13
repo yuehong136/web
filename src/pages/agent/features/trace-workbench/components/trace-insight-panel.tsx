@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TraceSpanViewModel } from '@/pages/agent/adapters/trace'
 import { cn } from '@/lib/utils'
 import { TraceJsonViewer } from './trace-json-viewer'
+import { maskSensitivePayload } from '@/pages/agent/adapters/trace-utils'
 
 const IMPORTANT_KEY_PATTERN =
   /(^|\.)(query|question|prompt|system|instruction|context|content|message|answer|output|result)$/i
@@ -79,8 +80,8 @@ function collectInsightItems(
 export function TraceInsightPanel({ span }: { span?: TraceSpanViewModel }) {
   const { t } = useTranslation()
   const items = [
-    ...collectInsightItems(span?.input),
-    ...collectInsightItems(span?.output),
+    ...collectInsightItems(maskSensitivePayload(span?.input), 'input'),
+    ...collectInsightItems(maskSensitivePayload(span?.output), 'output'),
   ].slice(0, 12)
 
   return (

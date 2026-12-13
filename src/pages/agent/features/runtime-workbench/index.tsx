@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MessageSquareMore, NotebookText, Play } from 'lucide-react'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import {
   Sheet,
   SheetContent,
@@ -10,16 +11,22 @@ import {
 } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { EMPTY_RUNTIME_CHAT_DRAFT } from '../../components/runtime-chat/types'
-import { LogDetail } from '../log-detail'
 import { AgentChatBox } from './components/agent-chat-box'
 import { AgentRunPanel } from './components/agent-run-panel'
-import { RuntimeLogPanel } from './components/runtime-log-panel'
 import { RuntimeHeader } from './components/runtime-header'
 import { RuntimeProgress } from './components/runtime-progress'
 import { RuntimeWorkbenchView, type RuntimeWorkbenchProps } from './types'
 
 export type { AgentRuntimeController, RuntimeWorkbenchSummary } from './types'
 export { AgentRuntimeStatus, RuntimeWorkbenchView } from './types'
+
+// Both live and historical logs use the same diagnostic workbench. Load it
+// on intent, keeping the editor, running controller and composer mounted.
+const loadLogs = () => import('./components/runtime-log-panel')
+const preloadLogs = () => void loadLogs().catch(() => undefined)
+const RuntimeLogPanel = lazyPanel(async () => ({
+  default: (await loadLogs()).RuntimeLogPanel,
+}))
 
 export function RuntimeWorkbench(props: RuntimeWorkbenchProps) {
   const { controller } = props
@@ -124,6 +131,8 @@ function RuntimeWorkspace({
               <TabsTrigger
                 value={RuntimeWorkbenchView.LOG}
                 disabled={!canReview}
+                onFocus={preloadLogs}
+                onPointerEnter={preloadLogs}
               >
                 <NotebookText aria-hidden />
                 {t('agent.runtime.logs')}
@@ -165,16 +174,7 @@ function RuntimeWorkspace({
             value={RuntimeWorkbenchView.LOG}
             className="mt-0 min-h-0 flex-1 overflow-auto"
           >
-            {historyId && controller.canvasId ? (
-              <LogDetail
-                key={historyId}
-                mode="session"
-                canvasId={controller.canvasId}
-                sessionId={historyId}
-              />
-            ) : (
-              <RuntimeLogPanel controller={controller} />
-            )}
+            <RuntimeLogPanel controller={controller} historyId={historyId} />
           </TabsContent>
         </Tabs>
       </SheetContent>

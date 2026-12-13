@@ -8,6 +8,9 @@ export const sandboxResource = {
     adminHint: '使用独立的管理员会话管理代码执行环境。',
     adminLogin: '管理员登录',
     loadFailed: '无法加载执行环境设置',
+    unavailable: '暂无可配置的执行环境',
+    upgradeHint:
+      '管理员服务未返回执行环境或运行设置。请确认服务版本和部署配置。',
     runtime: '运行设置',
     deployment: '部署默认值',
     deploymentHint:
@@ -25,10 +28,29 @@ export const sandboxResource = {
     save: '保存配置',
     saving: '保存中…',
     saved: '配置已保存',
+    saveFailed: '无法保存配置。请检查运行设置和管理员登录状态。',
     test: '测试连接',
+    testHint: '按当前设置测试 Python，不保存配置或切换执行环境。',
     testing: '测试中…',
     testPassed: '连接测试通过',
     testFailed: '连接测试失败',
+    terminal: {
+      title: 'Python 连接测试',
+      stdout: '标准输出',
+      stderr: '标准错误',
+      copy: '复制{{stream}}',
+      exitCode: '退出码 {{code}}',
+      unverified: '无法确认执行结果',
+      incomplete:
+        '管理员服务未返回完整的执行信息。请确认服务支持 Python 连接测试。',
+      requestFailed:
+        '未收到测试结果。请检查运行设置、网络连接和管理员登录状态。',
+      cleanupFailed: '测试实例清理失败。请先检查执行环境，再决定是否重试。',
+      missingMarker:
+        '标准输出中缺少 TEST_PASSED。请检查执行器是否返回了完整输出。',
+      withheld: '检测到敏感信息。相关输出已隐藏，无法复制。',
+      empty: '执行器未返回任何输出。',
+    },
     overrides: '以下字段由环境变量覆盖：{{fields}}',
     localWarning: '本地执行直接使用服务器账户权限，仅适用于受信任的开发环境。',
     localDisabled:

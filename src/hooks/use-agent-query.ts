@@ -219,10 +219,15 @@ export const useFetchMessageTrace = (canvasId?: string, messageId?: string) => {
   const query = useQuery({
     queryKey: agentQueryKeys.trace(canvasId || '', messageId || ''),
     enabled: Boolean(canvasId) && Boolean(messageId),
-    queryFn: async () =>
-      adaptAgentTraceItems(
-        await agentAPI.fetchTrace(canvasId || '', messageId || ''),
-      ),
+    queryFn: async ({ signal }) => {
+      // A tab that unmounts during this commit (including a StrictMode
+      // remount) no longer needs the request. Do not start its HTTP call.
+      await Promise.resolve()
+      signal.throwIfAborted()
+      return adaptAgentTraceItems(
+        await agentAPI.fetchTrace(canvasId || '', messageId || '', signal),
+      )
+    },
     placeholderData: () => [] satisfies AgentTraceItem[],
   })
 

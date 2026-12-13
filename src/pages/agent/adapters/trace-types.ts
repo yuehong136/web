@@ -1,4 +1,5 @@
 import type { AgentTraceItem, AgentWebhookTraceEvent } from '@/types/agent'
+import type { parseTraceDiagnostic } from './trace-diagnostics'
 
 export type TraceRunStatus =
   'running' | 'success' | 'error' | 'partial' | 'missing'
@@ -52,6 +53,7 @@ export interface TraceSpanViewModel {
   input?: unknown
   output?: unknown
   error?: string
+  diagnostic?: ReturnType<typeof parseTraceDiagnostic>
   message?: string
   confidence: TraceConfidence
   children: TraceSpanViewModel[]

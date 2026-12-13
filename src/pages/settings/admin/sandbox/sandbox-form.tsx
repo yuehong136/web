@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { adminAPI } from '@/api/admin'
@@ -9,7 +9,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { toast } from '@/lib/toast'
 import { SandboxField } from './sandbox-field'
-import { sandboxSubmitConfig, type SshAuthMode } from './config-values'
+import { SandboxTerminal } from './sandbox-terminal'
+import { sandboxReceipt, sandboxRequestFailure } from './sandbox-receipt'
+import {
+  publicSandboxConfig,
+  sandboxSubmitConfig,
+  type SshAuthMode,
+} from './config-values'
 import type { SandboxConfig, SandboxSchema, SandboxValue } from './types'
 
 export function SandboxForm({
@@ -38,9 +44,43 @@ export function SandboxForm({
   const provider = saved.provider_type
   const submit = () =>
     sandboxSubmitConfig(values, schema, provider, authMode, cleared)
-  const save = useMutation({
+  const trigger = useRef<HTMLButtonElement>(null)
+  const inFlight = useRef(false)
+  const [tested, setTested] = useState<{
+    saved: SandboxConfig
+    schema: SandboxSchema
+  }>()
+  const actionOptions = {
+    gcTime: 0,
+    retry: false,
+    networkMode: 'always' as const,
     meta: { errorFeedback: MutationErrorFeedback.Local },
-    mutationFn: () => adminAPI.saveSandboxConfig(provider, submit(), setActive),
+    onSettled: () => {
+      inFlight.current = false
+    },
+  }
+  const test = useMutation({
+    ...actionOptions,
+    mutationFn: async () => {
+      const config = submit()
+      try {
+        const response = await adminAPI.testSandboxConnection(provider, config)
+        return sandboxReceipt(response, config, schema)
+      } catch (error) {
+        return sandboxRequestFailure(error)
+      }
+    },
+  })
+  const save = useMutation({
+    ...actionOptions,
+    mutationFn: async () => {
+      const data = await adminAPI
+        .saveSandboxConfig(provider, submit(), setActive)
+        .catch(() => undefined)
+      const savedConfig = publicSandboxConfig(data, provider)
+      if (!savedConfig) throw new Error('Sandbox save failed')
+      return savedConfig
+    },
     onSuccess: async (data) => {
       setValues(data.config)
       setCleared([])
@@ -50,17 +90,17 @@ export function SandboxForm({
           : 'password',
       )
       setSetActive(data.active_provider_type === data.provider_type)
-      test.reset()
       await cache.invalidateQueries({ queryKey: ['admin', 'sandbox'] })
       toast.success(t('sandbox.saved'))
     },
   })
-  const test = useMutation({
-    meta: { errorFeedback: MutationErrorFeedback.Local },
-    mutationFn: () => adminAPI.testSandboxConnection(provider, submit()),
-  })
   const busy = save.isPending || test.isPending
+  function resetFeedback() {
+    test.reset()
+    save.reset()
+  }
   function changeAuthMode(value: string) {
+    if (busy || !available) return
     const mode = value as SshAuthMode
     const inactive =
       mode === 'password' ? ['private_key', 'passphrase'] : ['password']
@@ -71,8 +111,7 @@ export function SandboxForm({
       ),
     )
     setCleared((previous) => [...new Set([...previous, ...inactive])])
-    test.reset()
-    save.reset()
+    resetFeedback()
   }
   function renderField(name: string) {
     const field = schema[name]
@@ -86,14 +125,16 @@ export function SandboxForm({
           saved.configured_secrets.includes(name) && !cleared.includes(name)
         }
         onChange={(value) => {
+          if (busy || !available) return
           setValues((previous) => ({ ...previous, [name]: value }))
           setCleared((previous) => previous.filter((key) => key !== name))
-          test.reset()
-          save.reset()
+          resetFeedback()
         }}
         onClear={() => {
+          if (busy || !available) return
           setCleared((previous) => [...new Set([...previous, name])])
           setValues((previous) => ({ ...previous, [name]: '' }))
+          resetFeedback()
         }}
       />
     )
@@ -105,12 +146,16 @@ export function SandboxForm({
     (name) => schema[name].readonly || schema[name].scope === 'deployment',
   )
   const authFields = new Set(['password', 'private_key', 'passphrase'])
-  const error = save.error ?? test.error
+  const currentTest =
+    available && tested?.saved === saved && tested.schema === schema
   return (
     <form
       className="space-y-space-lg"
       onSubmit={(event) => {
         event.preventDefault()
+        if (busy || !available || inFlight.current) return
+        inFlight.current = true
+        test.reset()
         save.mutate()
       }}
     >
@@ -168,53 +213,70 @@ export function SandboxForm({
           <Switch
             id="sandbox-set-active"
             checked={setActive}
-            onCheckedChange={setSetActive}
+            onCheckedChange={(value) => {
+              if (busy || !available) return
+              setSetActive(value)
+              resetFeedback()
+            }}
           />
           <Label htmlFor="sandbox-set-active">{t('sandbox.useProvider')}</Label>
         </div>
-        <div className="flex flex-wrap gap-space-sm">
+      </fieldset>
+      <div className="space-y-space-sm">
+        <div className="flex flex-wrap items-center gap-space-sm">
           <Button type="submit" disabled={busy || !available}>
             {save.isPending ? t('sandbox.saving') : t('sandbox.save')}
           </Button>
           <Button
+            ref={trigger}
             type="button"
             variant="outline"
-            disabled={busy || !available}
+            disabled={save.isPending || !available}
+            aria-disabled={busy || !available || undefined}
+            aria-busy={test.isPending || undefined}
+            aria-describedby={available ? 'sandbox-test-hint' : undefined}
             onClick={(event) => {
-              if (event.currentTarget.form?.reportValidity()) test.mutate()
+              if (busy || !available || inFlight.current || event.detail > 1)
+                return
+              if (!event.currentTarget.form?.reportValidity()) return
+              inFlight.current = true
+              save.reset()
+              setTested({ saved, schema })
+              test.mutate()
             }}
           >
             {test.isPending ? t('sandbox.testing') : t('sandbox.test')}
           </Button>
         </div>
-      </fieldset>
+        {available && (
+          <p
+            id="sandbox-test-hint"
+            className="text-xs leading-relaxed text-fg-muted"
+          >
+            {t('sandbox.testHint')}
+          </p>
+        )}
+      </div>
       {!available ? (
         <p aria-live="polite" className="text-sm text-warning-fg">
-          {t('sandbox.localDisabled')}
+          {t(
+            provider === 'local'
+              ? 'sandbox.localDisabled'
+              : 'sandbox.unavailable',
+          )}
         </p>
       ) : null}
-      {error ? (
+      {save.error ? (
         <p role="alert" className="text-sm text-danger-fg">
-          {error.message}
+          {t('sandbox.saveFailed')}
         </p>
       ) : null}
-      {test.data ? (
-        <div
-          aria-live="polite"
-          className="space-y-space-sm rounded-radius-lg border border-line-subtle p-space-base"
-        >
-          <p
-            className={test.data.success ? 'text-success-fg' : 'text-danger-fg'}
-          >
-            {test.data.success
-              ? t('sandbox.testPassed')
-              : t('sandbox.testFailed')}
-          </p>
-          <pre className="max-w-full overflow-auto text-xs break-words whitespace-pre-wrap text-fg-muted">
-            {test.data.details.stdout}
-            {test.data.details.stderr}
-          </pre>
-        </div>
+      {currentTest && (test.isPending || test.data) ? (
+        <SandboxTerminal
+          key={test.submittedAt}
+          trigger={trigger}
+          receipt={test.data}
+        />
       ) : null}
       {deployment.length > 0 ? (
         <details className="space-y-space-md rounded-radius-lg border border-line-subtle p-space-base">

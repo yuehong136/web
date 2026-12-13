@@ -1,0 +1,44 @@
+/* Keep the upstream separator, anchor and icon rules with the lazy marker. */
+@layer components {
+  .ui-marker {
+    min-height: 1rem;
+  }
+
+  .ui-marker svg:not([class*='size-']) {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  a.ui-marker,
+  .ui-marker [data-slot='marker-content'] > a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  a.ui-marker:hover,
+  .ui-marker [data-slot='marker-content'] > a:hover {
+    color: var(--color-fg);
+  }
+
+  .ui-marker-separator::before,
+  .ui-marker-separator::after {
+    content: '';
+    flex: 1;
+    min-width: 0;
+    height: 1px;
+    background: var(--color-line);
+  }
+
+  .ui-marker-separator::before {
+    margin-inline-end: var(--space-xs);
+  }
+
+  .ui-marker-separator::after {
+    margin-inline-start: var(--space-xs);
+  }
+
+  .ui-marker-separator [data-slot='marker-content'] {
+    flex: 0 1 auto;
+    text-align: center;
+  }
+}

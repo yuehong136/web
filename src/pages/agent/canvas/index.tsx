@@ -11,7 +11,11 @@ import {
 import '@xyflow/react/dist/style.css'
 import './overrides.css'
 import { NotebookPen } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import {
+  matchesTraceNode,
+  TraceCanvasContext,
+} from '../features/trace-workbench/components/trace-node-locator'
 import { useTranslation } from 'react-i18next'
 import { FormSheet } from '../features/form-sheet'
 import {
@@ -122,6 +126,7 @@ function AgentCanvasInner({
     [t],
   )
 
+  const canvas = useRef<HTMLDivElement>(null)
   const [reactFlowInstance, setReactFlowInstance] =
     useState<ReactFlowInstance<RAGFlowNodeType, Edge>>()
   const [singleDebugNodeId, setSingleDebugNodeId] = useState<string | null>(
@@ -254,7 +259,7 @@ function AgentCanvasInner({
     : agentRuntimeController.nodeElapsedMap
 
   return (
-    <div className="h-full w-full bg-sunken">
+    <div ref={canvas} className="agent-canvas h-full w-full bg-sunken">
       {/* SVG 标记定义 - 仅用于声明 <defs>，不参与交互或布局 */}
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -418,13 +423,49 @@ function AgentCanvasInner({
             onViewChange={(next) => onRuntimeWorkbenchViewChange(next)}
           />
         ) : (
-          <RuntimeWorkbench
-            open={runtimeWorkbenchOpen}
-            view={runtimeWorkbenchView as RuntimeWorkbenchView}
-            controller={agentRuntimeController}
-            onOpenChange={onRuntimeWorkbenchOpenChange}
-            onViewChange={(next) => onRuntimeWorkbenchViewChange(next)}
-          />
+          <TraceCanvasContext
+            value={{
+              canvasId,
+              canLocate: (target) =>
+                nodes.some((node) => matchesTraceNode(node, target)),
+              locate: (target) => {
+                const { id } = target
+                // Match the current graph by identity. Never dispatch a node click,
+                // run its action or select it for deletion while inspecting a log.
+                const node = reactFlowInstance?.getNode(id)
+                const element = Array.from(
+                  canvas.current?.querySelectorAll<HTMLElement>(
+                    '.react-flow__node[data-id]',
+                  ) ?? [],
+                ).find((target) => target.dataset.id === id)
+                if (
+                  !reactFlowInstance ||
+                  !node ||
+                  !matchesTraceNode(node, target) ||
+                  !element
+                )
+                  return false
+                void reactFlowInstance.fitView({
+                  nodes: [node],
+                  maxZoom: 1,
+                  padding: 0.3,
+                })
+                element.focus({ preventScroll: true })
+                if (element.ownerDocument.activeElement !== element)
+                  return false
+                onRuntimeWorkbenchOpenChange(false)
+                return true
+              },
+            }}
+          >
+            <RuntimeWorkbench
+              open={runtimeWorkbenchOpen}
+              view={runtimeWorkbenchView as RuntimeWorkbenchView}
+              controller={agentRuntimeController}
+              onOpenChange={onRuntimeWorkbenchOpenChange}
+              onViewChange={(next) => onRuntimeWorkbenchViewChange(next)}
+            />
+          </TraceCanvasContext>
         )}
 
         <SingleDebugSheet

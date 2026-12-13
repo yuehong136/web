@@ -13,6 +13,8 @@ import {
   PageLoadingState,
 } from '@/components/patterns'
 import { SandboxForm } from './sandbox-form'
+import { publicSandboxConfig } from './config-values'
+import './sandbox-page.css'
 
 export function SandboxPage() {
   const { t } = useTranslation()
@@ -23,20 +25,23 @@ export function SandboxPage() {
     queryFn: adminAPI.listSandboxProviders,
     enabled: authenticated,
     retry: false,
+    gcTime: 0,
   })
   const config = useQuery({
     queryKey: ['admin', 'sandbox', 'config', selected],
-    queryFn: () => adminAPI.getSandboxConfig(selected),
+    queryFn: async () =>
+      publicSandboxConfig(await adminAPI.getSandboxConfig(selected), selected),
     enabled: authenticated,
     retry: false,
     gcTime: 0,
   })
-  const provider = selected ?? config.data?.provider_type
+  const provider = config.data?.provider_type
   const schema = useQuery({
     queryKey: ['admin', 'sandbox', 'schema', provider],
     queryFn: () => adminAPI.getSandboxSchema(provider!),
     enabled: Boolean(provider) && authenticated,
     retry: false,
+    gcTime: 0,
   })
   const error = providers.error ?? config.error ?? schema.error
   if (!authenticated)
@@ -51,37 +56,51 @@ export function SandboxPage() {
         }
       />
     )
-  if (error)
+  const unavailable =
+    (providers.isSuccess &&
+      (!Array.isArray(providers.data) ||
+        !providers.data.length ||
+        providers.data.some((item) => typeof item?.available !== 'boolean'))) ||
+    (config.isSuccess && !provider) ||
+    (schema.isSuccess && !Object.keys(schema.data ?? {}).length)
+  if (error || unavailable)
     return (
       <PageErrorState
-        title={t('sandbox.loadFailed')}
-        description={null}
+        title={t(error ? 'sandbox.loadFailed' : 'sandbox.unavailable')}
+        description={error ? null : t('sandbox.upgradeHint')}
         onRetry={() => {
           void providers.refetch()
           void config.refetch()
-          void schema.refetch()
+          if (provider) void schema.refetch()
         }}
       />
     )
   if (!providers.data || !config.data || !schema.data)
     return <PageLoadingState />
+  const effective = config.data.effective_provider_type
   return (
     <SettingsTemplate
       description={
         <>
           {t('sandbox.description')}{' '}
-          <span className="text-fg-subtle">
+          <span className="inline-block text-fg-subtle">
             {t('sandbox.active', {
-              provider: config.data.effective_provider_type,
+              provider:
+                providers.data.find((item) => item.id === effective)?.name ??
+                effective,
             })}
           </span>
         </>
       }
     >
       <SettingSection>
-        <SettingRow label={t('sandbox.providers')}>
+        <SettingRow
+          label={t('sandbox.providers')}
+          className="sandbox-providers"
+        >
           <SegmentedControl
             aria-label={t('sandbox.providers')}
+            className="flex-wrap"
             size="sm"
             value={provider ?? ''}
             onValueChange={setSelected}

@@ -1,7 +1,7 @@
 import { API_BASE_URL, STORAGE_KEYS } from '@/constants'
 import { resolveCanvasCategory } from '@/lib/agent-kind'
 import { AgentCanvasType } from '@/types/agent'
-import { apiClient } from './client'
+import { apiClient, type ApiEnvelope } from './client'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
 import { requestTaskCancellation } from './agent-cancellation'
 import { buildAgentRunBody } from './agent-execution'
@@ -9,6 +9,7 @@ import type {
   AgentCanvasUploadResult,
   CreateAgentSessionInput,
   AgentExternalInputs,
+  AgentDsl,
   AgentFlow,
   AgentInputFormSchema,
   AgentListParams,
@@ -209,6 +210,28 @@ export const agentAPI = {
       restBase,
     ),
 
+  // The strict create endpoint takes an object DSL. Both servers default to
+  // an unpublished Agent. Do not forward a snapshot's id, owner or release.
+  createAgentFromVersion: async (title: string, dsl: AgentDsl) => {
+    const response = await apiClient.post<ApiEnvelope<AgentFlow>>(
+      '/agents',
+      { title, permission: 'me', dsl },
+      { ...restBase, withEnvelope: true },
+    )
+    const created = response?.data
+    if (
+      response?.retcode !== 0 ||
+      typeof created?.id !== 'string' ||
+      !/^[\w-]+$/.test(created.id) ||
+      created.title !== title ||
+      created.permission !== 'me' ||
+      created.release !== false ||
+      created.canvas_category !== 'agent_canvas'
+    )
+      throw new Error('Unconfirmed agent copy')
+    return created.id
+  },
+
   /**
    * Fetches the transient workflow trace stored under
    * `{canvas_id}-{message_id}-logs`.
@@ -217,10 +240,14 @@ export const agentAPI = {
    * TTL contract. T8 therefore fetches it once after a terminal run/session is
    * available instead of polling indefinitely.
    */
-  fetchTrace: async (canvasId: string, messageId: string) =>
+  fetchTrace: async (
+    canvasId: string,
+    messageId: string,
+    signal?: AbortSignal,
+  ) =>
     apiClient.get<AgentTraceItem[]>(
       `/agents/${encodeURIComponent(canvasId)}/logs/${encodeURIComponent(messageId)}`,
-      restBase,
+      { ...restBase, signal },
     ),
 
   fetchTemplates: async () =>

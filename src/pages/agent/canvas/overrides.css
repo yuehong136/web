@@ -22,6 +22,14 @@
   --xy-connectionline-stroke: var(--color-accent-solid);
 }
 
+/* Programmatic focus after leaving diagnostics must be visible for pointer
+   users as well as keyboard users. It must not select or edit the node. */
+.agent-canvas .react-flow__node[data-id]:focus {
+  border-radius: var(--radius-lg);
+  outline: 2px solid var(--color-line-focus);
+  outline-offset: var(--space-xs);
+}
+
 .react-flow__node-iterationNode {
   --xy-node-background-color-default: transparent;
   --xy-node-group-background-color-default: transparent;

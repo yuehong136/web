@@ -9,9 +9,9 @@ import { adminAPI, setAdminToken } from '@/api/admin'
 import { changeLanguage } from '@/locales/i18n'
 import { SandboxPage } from '../sandbox-page'
 import { sandboxSubmitConfig } from '../config-values'
-import type { SandboxConfig, SandboxSchema } from '../types'
+import type { SandboxConfig, SandboxSchema, SandboxTestResult } from '../types'
 
-vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const config: SandboxConfig = {
   provider_type: 'ssh',
   config: { host: 'owned.invalid', username: 'runner', port: 22 },
@@ -111,6 +111,7 @@ afterEach(async () => {
   localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'clipboard')
 })
 
 it('keeps dirty credentials across a background refetch and clears them after explicit save', async () => {
@@ -148,12 +149,14 @@ it('omits readonly fields, keeps integer zero and clears only the unused SSH met
     {
       max_artifacts: 0,
       local_enabled: true,
+      deployment_only: true,
       password: '',
       private_key: 'owned-key',
     },
     {
       max_artifacts: { type: 'integer' },
       local_enabled: { type: 'boolean', readonly: true },
+      deployment_only: { type: 'boolean', scope: 'deployment' },
       ...schema,
     },
     'ssh',
@@ -164,4 +167,277 @@ it('omits readonly fields, keeps integer zero and clears only the unused SSH met
   expect(values.password).toBe('')
   expect(values.private_key).toBe('owned-key')
   expect(values).not.toHaveProperty('local_enabled')
+  expect(values).not.toHaveProperty('deployment_only')
+})
+
+const result: SandboxTestResult = {
+  success: true,
+  message: 'Test PASSED | Output: token=owned-message-secret',
+  details: {
+    exit_code: 0,
+    execution_time: 0.12,
+    stdout: '2 + 2 = 4\nTEST_PASSED\n',
+    stderr: '',
+  },
+}
+const button = (text: string) =>
+  Array.from(container.querySelectorAll('button')).find(
+    (item) => item.textContent === text,
+  )!
+const terminal = () =>
+  container.querySelector('section[aria-label="Python connection test"]')
+const cacheState = () =>
+  JSON.stringify(
+    client
+      .getMutationCache()
+      .getAll()
+      .map((item) => item.state),
+  )
+async function click(text: string) {
+  await act(async () => button(text).click())
+  await tick()
+}
+function pendingTest() {
+  let release!: (response: SandboxTestResult) => void
+  const request = vi.spyOn(adminAPI, 'testSandboxConnection').mockReturnValue(
+    new Promise<SandboxTestResult>((resolve) => {
+      release = resolve
+    }),
+  )
+  return { release, request }
+}
+
+it('tests the current draft once without saving, then hides the receipt when the draft changes', async () => {
+  const { release, request } = pendingTest()
+  await fill('host', '')
+  await click('Test connection')
+  expect(request).not.toHaveBeenCalled()
+  await fill('host', 'draft.invalid')
+  const target = button('Test connection')
+  target.focus()
+  await act(async () => {
+    target.click()
+    target.click()
+    container
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+  await tick()
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    'ssh',
+    expect.objectContaining({ host: 'draft.invalid' }),
+  )
+  expect(terminal()?.textContent).toContain('Testing…')
+  expect(target.getAttribute('aria-busy')).toBe('true')
+  expect(document.activeElement).toBe(target)
+  await act(async () => release(result))
+  await tick()
+  expect(terminal()?.textContent).toContain('Connection test passed')
+  expect(terminal()?.textContent).toContain('Exit code 0')
+  expect(terminal()?.textContent).toContain('120 ms')
+  expect(terminal()?.querySelector('pre')?.textContent).toBe(
+    result.details.stdout,
+  )
+  expect(document.activeElement).toBe(target)
+  expect(container.textContent).not.toContain('owned-message-secret')
+  expect(cacheState()).not.toContain('owned-message-secret')
+  await fill('host', 'another.invalid')
+  expect(terminal()).toBeNull()
+  expect(adminAPI.saveSandboxConfig).not.toHaveBeenCalled()
+})
+
+it('keeps failed stderr first, separate, scrollable and copies each complete stream as plain text', async () => {
+  const stdout = '<b>output</b>\n'.repeat(750)
+  const stderr = 'ModuleNotFoundError: missing example\n'
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('isSecureContext', true)
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  })
+  vi.spyOn(adminAPI, 'testSandboxConnection').mockResolvedValue({
+    ...result,
+    success: false,
+    details: { exit_code: 1, execution_time: 1.27, stdout, stderr },
+  })
+  await click('Test connection')
+  const panel = terminal()!
+  expect(panel.textContent).toContain('Connection test failed')
+  expect(panel.textContent).toContain('Exit code 1')
+  expect(panel.textContent).toContain('1.27 sec')
+  const streams = Array.from(panel.querySelectorAll('pre'))
+  expect(streams.map(({ textContent }) => textContent)).toEqual([
+    stderr,
+    stdout,
+  ])
+  expect(streams.every((stream) => stream.tabIndex === 0)).toBe(true)
+  expect(panel.querySelector('b')).toBeNull()
+  for (const copy of panel.querySelectorAll<HTMLButtonElement>(
+    'button[aria-label^="Copy "]',
+  )) {
+    await act(async () => copy.click())
+  }
+  expect(writeText.mock.calls).toEqual([[stderr], [stdout]])
+  const toggle = panel.querySelector<HTMLButtonElement>(
+    'button[aria-expanded]',
+  )!
+  await act(async () => toggle.click())
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(adminAPI.testSandboxConnection).toHaveBeenCalledTimes(1)
+  expect(adminAPI.saveSandboxConfig).not.toHaveBeenCalled()
+})
+
+it('does not expose credentials through output, the API message, a request error or mutation data', async () => {
+  await fill('password', 'owned-draft-secret')
+  const request = vi
+    .spyOn(adminAPI, 'testSandboxConnection')
+    .mockResolvedValueOnce({
+      ...result,
+      details: {
+        ...result.details,
+        stdout: 'owned-draft-secret\nTEST_PASSED\n',
+        stderr: 'Authorization: Bearer owned-error-secret',
+      },
+    })
+    .mockRejectedValueOnce(new Error('token=owned-server-secret'))
+  await click('Test connection')
+  expect(terminal()?.textContent).toContain('sensitive information')
+  expect(terminal()?.querySelector('pre, button')).toBeNull()
+  expect(terminal()?.textContent).not.toContain('owned-')
+  expect(cacheState()).not.toContain('owned-')
+  await click('Test connection')
+  expect(terminal()?.textContent).toContain('Could not verify execution')
+  expect(terminal()?.textContent).not.toContain('owned-')
+  expect(cacheState()).not.toContain('owned-')
+  expect(request).toHaveBeenCalledTimes(2)
+  await click('Clear saved credential')
+  expect(terminal()).toBeNull()
+})
+
+it('does not reuse a receipt after changing authentication or activation', async () => {
+  vi.spyOn(adminAPI, 'testSandboxConnection').mockResolvedValue(result)
+  await click('Test connection')
+  await act(async () => input('set-active').click())
+  expect(terminal()).toBeNull()
+  await click('Test connection')
+  await click('Private key')
+  expect(terminal()).toBeNull()
+  expect(adminAPI.testSandboxConnection).toHaveBeenCalledTimes(2)
+})
+
+it('discards a late receipt if the saved configuration changed in the background', async () => {
+  const { release } = pendingTest()
+  await click('Test connection')
+  expect(terminal()).not.toBeNull()
+  await act(async () => {
+    client.setQueryData(['admin', 'sandbox', 'config', undefined], {
+      ...config,
+      configured_secrets: [],
+    })
+  })
+  await tick()
+  await act(async () => release(result))
+  await tick()
+  expect(terminal()).toBeNull()
+  expect(button('Test connection').disabled).toBe(false)
+})
+
+it('does not attribute a late response to a different provider', async () => {
+  const { release, request } = pendingTest()
+  await act(async () => {
+    client.setQueryData(
+      ['admin', 'sandbox', 'providers'],
+      [
+        { id: 'ssh', name: 'SSH', available: true },
+        { id: 'e2b', name: 'E2B', available: true },
+      ],
+    )
+  })
+  await tick()
+  await click('Test connection')
+  vi.mocked(adminAPI.getSandboxConfig).mockResolvedValue({
+    ...config,
+    provider_type: 'e2b',
+    config: {},
+    configured_secrets: [],
+  })
+  vi.mocked(adminAPI.getSandboxSchema).mockResolvedValue({
+    api_key: { type: 'string', secret: true },
+  })
+  await click('E2B')
+  await tick()
+  expect(input('api_key')).toBeTruthy()
+  await act(async () => release(result))
+  await tick()
+  expect(terminal()).toBeNull()
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('reports an incomplete gateway response and never renders an echoed configuration', async () => {
+  vi.spyOn(adminAPI, 'testSandboxConnection').mockResolvedValue({
+    connected: true,
+    config: { token: 'owned-gateway-secret' },
+  } as unknown as SandboxTestResult)
+  await click('Test connection')
+  expect(terminal()?.textContent).toContain('incomplete execution details')
+  expect(container.textContent).not.toContain('Connection test passed')
+  expect(container.textContent).not.toContain('owned-gateway-secret')
+  expect(cacheState()).not.toContain('owned-gateway-secret')
+  await act(async () => {
+    client.setQueryData(['admin', 'sandbox', 'providers'], [])
+    client.setQueryData(['admin', 'sandbox', 'config', undefined], {})
+  })
+  await tick()
+  expect(container.textContent).toContain('No execution providers available')
+  expect(container.querySelector('form')).toBeNull()
+})
+
+it.each([
+  { provider_type: 'ssh', config: { password: 'owned-credential' } },
+  { ...config, config: { ...config.config, password: 'owned-credential' } },
+])(
+  'rejects unprotected configuration responses before they enter the query cache',
+  async (unsafe) => {
+    vi.mocked(adminAPI.getSandboxConfig).mockResolvedValue(
+      unsafe as SandboxConfig,
+    )
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['admin', 'sandbox', 'config'],
+      })
+    })
+    await tick()
+    expect(container.textContent).toContain('No execution providers available')
+    expect(container.querySelector('form')).toBeNull()
+    expect(
+      client.getQueryData(['admin', 'sandbox', 'config', undefined]),
+    ).toBeNull()
+    expect(
+      JSON.stringify(
+        client
+          .getQueryCache()
+          .getAll()
+          .map((q) => q.state),
+      ),
+    ).not.toContain('owned-credential')
+  },
+)
+
+it('clears the last receipt before saving and hides any untrusted save error', async () => {
+  vi.spyOn(adminAPI, 'testSandboxConnection').mockResolvedValue(result)
+  vi.mocked(adminAPI.saveSandboxConfig).mockRejectedValue(
+    new Error('token=owned-credential'),
+  )
+  await click('Test connection')
+  expect(terminal()).not.toBeNull()
+  await click('Save configuration')
+  expect(terminal()).toBeNull()
+  expect(container.textContent).toContain('Could not save the configuration')
+  expect(container.textContent).not.toContain('owned-credential')
+  expect(
+    client
+      .getMutationCache()
+      .getAll()
+      .some(({ state }) => String(state.error).includes('owned-credential')),
+  ).toBe(false)
 })

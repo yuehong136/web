@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react'
+import { maskSensitivePayload } from '@/pages/agent/adapters/trace-utils'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge, badgeLook } from '@/components/ui/badge'
@@ -33,7 +33,7 @@ function DetailRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-space-sm border-b border-line-subtle py-space-xs last:border-b-0">
       <div className="text-xs text-fg-subtle">{label}</div>
-      <div className="min-w-0 text-xs break-words text-fg">{value}</div>
+      <div className="min-w-0 text-xs wrap-anywhere text-fg">{value}</div>
     </div>
   )
 }
@@ -82,18 +82,6 @@ export function TraceSpanDetail({ span }: { span?: TraceSpanViewModel }) {
             </div>
           </div>
         </div>
-
-        {span.error ? (
-          <div className="mt-space-base rounded-radius-md border border-danger-line bg-danger-soft p-space-sm text-danger-fg">
-            <div className="mb-space-xs flex items-center gap-space-xs text-xs font-semibold">
-              <AlertTriangle className="size-3.5" />
-              {t('agent.trace.error')}
-            </div>
-            <pre className="text-xs break-words whitespace-pre-wrap">
-              {span.error}
-            </pre>
-          </div>
-        ) : null}
       </div>
 
       <div className="grid border-t border-line-subtle px-space-lg py-space-sm @min-[34rem]/details:grid-cols-2 @min-[34rem]/details:gap-x-space-xl">
@@ -109,10 +97,10 @@ export function TraceSpanDetail({ span }: { span?: TraceSpanViewModel }) {
             value={formatShortId(span.parentId)}
           />
         ) : null}
-        {span.message ? (
+        {span.message && span.status !== 'error' ? (
           <DetailRow
             label={t('agent.traceWorkbench.spanDetail.message')}
-            value={span.message}
+            value={String(maskSensitivePayload(span.message))}
           />
         ) : null}
       </div>

@@ -1,4 +1,5 @@
 import type { AgentTraceItem } from '@/types/agent'
+import { parseTraceDiagnostic } from './trace-diagnostics'
 import type {
   BuildTraceRunViewModelInput,
   TraceRunStatus,
@@ -12,7 +13,7 @@ import type {
 } from './trace-types'
 
 export const SENSITIVE_KEY_PATTERN =
-  /token|api[_-]?key|password|secret|authorization|cookie/i
+  /token|api[_-]?key|password|passwd|passphrase|secret|authorization|cookie|private[_-]?key|credential|signature/i
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -144,23 +145,64 @@ export function getTraceRows(item: AgentTraceItem): Record<string, unknown>[] {
   return Array.isArray(item.trace) ? item.trace.filter(isRecord) : []
 }
 
-export function getRowError(row: Record<string, unknown>): string | undefined {
+export function traceFailure(
+  data: Record<string, unknown>,
+  status: TraceSpanStatus,
+  error?: string,
+) {
+  if (status !== 'error') return undefined
+  const cause = isRecord(data.error) ? data.error : undefined
+  const stack =
+    asString(cause?.stack) ?? asString(data.stack) ?? asString(data.traceback)
+  const diagnostic = parseTraceDiagnostic(
+    stack ?? error ?? '',
+    asString(cause?.type) ?? asString(cause?.code) ?? asString(data.error_code),
+  )
+  if (stack && error && stack !== error && !diagnostic.type) {
+    const header = parseTraceDiagnostic(error)
+    diagnostic.type = header.type
+    diagnostic.reason = header.reason
+  }
+  // A stored status alone must not replace evidence from the same live step.
+  return diagnostic.type || diagnostic.frames.length ? diagnostic : undefined
+}
+
+export function reportedError(
+  row: Record<string, unknown>,
+): string | undefined {
   return (
     asString(row.error) ||
+    (isRecord(row.error) ? asString(row.error.message) : undefined) ||
+    (isRecord(row.outputs) ? asString(row.outputs._ERROR) : undefined)
+  )
+}
+
+export function getRowError(row: Record<string, unknown>): string | undefined {
+  return (
+    reportedError(row) ||
     (mapTraceStatus(row.status) === 'error' ? asString(row.message) : undefined)
   )
 }
 
 export function getItemError(item: AgentTraceItem): string | undefined {
-  if (asString(item.error)) {
-    return asString(item.error)
-  }
+  const reported = reportedError(item)
+  if (reported) return reported
 
   if (mapTraceStatus(item.status) === 'error' && asString(item.message)) {
     return asString(item.message)
   }
 
   for (const row of getTraceRows(item)) {
+    // A failed child does not establish failure of its parent.
+    if (
+      row.component_id ||
+      row.component_name ||
+      row.tool_name ||
+      row.path ||
+      row.arguments !== undefined ||
+      row.result !== undefined
+    )
+      continue
     const error = getRowError(row)
     if (error) {
       return error
@@ -283,29 +325,42 @@ export function mergeTraceAndRuntimeSpans(
     return runtimeSpans
   }
 
-  const runtimeByComponentId = new Map(
-    runtimeSpans
-      .filter((span) => span.componentId)
-      .map((span) => [span.componentId as string, span]),
-  )
+  // Loops can execute the same node more than once. Pair invocations in
+  // order and never project a later failure onto an earlier successful row.
+  const runtimeByComponentId = new Map<string, TraceSpanViewModel[]>()
+  const consumed = new Set<string>()
+  for (const span of runtimeSpans) {
+    if (!span.componentId) continue
+    const queue = runtimeByComponentId.get(span.componentId) ?? []
+    queue.push(span)
+    runtimeByComponentId.set(span.componentId, queue)
+  }
 
-  return traceSpans.map((span) => {
+  const merged = traceSpans.map((span) => {
     const runtimeSpan = span.componentId
-      ? runtimeByComponentId.get(span.componentId)
+      ? runtimeByComponentId.get(span.componentId)?.shift()
       : undefined
 
-    if (!runtimeSpan) {
+    if (
+      !runtimeSpan ||
+      (span.status === 'success' && runtimeSpan.status === 'error')
+    )
       return span
-    }
+    consumed.add(runtimeSpan.id)
 
     return {
       ...span,
       componentType: span.componentType ?? runtimeSpan.componentType,
-      status: span.status === 'unknown' ? runtimeSpan.status : span.status,
+      status:
+        span.status === 'unknown' ||
+        (span.status === 'running' && runtimeSpan.status === 'error')
+          ? runtimeSpan.status
+          : span.status,
       duration: span.duration ?? runtimeSpan.duration,
       input: span.input ?? runtimeSpan.input,
       output: span.output ?? runtimeSpan.output,
       error: span.error ?? runtimeSpan.error,
+      diagnostic: span.diagnostic ?? runtimeSpan.diagnostic,
       children: [...span.children, ...runtimeSpan.children],
       raw: {
         trace: span.raw,
@@ -313,6 +368,13 @@ export function mergeTraceAndRuntimeSpans(
       },
     }
   })
+  // A partial saved trace must not discard a distinct local failure.
+  return [
+    ...merged,
+    ...runtimeSpans.filter(
+      (span) => span.status === 'error' && !consumed.has(span.id),
+    ),
+  ]
 }
 
 export function resolveUnavailableReason(
@@ -347,12 +409,37 @@ export function maskSensitivePayload(value: unknown, keyHint = ''): unknown {
     return value.map((item) => maskSensitivePayload(item))
   }
 
+  if (typeof value === 'string') {
+    const parsed = parseMaybeJson(value)
+    if (parsed !== value) return JSON.stringify(maskSensitivePayload(parsed))
+    // Even a truncated PEM block can span many lines. Withhold the field
+    // instead of masking only the first line and exposing the key material.
+    if (/-----BEGIN [^\r\n]*PRIVATE KEY/i.test(value)) return '[MASKED]'
+    // Preserve ordinary text in the author-only detail views, but suppress
+    // credentials embedded in error text, URLs, or serialized headers.
+    return value
+      .split('\n')
+      .map((line) =>
+        /(?:bearer|basic)\s+\S+|(?:authorization|cookie|passwd|password|passphrase|token|secret|credential|(?:api|private)[-_]?key|signature)\b["']?\s*[:=]|\bsk-[\w-]{8,}|:\/\/[^/\s]+@/i.test(
+          line,
+        )
+          ? '[MASKED]'
+          : line,
+      )
+      .join('\n')
+  }
   if (!isRecord(value)) {
     return value
   }
 
+  // HTTP headers and tool parameters can be represented as name/value pairs.
+  const sensitivePair = [value.key, value.name].some(
+    (key) => typeof key === 'string' && SENSITIVE_KEY_PATTERN.test(key),
+  )
   return Object.fromEntries(
     Object.entries(value).map(([key, entry]) => {
+      if (sensitivePair && /^(?:value|default|default[_-]?value)$/i.test(key))
+        return [key, '[MASKED]']
       return [key, maskSensitivePayload(entry, key)]
     }),
   )

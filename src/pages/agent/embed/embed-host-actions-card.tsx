@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { VersionTrigger } from '../version-dialog/entry'
 import { SectionCard } from '@/components/patterns'
 import {
   Compass,
@@ -62,10 +63,10 @@ export function EmbedHostActionsCard({
           </Button>
         ) : null}
         {showPublish ? (
-          <Button variant="outline" onClick={onOpenVersions}>
+          <VersionTrigger variant="outline" onOpen={onOpenVersions}>
             <History className="mr-space-xs size-icon-sm" />
             {t('agent.embedRail.publish', 'Publish')}
-          </Button>
+          </VersionTrigger>
         ) : null}
         {showWebhook ? (
           <Button variant="outline" onClick={onOpenWebhook}>

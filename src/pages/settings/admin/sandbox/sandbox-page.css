@@ -1,0 +1,6 @@
+@layer components {
+  .sandbox-providers > div,
+  .sandbox-providers [role='radio'] {
+    max-width: 100%;
+  }
+}

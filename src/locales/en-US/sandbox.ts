@@ -9,6 +9,9 @@ export const sandboxResource = {
       'Use the separate administrator session to manage execution providers.',
     adminLogin: 'Administrator sign-in',
     loadFailed: 'Unable to load sandbox settings',
+    unavailable: 'No execution providers available',
+    upgradeHint:
+      'The admin service did not return providers or runtime settings. Check the service version and deployment.',
     runtime: 'Runtime settings',
     deployment: 'Deployment defaults',
     deploymentHint:
@@ -26,10 +29,33 @@ export const sandboxResource = {
     save: 'Save configuration',
     saving: 'Saving…',
     saved: 'Configuration saved',
+    saveFailed:
+      'Could not save the configuration. Check your runtime settings and administrator session.',
     test: 'Test connection',
+    testHint:
+      'Runs one Python test with these settings. It won’t save changes or switch providers.',
     testing: 'Testing…',
     testPassed: 'Connection test passed',
     testFailed: 'Connection test failed',
+    terminal: {
+      title: 'Python connection test',
+      stdout: 'Standard output',
+      stderr: 'Standard error',
+      copy: 'Copy {{stream}}',
+      exitCode: 'Exit code {{code}}',
+      unverified: 'Could not verify execution',
+      incomplete:
+        'The admin service returned incomplete execution details. Check that it supports Python connection tests.',
+      requestFailed:
+        'No test result received. Check your runtime settings, network and administrator session.',
+      cleanupFailed:
+        'The test instance could not be removed. Check the provider before trying again.',
+      missingMarker:
+        'Standard output is missing TEST_PASSED. Check that the executor returned the full output.',
+      withheld:
+        'Output containing sensitive information is hidden and cannot be copied.',
+      empty: 'The executor returned no output.',
+    },
     overrides: 'Environment overrides these fields: {{fields}}',
     localWarning:
       'Local execution runs directly on the server account. Use it only in a trusted development environment.',

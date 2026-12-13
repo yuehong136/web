@@ -67,14 +67,13 @@ export function useTraceWorkbench(
     () => resolveDefaultTraceSpanId(viewModel),
     [viewModel],
   )
-  const [selectedSpanId, setSelectedSpanId] = useState(defaultSpanId)
-
-  if (
-    selectedSpanId !== defaultSpanId &&
-    !flatSpans.some((span) => span.id === selectedSpanId)
-  ) {
-    setSelectedSpanId(defaultSpanId)
-  }
+  // Auto-follow the first failure when a late trace arrives, unless the user
+  // has already selected another valid step in this run.
+  const [manual, setSelectedSpanId] = useState<string>()
+  const selectedSpanId =
+    manual && flatSpans.some((span) => span.id === manual)
+      ? manual
+      : defaultSpanId
 
   const selectedSpan = flatSpans.find((span) => span.id === selectedSpanId)
 

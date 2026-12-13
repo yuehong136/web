@@ -45,7 +45,7 @@ export function EmbedAuthorised({
   const { t } = useTranslation()
   const { id = '' } = useParams<{ id: string }>()
   const { flowDetail, loading } = useFetchDataOnMount()
-  const { saveGraph, loading: saving } = useSaveGraph(id)
+  const { saveGraph, buildDslData, loading: saving } = useSaveGraph(id)
 
   const editorMode: 'agent' | 'pipeline' = isPipelineFlow(flowDetail)
     ? 'pipeline'
@@ -169,6 +169,7 @@ export function EmbedAuthorised({
     editorMode,
     title,
     saving,
+    buildDslData,
     saveGraph,
     onExplore: () => navRequest('explore'),
     onTitleSaved: (nextTitle) => {

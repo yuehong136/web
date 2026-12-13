@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/patterns'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { Button } from '@/components/ui/button'
+import { VersionTrigger } from '../version-dialog/entry'
 import { Input } from '@/components/ui/input'
 import {
   ArrowLeft,
@@ -130,10 +131,10 @@ export function EmbedToolbar({
           ) : null}
 
           {showPublish ? (
-            <Button variant="outline" onClick={onOpenVersions}>
+            <VersionTrigger variant="outline" onOpen={onOpenVersions}>
               <History className="mr-space-xs size-icon-sm" />
               {t('agent.embedRail.publish')}
-            </Button>
+            </VersionTrigger>
           ) : null}
 
           {showWebhook ? (
