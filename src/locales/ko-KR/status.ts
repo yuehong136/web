@@ -70,7 +70,7 @@ export const koreanTranslationStatus = {
   },
   mcp: {
     translated: 40,
-    englishFallback: 155,
+    englishFallback: 167,
   },
   settings: {
     translated: 255,

@@ -18,6 +18,12 @@ import type {
 import { apiClient } from './client'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
 
+type MCPImportResult = {
+  server: string
+  success: boolean
+  error_code?: string
+}
+
 const restBase = { baseURL: `${API_BASE_URL}/api` }
 const mcpServersPath = '/mcp/servers'
 
@@ -76,8 +82,8 @@ export const mcpAPI = {
 
   import: async (
     request: ImportMCPServerRequest,
-  ): Promise<{ results: unknown[] }> =>
-    apiClient.post<{ results: unknown[] }>(
+  ): Promise<{ results: MCPImportResult[] }> =>
+    apiClient.post<{ results: MCPImportResult[] }>(
       `${mcpServersPath}/import`,
       request,
       restBase,

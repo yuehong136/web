@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Copy, Download, Trash2, Upload } from 'lucide-react'
 import { mcpAPI } from '@/api/mcp'
+import { mcpFailureKey } from '@/components/mcp/mcp-connection-error'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Label } from '@/components/ui/label'
@@ -59,6 +60,7 @@ export function MCPBatchPanel({
   const deleteMutation = useDeleteMCPServer()
   const [importText, setImportText] = useState('')
   const [importInvalid, setImportInvalid] = useState(false)
+  const [failures, setFailures] = useState<{ name: string; key: string }[]>([])
   const [importing, setImporting] = useState(false)
   const importInFlight = useRef(false)
   const [exporting, setExporting] = useState(false)
@@ -84,15 +86,49 @@ export function MCPBatchPanel({
       setImportInvalid(true)
       return
     }
-    const total = Object.keys(servers).length
+    const names = Object.keys(servers)
+    const total = names.length
+    setFailures([])
     importInFlight.current = true
     setImporting(true)
     try {
-      await mcpAPI.import({ mcpServers: servers })
-      await queryClient.invalidateQueries({ queryKey: mcpQueryKeys.servers() })
-      setImportText('')
-      record({ kind: 'import', success: true, count: total })
-      toast.success(t('mcp.batch.imported', { count: total }))
+      const { results } = await mcpAPI.import({ mcpServers: servers })
+      // Results follow the submitted order. A successful entry may be renamed.
+      if (!Array.isArray(results) || results.length !== total)
+        throw new TypeError('Invalid MCP import result')
+      const failed = names.flatMap((name, index) => {
+        const result = results[index]
+        if (result?.success === true) return []
+        return [
+          {
+            name,
+            key: mcpFailureKey(result?.error_code) ?? 'mcp.batch.importFailed',
+          },
+        ]
+      })
+      const imported = total - failed.length
+      if (imported) {
+        await queryClient.invalidateQueries({
+          queryKey: mcpQueryKeys.servers(),
+        })
+        setImportText(
+          failed.length
+            ? JSON.stringify(
+                Object.fromEntries(
+                  failed.map(({ name }) => [name, servers[name]]),
+                ),
+                null,
+                2,
+              )
+            : '',
+        )
+        record({ kind: 'import', success: true, count: imported })
+        toast.success(t('mcp.batch.imported', { count: imported }))
+      }
+      if (failed.length) {
+        setFailures(failed)
+        record({ kind: 'import', success: false, count: failed.length })
+      }
     } catch {
       record({ kind: 'import', success: false, count: total })
       toast.error(t('mcp.batch.importFailed'))
@@ -217,6 +253,7 @@ export function MCPBatchPanel({
         <Textarea
           id={importId}
           value={importText}
+          readOnly={importing}
           rows={8}
           className="font-mono text-xs"
           placeholder={t('mcp.batch.importPlaceholder')}
@@ -225,8 +262,18 @@ export function MCPBatchPanel({
           onChange={(event) => {
             setImportText(event.target.value)
             setImportInvalid(false)
+            setFailures([])
           }}
         />
+        {failures.length ? (
+          <ul role="alert" className="text-xs text-danger-fg">
+            {failures.map(({ name, key }) => (
+              <li className="break-words" key={name}>
+                <strong>{name}</strong> {t(key)}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {importInvalid ? (
           <p
             id={`${importId}-error`}

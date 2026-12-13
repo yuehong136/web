@@ -34,6 +34,7 @@ import type {
 } from '@/types/mcp'
 import { ToolItem } from './tool-item'
 import { mcpAPI } from '@/api/mcp'
+import { mcpConnectionErrorKey } from '@/components/mcp/mcp-connection-error'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
@@ -194,12 +195,10 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
         tools,
       })
       toast.success(t('mcp.servers.testSuccess', { count: tools.length }))
-    } catch {
-      setTestResult({
-        success: false,
-        error: t('mcp.form.testFailed'),
-      })
-      toast.error(t('mcp.form.testFailed'))
+    } catch (error) {
+      const key = mcpConnectionErrorKey(error) ?? 'mcp.form.testFailed'
+      setTestResult({ success: false, error: key })
+      toast.error(t(key))
     } finally {
       setTesting(false)
     }
@@ -230,10 +229,11 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
       }
 
       onSuccess()
-    } catch {
-      toast.error(
-        isEditing ? t('mcp.form.updateFailed') : t('mcp.form.createFailed'),
-      )
+    } catch (error) {
+      const fallback = isEditing
+        ? 'mcp.form.updateFailed'
+        : 'mcp.form.createFailed'
+      toast.error(t(mcpConnectionErrorKey(error) ?? fallback))
     } finally {
       setLoading(false)
     }
@@ -473,7 +473,7 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
                           {t('mcp.form.failed')}
                         </p>
                         <p className="text-sm break-all text-fg-muted">
-                          {testResult.error}
+                          {t(testResult.error ?? 'mcp.form.testFailed')}
                         </p>
                       </div>
                     </div>

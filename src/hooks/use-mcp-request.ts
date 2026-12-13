@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 /**
  * MCP 服务器相关的 TanStack Query Hooks
  * 遵循项目架构：服务器状态使用 TanStack Query
@@ -11,6 +12,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { mcpAPI } from '@/api/mcp'
+import { mcpConnectionErrorKey } from '@/components/mcp/mcp-connection-error'
 import type {
   MCPServer,
   MCPTool,
@@ -150,6 +152,7 @@ export const useFetchMCPTools = (
  * 创建 MCP 服务器
  */
 export const useCreateMCPServer = () => {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -158,8 +161,8 @@ export const useCreateMCPServer = () => {
       queryClient.invalidateQueries({ queryKey: mcpQueryKeys.servers() })
       toast.success('服务器创建成功')
     },
-    onError: () => {
-      toast.error('创建失败')
+    onError: (error) => {
+      toast.error(t(mcpConnectionErrorKey(error) ?? 'mcp.form.createFailed'))
     },
   })
 }
@@ -168,6 +171,7 @@ export const useCreateMCPServer = () => {
  * 更新 MCP 服务器
  */
 export const useUpdateMCPServer = () => {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -179,8 +183,8 @@ export const useUpdateMCPServer = () => {
       })
       toast.success('服务器更新成功')
     },
-    onError: () => {
-      toast.error('更新失败')
+    onError: (error) => {
+      toast.error(t(mcpConnectionErrorKey(error) ?? 'mcp.form.updateFailed'))
     },
   })
 }
@@ -207,10 +211,11 @@ export const useDeleteMCPServer = () => {
  * 测试 MCP 连接
  */
 export const useTestMCPConnection = () => {
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: (data: TestMCPRequest) => mcpAPI.testConnection(data),
-    onError: () => {
-      toast.error('连接测试失败')
+    onError: (error) => {
+      toast.error(t(mcpConnectionErrorKey(error) ?? 'mcp.form.testFailed'))
     },
   })
 }

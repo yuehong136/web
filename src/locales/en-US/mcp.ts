@@ -1,5 +1,26 @@
 export default {
   mcp: {
+    errors: {
+      invalidUrl:
+        'Enter a complete HTTP or HTTPS URL. Put credentials in the request headers.',
+      dns: 'The backend could not resolve the server name. Check the hostname and backend DNS.',
+      nonPublic:
+        'The address is not public. Ask an administrator to authorize the internal host and port.',
+      fakeIp:
+        'DNS returned a possible Fake-IP address. Check the proxy DNS settings or ask an administrator to configure a trusted outbound proxy.',
+      policy:
+        'The outbound policy blocks this connection. Check the protocol, host and port.',
+      proxy:
+        'The outbound proxy could not connect. Ask an administrator to check the proxy and destination permissions.',
+      unauthorized: 'MCP authentication failed (401). Check the credentials.',
+      forbidden: 'The MCP server denied access (403). Check your permissions.',
+      gone: 'This MCP endpoint is no longer available (410). Ask the provider for the current URL.',
+      precondition:
+        'The MCP server rejected the request (412). Check the remote service and session.',
+      timeout: 'The connection or tool discovery timed out. Try again later.',
+      connection:
+        'Connection or tool discovery failed. Check the URL, protocol and authentication settings.',
+    },
     common: {
       milliseconds: '{{value}} ms',
     },

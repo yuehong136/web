@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import i18n from '@/locales/i18n'
+import { APIError } from '@/api/client-types'
 import { MCPPage } from '@/pages/settings/mcp/mcp-page'
 import type { MCPServer } from '@/types/mcp'
 import {
@@ -368,6 +369,53 @@ it('prefills the connection test from the server and sends seconds', async () =>
   expect(document.body.textContent).toContain('Connected, 1 tool found')
 })
 
+it('explains a blocked connection without rendering the upstream message', async () => {
+  await render('/settings/mcp?tab=test&server=old-server')
+  mocks.previewTest.mockRejectedValueOnce(
+    new APIError(200, 'MCP_FAKE_IP', 'private-credential'),
+  )
+  await click(textButton('Test connection'))
+  expect(document.body.textContent).toContain(i18n.t('mcp.errors.fakeIp'))
+  expect(document.body.textContent).not.toContain('private-credential')
+  await click(textButton('Test connection'))
+  expect(document.body.textContent).toContain('Connected, 1 tool found')
+})
+
+it('reports only failed imports for retry without exposing remote details', async () => {
+  await render('/settings/mcp?tab=batch')
+  const textarea =
+    document.querySelector<HTMLTextAreaElement>('#mcp-batch-import')!
+  const sample = { type: 'sse', url: 'https://example.com/mcp' }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value',
+    )!.set!.call(textarea, JSON.stringify({ good: sample, bad: sample }))
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  mocks.importServers.mockResolvedValueOnce({
+    results: [
+      { server: 'good_1', success: true },
+      {
+        server: 'bad',
+        success: false,
+        error_code: 'MCP_DNS_FAILED',
+        message: 'private-credential',
+      },
+    ],
+  })
+  await click(textButton('Import servers'))
+  expect(JSON.parse(textarea.value)).toEqual({ bad: sample })
+  expect(document.body.textContent).toContain(i18n.t('mcp.errors.dns'))
+  expect(document.body.textContent).not.toContain('private-credential')
+  expect(document.body.textContent).toContain(
+    i18n.t('mcp.batch.operations.import.success', { count: 1 }),
+  )
+  expect(document.body.textContent).toContain(
+    i18n.t('mcp.batch.operations.import.failed', { count: 1 }),
+  )
+})
+
 it('exports and deletes the selected servers from the Batch tab', async () => {
   await render('/settings/mcp?tab=batch')
   await click(
@@ -427,7 +475,9 @@ it('submits an import once while pending and preserves a rejected draft for retr
   expect(textarea.value).toBe(draft)
   expect(submit.disabled).toBe(false)
 
-  mocks.importServers.mockResolvedValueOnce(undefined)
+  mocks.importServers.mockResolvedValueOnce({
+    results: [{ server: 'sample', success: true }],
+  })
   await click(submit)
   expect(mocks.importServers).toHaveBeenCalledTimes(2)
   expect(mocks.importServers).toHaveBeenLastCalledWith({ mcpServers: servers })

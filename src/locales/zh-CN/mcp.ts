@@ -1,5 +1,21 @@
 export default {
   mcp: {
+    errors: {
+      invalidUrl: '请填写完整的 HTTP 或 HTTPS 地址，在请求头中设置凭据。',
+      dns: '后端无法解析服务器域名。请检查域名和后端 DNS 设置。',
+      nonPublic:
+        '服务器解析到非公网地址。内网服务需由管理员授权对应的主机和端口。',
+      fakeIp:
+        'DNS 返回了疑似 Fake-IP 的地址。请检查代理的 DNS 设置，或联系管理员配置受信任的出站代理。',
+      policy: '出站策略未允许此连接。请核对协议、主机和端口。',
+      proxy: '无法通过出站代理建立连接。请联系管理员检查代理和目标访问权限。',
+      unauthorized: 'MCP 身份验证失败（401）。请检查访问凭据。',
+      forbidden: 'MCP 服务器拒绝访问（403）。请检查访问权限。',
+      gone: 'MCP 地址已失效（410）。请向服务提供方获取最新地址。',
+      precondition: 'MCP 服务器拒绝了请求（412）。请检查远端服务和会话状态。',
+      timeout: '连接或获取工具列表超时，请稍后重试。',
+      connection: '连接或获取工具列表失败。请检查地址、协议和身份验证设置。',
+    },
     common: {
       milliseconds: '{{value}} 毫秒',
     },

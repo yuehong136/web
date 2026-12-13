@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Play, RefreshCw, Save, Search } from 'lucide-react'
 import { mcpAPI } from '@/api/mcp'
+import { mcpConnectionErrorKey } from '@/components/mcp/mcp-connection-error'
 import { ToolItem } from '@/components/mcp/tool-item'
 import {
   PageEmptyState,
@@ -89,7 +90,9 @@ export function MCPToolsPanel({
       <PageErrorState
         compact
         titleAs="h3"
-        title={t('mcp.tools.loadFailed')}
+        title={t(
+          mcpConnectionErrorKey(toolsQuery.error) ?? 'mcp.tools.loadFailed',
+        )}
         description={null}
         retryLabel={t('common.retry')}
         onRetry={() => void toolsQuery.refetch()}

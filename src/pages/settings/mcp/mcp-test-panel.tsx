@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Play } from 'lucide-react'
 import { mcpAPI } from '@/api/mcp'
+import { mcpConnectionErrorKey } from '@/components/mcp/mcp-connection-error'
 import { MCPFormKeyValues } from '@/components/mcp/mcp-form-key-values'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,6 +21,7 @@ import {
 type Attempt = {
   url: string
   success: boolean
+  errorKey?: string
   tools: MCPTool[]
   duration: number
   at: Date
@@ -77,8 +79,13 @@ export function MCPTestPanel({ server }: { server: MCPServer | null }) {
         variables: toVariables(variables),
       })
       attempt = { url, success: true, tools }
-    } catch {
-      attempt = { url, success: false, tools: [] }
+    } catch (error) {
+      attempt = {
+        url,
+        success: false,
+        tools: [],
+        errorKey: mcpConnectionErrorKey(error),
+      }
     } finally {
       setTesting(false)
     }
@@ -231,7 +238,7 @@ export function MCPTestPanel({ server }: { server: MCPServer | null }) {
           >
             {latest.success
               ? t('mcp.test.succeeded', { count: latest.tools.length })
-              : t('mcp.form.testFailed')}
+              : t(latest.errorKey ?? 'mcp.form.testFailed')}
             <span className="ml-space-sm font-normal text-fg-subtle tabular-nums">
               {t('mcp.common.milliseconds', { value: latest.duration })}
             </span>

@@ -4,7 +4,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { MCPServerForm } from '@/components/mcp/MCPServerForm'
-import i18n from '@/locales/i18n'
+import i18n, { setProductLanguage } from '@/locales/i18n'
+import { APIError } from '@/api/client-types'
 import { MCP_SERVER_TYPES, type MCPServer } from '@/types/mcp'
 import { toast } from '@/lib/toast'
 
@@ -228,3 +229,30 @@ it('keeps the new server draft when creation fails without displaying the respon
     'New server',
   )
 })
+
+it.each(['en-US', 'zh-CN'] as const)(
+  'renders only known MCP failure codes in %s',
+  async (language) => {
+    await act(async () => {
+      await setProductLanguage(language)
+    })
+    expect(i18n.language).toBe(language)
+    api.testConnection.mockRejectedValueOnce(
+      new APIError(200, 'MCP_FAKE_IP', 'private token'),
+    )
+    await click(tab(i18n.t('mcp.form.test')))
+    const start = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((el) => el.textContent === i18n.t('mcp.form.startTest'))!
+    await click(start)
+    expect(container.textContent).toContain(i18n.t('mcp.errors.fakeIp'))
+    expect(container.textContent).toContain('Fake-IP')
+    expect(container.textContent).not.toContain('private token')
+    api.testConnection.mockRejectedValueOnce(
+      new APIError(200, 'MCP_UNKNOWN', 'untrusted message'),
+    )
+    await click(start)
+    expect(container.textContent).toContain(i18n.t('mcp.form.testFailed'))
+    expect(container.textContent).not.toContain('untrusted message')
+  },
+)
