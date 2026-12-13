@@ -404,3 +404,33 @@ test('Browser description metadata follows the active locale without changing pr
   assert.match(resolveFormSheetDescription(options), /兼容 OpenAI/)
   assert.equal(resolveLegacyRendererKey(Operator.Browser), 'Browser')
 })
+
+test('Keenable uses the active language in both node and tool forms', async () => {
+  const i18n = createInstance()
+  await i18n.init({
+    lng: 'en-US',
+    resources: {
+      'en-US': { translation: enFlow },
+      'zh-CN': { translation: zhFlow },
+    },
+  })
+  const t = i18n.t.bind(i18n)
+  const node = {
+    operatorType: Operator.KeenableSearch,
+    operatorDefinition: getOperatorDefinition(Operator.KeenableSearch),
+    t,
+  }
+  const tool = {
+    operatorType: Operator.Tool,
+    toolContext: { id: 'search', operator: Operator.KeenableSearch },
+    t,
+  }
+  for (const [lang, message] of [
+    ['en-US', /Search the web/],
+    ['zh-CN', /搜索网页/],
+  ] as const) {
+    await i18n.changeLanguage(lang)
+    assert.match(resolveFormSheetDescription(node), message)
+    assert.match(resolveFormSheetDescription(tool), message)
+  }
+})

@@ -380,9 +380,12 @@ export function resolveFormSheetDescription({
   }
 
   if (toolContext?.operator) {
+    const tool = getOperatorDefinition(toolContext.operator)
     return (
       toolContext.description ||
-      getOperatorDefinition(toolContext.operator)?.description ||
+      (tool?.descriptionKey
+        ? translate(tool.descriptionKey, tool.description)
+        : tool?.description) ||
       operatorDefinition?.description ||
       unknownDescription
     )
