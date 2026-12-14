@@ -69,4 +69,16 @@ export const translations = {
   'flow.qWeatherLangOptions.fi': '핀란드어',
   'flow.qWeatherLangOptions.he': '히브리어',
   'flow.qWeatherLangOptions.is': '아이슬란드어',
+  'flow.keenableSearch': 'Keenable 검색',
+  'flow.keenableSearchDescription':
+    '웹을 검색해 출처를 반환합니다. 특정 사이트로 한정할 수도 있습니다.',
+  'flow.keenableMode': '검색 모드',
+  'flow.keenablePublic': 'Pro · 공개',
+  'flow.keenablePro': 'Pro · 서버 키',
+  'flow.keenableRealtime': '실시간 · 서버 키',
+  'flow.keenableKeyHint':
+    '서버 키 모드를 사용하려면 서버에 KEENABLE_API_KEY를 설정해야 합니다.',
+  'flow.keenableSite': '사이트 한정 (선택 사항)',
+  'flow.keenableLimit': '최대 결과 수',
+  'flow.logTimeline.keenableSearch': 'Keenable로 검색 중',
 } as const
