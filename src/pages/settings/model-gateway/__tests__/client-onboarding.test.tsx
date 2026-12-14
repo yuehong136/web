@@ -253,6 +253,10 @@ const servingCallsOf = (...clients: string[]) =>
 
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  // Log queries start at the current minute, which is part of their key: a
+  // render after the minute turns would ask again. Only the clock stands still.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-14T10:00:30Z'))
   vi.clearAllMocks()
   mocks.getCatalog.mockResolvedValue(catalog)
   mocks.listKeys.mockResolvedValue([])
@@ -282,6 +286,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 it('shows on the overview which coding agents have called, and sets one up in steps', async () => {
