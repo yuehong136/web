@@ -3,6 +3,8 @@ import path from 'node:path'
 export const REQUIRED_RENDERER_ROOT_FILES = Object.freeze([
   'index.html',
   'openapi.json',
+  // The shadcn/ui MIT notice the Web build ships for the vendored AI Elements (docs/ai-elements.md).
+  'shadcn-ui-license.txt',
   'theme-init.js',
 ])
 

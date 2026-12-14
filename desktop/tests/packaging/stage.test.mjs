@@ -55,6 +55,10 @@ async function createFixture(context) {
       '<main>fixture</main>\n',
     ),
     fs.writeFile(path.join(rendererDirectory, 'openapi.json'), '{}\n'),
+    fs.writeFile(
+      path.join(rendererDirectory, 'shadcn-ui-license.txt'),
+      'MIT License\n',
+    ),
     fs.writeFile(path.join(rendererDirectory, 'theme-init.js'), 'void 0\n'),
     fs.writeFile(
       path.join(rendererDirectory, 'assets', 'app.css'),
@@ -153,6 +157,7 @@ test('staging is deterministic, minimal, and has a sorted SHA-256 manifest', asy
     'renderer/openapi.json',
     'renderer/pdfjs-dist/cmaps/LICENSE',
     'renderer/pdfjs-dist/cmaps/Roman.bcmap',
+    'renderer/shadcn-ui-license.txt',
     'renderer/theme-init.js',
     'renderer/vs/loader.js',
   ])
