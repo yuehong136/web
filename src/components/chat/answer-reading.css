@@ -1,0 +1,181 @@
+/* Inline reading tools stay in the answer column and out of copied prose. */
+.answer-outline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  max-inline-size: var(--reading-measure);
+  padding: var(--space-xs);
+  border: 1px solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.answer-outline > button {
+  margin-block-start: var(--space-xs);
+}
+.answer-outline summary::-webkit-details-marker {
+  display: none;
+}
+.answer-outline details,
+.message-parts .markdown-content .x-markdown > :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-block-start: var(--space-2xl);
+}
+.message-parts
+  .markdown-content
+  .x-markdown
+  > :is(h1, h2, h3, h4, h5, h6):focus {
+  outline: 2px solid var(--color-line-focus);
+  outline-offset: var(--space-xs);
+  border-radius: var(--radius-sm);
+}
+.message-parts .markdown-content .x-markdown > :is(h1, h2, h3, h4, h5, h6) {
+  text-wrap: pretty;
+  line-height: 1.4;
+  margin-block: 1.45em 0.5em;
+}
+.message-parts
+  .markdown-content
+  .x-markdown
+  > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-block-start: 0;
+}
+.message-parts .markdown-content .x-markdown > h1 {
+  font-size: 1.4em;
+}
+.message-parts .markdown-content .x-markdown > h2 {
+  font-size: 1.2em;
+}
+.message-parts .markdown-content .x-markdown > h3 {
+  font-size: 1.08em;
+}
+.message-parts .markdown-content li::marker {
+  color: var(--color-accent-fg);
+  font-weight: 600;
+}
+.message-parts .markdown-content blockquote {
+  background: transparent;
+  border-inline-start: 3px solid var(--color-line-strong);
+  font-style: normal;
+  color: var(--color-fg-muted);
+  padding-block: var(--space-xs);
+  quotes: none;
+}
+.message-parts .markdown-content blockquote p::before,
+.message-parts .markdown-content blockquote p::after {
+  content: none;
+}
+.answer-note {
+  --note-ink: var(--color-info-fg);
+  --note-paper: var(--color-info-soft);
+  margin-block: var(--reading-paragraph-gap);
+  border-inline-start: 3px solid var(--note-ink);
+  background: var(--note-paper);
+  padding: var(--space-base) var(--space-md);
+  border-radius: var(--radius-md);
+  color: var(--color-fg);
+}
+.answer-note[data-kind='tip'] {
+  --note-ink: var(--color-success-fg);
+  --note-paper: var(--color-success-soft);
+}
+.answer-note[data-kind='important'] {
+  --note-ink: var(--color-accent-fg);
+  --note-paper: var(--color-accent-soft);
+}
+.answer-note[data-kind='warning'] {
+  --note-ink: var(--color-warning-fg);
+  --note-paper: var(--color-warning-soft);
+}
+.answer-note[data-kind='caution'] {
+  --note-ink: var(--color-danger-fg);
+  --note-paper: var(--color-danger-soft);
+}
+.answer-note-label,
+.answer-task-heading {
+  font-family: var(--font-interface);
+  font-size: var(--text-sm);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  line-height: 1.5;
+}
+.answer-note-label {
+  margin-block-end: var(--space-xs);
+  font-weight: 600;
+  color: var(--note-ink);
+}
+.answer-tasks {
+  margin-block: var(--reading-paragraph-gap);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xl);
+  padding: var(--space-base) var(--space-md);
+  background: var(--color-surface);
+}
+.answer-tasks > progress {
+  display: block;
+  width: 100%;
+  height: var(--space-xs);
+  border: 0;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  margin-block: var(--space-sm);
+  background: var(--color-line-subtle);
+  accent-color: var(--color-accent-solid);
+}
+.answer-tasks > progress::-webkit-progress-bar {
+  background: var(--color-line-subtle);
+}
+.answer-tasks > progress::-webkit-progress-value {
+  background: var(--color-accent-solid);
+}
+.message-parts .markdown-content .x-markdown .answer-tasks > ul {
+  margin: 0;
+  padding: 0;
+}
+.message-parts .markdown-content .x-markdown .answer-tasks > ul > li {
+  display: flex;
+  align-items: baseline;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-sm) 0;
+  gap: var(--space-base);
+}
+.answer-tasks li + li {
+  border-block-start: 1px solid var(--color-line-subtle);
+}
+.answer-tasks li > [role='checkbox'] {
+  position: relative;
+  align-self: flex-start;
+  margin-block-start: 0.3em;
+}
+.answer-tasks li > [role='checkbox']::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-sm));
+}
+.answer-tasks li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.answer-tasks li[data-checked='true'] > div {
+  color: var(--color-fg-muted);
+}
+.answer-task-hint {
+  margin-block-start: var(--space-xs);
+  font-family: var(--font-interface);
+  font-size: var(--text-xs);
+  color: var(--color-fg-muted);
+  line-height: 1.5;
+}
+
+/* Highlight only the text carrying the selected citation. No layout shift. */
+.message-parts
+  .markdown-content
+  :is(div, p, li, td, th):has(
+    > .citation-chip-anchor
+      [data-citation-chip]:is([aria-current='true'], [aria-expanded='true'])
+  ) {
+  background-color: var(--color-citation-bg);
+  box-shadow: 0 0 0 var(--space-2xs) var(--color-citation-bg);
+  border-radius: var(--radius-sm);
+}

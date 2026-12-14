@@ -33,3 +33,8 @@ export const ActiveCitationContext = createContext<ReferenceChunk | undefined>(
   undefined,
 )
 export const useActiveCitation = () => useContext(ActiveCitationContext)
+
+/** A reader owns its evidence pane inside the modal's focus boundary. */
+export const ReaderReferenceContext = createContext<
+  ((chunk: ReferenceChunk) => void) | null
+>(null)

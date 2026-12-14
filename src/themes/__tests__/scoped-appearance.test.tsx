@@ -52,6 +52,10 @@ it('provides a scoped portal container with all appearance dimensions', async ()
         theme="dark"
         preset="celadon"
         density="compact"
+        reading="focus"
+        readingFont="kai"
+        lineSpacing="tight"
+        tableView="plain"
         textScale={1.25}
         motion="reduced"
       >
@@ -65,6 +69,10 @@ it('provides a scoped portal container with all appearance dimensions', async ()
   expect(scope.dataset).toMatchObject({
     theme: 'dark',
     density: 'compact',
+    reading: 'focus',
+    readingFont: 'kai',
+    lineSpacing: 'tight',
+    tableView: 'plain',
     textScale: '1.25',
     motion: 'reduced',
   })

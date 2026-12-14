@@ -14,6 +14,7 @@ import { downloadCsvFile } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { copyToClipboard } from '@/lib/utils'
 import { copyTableRows, readTableRows, tableToCsv } from './table-data'
+import { usePercentageBars } from './use-percentage-bars'
 import './markdown-table.css'
 
 /**
@@ -28,9 +29,13 @@ export const MarkdownTable = memo(function MarkdownTable({
   streamStatus = 'done',
 }: ComponentProps) {
   const { t } = useTranslation()
-  const table = useRef<HTMLTableElement>(null)
+  const table = usePercentageBars(
+    children as ReactNode,
+    streamStatus !== 'loading',
+  )
   const expand = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState(false)
+  const expandedTable = usePercentageBars(children as ReactNode, expanded)
   const [copied, setCopied] = useState(false)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(
@@ -98,7 +103,7 @@ export const MarkdownTable = memo(function MarkdownTable({
             </DialogHeader>
             <DialogBody>
               <div className="chat-table-frame chat-table-expanded">
-                <table className="chat-table-grid">
+                <table ref={expandedTable} className="chat-table-grid">
                   {children as ReactNode}
                 </table>
               </div>

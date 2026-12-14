@@ -43,6 +43,10 @@ export function ScopedTheme({
   preset,
   density,
   textScale,
+  reading,
+  readingFont,
+  lineSpacing,
+  tableView,
   motion,
   contrast,
   action,
@@ -66,6 +70,10 @@ export function ScopedTheme({
           preset: preset ?? inherited.preset,
           density: density ?? inherited.density,
           textScale: textScale ?? inherited.textScale,
+          reading: reading ?? inherited.reading,
+          readingFont: readingFont ?? inherited.readingFont,
+          lineSpacing: lineSpacing ?? inherited.lineSpacing,
+          tableView: tableView ?? inherited.tableView,
           motion: motion ?? inherited.motion,
           contrast: contrast ?? inherited.contrast,
           action: action ?? inherited.action,
@@ -79,6 +87,10 @@ export function ScopedTheme({
       preset,
       density,
       textScale,
+      reading,
+      readingFont,
+      lineSpacing,
+      tableView,
       motion,
       contrast,
       action,
@@ -104,6 +116,10 @@ export function ScopedTheme({
       data-preset={appearance.preset}
       data-density={appearance.density}
       data-text-scale={appearance.textScale}
+      data-reading={appearance.reading}
+      data-reading-font={appearance.readingFont}
+      data-line-spacing={appearance.lineSpacing}
+      data-table-view={appearance.tableView}
       data-motion={appearance.reducedMotion ? 'reduced' : 'system'}
       data-contrast={appearance.contrast}
       data-action={appearance.action}

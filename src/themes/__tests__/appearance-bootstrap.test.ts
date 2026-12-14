@@ -60,6 +60,10 @@ test('bootstrap applies all persisted dimensions before React without inline sty
     mode: 'dark',
     preset: 'celadon',
     density: 'compact',
+    reading: 'professional',
+    readingFont: 'kai',
+    lineSpacing: 'tight',
+    tableView: 'plain',
     textScale: 1.25,
     motion: 'reduced',
     contrast: 'high',
@@ -69,6 +73,10 @@ test('bootstrap applies all persisted dimensions before React without inline sty
     'data-theme': 'dark',
     'data-preset': 'celadon',
     'data-density': 'compact',
+    'data-reading': 'professional',
+    'data-reading-font': 'kai',
+    'data-line-spacing': 'tight',
+    'data-table-view': 'plain',
     'data-text-scale': '1.25',
     'data-motion': 'reduced',
     'data-contrast': 'high',
@@ -93,6 +101,10 @@ test('bootstrap and runtime reject the same invalid dimensions', () => {
   const invalid = {
     mode: 'broken',
     preset: 'other',
+    reading: 'other',
+    readingFont: 'unknown',
+    lineSpacing: 2,
+    tableView: true,
     density: 'dense',
     textScale: '1.25',
     motion: 'always',
@@ -110,6 +122,10 @@ test('bootstrap and runtime reject the same invalid dimensions', () => {
   assert.equal(values['data-text-scale'], String(normalized.textScale))
   assert.equal(values['data-contrast'], normalized.contrast)
   assert.equal(values['data-action'], normalized.action)
+  assert.equal(values['data-reading'], normalized.reading)
+  assert.equal(values['data-reading-font'], normalized.readingFont)
+  assert.equal(values['data-line-spacing'], normalized.lineSpacing)
+  assert.equal(values['data-table-view'], normalized.tableView)
 })
 test('bootstrap falls back through legacy keys and system preferences', () => {
   assert.equal(bootstrap({ theme: 'dark' })['data-theme'], 'dark')
@@ -306,4 +322,18 @@ test('bootstrap turns the static workbench frame on only for a signed-in workben
     'ui-storage': JSON.stringify({ state: { sidebarCollapsed: true } }),
   }
   assert.equal(boot(collapsed)['data-boot-panel'], 'collapsed')
+})
+
+test('preserves legacy Clay typography before paint and accepts an independent reading style', () => {
+  for (const preset of ['clay', 'paper']) {
+    const appearance = JSON.stringify({ preset })
+    assert.equal(bootstrap({ appearance })['data-reading'], 'book')
+    assert.equal(normalizeAppearance({ preset }).reading, 'book')
+    assert.equal(
+      bootstrap({ appearance: JSON.stringify({ preset, reading: 'modern' }) })[
+        'data-reading'
+      ],
+      'modern',
+    )
+  }
 })

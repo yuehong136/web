@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { CHUNK_CONTENT_PURIFY } from '@/components/knowledge/chunk-content'
 import { Copy, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -23,7 +23,10 @@ import {
 import { getCitationNumber, parseCitationIds } from './citation-utils'
 import { CitationPager } from './citation-pager'
 import { SourceTile } from './source-tile'
-import { useActiveCitation } from './chat-workspace-context'
+import {
+  ReaderReferenceContext,
+  useActiveCitation,
+} from './chat-workspace-context'
 import { ChunkExcerpt } from '@/components/chat/chunk-excerpt'
 
 const ICON_BUTTON =
@@ -200,6 +203,7 @@ export function CitationChip({
   const { t } = useTranslation()
   const [position, setPosition] = useState(0)
   const selected = useActiveCitation()
+  const inspect = useContext(ReaderReferenceContext)
   const first = chunks[0]
   const name = first.document_name || t('sources.unknownDocument')
   const numbers = chunks.map((chunk) => getCitationNumber(chunk, references))
@@ -226,7 +230,7 @@ export function CitationChip({
         count={chunks.length}
         onStep={(delta) => setPosition(index + delta)}
         onCopy={onCopy}
-        onViewDetail={onViewDetail}
+        onViewDetail={inspect ?? onViewDetail}
       />
     </InlineCitation>
   )

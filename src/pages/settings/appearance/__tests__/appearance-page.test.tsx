@@ -39,6 +39,31 @@ async function choosePreset(preset: AppearancePreset) {
   expect(getAppearance().preset).toBe(preset)
 }
 
+it('changes reading independently of color and can disable table decoration', async () => {
+  await choosePreset('clay')
+  expect(getAppearance().reading).toBe('modern')
+  const book = document.querySelector<HTMLInputElement>('input[value="book"]')!
+  await act(async () => book.click())
+  await choosePreset('ink')
+  expect(getAppearance().reading).toBe('book')
+  expect(book.checked).toBe(true)
+  const plain = Array.from(
+    document.querySelectorAll<HTMLElement>('[role=radio]'),
+  ).find((el) => el.textContent === 'Plain')!
+  await act(async () => plain.click())
+  expect(getAppearance().tableView).toBe('plain')
+  expect(document.documentElement.dataset.tableView).toBe('plain')
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Restore defaults"]',
+      )!
+      .click(),
+  )
+  expect(getAppearance().tableView).toBe('auto')
+  expect(getAppearance().reading).toBe('modern')
+})
+
 it('keeps the sample source and follow-up open while comparing palettes', async () => {
   const swatches = document.querySelectorAll<HTMLElement>(
     'fieldset [data-preset]',

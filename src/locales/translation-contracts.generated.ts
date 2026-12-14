@@ -111,6 +111,7 @@ export interface TranslationContracts {
     'actions.accent': undefined
     'actions.ink': undefined
     'actions.scheme': undefined
+    advanced: undefined
     'brand.chroma': undefined
     'brand.color': undefined
     'brand.colorDescription': undefined
@@ -126,8 +127,14 @@ export interface TranslationContracts {
     'densities.compact': undefined
     density: undefined
     description: undefined
+    fontHint: undefined
+    'fonts.auto': undefined
+    'fonts.kai': undefined
+    'fonts.sans': undefined
+    'fonts.serif': undefined
     language: undefined
     languageDescription: undefined
+    lineSpacing: undefined
     mode: undefined
     'modes.dark': undefined
     'modes.light': undefined
@@ -160,6 +167,7 @@ export interface TranslationContracts {
     preview: undefined
     previewAnswer: undefined
     previewCalculation: undefined
+    previewCode: undefined
     previewDescription: undefined
     previewDetail: undefined
     previewDocument: undefined
@@ -167,15 +175,43 @@ export interface TranslationContracts {
     previewQuestion: undefined
     previewSource: undefined
     previewSourceDetail: undefined
+    'previewTable.after': undefined
+    'previewTable.before': undefined
+    'previewTable.latency': undefined
+    'previewTable.recall': undefined
+    'previewTable.version': undefined
     previewTrace: undefined
+    reading: undefined
+    readingFont: undefined
     reset: undefined
+    'sample.actions': undefined
+    'sample.cache': undefined
+    'sample.latency': undefined
+    'sample.recall': undefined
+    'sample.report': undefined
+    'sample.risk': undefined
+    'sample.summary': undefined
     saved: undefined
     'scales.larger': undefined
     'scales.largest': undefined
     'scales.standard': undefined
+    'spacing.auto': undefined
+    'spacing.relaxed': undefined
+    'spacing.tight': undefined
+    'styles.book.name': undefined
+    'styles.book.sample': undefined
+    'styles.focus.name': undefined
+    'styles.focus.sample': undefined
+    'styles.modern.name': undefined
+    'styles.modern.sample': undefined
+    'styles.professional.name': undefined
+    'styles.professional.sample': undefined
+    tableHint: undefined
+    'tables.auto': undefined
+    'tables.plain': undefined
+    tableView: undefined
     textScale: undefined
     title: undefined
-    typeSample: undefined
   }
   'chat.aiWorkspace': {
     app: undefined
@@ -189,6 +225,58 @@ export interface TranslationContracts {
     combinedScore: { score: string | number }
     context: undefined
     copy: undefined
+    'document.bars': undefined
+    'document.baseline': undefined
+    'document.cards': undefined
+    'document.chart': undefined
+    'document.cost': undefined
+    'document.dataset': undefined
+    'document.date': undefined
+    'document.detail': undefined
+    'document.differences': undefined
+    'document.event': undefined
+    'document.exact': undefined
+    'document.example': undefined
+    'document.fail': undefined
+    'document.hybrid': undefined
+    'document.keyword': undefined
+    'document.larger': undefined
+    'document.line': undefined
+    'document.list': undefined
+    'document.loading': undefined
+    'document.low': undefined
+    'document.medium': undefined
+    'document.metric': undefined
+    'document.metrics': undefined
+    'document.next': undefined
+    'document.observe': undefined
+    'document.open': undefined
+    'document.options': undefined
+    'document.output': undefined
+    'document.overview': undefined
+    'document.passages': undefined
+    'document.plan': undefined
+    'document.precision': undefined
+    'document.previous': undefined
+    'document.progress': undefined
+    'document.reader': undefined
+    'document.recall': undefined
+    'document.reverse': undefined
+    'document.review': undefined
+    'document.round': undefined
+    'document.same': undefined
+    'document.schedule': undefined
+    'document.semantic': undefined
+    'document.size': undefined
+    'document.smaller': undefined
+    'document.start': undefined
+    'document.table': undefined
+    'document.threshold': undefined
+    'document.timeline': undefined
+    'document.trial': undefined
+    'document.use': undefined
+    'document.views': undefined
+    'document.visuals': undefined
     download: undefined
     evidence: undefined
     failed: undefined
@@ -205,6 +293,19 @@ export interface TranslationContracts {
     preparing: undefined
     preview: undefined
     previewUnavailable: undefined
+    'reading.back': undefined
+    'reading.caution': undefined
+    'reading.checklist': undefined
+    'reading.important': undefined
+    'reading.local': undefined
+    'reading.markdown': undefined
+    'reading.note': undefined
+    'reading.outline': undefined
+    'reading.progress': { done: string | number; total: string | number }
+    'reading.reset': undefined
+    'reading.sections': { total: string | number }
+    'reading.tip': undefined
+    'reading.warning': undefined
     readOnly: undefined
     ready: undefined
     removeResource: { name: string | number }

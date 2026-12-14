@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useTypedTranslation } from '@/locales/use-typed-translation'
 import { SettingRow, SettingSection } from '@/components/patterns/setting-row'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
@@ -21,7 +21,7 @@ const [, MAX_TINT] = CUSTOM_SEED_LIMITS.neutralChroma
  * release, since every change regenerates the whole palette.
  */
 export function BrandSchemeSection({ seed }: { seed: CustomSchemeSeed }) {
-  const { t } = useTranslation()
+  const { t } = useTypedTranslation('appearance')
   // Only hold the drag in progress. Committed values come from the seed so a
   // keyboard adjustment can update the palette without remounting the thumb.
   const [chroma, setChroma] = useState<number>()
@@ -32,12 +32,12 @@ export function BrandSchemeSection({ seed }: { seed: CustomSchemeSeed }) {
   return (
     <SettingSection
       className={cn('mt-space-lg', SETTINGS_CARD)}
-      title={t('appearance.brand.title')}
-      description={t('appearance.brand.description')}
+      title={t('brand.title')}
+      description={t('brand.description')}
     >
       <SettingRow
-        label={t('appearance.brand.color')}
-        description={t('appearance.brand.colorDescription')}
+        label={t('brand.color')}
+        description={t('brand.colorDescription')}
         htmlFor="appearance-brand-color"
       >
         <div className="flex items-center gap-space-sm">
@@ -58,10 +58,10 @@ export function BrandSchemeSection({ seed }: { seed: CustomSchemeSeed }) {
           </span>
         </div>
       </SettingRow>
-      <SettingRow label={t('appearance.brand.chroma')}>
+      <SettingRow label={t('brand.chroma')}>
         <Slider
-          aria-label={t('appearance.brand.chroma')}
-          className="w-48"
+          aria-label={t('brand.chroma')}
+          className="w-48 max-w-full"
           min={MIN_CHROMA}
           max={MAX_CHROMA}
           step={0.005}
@@ -74,12 +74,12 @@ export function BrandSchemeSection({ seed }: { seed: CustomSchemeSeed }) {
         />
       </SettingRow>
       <SettingRow
-        label={t('appearance.brand.neutral')}
-        description={t('appearance.brand.neutralDescription')}
+        label={t('brand.neutral')}
+        description={t('brand.neutralDescription')}
       >
         <Slider
-          aria-label={t('appearance.brand.neutral')}
-          className="w-48"
+          aria-label={t('brand.neutral')}
+          className="w-48 max-w-full"
           min={0}
           max={MAX_TINT}
           step={0.001}

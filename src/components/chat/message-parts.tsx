@@ -1,6 +1,9 @@
 import { memo, useId, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { markdownConfig, useMarkdownComponents } from './MarkdownCodeBlock'
+import { AnswerListView, AnswerTable } from './answer-views'
+import { AnswerReading } from './answer-reading'
+import { AnswerQuote } from './answer-blocks'
 import { ChatBubbleLoading } from './ChatBubbleLoading'
 import { ReasoningDisclosure } from './reasoning-disclosure'
 import { CarouselWrapper } from './CarouselWrapper'
@@ -112,7 +115,16 @@ export const MessageParts = memo(function MessageParts({
         : undefined,
     [citationTag, references, cited, messageId, onViewReference, t],
   )
-  const markdownComponents = useMarkdownComponents(citationComponents)
+  const answerComponents = useMemo(
+    () => ({
+      table: AnswerTable,
+      ul: AnswerListView,
+      blockquote: AnswerQuote,
+      ...citationComponents,
+    }),
+    [citationComponents],
+  )
+  const markdownComponents = useMarkdownComponents(answerComponents)
   const renderPart = (part: string, key?: string) => (
     <StreamingXMarkdown
       key={key}
@@ -193,12 +205,13 @@ export const MessageParts = memo(function MessageParts({
           />
         )}
         {mainContent && (
-          <div
-            className={
-              density === 'compact'
-                ? 'bubble-copy-text markdown-content prose prose-sm max-w-none'
-                : 'bubble-copy-text markdown-content prose max-w-none'
-            }
+          <AnswerReading
+            key={messageId}
+            references={references}
+            cited={cited}
+            content={mainContent}
+            streaming={isStreaming}
+            compact={density === 'compact'}
           >
             {carouselGroups.length
               ? parts.flatMap((part, index) => [
@@ -212,7 +225,7 @@ export const MessageParts = memo(function MessageParts({
                   ),
                 ])
               : renderPart(parts[0])}
-          </div>
+          </AnswerReading>
         )}
         {isStreaming &&
           !mainContent &&

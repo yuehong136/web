@@ -44,7 +44,20 @@ export type AppearanceTextScale = 1 | 1.125 | 1.25
  * where animations are switched off by policy.
  */
 export type AppearanceMotion = 'system' | 'reduced' | 'full'
+export const READING_STYLES = [
+  'modern',
+  'book',
+  'professional',
+  'focus',
+] as const
+export const READING_FONTS = ['auto', 'sans', 'serif', 'kai'] as const
+export const LINE_SPACINGS = ['auto', 'tight', 'relaxed'] as const
+
 export interface Appearance {
+  reading: (typeof READING_STYLES)[number]
+  readingFont: (typeof READING_FONTS)[number]
+  lineSpacing: (typeof LINE_SPACINGS)[number]
+  tableView: 'auto' | 'plain'
   preset: AppearancePreset
   mode: Theme
   density: AppearanceDensity
@@ -61,6 +74,10 @@ export interface ResolvedAppearance extends Appearance {
 }
 export const APPEARANCE_STORAGE_KEY = 'appearance'
 export const DEFAULT_APPEARANCE: Readonly<Appearance> = Object.freeze({
+  reading: 'modern',
+  readingFont: 'auto',
+  lineSpacing: 'auto',
+  tableView: 'auto',
   preset: 'ink',
   mode: 'system',
   density: 'comfortable',
@@ -87,8 +104,19 @@ export function normalizeAppearance(
   const source =
     value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   const mode = source.mode ?? legacyTheme
+  const preset = normalizePreset(source.preset)
+  // Only migrate stored Clay preferences. Switching palettes later preserves reading.
+  const legacyBook = source.reading === undefined && preset === 'clay'
   return {
-    preset: normalizePreset(source.preset),
+    preset,
+    reading:
+      READING_STYLES.find((id) => id === source.reading) ??
+      (legacyBook ? 'book' : 'modern'),
+    readingFont:
+      READING_FONTS.find((id) => id === source.readingFont) ?? 'auto',
+    lineSpacing:
+      LINE_SPACINGS.find((id) => id === source.lineSpacing) ?? 'auto',
+    tableView: source.tableView === 'plain' ? 'plain' : 'auto',
     mode: mode === 'light' || mode === 'dark' ? mode : 'system',
     density: source.density === 'compact' ? 'compact' : 'comfortable',
     textScale:
@@ -201,6 +229,10 @@ function applyToDocument() {
   const root = document.documentElement
   root.setAttribute('data-theme', current.resolvedMode)
   applyPreset(root, current)
+  root.setAttribute('data-reading', current.reading)
+  root.setAttribute('data-reading-font', current.readingFont)
+  root.setAttribute('data-line-spacing', current.lineSpacing)
+  root.setAttribute('data-table-view', current.tableView)
   root.setAttribute('data-density', current.density)
   root.setAttribute('data-text-scale', String(current.textScale))
   root.setAttribute('data-motion', current.reducedMotion ? 'reduced' : 'system')

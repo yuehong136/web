@@ -52,6 +52,32 @@ describe('answer tables', () => {
     })
   }
 
+  it('decorates only complete percentage columns without changing exported text', async () => {
+    const data =
+      '| Model | Recall | Cost |\n|---|---|---|\n| A | **78.5%** | 99% |\n| B | 92％ | 2s |'
+    await render(data)
+    const cells = container.querySelectorAll<HTMLElement>(
+      'td.answer-percentage',
+    )
+    expect(
+      Array.from(cells, (c) => c.style.getPropertyValue('--answer-share')),
+    ).toEqual(['78.5%', '92%'])
+    const rows = readTableRows(container.querySelector('table')!)
+    expect(tableToTsv(rows)).toBe(
+      'Model\tRecall\tCost\nA\t78.5%\t99%\nB\t92％\t2s',
+    )
+    for (const invalid of [
+      '101%',
+      '-1%',
+      '`92%`',
+      '[92%](https://example.org)',
+      '92% extra',
+    ]) {
+      await render(data.replace('92％', invalid))
+      expect(container.querySelector('.answer-percentage')).toBeNull()
+    }
+  })
+
   it('renders a real table inside a named, focusable scroll frame', async () => {
     await render(TABLE)
     const frame = container.querySelector('.chat-table > .chat-table-scroll')

@@ -91,6 +91,28 @@
   var root = document.documentElement
   root.setAttribute('data-theme', resolvedMode)
   root.setAttribute('data-preset', preset)
+  var reading = preferences.reading
+  if (reading === undefined && preset === 'clay') reading = 'book'
+  root.setAttribute(
+    'data-reading',
+    ['book', 'professional', 'focus'].includes(reading) ? reading : 'modern',
+  )
+  root.setAttribute(
+    'data-reading-font',
+    ['sans', 'serif', 'kai'].includes(preferences.readingFont)
+      ? preferences.readingFont
+      : 'auto',
+  )
+  root.setAttribute(
+    'data-line-spacing',
+    ['tight', 'relaxed'].includes(preferences.lineSpacing)
+      ? preferences.lineSpacing
+      : 'auto',
+  )
+  root.setAttribute(
+    'data-table-view',
+    preferences.tableView === 'plain' ? 'plain' : 'auto',
+  )
   root.setAttribute('data-density', density)
   root.setAttribute('data-text-scale', String(scale))
   root.setAttribute('data-motion', reducedMotion ? 'reduced' : 'system')

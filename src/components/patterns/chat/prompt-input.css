@@ -43,7 +43,7 @@
   color: var(--color-fg);
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  line-height: var(--reading-line-height, 1.65);
+  line-height: 1.65;
   overflow-y: hidden;
 }
 /* The browser grows the draft with its content, between the row limits the

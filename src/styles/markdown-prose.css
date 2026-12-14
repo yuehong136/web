@@ -23,6 +23,20 @@
 
 .prose.markdown-content {
   font-family: var(--font-reading);
+  max-inline-size: var(--reading-measure, 100%);
+  font-variant-numeric: var(--reading-numerals);
+}
+/* MessageParts uses bare divs for paragraphs. Leave table and code wrappers alone. */
+.prose.markdown-content .x-markdown > div:not([class], :last-child) {
+  margin-block-end: var(--reading-paragraph-gap);
+}
+.prose.markdown-content .x-markdown > div:not([class]),
+.prose.markdown-content :is(p, li, blockquote) {
+  letter-spacing: var(--reading-tracking);
+  line-height: var(--reading-line-height);
+}
+.prose.markdown-content :is(code, pre, kbd) {
+  letter-spacing: normal;
 }
 
 .prose.markdown-content .x-markdown {
@@ -52,7 +66,7 @@
 }
 
 .prose p {
-  margin: 0.75em 0;
+  margin: var(--reading-paragraph-gap, 0.75em) 0;
 }
 
 .prose p:first-child {

@@ -34,6 +34,7 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
       'mcp',
       'knowledge',
     )
+    if (/^\/settings\/appearance(\/|$)/.test(pathname)) domains.push('chat')
     // The API reference manages request environments.
     if (/^\/settings\/api\/docs(\/|$)/.test(pathname))
       domains.push('environment')

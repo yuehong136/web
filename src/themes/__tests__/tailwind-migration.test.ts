@@ -13,7 +13,7 @@ const compiler = readFile(path.join(sourceRoot, 'index.css'), 'utf8').then(
   (css) => compile(css, { base: sourceRoot, onDependency() {} }),
 )
 
-test('interface and Clay reading fonts work offline with explicit Chinese fallbacks', async () => {
+test('interface and book reading fonts work offline with explicit Chinese fallbacks', async () => {
   const [entry, appearance] = await Promise.all([
     readFile(path.join(sourceRoot, 'index.css'), 'utf8'),
     readFile(path.join(themeRoot, 'appearance.css'), 'utf8'),
@@ -27,11 +27,11 @@ test('interface and Clay reading fonts work offline with explicit Chinese fallba
   )
   assert.match(
     appearance,
-    /\[data-preset='clay'\][^}]*--font-reading:[^;]*Georgia[^;]*Noto Serif CJK SC[^;]*Songti SC[^;]*SimSun/su,
+    /\[data-reading='book'\][^}]*--font-reading:[^;]*Georgia[^;]*Noto Serif CJK SC[^;]*Songti SC[^;]*SimSun/su,
   )
   assert.match(
     appearance,
-    /\[data-preset='clay'\][^}]*--reading-line-height: 1\.8/u,
+    /\[data-reading='book'\][^}]*--reading-line-height: 1\.8/u,
   )
   assert.match(appearance, /--font-code:[^;]*ui-monospace[^;]*Consolas/su)
   // Preset radii live on [data-preset]; a root-level --radius elsewhere would

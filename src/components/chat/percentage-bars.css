@@ -1,0 +1,22 @@
+/* Presentation only. Table text and clipboard/export data stay identical. */
+td.answer-percentage::after {
+  content: '';
+  display: var(--percentage-bar-display, block);
+  inline-size: 100%;
+  min-inline-size: 3.5em;
+  block-size: 0.25rem;
+  margin-block-start: var(--space-xs);
+  border-radius: var(--radius-full);
+  background: linear-gradient(
+    to right,
+    var(--color-accent-solid) var(--answer-share),
+    var(--color-line-subtle) var(--answer-share)
+  );
+}
+.message-parts:is(
+    [data-run-phase='running'],
+    [data-run-phase='cancelRequested']
+  )
+  td.answer-percentage::after {
+  display: none;
+}

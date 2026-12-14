@@ -42,7 +42,7 @@
   /* Replacing plain text with tokens must not re-anchor the chat log. */
   overflow-anchor: none;
   font-size: var(--text-sm);
-  line-height: var(--reading-line-height, 1.65);
+  line-height: 1.65;
   background-color: transparent !important;
 }
 

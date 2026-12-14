@@ -72,9 +72,9 @@
   border-radius: calc(var(--radius-xl) + var(--space-xs));
   background: var(--color-fill-muted);
   color: var(--color-fg);
-  font-family: var(--font-reading, var(--font-sans));
+  font-family: var(--font-interface, var(--font-sans));
   font-size: var(--text-base);
-  line-height: var(--reading-line-height, 1.65);
+  line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

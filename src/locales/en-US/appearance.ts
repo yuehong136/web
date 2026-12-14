@@ -4,8 +4,45 @@ export const appearanceResource = {
     description: 'Choose how the workspace looks and feels.',
     reset: 'Restore defaults',
     saved: 'Saved on this device',
-    preset: 'Workspace style',
-    typeSample: 'Aa',
+    preset: 'Workspace palette',
+    reading: 'Reading style',
+    styles: {
+      modern: { name: 'Modern', sample: 'Clear text for everyday chats.' },
+      book: { name: 'Book', sample: 'Serif type for longer reads.' },
+      professional: {
+        name: 'Analyst',
+        sample: 'Tighter lines, aligned figures.',
+      },
+      focus: { name: 'Focus', sample: 'Shorter lines, more breathing room.' },
+    },
+    advanced: 'Advanced settings',
+    readingFont: 'Response font',
+    fonts: { auto: 'Automatic', sans: 'Sans', serif: 'Serif', kai: 'Kai' },
+    fontHint:
+      'Applies to answers. Missing fonts fall back to an available typeface.',
+    lineSpacing: 'Line spacing',
+    spacing: { auto: 'Automatic', tight: 'Tight', relaxed: 'Loose' },
+    tableView: 'Answer tables',
+    tables: { auto: 'Visual', plain: 'Plain' },
+    tableHint:
+      'Show charts, timelines or comparison cards with a switch to the original table.',
+    sample: {
+      report: 'Report',
+      summary: 'Chat',
+      risk: 'Response time exceeds the limit',
+      actions: 'Pre-launch review',
+      recall: 'Verify at least 90% recall',
+      cache: 'Investigate cache misses on frequent queries',
+      latency: 'Retest P95 latency at the same concurrency',
+    },
+    previewTable: {
+      version: 'Version',
+      recall: 'Recall',
+      latency: 'P95 time',
+      before: 'Current',
+      after: 'New',
+    },
+    previewCode: 'Show rollout rule',
     presetDescription: '{{name}} · {{description}}',
     presets: {
       ink: {
@@ -17,7 +54,10 @@ export const appearanceResource = {
         name: 'Celadon',
         description: 'Green-gray with teal accents.',
       },
-      clay: { name: 'Clay', description: 'Warm paper and serif answers.' },
+      clay: {
+        name: 'Clay',
+        description: 'Warm paper with terracotta accents.',
+      },
       iris: { name: 'Iris', description: 'Violet accents against soft gray.' },
       amber: { name: 'Amber', description: 'Graphite with amber highlights.' },
       pine: {
@@ -37,7 +77,7 @@ export const appearanceResource = {
     modes: { system: 'Follow system', light: 'Light', dark: 'Dark' },
     density: 'Information density',
     densities: { comfortable: 'Comfortable', compact: 'Compact' },
-    textScale: 'Reading size',
+    textScale: 'Text size',
     scales: { standard: 'Standard', larger: 'Larger', largest: 'Largest' },
     motion: 'Motion',
     motionDescription:
@@ -73,7 +113,7 @@ export const appearanceResource = {
     previewTrace: 'Checked the evaluation report',
     previewAnswer: 'Hold off on the full rollout.',
     previewDetail:
-      'Recall met the target at 92%, but the 95th percentile response time was 2.4 seconds, above the 2-second limit.',
+      'Recall rose from 78% to 92%, but P95 response time still exceeds the 2-second limit.',
     previewSource: 'Search evaluation',
     previewDocument: 'Evaluation report · Page 6',
     previewSourceDetail:

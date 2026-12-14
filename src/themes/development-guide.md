@@ -69,7 +69,9 @@ export function SourceToggle({
 
 ### 文字、密度和动效
 
-[`appearance.css`](./appearance.css)提供界面、阅读、代码字体和 `--reading-line-height`。`html` 保留浏览器基准字号，正文与[字号工具类](./tailwind.css)各自按 `--text-scale` 计算。容器不要再整体放大一次。控件使用 `--control-height`、`--row-height` 和 `gap-space-sm` 等尺寸。允许换行的区域优先考虑最小高度。
+[`appearance.css`](./appearance.css)提供界面、阅读、代码字体和 `--reading-line-height`。`html` 保留浏览器基准字号，正文与[字号工具类](./tailwind.css)各自按 `--text-scale` 计算。容器不要再整体放大一次。阅读风格、字体、行距和表格显示分别由 `data-reading`、`data-reading-font`、`data-line-spacing` 和 `data-table-view` 控制。更改默认值时同步首帧脚本、运行时归一化和 ScopedTheme。对话段落用裸 div，预览用 p，改排版时同时验证这两条路径。
+
+控件使用 `--control-height`、`--row-height` 和 `gap-space-sm` 等尺寸。允许换行的区域优先考虑最小高度。
 
 [正文排版](../styles/typography.css) 随富文本渲染器加载。段落、列表、引用和代码的阅读样式放在这层，避免登录与空白工作区加载用不到的全文样式。改动后要打开包含列表、代码和行内引用的真实回答，检查阅读字体与高对比规则。
 
@@ -127,7 +129,7 @@ export function usePlotColors() {
 | 切换方案     | 新表就绪后应用到根节点，已过期的缓存表可原位替换                                               | 快速切换时，先选方案的迟到响应不能覆盖最新选择                                            |
 | 切回初始方案 | 复用首帧安装的表和原始 CSS，重新写回单条缓存                                                   | 试「纸蓝 → 刷新 → 松墨 → 纸蓝 → 刷新」，再切回墨检查缓存清除                              |
 
-[配色选择器](../pages/settings/appearance/appearance-page.tsx) 使用具名 radio。每个样例用 `ScopedTheme as="span"` 显示候选方案，图标只用于预览。新方案加入预设清单即可出现在普通选项中。调整前三项只改展示顺序，持久化继续使用方案标识。切换后同时核对选中标记、候选样例与实际示例对话。
+[配色选择器](../pages/settings/appearance/reading-choices.tsx) 使用具名 radio。每个样例用 `ScopedTheme as="span"` 显示候选方案，勾选表示当前选择，吸管标识自定义配色。新方案加入预设清单即可出现在普通选项中。调整前三项只改展示顺序，持久化继续使用方案标识。切换后同时核对选中标记、候选样例与实际示例对话。
 
 存储受限时，当前页面仍可应用偏好。样式表下载失败或浏览器不支持可构造样式表时，界面可能使用默认配色。定位问题时分别核对根属性、已安装的样式表和最终计算色值。
 

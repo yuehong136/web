@@ -37,12 +37,53 @@ html[data-preset] {
   --motion-panel: 200ms;
   --motion-page: 280ms;
 }
-/* Clay is the reading scheme: long answers and reports set in a serif. */
-[data-preset='clay'] {
+/* Reading preferences cascade to answers, independently of the workspace palette. */
+[data-reading] {
+  --reading-measure: 100%;
+  --reading-paragraph-gap: 0.75em;
+  --reading-numerals: normal;
+  --reading-tracking: normal;
+}
+[data-reading='book'],
+[data-reading-font='serif'] {
   --font-reading:
     Georgia, 'Times New Roman', 'Noto Serif CJK SC', 'Noto Serif SC',
     'Songti SC', STSong, SimSun, serif;
+}
+[data-reading='book'] {
   --reading-line-height: 1.8;
+  --reading-paragraph-gap: 1em;
+  --reading-tracking: 0.02em;
+}
+[data-reading='professional'] {
+  --reading-line-height: 1.5;
+  --reading-paragraph-gap: 0.5em;
+  --reading-numerals: tabular-nums;
+}
+[data-reading='focus'] {
+  --reading-measure: 34em;
+  --reading-line-height: 1.95;
+  --reading-paragraph-gap: 1.15em;
+  --reading-tracking: 0.035em;
+}
+[data-reading-font='sans'] {
+  --font-reading: var(--font-interface);
+}
+[data-reading-font='kai'] {
+  --font-reading:
+    'Kaiti SC', STKaiti, KaiTi, 'DFKai-SB', 'Noto Serif SC', Georgia, serif;
+}
+[data-line-spacing='tight'] {
+  --reading-line-height: 1.45;
+}
+[data-line-spacing='relaxed'] {
+  --reading-line-height: 2;
+}
+[data-table-view='auto'] {
+  --percentage-bar-display: block;
+}
+[data-table-view='plain'] {
+  --percentage-bar-display: none;
 }
 [data-density='comfortable'] {
   --space-2xs: 2px;
