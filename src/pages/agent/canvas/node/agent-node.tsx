@@ -112,7 +112,10 @@ function InnerAgentNode({
         <NodeHeader id={id} name={data.name} label={data.label} />
 
         <section className="flex flex-col gap-space-sm">
-          <LLMLabelCard llmId={get(data, 'form.llm_id')} />
+          <LLMLabelCard
+            llmId={get(data, 'form.llm_id')}
+            toolsAttached={hasTools || hasSubAgent(edges, id)}
+          />
           {(isGotoMethod ||
             exceptionMethod === AgentExceptionMethod.Comment) && (
             <div className="flex justify-between gap-space-sm rounded-radius-sm bg-sunken p-space-xs">

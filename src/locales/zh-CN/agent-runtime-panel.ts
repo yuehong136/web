@@ -69,6 +69,8 @@ export const runtimePanelMessages = {
   thoughtChain: {
     ioSummary: '输入：{{input}} · 输出：{{output}}',
     thoughts: '推理与执行记录',
+    toolsUnused: '{{model}} 未启用工具调用，这一步没有使用工具',
+    toolsUnusedUnnamed: '所选模型未启用工具调用，这一步没有使用工具',
     error: '错误',
     eventCount_one: '{{count}} 个事件',
     eventCount_other: '{{count}} 个事件',
@@ -115,6 +117,7 @@ export const runtimePanelMessages = {
     failedCount_other: '{{count}} 个失败',
     runningCount_one: '{{count}} 个运行中',
     runningCount_other: '{{count}} 个运行中',
+    toolsUnused: '未使用工具',
   },
   logPanel: {
     nodeTimeline: '节点时间线',

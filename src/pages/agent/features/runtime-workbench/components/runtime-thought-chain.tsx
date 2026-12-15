@@ -5,6 +5,7 @@ import {
   resolveRuntimeThoughtNodeName,
 } from '../thought-chain-utils'
 import { useState } from 'react'
+import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ACTION_BADGE_MAP,
@@ -114,6 +115,22 @@ export function RuntimeThoughtChain({
             )}
           </div>
           <RuntimeToolCallRows calls={node.tools} />
+          {node.warnings.map((warning) => (
+            <output
+              key={warning.model ?? warning.feature}
+              data-step-warning={warning.feature}
+              className="flex min-w-0 items-start gap-space-xs text-warning-fg"
+            >
+              <TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {warning.model
+                  ? t('agent.runtimePanel.thoughtChain.toolsUnused', {
+                      model: warning.model,
+                    })
+                  : t('agent.runtimePanel.thoughtChain.toolsUnusedUnnamed')}
+              </span>
+            </output>
+          ))}
           {!open && inputSummary && outputSummary ? (
             <div className="line-clamp-1 break-all">
               {t('agent.runtimePanel.thoughtChain.ioSummary', {

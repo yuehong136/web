@@ -5,7 +5,10 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
-import { hasSelectedModelCapability } from '@/stores/model'
+import {
+  hasSelectedModelCapability,
+  selectedModelToolSupport,
+} from '@/stores/model'
 import {
   AgentStructuredOutputField,
   AgentExceptionMethod,
@@ -41,6 +44,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
@@ -133,6 +137,19 @@ export function AgentForm({ node }: INextOperatorForm) {
           {isSubAgent && <DescriptionField />}
 
           <LLMSelectField type="chat" valueMode="nameWithProvider" />
+
+          {hasRoundControl &&
+            selectedModelToolSupport(myLLMs, llmId) === false && (
+              <Alert
+                variant="warning"
+                aria-live="polite"
+                data-tools-unsupported
+              >
+                <AlertDescription>
+                  {t('agent.canvas.toolsUnsupported.notice')}
+                </AlertDescription>
+              </Alert>
+            )}
 
           {supportsImageInput && (
             <QueryVariable

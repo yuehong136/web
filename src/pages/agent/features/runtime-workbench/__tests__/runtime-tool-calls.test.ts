@@ -155,6 +155,39 @@ it('keeps a failed call from failing the step that can still answer', () => {
   })
 })
 
+it('says under the step that its model was not given the tools', () => {
+  const warned = {
+    event: 'node_warning',
+    message_id: 'm1',
+    data: {
+      component_id: 'Agent:one',
+      type: 'unsupported',
+      feature: 'tools',
+      model: 'gpt-6.2-astra',
+    },
+  }
+  const unknown = {
+    ...warned,
+    data: { ...warned.data, feature: 'something this client has no words for' },
+  }
+  const message = reduce([started, warned, warned, unknown, finished])
+
+  const steps = buildRuntimeThoughtChainNodes(message.logEvents, false)
+
+  // The warning is about the step: it is not a step, an event of the step
+  // or a failure of it, and the run that repeats it says it once.
+  expect(steps).toHaveLength(1)
+  expect(steps[0]).toMatchObject({ status: 'success', eventCount: 2 })
+  expect(steps[0].warnings).toEqual([
+    { type: 'unsupported', feature: 'tools', model: 'gpt-6.2-astra' },
+  ])
+  // A published Agent's reader is not told how the Agent is set up.
+  const reader = reduce([started, warned, finished], 'Run failed')
+  expect(
+    buildRuntimeThoughtChainNodes(reader.logEvents, false)[0].warnings,
+  ).toEqual([])
+})
+
 it('does not call a result confirmed when the run ended without one', () => {
   const message = reduce([started, called])
   const [step] = buildRuntimeThoughtChainNodes(message.logEvents, false)

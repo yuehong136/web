@@ -468,6 +468,29 @@ export function resolveLLMDisplayValue(
   return unique.length === 1 ? unique[0] : (value?.trim() ?? '')
 }
 
+/**
+ * Whether the selected chat model is registered with tool calling. `false`
+ * only when its registration says so: a model this list cannot place (the
+ * workspace default, a reference that no longer resolves) is not judged.
+ */
+export function selectedModelToolSupport(
+  providers: MyLLMProvider,
+  value: string | null | undefined,
+): boolean | undefined {
+  if (!resolveLLMValue(providers, value, true).matched) return undefined
+  const selected = resolveLLMDisplayValue(providers, value)
+  for (const [provider, data] of Object.entries(providers)) {
+    const model = data.llm.find(
+      (item) =>
+        isLLMModelEnabled(item) &&
+        getLLMModelValue(item, provider) === selected &&
+        (item.model_types?.includes('chat') ?? item.type === 'chat'),
+    )
+    if (model) return model.is_tools
+  }
+  return undefined
+}
+
 export function hasSelectedModelCapability(
   providers: MyLLMProvider,
   value: string | null | undefined,

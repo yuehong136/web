@@ -159,6 +159,11 @@ export default {
       defaultModel: 'Default model',
       modelUnavailable:
         'This model is no longer available. Choose another one.',
+      toolsUnsupported: {
+        mark: 'This model has tool calling off: runs do not use the attached tools',
+        notice:
+          'This model has tool calling off, so runs do not use the tools and sub-agents below. Choose a model marked "Tool calling", or turn tool calling on for this model in model settings.',
+      },
       controls: {
         label: 'Canvas controls',
         zoomIn: 'Zoom in',

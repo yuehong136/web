@@ -46,6 +46,34 @@ export interface RuntimeThoughtChainNode {
   error?: string
   /** The tools this step called, in the order the calls started. */
   tools: RuntimeToolCall[]
+  /** What the run said about how this step is set up, for its builder. */
+  warnings: RuntimeStepWarning[]
+}
+
+/**
+ * A `node_warning` event: the step ran, without something its builder gave
+ * it. The shape is the AI SDK's call warning.
+ */
+export interface RuntimeStepWarning {
+  type: 'unsupported'
+  feature: 'tools'
+  model?: string
+}
+
+const isRuntimeWarningEvent = (event: string) => event === 'node_warning'
+
+function stepWarnings(events: INodeEvent[]): RuntimeStepWarning[] {
+  const warnings: RuntimeStepWarning[] = []
+  for (const { event, data } of events) {
+    if (!isRuntimeWarningEvent(event)) continue
+    const { type, feature, model } = data as Record<string, unknown>
+    // A warning this client has no words for is not shown as another one.
+    if (type !== 'unsupported' || feature !== 'tools') continue
+    const named = typeof model === 'string' && model ? model : undefined
+    if (!warnings.some((warning) => warning.model === named))
+      warnings.push({ type, feature, ...(named && { model: named }) })
+  }
+  return warnings
 }
 
 const TOOL_COMPONENT_TYPES = new Set<string>([
@@ -258,8 +286,9 @@ export function buildRuntimeThoughtChainNodes(
     if (!shouldStoreRuntimeThoughtEvent(event, data)) continue
     const id = data.component_id
     const previous = id ? latest.get(id) : undefined
-    if (isRuntimeToolEvent(event)) {
-      // A tool call belongs to the step that made it; it is never a step.
+    if (isRuntimeToolEvent(event) || isRuntimeWarningEvent(event)) {
+      // A tool call belongs to the step that made it, and a warning to the
+      // step it is about; neither is a step.
       previous?.push(item)
       continue
     }
@@ -304,7 +333,10 @@ export function buildRuntimeThoughtChainNodes(
     // A group opens with an event of the step itself; its tool calls follow.
     const item = group[0]
     // A failed tool call is the step's to recover from, not the step's failure.
-    const nodeEvents = group.filter(({ event }) => !isRuntimeToolEvent(event))
+    const nodeEvents = group.filter(
+      ({ event }) =>
+        !isRuntimeToolEvent(event) && !isRuntimeWarningEvent(event),
+    )
     const componentId =
       item.data.component_id || `${item.event || 'event'}-${index}`
     const finishedEvent = nodeEvents.find(
@@ -343,6 +375,7 @@ export function buildRuntimeThoughtChainNodes(
       thoughts: collectNodeThoughts(nodeEvents),
       error,
       tools: buildRuntimeToolCalls(group, status === 'loading'),
+      warnings: stepWarnings(group),
     }
   })
 }

@@ -143,6 +143,11 @@ export default {
       deleteEdge: '删除连线',
       defaultModel: '默认模型',
       modelUnavailable: '该模型已不可用，请重新选择',
+      toolsUnsupported: {
+        mark: '这个模型未启用工具调用，运行时不会使用已挂载的工具',
+        notice:
+          '这个模型未启用工具调用，运行时不会使用下面的工具和子智能体。请换用带“工具调用”标记的模型，或在模型设置里为它启用工具调用。',
+      },
       controls: {
         label: '画布控制',
         zoomIn: '放大',

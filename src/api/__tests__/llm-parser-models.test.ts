@@ -1,4 +1,7 @@
-import { hasSelectedModelCapability } from '@/stores/model'
+import {
+  hasSelectedModelCapability,
+  selectedModelToolSupport,
+} from '@/stores/model'
 import { llmAPI, projectTenantModels } from '@/api/llm'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -361,6 +364,26 @@ test('Agent image input follows the selected model rather than provider tags', (
     hasSelectedModelCapability(rows, 'same@Provider', 'image2text'),
     false,
   )
+})
+
+test('an Agent is told its tools go unused only when the selected model is registered without tool calling', () => {
+  const rows = projectTenantModels([
+    { ...model(1), model_types: ['chat'], is_tools: false },
+    { ...model(2), model_types: ['chat'], is_tools: true },
+    {
+      ...model(3),
+      model_types: ['chat'],
+      is_tools: false,
+      effective_status: 'inactive',
+    },
+  ] as Parameters<typeof projectTenantModels>[0])
+  assert.equal(selectedModelToolSupport(rows, fixtureId(1)), false)
+  assert.equal(selectedModelToolSupport(rows, fixtureId(2)), true)
+  // Nothing is said about a model this list cannot place: one that is no
+  // longer usable, the workspace default, a name that fits several.
+  assert.equal(selectedModelToolSupport(rows, fixtureId(3)), undefined)
+  assert.equal(selectedModelToolSupport(rows, ''), undefined)
+  assert.equal(selectedModelToolSupport(rows, 'same@Provider'), undefined)
 })
 
 test('connection sends a read-only typed candidate and rejects malformed verification receipts', async (t) => {

@@ -74,6 +74,9 @@ export const runtimePanelMessages = {
   thoughtChain: {
     ioSummary: 'Input: {{input}} · Output: {{output}}',
     thoughts: 'Thoughts / Trace',
+    toolsUnused: '{{model}} has tool calling off: this step used no tools',
+    toolsUnusedUnnamed:
+      'The selected model has tool calling off: this step used no tools',
     error: 'Error',
     eventCount_one: '{{count}} event',
     eventCount_other: '{{count}} events',
@@ -121,6 +124,7 @@ export const runtimePanelMessages = {
     failedCount_other: '{{count}} failed',
     runningCount_one: '{{count}} running',
     runningCount_other: '{{count}} running',
+    toolsUnused: 'Tools not used',
   },
   logPanel: {
     nodeTimeline: 'Node timeline',

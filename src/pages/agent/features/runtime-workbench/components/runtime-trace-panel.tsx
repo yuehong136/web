@@ -47,6 +47,8 @@ export const RuntimeTracePanel = memo(function RuntimeTracePanel({
       : undefined
   // The collapsed panel still says what the answer is waiting for, and for how long.
   const tool = activeRuntimeToolCall(nodes.flatMap((node) => node.tools))
+  // Said on the closed panel too: an answer that used no tool reads like any other.
+  const toolsUnused = nodes.some((node) => node.warnings.length > 0)
 
   return (
     <RunTrace
@@ -95,6 +97,11 @@ export const RuntimeTracePanel = memo(function RuntimeTracePanel({
               {t('agent.runtimePanel.tracePanel.failedCount', {
                 count: failed,
               })}
+            </span>
+          )}
+          {toolsUnused && (
+            <span className="text-warning-fg" data-tools-unused>
+              {t('agent.runtimePanel.tracePanel.toolsUnused')}
             </span>
           )}
           {pending && (
