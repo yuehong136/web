@@ -72,6 +72,13 @@ export interface GatewayPriceRates {
 
 /** The price calls of a model are charged at. */
 export interface GatewayPricing extends GatewayPriceRates {
+  /**
+   * What an image token read or made is charged at, where the price lists
+   * that apart from text; `null` charges it like any other token. Absent on
+   * older backends.
+   */
+  input_cost_per_image_token?: number | null
+  output_cost_per_image_token?: number | null
   /** The operator's own price, or LiteLLM's cost map. */
   source: 'custom' | 'litellm' | (string & {})
   /** Larger prompts are charged at other rates than the ones shown. */

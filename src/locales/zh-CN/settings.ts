@@ -660,6 +660,8 @@ export default {
         },
         priceHint: '每百万 Token 的美元价格',
         priceHintTiered: '每百万 Token 的美元价格；更长的提示词按更高一档计价',
+        priceHintImage:
+          '每百万 Token 的美元价格：文本输入 {{textInput}} · 图像输入 {{imageInput}} · 图像输出 {{imageOutput}}',
         customPrice: '自定义',
         contextWindow: '{{value}} 上下文',
         pooled: '多部署 ×{{count}}',

@@ -1,9 +1,12 @@
 import { beforeAll, expect, it } from 'vitest'
 import type { GatewayCatalogModel } from '@/api/model-gateway'
-import { setProductLanguage } from '@/locales/i18n'
+import i18n, { setProductLanguage } from '@/locales/i18n'
 import {
   formatCost,
   formatRate,
+  headlineRates,
+  imagePriceHint,
+  makesImages,
   parsePriceDraft,
   perTokenOf,
   priceDraftOf,
@@ -32,6 +35,48 @@ it('shows per-token rates as prices per million tokens', () => {
     }),
   ).toBe('$2.50 / $10.00')
   expect(priceSummary(null)).toBe(null)
+})
+
+it("sums an image model's price up by what the images it makes cost", () => {
+  const listed = {
+    source: 'litellm',
+    input_cost_per_token: 5e-6,
+    // The model answers with no text: read alone, this is "free".
+    output_cost_per_token: 0,
+    cache_read_input_token_cost: null,
+    input_cost_per_image_token: 8e-6,
+    output_cost_per_image_token: 3e-5,
+    tiered: false,
+  }
+  expect(makesImages(['image_generation'])).toBe(true)
+  expect(makesImages(['chat', 'image2text'])).toBe(false)
+  expect(priceSummary(listed, true)).toBe('$5.00 / $30.00')
+  expect(imagePriceHint(i18n.t, listed)).toBe(
+    'US dollars per million tokens: text input $5.00 · image input $8.00 · image output $30.00',
+  )
+  // A chat model's output is text whatever its price lists for images.
+  expect(priceSummary(listed)).toBe('$5.00 / $0.00')
+
+  // A price without image rates charges image tokens like text: the
+  // operator's own price, or a backend that does not list them yet.
+  const custom = {
+    source: 'custom',
+    input_cost_per_token: 1e-6,
+    output_cost_per_token: 2e-6,
+    cache_read_input_token_cost: null,
+    tiered: false,
+  }
+  expect(headlineRates(custom, true)).toEqual({ input: 1e-6, output: 2e-6 })
+  expect(
+    headlineRates(
+      {
+        ...custom,
+        input_cost_per_image_token: null,
+        output_cost_per_image_token: null,
+      },
+      true,
+    ),
+  ).toEqual({ input: 1e-6, output: 2e-6 })
 })
 
 it('turns a price per million into an exact per-token decimal', () => {

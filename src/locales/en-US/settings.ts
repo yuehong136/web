@@ -706,6 +706,8 @@ export default {
         priceHint: 'US dollars per million tokens',
         priceHintTiered:
           'US dollars per million tokens; longer prompts are charged at a higher tier',
+        priceHintImage:
+          'US dollars per million tokens: text input {{textInput}} · image input {{imageInput}} · image output {{imageOutput}}',
         customPrice: 'Custom',
         contextWindow: '{{value}} context',
         pooled: '{{count}} deployments',

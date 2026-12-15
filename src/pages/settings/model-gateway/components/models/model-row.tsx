@@ -12,7 +12,13 @@ import { getMutationErrorNotice } from '@/lib/mutation-error-feedback'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { isCallable, shownCapabilities } from '../../catalog'
-import { contextSummary, formatRate } from '../../pricing'
+import {
+  contextSummary,
+  formatRate,
+  headlineRates,
+  imagePriceHint,
+  makesImages,
+} from '../../pricing'
 import { widestPool } from '../../routing'
 import { PREFIX, formatCount, gatewayErrorKey, limitSummary } from '../../utils'
 import { CapabilityChip, modelLogoProvider } from './model-identity'
@@ -58,6 +64,7 @@ export function ModelRow({
   const unavailable = model.state === 'unavailable'
   const meta = rowMeta(t, model)
   const pricing = model.pricing
+  const imageModel = makesImages(model.model_types)
   const context = contextSummary(t, model)
   const pool = widestPool(model)
   const limits = limitSummary(t, model)
@@ -155,21 +162,25 @@ export function ModelRow({
       <TableCell className="text-sm whitespace-nowrap">
         {pricing ? (
           <div
-            title={t(
-              pricing.tiered
-                ? `${PREFIX}.models.priceHintTiered`
-                : `${PREFIX}.models.priceHint`,
-            )}
+            title={
+              imageModel
+                ? imagePriceHint(t, pricing)
+                : t(
+                    pricing.tiered
+                      ? `${PREFIX}.models.priceHintTiered`
+                      : `${PREFIX}.models.priceHint`,
+                  )
+            }
           >
             <div className="flex items-baseline gap-space-xs tabular-nums">
               <span className="text-fg">
-                {formatRate(pricing.input_cost_per_token)}
+                {formatRate(headlineRates(pricing, imageModel).input)}
               </span>
               <span className="text-fg-subtle" aria-hidden="true">
                 /
               </span>
               <span className="text-fg">
-                {formatRate(pricing.output_cost_per_token)}
+                {formatRate(headlineRates(pricing, imageModel).output)}
               </span>
               {pricing.source === 'custom' ? (
                 <Badge>{t(`${PREFIX}.models.customPrice`)}</Badge>

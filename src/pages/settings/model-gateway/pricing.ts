@@ -15,10 +15,48 @@ const MILLION = 1_000_000
 export const formatRate = (perToken: number): string =>
   formatCost(perToken * MILLION)
 
+/** A model whose answers are images, charged by the image tokens it makes. */
+export const makesImages = (modelTypes: readonly string[] | undefined) =>
+  Boolean(modelTypes?.includes('image_generation'))
+
+/** What an image token is charged at: its own rate where the price lists one, else like text. */
+const imageRates = (pricing: GatewayPricing) => ({
+  input: pricing.input_cost_per_image_token ?? pricing.input_cost_per_token,
+  output: pricing.output_cost_per_image_token ?? pricing.output_cost_per_token,
+})
+
+/**
+ * The input and output rate a price is summed up by. An image model reads a
+ * prompt and makes image tokens, so its output rate is the image one: the
+ * text output rate, which such a model has none of, would read as free.
+ */
+export function headlineRates(pricing: GatewayPricing, imageModel = false) {
+  return {
+    input: pricing.input_cost_per_token,
+    output: imageModel
+      ? imageRates(pricing).output
+      : pricing.output_cost_per_token,
+  }
+}
+
 /** "$0.40 / $1.20": input and output per million tokens, or `null` unpriced. */
-export function priceSummary(pricing: GatewayPricing | null | undefined) {
+export function priceSummary(
+  pricing: GatewayPricing | null | undefined,
+  imageModel = false,
+) {
   if (!pricing) return null
-  return `${formatRate(pricing.input_cost_per_token)} / ${formatRate(pricing.output_cost_per_token)}`
+  const rates = headlineRates(pricing, imageModel)
+  return `${formatRate(rates.input)} / ${formatRate(rates.output)}`
+}
+
+/** The three rates an image model is charged at, for the hint beside its price. */
+export function imagePriceHint(t: TFunction, pricing: GatewayPricing): string {
+  const image = imageRates(pricing)
+  return t(`${PREFIX}.models.priceHintImage`, {
+    textInput: formatRate(pricing.input_cost_per_token),
+    imageInput: formatRate(image.input),
+    imageOutput: formatRate(image.output),
+  })
 }
 
 /** "128K context", from LiteLLM's listing of the model. */
