@@ -22,6 +22,8 @@ export function useAgentToolInitialValues() {
           return {
             api_key: '',
           }
+        case Operator.ImageGeneration:
+          return pick(initialValues, 'llm_id', 'params')
         case Operator.ExeSQL:
           return omit(initialValues, 'sql', 'outputs')
         case Operator.Bing:

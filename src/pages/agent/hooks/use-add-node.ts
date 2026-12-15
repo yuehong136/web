@@ -1,4 +1,5 @@
 import { useDefaultModelReference } from '@/hooks/use-model-provider-request'
+import { initialImageGenerationValues } from '../constant/tool-values'
 import { getOperatorDefaultForm } from '../operators/defaults'
 import { useCallback, useMemo } from 'react'
 import type { Edge, ReactFlowInstance } from '@xyflow/react'
@@ -136,6 +137,7 @@ export const useInitializeOperatorParams = () => {
       ),
       [Operator.TavilySearch]: initialTavilyValues,
       [Operator.TavilyExtract]: initialTavilyExtractValues,
+      [Operator.ImageGeneration]: initialImageGenerationValues,
       [Operator.WenCai]: initialWenCaiValues,
       [Operator.YahooFinance]: initialYahooFinanceValues,
       [Operator.Invoke]: initialInvokeValues,

@@ -131,6 +131,7 @@ export function projectTenantModels(rows: TenantModel[]): MyLLMProvider {
         available: row.effective_status === 'active',
         max_tokens: row.max_tokens,
         is_tools: row.is_tools,
+        image_generation: row.image_generation,
         used_token: 0,
       })
     provider.tags = [...new Set(provider.llm.map((model) => model.type))].join(

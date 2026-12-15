@@ -43,6 +43,7 @@ export default {
         tts: '语音合成',
         rerank: '结果重排',
         ocr: '文字识别',
+        image_generation: '图像生成',
         tools: '工具调用',
       },
     },

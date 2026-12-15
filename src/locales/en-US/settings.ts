@@ -454,6 +454,7 @@ export default {
         speech2text: 'Speech to text',
         tts: 'Text to speech',
         ocr: 'OCR',
+        image_generation: 'Image generation',
       },
       capabilityFilter: {
         label: 'Filter by capability',

@@ -1,5 +1,6 @@
 import { initialParserFormValues } from '../form/parser/utils'
 import { AgentGlobals } from './agent-globals'
+import { TavilyTopic } from './tool-values'
 
 export { AgentGlobals } from './agent-globals'
 
@@ -44,6 +45,7 @@ export const Operator = {
   KeenableSearch: 'KeenableSearch',
   TavilySearch: 'TavilySearch',
   TavilyExtract: 'TavilyExtract',
+  ImageGeneration: 'ImageGeneration',
   WenCai: 'WenCai',
   YahooFinance: 'YahooFinance',
 
@@ -729,10 +731,7 @@ export const TavilySearchDepth = {
   Advanced: 'advanced',
 } as const
 
-export const TavilyTopic = {
-  News: 'news',
-  General: 'general',
-} as const
+export { TavilyTopic }
 
 export const initialTavilyValues = {
   api_key: '',

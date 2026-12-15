@@ -8,6 +8,7 @@ export const modelTypeSchema = z.enum([
   'tts',
   'speech2text',
   'ocr',
+  'image_generation',
 ])
 export type ModelType = z.infer<typeof modelTypeSchema>
 export const modelStatusSchema = z.enum(['active', 'inactive'])
@@ -37,6 +38,25 @@ export const instanceSchema = z
     status: modelStatusSchema,
   })
   .passthrough()
+// What an image generation model takes besides the prompt, as the server
+// lists it: JSON Schema properties by parameter name, and the names a chat
+// model may decide for each request when a tool leaves them unset.
+export const imageParameterSchema = z
+  .object({
+    type: z.string(),
+    description: z.string().optional(),
+    enum: z.array(z.string()).optional(),
+    examples: z.array(z.string()).optional(),
+    minimum: z.number().optional(),
+    maximum: z.number().optional(),
+  })
+  .passthrough()
+export type ImageParameter = z.infer<typeof imageParameterSchema>
+export const imageGenerationSchema = z.object({
+  parameters: z.record(z.string(), imageParameterSchema),
+  per_request: z.array(z.string()),
+})
+export type ImageGenerationSpec = z.infer<typeof imageGenerationSchema>
 export const tenantModelSchema = z
   .object({
     id: modelIdSchema,
@@ -50,6 +70,7 @@ export const tenantModelSchema = z
     effective_status: modelStatusSchema,
     max_tokens: z.number().int().nonnegative().safe(),
     is_tools: z.boolean(),
+    image_generation: imageGenerationSchema.optional(),
   })
   .passthrough()
 export const modelDefaultSchema = z

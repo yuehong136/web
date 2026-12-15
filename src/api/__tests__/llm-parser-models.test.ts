@@ -97,6 +97,29 @@ test('counts connections rather than capabilities or model rows', () => {
     [1, 1, 2, 2].map(fixtureId),
   )
 })
+test('keeps the parameters a listed image generation model takes and gives other models none', async (t) => {
+  const image_generation = {
+    parameters: {
+      size: { type: 'string', examples: ['auto', '1024x1024'] },
+      n: { type: 'integer', minimum: 1, maximum: 10 },
+    },
+    per_request: ['size'],
+  }
+  t.mock.method(globalThis, 'fetch', async () =>
+    response({
+      items: [
+        { ...model(1), model_types: ['image_generation'], image_generation },
+        { ...model(2), model_types: ['chat'] },
+      ],
+      total: 2,
+      page: 1,
+      page_size: 100,
+    }),
+  )
+  const [image, chat] = (await llmAPI.getMyLLMs()).Provider.llm
+  assert.deepEqual(image.image_generation, image_generation)
+  assert.equal(chat.image_generation, undefined)
+})
 test('requires complete stable pagination and rejects duplicates, missing totals, malformed IDs and partial inventories', async (t) => {
   let wire: unknown
   const fetch = t.mock.method(globalThis, 'fetch', async () => response(wire))

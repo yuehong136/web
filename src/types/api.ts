@@ -3,6 +3,7 @@
 // 基于 OpenAPI 3.1 规范自动生成
 // ============================================================================
 
+import type { ModelType } from '@/api/llm-provider-types'
 import type { MetadataCondition, MetadataFieldDefinition } from './metadata'
 
 export * from './metadata'
@@ -987,8 +988,7 @@ export interface AIAnalysisResponse {
 // ============================================================================
 
 // 模型类型枚举，对应后端的 LLMType
-export type LLMType =
-  'chat' | 'embedding' | 'speech2text' | 'image2text' | 'rerank' | 'tts' | 'ocr'
+export type LLMType = ModelType
 export interface LLMModel {
   id: string
   llm_name: string // 实际的模型名称

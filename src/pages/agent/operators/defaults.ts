@@ -1,4 +1,5 @@
 import { initialKeenableValues } from '../constant/keenable'
+import { initialImageGenerationValues } from '../constant/tool-values'
 import { initialBrowserValues } from '../form/browser-use/constants'
 import merge from 'lodash/merge'
 import { prepareListOperationsForm } from '../form/list-operations/utils'
@@ -95,6 +96,7 @@ const operatorDefaultValues: Record<OperatorType, Record<string, unknown>> = {
   [Operator.KeenableSearch]: initialKeenableValues,
   [Operator.TavilySearch]: initialTavilyValues,
   [Operator.TavilyExtract]: initialTavilyExtractValues,
+  [Operator.ImageGeneration]: initialImageGenerationValues,
   [Operator.WenCai]: initialWenCaiValues,
   [Operator.YahooFinance]: initialYahooFinanceValues,
   [Operator.ExeSQL]: initialExeSqlValues,

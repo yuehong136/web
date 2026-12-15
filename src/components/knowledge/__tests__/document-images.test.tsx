@@ -15,6 +15,7 @@ import { DocumentImage, DocumentImagePreviewProvider } from '../document-image'
 import { ReferenceImageList } from '@/components/chat/ReferenceImageList'
 import { ImageCarousel } from '@/components/chat/ImageCarousel'
 import { ExploreMessageAttachments } from '@/pages/explore/components/message-attachments'
+import { MarkdownArtifactImage } from '@/components/chat/MarkdownArtifact'
 import { ChunkImagePreviewModal } from '@/pages/knowledge/document-chunks/components/chunk-image-preview-modal'
 import { ChunkEditImageSection } from '@/pages/knowledge/document-chunks/components/chunk-edit-image-section'
 import SearchSummaryCard from '@/pages/search/detail/components/search-summary-card'
@@ -25,6 +26,7 @@ import { prepareAnswer } from '@/utils/message-utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import type { ChunkData } from '@/pages/knowledge/document-chunks/types'
 import type { UploadedFileInfo } from '@/config/chat'
+import type { ComponentProps } from '@ant-design/x-markdown'
 
 // Mermaid is unrelated to image ownership; its Node-only Prism import cannot resolve.
 vi.mock('@/components/chat/mermaid-diagram', () => ({
@@ -377,6 +379,20 @@ describe('actual image consumers and authenticated resource ownership', () => {
     expect(requests[0].url).toContain(`/api/v1/documents/runtime/${FILE}/image`)
     expect(requests[0].url).not.toContain('forged')
     expect(container.querySelector('img')?.src).toBe('blob:owned-1')
+  })
+  it('a runtime image link in a chat answer is read with the session and opens in the preview', async () => {
+    await render(
+      <MarkdownArtifactImage
+        src={`/api/v1/documents/runtime/${FILE}/image`}
+        alt="image-1.png"
+        domNode={{} as ComponentProps['domNode']}
+        streamStatus="done"
+      />,
+    )
+    expect(requests[0].url).toContain(`/api/v1/documents/runtime/${FILE}/image`)
+    const shown = container.querySelector('img')
+    expect(shown?.src).toBe('blob:owned-1')
+    expect(shown?.closest('button')?.getAttribute('aria-label')).toBeTruthy()
   })
   it('edit existing image and fullscreen modal share a lease; controlled replacement File is preserved', async () => {
     const setFile = vi.fn()

@@ -420,6 +420,7 @@ export default {
         speech2text: '语音识别',
         tts: '语音合成',
         ocr: '文字识别',
+        image_generation: '图像生成',
       },
       capabilityFilter: {
         label: '按能力筛选',

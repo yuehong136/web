@@ -13,6 +13,11 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { isSafeMarkdownImageSource } from '@/components/chat/markdown-image-source'
 import { isArtifactUrl, resolveArtifactUrl } from '@/lib/agent/artifact-url'
+import { getRuntimeImageFileId } from '@/lib/agent/runtime-image-url'
+import {
+  DocumentImage,
+  DocumentImagePreviewProvider,
+} from '@/components/knowledge/document-image'
 import {
   createPreviewObjectUrl,
   isAbortError,
@@ -285,6 +290,20 @@ export const MarkdownArtifactImage: FC<MarkdownImageProps> = ({
         alt={resolvedAlt}
         className={className}
       />
+    )
+  }
+
+  const runtimeImageFileId = getRuntimeImageFileId(resolvedSrc)
+  if (runtimeImageFileId) {
+    return (
+      <DocumentImagePreviewProvider resetKey={runtimeImageFileId}>
+        <DocumentImage
+          source={{ kind: 'runtime', fileId: runtimeImageFileId }}
+          alt={resolvedAlt}
+          preview
+          className={joinClassNames('max-w-full', className)}
+        />
+      </DocumentImagePreviewProvider>
     )
   }
 

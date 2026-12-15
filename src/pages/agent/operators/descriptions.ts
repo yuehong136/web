@@ -29,6 +29,7 @@ export const operatorDescriptions: Partial<Record<Operator, string>> = {
   SearXNG: '调用 SearXNG 聚合搜索。',
   TavilySearch: '调用 Tavily Search。',
   TavilyExtract: '调用 Tavily Extract。',
+  ImageGeneration: '按描述生成图片，或修改已有图片。',
   WenCai: '调用问财金融检索。',
   YahooFinance: '调用 Yahoo Finance 金融信息查询。',
   ExeSQL: '执行 SQL 并返回结构化结果。',

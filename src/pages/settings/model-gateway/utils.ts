@@ -138,6 +138,7 @@ const KNOWN_CAPABILITIES = new Set([
   'speech2text',
   'tts',
   'ocr',
+  'image_generation',
 ])
 
 /** A capability label; unknown protocol values are shown as they are. */

@@ -45,6 +45,7 @@ export default {
         tts: 'Speech',
         rerank: 'Reranking',
         ocr: 'OCR',
+        image_generation: 'Image generation',
         tools: 'Tool calling',
       },
     },

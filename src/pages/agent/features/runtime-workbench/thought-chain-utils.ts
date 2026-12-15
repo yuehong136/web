@@ -56,6 +56,7 @@ const TOOL_COMPONENT_TYPES = new Set<string>([
   Operator.KeenableSearch,
   Operator.TavilySearch,
   Operator.TavilyExtract,
+  Operator.ImageGeneration,
   Operator.WenCai,
   Operator.YahooFinance,
   Operator.Crawler,

@@ -222,6 +222,16 @@ export const agentOperatorRegistry: OperatorRegistry = {
     mode: AgentOperatorMode.AGENT,
     defaultName: 'Tavily Extract',
   }),
+  [LegacyOperator.ImageGeneration]: defineOperator(
+    LegacyOperator.ImageGeneration,
+    {
+      category: AgentOperatorCategory.TOOL,
+      mode: AgentOperatorMode.AGENT,
+      defaultName: 'Image Generation',
+      descriptionKey: 'flow.imageGenerationDescription',
+      consumesBeginInputs: true,
+    },
+  ),
   [LegacyOperator.WenCai]: defineOperator(LegacyOperator.WenCai, {
     category: AgentOperatorCategory.TOOL,
     mode: AgentOperatorMode.AGENT,

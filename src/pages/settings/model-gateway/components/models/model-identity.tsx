@@ -3,6 +3,7 @@ import {
   AudioLines,
   Boxes,
   Eye,
+  ImagePlus,
   MessageSquare,
   Mic,
   ScanText,
@@ -32,6 +33,7 @@ const CAPABILITY_ICONS: Record<string, LucideIcon> = {
   speech2text: Mic,
   tts: AudioLines,
   ocr: ScanText,
+  image_generation: ImagePlus,
 }
 
 /** A capability as an icon and its name; unknown ones show their raw name. */

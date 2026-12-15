@@ -32,6 +32,10 @@ const toolMenus = [
     list: [Operator.Email],
   },
   {
+    labelKey: 'flow.media',
+    list: [Operator.ImageGeneration],
+  },
+  {
     labelKey: 'flow.developer',
     list: [Operator.GitHub, Operator.ExeSQL, Operator.Code, Operator.Retrieval],
   },

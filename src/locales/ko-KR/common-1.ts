@@ -24,6 +24,7 @@ export const translations = {
   'common.modelPicker.capabilities.tts': '텍스트 음성 변환',
   'common.modelPicker.capabilities.speech2text': '음성을 텍스트로 변환',
   'common.modelPicker.capabilities.ocr': '광학 문자 인식',
+  'common.modelPicker.capabilities.image_generation': '이미지 생성',
   'common.avatarUpload.hint': '최대 4 MB의 이미지 파일.',
   'common.documentImage.zoomIn': '확대',
   'common.documentImage.zoomOut': '축소',

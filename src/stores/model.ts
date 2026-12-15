@@ -1,4 +1,7 @@
-import { modelIdSchema } from '@/api/llm-provider-types'
+import {
+  modelIdSchema,
+  type ImageGenerationSpec,
+} from '@/api/llm-provider-types'
 
 // LLM 模型相关的纯类型、常量与助手函数。
 // 服务器态（my_llms / factories / CRUD）统一走 React Query，见 src/hooks/use-llm-request.ts。
@@ -18,6 +21,7 @@ export interface MyLLMModel {
     | 'tts'
     | 'speech2text'
     | 'ocr'
+    | 'image_generation'
   name: string
   used_token: number
   status?: '0' | '1'
@@ -25,6 +29,8 @@ export interface MyLLMModel {
   api_base?: string
   max_tokens?: number
   is_tools?: boolean
+  /** The parameters an image generation model takes, when its driver says. */
+  image_generation?: ImageGenerationSpec
 }
 
 export interface LLMModelAvailability {
