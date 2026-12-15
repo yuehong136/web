@@ -13,6 +13,10 @@ import {
   getActionIcon,
   summarizeValue,
 } from './runtime-thought-chain-parts'
+import {
+  RuntimeToolCallRows,
+  runtimeToolCallName,
+} from './runtime-tool-call-rows'
 
 interface RuntimeThoughtChainProps {
   nodes: RuntimeThoughtChainNode[]
@@ -55,12 +59,15 @@ export function RuntimeThoughtChain({
 
   const items: RuntimeTimelineItem[] = nodes.map((node) => {
     const elapsed = formatElapsedTime(node.elapsedTime)
-    const hasContent = [
-      node.inputs,
-      node.outputs,
-      node.thoughts,
-      node.error,
-    ].some((value) => value != null && value !== '')
+    // What a call was given and what it reported, for whoever builds the Agent.
+    const toolDetails = node.tools.filter(
+      (tool) => tool.args != null || tool.error,
+    )
+    const hasContent =
+      toolDetails.length > 0 ||
+      [node.inputs, node.outputs, node.thoughts, node.error].some(
+        (value) => value != null && value !== '',
+      )
     const inputSummary = summarizeValue(node.inputs, '', t)
     const outputSummary = summarizeValue(node.outputs, '', t)
     const ActionIcon = getActionIcon(node.actionKind)
@@ -106,6 +113,7 @@ export function RuntimeThoughtChain({
               </>
             )}
           </div>
+          <RuntimeToolCallRows calls={node.tools} />
           {!open && inputSummary && outputSummary ? (
             <div className="line-clamp-1 break-all">
               {t('agent.runtimePanel.thoughtChain.ioSummary', {
@@ -139,6 +147,27 @@ export function RuntimeThoughtChain({
             label={t('agent.runtimePanel.thoughtChain.thoughts')}
             value={node.thoughts}
           />
+          {toolDetails.map((tool) => {
+            const name = runtimeToolCallName(tool)
+            return (
+              <div key={tool.callId} className="space-y-space-sm">
+                <RuntimeThoughtPayload
+                  label={t(
+                    tool.argsTruncated
+                      ? 'agent.runtimePanel.toolCall.argumentsTruncated'
+                      : 'agent.runtimePanel.toolCall.arguments',
+                    { name },
+                  )}
+                  value={tool.args}
+                />
+                <RuntimeThoughtPayload
+                  label={t('agent.runtimePanel.toolCall.error', { name })}
+                  value={tool.error}
+                  tone="error"
+                />
+              </div>
+            )
+          })}
           <RuntimeThoughtPayload
             label={t('agent.runtime.input')}
             value={node.inputs}

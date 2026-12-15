@@ -1,5 +1,6 @@
 import { mergeSurfaceIds } from '../../x-card'
 import type { INodeEvent } from '../../hooks/use-node-loading'
+import { isRuntimeToolEvent, readerToolEvent } from './runtime-tool-calls'
 import {
   runtimeStepError,
   shouldStoreRuntimeThoughtEvent,
@@ -27,6 +28,8 @@ function readerStep(
   { event, data }: INodeEvent,
   failureText: string,
 ): INodeEvent | undefined {
+  // A reader sees that a tool is at work and how it ended, never its arguments.
+  if (isRuntimeToolEvent(event)) return readerToolEvent({ event, data })
   if (
     event !== 'node_started' &&
     event !== 'node_finished' &&

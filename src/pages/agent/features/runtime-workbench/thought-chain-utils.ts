@@ -1,6 +1,11 @@
 import type { TFunction } from 'i18next'
 import { Operator } from '../../constant'
 import type { INodeData, INodeEvent } from '../../hooks/use-node-loading'
+import {
+  buildRuntimeToolCalls,
+  isRuntimeToolEvent,
+  type RuntimeToolCall,
+} from './runtime-tool-calls'
 
 const ACTION_LABEL_KEY_MAP = {
   action: 'agent.runtimePanel.thoughtChain.actions.action',
@@ -39,6 +44,8 @@ export interface RuntimeThoughtChainNode {
   outputs?: unknown
   thoughts?: string
   error?: string
+  /** The tools this step called, in the order the calls started. */
+  tools: RuntimeToolCall[]
 }
 
 const TOOL_COMPONENT_TYPES = new Set<string>([
@@ -229,7 +236,8 @@ export function shouldStoreRuntimeThoughtEvent(
     event === 'node_finished' ||
     event === 'workflow_finished' ||
     event === 'error' ||
-    Boolean(data?.component_id)
+    Boolean(data?.component_id) ||
+    (isRuntimeToolEvent(event) && Boolean(data?.call_id))
   )
 }
 
@@ -250,6 +258,11 @@ export function buildRuntimeThoughtChainNodes(
     if (!shouldStoreRuntimeThoughtEvent(event, data)) continue
     const id = data.component_id
     const previous = id ? latest.get(id) : undefined
+    if (isRuntimeToolEvent(event)) {
+      // A tool call belongs to the step that made it; it is never a step.
+      previous?.push(item)
+      continue
+    }
     if (
       previous &&
       !(
@@ -287,8 +300,11 @@ export function buildRuntimeThoughtChainNodes(
     if (id) latest.set(id, group)
   }
 
-  return groups.map((nodeEvents, index) => {
-    const item = nodeEvents[0]
+  return groups.map((group, index) => {
+    // A group opens with an event of the step itself; its tool calls follow.
+    const item = group[0]
+    // A failed tool call is the step's to recover from, not the step's failure.
+    const nodeEvents = group.filter(({ event }) => !isRuntimeToolEvent(event))
     const componentId =
       item.data.component_id || `${item.event || 'event'}-${index}`
     const finishedEvent = nodeEvents.find(
@@ -326,6 +342,7 @@ export function buildRuntimeThoughtChainNodes(
       outputs: collectNodeField(nodeEvents, 'outputs'),
       thoughts: collectNodeThoughts(nodeEvents),
       error,
+      tools: buildRuntimeToolCalls(group, status === 'loading'),
     }
   })
 }

@@ -8,10 +8,15 @@ import {
   RUNTIME_STATUS_LABEL,
   RUNTIME_STATUS_TONE,
 } from '../../../components/runtime-status'
+import { activeRuntimeToolCall } from '../runtime-tool-calls'
 import {
   buildRuntimeThoughtChainNodes,
   resolveRuntimeThoughtNodeName,
 } from '../thought-chain-utils'
+import {
+  RuntimeToolCallTime,
+  runtimeToolCallLabel,
+} from './runtime-tool-call-rows'
 import {
   AgentRuntimeStatus,
   RuntimeWorkbenchView,
@@ -68,7 +73,15 @@ export function RuntimeProgress({
   if (status === AgentRuntimeStatus.IDLE) return null
 
   const failed = steps.find((step) => step.status === 'error')
-  const active = steps.findLast((step) => step.status === 'loading')
+  const atWork = steps.filter((step) => step.status === 'loading')
+  // The tool being waited on, and for how long. An Agent whose answer a later
+  // step writes out is still at work with it, so its call is looked for in
+  // every running step and its step is the one named.
+  const tool = failed
+    ? undefined
+    : activeRuntimeToolCall(atWork.flatMap((step) => step.tools))
+  const active =
+    (tool && atWork.find((step) => step.tools.includes(tool))) ?? atWork.at(-1)
   const description =
     failed && failed.eventName !== 'error'
       ? t('agent.runtimePanel.progress.stepFailed', {
@@ -104,6 +117,17 @@ export function RuntimeProgress({
           {description && (
             <span className="min-w-0 text-xs wrap-anywhere text-fg-muted">
               {description}
+            </span>
+          )}
+          {tool && (
+            <span
+              className="inline-flex min-w-0 items-baseline gap-space-2xs text-xs text-fg-muted"
+              data-active-tool-call
+            >
+              <span className="text-shimmer">
+                {runtimeToolCallLabel(tool, t)}
+              </span>
+              <RuntimeToolCallTime call={tool} />
             </span>
           )}
         </output>

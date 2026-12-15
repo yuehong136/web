@@ -325,7 +325,11 @@ export function normalizeRuntimeEvent(raw: unknown): NormalizedRuntimeEvent {
           event: payload.event,
           message_id: payload.message_id,
           task_id: payload.task_id,
-          data: data as INodeData,
+          // A frame is read here once, as it arrives: a tool call's running
+          // time is counted from this moment, by this client's own clock.
+          data: (payload.event === 'tool_call'
+            ? { ...data, received_at: Date.now() }
+            : data) as INodeData,
         }
       : undefined
 

@@ -3,11 +3,16 @@ import { CircleAlert, LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { RunTrace } from '@/components/patterns/chat/trace'
 import type { INodeEvent } from '../../../hooks/use-node-loading'
+import { activeRuntimeToolCall } from '../runtime-tool-calls'
 import {
   buildRuntimeThoughtChainNodes,
   resolveRuntimeThoughtNodeName,
 } from '../thought-chain-utils'
 import { RuntimeThoughtChain } from './runtime-thought-chain'
+import {
+  RuntimeToolCallTime,
+  runtimeToolCallLabel,
+} from './runtime-tool-call-rows'
 
 interface RuntimeTracePanelProps {
   events: INodeEvent[]
@@ -40,6 +45,8 @@ export const RuntimeTracePanel = memo(function RuntimeTracePanel({
     attention[0].componentName !== attention[0].componentId
       ? resolveRuntimeThoughtNodeName(attention[0], t)
       : undefined
+  // The collapsed panel still says what the answer is waiting for, and for how long.
+  const tool = activeRuntimeToolCall(nodes.flatMap((node) => node.tools))
 
   return (
     <RunTrace
@@ -64,12 +71,24 @@ export const RuntimeTracePanel = memo(function RuntimeTracePanel({
               count: nodes.length,
             })}
           </span>
-          {running > 0 && (
-            <span className="text-shimmer">
-              {t('agent.runtimePanel.tracePanel.runningCount', {
-                count: running,
-              })}
+          {tool ? (
+            <span
+              className="inline-flex min-w-0 items-baseline gap-space-2xs"
+              data-active-tool-call
+            >
+              <span className="text-shimmer">
+                {runtimeToolCallLabel(tool, t)}
+              </span>
+              <RuntimeToolCallTime call={tool} />
             </span>
+          ) : (
+            running > 0 && (
+              <span className="text-shimmer">
+                {t('agent.runtimePanel.tracePanel.runningCount', {
+                  count: running,
+                })}
+              </span>
+            )
           )}
           {failed > 0 && (
             <span className="text-danger-fg">

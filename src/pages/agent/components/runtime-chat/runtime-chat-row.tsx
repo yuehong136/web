@@ -30,6 +30,7 @@ import {
   RuntimeChatMarkdown,
   UserAvatar,
 } from './runtime-chat-renderers'
+import { RuntimeToolOutputs } from './runtime-tool-outputs'
 
 // The form a paused run asks its visitor to fill in. Most conversations never
 // show one, and it brings the form library with it, so it loads on demand.
@@ -219,6 +220,12 @@ function RuntimeMessageRow({
               onViewReference={onViewReference}
             />
           ) : null}
+
+          <RuntimeToolOutputs
+            events={message.logEvents}
+            loading={isStreaming}
+            content={answerContent}
+          />
 
           {message.tips ? (
             <RuntimeChatMarkdown content={message.tips} streaming={false} />
