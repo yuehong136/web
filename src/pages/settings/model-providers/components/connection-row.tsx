@@ -153,6 +153,7 @@ export function ConnectionRow({
           <InstanceModelForm
             provider={instance.provider_name}
             instance={instance.id}
+            region={instance.region}
             trigger={
               <Button size="sm" variant="ghost">
                 {t('settings.models.instances.addModel')}

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   modelTypeSchema,
+  type CatalogModel,
   type ModelType,
   type InstanceModelInput,
   type TenantModel,
@@ -17,6 +18,7 @@ export function InstanceModelEditor({
   pending = false,
   submitLabel,
   existingNames = EMPTY_NAMES,
+  candidates,
   model,
   onCancel,
 }: {
@@ -24,6 +26,8 @@ export function InstanceModelEditor({
   pending?: boolean
   submitLabel: string
   existingNames?: ReadonlySet<string>
+  /** The provider's catalog models to offer by name; choosing one fills in what the catalog declares. */
+  candidates?: readonly CatalogModel[]
   model?: Pick<TenantModel, 'name' | 'model_types' | 'max_tokens'>
   onCancel?: () => void
 }) {
@@ -75,11 +79,33 @@ export function InstanceModelEditor({
       <Input
         id={`${id}-name`}
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        list={candidates?.length ? `${id}-candidates` : undefined}
+        onChange={(event) => {
+          setName(event.target.value)
+          const known = candidates?.find(
+            (candidate) => candidate.name === event.target.value.trim(),
+          )
+          if (!known) return
+          setTypes(
+            modelTypeSchema.options.filter((type) =>
+              known.model_types.includes(type),
+            ),
+          )
+          setTokens(known.max_tokens ?? 0)
+          setTools(known.is_tools ?? false)
+        }}
         required
         autoFocus={!model}
         disabled={!!model}
       />
+      {candidates?.length ? (
+        // Any other name can still be typed: a catalog never lists every model.
+        <datalist id={`${id}-candidates`}>
+          {candidates.map((candidate) => (
+            <option key={candidate.name}>{candidate.name}</option>
+          ))}
+        </datalist>
+      ) : null}
       <fieldset className="flex flex-wrap gap-space-sm">
         <legend>{t('settings.models.localModel.type')}</legend>
         {modelTypeSchema.options.map((type) => (

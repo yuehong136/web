@@ -1,0 +1,114 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { CatalogModel } from '@/api/llm-provider-types'
+import i18n from '@/locales/i18n'
+import { InstanceModelEditor } from '../instance-model-editor'
+
+Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+const candidates: CatalogModel[] = [
+  {
+    name: 'gpt-image-2.6-flare',
+    model_types: ['image_generation'],
+    alias: [],
+    max_tokens: 0,
+    is_tools: false,
+  },
+  {
+    name: 'gpt-5.4',
+    model_types: ['chat', 'image2text'],
+    alias: [],
+    max_tokens: 1050000,
+    is_tools: true,
+  },
+]
+const submitted = vi.fn()
+let root: Root
+let container: HTMLDivElement
+
+beforeEach(() => {
+  submitted.mockReset()
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  container.remove()
+})
+
+async function mount(offered?: CatalogModel[]) {
+  await act(async () =>
+    root.render(
+      <InstanceModelEditor
+        candidates={offered}
+        submitLabel={i18n.t('common.save')}
+        onSubmit={submitted}
+      />,
+    ),
+  )
+}
+const nameInput = () =>
+  container.querySelector<HTMLInputElement>('input[required]')!
+async function type(value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(nameInput(), value)
+    nameInput().dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+async function save() {
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[type=submit]')!.click(),
+  )
+}
+
+it('offers the catalog models by name and registers a chosen one as the catalog declares it', async () => {
+  await mount(candidates)
+
+  const offered = document.getElementById(nameInput().getAttribute('list')!)!
+  expect(
+    [...offered.querySelectorAll('option')].map((option) => option.value),
+  ).toEqual(['gpt-image-2.6-flare', 'gpt-5.4'])
+
+  await type('gpt-image-2.6-flare')
+  await save()
+  expect(submitted).toHaveBeenLastCalledWith({
+    model_name: 'gpt-image-2.6-flare',
+    model_types: ['image_generation'],
+    max_tokens: 0,
+    is_tools: false,
+  })
+
+  await type('gpt-5.4')
+  await save()
+  expect(submitted).toHaveBeenLastCalledWith({
+    model_name: 'gpt-5.4',
+    model_types: ['chat', 'image2text'],
+    max_tokens: 1050000,
+    is_tools: true,
+  })
+})
+
+it('still takes a name the catalog does not list, as a chat model unless told otherwise', async () => {
+  await mount(candidates)
+
+  await type('my-own-model')
+  await save()
+
+  expect(submitted).toHaveBeenLastCalledWith({
+    model_name: 'my-own-model',
+    model_types: ['chat'],
+    max_tokens: 0,
+    is_tools: false,
+  })
+})
+
+it('offers nothing where there is no catalog', async () => {
+  await mount()
+
+  expect(nameInput().hasAttribute('list')).toBe(false)
+  expect(container.querySelector('datalist')).toBeNull()
+})

@@ -2,7 +2,12 @@ import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import type { TenantModel } from '@/api/llm-provider-types'
-import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
+import { useQuery } from '@tanstack/react-query'
+import {
+  tenantModelsQueryOptions,
+  useCatalogModels,
+  useModelProviderMutation,
+} from '@/hooks/use-model-provider-request'
 import {
   Dialog,
   DialogContent,
@@ -15,17 +20,32 @@ import { InstanceModelEditor } from './instance-model-editor'
 export function InstanceModelForm({
   provider,
   instance,
+  region = '',
   trigger,
   model,
 }: {
   provider: string
   instance: string
+  /** The connection's region, which selects the catalog a new model is offered from. */
+  region?: string
   trigger: ReactElement
   model?: TenantModel
 }) {
   const { t } = useTranslation()
   const mutation = useModelProviderMutation()
   const [open, setOpen] = useState(false)
+  // A new model is offered from the provider's catalog, less what the connection already has.
+  const adding = open && !model
+  const catalog = useCatalogModels(provider, region, adding)
+  const registered = useQuery({
+    ...tenantModelsQueryOptions(),
+    enabled: adding,
+  })
+  const taken = new Set(
+    (registered.data ?? [])
+      .filter((row) => row.instance_id === instance)
+      .map((row) => row.name),
+  )
   return (
     <Dialog
       open={open}
@@ -44,6 +64,11 @@ export function InstanceModelForm({
         </DialogHeader>
         <InstanceModelEditor
           model={model}
+          candidates={
+            model
+              ? undefined
+              : (catalog.data ?? []).filter((item) => !taken.has(item.name))
+          }
           pending={mutation.isPending}
           submitLabel={t('common.save')}
           onCancel={() => setOpen(false)}

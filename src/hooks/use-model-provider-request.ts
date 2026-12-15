@@ -37,13 +37,18 @@ export const modelDefaultsQueryOptions = () =>
     queryKey: modelProviderKeys.defaults(),
     queryFn: ({ signal }) => modelProvidersAPI.defaults(signal),
   })
-export const useCatalogModels = (provider: string, region: string) =>
+export const useCatalogModels = (
+  provider: string,
+  region: string,
+  enabled = true,
+) =>
   useQuery({
     queryKey: modelProviderKeys.catalog(provider, region),
     queryFn: ({ signal }) =>
       modelProvidersAPI.catalog(provider, region, signal),
     retry: false,
     staleTime: 5 * 60 * 1000,
+    enabled,
   })
 
 export const useCatalogDetail = (
