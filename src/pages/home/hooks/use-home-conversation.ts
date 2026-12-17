@@ -1,3 +1,4 @@
+import { historyImages } from '@/pages/home/utils/chat-images'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -41,6 +42,7 @@ const toChatMessages = (detail: unknown): ChatMessage[] => {
       id,
       modelIdentity: identities[index],
       role: msg.role === 'assistant' ? 'assistant' : 'user',
+      generatedImages: historyImages(msg),
       content: msg.content || '',
       timestamp: new Date().toLocaleTimeString(),
       references: references[index] ?? [],

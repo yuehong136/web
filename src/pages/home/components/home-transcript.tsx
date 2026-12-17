@@ -1,3 +1,4 @@
+import { ChatImageAnswer } from './chat-image-answer'
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -236,8 +237,14 @@ function HomeAnswerRow({
       id={id}
       from="assistant"
       phase={phase}
-      body={body}
-      actions={actions}
+      body={
+        message.generatedImages ? (
+          <ChatImageAnswer id={id} images={message.generatedImages} />
+        ) : (
+          body
+        )
+      }
+      actions={message.generatedImages ? undefined : actions}
       persistent={persistent}
     />
   )

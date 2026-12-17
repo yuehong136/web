@@ -1,5 +1,8 @@
+import { chatImages } from './chat-images'
+
 export default {
   home: {
+    images: chatImages,
     empty: {
       title: 'What are you working on?',
       description: 'Drop in a file or type @ to choose an app or connector.',

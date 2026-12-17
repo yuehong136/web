@@ -29,6 +29,7 @@ export interface ChatMessage {
   /** 只有本机收到完成帧并收口后为 true；历史缺省不代表成功。 */
   completionConfirmed?: boolean
   // 应用对话模式的附加字段
+  generatedImages?: string[]
   references?: ReferenceChunk[]
   thinking?: string
   /** 本机本轮发送范围；不持久化，不推断历史消息或服务端实际使用。 */

@@ -1,3 +1,10 @@
+import { useContext } from 'react'
+import { ImagePlus } from 'lucide-react'
+import { OpenImageComposer } from '@/pages/home/utils/chat-images'
+import {
+  COMPOSER_PILL,
+  COMPOSER_PILL_IDLE,
+} from '@/components/patterns/chat/composer-pill'
 import { useDefaultModelReference } from '@/hooks/use-model-provider-request'
 import { useEffect, useRef, type RefObject } from 'react'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
@@ -57,6 +64,7 @@ export function HomeComposer({
 }: HomeComposerProps) {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
+  const openImage = useContext(OpenImageComposer)
   const ownInput = useRef<ChatComposerRef>(null)
   const sender = inputRef ?? ownInput
   const atButtonRef = useRef<HTMLButtonElement>(null)
@@ -200,6 +208,17 @@ export function HomeComposer({
       leadingAddons={
         <>
           {tray && <HomeAttachmentPill attachments={tray} disabled={locked} />}
+          <button
+            type="button"
+            disabled={!openImage || locked || sendBlocked}
+            className={`${COMPOSER_PILL} ${COMPOSER_PILL_IDLE} sm:px-space-sm`}
+            title={t('home.images.title')}
+            aria-label={t('home.images.title')}
+            onClick={() => openImage?.({})}
+          >
+            <ImagePlus aria-hidden="true" />
+            <span className="hidden sm:inline">{t('home.images.short')}</span>
+          </button>
           {!selectedApps.length && selectedMCPServers.length > 0 && (
             <McpRunOptions disabled={locked} />
           )}

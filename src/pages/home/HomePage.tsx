@@ -9,6 +9,7 @@
  * - 模型/MCP 对话：附件、MCP 调用选项、本次访问内的对话列表
  */
 
+import { OpenImageComposer } from '@/pages/home/utils/chat-images'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { lazyPanel } from '@/components/ui/lazy-panel'
 import { whenSettled } from '@/lib/idle'
@@ -36,6 +37,10 @@ import { NEW_CONVERSATION_DRAFT, useHomeDrafts } from './hooks/use-home-drafts'
 const loadChatSection = () => import('./components/ChatSection')
 const ChatSection = lazyPanel(async () => ({
   default: (await loadChatSection()).ChatSection,
+}))
+
+const ImageComposer = lazyPanel(async () => ({
+  default: (await import('./components/chat-image-composer')).ChatImageComposer,
 }))
 
 export const HomePage = () => {
@@ -89,6 +94,9 @@ export const HomePage = () => {
     isStreaming,
     isLoadingHistory,
     isSendPending,
+    sendImage,
+    imageDraft,
+    setImageDraft,
     sendMessage,
     retryAnswer,
     stopStreaming,
@@ -159,38 +167,51 @@ export const HomePage = () => {
 
   return (
     <HomeMotion>
-      <HomeAttachmentsContext.Provider value={attachments}>
-        <div ref={setDropTarget} className="flex h-full flex-col bg-surface">
-          {attachments.dragging && <HomeDropOverlay />}
-          {showWelcome ? (
-            <WelcomeSection
-              composerRef={welcomeComposer}
-              inputValue={inputValue}
-              onInputChange={setInputValue}
-              onSend={handleSend}
-              isSendPending={isSendPending}
-              localThreads={selectedApp ? [] : localThreads}
-              onOpenLocalThread={openLocalThread}
-            />
-          ) : (
-            <ChatSection
-              transcript={transcript}
-              inputValue={inputValue}
-              onInputChange={setInputValue}
-              onSend={handleSend}
-              onStop={stopStreaming}
-              isStreaming={isStreaming}
-              isLoadingHistory={isLoadingHistory}
-              isSendPending={isSendPending}
-              composerOrigin={dockFrom}
-              localThreads={selectedApp ? [] : localThreads}
-              onOpenLocalThread={openLocalThread}
-              onNewChat={selectedApp ? undefined : startNewChat}
-              onRetry={retryAnswer}
+      <OpenImageComposer.Provider
+        value={isSendPending || isLoadingHistory ? null : setImageDraft}
+      >
+        <HomeAttachmentsContext.Provider value={attachments}>
+          <div ref={setDropTarget} className="flex h-full flex-col bg-surface">
+            {attachments.dragging && <HomeDropOverlay />}
+            {showWelcome ? (
+              <WelcomeSection
+                composerRef={welcomeComposer}
+                inputValue={inputValue}
+                onInputChange={setInputValue}
+                onSend={handleSend}
+                isSendPending={isSendPending}
+                localThreads={selectedApp ? [] : localThreads}
+                onOpenLocalThread={openLocalThread}
+              />
+            ) : (
+              <ChatSection
+                transcript={transcript}
+                inputValue={inputValue}
+                onInputChange={setInputValue}
+                onSend={handleSend}
+                onStop={stopStreaming}
+                isStreaming={isStreaming}
+                isLoadingHistory={isLoadingHistory}
+                isSendPending={isSendPending}
+                composerOrigin={dockFrom}
+                localThreads={selectedApp ? [] : localThreads}
+                onOpenLocalThread={openLocalThread}
+                onNewChat={selectedApp ? undefined : startNewChat}
+                onRetry={retryAnswer}
+              />
+            )}
+          </div>
+          {imageDraft && (
+            <ImageComposer
+              initialPrompt={inputValue}
+              draft={imageDraft}
+              sendImage={sendImage}
+              onClose={() => setImageDraft(null)}
+              onSent={(session) => clearDraft(session ?? draftKey, inputValue)}
             />
           )}
-        </div>
-      </HomeAttachmentsContext.Provider>
+        </HomeAttachmentsContext.Provider>
+      </OpenImageComposer.Provider>
     </HomeMotion>
   )
 }
