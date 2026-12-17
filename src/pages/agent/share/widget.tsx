@@ -358,6 +358,8 @@ function WidgetChatWindow({
         ) : (
           <ShareMessageList
             canvasId={access.agentId}
+            sessionId={runner.sessionId}
+            betaToken={access.betaToken}
             rows={displayRows}
             status={runner.status}
             className="px-space-base"

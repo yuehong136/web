@@ -5,7 +5,9 @@ import {
   documentImageKeys,
   readDocumentImage,
   resolveDocumentImageUrl,
+  resolveSharedRunImageUrl,
   type DocumentImageSource,
+  type SharedRun,
 } from '@/api/document-images'
 import {
   getDocumentImageEpoch,
@@ -16,6 +18,13 @@ import {
 import { useAuthStore } from '@/stores/auth'
 
 export const DocumentImageAccess = createContext(true)
+
+/**
+ * Set where a shared Agent's session is shown. Its viewer reads the images the
+ * session's own tools made by the share token; every other image stays the
+ * signed-in account's to read.
+ */
+export const SharedRunImages = createContext<SharedRun | null>(null)
 
 export function useDocumentImageEpoch() {
   return useSyncExternalStore(
@@ -28,22 +37,26 @@ export function useDocumentImageEpoch() {
 export function useDocumentImage(source: DocumentImageSource | null) {
   const epoch = useDocumentImageEpoch()
   const allowSignedInImages = useContext(DocumentImageAccess)
-  const hasReadableSource = !!source && allowSignedInImages
-  const authenticated =
-    useAuthStore(
-      (state) => !!state.isAuthenticated && !!state.user?.id && !!state.token,
-    ) && allowSignedInImages
+  const sharedRun = useContext(SharedRunImages)
+  const viaShare = source?.kind === 'runtime' ? sharedRun : null
+  const hasReadableSource = !!source && (allowSignedInImages || !!viaShare)
+  const signedIn = useAuthStore(
+    (state) => !!state.isAuthenticated && !!state.user?.id && !!state.token,
+  )
+  const authenticated = viaShare ? true : signedIn && allowSignedInImages
   let sourceUrl = ''
   let sourceError: APIError | undefined
   try {
-    if (source && allowSignedInImages)
+    if (source && viaShare)
+      sourceUrl = resolveSharedRunImageUrl(viaShare, source)
+    else if (source && allowSignedInImages)
       sourceUrl = resolveDocumentImageUrl(source)
   } catch (error) {
     sourceError = error as APIError
   }
   const query = useQuery({
     queryKey: documentImageKeys.image(epoch, sourceUrl),
-    queryFn: ({ signal }) => readDocumentImage(source!, signal),
+    queryFn: ({ signal }) => readDocumentImage(source!, signal, viaShare),
     enabled: !!source && !!sourceUrl && authenticated,
     retry: false,
     staleTime: Infinity,

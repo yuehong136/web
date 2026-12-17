@@ -31,6 +31,8 @@ function Harness({ agentId = 'citation-agent' }: { agentId?: string }) {
   return (
     <ShareMessageList
       canvasId={agentId}
+      sessionId={current.sessionId}
+      betaToken="fixture-token"
       rows={current.rows}
       status={
         current.isRunning ? AgentRuntimeStatus.RUNNING : AgentRuntimeStatus.IDLE

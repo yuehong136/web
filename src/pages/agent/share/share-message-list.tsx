@@ -1,6 +1,10 @@
 import { PageEmptyState, AppScene } from '@/components/patterns'
 import { cn } from '@/lib/utils'
-import { DocumentImageAccess } from '@/hooks/use-document-image'
+import {
+  DocumentImageAccess,
+  SharedRunImages,
+} from '@/hooks/use-document-image'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTranscriptIds } from '@/lib/chat/transcript-store'
 import { RuntimeChatMessageList } from '../components/runtime-chat'
@@ -14,6 +18,9 @@ import type { BeginQuery } from '../types'
 
 interface ShareMessageListProps {
   canvasId: string
+  /** The session and the share token it runs with: what its viewer reads the images its tools made by. */
+  sessionId: string | null
+  betaToken: string
   rows: RuntimeRows
   status: AgentRuntimeStatus
   title?: string
@@ -31,6 +38,8 @@ interface ShareMessageListProps {
 
 export function ShareMessageList({
   canvasId,
+  sessionId,
+  betaToken,
   rows,
   status,
   title,
@@ -43,6 +52,13 @@ export function ShareMessageList({
 }: ShareMessageListProps) {
   const { t } = useTranslation()
   const empty = useTranscriptIds(rows).length === 0
+  const sharedRun = useMemo(
+    () =>
+      sessionId && betaToken
+        ? { agentId: canvasId, sessionId, betaToken }
+        : null,
+    [canvasId, sessionId, betaToken],
+  )
 
   if (empty) {
     return (
@@ -63,19 +79,22 @@ export function ShareMessageList({
   }
 
   return (
-    // This transcript runs with a beta token, independent of the browser account.
+    // This transcript runs with a beta token, independent of the browser account:
+    // the account's images are closed here, and the session's own are read by the token.
     <DocumentImageAccess.Provider value={false}>
-      <RuntimeChatMessageList
-        canvasId={canvasId}
-        rows={rows}
-        status={status}
-        density="flush"
-        compactText={compactText}
-        className={className}
-        onSubmitAwaitingInputs={onSubmitAwaitingInputs}
-        onXCardAction={onXCardAction}
-        onDownloadAttachment={onDownloadAttachment}
-      />
+      <SharedRunImages.Provider value={sharedRun}>
+        <RuntimeChatMessageList
+          canvasId={canvasId}
+          rows={rows}
+          status={status}
+          density="flush"
+          compactText={compactText}
+          className={className}
+          onSubmitAwaitingInputs={onSubmitAwaitingInputs}
+          onXCardAction={onXCardAction}
+          onDownloadAttachment={onDownloadAttachment}
+        />
+      </SharedRunImages.Provider>
     </DocumentImageAccess.Provider>
   )
 }

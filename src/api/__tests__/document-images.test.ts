@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 import { apiClient, APIError } from '../client'
-import { readDocumentImage, resolveDocumentImageUrl } from '../document-images'
+import {
+  readDocumentImage,
+  resolveDocumentImageUrl,
+  resolveSharedRunImageUrl,
+  type DocumentImageSource,
+  type SharedRun,
+} from '../document-images'
 
 const KB = 'a'.repeat(32)
 const FILE = 'b'.repeat(32)
@@ -372,3 +378,125 @@ test(
     }
   },
 )
+
+const sharedRun: SharedRun = {
+  agentId: 'agent 1',
+  sessionId: 'session/1',
+  betaToken: 'share-token',
+}
+test('a shared run addresses only an image its session made, by the session', () => {
+  const root = 'https://api.example.test/prefix/api'
+  assert.equal(
+    resolveSharedRunImageUrl(
+      sharedRun,
+      { kind: 'runtime', fileId: FILE },
+      root,
+    ),
+    `${root}/v1/agentbots/agent%201/sessions/session%2F1/images/${FILE}`,
+  )
+  const refused: [SharedRun, DocumentImageSource][] = [
+    // A citation's image is the signed-in account's to read, never the share token's.
+    [sharedRun, { kind: 'dataset', imageId: ID }],
+    [
+      sharedRun,
+      { kind: 'canonical', url: `/api/v1/documents/runtime/${FILE}/image` },
+    ],
+    [sharedRun, { kind: 'runtime', fileId: `../${FILE}` }],
+    [
+      { ...sharedRun, sessionId: '' },
+      { kind: 'runtime', fileId: FILE },
+    ],
+    [
+      { ...sharedRun, agentId: '' },
+      { kind: 'runtime', fileId: FILE },
+    ],
+    [
+      { ...sharedRun, betaToken: '' },
+      { kind: 'runtime', fileId: FILE },
+    ],
+  ]
+  for (const [run, source] of refused)
+    assert.throws(
+      () => resolveSharedRunImageUrl(run, source, root),
+      (error) => error instanceof APIError && error.status === 400,
+    )
+  assert.throws(() =>
+    resolveSharedRunImageUrl(
+      sharedRun,
+      { kind: 'runtime', fileId: FILE },
+      'https://user:secret@api.example.test/api',
+    ),
+  )
+})
+test('a shared run reads its image with the share token and not the account', async () => {
+  const blob = await readDocumentImage(
+    { kind: 'runtime', fileId: FILE },
+    undefined,
+    sharedRun,
+  )
+  assert.equal(blob.size, PNG.length)
+  assert.equal(calls.length, 1)
+  assert.match(
+    calls[0].url,
+    new RegExp(`/v1/agentbots/agent%201/sessions/session%2F1/images/${FILE}$`),
+  )
+  assert.equal(
+    new Headers(calls[0].config.headers).get('Authorization'),
+    'Bearer share-token',
+  )
+  assert.equal(calls[0].config.redirect, 'error')
+  assert.equal(calls[0].config.cache, 'no-store')
+  // The same file read by its signed-in owner goes where it always went.
+  await readDocumentImage({ kind: 'runtime', fileId: FILE })
+  assert.match(calls[1].url, new RegExp(`/v1/documents/runtime/${FILE}/image$`))
+  assert.equal(
+    new Headers(calls[1].config.headers).get('Authorization'),
+    'Bearer test-jwt',
+  )
+})
+test('a refused share token fails the image and leaves the signed-in account alone', async () => {
+  const previousWindow = globalThis.window
+  const previousEvent = globalThis.CustomEvent
+  let logoutEvents = 0
+  globalThis.window = {
+    location: { href: 'https://web.test/share', origin: 'https://web.test' },
+    history: { replaceState() {} },
+    dispatchEvent() {
+      logoutEvents++
+      return true
+    },
+  } as unknown as Window & typeof globalThis
+  globalThis.CustomEvent =
+    class extends Event {} as unknown as typeof CustomEvent
+  try {
+    globalThis.fetch = async () =>
+      imageResponse(
+        '{"code":401,"message":"Unauthorized","data":null}',
+        'application/json',
+        401,
+      )
+    await assert.rejects(
+      readDocumentImage(
+        { kind: 'runtime', fileId: FILE },
+        undefined,
+        sharedRun,
+      ),
+      (error) =>
+        error instanceof APIError &&
+        error.status === 401 &&
+        error.code === '401',
+    )
+    assert.equal(logoutEvents, 0)
+    globalThis.fetch = async (_url, config) => {
+      assert.equal(
+        (config!.headers as Record<string, string>).Authorization,
+        'Bearer test-jwt',
+      )
+      return imageResponse()
+    }
+    await readDocumentImage({ kind: 'dataset', imageId: ID })
+  } finally {
+    globalThis.window = previousWindow
+    globalThis.CustomEvent = previousEvent
+  }
+})
