@@ -452,3 +452,39 @@ it('says so when the searches of a call were run by the model’s own service', 
   expect(pageText()).toContain('3 run by the model’s service')
   expect(pageText()).not.toContain('run by the gateway')
 })
+
+it('breaks out hosted images without rendering tool output', async () => {
+  mocks.queryLogs.mockResolvedValue({
+    items: [
+      {
+        ...log,
+        endpoint: 'responses',
+        cost: 0.04,
+        usage_details: {
+          generated_images: 2,
+          image_generation: {
+            model: 'gpt-image-2.6-sunburst',
+            total_tokens: 824,
+            cost_usd: '0.032',
+            result: 'private-output',
+          },
+        },
+      },
+    ],
+    total: 1,
+    page: 1,
+    page_size: 20,
+  })
+  await renderPage('/settings/model-gateway?tab=logs')
+  await click(
+    await waitFor(() =>
+      document.querySelector<HTMLButtonElement>('tbody button[aria-pressed]'),
+    ),
+  )
+  await waitFor(() => pageText().includes('Images generated'))
+  expect(pageText()).toContain('gpt-image-2.6-sunburst')
+  expect(pageText()).toContain('824')
+  expect(pageText()).toContain('$0.032')
+  expect(pageText()).toContain('Total known cost')
+  expect(pageText()).not.toContain('private-output')
+})
