@@ -138,8 +138,13 @@ const topLevelRoutes: RouteObject[] = [
   workbenchRoute,
 ]
 
-const loadMediaPages = () => import('@/pages/media-pages')
-const loadMediaData = () => import('@/pages/media-route-data')
+function loadMediaPages() {
+  return import('@/pages/media-pages')
+}
+
+function loadMediaData() {
+  return import('@/pages/media-route-data')
+}
 
 function workbenchRoutes(): RouteObject[] {
   return [
