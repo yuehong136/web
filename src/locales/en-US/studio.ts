@@ -1,7 +1,9 @@
+import { images } from './images'
 import { studioEditor } from './studio-editor'
 
 export default {
   studio: {
+    images,
     editor: studioEditor,
 
     page: {

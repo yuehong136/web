@@ -366,6 +366,18 @@ function workbenchRoutes(): RouteObject[] {
       element: <Navigate to={MCP_PATH} replace />,
     },
     {
+      path: ROUTES.IMAGES,
+      handle: routeMeta('tools', 'images'),
+      ...lazyPage(
+        () => import('@/pages/images/images-page'),
+        'ImagesPage',
+        () =>
+          import('@/pages/images/images-route-data').then(
+            (module) => module.imagesData,
+          ),
+      ),
+    },
+    {
       path: ROUTES.STUDIO,
       handle: routeMeta('agents', 'studio'),
       ...lazyPage(

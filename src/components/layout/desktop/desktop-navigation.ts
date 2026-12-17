@@ -6,6 +6,7 @@ import {
   Compass,
   Database,
   Home,
+  Images,
   Search,
   Server,
   Sparkles,
@@ -76,6 +77,12 @@ export const desktopNavigationItems: Record<
     },
   ],
   [DesktopActivity.TOOLS]: [
+    {
+      labelKey: 'layout.nav.images',
+      fallbackLabel: 'Images',
+      href: ROUTES.IMAGES,
+      icon: Images,
+    },
     {
       labelKey: 'layout.nav.tools',
       fallbackLabel: 'Tools',

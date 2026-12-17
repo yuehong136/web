@@ -44,6 +44,7 @@ export default {
     },
     /** Browser tab titles, one per route (`handle.title` in the router). */
     pageTitles: {
+      images: 'Images',
       home: 'Home',
       explore: 'Explore',
       search: 'Search',
@@ -103,6 +104,7 @@ export default {
     /** Spoken by the route announcer after a page change. */
     routeAnnouncement: '{{title}} page',
     nav: {
+      images: 'Images',
       home: 'Home',
       explore: 'Explore',
       search: 'Search',

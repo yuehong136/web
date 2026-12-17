@@ -1,4 +1,5 @@
 import {
+  infiniteQueryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -20,7 +21,11 @@ export const imageGenerationKeys = {
 
 export function useImageGallery() {
   const user = useAuthStore((state) => state.user?.id)
-  return useInfiniteQuery({
+  return useInfiniteQuery(imageGalleryOptions(user))
+}
+
+export function imageGalleryOptions(user: string | undefined) {
+  return infiniteQueryOptions({
     queryKey: imageGenerationKeys.gallery(user),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) =>
@@ -31,7 +36,8 @@ export function useImageGallery() {
         ? 2500
         : false,
     retry: false,
-    gcTime: 0,
+    staleTime: 1500,
+    gcTime: 5000,
   })
 }
 
