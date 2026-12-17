@@ -17,6 +17,7 @@ import {
   formatRate,
   headlineRates,
   imagePriceHint,
+  perImagePrice,
   makesImages,
 } from '../../pricing'
 import { widestPool } from '../../routing'
@@ -65,6 +66,7 @@ export function ModelRow({
   const meta = rowMeta(t, model)
   const pricing = model.pricing
   const imageModel = makesImages(model.model_types)
+  const perImage = model.pricing ? perImagePrice(model.pricing) : null
   const context = contextSummary(t, model)
   const pool = widestPool(model)
   const limits = limitSummary(t, model)
@@ -163,7 +165,7 @@ export function ModelRow({
         {pricing ? (
           <div
             title={
-              imageModel
+              imageModel || perImage
                 ? imagePriceHint(t, pricing)
                 : t(
                     pricing.tiered
@@ -173,15 +175,23 @@ export function ModelRow({
             }
           >
             <div className="flex items-baseline gap-space-xs tabular-nums">
-              <span className="text-fg">
-                {formatRate(headlineRates(pricing, imageModel).input)}
-              </span>
-              <span className="text-fg-subtle" aria-hidden="true">
-                /
-              </span>
-              <span className="text-fg">
-                {formatRate(headlineRates(pricing, imageModel).output)}
-              </span>
+              {perImage ? (
+                <span className="text-fg">
+                  {t(`${PREFIX}.models.pricePerImage`, { price: perImage })}
+                </span>
+              ) : (
+                <>
+                  <span className="text-fg">
+                    {formatRate(headlineRates(pricing, imageModel).input)}
+                  </span>
+                  <span className="text-fg-subtle" aria-hidden="true">
+                    /
+                  </span>
+                  <span className="text-fg">
+                    {formatRate(headlineRates(pricing, imageModel).output)}
+                  </span>
+                </>
+              )}
               {pricing.source === 'custom' ? (
                 <Badge>{t(`${PREFIX}.models.customPrice`)}</Badge>
               ) : null}

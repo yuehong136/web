@@ -172,6 +172,10 @@ export function resolveBaseUrl(
 const ENDPOINTS: Record<string, { path: string; label: string }> = {
   'chat.completions': { path: 'POST /v1/chat/completions', label: 'chat' },
   embeddings: { path: 'POST /v1/embeddings', label: 'embeddings' },
+  'images.generations': {
+    path: 'POST /v1/images/generations',
+    label: 'images',
+  },
   messages: { path: 'POST /v1/messages', label: 'messages' },
   responses: { path: 'POST /v1/responses', label: 'responses' },
 }

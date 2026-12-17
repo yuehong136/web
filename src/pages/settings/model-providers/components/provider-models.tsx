@@ -302,6 +302,7 @@ export function ProviderModels({
                     }
                   >
                     {priceSummary(
+                      t,
                       entry?.pricing,
                       makesImages(model.model_types),
                     ) ?? '—'}

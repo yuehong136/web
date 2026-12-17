@@ -367,6 +367,17 @@ describe('capabilities', () => {
     ).toBe(true)
   })
 
+  it('files an image model under image generation only', () => {
+    const image = model({
+      model_id: modelId(26),
+      model_types: ['image_generation'],
+      servable_types: ['image_generation'],
+    })
+    expect(hasCapability(image, 'image_generation')).toBe(true)
+    expect(hasCapability(image, 'chat')).toBe(false)
+    expect(hasCapability(plain, 'image_generation')).toBe(false)
+  })
+
   it('filters vision by what the gateway reports, not by the registered type', () => {
     expect(hasCapability(listedVision, 'image2text')).toBe(true)
     expect(hasCapability(plain, 'image2text')).toBe(false)

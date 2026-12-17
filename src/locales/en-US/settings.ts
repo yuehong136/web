@@ -471,6 +471,7 @@ export default {
       endpoints: {
         chat: 'Chat',
         embeddings: 'Embeddings',
+        images: 'Image generation',
         messages: 'Chat (Anthropic protocol)',
         responses: 'Chat (Responses protocol)',
         stream: 'Streamed',
@@ -708,6 +709,9 @@ export default {
           'US dollars per million tokens; longer prompts are charged at a higher tier',
         priceHintImage:
           'US dollars per million tokens: text input {{textInput}} · image input {{imageInput}} · image output {{imageOutput}}',
+        pricePerImage: '{{price}} / image',
+        priceHintPerImage:
+          'US dollars per image: {{input}} for each image given · {{output}} for each image made, by its pixels',
         customPrice: 'Custom',
         contextWindow: '{{value}} context',
         pooled: '{{count}} deployments',
