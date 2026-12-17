@@ -378,6 +378,18 @@ function workbenchRoutes(): RouteObject[] {
       ),
     },
     {
+      path: ROUTES.VIDEOS,
+      handle: routeMeta('tools', 'videos'),
+      ...lazyPage(
+        () => import('@/pages/videos/videos-page'),
+        'VideosPage',
+        () =>
+          import('@/pages/videos/videos-route-data').then(
+            (module) => module.videosData,
+          ),
+      ),
+    },
+    {
       path: ROUTES.STUDIO,
       handle: routeMeta('agents', 'studio'),
       ...lazyPage(

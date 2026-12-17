@@ -8,7 +8,10 @@ const activityRoutes: ReadonlyArray<
   [DesktopActivity.DISCOVER, [ROUTES.EXPLORE, ROUTES.SEARCH]],
   [DesktopActivity.KNOWLEDGE, [ROUTES.KNOWLEDGE, ROUTES.MEMORY]],
   [DesktopActivity.BUILD, [ROUTES.AGENTS, ROUTES.STUDIO]],
-  [DesktopActivity.TOOLS, [ROUTES.TOOLS, ROUTES.MCP_SERVERS, ROUTES.IMAGES]],
+  [
+    DesktopActivity.TOOLS,
+    [ROUTES.TOOLS, ROUTES.MCP_SERVERS, ROUTES.IMAGES, ROUTES.VIDEOS],
+  ],
 ]
 
 export function getDesktopActivityForPath(

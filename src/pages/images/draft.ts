@@ -1,3 +1,4 @@
+import { createSubmissionIds } from '@/lib/submission-ids'
 import type {
   ImageGenerationSpec,
   ImageParameter,
@@ -76,22 +77,12 @@ export function selectedParameters(
   return result
 }
 
-// An interrupted POST might already have bought an image. Only a confirmed response releases that key.
 export function createSubmissionKeys() {
-  const pending = new Map<string, string>()
+  const keys = createSubmissionIds<Draft>()
   return {
     request(draft: Draft): ImageRequest {
-      const identity = JSON.stringify(draft)
-      const request_id =
-        pending.get(identity) ??
-        Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-          byte.toString(16).padStart(2, '0'),
-        ).join('')
-      pending.set(identity, request_id)
-      return { ...draft, request_id, source: 'studio' }
+      return { ...draft, request_id: keys.request(draft), source: 'studio' }
     },
-    confirm(draft: Draft) {
-      pending.delete(JSON.stringify(draft))
-    },
+    confirm: keys.confirm,
   }
 }

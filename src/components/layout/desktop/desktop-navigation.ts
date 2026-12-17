@@ -1,4 +1,4 @@
-import type React from 'react'
+import type * as React from 'react'
 import {
   Bot,
   Brain,
@@ -7,6 +7,7 @@ import {
   Database,
   Home,
   Images,
+  Clapperboard,
   Search,
   Server,
   Sparkles,
@@ -82,6 +83,12 @@ export const desktopNavigationItems: Record<
       fallbackLabel: 'Images',
       href: ROUTES.IMAGES,
       icon: Images,
+    },
+    {
+      labelKey: 'layout.nav.videos',
+      fallbackLabel: 'Videos',
+      href: ROUTES.VIDEOS,
+      icon: Clapperboard,
     },
     {
       labelKey: 'layout.nav.tools',

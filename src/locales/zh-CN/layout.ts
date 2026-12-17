@@ -43,6 +43,7 @@ export default {
     },
     /** Browser tab titles, one per route (`handle.title` in the router). */
     pageTitles: {
+      videos: '短片创作',
       images: '绘画',
       home: '首页',
       explore: '探索',
@@ -103,6 +104,7 @@ export default {
     /** Spoken by the route announcer after a page change. */
     routeAnnouncement: '{{title}} 页面',
     nav: {
+      videos: '短片创作',
       images: '绘画',
       home: '首页',
       explore: '探索',

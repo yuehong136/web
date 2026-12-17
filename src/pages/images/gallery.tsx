@@ -1,8 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { ROUTES } from '@/constants'
 import { useTranslation } from 'react-i18next'
 import {
   Bookmark,
   Check,
+  Clapperboard,
   Download,
   ImagePlus,
   Images,
@@ -95,6 +98,15 @@ function ImageTile({
         >
           {attached ? <Check /> : <ImagePlus />}
           {t(attached ? 'studio.images.attached' : 'studio.images.attach')}
+        </Button>
+        <Button asChild size="icon-sm" variant="ghost">
+          <Link
+            aria-label={t('studio.videos.toVideo')}
+            title={t('studio.videos.toVideo')}
+            to={ROUTES.VIDEOS + '?frame=' + image.id}
+          >
+            <Clapperboard />
+          </Link>
         </Button>
         {objectUrl && (
           <Button asChild size="icon-sm" variant="ghost">

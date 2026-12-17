@@ -143,6 +143,7 @@ export const getWorkbenchSection = (pathname: string): WorkbenchSection => {
     return 'explore'
   if (
     pathname === ROUTES.IMAGES ||
+    pathname === ROUTES.VIDEOS ||
     pathname.startsWith('/tools') ||
     pathname.startsWith('/mcp')
   )
