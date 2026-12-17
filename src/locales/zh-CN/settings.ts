@@ -1,8 +1,11 @@
+import { imageUsage } from './image-usage'
+
 export default {
   settings: {
     title: '设置',
     description: '统一管理工作空间配置、团队能力和开发者接入能力。',
     models: {
+      imageUsage,
       modelCatalog: {
         title: '模型目录',
         hint: '查看模型规格。目录中的模型需要接入后才能使用。',
@@ -854,6 +857,7 @@ export default {
           parallel: '并发',
           quota: '配额',
           quotaValue: {
+            imageDay: '图像每天 {{value}}',
             '5h': '每 5 小时 {{value}}',
             day: '每天 {{value}}',
             week: '每周 {{value}}',
@@ -932,6 +936,9 @@ export default {
         limitsTitle: '用量限制',
         limitsHint: '可选 · 默认不限',
         quotaTokens: 'Token 配额',
+        imageBudget: '图像每日预算（美元）',
+        imageLimitHint:
+          '每分钟按请求的最大出图张数计，失败也占用。通过 Responses 调用生图工具时需设置 max_tool_calls。每日预算统计生图、改图和已知的生图工具费用，按 UTC 零点重置。已在执行的请求可能使花费超出预算。',
         quotaBudget: '花费预算（美元）',
         quotaHint:
           '每个窗口各自计数，留空表示这个窗口不设这一项。花费按模型的价格计算，没有定价的模型不计入花费预算。“每 5 小时”从这把 Key 的第一次调用开始计时，满 5 小时重置，和编程套餐的算法一样；每天、每周、每月按 UTC 自然周期重置（周从周一开始）。越过额度的那次调用会完成，下一次被拒绝。',
@@ -1110,7 +1117,7 @@ export default {
           '超过了 Key 或模型的每分钟请求数或 token 数。响应带有 Retry-After。',
         concurrency_limit_exceeded: '同时进行的请求超过了并发上限。',
         insufficient_quota:
-          '这把 Key 的 token 配额已用完，这个窗口重置前不会恢复。',
+          '这把 Key 的配额或预算已用完，请等窗口重置后重试。',
         upstream_auth_error:
           '上游拒绝了提供商凭据，请到模型提供商里检查 API Key。调用方的网关 Key 没有问题。',
         upstream_error: '上游返回了服务端错误。',
@@ -1129,6 +1136,7 @@ export default {
         rpm: '每分钟请求',
         tpm: '每分钟 token',
         parallel: '并发',
+        ipm: '每分钟出图张数',
         rpmValue: '{{value}} 次/分',
         tpmValue: '{{value}} token/分',
         parallelValue: '并发 {{value}}',
@@ -1144,6 +1152,7 @@ export default {
         usage: {
           '5h': '5 小时 {{used}} / {{quota}}',
           day: '今日 {{used}} / {{quota}}',
+          imageDay: '今日图像 {{used}} / {{quota}}',
           week: '本周 {{used}} / {{quota}}',
           month: '本月 {{used}} / {{quota}}',
         },
@@ -1174,7 +1183,7 @@ export default {
         searchIncomplete: '这个搜索服务还缺 API Key 或服务地址。',
         failed: '请求失败，请重试。',
         invalidAlias: '只能使用字母、数字和 . _ : / @ -，并以字母或数字开头。',
-        invalidLimit: '限额和配额必须是正整数。',
+        invalidLimit: '限额和 Token 配额须填正整数，美元预算须填正数，最多六位小数。',
         invalidPrice:
           '价格必须是不小于 0 的数字，最多 6 位小数；填了输出或缓存价格时必须同时填输入价格。',
         nameRequired: '请填写名称。',

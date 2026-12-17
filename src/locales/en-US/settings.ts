@@ -1,9 +1,12 @@
+import { imageUsage } from './image-usage'
+
 export default {
   settings: {
     title: 'Settings',
     description:
       'Manage workspace configuration, team capabilities, and developer access.',
     models: {
+      imageUsage,
       modelCatalog: {
         title: 'Model catalog',
         hint: 'Check model specifications. Connect a provider before using a model.',
@@ -914,6 +917,7 @@ export default {
           parallel: 'Concurrency',
           quota: 'Quotas',
           quotaValue: {
+            imageDay: '{{value}} per day for images',
             '5h': '{{value}} every 5 hours',
             day: '{{value}} per day',
             week: '{{value}} per week',
@@ -996,6 +1000,9 @@ export default {
         limitsTitle: 'Usage limits',
         limitsHint: 'Optional · unlimited by default',
         quotaTokens: 'Token quotas',
+        imageBudget: 'Daily image budget (US$)',
+        imageLimitHint:
+          'The rate counts requested outputs, even on failure. Set max_tool_calls when using the Responses image tool. The budget covers generation, edits and known image tool costs. Calls already in progress may exceed it. It resets at midnight UTC.',
         quotaBudget: 'Spend budgets (US$)',
         quotaHint:
           'Each window counts on its own; leave an amount empty for none of that kind in it. Spend follows the models’ prices, and a model without a price does not count towards a budget. “Every 5 hours” starts with this key’s first call and resets five hours later, the way coding plans count; a day, a week and a month are UTC calendar periods (weeks start on Monday). The call that crosses a quota completes; the next one is rejected.',
@@ -1185,7 +1192,7 @@ export default {
         concurrency_limit_exceeded:
           'Too many requests in flight for the concurrency limit.',
         insufficient_quota:
-          'The key’s token quota is used up; retrying before this window resets will not help.',
+          'This key has reached a quota or budget. Wait for the window to reset.',
         upstream_auth_error:
           'The upstream rejected the provider credentials; check the API key in model providers. The caller’s gateway key is fine.',
         upstream_error: 'The upstream returned a server error.',
@@ -1207,6 +1214,7 @@ export default {
         rpm: 'Requests per minute',
         tpm: 'Tokens per minute',
         parallel: 'Concurrency',
+        ipm: 'Images per minute',
         rpmValue: '{{value}} req/min',
         tpmValue: '{{value}} tokens/min',
         parallelValue: '{{value}} concurrent',
@@ -1222,6 +1230,7 @@ export default {
         usage: {
           '5h': '5 hours {{used}} / {{quota}}',
           day: 'Today {{used}} / {{quota}}',
+          imageDay: 'Images today {{used}} / {{quota}}',
           week: 'This week {{used}} / {{quota}}',
           month: 'This month {{used}} / {{quota}}',
         },
@@ -1256,7 +1265,7 @@ export default {
         failed: 'The request failed. Try again.',
         invalidAlias:
           'Use letters, digits and . _ : / @ - only, starting with a letter or digit.',
-        invalidLimit: 'Limits and quotas must be positive whole numbers.',
+        invalidLimit: 'Use positive integers for limits and token quotas, and positive dollar amounts with up to six decimals for budgets.',
         invalidPrice:
           'Prices are numbers of 0 or more with at most 6 decimals; an output or cached price needs an input price.',
         nameRequired: 'Enter a name.',
