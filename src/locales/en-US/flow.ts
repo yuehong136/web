@@ -1059,11 +1059,55 @@ export default {
       output_compression: 'Compression',
       moderation: 'Moderation',
       n: 'Number of images',
+      watermark: 'Watermark',
+      seed: 'Seed',
+      optimize_prompt_options: 'Prompt optimization',
+      mode: 'Mode',
+      safety_identifier: 'End-user identifier',
+      layer_decomposition: 'Layer decomposition',
+      layer_decomposition_options: 'Layer decomposition options',
+      max_images: 'Maximum images',
+      text_recognition: 'Text recognition',
+    },
+    imageGenerationParamTips: {
+      size: 'Size of the image: a preset the model takes, or WIDTHxHEIGHT in pixels; the usual values are suggested.',
+      quality: 'Rendering quality. Higher quality costs more and takes longer.',
+      background:
+        'Background of the image. A transparent one needs a format that keeps transparency, such as png.',
+      output_format: 'File format of the image.',
+      output_compression: 'Compression of a jpeg or webp image, from 0 to 100.',
+      moderation:
+        'How strictly the prompt and the image are moderated when an image is generated; editing has no such setting.',
+      n: 'How many images one call makes.',
+      watermark:
+        'Whether the image carries the "AI 生成" mark in its lower right corner; it does by default.',
+      seed: 'Seed of the generation, to repeat a result; -1 for a random one.',
+      optimize_prompt_options:
+        'How the prompt is rewritten before the image is made.',
+      safety_identifier:
+        "An identifier that stays the same for an end user, for the provider's abuse detection; best a hash.",
+      layer_decomposition:
+        'When on, the tool splits one image into a base image and layers instead of generating: every call needs exactly one image, and every layer is billed as an image. No background can be set, the size is a preset or auto, and the chat model decides neither.',
+      layer_decomposition_options:
+        'Applies only while layer decomposition is on.',
+      max_images:
+        'The most images one split returns, the base image included; 30 by default.',
+      text_recognition:
+        'Whether a layer of text comes with its text, lines, fonts and colours.',
+      // A provider's own values and limits, ahead of the general text above.
+      VolcEngine: {
+        size: 'Resolution: 1K, 1.5K or 2K (default), the shape then follows the prompt; or WIDTHxHEIGHT in pixels, with 921600 (1280x720) to 8294400 (2880x2880) pixels in total and an aspect ratio from 1:16 to 16:1. Splitting into layers takes 1K, 1.5K, 2K or auto (default) only.',
+        output_format:
+          'File format of the image; png by default. Layers are always png.',
+        mode: 'The rewriting mode; Seedream 5.5 has the standard one.',
+      },
     },
     imageGenerationPerRequestTip:
       'Leave empty to let the chat model decide for each request.',
     imageGenerationDefaultTip: "Leave empty to use the model's default.",
     imageGenerationUnset: 'Not set',
+    imageGenerationOn: 'On',
+    imageGenerationOff: 'Off',
     noImageModels: 'No image generation models available',
     tavilySearch: 'Tavily search',
     tavilySearchDescription: 'Search results via Tavily service.',

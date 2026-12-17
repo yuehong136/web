@@ -3,7 +3,12 @@
  * themselves are in `model-gateway.ts`, which exports these as well.
  */
 /** Capabilities the gateway can serve today. */
-export const GATEWAY_CAPABILITIES = ['chat', 'embedding', 'rerank'] as const
+export const GATEWAY_CAPABILITIES = [
+  'chat',
+  'embedding',
+  'rerank',
+  'image_generation',
+] as const
 export type GatewayCapability = (typeof GATEWAY_CAPABILITIES)[number]
 export type GatewayModelState = 'callable' | 'closed' | 'unavailable'
 export type GatewayUnavailableReason =
@@ -71,7 +76,13 @@ export interface GatewayPriceRates {
 }
 
 /** The price calls of a model are charged at. */
-export interface GatewayPricing extends GatewayPriceRates {
+export interface GatewayPricing extends Omit<
+  GatewayPriceRates,
+  'input_cost_per_token' | 'output_cost_per_token'
+> {
+  /** `null` for a model priced by the image, which has no price per token. */
+  input_cost_per_token: number | null
+  output_cost_per_token: number | null
   /**
    * What an image token read or made is charged at, where the price lists
    * that apart from text; `null` charges it like any other token. Absent on
@@ -79,6 +90,13 @@ export interface GatewayPricing extends GatewayPriceRates {
    */
   input_cost_per_image_token?: number | null
   output_cost_per_image_token?: number | null
+  /**
+   * What a model priced by the image charges for an image it is given, and
+   * for one it makes: the lowest and the highest of its steps, which go by
+   * the size of the image. `null` or absent for a model priced by the token.
+   */
+  input_cost_per_image?: number | null
+  output_cost_per_image?: [number, number] | null
   /** The operator's own price, or LiteLLM's cost map. */
   source: 'custom' | 'litellm' | (string & {})
   /** Larger prompts are charged at other rates than the ones shown. */

@@ -181,6 +181,7 @@ export const FACTORY_MODEL_TYPES: Record<
     { value: 'chat', label: 'Chat' },
     { value: 'embedding', label: 'Embedding' },
     { value: 'image2text', label: 'Image2Text' },
+    { value: 'image_generation', label: 'Image Generation' },
   ],
   Bedrock: [
     { value: 'chat', label: 'Chat' },

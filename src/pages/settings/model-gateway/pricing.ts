@@ -12,8 +12,8 @@ export { formatCost }
 const MILLION = 1_000_000
 
 /** A per-token rate as its price per million tokens: "$0.40". */
-export const formatRate = (perToken: number): string =>
-  formatCost(perToken * MILLION)
+export const formatRate = (perToken: number | null): string =>
+  formatCost((perToken ?? 0) * MILLION)
 
 /** A model whose answers are images, charged by the image tokens it makes. */
 export const makesImages = (modelTypes: readonly string[] | undefined) =>
@@ -39,18 +39,43 @@ export function headlineRates(pricing: GatewayPricing, imageModel = false) {
   }
 }
 
-/** "$0.40 / $1.20": input and output per million tokens, or `null` unpriced. */
+/**
+ * What a model priced by the image charges for one it makes: "$0.0186" when
+ * every size costs the same, "$0.0186 – $0.0329" from the smallest to the
+ * largest; `null` for a model priced by the token.
+ */
+export function perImagePrice(pricing: GatewayPricing): string | null {
+  if (!pricing.output_cost_per_image) return null
+  const [lowest, highest] = pricing.output_cost_per_image
+  return lowest === highest
+    ? formatCost(lowest)
+    : `${formatCost(lowest)} – ${formatCost(highest)}`
+}
+
+/**
+ * "$0.40 / $1.20": input and output per million tokens; for a model priced by
+ * the image, what one image costs; `null` unpriced.
+ */
 export function priceSummary(
+  t: TFunction,
   pricing: GatewayPricing | null | undefined,
   imageModel = false,
 ) {
   if (!pricing) return null
+  const perImage = perImagePrice(pricing)
+  if (perImage) return t(`${PREFIX}.models.pricePerImage`, { price: perImage })
   const rates = headlineRates(pricing, imageModel)
   return `${formatRate(rates.input)} / ${formatRate(rates.output)}`
 }
 
-/** The three rates an image model is charged at, for the hint beside its price. */
+/** What an image model is charged at, for the hint beside its price. */
 export function imagePriceHint(t: TFunction, pricing: GatewayPricing): string {
+  const perImage = perImagePrice(pricing)
+  if (perImage)
+    return t(`${PREFIX}.models.priceHintPerImage`, {
+      input: formatCost(pricing.input_cost_per_image ?? 0),
+      output: perImage,
+    })
   const image = imageRates(pricing)
   return t(`${PREFIX}.models.priceHintImage`, {
     textInput: formatRate(pricing.input_cost_per_token),

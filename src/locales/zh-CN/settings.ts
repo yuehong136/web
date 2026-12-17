@@ -437,6 +437,7 @@ export default {
       endpoints: {
         chat: '对话',
         embeddings: '向量',
+        images: '图像生成',
         messages: '对话（Anthropic 协议）',
         responses: '对话（Responses 协议）',
         stream: '流式',
@@ -662,6 +663,9 @@ export default {
         priceHintTiered: '每百万 Token 的美元价格；更长的提示词按更高一档计价',
         priceHintImage:
           '每百万 Token 的美元价格：文本输入 {{textInput}} · 图像输入 {{imageInput}} · 图像输出 {{imageOutput}}',
+        pricePerImage: '{{price}} / 张',
+        priceHintPerImage:
+          '按张计价（美元）：每张输入图 {{input}} · 每张输出图 {{output}}，按图片像素分档',
         customPrice: '自定义',
         contextWindow: '{{value}} 上下文',
         pooled: '多部署 ×{{count}}',

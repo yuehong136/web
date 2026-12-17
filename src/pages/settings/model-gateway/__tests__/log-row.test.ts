@@ -1,6 +1,8 @@
+import type { TFunction } from 'i18next'
 import { expect, it } from 'vitest'
+import type { GatewayLog } from '@/api/model-gateway'
 import { rowTime } from '../components/logs/log-row'
-import { shortId } from '../utils'
+import { endpointLabel, endpointPath, shortId } from '../utils'
 
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour, 5, 9)
 
@@ -25,4 +27,11 @@ it('tells apart two sessions whose ids begin with the same minute', () => {
   const second = shortId('01a23b18-b344-7890-8ad6-5571c296031e')
   expect([first, second]).toEqual(['…a2a3a2c3', '…c296031e'])
   expect(shortId('short')).toBe('short')
+})
+
+it('names the image endpoint of a logged call by its route and label', () => {
+  const t = ((key: string) => key) as unknown as TFunction
+  const call = { endpoint: 'images.generations', stream: false } as GatewayLog
+  expect(endpointPath(call.endpoint)).toBe('POST /v1/images/generations')
+  expect(endpointLabel(t, call)).toMatch(/endpoints\.images$/)
 })

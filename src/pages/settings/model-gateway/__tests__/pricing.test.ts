@@ -8,6 +8,7 @@ import {
   imagePriceHint,
   makesImages,
   parsePriceDraft,
+  perImagePrice,
   perTokenOf,
   priceDraftOf,
   priceSummary,
@@ -26,7 +27,7 @@ it('shows a cost with the decimals its size needs', () => {
 it('shows per-token rates as prices per million tokens', () => {
   expect(formatRate(4e-7)).toBe('$0.40')
   expect(
-    priceSummary({
+    priceSummary(i18n.t, {
       source: 'litellm',
       input_cost_per_token: 2.5e-6,
       output_cost_per_token: 1e-5,
@@ -34,7 +35,7 @@ it('shows per-token rates as prices per million tokens', () => {
       tiered: false,
     }),
   ).toBe('$2.50 / $10.00')
-  expect(priceSummary(null)).toBe(null)
+  expect(priceSummary(i18n.t, null)).toBe(null)
 })
 
 it("sums an image model's price up by what the images it makes cost", () => {
@@ -50,12 +51,12 @@ it("sums an image model's price up by what the images it makes cost", () => {
   }
   expect(makesImages(['image_generation'])).toBe(true)
   expect(makesImages(['chat', 'image2text'])).toBe(false)
-  expect(priceSummary(listed, true)).toBe('$5.00 / $30.00')
+  expect(priceSummary(i18n.t, listed, true)).toBe('$5.00 / $30.00')
   expect(imagePriceHint(i18n.t, listed)).toBe(
     'US dollars per million tokens: text input $5.00 · image input $8.00 · image output $30.00',
   )
   // A chat model's output is text whatever its price lists for images.
-  expect(priceSummary(listed)).toBe('$5.00 / $0.00')
+  expect(priceSummary(i18n.t, listed)).toBe('$5.00 / $0.00')
 
   // A price without image rates charges image tokens like text: the
   // operator's own price, or a backend that does not list them yet.
@@ -77,6 +78,32 @@ it("sums an image model's price up by what the images it makes cost", () => {
       true,
     ),
   ).toEqual({ input: 1e-6, output: 2e-6 })
+})
+
+it('shows a model priced by the image as what one image costs', () => {
+  const listed = {
+    source: 'litellm',
+    // Nothing is charged per token: the summary must not read "$0.00 / $0.00".
+    input_cost_per_token: null,
+    output_cost_per_token: null,
+    cache_read_input_token_cost: null,
+    input_cost_per_image_token: null,
+    output_cost_per_image_token: null,
+    input_cost_per_image: 0.007142857,
+    output_cost_per_image: [0.018571429, 0.032857143] as [number, number],
+    tiered: false,
+  }
+  expect(perImagePrice(listed)).toBe('$0.0186 – $0.0329')
+  expect(priceSummary(i18n.t, listed, true)).toBe('$0.0186 – $0.0329 / image')
+  expect(imagePriceHint(i18n.t, listed)).toBe(
+    'US dollars per image: $0.007143 for each image given · $0.0186 – $0.0329 for each image made, by its pixels',
+  )
+  // One price for every size is one number, and no price per image is none.
+  expect(
+    perImagePrice({ ...listed, output_cost_per_image: [0.04, 0.04] }),
+  ).toBe('$0.04')
+  expect(perImagePrice({ ...listed, output_cost_per_image: null })).toBe(null)
+  expect(formatRate(null)).toBe('$0.00')
 })
 
 it('turns a price per million into an exact per-token decimal', () => {

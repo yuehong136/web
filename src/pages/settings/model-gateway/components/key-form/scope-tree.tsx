@@ -110,6 +110,10 @@ export function ScopeTree({
               value: 'rerank',
               label: t(`${PREFIX}.capabilities.rerank`),
             },
+            {
+              value: 'image_generation',
+              label: t(`${PREFIX}.capabilities.image_generation`),
+            },
           ]}
         />
       </div>
