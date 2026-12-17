@@ -1,4 +1,3 @@
-import { ChatImageAnswer } from './chat-image-answer'
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -21,6 +20,7 @@ import { copyToClipboardWithFeedback } from '@/lib/clipboard'
 import { createTimelineNodesFromToolCalls } from '@/lib/streaming'
 import { extractThinkContent } from '@/utils/think-utils'
 import { AnswerStatusNotice } from './answer-status-notice'
+import { ChatImageAnswer } from './chat-image-answer'
 import { getHomeMessagePhase } from '../utils/answer-status'
 import { homeMessageIdentity } from '../utils/model-identity'
 import type { ChatMessage } from '../types'

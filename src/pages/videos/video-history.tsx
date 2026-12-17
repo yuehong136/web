@@ -66,7 +66,7 @@ function Player({
         aria-label={job.prompt}
         onError={() => setFailed(true)}
         onLoadedMetadata={() => setFailed(false)}
-        className="max-h-[60dvh] w-full rounded-radius-lg bg-sunken object-contain"
+        className="media-workspace-player w-full rounded-radius-lg bg-sunken object-contain"
       />
       {failed && (
         <p role="alert" className="text-sm text-warning-fg">

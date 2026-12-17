@@ -118,7 +118,8 @@ export function sizeIssue(
   }
   if (provider === 'Tongyi-Qianwen' && params.size) {
     const size = String(params.size)
-    if (size === '1K' || size === '2K' || (!editing && size === '4K')) return
+    if (size === '1K' || size === '2K' || (!editing && size === '4K'))
+      return undefined
     const match = /^([1-9][0-9]{2,4})\*([1-9][0-9]{2,4})$/.exec(size)
     if (
       !match ||
@@ -131,6 +132,7 @@ export function sizeIssue(
     )
       return editing ? 'wanEdit' : 'wanSize'
   }
+  return undefined
 }
 
 // Compare the actual payload, independent of object key order. Read only the

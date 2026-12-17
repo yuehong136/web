@@ -1,8 +1,6 @@
-import { historyImages } from '@/pages/home/utils/chat-images'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { historyModelIdentities } from '@/lib/model-identity'
 import { conversationAPI } from '@/api/conversation'
 import { chatKeys } from '@/hooks/use-chat-request'
 import { toast } from '@/lib/toast'
@@ -11,43 +9,13 @@ import {
   type TranscriptWriteOptions,
 } from '@/lib/chat/transcript-store'
 import type { ChatMessage } from '../types'
-import {
-  alignHistoryReferences,
-  type ConversationHistoryMessage,
-} from '../utils/chat-reference-helpers'
+import { toChatMessages } from '../utils/chat-history'
 
 type MessagesUpdate = ChatMessage[] | ((prev: ChatMessage[]) => ChatMessage[])
 
 export interface CreatedConversation {
   id: string
   messages: ChatMessage[]
-}
-
-const toChatMessages = (detail: unknown): ChatMessage[] => {
-  const { messages: history, reference } =
-    (detail as { messages?: unknown; reference?: unknown } | null) ?? {}
-  if (!Array.isArray(history)) return []
-  // 消息本身不带引用；只有能与会话级引用组一一对应时才挂上，否则正文保留原样
-  const references = alignHistoryReferences(history, reference)
-  const identities = historyModelIdentities(history)
-  // 服务端给同一轮的问和答相同 id；消息 id 是更新与渲染的身份，必须唯一
-  const seen = new Set<string>()
-  return history.map((msg: ConversationHistoryMessage, index) => {
-    const id =
-      msg.id && !seen.has(msg.id)
-        ? msg.id
-        : `msg-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-    seen.add(id)
-    return {
-      id,
-      modelIdentity: identities[index],
-      role: msg.role === 'assistant' ? 'assistant' : 'user',
-      generatedImages: historyImages(msg),
-      content: msg.content || '',
-      timestamp: new Date().toLocaleTimeString(),
-      references: references[index] ?? [],
-    }
-  })
 }
 
 /**
@@ -117,12 +85,10 @@ export function useHomeConversation() {
     async (dialogId: string, id: string) => {
       const generation = begin(true)
       try {
-        const detail: unknown = await conversationAPI.getConversationDetail(
-          dialogId,
-          id,
-        )
-        if (generation === generationRef.current)
-          show(id, toChatMessages(detail))
+        const detail = await conversationAPI.getConversationDetail(dialogId, id)
+        if (generation !== generationRef.current) return
+        const messages = await toChatMessages(detail)
+        if (generation === generationRef.current) show(id, messages)
       } catch {
         if (generation !== generationRef.current) return
         toast.error(t('home.history.loadFailed'))
@@ -155,7 +121,8 @@ export function useHomeConversation() {
         if (!created?.id) throw new Error(t('home.history.createFailed'))
 
         // 创建结果已带应用开场白，无需再读一次会话详情
-        const opening = toChatMessages(created)
+        const opening = await toChatMessages(created)
+        if (generation !== generationRef.current) return null
         show(created.id, opening)
         return { id: created.id, messages: opening }
       } finally {

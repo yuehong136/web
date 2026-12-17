@@ -206,7 +206,7 @@ function VideoForm({
             setBusy={setBusy}
           />
         )}
-        <div className="grid grid-cols-[2fr_3fr] gap-space-base">
+        <div className="media-workspace-options grid gap-space-base">
           <div className="min-w-0 space-y-space-xs">
             <Label htmlFor="video-duration">{t('studio.videos.length')}</Label>
             <SelectWithSearch
@@ -274,8 +274,8 @@ export function VideosPage() {
   return (
     <MediaWorkspace kind="videos">
       {(frame) => (
-        <div className="mx-auto grid min-h-full max-w-screen-2xl grid-cols-1 content-start @3xl:grid-cols-[minmax(20rem,34%)_minmax(0,1fr)]">
-          <aside className="min-w-0 border-b border-line-subtle bg-surface @3xl:sticky @3xl:top-0 @3xl:h-full @3xl:max-h-[calc(100dvh-5rem)] @3xl:overflow-y-auto @3xl:border-r @3xl:border-b-0">
+        <div className="media-workspace-columns">
+          <aside className="media-workspace-controls">
             <VideoForm
               frame={frame}
               inFlight={inFlight}

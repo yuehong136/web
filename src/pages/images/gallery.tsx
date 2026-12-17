@@ -183,7 +183,7 @@ function Batch({
         </div>
       ) : batch.state === 'succeeded' ? (
         <DocumentImagePreviewProvider resetKey={batch.id}>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-space-base">
+          <div className="media-workspace-gallery grid gap-space-base">
             {batch.images.map((image) => (
               <div className="max-w-md" key={image.id}>
                 <ImageTile {...actions} image={image} />

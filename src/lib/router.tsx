@@ -138,6 +138,9 @@ const topLevelRoutes: RouteObject[] = [
   workbenchRoute,
 ]
 
+const loadMediaPages = () => import('@/pages/media-pages')
+const loadMediaData = () => import('@/pages/media-route-data')
+
 function workbenchRoutes(): RouteObject[] {
   return [
     {
@@ -368,25 +371,15 @@ function workbenchRoutes(): RouteObject[] {
     {
       path: ROUTES.IMAGES,
       handle: routeMeta('tools', 'images'),
-      ...lazyPage(
-        () => import('@/pages/images/images-page'),
-        'ImagesPage',
-        () =>
-          import('@/pages/images/images-route-data').then(
-            (module) => module.imagesData,
-          ),
+      ...lazyPage(loadMediaPages, 'ImagesPage', () =>
+        loadMediaData().then((module) => module.imagesData),
       ),
     },
     {
       path: ROUTES.VIDEOS,
       handle: routeMeta('tools', 'videos'),
-      ...lazyPage(
-        () => import('@/pages/videos/videos-page'),
-        'VideosPage',
-        () =>
-          import('@/pages/videos/videos-route-data').then(
-            (module) => module.videosData,
-          ),
+      ...lazyPage(loadMediaPages, 'VideosPage', () =>
+        loadMediaData().then((module) => module.videosData),
       ),
     },
     {

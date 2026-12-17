@@ -45,7 +45,7 @@ function Choices({ onSelect }: { onSelect: (id: string) => void }) {
       {gallery.isSuccess && !pictures.length && (
         <p>{t('studio.images.empty')}</p>
       )}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-space-sm">
+      <div className="media-workspace-frames grid gap-space-sm">
         {pictures.map((image) => (
           <div
             className="flex aspect-square items-center justify-center overflow-hidden rounded-radius-md bg-fill-muted"

@@ -1,0 +1,50 @@
+@import '../../styles/layer-order.css';
+
+@layer components {
+  .media-workspace-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-height: 100%;
+    max-width: var(--breakpoint-2xl, 96rem);
+    margin-inline: auto;
+  }
+
+  .media-workspace-controls {
+    min-width: 0;
+    border-bottom: 1px solid var(--color-line-subtle);
+    background-color: var(--color-surface);
+  }
+
+  @container (min-width: 48rem) {
+    .media-workspace-columns {
+      grid-template-columns: minmax(20rem, 34%) minmax(0, 1fr);
+    }
+
+    .media-workspace-controls {
+      position: sticky;
+      top: 0;
+      height: 100%;
+      max-height: calc(100dvh - 5rem);
+      overflow-y: auto;
+      border-inline-end: 1px solid var(--color-line-subtle);
+      border-bottom: 0;
+    }
+  }
+
+  .media-workspace-gallery {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+
+  .media-workspace-frames {
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  }
+
+  .media-workspace-player {
+    max-height: 60dvh;
+  }
+
+  .media-workspace-options {
+    grid-template-columns: 2fr 3fr;
+  }
+}

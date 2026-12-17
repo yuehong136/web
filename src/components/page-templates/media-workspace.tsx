@@ -6,6 +6,7 @@ import {
 } from '@/components/layout/workbench-header'
 import { useAuthStore } from '@/stores/auth'
 import { Fragment, type ReactNode } from 'react'
+import './media-workspace.css'
 
 export function MediaWorkspace({
   kind,
