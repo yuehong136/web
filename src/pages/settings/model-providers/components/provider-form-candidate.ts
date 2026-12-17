@@ -5,7 +5,11 @@ import {
   buildOpenDataLoaderParams,
 } from './api-key-modal-utils'
 import { buildPaddleOCRParams } from './paddleocr-config'
-import { getProviderFields, type ProviderDraft } from './provider-form-schema'
+import {
+  getProviderFields,
+  offersImageOnlyConnection,
+  type ProviderDraft,
+} from './provider-form-schema'
 
 export type ProviderFormResult =
   | {
@@ -118,10 +122,9 @@ export function buildProviderFormCandidate(
       break
     case 'VolcEngine':
       model()
-      Object.assign(fields, {
-        endpoint_id: d.endpointId.trim(),
-        api_key: d.apiKey.trim(),
-      })
+      fields.api_key = d.apiKey.trim()
+      if (d.modelType !== 'video_generation')
+        fields.endpoint_id = d.endpointId.trim()
       break
     case 'Bedrock':
       model()
@@ -198,6 +201,8 @@ export function buildProviderFormCandidate(
           buildLocalModelParams({ providerName: provider, ...d, includeTools }),
         )
       else {
+        if (offersImageOnlyConnection(provider) && d.modelName.trim())
+          model('image_generation', 0)
         if (
           API_KEY_WITH_CUSTOM_MODEL.includes(provider) &&
           d.modelName.trim()

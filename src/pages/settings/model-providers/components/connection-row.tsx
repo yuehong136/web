@@ -28,6 +28,7 @@ import { ModelMutationError } from './model-mutation-error'
 export function ConnectionRow({
   instance,
   modelCount,
+  mayProbeImage,
   tone,
   editing,
   onEditingChange,
@@ -35,6 +36,7 @@ export function ConnectionRow({
   instance: ModelInstance
   /** Models registered on this connection; undefined while they load. */
   modelCount: number | undefined
+  mayProbeImage?: boolean
   /** Worst health among its models. */
   tone: StatusTone
   editing: boolean
@@ -139,7 +141,7 @@ export function ConnectionRow({
               )
             }
           />
-          {!editing && active && modelCount !== 0 && (
+          {!editing && active && modelCount !== undefined && modelCount > 0 && (
             <Button
               size="sm"
               variant="ghost"
@@ -183,6 +185,11 @@ export function ConnectionRow({
           </Button>
         </div>
       </div>
+      {!editing && active && mayProbeImage && (
+        <p className="text-xs text-fg-muted">
+          {t('settings.models.connection.instanceImageProbe')}
+        </p>
+      )}
       {!editing && active && check.isSuccess && (
         <output className="text-sm break-words text-fg">
           {t('settings.models.connection.verifiedModel', {

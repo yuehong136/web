@@ -14,7 +14,11 @@ import {
 import { LocalModelFields } from './local-model-fields'
 import { PaddleOCRFields } from './paddleocr-fields'
 import { OpenDataLoaderFields } from './opendataloader-fields'
-import { getProviderFields, type ProviderDraft } from './provider-form-schema'
+import {
+  getProviderFields,
+  toggleModelType,
+  type ProviderDraft,
+} from './provider-form-schema'
 import { FACTORY_MODEL_TYPES } from '../constants'
 
 interface ProviderFormFieldsProps {
@@ -138,14 +142,10 @@ export function ProviderFormFields({
                       onCheckedChange={(checked) =>
                         change(
                           field.name,
-                          (checked === true
-                            ? [
-                                ...d[field.name].split(',').filter(Boolean),
-                                option.value,
-                              ]
-                            : d[field.name]
-                                .split(',')
-                                .filter((value) => value !== option.value)
+                          toggleModelType(
+                            d[field.name].split(',').filter(Boolean),
+                            option.value,
+                            checked === true,
                           ).join(','),
                         )
                       }

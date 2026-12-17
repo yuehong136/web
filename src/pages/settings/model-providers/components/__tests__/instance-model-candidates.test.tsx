@@ -112,3 +112,30 @@ it('offers nothing where there is no catalog', async () => {
   expect(nameInput().hasAttribute('list')).toBe(false)
   expect(container.querySelector('datalist')).toBeNull()
 })
+
+it('switches a manual declaration between a video job and regular chat capabilities', async () => {
+  await mount()
+  await type('doubao-seedance-2-5-260628')
+  const toggle = (type: string) =>
+    act(async () =>
+      container.querySelector<HTMLButtonElement>(`[id$="-${type}"]`)!.click(),
+    )
+  await toggle('image2text')
+  await toggle('video_generation')
+  await save()
+  expect(submitted).toHaveBeenLastCalledWith({
+    model_name: 'doubao-seedance-2-5-260628',
+    model_types: ['video_generation'],
+    max_tokens: 0,
+    is_tools: false,
+  })
+  await type('some-chat-model')
+  await toggle('chat')
+  await toggle('image2text')
+  await save()
+  expect(submitted).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      model_types: ['chat', 'image2text'],
+    }),
+  )
+})

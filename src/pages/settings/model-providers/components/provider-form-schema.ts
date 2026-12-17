@@ -166,6 +166,22 @@ const tokens: ProviderField = {
   required: true,
 }
 const modelName = text('modelName', 'modelName')
+// API key connections normally register a whole catalog. Image-only credentials
+// must be able to skip the provider's default chat or rerank probe.
+export const offersImageOnlyConnection = (provider: string) =>
+  provider === 'Gemini' || provider === 'Tongyi-Qianwen'
+
+export function toggleModelType<T extends string>(
+  current: T[],
+  value: T,
+  checked: boolean,
+): T[] {
+  if (!checked) return current.filter((item) => item !== value)
+  // A preselected chat capability would direct verification to the chat endpoint.
+  if (value === 'video_generation' || value === 'image_generation')
+    return [value]
+  return [...current.filter((item) => item !== 'video_generation'), value]
+}
 const key = text('apiKey', 'apiKey', true, true)
 const baseUrl = text('baseUrl', 'baseUrl')
 const vision: ProviderField = {
@@ -234,13 +250,17 @@ const special: Record<string, (draft: ProviderDraft) => ProviderField[]> = {
     tokens,
     ...(d.modelType.split(',').includes('chat') ? [vision] : []),
   ],
-  VolcEngine: () => [
+  VolcEngine: (d) => [
     ...modelFields('VolcEngine'),
-    {
-      ...text('endpointId', 'modelId'),
-      id: 'volc-model-id',
-      placeholder: 'settings.models.volcEngine.modelIdRequired',
-    },
+    ...(d.modelType === 'video_generation'
+      ? []
+      : [
+          {
+            ...text('endpointId', 'modelId'),
+            id: 'volc-model-id',
+            placeholder: 'settings.models.volcEngine.modelIdRequired',
+          },
+        ]),
     key,
     tokens,
   ],
@@ -323,6 +343,16 @@ export function getProviderFields(
     ]
   return [
     key,
+    ...(offersImageOnlyConnection(provider)
+      ? [
+          {
+            ...modelName,
+            label: 'imageModelOnly',
+            placeholder: 'settings.models.form.catalogHint',
+            required: false,
+          },
+        ]
+      : []),
     ...(API_KEY_WITH_BASE_URL.includes(provider)
       ? [{ ...baseUrl, required: false }]
       : []),
