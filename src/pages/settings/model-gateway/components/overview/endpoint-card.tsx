@@ -24,6 +24,7 @@ const ENDPOINTS = [
   'POST /v1/embeddings',
   'POST /v1/rerank',
   'POST /v1/images/generations',
+  'POST /v1/images/edits',
 ]
 
 interface EndpointCardProps {
