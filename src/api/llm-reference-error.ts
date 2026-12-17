@@ -16,6 +16,8 @@ const referenceSchema = z.object({
     'API4Conversation',
     'ChannelCanvasCandidate',
     'PipelineOperationLog',
+    'ImageBatch',
+    'VideoJob',
     'SharedResource',
   ]),
   resource_id: z.string().nullable(),

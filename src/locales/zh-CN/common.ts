@@ -47,6 +47,7 @@ export default {
         rerank: '结果重排',
         ocr: '文字识别',
         image_generation: '图像生成',
+        video_generation: '视频生成',
         tools: '工具调用',
       },
     },

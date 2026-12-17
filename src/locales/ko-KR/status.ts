@@ -1,11 +1,11 @@
 /** Korean preview; untranslated keys use explicit per-domain English fallback. */
 export const koreanTranslationStatus = {
   common: {
-    translated: 100,
+    translated: 120,
     englishFallback: 89,
   },
   layout: {
-    translated: 55,
+    translated: 59,
     englishFallback: 48,
   },
   'route-errors': {
@@ -21,7 +21,7 @@ export const koreanTranslationStatus = {
     englishFallback: 59,
   },
   home: {
-    translated: 32,
+    translated: 68,
     englishFallback: 92,
   },
   chat: {
@@ -37,7 +37,7 @@ export const koreanTranslationStatus = {
     englishFallback: 96,
   },
   flow: {
-    translated: 562,
+    translated: 577,
     englishFallback: 778,
   },
   knowledge: {
@@ -65,7 +65,7 @@ export const koreanTranslationStatus = {
     englishFallback: 866,
   },
   studio: {
-    translated: 52,
+    translated: 167,
     englishFallback: 254,
   },
   mcp: {
@@ -73,8 +73,8 @@ export const koreanTranslationStatus = {
     englishFallback: 167,
   },
   settings: {
-    translated: 255,
-    englishFallback: 1168,
+    translated: 322,
+    englishFallback: 1165,
   },
   sandbox: {
     translated: 79,

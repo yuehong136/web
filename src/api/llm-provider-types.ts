@@ -9,6 +9,7 @@ export const modelTypeSchema = z.enum([
   'speech2text',
   'ocr',
   'image_generation',
+  'video_generation',
 ])
 export type ModelType = z.infer<typeof modelTypeSchema>
 export const modelStatusSchema = z.enum(['active', 'inactive'])

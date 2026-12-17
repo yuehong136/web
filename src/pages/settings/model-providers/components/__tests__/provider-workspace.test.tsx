@@ -225,6 +225,13 @@ it.each(['en-US', 'zh-CN'])(
             model_names: ['glm-5-turbo'],
             is_deleted: false,
           },
+          ...['ImageBatch', 'VideoJob'].map((resource_type) => ({
+            resource_type,
+            resource_id: null,
+            resource_name: null,
+            model_names: ['media-model'],
+            is_deleted: false,
+          })),
         ],
       }),
     )
@@ -239,7 +246,13 @@ it.each(['en-US', 'zh-CN'])(
     expect(mocks.deleteProvider).toHaveBeenCalledWith('ZHIPU-AI')
     expect(removed).not.toHaveBeenCalled()
     const alert = dialog.querySelector('[role="alert"]')!
-    expect(alert.querySelectorAll('li')).toHaveLength(3)
+    expect(alert.querySelectorAll('li')).toHaveLength(5)
+    expect(alert.textContent).toContain(
+      language === 'zh-CN' ? '进行中的图片任务' : 'Active image jobs',
+    )
+    expect(alert.textContent).toContain(
+      language === 'zh-CN' ? '进行中的视频任务' : 'Active video jobs',
+    )
     expect(alert.textContent).toContain('stream_citation_e2e')
     expect(alert.textContent).toContain('glm-5-turbo')
     expect(alert.textContent).toContain('glm-4-airx')

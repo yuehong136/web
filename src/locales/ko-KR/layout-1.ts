@@ -54,4 +54,8 @@ export const translations = {
   'layout.nav.tools': '도구',
   'layout.pageTitles.loginMethods': '로그인 방법',
   'layout.pageTitles.loginSignup': '로그인 및 가입',
+  'layout.pageTitles.videos': '동영상',
+  'layout.pageTitles.images': '이미지',
+  'layout.nav.videos': '동영상',
+  'layout.nav.images': '이미지',
 } as const

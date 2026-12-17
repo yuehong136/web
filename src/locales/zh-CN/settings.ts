@@ -63,7 +63,8 @@ export default {
       form: {
         vertexKeyHint: '粘贴完整的服务账号 JSON 或其 Base64 编码。',
         vertexRegionHint:
-          'Gemini 多区域填 eu 或 us。也可填 global 或单个区域，如 us-central1。',
+          '视频生成请填 global。Gemini 对话可填 eu、us、global 或单个区域，如 us-central1。',
+        imageModelOnly: '仅接入此生图模型（可选，填完整模型 ID）',
         ocrModelExample: 'opendataloader-from-env-1',
         apiServerExample: 'http://host.docker.internal:9383',
         credentialExample: 'Bearer 令牌',
@@ -107,6 +108,11 @@ export default {
         catalogHint: '留空使用供应商模型目录。',
       },
       connection: {
+        imageProbe: '测试连接和保存各会实际生成一张图片，可能分别计费。',
+        instanceImageProbe:
+          '若连接测试选中生图模型，会实际生成一张图片，可能产生费用。',
+        videoProbe:
+          '仅检查元数据访问权限，不生成视频。请另行确认账号已开通视频生成权限。',
         verifiedModel: '已通过 {{name}} 验证连接。',
         validate: '测试连接',
         valid: '连接验证通过',
@@ -145,7 +151,7 @@ export default {
         resourceId: 'ID：{{id}}',
         models: '使用模型：{{models}}',
         resolve:
-          '请先更换下列有效配置中的模型，再重试删除。已删除配置、旧版本和会话快照不阻止删除；当前发布版本仍需更换模型并重新发布。',
+          '请等图片或视频任务结束，并更换下列配置中的模型后再删除。已发布的应用需重新发布。已删除配置、旧版本和会话快照不阻止删除。',
         types: {
           Tenant: '默认模型设置',
           Knowledgebase: '知识库',
@@ -160,6 +166,8 @@ export default {
           API4Conversation: '会话快照',
           ChannelCanvasCandidate: '渠道会话',
           PipelineOperationLog: '流水线历史记录',
+          ImageBatch: '进行中的图片任务',
+          VideoJob: '进行中的视频任务',
           SharedResource: '其他账号的共享模型引用（请联系资源所有者处理）',
         },
       },
@@ -424,6 +432,7 @@ export default {
         tts: '语音合成',
         ocr: '文字识别',
         image_generation: '图像生成',
+        video_generation: '视频生成',
       },
       capabilityFilter: {
         label: '按能力筛选',
@@ -442,6 +451,7 @@ export default {
         embeddings: '向量',
         images: '图像生成',
         imageEdits: '图像编辑',
+        videos: '视频生成',
         messages: '对话（Anthropic 协议）',
         responses: '对话（Responses 协议）',
         stream: '流式',
@@ -528,11 +538,15 @@ export default {
         samplePrompt: '你好',
         sampleAction: '示例用途',
         sampleModel: '示例模型',
+        videoPrompt: '海边灯塔的光束扫过海浪，镜头缓慢拉远。',
+        videoSetup:
+          '将有权调用该模型的网关 Key 设为 GATEWAY_API_KEY。运行会产生费用，视频生成后保存为 output.mp4。如需重试，将 VIDEO_REQUEST_ID 设为上次打印的请求 ID，避免重复提交。',
+        mediaSamples: '此 Key 可用的图像和视频示例',
         noSample: '暂无适用模型。请在模型列表中开放支持这项操作的模型。',
         generatePrompt: '画一座海边灯塔，水彩风格。',
         editPrompt: '把天空换成晚霞，保留原来的构图。',
         imageSetup:
-          '将有权调用该模型的网关 Key 设为 GATEWAY_API_KEY。运行会产生费用，结果写入 output.png。',
+          '将有权调用该模型的网关 Key 设为 GATEWAY_API_KEY。运行会产生费用，按返回格式保存为 output.png、output.jpg 或 output.webp。',
         editSetup: '在当前目录准备一张 input.png。',
         arkEdit: '方舟使用生成接口接收参考图。',
         curlSetup: '需使用 POSIX shell、支持 UTF-8 的 curl 和 Python 3。',
@@ -1116,8 +1130,7 @@ export default {
         rate_limit_exceeded:
           '超过了 Key 或模型的每分钟请求数或 token 数。响应带有 Retry-After。',
         concurrency_limit_exceeded: '同时进行的请求超过了并发上限。',
-        insufficient_quota:
-          '这把 Key 的配额或预算已用完，请等窗口重置后重试。',
+        insufficient_quota: '这把 Key 的配额或预算已用完，请等窗口重置后重试。',
         upstream_auth_error:
           '上游拒绝了提供商凭据，请到模型提供商里检查 API Key。调用方的网关 Key 没有问题。',
         upstream_error: '上游返回了服务端错误。',
@@ -1183,7 +1196,8 @@ export default {
         searchIncomplete: '这个搜索服务还缺 API Key 或服务地址。',
         failed: '请求失败，请重试。',
         invalidAlias: '只能使用字母、数字和 . _ : / @ -，并以字母或数字开头。',
-        invalidLimit: '限额和 Token 配额须填正整数，美元预算须填正数，最多六位小数。',
+        invalidLimit:
+          '限额和 Token 配额须填正整数，美元预算须填正数，最多六位小数。',
         invalidPrice:
           '价格必须是不小于 0 的数字，最多 6 位小数；填了输出或缓存价格时必须同时填输入价格。',
         nameRequired: '请填写名称。',

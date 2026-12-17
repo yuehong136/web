@@ -104,4 +104,29 @@ export const translations = {
   'common.yesterday': '어제',
   'common.copyFailed': '복사 실패',
   'common.refresh': '새로 고침',
+  'common.imageEditor.title': '편집할 영역 선택',
+  'common.imageEditor.hint':
+    '바꿀 영역을 칠하세요. 선택 영역 밖까지 바뀔 수 있습니다.',
+  'common.imageEditor.brush': '브러시',
+  'common.imageEditor.erase': '지우개',
+  'common.imageEditor.pan': '이동',
+  'common.imageEditor.diameter': '브러시 지름',
+  'common.imageEditor.pixels': '{{size}}픽셀',
+  'common.imageEditor.undo': '실행 취소',
+  'common.imageEditor.redo': '다시 실행',
+  'common.imageEditor.clear': '선택 영역 지우기',
+  'common.imageEditor.fit': '화면에 맞추기',
+  'common.imageEditor.original': '원본과 비교',
+  'common.imageEditor.canvas': '이미지 선택 영역',
+  'common.imageEditor.keys':
+    '화살표 키로 브러시를 움직이고 스페이스바로 칠하거나 지우세요. Shift를 누른 채 화살표 키를 누르면 한 픽셀씩 이동합니다.',
+  'common.imageEditor.confirm': '선택 영역 사용',
+  'common.imageEditor.empty': '먼저 편집할 부분을 칠하세요.',
+  'common.imageEditor.tooLarge':
+    '선택 영역 파일은 4MB 미만이어야 합니다. 영역을 단순하게 만든 뒤 다시 시도하세요.',
+  'common.imageEditor.invalid':
+    '이미지를 편집할 수 없습니다. 이미지와 선택 영역의 크기를 확인하세요.',
+  'common.imageEditor.failed':
+    '선택 영역을 저장하지 못했습니다. 칠한 부분은 남아 있습니다. 다시 시도하세요.',
+  'common.modelPicker.capabilities.video_generation': '동영상 생성',
 } as const

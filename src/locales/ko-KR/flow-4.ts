@@ -81,4 +81,27 @@ export const translations = {
   'flow.keenableSite': '사이트 한정 (선택 사항)',
   'flow.keenableLimit': '최대 결과 수',
   'flow.logTimeline.keenableSearch': 'Keenable로 검색 중',
+  'flow.imageGenerationParams.image_size': '출력 해상도',
+  'flow.imageGenerationParams.resolution': '해상도',
+  'flow.imageGenerationParams.aspect_ratio': '화면 비율',
+  'flow.imageGenerationParams.width': '너비(픽셀)',
+  'flow.imageGenerationParams.height': '높이(픽셀)',
+  'flow.imageGenerationParamTips.image_size': '출력 해상도 프리셋입니다.',
+  'flow.imageGenerationParamTips.aspect_ratio': '이미지의 가로세로 비율입니다.',
+  'flow.imageGenerationParamTips.Tongyi-Qianwen.size':
+    '1K, 2K, 4K(텍스트만)를 선택하거나 1280*720처럼 너비*높이를 입력하세요. 전체 픽셀 수는 768²~4096², 편집 시 최대 2048²이며 긴 변은 짧은 변의 8배 이하여야 합니다.',
+  'flow.imageGenerationParamTips.Tongyi-Qianwen.seed':
+    '결과를 재현하는 데 사용할 0~2147483647 사이의 정수입니다.',
+  'flow.imageGenerationParamTips.Tongyi-Qianwen.watermark':
+    '제공업체의 AI 생성 표시를 추가합니다.',
+  'flow.imageGenerationParamTips.BFL.mode':
+    '세밀한 묘사는 quality, 빠른 생성은 fast를 선택하세요.',
+  'flow.imageGenerationParamTips.BFL.resolution':
+    '프리셋이나 픽셀 수를 선택하세요. match_first_image에는 참조 이미지가 필요합니다. 크기를 직접 지정하려면 비워 두세요.',
+  'flow.imageGenerationParamTips.BFL.aspect_ratio':
+    '비율을 선택하거나 match_first_image로 참조 이미지에 맞추세요. 크기를 직접 지정하려면 비워 두세요.',
+  'flow.imageGenerationParamTips.BFL.width':
+    '너비와 높이를 각각 177~11600픽셀로 지정하세요. 해상도와 화면 비율은 비워 두세요.',
+  'flow.imageGenerationParamTips.BFL.height':
+    '너비와 높이를 각각 177~11600픽셀로 지정하세요. 해상도와 화면 비율은 비워 두세요.',
 } as const

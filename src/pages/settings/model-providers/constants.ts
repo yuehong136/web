@@ -182,6 +182,7 @@ export const FACTORY_MODEL_TYPES: Record<
     { value: 'embedding', label: 'Embedding' },
     { value: 'image2text', label: 'Image2Text' },
     { value: 'image_generation', label: 'Image Generation' },
+    { value: 'video_generation', label: 'Video Generation' },
   ],
   Bedrock: [
     { value: 'chat', label: 'Chat' },
@@ -201,6 +202,7 @@ export const FACTORY_MODEL_TYPES: Record<
   'Google Cloud': [
     { value: 'chat', label: 'Chat' },
     { value: 'image2text', label: 'Image2Text' },
+    { value: 'video_generation', label: 'Video Generation' },
   ],
   'Azure-OpenAI': [
     { value: 'chat', label: 'Chat' },

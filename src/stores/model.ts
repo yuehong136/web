@@ -22,6 +22,7 @@ export interface MyLLMModel {
     | 'speech2text'
     | 'ocr'
     | 'image_generation'
+    | 'video_generation'
   name: string
   used_token: number
   status?: '0' | '1'

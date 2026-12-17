@@ -49,6 +49,7 @@ export default {
         rerank: 'Reranking',
         ocr: 'OCR',
         image_generation: 'Image generation',
+        video_generation: 'Video generation',
         tools: 'Tool calling',
       },
     },
