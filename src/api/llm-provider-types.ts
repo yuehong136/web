@@ -40,21 +40,38 @@ export const instanceSchema = z
   .passthrough()
 // What an image generation model takes besides the prompt, as the server
 // lists it: JSON Schema properties by parameter name, and the names a chat
-// model may decide for each request when a tool leaves them unset.
-export const imageParameterSchema = z
-  .object({
-    type: z.string(),
-    description: z.string().optional(),
-    enum: z.array(z.string()).optional(),
-    examples: z.array(z.string()).optional(),
-    minimum: z.number().optional(),
-    maximum: z.number().optional(),
-  })
-  .passthrough()
-export type ImageParameter = z.infer<typeof imageParameterSchema>
+// model may decide for each request when a tool leaves them unset. An object
+// parameter lists its own members the same way.
+export type ImageParameter = {
+  type: string
+  description?: string
+  enum?: string[]
+  examples?: string[]
+  minimum?: number
+  maximum?: number
+  maxLength?: number
+  properties?: Record<string, ImageParameter>
+}
+export const imageParameterSchema: z.ZodType<ImageParameter> = z.lazy(() =>
+  z
+    .object({
+      type: z.string(),
+      description: z.string().optional(),
+      enum: z.array(z.string()).optional(),
+      examples: z.array(z.string()).optional(),
+      minimum: z.number().optional(),
+      maximum: z.number().optional(),
+      maxLength: z.number().optional(),
+      properties: z.record(z.string(), imageParameterSchema).optional(),
+    })
+    .passthrough(),
+)
 export const imageGenerationSchema = z.object({
   parameters: z.record(z.string(), imageParameterSchema),
   per_request: z.array(z.string()),
+  // Switches that, once a tool turns one on, leave no parameter to the chat
+  // model. Absent on older backends.
+  per_request_unless: z.array(z.string()).optional(),
 })
 export type ImageGenerationSpec = z.infer<typeof imageGenerationSchema>
 export const tenantModelSchema = z
