@@ -326,6 +326,53 @@ describe('key draft', () => {
     })
   })
 
+  it('preserves, validates and explicitly clears image limits independently from the total budget', () => {
+    const usage = {
+      window: 'day' as const,
+      limit: 1,
+      used: 0.5,
+      remaining: 0.5,
+      resets_at: null,
+    }
+    const request = {
+      mode: 'edit' as const,
+      key: {
+        ...key,
+        ipm_limit: 6,
+        quotas: [
+          { ...usage, unit: 'usd' as const },
+          { ...usage, unit: 'image_usd' as const, limit: 0.75 },
+        ],
+      },
+    }
+    const draft = initialDraft(request)
+    expect(draft.limits.ipm).toBe('6')
+    expect(draft.quota.day.image_usd).toBe('0.75')
+    expect(buildKeyInput(draft, request, catalog, now)).toMatchObject({
+      ok: true,
+      input: {
+        ipm_limit: 6,
+        quotas: [
+          { window: 'day', unit: 'usd', limit: 1 },
+          { window: 'day', unit: 'image_usd', limit: 0.75 },
+        ],
+      },
+    })
+    draft.limits.ipm = '0.5'
+    expect(buildKeyInput(draft, request, catalog, now).ok).toBe(false)
+    draft.limits.ipm = ''
+    draft.quota.day.image_usd = '-1'
+    expect(buildKeyInput(draft, request, catalog, now).ok).toBe(false)
+    draft.quota.day.image_usd = ''
+    expect(buildKeyInput(draft, request, catalog, now)).toMatchObject({
+      ok: true,
+      input: {
+        ipm_limit: null,
+        quotas: [{ window: 'day', unit: 'usd', limit: 1 }],
+      },
+    })
+  })
+
   it('requires a name', () => {
     const request = { mode: 'create' as const }
     expect(buildKeyInput(initialDraft(request), request, catalog)).toEqual({

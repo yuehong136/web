@@ -1,9 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import {
-  GATEWAY_QUOTA_UNITS,
-  GATEWAY_QUOTA_WINDOWS,
-  type GatewayQuotaUnit,
-} from '@/api/model-gateway'
+import { GATEWAY_QUOTA_UNITS, GATEWAY_QUOTA_WINDOWS } from '@/api/model-gateway'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { LimitDraft, QuotaDraft } from '../form-model'
@@ -60,7 +56,7 @@ interface QuotaFieldsProps {
 
 /** The inputs of one unit: its legend, the part of an input's id, and how its amounts are typed. */
 const QUOTA_UNITS: Record<
-  GatewayQuotaUnit,
+  (typeof GATEWAY_QUOTA_UNITS)[number],
   { legend: string; id: string; inputMode: 'numeric' | 'decimal' }
 > = {
   tokens: {

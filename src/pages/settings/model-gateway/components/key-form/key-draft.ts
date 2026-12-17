@@ -16,6 +16,7 @@ import {
   limitDraftOf,
   parseExpiryDraft,
   parseLimits,
+  parsePositiveInteger,
   parseQuota,
   quotaDraftOf,
   toLocalInputValue,
@@ -53,7 +54,7 @@ export function initialDraft(request: KeyFormRequest): KeyDraft {
     description: key.description ?? '',
     scope: scopeOfKey(key),
     expiry: expiryDraftOf(key.expires_at),
-    limits: limitDraftOf(key),
+    limits: { ...limitDraftOf(key), ipm: key.ipm_limit?.toString() ?? '' },
     quota: quotaDraftOf(key.quotas),
   }
 }
@@ -83,7 +84,8 @@ export function buildKeyInput(
   if (!name) return { ok: false, errorKey: `${PREFIX}.errors.nameRequired` }
   const limits = parseLimits(draft.limits)
   const quotas = parseQuota(draft.quota)
-  if (!limits || !quotas)
+  const ipm = parsePositiveInteger(draft.limits.ipm ?? '')
+  if (!limits || !quotas || ipm === undefined)
     return { ok: false, errorKey: `${PREFIX}.errors.invalidLimit` }
   const editing = request.mode === 'edit' ? request.key : null
   const keepExpiry = expiryUnchanged(draft.expiry, editing)
@@ -97,6 +99,7 @@ export function buildKeyInput(
       description: draft.description.trim() || null,
       ...scopePayload(catalog, draft.scope),
       ...limits,
+      ...(ipm !== null || editing?.ipm_limit != null ? { ipm_limit: ipm } : {}),
       quotas,
       ...(keepExpiry ? {} : { expires_at: expiresAt ?? null }),
     },

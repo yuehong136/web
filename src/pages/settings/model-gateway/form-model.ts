@@ -2,7 +2,6 @@ import {
   GATEWAY_QUOTA_UNITS,
   GATEWAY_QUOTA_WINDOWS,
   type GatewayQuota,
-  type GatewayQuotaUnit,
   type GatewayQuotaWindow,
   type GatewayRateLimits,
 } from '@/api/model-gateway'
@@ -12,6 +11,7 @@ export interface LimitDraft {
   rpm: string
   tpm: string
   parallel: string
+  ipm?: string
 }
 
 /**
@@ -20,7 +20,7 @@ export interface LimitDraft {
  */
 export type QuotaDraft = Record<
   GatewayQuotaWindow,
-  Record<GatewayQuotaUnit, string>
+  { tokens: string; usd: string; image_usd?: string }
 >
 
 /** Aliases share the data plane's name rule. */
@@ -62,6 +62,7 @@ export const hasLimits = (limits: LimitDraft, quota: QuotaDraft) =>
     limits.rpm,
     limits.tpm,
     limits.parallel,
+    limits.ipm ?? '',
     ...Object.values(quota).flatMap((amounts) => Object.values(amounts)),
   ].some((value) => value.trim())
 
@@ -118,6 +119,11 @@ export function parseQuota(draft: QuotaDraft): GatewayQuota[] | null {
           : parseBudget(draft[window].usd)
       if (limit === undefined) return null
       if (limit !== null) quotas.push({ window, unit, limit })
+    }
+    if (window === 'day') {
+      const limit = parseBudget(draft.day.image_usd ?? '')
+      if (limit === undefined) return null
+      if (limit !== null) quotas.push({ window, unit: 'image_usd', limit })
     }
   }
   return quotas

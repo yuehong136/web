@@ -585,6 +585,69 @@ it('turns a checked connection into picked models when one is unchecked', async 
   })
 })
 
+it('distinguishes image usage from total spend in the key list and detail', async () => {
+  mocks.listKeys.mockResolvedValue([
+    gatewayKey({
+      ipm_limit: 5,
+      quotas: [
+        {
+          unit: 'image_usd',
+          window: 'day',
+          limit: 1.25,
+          used: 0.75,
+          remaining: 0.5,
+          resets_at: '2099-01-01T00:00:00Z',
+        },
+      ],
+    }),
+  ])
+  await renderPage('/settings/model-gateway?tab=keys')
+  const row = await waitFor(() =>
+    document.querySelector<HTMLButtonElement>('button[aria-pressed="false"]'),
+  )
+  expect(pageText()).toContain('Images today $0.75 / $1.25')
+  await click(row)
+  await waitFor(() => pageText().includes('Limits and details'))
+  expect(pageText()).toContain('Images per minute')
+  expect(pageText()).toContain('$1.25 per day for images')
+})
+
+it('submits the requested image rate and UTC daily image spend separately', async () => {
+  mocks.listKeys.mockResolvedValue([])
+  mocks.createKey.mockResolvedValue({ ...gatewayKey(), key: PLAINTEXT })
+  await renderPage('/settings/model-gateway?tab=keys')
+  await click(await waitFor(() => button('Create key')))
+  await typeInto(
+    await waitFor(() =>
+      document.querySelector<HTMLInputElement>('#gateway-key-name'),
+    ),
+    'gallery',
+  )
+  const limits = await waitFor(() =>
+    Array.from(document.querySelectorAll('button')).find((node) =>
+      node.textContent?.includes('Usage limits'),
+    ),
+  )
+  await click(limits)
+  const ipm = await waitFor(() =>
+    document.querySelector<HTMLInputElement>('#gateway-key-ipm'),
+  )
+  expect(ipm.labels?.[0]?.textContent).toBe('Images per minute')
+  await typeInto(ipm, '4')
+  await typeInto(
+    document.querySelector<HTMLInputElement>('#gateway-key-image-budget')!,
+    '1.25',
+  )
+  await click(submit())
+  await waitFor(() => mocks.createKey.mock.calls.length > 0)
+  expect(mocks.createKey).toHaveBeenCalledWith(
+    expect.objectContaining({
+      ipm_limit: 4,
+      quotas: [{ window: 'day', unit: 'image_usd', limit: 1.25 }],
+    }),
+  )
+})
+
 it('shows the new key once with environment variables, then forgets it', async () => {
   mocks.createKey.mockResolvedValue({
     ...gatewayKey({ id: 'k2', name: 'indexer', allow_all_models: true }),
