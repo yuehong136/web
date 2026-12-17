@@ -1,7 +1,7 @@
 /** Korean preview; untranslated keys use explicit per-domain English fallback. */
 export const koreanTranslationStatus = {
   common: {
-    translated: 99,
+    translated: 100,
     englishFallback: 89,
   },
   layout: {
@@ -30,7 +30,7 @@ export const koreanTranslationStatus = {
   },
   agent: {
     translated: 447,
-    englishFallback: 310,
+    englishFallback: 330,
   },
   agents: {
     translated: 52,
@@ -38,7 +38,7 @@ export const koreanTranslationStatus = {
   },
   flow: {
     translated: 562,
-    englishFallback: 733,
+    englishFallback: 778,
   },
   knowledge: {
     translated: 511,
@@ -74,7 +74,7 @@ export const koreanTranslationStatus = {
   },
   settings: {
     translated: 255,
-    englishFallback: 1162,
+    englishFallback: 1168,
   },
   sandbox: {
     translated: 79,
