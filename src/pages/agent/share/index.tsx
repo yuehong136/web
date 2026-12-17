@@ -433,6 +433,8 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
             >
               <ShareMessageList
                 canvasId={access.agentId}
+                sessionId={runner.sessionId}
+                betaToken={access.betaToken}
                 rows={runner.rows}
                 status={runner.status}
                 title={shareQuery.data.title}

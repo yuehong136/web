@@ -7,6 +7,13 @@ export type DocumentImageSource =
   | { kind: 'canonical'; url: string }
   | { kind: 'runtime'; fileId: string }
 
+/** A shared Agent's session, as whoever opened its link holds it: the share token, and no account. */
+export interface SharedRun {
+  agentId: string
+  sessionId: string
+  betaToken: string
+}
+
 export const documentImageKeys = {
   all: () => ['document-images'] as const,
   image: (epoch: number, url: string) =>
@@ -31,6 +38,42 @@ function validCompoundId(value: unknown): value is string {
   )
 }
 
+function imageApiBase(baseURL: string, pageOrigin: string | undefined): URL {
+  const base = new URL(`${baseURL.replace(/\/$/, '')}/v1/`, pageOrigin)
+  if (
+    !['http:', 'https:'].includes(base.protocol) ||
+    base.username ||
+    base.password
+  )
+    throw invalidSource()
+  return base
+}
+
+/**
+ * Where the viewer of a shared run reads an image a tool made in it. The
+ * session is in the path because it is what the server lets the image be read
+ * by; anything but such an image has no address here.
+ */
+export function resolveSharedRunImageUrl(
+  sharedRun: SharedRun,
+  source: DocumentImageSource,
+  baseURL = knowledgeRestConfig.baseURL,
+  pageOrigin = typeof window === 'undefined'
+    ? undefined
+    : window.location.origin,
+): string {
+  if (
+    source.kind !== 'runtime' ||
+    !/^[a-f0-9]{32}$/.test(source.fileId) ||
+    !sharedRun.agentId ||
+    !sharedRun.sessionId ||
+    !sharedRun.betaToken
+  )
+    throw invalidSource()
+  const base = imageApiBase(baseURL, pageOrigin)
+  return `${base.href}agentbots/${encodeURIComponent(sharedRun.agentId)}/sessions/${encodeURIComponent(sharedRun.sessionId)}/images/${source.fileId}`
+}
+
 /** Raw IDs and already encoded canonical URLs have separate trust boundaries. */
 export function resolveDocumentImageUrl(
   source: DocumentImageSource,
@@ -39,13 +82,7 @@ export function resolveDocumentImageUrl(
     ? undefined
     : window.location.origin,
 ): string {
-  const base = new URL(`${baseURL.replace(/\/$/, '')}/v1/`, pageOrigin)
-  if (
-    !['http:', 'https:'].includes(base.protocol) ||
-    base.username ||
-    base.password
-  )
-    throw invalidSource()
+  const base = imageApiBase(baseURL, pageOrigin)
   if (source.kind === 'dataset') {
     if (!validCompoundId(source.imageId)) throw invalidSource()
     return `${base.href}documents/images/${encodeURIComponent(source.imageId)}`
@@ -116,16 +153,27 @@ function signatureMatches(type: string, b: Uint8Array): boolean {
   }
 }
 
-/** No object URL exists until status, MIME, signature and native decoding pass. */
+/**
+ * No object URL exists until status, MIME, signature and native decoding pass.
+ * In a shared run the share token is the whole credential: the browser's own
+ * account is neither sent with the request nor signed out by a refusal.
+ */
 export async function readDocumentImage(
   source: DocumentImageSource,
   signal?: AbortSignal,
+  sharedRun: SharedRun | null = null,
 ): Promise<Blob> {
-  const url = resolveDocumentImageUrl(source)
+  const url = sharedRun
+    ? resolveSharedRunImageUrl(sharedRun, source)
+    : resolveDocumentImageUrl(source)
   return apiClient.get<Blob>(url, {
     signal,
     redirect: 'error',
     cache: 'no-store',
+    ...(sharedRun && {
+      skipAuth: true,
+      headers: { Authorization: `Bearer ${sharedRun.betaToken}` },
+    }),
     readResponse: async (response, combinedSignal) => {
       const mime = response.headers
         .get('content-type')

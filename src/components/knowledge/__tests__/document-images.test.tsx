@@ -347,6 +347,8 @@ describe('actual image consumers and authenticated resource ownership', () => {
         {image()}
         <ShareMessageList
           canvasId="shared-agent"
+          sessionId="session-one"
+          betaToken="share-token"
           rows={createRuntimeRows([
             {
               id: 'answer',
@@ -365,6 +367,70 @@ describe('actual image consumers and authenticated resource ownership', () => {
       1,
     )
     expect(container.textContent).toContain('Image is unavailable.')
+  })
+  it('public Agent transcript reads the image its own session made by the share token', async () => {
+    const shared = (sessionId: string | null) => (
+      <ShareMessageList
+        canvasId="shared-agent"
+        sessionId={sessionId}
+        betaToken="share-token"
+        rows={createRuntimeRows([
+          {
+            id: 'answer',
+            role: 'assistant',
+            content: `Here it is.\n\n![image-1.png](/api/v1/documents/runtime/${FILE}/image)`,
+          },
+        ])}
+        status={AgentRuntimeStatus.SUCCESS}
+        onSubmitAwaitingInputs={() => {}}
+      />
+    )
+    // Until the run has told the page its session, there is nothing to read the image by.
+    await render(shared(null))
+    expect(requests).toHaveLength(0)
+    expect(container.textContent).toContain('Image is unavailable.')
+    await render(shared('session-one'))
+    expect(requests).toHaveLength(1)
+    expect(requests[0].url).toMatch(
+      new RegExp(
+        `/api/v1/agentbots/shared-agent/sessions/session-one/images/${FILE}$`,
+      ),
+    )
+    // The viewer's own account, signed in to this browser, is not what the image is read with.
+    expect(
+      new Headers(vi.mocked(fetch).mock.calls[0][1]?.headers).get(
+        'Authorization',
+      ),
+    ).toBe('Bearer share-token')
+    expect(container.querySelector('img[src="blob:owned-1"]')).not.toBeNull()
+    expect(container.textContent).not.toContain('Image is unavailable.')
+  })
+  it('public Agent transcript shows a refused image as unavailable and keeps the browser account signed in', async () => {
+    vi.mocked(fetch).mockImplementation(async (url, config) => {
+      requests.push({ url: String(url), signal: config!.signal! })
+      return response(404, 102)
+    })
+    await render(
+      <ShareMessageList
+        canvasId="shared-agent"
+        sessionId="session-one"
+        betaToken="share-token"
+        rows={createRuntimeRows([
+          {
+            id: 'answer',
+            role: 'assistant',
+            content: `![image-1.png](/api/v1/documents/runtime/${FILE}/image)`,
+          },
+        ])}
+        status={AgentRuntimeStatus.SUCCESS}
+        onSubmitAwaitingInputs={() => {}}
+      />,
+    )
+    expect(requests).toHaveLength(1)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.textContent).toContain('Image is unavailable.')
+    expect(container.textContent).not.toContain('PRIVATE')
+    expect(useAuthStore.getState().isAuthenticated).toBe(true)
   })
   it('Explore historical attachment trusts only runtime file.id, never created_by or preview_url', async () => {
     const file = {

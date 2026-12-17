@@ -27,3 +27,22 @@ shared runtime message toolbar, which excludes thinking content.
 
 Regression coverage lives in `__tests__/widget-settings.test.tsx`, with the existing
 startup and lifecycle tests covering task inputs, session preservation and aborts.
+
+## Images in a shared transcript
+
+The share page and the Widget run with a beta token, independent of whoever is
+signed in to the browser. `share-message-list.tsx` therefore closes the account's
+images (`DocumentImageAccess` is false: a citation's dataset image shows as
+unavailable) and names the session (`SharedRunImages`: Agent, session and beta
+token). With that, `useDocumentImage` reads an image the session's own tools made
+(an answer's `/api/v1/documents/runtime/<file id>/image` link, or a tool row's
+image) from `GET /api/v1/agentbots/{agent}/sessions/{session}/images/{file}`,
+sending the beta token and never the account's token. The server opens only what
+that session made; anything else, and any refusal, shows as unavailable. The
+response passes the same checks as every other image (status, type, signature,
+decoding) before an object URL exists. Until the run has reported its session,
+there is nothing to read an image by.
+
+Coverage: `src/api/__tests__/document-images.test.ts` (address, credentials, a
+refused token) and `src/components/knowledge/__tests__/document-images.test.tsx`
+(the list itself, with and without a session).
