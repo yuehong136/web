@@ -5,14 +5,8 @@ import { SectionCard } from '@/components/patterns'
 import { badgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import {
-  curlSample,
-  nodeSample,
-  pythonSample,
-  sampleModel,
-} from '../../samples'
 import { PREFIX, resolveBaseUrl } from '../../utils'
-import { CodeSamples } from '../code-samples'
+import { EndpointSamples } from './endpoint-samples'
 import { CopyField } from '../copy-field'
 import { StatusDot } from '../status-dot'
 
@@ -41,12 +35,6 @@ export function EndpointCard({
 }: EndpointCardProps) {
   const { t } = useTranslation()
   const baseUrl = resolveBaseUrl(overview) ?? ''
-  const sample = {
-    baseUrl,
-    apiKey: t(`${PREFIX}.overview.sampleKey`),
-    model: sampleModel(catalog),
-    prompt: t(`${PREFIX}.overview.samplePrompt`),
-  }
   const up = overview.data_plane === 'up'
   return (
     <SectionCard padding="none" aria-labelledby="gateway-endpoint-title">
@@ -108,15 +96,7 @@ export function EndpointCard({
           </div>
         </div>
         <div className="min-w-0 flex-[1_1_24rem] border-t border-line-subtle p-space-lg md:border-t-0 md:border-l">
-          <CodeSamples
-            label={t(`${PREFIX}.overview.samplesLabel`)}
-            copyLabel={t(`${PREFIX}.overview.copySample`)}
-            samples={[
-              { id: 'python', label: 'Python', code: pythonSample(sample) },
-              { id: 'curl', label: 'curl', code: curlSample(sample) },
-              { id: 'node', label: 'Node.js', code: nodeSample(sample) },
-            ]}
-          />
+          <EndpointSamples baseUrl={baseUrl} models={catalog.models} />
         </div>
       </div>
     </SectionCard>

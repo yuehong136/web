@@ -562,6 +562,17 @@ export default {
         copySample: 'Copy sample code',
         sampleKey: 'sk-mrag-…',
         samplePrompt: 'Hello',
+        sampleAction: 'Sample action',
+        sampleModel: 'Sample model',
+        noSample:
+          'No matching model. Enable a model that supports this action in the model list.',
+        generatePrompt: 'Paint a watercolor of a lighthouse by the sea.',
+        editPrompt: 'Change the sky to sunset and keep the composition.',
+        imageSetup:
+          'Set GATEWAY_API_KEY to a gateway key with access to this model. Running the sample incurs charges and writes output.png.',
+        editSetup: 'Place input.png in the current directory.',
+        arkEdit: 'Ark accepts reference images on the generation endpoint.',
+        curlSetup: 'Requires a POSIX shell, UTF-8 capable curl and Python 3.',
         usageTitle: 'Usage',
         windowLabel: 'Time range',
         windows: { '1': '24 hours', '7': '7 days', '30': '30 days' },

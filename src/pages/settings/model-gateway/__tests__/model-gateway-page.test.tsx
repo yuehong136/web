@@ -446,6 +446,53 @@ it('shows the base URL with a sample for the first callable chat model', async (
   expect(mocks.getOverview).toHaveBeenCalledWith(7, expect.anything())
 })
 
+it.each(['OpenAI', 'VolcEngine'])(
+  'offers only matching %s image samples in an image-only catalog',
+  async (provider) => {
+    const ark = provider === 'VolcEngine'
+    mocks.getCatalog.mockResolvedValue({
+      ...catalog,
+      models: [
+        model({
+          provider,
+          model_id: modelId(41),
+          model_name: 'upstream',
+          call_name: 'art',
+          names: ['art'],
+          model_types: ['image_generation'],
+          servable_types: ['image_generation'],
+          endpoints: ark
+            ? ['images.generations']
+            : ['images.generations', 'images.edits'],
+        }),
+      ],
+    })
+    await renderPage()
+    const code = () =>
+      document.querySelector('pre[data-testid^="code-sample-"]')?.textContent
+    await waitFor(() => code()?.includes('client.images.generate('))
+    expect(code()).toContain('model="art"')
+    expect(code()).not.toContain('input.png')
+    expect(code()?.includes('response_format=')).toBe(ark)
+    await click(button('Image editing')!)
+    expect(code()).toContain(ark ? 'extra_body=' : 'client.images.edit(')
+    expect(code()).toContain('input.png')
+    await click(button('curl')!)
+    expect(code()).toContain(
+      ark ? '/v1/images/generations' : '/v1/images/edits',
+    )
+    expect(code()).toContain(ark ? '--data-binary @-' : 'image=@input.png')
+    await click(button('Node.js')!)
+    expect(code()).toContain(ark ? 'data:image/png;base64,' : 'new FormData()')
+    expect(code()).toContain('output.png')
+    await act(async () => setProductLanguage('zh-CN'))
+    expect(code()).toContain('把天空换成晚霞')
+    await click(button('对话')!)
+    expect(pageText()).toContain('暂无适用模型')
+    expect(code()).toBeUndefined()
+  },
+)
+
 it('groups the catalog by connection and opens a model with its id', async () => {
   mocks.updateCatalogModel.mockResolvedValue({
     ...catalog.models[1],

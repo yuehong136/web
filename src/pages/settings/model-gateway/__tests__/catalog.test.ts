@@ -23,6 +23,7 @@ import {
 } from '../catalog'
 import { buildKeyInput, initialDraft } from '../components/key-form/key-draft'
 import { sampleModel } from '../samples'
+import { imageCallName, sampleModels, curlImageSample } from '../image-samples'
 
 const modelId = (value: number) => value.toString(16).padStart(32, '0')
 
@@ -391,6 +392,45 @@ describe('capabilities', () => {
 })
 
 describe('code samples', () => {
+  it('checks actual image endpoints and avoids shared provider-specific routes', () => {
+    const image = model({
+      model_id: modelId(8),
+      provider: 'OpenAI',
+      model_types: ['image_generation'],
+      servable_types: ['image_generation'],
+      endpoints: ['images.generations', 'images.edits'],
+      call_name: 'shared',
+      names: ['shared', 'OpenAI/default/m8'],
+      pools: [{ name: 'shared', deployments: 2 }],
+    })
+    const generationOnly = { ...image, endpoints: ['images.generations'] }
+    const ark = { ...generationOnly, provider: 'VolcEngine' }
+    const models = [
+      image,
+      generationOnly,
+      ark,
+      { ...image, state: 'closed' as const },
+      { ...image, endpoints: undefined },
+    ]
+    expect(sampleModels(models, 'images')).toEqual([image, generationOnly, ark])
+    expect(sampleModels(models, 'imageEdits')).toEqual([image, ark])
+    expect(sampleModels(models, 'chat')).toEqual([])
+    expect(imageCallName(image)).toBe('OpenAI/default/m8')
+    expect(imageCallName({ ...image, pools: [] })).toBe('shared')
+  })
+
+  it('keeps arbitrary names and prompts literal in multipart curl examples', () => {
+    const code = curlImageSample({
+      baseUrl: 'http://localhost/v1',
+      model: "a'b",
+      prompt: '@secret',
+      edit: true,
+      ark: false,
+    })
+    expect(code).toContain("--form-string 'model=a'\\''b'")
+    expect(code).toContain("--form-string 'prompt=@secret'")
+  })
+
   it('names a chat model that serves chat completions', () => {
     const claude = model({ model_id: modelId(31), protocol: 'anthropic' })
     const qwen = model({ model_id: modelId(32), protocol: 'openai' })

@@ -38,7 +38,7 @@ export const nodeSample = ({ baseUrl, apiKey, model, prompt }: SampleInput) =>
   ].join('\n')
 
 /** Single-quoted for the shell; a quote inside is closed, escaped, reopened. */
-const shell = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`
+export const shell = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`
 
 export const curlSample = ({ baseUrl, apiKey, model, prompt }: SampleInput) => {
   const body = JSON.stringify({
