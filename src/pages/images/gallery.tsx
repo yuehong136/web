@@ -23,11 +23,12 @@ import {
   DocumentImagePreviewProvider,
   DocumentImage,
 } from '@/components/knowledge/document-image'
+import { billingWarning } from '@/components/image-editor/image-limits'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useDocumentImage } from '@/hooks/use-document-image'
 import {
-  useImageGallery,
+  type useImageGallery,
   useRemoveImageBatch,
   useSaveImageBatch,
 } from '@/hooks/use-image-generation-request'
@@ -126,7 +127,8 @@ function ImageTile({
 }
 
 function problem(batch: ImageBatch) {
-  if (batch.state === 'unknown') return 'unknown'
+  const warning = billingWarning(batch)
+  if (warning) return warning
   switch (batch.error_code) {
     case 'model_unavailable':
       return 'missing'
@@ -135,8 +137,6 @@ function problem(batch: ImageBatch) {
     case 'invalid_mask':
     case 'refused':
       return batch.error_code
-    case 'outcome_unknown':
-      return 'unknown'
     default:
       return 'failed'
   }
@@ -197,20 +197,22 @@ function Batch({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-space-xs">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => actions.onReuse(batch)}
-        >
-          {batch.state === 'failed' ? <RotateCcw /> : <SlidersHorizontal />}
-          {t(
-            batch.state === 'failed'
-              ? 'studio.images.adjust'
-              : 'studio.images.reuse',
-          )}
-        </Button>
+        {!billingWarning(batch) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => actions.onReuse(batch)}
+          >
+            {batch.state === 'failed' ? <RotateCcw /> : <SlidersHorizontal />}
+            {t(
+              batch.state === 'failed'
+                ? 'studio.images.adjust'
+                : 'studio.images.reuse',
+            )}
+          </Button>
+        )}
         {chat && !batch.saved && batch.state === 'succeeded' && (
           <Button
             type="button"
@@ -247,9 +249,11 @@ function Batch({
   )
 }
 
-export function Gallery(actions: Actions) {
+export function Gallery({
+  gallery,
+  ...actions
+}: Actions & { gallery: ReturnType<typeof useImageGallery> }) {
   const { t } = useTranslation()
-  const gallery = useImageGallery()
   const remove = useRemoveImageBatch()
   const [target, setTarget] = useState<ImageBatch | null>(null)
   const [heading, setHeading] = useState<HTMLHeadingElement | null>(null)

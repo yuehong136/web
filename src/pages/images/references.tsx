@@ -14,7 +14,7 @@ export function References({
   ids,
   mask,
   max,
-  supportsMask,
+  limits,
   remove,
   add,
   setMask,
@@ -23,7 +23,7 @@ export function References({
   ids: string[]
   mask: string | null
   max: number
-  supportsMask: boolean
+  limits: { max: number; masked: number }
   remove: (index: number) => void
   add: (id: string) => void
   setMask: (id: string | null) => void
@@ -131,12 +131,13 @@ export function References({
       )}
       {ids[0] && (
         <div className="flex flex-wrap gap-space-xs">
-          {supportsMask && (
+          {limits.masked > 0 && (
             <Button
               type="button"
               variant={mask ? 'secondary' : 'outline'}
               size="sm"
               loading={loading}
+              disabled={ids.length > limits.masked}
               aria-label={
                 loading ? t('studio.images.loadingEditor') : undefined
               }
@@ -160,6 +161,11 @@ export function References({
             </Button>
           )}
         </div>
+      )}
+      {limits.masked > 0 && limits.masked < limits.max && (
+        <p className="text-xs text-fg-muted">
+          {t('studio.images.selectionLimit', { max: limits.masked })}
+        </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-danger-fg">

@@ -1,4 +1,7 @@
 export const chatImages = {
+  delivery_failed:
+    '服务商已计费，30 分钟内未能交付图片。请联系管理员核对，切勿重复提交。',
+  selectionLimit: '聊天支持一张参考图。使用选区时，绘画页最多支持 {{max}} 张。',
   title: '生成图片',
   short: '出图',
   edit: '继续改图',

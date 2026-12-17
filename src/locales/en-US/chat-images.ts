@@ -1,4 +1,8 @@
 export const chatImages = {
+  delivery_failed:
+    'The provider charged for this image, but delivery failed after 30 minutes. Contact your administrator. Do not resubmit.',
+  selectionLimit:
+    'Chat accepts one reference. The image workspace accepts up to {{max}} with a selection.',
   title: 'Create image',
   short: 'Image',
   edit: 'Edit image',

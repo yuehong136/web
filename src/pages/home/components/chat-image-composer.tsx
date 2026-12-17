@@ -28,6 +28,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  billingWarning,
+  exceedsWanPrompt,
+  referenceLimits,
+} from '@/components/image-editor/image-limits'
 import { DocumentImage } from '@/components/knowledge/document-image'
 import { ROUTES } from '@/constants'
 import type { ImageDraft, SendImage } from '@/pages/home/utils/chat-images'
@@ -84,6 +89,7 @@ type ErrorKey =
   | 'submitFailed'
   | 'failed'
   | 'unknown'
+  | 'delivery_failed'
   | 'busy'
   | 'notConfirmed'
   | 'unavailable'
@@ -121,13 +127,18 @@ export function ChatImageComposer({
       row.model_types.includes('image_generation'),
   )
   const canEdit = (row: (typeof available)[number]) =>
-    (row.image_generation?.max_references ?? 0) > 0
+    referenceLimits(row).max > 0
   const model = selected
     ? available.find((row) => row.id === selected)
     : (reference && available.find(canEdit)) || available[0]
   const locked = sending || upload.isPending
   const supported = !!model && canEdit(model)
-  const invalidReference = !!reference && !supported
+  const limits = referenceLimits(model)
+  // Chat accepts one reference. Recheck its mask slot after catalogue updates.
+  const invalidReference =
+    (!!reference && !supported) || (!!mask && !limits.masked)
+  const tooLong = exceedsWanPrompt(model?.provider_name, prompt)
+  const blocked = tooLong || error === 'unknown' || error === 'delivery_failed'
   const changeReference = (id?: string) => {
     setReference(id)
     setMask(undefined)
@@ -153,6 +164,7 @@ export function ChatImageComposer({
     const text = prompt.trim()
     if (
       locked ||
+      blocked ||
       !model ||
       invalidReference ||
       !text ||
@@ -187,6 +199,11 @@ export function ChatImageComposer({
         result.source !== 'chat'
       ) {
         setError('notConfirmed')
+        return
+      }
+      const warning = billingWarning(result)
+      if (warning) {
+        setError(warning)
         return
       }
       if (result.state === 'failed') {
@@ -323,7 +340,7 @@ export function ChatImageComposer({
                     alt={t('home.images.reference')}
                     className="size-16 rounded-radius-md border border-line object-contain"
                   />
-                  {supported && model?.image_generation?.mask_encoding && (
+                  {limits.masked > 0 && (
                     <Button
                       type="button"
                       variant="outline"
@@ -341,7 +358,10 @@ export function ChatImageComposer({
                       variant="ghost"
                       size="sm"
                       disabled={locked}
-                      onClick={() => setMask(undefined)}
+                      onClick={() => {
+                        setMask(undefined)
+                        setError(undefined)
+                      }}
                     >
                       {t('home.images.clearMask')}
                     </Button>
@@ -356,6 +376,11 @@ export function ChatImageComposer({
                   >
                     <X />
                   </Button>
+                  {limits.masked > 0 && limits.masked < limits.max && (
+                    <p className="text-xs text-fg-muted">
+                      {t('home.images.selectionLimit', { max: limits.masked })}
+                    </p>
+                  )}
                   {invalidReference && (
                     <p role="alert" className="text-sm text-danger-fg">
                       {t('home.images.unsupported')}
@@ -405,9 +430,11 @@ export function ChatImageComposer({
               {t('home.images.refresh')}
             </Button>
           )}
-          {error && (
+          {(tooLong || error) && (
             <p role="alert" className="text-sm text-danger-fg">
-              {t(`home.images.${error}`)}
+              {tooLong
+                ? t('studio.images.wanPrompt')
+                : t(`home.images.${error}`)}
             </p>
           )}
           <footer className="flex flex-wrap items-center justify-between gap-space-sm">
@@ -431,7 +458,7 @@ export function ChatImageComposer({
                     !prompt.trim() ||
                     !model ||
                     invalidReference ||
-                    error === 'unknown'
+                    blocked
                   }
                   loading={sending}
                   onClick={() => void generate()}
@@ -442,7 +469,7 @@ export function ChatImageComposer({
             </div>
           </footer>
         </div>
-        {editing && reference && (
+        {editing && reference && limits.masked > 0 && (
           <SelectionEditor
             fileId={reference}
             initialMaskId={mask}

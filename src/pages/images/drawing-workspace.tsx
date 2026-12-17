@@ -5,6 +5,11 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, ChevronDown, WandSparkles } from 'lucide-react'
 import { APIError } from '@/api/client'
 import type { ImageBatch } from '@/api/image-generations'
+import {
+  referenceLimits,
+  exceedsWanPrompt,
+} from '@/components/image-editor/image-limits'
+import { Switch } from '@/components/ui/switch'
 import { ParameterField } from '@/components/image-editor/parameter-field'
 import { Form } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
@@ -12,7 +17,10 @@ import { Button } from '@/components/ui/button'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { Textarea } from '@/components/ui/textarea'
 import { ROUTES } from '@/constants'
-import { useSubmitImage } from '@/hooks/use-image-generation-request'
+import {
+  useSubmitImage,
+  useImageGallery,
+} from '@/hooks/use-image-generation-request'
 import { useTenantModels } from '@/hooks/use-model-provider-request'
 import { Gallery } from './gallery'
 import { References } from './references'
@@ -21,6 +29,8 @@ import {
   initialDraft,
   createSubmissionKeys,
   selectedParameters,
+  sizeIssue,
+  repeatWarning,
   visibleParameters,
   type Draft,
 } from './draft'
@@ -41,9 +51,20 @@ function submitError(error: unknown) {
   return 'unconfirmed'
 }
 
-const basic = ['size', 'n', 'quality', 'aspect_ratio', 'resolution']
+const basic = [
+  'size',
+  'n',
+  'quality',
+  'aspect_ratio',
+  'resolution',
+  'width',
+  'height',
+  'image_size',
+]
 export function DrawingWorkspace({ reference }: { reference: string | null }) {
   const inventory = useTenantModels()
+  const gallery = useImageGallery()
+  const [exact, setExact] = useState(false)
   const models = inventory.data?.filter(canGenerate) ?? []
   const { t } = useTranslation()
   const form = useForm<Draft>({
@@ -70,8 +91,10 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
     spec?.parameters ?? {},
     layers === true,
     refs.length > 0,
+    exact,
   )
-  const max = spec ? Math.min(spec.max_references ?? 16, 16) : 0
+  const limits = referenceLimits(model)
+  const max = mask && spec?.mask_encoding ? limits.masked : limits.max
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(
     reference && !/^[0-9a-f]{32}$/.test(reference) ? 'invalidRef' : '',
@@ -87,6 +110,7 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
     prompt.current?.scrollIntoView({ block: 'center' })
   }
   const reuse = (batch: ImageBatch) => {
+    setExact(batch.params.width != null || batch.params.height != null)
     reset({
       model_id: batch.model_id,
       image_ids: batch.image_ids,
@@ -99,7 +123,8 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
   }
   const add = (id: string) => {
     const current = getValues('image_ids')
-    if (!current.includes(id)) setValue('image_ids', [...current, id])
+    if (current.length < max && !current.includes(id))
+      setValue('image_ids', [...current, id])
     setMessage('')
   }
   const issue = !spec
@@ -111,8 +136,10 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
         : layers === true && refs.length !== 1
           ? 'layerHint'
           : ''
+  const cannotSubmit =
+    !model || inventory.isError || disabled || gallery.isPending || !!issue
   const send = async () => {
-    if (!model || inventory.isError || disabled || lock.current || issue) return
+    if (cannotSubmit || lock.current) return
     const values = getValues()
     const params = selectedParameters(values.params, parameters)
     if (
@@ -128,8 +155,23 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
       model_id: model.id,
       prompt: values.prompt.trim(),
     }
+    if (exceedsWanPrompt(model.provider_name, draft.prompt)) {
+      setMessage('wanPrompt')
+      prompt.current?.focus()
+      return
+    }
     if (!draft.prompt && !layers) {
       prompt.current?.focus()
+      return
+    }
+    const warning =
+      sizeIssue(model.provider_name, params, refs.length > 0, exact) ??
+      repeatWarning(
+        draft,
+        gallery.data?.pages.flatMap((page) => page.items) ?? [],
+      )
+    if (warning) {
+      setMessage(warning)
       return
     }
     lock.current = true
@@ -210,6 +252,7 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
                       }))}
                       onChange={(next) => {
                         if (next !== model?.id) {
+                          setExact(false)
                           reset({ ...getValues(), model_id: next, params: {} })
                           setMessage('')
                         }
@@ -268,7 +311,7 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
                   ids={refs}
                   max={max}
                   mask={mask}
-                  supportsMask={!!spec?.mask_encoding}
+                  limits={limits}
                   add={add}
                   setBusy={setBusy}
                   setMask={(id) => setValue('mask_file_id', id)}
@@ -281,11 +324,38 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
                   }}
                 />
               )}
+              {spec?.parameters.resolution &&
+                spec.parameters.width &&
+                spec.parameters.height && (
+                  <div className="flex items-center justify-between gap-space-sm">
+                    <Label htmlFor="drawing-exact">
+                      {t('studio.images.exact')}
+                    </Label>
+                    <Switch
+                      id="drawing-exact"
+                      size="sm"
+                      checked={exact}
+                      onCheckedChange={(value) => {
+                        setExact(value)
+                        setMessage('')
+                      }}
+                    />
+                  </div>
+                )}
               <div className="grid grid-cols-2 gap-space-sm [&>*]:min-w-0">
                 {Object.entries(parameters)
                   .filter(([key]) => basic.includes(key))
                   .map(renderParameter)}
               </div>
+              {model?.provider_name === 'Tongyi-Qianwen' && (
+                <p className="text-xs text-fg-muted">
+                  {t(
+                    refs.length
+                      ? 'studio.images.wanEdit'
+                      : 'studio.images.wanSize',
+                  )}
+                </p>
+              )}
               {advanced.length > 0 && (
                 <details className="group border-t border-line-subtle">
                   <summary className="flex cursor-pointer list-none items-center justify-between py-space-sm text-sm font-medium">
@@ -315,7 +385,7 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
               }}
               className="w-full"
               size="lg"
-              disabled={!model || inventory.isError || disabled || !!issue}
+              disabled={cannotSubmit}
               loading={submit.isPending}
             >
               <WandSparkles />
@@ -343,6 +413,7 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
         </Form>
       </aside>
       <Gallery
+        gallery={gallery}
         disabled={disabled}
         max={max}
         selected={refs}

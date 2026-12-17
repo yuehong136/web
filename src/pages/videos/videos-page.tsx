@@ -3,7 +3,12 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpRight, Clapperboard } from 'lucide-react'
 import { APIError } from '@/api/client'
-import { supportsVideo, type VideoJob, type VideoRequest } from '@/api/videos'
+import {
+  awaitingVideo,
+  supportsVideo,
+  type VideoJob,
+  type VideoRequest,
+} from '@/api/videos'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
@@ -39,10 +44,12 @@ function feedback(error: unknown) {
 
 function VideoForm({
   frame,
-  transfers,
+  inFlight,
+  checking,
 }: {
   frame: string | null
-  transfers: VideoJob[]
+  inFlight: VideoJob[]
+  checking: boolean
 }) {
   const { t } = useTranslation()
   const inventory = useTenantModels()
@@ -68,8 +75,8 @@ function VideoForm({
     setDraft({ ...draft, model_id: models[0].id })
   const model = models.find((item) => item.id === draft.model_id)
   const disabled = busy || create.isPending
-  // The provider has finished these clips. Copy retries must never buy a second generation.
-  const copying = transfers.find(
+  // A reload must not turn an active render or copy retry into a second purchase.
+  const duplicate = inFlight.find(
     (job) =>
       job.model_id === draft.model_id &&
       job.frame_id === draft.frame_id &&
@@ -78,7 +85,8 @@ function VideoForm({
       job.size === draft.size,
   )
   const canSubmit =
-    !copying &&
+    !checking &&
+    !duplicate &&
     !!model &&
     !inventory.isError &&
     !disabled &&
@@ -240,9 +248,9 @@ function VideoForm({
         <Clapperboard />
         {t('studio.videos.generate')}
       </Button>
-      {copying ? (
+      {duplicate ? (
         <output className="block text-sm text-warning-fg">
-          {t('studio.videos.' + copying.status)}
+          {t('studio.videos.' + duplicate.status)}
         </output>
       ) : note === 'studio.videos.received' ? (
         <output className="block text-sm text-fg-muted">{t(note)}</output>
@@ -259,19 +267,20 @@ function VideoForm({
 
 export function VideosPage() {
   const history = useVideoHistory()
-  const transfers =
-    history.data?.pages.flatMap((page) =>
-      page.items.filter(
-        (job) => job.status === 'copying' || job.status === 'copy_failed',
-      ),
-    ) ?? []
+  const inFlight =
+    history.data?.pages.flatMap((page) => page.items.filter(awaitingVideo)) ??
+    []
 
   return (
     <MediaWorkspace kind="videos">
       {(frame) => (
         <div className="mx-auto grid min-h-full max-w-screen-2xl grid-cols-1 content-start @3xl:grid-cols-[minmax(20rem,34%)_minmax(0,1fr)]">
           <aside className="min-w-0 border-b border-line-subtle bg-surface @3xl:sticky @3xl:top-0 @3xl:h-full @3xl:max-h-[calc(100dvh-5rem)] @3xl:overflow-y-auto @3xl:border-r @3xl:border-b-0">
-            <VideoForm frame={frame} transfers={transfers} />
+            <VideoForm
+              frame={frame}
+              inFlight={inFlight}
+              checking={history.isPending}
+            />
           </aside>
           <VideoHistory history={history} />
         </div>

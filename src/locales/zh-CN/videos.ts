@@ -13,7 +13,8 @@ export const videos = {
   prompt: '描述短片',
   hint: '描述动作、镜头运动和光线变化…',
   frame: '首帧（可选）',
-  frameHelp: '静态 PNG、JPEG 或 WebP，最大 10 MB。',
+  frameHelp:
+    '单帧 JPEG、PNG 或 WebP，总像素不超过 4096²，文件不超过 10 MiB。WebP 或需校正方向的图片转为 PNG 后也须符合大小限制。',
   invalid: '首帧不可用，请选择其他图片或移除首帧。',
   upload: '上传首帧',
   removeFrame: '移除首帧',

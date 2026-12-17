@@ -1,4 +1,18 @@
 export const images = {
+  delivery_failed:
+    'The provider charged for this image, but delivery failed after 30 minutes. Contact your administrator. Do not resubmit.',
+  selectionLimit: 'With a selection you can use up to {{max}} references.',
+  wanPrompt: 'Wan prompts are limited to 5000 characters.',
+  exact: 'Set exact dimensions',
+  fluxSize:
+    'Enter both dimensions from 177 to 11600 px. Use 250000–16822272 pixels total and an aspect ratio between 1:8 and 8:1.',
+  matchReference:
+    'Add a reference to use match_first_image or choose another preset.',
+  wanSize:
+    'Use 1K, 2K, 4K or WIDTH*HEIGHT (e.g. 1280*720). Use 768²–4096² pixels and a ratio between 1:8 and 8:1.',
+  wanEdit:
+    'For edits use 1K, 2K or WIDTH*HEIGHT (e.g. 1280*720). Use 768²–2048² pixels and a ratio between 1:8 and 8:1.',
+  alreadyPending: 'An identical request is in progress. Check the gallery.',
   prompt: 'Prompt',
   hint: 'Describe the subject, style and lighting, or what you’d like to change…',
   create: 'Generate',

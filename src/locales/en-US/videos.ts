@@ -13,7 +13,8 @@ export const videos = {
   prompt: 'Prompt',
   hint: 'Describe movement, camera angles and lighting…',
   frame: 'First frame (optional)',
-  frameHelp: 'Still PNG, JPEG or WebP up to 10 MB.',
+  frameHelp:
+    'Single-frame JPEG, PNG or WebP up to 4096² pixels in total and 10 MiB. WebP and orientation-corrected images must also fit within 10 MiB after PNG conversion.',
   invalid: 'This frame is unavailable. Choose another image or remove it.',
   upload: 'Upload frame',
   removeFrame: 'Remove frame',
