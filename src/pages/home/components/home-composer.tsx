@@ -1,12 +1,11 @@
-import { useContext } from 'react'
-import { ImagePlus } from 'lucide-react'
+import { useContext, useEffect, useRef, type RefObject } from 'react'
+import { Image as ImageIcon } from 'lucide-react'
 import { OpenImageComposer } from '@/pages/home/utils/chat-images'
 import {
   COMPOSER_PILL,
   COMPOSER_PILL_IDLE,
 } from '@/components/patterns/chat/composer-pill'
 import { useDefaultModelReference } from '@/hooks/use-model-provider-request'
-import { useEffect, useRef, type RefObject } from 'react'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useTranslation } from 'react-i18next'
 import { useHomeStore } from '@/stores/home'
@@ -216,7 +215,7 @@ export function HomeComposer({
             aria-label={t('home.images.title')}
             onClick={() => openImage?.({})}
           >
-            <ImagePlus aria-hidden="true" />
+            <ImageIcon aria-hidden="true" />
             <span className="hidden sm:inline">{t('home.images.short')}</span>
           </button>
           {!selectedApps.length && selectedMCPServers.length > 0 && (

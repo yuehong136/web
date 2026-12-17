@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChartColumn, CircleAlert } from 'lucide-react'
+import { Activity, CircleAlert } from 'lucide-react'
 import { APIError } from '@/api/client'
 import type { ImageUsageFilter, ImageUsageSummary } from '@/api/image-usage'
 import { Button } from '@/components/ui/button'
@@ -181,7 +181,7 @@ export function ImageUsageDialog() {
         onClick={() => setOpen(true)}
         aria-label={t(`${prefix}.title`)}
       >
-        <ChartColumn aria-hidden className="size-icon-sm" />
+        <Activity aria-hidden className="size-icon-sm" />
         <span className="hidden sm:inline">{t(`${prefix}.title`)}</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

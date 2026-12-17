@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { imageGenerations, isImagePending } from '@/api/image-generations'
 import { apiClient } from '@/api/client'
-import { uploadConversationAttachment } from '@/api/conversation-upload'
+import { conversationAPI } from '@/api/conversation'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useAuthStore } from '@/stores/auth'
 
@@ -108,8 +108,7 @@ export function useRemoveImageBatch() {
 
 export function useUploadImage() {
   return useMutation({
-    mutationFn: (file: File) =>
-      asOwner(() => uploadConversationAttachment(file)),
+    mutationFn: (file: File) => asOwner(() => conversationAPI.uploadInfo(file)),
     retry: false,
     meta: { errorFeedback: MutationErrorFeedback.Local },
   })
