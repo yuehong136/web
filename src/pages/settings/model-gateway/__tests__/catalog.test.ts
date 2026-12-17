@@ -474,7 +474,8 @@ describe('code samples', () => {
       ark: false,
     })
     expect(code).toContain("--form-string 'model=a'\\''b'")
-    expect(code).toContain("--form-string 'prompt=@secret'")
+    expect(code).toContain("printf '%s' '@secret' |")
+    expect(code).toContain("-F 'prompt=<-'")
   })
 
   it('names a chat model that serves chat completions', () => {

@@ -166,19 +166,19 @@ export function curlImageSample({
     ...saveImage,
   ].join('\n')
   return [
-    ...(edit && ark ? [`python3 -c ${shell(encode)} |`] : []),
+    // Keep UTF-8 prompts out of native curl's Windows argument conversion.
+    edit && ark
+      ? `python3 -c ${shell(encode)} |`
+      : `printf '%s' ${shell(multipart ? prompt : body)} |`,
     `curl -fsS ${shell(url)} \\`,
     '  -H "Authorization: Bearer ${GATEWAY_API_KEY:?}" \\',
     ...(multipart
       ? [
           `  --form-string ${shell('model=' + model)} \\`,
-          `  --form-string ${shell('prompt=' + prompt)} \\`,
+          "  -F 'prompt=<-' \\",
           "  -F 'image=@input.png;type=image/png' |",
         ]
-      : [
-          "  -H 'Content-Type: application/json' \\",
-          `  --data-binary ${edit ? '@-' : shell(body)} |`,
-        ]),
+      : ["  -H 'Content-Type: application/json' \\", '  --data-binary @- |']),
     `python3 -c ${shell(save)}`,
   ].join('\n')
 }
