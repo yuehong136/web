@@ -1,5 +1,8 @@
+import { imageEditor } from './image-editor'
+
 export default {
   common: {
+    imageEditor,
     nicknameValidation: {
       nameRequired: '请输入显示名称。',
       nameMaxLength: '名称最多 100 个字符。',

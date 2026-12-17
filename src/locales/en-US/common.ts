@@ -1,5 +1,8 @@
+import { imageEditor } from './image-editor'
+
 export default {
   common: {
+    imageEditor,
     nicknameValidation: {
       nameRequired: 'Enter a display name.',
       nameMaxLength: 'Name must be at most 100 characters.',
