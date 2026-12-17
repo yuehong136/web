@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ScopedTheme } from '@/themes'
+import { DocumentImageAccess } from '@/hooks/use-document-image'
 import { useRouteLocale } from '@/locales/use-route-locale'
 import { useEmbedAccess } from './use-embed-access'
 import { useEmbedBridge } from './use-embed-bridge'
@@ -139,12 +140,14 @@ function EmbedRoot({ access }: { access: EmbedAccess }) {
 
   return (
     <ScopedTheme theme={theme}>
-      <EmbedAuthorised
-        access={access}
-        containerRef={handleContainerRef}
-        postToParent={bridge.postToParent}
-        triggerSaveRef={triggerSaveRef}
-      />
+      <DocumentImageAccess.Provider value="host">
+        <EmbedAuthorised
+          access={access}
+          containerRef={handleContainerRef}
+          postToParent={bridge.postToParent}
+          triggerSaveRef={triggerSaveRef}
+        />
+      </DocumentImageAccess.Provider>
     </ScopedTheme>
   )
 }

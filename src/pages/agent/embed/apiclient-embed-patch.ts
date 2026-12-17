@@ -1,4 +1,5 @@
 import { apiClient } from '@/api/client'
+import { releaseDocumentImageResources } from '@/lib/document-image-resources'
 
 /**
  * In-iframe runtime patch for the singleton apiClient. The iframe has its own
@@ -26,6 +27,7 @@ import { apiClient } from '@/api/client'
 
 type ApiClientInternal = {
   authToken: string | null
+  getAuthToken: () => string | null
   clearAuthState: () => void
   notifyUnauthorized: () => void
 }
@@ -55,9 +57,11 @@ export function installApiClientPatch(runtime: EmbedAuthRuntime): void {
     return
   }
 
-  internal.clearAuthState = () => {
-    internal.authToken = null
-  }
+  // A same-origin iframe must never fall back to an account token in storage,
+  // including during a 401 while the authorised subtree is still mounted.
+  internal.getAuthToken = () => internal.authToken
+  internal.clearAuthState = clearEmbedJwt
+  clearEmbedJwt()
 
   internal.notifyUnauthorized = () => {
     runtime.onAuthExpired()
@@ -71,7 +75,10 @@ export function installApiClientPatch(runtime: EmbedAuthRuntime): void {
  * to avoid `setAuthToken`'s side effect of persisting to localStorage.
  */
 export function setEmbedJwt(jwt: string): void {
-  internal.authToken = normalizeEmbedJwt(jwt)
+  const token = normalizeEmbedJwt(jwt)
+  if (token === internal.authToken) return
+  internal.authToken = token
+  releaseDocumentImageResources()
 }
 
 /**
@@ -79,7 +86,9 @@ export function setEmbedJwt(jwt: string): void {
  * iframe transitions back to an unauthenticated waiting state after 401.
  */
 export function clearEmbedJwt(): void {
+  if (!internal.authToken) return
   internal.authToken = null
+  releaseDocumentImageResources()
 }
 
 /**
