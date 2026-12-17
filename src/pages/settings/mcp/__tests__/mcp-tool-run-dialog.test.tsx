@@ -211,6 +211,9 @@ it('keeps legacy text distinct from structured success and excludes sensitive ou
   expect(toolReceipt('MCP server error: private-detail', false)).toEqual({
     status: 'unconfirmed',
   })
+  expect(
+    toolReceipt('An error occurred while running the tool.', false),
+  ).toEqual({ status: 'unconfirmed' })
   expect(toolReceipt({}, false)).toEqual({ status: 'unconfirmed' })
   const receipt = toolReceipt(
     {

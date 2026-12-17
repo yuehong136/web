@@ -93,7 +93,8 @@ export function toolReceipt(response: unknown, masked: boolean): ToolReceipt {
   if (
     typeof response === 'string' &&
     !masked &&
-    !/^(?:MCP server error:|Error calling tool |MCP connection failed|Timeout calling tool |Authentication required|Permission denied|Error:)/i.test(
+    // The last alternative is what the backend answers for a failure nobody wrote a message for.
+    !/^(?:MCP server error:|Error calling tool |MCP connection failed|Timeout calling tool |Authentication required|Permission denied|Error:|An error occurred while running the tool)/i.test(
       response.trimStart(),
     )
   )
