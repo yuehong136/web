@@ -19,6 +19,9 @@ const ENDPOINTS = [
   'POST /v1/rerank',
   'POST /v1/images/generations',
   'POST /v1/images/edits',
+  'POST /v1/videos',
+  'GET /v1/videos/{id}',
+  'GET /v1/videos/{id}/content',
 ]
 
 interface EndpointCardProps {

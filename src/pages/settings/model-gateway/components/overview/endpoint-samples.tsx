@@ -11,57 +11,90 @@ import {
   type SampleAction,
 } from '../../image-samples'
 import { curlSample, nodeSample, pythonSample } from '../../samples'
+import {
+  curlVideoSample,
+  nodeVideoSample,
+  pythonVideoSample,
+} from '../../video-samples'
 import { PREFIX } from '../../utils'
 import { CodeSamples } from '../code-samples'
 import { ModelChoice } from '../model-choice'
 
-const actions: SampleAction[] = ['chat', 'images', 'imageEdits']
+const actions: SampleAction[] = ['chat', 'images', 'imageEdits', 'videos']
+const generators = {
+  chat: [pythonSample, curlSample, nodeSample],
+  images: [pythonImageSample, curlImageSample, nodeImageSample],
+  imageEdits: [pythonImageSample, curlImageSample, nodeImageSample],
+  videos: [pythonVideoSample, curlVideoSample, nodeVideoSample],
+} as const
+const prompts = {
+  chat: 'samplePrompt',
+  images: 'generatePrompt',
+  imageEdits: 'editPrompt',
+  videos: 'videoPrompt',
+} as const
 const overview = `${PREFIX}.overview`
 
 interface EndpointSamplesProps {
   baseUrl: string
   models: GatewayCatalogModel[]
+  /** The key dialog already offers chat and lists just its granted models. */
+  mediaOnly?: boolean
 }
 
-export function EndpointSamples({ baseUrl, models }: EndpointSamplesProps) {
-  const { t } = useTranslation()
-  const [action, setAction] = useState<SampleAction>(
-    () => actions.find((item) => sampleModels(models, item).length) ?? 'chat',
+export function EndpointSamples({
+  baseUrl,
+  models,
+  mediaOnly,
+}: EndpointSamplesProps) {
+  const { t, i18n } = useTranslation()
+  const available = actions.filter(
+    (item) =>
+      (!mediaOnly || item !== 'chat') && sampleModels(models, item).length,
   )
+  const options = mediaOnly ? available : actions
+  const [chosen, setAction] = useState<SampleAction>()
+  const action =
+    chosen && options.includes(chosen) ? chosen : (available[0] ?? 'chat')
+  const [python, curl, node] = generators[action]
   const [choice, setChoice] = useState('')
   const offered = sampleModels(models, action)
   const chat = action === 'chat'
-  const nameOf = chat
-    ? (item: GatewayCatalogModel) => item.call_name
-    : imageCallName
+  const nameOf =
+    action === 'images' || action === 'imageEdits'
+      ? imageCallName
+      : (item: GatewayCatalogModel) => item.call_name
   const selected = offered.find((item) => nameOf(item) === choice) ?? offered[0]
   const edit = action === 'imageEdits'
   const sample = {
     baseUrl: baseUrl.replace(/\/+$/, ''),
     apiKey: t(`${overview}.sampleKey`),
     model: selected ? nameOf(selected) : '',
-    prompt: chat
-      ? t(`${overview}.samplePrompt`)
-      : edit
-        ? t(`${overview}.editPrompt`)
-        : t(`${overview}.generatePrompt`),
+    prompt: t(`${overview}.${prompts[action]}`),
     edit,
     ark: selected?.provider === 'VolcEngine',
   }
 
-  return (
+  if (!options.length) return null
+  const content = (
     <div className="flex min-w-0 flex-col gap-space-sm">
-      <SegmentedControl
-        size="sm"
-        className="max-w-full self-start overflow-x-auto"
-        aria-label={t(`${overview}.sampleAction`)}
-        value={action}
-        onValueChange={setAction}
-        options={actions.map((value) => ({
-          value,
-          label: t(`${PREFIX}.endpoints.${value}`),
-        }))}
-      />
+      {options.length === 1 ? (
+        <span className="text-sm font-medium text-fg">
+          {t(`${PREFIX}.endpoints.${action}`)}
+        </span>
+      ) : (
+        <SegmentedControl<SampleAction>
+          size="sm"
+          className="max-w-full self-start overflow-x-auto"
+          aria-label={t(`${overview}.sampleAction`)}
+          value={action}
+          onValueChange={setAction}
+          options={options.map((value) => ({
+            value,
+            label: t(`${PREFIX}.endpoints.${value}`),
+          }))}
+        />
+      )}
       {!selected ? (
         <output className="text-sm text-fg-muted">
           {t(`${overview}.noSample`)}
@@ -79,35 +112,49 @@ export function EndpointSamples({ baseUrl, models }: EndpointSamplesProps) {
           ) : null}
           {!chat ? (
             <p className="text-xs text-fg-muted">
-              {t(`${overview}.imageSetup`)}{' '}
+              {t(
+                action === 'videos'
+                  ? `${overview}.videoSetup`
+                  : `${overview}.imageSetup`,
+              )}{' '}
               {edit ? t(`${overview}.editSetup`) : null}{' '}
               {edit && sample.ark ? t(`${overview}.arkEdit`) : null}
             </p>
           ) : null}
           <CodeSamples
+            copyScope={`${i18n.language}:${action}:${sample.model}`}
             label={t(`${overview}.samplesLabel`)}
             copyLabel={t(`${overview}.copySample`)}
             samples={[
               {
                 id: 'python',
                 label: 'Python',
-                code: chat ? pythonSample(sample) : pythonImageSample(sample),
+                code: python(sample),
               },
               {
                 id: 'curl',
                 label: 'curl',
-                code: chat ? curlSample(sample) : curlImageSample(sample),
+                code: curl(sample),
                 note: chat ? undefined : t(`${overview}.curlSetup`),
               },
               {
                 id: 'node',
                 label: 'Node.js',
-                code: chat ? nodeSample(sample) : nodeImageSample(sample),
+                code: node(sample),
               },
             ]}
           />
         </>
       )}
     </div>
+  )
+  if (!mediaOnly) return content
+  return (
+    <details className="rounded-radius-lg border border-line-subtle p-space-md">
+      <summary className="cursor-pointer text-sm font-medium text-fg">
+        {t(`${overview}.mediaSamples`)}
+      </summary>
+      <div className="mt-space-md">{content}</div>
+    </details>
   )
 }

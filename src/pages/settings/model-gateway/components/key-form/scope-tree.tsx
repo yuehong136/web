@@ -89,6 +89,7 @@ export function ScopeTree({
         </div>
         <SegmentedControl
           size="sm"
+          className="max-w-full overflow-x-auto"
           aria-label={t(`${PREFIX}.capabilityFilter.label`)}
           value={capability}
           onValueChange={setCapability}
@@ -113,6 +114,10 @@ export function ScopeTree({
             {
               value: 'image_generation',
               label: t(`${PREFIX}.capabilities.image_generation`),
+            },
+            {
+              value: 'video_generation',
+              label: t(`${PREFIX}.capabilities.video_generation`),
             },
           ]}
         />

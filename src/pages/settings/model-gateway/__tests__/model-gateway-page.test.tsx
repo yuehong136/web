@@ -446,7 +446,7 @@ it('shows the base URL with a sample for the first callable chat model', async (
   expect(mocks.getOverview).toHaveBeenCalledWith(7, expect.anything())
 })
 
-it.each(['OpenAI', 'VolcEngine'])(
+it.each(['OpenAI', 'VolcEngine', 'BFL', 'Gemini', 'Tongyi-Qianwen'])(
   'offers only matching %s image samples in an image-only catalog',
   async (provider) => {
     const ark = provider === 'VolcEngine'
@@ -473,6 +473,7 @@ it.each(['OpenAI', 'VolcEngine'])(
     await waitFor(() => code()?.includes('client.images.generate('))
     expect(code()).toContain('model="art"')
     expect(code()).not.toContain('input.png')
+    expect(code()).not.toContain('quality=')
     expect(code()?.includes('response_format=')).toBe(ark)
     await click(button('Image editing')!)
     expect(code()).toContain(ark ? 'extra_body=' : 'client.images.edit(')
@@ -484,7 +485,8 @@ it.each(['OpenAI', 'VolcEngine'])(
     expect(code()).toContain(ark ? '--data-binary @-' : 'image=@input.png')
     await click(button('Node.js')!)
     expect(code()).toContain(ark ? 'data:image/png;base64,' : 'new FormData()')
-    expect(code()).toContain('output.png')
+    expect(code()).toContain("writeFile('output.' + ext")
+    expect(code()).toContain("'/9j/': 'jpg'")
     await act(async () => setProductLanguage('zh-CN'))
     expect(code()).toContain('把天空换成晚霞')
     await click(button('对话')!)

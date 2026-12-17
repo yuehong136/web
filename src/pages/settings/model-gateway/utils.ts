@@ -139,6 +139,7 @@ const KNOWN_CAPABILITIES = new Set([
   'tts',
   'ocr',
   'image_generation',
+  'video_generation',
 ])
 
 /** A capability label; unknown protocol values are shown as they are. */
@@ -177,6 +178,7 @@ const ENDPOINTS: Record<string, { path: string; label: string }> = {
     label: 'images',
   },
   'images.edits': { path: 'POST /v1/images/edits', label: 'imageEdits' },
+  videos: { path: 'POST /v1/videos', label: 'videos' },
   messages: { path: 'POST /v1/messages', label: 'messages' },
   responses: { path: 'POST /v1/responses', label: 'responses' },
 }

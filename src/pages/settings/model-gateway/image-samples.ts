@@ -2,7 +2,7 @@ import type { GatewayCatalogModel } from '@/api/model-gateway'
 import { isCallable } from './catalog'
 import { shell } from './samples'
 
-export type SampleAction = 'chat' | 'images' | 'imageEdits'
+export type SampleAction = 'chat' | 'images' | 'imageEdits' | 'videos'
 
 export function sampleModels(
   models: GatewayCatalogModel[],
@@ -20,6 +20,7 @@ export function sampleModels(
       )
     }
     if (!endpoints) return false
+    if (action === 'videos') return endpoints.includes('videos')
     if (action === 'images' || provider === 'VolcEngine')
       return endpoints.includes('images.generations')
     return endpoints.includes('images.edits')
@@ -46,6 +47,12 @@ interface ImageSample {
 }
 
 const json = JSON.stringify
+
+// Native providers may return JPEG or WebP bytes without a format field.
+const saveImage = [
+  'ext = {"/9j/": "jpg", "UklG": "webp"}.get(image[:4], "png")',
+  'Path("output." + ext).write_bytes(base64.b64decode(image))',
+]
 
 export function pythonImageSample({
   baseUrl,
@@ -79,7 +86,8 @@ export function pythonImageSample({
       ? ['    extra_body={"image": ["data:image/png;base64," + ref]},']
       : []),
     ')',
-    'Path("output.png").write_bytes(base64.b64decode(reply.data[0].b64_json))',
+    'image = reply.data[0].b64_json',
+    ...saveImage,
   ].join('\n')
 }
 
@@ -122,7 +130,9 @@ export function nodeImageSample({
     `const reply = await fetch(${json(url)}, { method: 'POST', headers, body })`,
     'if (!reply.ok) throw new Error(String(reply.status))',
     'const { data } = await reply.json()',
-    "await writeFile('output.png', Buffer.from(data[0].b64_json, 'base64'))",
+    'const encoded = data[0].b64_json',
+    "const ext = { '/9j/': 'jpg', UklG: 'webp' }[encoded.slice(0, 4)] || 'png'",
+    "await writeFile('output.' + ext, Buffer.from(encoded, 'base64'))",
   ].join('\n')
 }
 
@@ -153,7 +163,7 @@ export function curlImageSample({
     'import base64, json, sys',
     'from pathlib import Path',
     'image = json.load(sys.stdin)["data"][0]["b64_json"]',
-    'Path("output.png").write_bytes(base64.b64decode(image))',
+    ...saveImage,
   ].join('\n')
   return [
     ...(edit && ark ? [`python3 -c ${shell(encode)} |`] : []),

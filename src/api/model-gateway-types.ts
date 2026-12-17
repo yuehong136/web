@@ -8,6 +8,7 @@ export const GATEWAY_CAPABILITIES = [
   'embedding',
   'rerank',
   'image_generation',
+  'video_generation',
 ] as const
 export type GatewayCapability = (typeof GATEWAY_CAPABILITIES)[number]
 export type GatewayModelState = 'callable' | 'closed' | 'unavailable'

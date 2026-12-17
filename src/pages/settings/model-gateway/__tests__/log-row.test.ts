@@ -36,6 +36,13 @@ it('names the image endpoint of a logged call by its route and label', () => {
   expect(endpointLabel(t, call)).toMatch(/endpoints\.images$/)
 })
 
+it('names video generation and links it to the job submission endpoint', () => {
+  const t = ((key: string) => key) as unknown as TFunction
+  const call = { endpoint: 'videos', stream: false } as GatewayLog
+  expect(endpointPath(call.endpoint)).toBe('POST /v1/videos')
+  expect(endpointLabel(t, call)).toMatch(/endpoints\.videos$/)
+})
+
 it('names an image edit apart from an image generation', () => {
   const t = ((key: string) => key) as unknown as TFunction
   const call = { endpoint: 'images.edits', stream: true } as GatewayLog

@@ -22,7 +22,6 @@ import {
   type KeyScope,
 } from '../catalog'
 import { buildKeyInput, initialDraft } from '../components/key-form/key-draft'
-import { sampleModel } from '../samples'
 import { imageCallName, sampleModels, curlImageSample } from '../image-samples'
 
 const modelId = (value: number) => value.toString(16).padStart(32, '0')
@@ -481,8 +480,30 @@ describe('code samples', () => {
   it('names a chat model that serves chat completions', () => {
     const claude = model({ model_id: modelId(31), protocol: 'anthropic' })
     const qwen = model({ model_id: modelId(32), protocol: 'openai' })
-    expect(sampleModel({ models: [claude, qwen] })).toBe(qwen.call_name)
-    // With nothing else to show, any callable model is better than a placeholder.
-    expect(sampleModel({ models: [claude] })).toBe(claude.call_name)
+    expect(sampleModels([claude, qwen], 'chat')).toEqual([qwen])
+    expect(sampleModels([claude], 'chat')).toEqual([])
+  })
+
+  it('filters video separately from image calls even for the same provider', () => {
+    const video = model({
+      model_id: modelId(33),
+      provider: 'VolcEngine',
+      model_types: ['video_generation'],
+      servable_types: ['video_generation'],
+      endpoints: ['videos'],
+    })
+    expect(hasCapability(video, 'video_generation')).toBe(true)
+    expect(hasCapability(video, 'image_generation')).toBe(false)
+    expect(sampleModels([video], 'imageEdits')).toEqual([])
+    expect(
+      sampleModels(
+        [
+          video,
+          { ...video, state: 'closed' },
+          { ...video, endpoints: undefined },
+        ],
+        'videos',
+      ),
+    ).toEqual([video])
   })
 })
