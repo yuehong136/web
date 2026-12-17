@@ -176,6 +176,7 @@ const ENDPOINTS: Record<string, { path: string; label: string }> = {
     path: 'POST /v1/images/generations',
     label: 'images',
   },
+  'images.edits': { path: 'POST /v1/images/edits', label: 'imageEdits' },
   messages: { path: 'POST /v1/messages', label: 'messages' },
   responses: { path: 'POST /v1/responses', label: 'responses' },
 }

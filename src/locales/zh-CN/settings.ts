@@ -438,6 +438,7 @@ export default {
         chat: '对话',
         embeddings: '向量',
         images: '图像生成',
+        imageEdits: '图像编辑',
         messages: '对话（Anthropic 协议）',
         responses: '对话（Responses 协议）',
         stream: '流式',

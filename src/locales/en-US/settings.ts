@@ -472,6 +472,7 @@ export default {
         chat: 'Chat',
         embeddings: 'Embeddings',
         images: 'Image generation',
+        imageEdits: 'Image editing',
         messages: 'Chat (Anthropic protocol)',
         responses: 'Chat (Responses protocol)',
         stream: 'Streamed',
