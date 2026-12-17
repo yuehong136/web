@@ -1,6 +1,5 @@
 import {
   Children,
-  createContext,
   isValidElement,
   useContext,
   useId,
@@ -20,8 +19,8 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { useTypedTranslation } from '@/locales/use-typed-translation'
-
-export const FinalAnswer = createContext<string | null>(null)
+import { FinalAnswer } from './chat-workspace-context'
+import './answer-blocks.css'
 
 const alerts = {
   note: Info,

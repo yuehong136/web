@@ -1,0 +1,20 @@
+/* Inline reading tools stay in the answer column and out of copied prose. */
+.answer-outline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  max-inline-size: var(--reading-measure);
+  padding: var(--space-xs);
+  border: 1px solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.answer-outline > button {
+  margin-block-start: var(--space-xs);
+}
+.answer-outline summary::-webkit-details-marker {
+  display: none;
+}
+.answer-outline details {
+  scroll-margin-block-start: var(--space-2xl);
+}

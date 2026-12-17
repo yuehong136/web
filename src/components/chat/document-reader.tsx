@@ -15,16 +15,17 @@ import type { ReferenceChunk } from '@/utils/reference-replacer'
 import {
   ActiveCitationContext,
   ChatWorkspaceContext,
+  FinalAnswer,
   ReaderReferenceContext,
 } from './chat-workspace-context'
 import { EvidenceSourceDetail } from './evidence-source-detail'
-import { FinalAnswer } from './answer-blocks'
-import { titles } from './answer-headings'
+import { titles, type Heading } from './answer-headings'
 import './document-reader.css'
+import '@/styles/typography.css'
 
 interface ReaderProps {
   content: string
-  headings: { index: number; level: number; title: string }[]
+  headings: Heading[]
   references: ReferenceChunk[]
   cited: ReferenceChunk[]
   children: ReactNode
