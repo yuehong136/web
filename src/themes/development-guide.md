@@ -75,6 +75,8 @@ export function SourceToggle({
 
 [正文排版](../styles/typography.css) 随富文本渲染器加载。段落、列表、引用和代码的阅读样式放在这层，避免登录与空白工作区加载用不到的全文样式。改动后要打开包含列表、代码和行内引用的真实回答，检查阅读字体与高对比规则。
 
+回答结束后才用到的数据视图、提示与清单、目录和阅读器是一个[按需分包](../components/chat/answer-enhancements.ts)，回答开始输出或渲染出第一个表格、列表、引用时请求，到达之前显示原样 Markdown。首屏只带[正文样式](../components/chat/answer-reading.css)。新的回答增强放进这个分包，样式跟着组件文件走，不要写进正文样式，否则 Search、Agent、分享页和浮窗的首屏体积会超出预算。
+
 `duration-(--motion-fast)` 用于轻量反馈，`--motion-menu`、`--motion-panel` 和 `--motion-page` 分别服务菜单、面板和整页过渡。浮层优先复用 [overlay-motion](../components/ui/overlay-motion.ts)。CSS 的 `motion-safe:` 与 `motion-reduce:` 已接入 `data-motion`。JS 动画在组件里读 [`useReducedMotionPreference()`](./use-reduced-motion.ts)，全局工具函数读 `prefersReducedMotion()`。这样用户手动减少动效时，滚动和动画能做出同样的选择。
 
 ## JS 绘制与局部主题

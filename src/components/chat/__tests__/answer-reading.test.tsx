@@ -40,6 +40,8 @@ async function answer(content: string, streaming = false, id = 'first') {
       />,
     ),
   )
+  // The views, the outline and the reader load on demand.
+  await act(() => vi.dynamicImportSettled())
   await act(async () => {
     await new Promise(requestAnimationFrame)
   })

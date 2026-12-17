@@ -34,6 +34,13 @@ export const ActiveCitationContext = createContext<ReferenceChunk | undefined>(
 )
 export const useActiveCitation = () => useContext(ActiveCitationContext)
 
+/**
+ * The Markdown source of a finished answer. `null` while the answer streams
+ * and around quoted documents: only a finished answer gets data views,
+ * alerts and task lists.
+ */
+export const FinalAnswer = createContext<string | null>(null)
+
 /** A reader owns its evidence pane inside the modal's focus boundary. */
 export const ReaderReferenceContext = createContext<
   ((chunk: ReferenceChunk) => void) | null

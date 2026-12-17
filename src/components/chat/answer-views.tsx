@@ -27,7 +27,8 @@ import {
   type AnswerData,
   type DataView,
 } from './answer-data'
-import { AnswerList, FinalAnswer } from './answer-blocks'
+import { AnswerList } from './answer-blocks'
+import { FinalAnswer } from './chat-workspace-context'
 import { MarkdownTable } from './markdown-table'
 import './answer-views.css'
 
