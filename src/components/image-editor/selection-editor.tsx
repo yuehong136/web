@@ -341,7 +341,8 @@ function Workspace({
       if (typeof file === 'string') setIssue(file)
       else {
         await onConfirm(file)
-        if (canvas.current) onClose()
+        // Saving can replace initialMaskId and unmount this canvas immediately.
+        onClose()
       }
     } catch {
       setIssue('failed')
