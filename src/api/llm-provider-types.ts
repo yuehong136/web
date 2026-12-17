@@ -68,6 +68,7 @@ export const imageParameterSchema: z.ZodType<ImageParameter> = z.lazy(() =>
 )
 export const imageGenerationSchema = z.object({
   parameters: z.record(z.string(), imageParameterSchema),
+  mask_encoding: z.enum(['alpha', 'binary', 'grayscale']).optional(),
   per_request: z.array(z.string()),
   // Switches that, once a tool turns one on, leave no parameter to the chat
   // model. Absent on older backends.
