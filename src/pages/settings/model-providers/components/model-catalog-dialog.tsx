@@ -154,7 +154,7 @@ function CatalogRow({
         spellings={[row.name, ...row.alias]}
         provider={offeredBy[0] ?? (provider || undefined)}
       />
-      <span className="min-w-48 flex-1 basis-0">
+      <span className="min-w-48 flex-1">
         <span className="block font-medium [overflow-wrap:anywhere]">
           {row.name}
         </span>
@@ -357,7 +357,7 @@ function CatalogBrowser() {
                         {expanded && (
                           <div
                             id={detailsId}
-                            className="px-space-sm pb-space-sm sm:pl-14"
+                            className="px-space-sm pb-space-sm sm:px-space-xl"
                           >
                             <ModelDetail
                               provider={provider}

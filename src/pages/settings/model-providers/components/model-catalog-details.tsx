@@ -142,7 +142,7 @@ function CatalogDetails({ model }: { model: CatalogModel }) {
             value !== 0 && (
               <div
                 key={label}
-                className="grid gap-space-2xs sm:grid-cols-[10rem_1fr]"
+                className="grid gap-space-2xs sm:grid-cols-[12rem_1fr]"
               >
                 <dt className="text-fg-muted">{label}</dt>
                 <dd className="min-w-0 [overflow-wrap:anywhere] text-fg">

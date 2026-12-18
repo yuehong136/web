@@ -116,14 +116,11 @@ export function ProviderStack({ names }: { names: readonly string[] }) {
       asChild
     >
       <span className="mt-space-2xs flex w-fit items-center gap-space-xs text-xs font-normal text-fg-muted">
-        <span aria-hidden className="flex">
-          {names.slice(0, STACKED_PROVIDERS).map((name, index) => (
+        <span aria-hidden className="flex -space-x-1">
+          {names.slice(0, STACKED_PROVIDERS).map((name) => (
             <span
               key={name}
-              className={cn(
-                'flex rounded-radius-sm ring-2 ring-overlay',
-                index > 0 && '-ml-1',
-              )}
+              className="flex rounded-radius-sm ring-2 ring-background"
             >
               <ProviderLogo provider={name} size="xs" />
             </span>
