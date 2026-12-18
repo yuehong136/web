@@ -96,6 +96,9 @@ describe('model catalog search', () => {
       catalogCapabilities(['image2text', 'chat', 'custom', 'LLM'], true),
     ).toEqual(['chat', 'image2text', 'tools', 'custom'])
     expect(catalogCapabilities(['TEXT EMBEDDING'])).toEqual(['embedding'])
+    expect(
+      catalogCapabilities(['video_generation', 'image_generation'], true),
+    ).toEqual(['image_generation', 'video_generation', 'tools'])
   })
 
   it('counts capabilities and keeps rows with every selected one', () => {

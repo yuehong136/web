@@ -11,6 +11,7 @@ const CAPABILITY_ORDER = [
   'image2text',
   'ocr',
   'image_generation',
+  'video_generation',
   'tools',
 ]
 const capabilityRank = (capability: string) => {
