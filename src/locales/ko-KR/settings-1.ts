@@ -321,6 +321,13 @@ export const translations = {
   'settings.models.modelCatalog.clearThinking': '추론 내용 지우기',
   'settings.models.modelCatalog.documents': '최대 문서 수',
   'settings.models.modelCatalog.characters': '최대 문자 수',
+  'settings.models.modelCatalog.matched': '일치',
+  'settings.models.modelCatalog.providerCount_one': '제공업체 {{count}}곳',
+  'settings.models.modelCatalog.providerCount_other': '제공업체 {{count}}곳',
+  'settings.models.modelCatalog.capabilities': '기능',
+  'settings.models.modelCatalog.contextShort': '컨텍스트',
+  'settings.models.modelCatalog.contextValue': '컨텍스트 {{value}}토큰',
+  'settings.models.modelCatalog.copyModelId': '모델 ID {{name}} 복사',
   'settings.models.form.maxTokens': '최대 토큰 수(0 허용)',
   'settings.models.discovery.duplicate':
     '이미 후보 목록에 있는 모델 이름입니다.',

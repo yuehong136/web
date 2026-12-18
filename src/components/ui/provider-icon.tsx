@@ -40,7 +40,8 @@ export function getLobeProviderIconKey(provider: string): string | null {
 export type ProviderLogoSource =
   { kind: 'image'; url: string } | { kind: 'mask'; url: string }
 
-const sourceOf = (logo: LogoFile): ProviderLogoSource => ({
+/** How a logo file is drawn: in its own colours, or as a mask in the text colour. */
+export const logoSource = (logo: LogoFile): ProviderLogoSource => ({
   kind: logo.mono ? 'mask' : 'image',
   url: logo.url,
 })
@@ -66,10 +67,10 @@ export function resolveProviderLogo(
   const lobeKey = Object.hasOwn(IconMap, provider)
     ? null
     : getLobeProviderIconKey(provider)
-  if (lobeKey) return sourceOf(LOBE_LOGOS[lobeKey])
+  if (lobeKey) return logoSource(LOBE_LOGOS[lobeKey])
   const name = getProviderIconName(provider, isDark)
   const logo = name ? iconNameLogo(name) : undefined
-  return logo ? sourceOf(logo) : null
+  return logo ? logoSource(logo) : null
 }
 
 interface ProviderIconProps {
@@ -94,8 +95,9 @@ function ProviderLogoMask({
   return (
     // Named like the image logos (alt text), without adding visible text.
     <span
-      role="img"
-      aria-label={provider}
+      {...(provider
+        ? { role: 'img', 'aria-label': provider }
+        : { 'aria-hidden': true })}
       data-slot="provider-logo-mask"
       className={cn(className, 'relative inline-block shrink-0')}
       style={size === undefined ? undefined : { width: size, height: size }}
@@ -144,6 +146,39 @@ function ProviderLogoImage({
 }
 
 /**
+ * A logo from a resolved source, named by `label` like an image's alt text;
+ * an empty label leaves it to the text beside it.
+ */
+export function BrandMark({
+  source,
+  label,
+  className = 'w-6 h-6',
+  size = 24,
+}: {
+  source: ProviderLogoSource
+  label: string
+  className?: string
+  size?: number
+}) {
+  return source.kind === 'image' ? (
+    <ProviderLogoImage
+      key={source.url}
+      url={source.url}
+      provider={label}
+      className={className}
+      size={size}
+    />
+  ) : (
+    <ProviderLogoMask
+      url={source.url}
+      provider={label}
+      className={className}
+      size={size}
+    />
+  )
+}
+
+/**
  * LLM 供应商图标组件：自有 SVG 优先，其余用 @lobehub/icons 的品牌标识
  * （见 resolveProviderLogo）；单色标识按文字颜色绘制，找不到时显示通用图标。
  */
@@ -158,21 +193,11 @@ export const ProviderIcon: React.FC<ProviderIconProps> = ({
     () => resolveProviderLogo(provider, isDark),
     [provider, isDark],
   )
-  if (source?.kind === 'image')
+  if (source)
     return (
-      <ProviderLogoImage
-        key={source.url}
-        url={source.url}
-        provider={provider}
-        className={className}
-        size={size}
-      />
-    )
-  if (source?.kind === 'mask')
-    return (
-      <ProviderLogoMask
-        url={source.url}
-        provider={provider}
+      <BrandMark
+        source={source}
+        label={provider}
         className={className}
         size={size}
       />
