@@ -2,6 +2,7 @@ import {
   MessageSquare,
   Image,
   ImagePlus,
+  Video,
   AudioLines,
   Mic,
   ArrowDownWideNarrow,
@@ -24,6 +25,7 @@ export type ModelCapabilityKind =
   | 'tts'
   | 'ocr'
   | 'image_generation'
+  | 'video_generation'
   | 'tools'
 
 export const MODEL_CAPABILITY_ICONS: Record<ModelCapabilityKind, LucideIcon> = {
@@ -35,6 +37,7 @@ export const MODEL_CAPABILITY_ICONS: Record<ModelCapabilityKind, LucideIcon> = {
   tts: AudioLines,
   ocr: ScanText,
   image_generation: ImagePlus,
+  video_generation: Video,
   tools: Braces,
 }
 
@@ -51,6 +54,7 @@ export const MODEL_CAPABILITY_TONES: Record<ModelCapabilityKind, string> = {
   tts: 'bg-avatar-4-bg text-avatar-4-fg',
   ocr: 'bg-avatar-3-bg text-avatar-3-fg',
   image_generation: 'bg-avatar-8-bg text-avatar-8-fg',
+  video_generation: 'bg-avatar-1-bg text-avatar-1-fg',
   tools: 'bg-avatar-1-bg text-avatar-1-fg',
 }
 

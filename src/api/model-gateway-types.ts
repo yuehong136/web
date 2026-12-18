@@ -8,6 +8,7 @@ export const GATEWAY_CAPABILITIES = [
   'embedding',
   'rerank',
   'image_generation',
+  'video_generation',
 ] as const
 export type GatewayCapability = (typeof GATEWAY_CAPABILITIES)[number]
 export type GatewayModelState = 'callable' | 'closed' | 'unavailable'
@@ -29,13 +30,10 @@ export const GATEWAY_QUOTA_WINDOWS: readonly GatewayQuotaWindow[] = [
 ]
 
 /** What a quota is counted in: tokens, or US dollars of what the calls cost. */
-export type GatewayQuotaUnit = 'tokens' | 'usd'
+export type GatewayQuotaUnit = 'tokens' | 'usd' | 'image_usd'
 
-/** Tokens first: the order the server lists the quotas of one window in. */
-export const GATEWAY_QUOTA_UNITS: readonly GatewayQuotaUnit[] = [
-  'tokens',
-  'usd',
-]
+/** These units apply to every window. The image budget is daily only. */
+export const GATEWAY_QUOTA_UNITS = ['tokens', 'usd'] as const
 
 /**
  * What a key may use in one window: `limit` tokens, or with the unit `usd`
@@ -286,6 +284,7 @@ export interface GatewayCatalogModelUpdate extends Partial<GatewayRateLimits> {
 }
 
 export interface GatewayKey extends GatewayRateLimits {
+  ipm_limit?: number | null
   id: string
   name: string
   description: string | null
@@ -318,6 +317,7 @@ export interface GatewayKeyCreated extends GatewayKey {
 
 /** Left out, a key's quotas stay as they are; an empty list removes them. */
 export interface GatewayKeyLimitsInput extends Partial<GatewayRateLimits> {
+  ipm_limit?: number | null
   quotas?: GatewayQuota[]
 }
 

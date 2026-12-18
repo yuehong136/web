@@ -446,6 +446,55 @@ it('shows the base URL with a sample for the first callable chat model', async (
   expect(mocks.getOverview).toHaveBeenCalledWith(7, expect.anything())
 })
 
+it.each(['OpenAI', 'VolcEngine', 'BFL', 'Gemini', 'Tongyi-Qianwen'])(
+  'offers only matching %s image samples in an image-only catalog',
+  async (provider) => {
+    const ark = provider === 'VolcEngine'
+    mocks.getCatalog.mockResolvedValue({
+      ...catalog,
+      models: [
+        model({
+          provider,
+          model_id: modelId(41),
+          model_name: 'upstream',
+          call_name: 'art',
+          names: ['art'],
+          model_types: ['image_generation'],
+          servable_types: ['image_generation'],
+          endpoints: ark
+            ? ['images.generations']
+            : ['images.generations', 'images.edits'],
+        }),
+      ],
+    })
+    await renderPage()
+    const code = () =>
+      document.querySelector('pre[data-testid^="code-sample-"]')?.textContent
+    await waitFor(() => code()?.includes('client.images.generate('))
+    expect(code()).toContain('model="art"')
+    expect(code()).not.toContain('input.png')
+    expect(code()).not.toContain('quality=')
+    expect(code()?.includes('response_format=')).toBe(ark)
+    await click(button('Image editing')!)
+    expect(code()).toContain(ark ? 'extra_body=' : 'client.images.edit(')
+    expect(code()).toContain('input.png')
+    await click(button('curl')!)
+    expect(code()).toContain(
+      ark ? '/v1/images/generations' : '/v1/images/edits',
+    )
+    expect(code()).toContain(ark ? '--data-binary @-' : 'image=@input.png')
+    await click(button('Node.js')!)
+    expect(code()).toContain(ark ? 'data:image/png;base64,' : 'new FormData()')
+    expect(code()).toContain("writeFile('output.' + ext")
+    expect(code()).toContain("'/9j/': 'jpg'")
+    await act(async () => setProductLanguage('zh-CN'))
+    expect(code()).toContain('把天空换成晚霞')
+    await click(button('对话')!)
+    expect(pageText()).toContain('暂无适用模型')
+    expect(code()).toBeUndefined()
+  },
+)
+
 it('groups the catalog by connection and opens a model with its id', async () => {
   mocks.updateCatalogModel.mockResolvedValue({
     ...catalog.models[1],
@@ -536,6 +585,69 @@ it('turns a checked connection into picked models when one is unchecked', async 
     quotas: [],
     expires_at: null,
   })
+})
+
+it('distinguishes image usage from total spend in the key list and detail', async () => {
+  mocks.listKeys.mockResolvedValue([
+    gatewayKey({
+      ipm_limit: 5,
+      quotas: [
+        {
+          unit: 'image_usd',
+          window: 'day',
+          limit: 1.25,
+          used: 0.75,
+          remaining: 0.5,
+          resets_at: '2099-01-01T00:00:00Z',
+        },
+      ],
+    }),
+  ])
+  await renderPage('/settings/model-gateway?tab=keys')
+  const row = await waitFor(() =>
+    document.querySelector<HTMLButtonElement>('button[aria-pressed="false"]'),
+  )
+  expect(pageText()).toContain('Images today $0.75 / $1.25')
+  await click(row)
+  await waitFor(() => pageText().includes('Limits and details'))
+  expect(pageText()).toContain('Images per minute')
+  expect(pageText()).toContain('$1.25 per day for images')
+})
+
+it('submits the requested image rate and UTC daily image spend separately', async () => {
+  mocks.listKeys.mockResolvedValue([])
+  mocks.createKey.mockResolvedValue({ ...gatewayKey(), key: PLAINTEXT })
+  await renderPage('/settings/model-gateway?tab=keys')
+  await click(await waitFor(() => button('Create key')))
+  await typeInto(
+    await waitFor(() =>
+      document.querySelector<HTMLInputElement>('#gateway-key-name'),
+    ),
+    'gallery',
+  )
+  const limits = await waitFor(() =>
+    Array.from(document.querySelectorAll('button')).find((node) =>
+      node.textContent?.includes('Usage limits'),
+    ),
+  )
+  await click(limits)
+  const ipm = await waitFor(() =>
+    document.querySelector<HTMLInputElement>('#gateway-key-ipm'),
+  )
+  expect(ipm.labels?.[0]?.textContent).toBe('Images per minute')
+  await typeInto(ipm, '4')
+  await typeInto(
+    document.querySelector<HTMLInputElement>('#gateway-key-image-budget')!,
+    '1.25',
+  )
+  await click(submit())
+  await waitFor(() => mocks.createKey.mock.calls.length > 0)
+  expect(mocks.createKey).toHaveBeenCalledWith(
+    expect.objectContaining({
+      ipm_limit: 4,
+      quotas: [{ window: 'day', unit: 'image_usd', limit: 1.25 }],
+    }),
+  )
 })
 
 it('shows the new key once with environment variables, then forgets it', async () => {

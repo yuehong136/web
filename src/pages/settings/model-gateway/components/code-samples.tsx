@@ -20,6 +20,8 @@ interface CodeSamplesProps {
   /** Accessible name of the language switch. */
   label: string
   copyLabel: string
+  /** A model/action change keeps the selected language, but needs a fresh copy. */
+  copyScope?: string
   className?: string
 }
 
@@ -28,6 +30,7 @@ export function CodeSamples({
   samples,
   label,
   copyLabel,
+  copyScope,
   className,
 }: CodeSamplesProps) {
   const { t } = useTranslation()
@@ -35,7 +38,8 @@ export function CodeSamples({
   const { copiedStates, copyWithFeedback } = useCopyFeedback()
   const sample = samples.find((item) => item.id === selected) ?? samples[0]
   if (!sample) return null
-  const copied = Boolean(copiedStates[sample.id])
+  const copyId = copyScope ? `${copyScope}:${sample.id}` : sample.id
+  const copied = Boolean(copiedStates[copyId])
   return (
     <div className={cn('flex min-w-0 flex-col gap-space-sm', className)}>
       <div className="flex flex-wrap items-center justify-between gap-space-sm">
@@ -70,13 +74,14 @@ export function CodeSamples({
               <Copy className="size-icon-sm" aria-hidden="true" />
             )
           }
-          onClick={() => void copyWithFeedback(sample.code, sample.id)}
+          onClick={() => void copyWithFeedback(sample.code, copyId)}
         >
           {t(copied ? `${PREFIX}.common.copied` : `${PREFIX}.common.copy`)}
         </Button>
       </div>
       <pre
-        className="min-w-0 overflow-x-auto rounded-radius-md bg-sunken p-space-md font-mono text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-fg"
+        key={copyId}
+        className="max-h-[50vh] min-w-0 overflow-auto rounded-radius-md bg-sunken p-space-md font-mono text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-fg"
         data-testid={`code-sample-${sample.id}`}
       >
         {sample.code}

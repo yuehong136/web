@@ -1,3 +1,8 @@
+import {
+  appendImageTurn,
+  type SendImage,
+  type ImageDraft,
+} from '@/pages/home/utils/chat-images'
 import { v4 as uuidv4 } from 'uuid'
 import { useHomeRetry, type HomeSendOptions } from './use-home-retry'
 import { modelIdentityPayload } from '@/lib/model-identity'
@@ -90,8 +95,13 @@ export const useHomeChat = ({
     isLoadingHistoryRef,
     load: loadHistory,
     create: createConversation,
-    reset: resetConversation,
+    reset: resetHistory,
   } = useHomeConversation()
+  const [imageDraft, setImageDraft] = useState<ImageDraft | null>(null)
+  const resetConversation = useCallback(() => {
+    setImageDraft(null)
+    resetHistory()
+  }, [resetHistory])
   const [isStreaming, setIsStreaming] = useState(false)
 
   // 当前持有流式状态的请求；为 null 时没有任何请求可以写入
@@ -438,6 +448,52 @@ export const useHomeChat = ({
   // 调用方应保留草稿；会话创建、历史准备与流式期间的再次提交都会被拒绝。
   // 附件 id 只随模型/MCP 回合发送
   const { isPending: isSendPending, run: runSend } = useSubmitGate()
+  // Share the synchronous send gate with text, including session creation.
+  // An image request never passes through chat completion or a connector.
+  const sendImage: SendImage = (prompt, generate) => {
+    if (!prompt.trim() || isLoadingHistoryRef.current) return false
+    if (
+      selectedAppId &&
+      selectedConversationId &&
+      selectedConversationId !== conversationIdRef.current
+    ) {
+      void loadAppHistory(selectedConversationId)
+      return false
+    }
+    return runSend(async () => {
+      const owner = claimRequest()
+      try {
+        let session = conversationIdRef.current
+        if (selectedAppId && !session) {
+          const created = await createConversation(
+            selectedAppId,
+            prompt.slice(0, 50),
+          )
+          if (!created || requestRef.current !== owner) return
+          session = created.id
+          syncedRef.current = { scope: scopeKey, target: session }
+          onConversationIdChange?.(session)
+        }
+        const batch = await generate(
+          selectedAppId ? { chat_id: selectedAppId, session_id: session } : {},
+          owner.controller.signal,
+        )
+        if (
+          requestRef.current !== owner ||
+          !batch ||
+          batch.state !== 'succeeded' ||
+          batch.source !== 'chat' ||
+          batch.chat_id !== (selectedAppId ?? null) ||
+          batch.session_id !== session
+        )
+          return
+        updateMessages((previous) => appendImageTurn(previous, batch))
+        setImageDraft(null)
+      } finally {
+        if (requestRef.current === owner) requestRef.current = null
+      }
+    })
+  }
   const sendMessage = useCallback(
     (
       inputValue: string,
@@ -515,6 +571,9 @@ export const useHomeChat = ({
     isSendPending,
     isAppMode,
     currentConversationId,
+    sendImage,
+    imageDraft,
+    setImageDraft,
     sendMessage,
     retryAnswer,
     stopStreaming,

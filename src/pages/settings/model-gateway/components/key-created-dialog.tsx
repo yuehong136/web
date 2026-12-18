@@ -25,12 +25,9 @@ import {
   clientLogo,
   type GatewayClient,
 } from '../client-setup'
-import {
-  curlModelsSample,
-  envSample,
-  pythonSample,
-  sampleModel,
-} from '../samples'
+import { curlModelsSample, envSample, pythonSample } from '../samples'
+import { sampleModels } from '../image-samples'
+import { EndpointSamples } from './overview/endpoint-samples'
 import { PREFIX, formatInstant, resolveBaseUrl } from '../utils'
 import { ClientSetup } from './clients/client-setup'
 import { CodeSamples } from './code-samples'
@@ -68,8 +65,7 @@ export function KeyCreatedDialog({
   const sample = {
     baseUrl,
     apiKey: created.key,
-    // A chat model this key can call, else any name from the catalog.
-    model: sampleModel(models.length > 0 ? { models } : catalog),
+    model: sampleModels(models, 'chat')[0]?.call_name ?? '',
     prompt: t(`${PREFIX}.overview.samplePrompt`),
   }
 
@@ -191,11 +187,15 @@ export function KeyCreatedDialog({
                   code: envSample(sample).trimEnd(),
                   note: t(`${PREFIX}.created.envHint`),
                 },
-                {
-                  id: 'python',
-                  label: t(`${PREFIX}.created.methods.python`),
-                  code: pythonSample(sample),
-                },
+                ...(sample.model
+                  ? [
+                      {
+                        id: 'python',
+                        label: t(`${PREFIX}.created.methods.python`),
+                        code: pythonSample(sample),
+                      },
+                    ]
+                  : []),
                 {
                   id: 'curl',
                   label: t(`${PREFIX}.created.methods.curl`),
@@ -204,6 +204,9 @@ export function KeyCreatedDialog({
               ]}
             />
           </div>
+          {baseUrl ? (
+            <EndpointSamples baseUrl={baseUrl} models={models} mediaOnly />
+          ) : null}
           <div className="flex flex-wrap items-center gap-space-sm">
             <span className="mr-space-xs text-sm font-medium text-fg">
               {t(`${PREFIX}.created.clients`)}

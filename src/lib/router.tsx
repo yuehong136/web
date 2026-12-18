@@ -138,6 +138,14 @@ const topLevelRoutes: RouteObject[] = [
   workbenchRoute,
 ]
 
+function loadMediaPages() {
+  return import('@/pages/media-pages')
+}
+
+function loadMediaData() {
+  return import('@/pages/media-route-data')
+}
+
 function workbenchRoutes(): RouteObject[] {
   return [
     {
@@ -364,6 +372,20 @@ function workbenchRoutes(): RouteObject[] {
     {
       path: ROUTES.MCP_SERVERS,
       element: <Navigate to={MCP_PATH} replace />,
+    },
+    {
+      path: ROUTES.IMAGES,
+      handle: routeMeta('tools', 'images'),
+      ...lazyPage(loadMediaPages, 'ImagesPage', () =>
+        loadMediaData().then((module) => module.imagesData),
+      ),
+    },
+    {
+      path: ROUTES.VIDEOS,
+      handle: routeMeta('tools', 'videos'),
+      ...lazyPage(loadMediaPages, 'VideosPage', () =>
+        loadMediaData().then((module) => module.videosData),
+      ),
     },
     {
       path: ROUTES.STUDIO,

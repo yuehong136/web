@@ -20,6 +20,13 @@ import { ChunkImagePreviewModal } from '@/pages/knowledge/document-chunks/compon
 import { ChunkEditImageSection } from '@/pages/knowledge/document-chunks/components/chunk-edit-image-section'
 import SearchSummaryCard from '@/pages/search/detail/components/search-summary-card'
 import { ShareMessageList } from '@/pages/agent/share/share-message-list'
+import { DocumentImageAccess } from '@/hooks/use-document-image'
+import {
+  clearEmbedJwt,
+  installApiClientPatch,
+  setEmbedJwt,
+  __resetApiClientPatchForTests,
+} from '@/pages/agent/embed/apiclient-embed-patch'
 import { AgentRuntimeStatus } from '@/pages/agent/features/runtime-workbench/types'
 import { createRuntimeRows } from '@/pages/agent/features/runtime-workbench/runtime-transcript'
 import { prepareAnswer } from '@/utils/message-utils'
@@ -340,6 +347,47 @@ describe('actual image consumers and authenticated resource ownership', () => {
     const text = { ...chunk, doc_type_kwd: 'text' }
     await render(<ReferenceImageList cited={[text]} referenceChunks={[text]} />)
     expect(container.querySelector('img')).toBeNull()
+  })
+  it('uses the host JWT without a browser login and revokes the previous image when it changes', async () => {
+    useAuthStore.setState({ user: null, token: null, isAuthenticated: false })
+    const client = apiClient as unknown as {
+      getAuthToken: () => string | null
+      clearAuthState: () => void
+      notifyUnauthorized: () => void
+    }
+    const original = {
+      getAuthToken: client.getAuthToken,
+      clearAuthState: client.clearAuthState,
+      notifyUnauthorized: client.notifyUnauthorized,
+    }
+    try {
+      installApiClientPatch({ onAuthExpired: vi.fn() })
+      setEmbedJwt('host-a')
+      await render(
+        <DocumentImageAccess.Provider value="host">
+          <DocumentImage source={{ kind: 'runtime', fileId: FILE }} alt="art" />
+        </DocumentImageAccess.Provider>,
+      )
+      const authorization = (i: number) =>
+        new Headers(vi.mocked(fetch).mock.calls[i][1]?.headers).get(
+          'Authorization',
+        )
+      expect(authorization(0)).toBe('Bearer host-a')
+      expect(container.querySelector('img')?.src).toBe('blob:owned-1')
+      await act(async () => setEmbedJwt('host-b'))
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 25)))
+      expect(authorization(1)).toBe('Bearer host-b')
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:owned-1')
+      expect(container.querySelector('img')?.src).toBe('blob:owned-2')
+      await render(null)
+      clearEmbedJwt()
+      // Installing the iframe client must also suppress its localStorage fallback.
+      expect(client.getAuthToken()).toBeNull()
+      expect(useAuthStore.getState().isAuthenticated).toBe(false)
+    } finally {
+      Object.assign(client, original)
+      __resetApiClientPatchForTests()
+    }
   })
   it('public Agent transcript cannot reuse a signed-in image lease', async () => {
     await render(

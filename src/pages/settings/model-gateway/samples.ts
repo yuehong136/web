@@ -1,6 +1,3 @@
-import type { GatewayCatalog } from '@/api/model-gateway'
-import { isCallable } from './catalog'
-
 /**
  * Connection snippets for OpenAI-compatible clients. Values are inserted as
  * JSON strings so names with quotes or backslashes stay valid code.
@@ -38,7 +35,7 @@ export const nodeSample = ({ baseUrl, apiKey, model, prompt }: SampleInput) =>
   ].join('\n')
 
 /** Single-quoted for the shell; a quote inside is closed, escaped, reopened. */
-const shell = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`
+export const shell = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`
 
 export const curlSample = ({ baseUrl, apiKey, model, prompt }: SampleInput) => {
   const body = JSON.stringify({
@@ -69,19 +66,3 @@ export const envSample = ({
   apiKey,
 }: Pick<SampleInput, 'baseUrl' | 'apiKey'>) =>
   `OPENAI_BASE_URL=${baseUrl}\nOPENAI_API_KEY=${apiKey}\n`
-
-/**
- * A model name for the samples: the first callable chat model if any. The
- * samples call chat completions, which Anthropic-protocol models do not serve.
- */
-export function sampleModel(catalog: Pick<GatewayCatalog, 'models'>): string {
-  const callable = catalog.models.filter(isCallable)
-  const model =
-    callable.find(
-      (item) =>
-        item.servable_types.includes('chat') && item.protocol !== 'anthropic',
-    ) ??
-    callable[0] ??
-    catalog.models[0]
-  return model?.call_name ?? 'model'
-}

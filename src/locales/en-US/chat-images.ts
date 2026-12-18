@@ -1,0 +1,43 @@
+export const chatImages = {
+  delivery_failed:
+    'The provider charged for this image, but delivery failed after 30 minutes. Contact your administrator. Do not resubmit.',
+  selectionLimit:
+    'Chat accepts one reference. The image workspace accepts up to {{max}} with a selection.',
+  title: 'Create image',
+  short: 'Image',
+  edit: 'Edit image',
+  hint: 'Only this prompt and reference image are sent. Chat history and connectors are excluded. Charges may apply.',
+  result: 'Generated image {{number}}',
+  empty: 'No image models are enabled.',
+  configure: 'Configure models',
+  model: 'Choose an image model',
+  prompt: 'Image prompt',
+  describe: 'Describe the scene, style, and details…',
+  change: 'Describe what to change and what to keep…',
+  reference: 'Reference image',
+  adjust: 'Adjust selection',
+  select: 'Select area',
+  clearMask: 'Clear selection',
+  remove: 'Remove reference',
+  unsupported: 'Choose a model that accepts references or remove the image.',
+  upload: 'Add reference',
+  submit: 'Generate image',
+  preparing: 'Submitting…',
+  queued: 'Image queued.',
+  running: 'Creating image…',
+  offline: 'Unable to check progress.',
+  wait: 'Leaving won’t cancel generation. Check the gallery for results.',
+  stop: 'Stop waiting',
+  refresh: 'Check progress',
+  gallery: 'Open gallery',
+  uploadFailed: 'Upload failed. Choose a valid PNG, JPEG or WebP image.',
+  submitFailed: 'Could not submit. Check the model or reference.',
+  failed:
+    'Generation failed. Review the prompt and reference before trying again.',
+  unknown:
+    'Outcome unknown. Check the gallery before generating again to avoid duplicate charges.',
+  busy: 'Queue full. Try again later.',
+  notConfirmed:
+    'Submission unconfirmed. Check the gallery. Retrying unchanged reuses the same request.',
+  unavailable: 'Wait for this request or conversation to finish loading.',
+}

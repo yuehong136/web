@@ -1,6 +1,8 @@
-import type React from 'react'
+import type * as React from 'react'
 import {
   BookOpen,
+  Images,
+  Clapperboard,
   Library,
   Briefcase,
   Compass,
@@ -66,6 +68,16 @@ export const navItems: NavItem[] = [
     titleKey: 'layout.nav.studio',
     href: ROUTES.STUDIO,
     icon: Briefcase,
+  },
+  {
+    titleKey: 'layout.nav.images',
+    href: ROUTES.IMAGES,
+    icon: Images,
+  },
+  {
+    titleKey: 'layout.nav.videos',
+    href: ROUTES.VIDEOS,
+    icon: Clapperboard,
   },
   {
     titleKey: 'layout.nav.tools',

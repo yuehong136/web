@@ -7,6 +7,7 @@ import {
   MessageSquare,
   Mic,
   ScanText,
+  Video,
   type LucideIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -34,6 +35,7 @@ const CAPABILITY_ICONS: Record<string, LucideIcon> = {
   tts: AudioLines,
   ocr: ScanText,
   image_generation: ImagePlus,
+  video_generation: Video,
 }
 
 /** A capability as an icon and its name; unknown ones show their raw name. */

@@ -6,6 +6,8 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import type { LimitDraft, QuotaDraft } from '../../form-model'
 import { PREFIX } from '../../utils'
@@ -69,6 +71,46 @@ export function LimitsSection({
         <p className="text-xs text-fg-subtle">
           {t(`${PREFIX}.keyForm.quotaHint`)}
         </p>
+        <fieldset className="space-y-space-sm border-t border-line-subtle pt-space-md">
+          <div className="grid gap-space-md sm:grid-cols-2">
+            <div className="space-y-space-xs">
+              <Label htmlFor="gateway-key-ipm">
+                {t(`${PREFIX}.limits.ipm`)}
+              </Label>
+              <Input
+                id="gateway-key-ipm"
+                inputMode="numeric"
+                value={limits.ipm ?? ''}
+                disabled={disabled}
+                placeholder={t(`${PREFIX}.limits.unlimited`)}
+                onChange={(event) =>
+                  onLimitsChange({ ...limits, ipm: event.target.value })
+                }
+              />
+            </div>
+            <div className="space-y-space-xs">
+              <Label htmlFor="gateway-key-image-budget">
+                {t(`${PREFIX}.keyForm.imageBudget`)}
+              </Label>
+              <Input
+                id="gateway-key-image-budget"
+                inputMode="decimal"
+                value={quota.day.image_usd ?? ''}
+                disabled={disabled}
+                placeholder={t(`${PREFIX}.quota.tokensPlaceholder`)}
+                onChange={(event) =>
+                  onQuotaChange({
+                    ...quota,
+                    day: { ...quota.day, image_usd: event.target.value },
+                  })
+                }
+              />
+            </div>
+          </div>
+          <p className="text-xs text-fg-subtle">
+            {t(`${PREFIX}.keyForm.imageLimitHint`)}
+          </p>
+        </fieldset>
       </CollapsibleContent>
     </Collapsible>
   )

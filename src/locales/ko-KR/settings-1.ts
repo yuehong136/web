@@ -4,6 +4,10 @@ export const translations = {
   'settings.models.discovery.previous': '이전',
   'settings.models.discovery.thinking': '추론',
   'settings.models.form.optional': '선택 사항',
+  'settings.models.deletion.types.ImageBatch': '진행 중인 이미지 작업',
+  'settings.models.deletion.types.VideoJob': '진행 중인 동영상 작업',
+  'settings.models.deletion.resolve':
+    '이미지 및 동영상 작업이 끝날 때까지 기다린 후 아래 설정에서 모델을 교체하세요. 영향을 받는 앱을 다시 게시한 후 삭제하세요. 삭제한 설정, 이전 버전 및 대화 스냅샷은 삭제를 차단하지 않습니다.',
   'settings.models.form.modelType': '모델 유형',
   'settings.models.form.modelName': '모델 이름',
   'settings.models.form.secretKey': '시크릿 키',
@@ -293,7 +297,7 @@ export const translations = {
   'settings.loginSignup.enterprise.failures.not_found':
     '{{org}}의 기업 연결이 더 이상 존재하지 않습니다.',
   'settings.models.form.vertexRegionHint':
-    'Gemini 멀티 리전은 eu 또는 us를 입력하세요. global 또는 us-central1 같은 단일 리전도 사용할 수 있습니다.',
+    '동영상 생성에는 global을 사용하세요. Gemini 채팅은 eu, us 또는 us-central1 같은 단일 리전도 지원합니다.',
   'settings.models.form.vertexKeyHint':
     '서비스 계정 JSON 전체 또는 Base64로 인코딩한 값을 붙여 넣으세요.',
   'settings.models.modelCatalog.title': '모델 카탈로그',
@@ -331,4 +335,92 @@ export const translations = {
   'settings.models.defaultFields.rerank.missing':
     '설정하지 않으면 검색 결과의 순서가 유지됩니다.',
   'settings.profile.pageDescription': '이름, 아바타, 로그인 정보를 관리하세요.',
+  'settings.models.imageUsage.title': '이미지 사용량',
+  'settings.models.imageUsage.hint':
+    '플랫폼의 이미지 요청을 UTC 날짜별로 집계합니다. 게이트웨이 사용량은 별도로 표시됩니다.',
+  'settings.models.imageUsage.scope': '사용량 범위',
+  'settings.models.imageUsage.mine': '내 사용량',
+  'settings.models.imageUsage.tenant': '테넌트 전체',
+  'settings.models.imageUsage.period': '조회 기간',
+  'settings.models.imageUsage.today': '오늘',
+  'settings.models.imageUsage.week': '최근 7일',
+  'settings.models.imageUsage.month': '최근 30일',
+  'settings.models.imageUsage.requests': '요청',
+  'settings.models.imageUsage.successful': '성공',
+  'settings.models.imageUsage.generated': '이미지',
+  'settings.models.imageUsage.cost': '확인된 비용(USD)',
+  'settings.models.imageUsage.unknown': '알 수 없음',
+  'settings.models.imageUsage.missing_one':
+    '요금을 알 수 없는 요청 {{count}}건은 합계에서 제외했습니다.',
+  'settings.models.imageUsage.missing_other':
+    '요금을 알 수 없는 요청 {{count}}건은 합계에서 제외했습니다.',
+  'settings.models.imageUsage.excluded': '{{count}}건 제외',
+  'settings.models.imageUsage.estimate':
+    '생성 시점의 요율로 추정한 금액입니다. 최종 청구액은 제공업체의 청구서를 확인하세요.',
+  'settings.models.imageUsage.breakdown': '모델 및 출처별',
+  'settings.models.imageUsage.top':
+    '{{count}}개 그룹 중 상위 100개를 표시합니다. 합계에는 모든 그룹이 포함됩니다.',
+  'settings.models.imageUsage.requestCount_one': '요청 {{count}}건',
+  'settings.models.imageUsage.requestCount_other': '요청 {{count}}건',
+  'settings.models.imageUsage.imageCount_one': '이미지 {{count}}장',
+  'settings.models.imageUsage.imageCount_other': '이미지 {{count}}장',
+  'settings.models.imageUsage.failed': '이미지 사용량을 불러오지 못했습니다',
+  'settings.models.imageUsage.empty': '이 기간에 이미지 요청이 없습니다.',
+  'settings.models.imageUsage.source.agent': '에이전트',
+  'settings.models.imageUsage.source.chat': '채팅',
+  'settings.models.imageUsage.source.studio': '이미지 작업실',
+  'settings.models.imageUsage.source.probe': '연결 테스트',
+  'settings.models.imageUsage.source.other': '기타',
+  'settings.models.imageUsage.operation.generate': '생성',
+  'settings.models.imageUsage.operation.edit': '편집',
+  'settings.models.imageUsage.operation.mask': '마스크 편집',
+  'settings.models.imageUsage.operation.layers': '레이어 분리',
+  'settings.modelGateway.capabilities.video_generation': '동영상 생성',
+  'settings.modelGateway.endpoints.videos': '동영상 생성',
+  'settings.modelGateway.overview.sampleAction': '예시 작업',
+  'settings.modelGateway.overview.sampleModel': '예시 모델',
+  'settings.modelGateway.overview.videoPrompt':
+    '카메라가 천천히 뒤로 빠지며 등대 불빛이 파도 위를 훑는다.',
+  'settings.modelGateway.overview.videoSetup':
+    '이 모델에 접근할 수 있는 게이트웨이 키를 GATEWAY_API_KEY에 설정하세요. 예제를 실행하면 요금이 발생하고 output.mp4 파일이 저장됩니다. 다시 시도할 때는 중복 제출을 막기 위해 출력된 요청 ID를 VIDEO_REQUEST_ID에 설정하세요.',
+  'settings.modelGateway.overview.mediaSamples':
+    '이 키로 실행할 수 있는 이미지 및 동영상 예제',
+  'settings.modelGateway.overview.noSample':
+    '조건에 맞는 모델이 없습니다. 모델 목록에서 이 작업을 지원하는 모델을 활성화하세요.',
+  'settings.modelGateway.overview.generatePrompt':
+    '바닷가의 등대를 수채화로 그려 줘.',
+  'settings.modelGateway.overview.editPrompt':
+    '구도는 유지하고 하늘을 노을로 바꿔 줘.',
+  'settings.modelGateway.overview.imageSetup':
+    '이 모델에 접근할 수 있는 게이트웨이 키를 GATEWAY_API_KEY에 설정하세요. 예제를 실행하면 요금이 발생하고 반환 형식에 따라 output.png, output.jpg 또는 output.webp가 저장됩니다.',
+  'settings.modelGateway.overview.editSetup':
+    '현재 디렉터리에 input.png를 넣으세요.',
+  'settings.modelGateway.overview.arkEdit':
+    'Ark에서는 생성 엔드포인트로 참조 이미지를 보낼 수 있습니다.',
+  'settings.modelGateway.overview.curlSetup':
+    'POSIX 셸, UTF-8을 지원하는 curl, Python 3이 필요합니다.',
+  'settings.modelGateway.keys.detail.quotaValue.imageDay':
+    '일일 이미지 한도 {{value}}',
+  'settings.modelGateway.keyForm.imageBudget': '일일 이미지 예산(미국 달러)',
+  'settings.modelGateway.keyForm.imageLimitHint':
+    '생성에 실패해도 요청한 장수가 한도에 포함됩니다. Responses의 이미지 도구를 사용할 때는 max_tool_calls를 설정하세요. 예산에는 이미지 생성과 편집, 비용이 확인된 이미지 도구 호출이 포함됩니다. 진행 중인 호출로 예산을 초과할 수 있습니다. 매일 UTC 자정에 초기화됩니다.',
+  'settings.modelGateway.logs.detail.images': '생성된 이미지',
+  'settings.modelGateway.logs.detail.imageTokens': '이미지 도구 토큰',
+  'settings.modelGateway.logs.detail.imageCost': '이미지 도구 예상 비용',
+  'settings.modelGateway.errorCodes.insufficient_quota':
+    '이 키의 할당량이나 예산을 모두 사용했습니다. 한도가 초기화될 때까지 기다리세요.',
+  'settings.modelGateway.limits.ipm': '분당 이미지 수',
+  'settings.modelGateway.quota.usage.imageDay':
+    '오늘의 이미지 {{used}} / {{quota}}',
+  'settings.modelGateway.errors.invalidLimit':
+    '한도와 토큰 할당량은 양의 정수로, 예산은 소수점 이하 최대 여섯 자리의 양수로 입력하세요.',
+  'settings.modelGateway.logs.detail.knownCost': '확인된 총비용',
+  'settings.models.form.imageModelOnly':
+    '이 이미지 모델만 연결(선택 사항, 전체 모델 ID 입력)',
+  'settings.models.connection.imageProbe':
+    '테스트할 때와 저장할 때 각각 이미지 한 장을 생성합니다. 요청마다 요금이 발생할 수 있습니다.',
+  'settings.models.connection.instanceImageProbe':
+    '연결 테스트에 이미지 모델을 사용하면 이미지 한 장이 생성되며 요금이 발생할 수 있습니다.',
+  'settings.models.connection.videoProbe':
+    '메타데이터 접근 권한만 확인하며 동영상을 생성하지 않습니다. 동영상 생성 권한은 제공업체에 문의하세요.',
 } as const

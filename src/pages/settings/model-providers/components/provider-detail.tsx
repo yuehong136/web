@@ -203,6 +203,11 @@ export function ProviderDetail({
                   key={instance.id}
                   instance={instance}
                   modelCount={owned?.length}
+                  mayProbeImage={owned?.some(
+                    (model) =>
+                      model.status === 'active' &&
+                      model.model_types.includes('image_generation'),
+                  )}
                   tone={owned ? modelsTone(t, owned, index) : 'neutral'}
                   editing={editing === instance.id}
                   onEditingChange={(open) =>

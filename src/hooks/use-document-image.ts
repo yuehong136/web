@@ -17,7 +17,8 @@ import {
 } from '@/lib/document-image-resources'
 import { useAuthStore } from '@/stores/auth'
 
-export const DocumentImageAccess = createContext(true)
+/** An authorised iframe has a host JWT in the API client, independent of the account store. */
+export const DocumentImageAccess = createContext<boolean | 'host'>(true)
 
 /**
  * Set where a shared Agent's session is shown. Its viewer reads the images the
@@ -36,14 +37,15 @@ export function useDocumentImageEpoch() {
 
 export function useDocumentImage(source: DocumentImageSource | null) {
   const epoch = useDocumentImageEpoch()
-  const allowSignedInImages = useContext(DocumentImageAccess)
+  const access = useContext(DocumentImageAccess)
+  const allowSignedInImages = access !== false
   const sharedRun = useContext(SharedRunImages)
   const viaShare = source?.kind === 'runtime' ? sharedRun : null
   const hasReadableSource = !!source && (allowSignedInImages || !!viaShare)
   const signedIn = useAuthStore(
     (state) => !!state.isAuthenticated && !!state.user?.id && !!state.token,
   )
-  const authenticated = viaShare ? true : signedIn && allowSignedInImages
+  const authenticated = !!viaShare || access === 'host' || (signedIn && access)
   let sourceUrl = ''
   let sourceError: APIError | undefined
   try {

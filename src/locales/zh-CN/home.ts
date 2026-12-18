@@ -1,5 +1,8 @@
+import { chatImages } from './chat-images'
+
 export default {
   home: {
+    images: chatImages,
     empty: {
       title: '今天想从哪里开始？',
       description: '可以拖入文件，或输入 @ 选择应用和连接器。',

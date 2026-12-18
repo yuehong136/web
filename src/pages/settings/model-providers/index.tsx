@@ -25,6 +25,7 @@ import {
 } from '@/hooks/use-model-provider-request'
 import { cn } from '@/lib/utils'
 import { ApiKeyModal } from './components/api-key-modal'
+import { ImageUsageDialog } from './components/image-usage-dialog'
 import {
   buildConnectionCandidate,
   buildInstancePayload,
@@ -228,6 +229,7 @@ export function ModelProvidersPage() {
         description={t('settings.models.workspace.description')}
         actions={
           <>
+            <ImageUsageDialog />
             <ModelCatalogDialog />
             <Button
               size="sm"

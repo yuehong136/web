@@ -1026,6 +1026,11 @@ export default {
     imageGenerationDescription: '按描述生成图片，或修改已有图片',
     imageGenerationModel: '生图模型',
     imageGenerationParams: {
+      image_size: '输出分辨率',
+      resolution: '分辨率',
+      aspect_ratio: '宽高比',
+      width: '宽度（像素）',
+      height: '高度（像素）',
       size: '尺寸',
       quality: '质量',
       background: '背景',
@@ -1044,6 +1049,22 @@ export default {
       text_recognition: '识别文字',
     },
     imageGenerationParamTips: {
+      image_size: '输出图片的分辨率档位。',
+      aspect_ratio: '图片宽度与高度的比例。',
+      'Tongyi-Qianwen': {
+        size: '可选 1K、2K 或 4K（仅文生图），也可输入宽*高，如 1280*720。总像素从 768² 到 4096²，改图上限为 2048²，长边最多为短边的 8 倍。',
+        seed: '输入 0 到 2147483647 之间的整数，帮助复现结果。',
+        watermark: '是否添加服务商的 AI 生成标识。',
+      },
+      BFL: {
+        mode: 'quality 优先画质，fast 优先速度。',
+        resolution:
+          '按档位或像素总数设置分辨率。match_first_image 需要参考图。指定宽高时请留空。',
+        aspect_ratio:
+          '选择画幅比例。match_first_image 沿用第一张参考图的比例。指定宽高时请留空。',
+        width: '须同时填写高度，分辨率和宽高比留空。每边 177 到 11600 像素。',
+        height: '须同时填写宽度，分辨率和宽高比留空。每边 177 到 11600 像素。',
+      },
       size: '图片尺寸：模型支持的档位，或「宽x高」像素值；常用值见候选。',
       quality: '渲染质量。质量越高，费用越高、耗时越长。',
       background: '图片背景。透明背景需要支持透明的输出格式（如 png）。',

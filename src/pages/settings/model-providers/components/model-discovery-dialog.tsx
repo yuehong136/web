@@ -393,6 +393,18 @@ function ModelDiscoveryForm({
               invalidate()
             }}
           />
+          {selected.values().next().value?.model_types[0] ===
+            'image_generation' && (
+            <p className="text-sm text-fg-muted">
+              {t('settings.models.connection.imageProbe')}
+            </p>
+          )}
+          {selected.values().next().value?.model_types[0] ===
+            'video_generation' && (
+            <p className="text-sm text-fg-muted">
+              {t('settings.models.connection.videoProbe')}
+            </p>
+          )}
           {verified && (
             <div role="status" className="text-sm">
               <p className="text-success-fg">

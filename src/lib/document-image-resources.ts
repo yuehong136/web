@@ -17,7 +17,7 @@ type Resource = {
 const resources = new Map<Blob, Resource>()
 const windows = new Map<() => void, Blob>()
 
-function releaseOwnerResources() {
+export function releaseDocumentImageResources() {
   epoch += 1
   for (const dispose of [...windows.keys()]) dispose()
   for (const resource of resources.values()) URL.revokeObjectURL(resource.url)
@@ -67,7 +67,7 @@ export const subscribeDocumentImageEpoch = (listener: () => void) => {
 function subscribeToOwner() {
   if (ownerSubscribed) return
   ownerSubscribed = true
-  window.addEventListener('pagehide', releaseOwnerResources)
+  window.addEventListener('pagehide', releaseDocumentImageResources)
   useAuthStore.subscribe((state, previous) => {
     if (
       state.token === previous.token &&
@@ -75,7 +75,7 @@ function subscribeToOwner() {
       state.isAuthenticated === previous.isAuthenticated
     )
       return
-    releaseOwnerResources()
+    releaseDocumentImageResources()
   })
 }
 

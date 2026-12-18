@@ -1,5 +1,8 @@
+import { imageEditor } from './image-editor'
+
 export default {
   common: {
+    imageEditor,
     nicknameValidation: {
       nameRequired: 'Enter a display name.',
       nameMaxLength: 'Name must be at most 100 characters.',
@@ -46,6 +49,7 @@ export default {
         rerank: 'Reranking',
         ocr: 'OCR',
         image_generation: 'Image generation',
+        video_generation: 'Video generation',
         tools: 'Tool calling',
       },
     },

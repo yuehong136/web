@@ -1,3 +1,4 @@
+import type { ImageBatch } from '@/api/image-generations'
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -47,6 +48,114 @@ const renderSurface = (options: ChatOptions) =>
       </QueryClientProvider>,
     ),
   )
+
+const imageId = 'a'.repeat(32)
+const file = {
+  id: imageId,
+  url: `/api/v1/documents/runtime/${imageId}/image`,
+  size: 123,
+  mime_type: 'image/png' as const,
+  name: 'result.png',
+}
+const batch: ImageBatch = {
+  id: 'b'.repeat(32),
+  prompt: 'Forest',
+  model_id: 'c'.repeat(32),
+  model_name: 'paint',
+  provider: 'fixture',
+  created_at: '2026-12-01T00:00:00Z',
+  request_id: 'request-123',
+  session_id: null,
+  chat_id: null,
+  source: 'chat',
+  params: {},
+  image_ids: [],
+  mask_file_id: null,
+  state: 'succeeded',
+  images: [file],
+  saved: true,
+  error_code: null,
+}
+
+it('shares a single submit gate with text and allows explicit generation without a chat model', async () => {
+  await renderSurface({ ...mcpOptions, selectedModelId: '' })
+  const generate = vi.fn(async () => batch)
+  await act(async () => {
+    const task = chat.sendImage('Forest', generate)
+    expect(chat.sendImage('Forest', generate)).toBe(false)
+    expect(chat.sendMessage('next')).toBe(false)
+    await task
+  })
+  expect(generate).toHaveBeenCalledExactlyOnceWith({}, expect.any(AbortSignal))
+  expect(chat.transcript.getMessages()).toMatchObject([
+    { id: batch.request_id, role: 'user' },
+    { role: 'assistant', generatedImages: [imageId] },
+  ])
+  await act(async () => {
+    await chat.sendImage('Forest', generate)
+  })
+  expect(chat.transcript.getMessages()).toHaveLength(2)
+})
+it('writes to one server session and restores only verified image attachments from history', async () => {
+  const created = vi
+    .spyOn(conversationAPI, 'createConversation')
+    .mockResolvedValue({ id: 'new-session', messages: [], reference: [] })
+  const onConversationIdChange = vi.fn()
+  await renderSurface({
+    ...appOptions,
+    selectedConversationId: null,
+    onConversationIdChange,
+  })
+  const target = { chat_id: app.id, session_id: 'new-session' }
+  const generate = vi.fn(async () => ({ ...batch, ...target }))
+  await act(async () => {
+    await chat.sendImage('Forest', generate)
+  })
+  expect(created).toHaveBeenCalledOnce()
+  expect(onConversationIdChange).toHaveBeenCalledWith('new-session')
+  expect(generate).toHaveBeenCalledExactlyOnceWith(
+    target,
+    expect.any(AbortSignal),
+  )
+  const answer = chat.transcript.getMessages().at(-1)
+  expect(answer?.generatedImages).toEqual([imageId])
+  vi.mocked(conversationAPI.getConversationDetail).mockResolvedValue({
+    id: 'other',
+    reference: [],
+    messages: [
+      { role: 'assistant', content: answer?.content, generated_files: [file] },
+      {
+        role: 'assistant',
+        content: answer?.content,
+        generated_files: [{ ...file, url: 'https://example.test/untrusted' }],
+      },
+    ],
+  })
+  await renderSurface({ ...appOptions, selectedConversationId: 'other' })
+  const history = chat.transcript.getMessages()
+  expect(history[0].generatedImages).toEqual([imageId])
+  expect(history[1].generatedImages).toBeUndefined()
+})
+
+it('revokes pending image work and its editor on a conversation switch', async () => {
+  let finish!: (value: ImageBatch) => void
+  const work = new Promise<ImageBatch>((resolve) => {
+    finish = resolve
+  })
+  const generate = vi.fn(() => work)
+  await act(async () => {
+    chat.setImageDraft({ reference: imageId })
+    void chat.sendImage('Forest', generate)
+  })
+  await renderSurface({ ...appOptions, selectedConversationId: 'other' })
+  expect(chat.imageDraft).toBeNull()
+  await act(async () => {
+    finish({ ...batch, chat_id: app.id, session_id: 'conversation-1' })
+    await work
+  })
+  expect(chat.transcript.getMessages()).toEqual([])
+  expect(chat.isSendPending).toBe(false)
+})
 
 const answer = () => chat.transcript.getMessages().at(-1)
 const statusText = (key: string) => i18n.t(`home.answerStatus.${key}`)

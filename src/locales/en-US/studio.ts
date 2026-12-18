@@ -1,7 +1,11 @@
+import { videos } from './videos'
+import { images } from './images'
 import { studioEditor } from './studio-editor'
 
 export default {
   studio: {
+    videos,
+    images,
     editor: studioEditor,
 
     page: {

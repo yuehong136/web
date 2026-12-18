@@ -1052,6 +1052,11 @@ export default {
       'Generate an image from a description, or edit existing images.',
     imageGenerationModel: 'Image model',
     imageGenerationParams: {
+      image_size: 'Output resolution',
+      resolution: 'Resolution',
+      aspect_ratio: 'Aspect ratio',
+      width: 'Width (px)',
+      height: 'Height (px)',
       size: 'Size',
       quality: 'Quality',
       background: 'Background',
@@ -1070,6 +1075,24 @@ export default {
       text_recognition: 'Text recognition',
     },
     imageGenerationParamTips: {
+      image_size: 'Output resolution preset.',
+      aspect_ratio: 'Ratio of the image width to its height.',
+      'Tongyi-Qianwen': {
+        size: 'Choose 1K, 2K or 4K (text only), or enter WIDTH*HEIGHT, e.g. 1280*720. Use 768² to 4096² pixels, up to 2048² for edits. The long side can be at most eight times the short side.',
+        seed: 'An integer from 0 to 2147483647 to help reproduce a result.',
+        watermark: 'Show the provider’s AI generation mark.',
+      },
+      BFL: {
+        mode: 'Choose quality for detail or fast for speed.',
+        resolution:
+          'Choose a preset or pixel count. match_first_image requires a reference. Leave blank for exact dimensions.',
+        aspect_ratio:
+          'Choose a ratio or use match_first_image to match a reference. Leave blank for exact dimensions.',
+        width:
+          'Set both dimensions from 177 to 11600 pixels. Leave resolution and aspect ratio blank.',
+        height:
+          'Set both dimensions from 177 to 11600 pixels. Leave resolution and aspect ratio blank.',
+      },
       size: 'Size of the image: a preset the model takes, or WIDTHxHEIGHT in pixels; the usual values are suggested.',
       quality: 'Rendering quality. Higher quality costs more and takes longer.',
       background:

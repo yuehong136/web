@@ -112,6 +112,70 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('checks only video metadata when switching Google Cloud away from the default chat type', async () => {
+  await render(true, 'Google Cloud')
+  const option = [...document.querySelectorAll('label')].find(
+    (item) => item.textContent === 'Video generation',
+  )!
+  await act(async () =>
+    option.querySelector<HTMLElement>('[role=checkbox]')!.click(),
+  )
+  expect(document.body.textContent).toContain('checks metadata access only')
+  await change(field('Model name'), 'gemini-omni-1.2-flash')
+  await change(field('Project ID'), 'test-project')
+  await change(field('Region'), 'global')
+  await change(field('Service account key'), 'fixture-key')
+  await act(async () => button('Test connection').click())
+  expect(verify).toHaveBeenCalledExactlyOnceWith(
+    '',
+    undefined,
+    expect.objectContaining({
+      mdl_type: 'video_generation',
+      google_region: 'global',
+      google_project_id: 'test-project',
+      google_service_account_key: 'fixture-key',
+    }),
+  )
+})
+
+it.each([
+  ['Gemini', 'gemini-nano-banana-3'],
+  ['Tongyi-Qianwen', 'wan2.7-image-pro'],
+])(
+  'connects one %s image model without probing the default chat or rerank model',
+  async (provider, model) => {
+    await render(true, provider)
+    await change(field('API key'), 'test-key')
+    await change(
+      field(
+        'Connect only this image model (optional, enter the full model ID)',
+      ),
+      model,
+    )
+    expect(document.body.textContent).toContain('each generate one image')
+    expect(verify).not.toHaveBeenCalled()
+    await act(async () => button('Test connection').click())
+    expect(verify).toHaveBeenCalledExactlyOnceWith('test-key', undefined, {
+      llm_factory: provider,
+      llm_name: model,
+      mdl_type: 'image_generation',
+      max_tokens: 0,
+    })
+    await act(async () => button('Save').click())
+    expect(save.mock.calls[0]).toEqual(verify.mock.calls[0])
+  },
+)
+
+it('warns before testing or saving the BFL connection in both languages', async () => {
+  await render(true, 'BFL')
+  expect(document.body.textContent).toContain('each generate one image')
+  await act(async () => {
+    await setProductLanguage('zh-CN')
+  })
+  expect(document.body.textContent).toContain('可能分别计费')
+  expect(verify).not.toHaveBeenCalled()
+})
+
 for (const algorithm of PADDLEOCR_ALGORITHMS) {
   it(`submits ${algorithm} from the real model dialog`, async () => {
     await render()

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { toggleModelType } from './provider-form-schema'
 const EMPTY_NAMES: ReadonlySet<string> = new Set()
 
 export function InstanceModelEditor({
@@ -66,7 +67,7 @@ export function InstanceModelEditor({
             model_name: name.trim(),
             model_types: types,
             max_tokens: tokens,
-            is_tools: tools,
+            is_tools: !types.includes('video_generation') && tools,
           })
         } catch {
           setFailed(true)
@@ -119,9 +120,7 @@ export function InstanceModelEditor({
               checked={types.includes(type)}
               onCheckedChange={(checked) =>
                 setTypes((current) =>
-                  checked
-                    ? [...current, type]
-                    : current.filter((item) => item !== type),
+                  toggleModelType(current, type, checked === true),
                 )
               }
             />
@@ -145,7 +144,7 @@ export function InstanceModelEditor({
         step={1}
         disabled={!!model}
       />
-      {!model && (
+      {!model && !types.includes('video_generation') && (
         <label
           htmlFor={`${id}-tools`}
           className="flex items-center gap-space-sm"

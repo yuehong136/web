@@ -384,6 +384,7 @@ it('retains the first reply’s citations when a later turn is retried and histo
     selectedConversationId: 'conversation-2',
   })
   await renderSurface(appOptions)
+  await vi.waitFor(() => expect(chat.isLoadingHistory).toBe(false))
   expect(shownReferences()).toEqual([[], ['chunk-1'], [], ['chunk-2']])
   expect(chat.transcript.getMessages()[0].id).toBe(firstId)
   expect(new Set(chat.transcript.getMessages().map(({ id }) => id)).size).toBe(
@@ -404,6 +405,7 @@ it('shows history references when every answer has its reference group', async (
     selectedConversationId: 'conversation-2',
   })
 
+  await vi.waitFor(() => expect(chat.isLoadingHistory).toBe(false))
   expect(shownReferences()).toEqual([
     [],
     [],
@@ -430,6 +432,7 @@ it('shows no history references when answers and reference groups disagree', asy
     selectedConversationId: 'conversation-2',
   })
 
+  await vi.waitFor(() => expect(chat.isLoadingHistory).toBe(false))
   expect(chat.transcript.getMessages()).toHaveLength(7)
   expect(shownReferences()).toEqual([[], [], [], [], [], [], []])
   // 正文保持原样，不丢失 [ID:n]

@@ -141,7 +141,12 @@ export const getWorkbenchSection = (pathname: string): WorkbenchSection => {
     return 'agents'
   if (pathname.startsWith('/explore') || pathname.startsWith('/search'))
     return 'explore'
-  if (pathname.startsWith('/tools') || pathname.startsWith('/mcp'))
+  if (
+    pathname === ROUTES.IMAGES ||
+    pathname === ROUTES.VIDEOS ||
+    pathname.startsWith('/tools') ||
+    pathname.startsWith('/mcp')
+  )
     return 'tools'
   return 'home'
 }

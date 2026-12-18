@@ -12,6 +12,7 @@ import {
   changeProviderDraft,
   createProviderDraft,
   isLocalProvider,
+  offersImageOnlyConnection,
   type ProviderDraft,
 } from './provider-form-schema'
 import { useProviderFormActions } from './use-provider-form-actions'
@@ -56,6 +57,10 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
     setDraft((current) => changeProviderDraft(current, name, value))
   }
   const paddle = provider === 'PaddleOCR'
+  const imageCheck =
+    provider === 'BFL' ||
+    (offersImageOnlyConnection(provider) && !!draft.modelName.trim()) ||
+    draft.modelType.split(',')[0] === 'image_generation'
   const title = paddle
     ? t('settings.models.paddleOCR.title')
     : local
@@ -99,6 +104,16 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
           {typeof props.children === 'function'
             ? props.children(actions.invalidate)
             : props.children}
+          {imageCheck && (
+            <p className="text-sm text-fg-muted">
+              {t('settings.models.connection.imageProbe')}
+            </p>
+          )}
+          {draft.modelType === 'video_generation' && (
+            <p className="text-sm text-fg-muted">
+              {t('settings.models.connection.videoProbe')}
+            </p>
+          )}
           {actions.error && (
             <p
               role="alert"

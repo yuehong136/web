@@ -1,0 +1,22 @@
+export const imageEditor = {
+  title: 'Select an area to edit',
+  hint: 'Brush over the area to change. Edits may extend beyond its edges.',
+  brush: 'Brush',
+  erase: 'Erase',
+  pan: 'Pan',
+  diameter: 'Brush diameter',
+  pixels: '{{size}} px',
+  undo: 'Undo',
+  redo: 'Redo',
+  clear: 'Clear selection',
+  fit: 'Fit to view',
+  original: 'Compare with original',
+  canvas: 'Image selection',
+  keys: 'Use arrow keys to move the brush and Space to paint or erase. Hold Shift with an arrow key to move one pixel.',
+  confirm: 'Use selection',
+  empty: 'Brush over an area to edit first.',
+  tooLarge: 'The selection must be under 4 MB. Simplify it and try again.',
+  invalid: 'Cannot edit this image. Check the image and selection dimensions.',
+  failed:
+    'Could not save the selection. Your brush strokes are still here. Try again.',
+}

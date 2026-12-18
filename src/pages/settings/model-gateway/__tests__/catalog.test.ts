@@ -22,7 +22,7 @@ import {
   type KeyScope,
 } from '../catalog'
 import { buildKeyInput, initialDraft } from '../components/key-form/key-draft'
-import { sampleModel } from '../samples'
+import { imageCallName, sampleModels, curlImageSample } from '../image-samples'
 
 const modelId = (value: number) => value.toString(16).padStart(32, '0')
 
@@ -325,6 +325,53 @@ describe('key draft', () => {
     })
   })
 
+  it('preserves, validates and explicitly clears image limits independently from the total budget', () => {
+    const usage = {
+      window: 'day' as const,
+      limit: 1,
+      used: 0.5,
+      remaining: 0.5,
+      resets_at: null,
+    }
+    const request = {
+      mode: 'edit' as const,
+      key: {
+        ...key,
+        ipm_limit: 6,
+        quotas: [
+          { ...usage, unit: 'usd' as const },
+          { ...usage, unit: 'image_usd' as const, limit: 0.75 },
+        ],
+      },
+    }
+    const draft = initialDraft(request)
+    expect(draft.limits.ipm).toBe('6')
+    expect(draft.quota.day.image_usd).toBe('0.75')
+    expect(buildKeyInput(draft, request, catalog, now)).toMatchObject({
+      ok: true,
+      input: {
+        ipm_limit: 6,
+        quotas: [
+          { window: 'day', unit: 'usd', limit: 1 },
+          { window: 'day', unit: 'image_usd', limit: 0.75 },
+        ],
+      },
+    })
+    draft.limits.ipm = '0.5'
+    expect(buildKeyInput(draft, request, catalog, now).ok).toBe(false)
+    draft.limits.ipm = ''
+    draft.quota.day.image_usd = '-1'
+    expect(buildKeyInput(draft, request, catalog, now).ok).toBe(false)
+    draft.quota.day.image_usd = ''
+    expect(buildKeyInput(draft, request, catalog, now)).toMatchObject({
+      ok: true,
+      input: {
+        ipm_limit: null,
+        quotas: [{ window: 'day', unit: 'usd', limit: 1 }],
+      },
+    })
+  })
+
   it('requires a name', () => {
     const request = { mode: 'create' as const }
     expect(buildKeyInput(initialDraft(request), request, catalog)).toEqual({
@@ -391,11 +438,73 @@ describe('capabilities', () => {
 })
 
 describe('code samples', () => {
+  it('checks actual image endpoints and avoids shared provider-specific routes', () => {
+    const image = model({
+      model_id: modelId(8),
+      provider: 'OpenAI',
+      model_types: ['image_generation'],
+      servable_types: ['image_generation'],
+      endpoints: ['images.generations', 'images.edits'],
+      call_name: 'shared',
+      names: ['shared', 'OpenAI/default/m8'],
+      pools: [{ name: 'shared', deployments: 2 }],
+    })
+    const generationOnly = { ...image, endpoints: ['images.generations'] }
+    const ark = { ...generationOnly, provider: 'VolcEngine' }
+    const models = [
+      image,
+      generationOnly,
+      ark,
+      { ...image, state: 'closed' as const },
+      { ...image, endpoints: undefined },
+    ]
+    expect(sampleModels(models, 'images')).toEqual([image, generationOnly, ark])
+    expect(sampleModels(models, 'imageEdits')).toEqual([image, ark])
+    expect(sampleModels(models, 'chat')).toEqual([])
+    expect(imageCallName(image)).toBe('OpenAI/default/m8')
+    expect(imageCallName({ ...image, pools: [] })).toBe('shared')
+  })
+
+  it('keeps arbitrary names and prompts literal in multipart curl examples', () => {
+    const code = curlImageSample({
+      baseUrl: 'http://localhost/v1',
+      model: "a'b",
+      prompt: '@secret',
+      edit: true,
+      ark: false,
+    })
+    expect(code).toContain("--form-string 'model=a'\\''b'")
+    expect(code).toContain("printf '%s' '@secret' |")
+    expect(code).toContain("-F 'prompt=<-'")
+  })
+
   it('names a chat model that serves chat completions', () => {
     const claude = model({ model_id: modelId(31), protocol: 'anthropic' })
     const qwen = model({ model_id: modelId(32), protocol: 'openai' })
-    expect(sampleModel({ models: [claude, qwen] })).toBe(qwen.call_name)
-    // With nothing else to show, any callable model is better than a placeholder.
-    expect(sampleModel({ models: [claude] })).toBe(claude.call_name)
+    expect(sampleModels([claude, qwen], 'chat')).toEqual([qwen])
+    expect(sampleModels([claude], 'chat')).toEqual([])
+  })
+
+  it('filters video separately from image calls even for the same provider', () => {
+    const video = model({
+      model_id: modelId(33),
+      provider: 'VolcEngine',
+      model_types: ['video_generation'],
+      servable_types: ['video_generation'],
+      endpoints: ['videos'],
+    })
+    expect(hasCapability(video, 'video_generation')).toBe(true)
+    expect(hasCapability(video, 'image_generation')).toBe(false)
+    expect(sampleModels([video], 'imageEdits')).toEqual([])
+    expect(
+      sampleModels(
+        [
+          video,
+          { ...video, state: 'closed' },
+          { ...video, endpoints: undefined },
+        ],
+        'videos',
+      ),
+    ).toEqual([video])
   })
 })

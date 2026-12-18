@@ -8,6 +8,7 @@ export interface TranslationContracts {
     'nav.agents': undefined
     'nav.explore': undefined
     'nav.home': undefined
+    'nav.images': undefined
     'nav.knowledge': undefined
     'nav.mcp': undefined
     'nav.mcpPlayground': undefined
@@ -16,6 +17,7 @@ export interface TranslationContracts {
     'nav.skills': undefined
     'nav.studio': undefined
     'nav.tools': undefined
+    'nav.videos': undefined
     'pageTitles.agentEditor': undefined
     'pageTitles.agentExplore': undefined
     'pageTitles.agentLogs': undefined
@@ -33,6 +35,7 @@ export interface TranslationContracts {
     'pageTitles.error': undefined
     'pageTitles.explore': undefined
     'pageTitles.home': undefined
+    'pageTitles.images': undefined
     'pageTitles.knowledge': undefined
     'pageTitles.knowledgeCreate': undefined
     'pageTitles.knowledgeDocuments': undefined
@@ -71,6 +74,7 @@ export interface TranslationContracts {
     'pageTitles.systemStatus': undefined
     'pageTitles.team': undefined
     'pageTitles.userManagement': undefined
+    'pageTitles.videos': undefined
     routeAnnouncement: { title: string | number }
     'sidebar.accountMenu': { name: string | number }
     'sidebar.backToWorkspace': undefined

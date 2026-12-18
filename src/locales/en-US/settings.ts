@@ -1,9 +1,12 @@
+import { imageUsage } from './image-usage'
+
 export default {
   settings: {
     title: 'Settings',
     description:
       'Manage workspace configuration, team capabilities, and developer access.',
     models: {
+      imageUsage,
       modelCatalog: {
         title: 'Model catalog',
         hint: 'Check model specifications. Connect a provider before using a model.',
@@ -64,7 +67,9 @@ export default {
         vertexKeyHint:
           'Paste the full service account JSON or its Base64 encoding.',
         vertexRegionHint:
-          'For Gemini multi-region endpoints, enter eu or us. You can also use global or a region such as us-central1.',
+          'Use global for video generation. Gemini chat also accepts eu, us or a single region such as us-central1.',
+        imageModelOnly:
+          'Connect only this image model (optional, enter the full model ID)',
         ocrModelExample: 'opendataloader-from-env-1',
         apiServerExample: 'http://host.docker.internal:9383',
         credentialExample: 'Bearer token',
@@ -109,6 +114,12 @@ export default {
         catalogHint: 'Leave blank to use the provider catalog.',
       },
       connection: {
+        imageProbe:
+          'Testing and saving each generate one image. Each request may incur a charge.',
+        instanceImageProbe:
+          'If the connection test uses an image model, it generates one image and may incur a charge.',
+        videoProbe:
+          'This checks metadata access only. It does not create a video. Confirm video generation access with your provider.',
         verifiedModel: 'Connection verified with {{name}}.',
         validate: 'Test connection',
         valid: 'Connection verified',
@@ -155,7 +166,7 @@ export default {
         resourceId: 'ID: {{id}}',
         models: 'Models: {{models}}',
         resolve:
-          'Replace the models in these live configurations, then try again. Deleted configurations, older versions and conversation snapshots do not block deletion. Update and republish the current published version if it still uses these models.',
+          'Wait for active image or video jobs to finish and replace the models in the listed configurations. Republish any affected apps before deleting. Deleted configurations, older versions and conversation snapshots do not block deletion.',
         types: {
           Tenant: 'Default model settings',
           Knowledgebase: 'Dataset',
@@ -170,6 +181,8 @@ export default {
           API4Conversation: 'Conversation snapshot',
           ChannelCanvasCandidate: 'Channel conversation',
           PipelineOperationLog: 'Pipeline history',
+          ImageBatch: 'Active image jobs',
+          VideoJob: 'Active video jobs',
           SharedResource:
             'Shared model reference in another account (contact its owner)',
         },
@@ -455,6 +468,7 @@ export default {
         tts: 'Text to speech',
         ocr: 'OCR',
         image_generation: 'Image generation',
+        video_generation: 'Video generation',
       },
       capabilityFilter: {
         label: 'Filter by capability',
@@ -473,6 +487,7 @@ export default {
         embeddings: 'Embeddings',
         images: 'Image generation',
         imageEdits: 'Image editing',
+        videos: 'Video generation',
         messages: 'Chat (Anthropic protocol)',
         responses: 'Chat (Responses protocol)',
         stream: 'Streamed',
@@ -562,6 +577,22 @@ export default {
         copySample: 'Copy sample code',
         sampleKey: 'sk-mrag-…',
         samplePrompt: 'Hello',
+        sampleAction: 'Sample action',
+        sampleModel: 'Sample model',
+        videoPrompt:
+          'A lighthouse beam sweeps across the waves as the camera slowly pulls back.',
+        videoSetup:
+          'Set GATEWAY_API_KEY to a gateway key with access to this model. Running the sample incurs charges and saves output.mp4. To retry, set VIDEO_REQUEST_ID to the printed request ID to avoid a duplicate submission.',
+        mediaSamples: 'Image and video examples for this key',
+        noSample:
+          'No matching model. Enable a model that supports this action in the model list.',
+        generatePrompt: 'Paint a watercolor of a lighthouse by the sea.',
+        editPrompt: 'Change the sky to sunset and keep the composition.',
+        imageSetup:
+          'Set GATEWAY_API_KEY to a gateway key with access to this model. Running the sample incurs charges and writes output.png, output.jpg or output.webp depending on the returned format.',
+        editSetup: 'Place input.png in the current directory.',
+        arkEdit: 'Ark accepts reference images on the generation endpoint.',
+        curlSetup: 'Requires a POSIX shell, UTF-8 capable curl and Python 3.',
         usageTitle: 'Usage',
         windowLabel: 'Time range',
         windows: { '1': '24 hours', '7': '7 days', '30': '30 days' },
@@ -903,6 +934,7 @@ export default {
           parallel: 'Concurrency',
           quota: 'Quotas',
           quotaValue: {
+            imageDay: '{{value}} per day for images',
             '5h': '{{value}} every 5 hours',
             day: '{{value}} per day',
             week: '{{value}} per week',
@@ -985,6 +1017,9 @@ export default {
         limitsTitle: 'Usage limits',
         limitsHint: 'Optional · unlimited by default',
         quotaTokens: 'Token quotas',
+        imageBudget: 'Daily image budget (US$)',
+        imageLimitHint:
+          'The rate counts requested outputs, even on failure. Set max_tool_calls when using the Responses image tool. The budget covers generation, edits and known image tool costs. Calls already in progress may exceed it. It resets at midnight UTC.',
         quotaBudget: 'Spend budgets (US$)',
         quotaHint:
           'Each window counts on its own; leave an amount empty for none of that kind in it. Spend follows the models’ prices, and a model without a price does not count towards a budget. “Every 5 hours” starts with this key’s first call and resets five hours later, the way coding plans count; a day, a week and a month are UTC calendar periods (weeks start on Monday). The call that crosses a quota completes; the next one is rejected.',
@@ -1106,6 +1141,10 @@ export default {
           tokensValue: '{{prompt}} in · {{completion}} out · {{total}} total',
           cachedTokens: 'Cached tokens',
           webSearches: 'Web searches',
+          images: 'Images generated',
+          imageTokens: 'Image tool tokens',
+          imageCost: 'Estimated image tool cost',
+          knownCost: 'Total known cost',
           webSearchCount_one: '{{count}} run by the gateway',
           webSearchCount_other: '{{count}} run by the gateway',
           webSearchCountService_one: '{{count}} run by the model’s service',
@@ -1170,7 +1209,7 @@ export default {
         concurrency_limit_exceeded:
           'Too many requests in flight for the concurrency limit.',
         insufficient_quota:
-          'The key’s token quota is used up; retrying before this window resets will not help.',
+          'This key has reached a quota or budget. Wait for the window to reset.',
         upstream_auth_error:
           'The upstream rejected the provider credentials; check the API key in model providers. The caller’s gateway key is fine.',
         upstream_error: 'The upstream returned a server error.',
@@ -1192,6 +1231,7 @@ export default {
         rpm: 'Requests per minute',
         tpm: 'Tokens per minute',
         parallel: 'Concurrency',
+        ipm: 'Images per minute',
         rpmValue: '{{value}} req/min',
         tpmValue: '{{value}} tokens/min',
         parallelValue: '{{value}} concurrent',
@@ -1207,6 +1247,7 @@ export default {
         usage: {
           '5h': '5 hours {{used}} / {{quota}}',
           day: 'Today {{used}} / {{quota}}',
+          imageDay: 'Images today {{used}} / {{quota}}',
           week: 'This week {{used}} / {{quota}}',
           month: 'This month {{used}} / {{quota}}',
         },
@@ -1241,7 +1282,8 @@ export default {
         failed: 'The request failed. Try again.',
         invalidAlias:
           'Use letters, digits and . _ : / @ - only, starting with a letter or digit.',
-        invalidLimit: 'Limits and quotas must be positive whole numbers.',
+        invalidLimit:
+          'Use positive integers for limits and token quotas, and positive dollar amounts with up to six decimals for budgets.',
         invalidPrice:
           'Prices are numbers of 0 or more with at most 6 decimals; an output or cached price needs an input price.',
         nameRequired: 'Enter a name.',

@@ -1,5 +1,8 @@
+import { imageEditor } from './image-editor'
+
 export default {
   common: {
+    imageEditor,
     nicknameValidation: {
       nameRequired: '请输入显示名称。',
       nameMaxLength: '名称最多 100 个字符。',
@@ -44,6 +47,7 @@ export default {
         rerank: '结果重排',
         ocr: '文字识别',
         image_generation: '图像生成',
+        video_generation: '视频生成',
         tools: '工具调用',
       },
     },

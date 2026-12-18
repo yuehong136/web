@@ -26,6 +26,7 @@ const rowSchema = z
     allowed_model_ids: z.array(text).optional(),
     allowed_instance_ids: z.array(text).optional(),
     rpm_limit: limit,
+    ipm_limit: limit,
     tpm_limit: limit,
     max_parallel_requests: limit,
     quotas: z
@@ -33,14 +34,16 @@ const rowSchema = z
         z
           .strictObject({
             window: z.enum(['5h', 'day', 'week', 'month']),
-            unit: z.enum(['tokens', 'usd']).default('tokens'),
+            unit: z.enum(['tokens', 'usd', 'image_usd']).default('tokens'),
             limit: z.number().positive(),
           })
           .refine(
-            (quota) => quota.unit === 'usd' || Number.isInteger(quota.limit),
+            (quota) =>
+              (quota.unit !== 'tokens' || Number.isInteger(quota.limit)) &&
+              (quota.unit !== 'image_usd' || quota.window === 'day'),
           ),
       )
-      .max(8)
+      .max(9)
       .optional(),
   })
   .refine((row) => Boolean(row.sha256) !== Boolean(row.key))

@@ -163,16 +163,22 @@ export function KeyDetail({
           <Field label={t(`${PREFIX}.keys.detail.parallel`)}>
             {limit(key.max_parallel_requests)}
           </Field>
+          <Field label={t(`${PREFIX}.limits.ipm`)}>
+            {limit(key.ipm_limit ?? null)}
+          </Field>
           <Field label={t(`${PREFIX}.keys.detail.quota`)}>
             {key.quotas.length > 0
               ? key.quotas
                   .map((quota) =>
-                    t(`${PREFIX}.keys.detail.quotaValue.${quota.window}`, {
-                      value:
-                        quota.unit === 'usd'
-                          ? formatCost(quota.limit)
-                          : formatCount(quota.limit),
-                    }),
+                    t(
+                      `${PREFIX}.keys.detail.quotaValue.${quota.unit === 'image_usd' ? 'imageDay' : quota.window}`,
+                      {
+                        value:
+                          quota.unit !== 'tokens'
+                            ? formatCost(quota.limit)
+                            : formatCount(quota.limit),
+                      },
+                    ),
                   )
                   .join(' · ')
               : t(`${PREFIX}.keys.noQuota`)}

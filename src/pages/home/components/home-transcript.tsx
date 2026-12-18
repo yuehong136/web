@@ -20,6 +20,7 @@ import { copyToClipboardWithFeedback } from '@/lib/clipboard'
 import { createTimelineNodesFromToolCalls } from '@/lib/streaming'
 import { extractThinkContent } from '@/utils/think-utils'
 import { AnswerStatusNotice } from './answer-status-notice'
+import { ChatImageAnswer } from './chat-image-answer'
 import { getHomeMessagePhase } from '../utils/answer-status'
 import { homeMessageIdentity } from '../utils/model-identity'
 import type { ChatMessage } from '../types'
@@ -236,8 +237,14 @@ function HomeAnswerRow({
       id={id}
       from="assistant"
       phase={phase}
-      body={body}
-      actions={actions}
+      body={
+        message.generatedImages ? (
+          <ChatImageAnswer id={id} images={message.generatedImages} />
+        ) : (
+          body
+        )
+      }
+      actions={message.generatedImages ? undefined : actions}
       persistent={persistent}
     />
   )

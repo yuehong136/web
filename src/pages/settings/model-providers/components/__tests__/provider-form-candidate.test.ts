@@ -308,6 +308,30 @@ test('special cloud models register all selected capabilities in one atomic cand
   )
 })
 
+test('Seedance uses the raw Ark key without a chat endpoint', () => {
+  const provider = 'VolcEngine'
+  for (const endpointId of ['', 'stale-chat-endpoint']) {
+    const draft = {
+      ...createProviderDraft(provider),
+      modelName: 'doubao-seedance-2-5-260628',
+      modelType: 'video_generation',
+      apiKey: 'synthetic',
+      endpointId,
+    }
+    const result = buildProviderFormCandidate(provider, draft, false, true)
+    assert.ok(result.ok)
+    const candidate = buildConnectionCandidate(
+      provider,
+      result.apiKey,
+      result.baseUrl,
+      result.fields,
+      '',
+    )
+    assert.equal(candidate.api_key, 'synthetic')
+    assert.deepEqual(candidate.custom_model?.model_types, ['video_generation'])
+  }
+})
+
 test('Vertex keeps the private envelope identical for verification and saving', () => {
   for (const [modelName, input, expected] of [
     ['gemini-2.5-flash', ' Eu ', 'eu'],

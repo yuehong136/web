@@ -70,6 +70,14 @@ export function LogDetail({
     ? t(`${PREFIX}.logs.detail.sources.${log.usage_source}`)
     : log.usage_source
   const searches = webSearches(log)
+  const generated = log.usage_details?.generated_images
+  const tool = log.usage_details?.image_generation
+  const image =
+    tool && typeof tool === 'object' ? (tool as Record<string, unknown>) : null
+  const imageCost =
+    typeof image?.cost_usd === 'string' && image.cost_usd.trim() !== ''
+      ? Number(image.cost_usd)
+      : Number.NaN
 
   return (
     <div className="flex flex-col gap-space-lg">
@@ -197,8 +205,36 @@ export function LogDetail({
             )}
           </Field>
         ) : null}
+        {typeof generated === 'number' && Number.isSafeInteger(generated) && (
+          <Field label={t(`${PREFIX}.logs.detail.images`)}>
+            {formatCount(generated)}
+            {typeof image?.model === 'string' && (
+              <span className="font-mono text-fg-muted"> · {image.model}</span>
+            )}
+          </Field>
+        )}
+        {image && (
+          <>
+            <Field label={t(`${PREFIX}.logs.detail.imageTokens`)}>
+              {typeof image.total_tokens === 'number'
+                ? formatCount(image.total_tokens)
+                : t(`${PREFIX}.common.unknown`)}
+            </Field>
+            <Field label={t(`${PREFIX}.logs.detail.imageCost`)}>
+              {Number.isFinite(imageCost)
+                ? formatCost(imageCost)
+                : t(`${PREFIX}.common.unknown`)}
+            </Field>
+          </>
+        )}
         {log.cost === undefined ? null : (
-          <Field label={t(`${PREFIX}.logs.detail.cost`)}>
+          <Field
+            label={t(
+              image
+                ? `${PREFIX}.logs.detail.knownCost`
+                : `${PREFIX}.logs.detail.cost`,
+            )}
+          >
             {log.cost === null
               ? t(`${PREFIX}.logs.detail.noCost`)
               : formatCost(log.cost)}

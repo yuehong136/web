@@ -139,6 +139,7 @@ const KNOWN_CAPABILITIES = new Set([
   'tts',
   'ocr',
   'image_generation',
+  'video_generation',
 ])
 
 /** A capability label; unknown protocol values are shown as they are. */
@@ -177,6 +178,7 @@ const ENDPOINTS: Record<string, { path: string; label: string }> = {
     label: 'images',
   },
   'images.edits': { path: 'POST /v1/images/edits', label: 'imageEdits' },
+  videos: { path: 'POST /v1/videos', label: 'videos' },
   messages: { path: 'POST /v1/messages', label: 'messages' },
   responses: { path: 'POST /v1/responses', label: 'responses' },
 }
@@ -288,7 +290,7 @@ export const quotaPercent = (quota: Pick<GatewayQuotaUse, 'limit' | 'used'>) =>
 export const quotaAmount = (
   quota: Pick<GatewayQuotaUse, 'unit'>,
   amount: number,
-) => (quota.unit === 'usd' ? formatCost(amount) : formatCompact(amount))
+) => (quota.unit !== 'tokens' ? formatCost(amount) : formatCompact(amount))
 
 /**
  * The quota of a key that is nearest its end, which is the one a list has
@@ -308,10 +310,13 @@ export function tightestQuota(
 
 /** "18.6M / 30M this week" or "$12.35 / $50.00 this week": the short form of where a quota stands. */
 export const quotaText = (t: TFunction, quota: GatewayQuotaUse) =>
-  t(`${PREFIX}.quota.usage.${quota.window}`, {
-    used: quotaAmount(quota, quota.used),
-    quota: quotaAmount(quota, quota.limit),
-  })
+  t(
+    `${PREFIX}.quota.usage.${quota.unit === 'image_usd' ? 'imageDay' : quota.window}`,
+    {
+      used: quotaAmount(quota, quota.used),
+      quota: quotaAmount(quota, quota.limit),
+    },
+  )
 
 /**
  * When a quota is full again: "resets in 2 h 17 min", or that its five-hour

@@ -23,6 +23,9 @@ import { useFetchJoinedTeams } from '@/hooks/use-team-request'
 import { agentCanvasData } from '@/pages/agent/agent-route-data'
 import { AGENTS_PAGE_SIZE, agentsData } from '@/pages/agents/agents-route-data'
 import { useHomeOverview } from '@/pages/home/hooks/use-home-overview'
+import { useImageGallery } from '@/hooks/use-image-generation-request'
+import { useVideoHistory } from '@/hooks/use-video-request'
+import { imagesData, videosData } from '@/pages/media-route-data'
 import { homeData } from '@/pages/home/home-route-data'
 import {
   knowledgeDetailData,
@@ -108,6 +111,22 @@ const cases: Array<{
     prefetch: searchDetailData,
     params: { id: 'search-1' },
     usePage: () => void useFetchSearchDetail('search-1'),
+  },
+  {
+    page: 'images',
+    prefetch: imagesData,
+    usePage: () => {
+      useTenantModels()
+      useImageGallery()
+    },
+  },
+  {
+    page: 'videos',
+    prefetch: videosData,
+    usePage: () => {
+      useTenantModels()
+      useVideoHistory()
+    },
   },
   {
     page: 'studio',
