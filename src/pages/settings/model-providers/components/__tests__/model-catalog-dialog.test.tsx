@@ -229,6 +229,35 @@ it('names the matching spelling and lists each preset in the details', async () 
   expect(document.body.textContent).toContain('200,000200K')
 })
 
+it('leaves out the context a preset does not declare', async () => {
+  const seedance = {
+    name: 'doubao-seedance-2-5-260628',
+    alias: [],
+    model_types: ['video_generation'],
+    max_tokens: 0,
+    is_tools: false,
+    providers: [
+      {
+        ...offer('VolcEngine', 'doubao-seedance-2-5-260628'),
+        model_types: ['video_generation'],
+        max_tokens: 0,
+      },
+    ],
+  }
+  mocks.catalog.mockResolvedValue([sol, glm, seedance])
+  mocks.catalogDetail.mockResolvedValue(seedance)
+  await act(async () => client.refetchQueries())
+  await vi.waitFor(() => expect(rows()).toHaveLength(3))
+  await search('seedance')
+  expect(rows()[0].textContent).not.toMatch(/\b0\b/)
+  await expand()
+  const cells = [...document.querySelectorAll('tbody td')].map(
+    (cell) => cell.textContent,
+  )
+  expect(cells.at(-1)).toBe('—')
+  expect(document.body.textContent).not.toContain('Maximum tokens')
+})
+
 it("copies a provider's model ID", async () => {
   await search('zai-org')
   await expand()

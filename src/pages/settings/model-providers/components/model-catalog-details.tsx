@@ -95,11 +95,12 @@ function CatalogDetails({ model }: { model: CatalogModel }) {
     ],
     [
       t('settings.models.modelCatalog.context'),
-      model.max_tokens !== undefined && <TokenCount value={model.max_tokens} />,
+      // Presets without a token limit (image, video, speech) declare 0.
+      !!model.max_tokens && <TokenCount value={model.max_tokens} />,
     ],
     [
       t('settings.models.modelCatalog.output'),
-      model.max_completion_tokens !== undefined && (
+      !!model.max_completion_tokens && (
         <TokenCount value={model.max_completion_tokens} />
       ),
     ],
@@ -251,7 +252,11 @@ function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
                 />
               </TableCell>
               <TableCell>
-                <ContextSize plain tokens={offer.max_tokens} />
+                {offer.max_tokens ? (
+                  <ContextSize plain tokens={offer.max_tokens} />
+                ) : (
+                  <span className="text-fg-muted">—</span>
+                )}
               </TableCell>
             </TableRow>
           )
