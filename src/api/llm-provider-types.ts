@@ -161,6 +161,16 @@ const catalogName = z
   .min(1)
   .refine((value) => value === value.trim())
 const limit = z.number().int().nonnegative().safe()
+/** One provider's preset for a catalog model, under the name that provider uses. */
+const catalogOfferSchema = z.object({
+  provider_name: catalogName,
+  region: z.string(),
+  model_name: catalogName,
+  model_types: z.array(catalogName).nonempty(),
+  max_tokens: limit,
+  is_tools: z.boolean(),
+})
+export type CatalogOffer = z.infer<typeof catalogOfferSchema>
 export const catalogModelSchema = z.object({
   name: catalogName,
   model_types: z.array(catalogName).nonempty(),
@@ -175,6 +185,8 @@ export const catalogModelSchema = z.object({
     .object({ default_value: z.boolean(), clear_thinking: z.boolean() })
     .optional(),
   is_tools: z.boolean().optional(),
+  // The whole catalog lists every provider offering a model; a provider's own catalog does not.
+  providers: z.array(catalogOfferSchema).optional(),
 })
 export type CatalogModel = z.infer<typeof catalogModelSchema>
 export const providerPresetSchema = z.object({

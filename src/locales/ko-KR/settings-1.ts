@@ -301,7 +301,8 @@ export const translations = {
     '모델 사양을 확인하세요. 모델을 사용하려면 먼저 제공업체를 연결하세요.',
   'settings.models.modelCatalog.scope': '카탈로그 범위',
   'settings.models.modelCatalog.all': '모든 모델',
-  'settings.models.modelCatalog.search': '이름, 별칭 또는 유형으로 검색',
+  'settings.models.modelCatalog.search':
+    '이름, 별칭, 제공업체 또는 유형으로 검색',
   'settings.models.modelCatalog.results': '총 {{total}}개',
   'settings.models.modelCatalog.empty':
     '이 제공업체에는 사전 설정된 모델이 없습니다.',
@@ -309,6 +310,8 @@ export const translations = {
   'settings.models.modelCatalog.detailFailed':
     '모델 세부 정보를 불러오지 못했습니다.',
   'settings.models.modelCatalog.aliases': '별칭',
+  'settings.models.modelCatalog.provider': '제공업체',
+  'settings.models.modelCatalog.modelId': '모델 ID',
   'settings.models.modelCatalog.context': '최대 토큰 수',
   'settings.models.modelCatalog.output': '최대 출력 토큰 수',
   'settings.models.modelCatalog.dimensions': '지원하는 벡터 차원',

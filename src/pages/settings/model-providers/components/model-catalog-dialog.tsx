@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { APIError } from '@/api/client'
-import type { CatalogModel } from '@/api/llm-provider-types'
+import type { CatalogModel, CatalogOffer } from '@/api/llm-provider-types'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,6 +13,14 @@ import {
   DialogBody,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import {
   Select,
@@ -26,8 +34,11 @@ import {
   useCatalogModels,
   useCatalogDetail,
 } from '@/hooks/use-model-provider-request'
+import { providerNames, searchCatalog } from './model-catalog-search'
 
 const PAGE_SIZE = 10
+// Providers named on a row before the rest are counted.
+const NAMED_PROVIDERS = 3
 
 function CatalogError({
   error,
@@ -91,22 +102,74 @@ function CatalogDetails({ model }: { model: CatalogModel }) {
     ],
   ]
   return (
-    <dl className="grid gap-space-sm rounded-radius-md bg-fill-muted p-space-md text-sm">
-      {fields.map(
-        ([label, value]) =>
-          value !== undefined && (
-            <div
-              key={label}
-              className="grid gap-space-2xs sm:grid-cols-[12rem_1fr]"
-            >
-              <dt className="text-fg-muted">{label}</dt>
-              <dd className="min-w-0 [overflow-wrap:anywhere] text-fg">
-                {value}
-              </dd>
-            </div>
-          ),
-      )}
-    </dl>
+    <div className="grid gap-space-sm">
+      <dl className="grid gap-space-sm rounded-radius-md bg-fill-muted p-space-md text-sm">
+        {fields.map(
+          ([label, value]) =>
+            value !== undefined && (
+              <div
+                key={label}
+                className="grid gap-space-2xs sm:grid-cols-[12rem_1fr]"
+              >
+                <dt className="text-fg-muted">{label}</dt>
+                <dd className="min-w-0 [overflow-wrap:anywhere] text-fg">
+                  {value}
+                </dd>
+              </div>
+            ),
+        )}
+      </dl>
+      {model.providers?.length ? (
+        <ProviderOffers offers={model.providers} />
+      ) : null}
+    </div>
+  )
+}
+
+/** Each provider's own preset, under the name that provider uses, as models.dev's model pages list them. */
+function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
+  const { t } = useTranslation()
+  const region = (value: string) =>
+    value === 'cn'
+      ? t('settings.models.regions.cn')
+      : value === 'intl'
+        ? t('settings.models.regions.intl')
+        : value
+  return (
+    <Table wrapperClassName="rounded-radius-md border border-line-subtle text-sm">
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t('settings.models.modelCatalog.provider')}</TableHead>
+          <TableHead>{t('settings.models.modelCatalog.modelId')}</TableHead>
+          <TableHead>{t('settings.models.modelCatalog.context')}</TableHead>
+          <TableHead>{t('settings.models.modelCatalog.tools')}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {offers.map((offer) => (
+          <TableRow
+            key={`${offer.provider_name}\n${offer.region}\n${offer.model_name}`}
+          >
+            <TableCell>
+              {offer.provider_name}
+              {offer.region && (
+                <span className="text-fg-muted"> · {region(offer.region)}</span>
+              )}
+            </TableCell>
+            <TableCell className="[overflow-wrap:anywhere]">
+              {offer.model_name}
+              <span className="block text-xs text-fg-muted">
+                {offer.model_types.join(' · ')}
+              </span>
+            </TableCell>
+            <TableCell className="tabular-nums">{offer.max_tokens}</TableCell>
+            <TableCell>
+              {offer.is_tools ? t('common.yes') : t('common.no')}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 
@@ -144,17 +207,9 @@ function CatalogBrowser() {
   const list = useRef<HTMLUListElement>(null)
   const detailsId = useId()
   const query = useCatalogModels(provider, region)
-  const term = search.trim().toLowerCase()
   const rows = useMemo(
-    () =>
-      (query.data ?? []).filter(
-        (row) =>
-          !term ||
-          [row.name, ...row.alias, ...row.model_types].some((text) =>
-            text.toLowerCase().includes(term),
-          ),
-      ),
-    [query.data, term],
+    () => searchCatalog(query.data ?? [], search),
+    [query.data, search],
   )
   const lastPage = Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1)
   const current = Math.min(page, lastPage)
@@ -278,11 +333,9 @@ function CatalogBrowser() {
           >
             {rows
               .slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)
-              .map((row) => {
+              .map(({ row, spelling }) => {
                 const expanded = selected === row.name
-                const alias =
-                  term &&
-                  row.alias.find((name) => name.toLowerCase().includes(term))
+                const offeredBy = providerNames(row)
                 const Arrow = expanded ? ChevronDown : ChevronRight
                 return (
                   <li key={row.name} className="py-space-2xs">
@@ -299,9 +352,16 @@ function CatalogBrowser() {
                       />
                       <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
                         {row.name}
-                        {alias && (
+                        {spelling && (
                           <span className="block text-xs font-normal text-fg-muted">
-                            {alias}
+                            {spelling}
+                          </span>
+                        )}
+                        {offeredBy.length > 0 && (
+                          <span className="block text-xs font-normal text-fg-muted">
+                            {offeredBy.slice(0, NAMED_PROVIDERS).join(' · ')}
+                            {offeredBy.length > NAMED_PROVIDERS &&
+                              ` +${offeredBy.length - NAMED_PROVIDERS}`}
                           </span>
                         )}
                       </span>
@@ -314,7 +374,7 @@ function CatalogBrowser() {
                         <ModelDetail
                           provider={provider}
                           region={region}
-                          name={alias || row.name}
+                          name={spelling ?? row.name}
                         />
                       </div>
                     )}
