@@ -562,6 +562,16 @@ test('reads the static catalog without tenant IDs, encoding an exact UTF-8 alias
     alias: [alias],
     model_types: ['audio_generation'],
     max_tokens: 0,
+    providers: [
+      {
+        provider_name: 'SILICONFLOW',
+        region: 'intl',
+        model_name: alias,
+        model_types: ['audio_generation'],
+        max_tokens: 0,
+        is_tools: false,
+      },
+    ],
   }
   let count = 0
   t.mock.method(

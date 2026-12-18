@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ProviderIcon } from '@/components/ui/provider-icon'
 import { cn } from '@/lib/utils'
 
@@ -9,6 +10,51 @@ const SIZES = {
 } as const
 
 export type ProviderLogoSize = keyof typeof SIZES
+
+/** The icon class and pixel size a logo takes at a tile size. */
+export const logoIconSize = (size: ProviderLogoSize) => ({
+  className: SIZES[size].icon,
+  px: SIZES[size].px,
+})
+
+/**
+ * The neutral seat brand logos share, so colored and single-color logos read
+ * the same in both themes. Without `tile` the logo stands alone, for dense
+ * text runs.
+ */
+export function LogoTile({
+  size = 'md',
+  tile = true,
+  className,
+  children,
+}: {
+  size?: ProviderLogoSize
+  tile?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  if (!tile)
+    return (
+      <span
+        data-slot="provider-logo"
+        className={cn('inline-flex shrink-0', className)}
+      >
+        {children}
+      </span>
+    )
+  return (
+    <span
+      data-slot="provider-logo"
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center bg-sunken text-fg ring-1 ring-line-subtle ring-inset',
+        SIZES[size].tile,
+        className,
+      )}
+    >
+      {children}
+    </span>
+  )
+}
 
 export interface ProviderLogoProps {
   /** Provider (factory) name, e.g. "OpenAI", "Tongyi-Qianwen". */
@@ -33,29 +79,14 @@ export function ProviderLogo({
   tile = true,
   className,
 }: ProviderLogoProps) {
-  const spec = SIZES[size]
-  const icon = (
-    <ProviderIcon provider={provider} className={spec.icon} size={spec.px} />
-  )
-  if (!tile)
-    return (
-      <span
-        data-slot="provider-logo"
-        className={cn('inline-flex shrink-0', className)}
-      >
-        {icon}
-      </span>
-    )
+  const icon = logoIconSize(size)
   return (
-    <span
-      data-slot="provider-logo"
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center bg-sunken text-fg ring-1 ring-line-subtle ring-inset',
-        spec.tile,
-        className,
-      )}
-    >
-      {icon}
-    </span>
+    <LogoTile size={size} tile={tile} className={className}>
+      <ProviderIcon
+        provider={provider}
+        className={icon.className}
+        size={icon.px}
+      />
+    </LogoTile>
   )
 }
