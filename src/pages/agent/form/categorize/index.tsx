@@ -20,6 +20,7 @@ import {
   QueryVariable,
   transferOutputs,
 } from '../components'
+import { ThinkingField } from '../components/thinking-field'
 import { LLMSelectField } from '../components/llm-select-field'
 import { DynamicCategorize } from './dynamic-categorize'
 import {
@@ -49,6 +50,7 @@ export function CategorizeForm({ node }: INextOperatorForm) {
       <FormWrapper>
         <QueryVariable />
         <LLMSelectField type="chat" valueMode="nameWithProvider" />
+        <ThinkingField />
 
         <FormField
           control={form.control}

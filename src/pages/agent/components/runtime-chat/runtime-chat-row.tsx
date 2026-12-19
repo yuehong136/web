@@ -1,4 +1,13 @@
-import { lazy, memo, Suspense, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  lazy,
+  memo,
+  Suspense,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppChatAnswer } from '@/components/chat/app-chat-answer'
 import { ChatBubbleLoading } from '@/components/chat/ChatBubbleLoading'
@@ -31,6 +40,11 @@ import {
   UserAvatar,
 } from './runtime-chat-renderers'
 import { RuntimeToolOutputs } from './runtime-tool-outputs'
+
+// Only a shared visit supplies this renderer and its credentials.
+export const SharedTrace = createContext<((id: string) => ReactNode) | null>(
+  null,
+)
 
 // The form a paused run asks its visitor to fill in. Most conversations never
 // show one, and it brings the form library with it, so it loads on demand.
@@ -104,6 +118,7 @@ function RuntimeMessageRow({
   onCopy,
 }: Omit<RuntimeChatRowProps, 'rows'> & { message: RuntimeMessage }) {
   const { t } = useTranslation()
+  const sharedTrace = useContext(SharedTrace)
   const [typed, setTyped] = useState(false)
   const isUser = message.role === 'user'
   const isStreaming = Boolean(message.isStreaming)
@@ -247,6 +262,14 @@ function RuntimeMessageRow({
               </Suspense>
             </div>
           ) : null}
+
+          {sharedTrace &&
+            !isStreaming &&
+            message.messageId &&
+            !message.sourceMessageId &&
+            !message.awaitingInputs?.length &&
+            hasAnswer &&
+            sharedTrace(message.messageId)}
 
           {message.serverCancelled ? (
             <output className="block text-xs break-words text-fg-muted">

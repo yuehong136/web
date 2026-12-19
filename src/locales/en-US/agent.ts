@@ -1,3 +1,4 @@
+import { workflowMessages } from './agent-workflow'
 import { traceWorkbenchMessages } from './agent-trace-workbench'
 import { pipelineWorkbenchMessages } from './agent-pipeline-workbench'
 import { deliveryMessages } from './agent-delivery'
@@ -5,6 +6,7 @@ import { runtimePanelMessages } from './agent-runtime-panel'
 
 export default {
   agent: {
+    ...workflowMessages,
     unnamedAsset: 'Untitled asset',
     unnamedAgent: 'Untitled Agent',
     unnamedTemplate: 'Untitled template',

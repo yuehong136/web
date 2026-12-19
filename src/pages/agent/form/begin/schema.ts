@@ -28,6 +28,7 @@ export const beginFormSchema = z.object({
   security: z
     .object({
       auth_type: z.string().optional(),
+      allow_anonymous: z.boolean().optional(),
       ip_whitelist: z
         .array(z.object({ value: z.string().optional() }))
         .optional(),

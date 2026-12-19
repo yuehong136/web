@@ -84,6 +84,7 @@ export const LucideIconMap: Record<string, typeof Bot> = {
   [Operator.Email]: Mail,
   [Operator.UserFillUp]: MessageSquareMore,
   [Operator.StringTransform]: TextCursorInput,
+  [Operator.PipelineChunker]: Split,
   [Operator.DocGenerator]: FileText,
   [Operator.Browser]: Globe,
   [Operator.HTMLReport]: FileChartColumn,
@@ -145,6 +146,7 @@ const CATEGORY_MEMBERS: Record<
     Operator.ExitLoop,
   ],
   data: [
+    Operator.PipelineChunker,
     Operator.Code,
     Operator.StringTransform,
     Operator.DataOperations,

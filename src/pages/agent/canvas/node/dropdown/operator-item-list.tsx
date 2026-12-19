@@ -70,7 +70,10 @@ export function OperatorItemList({
       >
         <OperatorTile name={operator} />
         <span className="truncate text-fg">
-          {t(`flow.${lowerFirst(operator)}`, fallbackName)}
+          {t(
+            operatorDefinition?.nameKey ?? `flow.${lowerFirst(operator)}`,
+            fallbackName,
+          )}
         </span>
       </button>
     )
@@ -84,7 +87,8 @@ export function OperatorItemList({
           <TooltipContent side="right" sideOffset={24}>
             <p>
               {t(
-                `flow.${lowerFirst(operator)}Description`,
+                operatorDefinition?.descriptionKey ??
+                  `flow.${lowerFirst(operator)}Description`,
                 fallbackDescription,
               )}
             </p>

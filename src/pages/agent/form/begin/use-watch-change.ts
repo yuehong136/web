@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import type { FieldValues, UseFormReturn } from 'react-hook-form'
 import { useWatch } from 'react-hook-form'
-import { AgentDialogueMode } from '../../constant'
+import { normalizeOperatorFormForStore } from '../../operators/normalizers'
+import { AgentDialogueMode, Operator } from '../../constant'
 import useGraphStore from '../../store'
 import {
   buildBeginWebhookOutputs,
@@ -27,7 +28,7 @@ export function useWatchFormChange<
     }
 
     updateNodeForm(id, {
-      ...nextValues,
+      ...normalizeOperatorFormForStore(Operator.Begin, nextValues),
       inputs: serializeBeginInputsForStore(nextValues.inputs || []),
       outputs:
         nextValues.mode === AgentDialogueMode.Webhook

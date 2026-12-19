@@ -33,6 +33,7 @@ import { RetrievalForm } from '../../../form/retrieval'
 import { RewriteQuestionForm } from '../../../form/rewrite-question'
 import { SearXNGForm } from '../../../form/searxng'
 import { TitleChunkerForm } from '../../../form/title-chunker'
+import { PipelineChunkerForm } from '../../../form/pipeline-chunker'
 import { TokenChunkerForm } from '../../../form/token-chunker'
 import { StringTransformForm } from '../../../form/string-transform'
 import { SwitchForm } from '../../../form/switch'
@@ -83,6 +84,7 @@ export const migratedFormRenderers: Record<
   [Operator.StringTransform]: StringTransformForm,
   [Operator.Parser]: ParserForm,
   [Operator.Tokenizer]: TokenizerForm,
+  [Operator.PipelineChunker]: PipelineChunkerForm,
   [Operator.TokenChunker]: TokenChunkerForm,
   [Operator.Extractor]: ExtractorForm,
   [Operator.TitleChunker]: TitleChunkerForm,

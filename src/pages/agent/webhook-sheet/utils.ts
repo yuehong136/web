@@ -108,6 +108,24 @@ export function buildWebhookTestRequest(
   }
 }
 
+/** The sample must never include either the private session or webhook credentials. */
+export function webhookPreview(request: AgentWebhookTestRequest) {
+  return {
+    ...request,
+    headers: {
+      ...Object.fromEntries(
+        Object.keys(request.headers || {}).map((key) => [
+          key.toLowerCase() === 'authorization'
+            ? 'X-Webhook-Authorization'
+            : key,
+          '<value>',
+        ]),
+      ),
+      Authorization: 'Bearer <owner-token>',
+    },
+  }
+}
+
 export function buildWebhookCurlExample(
   webhookUrl: string,
   request: AgentWebhookTestRequest,
@@ -132,6 +150,28 @@ export function buildWebhookCurlExample(
   return [`curl -X ${request.method} "${url}"`, allHeaders, body]
     .filter(Boolean)
     .join(' \\\n')
+}
+
+// Owner and credential checks can return HTTP 200 with an error envelope.
+// A successful custom webhook body may also be arbitrary text or JSON.
+export function webhookRejected(body: string) {
+  let value: unknown
+  try {
+    value = JSON.parse(body)
+  } catch {
+    return false
+  }
+  if (!value || typeof value !== 'object') return false
+  const result = value as Record<string, unknown>
+  return (
+    (typeof result.retcode === 'number' &&
+      result.retcode !== 0 &&
+      typeof result.retmsg === 'string') ||
+    (typeof result.code === 'number' &&
+      result.code !== 0 &&
+      typeof result.message === 'string' &&
+      (result.data == null || result.data === false))
+  )
 }
 
 export function summarizeWebhookResponse(response: Response, bodyText: string) {

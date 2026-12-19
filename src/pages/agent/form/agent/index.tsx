@@ -28,6 +28,7 @@ import {
   SchemaPanel,
   transferOutputs,
 } from '../components'
+import { ThinkingField } from '../components/thinking-field'
 import { LLMSelectField } from '../components/llm-select-field'
 import { AgentAdvancedSettings } from './components/agent-advanced-settings'
 import { Agents, AgentTools } from './tools'
@@ -52,6 +53,7 @@ import { Switch } from '@/components/ui/switch'
 const schema = z.object({
   llm_id: z.string().optional(),
   temperature: z.coerce.number().optional(),
+  thinking: z.enum(['default', 'enabled', 'disabled']).optional(),
   top_p: z.coerce.number().optional(),
   presence_penalty: z.coerce.number().optional(),
   frequency_penalty: z.coerce.number().optional(),
@@ -137,6 +139,7 @@ export function AgentForm({ node }: INextOperatorForm) {
           {isSubAgent && <DescriptionField />}
 
           <LLMSelectField type="chat" valueMode="nameWithProvider" />
+          <ThinkingField />
 
           {hasRoundControl &&
             selectedModelToolSupport(myLLMs, llmId) === false && (

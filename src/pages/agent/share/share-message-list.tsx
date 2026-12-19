@@ -4,7 +4,9 @@ import {
   DocumentImageAccess,
   SharedRunImages,
 } from '@/hooks/use-document-image'
-import { useMemo } from 'react'
+import { SharedTrace } from '../components/runtime-chat/runtime-chat-row'
+import { SharedToolTrace } from './shared-tool-trace'
+import { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTranscriptIds } from '@/lib/chat/transcript-store'
 import { RuntimeChatMessageList } from '../components/runtime-chat'
@@ -60,6 +62,18 @@ export function ShareMessageList({
     [canvasId, sessionId, betaToken],
   )
 
+  const renderTrace = useCallback(
+    (messageId: string) => (
+      <SharedToolTrace
+        key={messageId}
+        agent={canvasId}
+        message={messageId}
+        token={betaToken}
+      />
+    ),
+    [canvasId, betaToken],
+  )
+
   if (empty) {
     return (
       <div
@@ -83,17 +97,19 @@ export function ShareMessageList({
     // the account's images are closed here, and the session's own are read by the token.
     <DocumentImageAccess.Provider value={false}>
       <SharedRunImages.Provider value={sharedRun}>
-        <RuntimeChatMessageList
-          canvasId={canvasId}
-          rows={rows}
-          status={status}
-          density="flush"
-          compactText={compactText}
-          className={className}
-          onSubmitAwaitingInputs={onSubmitAwaitingInputs}
-          onXCardAction={onXCardAction}
-          onDownloadAttachment={onDownloadAttachment}
-        />
+        <SharedTrace.Provider value={renderTrace}>
+          <RuntimeChatMessageList
+            canvasId={canvasId}
+            rows={rows}
+            status={status}
+            density="flush"
+            compactText={compactText}
+            className={className}
+            onSubmitAwaitingInputs={onSubmitAwaitingInputs}
+            onXCardAction={onXCardAction}
+            onDownloadAttachment={onDownloadAttachment}
+          />
+        </SharedTrace.Provider>
       </SharedRunImages.Provider>
     </DocumentImageAccess.Provider>
   )

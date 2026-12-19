@@ -270,9 +270,32 @@ export function exportGraph(snapshot: Snapshot): AgentGraph {
 
 /** Rebuild components from the chosen version's graph only. No base DSL,
  * canvas metadata, widget settings, execution state or global values travel. */
-export function privateCopy(snapshot: Snapshot): AgentDsl {
-  if (!isAgentSnapshot(snapshot)) throw new Error('Unsupported checkpoint')
+export function privateCopy(
+  snapshot: Snapshot,
+  category: AgentCanvasCategory = AgentCanvasCategory.AGENT,
+): AgentDsl {
+  const valid =
+    category === AgentCanvasCategory.AGENT
+      ? isAgentSnapshot(snapshot)
+      : category === AgentCanvasCategory.INGESTION &&
+        snapshot.graph.nodes.some(
+          (node) => node.data.label === Operator.File,
+        ) &&
+        snapshot.graph.nodes.every(
+          (node) =>
+            getOperatorDefinition(node.data.label)?.type === node.data.label,
+        )
+  if (!valid) throw new Error('Unsupported checkpoint')
   const graph = exportGraph(snapshot)
+  // A new webhook URL must receive its own explicit access decision.
+  for (const { data } of graph.nodes) {
+    if (
+      data.label === Operator.Begin &&
+      record(data.form) &&
+      record(data.form.security)
+    )
+      delete data.form.security.allow_anonymous
+  }
   const globalVariables = Object.fromEntries(
     Object.entries(snapshot.variables)
       .filter(([key, entry]) => identity(key) && record(entry))

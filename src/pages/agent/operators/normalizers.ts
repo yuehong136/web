@@ -1,4 +1,9 @@
-import { Operator, type Operator as OperatorType } from '../constant'
+import {
+  AgentDialogueMode,
+  WebhookSecurityAuthType,
+  Operator,
+  type Operator as OperatorType,
+} from '../constant'
 import { prepareListOperationsForm } from '../form/list-operations/utils'
 import {
   normalizeExtractorFormForStore,
@@ -124,9 +129,22 @@ function normalizeListOperationsFormForStore(form: FormRecord = {}) {
   }
 }
 
+function normalizeBeginSecurity(form: FormRecord = {}) {
+  if (!form.security || typeof form.security !== 'object') return form
+  const security = { ...(form.security as FormRecord) }
+  if (
+    form.mode !== AgentDialogueMode.Webhook ||
+    security.auth_type !== WebhookSecurityAuthType.None ||
+    security.allow_anonymous !== true
+  )
+    delete security.allow_anonymous
+  return { ...form, security }
+}
+
 const storeNormalizers: Partial<
   Record<OperatorType, (form?: FormRecord) => FormRecord>
 > = {
+  [Operator.Begin]: normalizeBeginSecurity,
   [Operator.Retrieval]: normalizeRetrievalFormForStore,
   [Operator.Iteration]: normalizeIterationFormForStore,
   [Operator.Invoke]: normalizeInvokeFormForStore,
@@ -166,6 +184,15 @@ export function normalizeOperatorFormForDsl(
   operator: OperatorType,
   form?: FormRecord,
 ) {
+  if (
+    form &&
+    (operator === Operator.Agent || operator === Operator.Categorize) &&
+    form.thinking === 'default'
+  ) {
+    const params = { ...form }
+    delete params.thinking
+    return params
+  }
   return (dslNormalizers[operator] || ((value?: FormRecord) => value || {}))(
     form,
   )

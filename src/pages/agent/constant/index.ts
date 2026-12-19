@@ -62,7 +62,7 @@ export const Operator = {
   HTMLReport: 'HTMLReport',
   ExcelProcessor: 'ExcelProcessor',
 
-  // 数据操作节点
+  PipelineChunker: 'PipelineChunker',
   DataOperations: 'DataOperations',
   ListOperations: 'ListOperations',
   VariableAssigner: 'VariableAssigner',
@@ -84,7 +84,6 @@ export const Operator = {
 
 export type Operator = (typeof Operator)[keyof typeof Operator]
 
-// ==================== 节点ID常量 ====================
 export const BeginId = 'begin'
 
 export const NodeHandleId = {
@@ -142,6 +141,7 @@ export const NodeMap: Record<string, string> = {
   [Operator.Email]: 'ragNode',
   [Operator.UserFillUp]: 'ragNode',
   [Operator.StringTransform]: 'ragNode',
+  [Operator.PipelineChunker]: 'ragNode',
   [Operator.DocGenerator]: 'ragNode',
   [Operator.Browser]: 'ragNode',
   [Operator.HTMLReport]: 'ragNode',
@@ -170,8 +170,6 @@ export const AgentDialogueMode = {
 
 export type AgentDialogueMode =
   (typeof AgentDialogueMode)[keyof typeof AgentDialogueMode]
-
-// ==================== 初始值配置 ====================
 
 export const AgentGlobalsSysQueryWithBrace = `{${AgentGlobals.SysQuery}}`
 
@@ -1061,6 +1059,7 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.Email]: [Operator.Begin],
   [Operator.UserFillUp]: [Operator.Begin],
   [Operator.StringTransform]: [Operator.Begin],
+  [Operator.PipelineChunker]: [Operator.Begin],
   [Operator.DocGenerator]: [Operator.Begin],
   [Operator.Browser]: [Operator.Begin],
   [Operator.HTMLReport]: [Operator.Begin],

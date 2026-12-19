@@ -80,6 +80,7 @@ export function ExeSQLForm({ node }: INextOperatorForm) {
           )}
         />
 
+        <p className="text-sm text-fg-muted">{t('agent.sqlHostLimit')}</p>
         <div className="grid gap-space-md md:grid-cols-2">
           <FormField
             control={form.control}

@@ -1,49 +1,60 @@
 import type { Edge } from '@xyflow/react'
 import { NodeHandleId, Operator } from '../constant'
 
-// 递归删除Agent节点的所有下游Agent和Tool节点
-export function deleteAllDownstreamAgentsAndTool(
-  nodeId: string,
+import type { RAGFlowNodeType } from '../types'
+import { isIterationStartNode } from '../iteration-layout'
+
+/** The same ownership rules apply to menu actions and React Flow's keyboard
+ * deletion. Normal output edges do not make a node part of its source. */
+export function canvasDeletion(
+  nodes: RAGFlowNodeType[],
   edges: Edge[],
-): {
-  downstreamAgentAndToolNodeIds: string[]
-  downstreamAgentAndToolEdges: Edge[]
-} {
-  const downstreamAgentAndToolNodeIds: string[] = []
-  const downstreamAgentAndToolEdges: Edge[] = []
+  requestedNodes: string[],
+  requestedEdges: string[] = [],
+) {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const owned = new Map<string, string[]>()
+  function own(parent: string, id: string) {
+    const children = owned.get(parent) ?? []
+    children.push(id)
+    owned.set(parent, children)
+  }
+  for (const node of nodes) {
+    if (node.parentId) own(node.parentId, node.id)
+  }
+  for (const edge of edges) {
+    if (byId.get(edge.source)?.data.label !== Operator.Agent) continue
+    if (
+      edge.sourceHandle === NodeHandleId.Tool ||
+      (edge.sourceHandle === NodeHandleId.AgentBottom &&
+        byId.get(edge.target)?.data.label === Operator.Agent)
+    ) {
+      own(edge.source, edge.target)
+    }
+  }
 
-  // 找到该Agent节点的所有工具节点
-  const toolEdges = edges.filter(
-    (x) => x.source === nodeId && x.sourceHandle === NodeHandleId.Tool,
-  )
-  toolEdges.forEach((edge) => {
-    downstreamAgentAndToolNodeIds.push(edge.target)
-    downstreamAgentAndToolEdges.push(edge)
+  const pending = requestedNodes.filter((id) => {
+    const node = byId.get(id)
+    return node && node.deletable !== false && !isIterationStartNode(node)
   })
-
-  // 找到该Agent节点的所有子Agent节点
-  const agentEdges = edges.filter(
-    (x) =>
-      x.source === nodeId &&
-      x.sourceHandle === NodeHandleId.AgentBottom &&
-      x.target.startsWith(Operator.Agent),
-  )
-
-  agentEdges.forEach((edge) => {
-    downstreamAgentAndToolNodeIds.push(edge.target)
-    downstreamAgentAndToolEdges.push(edge)
-
-    // 递归删除子Agent的下游节点
-    const childResult = deleteAllDownstreamAgentsAndTool(edge.target, edges)
-    downstreamAgentAndToolNodeIds.push(
-      ...childResult.downstreamAgentAndToolNodeIds,
-    )
-    downstreamAgentAndToolEdges.push(...childResult.downstreamAgentAndToolEdges)
-  })
-
+  const removed = new Set<string>()
+  for (const id of pending) {
+    const node = byId.get(id)
+    if (!node || removed.has(id) || node.data.label === Operator.Begin) continue
+    removed.add(id)
+    for (const child of owned.get(id) ?? []) pending.push(child)
+  }
+  const explicit = new Set(requestedEdges)
   return {
-    downstreamAgentAndToolNodeIds,
-    downstreamAgentAndToolEdges,
+    nodes: nodes.filter((node) => removed.has(node.id)),
+    edges: edges.filter(
+      (edge) =>
+        removed.has(edge.source) ||
+        removed.has(edge.target) ||
+        (explicit.has(edge.id) &&
+          edge.deletable !== false &&
+          (!requestedNodes.length || !!edge.selected)),
+    ),
   }
 }
 

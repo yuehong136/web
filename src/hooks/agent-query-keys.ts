@@ -33,6 +33,8 @@ export const agentQueryKeys = {
     [...agentQueryKeys.all, 'session', canvasId, sessionId] as const,
   avatar: (id: string) => [...agentQueryKeys.all, 'avatar', id] as const,
   sse: (id: string) => [...agentQueryKeys.all, 'sse', id] as const,
+  sharedTrace: (id: string, message: string, visit: string) =>
+    [...agentQueryKeys.all, 'shared-trace', id, message, visit] as const,
   externalInputs: (id: string, visit: string) =>
     [...agentQueryKeys.all, 'external-inputs', id, visit] as const,
   webhookTrace: (id: string, params: AgentWebhookTraceRequest) =>

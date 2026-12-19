@@ -49,6 +49,17 @@ describe('Markdown newline contracts', () => {
     })
   }
 
+  it('keeps encoded markup inert across streamed and final output', async () => {
+    for (const streaming of [true, false]) {
+      await chat(
+        '&lt;img src=x onerror="bad()" /&gt;&lt;script&gt;bad()&lt;/script&gt; Safe text',
+        streaming,
+      )
+      expect(container.querySelector('script,[onerror]')).toBeNull()
+      expect(container.textContent).toContain('Safe text')
+    }
+  })
+
   it('renders raster data images in streaming and history without allowing unsafe sources or links', async () => {
     const image =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='

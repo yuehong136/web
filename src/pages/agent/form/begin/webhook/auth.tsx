@@ -4,7 +4,9 @@ import {
   FormField,
   FormItem,
   FormLabel,
+  FormDescription,
 } from '@/components/ui/form'
+import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { useWatch, useFormContext } from 'react-hook-form'
@@ -23,6 +25,29 @@ export function WebhookAuth() {
     control: form.control,
     name: 'security.auth_type',
   })
+
+  if (authType === WebhookSecurityAuthType.None) {
+    return (
+      <FormField
+        control={form.control}
+        name="security.allow_anonymous"
+        render={({ field }) => (
+          <FormItem>
+            <div className="flex items-center justify-between gap-space-sm">
+              <FormLabel>{t('agent.allowAnonymous')}</FormLabel>
+              <FormControl>
+                <Switch
+                  checked={field.value === true}
+                  onCheckedChange={field.onChange}
+                />
+              </FormControl>
+            </div>
+            <FormDescription>{t('agent.anonymousWarning')}</FormDescription>
+          </FormItem>
+        )}
+      />
+    )
+  }
 
   if (authType === WebhookSecurityAuthType.Token) {
     return (

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AgentCanvasType } from '@/types/agent'
+import { AgentCanvasCategory, AgentCanvasType } from '@/types/agent'
 import { filterAllUpstreamNodeIds } from '../../hooks/use-build-options'
 import {
   buildInitialDsl,
   deserializeDslToGraph,
   serializeGraphToDsl,
 } from '../../operators'
+import { privateCopy, readSnapshot } from '../../version-dialog/snapshot'
 import { exportDsl, importDsl } from '../dsl-bridge'
 import { serializeJsonForDownload } from '@/lib/download'
 
@@ -200,5 +201,148 @@ test('DeepL node and Agent tools use server credentials across import, save, and
       }),
     ),
     /auth_key|legacy-key/,
+  )
+})
+
+test('file chunks use uploaded references and retain parser settings and explicit model choices on reopen', () => {
+  const { dsl, kind } = importDsl({
+    nodes: [
+      node('begin', 'Begin'),
+      node('files', 'PipelineChunker', 'ragNode', {
+        parser_id: 'laws',
+        from_page: 0,
+        to_page: 5,
+        parser_config: { chunk_token_num: 300 },
+      }),
+      node('write', 'Agent', 'agentNode', { thinking: 'enabled' }),
+      node('route', 'Categorize', 'categorizeNode', { thinking: 'disabled' }),
+    ],
+    edges: [
+      edge('begin', 'files'),
+      edge('files', 'write'),
+      edge('write', 'route'),
+    ],
+  })
+  assert.equal(kind, AgentCanvasType.AGENT)
+  const saved = serializeGraphToDsl({ graph: deserializeDslToGraph(dsl).graph })
+  const params = saved.components.files!.obj.params
+  assert.deepEqual(params.inputs, ['{sys.file_refs}'])
+  assert.equal(params.parser_id, 'laws')
+  assert.deepEqual(params.parser_config, { chunk_token_num: 300 })
+  assert.equal(params.from_page, 0)
+  assert.equal(params.to_page, 5)
+  assert.deepEqual(Object.keys(params.outputs as object), [
+    'chunks',
+    'chunks_full',
+    'summary',
+  ])
+  assert.equal(saved.components.write!.obj.params.thinking, 'enabled')
+  assert.equal(saved.components.route!.obj.params.thinking, 'disabled')
+  const { dsl: empty } = importDsl({
+    nodes: [
+      node('files', 'PipelineChunker', 'ragNode', { inputs: [] }),
+      node('write', 'Agent', 'agentNode', { thinking: 'default' }),
+    ],
+  })
+  assert.deepEqual(empty.components.files!.obj.params.inputs, [])
+  assert(!Object.hasOwn(empty.components.write!.obj.params, 'thinking'))
+})
+
+test('webhook opt-in applies only to anonymous authentication and is never copied', () => {
+  for (const auth_type of ['none', 'basic', 'token', 'jwt']) {
+    for (const allow_anonymous of [undefined, 'true', false, true]) {
+      const { dsl } = importDsl({
+        nodes: [
+          node('begin', 'Begin', 'beginNode', {
+            mode: 'Webhook',
+            security: { auth_type, allow_anonymous },
+          }),
+        ],
+      })
+      const security = dsl.components.begin!.obj.params.security as Record<
+        string,
+        unknown
+      >
+      assert.equal(
+        security.allow_anonymous,
+        auth_type === 'none' && allow_anonymous === true ? true : undefined,
+      )
+      assert(
+        !JSON.stringify(privateCopy(readSnapshot(dsl)!)).includes(
+          'allow_anonymous',
+        ),
+      )
+    }
+  }
+})
+
+test('duplicate reads the latest owned DSL and submits only a new private unpublished asset', async (t) => {
+  const { duplicateAgent } = await import('@/pages/agents/duplicate-agent')
+  const source = {
+    id: 'source',
+    title: 'Agent',
+    user_id: 'me',
+    permission: 'team',
+    release: true,
+    avatar: 'icon',
+    description: 'notes',
+    canvas_type: 'workflow',
+    canvas_category: 'agent_canvas',
+    dsl: importDsl({
+      nodes: [
+        node('begin', 'Begin', 'beginNode', {
+          mode: 'Webhook',
+          security: {
+            auth_type: 'none',
+            allow_anonymous: true,
+            jwt: { secret: 'private' },
+          },
+        }),
+      ],
+    }).dsl,
+  }
+  source.dsl.history.push('private history')
+  let creates = 0
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url.endsWith('/agents/source'))
+      return Response.json({ code: 0, data: source })
+    creates++
+    assert.equal(init.method, 'POST')
+    const body = JSON.parse(String(init.body))
+    assert.deepEqual(body, {
+      title: 'New',
+      permission: 'me',
+      canvas_type: 'workflow',
+      canvas_category: 'agent_canvas',
+      avatar: 'icon',
+      description: 'notes',
+      dsl: JSON.parse(JSON.stringify(privateCopy(readSnapshot(source.dsl)!))),
+    })
+    assert(!String(init.body).includes('private'))
+    assert(!String(init.body).includes('allow_anonymous'))
+    assert.deepEqual(body.dsl.history, [])
+    return Response.json({
+      code: 0,
+      data: { ...body, id: 'copy', release: false },
+    })
+  })
+  assert.equal(await duplicateAgent('source', 'New', 'me', () => 'me'), 'copy')
+  await assert.rejects(duplicateAgent('source', 'New', 'me', () => 'other'))
+  await assert.rejects(duplicateAgent('source', 'New', 'other', () => 'other'))
+  assert.equal(creates, 1)
+  assert.equal(source.dsl.components.begin!.obj.params.mode, 'Webhook')
+})
+
+test('copying an ingestion pipeline retains its file and parser nodes without runtime data', () => {
+  const dsl = buildInitialDsl(AgentCanvasType.PIPELINE)
+  dsl.messages = ['private message']
+  const snapshot = readSnapshot(dsl)!
+  assert.throws(() => privateCopy(snapshot))
+  const copied = privateCopy(snapshot, AgentCanvasCategory.INGESTION)
+  assert.deepEqual(copied.messages, [])
+  assert.equal(copied.components.File!.obj.component_name, 'File')
+  assert.equal(
+    copied.components['Parser:initial']!.obj.component_name,
+    'Parser',
   )
 })

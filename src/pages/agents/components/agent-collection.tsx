@@ -294,6 +294,7 @@ export function AgentCollection({
           flow={flow}
           title={title}
           {...actions}
+          onDuplicate={owned ? actions.onDuplicate : undefined}
           onEditTags={owned ? onEditTags : undefined}
         />
       ),

@@ -70,6 +70,7 @@ export interface ILLMConfig {
   llm_id?: string
   temperature?: number
   top_p?: number
+  thinking?: 'default' | 'enabled' | 'disabled'
   presence_penalty?: number
   frequency_penalty?: number
   max_tokens?: number
@@ -86,6 +87,7 @@ export interface IBeginForm {
   content_types?: string
   security?: {
     auth_type?: string
+    allow_anonymous?: boolean
     ip_whitelist?: Array<{ value?: string }>
     token?: {
       token_header?: string

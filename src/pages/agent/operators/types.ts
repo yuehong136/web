@@ -30,6 +30,7 @@ export interface AgentOperatorDefinition {
   mode: AgentOperatorMode
   nodeType: string
   defaultName: string
+  nameKey?: string
   description: string
   descriptionKey?: string
   iconKey: string

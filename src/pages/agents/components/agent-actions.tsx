@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import {
   ArrowUpRight,
+  Copy,
   Download,
   FilePenLine,
   History,
@@ -22,6 +23,7 @@ export interface AgentActionProps {
   flow: AgentFlow
   onOpen: (flow: AgentFlow) => void
   onDelete: (flow: AgentFlow) => void
+  onDuplicate?: (flow: AgentFlow) => void
   onRename?: (flow: AgentFlow) => void
   onViewLogs?: (flow: AgentFlow) => void
   onEditTags?: (flow: AgentFlow) => void
@@ -32,6 +34,7 @@ export function AgentActions({
   title,
   onOpen,
   onDelete,
+  onDuplicate,
   onRename,
   onViewLogs,
   onEditTags,
@@ -59,6 +62,12 @@ export function AgentActions({
           <ActionMenuItem onSelect={() => onRename(flow)}>
             <FilePenLine className="size-icon-sm" aria-hidden="true" />
             {t('agents.rename')}
+          </ActionMenuItem>
+        )}
+        {onDuplicate && (
+          <ActionMenuItem onSelect={() => onDuplicate(flow)}>
+            <Copy className="size-icon-sm" aria-hidden="true" />
+            {t('agents.duplicate')}
           </ActionMenuItem>
         )}
         {onEditTags && (

@@ -19,6 +19,8 @@ import { adaptAgentWebhookTrace } from '../adapters'
 import { WebhookTimeline } from './webhook-timeline'
 import {
   buildWebhookCurlExample,
+  webhookPreview,
+  webhookRejected,
   buildWebhookTestRequest,
   getWebhookBeginConfig,
   summarizeWebhookResponse,
@@ -85,7 +87,11 @@ export function WebhookSheet({
     [config, flowId, t],
   )
   const curlExample = useMemo(
-    () => buildWebhookCurlExample(testUrl || webhookUrl, testBuild.request),
+    () =>
+      buildWebhookCurlExample(
+        testUrl || webhookUrl,
+        webhookPreview(testBuild.request),
+      ),
     [testBuild.request, testUrl, webhookUrl],
   )
 
@@ -170,6 +176,10 @@ export function WebhookSheet({
         return
       }
       const bodyText = await response.text()
+      if (webhookRejected(bodyText)) {
+        setTestError(t('agent.webhookRejected'))
+        return
+      }
       setResponseSummary(summarizeWebhookResponse(response, bodyText))
       await pollTrace(baseline)
     } catch {
@@ -345,7 +355,7 @@ export function WebhookSheet({
                 <p className="text-sm font-medium text-fg">
                   {t('agent.delivery.webhook.sections.request')}
                 </p>
-                <JsonViewer data={testBuild.request} />
+                <JsonViewer data={webhookPreview(testBuild.request)} />
               </div>
               <div className="space-y-space-sm">
                 <p className="text-sm font-medium text-fg">

@@ -1,5 +1,13 @@
 export default {
   agents: {
+    duplicate: '创建副本',
+    copyTitle: '{{name}}（副本）',
+    copyName: '副本名称',
+    copyNotice:
+      '副本仅自己可见，默认未发布。运行前请检查凭据和 Webhook 访问权限。',
+    copied: '已创建 {{name}}',
+    copyFailed: '未能确认副本是否创建成功。请检查列表，或更换名称后重试。',
+
     tags: '标签',
     editTags: '编辑标签',
     editTagsDescription: '添加标签以整理和筛选智能体。按回车或逗号添加。',

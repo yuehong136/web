@@ -94,6 +94,7 @@ export function AccordionOperators({
         <AccordionContent className="flex flex-col gap-space-base text-fg">
           <OperatorItemList
             operators={[
+              Operator.PipelineChunker,
               Operator.Code,
               Operator.StringTransform,
               Operator.DataOperations,

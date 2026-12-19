@@ -4,6 +4,7 @@ import {
   FormField,
   FormItem,
   FormLabel,
+  FormDescription,
   FormMessage,
 } from '@/components/ui/form'
 import { Form } from '@/components/ui/form'
@@ -189,6 +190,7 @@ export function InvokeForm({ node }: INextOperatorForm) {
               <FormControl>
                 <Input {...field} value={field.value ?? ''} />
               </FormControl>
+              <FormDescription>{t('agent.httpLimits')}</FormDescription>
               <FormMessage />
             </FormItem>
           )}

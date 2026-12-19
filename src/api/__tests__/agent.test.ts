@@ -254,12 +254,18 @@ test('downloadFile sends only the file ID with authenticated ownership', async (
 })
 
 test('agent webhooks use the consolidated RESTful endpoints', async () => {
+  const originalStorage = globalThis.localStorage
+  Reflect.set(globalThis, 'localStorage', { getItem: () => 'test-owner' })
   const originalFetch = globalThis.fetch
   const originalGet = apiClient.get
   const fetchCalls: string[] = []
   const getCalls: string[] = []
 
-  globalThis.fetch = (async (url: RequestInfo | URL) => {
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    const headers = new Headers(init?.headers)
+    assert.equal(headers.get('X-Webhook-Authorization'), 'Basic test')
+    assert.equal(headers.get('Authorization'), 'Bearer test-owner')
+    assert.equal(init?.redirect, 'error')
     fetchCalls.push(String(url))
     return new Response()
   }) as typeof fetch
@@ -273,12 +279,13 @@ test('agent webhooks use the consolidated RESTful endpoints', async () => {
       canvasId: 'agent-1',
       method: 'POST',
       query: {},
-      headers: {},
+      headers: { authorization: 'Basic test' },
       body: {},
       contentType: 'application/json',
     })
     await agentAPI.fetchWebhookTrace('agent-1')
   } finally {
+    Reflect.set(globalThis, 'localStorage', originalStorage)
     globalThis.fetch = originalFetch
     apiClient.get = originalGet
   }
@@ -559,4 +566,22 @@ test('fetchSessions exports all matching pages within the REST limit', async (t)
       { page: 1, page_size: 100, keywords: 'empty' },
     ],
   )
+})
+
+test('shared tool traces use the beta header and never the signed-in trace route', async (t) => {
+  const controller = new AbortController()
+  const get = t.mock.method(
+    apiClient,
+    'get',
+    async (path: string, options: RequestConfig) => {
+      assert.equal(path, '/agentbots/a%2Fb/logs/m%2F1')
+      assert.equal(options.skipAuth, true)
+      assert.equal(options.signal, controller.signal)
+      assert.deepEqual(options.headers, { Authorization: 'Bearer shared' })
+      assert.equal(options.baseURL, agentAPI.externalApiBase.baseURL)
+      return []
+    },
+  )
+  await agentAPI.fetchSharedTrace('a/b', 'm/1', 'shared', controller.signal)
+  assert.equal(get.mock.callCount(), 1)
 })

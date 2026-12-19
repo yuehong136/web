@@ -5,11 +5,9 @@ import { SectionCard } from '@/components/patterns'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { StatusDot } from '@/components/studio/collection-identity'
 import { formatTimestampDetailed } from '@/lib/utils'
-import {
-  countFlowNodes,
-  isPipelineFlow,
-  resolveLocalizedText,
-} from '@/lib/agent'
+import { isPipelineFlow, resolveLocalizedText } from '@/lib/agent'
+import { Operator } from '../constant'
+import useGraphStore from '../store'
 import type { AgentFlow } from '@/types/agent'
 import {
   AgentRuntimeStatus,
@@ -74,8 +72,18 @@ export function EditorRuntimeRail({
       ? t('agent.embedRail.pipelineDescription')
       : t('agent.embedRail.agentDescription'),
   )
-  const nodeCount = countFlowNodes(flow)
-  const edgeCount = flow?.dsl.graph?.edges.length || 0
+  // The saved flow can lag behind keyboard and context-menu edits.
+  const nodeCount = useGraphStore((state) =>
+    state.nodes.reduce(
+      (count, node) =>
+        node.data.label === Operator.Note ||
+        node.data.label === Operator.Placeholder
+          ? count
+          : count + 1,
+      0,
+    ),
+  )
+  const edgeCount = useGraphStore((state) => state.edges.length)
   const pipelineSummary = isPipelineSummary(runtimeSummary)
     ? runtimeSummary
     : undefined

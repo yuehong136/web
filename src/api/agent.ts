@@ -1,7 +1,8 @@
 import { API_BASE_URL, STORAGE_KEYS } from '@/constants'
 import { resolveCanvasCategory } from '@/lib/agent-kind'
 import { AgentCanvasType } from '@/types/agent'
-import { apiClient, type ApiEnvelope } from './client'
+import { apiClient } from './client'
+import { createAgentCopy } from './agent-copy'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
 import { requestTaskCancellation } from './agent-cancellation'
 import { buildAgentRunBody } from './agent-execution'
@@ -210,36 +211,27 @@ export const agentAPI = {
       restBase,
     ),
 
-  // The strict create endpoint takes an object DSL. Both servers default to
-  // an unpublished Agent. Do not forward a snapshot's id, owner or release.
-  createAgentFromVersion: async (title: string, dsl: AgentDsl) => {
-    const response = await apiClient.post<ApiEnvelope<AgentFlow>>(
-      '/agents',
-      { title, permission: 'me', dsl },
-      { ...restBase, withEnvelope: true },
-    )
-    const created = response?.data
-    if (
-      response?.retcode !== 0 ||
-      typeof created?.id !== 'string' ||
-      !/^[\w-]+$/.test(created.id) ||
-      created.title !== title ||
-      created.permission !== 'me' ||
-      created.release !== false ||
-      created.canvas_category !== 'agent_canvas'
-    )
-      throw new Error('Unconfirmed agent copy')
-    return created.id
-  },
+  createAgentFromVersion: (title: string, dsl: AgentDsl) =>
+    createAgentCopy(title, dsl),
+  createAgentCopy,
 
-  /**
-   * Fetches the transient workflow trace stored under
-   * `{canvas_id}-{message_id}-logs`.
-   *
-   * Backend constraint: trace lives in Redis only and has no frontend-visible
-   * TTL contract. T8 therefore fetches it once after a terminal run/session is
-   * available instead of polling indefinitely.
-   */
+  // Transient Redis trace, fetched once after the run without polling.
+  fetchSharedTrace: async (
+    agent: string,
+    message: string,
+    token: string,
+    signal?: AbortSignal,
+  ) =>
+    apiClient.get<unknown>(
+      `/agentbots/${encodeURIComponent(agent)}/logs/${encodeURIComponent(message)}`,
+      {
+        ...agentAPI.externalApiBase,
+        skipAuth: true,
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+      },
+    ),
+
   fetchTrace: async (
     canvasId: string,
     messageId: string,
@@ -519,9 +511,12 @@ export const agentAPI = {
       }
     })
 
-    const requestHeaders: Record<string, string> = {
-      ...(headers || {}),
-    }
+    const requestHeaders = new Headers(headers)
+    const inner = requestHeaders.get('Authorization')
+    requestHeaders.delete('Authorization')
+    if (inner) requestHeaders.set('X-Webhook-Authorization', inner)
+    const token = getAuthToken()
+    if (token) requestHeaders.set('Authorization', `Bearer ${token}`)
 
     let requestBody: BodyInit | undefined
     const upperMethod = method.toUpperCase()
@@ -535,11 +530,11 @@ export const agentAPI = {
           },
         )
         requestBody = formBody
-        requestHeaders['Content-Type'] = contentType
+        requestHeaders.set('Content-Type', contentType)
       } else if (contentType === 'text/plain') {
         requestBody =
           typeof body === 'string' ? body : JSON.stringify(body ?? {})
-        requestHeaders['Content-Type'] = contentType
+        requestHeaders.set('Content-Type', contentType)
       } else if (contentType === 'multipart/form-data') {
         const formData = new FormData()
         Object.entries((body || {}) as Record<string, unknown>).forEach(
@@ -553,14 +548,15 @@ export const agentAPI = {
         requestBody = formData
       } else {
         requestBody = JSON.stringify(body || {})
-        requestHeaders['Content-Type'] = contentType || 'application/json'
+        requestHeaders.set('Content-Type', contentType || 'application/json')
       }
     }
 
     return fetch(
-      `${EXTERNAL_API_BASE_URL}/v1/agents/${canvasId}/webhook/test${search.toString() ? `?${search.toString()}` : ''}`,
+      `${EXTERNAL_API_BASE_URL}/v1/agents/${encodeURIComponent(canvasId)}/webhook/test${search.toString() ? `?${search.toString()}` : ''}`,
       {
         method: upperMethod,
+        redirect: 'error',
         headers: requestHeaders,
         body: requestBody,
       },

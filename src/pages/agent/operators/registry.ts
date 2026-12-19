@@ -34,6 +34,7 @@ export const agentOperatorRegistry: OperatorRegistry = {
     category: AgentOperatorCategory.CORE,
     mode: AgentOperatorMode.AGENT,
     defaultName: 'Begin',
+    descriptionKey: 'flow.beginDescription',
     consumesBeginInputs: true,
     supportsGlobalVariables: true,
     isRootNode: true,
@@ -61,6 +62,7 @@ export const agentOperatorRegistry: OperatorRegistry = {
     category: AgentOperatorCategory.CONTROL,
     mode: AgentOperatorMode.AGENT,
     defaultName: 'Categorize',
+    descriptionKey: 'flow.categorizeDescription',
     consumesBeginInputs: true,
   }),
   [LegacyOperator.Switch]: defineOperator(LegacyOperator.Switch, {
@@ -95,6 +97,7 @@ export const agentOperatorRegistry: OperatorRegistry = {
     category: AgentOperatorCategory.AGENT,
     mode: AgentOperatorMode.AGENT,
     defaultName: 'Agent',
+    descriptionKey: 'flow.agentDescription',
     allowSingleStepDebug: true,
     consumesBeginInputs: true,
     supportsStructuredOutput: true,
@@ -264,6 +267,7 @@ export const agentOperatorRegistry: OperatorRegistry = {
     category: AgentOperatorCategory.DATA,
     mode: AgentOperatorMode.SHARED,
     defaultName: 'HTTP Request',
+    descriptionKey: 'flow.invokeDescription',
   }),
   [LegacyOperator.Email]: defineOperator(LegacyOperator.Email, {
     category: AgentOperatorCategory.DATA,
@@ -293,6 +297,19 @@ export const agentOperatorRegistry: OperatorRegistry = {
     consumesBeginInputs: true,
     supportsGlobalVariables: true,
   }),
+  [LegacyOperator.PipelineChunker]: defineOperator(
+    LegacyOperator.PipelineChunker,
+    {
+      category: AgentOperatorCategory.DATA,
+      mode: AgentOperatorMode.AGENT,
+      defaultName: 'File chunks',
+      nameKey: 'agent.fileChunks.label',
+      descriptionKey: 'agent.fileChunks.description',
+      allowSingleStepDebug: true,
+      consumesBeginInputs: true,
+      supportsGlobalVariables: true,
+    },
+  ),
   [LegacyOperator.DocGenerator]: defineOperator(LegacyOperator.DocGenerator, {
     category: AgentOperatorCategory.DATA,
     mode: AgentOperatorMode.SHARED,

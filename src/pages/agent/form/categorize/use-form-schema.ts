@@ -7,6 +7,7 @@ export function useCreateCategorizeFormSchema() {
   return z.object({
     llm_id: z.string().optional(),
     temperature: z.number().optional(),
+    thinking: z.enum(['default', 'enabled', 'disabled']).optional(),
     top_p: z.number().optional(),
     presence_penalty: z.number().optional(),
     frequency_penalty: z.number().optional(),

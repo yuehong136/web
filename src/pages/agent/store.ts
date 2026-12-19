@@ -36,7 +36,7 @@ import {
   getOperatorIndex,
   mapEdgeMouseEvent,
 } from './utils'
-import { deleteAllDownstreamAgentsAndTool } from './utils/delete-node'
+import { canvasDeletion } from './utils/delete-node'
 import type { RAGFlowNodeType } from './types'
 
 function getIterationParentIds(
@@ -219,6 +219,16 @@ export type RFState = {
   resizeIterationContainer: (parentId: string) => void
 }
 
+function clearNodeSelection(state: RFState, removed: Set<string>) {
+  const closed = removed.has(state.clickedNodeId)
+  return {
+    selectedNodeIds: state.selectedNodeIds.filter((id) => !removed.has(id)),
+    clickedNodeId: closed ? '' : state.clickedNodeId,
+    clickedToolId:
+      closed || removed.has(state.clickedToolId) ? '' : state.clickedToolId,
+  }
+}
+
 const useGraphStore = create<RFState>()(
   immer((set, get) => ({
     nodes: [] as RAGFlowNodeType[],
@@ -242,14 +252,25 @@ const useGraphStore = create<RFState>()(
         getIterationParentIds(nextNodes, normalizedChanges),
       )
 
+      const removed = new Set(
+        normalizedChanges.flatMap((change) =>
+          change.type === 'remove' ? [change.id] : [],
+        ),
+      )
       set({
         nodes: resizedNodes,
+        ...(removed.size ? clearNodeSelection(get(), removed) : {}),
       })
     },
 
     onEdgesChange: (changeset) => {
+      const { edges, selectedEdgeIds } = get()
+      const next = changeset.applyTo(edges)
       set({
-        edges: changeset.applyTo(get().edges),
+        edges: next,
+        selectedEdgeIds: selectedEdgeIds.filter((id) =>
+          next.some((edge) => edge.id === id),
+        ),
       })
     },
 
@@ -435,45 +456,22 @@ const useGraphStore = create<RFState>()(
       })
     },
 
-    deleteNodeById: (id: string) => {
-      const {
-        nodes,
-        edges,
-        getOperatorTypeFromId,
-        deleteAgentDownstreamNodesById,
-      } = get()
-      if (getOperatorTypeFromId(id) === Operator.Agent) {
-        deleteAgentDownstreamNodesById(id)
-        return
-      }
+    deleteNodeById: (id) => {
+      const state = get()
+      const deletion = canvasDeletion(state.nodes, state.edges, [id])
+      const removed = new Set(deletion.nodes.map((node) => node.id))
+      const detached = new Set(deletion.edges.map((edge) => edge.id))
+      if (!removed.size) return
       set({
-        nodes: nodes.filter((node) => node.id !== id),
-        edges: edges
-          .filter((edge) => edge.source !== id)
-          .filter((edge) => edge.target !== id),
+        nodes: state.nodes.filter((node) => !removed.has(node.id)),
+        edges: state.edges.filter((edge) => !detached.has(edge.id)),
+        selectedEdgeIds: state.selectedEdgeIds.filter(
+          (edgeId) => !detached.has(edgeId),
+        ),
+        ...clearNodeSelection(state, removed),
       })
     },
-
-    deleteAgentDownstreamNodesById: (id) => {
-      const { edges, nodes } = get()
-
-      const { downstreamAgentAndToolNodeIds, downstreamAgentAndToolEdges } =
-        deleteAllDownstreamAgentsAndTool(id, edges)
-
-      set({
-        nodes: nodes.filter(
-          (node) =>
-            !downstreamAgentAndToolNodeIds.some((x) => x === node.id) &&
-            node.id !== id,
-        ),
-        edges: edges.filter(
-          (edge) =>
-            edge.source !== id &&
-            edge.target !== id &&
-            !downstreamAgentAndToolEdges.some((x) => x.id === edge.id),
-        ),
-      })
-    },
+    deleteAgentDownstreamNodesById: (id) => get().deleteNodeById(id),
 
     deleteAgentToolNodeById: (id) => {
       const { edges, deleteEdgeById, deleteNodeById } = get()
@@ -488,21 +486,7 @@ const useGraphStore = create<RFState>()(
       }
     },
 
-    deleteIterationNodeById: (id: string) => {
-      const { nodes, edges } = get()
-      const children = nodes.filter((node) => node.parentId === id)
-      set({
-        nodes: nodes.filter((node) => node.id !== id && node.parentId !== id),
-        edges: edges.filter(
-          (edge) =>
-            edge.source !== id &&
-            edge.target !== id &&
-            !children.some(
-              (child) => edge.source === child.id && edge.target === child.id,
-            ),
-        ),
-      })
-    },
+    deleteIterationNodeById: (id) => get().deleteNodeById(id),
 
     findNodeByName: (name: Operator) => {
       return get().nodes.find((x) => x.data.label === name)

@@ -1,6 +1,7 @@
 import { initialKeenableValues } from '../constant/keenable'
 import { initialDeepLValues } from '../constant/deepl'
 import { initialImageGenerationValues } from '../constant/tool-values'
+import { initialPipelineChunker } from '../form/pipeline-chunker/defaults'
 import { initialBrowserValues } from '../form/browser-use/constants'
 import merge from 'lodash/merge'
 import { prepareListOperationsForm } from '../form/list-operations/utils'
@@ -108,6 +109,7 @@ const operatorDefaultValues: Record<OperatorType, Record<string, unknown>> = {
   [Operator.UserFillUp]: initialUserFillUpValues,
   [Operator.StringTransform]: initialStringTransformValues,
   [Operator.DocGenerator]: initialDocGeneratorValues,
+  [Operator.PipelineChunker]: initialPipelineChunker,
   [Operator.Browser]: initialBrowserValues,
   [Operator.HTMLReport]: initialHTMLReportValues,
   [Operator.ExcelProcessor]: initialExcelProcessorValues,
@@ -156,6 +158,10 @@ export function mergeOperatorFormWithDefaults(
         ? normalizeMessageFormForStore(form)
         : form || {}
   const mergedForm = merge({}, getOperatorDefaultForm(operator), nextForm)
+
+  if (operator === Operator.PipelineChunker && 'inputs' in nextForm) {
+    mergedForm.inputs = nextForm.inputs
+  }
 
   if (operator === Operator.Parser && 'setups' in nextForm) {
     mergedForm.setups = nextForm.setups

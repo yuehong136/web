@@ -147,6 +147,9 @@ export const useInitializeOperatorParams = () => {
       [Operator.Email]: initialEmailValues,
       [Operator.UserFillUp]: initialUserFillUpValues,
       [Operator.StringTransform]: initialStringTransformValues,
+      [Operator.PipelineChunker]: getOperatorDefaultForm(
+        Operator.PipelineChunker,
+      ),
       [Operator.DocGenerator]: initialDocGeneratorValues,
       [Operator.Browser]: {
         ...getOperatorDefaultForm(Operator.Browser),
@@ -204,8 +207,11 @@ export const useInitializeOperatorParams = () => {
 
 export const useGetNodeName = () => {
   const getNodeName = useCallback((type: string) => {
-    const fallbackName = getOperatorDefinition(type)?.defaultName || type
-    return t(`flow.${lowerFirst(type)}`, fallbackName)
+    const definition = getOperatorDefinition(type)
+    return t(
+      definition?.nameKey ?? `flow.${lowerFirst(type)}`,
+      definition?.defaultName || type,
+    )
   }, [])
 
   return getNodeName

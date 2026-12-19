@@ -1,5 +1,14 @@
 export default {
   agents: {
+    duplicate: 'Duplicate',
+    copyTitle: '{{name}} (copy)',
+    copyName: 'Name of copy',
+    copyNotice:
+      'Creates a private, unpublished copy. Review credentials and webhook access before running it.',
+    copied: 'Created {{name}}',
+    copyFailed:
+      'Could not confirm the copy. Check the list and try a different name.',
+
     tags: 'Tags',
     editTags: 'Edit tags',
     editTagsDescription:

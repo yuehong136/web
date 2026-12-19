@@ -91,3 +91,60 @@ test('iteration drag keeps the start lane fixed and only grows to the right/bott
   assert.equal(iterationNode?.width, 560)
   assert.equal(iterationNode?.height, 310)
 })
+
+test('iteration deletion includes nested children and agent tools, without following normal output edges', () => {
+  const nodes = createIterationNodes()
+  const extra = (id: string, label: Operator, parentId?: string) =>
+    ({
+      ...nodes[2],
+      id,
+      parentId,
+      data: { name: id, label, form: {} },
+    }) as RAGFlowNodeType
+  nodes.push(
+    extra('nested', Operator.Loop, 'agent-1'),
+    extra('tool', Operator.Tool),
+    extra('child', Operator.Agent),
+    extra('answer', Operator.Message),
+    extra('begin', Operator.Begin),
+  )
+  const edges = [
+    { id: 'nested-edge', source: 'nested', target: 'answer' },
+    { id: 'inbound', source: 'begin', target: 'iteration-start-1' },
+    {
+      id: 'agent-edge',
+      source: 'agent-1',
+      target: 'child',
+      sourceHandle: 'agentBottom',
+    },
+    { id: 'tool-edge', source: 'child', target: 'tool', sourceHandle: 'tool' },
+    { id: 'outbound', source: 'tool', target: 'answer' },
+    { id: 'retained', source: 'begin', target: 'answer' },
+  ]
+  useGraphStore.setState({
+    nodes,
+    edges,
+    selectedEdgeIds: ['inbound', 'retained'],
+    selectedNodeIds: ['child', 'answer'],
+    clickedNodeId: 'tool',
+    clickedToolId: 'active',
+  })
+  const state = useGraphStore.getState()
+  state.deleteNodeById('iteration-start-1')
+  state.deleteNodeById('begin')
+  assert.deepEqual(useGraphStore.getState().nodes, nodes)
+  state.deleteIterationNodeById('iteration-1')
+  const after = useGraphStore.getState()
+  assert.deepEqual(
+    after.nodes.map((n) => n.id),
+    ['answer', 'begin'],
+  )
+  assert.deepEqual(
+    after.edges.map((e) => e.id),
+    ['retained'],
+  )
+  assert.deepEqual(after.selectedNodeIds, ['answer'])
+  assert.deepEqual(after.selectedEdgeIds, ['retained'])
+  assert.equal(after.clickedNodeId, '')
+  assert.equal(after.clickedToolId, '')
+})

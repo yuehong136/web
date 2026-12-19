@@ -14,6 +14,7 @@ import type { BeginFormValues } from './schema'
 const initialWebhookValues = {
   methods: [WebhookMethod.Get],
   schema: {},
+  'security.allow_anonymous': false,
   'security.auth_type': WebhookSecurityAuthType.Basic,
   'security.rate_limit.per': WebhookRateLimitPer.Second,
   'security.rate_limit.limit': 10,

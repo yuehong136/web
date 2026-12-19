@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { FieldValues } from 'react-hook-form'
 import { z } from 'zod'
@@ -25,6 +26,7 @@ const schema = z.object({
 
 export default function ExeSQLToolForm({ node }: INextOperatorForm) {
   const t = useFlowLabel()
+  const { t: translate } = useTranslation()
   const { testConnection, isLoading } = useSubmitForm()
 
   return (
@@ -41,6 +43,7 @@ export default function ExeSQLToolForm({ node }: INextOperatorForm) {
         options={dbTypeOptions}
         searchable
       />
+      <p className="text-sm text-fg-muted">{translate('agent.sqlHostLimit')}</p>
       <div className="grid gap-space-md md:grid-cols-2">
         <ToolTextField name="host" label={t('host', 'Host')} />
         <ToolNumberField

@@ -41,6 +41,7 @@ import {
 import { AgentEmptyState } from './components/agent-empty-state'
 import { CreateAgentDialog } from './components/create-agent-dialog'
 import { ImportAgentDialog } from './components/import-agent-dialog'
+import { DuplicateAgentDialog } from './components/duplicate-agent-dialog'
 import { RenameAgentDialog } from './components/rename-agent-dialog'
 import { useRenameAgent } from './hooks/use-rename-agent'
 import { useCollectionView } from '@/stores/collection-view'
@@ -64,6 +65,7 @@ export default function AgentsPage() {
   const [createOpen, setCreateOpen] = useConsumedSearchFlag('create', '1')
   const [importOpen, setImportOpen] = useState(false)
   const [flowToDelete, setFlowToDelete] = useState<AgentFlow | null>(null)
+  const [flowToCopy, setFlowToCopy] = useState<AgentFlow | null>(null)
   const [flowToRename, setFlowToRename] = useState<AgentFlow | null>(null)
 
   const listQuery = useFetchAgentList({
@@ -303,6 +305,7 @@ export default function AgentsPage() {
           onDelete={setFlowToDelete}
           onExport={downloadFlowJson}
           onRename={setFlowToRename}
+          onDuplicate={setFlowToCopy}
           onEditTags={setFlowToEditTags}
           onViewLogs={handleViewLogs}
           onCreate={() => setCreateOpen(true)}
@@ -329,6 +332,15 @@ export default function AgentsPage() {
         onImport={handleImport}
       />
 
+      {flowToCopy &&
+        currentUserId &&
+        (flowToCopy.user_id || flowToCopy.tenant_id) === currentUserId && (
+          <DuplicateAgentDialog
+            source={flowToCopy}
+            ownerId={currentUserId}
+            close={() => setFlowToCopy(null)}
+          />
+        )}
       <RenameAgentDialog
         flow={flowToRename}
         open={Boolean(flowToRename)}

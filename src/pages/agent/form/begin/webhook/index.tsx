@@ -122,7 +122,11 @@ export function BeginWebhookFields() {
                 <FormControl>
                   <SelectWithSearch
                     value={field.value}
-                    onChange={field.onChange}
+                    onChange={(next) => {
+                      if (next !== field.value)
+                        form.setValue('security.allow_anonymous', false)
+                      field.onChange(next)
+                    }}
                     options={buildOptions(
                       Object.values(WebhookSecurityAuthType),
                     )}
