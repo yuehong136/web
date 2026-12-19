@@ -1,4 +1,6 @@
 import { FormFieldType, type FormFieldConfig, DataSourceKey } from '../types'
+import { BoxAuthorization } from '../components/box-authorization'
+import { boxTokenJSON } from './box'
 import { getSeafileFormFields } from './seafile'
 import { getDingTalkFormFields } from './dingtalk'
 import { getS3FormFields } from './s3'
@@ -18,9 +20,33 @@ import { getJiraFormFields } from '@/pages/settings/datasource/constants/jira'
 import { getDeletionSyncFields } from '@/pages/settings/datasource/constants/sync-settings'
 import { getRestApiFormFields } from './rest-api'
 import { getMicrosoftFormFields } from './microsoft'
+import { bigQueryFields } from './bigquery'
 import { getAzureBlobFormFields } from './azure-blob'
 import { getSalesforceFormFields } from './salesforce'
 import { getSharePointFormFields, getSlackFormFields } from './collaboration'
+
+export function boxAuthorizationField(
+  t: (key: string) => string,
+  editing = false,
+  disabled = false,
+): FormFieldConfig {
+  return {
+    label: t('datasource.boxOAuthConfiguration'),
+    name: 'config.credentials.box_tokens',
+    type: FormFieldType.Password,
+    required: !editing,
+    validate: (value) =>
+      !value || !!boxTokenJSON(value) || 'datasource.box.invalid',
+    render: ({ value, onChange }) => (
+      <BoxAuthorization
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        editing={editing}
+      />
+    ),
+  }
+}
 
 /**
  * 基础表单字段（所有数据源共用）
@@ -60,6 +86,7 @@ export const getBaseFormFields = (
 const getSourceFormFields = (
   t: (key: string) => string,
 ): Record<DataSourceKey, FormFieldConfig[]> => ({
+  [DataSourceKey.BIGQUERY]: bigQueryFields(t),
   [DataSourceKey.AZURE_BLOB]: getAzureBlobFormFields(t),
   [DataSourceKey.SALESFORCE]: getSalesforceFormFields(t),
   [DataSourceKey.OUTLOOK]: getMicrosoftFormFields(DataSourceKey.OUTLOOK, t),
@@ -91,14 +118,9 @@ const getSourceFormFields = (
     },
   ],
   [DataSourceKey.BOX]: [
+    boxAuthorizationField(t),
     {
-      label: t('datasource.boxOAuthConfiguration'),
-      name: 'config.credentials.box_tokens',
-      type: FormFieldType.Textarea,
-      required: true,
-    },
-    {
-      label: 'Folder ID',
+      label: t('datasource.box.folder'),
       name: 'config.folder_id',
       type: FormFieldType.Text,
       required: false,

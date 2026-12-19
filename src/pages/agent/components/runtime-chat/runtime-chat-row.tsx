@@ -271,6 +271,19 @@ function RuntimeMessageRow({
             hasAnswer &&
             sharedTrace(message.messageId)}
 
+          {!isStreaming &&
+          !hasAnswer &&
+          !message.tips &&
+          !message.logEvents?.length &&
+          !message.awaitingInputs?.length &&
+          !message.serverCancelled &&
+          !message.error &&
+          !message.locallyStopped &&
+          !message.interrupted ? (
+            <output className="block text-sm text-fg-muted">
+              {t('chat.settings.emptyResponse')}
+            </output>
+          ) : null}
           {message.serverCancelled ? (
             <output className="block text-xs break-words text-fg-muted">
               {t('chat.stream.serverCancelled')}

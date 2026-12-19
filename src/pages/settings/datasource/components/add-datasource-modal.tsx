@@ -16,7 +16,7 @@ import { toast } from 'sonner'
 import {
   getDataSourceDefaultValues,
   prepareDataSourceValues,
-  validateJiraCredentials,
+  validateDataSourceValues,
 } from '@/pages/settings/datasource/constants/form-values'
 import { ConnectorLogo } from './connector-logo'
 
@@ -44,7 +44,7 @@ export function AddDataSourceModal({
 
   const handleOk = async (values: Record<string, unknown>) => {
     if (loading) return
-    const errorKey = validateJiraCredentials(sourceData.id, values)
+    const errorKey = validateDataSourceValues(sourceData.id, values)
     if (errorKey) {
       toast.error(t(errorKey))
       return

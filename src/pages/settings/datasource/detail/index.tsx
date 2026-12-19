@@ -23,6 +23,7 @@ import {
   useTestDataSource,
 } from '@/hooks/use-datasource-request'
 import { useDataSourceFormFields, useDataSourceInfo } from '../constants'
+import { boxAuthorizationField } from '../constants/form-fields'
 import { DataSourceKey, type FormFieldConfig } from '../types'
 import { DataSourceLogsTable } from './logs-table'
 import { ConnectorLogo } from '../components/connector-logo'
@@ -32,7 +33,7 @@ import { DataSourceActions, getScheduleFields } from './schedule-controls'
 import {
   getDataSourceDefaultValues,
   prepareDataSourceValues,
-  validateJiraCredentials,
+  validateDataSourceValues,
 } from '@/pages/settings/datasource/constants/form-values'
 
 /** Data source configuration and sync operations console. */
@@ -55,9 +56,11 @@ export default function DataSourceDetailPage() {
   }>()
   const { handleTest, isTesting } = useTestDataSource(
     id,
-    detail?.source === DataSourceKey.OUTLOOK
-      ? 'datasource.microsoft.outlookTestFailed'
-      : undefined,
+    detail?.source === DataSourceKey.BIGQUERY
+      ? 'datasource.bigQuery.testFailed'
+      : detail?.source === DataSourceKey.OUTLOOK
+        ? 'datasource.microsoft.outlookTestFailed'
+        : undefined,
   )
 
   const isActive = isDataSourceActive(detail?.status)
@@ -66,7 +69,23 @@ export default function DataSourceDetailPage() {
   const source = detail?.source
   const fields = useMemo<FormFieldConfig[]>(() => {
     if (!source) return []
-    const sourceFields = formFields[source as DataSourceKey] || []
+    const sourceFields = (formFields[source] || []).map((field) => {
+      if (
+        source === DataSourceKey.BIGQUERY &&
+        field.name === 'config.credentials.service_account_json'
+      )
+        return {
+          ...field,
+          required: false,
+          placeholder: t('datasource.bigQuery.saved'),
+        }
+      if (
+        source === DataSourceKey.BOX &&
+        field.name === 'config.credentials.box_tokens'
+      )
+        return boxAuthorizationField(t, true, saveLoading)
+      return field
+    })
     const readOnlyBaseFields = baseFields.map((field) =>
       field.name === 'name' ? { ...field, disabled: true } : field,
     )
@@ -80,7 +99,7 @@ export default function DataSourceDetailPage() {
   const handleSave = async (values: Record<string, unknown>) => {
     if (!detail || saveLoading) return false
 
-    const errorKey = validateJiraCredentials(detail.source, values)
+    const errorKey = validateDataSourceValues(detail.source, values)
     if (errorKey) {
       toast.error(t(errorKey))
       return false
@@ -107,7 +126,14 @@ export default function DataSourceDetailPage() {
       const saved = await datasourceAPI.connector.set(data)
       queryClient.setQueryData(datasourceKeys.detail(id), saved)
       await queryClient.invalidateQueries({ queryKey: datasourceKeys.all })
-      setSavedForm({ id: detail.id, values })
+      setSavedForm({
+        id: detail.id,
+        values:
+          detail.source === DataSourceKey.BIGQUERY ||
+          detail.source === DataSourceKey.BOX
+            ? getDataSourceDefaultValues(detail.source, saved)
+            : values,
+      })
       toast.success(t('common.saved'))
       return true
     } catch {
@@ -194,6 +220,7 @@ export default function DataSourceDetailPage() {
               <div className="mt-space-lg flex flex-wrap items-center justify-end gap-space-sm border-t border-line-subtle pt-space-base">
                 {source &&
                   [
+                    DataSourceKey.BIGQUERY,
                     DataSourceKey.REST_API,
                     DataSourceKey.TEAMS,
                     DataSourceKey.ONEDRIVE,

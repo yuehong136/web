@@ -1,5 +1,51 @@
 export default {
   datasource: {
+    box: {
+      blocked: 'Allow pop-ups for this page and try again.',
+      clientId: 'Box client ID',
+      secret: 'Box client secret',
+      manual: 'Paste token JSON',
+      change: 'Change account',
+      saved:
+        'The saved account stays connected unless you authorize another account.',
+      folder: 'Folder ID',
+      invalid:
+        'Enter valid Box token JSON or authorize your account in a browser.',
+    },
+    bigQuery: {
+      description:
+        'Sync rows from a BigQuery table or GoogleSQL query. Query charges may apply.',
+      project: 'Billing project ID',
+      key: 'Service account JSON',
+      paste: 'Paste the complete service account key',
+      keyError:
+        'Enter valid service account JSON with a client email, private key and Google token endpoint.',
+      saved: 'Leave blank to keep the saved key',
+      mode: 'Read from',
+      table: 'Table',
+      dataset: 'Dataset ID',
+      tableId: 'Table ID',
+      contentTip:
+        'Separate columns with commas. The text from these columns becomes the document content.',
+      columnsError: 'Enter one or more column names separated by commas.',
+      location: 'Job location',
+      maximum_bytes_billed: 'Billing limit per query (bytes)',
+      budgetTip:
+        'BigQuery rejects queries that exceed this limit. The default is 1 GiB.',
+      advanced: 'Configure metadata, incremental sync and job options',
+      idTip:
+        'Use a stable unique column for document IDs. Leave blank to use a content hash.',
+      timeTip: 'Use a date, timestamp or numeric column to sync newer rows.',
+      job_timeout_ms: 'Job timeout (ms)',
+      page_size: 'Rows per result page',
+      batch_size: 'Documents per sync batch',
+      positive: 'Enter a positive whole number.',
+      advancedError:
+        'Open job options and enter positive whole numbers for the timeout, page size and batch size.',
+      cache: 'Reuse cached query results',
+      testFailed:
+        'Check the saved credentials, table or query, column names and billing limit.',
+    },
     mssqlDescription:
       'Connect to Microsoft SQL Server using a SELECT-only account.',
     mssqlQueryTip:

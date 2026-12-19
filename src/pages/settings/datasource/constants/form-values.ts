@@ -5,6 +5,8 @@ import {
 import { DataSourceFormDefaultValues } from '@/pages/settings/datasource/constants/default-values'
 import { deletionSyncSources } from '@/pages/settings/datasource/constants/sync-settings'
 import { getRestApiFormConfig, prepareRestApiConfig } from './rest-api-values'
+import { boxTokenJSON } from './box'
+import { prepareBigQueryConfig } from './bigquery'
 import { prepareAzureBlobConfig } from './azure-blob'
 import { getSalesforceFormValues, prepareSalesforceConfig } from './salesforce'
 
@@ -33,6 +35,18 @@ export function getDataSourceDefaultValues(
     },
   }
   const values: FormValues = { ...defaults, ...detail, config }
+  if (source === DataSourceKey.BIGQUERY) {
+    config.credentials = { service_account_json: '' }
+    return {
+      ...values,
+      bigQueryMode: config.query?.trim() ? 'sql' : 'table',
+      bigQueryAdvanced: false,
+    }
+  }
+  if (source === DataSourceKey.BOX) {
+    config.credentials = { box_tokens: '' }
+    return values
+  }
   if (source === DataSourceKey.SALESFORCE) {
     return { ...values, ...getSalesforceFormValues(config) }
   }
@@ -98,6 +112,9 @@ export function prepareDataSourceValues(
   previousConfig?: Record<string, unknown>,
 ): FormValues {
   const {
+    bigQueryMode,
+    bigQueryAdvanced: _advanced,
+    boxAuthPending: _pending,
     jiraAuthMode,
     restApiSettings: _restApiSettings,
     slackChannelScope,
@@ -112,6 +129,18 @@ export function prepareDataSourceValues(
         salesforceObjectScope,
       ),
     }
+  }
+  if (source === DataSourceKey.BIGQUERY)
+    return {
+      ...prepared,
+      config: prepareBigQueryConfig(values.config ?? {}, bigQueryMode),
+    }
+  if (source === DataSourceKey.BOX) {
+    const config = { ...values.config }
+    const token = getCredentials(config).box_tokens
+    if (!token) delete config.credentials
+    else config.credentials = { box_tokens: boxTokenJSON(token) }
+    return { ...prepared, config }
   }
   if (source === DataSourceKey.AZURE_BLOB) {
     return { ...prepared, config: prepareAzureBlobConfig(values.config ?? {}) }
@@ -187,10 +216,20 @@ export function prepareDataSourceValues(
   return { ...prepared, config }
 }
 
-export function validateJiraCredentials(
+export function validateDataSourceValues(
   source: DataSourceKey,
   values: FormValues,
 ): string | undefined {
+  if (source === DataSourceKey.BOX && values.boxAuthPending)
+    return 'datasource.box.invalid'
+  // Collapsed advanced controls keep their drafts but are unmounted from the form.
+  if (source === DataSourceKey.BIGQUERY && !values.bigQueryAdvanced) {
+    for (const key of ['job_timeout_ms', 'page_size', 'batch_size']) {
+      const value = values.config?.[key]
+      if (!Number.isSafeInteger(value) || Number(value) <= 0)
+        return 'datasource.bigQuery.advancedError'
+    }
+  }
   if (source !== DataSourceKey.JIRA) return undefined
   const credentials = getCredentials(values.config ?? {})
   if (values.jiraAuthMode === 'server') {

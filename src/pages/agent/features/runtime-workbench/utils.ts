@@ -363,10 +363,13 @@ export function normalizeRuntimeEvent(raw: unknown): NormalizedRuntimeEvent {
     messageId: payload.message_id,
     taskId: payload.task_id,
     sessionId:
-      payload.session_id ||
-      (isRecord(data) && typeof data.session_id === 'string'
-        ? data.session_id
-        : undefined),
+      typeof payload.session_id === 'string' && payload.session_id.trim()
+        ? payload.session_id
+        : isRecord(data) &&
+            typeof data.session_id === 'string' &&
+            data.session_id.trim()
+          ? data.session_id
+          : undefined,
     data,
     errorMessage,
     outputContent: extractRuntimeOutputContent(data),

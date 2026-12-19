@@ -412,3 +412,22 @@ it('relabels creation, update and missing times without discarding the release d
     expect(document.querySelector('textarea')?.value).toBe('发布 초안')
   }
 })
+
+it('matches an exact canvas type independently of the agent and pipeline category', async () => {
+  await render()
+  const field = container.querySelector<HTMLInputElement>(
+    'input[aria-label="Exact canvas type"]',
+  )!
+  await type(field, '  Support  ')
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      page: 1,
+      canvas_type: 'Support',
+      canvas_category: undefined,
+    }),
+  )
+  await type(field, '')
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ canvas_type: undefined }),
+  )
+})

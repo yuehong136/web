@@ -1,5 +1,6 @@
 export default {
   agents: {
+    canvasType: '精确匹配画布类型',
     duplicate: '创建副本',
     copyTitle: '{{name}}（副本）',
     copyName: '副本名称',

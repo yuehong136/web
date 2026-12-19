@@ -273,6 +273,11 @@ export const generateDataSourceInfo = (
       />
     ),
   },
+  [DataSourceKey.BIGQUERY]: {
+    name: 'BigQuery',
+    description: t('datasource.bigQuery.description'),
+    icon: <Database className="size-icon-lg text-fg" />,
+  },
   [DataSourceKey.MYSQL]: {
     name: 'MySQL',
     description: t('datasource.mysqlDescription'),
@@ -411,6 +416,7 @@ export const DataSourceGroups = {
     DataSourceKey.BITBUCKET,
   ],
   database: [
+    DataSourceKey.BIGQUERY,
     DataSourceKey.MYSQL,
     DataSourceKey.POSTGRESQL,
     DataSourceKey.MSSQL,

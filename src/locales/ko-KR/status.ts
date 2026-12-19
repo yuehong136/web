@@ -34,7 +34,7 @@ export const koreanTranslationStatus = {
   },
   agents: {
     translated: 52,
-    englishFallback: 96,
+    englishFallback: 97,
   },
   flow: {
     translated: 577,
@@ -50,7 +50,7 @@ export const koreanTranslationStatus = {
   },
   datasource: {
     translated: 27,
-    englishFallback: 375,
+    englishFallback: 408,
   },
   explore: {
     translated: 10,

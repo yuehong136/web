@@ -153,14 +153,14 @@ export const searchAPI = {
     signal?: AbortSignal
   }): Promise<unknown> =>
     apiClient.post(
-      '/v1/conversation/mindmap',
+      '/v1/chat/mindmap',
       {
         question: data.question,
         kb_ids: data.kb_ids,
         search_id: data.search_id,
         doc_ids: data.doc_ids,
       },
-      { signal: data.signal },
+      { ...sdkBase, signal: data.signal },
     ),
 
   // 分享态查询思维导图（对齐 ragflow /searchbots/mindmap）
@@ -187,6 +187,10 @@ export const searchAPI = {
         signal: data.signal,
         // Entry failures must never clear or redirect the product session.
         skipAuth: true,
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        redirect: 'error',
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       },
     )

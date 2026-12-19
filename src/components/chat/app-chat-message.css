@@ -64,6 +64,11 @@
     margin-top: var(--space-sm);
   }
 }
+/* Short answers hug their content. Wide blocks still respect the reading column. */
+.chat-transcript-message[data-align='start'] .chat-message-body {
+  width: fit-content;
+  max-width: 100%;
+}
 .chat-user-bubble {
   max-width: min(82%, 36rem);
 }

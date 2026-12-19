@@ -10,6 +10,7 @@ import {
   prepareDataSourceValues,
 } from '@/pages/settings/datasource/constants/form-values'
 import { DataSourceKey } from '@/pages/settings/datasource/types'
+import { boxAuthorizationLink, boxTokenJSON } from '../constants/box'
 import i18n from '@/locales/i18n'
 
 let root: Root
@@ -548,3 +549,48 @@ it.each(['en-US', 'zh-CN'])(
     )
   },
 )
+
+it('keeps BigQuery table and SQL modes exclusive and never resends a saved service key', async () => {
+  const source = DataSourceKey.BIGQUERY
+  await renderAdd(source)
+  const key = input('config.credentials.service_account_json')
+  expect(key.type).toBe('password')
+  await change(input('config.dataset_id'), 'ds')
+  await click(button('GoogleSQL'))
+  expect(input('config.dataset_id')).toBeNull()
+  await click(button(i18n.t('datasource.bigQuery.table')))
+  expect(input('config.dataset_id').value).toBe('ds')
+  const values = getDataSourceDefaultValues(source, {
+    config: {
+      query: ' SELECT id FROM docs ',
+      credentials: { service_account_json: 'private' },
+    },
+  })
+  expect(values.bigQueryMode).toBe('sql')
+  expect(JSON.stringify(values)).not.toContain('private')
+  const prepared = prepareDataSourceValues(source, values)
+  expect(prepared.config).toMatchObject({
+    query: 'SELECT id FROM docs',
+    maximum_bytes_billed: 1073741824,
+  })
+  for (const field of ['credentials', 'dataset_id', 'table_id'])
+    expect(prepared.config).not.toHaveProperty(field)
+})
+it('validates the Box authorization origin, application, and flow before navigating', () => {
+  const valid = {
+    flow_id: 'f',
+    expires_in: 900,
+    authorization_url:
+      'https://account.box.com/api/oauth2/authorize?state=f&client_id=a',
+  }
+  expect(boxAuthorizationLink(valid, 'a')).toBe(valid.authorization_url)
+  for (const bad of [
+    'https://evil.invalid/api/oauth2/authorize?state=f&client_id=a',
+    valid.authorization_url + '&state=x',
+  ])
+    expect(() =>
+      boxAuthorizationLink({ ...valid, authorization_url: bad }, 'a'),
+    ).toThrow()
+  expect(() => boxAuthorizationLink(valid, 'other')).toThrow()
+  expect(boxTokenJSON({ client_id: 'a' })).toBeUndefined()
+})

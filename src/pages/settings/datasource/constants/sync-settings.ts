@@ -12,6 +12,7 @@ export const deletionSyncSources = new Set<DataSourceKey>([
   DataSourceKey.GMAIL,
   DataSourceKey.IMAP,
   DataSourceKey.MOODLE,
+  DataSourceKey.BIGQUERY,
   DataSourceKey.MYSQL,
   DataSourceKey.POSTGRESQL,
   DataSourceKey.MSSQL,

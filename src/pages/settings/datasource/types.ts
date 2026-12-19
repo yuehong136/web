@@ -35,6 +35,7 @@ export enum DataSourceKey {
   BITBUCKET = 'bitbucket',
 
   // 数据库类
+  BIGQUERY = 'bigquery',
   MYSQL = 'mysql',
   POSTGRESQL = 'postgresql',
   MSSQL = 'mssql',

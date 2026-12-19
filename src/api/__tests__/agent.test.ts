@@ -314,6 +314,7 @@ test('agent tag APIs preserve tokens and REST envelopes through the domain clien
       page_size: 12,
       keywords: 'search',
       canvas_category: 'agent_canvas',
+      canvas_type: 'Support',
       orderby: 'title',
       desc: false,
     })
@@ -332,6 +333,7 @@ test('agent tag APIs preserve tokens and REST envelopes through the domain clien
     page_size: 12,
     keywords: 'search',
     canvas_category: 'agent_canvas',
+    canvas_type: 'Support',
     orderby: 'title',
     desc: false,
   })

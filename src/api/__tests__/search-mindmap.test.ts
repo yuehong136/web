@@ -20,7 +20,8 @@ test('mindmap passes cancellation through the shared client without serializing 
       doc_ids: ['doc'],
       signal: controller.signal,
     })
-    assert.equal(call?.endpoint, '/v1/conversation/mindmap')
+    assert.equal(call?.endpoint, '/v1/chat/mindmap')
+    assert.ok(call?.config?.baseURL?.endsWith('/api'))
     assert.equal(call?.config?.signal, controller.signal)
     assert.deepEqual(call?.data, {
       question: 'Question',
@@ -59,6 +60,9 @@ test('shared mindmap keeps entry credentials separate from the product session',
       search_id: 'shared-search',
     })
     assert.equal(config?.skipAuth, true)
+    assert.equal(config?.credentials, 'omit')
+    assert.equal(config?.redirect, 'error')
+    assert.equal(config?.referrerPolicy, 'no-referrer')
     assert.deepEqual(config?.headers, {
       Authorization: 'Bearer fixture-share-only',
     })

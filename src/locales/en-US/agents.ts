@@ -1,5 +1,6 @@
 export default {
   agents: {
+    canvasType: 'Exact canvas type',
     duplicate: 'Duplicate',
     copyTitle: '{{name}} (copy)',
     copyName: 'Name of copy',

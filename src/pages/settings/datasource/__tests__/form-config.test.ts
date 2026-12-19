@@ -4,7 +4,7 @@ import { getDataSourceFormFields } from '@/pages/settings/datasource/constants/f
 import {
   getDataSourceDefaultValues,
   prepareDataSourceValues,
-  validateJiraCredentials,
+  validateDataSourceValues,
 } from '@/pages/settings/datasource/constants/form-values'
 import { deletionSyncSources } from '@/pages/settings/datasource/constants/sync-settings'
 import { parseRestApiObject } from '@/pages/settings/datasource/constants/rest-api-values'
@@ -46,7 +46,6 @@ describe('connector configuration contracts', () => {
     })
     expect(legacy.config?.channels).toEqual(['general', '#engineering'])
   })
-
   it('defines complete SharePoint credentials and retains stored secrets and extensions on edit', () => {
     const config = {
       batch_size: 64,
@@ -76,7 +75,6 @@ describe('connector configuration contracts', () => {
     ])
     expect(deletionSyncSources.has(DataSourceKey.SHAREPOINT)).toBe(false)
   })
-
   it('serializes REST form text as objects/lists and keeps unexposed settings and credentials', () => {
     const config = {
       url: 'https://api.example.test/resources',
@@ -118,7 +116,6 @@ describe('connector configuration contracts', () => {
     })
     expect(config).toEqual(before)
   })
-
   it('emits valid empty REST JSON defaults, key/value maps and zero/decimal values', () => {
     const values = getDataSourceDefaultValues(DataSourceKey.REST_API)
     Object.assign(values.config!, {
@@ -161,7 +158,6 @@ describe('connector configuration contracts', () => {
       expect(() => parseRestApiObject(invalid, true)).toThrow()
     }
   })
-
   it('registers REST authentication, pagination, JSONPath and advanced fields with strict local validation', () => {
     const fields = getDataSourceFormFields(t)[DataSourceKey.REST_API]
     const field = (name: string) =>
@@ -216,7 +212,6 @@ describe('connector configuration contracts', () => {
     ).toMatchObject({ ...config, sync_deleted_files: false })
     expect(config.sync_deleted_files).toBe(true)
   })
-
   it('keeps Drive default personal scope usable without forcing explicit email or folder scopes', () => {
     const fields = getDataSourceFormFields(t)[DataSourceKey.GOOGLE_DRIVE]
     for (const name of [
@@ -234,12 +229,12 @@ describe('connector configuration contracts', () => {
       sync_deleted_files: false,
     })
   })
-
   it('exposes deletion sync only for sources with an approved deletion inventory contract', () => {
     const fields = getDataSourceFormFields(t)
     expect([...deletionSyncSources].sort()).toEqual([
       'airtable',
       'asana',
+      'bigquery',
       'bitbucket',
       'box',
       'confluence',
@@ -300,7 +295,7 @@ describe('connector configuration contracts', () => {
     })
   })
 
-  it('fills missing defaults while preserving stored config, credentials and enabled deletion sync', () => {
+  it('fills missing defaults and keeps Box config but does not reload server credentials', () => {
     const detail = {
       id: 'box-1',
       name: 'Box',
@@ -315,8 +310,11 @@ describe('connector configuration contracts', () => {
       folder_id: '0',
       sync_deleted_files: true,
       custom: 1,
-      credentials: { box_tokens: 'saved', tenant_scope: 'scope' },
+      credentials: { box_tokens: '' },
     })
+    expect(
+      prepareDataSourceValues(DataSourceKey.BOX, merged).config,
+    ).not.toHaveProperty('credentials')
     expect(detail.config).not.toHaveProperty('folder_id')
   })
 
@@ -337,7 +335,7 @@ describe('connector configuration contracts', () => {
       jira_username: 'server-user',
       jira_password: 'saved-password',
     })
-    expect(validateJiraCredentials(DataSourceKey.JIRA, merged)).toBeUndefined()
+    expect(validateDataSourceValues(DataSourceKey.JIRA, merged)).toBeUndefined()
     const submitted = prepareDataSourceValues(DataSourceKey.JIRA, merged)
     expect(submitted).not.toHaveProperty('jiraAuthMode')
     expect(submitted.config).not.toHaveProperty('is_cloud')
@@ -463,18 +461,18 @@ describe('connector configuration contracts', () => {
       config: { credentials: { token: 'token' } },
     })
     expect(cloud.jiraAuthMode).toBe('cloud')
-    expect(validateJiraCredentials(DataSourceKey.JIRA, cloud)).toBeUndefined()
+    expect(validateDataSourceValues(DataSourceKey.JIRA, cloud)).toBeUndefined()
     expect(
       prepareDataSourceValues(DataSourceKey.JIRA, cloud).config?.credentials,
     ).not.toHaveProperty('jira_password')
     expect(
-      validateJiraCredentials(DataSourceKey.JIRA, {
+      validateDataSourceValues(DataSourceKey.JIRA, {
         jiraAuthMode: 'server',
         config: { credentials: { jira_username: 'user' } },
       }),
     ).toBe('datasource.jiraServerCredentialsRequired')
     expect(
-      validateJiraCredentials(
+      validateDataSourceValues(
         DataSourceKey.JIRA,
         getDataSourceDefaultValues(DataSourceKey.JIRA),
       ),

@@ -18,6 +18,7 @@ import {
   ResourceCreateCard,
 } from '@/components/patterns/resource-card'
 import { StatusDot } from '@/components/studio'
+import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import {
   countFlowNodes,
@@ -41,6 +42,8 @@ interface AgentFilterBarProps {
   onOwnersChange: (owners: string[]) => void
   keyword: string
   onKeywordChange: (value: string) => void
+  canvasType: string
+  onCanvasTypeChange: (value: string) => void
   kind: AgentKindFilter
   onKindChange: (kind: AgentKindFilter) => void
   tags: string[]
@@ -62,6 +65,8 @@ export function AgentFilterBar({
   onOwnersChange,
   keyword,
   onKeywordChange,
+  canvasType,
+  onCanvasTypeChange,
   kind,
   onKindChange,
   tags,
@@ -119,6 +124,19 @@ export function AgentFilterBar({
         else onTagsChange(value)
       }}
       onClearFilters={onClearFilters}
+      actions={
+        <div className="w-full sm:w-44">
+          <Input
+            type="search"
+            inputSize="sm"
+            maxLength={32}
+            aria-label={t('agents.canvasType')}
+            placeholder={t('agents.canvasType')}
+            value={canvasType}
+            onChange={(e) => onCanvasTypeChange(e.target.value)}
+          />
+        </div>
+      }
       sort={{
         value: sortDescending ? 'desc' : 'asc',
         onChange: (value) => onSortDescendingChange(value === 'desc'),
@@ -145,11 +163,27 @@ export function AgentFilterBar({
   )
 }
 
+function customCanvasType(flow: AgentFlow) {
+  const type = flow.canvas_type
+  return type &&
+    type !== AgentCanvasType.AGENT &&
+    type !== AgentCanvasType.PIPELINE
+    ? type
+    : ''
+}
+
 function AgentKindBadge({ flow }: { flow: AgentFlow }) {
   const { t } = useTranslation()
   return (
     <Badge>
-      {t(isPipelineFlow(flow) ? 'agents.kindPipeline' : 'agents.kindAgent')}
+      <span className="max-w-36 truncate" title={customCanvasType(flow)}>
+        {[
+          t(isPipelineFlow(flow) ? 'agents.kindPipeline' : 'agents.kindAgent'),
+          customCanvasType(flow),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </span>
     </Badge>
   )
 }
@@ -308,9 +342,16 @@ export function AgentCollection({
           <ResourceCard
             key={flow.id}
             {...item(flow)}
-            eyebrow={t(
-              isPipelineFlow(flow) ? 'agents.kindPipeline' : 'agents.kindAgent',
-            )}
+            eyebrow={[
+              t(
+                isPipelineFlow(flow)
+                  ? 'agents.kindPipeline'
+                  : 'agents.kindAgent',
+              ),
+              customCanvasType(flow),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
             status={<AgentReleaseStatus flow={flow} />}
             chips={hasAgentChips(flow) ? <AgentChips flow={flow} /> : undefined}
             meta={<AgentMeta flow={flow} timeFormat={timeFormat} />}

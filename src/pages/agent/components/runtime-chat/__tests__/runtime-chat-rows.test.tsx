@@ -78,6 +78,24 @@ it('renders only the answer being written while it streams', async () => {
   ).toBe('running')
 })
 
+it('describes a finished empty turn without marking it as an error', async () => {
+  const transcript = createRuntimeTranscript([
+    { id: 'a1', role: 'assistant', content: '', isStreaming: false },
+  ])
+  await act(async () =>
+    root.render(
+      <RuntimeChatMessageList
+        canvasId="canvas"
+        rows={transcript.rows}
+        status={AgentRuntimeStatus.SUCCESS}
+        onSubmitAwaitingInputs={() => {}}
+      />,
+    ),
+  )
+  expect(host.querySelector('output')?.textContent).toBe('Empty response')
+  expect(host.querySelector('[data-run-error]')).toBeNull()
+})
+
 it('adds the input prompt as a row of its own under the finished answer', async () => {
   const transcript = createRuntimeTranscript([
     { id: 'q1', role: 'user', content: 'Question' },

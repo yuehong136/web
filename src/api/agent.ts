@@ -101,11 +101,8 @@ export const agentAPI = {
     if (params.desc !== undefined) query.desc = params.desc
     if (params.keywords || params.name)
       query.keywords = params.keywords || params.name || ''
-    if (params.canvas_category) {
-      query.canvas_category = params.canvas_category
-    } else if (params.canvas_type) {
-      query.canvas_category = resolveCanvasCategory(params.canvas_type)
-    }
+    if (params.canvas_category) query.canvas_category = params.canvas_category
+    if (params.canvas_type) query.canvas_type = params.canvas_type
 
     if (params.owner_ids?.length) query.owner_ids = params.owner_ids.join(',')
     if (params.tags?.length) query.tags = params.tags.join(',')

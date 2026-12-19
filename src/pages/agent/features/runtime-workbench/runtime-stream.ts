@@ -88,7 +88,8 @@ export async function consumeRuntimeRun(
           !event.event &&
           !event.errorMessage &&
           !event.messageId &&
-          !event.taskId
+          !event.taskId &&
+          !event.sessionId
         )
           return
         expectedSession ||= event.sessionId

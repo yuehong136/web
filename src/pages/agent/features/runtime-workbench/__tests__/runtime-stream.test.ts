@@ -229,3 +229,34 @@ test('an invalid wait frame cannot mark a run ready for input', async () => {
   })
   assert.equal(status, AgentRuntimeStatus.ERROR)
 })
+
+test('an empty turn delivers session identity without inventing progress or hiding interruptions', async () => {
+  for (const done of [true, false]) {
+    const frames = [
+      { session_id: 42, data: {} },
+      { session_id: '   ', data: {} },
+      { session_id: 'first', data: {} },
+      { session_id: 'other', event: 'message', data: { content: 'foreign' } },
+    ]
+    const response = new Response(
+      frames.map((frame) => 'data:' + JSON.stringify(frame) + '\n\n').join('') +
+        (done ? 'data:[DONE]\n\n' : ''),
+      { headers },
+    )
+    const sessions: string[] = []
+    const result = await consumeRuntimeRun(response, {
+      isActive,
+      onEvent(event) {
+        assert.equal(event.event, '')
+        assert.equal(event.logEvent, undefined)
+        if (event.sessionId) sessions.push(event.sessionId)
+        return false
+      },
+    })
+    assert.deepEqual(sessions, ['first'])
+    assert.equal(
+      result,
+      done ? AgentRuntimeStatus.SUCCESS : AgentRuntimeStatus.INTERRUPTED,
+    )
+  }
+})

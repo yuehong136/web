@@ -121,6 +121,8 @@ export const useAddDataSource = () => {
   >()
 
   const mutation = useMutation({
+    // Connector requests can contain a service key. Release the submitted draft on settlement.
+    gcTime: 0,
     mutationFn: (data: DataSourceSetRequest) =>
       datasourceAPI.connector.set(data),
     onSuccess: () => {
@@ -145,7 +147,11 @@ export const useAddDataSource = () => {
 
   const handleAddOk = useCallback(
     async (data: DataSourceSetRequest) => {
-      await mutation.mutateAsync(data)
+      try {
+        await mutation.mutateAsync(data)
+      } finally {
+        mutation.reset()
+      }
     },
     [mutation],
   )

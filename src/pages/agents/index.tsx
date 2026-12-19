@@ -59,6 +59,7 @@ export default function AgentsPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [keyword, setKeyword] = useState('')
+  const [canvasType, setCanvasType] = useState('')
   const [kind, setKind] = useState<AgentKindFilter>('all')
   const [timeFormat, setTimeFormat] = useState<AgentTimeFormat>('detailed')
   const [sortDesc, setSortDesc] = useState(true)
@@ -75,7 +76,8 @@ export default function AgentsPage() {
     owner_ids: owners.length ? owners : undefined,
     keywords: keyword,
     tags: selectedTags,
-    canvas_type: kind === 'all' ? undefined : kind,
+    canvas_category: kind === 'all' ? undefined : resolveCanvasCategory(kind),
+    canvas_type: canvasType.trim() || undefined,
   })
   const { data: tagCounts } = useFetchAgentTags()
   const setAgent = useSetAgent({
@@ -157,7 +159,11 @@ export default function AgentsPage() {
   }
 
   const filtered = Boolean(
-    owners.length || keyword || kind !== 'all' || selectedTags.length,
+    owners.length ||
+    keyword ||
+    canvasType ||
+    kind !== 'all' ||
+    selectedTags.length,
   )
   const [viewMode, setViewMode] = useCollectionView(
     'agents',
@@ -177,6 +183,7 @@ export default function AgentsPage() {
   const resetFilters = () => {
     setOwners([])
     setKeyword('')
+    setCanvasType('')
     setKind('all')
     setSelectedTags([])
     setPage(1)
@@ -228,6 +235,11 @@ export default function AgentsPage() {
                 setPage(1)
                 setKeyword(value)
               }}
+              canvasType={canvasType}
+              onCanvasTypeChange={(value) => {
+                setPage(1)
+                setCanvasType(value)
+              }}
               kind={kind}
               onKindChange={(value) => {
                 setPage(1)
@@ -243,6 +255,7 @@ export default function AgentsPage() {
                 setPage(1)
                 setOwners([])
                 setKind('all')
+                setCanvasType('')
                 setSelectedTags([])
               }}
               sortDescending={sortDesc}

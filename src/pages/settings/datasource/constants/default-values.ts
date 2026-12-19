@@ -4,6 +4,7 @@ import { s3DefaultValues } from './s3'
 import { confluenceDefaultValues } from './confluence'
 import { bitbucketDefaultValues } from './bitbucket'
 import { restApiDefaultValues } from './rest-api'
+import { bigQueryDefaults } from './bigquery'
 import { azureBlobDefaultValues } from './azure-blob'
 import { salesforceDefaultValues } from './salesforce'
 
@@ -12,6 +13,7 @@ import { salesforceDefaultValues } from './salesforce'
  */
 export const DataSourceFormDefaultValues: Record<DataSourceKey, any> = {
   ...microsoftDefaultValues,
+  [DataSourceKey.BIGQUERY]: bigQueryDefaults,
   [DataSourceKey.AZURE_BLOB]: azureBlobDefaultValues,
   [DataSourceKey.SALESFORCE]: salesforceDefaultValues,
   [DataSourceKey.SHAREPOINT]: {

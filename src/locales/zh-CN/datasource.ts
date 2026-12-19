@@ -1,5 +1,45 @@
 export default {
   datasource: {
+    box: {
+      blocked: '请允许此页面打开弹窗后重试。',
+      clientId: 'Box 客户端 ID',
+      secret: 'Box 客户端密钥',
+      manual: '粘贴令牌 JSON',
+      change: '更换账号',
+      saved: '重新授权前会继续使用已保存的账号。',
+      folder: '文件夹 ID',
+      invalid: '请输入有效的 Box 令牌 JSON，或通过浏览器授权账号。',
+    },
+    bigQuery: {
+      description:
+        '从 BigQuery 表或 GoogleSQL 查询同步数据行，查询可能产生费用。',
+      project: '计费项目 ID',
+      key: '服务账号 JSON',
+      paste: '粘贴完整的服务账号密钥',
+      keyError:
+        '请输入包含客户端邮箱、私钥和 Google 令牌端点的有效服务账号 JSON。',
+      saved: '留空沿用已保存的密钥',
+      mode: '数据来源',
+      table: '数据表',
+      dataset: '数据集 ID',
+      tableId: '表 ID',
+      contentTip: '用英文逗号分隔列名，这些列的文本会合并为文档正文。',
+      columnsError: '请输入列名，多个列名用英文逗号分隔。',
+      location: '作业区域',
+      maximum_bytes_billed: '单次查询计费上限（字节）',
+      budgetTip: 'BigQuery 会拒绝超过上限的查询，默认上限为 1 GiB。',
+      advanced: '配置元数据、增量同步和作业选项',
+      idTip: '使用稳定且唯一的列作为文档 ID，留空则对正文计算哈希。',
+      timeTip: '指定日期、时间戳或数值列，仅同步较新的数据行。',
+      job_timeout_ms: '作业超时（毫秒）',
+      page_size: '每页结果行数',
+      batch_size: '每批同步文档数',
+      positive: '请输入正整数。',
+      advancedError:
+        '请展开作业选项，将超时时间、每页行数和批次大小设为正整数。',
+      cache: '复用查询缓存',
+      testFailed: '请检查已保存的凭据、数据表或查询、列名和计费上限。',
+    },
     mssqlDescription: '使用只读 SELECT 账号连接 Microsoft SQL Server。',
     mssqlQueryTip:
       '请输入一条 SELECT 查询，支持 Markdown SQL 代码块和带 schema 的表名。WHERE、TOP、ORDER BY 和分页保留原有范围。',
