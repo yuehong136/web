@@ -596,3 +596,35 @@ it('changing pages cannot leave a hidden selection available to bulk commands', 
   expect(container.textContent).toContain('second.pdf')
   expect(container.querySelector(toolbar)).toBeNull()
 })
+
+it('opens the current parse log from a running or failed row without navigating to chunks', async () => {
+  mocks.list.mockResolvedValue({
+    docs: [
+      doc('active', {
+        run: '1',
+        progress: 0.425,
+        progress_msg: 'Extracting tables',
+      }),
+      doc('failed', {
+        run: '4',
+        progress: -1,
+        progress_msg: '[ERROR] Embedding failed',
+      }),
+    ],
+    total: 2,
+  })
+  const router = await render()
+  const logs = [
+    ...container.querySelectorAll<HTMLButtonElement>(
+      'tbody button[aria-label*="Parse log"]',
+    ),
+  ]
+  expect(logs).toHaveLength(2)
+  expect(logs[0].getAttribute('aria-label')).toContain('active.pdf')
+  await act(async () => logs[0].click())
+  expect(panel()?.textContent).toContain('Extracting tables')
+  await act(async () => logs[1].click())
+  expect(panel()?.textContent).toContain('Embedding failed')
+  expect(panel()?.textContent).not.toContain('Extracting tables')
+  expect(router.state.location.pathname).toBe('/knowledge/kb/documents')
+})

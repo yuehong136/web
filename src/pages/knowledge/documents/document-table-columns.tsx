@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Tooltip } from '@/components/ui'
+import { Logs } from 'lucide-react'
+import { Button, Tooltip } from '@/components/ui'
+import { TaskStatus } from './constants'
 import type { DataTableColumn } from '@/components/patterns'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
 import type { Document } from '@/types/api'
@@ -24,6 +26,7 @@ interface UseDocumentTableColumnsProps {
   onShowChunkMethodModal: (doc: Document) => void
   /** Retry from a failed status (may ask to confirm a re-parse). */
   onRetryParse: (doc: Document) => void
+  onShowParseLog: (doc: Document) => void
 }
 
 /** The file name as a link to its chunks, under its type tile. */
@@ -74,6 +77,7 @@ export function useDocumentTableColumns({
   statusPending,
   onShowChunkMethodModal,
   onRetryParse,
+  onShowParseLog,
 }: UseDocumentTableColumnsProps): DataTableColumn<Document>[] {
   const { t } = useTranslation()
 
@@ -119,10 +123,30 @@ export function useDocumentTableColumns({
         width: '10rem',
         cell: (record) => (
           <div className="flex flex-col items-start gap-space-xs">
-            <DocumentStatusBadge
-              document={record}
-              onRetry={() => onRetryParse(record)}
-            />
+            <div className="flex flex-wrap items-center gap-space-xs">
+              <DocumentStatusBadge
+                document={record}
+                onRetry={() => onRetryParse(record)}
+              />
+              {(record.run === TaskStatus.RUNNING ||
+                record.run === TaskStatus.FAIL) && (
+                <Tooltip content={t('knowledge.documents.inspector.parseLog')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-6 text-fg-muted"
+                    aria-label={t('knowledge.documents.actions.withName', {
+                      action: t('knowledge.documents.inspector.parseLog'),
+                      name: record.name,
+                    })}
+                    onClick={() => onShowParseLog(record)}
+                  >
+                    <Logs className="size-icon-sm" aria-hidden />
+                  </Button>
+                </Tooltip>
+              )}
+            </div>
             <div className="flex items-center gap-space-xs text-xs whitespace-nowrap text-fg-muted md:hidden">
               {t('knowledge.documents.table.retrieval')}
               <DocumentEnableSwitch
@@ -166,6 +190,7 @@ export function useDocumentTableColumns({
     [
       chunksHref,
       onRetryParse,
+      onShowParseLog,
       onShowChunkMethodModal,
       onToggleStatus,
       statusPending,

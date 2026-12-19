@@ -95,6 +95,7 @@ function DocumentsPage() {
     statusPending: actions.isChangingStatus,
     onShowChunkMethodModal: pageModals.handleShowChunkMethodModal,
     onRetryParse: pageModals.handleStartParse,
+    onShowParseLog: inspector.openDocument,
   })
   const inspectorPanel = useDocumentInspectorPanel({
     kbId,

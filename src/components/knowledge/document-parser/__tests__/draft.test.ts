@@ -156,6 +156,7 @@ test('strict configuration accepts actual document bounds and refuses invalid or
     { enable_children: false, children_delimiter: '' },
     { mineru_lang: 'Turkish' },
     { pages: [[1, 5]] },
+    { pages: [[1, 100000]] },
     { overlapped_percent: 90 },
     { image_context_size: 5000 },
   ])
@@ -262,4 +263,25 @@ test('built-in metadata default display never becomes clear intent; explicit emp
     { parser_config: { built_in_metadata: [] } },
   )
   assert.deepEqual(initial.parser_config.built_in_metadata, ['filename'])
+})
+
+test('an unrelated PDF edit never adds a page cap or replaces the saved range', () => {
+  for (const pages of [undefined, [[1, 100000]], [[1400, 2500]]]) {
+    const source = document({
+      suffix: 'pdf',
+      parser_config: {
+        layout_recognize: 'DeepDOC',
+        ...(pages ? { pages } : {}),
+      },
+    })
+    const initial = hydrateParserDraft(source)
+    const next = structuredClone(initial)
+    next.parser_config.chunk_token_num = 256
+    assert.deepEqual(
+      serializeParserDraft(initial, next, {
+        parser_config: { chunk_token_num: true },
+      }),
+      { parser_config: { chunk_token_num: 256 } },
+    )
+  }
 })
