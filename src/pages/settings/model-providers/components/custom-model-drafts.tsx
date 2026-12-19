@@ -7,6 +7,7 @@ import { ModelCapabilities } from '@/components/models/model-capabilities'
 import { InstanceModelEditor } from './instance-model-editor'
 
 export function CustomModelDrafts({
+  provider,
   models,
   selected,
   existingNames,
@@ -14,6 +15,7 @@ export function CustomModelDrafts({
   add,
   changeSelection,
 }: {
+  provider: string
   models: ReadonlyMap<string, InstanceModelInput>
   selected: ReadonlyMap<string, InstanceModelInput>
   existingNames: ReadonlySet<string>
@@ -45,6 +47,7 @@ export function CustomModelDrafts({
       {editing && (
         <div className="rounded-radius-md border border-line">
           <InstanceModelEditor
+            provider={provider}
             pending={pending}
             existingNames={existingNames}
             submitLabel={t('settings.models.discovery.addToSelection')}

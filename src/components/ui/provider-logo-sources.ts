@@ -65,6 +65,7 @@ import nvidiaLogo from '@lobehub/icons-static-svg/icons/nvidia-color.svg?url&no-
 import ollamaLogo from '@lobehub/icons-static-svg/icons/ollama.svg?url&no-inline'
 import openAiLogo from '@lobehub/icons-static-svg/icons/openai.svg?url&no-inline'
 import openCodeLogo from '@lobehub/icons-static-svg/icons/opencode.svg?url&no-inline'
+import newApiLogo from '@lobehub/icons-static-svg/icons/newapi-color.svg?url&no-inline'
 import openRouterLogo from '@lobehub/icons-static-svg/icons/openrouter.svg?url&no-inline'
 import ppioLogo from '@lobehub/icons-static-svg/icons/ppio-color.svg?url&no-inline'
 import qwenLogo from '@lobehub/icons-static-svg/icons/qwen-color.svg?url&no-inline'
@@ -162,6 +163,7 @@ export const LOBE_LOGOS: Record<string, LogoFile> = {
   ollama: { url: ollamaLogo, mono: true },
   openai: { url: openAiLogo, mono: true },
   opencode: { url: openCodeLogo, mono: true },
+  newapi: { url: newApiLogo },
   openrouter: { url: openRouterLogo, mono: true },
   ppio: { url: ppioLogo },
   qwen: { url: qwenLogo },

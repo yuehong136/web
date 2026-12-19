@@ -98,6 +98,20 @@ export const useProviderInstanceTasks = (provider: string, instance: string) =>
     gcTime: 0,
     refetchOnWindowFocus: false,
   })
+export const useProviderInstanceTask = (
+  provider: string,
+  instance: string,
+  task: string,
+) =>
+  useQuery({
+    queryKey: [...modelProviderKeys.instanceTasks(provider, instance), task],
+    queryFn: ({ signal }) =>
+      modelProvidersAPI.instanceTask(provider, instance, task, signal),
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
 export const useTenantModels = () => useQuery(tenantModelsQueryOptions())
 export const useModelDefaults = () => useQuery(modelDefaultsQueryOptions())
 

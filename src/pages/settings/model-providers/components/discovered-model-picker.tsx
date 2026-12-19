@@ -8,8 +8,18 @@ import { ModelCapabilities } from '@/components/models/model-capabilities'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Pencil } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { InstanceModelEditor } from './instance-model-editor'
 
 interface Props {
+  provider: string
+  edit: (draft: InstanceModelInput) => void
   page: ModelDiscoveryPage
   selected: ReadonlyMap<string, InstanceModelInput>
   pending: boolean
@@ -18,6 +28,8 @@ interface Props {
 }
 
 export function DiscoveredModelPicker({
+  provider,
+  edit,
   page,
   selected,
   pending,
@@ -26,6 +38,7 @@ export function DiscoveredModelPicker({
 }: Props) {
   const { t } = useTranslation()
   const id = useId()
+  const [editing, setEditing] = useState<InstanceModelInput>()
   const [query, setQuery] = useState('')
   const normalized = query.trim().toLowerCase()
   const models = page.items.filter((model) =>
@@ -75,11 +88,11 @@ export function DiscoveredModelPicker({
           {models.map((model) => (
             <li
               key={model.model_name}
-              className="border-b border-line-subtle p-space-sm last:border-0"
+              className="flex items-start gap-space-xs border-b border-line-subtle p-space-sm last:border-0"
             >
               <label
                 htmlFor={`${id}-${encodeURIComponent(model.model_name)}`}
-                className="flex cursor-pointer items-start gap-space-sm"
+                className="flex min-w-0 flex-1 cursor-pointer items-start gap-space-sm"
               >
                 <Checkbox
                   id={`${id}-${encodeURIComponent(model.model_name)}`}
@@ -113,6 +126,17 @@ export function DiscoveredModelPicker({
                   )}
                 </span>
               </label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={t('settings.models.discovery.edit', {
+                  name: model.model_name,
+                })}
+                onClick={() => setEditing(model)}
+              >
+                <Pencil aria-hidden className="size-icon-sm" />
+              </Button>
             </li>
           ))}
         </ul>
@@ -148,6 +172,34 @@ export function DiscoveredModelPicker({
             {t('common.next')}
           </Button>
         </nav>
+      )}
+      {editing && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditing(undefined)
+          }}
+        >
+          <DialogContent size="md" modal>
+            <DialogHeader>
+              <DialogTitle>
+                {t('settings.models.discovery.edit', {
+                  name: editing.model_name,
+                })}
+              </DialogTitle>
+            </DialogHeader>
+            <InstanceModelEditor
+              provider={provider}
+              draft={editing}
+              submitLabel={t('common.save')}
+              onCancel={() => setEditing(undefined)}
+              onSubmit={(draft) => {
+                edit(draft)
+                setEditing(undefined)
+              }}
+            />
+          </DialogContent>
+        </Dialog>
       )}
     </fieldset>
   )

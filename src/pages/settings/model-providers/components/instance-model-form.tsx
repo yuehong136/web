@@ -63,6 +63,7 @@ export function InstanceModelForm({
           </DialogTitle>
         </DialogHeader>
         <InstanceModelEditor
+          provider={provider}
           model={model}
           candidates={
             model

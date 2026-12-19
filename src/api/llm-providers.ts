@@ -20,6 +20,30 @@ import {
   type ModelDiscoveryPage,
 } from './llm-provider-types'
 
+const taskId = z.string().regex(/^[A-Za-z0-9_-]{1,256}$/)
+const taskResult = z
+  .object({
+    task_id: taskId,
+    status: z.enum(['pending', 'queued', 'running', 'processing']),
+    segments: z.array(z.never()).max(0).optional(),
+  })
+  .or(
+    z.object({
+      task_id: taskId,
+      status: z.literal('success'),
+      segments: z
+        .array(
+          z.object({
+            index: z.number().int().nonnegative().safe(),
+            content: z.string().refine((value) => !!value.trim()),
+          }),
+        )
+        .nonempty()
+        .refine(
+          (rows) => new Set(rows.map((row) => row.index)).size === rows.length,
+        ),
+    }),
+  )
 const currency = z.string().regex(/^[A-Z]{3}$/)
 const balanceSchema = z.union([
   z.object({
@@ -277,6 +301,21 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       if (!parsed.success) invalid()
       return parsed.data
     },
+    instanceTask: async (
+      provider: string,
+      instance: string,
+      id: string,
+      signal?: AbortSignal,
+    ) => {
+      if (!taskId.safeParse(id).success) invalid()
+      const response: unknown = await apiClient.get(
+        `${instancePath(provider, instance)}/tasks/${encodeURIComponent(id)}`,
+        { ...rest, signal, cache: 'no-store', responseContract: 'rest200' },
+      )
+      const parsed = taskResult.safeParse(response)
+      if (!parsed.success || parsed.data.task_id !== id) invalid()
+      return parsed.data
+    },
     instanceTasks: async (
       provider: string,
       instance: string,
@@ -294,7 +333,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       const parsed = z
         .array(
           z.object({
-            task_id: z.string().regex(/^[A-Za-z0-9_-]{1,256}$/),
+            task_id: taskId,
             status: z.enum([
               'pending',
               'queued',

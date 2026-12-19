@@ -57,7 +57,7 @@ export function ProviderResult<T>({
   children,
 }: {
   query: UseQueryResult<T>
-  section: 'providerTasks' | 'providerBalance'
+  section: 'providerTasks' | 'providerBalance' | 'providerTaskDetail'
   children: (data: T) => ReactNode
 }) {
   const { t } = useTranslation()

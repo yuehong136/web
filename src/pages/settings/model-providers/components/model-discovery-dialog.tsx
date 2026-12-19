@@ -34,6 +34,7 @@ export const supportsModelDiscovery = (provider: string) =>
     'MinerU',
     'OpenRouter',
     'OpenAI-API-Compatible',
+    'New API',
     'VLLM',
     'LM-Studio',
     'Xinference',
@@ -82,6 +83,9 @@ function ModelDiscoveryForm({
       ? 'http://127.0.0.1:11434'
       : (DEFAULT_BASE_URLS[provider] ?? ''),
   )
+  const gateway = provider === 'New API'
+  const ready = !gateway || (!!key.trim() && !!url.trim())
+  const [edits, setEdits] = useState(new Map<string, InstanceModelInput>())
   const [region, setRegion] = useState('')
   const [page, setPage] = useState<ModelDiscoveryPage>()
   const [selected, setSelected] = useState<Map<string, InstanceModelInput>>(
@@ -124,6 +128,7 @@ function ModelDiscoveryForm({
     setter(value)
     setPhase('idle')
     setPage(undefined)
+    setEdits(new Map())
     setSelected(
       (current) =>
         new Map([...current].filter(([name]) => customModels.has(name))),
@@ -149,11 +154,13 @@ function ModelDiscoveryForm({
     const operation = begin()
     setPhase('discovering')
     setDiscoveryFailed(false)
-    if (reset)
+    if (reset) {
+      setEdits(new Map())
       setSelected(
         (current) =>
           new Map([...current].filter(([name]) => customModels.has(name))),
       )
+    }
     invalidate()
     try {
       const result = await modelProvidersAPI.discoverModels(
@@ -189,7 +196,7 @@ function ModelDiscoveryForm({
   // its models at once instead of asking for another click.
   const started = useRef(false)
   useEffect(() => {
-    if (started.current || !initialKey) return
+    if (started.current || !initialKey || gateway) return
     started.current = true
     void discover(1, true, initialKey)
     // Runs once for the key the form opened with.
@@ -203,7 +210,7 @@ function ModelDiscoveryForm({
     custom_models: [...selected.values()].map(discoveredModelRegistration),
   })
   const verify = async () => {
-    if (pending || !selected.size) return
+    if (pending || !ready || !selected.size) return
     const operation = begin()
     setPhase('verifying')
     invalidate()
@@ -221,7 +228,7 @@ function ModelDiscoveryForm({
     }
   }
   const save = async () => {
-    if (!name.trim() || !selected.size || !verified) return
+    if (pending || !ready || !name.trim() || !selected.size || !verified) return
     const operation = begin()
     setPhase('saving')
     setFailure(undefined)
@@ -275,6 +282,7 @@ function ModelDiscoveryForm({
             <Input
               id="discovery-key"
               type="password"
+              required={gateway}
               autoComplete="new-password"
               value={key}
               onChange={(event) =>
@@ -283,7 +291,7 @@ function ModelDiscoveryForm({
               onPaste={(event) => {
                 // A pasted key is all discovery needs: look right away.
                 const text = event.clipboardData.getData('text').trim()
-                if (!text || key) return
+                if (!text || key || gateway) return
                 event.preventDefault()
                 credentialsChanged(setKey, text)
                 void discover(1, true, text)
@@ -294,21 +302,31 @@ function ModelDiscoveryForm({
             </Label>
             <Input
               id="discovery-url"
+              required={gateway}
+              aria-describedby={gateway ? 'gateway-url-hint' : undefined}
               value={url}
               onChange={(event) =>
                 credentialsChanged(setUrl, event.target.value)
               }
             />
-            <Label htmlFor="discovery-region">
-              {t('settings.models.instances.region')}
-            </Label>
-            <Input
-              id="discovery-region"
-              value={region}
-              onChange={(event) =>
-                credentialsChanged(setRegion, event.target.value)
-              }
-            />
+            {gateway ? (
+              <p id="gateway-url-hint" className="text-xs text-fg-muted">
+                {t('settings.models.discovery.gatewayHint')}
+              </p>
+            ) : (
+              <>
+                <Label htmlFor="discovery-region">
+                  {t('settings.models.instances.region')}
+                </Label>
+                <Input
+                  id="discovery-region"
+                  value={region}
+                  onChange={(event) =>
+                    credentialsChanged(setRegion, event.target.value)
+                  }
+                />
+              </>
+            )}
             <Label htmlFor="discovery-instance-name">
               {t('settings.models.instances.name')}
             </Label>
@@ -323,6 +341,7 @@ function ModelDiscoveryForm({
             <Button
               type="button"
               variant="outline"
+              disabled={!ready}
               onClick={() => void discover(1, true)}
             >
               {t('settings.models.discovery.find')}
@@ -356,11 +375,26 @@ function ModelDiscoveryForm({
             />
           ) : page ? (
             <DiscoveredModelPicker
+              provider={provider}
+              edit={(model) => {
+                setEdits((current) =>
+                  new Map(current).set(model.model_name, model),
+                )
+                if (selected.has(model.model_name)) {
+                  setSelected((current) =>
+                    new Map(current).set(model.model_name, model),
+                  )
+                  invalidate()
+                }
+              }}
               page={{
                 ...page,
-                items: page.items.filter(
-                  (model) => !customModels.has(model.model_name),
-                ),
+                items: page.items
+                  .filter((model) => !customModels.has(model.model_name))
+                  .map((model) => ({
+                    ...model,
+                    ...edits.get(model.model_name),
+                  })),
               }}
               selected={selected}
               pending={pending}
@@ -372,6 +406,7 @@ function ModelDiscoveryForm({
             />
           ) : null}
           <CustomModelDrafts
+            provider={provider}
             models={customModels}
             selected={selected}
             pending={pending}
@@ -426,7 +461,7 @@ function ModelDiscoveryForm({
           )}
         </div>
         <DialogFooter>
-          {configureManually && (
+          {configureManually && !gateway && (
             <Button
               variant="ghost"
               onClick={configureManually}
@@ -441,8 +476,8 @@ function ModelDiscoveryForm({
           <Button
             variant={verified ? 'outline' : 'default'}
             onClick={() => void verify()}
-            disabled={!selected.size}
-            aria-disabled={pending || !selected.size}
+            disabled={!ready || !selected.size}
+            aria-disabled={pending || !ready || !selected.size}
             aria-busy={phase === 'verifying'}
             className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
           >
@@ -454,7 +489,9 @@ function ModelDiscoveryForm({
           <Button
             variant={verified ? 'default' : 'outline'}
             onClick={() => void save()}
-            disabled={pending || !name.trim() || !selected.size || !verified}
+            disabled={
+              pending || !ready || !name.trim() || !selected.size || !verified
+            }
             loading={phase === 'saving'}
           >
             {t('common.save')}

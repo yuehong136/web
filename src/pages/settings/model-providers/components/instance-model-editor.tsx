@@ -12,10 +12,20 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { toggleModelType } from './provider-form-schema'
+const gatewayTypes: ModelType[] = [
+  'chat',
+  'embedding',
+  'rerank',
+  'image2text',
+  'tts',
+  'speech2text',
+]
 const EMPTY_NAMES: ReadonlySet<string> = new Set()
 
 export function InstanceModelEditor({
   onSubmit,
+  provider,
+  draft,
   pending = false,
   submitLabel,
   existingNames = EMPTY_NAMES,
@@ -23,6 +33,8 @@ export function InstanceModelEditor({
   model,
   onCancel,
 }: {
+  provider?: string
+  draft?: InstanceModelInput
   onSubmit: (model: InstanceModelInput) => void | Promise<void>
   pending?: boolean
   submitLabel: string
@@ -34,14 +46,16 @@ export function InstanceModelEditor({
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const [name, setName] = useState(model?.name ?? '')
+  const allowedTypes =
+    provider === 'New API' ? gatewayTypes : modelTypeSchema.options
+  const [name, setName] = useState(model?.name ?? draft?.model_name ?? '')
   const [types, setTypes] = useState<ModelType[]>(
-    model?.model_types ?? ['chat'],
+    model?.model_types ?? draft?.model_types ?? ['chat'],
   )
   const [tokens, setTokens] = useState<number | undefined>(
-    model?.max_tokens ?? 0,
+    model?.max_tokens ?? draft?.max_tokens ?? 0,
   )
-  const [tools, setTools] = useState(false)
+  const [tools, setTools] = useState(draft?.is_tools ?? false)
   const [failed, setFailed] = useState(false)
   return (
     <form
@@ -54,6 +68,7 @@ export function InstanceModelEditor({
         if (
           !name.trim() ||
           !types.length ||
+          types.some((type) => !allowedTypes.includes(type)) ||
           tokens === undefined ||
           !Number.isSafeInteger(tokens) ||
           tokens < 0 ||
@@ -88,16 +103,14 @@ export function InstanceModelEditor({
           )
           if (!known) return
           setTypes(
-            modelTypeSchema.options.filter((type) =>
-              known.model_types.includes(type),
-            ),
+            allowedTypes.filter((type) => known.model_types.includes(type)),
           )
           setTokens(known.max_tokens ?? 0)
           setTools(known.is_tools ?? false)
         }}
         required
-        autoFocus={!model}
-        disabled={!!model}
+        autoFocus={!model && !draft}
+        disabled={!!model || !!draft}
       />
       {candidates?.length ? (
         // Any other name can still be typed: a catalog never lists every model.
@@ -109,7 +122,7 @@ export function InstanceModelEditor({
       ) : null}
       <fieldset className="flex flex-wrap gap-space-sm">
         <legend>{t('settings.models.localModel.type')}</legend>
-        {modelTypeSchema.options.map((type) => (
+        {allowedTypes.map((type) => (
           <label
             key={type}
             htmlFor={`${id}-${type}`}

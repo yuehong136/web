@@ -48,6 +48,9 @@ export default {
           'Leave Base URL empty to use the official endpoint for this region. A custom Base URL takes priority.',
       },
       discovery: {
+        gatewayHint:
+          'Enter an API key and the New API gateway URL, including /v1 or your proxy path. Find models or add one manually.',
+        edit: 'Edit {{name}}',
         addCustom: 'Add custom model',
         addToSelection: 'Add to selection',
         customModels: 'Custom model drafts',
@@ -156,6 +159,19 @@ export default {
         usedQuota: 'Used quota',
         requests: 'Requests',
         credits: 'Credits',
+      },
+      providerTaskDetail: {
+        title: 'Task {{id}}',
+        description:
+          'Status and text reported by the provider for this connection.',
+        segments: 'Task results',
+        segment: 'Segment {{index}}',
+        invalid: 'Check that the connection is active and has a valid key.',
+        denied: 'You do not have access to this task.',
+        missing: 'This task or connection is no longer available.',
+        unsupported: 'This provider does not support task details.',
+        loadFailed:
+          'Could not retrieve the result. Retry or check the task with the provider.',
       },
       providerTasks: {
         title: 'Provider tasks',

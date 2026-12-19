@@ -52,6 +52,7 @@ const MEMBERS: Record<Exclude<ProviderCategory, 'other'>, readonly string[]> = {
     'LongCat',
   ],
   aggregator: [
+    'New API',
     'OpenRouter',
     'SILICONFLOW',
     'TogetherAI',

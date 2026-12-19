@@ -47,6 +47,9 @@ export default {
           '服务地址留空时使用所选区域的官方端点；自定义服务地址优先。',
       },
       discovery: {
+        gatewayHint:
+          '填写密钥和 New API 网关地址，地址需包含 /v1 或代理路径。可查找模型，也可手动添加。',
+        edit: '编辑 {{name}}',
         addCustom: '添加自定义模型',
         addToSelection: '添加到选择',
         customModels: '自定义模型草稿',
@@ -146,6 +149,17 @@ export default {
         usedQuota: '已用额度',
         requests: '请求次数',
         credits: '点数',
+      },
+      providerTaskDetail: {
+        title: '任务 {{id}}',
+        description: '以下状态和文本来自当前连接的供应商。',
+        segments: '任务结果',
+        segment: '片段 {{index}}',
+        invalid: '请检查连接是否已启用且密钥有效。',
+        denied: '你没有查看此任务的权限。',
+        missing: '此任务或连接已不存在。',
+        unsupported: '此供应商不支持查看任务详情。',
+        loadFailed: '未能获取任务结果。请重试或查看供应商的任务状态。',
       },
       providerTasks: {
         title: '供应商任务',

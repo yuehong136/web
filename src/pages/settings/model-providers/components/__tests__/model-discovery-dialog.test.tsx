@@ -391,6 +391,7 @@ it('enables only providers with an implemented discovery contract', () => {
     'MinerU',
     'OpenRouter',
     'OpenAI-API-Compatible',
+    'New API',
     'VLLM',
     'LM-Studio',
     'Xinference',
@@ -644,3 +645,51 @@ it.each(['', 'synthetic-credential'])(
     }
   },
 )
+
+it('waits for both New API credentials and invalidates verification after editing a selected discovery result', async () => {
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ModelDiscoveryDialog
+          provider="New API"
+          initialKey="fixture"
+          close={close}
+        />
+      </QueryClientProvider>,
+    ),
+  )
+  expect(mocks.discover).not.toHaveBeenCalled()
+  expect(button('Find models').disabled).toBe(true)
+  await change('discovery-url', 'https://gateway.invalid/proxy/v1')
+  await change('discovery-instance-name', 'Test gateway')
+  await click(button('Find models'))
+  await choose('First model')
+  await click(button('Test connection'))
+  expect(button('Save').disabled).toBe(false)
+  await click(
+    document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Edit stable-a"]',
+    )!,
+  )
+  const edit = document.querySelector('form')!
+  const labels = [...edit.querySelectorAll('label')]
+  expect(labels.some((label) => label.textContent === 'Video')).toBe(false)
+  const vision = labels.find((label) => label.textContent === 'Vision')!
+  await click(vision.querySelector<HTMLElement>('[role=checkbox]')!)
+  await click(edit.querySelector('button[type=submit]')!)
+  expect(button('Save').disabled).toBe(true)
+  expect(document.body.textContent).toContain('1 model selected')
+  await click(button('Test connection'))
+  expect(mocks.verify.mock.calls.at(-1)![1].custom_models).toEqual([
+    {
+      model_name: 'stable-a',
+      model_types: ['chat'],
+      max_tokens: 0,
+      is_tools: true,
+    },
+  ])
+  await click(button('Save'))
+  expect(mocks.create.mock.calls.at(-1)![1].custom_models).toEqual(
+    mocks.verify.mock.calls.at(-1)![1].custom_models,
+  )
+})
