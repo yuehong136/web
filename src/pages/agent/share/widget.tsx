@@ -198,6 +198,7 @@ function WidgetChatWindow({
         canvasId: access.agentId,
         file: Array.from(files),
       })
+      if (result === null) return
       const uploaded = Array.isArray(result) ? result : [result]
 
       setMessageFiles((previous) => [...previous, ...uploaded])
@@ -440,6 +441,7 @@ function WidgetChatWindow({
             canvasId: access.agentId,
             file: Array.from(files),
           })
+          if (result === null) return
           const uploaded = Array.isArray(result) ? result : [result]
           setFormValues((previous) => ({
             ...previous,

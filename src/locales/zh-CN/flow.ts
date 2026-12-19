@@ -3,6 +3,10 @@ import { listOperationsMessages } from './flow-list-operations'
 
 export default {
   flow: {
+    debugInputLoadFailed: '加载调试输入失败。',
+    webhookTraceLoadFailed: '无法刷新 Webhook 跟踪记录，请重试。',
+    objectDraftInvalid: '请输入有效的 JSON 对象。当前仍使用上一次有效的值。',
+    arrayDraftInvalid: '请输入有效的 JSON 数组。当前仍使用上一次有效的值。',
     traceInput: '输入',
     traceInputEmpty: '未记录输入',
     traceOutput: '输出',
@@ -263,7 +267,7 @@ export default {
     addMessage: '新增消息',
     loop: '循环',
     loopDescription:
-      'loop为当前组件循环次数上限，当循环次数超过loop的值时，说明组件不能完成当前任务，请重新优化agent',
+      '设置变量初值，重复执行步骤，直到满足终止条件或达到次数上限。',
     exitLoop: '退出循环',
     exitLoopDescription: `等同于 "break"。此节点没有配置项。当循环体到达此节点时，循环终止。`,
     loopVariables: '循环变量',
@@ -980,8 +984,7 @@ export default {
     listOperations: '列表操作',
     listOperationsDescription: '对列表对象执行各种操作。',
     variableAssigner: '变量赋值器',
-    variableAssignerDescription:
-      '此组件对数据对象执行操作，包括提取、筛选和编辑数据中的键和值。',
+    variableAssignerDescription: '选择变量，然后指定更新变量值的方式。',
     variableAggregator: '变量聚合',
     variableAggregatorDescription:
       '该过程将来自多个分支的变量聚合到一个变量中，以实现下游节点的统一配置。',

@@ -71,8 +71,10 @@ export async function downloadShareAttachment({
     },
   )
 
-  if (!response.ok) {
-    throw new Error(`附件下载失败：HTTP ${response.status}`)
+  if (response.status !== 200) {
+    throw new Error(
+      `${t('agent.share.attachmentDownloadFailed')} (HTTP ${response.status})`,
+    )
   }
 
   const blob = await response.blob()

@@ -333,6 +333,7 @@ export const agentOperatorRegistry: OperatorRegistry = {
       category: AgentOperatorCategory.DATA,
       mode: AgentOperatorMode.SHARED,
       defaultName: 'Variable Assigner',
+      descriptionKey: 'flow.variableAssignerDescription',
       supportsGlobalVariables: true,
     },
   ),
@@ -349,6 +350,7 @@ export const agentOperatorRegistry: OperatorRegistry = {
     category: AgentOperatorCategory.CONTROL,
     mode: AgentOperatorMode.SHARED,
     defaultName: 'Loop',
+    descriptionKey: 'flow.loopDescription',
   }),
   [LegacyOperator.LoopStart]: defineOperator(LegacyOperator.LoopStart, {
     category: AgentOperatorCategory.CONTROL,

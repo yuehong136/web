@@ -23,6 +23,10 @@ import {
 } from '../../constant'
 import { useBuildPromptVariableOptions } from '../../hooks/use-get-begin-query'
 import { useFormValues } from '../../hooks/use-form-values'
+import {
+  constantDefault,
+  StructuredValue,
+} from '../components/structured-value'
 import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../../types'
 import {
@@ -41,7 +45,14 @@ const variableAssignerSchema = z.object({
       z.object({
         variable: z.string().optional(),
         operator: z.string().optional(),
-        parameter: z.union([z.string(), z.number(), z.boolean()]).optional(),
+        parameter: z
+          .union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+          ])
+          .optional(),
       }),
     )
     .optional(),
@@ -209,9 +220,7 @@ function VariableParameterField({
         render={({ field }) => (
           <FormItem>
             <FormLabel>{t('flow.parameter', 'Parameter')}</FormLabel>
-            <FormControl>
-              <Textarea rows={4} {...field} value={field.value ?? ''} />
-            </FormControl>
+            <StructuredValue {...field} />
           </FormItem>
         )}
       />
@@ -306,6 +315,17 @@ export const VariableAssignerForm = memo(function VariableAssignerForm({
               >
                 <QueryVariable
                   name={`variables.${index}.variable`}
+                  onChange={(next) => {
+                    if (next === variables[index]?.variable) return
+                    form.setValue(
+                      `variables.${index}.operator`,
+                      VariableAssignerLogicalOperator.Overwrite,
+                      { shouldDirty: true },
+                    )
+                    form.setValue(`variables.${index}.parameter`, '', {
+                      shouldDirty: true,
+                    })
+                  }}
                   hideLabel
                   className="min-w-0 flex-[2_1_0]"
                 />
@@ -321,7 +341,17 @@ export const VariableAssignerForm = memo(function VariableAssignerForm({
                             operatorField.value ||
                             VariableAssignerLogicalOperator.Overwrite
                           }
-                          onChange={operatorField.onChange}
+                          onChange={(next) => {
+                            if (next === operatorField.value) return
+                            operatorField.onChange(next)
+                            form.setValue(
+                              `variables.${index}.parameter`,
+                              next === VariableAssignerLogicalOperator.Set
+                                ? constantDefault(type)
+                                : '',
+                              { shouldDirty: true },
+                            )
+                          }}
                           options={buildOperatorOptions(t, type)}
                         />
                       </FormControl>

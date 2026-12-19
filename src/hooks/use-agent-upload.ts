@@ -1,3 +1,6 @@
+import { useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useMutation } from '@tanstack/react-query'
 import { agentAPI } from '@/api/agent'
 import { toast } from '@/lib/toast'
@@ -50,7 +53,9 @@ export const useUploadCanvasFile = () => {
 }
 
 export const useUploadPublicCanvasFile = (betaToken: string) => {
+  const { t } = useTranslation()
   const mutation = useMutation({
+    meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: async ({
       canvasId,
       file,
@@ -73,13 +78,23 @@ export const useUploadPublicCanvasFile = (betaToken: string) => {
 
       return agentAPI.uploadPublicFile(canvasId, file, betaToken)
     },
-    onError: () => {
-      toast.error(i18n.t('common.uploadFailed'))
-    },
   })
 
+  const { mutateAsync } = mutation
+  const uploadCanvasFile = useCallback(
+    async (params: UploadCanvasFileParams) => {
+      try {
+        return await mutateAsync(params)
+      } catch {
+        toast.error(t('common.uploadFailed'))
+        return null
+      }
+    },
+    [mutateAsync, t],
+  )
+
   return {
-    uploadCanvasFile: mutation.mutateAsync,
+    uploadCanvasFile,
     isLoading: mutation.isPending,
     isError: mutation.isError,
     error: mutation.error,

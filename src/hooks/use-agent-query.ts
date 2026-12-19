@@ -244,12 +244,15 @@ export const useFetchInputForm = (canvasId?: string, componentId?: string) => {
   const query = useQuery({
     queryKey: agentQueryKeys.inputForm(canvasId || '', componentId || ''),
     enabled: Boolean(canvasId) && Boolean(componentId),
+    retry: false,
     queryFn: async () => agentAPI.inputForm(canvasId || '', componentId || ''),
     placeholderData: () => ({}) satisfies AgentInputFormSchema,
   })
 
   return {
     data: query.data || ({} as AgentInputFormSchema),
+    refetch: query.refetch,
+    isPlaceholderData: query.isPlaceholderData,
     isLoading: query.isFetching,
     isError: query.isError,
     error: query.error,

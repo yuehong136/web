@@ -382,8 +382,14 @@ export function SingleStepDebugSheet({
   onClose,
 }: SingleStepDebugSheetProps) {
   const { t } = useTranslation()
-  const { data: inputForm } = useFetchInputForm(canvasId, componentId)
+  const {
+    data: inputForm,
+    isPlaceholderData,
+    isError,
+    refetch,
+  } = useFetchInputForm(canvasId, componentId)
   const { debugSingle, isLoading } = useDebugSingle()
+  const [debugFailed, setDebugFailed] = useState(false)
   const [result, setResult] = useState<unknown>(null)
   const nodeLabel = useGraphStore(
     (state) => state.getNode(componentId)?.data?.label,
@@ -410,11 +416,19 @@ export function SingleStepDebugSheet({
         return
       }
 
-      const response = await debugSingle({
-        canvas_id: canvasId,
-        component_id: componentId,
-        inputs: transferInputsArrayToObject(nextValues),
-      })
+      setResult(null)
+      setDebugFailed(false)
+      let response: unknown
+      try {
+        response = await debugSingle({
+          canvas_id: canvasId,
+          component_id: componentId,
+          inputs: transferInputsArrayToObject(nextValues),
+        })
+      } catch {
+        setDebugFailed(true)
+        return
+      }
       const responseMeta =
         response && typeof response === 'object'
           ? (response as DebugResponseLike)
@@ -500,16 +514,37 @@ export function SingleStepDebugSheet({
         </SheetHeader>
 
         <section className="overflow-y-auto px-space-md py-space-sm">
-          <DebugContent
-            canvasId={canvasId}
-            parameters={parameters}
-            ok={handleRunDebug}
-            isNext={false}
-            loading={isLoading}
-            className="min-h-0 flex-1 overflow-auto pb-space-md"
-            maxHeight="max-h-screen"
-          />
+          {isError ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-space-sm text-sm text-danger-fg"
+            >
+              {t('flow.debugInputLoadFailed')}
+              <Button variant="outline" onClick={() => void refetch()}>
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : isPlaceholderData ? (
+            <output className="text-sm text-fg-muted">
+              {t('flow.loading')}
+            </output>
+          ) : (
+            <DebugContent
+              canvasId={canvasId}
+              parameters={parameters}
+              ok={handleRunDebug}
+              isNext={false}
+              loading={isLoading}
+              className="min-h-0 flex-1 overflow-auto pb-space-md"
+              maxHeight="max-h-screen"
+            />
+          )}
 
+          {debugFailed && (
+            <p role="alert" className="mt-space-sm text-sm text-danger-fg">
+              {t('flow.singleStepDebugFailed')}
+            </p>
+          )}
           {result ? (
             shouldUseCodeExecLayout ? (
               <CodeExecDebugInspector

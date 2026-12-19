@@ -123,6 +123,10 @@ export const hideRawA2UICommandContent = (content: string) =>
 
 const normalizeEventData = (payload: RuntimeEventRecord): unknown => {
   let data = payload.data
+  // The Go runtime can encode the input form as JSON inside an SSE frame.
+  if (payload.event === 'user_inputs' && typeof data === 'string') {
+    data = parseJsonSafely(data)
+  }
 
   if (
     isRecord(data) &&
@@ -304,7 +308,9 @@ export function normalizeRuntimeEvent(raw: unknown): NormalizedRuntimeEvent {
     return { event: '' }
   }
 
-  const payload = raw as unknown as RuntimeEventRecord
+  const payload = (raw.event === 'waiting_for_user'
+    ? { ...raw, event: 'user_inputs' }
+    : raw) as unknown as RuntimeEventRecord
   const data = normalizeEventData(payload)
   const code =
     typeof payload.retcode === 'number'
@@ -313,12 +319,18 @@ export function normalizeRuntimeEvent(raw: unknown): NormalizedRuntimeEvent {
         ? payload.code
         : 0
 
+  const invalidForm =
+    payload.event === 'user_inputs' &&
+    typeof payload.data === 'string' &&
+    (!isRecord(data) || Array.isArray(data))
   const errorMessage =
     code !== 0
       ? [payload.retmsg, payload.message].find(
           (value) => typeof value === 'string' && value.trim(),
         ) || 'Run failed'
-      : undefined
+      : invalidForm
+        ? 'Invalid input form'
+        : undefined
 
   const logEvent =
     payload.event &&
@@ -343,7 +355,11 @@ export function normalizeRuntimeEvent(raw: unknown): NormalizedRuntimeEvent {
       : undefined
 
   return {
-    event: typeof payload.event === 'string' ? payload.event : '',
+    event: invalidForm
+      ? 'error'
+      : typeof payload.event === 'string'
+        ? payload.event
+        : '',
     messageId: payload.message_id,
     taskId: payload.task_id,
     sessionId:

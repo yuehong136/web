@@ -208,11 +208,9 @@ export const useTestWebhook = () => {
 
 export const useDebugSingle = () => {
   const mutation = useMutation({
+    meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: async (payload: DebugAgentNodePayload) =>
       agentAPI.debugSingle(payload),
-    onError: () => {
-      toast.error('调试失败')
-    },
   })
 
   return {

@@ -180,3 +180,52 @@ test('empty success envelopes stay silent while a blank business failure still e
     assert.deepEqual(events, ['message', code ? 'Run failed' : 'message_end'])
   }
 })
+
+test('waiting_for_user accepts an encoded form and survives a later DONE in the same session', async () => {
+  const form = {
+    inputs: {
+      n: { type: 'number', value: 0 },
+      ok: { type: 'boolean', value: false },
+    },
+    tips: 'Confirm',
+    session_id: 'A',
+  }
+  const events = [
+    { event: 'waiting_for_user', message_id: 'm', data: JSON.stringify(form) },
+    { event: 'workflow_finished', data: {} },
+  ]
+  const response = new Response(
+    events.map((frame) => 'data: ' + JSON.stringify(frame) + '\n\n').join('') +
+      'data: [DONE]\n\n',
+    { headers },
+  )
+  const status = await consumeRuntimeRun(response, {
+    isActive,
+    sessionId: 'A',
+    onEvent(event) {
+      if (event.messageId === 'm') {
+        assert.equal(event.event, 'user_inputs')
+        assert.equal(event.logEvent?.event, 'user_inputs')
+        assert.deepEqual(event.data, form)
+        assert.equal(event.sessionId, 'A')
+      }
+      return false
+    },
+  })
+  assert.equal(status, AgentRuntimeStatus.WAITING_INPUT)
+})
+test('an invalid wait frame cannot mark a run ready for input', async () => {
+  const response = new Response(
+    encode({ event: 'waiting_for_user', data: 'broken' }),
+    { headers },
+  )
+  const status = await consumeRuntimeRun(response, {
+    isActive,
+    onEvent(event) {
+      assert.equal(event.event, 'error')
+      assert.equal(event.errorMessage, 'Invalid input form')
+      return true
+    },
+  })
+  assert.equal(status, AgentRuntimeStatus.ERROR)
+})

@@ -1,11 +1,11 @@
 import { SliderInputFormField } from '@/components/forms/SliderInputFormField'
 import {
+  Form,
   FormControl,
   FormField,
   FormItem,
   FormLabel,
 } from '@/components/ui/form'
-import { Form } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { Switch } from '@/components/ui/switch'
@@ -24,6 +24,10 @@ import {
 } from '../../constant'
 import { useBuildPromptVariableOptions } from '../../hooks/use-get-begin-query'
 import { useFormValues } from '../../hooks/use-form-values'
+import {
+  constantDefault,
+  StructuredValue,
+} from '../components/structured-value'
 import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../../types'
 import {
@@ -42,7 +46,15 @@ const loopSchema = z.object({
       z.object({
         variable: z.string().optional(),
         type: z.string().optional(),
-        value: z.union([z.string(), z.number(), z.boolean()]).optional(),
+        value: z
+          .union([
+            z.string(),
+            z.number(),
+            z.boolean(),
+            z.record(z.string(), z.unknown()),
+            z.array(z.unknown()),
+          ])
+          .optional(),
         input_mode: z.string().optional(),
       }),
     )
@@ -68,19 +80,11 @@ function buildTypeOptions(values: string[]) {
 function buildLoopOutputs(
   variables: Array<{ variable?: string; type?: string }> = [],
 ) {
-  return variables.reduce<Record<string, { type?: string }>>((result, item) => {
-    const key = item.variable?.trim()
-
-    if (!key) {
-      return result
-    }
-
-    result[key] = {
-      type: item.type,
-    }
-
-    return result
-  }, {})
+  return Object.fromEntries(
+    variables
+      .filter((item) => item.variable?.trim())
+      .map((item) => [item.variable!.trim(), { type: item.type }]),
+  )
 }
 
 function buildConditionOperatorOptions(type?: string) {
@@ -191,9 +195,11 @@ function LoopVariableValueField({
         render={({ field }) => (
           <FormItem>
             <FormLabel>{t('flow.value', 'Value')}</FormLabel>
-            <FormControl>
-              <Textarea rows={4} {...field} value={field.value ?? ''} />
-            </FormControl>
+            <StructuredValue
+              key={type}
+              {...field}
+              array={type !== TypesWithArray.Object}
+            />
           </FormItem>
         )}
       />
@@ -418,7 +424,18 @@ export const LoopForm = memo(function LoopForm({ node }: INextOperatorForm) {
                       <FormControl>
                         <SelectWithSearch
                           value={typeField.value || TypesWithArray.String}
-                          onChange={typeField.onChange}
+                          onChange={(next) => {
+                            if (next === typeField.value) return
+                            typeField.onChange(next)
+                            form.setValue(
+                              `loop_variables.${index}.value`,
+                              loopVariables[index]?.input_mode ===
+                                InputMode.Variable
+                                ? ''
+                                : constantDefault(next),
+                              { shouldDirty: true },
+                            )
+                          }}
                           options={buildTypeOptions(
                             Object.values(TypesWithArray),
                           )}
@@ -435,7 +452,17 @@ export const LoopForm = memo(function LoopForm({ node }: INextOperatorForm) {
                       <FormControl>
                         <SelectWithSearch
                           value={inputModeField.value || InputMode.Constant}
-                          onChange={inputModeField.onChange}
+                          onChange={(next) => {
+                            if (next === inputModeField.value) return
+                            inputModeField.onChange(next)
+                            form.setValue(
+                              `loop_variables.${index}.value`,
+                              next === InputMode.Variable
+                                ? ''
+                                : constantDefault(type),
+                              { shouldDirty: true },
+                            )
+                          }}
                           options={buildTypeOptions(Object.values(InputMode))}
                         />
                       </FormControl>

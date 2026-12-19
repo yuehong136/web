@@ -3,6 +3,12 @@ import { listOperationsMessages } from './flow-list-operations'
 
 export default {
   flow: {
+    debugInputLoadFailed: 'Could not load debug inputs.',
+    webhookTraceLoadFailed: 'Could not refresh the webhook trace. Try again.',
+    objectDraftInvalid:
+      'Enter a valid JSON object. The last valid value is still in use.',
+    arrayDraftInvalid:
+      'Enter a valid JSON array. The last valid value is still in use.',
     traceInput: 'Input',
     traceInputEmpty: 'No input recorded',
     traceOutput: 'Output',
@@ -652,7 +658,7 @@ export default {
     listOperationsDescription: 'Perform operations on a list.',
     loop: 'Loop',
     loopDescription:
-      'Loop is the upper limit of the number of loops of the current component, when the number of loops exceeds the value of loop, it means that the component can not complete the current task, please re-optimize agent',
+      'Set starting values and repeat the steps until a condition or the iteration limit is reached.',
     loopItem: 'Loop Item',
     loopItemDescription: 'Loop Item node',
     markdown: 'Markdown',
@@ -1148,7 +1154,7 @@ export default {
       '\nThis process aggregates variables from multiple branches into a single variable to achieve unified configuration for downstream nodes.',
     variableAssigner: 'Variable assigner',
     variableAssignerDescription:
-      'This component performs operations on Data objects, including extracting, filtering, and editing keys and values in the Data.',
+      'Select a variable, then choose how to update its value.',
     variableAssignerLogicalOperatorOptions: {
       overwrite: 'Overwrite',
       clear: 'Clear',

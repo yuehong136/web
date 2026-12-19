@@ -61,6 +61,8 @@ export function WebhookSheet({
   const [responseSummary, setResponseSummary] = useState<unknown>()
   const [testing, setTesting] = useState(false)
   const [testError, setTestError] = useState<string>()
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
   const cancelledRef = useRef(false)
 
   useEffect(() => {
@@ -149,6 +151,7 @@ export function WebhookSheet({
 
     cancelledRef.current = false
     setTesting(true)
+    setRefreshFailed(false)
     setTestError(undefined)
     setResponseSummary(undefined)
     setTrace(undefined)
@@ -160,19 +163,17 @@ export function WebhookSheet({
       setTrace(baseline)
 
       const response = await agentAPI.testWebhook(testBuild.request)
+      if (!response.ok) {
+        setTestError(
+          `${t('agent.webhook.testFailed')} (HTTP ${response.status})`,
+        )
+        return
+      }
       const bodyText = await response.text()
       setResponseSummary(summarizeWebhookResponse(response, bodyText))
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-      }
-
       await pollTrace(baseline)
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : t('agent.webhook.testFailed')
-      setTestError(message)
-      toast.error(message)
+    } catch {
+      setTestError(t('agent.webhook.testFailed'))
     } finally {
       setTesting(false)
     }
@@ -182,10 +183,18 @@ export function WebhookSheet({
     if (!flowId) {
       return
     }
-    const nextTrace = adaptAgentWebhookTrace(
-      await agentAPI.fetchWebhookTrace(flowId),
-    )
-    setTrace(nextTrace)
+    setRefreshing(true)
+    setRefreshFailed(false)
+    try {
+      const nextTrace = adaptAgentWebhookTrace(
+        await agentAPI.fetchWebhookTrace(flowId),
+      )
+      setTrace(nextTrace)
+    } catch {
+      setRefreshFailed(true)
+    } finally {
+      setRefreshing(false)
+    }
   }, [flowId])
 
   return (
@@ -250,8 +259,16 @@ export function WebhookSheet({
             </div>
           ) : null}
 
+          {refreshFailed && (
+            <p role="alert" className="text-sm text-danger-fg">
+              {t('flow.webhookTraceLoadFailed')}
+            </p>
+          )}
           {testError ? (
-            <div className="rounded-radius-md border border-danger-line bg-danger-soft p-space-sm text-sm text-danger-fg">
+            <div
+              role="alert"
+              className="rounded-radius-md border border-danger-line bg-danger-soft p-space-sm text-sm text-danger-fg"
+            >
               {testError}
             </div>
           ) : null}
@@ -259,7 +276,7 @@ export function WebhookSheet({
           <div className="flex flex-wrap gap-space-sm">
             <Button
               onClick={() => void handleTest()}
-              disabled={testing || !flowId}
+              disabled={testing || refreshing || !flowId}
             >
               {testing ? (
                 <Loader2 className="mr-space-xs h-4 w-4 animate-spin" />
@@ -273,7 +290,7 @@ export function WebhookSheet({
             <Button
               variant="outline"
               onClick={() => void handleRefreshTrace()}
-              disabled={testing || !flowId}
+              disabled={testing || refreshing || !flowId}
             >
               <RefreshCw className="mr-space-xs h-4 w-4" />
               {t('agent.delivery.webhook.refreshTrace')}

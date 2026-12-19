@@ -108,7 +108,7 @@ function buildNodeOutputOptions({
   return nodeWithOutputList.map((node) => buildOutputOptions(node))
 }
 
-function buildUpstreamNodeOutputOptions({
+export function buildUpstreamNodeOutputOptions({
   nodes,
   edges,
   nodeId,
@@ -119,6 +119,17 @@ function buildUpstreamNodeOutputOptions({
 }) {
   if (!nodeId) return []
   const upstreamIds = filterAllUpstreamNodeIds(edges, [nodeId])
+  // A loop encloses its body in the graph. Its variables are in scope even
+  // when no edge points from the container to the assignment node.
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const visited = new Set([nodeId])
+  let parent = byId.get(nodeId)?.parentId
+  while (parent && !visited.has(parent)) {
+    visited.add(parent)
+    const container = byId.get(parent)
+    if (container?.data.label === Operator.Loop) upstreamIds.push(parent)
+    parent = container?.parentId
+  }
   return buildNodeOutputOptions({ nodes, nodeIds: upstreamIds })
 }
 
