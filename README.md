@@ -1,22 +1,18 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/hero-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="./.github/assets/readme/hero-light.svg">
-  <img alt="Multi-RAG — From knowledge to action. Connect knowledge, agents and applications." src="./.github/assets/readme/hero-light.svg" width="1280">
-</picture>
-
-<h1 align="center">Multi-RAG Frontend</h1>
-
 <p align="center">
-  An AI workspace for knowledge, conversations and agent workflows.<br>
-  Ingest documents. Inspect retrieval. Build agents. Share applications.
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/hero-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./.github/assets/readme/hero-light.svg">
+    <img src="./.github/assets/readme/hero-light.svg" alt="Multi-RAG connects document retrieval, agents and applications." width="100%">
+  </picture>
 </p>
 
+<a id="multi-rag-frontend"></a>
+
+<h1 align="center">Multi-RAG Web</h1>
+
 <p align="center">
-  <a href="https://github.com/yuehong136/web/actions/workflows/ci.yml"><img src="https://github.com/yuehong136/web/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI on master"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2563eb?style=flat-square" alt="Apache 2.0 license"></a>
-  <a href="./package.json"><img src="https://img.shields.io/badge/React-19-149eca?style=flat-square" alt="React 19"></a>
-  <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-7-3178c6?style=flat-square" alt="TypeScript 7"></a>
-  <a href="./package.json"><img src="https://img.shields.io/badge/Vite-8-646cff?style=flat-square" alt="Vite 8"></a>
+  <strong>Trace an AI answer to its source.</strong><br>
+  MultiRAG’s browser workspace for knowledge teams and developers building chat apps and agent workflows.
 </p>
 
 <p align="center">
@@ -24,76 +20,102 @@
 </p>
 
 <p align="center">
-  <a href="#capabilities">Features</a> ·
-  <a href="#quick-start">Quick&nbsp;start</a> ·
+  <a href="#walkthrough">Check a citation</a> ·
+  <a href="#quick-start">Run locally</a> ·
+  <a href="#agents">Agents</a><br>
+  <a href="#deployment">Deploy</a> ·
   <a href="#development">Develop</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="#contributing">Contribute</a>
 </p>
 
----
+<a id="walkthrough"></a>
 
-Multi-RAG brings document knowledge, retrieval, chat and visual agent orchestration into one interface. This repository contains the **React frontend** for the [MultiRAG backend](https://github.com/yuehong136/MultiRAG), with shared light/dark themes and English/Chinese interfaces.
+## Check a citation
 
-> **Start with Web.** The browser application is the primary product. The Electron desktop foundation is an internal preview; its release boundaries are documented [below](#desktop-preview).
+**Which port should I use to reach the local MultiRAG API directly?** The setup guide mentions three ports. Can your assistant tell them apart?
 
-## Capabilities
+Sign in to your team’s workspace or [run Web locally](#quick-start). You’ll need permission to create a knowledge base and a chat app. Check **Settings → Model providers** for an embedding model and a chat model.
 
-| Knowledge & retrieval                                                                                                                                          | Agents & workflows                                                                                                                    |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Import documents, configure parsing and chunking, inspect chunks, and test retrieval with document and metadata filters.                                       | Build agents and pipelines on a visual canvas, configure variables and structured output, and inspect execution and logs.             |
-| **Conversations & Studio**                                                                                                                                     | **Skills & MCP**                                                                                                                      |
-| Configure prompts, models and knowledge sources alongside test chat. Stream answers with citations, tool output, retrieval progress and collapsible reasoning. | Browse skill spaces, packages and files. Configure MCP servers, discover and test tools, and manage batch operations.                 |
-| **Share & embed**                                                                                                                                              | **Workspace administration**                                                                                                          |
-| Share agents as standalone pages or iframe widgets, with scoped themes, language selection, uploads and runtime attachments.                                   | Manage model providers, data sources, memory, teams, environments and API keys, plus server-defined channel connections and bindings. |
+### 1. Upload a note
 
-The knowledge workbench also exposes parent/child chunking, metadata templates, embedding compatibility checks, table column indexing/metadata roles, and GraphRAG configuration including local NER extraction. Parsing, indexing, model execution and available integrations depend on the connected backend and its configured providers.
+Save these three lines as `web-ports.txt`.
+
+```text
+Open Web on port 5173.
+The example API URL uses 8000.
+Direct MultiRAG API uses 8123.
+```
+
+In **Knowledge** (`/knowledge`), choose **Upload files** on first use or **Create knowledge base** if you already have one. Name it `WebSetup`, select English and an embedding model, then choose **Create and add documents**.
+
+Upload the file with **Parse after upload** on. In **Documents**, wait for **Completed** and a positive chunk count. Click the filename and check that the text still pairs `8123` with the direct API.
+
+### 2. Inspect the match
+
+Open **Retrieval test** in the same knowledge base (`/knowledge/:id/search`). Enter the question above and select **Start retrieval**. Open **Details → Raw** on a hit from `web-ports.txt`. A similarity score tells you how closely a passage matches the question. Read the passage to see which port it recommends.
+
+### 3. Check the citation in Studio
+
+1. Open **Studio** (`/studio`). Choose **Create a chat app** on first use or **New project → Conversational app**. Enter a name and description.
+2. Select a chat model. Under **Knowledge → Add knowledge base**, select `WebSetup`. In **Knowledge enhancements**, keep **Show sources** on.
+3. Save the app and start a new **Test chat**. Ask the same question and request a citation. Open the citation beside the answer and check both the filename and the passage.
+
+**What counts as a match?** The answer should say `8123` and cite the line about the direct API in `web-ports.txt`. **Not cited** means the server returned passages but the answer didn’t cite them.
+
+Now go to **Home** (`/home`), type `@` and choose your saved app under **Apps**. Ask **“Which port does our staging server use?”** The note doesn’t say. If the assistant gives a number, check whether its source supports that claim.
 
 <details>
-<summary><strong>See Studio in light and dark themes</strong></summary>
+<summary><strong>What to check if the answer is wrong</strong></summary>
 
-<br>
+- **No chunks.** Check the parsing status and logs. If parsing never started, select **Start parsing**. The backend needs a running worker and a working embedding model.
+- **Chunks but no hits.** Check that retrieval is enabled for the document. Clear document and metadata filters, then retry before lowering the similarity threshold.
+- **Hits but no citation.** In **Test chat → Run details**, check the knowledge base count and returned references. Check the app’s own retrieval settings and **Show sources**, save, then start a new test.
+
+</details>
+
+<details>
+<summary><strong>See the Studio editor and test chat in light or dark mode</strong></summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/acceptance/studio-editor-refinement-20261007/06-preview-zh-dark.jpg">
   <source media="(prefers-color-scheme: light)" srcset="./docs/acceptance/studio-editor-refinement-20261007/03-preview-light.jpg">
-  <img alt="Studio with instructions on the left and a test conversation on the right" src="./docs/acceptance/studio-editor-refinement-20261007/03-preview-light.jpg" width="1004" loading="lazy">
+  <img src="./docs/acceptance/studio-editor-refinement-20261007/03-preview-light.jpg" alt="Studio with app instructions on the left and a sample data analysis chat on the right" width="100%">
 </picture>
 
-Existing acceptance screenshots from 2026-10-07, using a sample data-analysis conversation. See the [Studio acceptance record](./docs/acceptance/studio-editor-refinement-20261007.md) for context.
+The [Studio review from October 7, 2026](./docs/acceptance/studio-editor-refinement-20261007.md) used a separate data analysis example. The layout has since evolved.
 
 </details>
 
-## Quick start
+<a id="quick-start"></a>
+
+## Run Web locally
+
+This repository starts the React client. The MultiRAG backend handles storage, parsing, indexing and model calls. Get an account and API address from your administrator or follow the [backend setup guide](https://github.com/yuehong136/MultiRAG/blob/main/README_EN.md#self-hosting) if you have repository access.
 
 ### 1. Prepare the environment
 
-- **Node.js 24**, selected by [`.nvmrc`](./.nvmrc); use the npm version declared in [`package.json`](./package.json) (`packageManager`).
-- A running, compatible **MultiRAG backend** and an account on that backend. This repository starts the frontend; models, storage and execution services run on the backend.
+Use **Node.js 24.x** and [**npm 11.9.0**](./package.json). [CI](./.github/workflows/ci.yml) selects Node 24 via [`.nvmrc`](./.nvmrc). Choose **24.15 or later** on that line to satisfy the [locked version of `jsdom`](./package-lock.json).
+
+Clone the repository with `git clone https://github.com/yuehong136/web`, then run the following commands.
 
 ```bash
-git clone https://github.com/yuehong136/web.git
 cd web
 npm ci
 cp .env.example .env.local
 ```
 
-`npm ci` runs the project's `postinstall`, which applies the dependency patches in [`patches/`](./patches) with `patch-package`. npm 11 and later block the install scripts of dependencies unless they are approved in `allowScripts`; the web app needs none of them. If you install with `--ignore-scripts`, run `npx patch-package` afterwards. Running it again is safe: applied patches are skipped.
+`npm ci` applies the [dependency patches](./patches/) during `postinstall`. If you disabled install scripts, run `npx patch-package` before starting Web.
 
 ### 2. Connect your backend
 
-Edit `.env.local` to match your services. These are the defaults from [`.env.example`](./.env.example):
+In `.env.local`, use the API origin without a trailing slash, `/v1` or `/api/v1`. For a direct connection to the default local service, replace the existing API setting with this line.
 
-```dotenv
-VITE_API_BASE_URL=http://localhost:8000
-VITE_ADMIN_API_BASE_URL=http://localhost:8130
-VITE_WS_BASE_URL=ws://localhost:8000
-VITE_SKILLS_API_PROTOCOL=multirag-assets-v1
-```
+`VITE_API_BASE_URL=http://127.0.0.1:8123`
 
-`VITE_SKILLS_API_PROTOCOL` selects the backend contract: `multirag-assets-v1` or `ragflow-skills-v1`. Set it to the contract your backend exposes; selection is explicit, with no automatic fallback. Other options are listed in [`.env.example`](./.env.example).
+[`.env.example`](./.env.example) and the [Web fallback](./src/constants/index.ts) use `http://localhost:8000`. Keep that value only if your API or proxy listens there. For a direct local connection, open [the ping endpoint](http://127.0.0.1:8123/api/v1/system/ping) and look for `pong`. This checks API reachability only.
 
-All `VITE_*` values are visible in the browser bundle. Configure provider secrets on the backend. Restart the dev server after changing environment values; production endpoint changes require rebuilding.
+**Treat every `VITE_*` value as public.** Keep provider secrets on the backend. Web sign-in needs no RAG API key in the build.
 
 ### 3. Open the workspace
 
@@ -101,17 +123,56 @@ All `VITE_*` values are visible in the browser bundle. Configure provider secret
 npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173), sign in, then create a knowledge base, configure a model, or open Studio to build an application. Use `npm run dev:host` for LAN testing.
+Open [localhost:5173](http://localhost:5173) or the URL printed by Vite. The sign-in page uses the name **Cairvo**. Sign in and [try the citation check](#walkthrough). Restart Vite after editing `.env.local`.
 
-<details>
-<summary><strong>Build and preview the Web application</strong></summary>
+For LAN testing, `npm run dev:host` binds to all interfaces. Use a backend address reachable from the other device’s browser.
+
+<a id="capabilities"></a>
+<a id="agents"></a>
+
+## Build a support agent
+
+In **Agents** (`/agents`), create an Agent. Use the canvas (`/agent/:id`) to connect these four nodes in order.
+
+**Begin → Retrieval → Agent → Message**
+
+1. In **Retrieval**, select `WebSetup` and keep `{sys.query}` as the question.
+2. In **Agent**, choose a model. Use the variable picker to include the question and the Retrieval node’s `formalized_content` in the prompt. Ask the model to flag missing evidence.
+3. In **Message**, insert the Agent node’s `content` output. Run the draft with the port question. Inspect the recorded steps to see which passage reached the model and what it returned.
+
+Use **Versions and publishing** to compare nodes and connections or create a private copy of a supported historical version. The [editor runs the draft](./src/pages/agent/runtime-contract.md). To check a release, choose **Published run** and start a new session. Existing sessions keep their original snapshot.
+
+[Sharing and embedding](./src/pages/agent/share/README.md) have separate access settings. Saving widget options writes the draft. Publishing creates a release. Generating a share link also requires a configured system token. Treat generated links and embed code as sensitive.
+
+### More workspace tools
+
+- Create a **Pipeline** in **Agents** to parse documents and write them to a knowledge base. Use **Search** (`/search`) to build a search app.
+- Discover and test MCP tools in **Connectors** (`/settings/mcp`). Browse packages and files in the [Skill library](./docs/skills-ui.md) (`/skills`).
+- Inspect sources in **Memory** (`/memory`) and [preview corrections](./docs/memory-revisions.md) where the backend supports them.
+- Create an image in `/images` and use it as the first frame of a clip in `/videos`. Availability and charges depend on the configured provider.
+
+<a id="deployment"></a>
+
+## Build and deploy
+
+Set the public endpoints for the target environment **before building**. A deployed client that points to `localhost` will contact each visitor’s own machine. Rebuild when the endpoints change.
 
 ```bash
 npm run build
 npm run preview
 ```
 
-`build` runs the full Web TypeScript check and creates `dist/`. API endpoints are selected at build time. Use a compatible backend and configure the hosting environment's API routing and SPA fallback before deploying.
+`build` runs `tsc -b` and `vite build`. Use `preview` to inspect the build locally. For hosting, serve `dist/` at the site root, excluding `*.map` and any `stats.html`.
+
+- Route `/api/` and `/v1/` requests to MultiRAG before the SPA fallback. Preserve streaming responses and allow the browser to reach the configured API origin.
+- Serve the [share and widget documents](./scripts/vite/embedded-documents.mjs) at `/agent/share` and `/chats/widget`. Fall back to `index.html` for application routes. Check a direct reload of `/knowledge` and a streamed answer after deployment.
+
+<details>
+<summary><strong>Admin, WebSocket and Skills settings</strong></summary>
+
+- The [Vite dev proxy](./vite.config.ts) forwards `/admin-api` to the API host on port `8130`. The [production admin client](./src/api/admin.ts) reads `VITE_ADMIN_API_BASE_URL` or derives port `8130` if unset.
+- The example `VITE_WS_BASE_URL` is `ws://localhost:8000`. Chat streams use server-sent events (SSE) over HTTP.
+- `VITE_SKILLS_API_PROTOCOL` selects `multirag-assets-v1` by default or `ragflow-skills-v1`. Match the [backend contract](./src/api/skill-protocol.ts) explicitly. There is no automatic fallback.
 
 </details>
 
@@ -119,86 +180,41 @@ npm run preview
 
 ### Stack
 
-| Area                    | Building blocks                                                           |
-| ----------------------- | ------------------------------------------------------------------------- |
-| Application             | React 19 · TypeScript 7 (strict) · Vite 8 · React Router                  |
-| State & transport       | TanStack Query · Zustand · shared API client · SSE / `eventsource-parser` |
-| Interface               | Tailwind CSS 4 · shadcn/ui + Base UI · semantic tokens · Lucide           |
-| AI surfaces             | AI Elements adaptations · XMarkdown · XYFlow · AntV G6 · Monaco · Lexical |
-| Content                 | Document previews · KaTeX · Mermaid · Recharts · DOMPurify                |
-| Language & verification | i18next · Node test / tsx · Vitest · ESLint                               |
-| Desktop preview         | Electron · Rolldown · typed preload bridge                                |
-
-Exact versions and the complete dependency list live in [`package.json`](./package.json) and [`package-lock.json`](./package-lock.json).
+React 19, TypeScript 7 and Vite 8 power the Web client. TanStack Query manages server data, Zustand holds UI state, and streaming chunks stay outside the Query cache. Browser targets in [`package.json`](./package.json) are Chrome and Edge 111+, Firefox 128+ and Safari 16.4+.
 
 ### Everyday commands
 
-| Command                     | Purpose                                                                   |
-| --------------------------- | ------------------------------------------------------------------------- |
-| `npm run dev`               | Start the local Vite server                                               |
-| `npm run build`             | Full Web type check and production build                                  |
-| `npm run lint`              | Lint application source                                                   |
-| `npm run test:unit`         | Run all source and tooling unit tests                                     |
-| `npm run test:ci`           | Validate the test inventory and run all source, tooling and desktop tests |
-| `npm run build:themes`      | Regenerate theme CSS and token outputs                                    |
-| `npm run build:analyze`     | Build with a bundle treemap; keep `stats.html` out of deployments         |
-| `npm run check:bundle-size` | Check bundle budgets after a build                                        |
+- `npm run lint` checks the application source.
+- `npm run test:unit` runs source and tooling unit tests.
+- `npm run test:ci` validates the test inventory and runs source, tooling and desktop tests.
+- `npm run build:themes` regenerates theme CSS and tokens.
+- `npm run build:analyze` builds the client and generates a bundle treemap.
+- `npm run check:bundle-size` checks bundle budgets after a build.
 
-For focused API, streaming, Agent, security and desktop checks, use the [verification matrix](./docs/agent-guidance/verification.md#scope). Full Web type checking is part of `build`; there are no bare `test`, `typecheck` or `format` scripts.
+The full Web type check runs in `npm run build`. With Chromium installed, run `npm run test:browser:production` against that build to check the workspace with simulated HTTP and SSE responses. See the [verification matrix](./docs/agent-guidance/verification.md#scope) for setup and focused checks.
 
 ### Repository map
 
-```text
-src/
-├── api/              Domain API clients and contract normalization
-├── components/       UI primitives → patterns → page templates
-├── entrypoints/      Web/Desktop composition and shared mount
-├── hooks/            Queries, mutations and shared behavior
-├── lib/              Streaming runtime, commands and domain helpers
-├── locales/          English and Simplified Chinese resources
-├── pages/            Knowledge, agents, Studio, Skills, settings…
-├── platform/         Browser-safe platform contracts and adapters
-├── stores/           Client state and UI preferences
-└── themes/           Semantic tokens, generators and scoped themes
-desktop/              Electron shell, bridge, build and contract tests
-docs/                 Architecture, guidance, roadmap and acceptance
-scripts/              Test inventory, file-size and bundle checks
-```
-
-Pages and features own business flows. Shared controls and chat patterns live in [components](./src/components/). The [shadcn configuration](./components.json) targets Base UI. TanStack Query owns server state, Zustand owns UI state, and stream chunks stay outside the Query cache. HTML and embedded content pass through sanitization or sandbox boundaries. Implementation rules live in [`AGENTS.md`](./AGENTS.md) and the [topic guides](./docs/agent-guidance/frontend.md).
+- Follow a screen from the [router](./src/lib/router.tsx) to [pages](./src/pages/), [query hooks](./src/hooks/) and [domain API clients](./src/api/).
+- Follow an answer through [streaming](./src/lib/streaming/), [message rendering](./src/components/chat/message-parts.tsx) and [cited versus retrieved passages](./src/components/chat/source-strip.tsx).
+- Find shared controls in [components](./src/components/), translations in [locales](./src/locales/) and design tokens in [themes](./src/themes/).
 
 ## Desktop preview
 
-The Electron foundation shares the Web renderer and adds a task-oriented Workbench, a command palette, native menus and a typed sandboxed preload bridge. It remains **an internal, non-release preview**. Desktop-native authentication hardening, durable Run recovery, auto-update, a local Host and verified Windows packaging/signing are still outside the delivered foundation.
-
-For local builds and platform limitations, follow [`desktop/README.md`](./desktop/README.md). Architecture and the staged roadmap live in the [Client Platform documentation](./docs/client-platform/README.md).
+The [Electron shell](./desktop/README.md) shares the Web renderer and adds a workbench, native menus and a sandboxed preload bridge. It is an **internal preview**. Native authentication, durable run recovery, automatic updates and verified Windows distribution remain outside this preview. See the [Client Platform roadmap](./docs/client-platform/README.md).
 
 ## Documentation
 
-| Start here                                                                                                            | What you will find                                                  |
-| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| [Engineering roadmap](./docs/engineering-modernization-roadmap.md)                                                    | Current engineering work and its delivery status                    |
-| [Agent instructions](./AGENTS.md)                                                                                     | The single entry point for repository rules; `CLAUDE.md` imports it |
-| [Frontend guidance](./docs/agent-guidance/frontend.md)                                                                | Organization, UI and internationalization                           |
-| [Memory corrections](./docs/memory-revisions.md)                                                                      | Revision previews, source withdrawal and operation acceptance       |
-| [Runtime guidance](./docs/agent-guidance/runtime.md)                                                                  | Data, streaming, embedding, security and client boundaries          |
-| [Verification & builds](./docs/agent-guidance/verification.md)                                                        | Checks selected by change scope and CI commands                     |
-| [Theme development](./src/themes/development-guide.md)                                                                | Design tokens, generated styles and component theming               |
-| [Knowledge settings](./src/pages/knowledge/settings/README.md) · [Metadata](./src/pages/knowledge/metadata/README.md) | Parsing, GraphRAG and metadata configuration contracts              |
-| [Client Platform](./docs/client-platform/README.md)                                                                   | Web/Desktop architecture, contracts and release boundaries          |
-| [Team handbook](./AI前端技术栈开发规范.md)                                                                            | AI interactions, engineering choices and review examples            |
+Most engineering guides are in Chinese.
+
+- **Knowledge** · [Parsing and GraphRAG](./src/pages/knowledge/settings/README.md) · [Metadata](./src/pages/knowledge/metadata/README.md)
+- **Apps and agents** · [Studio settings](./src/pages/studio/create-app/README.md) · [Agent execution](./src/pages/agent/runtime-contract.md) · [Sharing](./src/pages/agent/share/README.md)
+- **Engineering** · [Roadmap](./docs/engineering-modernization-roadmap.md) · [Frontend](./docs/agent-guidance/frontend.md) · [Runtime and security](./docs/agent-guidance/runtime.md) · [Themes](./src/themes/development-guide.md) · [Team handbook](./AI前端技术栈开发规范.md)
 
 ## Contributing
 
-Bug reports, focused fixes, documentation and translations are welcome via [Issues](https://github.com/yuehong136/web/issues) and [pull requests](https://github.com/yuehong136/web/pulls).
-
-1. Read [`AGENTS.md`](./AGENTS.md) and the topic guide for your change.
-2. Keep the patch focused, reuse shared UI and tokens, and update both English and Chinese product copy.
-3. Run the checks required by the [verification matrix](./docs/agent-guidance/verification.md#scope). Include actual results and any unverified boundaries in the PR; include light/dark screenshots for UI changes.
-4. Use Conventional Commits, such as `feat(knowledge): ...` or `docs: ...`.
-
-Browser targets are defined in [`package.json`](./package.json): Chrome/Edge 111+, Firefox 128+, Safari 16.4+.
+Open an [issue](https://github.com/yuehong136/web/issues) or [pull request](https://github.com/yuehong136/web/pulls). Read [`AGENTS.md`](./AGENTS.md), keep changes focused and use Conventional Commits. Update English and Chinese UI text together. Report the checks you ran and any unverified behavior. Include light and dark screenshots for UI changes.
 
 ## License
 
-[Apache License 2.0](./LICENSE) · Multi-RAG Frontend contributors.
+[Apache License 2.0](./LICENSE) · [CI on master](https://github.com/yuehong136/web/actions/workflows/ci.yml)

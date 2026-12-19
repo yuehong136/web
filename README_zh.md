@@ -1,22 +1,18 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/hero-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="./.github/assets/readme/hero-light.svg">
-  <img alt="Multi-RAG — 从知识到行动，连接知识、智能体与应用。" src="./.github/assets/readme/hero-light.svg" width="1280">
-</picture>
-
-<h1 align="center">Multi-RAG Frontend</h1>
-
 <p align="center">
-  面向知识、对话与智能体工作流的 AI 工作空间。<br>
-  导入文档，验证检索，编排智能体，将应用分享给更多人。
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/hero-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./.github/assets/readme/hero-light.svg">
+    <img src="./.github/assets/readme/hero-light.svg" alt="Multi-RAG 将文档检索、智能体与应用连接起来。" width="100%">
+  </picture>
 </p>
 
+<a id="multi-rag-frontend"></a>
+
+<h1 align="center">Multi-RAG Web</h1>
+
 <p align="center">
-  <a href="https://github.com/yuehong136/web/actions/workflows/ci.yml"><img src="https://github.com/yuehong136/web/actions/workflows/ci.yml/badge.svg?branch=master" alt="master 分支 CI 状态"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2563eb?style=flat-square" alt="Apache 2.0 许可证"></a>
-  <a href="./package.json"><img src="https://img.shields.io/badge/React-19-149eca?style=flat-square" alt="React 19"></a>
-  <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-7-3178c6?style=flat-square" alt="TypeScript 7"></a>
-  <a href="./package.json"><img src="https://img.shields.io/badge/Vite-8-646cff?style=flat-square" alt="Vite 8"></a>
+  <strong>点开 AI 回答里的引用，核对文档原文。</strong><br>
+  MultiRAG 的浏览器工作区，面向维护知识库、搭建对话应用和调试智能体工作流的团队。
 </p>
 
 <p align="center">
@@ -24,80 +20,103 @@
 </p>
 
 <p align="center">
-  <a href="#capabilities">能力</a> ·
-  <a href="#quick-start">快速开始</a> ·
+  <a href="#walkthrough">核对引用</a> ·
+  <a href="#quick-start">本地启动</a> ·
+  <a href="#agents">搭建智能体</a><br>
+  <a href="#deployment">部署</a> ·
   <a href="#development">开发</a> ·
   <a href="#documentation">文档</a> ·
   <a href="#contributing">贡献</a>
 </p>
 
----
+<a id="walkthrough"></a>
 
-Multi-RAG 将文档知识、检索、对话和可视化智能体编排整合在同一个界面中。本仓库是 [MultiRAG 后端](https://github.com/yuehong136/MultiRAG) 的 **React 前端**，提供统一的明暗主题与中英文界面。
+## 用三行文本核对引用
 
-> **从 Web 开始。** 浏览器应用是当前主产品。Electron 桌面基础仍为内部预览，发布边界见[桌面预览](#desktop-preview)。
+**直连本机 MultiRAG API 应该用哪个端口？** 启动说明里有三个端口。用这个问题，看看助手能否分清它们各自的用途。
 
-<a id="capabilities"></a>
+登录团队工作区，或先[在本机启动 Web](#quick-start)。账号需要有创建知识库和对话应用的权限。先在「设置 → 模型提供商」确认有可用的嵌入模型和聊天模型。
 
-## 核心能力
+### 1. 上传一份说明
 
-| 知识与检索                                                                                         | 智能体与工作流                                                                                |
-| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 导入文档，配置解析与分块，审阅切片，结合文档范围和元数据筛选验证检索效果。                         | 在可视化画布上编排 Agent 与 Pipeline，配置变量和结构化输出，查看执行过程与日志。              |
-| **对话与 Studio**                                                                                  | **Skills 与 MCP**                                                                             |
-| 在试聊旁配置提示词、模型和知识来源；流式展示回答、引用与工具输出，区分检索进度和可折叠的思考过程。 | 浏览技能空间、技能包与文件；配置 MCP 服务器，发现和测试工具，管理批量操作。                   |
-| **分享与嵌入**                                                                                     | **工作空间管理**                                                                              |
-| 通过独立页面或 iframe widget 分享智能体，支持作用域主题、语言选择、文件上传与运行时附件。          | 管理模型供应商、数据源、记忆库、团队、环境变量与 API 密钥，以及由服务端定义的渠道连接与绑定。 |
+将下面三行保存为 `web-ports.txt`。
 
-知识工作台还提供父子分块、元数据模板、嵌入模型兼容性检查、表格列索引/元数据角色，以及包含本地 NER 抽取方式的 GraphRAG 配置。解析、索引、模型执行与具体集成能力取决于所连接的后端及其供应商配置。
+```text
+浏览器访问 Web 用 5173。
+示例 API 地址用 8000。
+直连 MultiRAG API 用 8123。
+```
+
+进入「知识库」（`/knowledge`）。首次使用时选「上传文件」，已有知识库时选「创建知识库」。命名为 `WebSetup`，选择中文和嵌入模型，点击「创建并添加文档」。
+
+上传文件时开启「创建时解析」。在「文档」中等到状态变为「已完成」且分块数大于零。点击文件名，检查分块里的 `8123` 是否仍和「直连 MultiRAG API」出现在一起。
+
+### 2. 检查检索命中
+
+在同一知识库打开「检索测试」（`/knowledge/:id/search`），输入上面的问题，点击「开始检索」。找到来自 `web-ports.txt` 的结果，打开「详情 → 原文」。相似度反映片段与问题的匹配程度，具体该用哪个端口还要看原文。
+
+### 3. 在工作室核对引用
+
+1. 打开「工作室」（`/studio`）。首次使用时选「新建对话应用」，已有应用时选「新建项目 → 对话应用」。填写应用名称和描述。
+2. 选择聊天模型。在「知识来源 → 添加知识库」中选中 `WebSetup`，展开「知识增强」，保持「显示来源」开启。
+3. 保存应用，开始新的「试聊」。再问一次相同的问题，并要求附上引用。点开回答旁的引用，核对文件名和原文。
+
+**怎样才算核对成功？** 回答应给出 `8123`，引用应指向 `web-ports.txt` 里说明直连端口的那一行。若界面显示「未引用」，说明服务端返回了检索片段，但回答没有引用它们。
+
+现在回到「首页」（`/home`），输入 `@`，在「应用」中选择刚保存的对话应用。再问一句 **“我们的预发布环境用哪个端口？”** 这份说明没有给出答案。如果助手报出了端口号，看看它引用的原文能否支持这一结论。
 
 <details>
-<summary><strong>查看 Studio 的明暗主题</strong></summary>
+<summary><strong>回答有误时，先查哪里？</strong></summary>
 
-<br>
+- **没有分块**。检查解析状态和日志。若任务尚未启动，点击「开始解析」。后端需要有运行中的 worker 和可用的嵌入模型。
+- **有分块但没有命中**。确认文档已开启检索。先清除文档范围和元数据筛选再试，必要时再降低相似度阈值。
+- **检索命中但回答没有引用**。在「试聊 → 运行详情」中核对「知识库数量」和「返回引用」。检查应用自己的检索设置和「显示来源」，保存后重新试聊。
+
+</details>
+
+<details>
+<summary><strong>查看工作室编辑器和试聊的明暗主题</strong></summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/acceptance/studio-editor-refinement-20261007/06-preview-zh-dark.jpg">
   <source media="(prefers-color-scheme: light)" srcset="./docs/acceptance/studio-editor-refinement-20261007/03-preview-light.jpg">
-  <img alt="Studio 左侧编辑应用指令，右侧通过试聊验证配置" src="./docs/acceptance/studio-editor-refinement-20261007/03-preview-light.jpg" width="1004" loading="lazy">
+  <img src="./docs/acceptance/studio-editor-refinement-20261007/03-preview-light.jpg" alt="工作室左侧为应用指令，右侧为数据分析示例的试聊" width="100%">
 </picture>
 
-复用 2026-10-07 的验收截图，内容为示例数据分析对话。背景与验证范围见 [Studio 验收记录](./docs/acceptance/studio-editor-refinement-20261007.md)。
+截图来自 [2026 年 10 月 7 日的工作室验收记录](./docs/acceptance/studio-editor-refinement-20261007.md)，使用的是另一个数据分析示例。当前界面布局已有调整。
 
 </details>
 
 <a id="quick-start"></a>
+<a id="快速开始"></a>
 
-## 快速开始
+## 本地启动 Web
+
+本仓库启动 React 客户端。MultiRAG 后端负责存储、解析、索引和模型调用。请向管理员获取账号和 API 地址。有后端仓库访问权限时，也可按[部署指南](https://github.com/yuehong136/MultiRAG/blob/main/README.md#self-hosting)自行搭建。
 
 ### 1. 准备环境
 
-- **Node.js 24**，由 [`.nvmrc`](./.nvmrc) 选择；npm 使用 [`package.json`](./package.json) 中 `packageManager` 声明的版本。
-- 已运行且版本兼容的 **MultiRAG 后端**，以及该后端的登录账号。本仓库启动前端；模型、存储和执行服务由后端提供。
+建议使用 **Node.js 24.x** 和 [**npm 11.9.0**](./package.json)。[CI](./.github/workflows/ci.yml) 通过 [`.nvmrc`](./.nvmrc) 选择 Node 24。为满足[锁文件中 `jsdom` 的要求](./package-lock.json)，请在 24 系列中选择 **24.15 或更高版本**。
+
+用 `git clone https://github.com/yuehong136/web` 克隆仓库，然后执行以下命令。
 
 ```bash
-git clone https://github.com/yuehong136/web.git
 cd web
 npm ci
 cp .env.example .env.local
 ```
 
-`npm ci` 会执行项目自身的 `postinstall`，用 `patch-package` 应用 [`patches/`](./patches) 中的依赖补丁。npm 11 及以上默认阻止依赖包的安装脚本（除非在 `allowScripts` 中批准），Web 应用不需要这些脚本。如果用 `--ignore-scripts` 安装，之后手动运行 `npx patch-package`；重复运行是安全的，已应用的补丁会被跳过。
+`npm ci` 会在 `postinstall` 阶段应用[依赖补丁](./patches/)。如果禁用了安装脚本，启动 Web 前先运行 `npx patch-package`。
 
 ### 2. 连接后端
 
-编辑 `.env.local`，将地址改为实际服务地址。以下为 [`.env.example`](./.env.example) 的默认配置：
+在 `.env.local` 中填写 API 根地址，末尾省略斜杠、`/v1` 和 `/api/v1`。直连本机默认的 MultiRAG 服务时，用下面这行替换原来的 API 地址配置。
 
-```dotenv
-VITE_API_BASE_URL=http://localhost:8000
-VITE_ADMIN_API_BASE_URL=http://localhost:8130
-VITE_WS_BASE_URL=ws://localhost:8000
-VITE_SKILLS_API_PROTOCOL=multirag-assets-v1
-```
+`VITE_API_BASE_URL=http://127.0.0.1:8123`
 
-`VITE_SKILLS_API_PROTOCOL` 显式选择后端技能合同，可选 `multirag-assets-v1` 或 `ragflow-skills-v1`。请与后端暴露的协议保持一致，不会自动回退。其他配置见 [`.env.example`](./.env.example)。
+[`.env.example`](./.env.example) 和 [Web 的回退地址](./src/constants/index.ts)都是 `http://localhost:8000`。只有 API 或代理确实监听该端口时才保留它。直连本机时可打开 [ping 接口](http://127.0.0.1:8123/api/v1/system/ping)，看到 `pong` 只说明 API 可达。
 
-所有 `VITE_*` 值都会暴露在浏览器构建产物中。供应商密钥应配置在后端。修改环境变量后重启开发服务；生产环境变更接口地址需要重新构建。
+**所有 `VITE_*` 值都应视为公开信息。** 模型提供商密钥留在服务端。登录 Web 无需将 RAG API 密钥写入前端构建配置。
 
 ### 3. 打开工作空间
 
@@ -105,17 +124,57 @@ VITE_SKILLS_API_PROTOCOL=multirag-assets-v1
 npm run dev
 ```
 
-访问 [localhost:5173](http://localhost:5173)，登录后可创建知识库、配置模型，或进入 Studio 构建应用。局域网联调使用 `npm run dev:host`。
+打开 [localhost:5173](http://localhost:5173) 或 Vite 打印的地址。登录页显示的名称是 **Cairvo**。登录后即可[用三个端口核对引用](#walkthrough)。修改 `.env.local` 后重启 Vite。
 
-<details>
-<summary><strong>构建与预览 Web 应用</strong></summary>
+局域网联调可用 `npm run dev:host` 监听所有网卡。后端地址需要能从另一台设备的浏览器访问。
+
+<a id="capabilities"></a>
+<a id="核心能力"></a>
+<a id="agents"></a>
+
+## 搭建技术支持智能体
+
+在「智能体」（`/agents`）中新建一个智能体，在画布（`/agent/:id`）上依次连接这四个节点。
+
+**开始 → 知识检索 → 智能体 → 回复消息**
+
+1. 在「知识检索」中选择 `WebSetup`，查询变量保留 `{sys.query}`。
+2. 在「智能体」节点选择模型。用变量选择器把问题和检索节点的 `formalized_content` 放入提示词，请模型在证据不足时明确说明。
+3. 在「回复消息」中插入智能体节点的 `content` 输出。用端口问题运行草稿，查看记录下来的步骤，核对模型收到的片段和返回的内容。
+
+在「版本与发布」中对比节点和连线，也可以从支持复制的历史版本创建私有副本。[编辑器运行草稿](./src/pages/agent/runtime-contract.md)。验证发布版本时，选择「发布运行」并新建会话。已有会话沿用创建时的快照。
+
+[分享与嵌入](./src/pages/agent/share/README.md)有独立的访问设置。保存浮窗选项会写入草稿，发布才会生成发布版本。生成分享链接还需要配置系统令牌。请妥善保管生成的链接和嵌入代码。
+
+### 工作区的其他工具
+
+- 在「智能体」中创建「流水线」，解析文档并写入知识库。在「搜索」（`/search`）中搭建搜索应用。
+- 在「连接器」（`/settings/mcp`）中发现和测试 MCP 工具。在[技能库](./docs/skills-ui.md)（`/skills`）中浏览可复用的技能包和文件。
+- 在「记忆库」（`/memory`）中核查来源。后端支持时，可在提交前[预览更正](./docs/memory-revisions.md)。
+- 在 `/images` 中生成图片，再把它作为 `/videos` 中短片的首帧。可用能力和费用取决于配置的提供商。
+
+<a id="deployment"></a>
+
+## 构建与部署
+
+**构建前**设置目标环境的公开服务地址。如果部署后仍指向 `localhost`，浏览器就会请求访问者自己的电脑。地址变化后需要重新构建。
 
 ```bash
 npm run build
 npm run preview
 ```
 
-`build` 执行完整 Web TypeScript 检查并生成 `dist/`。API 地址在构建时确定；部署前需准备兼容后端，并在托管环境配置 API 路由与 SPA 回退。
+`build` 依次执行 `tsc -b` 和 `vite build`。用 `preview` 在本机预览构建结果。部署时把 `dist/` 托管在站点根目录，排除 `*.map` 和可能生成的 `stats.html`。
+
+- 在 SPA 回退规则之前，将 `/api/` 和 `/v1/` 请求转发到 MultiRAG。保留流式响应，确保浏览器可以访问配置的 API 地址。
+- 为 `/agent/share` 和 `/chats/widget` 提供各自的[分享页和浮窗入口](./scripts/vite/embedded-documents.mjs)。应用路由回退到 `index.html`。部署后直接刷新 `/knowledge`，再检查一次流式回答。
+
+<details>
+<summary><strong>管理服务、WebSocket 和技能库配置</strong></summary>
+
+- [Vite 开发代理](./vite.config.ts)把 `/admin-api` 转发到 API 所在主机的 `8130` 端口。[生产构建的管理客户端](./src/api/admin.ts)读取 `VITE_ADMIN_API_BASE_URL`，未设置时按 `8130` 推导。
+- `VITE_WS_BASE_URL` 的示例值是 `ws://localhost:8000`。聊天流通过 HTTP 的服务器发送事件（SSE）传输。
+- `VITE_SKILLS_API_PROTOCOL` 默认选择 `multirag-assets-v1`，也可设为 `ragflow-skills-v1`。请显式匹配[后端协议](./src/api/skill-protocol.ts)，不会自动回退。
 
 </details>
 
@@ -125,91 +184,49 @@ npm run preview
 
 ### 技术栈
 
-| 领域       | 主要组件                                                                |
-| ---------- | ----------------------------------------------------------------------- |
-| 应用       | React 19 · TypeScript 7（strict）· Vite 8 · React Router                |
-| 状态与传输 | TanStack Query · Zustand · 共享 API 客户端 · SSE / `eventsource-parser` |
-| 界面       | Tailwind CSS 4 · shadcn/ui + Base UI · 语义令牌 · Lucide                |
-| AI 交互    | AI Elements 适配 · XMarkdown · XYFlow · AntV G6 · Monaco · Lexical      |
-| 内容       | 文档预览 · KaTeX · Mermaid · Recharts · DOMPurify                       |
-| 语言与验证 | i18next · Node test / tsx · Vitest · ESLint                             |
-| 桌面预览   | Electron · Rolldown · 类型化 preload bridge                             |
-
-精确版本与完整依赖以 [`package.json`](./package.json) 和 [`package-lock.json`](./package-lock.json) 为准。
+Web 客户端以 React 19、TypeScript 7 和 Vite 8 构建。TanStack Query 管理服务端数据，Zustand 管理界面状态，流式片段留在 Query 缓存之外。[`package.json`](./package.json) 中的浏览器目标为 Chrome 和 Edge 111+、Firefox 128+、Safari 16.4+。
 
 ### 常用命令
 
-| 命令                        | 用途                                            |
-| --------------------------- | ----------------------------------------------- |
-| `npm run dev`               | 启动本机 Vite 开发服务器                        |
-| `npm run build`             | 完整 Web 类型检查与生产构建                     |
-| `npm run lint`              | 检查应用源码                                    |
-| `npm run test:unit`         | 运行全部源码与工具单元测试                      |
-| `npm run test:ci`           | 校验测试清单，运行源码、工具及桌面完整测试      |
-| `npm run build:themes`      | 重新生成主题 CSS 与 token 产物                  |
-| `npm run build:analyze`     | 构建并生成体积分析图；`stats.html` 不进入部署包 |
-| `npm run check:bundle-size` | 构建后检查 bundle 预算                          |
+- `npm run lint` 检查应用源码。
+- `npm run test:unit` 运行源码和工具的单元测试。
+- `npm run test:ci` 校验测试清单，运行源码、工具和桌面端测试。
+- `npm run build:themes` 重新生成主题 CSS 和设计令牌。
+- `npm run build:analyze` 执行生产构建并生成体积分析图。
+- `npm run check:bundle-size` 在构建后检查体积预算。
 
-API、流式运行时、Agent、安全与桌面等专项检查见[验证矩阵](./docs/agent-guidance/verification.md#scope)。完整 Web 类型检查包含在 `build` 中；没有裸 `test`、`typecheck` 或 `format` 脚本。
+`npm run build` 包含完整的 Web 类型检查。安装 Chromium 后，运行 `npm run test:browser:production`，用模拟的 HTTP 和 SSE 响应检查这份构建产物中的工作区。准备步骤及专项检查见[验证矩阵](./docs/agent-guidance/verification.md#scope)。
 
 ### 目录导览
 
-```text
-src/
-├── api/              领域 API 客户端与合同归一化
-├── components/       UI 原语 → 结构块 → 页面模板
-├── entrypoints/      Web/Desktop 组合入口与共享挂载层
-├── hooks/            查询、变更与共享行为
-├── lib/              流式运行时、命令系统与领域工具
-├── locales/          英文与简体中文资源
-├── pages/            知识库、智能体、Studio、Skills、设置等
-├── platform/         浏览器安全的平台合同与适配器
-├── stores/           客户端状态与 UI 偏好
-└── themes/           语义令牌、生成器与作用域主题
-desktop/              Electron 壳、bridge、构建与合同测试
-docs/                 架构、规范、路线图与验收记录
-scripts/              测试清单、文件大小与 bundle 检查
-```
-
-页面与功能模块负责业务流程。[共享组件](./src/components/)提供基础控件和对话交互模式。[shadcn 配置](./components.json)选用 Base UI。TanStack Query 管服务器状态，Zustand 管 UI 状态，流式 chunk 不写入 Query cache。HTML 和嵌入内容通过净化或沙箱边界处理。实现规则见 [`AGENTS.md`](./AGENTS.md) 与[专题指南](./docs/agent-guidance/frontend.md)。
+- 查页面逻辑时，从[路由](./src/lib/router.tsx)找到[页面](./src/pages/)，再看[查询 Hook](./src/hooks/) 和[领域 API](./src/api/)。
+- 追踪回答来源时，先看[流式处理](./src/lib/streaming/)和[消息渲染](./src/components/chat/message-parts.tsx)，再看[如何区分检索命中和实际引用](./src/components/chat/source-strip.tsx)。
+- [共享组件](./src/components/)、[多语言资源](./src/locales/)和[主题令牌](./src/themes/)分别维护。
 
 <a id="desktop-preview"></a>
 
 ## 桌面预览
 
-Electron 基础复用 Web renderer，提供任务导向的 Workbench、命令面板、原生菜单与类型化沙箱 preload bridge，目前仍为**内部非发布预览**。桌面原生认证加固、durable Run 恢复、自动更新、本地 Host，以及 Windows 打包/签名实测，仍不属于已交付基础。
-
-本地构建与平台限制见 [`desktop/README.md`](./desktop/README.md)，架构和分阶段路线见 [Client Platform 文档](./docs/client-platform/README.md)。
+[Electron 桌面壳](./desktop/README.md)复用 Web 渲染层，增加了工作台、原生菜单和沙箱中的预加载桥接层。目前仅供**内部预览**，尚不包含桌面原生认证、持久化运行恢复、自动更新和经过验证的 Windows 分发。详见 [Client Platform 路线图](./docs/client-platform/README.md)。
 
 <a id="documentation"></a>
 
 ## 文档导航
 
-| 入口                                                                                                        | 内容                                       |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| [工程路线图](./docs/engineering-modernization-roadmap.md)                                                   | 当前工程工作与交付状态                     |
-| [Agent 编码规则](./AGENTS.md)                                                                               | 仓库规则唯一入口；`CLAUDE.md` 仅导入此文件 |
-| [前端专题](./docs/agent-guidance/frontend.md)                                                               | 目录组织、UI 与国际化                      |
-| [运行时专题](./docs/agent-guidance/runtime.md)                                                              | 数据、流式交互、嵌入、安全与客户端边界     |
-| [验证与构建](./docs/agent-guidance/verification.md)                                                         | 按改动范围选择检查及 CI 命令               |
-| [主题开发](./src/themes/development-guide.md)                                                               | 设计令牌、样式生成与组件主题               |
-| [知识库设置](./src/pages/knowledge/settings/README.md) · [元数据](./src/pages/knowledge/metadata/README.md) | 解析、GraphRAG 与元数据配置合同            |
-| [Client Platform](./docs/client-platform/README.md)                                                         | Web/Desktop 架构、合同与发布边界           |
-| [团队手册](./AI前端技术栈开发规范.md)                                                                       | AI 交互、工程取舍与评审实例                |
+多数工程指南使用中文。
+
+- **知识库** · [解析与 GraphRAG](./src/pages/knowledge/settings/README.md) · [元数据](./src/pages/knowledge/metadata/README.md)
+- **应用与智能体** · [工作室设置](./src/pages/studio/create-app/README.md) · [Agent 运行方式](./src/pages/agent/runtime-contract.md) · [分享](./src/pages/agent/share/README.md)
+- **工程** · [路线图](./docs/engineering-modernization-roadmap.md) · [前端专题](./docs/agent-guidance/frontend.md) · [运行时与安全](./docs/agent-guidance/runtime.md) · [主题开发](./src/themes/development-guide.md) · [团队手册](./AI前端技术栈开发规范.md)
 
 <a id="contributing"></a>
 
 ## 参与贡献
 
-欢迎通过 [Issues](https://github.com/yuehong136/web/issues) 和 [Pull Requests](https://github.com/yuehong136/web/pulls) 提交可复现的问题、聚焦的修复、文档与翻译。
+欢迎提交 [Issue](https://github.com/yuehong136/web/issues) 或 [Pull Request](https://github.com/yuehong136/web/pulls)。先读 [`AGENTS.md`](./AGENTS.md)，保持改动聚焦，使用 Conventional Commits。产品文案同步更新中英文。请列出实际运行的检查和尚未验证的行为，界面改动附明暗主题截图。
 
-1. 阅读 [`AGENTS.md`](./AGENTS.md) 及本次修改对应的专题指南。
-2. 保持改动聚焦，复用共享组件和设计令牌，产品文案同步中英文。
-3. 按[验证矩阵](./docs/agent-guidance/verification.md#scope)执行相关检查，在 PR 中记录实际结果与未验证边界；UI 变更附明暗主题截图。
-4. 使用 Conventional Commits，例如 `feat(knowledge): ...` 或 `docs: ...`。
-
-浏览器目标以 [`package.json`](./package.json) 为准：Chrome/Edge 111+、Firefox 128+、Safari 16.4+。
+<a id="license"></a>
 
 ## 许可证
 
-[Apache License 2.0](./LICENSE) · Multi-RAG Frontend contributors。
+[Apache License 2.0](./LICENSE) · [master 分支 CI](https://github.com/yuehong136/web/actions/workflows/ci.yml)
