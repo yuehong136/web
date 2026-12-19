@@ -151,3 +151,32 @@ test('a handler failure propagates even after partial text and removes the liste
   )
   assert.equal(getEventListeners(signal, 'abort').length, 0)
 })
+
+test('empty success envelopes stay silent while a blank business failure still ends the run', async () => {
+  for (const [code, expected] of [
+    [0, AgentRuntimeStatus.SUCCESS],
+    [102, AgentRuntimeStatus.ERROR],
+  ] as const) {
+    const frames = [
+      { message: '' },
+      { code: 0, message: '' },
+      { event: 'message', data: { content: 'ok' } },
+      { code, retmsg: '   ', message: '' },
+      { event: 'message_end' },
+    ]
+    const response = new Response(
+      frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''),
+      { headers },
+    )
+    const events: string[] = []
+    const outcome = await consumeRuntimeRun(response, {
+      isActive,
+      onEvent(event) {
+        events.push(event.errorMessage || event.event)
+        return !!event.errorMessage
+      },
+    })
+    assert.equal(outcome, expected)
+    assert.deepEqual(events, ['message', code ? 'Run failed' : 'message_end'])
+  }
+})

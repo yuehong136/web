@@ -314,7 +314,11 @@ export function normalizeRuntimeEvent(raw: unknown): NormalizedRuntimeEvent {
         : 0
 
   const errorMessage =
-    code !== 0 ? payload.retmsg || payload.message || 'Run failed' : undefined
+    code !== 0
+      ? [payload.retmsg, payload.message].find(
+          (value) => typeof value === 'string' && value.trim(),
+        ) || 'Run failed'
+      : undefined
 
   const logEvent =
     payload.event &&
