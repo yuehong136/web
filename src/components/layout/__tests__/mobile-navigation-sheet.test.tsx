@@ -82,6 +82,7 @@ async function openSheet(path: string) {
     'button[aria-label="Open navigation"]',
   )!
   await act(async () => trigger.click())
+  await act(async () => vi.dynamicImportSettled())
   return {
     router,
     trigger,
@@ -153,6 +154,10 @@ it('opens More for a destination inside it and marks the current page', async ()
   const { sheet } = await openSheet('/memory')
   const more = sheet.querySelector('details')!
   expect(more.open).toBe(true)
+  // Even at short viewport heights, More must scroll with the other links.
+  const scroll = sheet.querySelector('[data-navigation-scroll]')!
+  expect(scroll.contains(more)).toBe(true)
+  expect(scroll.contains(sheet.querySelector('footer'))).toBe(false)
   expect(
     more.querySelector('a[aria-current="page"]')?.getAttribute('href'),
   ).toBe('/memory')

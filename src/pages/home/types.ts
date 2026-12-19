@@ -17,6 +17,7 @@ export type { AnswerStatus, AnswerStatusKind } from '@/lib/chat/answer-status'
 // 消息类型
 export interface ChatMessage {
   modelIdentity?: import('@/lib/model-identity').ModelIdentitySnapshot
+  turn?: import('@/lib/chat/session-turn').SessionTurn
   id: string
   role: 'user' | 'assistant'
   content: string

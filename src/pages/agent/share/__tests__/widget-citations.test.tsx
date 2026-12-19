@@ -1,4 +1,5 @@
-import { act, useLayoutEffect } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, useState, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { agentAPI } from '@/api/agent'
@@ -18,6 +19,7 @@ let runner: ReturnType<typeof useSharedAgentRunner>
 const buildInputs = () => ({})
 
 function Harness({ agentId = 'citation-agent' }: { agentId?: string }) {
+  const [client] = useState(() => new QueryClient())
   const current = useSharedAgentRunner({
     agentId,
     betaToken: 'fixture-token',
@@ -29,16 +31,20 @@ function Harness({ agentId = 'citation-agent' }: { agentId?: string }) {
     runner = current
   }, [current])
   return (
-    <ShareMessageList
-      canvasId={agentId}
-      sessionId={current.sessionId}
-      betaToken="fixture-token"
-      rows={current.rows}
-      status={
-        current.isRunning ? AgentRuntimeStatus.RUNNING : AgentRuntimeStatus.IDLE
-      }
-      onSubmitAwaitingInputs={() => {}}
-    />
+    <QueryClientProvider client={client}>
+      <ShareMessageList
+        canvasId={agentId}
+        sessionId={current.sessionId}
+        betaToken="fixture-token"
+        rows={current.rows}
+        status={
+          current.isRunning
+            ? AgentRuntimeStatus.RUNNING
+            : AgentRuntimeStatus.IDLE
+        }
+        onSubmitAwaitingInputs={() => {}}
+      />
+    </QueryClientProvider>
   )
 }
 

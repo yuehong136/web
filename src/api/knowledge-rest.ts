@@ -66,13 +66,10 @@ export function getPartialDatasetUpload(
   if (
     !(error instanceof APIError) ||
     error.status !== 200 ||
-    error.code === '0' ||
-    !error.details ||
-    typeof error.details !== 'object' ||
-    Array.isArray(error.details)
+    error.code !== '500'
   )
     return undefined
-  const uploaded: unknown = error.details.uploaded
+  const uploaded: unknown = error.details
   return Array.isArray(uploaded) &&
     uploaded.length > 0 &&
     uploaded.length < requestedCount &&

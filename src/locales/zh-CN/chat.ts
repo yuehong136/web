@@ -209,6 +209,12 @@ export default {
       speechFailed: '语音播放失败，请重试。',
       like: '回答有帮助',
       dislike: '回答没帮助',
+      deleteTurn: '删除这轮对话',
+      deleteTurnHint: '将从当前会话中永久删除本轮问题、回答及其引用。',
+      turnDeleted: '已删除这轮对话。',
+      feedbackHint: '哪里需要改进？（选填）',
+      feedbackSaved: '反馈已保存。',
+      turnFailed: '暂时无法确认修改结果，请刷新会话后重试。',
     },
     stream: {
       failed: '生成失败，请重试。',

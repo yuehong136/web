@@ -1,3 +1,4 @@
+import { storedTurns } from '@/lib/chat/session-turn'
 import { historyModelIdentities } from '@/lib/model-identity'
 import type { ChatMessage } from '../types'
 import type { ConversationHistoryMessage } from './chat-reference-helpers'
@@ -41,6 +42,7 @@ export async function toChatMessages(detail: unknown): Promise<ChatMessage[]> {
           reference,
         )
       : []
+  const turns = storedTurns(history)
   const identities = historyModelIdentities(history)
   // 服务端给同一轮的问和答相同 id；消息 id 是更新与渲染的身份，必须唯一
   const seen = new Set<string>()
@@ -52,6 +54,7 @@ export async function toChatMessages(detail: unknown): Promise<ChatMessage[]> {
     seen.add(id)
     return {
       id,
+      turn: turns[index],
       modelIdentity: identities[index],
       role: msg.role === 'assistant' ? 'assistant' : 'user',
       generatedImages: historyImages(msg),

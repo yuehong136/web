@@ -94,6 +94,9 @@ export const HomePage = () => {
     isStreaming,
     isLoadingHistory,
     isSendPending,
+    currentConversationId,
+    runSend,
+    updateMessages,
     sendImage,
     imageDraft,
     setImageDraft,
@@ -185,6 +188,9 @@ export const HomePage = () => {
               />
             ) : (
               <ChatSection
+                currentConversationId={currentConversationId}
+                runSend={runSend}
+                updateMessages={updateMessages}
                 transcript={transcript}
                 inputValue={inputValue}
                 onInputChange={setInputValue}

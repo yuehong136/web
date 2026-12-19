@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChatBubbleLoading } from '@/components/chat/ChatBubbleLoading'
+import { SessionTurnActions } from '@/components/chat/session-turn-actions'
 import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
 import {
   TranscriptList,
@@ -230,17 +231,34 @@ function ExploreAnswerRow({
   const actions = useMemo(
     () =>
       streaming || !content.trim() ? undefined : (
-        <MessageActionsFooter
-          className="flex"
-          content={content}
-          onCopy={() => onCopy(content)}
-          onRegenerate={regenerate}
-          showTTS
-          showRegenerate
-          showFeedback={false}
-        />
+        <>
+          <MessageActionsFooter
+            className="flex"
+            content={content}
+            onCopy={() => onCopy(content)}
+            onRegenerate={regenerate}
+            showTTS
+            showRegenerate
+            showFeedback={false}
+          />
+          {message.turn && (!runPhase || runPhase === 'completed') && (
+            <SessionTurnActions
+              turn={message.turn}
+              messageId={messageId ?? id}
+            />
+          )}
+        </>
       ),
-    [streaming, content, onCopy, regenerate],
+    [
+      streaming,
+      content,
+      onCopy,
+      regenerate,
+      message.turn,
+      id,
+      messageId,
+      runPhase,
+    ],
   )
   return (
     <TranscriptRow

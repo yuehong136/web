@@ -6,6 +6,7 @@ import {
   InlineCitation,
   useInlineCitationActions,
 } from '@/components/patterns/chat/inline-citation'
+import { DocumentImageAccess } from '@/hooks/use-document-image'
 import { useScrollableRegion } from '@/hooks/use-scrollable-region'
 import { SafeHtml } from '@/components/ui/safe-html'
 import {
@@ -61,7 +62,11 @@ function CitationCard({
   const name = chunk.document_name || t('sources.unknownDocument')
   const score = readRetrievalScore(chunk.similarity)
   const original = getOriginalSource(chunk)
-  const link = original && getOriginalSourceLink(original)
+  const accountAccess = useContext(DocumentImageAccess)
+  const link =
+    original &&
+    (original.kind === 'web' || accountAccess !== false) &&
+    getOriginalSourceLink(original)
   const isTable =
     chunk.doc_type === 'table' && Boolean(chunk.content?.includes('<table'))
   const location = [

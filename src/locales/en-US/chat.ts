@@ -214,6 +214,14 @@ export default {
       speechFailed: 'Could not play audio. Try again.',
       like: 'Good answer',
       dislike: 'Bad answer',
+      deleteTurn: 'Delete this turn',
+      deleteTurnHint:
+        'This will permanently delete the question, answer and its citations from this conversation.',
+      turnDeleted: 'Turn deleted.',
+      feedbackHint: 'What went wrong? (optional)',
+      feedbackSaved: 'Feedback saved.',
+      turnFailed:
+        'Could not confirm this change. Refresh the conversation and try again.',
     },
     stream: {
       retry: 'Retry',

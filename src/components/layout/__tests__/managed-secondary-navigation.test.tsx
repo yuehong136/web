@@ -200,6 +200,7 @@ it('keeps the panel current in the mobile drawer', async () => {
       'button[aria-label="Open navigation"]',
     )!,
   )
+  await act(async () => vi.dynamicImportSettled())
   const drawer = document.querySelector<HTMLElement>('[role="dialog"]')!
   expect(topics(drawer)?.textContent).toBe('First topic')
   await click(pageButton('Change the topic'))

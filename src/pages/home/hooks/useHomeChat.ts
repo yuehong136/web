@@ -262,7 +262,11 @@ export const useHomeChat = ({
         owner.assistantMessageId = aiMessageId
 
         // 添加用户消息和空的 AI 消息
-        updateMessages([...currentMessages, userMessage, aiMessage])
+        updateMessages([
+          ...currentMessages,
+          userMessage,
+          { ...aiMessage, turn: { id: userMessage.id } },
+        ])
         setIsStreaming(true)
 
         // 构建请求参数（只包含到用户消息，不包含空的 AI 消息）
@@ -571,6 +575,8 @@ export const useHomeChat = ({
     isSendPending,
     isAppMode,
     currentConversationId,
+    runSend,
+    updateMessages,
     sendImage,
     imageDraft,
     setImageDraft,

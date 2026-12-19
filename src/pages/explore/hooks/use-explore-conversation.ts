@@ -1,3 +1,5 @@
+import { storedTurns, type SessionTurn } from '@/lib/chat/session-turn'
+import { alignHistoryReferences } from '@/pages/home/utils/chat-reference-helpers'
 import { v4 as uuidv4 } from 'uuid'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { historyModelIdentities } from '@/lib/model-identity'
@@ -18,6 +20,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 export interface ExploreMessage {
+  turn?: SessionTurn
   modelIdentity?: import('@/lib/model-identity').ModelIdentitySnapshot
   role: 'user' | 'assistant'
   content: string
@@ -48,11 +51,17 @@ export const createExploreTranscript = (
 type ExploreRunUpdate = Partial<
   Pick<
     ExploreMessage,
-    'content' | 'thinking' | 'references' | 'runPhase' | 'modelIdentity'
+    | 'content'
+    | 'thinking'
+    | 'references'
+    | 'runPhase'
+    | 'modelIdentity'
+    | 'turn'
   >
 >
 
 interface ConversationDetail {
+  reference?: unknown[]
   id?: string
   name?: string
   messages?: {
@@ -207,13 +216,19 @@ export function useExploreConversation() {
         if (!isCurrent() || (detail.id && detail.id !== id)) return
         setSelectedConversationDetail({ ...detail, id })
         const identities = historyModelIdentities(detail.messages ?? [])
+        const turns = storedTurns(detail.messages ?? [])
+        const references = alignHistoryReferences(
+          detail.messages ?? [],
+          detail.reference,
+        )
         transcript.setMessages(
           (detail.messages ?? []).map((message, index) => ({
             modelIdentity: identities[index],
             role: message.role === 'user' ? 'user' : 'assistant',
             content: message.content ?? '',
             id: message.id,
-            references: message.reference?.chunks ?? [],
+            turn: turns[index],
+            references: message.reference?.chunks ?? references[index] ?? [],
             files: Array.isArray(message.files) ? message.files : [],
           })),
         )

@@ -278,13 +278,13 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
         >
           <TabsList
             aria-label={t('mcp.form.sections')}
-            className="w-full shrink-0 px-space-lg"
+            className="w-full shrink-0 justify-between gap-space-xs overflow-x-auto px-space-sm"
           >
             {tabs.map((tab) => {
               const Icon = tab.icon
               return (
                 <TabsTrigger key={tab.id} value={tab.id}>
-                  <Icon className="size-icon-sm" />
+                  <Icon className="hidden size-icon-sm sm:block" />
                   {t(tab.labelKey)}
                   {tab.id === 'headers' && headerEntries.length > 0 && (
                     <Badge>{headerEntries.length}</Badge>

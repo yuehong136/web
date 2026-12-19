@@ -28,6 +28,11 @@ import {
   renderHomeThreadIdentity,
   type HomeAnswerSource,
 } from './home-thread-identity'
+import {
+  SessionTurnContext,
+  type TurnScope,
+} from '@/components/chat/session-turn-actions'
+import { applyTurnChange } from '@/lib/chat/session-turn'
 import { HomeTranscript } from './home-transcript'
 import type { ChatMessage } from '../types'
 import type { HomeLocalThread } from '../hooks/use-home-local-threads'
@@ -37,6 +42,9 @@ import { HomeThreadActions } from './local-threads'
 interface ChatSectionProps {
   /** The shown conversation; its rows subscribe to their own messages. */
   transcript: TranscriptStore<ChatMessage>
+  currentConversationId?: string | null
+  runSend?: TurnScope['run']
+  updateMessages?: TranscriptStore<ChatMessage>['setMessages']
   inputValue: string
   onInputChange: (value: string) => void
   onSend: () => void
@@ -121,6 +129,9 @@ const sameAnswerSource = (
   (previous === null) === (next === null)
 
 function ChatSectionContent({
+  currentConversationId,
+  runSend,
+  updateMessages,
   transcript,
   inputValue,
   onInputChange,
@@ -201,14 +212,35 @@ function ChatSectionContent({
               description={null}
             />
           ) : (
-            <HomeTranscript
-              transcript={transcript}
-              isStreaming={isStreaming}
-              providers={myLLMs}
-              brand={!selectedApp}
-              onViewReference={openEvidence}
-              onRetry={onRetry}
-            />
+            <SessionTurnContext.Provider
+              value={
+                selectedApp &&
+                conversationId &&
+                conversationId === currentConversationId &&
+                runSend &&
+                updateMessages
+                  ? {
+                      chatId: selectedApp.id,
+                      sessionId: conversationId,
+                      busy: isSendPending || isStreaming,
+                      run: runSend,
+                      apply: (turn, updated) =>
+                        updateMessages((prev) =>
+                          applyTurnChange(prev, turn, updated),
+                        ),
+                    }
+                  : null
+              }
+            >
+              <HomeTranscript
+                transcript={transcript}
+                isStreaming={isStreaming}
+                providers={myLLMs}
+                brand={!selectedApp}
+                onViewReference={openEvidence}
+                onRetry={onRetry}
+              />
+            </SessionTurnContext.Provider>
           )}
         </ChatScrollViewport>
         <TurnRail turns={turns} rootRef={thread} />

@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -8,7 +10,6 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TranscriptList } from '@/components/chat/chat-transcript'
-import { ReferenceDetailSheet } from '@/components/chat/ReferenceDetailSheet'
 import { useTranscript, useTranscriptIds } from '@/lib/chat/transcript-store'
 import { cn, copyToClipboard } from '@/lib/utils'
 import { toast } from '@/lib/toast'
@@ -22,6 +23,10 @@ import {
   type RuntimeMessage,
 } from '../../features/runtime-workbench/types'
 import { RuntimeChatRow, type RuntimeChatRowHandlers } from './runtime-chat-row'
+
+const ReferenceDetailSheet = lazy(
+  () => import('@/components/chat/ReferenceDetailSheet'),
+)
 
 interface RuntimeChatMessageListProps extends Pick<
   RuntimeChatRowHandlers,
@@ -168,12 +173,16 @@ export function RuntimeChatMessageList({
           })}
         </TranscriptList>
       </div>
-      <ReferenceDetailSheet
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        chunk={detail?.chunk ?? null}
-        allChunks={detail?.chunks ?? []}
-      />
+      {detail && (
+        <Suspense fallback={<output>{t('common.loading')}</output>}>
+          <ReferenceDetailSheet
+            open={detailOpen}
+            onOpenChange={setDetailOpen}
+            chunk={detail.chunk}
+            allChunks={detail.chunks}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

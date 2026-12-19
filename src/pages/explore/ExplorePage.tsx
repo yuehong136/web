@@ -34,6 +34,9 @@ import {
   defaultChatSettings,
   type ChatSettings,
 } from '@/components/chat/ChatSettingsPanel'
+import { SessionTurnContext } from '@/components/chat/session-turn-actions'
+import { applyTurnChange } from '@/lib/chat/session-turn'
+import { useSubmitGate } from '@/hooks/use-submit-gate'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
 import { ChatThreadHeader } from '@/components/chat/chat-thread-header'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
@@ -178,7 +181,9 @@ export const ExplorePage: FC = () => {
   )
   const hasUploadingFiles =
     isUploading || uploadFiles.some((file) => file.status === 'uploading')
-  const canSend = !isStreaming && !isLoadingConversation && !hasUploadingFiles
+  const { isPending: editing, run: runEdit } = useSubmitGate()
+  const canSend =
+    !editing && !isStreaming && !isLoadingConversation && !hasUploadingFiles
 
   if (
     !modelRequest.error &&
@@ -210,7 +215,7 @@ export const ExplorePage: FC = () => {
 
   const handleRegenerateMessage = useCallback(
     (assistantMessageIndex: number) => {
-      if (isStreaming) return
+      if (isStreaming || editing) return
 
       // 找到这个助手消息之前的用户消息
       const messages = transcript.getMessages()
@@ -230,7 +235,7 @@ export const ExplorePage: FC = () => {
 
       void handleSendMessage(userContent, baseMessages, userFiles)
     },
-    [handleSendMessage, isStreaming, transcript, t],
+    [handleSendMessage, isStreaming, editing, transcript, t],
   )
 
   // The sidebar panel is drawn again only when one of its props changes, so
@@ -390,7 +395,7 @@ export const ExplorePage: FC = () => {
       onSubmit={(message) => void handleSendMessage(message)}
       onStop={abortChat}
       isStreaming={isStreaming}
-      disabled={isLoadingConversation}
+      disabled={isLoadingConversation || editing}
       uploads={{
         files: uploadFiles,
         uploading: hasUploadingFiles,
@@ -505,12 +510,32 @@ export const ExplorePage: FC = () => {
               ) : (
                 <>
                   <div className="min-h-0 flex-1">
-                    <ExploreThread
-                      transcript={transcript}
-                      isStreaming={isStreaming}
-                      onCopy={handleCopyContent}
-                      onRegenerate={handleRegenerateMessage}
-                    />
+                    <SessionTurnContext.Provider
+                      value={
+                        selectedApp &&
+                        activeConversationKey &&
+                        selectedConversationDetail?.id === activeConversationKey
+                          ? {
+                              chatId: selectedApp,
+                              sessionId: activeConversationKey,
+                              busy:
+                                editing || isStreaming || isLoadingConversation,
+                              run: runEdit,
+                              apply: (turn, updated) =>
+                                transcript.setMessages((prev) =>
+                                  applyTurnChange(prev, turn, updated),
+                                ),
+                            }
+                          : null
+                      }
+                    >
+                      <ExploreThread
+                        transcript={transcript}
+                        isStreaming={isStreaming}
+                        onCopy={handleCopyContent}
+                        onRegenerate={handleRegenerateMessage}
+                      />
+                    </SessionTurnContext.Provider>
                   </div>
                   {composer && (
                     <div className="shrink-0 px-space-sm pt-space-xs pb-space-sm sm:px-space-lg sm:pb-space-md">

@@ -165,6 +165,7 @@ it('adapts the secondary navigation without rewriting its preference or remounti
   ).toBe('true')
   expect(useUIStore.getState().sidebarCollapsed).toBe(false)
   await click(button('Expand secondary navigation'))
+  await act(async () => vi.dynamicImportSettled())
   expect(document.querySelector('[role="dialog"]')).not.toBeNull()
   await resize(1280)
   await settle()

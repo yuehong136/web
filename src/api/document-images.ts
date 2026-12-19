@@ -49,11 +49,7 @@ function imageApiBase(baseURL: string, pageOrigin: string | undefined): URL {
   return base
 }
 
-/**
- * Where the viewer of a shared run reads an image a tool made in it. The
- * session is in the path because it is what the server lets the image be read
- * by; anything but such an image has no address here.
- */
+/** Shared runs read tool images in their own session and dataset images by ID only. */
 export function resolveSharedRunImageUrl(
   sharedRun: SharedRun,
   source: DocumentImageSource,
@@ -62,13 +58,11 @@ export function resolveSharedRunImageUrl(
     ? undefined
     : window.location.origin,
 ): string {
-  if (
-    source.kind !== 'runtime' ||
-    !/^[a-f0-9]{32}$/.test(source.fileId) ||
-    !sharedRun.agentId ||
-    !sharedRun.sessionId ||
-    !sharedRun.betaToken
-  )
+  if (!sharedRun.agentId || !sharedRun.sessionId || !sharedRun.betaToken.trim())
+    throw invalidSource()
+  if (source.kind === 'dataset')
+    return resolveDocumentImageUrl(source, baseURL, pageOrigin)
+  if (source.kind !== 'runtime' || !/^[a-f0-9]{32}$/.test(source.fileId))
     throw invalidSource()
   const base = imageApiBase(baseURL, pageOrigin)
   return `${base.href}agentbots/${encodeURIComponent(sharedRun.agentId)}/sessions/${encodeURIComponent(sharedRun.sessionId)}/images/${source.fileId}`
@@ -172,6 +166,8 @@ export async function readDocumentImage(
     cache: 'no-store',
     ...(sharedRun && {
       skipAuth: true,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       headers: { Authorization: `Bearer ${sharedRun.betaToken}` },
     }),
     readResponse: async (response, combinedSignal) => {

@@ -32,9 +32,13 @@ startup and lifecycle tests covering task inputs, session preservation and abort
 
 The share page and the Widget run with a beta token, independent of whoever is
 signed in to the browser. `share-message-list.tsx` therefore closes the account's
-images (`DocumentImageAccess` is false: a citation's dataset image shows as
-unavailable) and names the session (`SharedRunImages`: Agent, session and beta
-token). With that, `useDocumentImage` reads an image the session's own tools made
+images (`DocumentImageAccess` is false). Structured dataset image IDs, document
+thumbnails and previews use the share token alone. The server checks the scope
+and tenant on each request. A refusal leaves the excerpt available, with no
+account fallback or document download. The preview opens inside the details
+sheet. Each share visit has its own image query keys without the credential.
+
+`useDocumentImage` also reads an image the session's own tools made
 (an answer's `/api/v1/documents/runtime/<file id>/image` link, or a tool row's
 image) from `GET /api/v1/agentbots/{agent}/sessions/{session}/images/{file}`,
 sending the beta token and never the account's token. The server opens only what

@@ -13,7 +13,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { memo, useMemo } from 'react'
 import { useForm, useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { z } from 'zod'
+import { variableAssignerSchema, needsParameter } from './schema'
 import {
   JsonSchemaDataType,
   VariableAssignerLogicalArrayOperator,
@@ -38,26 +38,6 @@ import {
 } from '../components'
 import { findQueryVariableOption } from '../components/query-variable-utils'
 import { getVariableAssignerOperatorLabel } from './utils'
-
-const variableAssignerSchema = z.object({
-  variables: z
-    .array(
-      z.object({
-        variable: z.string().optional(),
-        operator: z.string().optional(),
-        parameter: z
-          .union([
-            z.string(),
-            z.number(),
-            z.boolean(),
-            z.record(z.string(), z.unknown()),
-          ])
-          .optional(),
-      }),
-    )
-    .optional(),
-  outputs: z.record(z.string(), z.any()).optional(),
-})
 
 function getArrayElementType(type?: string) {
   if (!type) {
@@ -117,16 +97,6 @@ function buildOperatorOptions(
   }))
 }
 
-function needsParameter(operator?: string) {
-  return !(
-    [
-      VariableAssignerLogicalOperator.Clear,
-      VariableAssignerLogicalArrayOperator.RemoveFirst,
-      VariableAssignerLogicalArrayOperator.RemoveLast,
-    ] as string[]
-  ).includes(operator || '')
-}
-
 function VariableParameterField({
   index,
   type,
@@ -140,10 +110,6 @@ function VariableParameterField({
     control: form.control,
     name: `variables.${index}.operator`,
   })
-
-  if (!needsParameter(operator)) {
-    return null
-  }
 
   if (
     operator === VariableAssignerLogicalOperator.Overwrite ||
@@ -308,9 +274,11 @@ export const VariableAssignerForm = memo(function VariableAssignerForm({
                 onRemove={() => ctx.remove(index)}
                 chip={type || undefined}
                 advanced={
-                  <RecordAdvancedPanel>
-                    <VariableParameterField index={index} type={type} />
-                  </RecordAdvancedPanel>
+                  needsParameter(variables[index]?.operator) && (
+                    <RecordAdvancedPanel>
+                      <VariableParameterField index={index} type={type} />
+                    </RecordAdvancedPanel>
+                  )
                 }
               >
                 <QueryVariable
@@ -346,9 +314,11 @@ export const VariableAssignerForm = memo(function VariableAssignerForm({
                             operatorField.onChange(next)
                             form.setValue(
                               `variables.${index}.parameter`,
-                              next === VariableAssignerLogicalOperator.Set
-                                ? constantDefault(type)
-                                : '',
+                              !needsParameter(next)
+                                ? null
+                                : next === VariableAssignerLogicalOperator.Set
+                                  ? constantDefault(type)
+                                  : '',
                               { shouldDirty: true },
                             )
                           }}

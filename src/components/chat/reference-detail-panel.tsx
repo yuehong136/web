@@ -1,4 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useContext,
+  useCallback,
+  useMemo,
+  useState,
+} from 'react'
+import {
+  DocumentImageAccess,
+  SharedRunImages,
+} from '@/hooks/use-document-image'
 import { Check, Copy, ExternalLink } from 'lucide-react'
 import { Watermark } from '@/components/ui/watermark'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +33,12 @@ import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { HighlightText } from '@/components/knowledge/HighlightText'
 import { markedChunkHtml } from '@/components/chat/reference-highlight'
 import '@/styles/typography.css'
+
+const SharedReferencePreview = lazy(() =>
+  import('./shared-reference-preview').then((m) => ({
+    default: m.SharedReferencePreview,
+  })),
+)
 
 export interface ReferenceDetailPanelProps {
   onClose: () => void
@@ -47,7 +64,11 @@ export function ReferenceDetailPanel({
 }: ReferenceDetailPanelProps) {
   const { t, i18n } = useTranslation()
   const [copiedContent, setCopiedContent] = useState<string | null>(null)
-  const user = useAuthStore((state) => state.user)
+  const accountAccess = useContext(DocumentImageAccess)
+  const shared = useContext(SharedRunImages)
+  const user = useAuthStore((state) =>
+    accountAccess === false ? null : state.user,
+  )
   const { t: tw } = useTypedTranslation('chat.aiWorkspace')
   const locale = i18n.resolvedLanguage ?? i18n.language
   const watermarkContent = useMemo(
@@ -91,7 +112,12 @@ export function ReferenceDetailPanel({
   const documentName = chunk.document_name || t('sources.unknownDocument')
   // 知识库切片打开文档预览，联网结果打开来源网页；都没有时说明没有原文
   const originalSource = getOriginalSource(chunk)
-  const originalLink = originalSource && getOriginalSourceLink(originalSource)
+  const originalLink =
+    originalSource &&
+    (originalSource.kind === 'web' || accountAccess !== false) &&
+    getOriginalSourceLink(originalSource)
+  const sharedDocument =
+    shared && originalSource?.kind === 'document' ? originalSource : null
   return (
     <ContextPanel
       width="full"
@@ -122,7 +148,17 @@ export function ReferenceDetailPanel({
       }
     >
       <div className="space-y-space-lg">
-        {!originalLink && (
+        {sharedDocument && shared && (
+          <Suspense fallback={<output>{t('common.loading')}</output>}>
+            <SharedReferencePreview
+              key={sharedDocument.documentId}
+              source={sharedDocument}
+              shared={shared}
+              imageId={chunk.image_id}
+            />
+          </Suspense>
+        )}
+        {!originalLink && !sharedDocument && (
           <p className="text-sm text-fg-muted">{tw('noOriginal')}</p>
         )}
         <section className="space-y-space-base">

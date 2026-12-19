@@ -143,8 +143,10 @@ export function CollectionTemplate({
   const body = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {stateNode ? (
-        <div className="scroll-area flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto">
-          {stateNode}
+        <div className="scroll-area min-h-0 flex-1 overflow-y-auto">
+          <div className="flex min-h-full flex-col items-center justify-center">
+            {stateNode}
+          </div>
         </div>
       ) : (
         <>

@@ -8,6 +8,7 @@ import {
   MessageParts,
   type MessagePartsProps,
 } from '@/components/chat/message-parts'
+import { SessionTurnActions } from '@/components/chat/session-turn-actions'
 import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
 import type { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import {
@@ -221,16 +222,23 @@ function HomeAnswerRow({
   const actions = useMemo(
     () =>
       !active && text.trim() ? (
-        <MessageActionsFooter
-          className="flex"
-          content={text}
-          onCopy={copy}
-          showTTS
-          showRegenerate={false}
-          showFeedback={false}
-        />
+        <>
+          <MessageActionsFooter
+            className="flex"
+            content={text}
+            onCopy={copy}
+            showTTS
+            showRegenerate={false}
+            showFeedback={false}
+          />
+          {message.turn &&
+            (!phase || phase === 'completed') &&
+            !message.generatedImages && (
+              <SessionTurnActions turn={message.turn} messageId={id} />
+            )}
+        </>
       ) : undefined,
-    [active, text, copy],
+    [active, text, copy, message.turn, id, message.generatedImages, phase],
   )
   return (
     <TranscriptRow

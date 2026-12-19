@@ -148,7 +148,7 @@ export function PageTitleBar({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-space-sm">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-space-sm">
           {actions}
         </div>
       ) : null}

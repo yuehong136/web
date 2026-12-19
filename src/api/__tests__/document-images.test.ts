@@ -384,7 +384,7 @@ const sharedRun: SharedRun = {
   sessionId: 'session/1',
   betaToken: 'share-token',
 }
-test('a shared run addresses only an image its session made, by the session', () => {
+test('a shared run addresses dataset citations by ID and tool images by session', () => {
   const root = 'https://api.example.test/prefix/api'
   assert.equal(
     resolveSharedRunImageUrl(
@@ -394,9 +394,13 @@ test('a shared run addresses only an image its session made, by the session', ()
     ),
     `${root}/v1/agentbots/agent%201/sessions/session%2F1/images/${FILE}`,
   )
+  assert.equal(
+    resolveSharedRunImageUrl(sharedRun, { kind: 'dataset', imageId: ID }, root),
+    `${root}/v1/documents/images/${encodeURIComponent(ID)}`,
+  )
   const refused: [SharedRun, DocumentImageSource][] = [
-    // A citation's image is the signed-in account's to read, never the share token's.
-    [sharedRun, { kind: 'dataset', imageId: ID }],
+    [sharedRun, { kind: 'dataset', imageId: 'broken' }],
+    [sharedRun, { kind: 'canonical', url: `/api/v1/documents/images/${ID}` }],
     [
       sharedRun,
       { kind: 'canonical', url: `/api/v1/documents/runtime/${FILE}/image` },

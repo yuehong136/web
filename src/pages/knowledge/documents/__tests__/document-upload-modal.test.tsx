@@ -126,11 +126,9 @@ describe('dataset upload and parsing', () => {
       type: 'text/tab-separated-values',
     })
     mocks.upload.mockRejectedValueOnce(
-      new APIError(200, '500', 'private upload detail', {
-        uploaded: [
-          { id: 'first-created', name: 'first.txt', dataset_id: 'kb' },
-        ],
-      }),
+      new APIError(200, '500', 'private upload detail', [
+        { id: 'first-created', name: 'first.txt', dataset_id: 'kb' },
+      ]),
     )
     mocks.parse.mockResolvedValue(undefined)
     await act(async () =>
@@ -197,26 +195,21 @@ describe('dataset upload and parsing', () => {
   })
 
   it.each([
-    ['malformed', { uploaded: {} }],
-    [
-      'unknown file',
-      { uploaded: [{ id: 'other', name: 'other.txt', dataset_id: 'kb' }] },
-    ],
-    ['missing ID', { uploaded: [{ name: 'first.txt', dataset_id: 'kb' }] }],
+    ['malformed', [null]],
+    ['unknown file', [{ id: 'other', name: 'other.txt', dataset_id: 'kb' }]],
+    ['missing ID', [{ name: 'first.txt', dataset_id: 'kb' }]],
     [
       'duplicate ID',
-      {
-        uploaded: [
-          { id: 'same', name: 'first.txt', dataset_id: 'kb' },
-          { id: 'same', name: 'second.txt', dataset_id: 'kb' },
-        ],
-      },
+      [
+        { id: 'same', name: 'first.txt', dataset_id: 'kb' },
+        { id: 'same', name: 'second.txt', dataset_id: 'kb' },
+      ],
     ],
   ])(
     'does not confirm %s acknowledgements inside failed upload envelopes',
     async (_label, details) => {
       mocks.upload.mockRejectedValue(
-        new APIError(200, '100', 'private detail', details),
+        new APIError(200, '500', 'private detail', details),
       )
       const onSuccess = vi.fn()
       await act(async () =>

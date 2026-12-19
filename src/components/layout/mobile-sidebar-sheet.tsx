@@ -1,3 +1,4 @@
+import type { NavItem } from '@/components/layout/sidebar-config'
 import { Link, useLocation } from 'react-router-dom'
 import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -33,7 +34,7 @@ interface MobileSidebarSheetProps {
 
 /**
  * Phone navigation (Mobile-nav board): brand and close, the four sections as
- * one segmented row, "More" destinations, the panel-top actions, the current
+ * a compact grid, "More" destinations, the panel-top actions, the current
  * section's navigation, and the account at the bottom. Every target is 44px.
  */
 export const MobileSidebarSheet = ({
@@ -48,9 +49,29 @@ export const MobileSidebarSheet = ({
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const { section } = useRouteMeta()
-  const moreActive = moreNavItems.some(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-  )
+  const inMore = (item: NavItem) =>
+    pathname === item.href || pathname.startsWith(`${item.href}/`)
+  const renderItem = (item: NavItem, active: boolean) => {
+    const Icon = item.icon
+    return (
+      <li key={item.href} className="min-w-0">
+        <Link
+          to={item.href}
+          onClick={() => onOpenChange(false)}
+          aria-current={active ? 'page' : undefined}
+          className={cn(
+            'flex min-h-11 items-center gap-space-xs rounded-radius-sm px-space-sm text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus',
+            active
+              ? 'bg-accent-soft font-medium text-accent-fg'
+              : 'text-fg-muted hover:bg-fill-hover hover:text-fg',
+          )}
+        >
+          <Icon className="size-icon-sm shrink-0" aria-hidden="true" />
+          <span className="min-w-0 wrap-anywhere">{t(item.titleKey)}</span>
+        </Link>
+      </li>
+    )
+  }
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -87,71 +108,35 @@ export const MobileSidebarSheet = ({
             </Button>
           </SheetClose>
         </header>
-        <nav
-          aria-label={t('layout.sidebar.primaryNavigation')}
-          className="shrink-0 px-space-sm"
-        >
-          <ul className="grid grid-cols-4 gap-space-2xs rounded-radius-md bg-sunken p-space-2xs">
-            {primaryNavItems.map((item) => {
-              const active = section === getWorkbenchSection(item.href)
-              return (
-                <li key={item.href} className="min-w-0">
-                  <Link
-                    to={item.href}
-                    onClick={() => onOpenChange(false)}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'flex min-h-11 items-center justify-center rounded-radius-sm px-space-xs text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus',
-                      active
-                        ? 'bg-surface font-medium text-fg ring-1 ring-line'
-                        : 'text-fg-muted hover:text-fg',
-                    )}
-                  >
-                    <span className="truncate">{t(item.titleKey)}</span>
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-          <details className="group mt-space-2xs" open={moreActive}>
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-space-sm rounded-radius-md px-space-sm text-sm text-fg-muted outline-hidden hover:bg-fill-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-line-focus [&::-webkit-details-marker]:hidden">
-              <span className="flex-1">{t('layout.sidebar.more')}</span>
-              <ChevronDown
-                className="size-icon-sm transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                aria-hidden="true"
-              />
-            </summary>
-            <ul className="flex flex-col gap-space-2xs pb-space-xs">
-              {moreNavItems.map((item) => {
-                const Icon = item.icon
-                const active =
-                  pathname === item.href || pathname.startsWith(`${item.href}/`)
-                return (
-                  <li key={item.href}>
-                    <Link
-                      to={item.href}
-                      onClick={() => onOpenChange(false)}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'flex min-h-11 items-center gap-space-sm rounded-radius-md px-space-sm text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus',
-                        active
-                          ? 'bg-accent-soft font-medium text-accent-fg'
-                          : 'text-fg-muted hover:bg-fill-hover hover:text-fg',
-                      )}
-                    >
-                      <Icon className="size-icon-sm" aria-hidden="true" />
-                      {t(item.titleKey)}
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          </details>
-        </nav>
         <div
           data-navigation-scroll
           className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [&_[data-nav-row]]:min-h-11"
         >
+          <nav
+            aria-label={t('layout.sidebar.primaryNavigation')}
+            className="shrink-0 px-space-sm"
+          >
+            <ul className="grid grid-cols-2 gap-space-2xs rounded-radius-md bg-sunken p-space-2xs">
+              {primaryNavItems.map((item) =>
+                renderItem(item, section === getWorkbenchSection(item.href)),
+              )}
+            </ul>
+            <details
+              className="group mt-space-2xs"
+              open={moreNavItems.some(inMore)}
+            >
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-space-sm rounded-radius-md px-space-sm text-sm text-fg-muted outline-hidden hover:bg-fill-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-line-focus [&::-webkit-details-marker]:hidden">
+                <span className="flex-1">{t('layout.sidebar.more')}</span>
+                <ChevronDown
+                  className="size-icon-sm transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+              </summary>
+              <ul className="flex flex-col gap-space-2xs pb-space-xs">
+                {moreNavItems.map((item) => renderItem(item, inMore(item)))}
+              </ul>
+            </details>
+          </nav>
           <SecondaryNavigationContent
             touchTargets
             scroll="parent"

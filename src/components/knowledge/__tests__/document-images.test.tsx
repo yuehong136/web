@@ -410,11 +410,23 @@ describe('actual image consumers and authenticated resource ownership', () => {
         />
       </>,
     )
-    expect(requests).toHaveLength(1)
-    expect(container.querySelectorAll('img[src="blob:owned-1"]')).toHaveLength(
-      1,
-    )
-    expect(container.textContent).toContain('Image is unavailable.')
+    expect(requests).toHaveLength(2)
+    expect(requests[0].url).toBe(requests[1].url)
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([, init]) =>
+          new Headers(init?.headers).get('Authorization'),
+        )
+        .sort(),
+    ).toEqual(['Bearer share-token', 'Bearer token-a'])
+    const keys = queryClient
+      .getQueryCache()
+      .getAll()
+      .map((q) => q.queryKey)
+    expect(JSON.stringify(keys)).not.toContain('share-token')
+    for (const url of ['blob:owned-1', 'blob:owned-2'])
+      expect(container.querySelectorAll(`img[src="${url}"]`)).toHaveLength(1)
   })
   it('public Agent transcript reads the image its own session made by the share token', async () => {
     const shared = (sessionId: string | null) => (

@@ -302,6 +302,7 @@ it('offers one Settings entry in the account menu and puts appearance in a keybo
 it('closes the mobile drawer after selecting a route and restores its toggle focus', async () => {
   const router = await render('/home', '/settings')
   await click(button('Open navigation'))
+  await act(async () => vi.dynamicImportSettled())
   const drawer = document.querySelector<HTMLElement>('[role="dialog"]')!
   expect(drawer.querySelector('nav[aria-label="Settings"]')).toBeTruthy()
   await click(

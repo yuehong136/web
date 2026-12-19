@@ -12,6 +12,7 @@ export interface EvidenceOptions {
 }
 
 export interface ChatWorkspaceActions {
+  clearMessage?: (messageId: string) => void
   selectedArtifact?: ArtifactRef
   viewArtifact: (artifact: ArtifactRef) => void
   viewReference: (

@@ -21,6 +21,7 @@ interface UsePreviewResourceParams {
   docId?: string | null
   docName?: string
   docType?: string
+  loadBlob?: (signal: AbortSignal) => Promise<Blob>
 }
 
 const INITIAL_RESOURCE: PreviewResource = {
@@ -36,6 +37,7 @@ export const usePreviewResource = ({
   docId,
   docName,
   docType,
+  loadBlob,
 }: UsePreviewResourceParams): PreviewResource => {
   const objectUrlRef = useRef<string | null>(null)
   const [resource, setResource] = useState<PreviewResource>(INITIAL_RESOURCE)
@@ -72,13 +74,17 @@ export const usePreviewResource = ({
       let nextObjectUrl: string | null = null
 
       try {
-        const response = await fetchPreviewResource(
-          sourceUrl,
-          controller.signal,
-        )
-        await assertPreviewResponse(response)
-
-        const blob = await response.blob()
+        let blob: Blob
+        if (loadBlob) {
+          blob = await loadBlob(controller.signal)
+        } else {
+          const response = await fetchPreviewResource(
+            sourceUrl,
+            controller.signal,
+          )
+          await assertPreviewResponse(response)
+          blob = await response.blob()
+        }
         assertNonEmptyBlob(blob)
 
         if (fileType === 'docx' && !(await isZipLikeBlob(blob))) {
@@ -142,7 +148,7 @@ export const usePreviewResource = ({
       revokePreviewObjectUrl(objectUrlRef.current)
       objectUrlRef.current = null
     }
-  }, [docId, fileType, sourceUrl])
+  }, [docId, fileType, sourceUrl, loadBlob])
 
   if (!docId || !sourceUrl) return INITIAL_RESOURCE
   if (fileType === 'unknown')

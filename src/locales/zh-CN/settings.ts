@@ -1611,7 +1611,7 @@ export default {
       },
       inviteDialog: {
         title: '邀请成员',
-        description: '输入成员邮箱地址，每行一个或用逗号分隔，批量发送邀请。',
+        description: '只能邀请已注册的用户。请让尚未注册的成员先创建账号。',
         resultsDescription: '邀请已发送，以下是每个邮箱的处理结果。',
         emails: '邮箱地址',
         hint: '支持每行一个邮箱，或用逗号、分号分隔。',

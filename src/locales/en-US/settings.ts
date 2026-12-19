@@ -1722,7 +1722,7 @@ export default {
       inviteDialog: {
         title: 'Invite members',
         description:
-          'Enter member email addresses, one per line or separated by commas.',
+          'Invite people who already have an account. Ask new members to sign up first.',
         resultsDescription:
           'Invitations sent. Here is the result for each address.',
         emails: 'Email addresses',

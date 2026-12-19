@@ -160,9 +160,22 @@ export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
     },
     [resourceScope],
   )
+  const clearMessage = useCallback((messageId: string) => {
+    setSelection((previous) =>
+      previous.reference?.messageId === messageId ||
+      previous.artifact?.messageId === messageId
+        ? emptySelection(previous.scope)
+        : previous,
+    )
+  }, [])
   const actions = useMemo(
-    () => ({ viewReference, viewArtifact, selectedArtifact: visible.artifact }),
-    [viewReference, viewArtifact, visible.artifact],
+    () => ({
+      clearMessage,
+      viewReference,
+      viewArtifact,
+      selectedArtifact: visible.artifact,
+    }),
+    [clearMessage, viewReference, viewArtifact, visible.artifact],
   )
   const setTab = (tab: EvidenceTab) =>
     setSelection((previous) => ({ ...previous, tab }))

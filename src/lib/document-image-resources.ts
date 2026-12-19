@@ -47,7 +47,7 @@ export function evictDocumentImage(imageId: string, ownerEpoch: number) {
   }
   // Reset cancels any older read, removes stale data, and refetches active consumers.
   // Read failures belong to the image's retry UI; the acknowledged save stays successful.
-  void queryClient.resetQueries({ queryKey, exact: true })
+  void queryClient.resetQueries({ queryKey })
 }
 
 let ownerSubscribed = false

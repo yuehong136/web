@@ -6,7 +6,7 @@ import {
 } from '@/hooks/use-document-image'
 import { SharedTrace } from '../components/runtime-chat/runtime-chat-row'
 import { SharedToolTrace } from './shared-tool-trace'
-import { useMemo, useCallback } from 'react'
+import { useMemo, useCallback, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTranscriptIds } from '@/lib/chat/transcript-store'
 import { RuntimeChatMessageList } from '../components/runtime-chat'
@@ -54,12 +54,14 @@ export function ShareMessageList({
 }: ShareMessageListProps) {
   const { t } = useTranslation()
   const empty = useTranscriptIds(rows).length === 0
+  // useShareVisit remounts this tree whenever the credential changes.
+  const visit = useId()
   const sharedRun = useMemo(
     () =>
       sessionId && betaToken
-        ? { agentId: canvasId, sessionId, betaToken }
+        ? { agentId: canvasId, sessionId, betaToken, visit }
         : null,
-    [canvasId, sessionId, betaToken],
+    [canvasId, sessionId, betaToken, visit],
   )
 
   const renderTrace = useCallback(
@@ -94,7 +96,7 @@ export function ShareMessageList({
 
   return (
     // This transcript runs with a beta token, independent of the browser account:
-    // the account's images are closed here, and the session's own are read by the token.
+    // the account's images are closed here, and the token authorizes each citation and tool image.
     <DocumentImageAccess.Provider value={false}>
       <SharedRunImages.Provider value={sharedRun}>
         <SharedTrace.Provider value={renderTrace}>

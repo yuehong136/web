@@ -61,12 +61,13 @@ export function useExploreSend({
         (pendingFiles.length ? t('explore.attachmentOnlyPrompt') : '')
       if (!content) return
       const assistantId = messageId()
+      const questionId = messageId()
       const run = conversation.beginRun(assistantId)
       if (!run) return
       const previous = baseMessages ?? conversation.transcript.getMessages()
       const updated: ExploreMessage[] = [
         ...previous,
-        { role: 'user', content, files: pendingFiles, id: messageId() },
+        { role: 'user', content, files: pendingFiles, id: questionId },
       ]
       conversation.transcript.setMessages([
         ...updated,
@@ -132,6 +133,7 @@ export function useExploreSend({
         let response: Response
         if (conversationId && selectedApp) {
           run.update({
+            turn: { id: questionId },
             modelIdentity: {
               reference: appModelReference,
               label: appLabel,

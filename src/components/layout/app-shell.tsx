@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { MainWorkbench } from '@/components/layout/main-workbench'
 import { AppTopBar } from '@/components/layout/app-top-bar'
-import { MobileSidebarSheet } from '@/components/layout/mobile-sidebar-sheet'
 import {
   WorkbenchNavigationProvider,
   useWorkbenchNavigation,
@@ -19,6 +18,12 @@ import {
 import { SecondaryNavigationContent } from '@/components/patterns/secondary-navigation-content'
 import { WorkbenchQuickActions } from '@/components/layout/workbench-quick-actions'
 import { useUIStore } from '@/stores'
+
+const MobileSidebarSheet = React.lazy(() =>
+  import('@/components/layout/mobile-sidebar-sheet').then((m) => ({
+    default: m.MobileSidebarSheet,
+  })),
+)
 
 export const AppShell = ({ children }: React.PropsWithChildren) => (
   <WorkbenchNavigationProvider>
@@ -57,6 +62,9 @@ const WorkbenchFrame = ({ children }: React.PropsWithChildren) => {
   const navigationReturnFocus = React.useRef<HTMLElement | null>(null)
   const header = useWorkbenchHeaderState()
   const overlayNavigation = !viewport.wide
+  // Keep a mounted drawer through breakpoint changes so it can return focus.
+  const [loadDrawer, setLoadDrawer] = React.useState(overlayNavigation)
+  if ((overlayNavigation || mobileOpen) && !loadDrawer) setLoadDrawer(true)
   const hasSecondaryContent = definition.hasSecondaryContent !== false
   const effectiveCollapsed =
     collapsed || overlayNavigation || !hasSecondaryContent
@@ -149,15 +157,25 @@ const WorkbenchFrame = ({ children }: React.PropsWithChildren) => {
           </WorkbenchHeaderProvider>
         </MainWorkbench>
       </div>
-      <MobileSidebarSheet
-        id={mobilePanelId}
-        viewportHeight={viewport.height}
-        returnFocusRef={navigationReturnFocus}
-        fallbackFocusRef={viewport.desktop ? secondaryToggle : mobileToggle}
-        open={mobileOpen}
-        onOpenChange={setMobileOpen}
-        navigation={definition}
-      />
+      {loadDrawer && (
+        <React.Suspense
+          fallback={
+            mobileOpen ? (
+              <output className="sr-only">{t('common.loading')}</output>
+            ) : null
+          }
+        >
+          <MobileSidebarSheet
+            id={mobilePanelId}
+            viewportHeight={viewport.height}
+            returnFocusRef={navigationReturnFocus}
+            fallbackFocusRef={viewport.desktop ? secondaryToggle : mobileToggle}
+            open={mobileOpen}
+            onOpenChange={setMobileOpen}
+            navigation={definition}
+          />
+        </React.Suspense>
+      )}
     </div>
   )
 }

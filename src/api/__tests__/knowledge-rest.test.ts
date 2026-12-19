@@ -580,7 +580,7 @@ test('failed upload envelopes retain acknowledged subsets without becoming API s
     Response.json({
       code: 500,
       message: 'private upload detail',
-      data: { uploaded },
+      data: uploaded,
     })) as typeof fetch
   try {
     await assert.rejects(
@@ -599,14 +599,15 @@ test('failed upload envelopes retain acknowledged subsets without becoming API s
     )
     for (const error of [
       new Error('private'),
-      new APIError(500, '100', 'private', { uploaded }),
-      new APIError(200, '0', 'private', { uploaded }),
-      new APIError(200, '100', 'private', { uploaded: {} }),
-      new APIError(200, '100', 'private', { uploaded: null }),
-      new APIError(200, '100', 'private', { uploaded: [] }),
-      new APIError(200, '500', 'private', {
-        uploaded: [{ id: 'other', name: 'valid.txt', dataset_id: 'other-kb' }],
-      }),
+      new APIError(500, '500', 'private', uploaded),
+      new APIError(200, '0', 'private', uploaded),
+      new APIError(200, '109', 'private', uploaded),
+      new APIError(200, '500', 'private', { uploaded }),
+      new APIError(200, '500', 'private', null),
+      new APIError(200, '500', 'private', []),
+      new APIError(200, '500', 'private', [
+        { id: 'other', name: 'valid.txt', dataset_id: 'other-kb' },
+      ]),
     ])
       assert.equal(getPartialDatasetUpload(error, 2, 'kb'), undefined)
   } finally {

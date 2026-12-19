@@ -196,6 +196,7 @@ it('stacks the palette over the mobile sheet with 44px entries', async () => {
       .querySelector<HTMLButtonElement>('button[aria-label="Open navigation"]')!
       .click(),
   )
+  await act(async () => vi.dynamicImportSettled())
   const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
   const top = actions(sheet)!
   const search = button(top, 'Search chats and knowledge')

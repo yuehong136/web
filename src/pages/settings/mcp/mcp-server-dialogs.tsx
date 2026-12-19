@@ -50,6 +50,7 @@ export function MCPServerDialogs({
     <>
       <ModalRoot
         open={formOpen}
+        disablePointerDismissal
         onOpenChange={(open) => {
           if (!open) onClose()
         }}
