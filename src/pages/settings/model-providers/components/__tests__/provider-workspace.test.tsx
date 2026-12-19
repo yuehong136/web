@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   updateInstance: vi.fn(),
   verifyInstance: vi.fn(),
   instanceTasks: vi.fn(),
+  instanceBalance: vi.fn(),
   deleteProvider: vi.fn(),
   deleteInstance: vi.fn(),
   deleteModel: vi.fn(),
@@ -608,4 +609,83 @@ it('requests provider tasks only on expansion and retries safely with the stable
   await click('Refresh')
   expect(container.textContent).not.toContain('job-1')
   expect(container.textContent).toContain('No provider tasks yet')
+})
+
+it('checks balances only on supported active connections, clears stale results on failure and shows provider units', async () => {
+  const supported = { ...instance(), supports_balance: true }
+  mocks.instances.mockResolvedValue([
+    supported,
+    { ...instance('Legacy'), id: 'instance-b' },
+    {
+      ...supported,
+      id: 'instance-c',
+      instance_name: 'Paused',
+      status: 'inactive',
+    },
+  ])
+  mocks.instanceBalance
+    .mockResolvedValueOnce({
+      balance: 0,
+      currency: 'CNY',
+      is_available: false,
+      balance_infos: [
+        {
+          currency: 'CNY',
+          total_balance: 0,
+          granted_balance: 0,
+          topped_up_balance: 0,
+        },
+        { currency: 'USD', total_balance: -0.012 },
+      ],
+    })
+    .mockRejectedValueOnce(new APIError(502, '502', 'private failure'))
+    .mockResolvedValueOnce({
+      total_quota: 2500,
+      total_used_quota: 0,
+      request_count: 0,
+    })
+    .mockResolvedValueOnce({ credit: 12.5 })
+  await render()
+  await flush()
+  await flush()
+  expect(mocks.instanceBalance).not.toHaveBeenCalled()
+  const click = async (label: string) => {
+    const controls = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '[data-slot="connection-row"] button',
+      ),
+    ].filter((button) => button.textContent === label)
+    expect(controls).toHaveLength(1)
+    await act(async () => controls[0]!.click())
+    await flush()
+  }
+  await click('Provider balance')
+  expect(mocks.instanceBalance).toHaveBeenCalledExactlyOnceWith(
+    'OpenAI',
+    'instance-a',
+    expect.any(AbortSignal),
+  )
+  expect(container.textContent).toContain('0 CNY')
+  expect(container.textContent).toContain('Promotional credit0 CNY')
+  expect(container.textContent).toContain('Paid balance0 CNY')
+  expect(container.textContent).toContain('-0.012 USD')
+  expect(container.textContent).toContain('Insufficient funds')
+  await act(async () =>
+    client.invalidateQueries({ queryKey: modelProviderKeys.all }),
+  )
+  await flush()
+  expect(mocks.instanceBalance).toHaveBeenCalledTimes(1)
+  await click('Refresh')
+  expect(container.textContent).not.toContain('private failure')
+  expect(container.textContent).not.toContain('CNY')
+  expect(container.textContent).toContain('Could not retrieve the balance')
+  await click('Retry')
+  expect(container.textContent).toContain('Total quota2,500')
+  expect(container.textContent).toContain('Used quota0')
+  expect(container.textContent).toContain('Requests0')
+  await click('Refresh')
+  expect(container.textContent).toContain('Credits12.5')
+  expect(container.textContent).not.toContain('USD')
+  await click('Provider balance')
+  expect(container.textContent).not.toContain('Credits12.5')
 })

@@ -20,6 +20,36 @@ import {
   type ModelDiscoveryPage,
 } from './llm-provider-types'
 
+const currency = z.string().regex(/^[A-Z]{3}$/)
+const balanceSchema = z.union([
+  z.object({
+    balance: z.number(),
+    currency,
+    is_available: z.boolean().optional(),
+    balance_infos: z
+      .array(
+        z.object({
+          currency,
+          total_balance: z.number(),
+          granted_balance: z.number().optional(),
+          topped_up_balance: z.number().optional(),
+        }),
+      )
+      .nonempty()
+      .refine(
+        (rows) => new Set(rows.map((row) => row.currency)).size === rows.length,
+      )
+      .optional(),
+  }),
+  z.object({
+    total_quota: z.number(),
+    total_used_quota: z.number().optional(),
+    request_count: z.number().int().nonnegative().optional(),
+  }),
+  z.object({ credit: z.number() }),
+])
+export type ProviderBalance = z.infer<typeof balanceSchema>
+
 const providerPath = (name: string) =>
   `/v1/providers/${encodeURIComponent(name)}`
 const instancePath = (provider: string, instance: string) =>
@@ -234,6 +264,19 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         {},
         signal,
       ),
+    instanceBalance: async (
+      provider: string,
+      instance: string,
+      signal?: AbortSignal,
+    ): Promise<ProviderBalance> => {
+      const response: unknown = await apiClient.get(
+        `${instancePath(provider, instance)}/balance`,
+        { ...rest, signal, cache: 'no-store', responseContract: 'rest200' },
+      )
+      const parsed = balanceSchema.safeParse(response)
+      if (!parsed.success) invalid()
+      return parsed.data
+    },
     instanceTasks: async (
       provider: string,
       instance: string,

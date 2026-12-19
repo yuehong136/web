@@ -34,6 +34,7 @@ export const instanceSchema = z
     provider_name: z.string().min(1),
     instance_name: z.string().min(1),
     has_api_key: z.boolean(),
+    supports_balance: z.boolean().optional(),
     base_url: z.string(),
     region: z.string(),
     status: modelStatusSchema,

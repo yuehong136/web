@@ -139,6 +139,24 @@ export default {
         saveFailed: 'Could not save. Check the configuration and try again.',
       },
       allProviders: 'All',
+      providerBalance: {
+        granted: 'Promotional credit',
+        paid: 'Paid balance',
+        title: 'Provider balance',
+        description:
+          'The provider reports the balance for the account used by this connection.',
+        loadFailed: 'Could not retrieve the balance. Try again.',
+        invalid: 'Check that the connection is active and has a valid key.',
+        missing: 'This connection is no longer available.',
+        denied: 'You do not have access to the balance.',
+        unsupported: 'This provider does not support balance checks.',
+        balance: 'Balance',
+        insufficient: 'Insufficient funds for API requests',
+        totalQuota: 'Total quota',
+        usedQuota: 'Used quota',
+        requests: 'Requests',
+        credits: 'Credits',
+      },
       providerTasks: {
         title: 'Provider tasks',
         description:

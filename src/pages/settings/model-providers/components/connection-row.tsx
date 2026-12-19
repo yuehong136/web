@@ -17,6 +17,7 @@ import {
   StatusLight,
   type StatusTone,
 } from '@/pages/settings/model-gateway/components/models/model-status'
+import { ProviderBalance } from './provider-balance'
 import { ProviderTasks } from './provider-tasks'
 import { InstanceModelForm } from './instance-model-form'
 import { ModelMutationError } from './model-mutation-error'
@@ -186,6 +187,9 @@ export function ConnectionRow({
           </Button>
         </div>
       </div>
+      {!editing && active && instance.supports_balance && (
+        <ProviderBalance instance={instance} />
+      )}
       {!editing && active && instance.provider_name === 'GiteeAI' && (
         <ProviderTasks instance={instance} />
       )}

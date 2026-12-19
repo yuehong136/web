@@ -130,6 +130,23 @@ export default {
         saveFailed: '保存失败，请检查配置后重试。',
       },
       allProviders: '全部',
+      providerBalance: {
+        granted: '赠送余额',
+        paid: '充值余额',
+        title: '供应商余额',
+        description: '由供应商返回此连接使用的账号余额或额度。',
+        loadFailed: '暂时无法获取余额，请重试。',
+        invalid: '请检查连接是否已启用且密钥有效。',
+        missing: '此连接已不存在。',
+        denied: '你没有查看余额的权限。',
+        unsupported: '此供应商不支持查询余额。',
+        balance: '余额',
+        insufficient: '余额不足，无法调用 API',
+        totalQuota: '总额度',
+        usedQuota: '已用额度',
+        requests: '请求次数',
+        credits: '点数',
+      },
       providerTasks: {
         title: '供应商任务',
         description:

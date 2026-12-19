@@ -18,6 +18,8 @@ export const modelProviderKeys = {
   providers: () => [...modelProviderKeys.all, 'configured'] as const,
   instances: (provider: string) =>
     [...modelProviderKeys.all, 'instances', provider] as const,
+  instanceBalance: (provider: string, instance: string) =>
+    [...modelProviderKeys.instances(provider), instance, 'balance'] as const,
   instanceTasks: (provider: string, instance: string) =>
     [...modelProviderKeys.instances(provider), instance, 'tasks'] as const,
   models: () => [...modelProviderKeys.all, 'models'] as const,
@@ -71,6 +73,21 @@ export const useProviderInstances = (provider: string) =>
     queryKey: modelProviderKeys.instances(provider),
     queryFn: ({ signal }) => modelProvidersAPI.instances(provider, signal),
     enabled: !!provider,
+  })
+export const useProviderInstanceBalance = (
+  provider: string,
+  instance: string,
+) =>
+  useQuery({
+    queryKey: modelProviderKeys.instanceBalance(provider, instance),
+    queryFn: ({ signal }) =>
+      modelProvidersAPI.instanceBalance(provider, instance, signal),
+    retry: false,
+    gcTime: 0,
+    // Only the disclosure and its manual refresh should contact the provider.
+    staleTime: 'static',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 export const useProviderInstanceTasks = (provider: string, instance: string) =>
   useQuery({
