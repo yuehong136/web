@@ -131,6 +131,33 @@ describe('Studio save and readback', () => {
     expect(toast.error).toHaveBeenCalled()
   })
 
+  it('keeps model settings and Tavily credentials nested across Studio and Chat edits', () => {
+    const source = fixture()
+    source.prompt_config.tavily_api_key = 'fixture-only'
+    source.llm_setting = { temperature: 0.25, temperature_enabled: true }
+    const chat = dialogToSettings(response(source), '')
+    const update = settingsToDialogUpdate(
+      { ...chat, llmId: 'model-2', temperature: 0, tavilyApiKey: 'changed' },
+      '',
+    )
+    expect(update).toMatchObject({
+      llm_id: 'model-2',
+      llm_setting: { temperature: 0 },
+      prompt_config: { tavily_api_key: 'changed' },
+    })
+    expect(update).not.toHaveProperty('tavily_api_key')
+    const { config } = normalizeDialogConfig({ ...response(source), ...update })
+    const studio = buildChatSaveRequest(config, '')
+    expect(studio).toMatchObject({
+      llm_id: 'model-2',
+      llm_setting: { temperature: 0 },
+      prompt_config: { tavily_api_key: 'changed' },
+    })
+    expect(studio).not.toHaveProperty('temperature')
+    expect(studio).not.toHaveProperty('tavily_api_key')
+    expect(source.prompt_config.tavily_api_key).toBe('fixture-only')
+  })
+
   it('restores persisted parameter switches without treating zero as disabled', () => {
     const config = fixture()
     config.llm_setting = {

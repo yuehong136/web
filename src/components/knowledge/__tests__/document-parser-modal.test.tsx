@@ -343,6 +343,24 @@ it('an explicit overlap edit submits only that field and preserves unrelated his
 })
 
 it.each([
+  ['14.6', '15', 0.15],
+  ['28.999', '29', 0.29],
+  ['91', '90', 0.9],
+])(
+  'stores the same whole percent as shown after entering %s',
+  async (value, display, wireValue) => {
+    await open()
+    await input(numeric('Overlap percentage'), value)
+    expect(numeric('Overlap percentage').value).toBe(display)
+    await save()
+    await waitForState(() => expect(modal.open).toBe(false))
+    expect(writes()[0].body).toEqual({
+      parser_config: { overlapped_percent: wireValue },
+    })
+  },
+)
+
+it.each([
   [0.1, '10'],
   [0.3, '30'],
   [1, '1'],

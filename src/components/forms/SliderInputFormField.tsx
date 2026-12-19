@@ -91,7 +91,10 @@ export function SliderInputFormField({
           : rawValue
 
         const handleSliderChange = (values: number[]) => {
-          field.onChange(values[0])
+          const [next] = values
+          field.onChange(
+            percentage ? Math.round(next * multiplier) / multiplier : next,
+          )
         }
 
         const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -103,7 +106,9 @@ export function SliderInputFormField({
           const numValue = parseFloat(inputValue)
           if (!isNaN(numValue)) {
             // 百分比模式下，输入值除以100存储
-            const actualValue = percentage ? numValue / multiplier : numValue
+            const actualValue = percentage
+              ? Math.round(numValue) / multiplier
+              : numValue
             const clampedValue = Math.min(Math.max(actualValue, min), max)
             field.onChange(clampedValue)
           }
