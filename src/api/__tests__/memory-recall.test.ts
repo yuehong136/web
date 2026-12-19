@@ -106,3 +106,42 @@ test('recent messages are rows, preserve explicit false and empty filters and us
   await assert.rejects(memoryAPI.message.updateState('bank/x', id, true))
   await assert.rejects(memoryAPI.message.list({ memory_id: 'bank' }))
 })
+
+test('operation appends require one ready confirmation per distinct memory and reject incomplete writes', async (t) => {
+  const command = {
+    memory_id: ['a', 'b', 'a'],
+    agent_id: 'actor',
+    session_id: 's',
+    user_input: 'question',
+    agent_response: 'reply',
+    operation_id: 'request',
+  }
+  const a = {
+    memory_id: 'a',
+    operation_id: 'request',
+    status: 'ready',
+    index_sync_status: 'ready',
+    queue_state: 'not_required',
+  }
+  const b = { ...a, memory_id: 'b', queue_state: 'submitted' }
+  let operations: unknown[] = [a, b]
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      assert.equal(new URL(String(input)).pathname, '/api/v1/messages')
+      assert.equal(init?.method, 'POST')
+      assert.deepEqual(JSON.parse(init?.body as string), command)
+      return Response.json({ retcode: 0, data: { operations } })
+    },
+  )
+  const append = () => memoryAPI.message.add(command)
+  assert.deepEqual(await append(), { operations: [a, b] })
+  for (operations of [
+    [a],
+    [b, b],
+    [a, { ...b, operation_id: 'other' }],
+    [a, { ...b, queue_state: 'unknown' }],
+  ])
+    await assert.rejects(append(), /Unconfirmed memory append/)
+})

@@ -1,5 +1,9 @@
 import { API_BASE_URL } from '@/constants'
 import { apiClient, APIError } from './client'
+import type {
+  MemoryAppendCommand,
+  MemoryAppendOperation,
+} from '@/types/memory-revisions'
 import type { MemoryMessage, MessageContentResponse } from '@/types/memory'
 
 type SdkEnvelope<T> = {
@@ -163,13 +167,43 @@ export function createMemoryMessagesAPI(
      * 添加消息到记忆
      * POST /api/v1/messages
      */
-    add: (data: {
-      memory_id: string | string[]
-      agent_id: string
-      session_id: string
-      user_input: string
-      agent_response: string
-      user_id?: string
-    }): Promise<void> => client.post('/messages', data, sdkBase),
+    add: async (
+      data: Omit<MemoryAppendCommand, 'operation_id'> & {
+        memory_id: string | string[]
+        operation_id?: string
+      },
+    ) => {
+      type Result = {
+        operations: (MemoryAppendOperation & { memory_id: string })[]
+      }
+      const result = await client.post<Result | undefined>(
+        '/messages',
+        data,
+        sdkBase,
+      )
+      if (data.operation_id === undefined) return
+      const pending = new Set([data.memory_id].flat())
+      if (
+        !pending.size ||
+        !Array.isArray(result?.operations) ||
+        result.operations.some(
+          (operation) =>
+            !operation ||
+            !pending.delete(operation.memory_id) ||
+            operation.operation_id !== data.operation_id ||
+            operation.status !== 'ready' ||
+            operation.index_sync_status !== 'ready' ||
+            !['submitted', 'not_required'].includes(operation.queue_state),
+        ) ||
+        pending.size
+      ) {
+        throw new APIError(
+          502,
+          'INVALID_MEMORY_APPEND',
+          'Unconfirmed memory append',
+        )
+      }
+      return result
+    },
   }
 }
