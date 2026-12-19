@@ -93,16 +93,39 @@ afterEach(async () => {
   host.remove()
   vi.restoreAllMocks()
 })
-async function render() {
+async function render(onOperationStarted?: (id: string) => void) {
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryDeletionDialog memory={bank} onClose={closed} />
+        <MemoryDeletionDialog
+          memory={bank}
+          onClose={closed}
+          onOperationStarted={onOperationStarted}
+        />
       </QueryClientProvider>,
     ),
   )
   await vi.waitFor(() => expect(button('common.delete').disabled).toBe(false))
 }
+
+it('waits for the delete response before navigating or reading its operation', async () => {
+  let finish!: (result: MemoryOperation) => void
+  const pending = new Promise<MemoryOperation>((resolve) => {
+    finish = resolve
+  })
+  const post = vi
+    .spyOn(memoryAPI.revision, 'deleteBank')
+    .mockReturnValue(pending)
+  const navigate = vi.fn()
+  await render(navigate)
+  await click('common.delete')
+  const id = post.mock.calls[0][1]
+  expect(navigate).not.toHaveBeenCalled()
+  expect(memoryAPI.revision.operation).not.toHaveBeenCalled()
+  await act(async () => finish(operation(id)))
+  await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(id))
+  expect(post).toHaveBeenCalledOnce()
+})
 
 it('waits for writers and explicit cleanup confirmation rather than accepting 202 or index ready as deleted', async () => {
   const post = vi

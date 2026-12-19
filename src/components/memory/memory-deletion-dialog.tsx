@@ -104,12 +104,14 @@ export function MemoryDeletionDialog({
             <p className="text-xs text-fg-muted">
               {t('memory.deletion.keepOperation')}
             </p>
-            <MemoryOperationPanel
-              memoryId={memory.id}
-              operationId={operationId}
-              onRefresh={() => undefined}
-              onStatus={completed}
-            />
+            {!deletion.isPending && (
+              <MemoryOperationPanel
+                memoryId={memory.id}
+                operationId={operationId}
+                onRefresh={() => undefined}
+                onStatus={completed}
+              />
+            )}
           </>
         )}
         <AlertDialogFooter>
@@ -135,8 +137,12 @@ export function MemoryDeletionDialog({
                   }
                   const id = `memory-delete-${uuid()}`
                   setOperationId(id)
-                  onOperationStarted?.(id)
-                  const operation = await deletion.mutateAsync(id)
+                  // Both the panel and the operations route read the persisted command.
+                  const operation = await deletion
+                    .mutateAsync(id)
+                    .finally(() => {
+                      onOperationStarted?.(id)
+                    })
                   cache.setQueryData(
                     memoryRevisionKeys.operation(memory.id, id),
                     operation,
