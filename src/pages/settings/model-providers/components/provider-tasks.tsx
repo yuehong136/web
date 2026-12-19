@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, RefreshCw } from 'lucide-react'
+import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
 import { APIError } from '@/api/client'
 import type { ModelInstance } from '@/api/llm-provider-types'
 import { Button } from '@/components/ui/button'
@@ -86,6 +86,7 @@ export function ProviderTasks({ instance }: { instance: ModelInstance }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const id = useId()
+  const DisclosureIcon = open ? ChevronDown : ChevronRight
   return (
     <div>
       <Button
@@ -95,12 +96,7 @@ export function ProviderTasks({ instance }: { instance: ModelInstance }) {
         aria-controls={id}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        leftIcon={
-          <ChevronDown
-            aria-hidden
-            className={cn('size-icon-xs', !open && '-rotate-90')}
-          />
-        }
+        leftIcon={<DisclosureIcon aria-hidden className="size-icon-xs" />}
       >
         {t('settings.models.providerTasks.title')}
       </Button>
