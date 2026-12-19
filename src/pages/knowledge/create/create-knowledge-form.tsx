@@ -1,11 +1,12 @@
 import {
+  useId,
   useEffect,
   useMemo,
   type FC,
   type FormEvent,
   type ReactNode,
 } from 'react'
-import { ArrowRight, HelpCircle, Loader2, Sparkles } from 'lucide-react'
+import { ArrowRight, Loader2, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,7 +19,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Tooltip } from '@/components/ui/tooltip'
+import { FormTooltip } from '@/components/ui/tooltip'
 import { EmbeddingModelSelector } from '@/components/knowledge/EmbeddingModelSelector'
 import { cn } from '@/lib/utils'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
@@ -44,6 +45,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
   submitLabel,
 }) => {
   const { t } = useTranslation()
+  const id = useId()
   const {
     myLLMs: modelProviders,
     isLoading: isLoadingModels,
@@ -93,15 +95,21 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
       <div className={cn('space-y-space-lg p-space-lg', bodyClassName)}>
         <div className="space-y-space-xs">
           <div className="flex items-center gap-space-xs">
-            <Label className="text-sm font-medium text-fg">
+            <Label
+              htmlFor={id + '-name'}
+              className="text-sm font-medium text-fg"
+            >
               {t('knowledge.create.fields.name')}
-              <span className="ml-space-2xs text-danger-fg">*</span>
+              <span aria-hidden="true" className="ml-space-2xs text-danger-fg">
+                *
+              </span>
             </Label>
-            <Tooltip content={t('knowledge.create.fields.nameTooltip')}>
-              <HelpCircle className="size-icon-sm cursor-help text-fg-subtle hover:text-fg-muted" />
-            </Tooltip>
+            <FormTooltip tooltip={t('knowledge.create.fields.nameTooltip')} />
           </div>
           <Input
+            id={id + '-name'}
+            required
+            aria-describedby={nameError ? id + '-error' : id + '-rule'}
             variant={nameError ? 'destructive' : 'default'}
             aria-invalid={!!nameError}
             disabled={isLoading}
@@ -110,23 +118,33 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
             value={formData.name}
           />
           {nameError ? (
-            <p className="text-xs text-danger-fg">{nameError}</p>
+            <p
+              role="alert"
+              id={id + '-error'}
+              className="text-xs text-danger-fg"
+            >
+              {nameError}
+            </p>
           ) : null}
-          <p className="text-xs text-fg-subtle">
+          <p id={id + '-rule'} className="text-xs text-fg-subtle">
             {t('knowledge.create.fields.nameRule')}
           </p>
         </div>
 
         <div className="space-y-space-xs">
           <div className="flex items-center gap-space-xs">
-            <Label className="text-sm font-medium text-fg">
+            <Label
+              htmlFor={id + '-description'}
+              className="text-sm font-medium text-fg"
+            >
               {t('knowledge.create.fields.description')}
             </Label>
-            <Tooltip content={t('knowledge.create.fields.descriptionTooltip')}>
-              <HelpCircle className="size-icon-sm cursor-help text-fg-subtle hover:text-fg-muted" />
-            </Tooltip>
+            <FormTooltip
+              tooltip={t('knowledge.create.fields.descriptionTooltip')}
+            />
           </div>
           <Textarea
+            id={id + '-description'}
             disabled={isLoading}
             onChange={(event) => updateField('description', event.target.value)}
             placeholder={t('knowledge.create.fields.descriptionPlaceholder')}
@@ -137,12 +155,15 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
 
         <div className="space-y-space-xs">
           <div className="flex items-center gap-space-xs">
-            <Label className="text-sm font-medium text-fg">
+            <Label
+              htmlFor={id + '-language'}
+              className="text-sm font-medium text-fg"
+            >
               {t('knowledge.create.fields.language')}
             </Label>
-            <Tooltip content={t('knowledge.create.fields.languageTooltip')}>
-              <HelpCircle className="size-icon-sm cursor-help text-fg-subtle hover:text-fg-muted" />
-            </Tooltip>
+            <FormTooltip
+              tooltip={t('knowledge.create.fields.languageTooltip')}
+            />
           </div>
           <Select
             disabled={isLoading}
@@ -150,7 +171,10 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
             placeholder={t('knowledge.create.fields.languagePlaceholder')}
             value={formData.language}
           >
-            <SelectTrigger aria-label={t('knowledge.create.fields.language')}>
+            <SelectTrigger
+              id={id + '-language'}
+              aria-label={t('knowledge.create.fields.language')}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -174,12 +198,15 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
 
         <div className="space-y-space-xs">
           <div className="flex items-center gap-space-xs">
-            <Label className="text-sm font-medium text-fg">
+            <Label
+              htmlFor={id + '-permission'}
+              className="text-sm font-medium text-fg"
+            >
               {t('knowledge.create.fields.permission')}
             </Label>
-            <Tooltip content={t('knowledge.create.fields.permissionTooltip')}>
-              <HelpCircle className="size-icon-sm cursor-help text-fg-subtle hover:text-fg-muted" />
-            </Tooltip>
+            <FormTooltip
+              tooltip={t('knowledge.create.fields.permissionTooltip')}
+            />
           </div>
           <Select
             disabled={isLoading}
@@ -189,7 +216,10 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
             placeholder={t('knowledge.create.fields.permissionPlaceholder')}
             value={formData.permission}
           >
-            <SelectTrigger aria-label={t('knowledge.create.fields.permission')}>
+            <SelectTrigger
+              id={id + '-permission'}
+              aria-label={t('knowledge.create.fields.permission')}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -220,7 +250,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
 
       <div
         className={cn(
-          'flex items-center justify-end gap-space-sm border-t border-line bg-sunken px-space-lg py-space-base',
+          'flex flex-wrap items-center justify-end gap-space-sm border-t border-line bg-sunken px-space-lg py-space-base',
           footerClassName,
         )}
       >

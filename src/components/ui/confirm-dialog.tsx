@@ -151,7 +151,7 @@ const ConfirmDialogBody = ({
             {icon}
           </span>
         ) : null}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <Alert.Title className="text-lg leading-7 font-semibold text-fg">
             {title}
           </Alert.Title>

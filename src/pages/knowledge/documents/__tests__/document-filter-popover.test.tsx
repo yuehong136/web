@@ -1,0 +1,74 @@
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { expect, it, vi } from 'vitest'
+import { changeLanguage } from '@/locales/i18n'
+import { FilterPopover } from '../document-filter-popover'
+
+it('a field-name search keeps nested values and sends metadata grouped by field', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  await changeLanguage('en-US')
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const onChange = vi.fn()
+  const field = 'International project'
+  const click = (button: HTMLElement) => act(async () => button.click())
+  try {
+    await act(async () =>
+      root.render(
+        <FilterPopover
+          value={{ metadata: {} }}
+          onChange={onChange}
+          filters={[
+            {
+              field: 'metadata',
+              label: 'Metadata',
+              canSearch: true,
+              list: [
+                {
+                  id: field,
+                  label: field,
+                  count: 8,
+                  list: [{ id: 'Ada', label: 'Ada', count: 8 }],
+                },
+              ],
+            },
+          ]}
+        >
+          <button type="button">Metadata</button>
+        </FilterPopover>,
+      ),
+    )
+    await click(container.querySelector('button')!)
+    const search =
+      document.querySelector<HTMLInputElement>('input[type=search]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(search, 'international')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const toggle = document.querySelector<HTMLButtonElement>(
+      '[role=dialog] button[aria-expanded=false]',
+    )!
+    await click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    const label = document.querySelector('label')!
+    expect(label.textContent).toBe('Ada')
+    await click(label)
+    expect(
+      document.querySelector('[role=checkbox]')?.getAttribute('aria-checked'),
+    ).toBe('true')
+    await click(
+      Array.from(document.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Confirm',
+      )!,
+    )
+    expect(onChange).toHaveBeenCalledWith({ metadata: { [field]: ['Ada'] } })
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  }
+})
