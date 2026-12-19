@@ -4,6 +4,7 @@ import {
   buildModelTypesWithVision,
   buildOpenDataLoaderParams,
 } from './api-key-modal-utils'
+import { buildSoMarkCandidate } from './somark-config'
 import { buildPaddleOCRParams } from './paddleocr-config'
 import {
   getProviderFields,
@@ -157,6 +158,8 @@ export function buildProviderFormCandidate(
         },
       })
       break
+    case 'SoMark':
+      return buildSoMarkCandidate(d)
     case 'PaddleOCR': {
       const result = buildPaddleOCRParams({
         modelName: d.modelName,

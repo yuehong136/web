@@ -13,6 +13,7 @@ import GoogleScholarToolForm from './google-scholar-form'
 import ImageGenerationToolForm from './image-generation-form'
 import { KeenableToolForm } from '../keenable'
 import PubMedToolForm from './pubmed-form'
+import { BGPTToolForm } from '../bgpt'
 import { DeepLToolForm } from '../deepl'
 import RetrievalToolForm from './retrieval-form'
 import SearXNGToolForm from './searxng-form'
@@ -40,6 +41,7 @@ export const ToolFormConfigMap: Partial<
   [Operator.GoogleScholar]: GoogleScholarToolForm,
   [Operator.ImageGeneration]: ImageGenerationToolForm,
   [Operator.PubMed]: PubMedToolForm,
+  [Operator.BGPT]: BGPTToolForm,
   [Operator.DeepL]: DeepLToolForm,
   [Operator.Retrieval]: RetrievalToolForm,
   [Operator.SearXNG]: SearXNGToolForm,

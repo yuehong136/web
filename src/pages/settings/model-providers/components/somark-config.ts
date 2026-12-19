@@ -1,0 +1,75 @@
+import type { ProviderDraft } from './provider-form-schema'
+import type { ProviderFormResult } from './provider-form-candidate'
+
+export const SOMARK_URL = 'https://somark.cn/api/v1'
+
+export const formats = {
+  somark_image_format: ['url', 'base64', 'none'],
+  somark_formula_format: ['latex', 'mathml', 'ascii'],
+  somark_table_format: ['html', 'markdown', 'image'],
+} as const
+
+export const switches = {
+  somark_enable_text_cross_page: false,
+  somark_enable_table_cross_page: false,
+  somark_enable_title_level_recognition: false,
+  somark_enable_inline_image: false,
+  somark_enable_table_image: true,
+  somark_enable_image_understanding: true,
+  somark_keep_header_footer: false,
+}
+
+export type SoMarkOptions = typeof switches & {
+  [K in keyof typeof formats]: (typeof formats)[K][number]
+}
+
+export const SOMARK_DEFAULTS: SoMarkOptions = {
+  somark_image_format: 'url',
+  somark_formula_format: 'latex',
+  somark_table_format: 'html',
+  ...switches,
+}
+
+export function buildSoMarkCandidate({
+  apiKey,
+  baseUrl,
+  modelName,
+  somark,
+}: ProviderDraft): ProviderFormResult {
+  const endpoint = baseUrl.trim()
+  const key = apiKey.trim()
+  let url: URL
+  try {
+    url = new URL(endpoint)
+    if (
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      !/^https?:\/\//i.test(endpoint)
+    )
+      throw Error('invalid-url')
+  } catch {
+    return { ok: false, error: 'settings.models.somark.invalidUrl' }
+  }
+  if (/(^|\.)somark\.(cn|ai)\.?$/i.test(url.hostname) && !key)
+    return { ok: false, error: 'settings.models.somark.cloudKeyRequired' }
+  return {
+    ok: true,
+    apiKey: '',
+    baseUrl: endpoint,
+    fields: {
+      llm_factory: 'SoMark',
+      llm_name: modelName.trim(),
+      mdl_type: 'ocr',
+      max_tokens: 0,
+      api_key: {
+        somark_base_url: endpoint,
+        ...(key ? { somark_api_key: key } : {}),
+        ...somark,
+        somark_cs_format: 'image',
+      },
+    },
+  }
+}

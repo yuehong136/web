@@ -13,11 +13,17 @@ import {
   getEditableModelName,
 } from './api-key-modal-utils'
 import {
+  SOMARK_DEFAULTS,
+  SOMARK_URL,
+  type SoMarkOptions,
+} from './somark-config'
+import {
   DEFAULT_PADDLEOCR_ALGORITHM,
   DEFAULT_PADDLEOCR_BASE_URL,
 } from './paddleocr-config'
 
 export interface ProviderDraft {
+  somark: SoMarkOptions
   apiKey: string
   baseUrl: string
   modelType: string
@@ -97,7 +103,11 @@ export function createProviderDraft(
 ): ProviderDraft {
   return {
     apiKey: '',
-    baseUrl: initial?.api_base ?? DEFAULT_BASE_URLS[provider] ?? '',
+    baseUrl:
+      provider === 'SoMark'
+        ? initial?.api_base || defaultUrl || SOMARK_URL
+        : (initial?.api_base ?? DEFAULT_BASE_URLS[provider] ?? ''),
+    somark: { ...SOMARK_DEFAULTS },
     modelType: initial?.model_types?.length
       ? initial.model_types.join(',')
       : initial?.type === 'image2text'
@@ -296,6 +306,7 @@ const special: Record<string, (draft: ProviderDraft) => ProviderField[]> = {
     },
     tokens,
   ],
+  SoMark: () => [modelName, baseUrl],
   MinerU: (d) => [
     modelName,
     text('mineruApiServer', 'apiServer'),

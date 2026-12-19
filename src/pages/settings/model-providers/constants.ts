@@ -105,6 +105,7 @@ export const SPECIAL_FORM_FACTORIES = [
   'VolcEngine', // 火山引擎：EndpointID + ARK API Key
   'Bedrock', // AWS Bedrock：AK + SK + Region
   'MinerU', // MinerU：API Server + Output Dir + Backend + Server URL
+  'SoMark',
   'PaddleOCR', // PaddleOCR：API URL + Access Token + Algorithm
   'OpenDataLoader', // OpenDataLoader：API Server + optional API key/timeout
 ]
@@ -214,6 +215,7 @@ export const FACTORY_MODEL_TYPES: Record<
     { value: 'image2text', label: 'Image2Text' },
   ],
   MinerU: [{ value: 'ocr', label: 'OCR' }],
+  SoMark: [{ value: 'ocr', label: 'OCR' }],
   PaddleOCR: [{ value: 'ocr', label: 'OCR' }],
   OpenDataLoader: [{ value: 'ocr', label: 'OCR' }],
   RAGcon: [

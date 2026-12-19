@@ -84,7 +84,7 @@ const MEMBERS: Record<Exclude<ProviderCategory, 'other'>, readonly string[]> = {
     'GPUStack',
     'Builtin',
   ],
-  parsing: ['MinerU', 'PaddleOCR', 'OpenDataLoader'],
+  parsing: ['MinerU', 'PaddleOCR', 'SoMark', 'OpenDataLoader'],
 }
 
 const BY_NAME = new Map<string, ProviderCategory>(

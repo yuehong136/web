@@ -38,6 +38,7 @@ test('preserves opaque per-instance IDs across providers and model names with de
     MinerU: provider(model(3, 'scan@east', 'ocr')),
     LocalAI: provider(model(4, 'vision@east___LocalAI', 'image2text')),
     OpenDataLoader: provider(model(5, 'vendor/model', 'ocr')),
+    SoMark: provider(model(6, 'paper', 'ocr')),
   }
   assert.deepEqual(buildPDFParserOptions(configured).slice(2), [
     {
@@ -70,6 +71,7 @@ test('preserves opaque per-instance IDs across providers and model names with de
       provider: 'OpenDataLoader',
       kind: 'ocr',
     },
+    { value: fixtureId(6), label: 'paper', provider: 'SoMark', kind: 'ocr' },
   ])
 })
 

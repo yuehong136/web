@@ -21,6 +21,7 @@ import {
   RECOMMENDED_KEY,
   categoryLabelKey,
   normalizeCategoryKey,
+  templateCategoryKeys,
 } from './components/template-category-config'
 import { TemplateCreateDialog } from './components/template-create-dialog'
 import {
@@ -38,7 +39,7 @@ function TemplateSection({
   templates: AgentTemplate[]
   onSelect: (template: AgentTemplate) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <section aria-label={title}>
       <h2 className="flex items-baseline gap-space-sm px-space-md pt-space-md text-sm font-semibold text-fg">
@@ -52,6 +53,7 @@ function TemplateSection({
           const name = resolveLocalizedText(
             template.title,
             t('agents.unnamedTemplate'),
+            i18n.language,
           )
           return (
             <ResourceCard
@@ -60,6 +62,7 @@ function TemplateSection({
               description={resolveLocalizedText(
                 template.description,
                 t('agents.templateDescriptionFallback'),
+                i18n.language,
               )}
               leading={<TemplateTile template={template} />}
               eyebrow={t(
@@ -108,7 +111,7 @@ function TemplateSection({
 }
 
 export default function AgentTemplatesPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const templatesQuery = useFetchAgentTemplates()
   const [keyword, setKeyword] = useState('')
@@ -126,8 +129,8 @@ export default function AgentTemplatesPage() {
       [RECOMMENDED_KEY]: 0,
     }
     templates.forEach((template) => {
-      const key = normalizeCategoryKey(template.canvas_type)
-      counts[key] = (counts[key] || 0) + 1
+      for (const key of templateCategoryKeys(template))
+        counts[key] = (counts[key] || 0) + 1
     })
     return counts
   }, [templates])
@@ -136,19 +139,18 @@ export default function AgentTemplatesPage() {
     const term = keyword.trim().toLowerCase()
     return templates.filter((template) => {
       if (!term) return true
-      const text = `${resolveLocalizedText(template.title)} ${resolveLocalizedText(template.description, '')}`
+      const text = `${resolveLocalizedText(template.title, '', i18n.language)} ${resolveLocalizedText(template.description, '', i18n.language)}`
       return text.toLowerCase().includes(term)
     })
-  }, [templates, keyword])
+  }, [templates, keyword, i18n.language])
   const isRecommended = (template: AgentTemplate) =>
-    normalizeCategoryKey(template.canvas_type) === RECOMMENDED_KEY
+    templateCategoryKeys(template).has(RECOMMENDED_KEY)
   const recommended = matching.filter(isRecommended)
   const showAll = selectedKey === ALL_CATEGORY_KEY
   const mainTemplates = showAll
     ? matching.filter((template) => !isRecommended(template))
-    : matching.filter(
-        (template) =>
-          normalizeCategoryKey(template.canvas_type) === selectedKey,
+    : matching.filter((template) =>
+        templateCategoryKeys(template).has(selectedKey),
       )
   const visibleRecommended = showAll ? recommended : []
   const filtered = Boolean(keyword.trim()) || !showAll

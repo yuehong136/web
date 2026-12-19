@@ -36,6 +36,7 @@ export const Operator = {
   DuckDuckGo: 'DuckDuckGo',
   Wikipedia: 'Wikipedia',
   PubMed: 'PubMed',
+  BGPT: 'BGPT',
   DeepL: 'DeepL',
   ArXiv: 'ArXiv',
   Google: 'Google',
@@ -123,6 +124,7 @@ export const NodeMap: Record<string, string> = {
   [Operator.DuckDuckGo]: 'ragNode',
   [Operator.Wikipedia]: 'ragNode',
   [Operator.PubMed]: 'ragNode',
+  [Operator.BGPT]: 'ragNode',
   [Operator.DeepL]: 'ragNode',
   [Operator.ArXiv]: 'ragNode',
   [Operator.Google]: 'ragNode',
@@ -555,17 +557,7 @@ export const initialWikipediaValues = {
   },
 }
 
-export const initialPubMedValues = {
-  top_n: 12,
-  email: '',
-  query: AgentGlobals.SysQuery,
-  outputs: {
-    formalized_content: {
-      value: '',
-      type: 'string',
-    },
-  },
-}
+export { initialPubMedValues } from './tool-values'
 
 export const initialArXivValues = {
   top_n: 12,
@@ -1041,6 +1033,7 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.DuckDuckGo]: [Operator.Begin, Operator.Retrieval],
   [Operator.Wikipedia]: [Operator.Begin, Operator.Retrieval],
   [Operator.PubMed]: [Operator.Begin, Operator.Retrieval],
+  [Operator.BGPT]: [Operator.Begin, Operator.Retrieval],
   [Operator.DeepL]: [Operator.Begin],
   [Operator.ArXiv]: [Operator.Begin, Operator.Retrieval],
   [Operator.Google]: [Operator.Begin, Operator.Retrieval],

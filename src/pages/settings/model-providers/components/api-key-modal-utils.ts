@@ -103,7 +103,9 @@ export const getDefaultModelType = (providerName: string): string => {
   if (providerName === 'Fish Audio') return 'tts'
   if (providerName === 'Tencent Cloud') return 'speech2text'
   if (providerName === 'Azure-OpenAI') return 'embedding'
-  if (['MinerU', 'PaddleOCR', 'OpenDataLoader'].includes(providerName)) {
+  if (
+    ['MinerU', 'PaddleOCR', 'SoMark', 'OpenDataLoader'].includes(providerName)
+  ) {
     return 'ocr'
   }
   return 'chat'

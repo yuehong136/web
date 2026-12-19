@@ -1,5 +1,8 @@
 import { useDefaultModelReference } from '@/hooks/use-model-provider-request'
-import { initialImageGenerationValues } from '../constant/tool-values'
+import {
+  initialBGPTValues,
+  initialImageGenerationValues,
+} from '../constant/tool-values'
 import { getOperatorDefaultForm } from '../operators/defaults'
 import { useCallback, useMemo } from 'react'
 import type { Edge, ReactFlowInstance } from '@xyflow/react'
@@ -126,6 +129,7 @@ export const useInitializeOperatorParams = () => {
       [Operator.DuckDuckGo]: initialDuckValues,
       [Operator.Wikipedia]: initialWikipediaValues,
       [Operator.PubMed]: initialPubMedValues,
+      [Operator.BGPT]: initialBGPTValues,
       [Operator.DeepL]: getOperatorDefaultForm(Operator.DeepL),
       [Operator.ArXiv]: initialArXivValues,
       [Operator.Google]: initialGoogleValues,

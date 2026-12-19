@@ -151,7 +151,9 @@ async function owner(): Promise<OwnerReadback> {
   const forms: FormReadback[] = []
   for (const input of inputs) {
     assert.ok(
-      ['VolcEngine', 'PaddleOCR', 'OpenRouter'].includes(input.provider),
+      ['VolcEngine', 'PaddleOCR', 'OpenRouter', 'SoMark'].includes(
+        input.provider,
+      ),
     )
     const draft = { ...createProviderDraft(input.provider), ...input.values }
     loopback(

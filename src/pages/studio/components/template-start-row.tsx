@@ -7,7 +7,7 @@ import { ROUTES } from '@/constants'
 import type { AgentTemplate } from '@/types/agent'
 import {
   RECOMMENDED_KEY,
-  normalizeCategoryKey,
+  templateCategoryKeys,
 } from '@/pages/agents/components/template-category-config'
 import { TemplateCreateDialog } from '@/pages/agents/components/template-create-dialog'
 import { TemplateTile } from '@/pages/agents/components/template-tile'
@@ -18,7 +18,7 @@ const SUGGESTED = 3
 /** Recommended templates first, then the rest in their served order. */
 export function pickSuggestedTemplates(templates: AgentTemplate[]) {
   const recommended = (template: AgentTemplate) =>
-    normalizeCategoryKey(template.canvas_type) === RECOMMENDED_KEY
+    templateCategoryKeys(template).has(RECOMMENDED_KEY)
   return [
     ...templates.filter(recommended),
     ...templates.filter((template) => !recommended(template)),
@@ -31,7 +31,7 @@ export function pickSuggestedTemplates(templates: AgentTemplate[]) {
  * backend serves no templates or the request fails.
  */
 export function TemplateStartRow() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const templates = useFetchAgentTemplates()
   const [selected, setSelected] = useState<AgentTemplate | null>(null)
   const suggested = pickSuggestedTemplates(templates.data)
@@ -61,6 +61,7 @@ export function TemplateStartRow() {
           const name = resolveLocalizedText(
             template.title,
             t('agents.unnamedTemplate'),
+            i18n.language,
           )
           const descriptionId = `studio-template-${template.id}-description`
           return (
@@ -84,6 +85,7 @@ export function TemplateStartRow() {
                     {resolveLocalizedText(
                       template.description,
                       t('agents.templateDescriptionFallback'),
+                      i18n.language,
                     )}
                   </span>
                 </span>

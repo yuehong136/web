@@ -17,6 +17,7 @@ import { downloadJsonFile } from './download'
 export function resolveLocalizedText(
   value: LocalizedText | null | undefined,
   fallback = '未命名',
+  locale = 'zh',
 ): string {
   if (!value) {
     return fallback
@@ -26,7 +27,15 @@ export function resolveLocalizedText(
     return value || fallback
   }
 
-  return value.zh || value.en || Object.values(value).find(Boolean) || fallback
+  const [language = locale] = locale.split('-')
+  return (
+    value[locale] ||
+    value[language] ||
+    value.en ||
+    value.zh ||
+    Object.values(value).find(Boolean) ||
+    fallback
+  )
 }
 
 export function isPipelineFlow(

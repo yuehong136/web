@@ -1,6 +1,9 @@
 import { initialKeenableValues } from '../constant/keenable'
 import { initialDeepLValues } from '../constant/deepl'
-import { initialImageGenerationValues } from '../constant/tool-values'
+import {
+  initialBGPTValues,
+  initialImageGenerationValues,
+} from '../constant/tool-values'
 import { initialPipelineChunker } from '../form/pipeline-chunker/defaults'
 import { initialBrowserValues } from '../form/browser-use/constants'
 import merge from 'lodash/merge'
@@ -89,6 +92,7 @@ const operatorDefaultValues: Record<OperatorType, Record<string, unknown>> = {
   [Operator.DuckDuckGo]: initialDuckValues,
   [Operator.Wikipedia]: initialWikipediaValues,
   [Operator.PubMed]: initialPubMedValues,
+  [Operator.BGPT]: initialBGPTValues,
   [Operator.DeepL]: initialDeepLValues,
   [Operator.ArXiv]: initialArXivValues,
   [Operator.Google]: initialGoogleValues,

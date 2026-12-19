@@ -32,7 +32,7 @@ export function TemplateCreateDialog({
   template: AgentTemplate | null
   onClose: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const setAgent = useSetAgent({
     showToast: false,
@@ -47,7 +47,11 @@ export function TemplateCreateDialog({
       title: payload.title,
       canvas_category: templateCategory,
       avatar: template.avatar,
-      description: resolveLocalizedText(template.description, ''),
+      description: resolveLocalizedText(
+        template.description,
+        '',
+        i18n.language,
+      ),
       dsl: template.dsl || buildInitialDsl(templateKind),
     })
     navigate(buildAgentCanvasPath(flow.id, templateCategory))
@@ -59,7 +63,9 @@ export function TemplateCreateDialog({
       open={Boolean(template)}
       onOpenChange={(open) => !open && onClose()}
       onConfirm={handleCreate}
-      defaultTitle={template ? resolveLocalizedText(template.title) : ''}
+      defaultTitle={
+        template ? resolveLocalizedText(template.title, '', i18n.language) : ''
+      }
       initialKind={resolveTemplateKind(template)}
       allowKindChange={false}
       title={t('agents.templatesPage.createTitle')}

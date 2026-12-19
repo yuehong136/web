@@ -1,3 +1,4 @@
+import { exportDsl } from '../../utils/dsl-bridge'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AgentCanvasType } from '@/types/agent'
@@ -1423,4 +1424,41 @@ test('Keenable node and Agent tool survive an editor round trip without server c
     JSON.stringify(dsl.components[search.id]).includes('api_key'),
     false,
   )
+})
+
+test('BGPT preserves standalone and nested settings while exports remove both secrets', () => {
+  const search = buildGraphNode(Operator.BGPT, { id: 'BGPT:source' })
+  assert.equal(search.type, 'ragNode')
+  assert.deepEqual(search.data.form, {
+    query: AgentGlobals.SysQuery,
+    top_n: 10,
+    api_key: '',
+    days_back: null,
+    outputs: {
+      formalized_content: { type: 'string', value: '' },
+      json: { type: 'Array<Object>', value: [] },
+    },
+  })
+  const params = { top_n: 6, days_back: 30, api_key: 'synthetic-bibliography' }
+  search.data.form = { ...search.data.form, ...params }
+  const tools = [
+    { component_name: Operator.BGPT, id: 'literature', name: 'BGPT', params },
+  ]
+  const agent = buildGraphNode(Operator.Agent, {
+    id: 'Agent:research',
+    form: { tools },
+  })
+  const dsl = serializeGraphToDsl({
+    graph: { nodes: [search, agent], edges: [] },
+  })
+  const restored = deserializeDslToGraph(dsl).graph
+  assert.deepEqual(
+    restored.nodes.find((n) => n.id === search.id)?.data.form,
+    search.data.form,
+  )
+  assert.deepEqual(dsl.components[agent.id]?.obj.params.tools, tools)
+  const exported = exportDsl(dsl)
+  assert.ok(!JSON.stringify(exported).includes(params.api_key))
+  assert.equal(exported.components[search.id]?.obj.params.days_back, 30)
+  assert.equal(dsl.components[search.id]?.obj.params.api_key, params.api_key)
 })

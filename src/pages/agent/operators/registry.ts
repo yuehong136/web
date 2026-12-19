@@ -169,6 +169,13 @@ export const agentOperatorRegistry: OperatorRegistry = {
     descriptionKey: 'flow.deepLDescription',
     consumesBeginInputs: true,
   }),
+  [LegacyOperator.BGPT]: defineOperator(LegacyOperator.BGPT, {
+    category: AgentOperatorCategory.TOOL,
+    mode: AgentOperatorMode.AGENT,
+    defaultName: 'BGPT',
+    descriptionKey: 'flow.bGPTDescription',
+    consumesBeginInputs: true,
+  }),
   [LegacyOperator.PubMed]: defineOperator(LegacyOperator.PubMed, {
     category: AgentOperatorCategory.TOOL,
     mode: AgentOperatorMode.AGENT,

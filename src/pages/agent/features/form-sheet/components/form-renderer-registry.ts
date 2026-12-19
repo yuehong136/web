@@ -27,6 +27,7 @@ import { MessageForm } from '../../../form/message'
 import { ParserForm } from '../../../form/parser'
 import { DocGeneratorForm } from '../../../form/doc-generator'
 import { PubMedForm } from '../../../form/pubmed'
+import { BGPTForm } from '../../../form/bgpt'
 import { DeepLForm } from '../../../form/deepl'
 import { RelevantForm } from '../../../form/relevant-form'
 import { RetrievalForm } from '../../../form/retrieval'
@@ -96,6 +97,7 @@ export const migratedFormRenderers: Record<
   [Operator.DuckDuckGo]: DuckDuckGoForm,
   [Operator.Wikipedia]: WikipediaForm,
   [Operator.PubMed]: PubMedForm,
+  [Operator.BGPT]: BGPTForm,
   [Operator.DeepL]: DeepLForm,
   [Operator.ArXiv]: ArxivForm,
   [Operator.Google]: GoogleForm,

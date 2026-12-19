@@ -1,3 +1,4 @@
+import type { AgentTemplate } from '@/types/agent'
 import {
   Bot,
   Box,
@@ -91,3 +92,17 @@ export function getCategory(key: string): TemplateCategory {
 /** i18n key of a category label. */
 export const categoryLabelKey = (key: string) =>
   `agents.templatesPage.categories.${getCategory(key).key}`
+
+/** A recommended template can also belong to a subject category. */
+export function templateCategoryKeys(
+  template: Pick<AgentTemplate, 'canvas_type' | 'canvas_types'>,
+) {
+  const categories = Array.isArray(template.canvas_types)
+    ? template.canvas_types
+    : []
+  const keys = [template.canvas_type, ...categories]
+    .filter((key) => typeof key === 'string' && key.trim())
+    .map(normalizeCategoryKey)
+    .filter((key) => key !== ALL_CATEGORY_KEY)
+  return new Set(keys.length ? keys : [OTHER_KEY])
+}

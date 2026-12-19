@@ -83,7 +83,9 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
           description={t(
             paddle
               ? 'settings.models.paddleOCR.description'
-              : 'settings.models.localModel.description',
+              : provider === 'SoMark'
+                ? 'settings.models.somark.description'
+                : 'settings.models.localModel.description',
           )}
         />
         <fieldset

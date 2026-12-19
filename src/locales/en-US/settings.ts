@@ -6,6 +6,27 @@ export default {
     description:
       'Manage workspace configuration, team capabilities, and developer access.',
     models: {
+      somark: {
+        description:
+          'Use this OCR model to parse PDF files in your datasets and pipelines.',
+        keyHint:
+          'SoMark Cloud requires a key. For a private endpoint, check with your administrator.',
+        cloudKeyRequired: 'Enter your SoMark Cloud API key.',
+        invalidUrl:
+          'Enter an HTTP or HTTPS base URL without credentials, query parameters or fragments.',
+        advanced: 'Output and page layout',
+        noImages: 'No images',
+        somark_image_format: 'Images',
+        somark_formula_format: 'Equations',
+        somark_table_format: 'Tables',
+        somark_enable_text_cross_page: 'Join text across pages',
+        somark_enable_table_cross_page: 'Join tables across pages',
+        somark_enable_title_level_recognition: 'Detect heading levels',
+        somark_enable_inline_image: 'Include inline images',
+        somark_enable_table_image: 'Include table images',
+        somark_enable_image_understanding: 'Describe images',
+        somark_keep_header_footer: 'Keep headers and footers',
+      },
       imageUsage,
       modelCatalog: {
         title: 'Model catalog',

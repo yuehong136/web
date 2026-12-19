@@ -371,3 +371,73 @@ test('Vertex keeps the private envelope identical for verification and saving', 
     assert.deepEqual(instance.custom_model?.model_types, ['chat', 'image2text'])
   }
 })
+
+test('SoMark validates a hosted endpoint and uses one OCR envelope for verify and save', () => {
+  const draft = createProviderDraft('SoMark')
+  draft.modelName = ' scanner '
+  assert.equal(draft.baseUrl, 'https://somark.cn/api/v1')
+  const collect = () =>
+    buildProviderFormCandidate('SoMark', draft, false, false)
+  for (const address of [
+    'https://somark.cn/api/v1',
+    'https://api.somark.ai/v1',
+    'https://private.invalid/?key=example',
+    'http://user:password@private.invalid',
+    'file:///tmp/',
+  ]) {
+    draft.baseUrl = address
+    assert.equal(collect().ok, false)
+  }
+  draft.baseUrl = 'http://private.invalid/parse'
+  const local = collect()
+  assert.ok(local.ok)
+  assert.equal(
+    Object.hasOwn(local.fields.api_key as object, 'somark_api_key'),
+    false,
+  )
+  draft.baseUrl = 'https://somark.cn/api/v1'
+  draft.apiKey = ' synthetic '
+  draft.somark.somark_enable_table_cross_page = true
+  draft.somark = { ...draft.somark, somark_table_format: 'markdown' }
+  const result = collect()
+  assert.ok(result.ok)
+  const { apiKey, baseUrl, fields } = result
+  const request = buildConnectionCandidate(
+    'SoMark',
+    apiKey,
+    baseUrl,
+    fields,
+    '',
+  )
+  const { instance } = buildInstancePayload(
+    'SoMark',
+    'office',
+    apiKey,
+    baseUrl,
+    fields,
+    '',
+  )
+  assert.deepEqual(instance, { instance_name: 'office', ...request })
+  assert.deepEqual(request.custom_model, {
+    model_name: 'scanner',
+    model_types: ['ocr'],
+    max_tokens: 0,
+    is_tools: false,
+  })
+  assert.equal(request.base_url, draft.baseUrl)
+  assert.deepEqual(JSON.parse(request.api_key), {
+    somark_api_key: 'synthetic',
+    somark_base_url: draft.baseUrl,
+    somark_image_format: 'url',
+    somark_formula_format: 'latex',
+    somark_table_format: 'markdown',
+    somark_cs_format: 'image',
+    somark_enable_text_cross_page: false,
+    somark_enable_table_cross_page: true,
+    somark_enable_title_level_recognition: false,
+    somark_enable_inline_image: false,
+    somark_enable_table_image: true,
+    somark_enable_image_understanding: true,
+    somark_keep_header_footer: false,
+  })
+})

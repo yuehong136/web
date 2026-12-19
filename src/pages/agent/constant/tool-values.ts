@@ -11,3 +11,26 @@ export const initialImageGenerationValues = {
   params: {} as Record<string, unknown>,
   prompt: AgentGlobals.SysQuery,
 }
+
+export const initialPubMedValues = {
+  top_n: 12,
+  email: '',
+  query: AgentGlobals.SysQuery,
+  outputs: {
+    formalized_content: {
+      value: '',
+      type: 'string',
+    },
+  },
+}
+
+export const initialBGPTValues = {
+  query: AgentGlobals.SysQuery,
+  top_n: 10,
+  days_back: null,
+  api_key: '',
+  outputs: {
+    formalized_content: { type: 'string', value: '' },
+    json: { type: 'Array<Object>', value: [] },
+  },
+}

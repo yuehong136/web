@@ -1,4 +1,10 @@
 export const translations = {
+  'flow.bGPTDescription':
+    '과학 논문에서 연구 방법, 표본 크기, 결과 및 한계점을 검색합니다.',
+  'flow.bgptDaysBack': '검색 기간(일)',
+  'flow.bgptAllDates': '전체 기간',
+  'flow.bgptKey': 'API 키(선택 사항)',
+  'flow.bgptKeyHint': '무료 할당량을 사용하려면 비워 두세요.',
   'flow.browser': '브라우저',
   'flow.maxSteps': '최대 단계 수',
   'flow.headless': '헤드리스',

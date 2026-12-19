@@ -1,4 +1,27 @@
 export const translations = {
+  'settings.models.somark.description':
+    '데이터셋과 파이프라인에서 이 OCR 모델로 PDF 파일을 분석합니다.',
+  'settings.models.somark.keyHint':
+    'SoMark 클라우드에는 키가 필요합니다. 자체 호스팅 서비스는 관리자에게 확인하세요.',
+  'settings.models.somark.cloudKeyRequired':
+    'SoMark 클라우드 API 키를 입력하세요.',
+  'settings.models.somark.invalidUrl':
+    '인증 정보, 쿼리 매개변수, 프래그먼트 없이 HTTP 또는 HTTPS 기본 URL을 입력하세요.',
+  'settings.models.somark.advanced': '출력 및 페이지 레이아웃',
+  'settings.models.somark.noImages': '이미지 제외',
+  'settings.models.somark.somark_image_format': '이미지',
+  'settings.models.somark.somark_formula_format': '수식',
+  'settings.models.somark.somark_table_format': '표',
+  'settings.models.somark.somark_enable_text_cross_page':
+    '페이지 간 텍스트 연결',
+  'settings.models.somark.somark_enable_table_cross_page': '페이지 간 표 연결',
+  'settings.models.somark.somark_enable_title_level_recognition':
+    '제목 수준 감지',
+  'settings.models.somark.somark_enable_inline_image': '인라인 이미지 포함',
+  'settings.models.somark.somark_enable_table_image': '표 이미지 포함',
+  'settings.models.somark.somark_enable_image_understanding':
+    '이미지 설명 생성',
+  'settings.models.somark.somark_keep_header_footer': '머리글 및 바닥글 유지',
   'settings.title': '설정',
   'settings.models.discovery.addCustom': '커스텀 모델 추가',
   'settings.models.discovery.previous': '이전',

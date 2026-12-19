@@ -82,6 +82,7 @@ const TOOL_COMPONENT_TYPES = new Set<string>([
   Operator.DuckDuckGo,
   Operator.Wikipedia,
   Operator.PubMed,
+  Operator.BGPT,
   Operator.DeepL,
   Operator.ArXiv,
   Operator.Google,

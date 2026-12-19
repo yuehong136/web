@@ -3,6 +3,13 @@ import { listOperationsMessages } from './flow-list-operations'
 
 export default {
   flow: {
+    bGPT: 'BGPT',
+    bGPTDescription:
+      'Search scientific papers for methods, sample sizes, findings and limitations.',
+    bgptDaysBack: 'Look back (days)',
+    bgptAllDates: 'Any date',
+    bgptKey: 'API key (optional)',
+    bgptKeyHint: 'Leave blank to use the free allowance.',
     debugInputLoadFailed: 'Could not load debug inputs.',
     webhookTraceLoadFailed: 'Could not refresh the webhook trace. Try again.',
     objectDraftInvalid:

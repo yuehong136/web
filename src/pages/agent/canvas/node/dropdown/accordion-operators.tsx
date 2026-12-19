@@ -126,6 +126,7 @@ export function AccordionOperators({
               Operator.GoogleScholar,
               Operator.ArXiv,
               Operator.PubMed,
+              Operator.BGPT,
               Operator.DeepL,
               Operator.GitHub,
               Operator.Invoke,

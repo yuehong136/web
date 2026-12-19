@@ -3,6 +3,12 @@ import { listOperationsMessages } from './flow-list-operations'
 
 export default {
   flow: {
+    bGPT: 'BGPT',
+    bGPTDescription: '检索科学论文中的方法、样本量、研究结果和局限性。',
+    bgptDaysBack: '检索最近天数',
+    bgptAllDates: '不限时间',
+    bgptKey: 'API 密钥（选填）',
+    bgptKeyHint: '留空使用免费额度。',
     debugInputLoadFailed: '加载调试输入失败。',
     webhookTraceLoadFailed: '无法刷新 Webhook 跟踪记录，请重试。',
     objectDraftInvalid: '请输入有效的 JSON 对象。当前仍使用上一次有效的值。',

@@ -13,6 +13,7 @@ import {
   ALL_CATEGORY_KEY,
   CATEGORY_ORDER,
   categoryLabelKey,
+  templateCategoryKeys,
 } from '../template-category-config'
 
 vi.mock('@/components/layout/sidebar-utilities', () => ({
@@ -108,4 +109,14 @@ it('leaves the category rows as drawn while the page renders for its search fiel
   await act(async () => rows()[agent].click())
   expect(pressed()).toBe(agent)
   expect(vi.mocked(categoryLabelKey).mock.calls.length).toBeGreaterThan(drawn)
+})
+
+it('keeps both primary and featured categories and counts each once', () => {
+  expect([
+    ...templateCategoryKeys({
+      canvas_type: 'Agent',
+      canvas_types: ['Agent', 'Recommended', 'recommended'],
+    }),
+  ]).toEqual(['agent', 'recommended'])
+  expect([...templateCategoryKeys({ canvas_type: null })]).toEqual(['other'])
 })

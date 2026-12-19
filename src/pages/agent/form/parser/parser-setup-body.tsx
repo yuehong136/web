@@ -161,6 +161,7 @@ export function ParserSetupBody({
         ocrModelOptions.filter(
           (group) =>
             group.providerName === 'MinerU' ||
+            group.providerName === 'SoMark' ||
             group.providerName === 'PaddleOCR' ||
             group.providerName === 'OpenDataLoader',
         ),
@@ -180,6 +181,11 @@ export function ParserSetupBody({
           label: 'MinerU',
           value: 'mineru',
           icon: <ProviderLogo provider="MinerU" size="sm" />,
+        },
+        {
+          label: 'SoMark',
+          value: 'somark',
+          icon: <ProviderLogo provider="SoMark" size="sm" />,
         },
         {
           label: 'PaddleOCR',
@@ -254,6 +260,13 @@ export function ParserSetupBody({
     !isParserMethodEqual(parseMethod, ParserParseMethod.TCADPParser) &&
     !showMineruOptions &&
     !showPaddleOCROptions &&
+    !isParserMethodEqual(parseMethod, 'somark') &&
+    !isParserMethodFromProvider(parseMethod, 'SoMark') &&
+    !pdfOCRModelOptions.some(
+      (group) =>
+        group.providerName === 'SoMark' &&
+        group.options.some((option) => option.value === parseMethod),
+    ) &&
     !showOpenDataLoaderOptions
   const showImageVisualFields =
     fileFormat === ParserFileType.Image &&

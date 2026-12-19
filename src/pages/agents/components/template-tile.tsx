@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import {
   ENTITY_KIND_ICON,
@@ -32,11 +33,12 @@ export function TemplateTile({
   template: AgentTemplate
   size?: keyof typeof SIZES
 }) {
+  const { i18n } = useTranslation()
   const kind = templateEntityKind(template)
   if (template.avatar)
     return (
       <EntityAvatar
-        name={resolveLocalizedText(template.title, '')}
+        name={resolveLocalizedText(template.title, '', i18n.language)}
         src={template.avatar}
         seed={template.id}
         size={size === 'lg' ? 'lg' : 'md'}

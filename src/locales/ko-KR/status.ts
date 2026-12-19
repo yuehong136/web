@@ -37,8 +37,8 @@ export const koreanTranslationStatus = {
     englishFallback: 97,
   },
   flow: {
-    translated: 577,
-    englishFallback: 782,
+    translated: 582,
+    englishFallback: 783,
   },
   knowledge: {
     translated: 511,
@@ -73,7 +73,7 @@ export const koreanTranslationStatus = {
     englishFallback: 167,
   },
   settings: {
-    translated: 331,
+    translated: 347,
     englishFallback: 1227,
   },
   sandbox: {

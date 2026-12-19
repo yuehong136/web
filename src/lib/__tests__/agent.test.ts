@@ -6,6 +6,7 @@ import {
   downloadFlowJson,
   isPipelineFlow,
   resolveCanvasCategory,
+  resolveLocalizedText,
   resolveCanvasKind,
 } from '../agent'
 
@@ -141,4 +142,16 @@ test('downloadFlowJson exports a round-trippable agent json payload', async () =
   ])
   assert.deepEqual(exported.dsl.graph, { nodes: [], edges: [] })
   assert.deepEqual(exported.dsl.components, {})
+})
+
+test('template names and search follow the selected language and keep literal titles', () => {
+  const title = { zh: '科学论文', en: 'Scientific paper' }
+  assert.equal(resolveLocalizedText(title, '', 'en-US'), title.en)
+  assert.equal(resolveLocalizedText(title, '', 'zh-CN'), title.zh)
+  assert.equal(resolveLocalizedText(title, '', 'ko-KR'), title.en)
+  assert.equal(
+    resolveLocalizedText({ ...title, ko: '과학 논문' }, '', 'ko-KR'),
+    '과학 논문',
+  )
+  assert.equal(resolveLocalizedText('Original', '', 'zh-CN'), 'Original')
 })

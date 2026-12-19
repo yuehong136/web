@@ -131,6 +131,7 @@ export interface AgentFlow {
 }
 
 export interface AgentTemplate extends AgentFlow {
+  canvas_types?: string[]
   canvas_type: string | null
 }
 
