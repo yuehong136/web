@@ -23,7 +23,7 @@ function TaskDetail({ instance, id }: { instance: ModelInstance; id: string }) {
       {(data) =>
         data.status === 'success' ? (
           <ol
-            className="max-h-[50dvh] space-y-space-sm overflow-auto"
+            className="max-h-[50vh] space-y-space-sm overflow-auto"
             aria-label={t('settings.models.providerTaskDetail.segments')}
           >
             {data.segments.map(({ index, content }) => (
