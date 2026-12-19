@@ -36,11 +36,24 @@ export const RENDERABLE_KINDS: readonly ChannelFieldKind[] = [
 export const isRenderableKind = (kind: ChannelFieldKind): boolean =>
   RENDERABLE_KINDS.includes(kind)
 
+const reserved = new Set(['__proto__', 'prototype', 'constructor'])
+const validPath = (path: string) =>
+  path.split('.').every((part) => part.length > 0 && !reserved.has(part))
+
+const validField = (field: ChannelFormField) =>
+  validPath(field.path) && validPath(field.submit_path ?? field.path)
+
 /** Split a value out of nested config by dotted path. */
 export const readPath = (source: unknown, path: string): unknown => {
+  if (!validPath(path)) return undefined
   let cursor = source
   for (const part of path.split('.')) {
-    if (typeof cursor !== 'object' || cursor === null) return undefined
+    if (
+      typeof cursor !== 'object' ||
+      cursor === null ||
+      !Object.hasOwn(cursor, part)
+    )
+      return undefined
     cursor = (cursor as Record<string, unknown>)[part]
   }
   return cursor
@@ -51,10 +64,11 @@ const writePath = (
   path: string,
   value: unknown,
 ): void => {
+  if (!validPath(path)) return
   const parts = path.split('.')
   let cursor = target
   for (const part of parts.slice(0, -1)) {
-    const nested = cursor[part]
+    const nested = Object.hasOwn(cursor, part) ? cursor[part] : undefined
     if (
       typeof nested !== 'object' ||
       nested === null ||
@@ -91,9 +105,13 @@ export const fieldIsVisible = (
   field: ChannelFormField,
   config: Record<string, string | boolean>,
 ): boolean =>
-  Object.entries(field.visible_when ?? {}).every(
-    ([path, value]) => config[path.replaceAll('.', '/')] === value,
-  )
+  validField(field) &&
+  Object.entries(field.visible_when ?? {}).every(([path, value]) => {
+    const key = path.replaceAll('.', '/')
+    return (
+      validPath(path) && Object.hasOwn(config, key) && config[key] === value
+    )
+  })
 
 /**
  * Seed form state from a stored channel.
@@ -112,6 +130,7 @@ export const buildFormValues = (
   const secrets: Record<string, string> = {}
 
   for (const field of fields) {
+    if (!validField(field)) continue
     const key = fieldKey(field)
     if (field.secret) {
       secrets[key] = ''
@@ -167,12 +186,15 @@ export const assembleConfig = (
     const path = field.submit_path ?? field.path
     const key = fieldKey(field)
     if (field.secret) {
+      if (!Object.hasOwn(values.secrets, key)) continue
       const secret = values.secrets[key]?.trim()
       if (secret) writePath(payload, path, secret)
       continue
     }
 
-    const raw = values.config[key]
+    const raw = Object.hasOwn(values.config, key)
+      ? values.config[key]
+      : undefined
     if (field.kind === 'switch') {
       writePath(payload, path, Boolean(raw))
       continue
@@ -208,10 +230,12 @@ export const missingRequiredFields = (
         // Already stored counts as present: the input is blank by design.
         return (
           !(secretConfigured && fieldIsVisible(field, storedConfig)) &&
-          !values.secrets[key]?.trim()
+          (!Object.hasOwn(values.secrets, key) || !values.secrets[key]?.trim())
         )
       }
-      const raw = values.config[key]
+      const raw = Object.hasOwn(values.config, key)
+        ? values.config[key]
+        : undefined
       if (typeof raw === 'boolean') return false
       return !String(raw ?? '').trim()
     })

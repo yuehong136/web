@@ -919,3 +919,46 @@ test('the faults filter narrows to faults and counts them independently', () => 
     [],
   )
 })
+
+test('channel forms ignore reserved segments in source and submission paths before allocating nested objects', () => {
+  const fields = [
+    '__proto__.value',
+    'entry.constructor.value',
+    'safe.prototype',
+    'toString',
+  ].map((path) => ({
+    path,
+    label: 'Option',
+    kind: 'text' as const,
+    default: 'default',
+  }))
+  const submitted = {
+    path: 'ordinary',
+    label: 'Option',
+    kind: 'text' as const,
+    submit_path: 'safe.constructor',
+  }
+  const blocked = {
+    ...submitted,
+    path: 'constructor',
+    required: true,
+    secret: true,
+  }
+  const draft = buildFormValues([...fields, submitted, blocked])
+  assert.deepEqual(missingRequiredFields([blocked], draft, false), [])
+  assert.deepEqual(assembleConfig([blocked], draft), {})
+  assert.deepEqual(draft.config, { toString: 'default' })
+  assert.deepEqual(
+    assembleConfig([...fields, submitted], {
+      config: {
+        '__proto__/value': 'blocked',
+        'entry/constructor/value': 'blocked',
+        'safe/prototype': 'blocked',
+        ordinary: 'blocked',
+        toString: 'plain',
+      },
+      secrets: {},
+    }),
+    { toString: 'plain' },
+  )
+})
