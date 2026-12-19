@@ -139,6 +139,24 @@ export default {
         saveFailed: 'Could not save. Check the configuration and try again.',
       },
       allProviders: 'All',
+      providerTasks: {
+        title: 'Provider tasks',
+        description:
+          'Tasks reported by this connection. Knowledge base ingestion runs are listed in the knowledge base.',
+        empty: 'No provider tasks yet.',
+        invalid: 'Check that this connection is active and has a credential.',
+        denied: 'You do not have access to these tasks.',
+        missing: 'This connection is no longer available.',
+        unsupported: 'This provider does not support task listing.',
+        loadFailed: 'Could not load provider tasks. Try again.',
+        pending: 'Pending',
+        queued: 'Queued',
+        running: 'Running',
+        processing: 'Processing',
+        success: 'Succeeded',
+        failed: 'Failed',
+        cancelled: 'Cancelled',
+      },
       instances: {
         nameTaken:
           'This provider already has an instance with that name. Choose another name.',

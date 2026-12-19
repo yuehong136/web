@@ -18,6 +18,8 @@ export const modelProviderKeys = {
   providers: () => [...modelProviderKeys.all, 'configured'] as const,
   instances: (provider: string) =>
     [...modelProviderKeys.all, 'instances', provider] as const,
+  instanceTasks: (provider: string, instance: string) =>
+    [...modelProviderKeys.instances(provider), instance, 'tasks'] as const,
   models: () => [...modelProviderKeys.all, 'models'] as const,
   defaults: () => [...modelProviderKeys.all, 'defaults'] as const,
 }
@@ -69,6 +71,15 @@ export const useProviderInstances = (provider: string) =>
     queryKey: modelProviderKeys.instances(provider),
     queryFn: ({ signal }) => modelProvidersAPI.instances(provider, signal),
     enabled: !!provider,
+  })
+export const useProviderInstanceTasks = (provider: string, instance: string) =>
+  useQuery({
+    queryKey: modelProviderKeys.instanceTasks(provider, instance),
+    queryFn: ({ signal }) =>
+      modelProvidersAPI.instanceTasks(provider, instance, signal),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
   })
 export const useTenantModels = () => useQuery(tenantModelsQueryOptions())
 export const useModelDefaults = () => useQuery(modelDefaultsQueryOptions())

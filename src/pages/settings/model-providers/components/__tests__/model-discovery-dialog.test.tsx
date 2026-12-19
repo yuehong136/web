@@ -619,3 +619,28 @@ it('starts discovery when a key is pasted into the empty credential field, and o
   await paste('more')
   expect(mocks.discover).toHaveBeenCalledOnce()
 })
+
+it.each(['', 'synthetic-credential'])(
+  'preserves the optional VLLM credential for discovery, verification and creation (%#)',
+  async (key) => {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <ModelDiscoveryDialog provider="VLLM" close={close} />
+        </QueryClientProvider>,
+      ),
+    )
+    await change('discovery-instance-name', 'Local')
+    if (key) await change('discovery-key', key)
+    await click(button('Find models'))
+    await choose('First model')
+    await click(button('Test connection'))
+    await click(button('Save'))
+    for (const action of [mocks.discover, mocks.verify, mocks.create]) {
+      expect(action.mock.calls[0].slice(0, 2)).toEqual([
+        'VLLM',
+        expect.objectContaining({ api_key: key }),
+      ])
+    }
+  },
+)

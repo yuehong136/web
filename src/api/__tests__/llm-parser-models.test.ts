@@ -626,3 +626,34 @@ test('rejects partial catalogs, conflicting aliases and wrong scopes before show
     APIError,
   )
 })
+
+test('instance tasks use the encoded stable identity and only return validated task summaries', async (t) => {
+  const summary = { task_id: 'job-1', status: 'queued' }
+  let data: unknown = [{ ...summary, private: 'private' }]
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      assert.equal(
+        new URL(String(input)).pathname,
+        '/api/v1/providers/a%2Fb/instances/stable%20id/tasks',
+      )
+      assert.equal(init?.method, 'GET')
+      assert.equal(init?.cache, 'no-store')
+      return response(data)
+    },
+  )
+  const read = () => modelProvidersAPI.instanceTasks('a/b', 'stable id')
+  assert.deepEqual(await read(), [summary])
+  data = []
+  assert.deepEqual(await read(), [])
+  for (data of [
+    null,
+    {},
+    [summary, summary],
+    [{ ...summary, status: 'unknown' }],
+    [{ ...summary, task_id: '<script>' }],
+  ]) {
+    await assert.rejects(read(), APIError)
+  }
+})

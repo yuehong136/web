@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   editModelTypes: vi.fn(),
   updateInstance: vi.fn(),
   verifyInstance: vi.fn(),
+  instanceTasks: vi.fn(),
   deleteProvider: vi.fn(),
   deleteInstance: vi.fn(),
   deleteModel: vi.fn(),
@@ -571,4 +572,40 @@ it('asks before turning off a model that is a default and names the use', async 
     MODEL_ID,
     false,
   )
+})
+
+it('requests provider tasks only on expansion and retries safely with the stable instance ID', async () => {
+  mocks.providers.mockResolvedValue([{ name: 'GiteeAI' }])
+  mocks.instances.mockResolvedValue([instance('Primary', 'GiteeAI')])
+  mocks.instanceTasks
+    .mockRejectedValueOnce(new APIError(502, '502', 'private failure'))
+    .mockResolvedValueOnce([{ task_id: 'job-1', status: 'failed' }])
+    .mockResolvedValueOnce([])
+  await render()
+  await flush()
+  await flush()
+  expect(mocks.instanceTasks).not.toHaveBeenCalled()
+  const click = async (label: string) => {
+    const target = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '[data-slot="connection-row"] button',
+      ),
+    ].find((el) => el.textContent === label)!
+    await act(async () => target.click())
+    await flush()
+  }
+  await click('Provider tasks')
+  expect(mocks.instanceTasks).toHaveBeenCalledWith(
+    'GiteeAI',
+    'instance-a',
+    expect.any(AbortSignal),
+  )
+  expect(container.textContent).not.toContain('private failure')
+  expect(container.textContent).toContain('Could not load provider tasks')
+  await click('Retry')
+  expect(container.textContent).toContain('job-1')
+  expect(container.textContent).toContain('Failed')
+  await click('Refresh')
+  expect(container.textContent).not.toContain('job-1')
+  expect(container.textContent).toContain('No provider tasks yet')
 })

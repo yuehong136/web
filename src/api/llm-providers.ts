@@ -234,6 +234,44 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         {},
         signal,
       ),
+    instanceTasks: async (
+      provider: string,
+      instance: string,
+      signal?: AbortSignal,
+    ) => {
+      const response: unknown = await apiClient.get(
+        `${instancePath(provider, instance)}/tasks`,
+        {
+          ...rest,
+          signal,
+          cache: 'no-store',
+          responseContract: 'rest200',
+        },
+      )
+      const parsed = z
+        .array(
+          z.object({
+            task_id: z.string().regex(/^[A-Za-z0-9_-]{1,256}$/),
+            status: z.enum([
+              'pending',
+              'queued',
+              'running',
+              'processing',
+              'success',
+              'failed',
+              'cancelled',
+            ]),
+          }),
+        )
+        .safeParse(response)
+      if (
+        !parsed.success ||
+        new Set(parsed.data.map((task) => task.task_id)).size !==
+          parsed.data.length
+      )
+        invalid()
+      return parsed.data
+    },
     verifyConnection: async (
       provider: string,
       candidate: ConnectionCandidate,

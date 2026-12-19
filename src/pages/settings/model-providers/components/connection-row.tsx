@@ -17,6 +17,7 @@ import {
   StatusLight,
   type StatusTone,
 } from '@/pages/settings/model-gateway/components/models/model-status'
+import { ProviderTasks } from './provider-tasks'
 import { InstanceModelForm } from './instance-model-form'
 import { ModelMutationError } from './model-mutation-error'
 
@@ -185,6 +186,9 @@ export function ConnectionRow({
           </Button>
         </div>
       </div>
+      {!editing && active && instance.provider_name === 'GiteeAI' && (
+        <ProviderTasks instance={instance} />
+      )}
       {!editing && active && mayProbeImage && (
         <p className="text-xs text-fg-muted">
           {t('settings.models.connection.instanceImageProbe')}
