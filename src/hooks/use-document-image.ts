@@ -90,6 +90,7 @@ export function useDocumentImage(source: DocumentImageSource | null) {
   return {
     objectUrl,
     error,
+    canSignIn: access === true && !viaShare,
     isLoading: hasReadableSource && !error && !objectUrl,
     retry: () => {
       if (authenticated && sourceUrl) void query.refetch()

@@ -428,70 +428,84 @@ describe('actual image consumers and authenticated resource ownership', () => {
     for (const url of ['blob:owned-1', 'blob:owned-2'])
       expect(container.querySelectorAll(`img[src="${url}"]`)).toHaveLength(1)
   })
-  it('public Agent transcript reads the image its own session made by the share token', async () => {
-    const shared = (sessionId: string | null) => (
-      <ShareMessageList
-        canvasId="shared-agent"
-        sessionId={sessionId}
-        betaToken="share-token"
-        rows={createRuntimeRows([
-          {
-            id: 'answer',
-            role: 'assistant',
-            content: `Here it is.\n\n![image-1.png](/api/v1/documents/runtime/${FILE}/image)`,
-          },
-        ])}
-        status={AgentRuntimeStatus.SUCCESS}
-        onSubmitAwaitingInputs={() => {}}
-      />
-    )
-    // Until the run has told the page its session, there is nothing to read the image by.
-    await render(shared(null))
-    expect(requests).toHaveLength(0)
-    expect(container.textContent).toContain('Image is unavailable.')
-    await render(shared('session-one'))
-    expect(requests).toHaveLength(1)
-    expect(requests[0].url).toMatch(
-      new RegExp(
-        `/api/v1/agentbots/shared-agent/sessions/session-one/images/${FILE}$`,
-      ),
-    )
-    // The viewer's own account, signed in to this browser, is not what the image is read with.
-    expect(
-      new Headers(vi.mocked(fetch).mock.calls[0][1]?.headers).get(
-        'Authorization',
-      ),
-    ).toBe('Bearer share-token')
-    expect(container.querySelector('img[src="blob:owned-1"]')).not.toBeNull()
-    expect(container.textContent).not.toContain('Image is unavailable.')
-  })
-  it('public Agent transcript shows a refused image as unavailable and keeps the browser account signed in', async () => {
-    vi.mocked(fetch).mockImplementation(async (url, config) => {
-      requests.push({ url: String(url), signal: config!.signal! })
-      return response(404, 102)
-    })
-    await render(
-      <ShareMessageList
-        canvasId="shared-agent"
-        sessionId="session-one"
-        betaToken="share-token"
-        rows={createRuntimeRows([
-          {
-            id: 'answer',
-            role: 'assistant',
-            content: `![image-1.png](/api/v1/documents/runtime/${FILE}/image)`,
-          },
-        ])}
-        status={AgentRuntimeStatus.SUCCESS}
-        onSubmitAwaitingInputs={() => {}}
-      />,
-    )
-    expect(requests).toHaveLength(1)
-    expect(container.querySelector('img')).toBeNull()
-    expect(container.textContent).toContain('Image is unavailable.')
-    expect(container.textContent).not.toContain('PRIVATE')
-    expect(useAuthStore.getState().isAuthenticated).toBe(true)
-  })
+  it.each([
+    [
+      `/api/v1/documents/runtime/${FILE}/image`,
+      `/api/v1/agentbots/shared-agent/sessions/session-one/images/${FILE}`,
+    ],
+    [
+      `/api/v1/documents/images/${encodeURIComponent(ID)}`,
+      `/api/v1/documents/images/${encodeURIComponent(ID)}`,
+    ],
+  ])(
+    'public Agent transcript reads %s with the share token alone',
+    async (link, target) => {
+      const shared = (sessionId: string | null) => (
+        <ShareMessageList
+          canvasId="shared-agent"
+          sessionId={sessionId}
+          betaToken="share-token"
+          rows={createRuntimeRows([
+            {
+              id: 'answer',
+              role: 'assistant',
+              content: `Here it is.\n\n![image-1.png](${link})`,
+            },
+          ])}
+          status={AgentRuntimeStatus.SUCCESS}
+          onSubmitAwaitingInputs={() => {}}
+        />
+      )
+      // Until the run has told the page its session, there is nothing to read the image by.
+      await render(shared(null))
+      expect(requests).toHaveLength(0)
+      expect(container.textContent).toContain('Image is unavailable.')
+      await render(shared('session-one'))
+      expect(requests).toHaveLength(1)
+      expect(new URL(requests[0].url).pathname).toBe(target)
+      // The viewer's own account, signed in to this browser, is not what the image is read with.
+      expect(
+        new Headers(vi.mocked(fetch).mock.calls[0][1]?.headers).get(
+          'Authorization',
+        ),
+      ).toBe('Bearer share-token')
+      expect(container.querySelector('img[src="blob:owned-1"]')).not.toBeNull()
+      expect(container.textContent).not.toContain('Image is unavailable.')
+    },
+  )
+  it.each([401, 403, 404])(
+    'public Agent transcript shows an image refused with %i as unavailable and keeps the browser account signed in',
+    async (status) => {
+      vi.mocked(fetch).mockImplementation(async (url, config) => {
+        requests.push({ url: String(url), signal: config!.signal! })
+        return response(status, 102)
+      })
+      await render(
+        <ShareMessageList
+          canvasId="shared-agent"
+          sessionId="session-one"
+          betaToken="share-token"
+          rows={createRuntimeRows([
+            {
+              id: 'answer',
+              role: 'assistant',
+              content: `![image-1.png](/api/v1/documents/runtime/${FILE}/image)`,
+            },
+          ])}
+          status={AgentRuntimeStatus.SUCCESS}
+          onSubmitAwaitingInputs={() => {}}
+        />,
+      )
+      expect(requests).toHaveLength(1)
+      expect(container.querySelector('img')).toBeNull()
+      expect(container.textContent).toContain('Image is unavailable.')
+      expect(container.textContent).not.toContain('PRIVATE')
+      expect(container.textContent).not.toContain('Sign in')
+      if (status !== 404)
+        expect(container.textContent).not.toContain('Retry image')
+      expect(useAuthStore.getState().isAuthenticated).toBe(true)
+    },
+  )
   it('Explore historical attachment trusts only runtime file.id, never created_by or preview_url', async () => {
     const file = {
       id: FILE,
@@ -506,19 +520,75 @@ describe('actual image consumers and authenticated resource ownership', () => {
     expect(requests[0].url).not.toContain('forged')
     expect(container.querySelector('img')?.src).toBe('blob:owned-1')
   })
-  it('a runtime image link in a chat answer is read with the session and opens in the preview', async () => {
+  it.each([
+    `/api/v1/documents/runtime/${FILE}/image`,
+    `/api/v1/documents/images/${encodeURIComponent(ID)}`,
+  ])(
+    'a chat answer reads %s with the session and opens in the preview',
+    async (link) => {
+      await render(
+        <MarkdownArtifactImage
+          src={link}
+          alt="image-1.png"
+          domNode={{} as ComponentProps['domNode']}
+          streamStatus="done"
+        />,
+      )
+      expect(new URL(requests[0].url).pathname).toBe(link)
+      expect(
+        new Headers(vi.mocked(fetch).mock.calls[0][1]?.headers).get(
+          'Authorization',
+        ),
+      ).toBe('Bearer token-a')
+      const shown = container.querySelector('img')
+      expect(shown?.src).toBe('blob:owned-1')
+      expect(shown?.closest('button')?.getAttribute('aria-label')).toBeTruthy()
+    },
+  )
+  it('Escape dismisses a Markdown photo before it can close the host sheet', async () => {
     await render(
       <MarkdownArtifactImage
-        src={`/api/v1/documents/runtime/${FILE}/image`}
-        alt="image-1.png"
+        src={`/api/v1/documents/images/${encodeURIComponent(ID)}`}
+        alt="Figure 1"
         domNode={{} as ComponentProps['domNode']}
         streamStatus="done"
       />,
     )
-    expect(requests[0].url).toContain(`/api/v1/documents/runtime/${FILE}/image`)
-    const shown = container.querySelector('img')
-    expect(shown?.src).toBe('blob:owned-1')
-    expect(shown?.closest('button')?.getAttribute('aria-label')).toBeTruthy()
+    const button = container.querySelector('button')!
+    await act(async () => button.click())
+    const outer = vi.fn()
+    document.addEventListener('keydown', outer)
+    try {
+      const escape = () =>
+        button.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      await act(async () => {
+        expect(escape()).toBe(false)
+      })
+      expect(outer).not.toHaveBeenCalled()
+      expect(escape()).toBe(true)
+      expect(outer).toHaveBeenCalledOnce()
+    } finally {
+      document.removeEventListener('keydown', outer)
+    }
+  })
+  it('leaves other origins outside the document image transport', async () => {
+    const src = `https://other.test/api/v1/documents/images/${encodeURIComponent(ID)}`
+    await render(
+      <MarkdownArtifactImage
+        src={src}
+        alt="External"
+        domNode={{} as ComponentProps['domNode']}
+        streamStatus="done"
+      />,
+    )
+    expect(requests).toHaveLength(0)
+    expect(container.querySelector('img')?.src).toBe(src)
   })
   it('edit existing image and fullscreen modal share a lease; controlled replacement File is preserved', async () => {
     const setFile = vi.fn()

@@ -32,9 +32,11 @@ startup and lifecycle tests covering task inputs, session preservation and abort
 
 The share page and the Widget run with a beta token, independent of whoever is
 signed in to the browser. `share-message-list.tsx` therefore closes the account's
-images (`DocumentImageAccess` is false). Structured dataset image IDs, document
-thumbnails and previews use the share token alone. The server checks the scope
-and tenant on each request. A refusal leaves the excerpt available, with no
+images (`DocumentImageAccess` is false). For Markdown links to dataset images,
+the renderer checks the API origin and path and extracts the ID. The share
+reader accepts only the ID. These images, structured dataset images,
+document thumbnails and previews use the share token alone. The server
+checks the scope and tenant on each request. A refusal leaves the excerpt available, with no
 account fallback or document download. The preview opens inside the details
 sheet. Each share visit has its own image query keys without the credential.
 

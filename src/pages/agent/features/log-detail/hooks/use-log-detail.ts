@@ -121,6 +121,32 @@ function isTerminalStatus(status: LogDetailViewModel['status']) {
   )
 }
 
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+// Usage is per run. Never sum node reports or carry over an earlier turn.
+// Some providers report only a total, even when other calls in the run split it.
+function runUsage(
+  events: RuntimeMessage['logEvents'],
+): LogDetailViewModel['usage'] {
+  const usage = events?.findLast(({ event }) => event === 'workflow_finished')
+    ?.data.usage
+  if (!usage || typeof usage !== 'object') return
+  const {
+    calls,
+    total_tokens: total,
+    prompt_tokens: input,
+    completion_tokens: output,
+  } = usage as Record<string, unknown>
+  if (!isCount(calls) || !isCount(total)) return
+  const split =
+    isCount(input) && isCount(output) && input + output === total
+      ? { input, output }
+      : undefined
+  return { calls, total, split }
+}
+
 export function buildLiveLogDetailViewModel(params: {
   controllerStatus: AgentRuntimeStatus
   controllerCanvasId?: string
@@ -140,6 +166,7 @@ export function buildLiveLogDetailViewModel(params: {
   const messageId = params.currentMessageId || latestAssistant?.messageId
 
   return {
+    usage: terminal ? runUsage(params.runtimeEvents) : undefined,
     sessionId: params.controllerSessionId,
     sessionName: params.controllerSessionName,
     status,

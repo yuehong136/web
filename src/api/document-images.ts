@@ -85,7 +85,26 @@ export function resolveDocumentImageUrl(
     if (!/^[a-f0-9]{32}$/.test(source.fileId)) throw invalidSource()
     return `${base.href}documents/runtime/${source.fileId}/image`
   }
-  const raw = source.url
+  return parseDatasetImageUrl(source.url, base).href
+}
+
+/** Only the validated dataset ID is passed to a share or account image reader. */
+export function getDatasetImageId(
+  url: string,
+  baseURL = knowledgeRestConfig.baseURL,
+  pageOrigin = typeof window === 'undefined'
+    ? undefined
+    : window.location.origin,
+): string | null {
+  if (!url.includes('/documents/images/')) return null
+  try {
+    return parseDatasetImageUrl(url, imageApiBase(baseURL, pageOrigin)).imageId
+  } catch {
+    return null
+  }
+}
+
+function parseDatasetImageUrl(raw: string, base: URL) {
   if (
     typeof raw !== 'string' ||
     !raw ||
@@ -111,13 +130,14 @@ export function resolveDocumentImageUrl(
     !url.pathname.startsWith(prefix)
   )
     throw invalidSource()
+  let imageId: string
   try {
-    if (!validCompoundId(decodeURIComponent(url.pathname.slice(prefix.length))))
-      throw invalidSource()
+    imageId = decodeURIComponent(url.pathname.slice(prefix.length))
   } catch {
     throw invalidSource()
   }
-  return url.href
+  if (!validCompoundId(imageId)) throw invalidSource()
+  return { href: url.href, imageId }
 }
 
 const rasterTypes = new Set([

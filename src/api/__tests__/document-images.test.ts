@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 import { apiClient, APIError } from '../client'
 import {
+  getDatasetImageId,
   readDocumentImage,
   resolveDocumentImageUrl,
   resolveSharedRunImageUrl,
@@ -68,6 +69,12 @@ test('raw compound key is encoded once, preserving slash and literal percent enc
 })
 test('canonical encoded URL uses configured API origin and keeps encoding', () => {
   const path = `/api/v1/documents/images/${encodeURIComponent(ID)}`
+  for (const url of [path, `https://api.test${path}`])
+    assert.equal(getDatasetImageId(url, 'https://api.test/api'), ID)
+  assert.equal(
+    getDatasetImageId('/prefix' + path, '/prefix/api', 'https://app.test'),
+    ID,
+  )
   assert.equal(
     resolveDocumentImageUrl(
       { kind: 'canonical', url: path },
@@ -85,7 +92,7 @@ test('canonical encoded URL uses configured API origin and keeps encoding', () =
   )
 })
 for (const url of [
-  `https://evil.test/api/v1/documents/images/${ID}`,
+  `https://evil.test/api/v1/documents/images/${encodeURIComponent(ID)}`,
   `//api.test/api/v1/documents/images/${ID}`,
   `https://user@api.test/api/v1/documents/images/${ID}`,
   '/api/v1/documents/images-evil/x',
@@ -97,6 +104,7 @@ for (const url of [
   `/api/v1/documents/images/${KB}-x\\evil`,
 ])
   test(`reject untrusted canonical source before any auth transport: ${url}`, async () => {
+    assert.equal(getDatasetImageId(url, 'https://api.test/api'), null)
     await assert.rejects(
       readDocumentImage({ kind: 'canonical', url }),
       APIError,

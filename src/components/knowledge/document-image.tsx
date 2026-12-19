@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PhotoProvider, PhotoView } from 'react-photo-view'
 import { RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
@@ -10,6 +10,29 @@ import {
 } from '@/hooks/use-document-image'
 import { cn } from '@/lib/utils'
 import 'react-photo-view/dist/react-photo-view.css'
+
+// PhotoView listens on window after the underlying dialog has handled Escape.
+// While its portal is open, only dismiss the image and keep the current task.
+function PreviewEscape({
+  visible,
+  close,
+}: {
+  visible: boolean
+  close: () => void
+}) {
+  useEffect(() => {
+    if (!visible) return
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+    }
+    window.addEventListener('keydown', dismiss, true)
+    return () => window.removeEventListener('keydown', dismiss, true)
+  }, [visible, close])
+  return null
+}
 
 export function DocumentImagePreviewProvider({
   children,
@@ -23,8 +46,16 @@ export function DocumentImagePreviewProvider({
   return (
     <PhotoProvider
       key={`${epoch}:${resetKey}`}
-      toolbarRender={({ rotate, onRotate, scale, onScale }) => (
+      toolbarRender={({
+        rotate,
+        onRotate,
+        scale,
+        onScale,
+        visible,
+        onClose,
+      }) => (
         <>
+          <PreviewEscape visible={visible} close={onClose} />
           <button
             type="button"
             aria-label={t('common.documentImage.rotate')}
@@ -123,7 +154,7 @@ export function DocumentImageFeedback({
   const { t } = useTranslation()
   const error = image.error
   const key =
-    error instanceof APIError && [401, 403].includes(error.status)
+    image.canSignIn && error instanceof APIError && error.status === 401
       ? 'auth'
       : error instanceof APIError &&
           (error.status === 415 ||

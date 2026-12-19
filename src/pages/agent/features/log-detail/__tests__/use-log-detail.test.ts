@@ -159,3 +159,41 @@ for (const status of [
     assert.equal(viewModel.latestOutput?.value, 'Partial text')
   })
 }
+
+test('live log shows only terminal per-run usage and omits incomplete splits', () => {
+  const complete = {
+    calls: 3,
+    total_tokens: 128,
+    prompt_tokens: 108,
+    completion_tokens: 20,
+  }
+  const run = (usage: unknown, controllerStatus = AgentRuntimeStatus.SUCCESS) =>
+    buildLiveLogDetailViewModel({
+      controllerStatus,
+      beginInputs: [],
+      messages: [],
+      traceItems: [],
+      runtimeEvents: [
+        { event: 'node_finished', data: { usage: complete } },
+        { event: 'workflow_finished', data: { usage } },
+      ],
+    }).usage
+  assert.deepEqual(run(complete), {
+    calls: 3,
+    total: 128,
+    split: { input: 108, output: 20 },
+  })
+  assert.deepEqual(run({ ...complete, total_tokens: 500 }), {
+    calls: 3,
+    total: 500,
+    split: undefined,
+  })
+  assert.deepEqual(
+    run({ calls: 0, total_tokens: 0, prompt_tokens: 0, completion_tokens: 0 }),
+    { calls: 0, total: 0, split: { input: 0, output: 0 } },
+  )
+  assert.equal(run(undefined), undefined)
+  assert.equal(run({ ...complete, calls: -1 }), undefined)
+  assert.equal(run({ ...complete, total_tokens: '128' }), undefined)
+  assert.equal(run(complete, AgentRuntimeStatus.RUNNING), undefined)
+})

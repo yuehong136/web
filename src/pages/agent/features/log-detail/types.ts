@@ -26,6 +26,11 @@ export interface LogDetailViewModel {
     | 'idle'
     | 'stopped'
     | 'interrupted'
+  usage?: {
+    calls: number
+    total: number
+    split?: { input: number; output: number }
+  }
   errorMessage?: string
   inputs: BeginQuery[]
   files: RuntimeAttachment[]

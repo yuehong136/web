@@ -13,7 +13,7 @@ import { Transcript } from './components/transcript'
 import { useLogDetail } from './hooks/use-log-detail'
 
 export function LogDetail(props: LogDetailSource & { children?: ReactNode }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const {
     viewModel,
     liveTerminal,
@@ -67,6 +67,7 @@ export function LogDetail(props: LogDetailSource & { children?: ReactNode }) {
   // The editor owns the live timeline. A missing remote trace must never
   // hide that evidence, the local transcript, or the supplied inputs.
   const started = props.controller.summary.lastRunAt
+  const { usage } = viewModel
   return (
     <>
       {liveTerminal && viewModel.status !== 'stopped' && (
@@ -90,6 +91,25 @@ export function LogDetail(props: LogDetailSource & { children?: ReactNode }) {
               </span>
             )}
           </div>
+          {usage && (
+            <dl className="grid grid-cols-2 gap-space-sm text-sm">
+              {[
+                [t('agent.logDetail.fields.modelCalls'), usage.calls],
+                [t('agent.logDetail.fields.totalTokens'), usage.total],
+                [t('agent.logDetail.fields.inputTokens'), usage.split?.input],
+                [t('agent.logDetail.fields.outputTokens'), usage.split?.output],
+              ].map(([label, count]) =>
+                typeof count === 'number' ? (
+                  <div key={label} className="min-w-0 wrap-anywhere">
+                    <dt className="text-xs text-fg-muted">{label}</dt>
+                    <dd className="font-medium text-fg tabular-nums">
+                      {count.toLocaleString(i18n.language)}
+                    </dd>
+                  </div>
+                ) : null,
+              )}
+            </dl>
+          )}
           {viewModel.sessionId && (
             <p
               className="truncate font-mono text-xs text-fg-subtle"

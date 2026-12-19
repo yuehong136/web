@@ -11,6 +11,10 @@ import type { ComponentProps } from '@ant-design/x-markdown'
 import { Download, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import {
+  getDatasetImageId,
+  type DocumentImageSource,
+} from '@/api/document-images'
 import { isSafeMarkdownImageSource } from '@/components/chat/markdown-image-source'
 import { isArtifactUrl, resolveArtifactUrl } from '@/lib/agent/artifact-url'
 import { getRuntimeImageFileId } from '@/lib/agent/runtime-image-url'
@@ -294,11 +298,17 @@ export const MarkdownArtifactImage: FC<MarkdownImageProps> = ({
   }
 
   const runtimeImageFileId = getRuntimeImageFileId(resolvedSrc)
-  if (runtimeImageFileId) {
+  const imageId = getDatasetImageId(resolvedSrc)
+  const source: DocumentImageSource | null = runtimeImageFileId
+    ? { kind: 'runtime', fileId: runtimeImageFileId }
+    : imageId
+      ? { kind: 'dataset', imageId }
+      : null
+  if (source) {
     return (
-      <DocumentImagePreviewProvider resetKey={runtimeImageFileId}>
+      <DocumentImagePreviewProvider resetKey={resolvedSrc}>
         <DocumentImage
-          source={{ kind: 'runtime', fileId: runtimeImageFileId }}
+          source={source}
           alt={resolvedAlt}
           preview
           className={joinClassNames('max-w-full', className)}

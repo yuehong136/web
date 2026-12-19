@@ -360,7 +360,15 @@ it('keeps the manually folded live timeline across terminal status and cancels o
               {
                 event: 'workflow_finished',
                 message_id: id,
-                data: { outputs: { _ERROR: stack } },
+                data: {
+                  outputs: { _ERROR: stack },
+                  usage: {
+                    calls: 2,
+                    prompt_tokens: 37,
+                    completion_tokens: 11,
+                    total_tokens: 48,
+                  },
+                },
               },
             ]
           : []),
@@ -391,6 +399,9 @@ it('keeps the manually folded live timeline across terminal status and cancels o
     expect(toggle().getAttribute('aria-expanded')).toBe('false')
     await render('turn-1', true)
     await render('turn-1', true)
+    expect(host.textContent).toContain(
+      'Model calls2Total tokens48Input tokens37Output tokens11',
+    )
     expect(fetchTrace).toHaveBeenCalledTimes(1)
     expect(toggle()).toBe(original)
     expect(toggle().getAttribute('aria-expanded')).toBe('false')
@@ -406,6 +417,7 @@ it('keeps the manually folded live timeline across terminal status and cancels o
     const first = fetchTrace.mock.calls[0]![2]
     expect(first?.aborted).toBe(false)
     await render('turn-2', false)
+    expect(host.textContent).not.toContain('Total tokens')
     expect(first?.aborted).toBe(true)
     expect(host.querySelector('[data-trace-failures]')).toBeNull()
     await render('turn-2', true)
