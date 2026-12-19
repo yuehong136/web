@@ -1234,7 +1234,8 @@ export default {
       'Search https://pubmed.ncbi.nlm.nih.gov/ to supplement the knowledge base. Top N controls the number of results. An email address is required.',
     data: 'Data',
     deepL: 'DeepL',
-    deepLDescription: 'Translate text using https://www.deepl.com/.',
+    deepLDescription:
+      'Sends text to DeepL for translation. Ask an administrator to configure DEEPL_AUTH_KEY on the server first.',
     authKey: 'Authentication key',
     sourceLang: 'Source language',
     targetLang: 'Target language',

@@ -13,7 +13,7 @@ import type {
 } from './trace-types'
 
 export const SENSITIVE_KEY_PATTERN =
-  /token|api[_-]?key|password|passwd|passphrase|secret|authorization|cookie|private[_-]?key|credential|signature/i
+  /token|(?:api|auth)[_-]?key|password|passwd|passphrase|secret|authorization|cookie|private[_-]?key|credential|signature/i
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -420,7 +420,7 @@ export function maskSensitivePayload(value: unknown, keyHint = ''): unknown {
     return value
       .split('\n')
       .map((line) =>
-        /(?:bearer|basic)\s+\S+|(?:authorization|cookie|passwd|password|passphrase|token|secret|credential|(?:api|private)[-_]?key|signature)\b["']?\s*[:=]|\bsk-[\w-]{8,}|:\/\/[^/\s]+@/i.test(
+        /(?:bearer|basic)\s+\S+|(?:authorization|cookie|passwd|password|passphrase|token|secret|credential|(?:api|auth|private)[-_]?key|signature)\b["']?\s*[:=]|\bsk-[\w-]{8,}|:\/\/[^/\s]+@/i.test(
           line,
         )
           ? '[MASKED]'

@@ -613,7 +613,7 @@ export default {
     data: '数据',
     deepL: 'DeepL',
     deepLDescription:
-      '该组件用于从 https://www.deepl.com/ 获取翻译。通常，它提供更专业的翻译结果。',
+      '将文本发送到 DeepL 翻译。请先让管理员在服务器上配置 DEEPL_AUTH_KEY。',
     authKey: '授权键',
     sourceLang: '源语言',
     targetLang: '目标语言',

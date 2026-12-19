@@ -56,7 +56,7 @@ function parseFrame(line: string): TraceFrame | undefined {
   )
     return
   if (
-    /token|secret|password|api[_-]?key|sk-[a-z0-9]{8}/i.test(
+    /token|secret|password|(?:api|auth)[_-]?key|sk-[a-z0-9]{8}/i.test(
       file + (name ?? ''),
     )
   )

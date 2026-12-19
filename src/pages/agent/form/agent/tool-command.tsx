@@ -29,7 +29,7 @@ const toolMenus = [
   },
   {
     labelKey: 'flow.communication',
-    list: [Operator.Email],
+    list: [Operator.Email, Operator.DeepL],
   },
   {
     labelKey: 'flow.media',

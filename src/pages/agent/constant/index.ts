@@ -36,6 +36,7 @@ export const Operator = {
   DuckDuckGo: 'DuckDuckGo',
   Wikipedia: 'Wikipedia',
   PubMed: 'PubMed',
+  DeepL: 'DeepL',
   ArXiv: 'ArXiv',
   Google: 'Google',
   Bing: 'Bing',
@@ -123,6 +124,7 @@ export const NodeMap: Record<string, string> = {
   [Operator.DuckDuckGo]: 'ragNode',
   [Operator.Wikipedia]: 'ragNode',
   [Operator.PubMed]: 'ragNode',
+  [Operator.DeepL]: 'ragNode',
   [Operator.ArXiv]: 'ragNode',
   [Operator.Google]: 'ragNode',
   [Operator.Bing]: 'ragNode',
@@ -543,7 +545,6 @@ export const initialDuckValues = {
   },
 }
 
-// Wikipedia节点初始值
 export const initialWikipediaValues = {
   top_n: 10,
   language: 'en',
@@ -556,7 +557,6 @@ export const initialWikipediaValues = {
   },
 }
 
-// PubMed节点初始值
 export const initialPubMedValues = {
   top_n: 12,
   email: '',
@@ -569,7 +569,6 @@ export const initialPubMedValues = {
   },
 }
 
-// ArXiv节点初始值
 export const initialArXivValues = {
   top_n: 12,
   sort_by: 'relevance',
@@ -1044,6 +1043,7 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.DuckDuckGo]: [Operator.Begin, Operator.Retrieval],
   [Operator.Wikipedia]: [Operator.Begin, Operator.Retrieval],
   [Operator.PubMed]: [Operator.Begin, Operator.Retrieval],
+  [Operator.DeepL]: [Operator.Begin],
   [Operator.ArXiv]: [Operator.Begin, Operator.Retrieval],
   [Operator.Google]: [Operator.Begin, Operator.Retrieval],
   [Operator.Bing]: [Operator.Begin, Operator.Retrieval],

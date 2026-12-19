@@ -491,7 +491,7 @@ test('trace debug bundle masks common sensitive fields', () => {
         status: 'success',
         inputs: {
           token: 'token-value',
-          nested: { api_key: 'api-key-value' },
+          nested: { api_key: 'api-key-value', auth_key: 'deepl-key-value' },
         },
         trace: [
           {
@@ -515,6 +515,7 @@ test('trace debug bundle masks common sensitive fields', () => {
   assert.match(serialized, /\[MASKED\]/)
   assert.doesNotMatch(serialized, /token-value/)
   assert.doesNotMatch(serialized, /api-key-value/)
+  assert.doesNotMatch(serialized, /deepl-key-value/)
   assert.doesNotMatch(serialized, /secret-token/)
   assert.doesNotMatch(serialized, /secret-cookie/)
   assert.doesNotMatch(serialized, /secret-password/)

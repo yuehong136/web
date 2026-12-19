@@ -159,6 +159,13 @@ export const agentOperatorRegistry: OperatorRegistry = {
     defaultName: 'Wikipedia',
     consumesBeginInputs: true,
   }),
+  [LegacyOperator.DeepL]: defineOperator(LegacyOperator.DeepL, {
+    category: AgentOperatorCategory.TOOL,
+    mode: AgentOperatorMode.AGENT,
+    defaultName: 'DeepL',
+    descriptionKey: 'flow.deepLDescription',
+    consumesBeginInputs: true,
+  }),
   [LegacyOperator.PubMed]: defineOperator(LegacyOperator.PubMed, {
     category: AgentOperatorCategory.TOOL,
     mode: AgentOperatorMode.AGENT,

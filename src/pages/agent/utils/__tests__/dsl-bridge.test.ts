@@ -146,3 +146,59 @@ test('opening and saving a legacy iteration keeps the executable child graph', (
     loop,
   )
 })
+
+test('DeepL node and Agent tools use server credentials across import, save, and export', () => {
+  const params = {
+    auth_key: 'legacy-key',
+    source_lang: 'EN',
+    target_lang: 'PT-BR',
+  }
+  const tool = {
+    component_name: 'DeepL',
+    params,
+    name: 'DeepL',
+    id: 'DeepL:tool',
+  }
+  const legacy = {
+    components: {
+      translate: { obj: tool, upstream: [], downstream: [] },
+      agent: {
+        obj: { component_name: 'Agent', params: { tools: [tool] } },
+        upstream: [],
+        downstream: [],
+      },
+    },
+    graph: {
+      nodes: [
+        node('translate', 'DeepL', 'ragNode', params),
+        node('agent', 'Agent', 'ragNode', { tools: [tool] }),
+      ],
+      edges: [],
+    },
+  }
+  const { dsl } = importDsl(legacy)
+  assert.doesNotMatch(JSON.stringify(dsl), /auth_key|legacy-key/)
+  const saved = serializeGraphToDsl({ graph: deserializeDslToGraph(dsl).graph })
+  const translation = saved.components.translate!.obj.params
+  assert.equal(translation.query, '{sys.query}')
+  assert.equal(translation.target_lang, 'PT-BR')
+  assert.deepEqual(translation.outputs, {
+    formalized_content: { value: '', type: 'string' },
+  })
+  assert.deepEqual(saved.components.agent!.obj.params.tools, [
+    { ...tool, params: { source_lang: 'EN', target_lang: 'PT-BR' } },
+  ])
+  assert.equal(params.auth_key, 'legacy-key')
+  assert.doesNotMatch(
+    JSON.stringify(
+      exportDsl({
+        ...saved,
+        components: {
+          ...saved.components,
+          translate: legacy.components.translate,
+        },
+      }),
+    ),
+    /auth_key|legacy-key/,
+  )
+})

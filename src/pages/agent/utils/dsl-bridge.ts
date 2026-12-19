@@ -10,12 +10,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === 'object' && !Array.isArray(value)
 }
 
+// Legacy DeepL nodes kept a credential both in the editable graph and in
+// component params, including tools nested inside agents.
+export function stripDeepLKeys<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(stripDeepLKeys) as T
+  if (!isRecord(value) || Object.getPrototypeOf(value) !== Object.prototype)
+    return value
+  const result = Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, stripDeepLKeys(child)]),
+  )
+  const params =
+    result.component_name === 'DeepL'
+      ? result.params
+      : result.label === 'DeepL'
+        ? result.form
+        : null
+  if (isRecord(params)) delete params.auth_key
+  return result as T
+}
+
 export function importDsl(file: unknown): {
   kind: AgentCanvasType
   dsl: AgentDsl
 } {
   if (!isRecord(file)) throw new Error('Invalid canvas JSON')
-  const source = isRecord(file.dsl) ? file.dsl : file
+  const source = stripDeepLKeys(isRecord(file.dsl) ? file.dsl : file)
   // Older MultiRAG downloads and upstream graph-only files have different wrappers.
   const { nodes, edges, ...dslFields } = source
   const rawGraph =
@@ -84,12 +103,14 @@ export function exportDsl(dsl: AgentDsl): AgentDsl {
       return value
     }
     return Object.fromEntries(
-      Object.entries(value).map(([key, field]) => [
-        key,
-        credentialFields.has(key) && typeof field === 'string'
-          ? ''
-          : sanitize(field),
-      ]),
+      Object.entries(value)
+        .filter(([key]) => key !== 'auth_key')
+        .map(([key, field]) => [
+          key,
+          credentialFields.has(key) && typeof field === 'string'
+            ? ''
+            : sanitize(field),
+        ]),
     )
   }
   return sanitize(dsl) as AgentDsl
