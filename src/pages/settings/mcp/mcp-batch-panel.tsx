@@ -15,6 +15,17 @@ import { toast } from '@/lib/toast'
 import { getCurrentLanguage } from '@/locales/i18n'
 import type { ImportMCPServerRequest } from '@/types/mcp'
 
+function mcpExportFilename(name: string) {
+  const stem = Array.from(name.normalize('NFKC'))
+    .slice(0, 60)
+    .join('')
+    .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]+/gu, '-')
+    .replace(/^[.\s-]+|[.\s-]+$/g, '')
+  if (!stem) return 'mcp.json'
+  const reserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i
+  return `${reserved.test(stem) ? 'mcp-' : ''}${stem}.json`
+}
+
 type Operation = {
   kind: 'import' | 'export' | 'delete'
   success: boolean
@@ -63,8 +74,9 @@ export function MCPBatchPanel({
   const [failures, setFailures] = useState<{ name: string; key: string }[]>([])
   const [importing, setImporting] = useState(false)
   const importInFlight = useRef(false)
+  const exportError = useRef<string | number | undefined>(undefined)
   const [exporting, setExporting] = useState(false)
-  const [exported, setExported] = useState('')
+  const [exported, setExported] = useState<{ text: string; filename: string }>()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [history, setHistory] = useState<Operation[]>([])
   const count = selectedIds.length
@@ -139,14 +151,28 @@ export function MCPBatchPanel({
   }
 
   const runExport = async () => {
+    if (!count || exporting) return
+    if (exportError.current !== undefined) {
+      toast.dismiss(exportError.current)
+      exportError.current = undefined
+    }
+    setExported(undefined)
     setExporting(true)
     try {
       const result = await mcpAPI.export({ mcp_ids: selectedIds })
-      setExported(serializeJsonForDownload(result.mcpServers))
+      // Bind the filename to the actual download, even if selection changes.
+      const names = Object.keys(result.mcpServers)
+      setExported({
+        text: serializeJsonForDownload(result.mcpServers),
+        filename:
+          names.length === 1
+            ? mcpExportFilename(names[0])
+            : `mcp-servers-${Date.now()}.json`,
+      })
       record({ kind: 'export', success: true, count })
     } catch {
       record({ kind: 'export', success: false, count })
-      toast.error(t('mcp.batch.exportFailed'))
+      exportError.current = toast.error(t('mcp.batch.exportFailed'))
     } finally {
       setExporting(false)
     }
@@ -207,7 +233,7 @@ export function MCPBatchPanel({
                 leftIcon={<Copy className="size-icon-sm" aria-hidden="true" />}
                 onClick={() =>
                   void copyToClipboardWithFeedback(
-                    exported,
+                    exported.text,
                     t('common.copied'),
                     t('common.copyFailed'),
                   )
@@ -223,8 +249,8 @@ export function MCPBatchPanel({
                 }
                 onClick={() =>
                   downloadTextFile(
-                    exported,
-                    `mcp-servers-${Date.now()}.json`,
+                    exported.text,
+                    exported.filename,
                     'application/json',
                   )
                 }
@@ -234,7 +260,7 @@ export function MCPBatchPanel({
             </div>
             <Textarea
               readOnly
-              value={exported}
+              value={exported.text}
               rows={8}
               aria-label={t('mcp.batch.exportResult')}
               className="font-mono text-xs"

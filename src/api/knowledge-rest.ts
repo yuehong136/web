@@ -164,9 +164,12 @@ export async function listDatasetDocuments(
 
 export async function getDatasetDocumentFilter(
   datasetId: string,
+  keywords?: string,
 ): Promise<{ total: number; filter: IDocumentInfoFilter }> {
+  const query = new URLSearchParams({ type: 'filter' })
+  if (keywords) query.set('keywords', keywords)
   return apiClient.get<{ total: number; filter: IDocumentInfoFilter }>(
-    `/v1/datasets/${encodeURIComponent(datasetId)}/documents?type=filter`,
+    `/v1/datasets/${encodeURIComponent(datasetId)}/documents?${query}`,
     knowledgeRestConfig,
   )
 }

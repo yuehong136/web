@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { apiClient } from '@/api/client'
 import { ProfilePage } from '@/pages/settings/profile'
 import { useAuthStore } from '@/stores/auth'
 import i18n from '@/locales/i18n'
@@ -308,5 +309,52 @@ it('saves a different timezone only after the user chooses it', async () => {
     })
   } finally {
     restore()
+  }
+})
+
+async function fillPasswordDialog() {
+  await render()
+  await click(button('Change password'))
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
+  const fields = dialog.querySelectorAll<HTMLInputElement>(
+    'input[type="password"]',
+  )
+  await change(fields[0], ' old value ')
+  await change(fields[1], ' next value ')
+  await change(fields[2], ' next value ')
+  return dialog
+}
+
+it('preserves exact passwords, retries a rejected change and clears only a confirmed session', async () => {
+  const dialog = await fillPasswordDialog()
+  mocks.update.mockResolvedValueOnce({ retcode: 0, data: false })
+  await click(button('Save password'))
+  expect(mocks.update).toHaveBeenCalledWith({
+    password: ' old value ',
+    new_password: ' next value ',
+  })
+  expect(useAuthStore.getState().isAuthenticated).toBe(true)
+  expect(dialog.isConnected).toBe(true)
+  await click(button('Save password'))
+  expect(useAuthStore.getState().isAuthenticated).toBe(false)
+  expect(useAuthStore.getState().user).toBeNull()
+  expect(mocks.success).toHaveBeenCalledWith(
+    i18n.t('settings.profile.passwordUpdated'),
+    { id: 'profile-password' },
+  )
+})
+
+it('a late password receipt cannot sign out a replacement identity', async () => {
+  await fillPasswordDialog()
+  mocks.update.mockImplementationOnce(async () => {
+    apiClient.setAuthToken('replacement')
+    return { retcode: 0, data: true }
+  })
+  try {
+    await click(button('Save password'))
+    expect(useAuthStore.getState().isAuthenticated).toBe(true)
+    expect(mocks.success).not.toHaveBeenCalled()
+  } finally {
+    apiClient.setAuthToken(null)
   }
 })

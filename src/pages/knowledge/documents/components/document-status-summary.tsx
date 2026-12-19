@@ -18,7 +18,7 @@ function priority({ id }: FilterType) {
   return index < 0 ? ORDER.length : index
 }
 
-/** Facet counts cover the entire base. Unknown statuses and the server's
+/** Facet counts cover all documents matching the current search. Unknown statuses and the server's
  * missing-metadata filter stay selectable alongside ordinary parse states. */
 export function DocumentStatusSummary({
   options,

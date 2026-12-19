@@ -35,8 +35,13 @@ export const documentKeys = {
     [...documentKeys.lists(), knowledgeBaseId, params] as const,
   details: () => [...documentKeys.all, 'detail'] as const,
   detail: (id: string) => [...documentKeys.details(), id] as const,
-  filter: (knowledgeBaseId: string) =>
-    [...documentKeys.all, 'filter', knowledgeBaseId] as const,
+  filter: (knowledgeBaseId: string, keywords?: string) =>
+    [
+      ...documentKeys.all,
+      'filter',
+      knowledgeBaseId,
+      ...(keywords ? [keywords] : []),
+    ] as const,
 
   // 以下两个保留独立根（原页面内联形状，无失效方配对）：不并入 'documents'
   // 根，避免 metadata 等域对 ['documents'] 前缀的失效新增命中这两个查询
@@ -186,23 +191,26 @@ export const useDeleteDocument = (datasetId?: string) => {
 
 // 获取文档筛选选项
 /** A knowledge base's document filters, shared with the route loader. */
-export const documentFilterQueryOptions = (kbId: string) =>
+export const documentFilterQueryOptions = (kbId: string, keywords?: string) =>
   queryOptions({
-    queryKey: documentKeys.filter(kbId),
+    queryKey: documentKeys.filter(kbId, keywords),
     queryFn: async () => {
       if (!kbId) return null
-      const response = await knowledgeAPI.document.getFilter(kbId)
+      const response = await knowledgeAPI.document.getFilter(kbId, keywords)
       return response.filter
     },
     staleTime: 60 * 1000,
   })
 
-export const useFetchDocumentFilter = (knowledgeBaseId?: string) => {
+export const useFetchDocumentFilter = (
+  knowledgeBaseId?: string,
+  keywords?: string,
+) => {
   const routeKbId = useKnowledgeBaseIdFromRoute()
   const kbId = knowledgeBaseId || routeKbId
 
   const { data, isFetching, isError, error, refetch } = useQuery({
-    ...documentFilterQueryOptions(kbId),
+    ...documentFilterQueryOptions(kbId, keywords),
     enabled: !!kbId,
     gcTime: 5 * 60 * 1000,
   })

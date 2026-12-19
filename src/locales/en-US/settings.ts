@@ -2021,7 +2021,7 @@ export default {
       passwordHint: 'Use a unique password to protect your account.',
       changePassword: 'Change password',
       passwordDescription:
-        'Enter your current password, then choose a new password.',
+        'After saving, sign in again with your new password.',
       currentPassword: 'Current password',
       newPassword: 'New password',
       confirmPassword: 'Confirm new password',
@@ -2036,7 +2036,7 @@ export default {
       updated: 'Profile updated',
       saveFailed: 'Could not save your profile. Please try again.',
       incomplete: 'Check your account details before saving.',
-      passwordUpdated: 'Password updated',
+      passwordUpdated: 'Password updated. Sign in again.',
       passwordFailed: 'Could not change your password. Please try again.',
       passwordInvalid: 'Check your password entries and try again.',
       validation: {

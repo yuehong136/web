@@ -203,7 +203,49 @@ export function adaptAgentSessionMessage(
 export function adaptAgentSession(
   payload: AgentSession | undefined,
 ): AgentSession {
-  const messages = getSessionMessages(payload).map(adaptAgentSessionMessage)
+  const original = getSessionMessages(payload)
+  const messages = original.map(adaptAgentSessionMessage)
+  // Python embeds references on the answer. Older sessions return one
+  // group per assistant turn, excluding the opening greeting.
+  const groups = payload?.reference
+  if (Array.isArray(groups) && groups.length) {
+    const keyed = groups.some(
+      (group) => isRecord(group) && 'message_id' in group,
+    )
+    if (keyed) {
+      // Never use array positions to fill a gap in an ID-keyed response.
+      const byId = new Map<string, unknown>()
+      for (const group of groups) {
+        if (
+          !isRecord(group) ||
+          typeof group.message_id !== 'string' ||
+          !group.message_id
+        )
+          continue
+        const id = group.message_id
+        byId.set(id, byId.has(id) ? undefined : group)
+      }
+      // Synthesized display IDs and repeated answer IDs are not identities.
+      const answers = new Map<string, AgentSessionMessage | undefined>()
+      original.forEach((row, index) => {
+        if (index === 0 || row?.role !== 'assistant' || !row.id) return
+        answers.set(row.id, answers.has(row.id) ? undefined : messages[index])
+      })
+      for (const [id, message] of answers) {
+        if (!message || message.reference !== undefined) continue
+        const group = byId.get(id)
+        if (group) message.reference = group
+      }
+    } else {
+      const answers = messages.filter(
+        (message, index) => index > 0 && message.role === 'assistant',
+      )
+      if (answers.length === groups.length)
+        answers.forEach((message, index) => {
+          if (message.reference === undefined) message.reference = groups[index]
+        })
+    }
+  }
   const session = {
     ...payload,
     id: payload?.id || '',

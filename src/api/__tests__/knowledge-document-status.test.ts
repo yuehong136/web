@@ -118,3 +118,32 @@ test('shared client preserves partial data and rejects 109, 401 and 422', async 
     globalThis.fetch = originalFetch
   }
 })
+
+test('document status facets keep the same search keywords as the list, independently of paging', async () => {
+  const fetch = globalThis.fetch
+  const urls: URL[] = []
+  globalThis.fetch = async (url) => {
+    urls.push(new URL(String(url)))
+    return Response.json({
+      code: 0,
+      data: { filter: { run_status: { '4': 1 } }, total: 1 },
+    })
+  }
+  try {
+    await knowledgeAPI.document.getFilter('dataset /?', 'A & B')
+    await knowledgeAPI.document.getFilter('dataset /?')
+    assert.equal(
+      urls[0].pathname,
+      '/api/v1/datasets/dataset%20%2F%3F/documents',
+    )
+    assert.deepEqual(Object.fromEntries(urls[0].searchParams), {
+      type: 'filter',
+      keywords: 'A & B',
+    })
+    assert.deepEqual(Object.fromEntries(urls[1].searchParams), {
+      type: 'filter',
+    })
+  } finally {
+    globalThis.fetch = fetch
+  }
+})

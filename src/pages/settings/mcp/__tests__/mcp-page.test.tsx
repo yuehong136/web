@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   fetchTools: vi.fn(),
   refetch: vi.fn(),
   copy: vi.fn(),
+  download: vi.fn(),
+  dismiss: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
   isError: false,
@@ -50,6 +52,10 @@ vi.mock('@/hooks/use-mcp-request', () => ({
   getServerTools: (server: MCPServer) =>
     server.id === 'old-server' ? [{ name: 'weather' }] : [],
 }))
+vi.mock('@/lib/download', async (original) => ({
+  ...(await original<typeof import('@/lib/download')>()),
+  downloadTextFile: mocks.download,
+}))
 vi.mock('@/api/mcp', () => ({
   mcpAPI: {
     testConnection: mocks.previewTest,
@@ -59,7 +65,7 @@ vi.mock('@/api/mcp', () => ({
   },
 }))
 vi.mock('@/lib/toast', () => ({
-  toast: { success: mocks.success, error: mocks.error },
+  toast: { success: mocks.success, error: mocks.error, dismiss: mocks.dismiss },
 }))
 vi.mock('@/lib/utils', async (original) => ({
   ...(await original<typeof import('@/lib/utils')>()),
@@ -518,4 +524,39 @@ it('has exactly one h1 outside the app shell', async () => {
   expect(
     [...document.querySelectorAll('h1')].map((heading) => heading.textContent),
   ).toEqual([i18n.t('mcp.servers.title')])
+})
+
+it('binds the JSON filename to the exported result, not the live selection', async () => {
+  await render('/settings/mcp?tab=batch')
+  expect(textButton('Export').disabled).toBe(true)
+  const select = (id: string) =>
+    click(container.querySelector<HTMLElement>(`[aria-label="Select ${id}"]`)!)
+  await select('old-server')
+  mocks.exportServers.mockResolvedValueOnce({
+    mcpServers: { '../资料/Guide': { url: 'u' } },
+  })
+  await click(textButton('Export'))
+  await select('new-server')
+  await click(textButton('Download'))
+  expect(mocks.download).toHaveBeenCalledWith(
+    expect.stringContaining('../资料/Guide'),
+    '资料-Guide.json',
+    'application/json',
+  )
+  mocks.exportServers.mockResolvedValueOnce({ mcpServers: { a: {}, b: {} } })
+  await click(textButton('Export'))
+  await click(textButton('Download'))
+  expect(mocks.download).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.stringMatching(/^mcp-servers-\d+\.json$/),
+    'application/json',
+  )
+  mocks.error.mockReturnValueOnce('export-error')
+  mocks.exportServers.mockRejectedValueOnce(new Error('export rejected'))
+  await click(textButton('Export'))
+  expect(
+    document.querySelector('textarea[aria-label="Exported configuration"]'),
+  ).toBeNull()
+  await click(textButton('Export'))
+  expect(mocks.dismiss).toHaveBeenCalledWith('export-error')
 })

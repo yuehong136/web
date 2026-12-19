@@ -92,6 +92,7 @@ export const mcpAPI = {
   export: async (
     request: ExportMCPServerRequest,
   ): Promise<ExportMCPServersResponse> => {
+    if (!request.mcp_ids.length) throw new TypeError('Empty MCP selection')
     const exports = await Promise.all(
       request.mcp_ids.map((mcpId) =>
         apiClient.get<ExportMCPServersResponse>(mcpServerPath(mcpId), {
@@ -101,12 +102,16 @@ export const mcpAPI = {
       ),
     )
 
-    return {
-      mcpServers: Object.assign(
-        {},
-        ...exports.map((result) => result.mcpServers),
-      ),
+    const entries = exports.map(({ mcpServers }) => {
+      const rows = Object.entries(mcpServers)
+      if (rows.length !== 1) throw new TypeError('Invalid MCP export')
+      return rows[0]
+    })
+    const mcpServers = Object.fromEntries(entries)
+    if (Object.keys(mcpServers).length !== entries.length) {
+      throw new TypeError('Duplicate MCP server name')
     }
+    return { mcpServers }
   },
 
   testConnection: async (request: TestMCPRequest): Promise<MCPTool[]> =>

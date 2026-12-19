@@ -1,6 +1,6 @@
 import { ingestDatasetDocuments } from './knowledge-document-ingest'
 import { changeDatasetDocumentStatus } from './knowledge-document-status'
-import type { Document, DocumentFilter, IDocumentInfoFilter } from '@/types/api'
+import type { Document, DocumentFilter } from '@/types/api'
 import { APIError, apiClient } from './client'
 import { downloadDocumentFile } from './document-files'
 import {
@@ -134,10 +134,7 @@ export const knowledgeDocumentAPI = {
   }): Promise<{ total: number; docs: Document[] }> =>
     listDatasetDocuments(params),
 
-  getFilter: (
-    kbId: string,
-  ): Promise<{ total: number; filter: IDocumentInfoFilter }> =>
-    getDatasetDocumentFilter(kbId),
+  getFilter: getDatasetDocumentFilter,
   upload: uploadDatasetDocuments,
   createWeb: createWebDatasetDocument,
   createEmpty: createEmptyDatasetDocument,

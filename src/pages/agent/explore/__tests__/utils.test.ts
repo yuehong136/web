@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { adaptAgentSession } from '../../adapters/session'
 import { AgentCanvasType, type AgentFlow } from '@/types/agent'
 import { AgentDialogueMode, BeginId, BeginQueryType } from '../../constant'
 import {
@@ -381,4 +382,68 @@ test('published new-session intent survives URL construction without becoming a 
   assert.equal(params.get('isNew'), 'true')
   assert.equal(params.has('agent_revision_id'), false)
   assert.equal(resolveExploreSessionId(params).sessionId, '')
+})
+
+test('explore matches legacy session references to answers without rebinding explicit empty citations', () => {
+  const first = { chunks: { 5: { id: 'first' } } }
+  const second = { chunks: [{ id: 'second' }] }
+  const messages = [
+    { role: 'assistant', content: 'Welcome' },
+    { role: 'user', content: 'One' },
+    { role: 'assistant', id: 'a' },
+    { role: 'system' },
+    { role: 'user', content: 'Two' },
+    { role: 'assistant', id: 'b', reference: [] },
+  ]
+  const history = (reference: unknown[]) =>
+    mapSessionMessagesToRuntimeMessages(
+      adaptAgentSession({ id: 'saved', messages, reference }),
+    ).map((row) => row.reference)
+  assert.deepEqual(history([first, second]), [
+    undefined,
+    undefined,
+    first,
+    undefined,
+    undefined,
+    [],
+  ])
+  assert.deepEqual(history([second]), [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    [],
+  ])
+  const byId = { ...first, message_id: 'a' }
+  assert.deepEqual(history([{ ...second, message_id: 'b' }, byId])[2], byId)
+  assert.equal(history([byId, byId])[2], undefined)
+  assert.equal(
+    history([{ ...first, message_id: 'missing' }, second])[2],
+    undefined,
+  )
+  assert.equal('reference' in messages[2], false)
+  const withoutGreeting = adaptAgentSession({
+    id: 'q',
+    messages: messages.slice(1, 3),
+    reference: [second],
+  })
+  assert.deepEqual(withoutGreeting.messages?.[1].reference, second)
+})
+
+test('explore rejects duplicate and synthesized answer IDs for keyed citations', () => {
+  const session = adaptAgentSession({
+    id: 'saved',
+    messages: [
+      { role: 'user' },
+      { role: 'assistant', id: 'a' },
+      { role: 'assistant', id: 'a' },
+      { role: 'assistant', create_time: 100 },
+    ],
+    reference: [{ message_id: 'a' }, { message_id: 'assistant-100' }],
+  })
+  assert.equal(
+    session.messages?.some((row) => row.reference),
+    false,
+  )
 })

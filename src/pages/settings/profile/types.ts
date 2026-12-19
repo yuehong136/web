@@ -17,17 +17,15 @@ export const profileSchema = z.object({
 
 export const passwordChangeSchema = z
   .object({
-    currPasswd: z.string().trim().min(1, {
+    currPasswd: z.string().refine((value) => value.trim().length > 0, {
       message: 'settings.profile.validation.currentPasswordRequired',
     }),
-    newPasswd: z
-      .string()
-      .trim()
-      .min(8, { message: 'settings.profile.validation.newPasswordLength' }),
-    confirmPasswd: z
-      .string()
-      .trim()
-      .min(8, { message: 'settings.profile.validation.confirmPasswordLength' }),
+    newPasswd: z.string().refine((value) => value.trim().length >= 8, {
+      message: 'settings.profile.validation.newPasswordLength',
+    }),
+    confirmPasswd: z.string().refine((value) => value.trim().length >= 8, {
+      message: 'settings.profile.validation.confirmPasswordLength',
+    }),
   })
   .superRefine((data, ctx) => {
     if (data.newPasswd !== data.confirmPasswd) {

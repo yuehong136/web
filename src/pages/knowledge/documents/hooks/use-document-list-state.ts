@@ -79,10 +79,14 @@ export function useDocumentListState(): DocumentListState {
     filterOptions,
     isLoading: filterOptionsLoading,
     refetch: refreshFilterOptions,
-  } = useFetchDocumentFilter(kbId)
-  const filterCollections = useFilterCollections(filterOptions, filterValue.run)
+  } = useFetchDocumentFilter(kbId, debouncedKeywords)
+  const filterCollections = useFilterCollections(
+    filterOptions,
+    filterValue.run,
+    debouncedKeywords ? filterValue : undefined,
+  )
 
-  // The document list polls during parsing. Refresh whole-base facets only
+  // The document list polls during parsing. Refresh the current facets only
   // when a running row leaves that state, including a filtered-out completion.
   const previousRunning = useRef<{
     request: typeof request
@@ -103,7 +107,9 @@ export function useDocumentListState(): DocumentListState {
     }
   }, [request, documents, isLoading, isError, refreshFilterOptions])
 
-  if (filterOptions) {
+  // A search result cannot establish that a selected value disappeared
+  // from the whole dataset. Never silently broaden an empty search.
+  if (filterOptions && !debouncedKeywords) {
     const next = sanitizeFilterValueByCollections(
       filterValue,
       filterCollections,

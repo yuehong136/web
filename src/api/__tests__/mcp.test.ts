@@ -204,3 +204,23 @@ test('MCP tool management uses RESTful resource routes', async () => {
   assert.deepEqual(calls[3]?.data, { tools: [] })
   assert.ok(calls.every((call) => call.config?.baseURL?.endsWith('/api')))
 })
+
+test('empty, incomplete and duplicate MCP exports never return a misleading download', async () => {
+  const originalGet = apiClient.get
+  let calls = 0
+  apiClient.get = (async () => {
+    calls++
+    return { mcpServers: calls === 1 ? {} : { same: { name: 'same' } } }
+  }) as typeof apiClient.get
+  try {
+    await assert.rejects(mcpAPI.export({ mcp_ids: [] }), /Empty/)
+    assert.equal(calls, 0)
+    await assert.rejects(mcpAPI.export({ mcp_ids: ['one'] }), /Invalid/)
+    await assert.rejects(
+      mcpAPI.export({ mcp_ids: ['one', 'two'] }),
+      /Duplicate/,
+    )
+  } finally {
+    apiClient.get = originalGet
+  }
+})

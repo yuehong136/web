@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { authAPI } from '@/api/auth'
+import { apiClient } from '@/api/client'
 import { toast } from '@/lib/toast'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useAuthStore } from '@/stores/auth'
@@ -99,6 +100,8 @@ const getFirstIssueMessage = (errors: Record<string, string[] | undefined>) => {
   return firstError?.[0]
 }
 
+const passwordFeedback = { id: 'profile-password' }
+
 export const useProfile = () => {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -151,6 +154,7 @@ export const useProfile = () => {
 
   const changePasswordMutation = useMutation({
     mutationKey: ['changePassword'],
+    gcTime: 0,
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: async (data: PasswordChangeFormData) =>
       authAPI.updateUserSettings({
@@ -241,24 +245,31 @@ export const useProfile = () => {
       const parsed = passwordChangeSchema.safeParse(data)
 
       if (!parsed.success) {
-        toast.error(t('settings.profile.passwordInvalid'))
+        toast.error(t('settings.profile.passwordInvalid'), passwordFeedback)
         return false
       }
 
+      const isCurrent = apiClient.captureOwner()
       try {
         const response = await changePasswordMutation.mutateAsync(parsed.data)
+        if (!isCurrent()) return false
 
-        if (response.retcode !== 0) {
-          toast.error(t('settings.profile.passwordFailed'))
+        if (response.retcode !== 0 || response.data !== true) {
+          toast.error(t('settings.profile.passwordFailed'), passwordFeedback)
           return false
         }
 
         setMode(ProfileMode.VIEW)
-        toast.success(t('settings.profile.passwordUpdated'))
+        // The server invalidates the old session. AuthGuard returns to sign-in.
+        useAuthStore.getState().clearSession()
+        toast.success(t('settings.profile.passwordUpdated'), passwordFeedback)
         return true
       } catch {
-        toast.error(t('settings.profile.passwordFailed'))
+        if (isCurrent())
+          toast.error(t('settings.profile.passwordFailed'), passwordFeedback)
         return false
+      } finally {
+        changePasswordMutation.reset()
       }
     },
     [changePasswordMutation, t],

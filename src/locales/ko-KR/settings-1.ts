@@ -112,7 +112,7 @@ export const translations = {
     '계정을 보호하기 위해 고유한 비밀번호를 사용하세요.',
   'settings.profile.changePassword': '비밀번호 변경',
   'settings.profile.passwordDescription':
-    '현재 비밀번호를 입력한 후 새 비밀번호를 설정하세요.',
+    '저장 후 새 비밀번호로 다시 로그인하세요.',
   'settings.profile.currentPassword': '현재 비밀번호',
   'settings.profile.newPassword': '새 비밀번호',
   'settings.profile.confirmPassword': '새 비밀번호 확인',
@@ -128,7 +128,8 @@ export const translations = {
   'settings.profile.saveFailed':
     '프로필을 저장하지 못했습니다. 다시 시도하세요.',
   'settings.profile.incomplete': '저장하기 전에 계정 정보를 확인하세요.',
-  'settings.profile.passwordUpdated': '비밀번호가 업데이트되었습니다',
+  'settings.profile.passwordUpdated':
+    '비밀번호가 변경되었습니다. 다시 로그인하세요.',
   'settings.profile.passwordFailed':
     '비밀번호를 변경하지 못했습니다. 다시 시도하세요.',
   'settings.profile.passwordInvalid':

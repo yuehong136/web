@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
+import { useFilterCollections } from '../hooks/use-document-filters'
 import { FilterPopover } from '../document-filter-popover'
 
 it('a field-name search keeps nested values and sends metadata grouped by field', async () => {
@@ -70,5 +71,46 @@ it('a field-name search keeps nested values and sends metadata grouped by field'
     await act(async () => root.unmount())
     container.remove()
     vi.unstubAllGlobals()
+  }
+})
+
+it('keeps restrictions not present in a keyword result available for removal', async () => {
+  const selection = {
+    type: ['pdf'],
+    run: ['4'],
+    metadata: { Region: ['East'], Year: ['2026'] },
+  }
+  const result = {
+    suffix: { txt: 1 },
+    run_status: { '3': 1 },
+    metadata: { Region: { West: 1 } },
+  }
+  function Facets() {
+    const collections = useFilterCollections(result, selection.run, selection)
+    return (
+      <>
+        {collections.map(({ field, list }) => (
+          <div key={field}>
+            {list.map((item) => (
+              <span key={item.id}>
+                {item.label} {item.count} {item.list?.map((child) => child.id)}
+              </span>
+            ))}
+          </div>
+        ))}
+      </>
+    )
+  }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Facets />))
+    expect(container.textContent).toContain('TXT 1')
+    expect(container.textContent).toContain('PDF')
+    expect(container.textContent).toContain('East')
+    expect(container.textContent).toContain('West')
+    expect(container.textContent).toContain('2026')
+  } finally {
+    await act(async () => root.unmount())
   }
 })

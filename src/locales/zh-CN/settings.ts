@@ -1896,7 +1896,7 @@ export default {
       password: '密码',
       passwordHint: '使用独立密码保护您的账户。',
       changePassword: '修改密码',
-      passwordDescription: '输入当前密码，再设置新的登录密码。',
+      passwordDescription: '保存后，请使用新密码重新登录。',
       currentPassword: '当前密码',
       newPassword: '新密码',
       confirmPassword: '确认新密码',
@@ -1911,7 +1911,7 @@ export default {
       updated: '个人资料已更新',
       saveFailed: '个人资料保存失败，请重试。',
       incomplete: '请检查账户资料后再保存。',
-      passwordUpdated: '密码已更新',
+      passwordUpdated: '密码已更新，请重新登录。',
       passwordFailed: '密码修改失败，请重试。',
       passwordInvalid: '请检查密码输入后重试。',
       validation: {

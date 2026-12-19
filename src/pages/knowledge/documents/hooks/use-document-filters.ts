@@ -77,6 +77,7 @@ export const isSameFilterValue = (
 export function useFilterCollections(
   filterOptions: DocumentListState['filterOptions'],
   selectedStatuses?: DocumentListState['filterValue']['run'],
+  searchSelection?: DocumentListState['filterValue'],
 ): FilterCollection[] {
   const { t } = useTranslation()
 
@@ -160,6 +161,36 @@ export function useFilterCollections(
           }))
       : []
 
+    // Keep zero-match restrictions visible and removable. Display counts
+    // only where the server supplied one.
+    if (Array.isArray(searchSelection?.type)) {
+      for (const id of searchSelection.type) {
+        if (!fileTypes.some((item) => item.id === id))
+          fileTypes.push({ id, label: id.toUpperCase() })
+      }
+    }
+    const metadata = searchSelection?.metadata
+    if (metadata && !Array.isArray(metadata)) {
+      for (const [key, values] of Object.entries(metadata)) {
+        if (!values.length) continue
+        let field = metaDataList.find((item) => item.id === key)
+        if (!field) {
+          field = { id: key, field: key, label: key, list: [] }
+          metaDataList.push(field)
+        }
+        const options = (field.list ??= [])
+        for (const value of values) {
+          if (!options.some((item) => item.id === value))
+            options.push({
+              id: value,
+              field: value,
+              label: value,
+              value: [value],
+            })
+        }
+      }
+    }
+
     return [
       {
         field: 'type',
@@ -178,7 +209,7 @@ export function useFilterCollections(
         list: metaDataList,
       },
     ]
-  }, [filterOptions, selectedStatuses, t])
+  }, [filterOptions, selectedStatuses, searchSelection, t])
 }
 
 export function useFilterGroup(): Record<string, string[]> {

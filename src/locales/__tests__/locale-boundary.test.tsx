@@ -1,7 +1,7 @@
 import { StrictMode, act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider, useTranslation } from 'react-i18next'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n, {
   getCurrentLanguage,
   getProductLanguage,
@@ -206,6 +206,7 @@ it('translates metadata types in place without translating user keys or values',
         </IsolatedLocaleBoundary>,
       ),
     )
+    await act(async () => vi.dynamicImportSettled())
     expect(container.textContent).toContain(expected)
     expect(container.textContent).toContain('Quarter')
     expect(container.textContent).toContain('2026')
@@ -246,6 +247,7 @@ it('relabels document facets with the same options and selected status', async (
         </IsolatedLocaleBoundary>,
       ),
     )
+    await act(async () => vi.dynamicImportSettled())
     expect(container.textContent).toContain(type + ' PDF')
     expect(container.textContent).toContain(status)
     expect(container.textContent).toContain(metadata + ' Quarter')

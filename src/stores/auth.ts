@@ -28,6 +28,8 @@ interface AuthState {
     password: string
   }) => Promise<void>
   logout: () => Promise<void>
+  /** Forget a session already revoked by the server. */
+  clearSession: () => void
   updateUser: (updates: Partial<UserInfo>) => void
   refreshToken: () => Promise<void>
 
@@ -42,22 +44,7 @@ export const useAuthStore = create<AuthState>()(
       // 监听API客户端发出的登出事件
       if (typeof window !== 'undefined') {
         window.addEventListener('auth:logout', () => {
-          // 清除状态但不调用后端logout API（因为token已经无效）
-          apiClient.setAuthToken(null)
-          localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN)
-          localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN)
-          localStorage.removeItem(STORAGE_KEYS.USER_INFO)
-          localStorage.removeItem('tenant_info')
-
-          set({
-            user: null,
-            tenant: null,
-            token: null,
-            isAuthenticated: false,
-            isLoading: false,
-          })
-          queryClient.clear()
-
+          get().clearSession()
           window.location.reload()
         })
       }
@@ -164,21 +151,11 @@ export const useAuthStore = create<AuthState>()(
           }
         },
 
-        // 登出
-        logout: async () => {
-          // 先启动后端登出请求，让它在本地 token 被移除前捕获认证头。
-          // 本地隔离不能等待网络返回，否则最坏会继续暴露旧账号缓存 30 秒。
-          const backendLogout = authAPI.logout()
-
-          // 清除API客户端的token
+        clearSession: () => {
           apiClient.setAuthToken(null)
-
-          // 清除本地存储
-          localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN)
           localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN)
           localStorage.removeItem(STORAGE_KEYS.USER_INFO)
           localStorage.removeItem('tenant_info')
-
           set({
             user: null,
             tenant: null,
@@ -187,6 +164,15 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
           })
           queryClient.clear()
+        },
+
+        // 登出
+        logout: async () => {
+          // 先启动后端登出请求，让它在本地 token 被移除前捕获认证头。
+          // 本地隔离不能等待网络返回，否则最坏会继续暴露旧账号缓存 30 秒。
+          const backendLogout = authAPI.logout()
+
+          get().clearSession()
 
           try {
             await backendLogout
