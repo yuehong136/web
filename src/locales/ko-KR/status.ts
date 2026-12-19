@@ -74,7 +74,7 @@ export const koreanTranslationStatus = {
   },
   settings: {
     translated: 331,
-    englishFallback: 1180,
+    englishFallback: 1201,
   },
   sandbox: {
     translated: 79,

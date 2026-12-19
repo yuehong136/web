@@ -1715,6 +1715,32 @@ export default {
         file: '文件',
       },
     },
+    langfuse: {
+      title: 'Langfuse 追踪',
+      scope:
+        '连接后，此工作区的提示词、回答和模型用量可能会发送到你的 Langfuse 项目。',
+      checkHint: '先检查已保存的连接，再进行更改。',
+      check: '检查连接',
+      empty: '尚未连接 Langfuse',
+      connected: '已连接 Langfuse',
+      invalid: '已保存的地址或密钥无效。',
+      unreachable: '已保存连接，暂时无法访问项目。',
+      loadFailed: '无法读取连接，请重试以确认状态。',
+      connect: '连接 Langfuse',
+      replace: '更换密钥',
+      setupHint:
+        '请填写 Langfuse 项目设置中的服务地址、公钥和私钥。服务器验证通过后才会保存。',
+      rotateHint: '请填写一对新密钥。保存后将替换此工作区的当前连接。',
+      host: 'Langfuse 服务地址',
+      publicKey: '公钥',
+      secretKey: '私钥',
+      saveFailed: '无法保存连接。请检查服务地址、公钥和私钥后重试。',
+      disconnect: '断开连接',
+      disconnectTitle: '断开 Langfuse 连接？',
+      disconnectHint:
+        '将删除此工作区已保存的密钥。Langfuse 中已有的追踪记录会保留。',
+      disconnectFailed: '无法断开 Langfuse 连接，请重试。',
+    },
     apiKeys: {
       page: {
         description:

@@ -31,6 +31,7 @@ import {
 } from '@/pages/settings/components/create-api-key-dialog'
 import { KeyRevealDialog } from '@/pages/settings/components/key-reveal-dialog'
 import { API_DOCS_PATH } from '@/pages/settings/settings-routes'
+import { LangfuseSection } from './langfuse-section'
 import { ApiKeyRows } from './api-key-rows'
 
 const PAGE_SIZE = 10
@@ -182,6 +183,8 @@ export function ApiKeysPage() {
             </div>
           ) : null}
         </SettingSection>
+
+        <LangfuseSection />
 
         <SettingSection
           title={t('settings.apiKeys.capabilities.title')}

@@ -1827,6 +1827,34 @@ export default {
         file: 'Files',
       },
     },
+    langfuse: {
+      title: 'Langfuse tracing',
+      scope:
+        'Connecting this workspace can send prompts, responses and model usage to your Langfuse project.',
+      checkHint: 'Check the saved connection before making changes.',
+      check: 'Check connection',
+      empty: 'No Langfuse connection',
+      connected: 'Connected to Langfuse',
+      invalid: 'The saved host or keys are no longer valid.',
+      unreachable: 'Connection saved. The project could not be reached.',
+      loadFailed: 'Could not read the connection. Retry to check its status.',
+      connect: 'Connect Langfuse',
+      replace: 'Replace keys',
+      setupHint:
+        'Enter the host and both keys from your Langfuse project settings. The server will check them before saving.',
+      rotateHint:
+        'Enter both new keys. Saving replaces the current connection for this workspace.',
+      host: 'Langfuse host',
+      publicKey: 'Public key',
+      secretKey: 'Secret key',
+      saveFailed:
+        'Could not save the connection. Check the host and both keys, then retry.',
+      disconnect: 'Disconnect',
+      disconnectTitle: 'Disconnect Langfuse?',
+      disconnectHint:
+        'This removes the saved keys for this workspace. Existing traces remain in Langfuse.',
+      disconnectFailed: 'Could not disconnect Langfuse. Try again.',
+    },
     apiKeys: {
       page: {
         description:

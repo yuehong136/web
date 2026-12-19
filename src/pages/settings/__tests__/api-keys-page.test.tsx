@@ -11,6 +11,7 @@ import {
   type MockInstance,
 } from 'vitest'
 import { APIError } from '@/api/client-types'
+import { langfuseAPI } from '@/api/langfuse'
 import { createQueryClient } from '@/lib/query-client'
 import { setProductLanguage } from '@/locales/i18n'
 import { MemoryRouter } from 'react-router-dom'
@@ -356,4 +357,52 @@ it('shows a fixed English error when creating a key fails, never the raw API err
   expect(mocks.createToken).toHaveBeenCalledTimes(2)
   expect(document.querySelector('#create-api-key-name')).toBeNull()
   await waitFor(() => mocks.getTokenList.mock.calls.length === 2)
+})
+
+it('checks Langfuse explicitly, retains failed form edits, then reads the verified project without reusing keys', async () => {
+  await toEnglish()
+  const get = vi
+    .spyOn(langfuseAPI, 'get')
+    .mockResolvedValueOnce({ status: 'empty' })
+    .mockResolvedValue({
+      status: 'connected',
+      host: 'https://example.test',
+      tenant_id: 't',
+      project_id: 'project',
+      project_name: 'Traces',
+    })
+  const save = vi
+    .spyOn(langfuseAPI, 'save')
+    .mockRejectedValueOnce(serverError())
+    .mockResolvedValue({ host: 'https://example.test', tenant_id: 't' })
+  expect(get).not.toHaveBeenCalled()
+  await click(textButton('Check connection'))
+  await click(await waitFor(() => textButton('Connect Langfuse')))
+  const field = (name: string) =>
+    document.querySelector<HTMLInputElement>(`dialog input[name="${name}"]`)!
+  const submit = () =>
+    document.querySelector<HTMLButtonElement>('dialog button[type="submit"]')!
+  await typeInto(field('host'), 'https://example.test')
+  await typeInto(field('public_key'), 'public-fixture')
+  await typeInto(field('secret_key'), 'secret-fixture')
+  await click(submit())
+  expect(document.querySelector('dialog [role=alert]')?.textContent).toContain(
+    'Could not save',
+  )
+  expect(document.body.textContent).not.toContain('token-second')
+  expect(field('secret_key').value).toBe('secret-fixture')
+  await click(submit())
+  await waitFor(() => container.textContent?.includes('Traces'))
+  expect(save).toHaveBeenLastCalledWith(
+    {
+      host: 'https://example.test',
+      public_key: 'public-fixture',
+      secret_key: 'secret-fixture',
+    },
+    false,
+  )
+  await click(textButton('Replace keys'))
+  expect(field('secret_key').value).toBe('')
+  expect(field('public_key').value).toBe('')
+  expect(field('host').value).toBe('https://example.test')
 })
