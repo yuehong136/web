@@ -49,3 +49,60 @@ for (const envelope of [false, true]) {
     assert.equal(get.mock.callCount(), 1)
   })
 }
+
+test('recent messages are rows, preserve explicit false and empty filters and use the same scoped ID for read and update', async (t) => {
+  const id = '9007199254740993'
+  const history = [{ memory_id: 'bank', message_id: 17, content: 'remembered' }]
+  const responses = [
+    history,
+    { content: 'remembered' },
+    true,
+    false,
+    { message_list: [] },
+  ]
+  const calls: { url: URL; method: string; body: unknown }[] = []
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push({
+        url: new URL(String(input)),
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      })
+      return new Response(
+        JSON.stringify({ retcode: 0, data: responses.shift() }),
+        { headers: { 'content-type': 'application/json' } },
+      )
+    },
+  )
+  const rows = await memoryAPI.message.list({
+    memory_id: ['bank', 'bank2'],
+    limit: 5,
+    status: false,
+    user_id: '',
+  })
+  assert.deepEqual(rows, history)
+  assert.equal(calls[0].url.pathname, '/api/v1/messages')
+  assert.deepEqual(calls[0].url.searchParams.getAll('memory_id'), [
+    'bank',
+    'bank2',
+  ])
+  assert.equal(calls[0].url.searchParams.get('status'), 'false')
+  assert.equal(calls[0].url.searchParams.get('user_id'), '')
+  assert.equal(calls[0].url.searchParams.get('limit'), '5')
+  assert.equal(
+    (await memoryAPI.message.getContent('bank/x', id)).content,
+    'remembered',
+  )
+  assert.equal(
+    calls[1].url.pathname,
+    '/api/v1/messages/bank%2Fx:' + id + '/content',
+  )
+  await memoryAPI.message.updateState('bank/x', id, false)
+  assert.equal(calls[2].method, 'PUT')
+  assert.equal(calls[2].url.pathname, '/api/v1/messages/bank%2Fx:' + id)
+  assert.deepEqual(calls[2].body, { status: false })
+  await assert.rejects(memoryAPI.message.updateState('bank/x', id, true))
+  await assert.rejects(memoryAPI.message.list({ memory_id: 'bank' }))
+})
