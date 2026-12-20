@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { visualizer } from 'rollup-plugin-visualizer'
+import { grammarLiterals } from './scripts/vite/grammar-literals.mjs'
 import { createRendererNetworkPolicyReceipt } from './desktop/build/network-policy.mjs'
 import {
   documentInputs,
@@ -300,6 +301,7 @@ export default defineConfig(({ mode }) => {
     // them.
     worker: {
       format: 'es',
+      plugins: () => [grammarLiterals()],
       rolldownOptions: {
         output: {
           entryFileNames: 'js/workers/[name]-[hash].js',
