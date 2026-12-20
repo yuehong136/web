@@ -28,6 +28,7 @@ import { indexCut, appendShots, placeAudio } from '../timeline'
 import { libraryOf, type DeskStore } from '../desk'
 import { keyOf } from '../common'
 import { Storyboard } from '../storyboard'
+import { FrameReview, ReviewStops } from '../frame-review'
 
 const now = '2026-12-20T09:00:00Z'
 const space = { owner: 'me', pid: newId() }
@@ -423,3 +424,63 @@ it('finds the final shot of a 1,920-shot storyboard and navigates to its exact f
   expect(desk.getState().focus).toBe(cut.clips[1919].id)
   expect(desk.getState().right).toBe('properties')
 }, 15000)
+
+it('compares frames in place without changing the cut or making paid requests', async () => {
+  await mount(
+    <FrameReview
+      previousRatio={16 / 9}
+      ratio={16 / 9}
+      before={<span>Source frame</span>}
+      after={<span>New frame</span>}
+    />,
+  )
+  expect(
+    host.querySelector('input[type="range"]')?.getAttribute('aria-label'),
+  ).toBe('拖动对照')
+  await click('并排')
+  expect(host.textContent).toContain('New frame')
+  expect(host.textContent).toContain('Source frame')
+  expect(host.querySelector('input[type="range"]')).toBeNull()
+  await click('原版')
+  expect(host.textContent).not.toContain('New frame')
+  await click('试放')
+  expect(host.textContent).not.toContain('Source frame')
+  expect(desk.getState().doc).toBe(rev.document)
+})
+
+it('jumps once per changed frame and gives the visual priority over a matching audio placement', async () => {
+  const position = {
+    id: documentA.clips[0].id,
+    start: 0,
+    frames: 72,
+    track: 'v1' as const,
+    change: 'changed' as const,
+    uses: 1,
+    before: picture.id,
+    after: alternate.id,
+  }
+  const last = { ...position, id: documentA.clips[1].id, start: 72 }
+  await mount(
+    <ReviewStops
+      value={{
+        ...preview,
+        impact: {
+          ...preview.impact,
+          placements: [
+            { ...last, id: documentA.audio[0].id, track: 'a1' },
+            last,
+            position,
+            { ...last, id: newId(), change: 'removed', start: 55 },
+          ],
+        },
+      }}
+    />,
+  )
+  await click('下一处改动')
+  expect(desk.getState().frame).toBe(72)
+  expect(desk.getState().focus).toBe(last.id)
+  await click('下一处改动')
+  expect(desk.getState().frame).toBe(0)
+  await click('上一处改动')
+  expect(desk.getState().frame).toBe(72)
+})

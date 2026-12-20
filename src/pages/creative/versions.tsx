@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { ROUTES } from '@/constants'
 import { dateTime, message, Problem, Tool, useText } from './common'
 import { isDirty } from './desk'
+import { ReviewStops } from './frame-review'
 import { useDesk, useSession } from './session'
 import { timecode } from './timeline'
 
@@ -99,13 +100,18 @@ function Impact({ value, compact }: { value: Preview; compact?: boolean }) {
 export function TrialBar({ document }: { document: Cut }) {
   const { store } = useSession()
   const { preview } = usePreflight(document)
+  const board = useDesk((s) => s.view === 'board')
+  const unsaved = useDesk((s) => s.doc !== s.base.document)
   const tx = useText()
   return (
     <div className="cs-trial">
       <div className="cs-summary" aria-live="polite">
         <strong>{tx('inReview')}</strong>
         {preview.data ? (
-          <Impact compact value={preview.data} />
+          <>
+            {unsaved && <span>{tx('sinceSave')}</span>}
+            <Impact compact value={preview.data} />
+          </>
         ) : preview.isError ? (
           <Problem reason={preview.error} />
         ) : (
@@ -113,6 +119,7 @@ export function TrialBar({ document }: { document: Cut }) {
         )}
       </div>
       <div className="cs-tools">
+        {!board && preview.data && <ReviewStops value={preview.data} />}
         <Button variant="ghost" size="sm" onClick={store.getState().discard}>
           <X />
           {tx('discard')}

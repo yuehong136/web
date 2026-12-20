@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import type { Asset, Format } from '@/api/creative-document'
 import { Button } from '@/components/ui/button'
-import { Slider } from '@/components/ui/slider'
+import { FrameReview } from './frame-review'
 import { ASSET_DRAG, useActions } from './actions'
 import { Tool, useText } from './common'
 import { liveDocument } from './desk'
@@ -198,7 +198,6 @@ function Program({ ratio }: { ratio: Format }) {
   const playing = useDesk((s) => s.playing)
   const base = useDesk((s) => s.doc)
   const trial = useDesk((s) => s.trial)
-  const [wipe, setWipe] = useState(49)
   const [over, hover] = useState(false)
   const old = useMemo(() => indexCut(base, library), [base, library])
   const current = timeline.at(frame)
@@ -210,6 +209,24 @@ function Program({ ratio }: { ratio: Format }) {
       ? timeline.video[current.index + 1]?.asset
       : undefined,
   )
+  if (trial && timeline.length && old.length) {
+    const [oldW, oldH] = caps.formats[base.format]
+    return (
+      <div className="cs-program">
+        <FrameReview
+          ratio={w / h}
+          previousRatio={oldW / oldH}
+          before={
+            compare && (
+              <Picture item={compare} frame={frame} playing={playing} />
+            )
+          }
+          after={<Picture item={current} frame={frame} playing={playing} />}
+        />
+        <Transport />
+      </div>
+    )
+  }
   return (
     <div className="cs-program">
       <div
@@ -243,19 +260,6 @@ function Program({ ratio }: { ratio: Format }) {
             }}
           >
             <Picture item={current} frame={frame} playing={playing} />
-            {compare && (
-              <>
-                <div
-                  className="cs-wipe"
-                  style={{ clipPath: 'inset(0 ' + (100 - wipe) + '% 0 0)' }}
-                >
-                  <Picture item={compare} frame={frame} playing={playing} />
-                </div>
-                <div className="cs-seam" style={{ left: wipe + '%' }} />
-                <span className="cs-badge cs-before">{tx('before')}</span>
-                <span className="cs-badge cs-after">{tx('after')}</span>
-              </>
-            )}
           </div>
         ) : (
           <div className="cs-empty-stage">
@@ -286,19 +290,6 @@ function Program({ ratio }: { ratio: Format }) {
           </div>
         )}
       </div>
-      {compare && (
-        <div className="cs-wipe-controls">
-          <span>{tx('before')}</span>
-          <Slider
-            aria-label={tx('wipe')}
-            value={[wipe]}
-            min={0}
-            max={100}
-            onValueChange={([v]) => setWipe(v)}
-          />
-          <span>{tx('after')}</span>
-        </div>
-      )}
       <Transport />
     </div>
   )

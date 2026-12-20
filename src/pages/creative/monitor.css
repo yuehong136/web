@@ -25,7 +25,6 @@
   }
   .cs-source header,
   .cs-source-controls,
-  .cs-wipe-controls,
   .cs-transport {
     display: flex;
     align-items: center;
@@ -40,17 +39,9 @@
     flex: 1;
     color: var(--color-fg-muted);
   }
-  .cs-source-controls,
-  .cs-wipe-controls {
+  .cs-source-controls {
     justify-content: center;
     flex-wrap: wrap;
-  }
-  .cs-wipe-controls {
-    flex-wrap: nowrap;
-    white-space: nowrap;
-    width: min(21rem, 90%);
-    margin-inline: auto;
-    padding-block: var(--space-xs);
   }
   .cs-screen,
   .cs-source-frame {
@@ -64,7 +55,7 @@
     border-radius: var(--radius-md);
   }
   .cs-screen {
-    container-type: size;
+    container: review-frame / size;
   }
   .cs-screen[data-over='true'] {
     outline: 2px dashed var(--color-line-focus);
@@ -91,18 +82,6 @@
   .cs-source-frame audio {
     max-width: 100%;
   }
-  .cs-wipe {
-    position: absolute;
-    inset: 0;
-    background: inherit;
-  }
-  .cs-seam {
-    position: absolute;
-    inset-block: 0;
-    width: 2px;
-    background: var(--cs-image-text);
-    box-shadow: var(--shadow-sm);
-  }
   .cs-badge {
     position: absolute;
     background: var(--cs-shade);
@@ -110,14 +89,6 @@
     padding: var(--space-xs) var(--space-sm);
     border-radius: var(--radius-md);
     font-size: var(--text-xs);
-  }
-  .cs-before {
-    top: var(--space-sm);
-    left: var(--space-sm);
-  }
-  .cs-after {
-    top: var(--space-sm);
-    right: var(--space-sm);
   }
   .cs-slate {
     width: 100%;
