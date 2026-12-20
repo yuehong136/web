@@ -31,4 +31,5 @@ export const resource = withEnglishFallback(english, {
   'creative.plan': '샷 제안',
   'creative.model': '모델',
   'creative.gallery': '내 작업',
+  'creative.layerCount': '레이어 {{n}}개',
 })

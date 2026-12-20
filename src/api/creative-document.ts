@@ -77,6 +77,20 @@ export const projectSchema = z.object({
 export const branchSchema = projectSchema.extend({
   head: z.number().int().positive(),
 })
+export const listedProjectSchema = projectSchema.extend({
+  branches: z
+    .array(
+      branchSchema.extend({
+        cover_id: id.nullable(),
+        clips: z.number().int().nonnegative(),
+        layers: z.number().int().nonnegative(),
+        frames: frame,
+      }),
+    )
+    .min(1),
+})
+export const createdProjectSchema = projectSchema.extend({ branch_id: id })
+export type ListedProject = z.infer<typeof listedProjectSchema>
 export const historySchema = z.object({
   id,
   number: z.number().int().positive(),

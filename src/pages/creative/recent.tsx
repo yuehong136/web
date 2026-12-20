@@ -1,0 +1,132 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { GitBranch, Layers, ImageOff } from 'lucide-react'
+import { Link, Navigate } from 'react-router-dom'
+import { creative } from '@/api/creative'
+import type { ListedProject } from '@/api/creative-document'
+import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { ROUTES } from '@/constants'
+import { dateTime, Problem, useText } from './common'
+import { useMedia, useVisible, type Space } from './media'
+import { timecode } from './timeline'
+
+export const projectLink = (id: string, branch?: string) =>
+  ROUTES.CREATIVE + '/' + id + (branch ? '?branch=' + branch : '')
+
+export function useProjectIndex(owner: string) {
+  return useQuery({
+    queryKey: ['creative', owner, 'projects'],
+    queryFn: ({ signal }) => creative.projects(signal),
+    retry: false,
+    refetchOnMount: 'always',
+  })
+}
+
+// Resolve a bare project link once. Refreshing an open tab must stay on its branch.
+export function ResolveProject({ owner, pid }: Space) {
+  const index = useProjectIndex(owner)
+  const tx = useText()
+  if (index.isFetching || !index.isFetchedAfterMount)
+    return <output className="m-auto">{tx('loading')}</output>
+  const current = index.data?.find((p) => p.id === pid)?.branches[0]
+  if (index.error || !current)
+    return (
+      <Problem reason={index.error ?? 'studio_not_found'}>
+        <Button variant="outline" onClick={() => void index.refetch()}>
+          {tx('retry')}
+        </Button>
+      </Problem>
+    )
+  return <Navigate replace to={projectLink(pid, current.id)} />
+}
+
+function Cover({ space, asset }: { space: Space; asset: string }) {
+  const tx = useText()
+  const { url, isError } = useMedia(
+    space,
+    { id: asset, variants: ['poster'] },
+    'poster',
+  )
+  return url ? (
+    <img alt="" decoding="async" draggable={false} src={url} />
+  ) : isError ? (
+    <ImageOff aria-label={tx('media_offline')} className="size-icon-md" />
+  ) : null
+}
+
+export function Recent({
+  owner,
+  project,
+}: {
+  owner: string
+  project: ListedProject
+}) {
+  const { ref, visible } = useVisible<HTMLAnchorElement>()
+  const tx = useText()
+  const [bid, select] = useState<string>()
+  const branch =
+    project.branches.find((b) => b.id === bid) ?? project.branches[0]
+  const { id, head, frames, cover_id, clips, layers } = branch
+  const subhead = [
+    clips ? tx('shots', { n: clips }) : '',
+    layers ? tx('layerCount', { n: layers }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <article className="cs-recent">
+      <Link
+        ref={ref}
+        to={projectLink(project.id, id)}
+        aria-label={
+          project.title +
+          ' · ' +
+          branch.title +
+          ' · ' +
+          tx('vLabel', { n: head })
+        }
+      >
+        <div className="cs-cover">
+          {visible && cover_id ? (
+            <Cover
+              key={cover_id}
+              space={{ owner, pid: project.id }}
+              asset={cover_id}
+            />
+          ) : (
+            <Layers className="size-icon-lg" />
+          )}
+          {frames > 0 && <code>{timecode(frames)}</code>}
+          {subhead && <span>{subhead}</span>}
+        </div>
+        <strong title={project.title}>{project.title}</strong>
+      </Link>
+      {project.branches.length > 1 && (
+        <Select value={id} onValueChange={select}>
+          <SelectTrigger aria-label={tx('otherBranch') + ' · ' + project.title}>
+            <GitBranch className="size-icon-xs shrink-0" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {project.branches.map((b) => (
+              <SelectItem key={b.id} value={b.id}>
+                {b.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <div>
+        <span>{tx('ts', { time: dateTime(branch.updated_at) })}</span>
+        <span>{tx('vLabel', { n: head })}</span>
+      </div>
+    </article>
+  )
+}

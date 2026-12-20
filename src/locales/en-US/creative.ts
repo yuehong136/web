@@ -478,5 +478,6 @@ export default {
     adjustShot: 'Edit shot {{n}} · {{title}}',
     shotSearchHint: 'Shot, scene or #number',
     zoomShot: 'Zoom to selected shot',
+    layerCount: '{{n}} layers',
   },
 }

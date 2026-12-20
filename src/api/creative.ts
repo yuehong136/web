@@ -7,7 +7,8 @@ import {
   capabilitySchema,
   cutSchema,
   previewSchema,
-  projectSchema,
+  createdProjectSchema,
+  listedProjectSchema,
   revisionSchema,
   snapshotSchema,
   studioId,
@@ -18,7 +19,7 @@ import {
 } from '@/api/creative-document'
 
 const root = '/v1/creative'
-const listSchema = z.object({ items: z.array(projectSchema) })
+const listSchema = z.object({ items: z.array(listedProjectSchema) })
 export const studioConfig = {
   baseURL: API_BASE_URL + '/api',
   cache: 'no-store' as const,
@@ -130,7 +131,7 @@ export const creative = {
   },
   async create(title: string, format: Format, key = newId()) {
     return studioValue(
-      projectSchema,
+      createdProjectSchema,
       await apiClient.post<unknown>(
         root + '/projects',
         { title, format },

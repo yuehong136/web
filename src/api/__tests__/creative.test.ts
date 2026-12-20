@@ -94,3 +94,30 @@ test('Studio rejects unknown document fields, stale previews, unsafe routes and 
   await assert.rejects(creative.content(pid, key, 'poster'), APIError)
   assert.equal(mock.mock.callCount(), 3)
 })
+
+test('Studio library lists compact named branches and keeps creation pinned to Main', async (t) => {
+  const project = { id: pid, title: 'Example', updated_at: 'now' }
+  const main = {
+    id: bid,
+    head: 2,
+    title: 'Main',
+    updated_at: 'now',
+    frames: 72,
+    clips: 1,
+    layers: 2,
+    cover_id: key,
+  }
+  const item = {
+    ...project,
+    branches: [{ ...main, id: base, title: 'Alt', cover_id: null }, main],
+  }
+  const sequence = [
+    reply({ items: [item] }),
+    reply({ ...project, branch_id: bid }),
+    reply({ items: [{ ...item, branches: [] }] }),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => sequence.shift())
+  assert.deepEqual(await creative.projects(), [item])
+  assert.equal((await creative.create('Example', 'wide', key)).branch_id, bid)
+  await assert.rejects(creative.projects(), /invalid_document/)
+})

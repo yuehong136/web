@@ -449,5 +449,6 @@ export default {
     adjustShot: '调整镜头 {{n}} · {{title}}',
     shotSearchHint: '搜索镜头、场景或输入 #镜号',
     zoomShot: '放大到选中镜头',
+    layerCount: '{{n}} 层',
   },
 }

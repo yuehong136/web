@@ -37,7 +37,7 @@ export function useObjectUrl(blob?: Blob) {
 
 export function useMedia(
   space: Space,
-  asset?: Asset,
+  asset?: Pick<Asset, 'id' | 'variants'>,
   variant: 'proxy' | 'poster' = 'proxy',
 ) {
   const { data, isError } = useQuery({

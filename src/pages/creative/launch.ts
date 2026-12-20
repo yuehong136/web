@@ -10,6 +10,7 @@ export type Start = {
   mode: StartMode
   goal: string
   pid: string
+  branch?: string
   partial?: boolean
 }
 export type Launch = {
@@ -29,12 +30,12 @@ export async function launch(
   caps: StudioCapabilities,
 ): Promise<Start> {
   const { mode, goal } = request
-  const { id: pid } = await creative.create(
+  const { id: pid, branch_id: branch } = await creative.create(
     request.title,
     request.format,
     request.key,
   )
-  const start = { pid, mode, goal }
+  const start = { pid, branch, mode, goal }
   try {
     if (mode === 'sample')
       await practice(pid, caps, request.names, request.audio, request.label)
@@ -50,7 +51,7 @@ export async function launch(
       }
       if (!assets.length) return { ...start, partial: true }
       if (mode === 'recipe' || mode === 'agent') return { ...start, partial }
-      const { revision } = await creative.open(pid)
+      const { revision } = await creative.open(pid, branch)
       let document = revision.document
       if (mode === 'board') {
         const photos = assets.filter((asset) => asset.kind === 'image')

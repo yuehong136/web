@@ -14,22 +14,23 @@ import type { StudioCapabilities } from '@/api/creative-document'
 import { keyOf, Problem, useText } from './common'
 import type { Start } from './launch'
 import { ProjectLibrary } from './project-library'
+import { projectLink, ResolveProject } from './recent'
 import { SessionProvider } from './session'
 import { Workspace } from './workspace'
 
 function Project({
   owner,
   pid,
+  bid,
   start,
   caps,
 }: {
   owner: string
   pid: string
+  bid: string
   start?: Start
   caps: StudioCapabilities
 }) {
-  const [params] = useSearchParams()
-  const bid = params.get('branch') || undefined
   const tx = useText()
   const data = useQuery({
     queryKey: keyOf(owner, pid, bid),
@@ -66,6 +67,8 @@ function Project({
 
 function Studio({ owner }: { owner: string }) {
   const { projectId: pid } = useParams()
+  const [params] = useSearchParams()
+  const bid = params.get('branch')
   const { bindRoot, placement, target } = useWorkbenchHeader('title')
   const tx = useText()
   const navigate = useNavigate()
@@ -115,13 +118,18 @@ function Studio({ owner }: { owner: string }) {
         <output className="m-auto">{tx('loading')}</output>
       ) : !caps.data.enabled ? (
         <div className="m-auto text-fg-muted">{tx('disabled')}</div>
-      ) : pid ? (
+      ) : pid && !bid ? (
+        <ResolveProject owner={owner} pid={pid} />
+      ) : pid && bid ? (
         <Project
-          key={pid}
+          key={pid + ':' + bid}
+          bid={bid}
           owner={owner}
           pid={pid}
           caps={caps.data}
-          start={initial?.pid === pid ? initial : undefined}
+          start={
+            initial?.pid === pid && initial.branch === bid ? initial : undefined
+          }
         />
       ) : (
         <ProjectLibrary
@@ -129,7 +137,7 @@ function Studio({ owner }: { owner: string }) {
           caps={caps.data}
           enter={(s) => {
             setInitial(s)
-            void navigate(ROUTES.CREATIVE + '/' + s.pid)
+            void navigate(projectLink(s.pid, s.branch))
           }}
         />
       )}

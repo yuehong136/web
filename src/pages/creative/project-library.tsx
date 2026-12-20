@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -6,36 +6,22 @@ import {
   FileImage,
   FolderOpen,
   Import,
-  Layers,
   ListVideo,
   Plus,
   Sparkles,
   X,
 } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { creative, newId } from '@/api/creative'
-import type {
-  Format,
-  Project,
-  StudioCapabilities,
-} from '@/api/creative-document'
+import { newId } from '@/api/creative'
+import type { Format, StudioCapabilities } from '@/api/creative-document'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { ROUTES } from '@/constants'
-import {
-  Aspect,
-  dateTime,
-  keyOf,
-  mediaAccept,
-  Problem,
-  useText,
-} from './common'
+import { Aspect, mediaAccept, Problem, useText } from './common'
 import { launch, type Launch, type Start, type StartMode } from './launch'
-import { Poster, useVisible } from './media'
+import { Recent, useProjectIndex } from './recent'
 import { shotTitles, stills } from './windward'
-import { duration, timecode } from './timeline'
+import { timecode } from './timeline'
 import './library.css'
 
 function Practice({ start, busy }: { start: () => void; busy: boolean }) {
@@ -87,47 +73,6 @@ function Practice({ start, busy }: { start: () => void; busy: boolean }) {
   )
 }
 
-function Recent({ owner, project }: { owner: string; project: Project }) {
-  const { ref, visible } = useVisible<HTMLAnchorElement>()
-  const tx = useText()
-  const pid = project.id
-  const { data } = useQuery({
-    queryKey: keyOf(owner, pid),
-    queryFn: ({ signal }) => creative.open(pid, undefined, signal),
-    enabled: visible,
-    refetchOnWindowFocus: false,
-    retry: false,
-    staleTime: 30000,
-    gcTime: 45000,
-  })
-  const doc = data?.revision.document
-  const start = doc?.clips.find((c) => c.take_id)
-  const cover = doc?.shots
-    .find((s) => s.id === start?.shot_id)
-    ?.takes.find((t) => t.id === start?.take_id)?.asset_id
-  const asset =
-    data?.assets.find((a) => a.id === cover) ??
-    data?.assets.find((a) => a.kind !== 'audio') ??
-    data?.assets[0]
-  return (
-    <Link className="cs-recent" ref={ref} to={ROUTES.CREATIVE + '/' + pid}>
-      <div className="cs-cover">
-        {visible && asset ? (
-          <Poster space={{ owner, pid }} asset={asset} />
-        ) : (
-          <Layers className="size-icon-lg" />
-        )}
-        {doc && duration(doc) > 0 && <code>{timecode(duration(doc))}</code>}
-      </div>
-      <strong title={project.title}>{project.title}</strong>
-      <div>
-        <span>{tx('ts', { time: dateTime(project.updated_at) })}</span>
-        {data && <span>{tx('vLabel', { n: data.revision.number })}</span>}
-      </div>
-    </Link>
-  )
-}
-
 export function ProjectLibrary({
   caps,
   owner,
@@ -146,11 +91,7 @@ export function ProjectLibrary({
   const input = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
   const list = ['creative', owner, 'projects']
-  const projects = useQuery({
-    queryKey: list,
-    queryFn: ({ signal }) => creative.projects(signal),
-    retry: false,
-  })
+  const projects = useProjectIndex(owner)
   const creation = useMutation({
     mutationFn: (request: Launch) => launch(request, caps),
     retry: false,
