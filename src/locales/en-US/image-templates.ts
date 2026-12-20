@@ -10,9 +10,11 @@ export const template = {
   empty: 'Reuse this design',
   start:
     'Keep the product, background and layout. Change just the title or date next time.',
-  fieldCount: '{{count}} editable fields',
+  fieldCount_one: '{{count}} editable field',
+  fieldCount_other: '{{count}} editable fields',
   included: 'Includes accepted background',
-  fixedCount: '{{count}} protected layers',
+  fixedCount_one: '{{count}} protected layer',
+  fixedCount_other: '{{count}} protected layers',
   deleteName: 'Delete template “{{name}}”',
   apply: 'Apply',
   applyName: 'Apply template “{{name}}”',
@@ -52,8 +54,10 @@ export const template = {
   privateHint:
     'Saving a private template creates no versions or model requests.',
   editing: 'Edit template text',
-  editingHint:
-    'Copy is shared across sizes. {{count}} layers are protected. A size override affects only the current artboard.',
+  editingHint_one:
+    'Text is shared unless you edit one size separately. {{count}} layer is protected.',
+  editingHint_other:
+    'Text is shared unless you edit one size separately. {{count}} layers are protected.',
   solo: 'Edit {{board}} only',
   soloName: 'Edit {{field}} on {{board}} only',
   restore: 'Restore shared',
@@ -64,6 +68,6 @@ export const template = {
   fresh: 'Start a new layout from the original',
   focus: 'Edit {{field}} in field {{index}}',
   delivery:
-    '{{count}} new versions · {{images}} object layers and {{fields}} editable fields · 0 model calls',
+    'New versions ({{count}}) · Object layers ({{images}}) · Editable fields ({{fields}}) · 0 model calls',
   locate: 'Find text',
 }
