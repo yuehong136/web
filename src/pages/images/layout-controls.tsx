@@ -17,6 +17,7 @@ import { Slider } from '@/components/ui/slider'
 import { Textarea } from '@/components/ui/textarea'
 import { layoutNs as key } from '@/pages/images/draft-bar'
 import { place, type BoardProof } from '@/pages/images/layout-canvas'
+import { immovable, layoutObjects } from '@/pages/images/layout-objects'
 import type { StudioDraft } from '@/pages/images/use-studio-draft'
 
 type Props = {
@@ -173,18 +174,15 @@ function Headline({ draft, board }: Pick<Props, 'draft' | 'board'>) {
 
 function ObjectPosition({ draft, board, proof, target, select }: Props) {
   const { t } = useTranslation()
-  const layers =
-    draft.live.output?.layers.filter(
-      (item) => item.z_index && item.visible && item.opacity,
-    ) ?? []
+  const layers = layoutObjects(draft.live, board.id)
   const item = layers.find((layer) => layer.layer_id === target)
   if (!item || !target) return null
   const label = (id: string) =>
-    layers.find((layer) => layer.layer_id === id)?.text?.value ||
+    layers.find((layer) => layer.layer_id === id)?.text ||
     t('studio.images.layerIndex', {
       index: layers.findIndex((layer) => layer.layer_id === id) + 1,
     })
-  const locked = draft.live.locked.includes(target)
+  const locked = immovable(draft.live, target)
   const lockLabel = t(key + (locked ? 'unlock' : 'lock'), {
     layer: label(target),
   })
@@ -229,20 +227,37 @@ function ObjectPosition({ draft, board, proof, target, select }: Props) {
             ))}
           </SelectContent>
         </Select>
-        <Button
-          size="icon-sm"
-          type="button"
-          variant={locked ? 'secondary' : 'outline'}
-          aria-label={lockLabel}
-          title={lockLabel}
-          aria-pressed={locked}
-          onClick={() => draft.state.toggleLock?.(target)}
-        >
-          {locked ? <Lock /> : <LockOpen />}
-        </Button>
+        {draft.live.template ? (
+          locked ? (
+            <Lock className="size-icon-sm text-fg-muted" />
+          ) : (
+            <LockOpen className="size-icon-sm text-fg-muted" />
+          )
+        ) : (
+          <Button
+            size="icon-sm"
+            type="button"
+            variant={locked ? 'secondary' : 'outline'}
+            aria-label={lockLabel}
+            title={lockLabel}
+            aria-pressed={locked}
+            onClick={() => draft.state.toggleLock?.(target)}
+          >
+            {locked ? <Lock /> : <LockOpen />}
+          </Button>
+        )}
       </div>
       {locked ? (
-        <p>{t(key + 'locked')}</p>
+        <p>
+          {t(
+            key +
+              (draft.live.template
+                ? draft.live.template.protected_ids.includes(target)
+                  ? 'protectedObject'
+                  : 'fixedText'
+                : 'locked'),
+          )}
+        </p>
       ) : (
         pos && (
           <>
@@ -274,7 +289,7 @@ function ObjectPosition({ draft, board, proof, target, select }: Props) {
           onClick={() =>
             draft.patch(board.id, {
               positions: board.positions.filter((p) =>
-                draft.live.locked.includes(p.layer_id),
+                immovable(draft.live, p.layer_id),
               ),
             })
           }
@@ -369,7 +384,7 @@ function BackgroundFit({ draft, board, candidate }: Props) {
 export function LayoutControls(props: Props) {
   return (
     <>
-      <Headline {...props} />
+      {!props.draft.live.template && <Headline {...props} />}
       <ObjectPosition {...props} />
       <BackgroundFit {...props} />
     </>

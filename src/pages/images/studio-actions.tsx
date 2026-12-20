@@ -25,6 +25,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ModalTitle } from '@/components/ui/modal-primitives'
+import { TemplateAction } from '@/pages/images/template-action'
 import type { Studio } from '@/pages/images/use-version-studio'
 import { ns } from '@/pages/images/work-feedback'
 
@@ -221,6 +222,7 @@ export function StudioActions({ studio: s }: { studio: Studio }) {
             <span>{t(ns + 'edits.open')}</span>
           </Button>
         )}
+        <TemplateAction studio={s} />
         {s.draft.enabled && (
           <Button
             type="button"

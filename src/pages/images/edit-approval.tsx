@@ -178,6 +178,7 @@ export function EditApproval({ d, plan }: { d: Session; plan: EditPlan }) {
               outputs: plan.billable_image_limit,
             })}
           </ModalDescription>
+          <p className="edit-help">{t(k + 'newBranch')}</p>
         </header>
         <div className="edit-proof-list">
           {plan.items.map((i) => (

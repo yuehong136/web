@@ -15,6 +15,7 @@ import type {
   LayoutBoard,
   LayoutDraft,
   Decision,
+  TemplateField,
 } from '@/api/image-layouts'
 import { useDraftRequests } from '@/hooks/use-layout-request'
 import { createSubmissionIds } from '@/lib/submission-ids'
@@ -39,6 +40,8 @@ function blank(id: BoardId, follow: boolean): LayoutBoard {
   }
 }
 function canonical(state: DraftState): DraftState {
+  // A template's source manifest is an opaque, immutable server snapshot.
+  if (state.template) return state
   return { ...state, output: state.output && ordered(state.output) }
 }
 export function onlineListener(change: () => void) {
@@ -59,9 +62,13 @@ interface Session {
   epoch: number
   active: boolean
   started: boolean
+  newCopy?: boolean
   seed?: LayerOutput
   confirmed?: LayoutDraft
   design: DraftState
+  past: DraftState[]
+  future: DraftState[]
+  typing?: string
   failure?: unknown
 }
 function fresh(
@@ -85,9 +92,26 @@ function fresh(
     started: !!row,
     seed: design.output ?? undefined,
     design,
+    past: [],
+    future: [],
     confirmed: row,
   }
 }
+function revise(old: Session, design: DraftState, typing?: string): Session {
+  if (isEqual(old.design, design)) return old
+  return {
+    ...old,
+    started: true,
+    design,
+    typing,
+    past:
+      old.design.template && (!typing || typing !== old.typing)
+        ? [...old.past.slice(-39), old.design]
+        : old.past,
+    future: [],
+  }
+}
+
 export function useStudioDraft(
   work: string,
   base: string,
@@ -132,10 +156,11 @@ export function useStudioDraft(
     layers,
     session.seed ?? layers,
     design.locked,
-    enabled ? toggleLock : undefined,
+    enabled && !design.template ? toggleLock : undefined,
   )
   const output = state.history?.current ?? null
   const live = useMemo<DraftState>(() => {
+    if (design.template) return design
     const titles = output?.layers.filter((layer) => layer.text) ?? []
     const headline_id =
       titles.find((l) => l.layer_id === design.headline_id)?.layer_id ??
@@ -153,6 +178,11 @@ export function useStudioDraft(
     }
   }, [output, design])
   const invalid =
+    !!live.template?.fields.some(
+      (field) =>
+        !field.caption.value.trim() ||
+        Object.values(field.overrides).some((value) => !value?.trim()),
+    ) ||
     live.boards.some((item) => item.title !== null && !item.title.trim()) ||
     live.output?.layers.some((item) => item.text && !item.text.value.trim()) ===
       true
@@ -182,7 +212,7 @@ export function useStudioDraft(
           if (task.action === 'get')
             return {
               ...fresh(scope, follow, epoch + 1, saved),
-              active: open || old.active,
+              active: open || old.active || !!saved.state.template,
             }
           // Keep any edits made since dispatch. The response acknowledges only
           // the server's copy, never the current in-memory editing buffer.
@@ -215,7 +245,8 @@ export function useStudioDraft(
     void submit({ action: 'get', key: initialDraft }, true)
   }, [enabled, initialDraft, started, state.dirty, online, submit])
   const sync = useCallback(
-    (fork = false) => {
+    (explicitFork = false) => {
+      const fork = explicitFork || (!confirmed && !!session.newCopy)
       if (!enabled || !online || invalid || isPending) return
       if (confirmed && !fork) {
         void submit({ action: 'save', draft: confirmed, content: live })
@@ -226,6 +257,7 @@ export function useStudioDraft(
     },
     [
       enabled,
+      session.newCopy,
       online,
       invalid,
       isPending,
@@ -244,6 +276,13 @@ export function useStudioDraft(
   }, [pending, invalid, failure, isPending, online, confirmed, sync])
   const restore = (key: string, open = false) =>
     void submit({ action: 'get', key }, open)
+  const startNew = () =>
+    set((old) => ({
+      ...fresh(scope, follow, old.epoch + 1),
+      newCopy: true,
+      active: true,
+      started: true,
+    }))
   const enter = () => {
     if (!enabled || busy) return
     if (!started && !state.dirty && !writing && list.data?.[0]) {
@@ -257,17 +296,46 @@ export function useStudioDraft(
     changes: Partial<Omit<LayoutBoard, 'id'>>,
     all = false,
   ) {
-    set((old) => ({
-      ...old,
-      started: true,
-      design: {
+    set((old) =>
+      revise(old, {
         ...old.design,
         boards: old.design.boards.map((item) =>
           item.id === id || all ? { ...item, ...changes } : item,
         ),
-      },
-    }))
+      }),
+    )
   }
+  const updateField = (field: TemplateField, typing?: string) =>
+    set((old) => {
+      const template = old.design.template
+      if (!template) return old
+      return revise(
+        old,
+        {
+          ...old.design,
+          template: {
+            ...template,
+            fields: template.fields.map((item) =>
+              item.layer_id === field.layer_id ? field : item,
+            ),
+          },
+        },
+        typing,
+      )
+    })
+  const travel = (from: 'past' | 'future') =>
+    set((old) => {
+      const next = old[from].at(-1)
+      if (!next || !old.design.template) return old
+      const to = from === 'past' ? 'future' : 'past'
+      return {
+        ...old,
+        design: next,
+        [from]: old[from].slice(0, -1),
+        [to]: [...old[to], old.design],
+        typing: undefined,
+      }
+    })
   const decide = (decision: Decision, row: LayoutDraft) => {
     if (
       synced &&
@@ -308,12 +376,23 @@ export function useStudioDraft(
     confirmed,
     failure,
     enter,
+    startNew,
     restore,
     patch,
     decide,
     retry,
     current,
-    exit: () => set((old) => ({ ...old, active: false })),
+    updateField,
+    endTyping: () =>
+      set((old) => (old.typing ? { ...old, typing: undefined } : old)),
+    undo: session.past.length ? () => travel('past') : undefined,
+    redo: session.future.length ? () => travel('future') : undefined,
+    exit: () =>
+      set((old) =>
+        old.design.template
+          ? fresh(scope, follow, old.epoch + 1)
+          : { ...old, active: false },
+      ),
     fork: () => sync(true),
     remove: () =>
       confirmed && void submit({ action: 'remove', draft: confirmed }),

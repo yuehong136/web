@@ -1,7 +1,9 @@
 import { edits } from './image-edits'
+import { template } from './image-templates'
 import { layout } from './image-layouts'
 
 export const work = {
+  template,
   layout,
   edits,
   shelves: 'Studio views',
@@ -167,6 +169,19 @@ export const work = {
   lineHeight: 'Line height (px)',
   applyText: 'Apply text',
   errors: {
+    text_overlap:
+      'Text covers a protected object. Move the text or scale it down.',
+    template_changed:
+      'The layout changed. Recreate the template from its original version.',
+    template_locked:
+      'This property is locked. Adjust it on the original version.',
+    template_source:
+      'Choose valid text layers or create a template from a regular layout.',
+    template_limit:
+      'This artwork has 50 templates. Delete an unused one first.',
+    template_in_use:
+      'A personal template uses this asset. Delete the linked template in My templates first.',
+
     edit_unsupported:
       'Change the selection or choose a model that supports this edit.',
     note_required: 'Add a note for each mark or provide overall instructions.',

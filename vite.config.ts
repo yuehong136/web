@@ -367,10 +367,10 @@ export default defineConfig(({ mode }) => {
         output: {
           // Organized output paths
           entryFileNames: 'js/[name]-[hash].js',
-          // Thousands of static imports repeat the same chunk names. Only the
-          // content hash is needed on the wire. Keep names in the manifest
-          // and hidden source maps for profiling and diagnostics.
-          chunkFileNames: 'js/chunks/[hash:12].js',
+          // Keep lazy chunks next to the entries, using the bundler's default
+          // content hash for both. This avoids thousands of repeated path
+          // segments without changing split points or preloading the editor.
+          chunkFileNames: 'js/[hash].js',
           assetFileNames: 'assets/[ext]/[name]-[hash].[ext]',
 
           // One hand-written group: the framework, which every document

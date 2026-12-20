@@ -7,6 +7,8 @@ import {
   type LayoutProof,
   type BackgroundInput,
   type BackgroundQuote,
+  type TemplateDesign,
+  type ImageTemplate,
 } from '@/api/image-layouts'
 import { artworkKeys } from '@/hooks/artwork-keys'
 import {
@@ -23,6 +25,91 @@ const write = {
   networkMode: 'always',
   meta: { errorFeedback: MutationErrorFeedback.Local },
 } as const
+type TemplateCommand =
+  | { action: 'apply'; template: ImageTemplate; request: string }
+  | { action: 'remove'; id: string; request: string }
+  | {
+      action: 'save'
+      base: string
+      draft?: LayoutDraft
+      state: DraftState
+      design: TemplateDesign
+      seed: string
+      request: string
+    }
+
+export function useTemplateRequests(work: string) {
+  const owner = useAuthStore(imageOwner)
+  const client = useQueryClient()
+  const key = artworkKeys.templates(owner, work)
+  const list = useQuery({
+    ...read,
+    queryKey: key,
+    queryFn: ({ signal }) => imageLayouts.templates(work, signal),
+  })
+  const mutation = useMutation({
+    ...write,
+    mutationKey: [...key, 'write'],
+    mutationFn: async (command: TemplateCommand) => {
+      switch (command.action) {
+        case 'apply':
+          return {
+            action: 'apply',
+            draft: await imageLayouts.applyTemplate(
+              work,
+              command.template,
+              command.request,
+            ),
+          } as const
+        case 'remove':
+          await imageLayouts.deleteTemplate(work, command.id, command.request)
+          return { action: 'remove', id: command.id } as const
+        case 'save': {
+          const draft =
+            command.draft ??
+            (await imageLayouts.create(
+              work,
+              command.base,
+              command.state,
+              command.seed,
+              true,
+            ))
+          if (owner !== imageOwner(useAuthStore.getState()))
+            throw new Error('session_changed')
+          return {
+            action: 'save',
+            template: await imageLayouts.freeze(
+              work,
+              draft,
+              command.design,
+              command.request,
+            ),
+          } as const
+        }
+      }
+    },
+    onSuccess: (result) => {
+      if (owner !== imageOwner(useAuthStore.getState())) return
+      if (result.action !== 'apply')
+        client.setQueryData<ImageTemplate[]>(key, (items) => {
+          if (!items) return items
+          return result.action === 'save'
+            ? [
+                result.template,
+                ...items.filter((item) => item.id !== result.template.id),
+              ]
+            : items.filter((item) => item.id !== result.id)
+        })
+    },
+    onSettled: () => {
+      if (owner === imageOwner(useAuthStore.getState()))
+        void client.invalidateQueries({
+          queryKey: artworkKeys.work(owner, work),
+        })
+    },
+  })
+  return { list, mutation, owner }
+}
 const listKey = (owner: string, work: string, base: string) =>
   [...artworkKeys.work(owner, work), 'drafts', base] as const
 

@@ -10,6 +10,8 @@ export const layout = {
   drag: '拖动选中对象，或用方向键微调。按住 Shift 每次移动 10 像素。',
   lock: '锁定「{{layer}}」',
   unlock: '解锁「{{layer}}」',
+  protectedObject: '模板已保护这个主体，位置和大小都已锁定。',
+  fixedText: '模板已固定文字位置，仅能替换开放的文案。',
   locked: '位置与内容已锁定。解锁后可调整。',
   cycle: '切换重叠图层',
   cycleHint: '点按图层后切换，或按住 Alt 点按重叠区域。',
@@ -50,7 +52,7 @@ export const layout = {
     automatic: '编辑会自动同步到私人草稿，原版本保持不变。',
     offline: '已离线，新改动尚未同步',
     conflict: '其他窗口已更新这份草稿。可保留本地改动另存一份。',
-    invalidTitle: '标题不能为空，填写后将继续同步',
+    invalidTitle: '文案不能为空，填写后将继续同步',
     failed: '草稿未同步，请重试',
     available: '有 {{time}} 同步的草稿',
     saved: '草稿已同步 · 修订 {{revision}}',
@@ -81,6 +83,9 @@ export const layout = {
     publish: '保存 {{count}} 个版本',
   },
   errors: {
+    text_overlap: '文字遮住了受保护的主体。请移动文字或缩小文字框。',
+    template_changed: '模板布局已变化，请从原版本重新创建。',
+
     text_overflow: '文字超出文本框，请缩短标题或返回图层调整字号。',
     layer_outside: '有对象超出了画板。调整位置、缩放或恢复自动排版。',
     empty_layout: '画板为空，请显示至少一个图层。',
@@ -95,7 +100,7 @@ export const layout = {
   },
   background: {
     open: 'AI 换背景',
-    scope: '只发送下面的文字。主体、标志和标题留在本地合成。',
+    scope: '只发送背景描述。商品和文字图层在本地叠回，保存后仍可单独编辑。',
     prompt: '描述新背景',
     placeholder: '例如果园晨光，浅色石台，中央留白',
     sends: '1 次请求 · 1 张背景 · 发送 0 张图片 · {{count}} 个尺寸共用',

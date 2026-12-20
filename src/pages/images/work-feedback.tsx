@@ -13,6 +13,12 @@ export function WorkError({
   const { t } = useTranslation()
   const allowed = [
     'text_overflow',
+    'text_overlap',
+    'template_changed',
+    'template_locked',
+    'template_source',
+    'template_limit',
+    'template_in_use',
     'font_unavailable',
     'unsupported_glyph',
     'artwork_busy',

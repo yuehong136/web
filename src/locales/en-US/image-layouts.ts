@@ -10,6 +10,10 @@ export const layout = {
   drag: 'Drag the selected object or nudge with arrow keys. Hold Shift for 10 px steps.',
   lock: 'Lock “{{layer}}”',
   unlock: 'Unlock “{{layer}}”',
+  protectedObject:
+    'This object is protected by the template. Its position and size are fixed.',
+  fixedText:
+    'The template locks this text in place. Only editable fields can change.',
   locked: 'Position and content are locked. Unlock to edit.',
   cycle: 'Cycle layers',
   cycleHint: 'Cycle through layers at the last point, or Alt-click an overlap.',
@@ -51,7 +55,7 @@ export const layout = {
       'Edits are saved to a private draft. The original stays unchanged.',
     offline: 'Offline. New changes are unsynced.',
     conflict: 'This draft changed elsewhere. Save a copy to keep your edits.',
-    invalidTitle: 'Enter a title to resume syncing.',
+    invalidTitle: 'Fill in the empty text fields to resume syncing.',
     failed: 'Draft not synced. Try again.',
     available: 'Draft saved {{time}}',
     saved: 'Draft saved · revision {{revision}}',
@@ -83,6 +87,11 @@ export const layout = {
     publish: 'Save versions ({{count}})',
   },
   errors: {
+    text_overlap:
+      'Text covers a protected object. Move the text or scale it down.',
+    template_changed:
+      'The layout changed. Recreate the template from its original version.',
+
     text_overflow:
       'Text does not fit. Shorten the title or reduce the font size in Layers.',
     layer_outside:
@@ -101,7 +110,7 @@ export const layout = {
   background: {
     open: 'Generate a background',
     scope:
-      'Only the text below is sent. Your subject, logo and title are composited locally.',
+      'Only your description is sent. The new background is combined with the original, editable object and text layers locally.',
     prompt: 'Describe the background',
     placeholder: 'Sunlit orchard, pale stone surface, open center',
     sends:
