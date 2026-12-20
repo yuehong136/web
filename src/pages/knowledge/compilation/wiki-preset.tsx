@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { compilationAPI } from '@/api/knowledge-compilation'
 import { compilationKeys } from '@/hooks/use-knowledge-compilation'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -19,18 +20,46 @@ import { Feedback } from './common'
 
 type Config = Record<string, unknown>
 
+export type WikiLayout = { enabled: boolean; instruction: string; page: string }
+
+function readLayout(config: Config): WikiLayout {
+  const raw = typeof config.example === 'string' ? config.example.trim() : ''
+  const split = raw.indexOf('\n\n')
+  return {
+    enabled: !!raw,
+    instruction: split < 0 ? raw : raw.slice(0, split),
+    page: split < 0 ? '' : raw.slice(split + 2),
+  }
+}
+
 export function WikiPreset({
   config,
   update,
+  draft,
+  changeDraft,
 }: {
   config: Config
+  draft?: WikiLayout
+  changeDraft: (value: WikiLayout) => void
   update: (value: Config) => void
 }) {
   const { t } = useTranslation()
   const id = useId()
   const example = useRef<HTMLTextAreaElement>(null)
   const [selection, select] = useState('')
-  const [undo, setUndo] = useState<Config>()
+  const [undo, setUndo] = useState<WikiLayout>()
+  const layout = draft ?? readLayout(config)
+  const change = (next: WikiLayout) => {
+    changeDraft(next)
+    update({
+      ...config,
+      example: next.enabled
+        ? [next.instruction.trim(), next.page.trim()]
+            .filter(Boolean)
+            .join('\n\n')
+        : '',
+    })
+  }
   const presets = useQuery({
     queryKey: compilationKeys.wikiPresets(),
     queryFn: compilationAPI.wikiPresets,
@@ -93,11 +122,11 @@ export function WikiPreset({
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    setUndo(config)
-                    update({
-                      ...config,
-                      global_rules: preset.instruction,
-                      example: preset.page_example,
+                    setUndo(layout)
+                    change({
+                      enabled: true,
+                      instruction: preset.instruction,
+                      page: preset.page_example,
                     })
                     select('')
                     example.current?.focus()
@@ -118,7 +147,7 @@ export function WikiPreset({
             size="sm"
             variant="ghost"
             onClick={() => {
-              update(undo)
+              change(undo)
               setUndo(undefined)
             }}
           >
@@ -126,6 +155,28 @@ export function WikiPreset({
           </Button>
         </div>
       )}
+      <Label htmlFor={id + '-use'} className="flex items-center gap-space-sm">
+        <Checkbox
+          id={id + '-use'}
+          checked={layout.enabled}
+          onCheckedChange={(enabled) =>
+            change({ ...layout, enabled: enabled === true })
+          }
+        />
+        {t('knowledge.compilation.useLayout')}
+      </Label>
+      <Label htmlFor={id + '-instruction'}>
+        {t('knowledge.compilation.instruction')}
+      </Label>
+      <Textarea
+        id={id + '-instruction'}
+        disabled={!layout.enabled}
+        value={layout.instruction}
+        onChange={(event) => {
+          setUndo(undefined)
+          change({ ...layout, instruction: event.target.value })
+        }}
+      />
       <Label htmlFor={id + '-example'}>
         {t('knowledge.compilation.example')}
       </Label>
@@ -133,10 +184,11 @@ export function WikiPreset({
         ref={example}
         id={id + '-example'}
         className="min-h-40 resize-y"
-        value={typeof config.example === 'string' ? config.example : ''}
+        value={layout.page}
+        disabled={!layout.enabled}
         onChange={(event) => {
           setUndo(undefined)
-          update({ ...config, example: event.target.value })
+          change({ ...layout, page: event.target.value })
         }}
       />
       <Label htmlFor={id + '-rules'}>{t('knowledge.compilation.rules')}</Label>

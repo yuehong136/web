@@ -4,6 +4,13 @@ import { ModelSelect } from '@/components/models/model-select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { useLLMGroupedOptions } from '@/hooks/use-llm-request'
@@ -19,8 +26,92 @@ type Section = keyof typeof fields
 type Block = { description?: string; fields?: Record<string, string>[] }
 const sections = Object.keys(fields) as Section[]
 
+type Synthesis = { enabled?: boolean; example?: string; compile_kwd?: string }
+function synthesisFor({ kind, config }: CompilationTemplate) {
+  if (
+    kind !== 'session_graph' &&
+    kind !== 'session_essence' &&
+    !(kind === 'knowledge_graph' && config.synthesis)
+  )
+    return
+  return (config.synthesis ?? {}) as Synthesis
+}
+function invalidExample(value?: Synthesis) {
+  return (
+    !!value?.enabled && (!value.example?.trim() || value.example.length > 4096)
+  )
+}
+
+function SynthesisFields({
+  value,
+  change,
+}: {
+  value: Synthesis
+  change: (next: Synthesis) => void
+}) {
+  const id = useId()
+  const { t } = useTranslation()
+  const invalid = invalidExample(value)
+  return (
+    <div className="grid gap-space-sm">
+      <Label htmlFor={id} className="flex items-center gap-space-sm">
+        <Checkbox
+          id={id}
+          checked={!!value.enabled}
+          onCheckedChange={(enabled) =>
+            change({ ...value, enabled: enabled === true })
+          }
+        />
+        {t('knowledge.compilation.synthesize')}
+      </Label>
+      {value.enabled && (
+        <>
+          <Label htmlFor={id + '-output'}>
+            {t('knowledge.compilation.synthesisOutput')}
+          </Label>
+          <Select
+            value={value.compile_kwd ?? 'artifact_page'}
+            onValueChange={(compile_kwd) => change({ ...value, compile_kwd })}
+          >
+            <SelectTrigger id={id + '-output'}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="essence">
+                {t('knowledge.compilation.summaryOutput')}
+              </SelectItem>
+              <SelectItem value="artifact_page">
+                {t('knowledge.compilation.articleOutput')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <Label htmlFor={id + '-example'}>
+            {t('knowledge.compilation.synthesisExample')}
+          </Label>
+          <Textarea
+            id={id + '-example'}
+            value={value.example ?? ''}
+            maxLength={4096}
+            required
+            aria-invalid={invalid}
+            aria-describedby={invalid ? id + '-error' : undefined}
+            onChange={(e) => change({ ...value, example: e.target.value })}
+            className="min-h-36 resize-y"
+          />
+          {invalid && (
+            <p id={id + '-error'} role="alert" className="text-danger-fg">
+              {t('knowledge.compilation.exampleRequired')}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 export function hasInvalidFields(template: CompilationTemplate) {
   if (template.kind === 'tree') return false
+  if (invalidExample(synthesisFor(template))) return true
   return sections.some((section) => {
     const block = template.config[section] as Block | undefined
     const types = new Set<string>()
@@ -204,7 +295,8 @@ export function TemplateFields({
   const config = template.config
   const update = (patch: Record<string, unknown>) =>
     replace({ ...template, config: { ...config, ...patch } })
-  const invalid = hasInvalidFields(template)
+  const synthesis = synthesisFor(template)
+  const invalid = hasInvalidFields(template) && !invalidExample(synthesis)
   return (
     <section className="grid min-w-0 gap-space-sm rounded-radius-md bg-sunken p-space-sm">
       <label className="grid gap-space-xs">
@@ -260,6 +352,14 @@ export function TemplateFields({
         <p role="alert" className="text-danger-fg">
           {t('knowledge.compilation.invalidFields')}
         </p>
+      )}
+      {synthesis && (
+        <SynthesisFields
+          value={synthesis}
+          change={(next) =>
+            update({ kind: 'knowledge_graph', synthesis: next })
+          }
+        />
       )}
       {template.kind !== 'artifacts' && (
         <label className="grid gap-space-xs">

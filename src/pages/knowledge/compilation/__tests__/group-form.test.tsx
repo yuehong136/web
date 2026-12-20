@@ -92,3 +92,102 @@ it('preserves saved child identities when adding a built-in to a group', async (
     vi.unstubAllGlobals()
   }
 })
+
+it.each(['session_graph', 'session_essence', 'artifacts'])(
+  'preserves child fields and saves the active %s options only',
+  async (kind) => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const wiki = kind === 'artifacts'
+    const synthesis = {
+      enabled: true,
+      compile_kwd: kind === 'session_graph' ? 'artifact_page' : 'essence',
+      example: 'Keep me',
+      other: 'private',
+    }
+    const config = wiki
+      ? { kind, example: 'Instructions\n\nPage body', global_rules: 'Keep me' }
+      : { kind: 'knowledge_graph', synthesis }
+    const saved = { id: 'saved', name: 'Record', kind, config }
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity } },
+    })
+    client.setQueryData(compilationKeys.templates(), [])
+    client.setQueryData(compilationKeys.wikiPresets(), [])
+    const done = vi.fn()
+    const writes: unknown[] = []
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (_, init) => {
+        writes.push(JSON.parse(String(init?.body)))
+        return Response.json({ code: 0, data: {} })
+      })
+    function Editor() {
+      const editor = useTemplateGroups(false)
+      return (
+        <GroupForm
+          group={{
+            id: 'group',
+            scope: wiki ? 'dataset' : 'file',
+            name: 'Example',
+            templates: [saved],
+          }}
+          editor={editor}
+          done={done}
+        />
+      )
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const click = (selector: string) =>
+      act(async () =>
+        container.querySelector<HTMLButtonElement>(selector)!.click(),
+      )
+    try {
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <Editor />
+          </QueryClientProvider>,
+        ),
+      )
+      await click('button[type="submit"]')
+      if (wiki) await click('button[type="submit"]')
+      const toggle = '[role=checkbox]:not([aria-label])'
+      const sample = () =>
+        container.querySelector<HTMLTextAreaElement>(
+          wiki ? 'textarea[id$="-example"]' : 'textarea[required]',
+        )
+      expect(sample()?.value).toBe(wiki ? 'Page body' : 'Keep me')
+      await click(toggle)
+      if (wiki) expect(sample()?.disabled).toBe(true)
+      else expect(sample()).toBeNull()
+      await click(toggle)
+      expect(sample()?.value).toBe(wiki ? 'Page body' : 'Keep me')
+      await click(toggle)
+      await click('button[type="submit"]')
+      expect(writes).toEqual([
+        {
+          name: 'Example',
+          description: '',
+          templates: [
+            {
+              ...saved,
+              description: '',
+              config: wiki
+                ? { ...config, example: '' }
+                : { ...config, synthesis: { ...synthesis, enabled: false } },
+            },
+          ],
+        },
+      ])
+      expect(done).toHaveBeenCalledOnce()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+      fetch.mockRestore()
+      client.clear()
+      vi.unstubAllGlobals()
+    }
+  },
+)
