@@ -374,3 +374,46 @@ it('uses the observed operation instead of a second thinking placeholder before 
   expect(host.textContent).toContain('First line')
   expect(host.querySelector('.run-trace > button')).toBe(trace)
 })
+
+it('only private assistant replies offer generated document previews', async () => {
+  const generated = {
+    doc_id: 'doc1',
+    name: 'result.md',
+    preview_url: 'https://untrusted.invalid/report',
+  }
+  const transcript = createRuntimeTranscript([
+    { id: 'q', role: 'user', content: 'question', files: [generated] },
+    {
+      id: 'a',
+      role: 'assistant',
+      content: 'answer',
+      files: [
+        generated,
+        { doc_id: '..', name: 'unsafe.md' },
+        { id: 'file', name: 'source.pdf' },
+        { doc_id: 'doc2', name: 'unknown.exe' },
+      ],
+    },
+  ])
+  const render = (privateAttachments?: boolean) =>
+    act(async () =>
+      root.render(
+        <RuntimeChatMessageList
+          canvasId="canvas"
+          rows={transcript.rows}
+          status={AgentRuntimeStatus.SUCCESS}
+          onSubmitAwaitingInputs={() => {}}
+          onDownloadAttachment={() => {}}
+          privateAttachments={privateAttachments}
+        />,
+      ),
+    )
+  const previews = () =>
+    host.querySelectorAll('button[aria-label^="Document preview"]')
+  await render()
+  expect(previews()).toHaveLength(0)
+  await render(true)
+  expect(previews()).toHaveLength(1)
+  expect(previews()[0].getAttribute('aria-label')).toContain('result.md')
+  expect(host.innerHTML).not.toContain('untrusted.invalid')
+})

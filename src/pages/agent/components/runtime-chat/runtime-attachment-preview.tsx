@@ -69,7 +69,16 @@ function GeneratedDocument(props: {
   const resource = usePreviewResource({ ...props, generatedAttachment: true })
   return (
     <Suspense fallback={<output>{t('knowledge.preview.loading')}</output>}>
-      <DocumentPreview resource={resource} docName={props.docName} hideHeader />
+      <DocumentPreview
+        // Direct navigation cannot provide this private route's bearer token.
+        resource={
+          resource.kind === 'error' || resource.kind === 'unsupported'
+            ? { ...resource, sourceUrl: '' }
+            : resource
+        }
+        docName={props.docName}
+        hideHeader
+      />
     </Suspense>
   )
 }
