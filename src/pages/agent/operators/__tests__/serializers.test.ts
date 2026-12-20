@@ -566,7 +566,12 @@ test('legacy PDFGenerator DSL is normalized to DocGenerator', () => {
       'Message:answer': {
         obj: {
           component_name: 'Message',
-          params: { content: ['{PDFGenerator:report@download}'] },
+          params: {
+            content: [
+              '{PDFGenerator:report@download}',
+              '{PDFGenerator:report@report@work.name}',
+            ],
+          },
         },
         downstream: [],
         upstream: ['PDFGenerator:report'],
@@ -607,7 +612,10 @@ test('legacy PDFGenerator DSL is normalized to DocGenerator', () => {
   ])
   const messageParams = normalized?.components?.['Message:answer']?.obj
     .params as { content?: string[] } | undefined
-  assert.equal(messageParams?.content?.[0], '{DocGenerator:report@download}')
+  assert.deepEqual(messageParams?.content, [
+    '{DocGenerator:report@download}',
+    '{DocGenerator:report@report@work.name}',
+  ])
 })
 
 test('rewrite question keeps ragflow b/c handle ids when graph is authoritative', () => {

@@ -9,6 +9,7 @@ import {
   filterVariableOptionGroups,
   parsePromptVariableReferences,
   parseStructuredOutputReference,
+  splitVariableReference,
   resolvePromptVariableOption,
 } from '../utils'
 import type { VariableOptionGroup } from '../types'
@@ -162,3 +163,22 @@ function flattenOptions() {
     })),
   )
 }
+
+test('output names and paths keep every @ after the first separator', () => {
+  const value = 'Agent:mail@contact@work.user@domain'
+  assert.deepEqual(splitVariableReference(value), [
+    'Agent:mail',
+    'contact@work.user@domain',
+  ])
+  assert.deepEqual(splitVariableReference('sys.query'), ['sys.query'])
+  assert.equal(
+    resolvePromptVariableOption(value, [
+      { value: 'Agent:mail@contact@work', label: 'Recipient' },
+    ])?.label,
+    'Recipient.user@domain',
+  )
+  assert.equal(
+    parseStructuredOutputReference('Agent:mail@structured.user@domain')?.path,
+    'user@domain',
+  )
+})
