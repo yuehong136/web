@@ -131,6 +131,30 @@ const result = z.object({
   version_ids: z.array(id).min(1).max(3),
 })
 
+export const layoutProofBoard = z.object({
+  id: boardId,
+  width: revision,
+  height: revision,
+  png: z
+    .string()
+    .max(2_000_000)
+    .regex(/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/)
+    .nullable(),
+  warnings: z.array(z.string()),
+  error: z.string().nullable(),
+  issue_layer_id: id.optional(),
+  positions: z
+    .array(
+      offset.extend({
+        x: z.number(),
+        y: z.number(),
+        width: z.number().positive(),
+        height: z.number().positive(),
+      }),
+    )
+    .max(99),
+})
+
 const proof = z.object({
   delivery: result.nullish(),
   revision,
@@ -139,34 +163,7 @@ const proof = z.object({
   deliverables: z.number().int().min(0).max(3),
   provider_calls: z.literal(0),
   estimated_cost_usd: z.literal(0),
-  boards: z
-    .array(
-      z.object({
-        id: boardId,
-        width: revision,
-        height: revision,
-        selected: z.boolean(),
-        png: z
-          .string()
-          .max(2_000_000)
-          .regex(/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/)
-          .nullable(),
-        warnings: z.array(z.string()),
-        error: z.string().nullable(),
-        issue_layer_id: id.optional(),
-        positions: z
-          .array(
-            offset.extend({
-              x: z.number(),
-              y: z.number(),
-              width: z.number().positive(),
-              height: z.number().positive(),
-            }),
-          )
-          .max(99),
-      }),
-    )
-    .length(3),
+  boards: z.array(layoutProofBoard.extend({ selected: z.boolean() })).length(3),
 })
 const quote = z.object({
   revision,
