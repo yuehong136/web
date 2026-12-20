@@ -124,6 +124,9 @@ export const ManagedSecondaryNavigation = ({
   return managed ? null : <div className={fallbackClassName}>{children}</div>
 }
 
+const isCreativePath = (pathname: string) =>
+  pathname === ROUTES.CREATIVE || pathname.startsWith(ROUTES.CREATIVE + '/')
+
 export const getWorkbenchSection = (pathname: string): WorkbenchSection => {
   if (pathname === '/settings' || pathname.startsWith('/settings/'))
     return 'settings'
@@ -142,8 +145,7 @@ export const getWorkbenchSection = (pathname: string): WorkbenchSection => {
   if (pathname.startsWith('/explore') || pathname.startsWith('/search'))
     return 'explore'
   if (
-    pathname === ROUTES.CREATIVE ||
-    pathname.startsWith(ROUTES.CREATIVE + '/') ||
+    isCreativePath(pathname) ||
     pathname === ROUTES.IMAGES ||
     pathname === ROUTES.VIDEOS ||
     pathname.startsWith('/tools') ||
@@ -239,6 +241,7 @@ export const useDefaultSecondaryNavigation = () => {
       section.groups[0].items.push({
         title: t(item.titleKey),
         href: item.href,
+        matcher: item.href === ROUTES.CREATIVE ? isCreativePath : undefined,
         icon: item.icon,
       })
     }

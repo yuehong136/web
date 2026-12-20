@@ -80,10 +80,10 @@ function Page({ inline = false }: { inline?: boolean }) {
   )
 }
 
-const render = (page: React.ReactNode) =>
+const render = (page: React.ReactNode, path = '/explore') =>
   act(async () =>
     root.render(
-      <MemoryRouter initialEntries={['/explore']}>
+      <MemoryRouter initialEntries={[path]}>
         <AppShell>
           <NavigationReader />
           {page}
@@ -221,3 +221,13 @@ it('draws the panel in place where no shell manages navigation', async () => {
   )
   expect(topics()?.parentElement?.className).toBe('w-72')
 })
+
+it.each(['/creative', '/creative/project?branch=main'])(
+  'keeps the Studio entry current only in its own section on %s',
+  async (path) => {
+    await render(null, path)
+    const current = docked().querySelectorAll('a[aria-current="page"]')
+    expect(current).toHaveLength(1)
+    expect(current[0].getAttribute('href')).toBe('/creative')
+  },
+)
