@@ -1,21 +1,15 @@
 import { useEffect, useState, useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Check, ChevronLeft, ChevronRight, ImagePlus, X } from 'lucide-react'
-import type { Asset } from '@/api/creative-document'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { shoots, type ShootModel } from '@/api/creative-shoots'
+import { ChooseImage } from './project-image'
 import { Button } from '@/components/ui/button'
-import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-} from '@/components/ui/popover'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { Textarea } from '@/components/ui/textarea'
-import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { Poster, useObjectUrl, useVisible } from './media'
+import { useObjectUrl } from './media'
 import { Tool, useText } from './common'
 import { useSession } from './session'
 import { useSetup, useTake } from './shoot-store'
@@ -48,113 +42,12 @@ export function Still({ frame }: { frame: number }) {
   return url ? <img src={url} alt={tc(value)} /> : null
 }
 
-function Option({
-  asset,
-  active,
-  pick,
-}: {
-  asset: Asset
-  active: boolean
-  pick: () => void
-}) {
-  const space = useSession()
-  const { ref, visible } = useVisible<HTMLButtonElement>()
-  return (
-    <button
-      ref={ref}
-      type="button"
-      title={asset.name}
-      aria-label={asset.name}
-      aria-pressed={active}
-      onClick={pick}
-    >
-      {visible && <Poster space={space} asset={asset} />}
-      {active && <Check />}
-    </button>
-  )
-}
-
-function ChooseImage({
-  selected,
-  exclude = [],
-  label,
-  onPick,
-  fallback,
-  frame,
-}: {
-  selected: string | null
-  exclude?: string[]
-  label: string
-  onPick: (id: string | null) => void
-  fallback?: string
-  frame?: number
-}) {
-  const [open, show] = useState(false)
-  const [filter, set] = useState('')
-  const session = useSession(),
-    tx = useText()
-  const images = session.data.assets.filter(
-    (a) =>
-      a.kind === 'image' &&
-      !exclude.includes(a.id) &&
-      a.name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
-  )
-  const asset = session.library.get(selected ?? '')
-  const pick = (value: string | null) => {
-    show(false)
-    set('')
-    onPick(value)
-  }
-  return (
-    <Popover open={open} onOpenChange={show}>
-      <PopoverTrigger
-        className="cs-pick-image"
-        aria-label={label}
-        title={asset?.name ?? label}
-      >
-        {asset ? (
-          <Poster space={session} asset={asset} />
-        ) : frame != null ? (
-          <Still frame={frame} />
-        ) : (
-          <ImagePlus />
-        )}
-        <span>{label}</span>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="cs-take-picker">
-        <Input
-          aria-label={tx('takeChooseImage')}
-          placeholder={tx('takeChooseImage')}
-          value={filter}
-          onChange={(e) => set(e.target.value)}
-        />
-        {fallback && (
-          <Button variant="ghost" size="sm" onClick={() => pick(null)}>
-            {fallback}
-          </Button>
-        )}
-        <div>
-          {images.map((a) => (
-            <Option
-              key={a.id}
-              asset={a}
-              active={a.id === selected}
-              pick={() => pick(a.id)}
-            />
-          ))}
-        </div>
-        {!images.length && (
-          <small>{tx(filter ? 'noMatches' : 'takeNoRefs')}</small>
-        )}
-      </PopoverContent>
-    </Popover>
-  )
-}
-
 export function References({ motion = false }: { motion?: boolean }) {
   const tx = useText(),
     draft = useTake()
   const ids = useSetup((s) => (motion ? s.motionRefs : s.editRefs))
+  const { data, caps } = useSession()
+  const pins = useSetup((s) => s.source.clip?.script?.pins)
   const start = useSetup((s) => (motion && s.first) || s.source.asset?.id)
   const update = (value: string[]) =>
     draft.setState(motion ? { motionRefs: value } : { editRefs: value })
@@ -164,12 +57,42 @@ export function References({ motion = false }: { motion?: boolean }) {
     update(next)
   }
   const exclude = [...(start ? [start] : []), ...ids]
+  const pinned = (caps.production ? (pins ?? []) : []).flatMap((pin) => {
+    const role = data.revision.document.book?.roles.find(
+      (r) => r.id === pin.role_id,
+    )
+    const look = role?.versions.find((v) => v.id === pin.version_id)
+    if (!role || !look?.asset_id || exclude.includes(look.asset_id)) return []
+    return [
+      {
+        id: look.asset_id,
+        name: look.name,
+        n: role.versions.indexOf(look) + 1,
+        key: role.id,
+      },
+    ]
+  })
   return (
     <div className="cs-ref-list">
       <div className="cs-line">
         <span>{tx('takeReferences')}</span>
         <small>{ids.length} / 3</small>
       </div>
+      {ids.length < 3 && pinned.length > 0 && (
+        <section className="cs-ref-pins">
+          <small>{tx('lookUsedNote')}</small>
+          {pinned.map((p) => (
+            <Button
+              key={p.key}
+              variant="outline"
+              size="sm"
+              onClick={() => update([...ids, p.id])}
+            >
+              {tx('lookUseImage', { name: p.name, n: p.n })}
+            </Button>
+          ))}
+        </section>
+      )}
       <div>
         {ids.map((id, i) => (
           <div key={id}>
@@ -251,7 +174,7 @@ export function MotionSources({ model }: { model: ShootModel }) {
           selected={first}
           label={tx(role === 'references' ? 'takeVideoFrame' : 'takeStart')}
           fallback={tx('takeChoosePlate')}
-          frame={range.frame}
+          preview={<Still frame={range.frame} />}
           exclude={role === 'references' ? motionRefs : []}
           onPick={(id) => draft.setState({ first: id })}
         />
@@ -261,7 +184,7 @@ export function MotionSources({ model }: { model: ShootModel }) {
             <ChooseImage
               selected={useEnd ? null : last}
               label={tx('takeFinish')}
-              frame={useEnd ? range.end - 1 : undefined}
+              preview={useEnd ? <Still frame={range.end - 1} /> : undefined}
               onPick={(id) => draft.setState({ last: id, useEnd: false })}
             />
           </>

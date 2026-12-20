@@ -9,7 +9,8 @@ import { SceneStudio } from '../scene-studio'
 import { useSession, SessionProvider } from '../session'
 import { type DeskStore } from '../desk'
 import { keyOf } from '../common'
-import { describePlacement } from '../scene-edits'
+import { newId } from '@/api/creative'
+import { addVersion, bind, describePlacement } from '../scene-edits'
 import { groupShots } from '../scene-tree'
 import { data, documentA, space, caps } from './studio-fixtures'
 
@@ -111,5 +112,68 @@ it('opens saved episodes directly and follows the current shot without rewriting
   expect(changed.shots.at(-1)?.takes[0].id).toBe(changed.clips[1].take_id)
   expect(changed.shots.at(-1)?.takes[0].asset_id).toBe(
     changed.shots[0].takes[0].asset_id,
+  )
+})
+
+async function typeIn(
+  el: HTMLInputElement | HTMLTextAreaElement,
+  text: string,
+) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      el instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(el, text)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+it('pins a visual reference, previews the range, then rolls back a scoped change independently', async () => {
+  await mount()
+  await click('设定')
+  await click('新建设定')
+  await click('道具')
+  await typeIn(document.querySelector('dialog input[maxlength="120"]')!, 'Sail')
+  await click('创建设定')
+  const ref = desk.getState().doc.book!.roles[0]
+  expect(ref.kind).toBe('prop')
+  const read = () =>
+    desk.getState().doc.clips.map((c) => c.script?.pins[0]?.version_id)
+  expect(read()).toEqual([ref.versions[0].id, undefined])
+  await click('查看版本与使用范围')
+  await click('全部')
+  expect(read()).toEqual([ref.versions[0].id, undefined])
+  await click('应用到 1 镜')
+  expect(read()).toEqual([ref.versions[0].id, ref.versions[0].id])
+  await act(async () => desk.getState().undo())
+  expect(read()).toEqual([ref.versions[0].id, undefined])
+})
+
+it('excludes intentional exceptions from defaults and group actions until explicitly selected', async () => {
+  const id = newId()
+  const look = { id: newId(), name: 'First', asset_id: null, note: '' }
+  const book = addVersion(addVersion(grouped, id, 'prop', look), id, 'prop', {
+    ...look,
+    id: newId(),
+    name: 'New',
+  })
+  const saved = bind(
+    book,
+    new Set([book.clips[0].id]),
+    id,
+    look.id,
+    'Flashback',
+  )
+  await mount(saved)
+  await click('设定')
+  await click('查看版本与使用范围')
+  expect(button('应用到 0 镜')?.disabled).toBe(true)
+  await click('全部')
+  expect(button('应用到 1 镜')?.disabled).toBe(false)
+  await click('选择第 1 镜 · A')
+  expect(button('应用到 2 镜')?.disabled).toBe(false)
+  expect(document.querySelector('dialog')?.textContent).toContain(
+    '原有例外将清除',
   )
 })

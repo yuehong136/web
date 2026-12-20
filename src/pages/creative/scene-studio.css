@@ -157,6 +157,7 @@
     flex-wrap: wrap;
   }
   .cs-seq-photo {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     width: clamp(3.5rem, 5cqw, 5rem);
     aspect-ratio: 1.42;
     overflow: hidden;
@@ -338,6 +339,11 @@
     background: var(--cs-image-text);
     width: 2px;
     box-shadow: var(--elevation-low);
+  }
+  .cs-seq-tabs {
+    padding: var(--space-base) var(--space-base) var(--space-sm);
+    border-block-end: 1px solid var(--color-line);
+    flex: none;
   }
   .cs-seq-side {
     width: clamp(19.5rem, 26cqw, 27rem);

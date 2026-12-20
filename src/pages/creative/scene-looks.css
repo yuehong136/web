@@ -1,0 +1,244 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .cs-look-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    min-width: 0;
+    background: var(--color-surface);
+  }
+  .cs-look-card[data-stale='true'] {
+    border-color: color-mix(
+      in oklch,
+      var(--color-warning-fg) 55%,
+      var(--color-line)
+    );
+  }
+  .cs-look-head,
+  .cs-look-new {
+    display: flex;
+    align-items: center;
+    padding: var(--space-sm);
+    gap: var(--space-sm);
+    text-align: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cs-look-head {
+    cursor: pointer;
+    border-radius: inherit;
+  }
+  .cs-look-head:hover {
+    background: var(--color-fill-hover);
+  }
+  .cs-look-head > svg {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--color-fg-muted);
+    width: 1rem;
+  }
+  .cs-look-head[aria-expanded='true'] > svg {
+    transform: rotate(90deg);
+  }
+  .cs-look-head small,
+  .cs-look-head small span,
+  .cs-look-choice,
+  .cs-scope-tools,
+  .cs-scope-row,
+  .cs-scope-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+  .cs-look-head small {
+    margin-block-start: var(--space-xs);
+    flex-wrap: wrap;
+  }
+  .cs-look-head small svg,
+  .cs-scope-row > svg {
+    width: 0.9rem;
+    height: 0.9rem;
+    flex: none;
+  }
+  .cs-look-image {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    overflow: hidden;
+    flex: none;
+    width: 3.75rem;
+    aspect-ratio: 1.3;
+    border-radius: var(--radius-md);
+    background: var(--color-fill-muted);
+    color: var(--color-fg-muted);
+  }
+  .cs-look-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .cs-look-image svg {
+    width: 1.2rem;
+  }
+  .cs-look-info,
+  .cs-look-scope,
+  .cs-look-editor,
+  .cs-scope-total,
+  .cs-scope-row > span:not(.cs-seq-photo) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .cs-look-info {
+    gap: var(--space-sm);
+    padding: 0 var(--space-sm) var(--space-sm);
+  }
+  .cs-look-info > p {
+    white-space: pre-wrap;
+  }
+  .cs-look-info > button {
+    white-space: normal;
+    height: auto;
+    min-height: var(--control-height-sm);
+    overflow-wrap: anywhere;
+  }
+  .cs-look-info .cs-line > :first-child {
+    margin-inline-end: auto;
+    min-width: 0;
+  }
+  .cs-look-new {
+    background: var(--color-fill-muted);
+    border-radius: var(--radius-md);
+  }
+  .cs-look-new small,
+  .cs-look-new strong,
+  .cs-look-choice :is(small, strong) {
+    display: block;
+  }
+  .cs-look-editor,
+  .cs-look-scope {
+    gap: var(--space-base);
+  }
+  .cs-look-editor p,
+  .cs-look-scope p,
+  .cs-look-scope small,
+  .cs-scope-total {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .cs-look-photo .cs-pick-image {
+    height: clamp(6.5rem, 19vh, 13rem);
+  }
+  .cs-look-photo .cs-pick-image {
+    --cs-tint: var(--color-fill-muted);
+    --cs-shade: oklch(from var(--color-scrim) l c h / 0.92);
+    --cs-image-text: var(--color-accent-on-solid);
+  }
+  .cs-look-photo .cs-pick-image img {
+    object-fit: contain;
+  }
+  .cs-look-choice {
+    gap: var(--space-base);
+    align-items: stretch;
+  }
+  .cs-look-choice > svg {
+    align-self: center;
+    width: 1rem;
+    color: var(--color-fg-muted);
+  }
+  .cs-look-choice > div {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .cs-look-choice .cs-look-image {
+    width: 100%;
+    aspect-ratio: auto;
+    height: clamp(4.25rem, 14vh, 9rem);
+    margin-block: var(--space-xs);
+  }
+  .cs-look-choice img {
+    object-fit: contain;
+  }
+  .cs-look-choice strong {
+    font-size: var(--text-sm);
+  }
+  .cs-scope-tools {
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  .cs-scope-rows {
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-height: 9rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-line);
+  }
+  .cs-scope-row,
+  .cs-scope-group {
+    padding: var(--space-sm) var(--space-base);
+    cursor: pointer;
+    gap: var(--space-sm);
+    line-height: 1.4;
+  }
+  .cs-scope-row {
+    min-height: 3.2rem;
+  }
+  .cs-scope-row:has(:disabled) {
+    cursor: default;
+    color: var(--color-fg-muted);
+  }
+  .cs-scope-row[data-selected='true'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-fg);
+  }
+  .cs-scope-row:hover:not(:has(:disabled)) {
+    box-shadow: inset 0 0 0 1px var(--color-accent-line);
+  }
+  .cs-scope-row > span:not(.cs-seq-photo),
+  .cs-scope-group > strong {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--text-sm);
+  }
+  .cs-scope-row .cs-seq-photo {
+    width: 3.75rem;
+    aspect-ratio: 1.8;
+  }
+  .cs-scope-row code {
+    font-size: var(--text-xs);
+  }
+  .cs-scope-group {
+    background: var(--color-sunken);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .cs-scope-total {
+    margin-inline-end: auto;
+    align-self: center;
+  }
+  .cs-scope-total small {
+    color: var(--color-warning-fg);
+  }
+  @media (max-width: 34rem) {
+    .cs-scope-row .cs-seq-photo {
+      display: none;
+    }
+    .cs-look-choice {
+      gap: var(--space-xs);
+    }
+    .cs-scope-rows {
+      overflow: visible;
+      min-height: auto;
+    }
+    .cs-look-choice > div > p {
+      max-height: 4.5rem;
+      overflow: auto;
+    }
+  }
+}

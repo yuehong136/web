@@ -5,6 +5,8 @@ import { useText } from './common'
 import { sceneTree } from './scene-tree'
 import { SceneIndex } from './scene-index'
 import { SceneViewer } from './scene-viewer'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { SceneLooks } from './scene-looks'
 import { SceneShots } from './scene-shots'
 import { useDesk, useSession, useTimeline } from './session'
 import styles from './scene-studio.css?inline'
@@ -24,6 +26,7 @@ export function SceneStudio({
 }: Surface) {
   const tx = useText()
   const { store, caps } = useSession()
+  const pane = useDesk((s) => s.scenePane)
   const doc = useDesk((s) => s.doc)
   const timeline = useTimeline()
   const tree = useMemo(() => sceneTree(doc, timeline), [doc, timeline])
@@ -51,7 +54,23 @@ export function SceneStudio({
           <SceneViewer tree={tree} item={item} block={block} focus={focus} />
           {!focus && (
             <aside className="cs-seq-side" aria-label={tx('sceneTabs')}>
-              <SceneShots tree={tree} item={item} block={block} />
+              <div className="cs-seq-tabs">
+                <SegmentedControl
+                  size="sm"
+                  fullWidth
+                  value={pane}
+                  aria-label={tx('sceneTabs')}
+                  options={(['sceneShots', 'sceneRoles'] as const).map(
+                    (value) => ({ value, label: tx(value) }),
+                  )}
+                  onValueChange={(scenePane) => store.setState({ scenePane })}
+                />
+              </div>
+              {pane === 'sceneRoles' ? (
+                <SceneLooks tree={tree} item={item} block={block} />
+              ) : (
+                <SceneShots tree={tree} item={item} block={block} />
+              )}
             </aside>
           )}
         </div>
