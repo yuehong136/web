@@ -141,19 +141,31 @@ const output = z.union([
   }),
   layerOutput,
 ])
-const version = z.strictObject({
-  schema_version: z.literal(1),
-  artwork_id: id,
-  version_id: id,
-  parent_version_id: id.nullable(),
-  created_at: stamp,
-  operation,
-  batch_id: id.nullable(),
-  output_index: count.nullable(),
-  inputs: z.array(input).max(16),
-  mask_file_id: id.nullable(),
-  output,
-})
+const version = z
+  .strictObject({
+    schema_version: z.literal(1),
+    artwork_id: id,
+    version_id: id,
+    parent_version_id: id.nullable(),
+    created_at: stamp,
+    operation,
+    batch_id: id.nullable(),
+    output_index: count.nullable(),
+    inputs: z.array(input).max(16),
+    mask_file_id: id.nullable(),
+    output,
+  })
+  .refine(
+    (item) =>
+      item.operation !== 'compose' ||
+      (item.parent_version_id !== null &&
+        item.parent_version_id !== item.version_id &&
+        item.inputs.length === 0 &&
+        item.batch_id === null &&
+        item.output_index === null &&
+        item.mask_file_id === null &&
+        item.output.kind === 'layers'),
+  )
 const summary = z.object({
   id,
   title: z.string(),

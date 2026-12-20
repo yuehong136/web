@@ -128,6 +128,26 @@ test('immutable layer saves carry the parent and private manifest in the body wi
   ])
 })
 
+test('composed versions are local layered children, never generation results or cross-artwork inputs', async (t) => {
+  const mutations = [
+    { inputs: [{ role: 'reference', file_id: image, version_id: parent }] },
+    { parent_version_id: null },
+    { parent_version_id: child },
+    { batch_id: image },
+    { output_index: 0 },
+    { mask_file_id: image },
+    { output: { kind: 'flat', file_id: image } },
+  ]
+  const replies = [
+    ok(version),
+    ...mutations.map((fields) => ok({ ...version, ...fields })),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => replies.shift())
+  assert.deepEqual(await api.version(work, child), version)
+  for (let i = 0; i < mutations.length; i++)
+    await assert.rejects(api.version(work, child), invalid)
+})
+
 test('rejects invalid geometry, unsafe layer overrides and mismatched text modes before submission', async (t) => {
   const spy = t.mock.method(globalThis, 'fetch', async () => {
     throw new Error('unexpected request')
