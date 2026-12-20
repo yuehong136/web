@@ -71,7 +71,9 @@ function Reel({ block, item, tree }: SceneFocus) {
               onClick={() => store.getState().move(s.start, s.clip.id)}
               style={{ flexGrow: Math.sqrt(s.clip.frames) }}
             >
-              <ScenePoster item={s} />
+              {/* Keep short reels and the playhead mounted through viewport changes.
+                  Long scenes still fetch posters only near the visible range. */}
+              <ScenePoster item={s} eager={active || block.items.length <= 8} />
               <span>
                 <code>{ordinal(s.index)}</code>
                 {s.clip.locked && (

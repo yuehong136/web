@@ -1,19 +1,5 @@
-import type { Tree, Block } from './scene-tree'
+import type { Tree } from './scene-tree'
 import type { SceneRun, Unit } from '@/api/creative-runs'
-
-export function containsText(block: Block, query: string) {
-  if (!query) return true
-  return [
-    block.episode?.title,
-    block.scene?.title,
-    block.scene?.note,
-    ...block.items.flatMap(({ clip, shot }) => [
-      shot.title,
-      shot.note,
-      ...(clip.script?.lines ?? []).flatMap((l) => [l.speaker, l.text]),
-    ]),
-  ].some((s) => s?.toLocaleLowerCase().includes(query))
-}
 
 export function overviewOf(
   tree: Tree,
@@ -64,12 +50,12 @@ export const overviewFilters = [
   'overviewQuiet',
 ] as const
 type Filter = (typeof overviewFilters)[number]
-export function visibleScenes(cards: SceneCard[], filter: Filter, needle = '') {
+export function visibleScenes(cards: SceneCard[], filter: Filter) {
   return cards.filter((c) => {
     if (filter === 'overviewRisk' && !c.risks.length) return false
     if (filter === 'overviewGaps' && !c.gaps.length) return false
     if (filter === 'overviewQuiet' && !c.missing.length) return false
-    return containsText(c.block, needle)
+    return true
   })
 }
 // Keep the edit order and never quietly add a neighboring or locked line.

@@ -145,6 +145,25 @@
   .cs-seq-entry[aria-current='true'] strong code {
     color: var(--color-accent-fg);
   }
+  .cs-hit {
+    color: var(--color-accent-fg);
+    background: var(--color-accent-soft);
+    font-weight: 600;
+  }
+  .cs-hit-text {
+    display: block;
+    overflow: hidden;
+    text-align: start;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    line-height: 1.7;
+  }
+  button.cs-hit-text:hover {
+    color: var(--color-accent-fg);
+    text-decoration: underline;
+  }
   .cs-seq-entry > span:last-child {
     min-width: 0;
     flex: 1;
@@ -372,7 +391,7 @@
     width: 100%;
     height: 100%;
     aspect-ratio: auto;
-    z-index: -1;
+    z-index: 0;
   }
   .cs-seq-takes button .cs-seq-photo:after {
     content: '';

@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useDesk, useSession } from './session'
 import { useText, Tool, Problem } from './common'
+import { confirmHit, shotNumber } from './scene-search'
 import { isDirty } from './desk'
 import { Poster } from './media'
 import { useCaptionFile } from './scene-captions'
@@ -99,6 +100,7 @@ function AnchorRow({
       <span>
         <small>
           <code>{timecode(Math.floor(row.from / TICK))}</code>
+          {tx('lineThis', { n: row.item.index + 1 })}
           {row.voiced && <Mic2 aria-label={tx('lineVoice')} />}
           {row.speaker}
         </small>
@@ -143,16 +145,21 @@ function ReviewIndex({
   const tx = useText()
   const [mode, select] = useState<'lines' | 'shots'>('shots')
   const [filter, search] = useState('')
-  const needle = filter.trim().toLowerCase()
+  const needle = filter.trim().toLocaleLowerCase()
   const list = index[mode]
+  const number = shotNumber(needle)
   const rows = useMemo(
     () =>
-      needle
-        ? list.filter((r) =>
-            [r.speaker, r.title].some((t) => t?.toLowerCase().includes(needle)),
-          )
-        : list,
-    [needle, list],
+      number !== undefined
+        ? list.filter((r) => r.item.index + 1 === number)
+        : needle
+          ? list.filter((r) =>
+              [r.speaker, r.title, r.item.shot.title].some((t) =>
+                t?.toLocaleLowerCase().includes(needle),
+              ),
+            )
+          : list,
+    [number, needle, list],
   )
   return (
     <nav className="cs-review-list" aria-label={tx('reviewLocate')}>
@@ -172,7 +179,7 @@ function ReviewIndex({
           ]}
         />
       )}
-      {(mode === 'lines' || list.length > 5) && (
+      {(mode === 'lines' || list.length > 1) && (
         <Input
           type="search"
           inputSize="sm"
@@ -180,6 +187,9 @@ function ReviewIndex({
           aria-label={tx('reviewSearch')}
           placeholder={tx('reviewSearch')}
           value={filter}
+          onKeyDown={(e) => {
+            if (rows.length === 1 && confirmHit(e, needle)) seek(rows[0].from)
+          }}
           onChange={(e) => search(e.target.value)}
         />
       )}

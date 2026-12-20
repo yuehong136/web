@@ -24,6 +24,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { titleOf, type Target } from './scene-work'
+import { shotNumber } from './scene-search'
 import { ordinal, ScenePoster } from './scene-index'
 import { cueTime, TICK, secs } from './dialogue-clock'
 import { useText } from './common'
@@ -103,6 +104,7 @@ function filterRows(
   needle: string,
   missing = false,
 ) {
+  const n = shotNumber(needle)
   return options.filter((r) => {
     if (scope === 'scopeBlock' && r.block !== block) return false
     if (
@@ -113,13 +115,13 @@ function filterRows(
     if ((missing || scope === 'targetUnvoiced') && r.cue?.voice) return false
     if (!needle) return true
     const items = r.cue ? [r.shot] : r.block.items
+    if (n !== undefined) return items.some((s) => s.index + 1 === n)
     return [
       r.block.episode?.title,
       r.block.scene?.title,
       r.cue?.speaker,
       r.cue?.text,
       ...items.flatMap((item) => [
-        ordinal(item.index),
         item.shot.title,
         ...(r.cue
           ? []

@@ -17,7 +17,13 @@ import { Input } from '@/components/ui/input'
 import { Tool, useText } from './common'
 import { Poster, useVisible } from './media'
 import { useSession } from './session'
-import { containsText } from './scene-overview-index'
+import {
+  sceneHit,
+  MatchText,
+  type SceneHit,
+  openHit,
+  confirmHit,
+} from './scene-search'
 import { groupShots, type Block, type Tree } from './scene-tree'
 import { FPS, timecode, type Segment } from './timeline'
 
@@ -26,13 +32,19 @@ export function durationText(frames: number) {
   return timecode(frames).slice(frames >= 60 * FPS ? 3 : 6)
 }
 
-export function ScenePoster({ item }: { item: Segment }) {
+export function ScenePoster({
+  item,
+  eager = false,
+}: {
+  item: Segment
+  eager?: boolean
+}) {
   const space = useSession()
   const { visible, ref } = useVisible<HTMLSpanElement>()
   return (
-    <span className="cs-seq-photo" ref={ref}>
+    <span className="cs-seq-photo" ref={eager ? undefined : ref}>
       {item.asset ? (
-        visible && <Poster space={space} asset={item.asset} />
+        (eager || visible) && <Poster space={space} asset={item.asset} />
       ) : (
         <Clapperboard />
       )}
@@ -65,7 +77,9 @@ function Entry({
   current,
   tree,
   number,
+  hit,
 }: {
+  hit?: SceneHit
   block: Block
   current: boolean
   tree: Tree
@@ -79,27 +93,39 @@ function Entry({
     (n, item) => n + (item.clip.script?.lines.length ?? 0),
     0,
   )
-  const head = block.items[0]
+  const head = hit?.item ?? block.items[0]
+  const frame = hit?.frame ?? block.start
   return (
     <button
       type="button"
-      title={block.scene?.title}
+      title={hit?.text ?? block.scene?.title}
       aria-current={current ? 'true' : undefined}
       className="cs-seq-entry"
       onClick={() => {
-        store.getState().move(block.start, head.clip.id)
+        if (hit) return openHit(store, hit)
+        store.getState().move(frame, head.clip.id)
         store.setState({ mobile: null })
       }}
     >
-      <ScenePoster item={head} />
+      {/* The virtual list already limits the mounted rows. */}
+      <ScenePoster item={head} eager />
       <span>
         <strong>
           <code>{ordinal(number)}</code>
           {block.scene?.title || tx('noScene')}
         </strong>
+        {hit && (hit.line || hit.text !== block.scene?.title) && (
+          <span className="cs-hit-text">
+            <MatchText hit={hit} />
+          </span>
+        )}
         <small>
-          <code>{timecode(block.start).slice(3)}</code>
-          <span>{tx('unitShots', { n: block.items.length })}</span>
+          <code>{timecode(frame).slice(3)}</code>
+          <span>
+            {hit
+              ? tx('lineThis', { n: head.index + 1 })
+              : tx('unitShots', { n: block.items.length })}
+          </span>
           {!!length && <Captions aria-label={tx('unitLines', { n: length })} />}
           {!!risk && (
             <AlertTriangle
@@ -131,24 +157,22 @@ export function SceneIndex({
   const query = useDeferredValue(word.trim().toLocaleLowerCase())
   const [flagged, only] = useState(false)
   const [collapsed, toggle] = useState<string[]>([])
-  const matches = (block: Block) => {
-    if (flagged && !block.items.some((s) => tree.risks.has(s.clip.id)))
-      return false
-    return containsText(block, query)
-  }
   const canGroup = tree.blocks.some(
     (b) => !b.scene && b.items.some((s) => !s.clip.locked),
   )
   const sections = tree.chapters
     .map(({ episode, blocks }) => ({
       episode,
-      blocks: blocks
-        .map((b, i) => ({ block: b, index: i }))
-        .filter(({ block }) => matches(block)),
+      blocks: blocks.flatMap((block, index) => {
+        if (flagged && !block.items.some((s) => tree.risks.has(s.clip.id)))
+          return []
+        const hit = query ? sceneHit(block, query) : undefined
+        return query && !hit ? [] : [{ block, index, hit }]
+      }),
     }))
     .filter((g) => g.blocks.length)
   type Row = { id: string } & (
-    | { block: Block; index: number }
+    | { block: Block; index: number; hit?: SceneHit }
     | { title: string; total: number; closed: boolean }
   )
   const rows: Row[] = []
@@ -186,6 +210,16 @@ export function SceneIndex({
           style={{ paddingInlineStart: '1.95rem', fontSize: 'var(--text-xs)' }}
           value={word}
           onChange={(e) => filter(e.target.value)}
+          onKeyDown={(e) => {
+            const row = rows[1]
+            if (
+              rows.length === 2 &&
+              'block' in row &&
+              row.hit &&
+              confirmHit(e, query)
+            )
+              openHit(store, row.hit)
+          }}
           placeholder={tx('sceneFilter')}
           aria-label={tx('sceneFilter')}
         />
@@ -222,6 +256,7 @@ export function SceneIndex({
                   current={row.id === current?.id}
                   tree={tree}
                   number={row.index}
+                  hit={row.hit}
                 />
               )
             const { id, title, total, closed } = row

@@ -2,6 +2,7 @@ import type { Asset, Clip } from '@/api/creative-document'
 import type { Cue } from '@/api/creative-script'
 import { useText } from './common'
 import { audioSamples, secs } from './dialogue-clock'
+import { shotNumber } from './scene-search'
 import { useSceneVersion } from './use-scene-version'
 
 function sourceLines(clips: Clip[]) {
@@ -47,8 +48,8 @@ export function sourceOptions(
         keywords: origin,
         // A number in an asset ID or generated filename is not a shot number.
         matchQuery(query: string) {
-          const shot = /^(?:第|shot|#)?\s*(\d+)\s*镜?$/.exec(query)
-          return shot ? cue?.n === Number(shot[1]) : undefined
+          const n = shotNumber(query)
+          return n === undefined ? undefined : cue?.n === n
         },
         description: [
           line.voice?.asset_id === a.id && tx('voiceInUse'),

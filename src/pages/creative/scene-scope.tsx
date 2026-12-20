@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { useText } from './common'
 import { LookImage } from './look-image'
+import { shotNumber } from './scene-search'
 import { ordinal, ScenePoster } from './scene-index'
 import { bind, pinsAtCapacity } from './scene-edits'
 import { useSession } from './session'
@@ -75,6 +76,7 @@ export function ApplyLook({
   const [page, turn] = useState<number | null>(null)
   const [only, view] = useState<number | null>(null)
   const input = word.trim().toLocaleLowerCase()
+  const n = shotNumber(input)
   const reviewing = large && only !== null && !!selected.length
   const matches = reviewing
     ? selected
@@ -82,12 +84,12 @@ export function ApplyLook({
         const p = pin(s)
         if (kind === 'scopeSource' && (!p || !automatic(s))) return false
         if (kind === 'scopeExceptions' && !p?.exception) return false
+        if (n !== undefined) return s.index + 1 === n
         return (
           !input ||
           [
             b.episode?.title,
             b.scene?.title,
-            ordinal(s.index),
             s.shot.title,
             s.shot.note,
             p?.exception,

@@ -1,5 +1,11 @@
 import { ScenePager } from './scene-pager'
-import { useDeferredValue, useMemo, useState } from 'react'
+import {
+  useDeferredValue,
+  useLayoutEffect,
+  useRef,
+  useMemo,
+  useState,
+} from 'react'
 import {
   Clapperboard,
   FileSearch,
@@ -38,7 +44,13 @@ import { TICK, secs } from './dialogue-clock'
 import { ScenePoster, ordinal } from './scene-index'
 import type { Tree, Block } from './scene-tree'
 import {
-  containsText,
+  confirmHit,
+  openHit,
+  MatchText,
+  sceneHit,
+  type SceneHit,
+} from './scene-search'
+import {
   overviewFilters,
   overviewOf,
   overviewScope,
@@ -57,6 +69,7 @@ const PAGE = 48
 
 function Card({
   card,
+  hit,
   current,
   picked,
   disabled,
@@ -65,6 +78,7 @@ function Card({
   close,
 }: {
   card: SceneCard
+  hit?: SceneHit
   current: boolean
   picked: boolean
   disabled: boolean
@@ -80,7 +94,9 @@ function Card({
   const [playing, play] = useState(false)
   const excerpt =
     block.scene?.note.trim() || lines[0]?.line.text || first.shot.note.trim()
-  const time = timecode(block.start)
+  const time = timecode(hit?.frame ?? block.start)
+  const open = () =>
+    jump(hit?.item ?? first, hit?.line ? 'sceneLines' : 'sceneShots', hit?.line)
   return (
     <article
       className="cs-overview-card"
@@ -91,9 +107,11 @@ function Card({
         <button
           type="button"
           aria-label={tx('overviewJump', { name: title })}
-          onClick={() => jump(first, 'sceneShots')}
+          onClick={open}
         >
-          <ScenePoster item={block.items.find((i) => i.asset) ?? first} />
+          <ScenePoster
+            item={hit?.item ?? block.items.find((i) => i.asset) ?? first}
+          />
           <code>{time.startsWith('00:') ? time.slice(3) : time}</code>
           <span>
             {tx('lineDuration', { n: secs((block.end - block.start) * TICK) })}
@@ -139,7 +157,23 @@ function Card({
           {current && <em>{tx('overviewHere')}</em>}
         </div>
         <strong title={title}>{title}</strong>
-        {excerpt && <p title={excerpt}>{excerpt}</p>}
+        {hit ? (
+          <button
+            type="button"
+            className="cs-hit-text"
+            onClick={open}
+            title={hit.text}
+            aria-label={tx('lineJump', {
+              n: hit.item.index + 1,
+              text: hit.text,
+            })}
+          >
+            {tx('lineThis', { n: hit.item.index + 1 })} ·{' '}
+            <MatchText hit={hit} />
+          </button>
+        ) : (
+          excerpt && <p title={excerpt}>{excerpt}</p>
+        )}
         <div className="cs-overview-tools">
           <button type="button" onClick={() => jump(first, 'sceneShots')}>
             <Clapperboard />
@@ -213,7 +247,7 @@ function Overview({ tree, block, runs, close }: Props & { close: () => void }) {
       cards.filter(
         (c) =>
           (episode === 'all' || String(c.group) === episode) &&
-          containsText(c.block, query),
+          (!query || sceneHit(c.block, query)),
       ),
     [cards, episode, query],
   )
@@ -223,6 +257,11 @@ function Overview({ tree, block, runs, close }: Props & { close: () => void }) {
     : visibleScenes(results, filter)
   const total = Math.ceil(matching.length / PAGE)
   const number = Math.max(0, Math.min(page, total - 1))
+  const grid = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const body = grid.current?.parentElement
+    if (body) body.scrollTop = 0
+  }, [episode, filter, number, query, only])
   const visible = matching.slice(number * PAGE, (number + 1) * PAGE)
   const hidden =
     picked.size - visible.filter((c) => picked.has(c.block.id)).length
@@ -314,6 +353,15 @@ function Overview({ tree, block, runs, close }: Props & { close: () => void }) {
             inputSize="sm"
             type="search"
             value={key}
+            onKeyDown={(e) => {
+              if (matching.length !== 1 || picked.size || !confirmHit(e, query))
+                return
+              const hit = sceneHit(matching[0].block, query)
+              if (hit) {
+                close()
+                openHit(store, hit)
+              }
+            }}
             aria-label={tx('sceneFilter')}
             placeholder={tx('sceneFilter')}
             onChange={(e) => {
@@ -352,10 +400,7 @@ function Overview({ tree, block, runs, close }: Props & { close: () => void }) {
             )}
           </Button>
         </div>
-        <DialogBody
-          className="cs-overview-body"
-          key={[episode, filter, number, query, only].join('/')}
-        >
+        <DialogBody className="cs-overview-body">
           {!visible.length && (
             <div className="cs-overview-empty">
               <Search />
@@ -374,11 +419,12 @@ function Overview({ tree, block, runs, close }: Props & { close: () => void }) {
               </Button>
             </div>
           )}
-          <div className="cs-overview-grid">
+          <div ref={grid} className="cs-overview-grid">
             {visible.map((card) => (
               <Card
                 key={card.block.id}
                 card={card}
+                hit={!only && query ? sceneHit(card.block, query) : undefined}
                 current={card.block.id === block.id}
                 picked={picked.has(card.block.id)}
                 disabled={!picked.has(card.block.id) && scenes.length === LIMIT}
