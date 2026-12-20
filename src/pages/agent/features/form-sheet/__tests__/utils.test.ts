@@ -447,3 +447,31 @@ test('Keenable uses the active language in both node and tool forms', async () =
     assert.match(resolveFormSheetDescription(tool), message)
   }
 })
+
+test('search tools and pipeline steps use localized descriptions inside the form sheet', async () => {
+  const i18n = createInstance()
+  await i18n.init({
+    lng: 'en-US',
+    resources: {
+      'en-US': { translation: enFlow },
+      'zh-CN': { translation: zhFlow },
+    },
+  })
+  for (const language of ['en-US', 'zh-CN']) {
+    await i18n.changeLanguage(language)
+    for (const type of [
+      Operator.ArXiv,
+      Operator.GitHub,
+      Operator.SearXNG,
+      Operator.QAChunker,
+      Operator.Parser,
+    ]) {
+      const message = resolveFormSheetDescription({
+        operatorType: type,
+        operatorDefinition: getOperatorDefinition(type),
+        t: i18n.t.bind(i18n),
+      })
+      assert.equal(/[一-鿿]/.test(message), language === 'zh-CN', type)
+    }
+  }
+})
