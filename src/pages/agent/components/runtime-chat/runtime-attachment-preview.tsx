@@ -51,7 +51,7 @@ export function RuntimeAttachmentPreview({
           <DialogTitle className="truncate">{file.name}</DialogTitle>
         </DialogHeader>
         {open && (
-          <div className="h-[70dvh] min-h-0 overflow-auto border-t border-line-subtle">
+          <div className="h-[70vh] min-h-0 overflow-auto border-t border-line-subtle">
             <GeneratedDocument docId={id} docName={file.name} docType={ext} />
           </div>
         )}
