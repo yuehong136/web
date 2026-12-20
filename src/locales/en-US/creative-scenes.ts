@@ -364,4 +364,10 @@ export const sceneLabels = {
   runReviewEdit: 'Edit before using',
   runOrder: 'Step {{n}}',
   runInfo: 'View shared text',
+  voicePause: 'Pause audition',
+  voiceMuted: 'Muted',
+  voicePosition: 'Audition position',
+  voiceLength: 'Length used',
+  voiceExcerpt: '{{from}}–{{to}} s of {{total}} s',
+  voiceReset: 'Reset range',
 } as const

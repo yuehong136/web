@@ -9,10 +9,10 @@ import { Slider } from '@/components/ui/slider'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { useSession } from './session'
 import { Tool, useText } from './common'
-import { useMedia, Waveform } from './media'
+import { Recording } from './wave-audition'
 import { attachAudio } from './scene-edits'
 import { secs } from './cue-strip'
-import { RATE, audioSamples, TICK } from './dialogue-clock'
+import { RATE, audioSamples } from './dialogue-clock'
 
 export type ChangeCue = (cue: Cue, group?: string) => void
 export function SampleInput({
@@ -64,25 +64,6 @@ export function SampleInput({
         }}
       />
     </Label>
-  )
-}
-export function Recording({ asset, text }: { asset: Asset; text: string }) {
-  const space = useSession(),
-    tx = useText()
-  const { url, isError } = useMedia(space, asset)
-  if (isError) return <small>{tx('media_offline')}</small>
-  return url ? (
-    // eslint-disable-next-line jsx-a11y/media-has-caption -- Transcript is shown directly in the adjacent dialogue editor or candidate.
-    <audio
-      className="cs-voice-player"
-      controls
-      preload="metadata"
-      aria-label={tx('lineListen') + ' · ' + text}
-      src={url}
-      onPlay={() => space.store.setState({ playing: false })}
-    />
-  ) : (
-    <small>{tx('loading')}</small>
   )
 }
 export function CueAudio({
@@ -189,14 +170,7 @@ export function CueAudio({
         ))}
       {voice && current && !picking && (
         <>
-          <div className="cs-voice-source">
-            <Waveform
-              asset={current}
-              from={voice.in_sample / TICK}
-              frames={voice.samples / TICK}
-            />
-            <small>{current.name}</small>
-          </div>
+          <Recording asset={current} text={line.text} voice={voice} />
           <div className="cs-voice-level">
             <Volume2 />
             <Slider
@@ -212,15 +186,54 @@ export function CueAudio({
             />
             <code>{voice.volume}%</code>
           </div>
-          <SampleInput
-            name={tx('lineAudioStart')}
-            samples={samples}
-            amount={voice.in_sample}
-            max={audioSamples(current) - 1}
-            apply={(n) => apply(current, n)}
-          />
-          {voice.in_sample + voice.samples < audioSamples(current) && (
-            <small>{tx('lineShort', { s: secs(voice.samples) })}</small>
+          <div className="cs-cue-inputs">
+            <SampleInput
+              name={tx('lineAudioStart')}
+              samples={samples}
+              amount={voice.in_sample}
+              max={audioSamples(current) - 1}
+              apply={(n) =>
+                change({
+                  ...line,
+                  voice: {
+                    ...voice,
+                    in_sample: n,
+                    samples: Math.min(voice.samples, audioSamples(current) - n),
+                  },
+                })
+              }
+            />
+            <SampleInput
+              name={tx('voiceLength')}
+              samples={samples}
+              amount={voice.samples}
+              min={1}
+              max={Math.min(limit, audioSamples(current) - voice.in_sample)}
+              apply={(n) =>
+                change({ ...line, voice: { ...voice, samples: n } })
+              }
+            />
+          </div>
+          {(voice.in_sample > 0 || voice.samples < audioSamples(current)) && (
+            <div className="cs-voice-range">
+              <small>
+                {tx('voiceExcerpt', {
+                  from: secs(voice.in_sample),
+                  to: secs(voice.in_sample + voice.samples),
+                  total: secs(audioSamples(current)),
+                })}
+              </small>
+              {(voice.in_sample > 0 ||
+                voice.samples < Math.min(limit, audioSamples(current))) && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => apply(current, 0)}
+                >
+                  {tx('voiceReset')}
+                </Button>
+              )}
+            </div>
           )}
         </>
       )}

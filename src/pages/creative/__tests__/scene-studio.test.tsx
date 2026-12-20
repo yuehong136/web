@@ -14,7 +14,7 @@ import { addVersion, bind, describePlacement } from '../scene-edits'
 import { makeBatch } from '../scene-work'
 import { vttFor } from '../scene-captions'
 import { groupShots } from '../scene-tree'
-import { data, documentA, space, caps } from './studio-fixtures'
+import { audio, data, documentA, space, caps } from './studio-fixtures'
 
 let root: Root,
   host: HTMLDivElement,
@@ -221,6 +221,54 @@ it('edits a timed subtitle, nudges by one sample or one frame and keeps playback
   expect(line()).toBeUndefined()
   await act(async () => desk.getState().undo())
   expect(line()?.end).toBe(end - 2001)
+})
+
+it('auditions the selected span, trims voice independently, and restores without changing subtitle timing', async () => {
+  const doc = structuredClone(grouped)
+  const line = {
+    id: newId(),
+    text: '回家。',
+    speaker: '',
+    subtitle: true,
+    start: 500,
+    end: 96500,
+    voice: { asset_id: audio.id, in_sample: 500, samples: 64512, volume: 110 },
+  }
+  doc.clips[0].script!.lines = [line]
+  await mount(doc)
+  await click('台词')
+  const ruler = host.querySelector<HTMLInputElement>(
+    '[aria-label="试听位置 · 回家。"]',
+  )!
+  expect(ruler.max).toBe('64512')
+  expect(button('试听录音 · 回家。')).toBeDefined()
+  await act(async () => {
+    ruler.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    )
+  })
+  expect(ruler.value).toBe('2000')
+  const duration = host.querySelectorAll<HTMLInputElement>(
+    '.cs-voice-box input[type="number"]',
+  )[1]
+  await act(async () => {
+    duration.focus()
+    duration.value = '0.42'
+    duration.blur()
+  })
+  const current = () => desk.getState().doc.clips[0].script!.lines[0]
+  expect(current()).toMatchObject({
+    ...line,
+    voice: { ...line.voice, samples: 20160 },
+  })
+  await click('还原范围')
+  expect(current().voice).toMatchObject({
+    in_sample: 0,
+    samples: 96000,
+    volume: 110,
+  })
+  expect(current().end).toBe(96500)
+  expect(current().text).toBe(line.text)
 })
 
 async function available(name: string) {

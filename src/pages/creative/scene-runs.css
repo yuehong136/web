@@ -252,15 +252,6 @@
     .cs-step-status {
     color: var(--color-warning-fg);
   }
-  .cs-run-voice > .cs-wave {
-    height: 2.4rem;
-    color: var(--color-accent-fg);
-  }
-  .cs-run-voice > audio {
-    width: 100%;
-    min-width: 0;
-    height: 2.4rem;
-  }
   .cs-run-advice > ul {
     list-style: disc;
     padding-inline-start: var(--space-base);

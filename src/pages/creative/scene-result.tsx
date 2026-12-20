@@ -19,11 +19,11 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { Problem, Tool, useText } from './common'
 import { useDesk, useSession } from './session'
-import { useObjectUrl, Waveform } from './media'
+import { useObjectUrl } from './media'
 import { audioSamples, TICK } from './dialogue-clock'
 import { money } from './direction'
 import { applySuggestion, acceptVoice } from './scene-edits'
-import { Recording } from './cue-audio'
+import { Recording } from './wave-audition'
 import { secs } from './cue-strip'
 import type { Tree } from './scene-tree'
 import type { Target } from './scene-work'
@@ -222,12 +222,10 @@ function SuggestionRow({
 }
 
 function VoiceResult({
-  run,
   unit,
   target,
   current,
 }: {
-  run: SceneRun
   unit: Unit
   target?: Target
   current: boolean
@@ -265,11 +263,6 @@ function VoiceResult({
   const samples = audioSamples(voice)
   return (
     <div className="cs-run-voice">
-      <small>
-        {tx('runSpeakLabel')} · {run.selection.voice} ·{' '}
-        {tx('lineDuration', { n: secs(samples) })}
-      </small>
-      <Waveform asset={voice} />
       <Recording asset={voice} text={target?.cue?.text ?? voice.name} />
       {valid && line && samples > line.end - line.start && (
         <small>{tx('lineShort', { s: secs(line.end - line.start) })}</small>
@@ -345,9 +338,7 @@ export function StepResult({ run, unit, tree, current, target }: Props) {
       </>
     )
   if (run.selection.mode === 'voice')
-    return (
-      <VoiceResult current={current} target={target} run={run} unit={unit} />
-    )
+    return <VoiceResult current={current} target={target} unit={unit} />
   const notes = unit.notes
   if (!notes) return null
   return (

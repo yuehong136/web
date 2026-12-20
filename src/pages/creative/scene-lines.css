@@ -216,15 +216,6 @@
     border-top: 1px solid var(--color-line);
     padding-top: var(--space-base);
   }
-  .cs-voice-source .cs-wave {
-    color: var(--color-accent-fg);
-    height: 2rem;
-  }
-  .cs-voice-player {
-    width: 100%;
-    min-width: 0;
-    height: 2.5rem;
-  }
   .cs-voice-level code {
     font-size: var(--text-xs);
     min-width: 4ch;

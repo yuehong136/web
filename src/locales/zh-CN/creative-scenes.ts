@@ -347,4 +347,10 @@ export const sceneLabels = {
   runReviewEdit: '编辑后再采用',
   runOrder: '第 {{n}} 项',
   runInfo: '查看发送内容',
+  voicePause: '暂停试听',
+  voiceMuted: '音量为零',
+  voicePosition: '试听位置',
+  voiceLength: '使用时长',
+  voiceExcerpt: '截取 {{from}}–{{to}} 秒 · 原长 {{total}} 秒',
+  voiceReset: '还原范围',
 } as const
