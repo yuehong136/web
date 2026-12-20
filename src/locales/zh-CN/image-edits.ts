@@ -130,7 +130,8 @@ export const edits = {
   protected: '选区外已还原原图像素。请检查选区边缘。',
   advice: '请核对标注位置和其他区域的变化。',
   changed: '生成后指令或模型已变。以下是提交时的内容，采用将按原请求另存。',
-  newBranch: '采用后新增一个平面版本。父版、图层和主图保持不变。',
+  newBranch:
+    '采用后新增一个平面版本，原版和主图不变。要保留可编辑图层，可在多尺寸排版中使用 AI 换背景。',
   inspect: '检查标注',
   backToCandidate: '查看候选',
   discard: '丢弃候选',

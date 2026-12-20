@@ -14,6 +14,9 @@ import { CandidateReview } from '@/pages/images/candidate-review'
 import { DraftBar, layoutNs as key } from '@/pages/images/draft-bar'
 import type { ImageModel } from '@/pages/images/draft'
 import { LayoutCanvas, layoutIssue } from '@/pages/images/layout-canvas'
+import { TemplateAction } from '@/pages/images/template-action'
+import { TemplateFields } from '@/pages/images/template-fields'
+import { layoutObjects } from '@/pages/images/layout-objects'
 import { LayoutControls } from '@/pages/images/layout-controls'
 import { boardNames, isDraftConflict } from '@/pages/images/use-studio-draft'
 import type { Studio } from '@/pages/images/use-version-studio'
@@ -142,7 +145,18 @@ function Delivery({
           </Button>
         ) : (
           <span>
-            {t(key + (count ? 'delivery.info' : 'delivery.empty'), { count })}
+            {s.draft.live.template && count
+              ? t(ns + 'template.delivery', {
+                  count,
+                  images:
+                    s.draft.live.output?.layers.filter(
+                      (l) => l.z_index && l.visible && l.opacity && !l.text,
+                    ).length ?? 0,
+                  fields: s.draft.live.template.fields.length,
+                })
+              : t(key + (count ? 'delivery.info' : 'delivery.empty'), {
+                  count,
+                })}
           </span>
         )}
         {publish.isError && !isDraftConflict(publish.error) && (
@@ -226,20 +240,30 @@ export function LayoutStudio({
     !!proof.data &&
     !proof.isError
   const current = proof.data?.boards.find((item) => item.id === active)
-  const visible =
-    live.output?.layers.filter(
-      (layer) => layer.z_index && layer.visible && layer.opacity,
-    ) ?? []
+  const visible = layoutObjects(live, active)
   const [object, setObject] = useState<string>()
+  function focusField(id: string) {
+    setObject(id)
+    const input = panel.current?.querySelector<HTMLTextAreaElement>(
+      'textarea[data-field-id="' + id + '"]',
+    )
+    if (input) {
+      input.focus()
+      input.select()
+    }
+  }
   const target = (
     visible.find((item) => item.layer_id === object) ??
+    live.template?.fields[0] ??
     visible.find((item) => !item.text) ??
     visible[0]
   )?.layer_id
   const watching = !!candidate && !candidate.accepted
   const previewOK =
     !!proof.data?.deliverables &&
-    proof.data.boards.every((item) => !item.selected || !!item.png)
+    proof.data.boards.every(
+      (item) => !item.selected || (!!item.png && !item.error),
+    )
   const loading =
     !changed &&
     draft.online &&
@@ -256,7 +280,9 @@ export function LayoutStudio({
           title={t(key + 'back')}
           aria-label={t(key + 'back')}
           disabled={s.isBusy}
-          onClick={draft.exit}
+          onClick={() =>
+            live.template ? s.leave.request(draft.exit) : draft.exit()
+          }
         >
           <ArrowLeft />
         </Button>
@@ -266,6 +292,7 @@ export function LayoutStudio({
         <span className="min-w-0 flex-1 truncate text-xs text-fg-muted">
           {work.title || t(ns + 'untitled')}
         </span>
+        <TemplateAction studio={s} />
         {s.selected && (
           <span className="work-index">{'V' + s.selected.number}</span>
         )}
@@ -302,6 +329,7 @@ export function LayoutStudio({
             setOriginal(choice === 'original' ? candidate?.id : undefined)
           }
           target={target}
+          focusField={focusField}
         />
         <aside
           ref={panel}
@@ -318,11 +346,36 @@ export function LayoutStudio({
           {proof.isError && !changed && (
             <WorkError error={proof.error} retry={() => void proof.refetch()} />
           )}
+          {current?.png && current.error && (
+            <div role="alert" className="template-collision">
+              {t(layoutIssue(current.error))}
+              {current.issue_layer_id && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => focusField(current.issue_layer_id!)}
+                >
+                  {t(ns + 'template.locate')}
+                </Button>
+              )}
+            </div>
+          )}
           {current?.warnings.map((code) => (
             <div className="layout-warning" key={code}>
               {t(layoutIssue(code))}
             </div>
           ))}
+          {live.template && !watching && (
+            <fieldset disabled={s.isBusy} className="min-w-0">
+              <TemplateFields
+                draft={draft}
+                board={board}
+                target={target}
+                select={setObject}
+              />
+            </fieldset>
+          )}
           {!!live.output && (s.support.background || candidate) && (
             <CandidateReview
               key={confirmed?.id}
@@ -346,6 +399,14 @@ export function LayoutStudio({
             />
           )}
           <fieldset disabled={s.isBusy} className="min-w-0">
+            {live.template && watching && (
+              <TemplateFields
+                draft={draft}
+                board={board}
+                target={target}
+                select={setObject}
+              />
+            )}
             <LayoutControls
               draft={draft}
               board={board}

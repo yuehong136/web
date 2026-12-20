@@ -149,7 +149,7 @@ export const edits = {
   changed:
     'The model or instructions changed. Accepting saves the original request shown here as a separate version.',
   newBranch:
-    'Accepting creates a flat version. The parent, layers and primary image stay unchanged.',
+    'Accepting creates a flat version and keeps the original. To retain editable layers, generate a background in Resize & arrange.',
   inspect: 'Inspect marks',
   backToCandidate: 'View candidate',
   discard: 'Discard candidate',

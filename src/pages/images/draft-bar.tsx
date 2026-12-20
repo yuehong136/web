@@ -159,6 +159,11 @@ export function DraftBar({
             </Button>
           </ActionMenuTrigger>
           <ActionMenuContent className="max-h-64 overflow-y-auto">
+            {d.live.template && (
+              <ActionMenuItem onSelect={d.startNew}>
+                {t(ns + 'template.fresh')}
+              </ActionMenuItem>
+            )}
             {list.data
               ?.filter((item) => item.id !== confirmed?.id)
               .map((item) => (

@@ -66,7 +66,7 @@ export const koreanTranslationStatus = {
   },
   studio: {
     translated: 167,
-    englishFallback: 777,
+    englishFallback: 840,
   },
   mcp: {
     translated: 41,

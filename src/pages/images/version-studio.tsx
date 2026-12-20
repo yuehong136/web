@@ -69,12 +69,12 @@ function Workspace({
       event.defaultPrevented ||
       sorting ||
       s.edits ||
-      s.draft.active ||
+      (s.draft.active && !s.draft.live.template) ||
       s.comparing ||
       s.title !== undefined ||
       event.nativeEvent.isComposing ||
       s.isBusy ||
-      !s.layers ||
+      (!s.layers && !s.draft.live.template) ||
       !(event.target instanceof HTMLElement) ||
       !event.currentTarget.contains(event.target) ||
       event.target.closest('input,textarea,[contenteditable]')
@@ -84,7 +84,10 @@ function Workspace({
       const key = event.key.toLowerCase()
       if (key === 's' || key === 'z' || key === 'y') {
         event.preventDefault()
-        if (key === 's') s.save()
+        if (s.draft.active && s.draft.live.template) {
+          if (key !== 's')
+            (key === 'z' && !event.shiftKey ? s.draft.undo : s.draft.redo)?.()
+        } else if (key === 's') s.save()
         else
           s.state.edit({
             type: key === 'z' && !event.shiftKey ? 'undo' : 'redo',
@@ -247,7 +250,10 @@ export function VersionStudio(props: Props) {
   const { t } = useTranslation()
   const query = useWork(props.target.artwork_id)
   const close = () => props.drawing.studio.open(undefined)
-  if (query.data) return <Workspace {...props} work={query.data} />
+  if (query.data)
+    return (
+      <Workspace key={props.target.draft_id} {...props} work={query.data} />
+    )
   return (
     <ModalRoot
       open

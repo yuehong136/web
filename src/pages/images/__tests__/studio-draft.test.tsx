@@ -9,6 +9,12 @@ import {
   type DraftState,
   type LayoutDraft,
 } from '@/api/image-layouts'
+import {
+  fieldValue,
+  immovable,
+  layoutObjects,
+} from '@/pages/images/layout-objects'
+import { place } from '@/pages/images/layout-canvas'
 import { originalPictures } from '@/pages/images/finished-image-picker'
 import {
   useStudioDraft,
@@ -255,4 +261,109 @@ it('never exposes split fragments or unapproved backgrounds as finished original
   expect(originalPictures({ ...batch, background_candidate: true })).toEqual([])
   expect(originalPictures({ ...batch, edit_candidate: true })).toEqual([])
   expect(originalPictures({ ...batch, state: 'failed' })).toEqual([])
+})
+
+async function openTemplate(movable = true) {
+  await open()
+  const state: DraftState = {
+    ...draft.live,
+    template: {
+      schema_version: 1,
+      id: work,
+      name: 'Launch',
+      engine: 'template-1',
+      boxes: { square: {}, wide: {}, story: {} },
+      protected_ids: [],
+      fields: [
+        {
+          layer_id: other,
+          role: 'headline',
+          movable,
+          added: true,
+          caption: {
+            value: 'July',
+            font_key: 'demo',
+            size_px: 64,
+            line_height_px: 80,
+            color: '#111111',
+            align: 'center',
+          },
+          overrides: {},
+        },
+      ],
+    },
+  }
+  vi.spyOn(imageLayouts, 'get').mockResolvedValue(copy(state))
+  await open(base, key)
+  await advance()
+  expect(draft.active && draft.synced).toBe(true)
+  return state
+}
+it('edits a bound field once per typing group and restores only the selected artboard without touching its template', async () => {
+  const source = await openTemplate()
+  const field = () => draft.live.template!.fields[0]
+  const type = (value: string) =>
+    act(() =>
+      draft.updateField(
+        { ...field(), caption: { ...field().caption, value } },
+        other + '/shared',
+      ),
+    )
+  type('A')
+  type('August')
+  act(() => draft.endTyping())
+  type('September')
+  act(() => draft.undo?.())
+  expect(field().caption.value).toBe('August')
+  act(() => draft.undo?.())
+  expect(field().caption.value).toBe('July')
+  expect(draft.undo).toBeUndefined()
+  act(() => draft.redo?.())
+  act(() => draft.updateField({ ...field(), overrides: { wide: 'Sale' } }))
+  expect(draft.redo).toBeUndefined()
+  expect(layoutObjects(draft.live, 'wide')).toEqual([
+    { layer_id: other, text: 'Sale' },
+  ])
+  expect(fieldValue(field(), 'story')).toBe('August')
+  act(() => draft.updateField({ ...field(), overrides: {} }))
+  expect(fieldValue(field(), 'wide')).toBe('August')
+  expect(source.template!.fields[0].caption.value).toBe('July')
+  act(() => draft.patch('story', { selected: false }))
+  await advance(430)
+  await advance()
+  expect(draft.synced).toBe(true)
+  expect(imageLayouts.save).toHaveBeenCalledTimes(1)
+  expect(draft.confirmed?.state.boards[2].selected).toBe(false)
+  expect(imageLayouts.create).not.toHaveBeenCalled()
+  act(() => draft.exit())
+  expect(draft.live.template).toBeUndefined()
+  expect(draft.active).toBe(false)
+  expect(draft.undo).toBeUndefined()
+})
+it('enforces fixed added text even with no original layer and starts a separate ordinary draft explicitly', async () => {
+  await openTemplate(false)
+  expect(immovable(draft.live, other)).toBe(true)
+  act(() =>
+    place(draft, draft.live.boards[0], {
+      layer_id: other,
+      x: 0.3,
+      y: 0.7,
+      scale: 1,
+    }),
+  )
+  expect(draft.live.boards[0].positions).toEqual([])
+  expect(draft.synced).toBe(true)
+  const field = draft.live.template!.fields[0]
+  act(() => draft.updateField({ ...field, overrides: { wide: '  ' } }))
+  await advance(600)
+  expect(draft.invalid).toBe(true)
+  expect(imageLayouts.save).not.toHaveBeenCalled()
+  act(() => draft.undo?.())
+  expect(draft.synced).toBe(true)
+  act(() => draft.startNew())
+  await advance(250)
+  await advance()
+  expect(draft.live.template).toBeUndefined()
+  expect(vi.mocked(imageLayouts.create).mock.calls[0][4]).toBe(true)
+  expect(draft.synced).toBe(true)
 })

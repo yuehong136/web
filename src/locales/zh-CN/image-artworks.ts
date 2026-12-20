@@ -1,7 +1,9 @@
 import { edits } from './image-edits'
+import { template } from './image-templates'
 import { layout } from './image-layouts'
 
 export const work = {
+  template,
   layout,
   edits,
   shelves: '绘画视图',
@@ -155,6 +157,14 @@ export const work = {
   lineHeight: '行高 (px)',
   applyText: '应用文字',
   errors: {
+    text_overlap: '文字遮住了受保护的主体。请移动文字或缩小文字框。',
+    template_changed: '模板布局已变化，请从原版本重新创建。',
+    template_locked: '模板已锁定此属性，请从原版调整。',
+    template_source: '请选择有效的文字层，或从普通排版新建模板。',
+    template_limit: '这件作品已有 50 个模板。先删除不用的模板。',
+    template_in_use:
+      '个人模板正在使用此素材。请先在作品的「个人模板」中移除相关模板。',
+
     edit_unsupported: '当前模型不支持这种编辑方式，请调整选区或切换模型。',
     note_required: '每处标注需填写说明，或补充整体要求。',
     prompt_required: '请填写整体要求。',

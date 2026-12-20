@@ -13,6 +13,8 @@ export const artworkKeys = {
     [...artworkKeys.work(owner, work), 'versions', parent] as const,
   version: (owner: string, work: string, id?: string) =>
     [...artworkKeys.work(owner, work), 'version', id] as const,
+  templates: (owner: string, work: string) =>
+    [...artworkKeys.work(owner, work), 'templates'] as const,
   impact: (owner: string, work: string, id?: string) =>
     [...artworkKeys.work(owner, work), 'impact', id] as const,
   suggestion: (owner: string, work: string, id: string, layer: string) =>

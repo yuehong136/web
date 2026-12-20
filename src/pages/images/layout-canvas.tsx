@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { layoutNs as key } from '@/pages/images/draft-bar'
+import { immovable } from '@/pages/images/layout-objects'
+import { ns } from '@/pages/images/work-feedback'
 import { boardSizes, type StudioDraft } from '@/pages/images/use-studio-draft'
 
 export type BoardProof = LayoutProof['boards'][number]
@@ -20,7 +22,7 @@ export function place(
   board: LayoutBoard,
   position: Placement,
 ) {
-  if (draft.live.locked.includes(position.layer_id)) return
+  if (immovable(draft.live, position.layer_id)) return
   const { layer_id, x, y, scale } = position
   draft.patch(board.id, {
     positions: [
@@ -45,7 +47,9 @@ function MoveTarget({
   rect,
   board,
   draft,
+  edit,
 }: {
+  edit?: () => void
   rect: Rect
   board: LayoutBoard
   draft: StudioDraft
@@ -81,6 +85,7 @@ function MoveTarget({
       }}
       aria-label={t(key + 'drag')}
       title={t(key + 'drag')}
+      onDoubleClick={edit}
       onPointerDown={(event) => {
         const parent =
           event.currentTarget.parentElement?.getBoundingClientRect()
@@ -109,6 +114,11 @@ function MoveTarget({
           place(draft, board, next)
       }}
       onKeyDown={(event) => {
+        if (event.key === 'Enter' && edit) {
+          event.preventDefault()
+          edit()
+          return
+        }
         if (!event.key.startsWith('Arrow')) return
         event.preventDefault()
         const amount = event.shiftKey ? 10 : 1
@@ -142,6 +152,8 @@ export function layoutIssue(error: string) {
     'errors.' +
     ([
       'text_overflow',
+      'text_overlap',
+      'template_changed',
       'layer_outside',
       'empty_layout',
       'font_unavailable',
@@ -167,6 +179,7 @@ type Props = {
   choice?: 'original' | 'candidate'
   choose: (value: 'original' | 'candidate') => void
   target?: string
+  focusField?: (id: string) => void
 }
 export function LayoutCanvas({
   draft,
@@ -178,11 +191,13 @@ export function LayoutCanvas({
   choice,
   choose,
   target,
+  focusField,
 }: Props) {
   const { t } = useTranslation()
   const [guides, show] = useState(false)
   const current = proof?.boards.find((item) => item.id === board.id)
   const rect = current?.positions.find((item) => item.layer_id === target)
+  const fields = draft.live.template?.fields
   const [width, height] = boardSizes[board.id]
   const name = (id: BoardId) => t(key + 'board.' + id) + ' ' + ratios[id]
   return (
@@ -231,16 +246,53 @@ export function LayoutCanvas({
               src={'data:image/png;base64,' + current.png}
             />
             {guides && <div className="layout-guide" />}
-            {rect &&
+            {fields &&
+              focusField &&
               !disabled &&
-              !draft.live.locked.includes(rect.layer_id) && (
-                <MoveTarget
-                  key={board.id + rect.layer_id}
-                  rect={rect}
-                  board={board}
-                  draft={draft}
-                />
-              )}
+              current.positions.map((position) => {
+                const field = fields.find(
+                  (f) => f.layer_id === position.layer_id,
+                )
+                if (
+                  !field ||
+                  (position.layer_id === target &&
+                    !immovable(draft.live, position.layer_id))
+                )
+                  return null
+                const label = t(ns + 'template.focus', {
+                  field: t(ns + 'template.role.' + field.role),
+                  index: fields.indexOf(field) + 1,
+                })
+                return (
+                  <button
+                    key={position.layer_id}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    className="layout-target template-target focus-ring"
+                    style={{
+                      width: position.width * 100 + '%',
+                      height: position.height * 100 + '%',
+                      left: position.x * 100 + '%',
+                      top: position.y * 100 + '%',
+                    }}
+                    onClick={() => focusField(position.layer_id)}
+                  />
+                )
+              })}
+            {rect && !disabled && !immovable(draft.live, rect.layer_id) && (
+              <MoveTarget
+                key={board.id + rect.layer_id}
+                rect={rect}
+                edit={
+                  fields?.some((field) => field.layer_id === rect.layer_id)
+                    ? () => focusField?.(rect.layer_id)
+                    : undefined
+                }
+                board={board}
+                draft={draft}
+              />
+            )}
           </div>
         ) : current?.error ? (
           <p
@@ -289,6 +341,12 @@ export function LayoutCanvas({
                 </span>
                 <span className="layout-name">
                   {label}
+                  {preview?.png && preview.error && (
+                    <TriangleAlert
+                      className="inline size-icon-sm text-danger-fg"
+                      aria-label={t(layoutIssue(preview.error))}
+                    />
+                  )}
                   <small>{boardSizes[item.id].join(' × ')}</small>
                 </span>
               </button>

@@ -287,6 +287,12 @@ export function useVersionStudio(
     edits,
     enterEdits,
     exitEdits,
+    openTemplateDraft: (base: string, draftId: string) =>
+      drawing.studio.open({
+        artwork_id: work.id,
+        version_id: base,
+        draft_id: draftId,
+      }),
     work,
     current,
     id,
