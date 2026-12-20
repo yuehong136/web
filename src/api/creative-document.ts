@@ -1,0 +1,192 @@
+import { z } from 'zod'
+
+export const studioId = z.string().regex(/^[a-f0-9]{32}$/)
+const id = studioId
+const orientation = z.enum(['wide', 'tall', 'square'])
+const fit = z.enum(['cover', 'contain'])
+const frame = z.number().int().min(0).max(43200)
+const span = frame.positive()
+const color = z.string().regex(/^#[a-f0-9]{6}$/i)
+const coord = z.number().int().min(-1000).max(1000)
+const extent = z.number().int().min(1).max(2000)
+const point = coord.min(0)
+const layer = z.strictObject({
+  id,
+  kind: z.enum(['rect', 'image', 'text', 'ink']),
+  asset_id: id.nullable(),
+  text: z.string().max(280),
+  color,
+  font: z.string().max(64),
+  size: z.number().int().min(1).max(300),
+  x: coord,
+  y: coord,
+  width: extent,
+  height: extent,
+  fit,
+  visible: z.boolean(),
+  opacity: z.number().int().min(0).max(100),
+  locked: z.boolean(),
+  points: z.array(z.tuple([point, point])).max(800),
+})
+const shot = z.strictObject({
+  id,
+  title: z.string().min(1).max(120),
+  scene: z.string().max(64),
+  note: z.string().max(1000),
+  takes: z.array(z.strictObject({ id, asset_id: id })).max(32),
+})
+const placement = { id, in_frame: frame, frames: span, locked: z.boolean() }
+const clip = z.strictObject({
+  ...placement,
+  shot_id: id,
+  take_id: id.nullable(),
+  fit,
+})
+const audio = z.strictObject({
+  ...placement,
+  asset_id: id,
+  track: z.enum(['a1', 'a2']),
+  start: frame,
+  volume: z.number().int().min(0).max(200),
+})
+
+// Never drop fields of a newer document during a round trip.
+export const cutSchema = z.strictObject({
+  schema_version: z.literal('studio/1'),
+  format: orientation,
+  board: z.strictObject({
+    format: orientation,
+    color,
+    layers: z.array(layer).max(48),
+  }),
+  shots: z.array(shot).max(2048),
+  clips: z.array(clip).max(2048),
+  audio: z.array(audio).max(512),
+})
+export type Cut = z.infer<typeof cutSchema>
+export type Format = Cut['format']
+export type Layer = Cut['board']['layers'][number]
+export type Shot = Cut['shots'][number]
+export type Clip = Cut['clips'][number]
+export type Sound = Cut['audio'][number]
+export const projectSchema = z.object({
+  id,
+  title: z.string(),
+  updated_at: z.string(),
+})
+export const branchSchema = projectSchema.extend({
+  head: z.number().int().positive(),
+})
+export const historySchema = z.object({
+  id,
+  number: z.number().int().positive(),
+  label: z.string(),
+  branch_id: id,
+  parent_id: id.nullable(),
+  created_at: z.string(),
+})
+const track = z.enum(['board', 'v1', 'a1', 'a2'])
+const impact = z.object({
+  placements: z.array(
+    z.object({
+      id,
+      track,
+      change: z.enum(['added', 'removed', 'changed', 'lock']),
+      uses: z.number().int().nonnegative(),
+      before: id.nullable(),
+      after: id.nullable(),
+      start: frame.nullable(),
+      frames: span.nullable(),
+    }),
+  ),
+  board: z.boolean(),
+  shots: z.boolean(),
+  duration: frame,
+  previous_duration: frame,
+})
+export const previewSchema = z.object({
+  base: id,
+  proof: z.string().regex(/^[a-f0-9]{64}$/),
+  impact,
+  dispatches: z.literal(0),
+})
+export const revisionSchema = historySchema.extend({ document: cutSchema })
+export const assetSchema = z.object({
+  id,
+  name: z.string(),
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  size: z.number().int().positive(),
+  kind: z.enum(['image', 'video', 'audio']),
+  created_at: z.string(),
+  properties: z.object({
+    width: z.number().int(),
+    height: z.number().int(),
+    sound: z.boolean(),
+    frames: frame,
+    source_width: z.number().optional(),
+    source_height: z.number().optional(),
+    source_rate: z.string().nullish(),
+    waveform: z.array(z.number().min(0).max(128)).max(160).optional(),
+  }),
+  variants: z.array(z.enum(['proxy', 'poster', 'original'])),
+  origin: z.object({
+    kind: z.enum(['upload', 'board', 'gallery', 'artwork', 'video']),
+    revision_id: id.optional(),
+    source_id: id.optional(),
+    file_id: id.optional(),
+  }),
+})
+export const snapshotSchema = z.object({
+  project: projectSchema,
+  branches: z.array(branchSchema),
+  revision: revisionSchema,
+  assets: z.array(assetSchema),
+  history: z.array(historySchema),
+})
+export const usesSchema = z.object({
+  items: z.array(
+    z.object({
+      id,
+      title: z.string(),
+      branch_id: id,
+      track,
+      start: frame.nullable(),
+    }),
+  ),
+})
+const dimensions = z.tuple([z.number().positive(), z.number().positive()])
+export const capabilitySchema = z.discriminatedUnion('enabled', [
+  z.object({ enabled: z.literal(false) }),
+  z.object({
+    enabled: z.literal(true),
+    fps: z.literal(24),
+    planner: z.boolean(),
+    media: z.boolean(),
+    fonts: z.array(z.object({ key: z.string(), family: z.string() })),
+    formats: z.object({
+      wide: dimensions,
+      tall: dimensions,
+      square: dimensions,
+    }),
+  }),
+])
+export type StudioCapabilities = Extract<
+  z.infer<typeof capabilitySchema>,
+  { enabled: true }
+>
+export type Project = z.infer<typeof projectSchema>
+export type Branch = z.infer<typeof branchSchema>
+export type Revision = z.infer<typeof revisionSchema>
+export type Asset = z.infer<typeof assetSchema>
+export type Snapshot = z.infer<typeof snapshotSchema>
+export type Preview = z.infer<typeof previewSchema>
+export interface Edit {
+  label: string
+  document: Cut
+}
+export interface Reference {
+  kind: 'gallery' | 'artwork' | 'video'
+  source_id: string
+  file_id: string
+  name: string
+}
