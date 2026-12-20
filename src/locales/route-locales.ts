@@ -38,6 +38,8 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
     // The API reference manages request environments.
     if (/^\/settings\/api\/docs(\/|$)/.test(pathname))
       domains.push('environment')
+  } else if (/^\/creative(\/|$)/.test(pathname)) {
+    domains.push('creative', 'studio')
   } else if (/^\/videos(\/|$)/.test(pathname)) {
     domains.push('studio')
   } else if (/^\/images(\/|$)/.test(pathname)) {

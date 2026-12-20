@@ -1,11 +1,14 @@
 /** Korean preview; untranslated keys use explicit per-domain English fallback. */
+import { creativeStatus } from './creative-status'
+
 export const koreanTranslationStatus = {
+  creative: creativeStatus,
   common: {
     translated: 120,
     englishFallback: 89,
   },
   layout: {
-    translated: 60,
+    translated: 62,
     englishFallback: 48,
   },
   'route-errors': {

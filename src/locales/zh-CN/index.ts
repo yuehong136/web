@@ -18,6 +18,7 @@ import explore from './explore'
 import search from './search'
 import memory from './memory'
 import studio from './studio'
+import creative from './creative'
 import mcp from './mcp'
 import settings from './settings'
 import channel from './channel'
@@ -48,6 +49,7 @@ export default {
   ...search,
   ...memory,
   ...studio,
+  ...creative,
   ...mcp,
   ...settings,
   ...channel,

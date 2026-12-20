@@ -43,6 +43,7 @@ export default {
     },
     /** Browser tab titles, one per route (`handle.title` in the router). */
     pageTitles: {
+      creative: 'Cairvo Studio',
       videos: '短片创作',
       images: '绘画',
       home: '首页',
@@ -105,6 +106,7 @@ export default {
     /** Spoken by the route announcer after a page change. */
     routeAnnouncement: '{{title}} 页面',
     nav: {
+      creative: '创作台',
       videos: '短片创作',
       images: '绘画',
       home: '首页',

@@ -27,6 +27,7 @@ export const ROUTES = {
   CHAT_WIDGET: '/chats/widget',
   DATAFLOW_RESULT: '/dataflow-result',
   MCP_SERVERS: '/mcp-servers',
+  CREATIVE: '/creative',
   IMAGES: '/images',
   VIDEOS: '/videos',
   STUDIO: '/studio',
