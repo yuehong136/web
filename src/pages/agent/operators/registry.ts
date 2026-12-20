@@ -1,5 +1,4 @@
-import type { Operator } from '../constant'
-import { NodeMap, Operator as LegacyOperator } from '../constant'
+import { NodeMap, Operator } from '../constant'
 import { resolveOperatorDescription } from './descriptions'
 import {
   AgentOperatorCategory,
@@ -8,424 +7,201 @@ import {
   type OperatorRegistry,
 } from './types'
 
-function defineOperator(
-  type: Operator,
-  overrides: Omit<
-    AgentOperatorDefinition,
-    'type' | 'nodeType' | 'description' | 'iconKey'
-  > &
-    Partial<
-      Pick<AgentOperatorDefinition, 'nodeType' | 'description' | 'iconKey'>
-    >,
-): AgentOperatorDefinition {
-  return {
-    type,
-    nodeType: overrides.nodeType || NodeMap[type] || 'ragNode',
-    description:
-      overrides.description ||
-      resolveOperatorDescription(type, overrides.defaultName),
-    iconKey: overrides.iconKey || type,
-    ...overrides,
-  }
+type Config = Omit<
+  AgentOperatorDefinition,
+  'type' | 'nodeType' | 'description' | 'iconKey'
+>
+function group(category: AgentOperatorCategory, mode: AgentOperatorMode) {
+  return (
+    defaultName: string,
+    options?: Omit<Config, 'category' | 'mode' | 'defaultName'>,
+  ): Config => ({ category, mode, defaultName, ...options })
 }
 
-export const agentOperatorRegistry: OperatorRegistry = {
-  [LegacyOperator.Begin]: defineOperator(LegacyOperator.Begin, {
-    category: AgentOperatorCategory.CORE,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Begin',
+const agentCore = group(AgentOperatorCategory.CORE, AgentOperatorMode.AGENT)
+const sharedCore = group(AgentOperatorCategory.CORE, AgentOperatorMode.SHARED)
+const agentControl = group(
+  AgentOperatorCategory.CONTROL,
+  AgentOperatorMode.AGENT,
+)
+const sharedControl = group(
+  AgentOperatorCategory.CONTROL,
+  AgentOperatorMode.SHARED,
+)
+const agentNode = group(AgentOperatorCategory.AGENT, AgentOperatorMode.AGENT)
+const sharedUtility = group(
+  AgentOperatorCategory.UTILITY,
+  AgentOperatorMode.SHARED,
+)
+const agentTool = group(AgentOperatorCategory.TOOL, AgentOperatorMode.AGENT)
+const sharedData = group(AgentOperatorCategory.DATA, AgentOperatorMode.SHARED)
+const agentData = group(AgentOperatorCategory.DATA, AgentOperatorMode.AGENT)
+const sharedContent = group(
+  AgentOperatorCategory.CONTENT,
+  AgentOperatorMode.SHARED,
+)
+const pipelineData = group(
+  AgentOperatorCategory.DATA,
+  AgentOperatorMode.PIPELINE,
+)
+const pipelineNode = group(
+  AgentOperatorCategory.PIPELINE,
+  AgentOperatorMode.PIPELINE,
+)
+
+const definitions: Record<Operator, Config> = {
+  [Operator.Begin]: agentCore('Begin', {
     descriptionKey: 'flow.beginDescription',
     consumesBeginInputs: true,
     supportsGlobalVariables: true,
     isRootNode: true,
   }),
-  [LegacyOperator.Retrieval]: defineOperator(LegacyOperator.Retrieval, {
-    category: AgentOperatorCategory.CORE,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Retrieval',
+  [Operator.Retrieval]: agentCore('Retrieval', {
     consumesBeginInputs: true,
     supportsGlobalVariables: true,
   }),
-  [LegacyOperator.Message]: defineOperator(LegacyOperator.Message, {
-    category: AgentOperatorCategory.CORE,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Message',
-    consumesBeginInputs: true,
-  }),
-  [LegacyOperator.A2UI]: defineOperator(LegacyOperator.A2UI, {
-    category: AgentOperatorCategory.CORE,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'A2UI 卡片',
-    consumesBeginInputs: true,
-  }),
-  [LegacyOperator.Categorize]: defineOperator(LegacyOperator.Categorize, {
-    category: AgentOperatorCategory.CONTROL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Categorize',
+  [Operator.Message]: sharedCore('Message', { consumesBeginInputs: true }),
+  [Operator.A2UI]: sharedCore('A2UI Card', { consumesBeginInputs: true }),
+  [Operator.Categorize]: agentControl('Categorize', {
     descriptionKey: 'flow.categorizeDescription',
     consumesBeginInputs: true,
   }),
-  [LegacyOperator.Switch]: defineOperator(LegacyOperator.Switch, {
-    category: AgentOperatorCategory.CONTROL,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Switch',
+  [Operator.Switch]: sharedControl('Switch'),
+  [Operator.Relevant]: agentControl('Relevant'),
+  [Operator.RewriteQuestion]: agentControl('Rewrite Question', {
+    consumesBeginInputs: true,
   }),
-  [LegacyOperator.Relevant]: defineOperator(LegacyOperator.Relevant, {
-    category: AgentOperatorCategory.CONTROL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Relevant',
+  [Operator.KeywordExtract]: agentControl('Keyword Extract', {
+    consumesBeginInputs: true,
   }),
-  [LegacyOperator.RewriteQuestion]: defineOperator(
-    LegacyOperator.RewriteQuestion,
-    {
-      category: AgentOperatorCategory.CONTROL,
-      mode: AgentOperatorMode.AGENT,
-      defaultName: 'Rewrite Question',
-      consumesBeginInputs: true,
-    },
-  ),
-  [LegacyOperator.KeywordExtract]: defineOperator(
-    LegacyOperator.KeywordExtract,
-    {
-      category: AgentOperatorCategory.CONTROL,
-      mode: AgentOperatorMode.AGENT,
-      defaultName: 'Keyword Extract',
-      consumesBeginInputs: true,
-    },
-  ),
-  [LegacyOperator.Agent]: defineOperator(LegacyOperator.Agent, {
-    category: AgentOperatorCategory.AGENT,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Agent',
+  [Operator.Agent]: agentNode('Agent', {
     descriptionKey: 'flow.agentDescription',
     allowSingleStepDebug: true,
     consumesBeginInputs: true,
     supportsStructuredOutput: true,
     supportsGlobalVariables: true,
   }),
-  [LegacyOperator.Tool]: defineOperator(LegacyOperator.Tool, {
-    category: AgentOperatorCategory.AGENT,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Tool',
-    excludeFromComponents: true,
+  [Operator.Tool]: agentNode('Tool', { excludeFromComponents: true }),
+  [Operator.WaitingDialogue]: agentNode('Waiting Dialogue', {
+    consumesBeginInputs: true,
   }),
-  [LegacyOperator.WaitingDialogue]: defineOperator(
-    LegacyOperator.WaitingDialogue,
-    {
-      category: AgentOperatorCategory.AGENT,
-      mode: AgentOperatorMode.AGENT,
-      defaultName: 'Waiting Dialogue',
-      consumesBeginInputs: true,
-    },
-  ),
-  [LegacyOperator.Note]: defineOperator(LegacyOperator.Note, {
-    category: AgentOperatorCategory.UTILITY,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Note',
-    excludeFromComponents: true,
-  }),
-  [LegacyOperator.Placeholder]: defineOperator(LegacyOperator.Placeholder, {
-    category: AgentOperatorCategory.UTILITY,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Placeholder',
+  [Operator.Note]: sharedUtility('Note', { excludeFromComponents: true }),
+  [Operator.Placeholder]: sharedUtility('Placeholder', {
     excludeFromComponents: true,
     excludeFromGraph: true,
   }),
-  [LegacyOperator.Iteration]: defineOperator(LegacyOperator.Iteration, {
-    category: AgentOperatorCategory.CONTROL,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Iteration',
-  }),
-  [LegacyOperator.IterationStart]: defineOperator(
-    LegacyOperator.IterationStart,
-    {
-      category: AgentOperatorCategory.CONTROL,
-      mode: AgentOperatorMode.SHARED,
-      defaultName: 'Iteration Item',
-    },
-  ),
-  [LegacyOperator.Code]: defineOperator(LegacyOperator.Code, {
-    category: AgentOperatorCategory.AGENT,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Code Exec',
-    allowSingleStepDebug: true,
-  }),
-  [LegacyOperator.DuckDuckGo]: defineOperator(LegacyOperator.DuckDuckGo, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'DuckDuckGo',
-    consumesBeginInputs: true,
-  }),
-  [LegacyOperator.Wikipedia]: defineOperator(LegacyOperator.Wikipedia, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Wikipedia',
-    consumesBeginInputs: true,
-  }),
-  [LegacyOperator.DeepL]: defineOperator(LegacyOperator.DeepL, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'DeepL',
+  [Operator.Iteration]: sharedControl('Iteration'),
+  [Operator.IterationStart]: sharedControl('Iteration Item'),
+  [Operator.Code]: agentNode('Code Exec', { allowSingleStepDebug: true }),
+  [Operator.DuckDuckGo]: agentTool('DuckDuckGo', { consumesBeginInputs: true }),
+  [Operator.Wikipedia]: agentTool('Wikipedia', { consumesBeginInputs: true }),
+  [Operator.DeepL]: agentTool('DeepL', {
     descriptionKey: 'flow.deepLDescription',
     consumesBeginInputs: true,
   }),
-  [LegacyOperator.BGPT]: defineOperator(LegacyOperator.BGPT, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'BGPT',
+  [Operator.BGPT]: agentTool('BGPT', {
     descriptionKey: 'flow.bGPTDescription',
     consumesBeginInputs: true,
   }),
-  [LegacyOperator.PubMed]: defineOperator(LegacyOperator.PubMed, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'PubMed',
+  [Operator.PubMed]: agentTool('PubMed', { consumesBeginInputs: true }),
+  [Operator.ArXiv]: agentTool('ArXiv', { consumesBeginInputs: true }),
+  [Operator.Google]: agentTool('Google', { consumesBeginInputs: true }),
+  [Operator.Bing]: agentTool('Bing', { consumesBeginInputs: true }),
+  [Operator.GoogleScholar]: agentTool('Google Scholar', {
     consumesBeginInputs: true,
   }),
-  [LegacyOperator.ArXiv]: defineOperator(LegacyOperator.ArXiv, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'ArXiv',
+  [Operator.GitHub]: agentTool('GitHub', { consumesBeginInputs: true }),
+  [Operator.SearXNG]: agentTool('SearXNG', { consumesBeginInputs: true }),
+  [Operator.KeenableSearch]: agentTool('Keenable', {
+    descriptionKey: 'flow.keenableSearchDescription',
     consumesBeginInputs: true,
   }),
-  [LegacyOperator.Google]: defineOperator(LegacyOperator.Google, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Google',
+  [Operator.TavilySearch]: agentTool('Tavily Search', {
     consumesBeginInputs: true,
   }),
-  [LegacyOperator.Bing]: defineOperator(LegacyOperator.Bing, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Bing',
+  [Operator.TavilyExtract]: agentTool('Tavily Extract'),
+  [Operator.ImageGeneration]: agentTool('Image Generation', {
+    descriptionKey: 'flow.imageGenerationDescription',
     consumesBeginInputs: true,
   }),
-  [LegacyOperator.GoogleScholar]: defineOperator(LegacyOperator.GoogleScholar, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Google Scholar',
-    consumesBeginInputs: true,
-  }),
-  [LegacyOperator.GitHub]: defineOperator(LegacyOperator.GitHub, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'GitHub',
-    consumesBeginInputs: true,
-  }),
-  [LegacyOperator.SearXNG]: defineOperator(LegacyOperator.SearXNG, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'SearXNG',
-    consumesBeginInputs: true,
-  }),
-  [LegacyOperator.KeenableSearch]: defineOperator(
-    LegacyOperator.KeenableSearch,
-    {
-      category: AgentOperatorCategory.TOOL,
-      mode: AgentOperatorMode.AGENT,
-      defaultName: 'Keenable',
-      descriptionKey: 'flow.keenableSearchDescription',
-      consumesBeginInputs: true,
-    },
-  ),
-  [LegacyOperator.TavilySearch]: defineOperator(LegacyOperator.TavilySearch, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Tavily Search',
-    consumesBeginInputs: true,
-  }),
-  [LegacyOperator.TavilyExtract]: defineOperator(LegacyOperator.TavilyExtract, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Tavily Extract',
-  }),
-  [LegacyOperator.ImageGeneration]: defineOperator(
-    LegacyOperator.ImageGeneration,
-    {
-      category: AgentOperatorCategory.TOOL,
-      mode: AgentOperatorMode.AGENT,
-      defaultName: 'Image Generation',
-      descriptionKey: 'flow.imageGenerationDescription',
-      consumesBeginInputs: true,
-    },
-  ),
-  [LegacyOperator.AkShare]: defineOperator(LegacyOperator.AkShare, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'AkShare',
+  [Operator.AkShare]: agentTool('AkShare', {
     descriptionKey: 'flow.akShareDescription',
   }),
-  [LegacyOperator.WenCai]: defineOperator(LegacyOperator.WenCai, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'WenCai',
-    consumesBeginInputs: true,
+  [Operator.WenCai]: agentTool('WenCai', { consumesBeginInputs: true }),
+  [Operator.YahooFinance]: agentTool('Yahoo Finance', {
+    allowSingleStepDebug: true,
   }),
-  [LegacyOperator.YahooFinance]: defineOperator(LegacyOperator.YahooFinance, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Yahoo Finance',
-  }),
-  [LegacyOperator.ExeSQL]: defineOperator(LegacyOperator.ExeSQL, {
-    category: AgentOperatorCategory.DATA,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Execute SQL',
-  }),
-  [LegacyOperator.Crawler]: defineOperator(LegacyOperator.Crawler, {
-    category: AgentOperatorCategory.DATA,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Crawler',
+  [Operator.ExeSQL]: sharedData('Execute SQL', { allowSingleStepDebug: true }),
+  [Operator.Crawler]: sharedData('Crawler', {
     descriptionKey: 'flow.crawlerDescription',
   }),
-  [LegacyOperator.Invoke]: defineOperator(LegacyOperator.Invoke, {
-    category: AgentOperatorCategory.DATA,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'HTTP Request',
+  [Operator.Invoke]: sharedData('HTTP Request', {
     descriptionKey: 'flow.invokeDescription',
   }),
-  [LegacyOperator.Email]: defineOperator(LegacyOperator.Email, {
-    category: AgentOperatorCategory.DATA,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Email',
-  }),
-  [LegacyOperator.UserFillUp]: defineOperator(LegacyOperator.UserFillUp, {
-    category: AgentOperatorCategory.DATA,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'User Fill Up',
+  [Operator.Email]: sharedData('Email'),
+  [Operator.UserFillUp]: agentData('User Fill Up', {
     consumesBeginInputs: true,
   }),
-  [LegacyOperator.StringTransform]: defineOperator(
-    LegacyOperator.StringTransform,
-    {
-      category: AgentOperatorCategory.DATA,
-      mode: AgentOperatorMode.SHARED,
-      defaultName: 'String Transform',
-    },
-  ),
-  [LegacyOperator.Browser]: defineOperator(LegacyOperator.Browser, {
-    category: AgentOperatorCategory.TOOL,
-    mode: AgentOperatorMode.AGENT,
-    defaultName: 'Browser',
+  [Operator.StringTransform]: sharedData('String Transform'),
+  [Operator.Browser]: agentTool('Browser', {
     descriptionKey: 'flow.browserDescription',
     allowSingleStepDebug: true,
     consumesBeginInputs: true,
     supportsGlobalVariables: true,
   }),
-  [LegacyOperator.PipelineChunker]: defineOperator(
-    LegacyOperator.PipelineChunker,
-    {
-      category: AgentOperatorCategory.DATA,
-      mode: AgentOperatorMode.AGENT,
-      defaultName: 'File chunks',
-      nameKey: 'agent.fileChunks.label',
-      descriptionKey: 'agent.fileChunks.description',
-      allowSingleStepDebug: true,
-      consumesBeginInputs: true,
-      supportsGlobalVariables: true,
-    },
-  ),
-  [LegacyOperator.DocGenerator]: defineOperator(LegacyOperator.DocGenerator, {
-    category: AgentOperatorCategory.DATA,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Doc Generator',
+  [Operator.PipelineChunker]: agentData('File chunks', {
+    nameKey: 'agent.fileChunks.label',
+    descriptionKey: 'agent.fileChunks.description',
+    allowSingleStepDebug: true,
+    consumesBeginInputs: true,
+    supportsGlobalVariables: true,
   }),
-  [LegacyOperator.HTMLReport]: defineOperator(LegacyOperator.HTMLReport, {
-    category: AgentOperatorCategory.CONTENT,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'HTML Report',
+  [Operator.DocGenerator]: sharedData('Doc Generator'),
+  [Operator.HTMLReport]: sharedContent('HTML Report'),
+  [Operator.ExcelProcessor]: pipelineData('Excel Processor'),
+  [Operator.DataOperations]: sharedData('Data Operations'),
+  [Operator.ListOperations]: sharedData('List Operations'),
+  [Operator.VariableAssigner]: sharedData('Variable Assigner', {
+    descriptionKey: 'flow.variableAssignerDescription',
+    supportsGlobalVariables: true,
   }),
-  [LegacyOperator.ExcelProcessor]: defineOperator(
-    LegacyOperator.ExcelProcessor,
-    {
-      category: AgentOperatorCategory.DATA,
-      mode: AgentOperatorMode.PIPELINE,
-      defaultName: 'Excel Processor',
-    },
-  ),
-  [LegacyOperator.DataOperations]: defineOperator(
-    LegacyOperator.DataOperations,
-    {
-      category: AgentOperatorCategory.DATA,
-      mode: AgentOperatorMode.SHARED,
-      defaultName: 'Data Operations',
-    },
-  ),
-  [LegacyOperator.ListOperations]: defineOperator(
-    LegacyOperator.ListOperations,
-    {
-      category: AgentOperatorCategory.DATA,
-      mode: AgentOperatorMode.SHARED,
-      defaultName: 'List Operations',
-    },
-  ),
-  [LegacyOperator.VariableAssigner]: defineOperator(
-    LegacyOperator.VariableAssigner,
-    {
-      category: AgentOperatorCategory.DATA,
-      mode: AgentOperatorMode.SHARED,
-      defaultName: 'Variable Assigner',
-      descriptionKey: 'flow.variableAssignerDescription',
-      supportsGlobalVariables: true,
-    },
-  ),
-  [LegacyOperator.VariableAggregator]: defineOperator(
-    LegacyOperator.VariableAggregator,
-    {
-      category: AgentOperatorCategory.DATA,
-      mode: AgentOperatorMode.SHARED,
-      defaultName: 'Variable Aggregator',
-      supportsGlobalVariables: true,
-    },
-  ),
-  [LegacyOperator.Loop]: defineOperator(LegacyOperator.Loop, {
-    category: AgentOperatorCategory.CONTROL,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Loop',
+  [Operator.VariableAggregator]: sharedData('Variable Aggregator', {
+    supportsGlobalVariables: true,
+  }),
+  [Operator.Loop]: sharedControl('Loop', {
     descriptionKey: 'flow.loopDescription',
   }),
-  [LegacyOperator.LoopStart]: defineOperator(LegacyOperator.LoopStart, {
-    category: AgentOperatorCategory.CONTROL,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Loop Item',
+  [Operator.LoopStart]: sharedControl('Loop Item'),
+  [Operator.ExitLoop]: sharedControl('Exit Loop'),
+  [Operator.File]: pipelineNode('File', { isRootNode: true }),
+  [Operator.Parser]: pipelineNode('Parser'),
+  [Operator.Tokenizer]: pipelineNode('Tokenizer'),
+  [Operator.TokenChunker]: pipelineNode('Token Chunker', {
+    descriptionKey: 'flow.tokenChunkerDescription',
   }),
-  [LegacyOperator.ExitLoop]: defineOperator(LegacyOperator.ExitLoop, {
-    category: AgentOperatorCategory.CONTROL,
-    mode: AgentOperatorMode.SHARED,
-    defaultName: 'Exit Loop',
-  }),
-  [LegacyOperator.File]: defineOperator(LegacyOperator.File, {
-    category: AgentOperatorCategory.PIPELINE,
-    mode: AgentOperatorMode.PIPELINE,
-    defaultName: 'File',
-    isRootNode: true,
-  }),
-  [LegacyOperator.Parser]: defineOperator(LegacyOperator.Parser, {
-    category: AgentOperatorCategory.PIPELINE,
-    mode: AgentOperatorMode.PIPELINE,
-    defaultName: 'Parser',
-  }),
-  [LegacyOperator.Tokenizer]: defineOperator(LegacyOperator.Tokenizer, {
-    category: AgentOperatorCategory.PIPELINE,
-    mode: AgentOperatorMode.PIPELINE,
-    defaultName: 'Tokenizer',
-  }),
-  [LegacyOperator.TokenChunker]: defineOperator(LegacyOperator.TokenChunker, {
-    category: AgentOperatorCategory.PIPELINE,
-    mode: AgentOperatorMode.PIPELINE,
-    defaultName: 'Token Chunker',
-  }),
-  [LegacyOperator.TitleChunker]: defineOperator(LegacyOperator.TitleChunker, {
-    category: AgentOperatorCategory.PIPELINE,
-    mode: AgentOperatorMode.PIPELINE,
-    defaultName: 'Title Chunker',
-  }),
-  [LegacyOperator.Extractor]: defineOperator(LegacyOperator.Extractor, {
-    category: AgentOperatorCategory.PIPELINE,
-    mode: AgentOperatorMode.PIPELINE,
-    defaultName: 'Extractor',
+  [Operator.TitleChunker]: pipelineNode('Title Chunker'),
+  [Operator.Extractor]: pipelineNode('Extractor', {
     allowSingleStepDebug: true,
   }),
 }
+
+// Keep the palette order and derive each node's type, icon and description
+// from its key, so a copied entry cannot point at the wrong debug form.
+export const agentOperatorRegistry = Object.fromEntries(
+  (Object.keys(definitions) as Operator[]).map((type) => {
+    const config = definitions[type]
+    return [
+      type,
+      {
+        ...config,
+        type,
+        nodeType: NodeMap[type] || 'ragNode',
+        description: resolveOperatorDescription(type, config.defaultName),
+        iconKey: type,
+      } satisfies AgentOperatorDefinition,
+    ]
+  }),
+) as OperatorRegistry
 
 export function getOperatorDefinition(type?: string | null) {
   if (!type) {

@@ -28,7 +28,7 @@ export const translations = {
   'flow.space': '공백',
   'flow.split': '분할',
   'flow.tokenChunkerDescription':
-    '선택적 구분자와 오버랩을 사용하여 토큰 길이별로 텍스트를 chunk로 분할합니다.',
+    '토큰 수, 글자 수 또는 구분자로 텍스트를 나누거나 하나의 청크로 유지합니다.',
   'flow.one': '하나',
   'flow.group': '그룹',
   'flow.rule': '규칙',

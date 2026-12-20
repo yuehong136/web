@@ -1156,7 +1156,7 @@ export default {
       '根据所选的搜索方法，将文本转换为所需的数据结构（例如，用于嵌入搜索的向量嵌入）。',
     tokenChunker: '按 Token 分块',
     tokenChunkerDescription:
-      '按 token 长度、分隔符或单块模式将文本切分为文档块。',
+      '按 Token 数、字符数或分隔符切分文本，也可以保留为单个分块。',
     tokenSize: 'Token 数',
     one: '单块',
     oneChunkTitle: '单块模式',

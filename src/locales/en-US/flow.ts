@@ -1021,7 +1021,7 @@ export default {
     split: 'Split',
     tokenChunker: 'Token Chunker',
     tokenChunkerDescription:
-      'Split text into chunks by token length with optional delimiters and overlap.',
+      'Split by token count, character count or delimiters, or keep the text in one chunk.',
     tokenSize: 'Token Size',
     one: 'One',
     oneChunkTitle: 'One chunk',

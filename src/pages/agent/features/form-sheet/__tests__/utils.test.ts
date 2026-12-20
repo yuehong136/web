@@ -62,10 +62,18 @@ test('root nodes stay read-only while normal nodes remain editable', () => {
 })
 
 test('debug availability is driven by registry metadata', () => {
-  assert.equal(
-    canShowSingleStepDebug(getOperatorDefinition(Operator.Agent)),
-    true,
-  )
+  for (const type of [
+    Operator.Agent,
+    Operator.ExeSQL,
+    Operator.YahooFinance,
+    Operator.Browser,
+  ]) {
+    assert.equal(
+      canShowSingleStepDebug(getOperatorDefinition(type)),
+      true,
+      type,
+    )
+  }
   assert.equal(
     canShowSingleStepDebug(getOperatorDefinition(Operator.Begin)),
     false,
