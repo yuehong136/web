@@ -15,13 +15,13 @@
 
 [Agent API](../../../api/agent.ts) 负责会话操作和鉴权，[请求映射](../../../api/agent-execution.ts) 负责运行参数。服务端数据使用 `agentQueryKeys`，流式正文保留在当前会话的消息列表中。
 
-| 操作 | 方法与路径                                              | 关键行为                                                                           |
-| ---- | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 创建 | `POST /api/v1/agents/{canvasId}/sessions`               | 提交 `name` 和 `release`，使用返回的 `id`                                          |
-| 读取 | `GET /api/v1/agents/{canvasId}/sessions/{sessionId}`    | 读取历史及执行来源，恢复最后一条仍有效的输入表单                                   |
-| 运行 | `POST /api/v1/agents/chat/completions`                  | 传 `agent_id`、`session_id`、`query`、`files`、`inputs`，可选 `a2ui` 和 `metadata` |
-| 取消 | `POST /api/v1/tasks/{taskId}/cancel`                    | 仅使用本轮事件中的 `task_id`，成功响应表示请求已提交或无需执行                     |
-| 删除 | `DELETE /api/v1/agents/{canvasId}/sessions/{sessionId}` | 操作对象固定为确认时选择的会话                                                     |
+| 操作 | 方法与路径                                              | 关键行为                                                                                           |
+| ---- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 创建 | `POST /api/v1/agents/{canvasId}/sessions`               | 提交 `name` 和 `release`，使用返回的 `id`                                                          |
+| 读取 | `GET /api/v1/agents/{canvasId}/sessions/{sessionId}`    | 读取历史及执行来源，恢复最后一条仍有效的输入表单                                                   |
+| 运行 | `POST /api/v1/agents/chat/completions`                  | 传 `stream: true`、`agent_id`、`session_id`、`query`、`files`、`inputs`，可选 `a2ui` 和 `metadata` |
+| 取消 | `POST /api/v1/tasks/{taskId}/cancel`                    | 仅使用本轮事件中的 `task_id`，成功响应表示请求已提交或无需执行                                     |
+| 删除 | `DELETE /api/v1/agents/{canvasId}/sessions/{sessionId}` | 操作对象固定为确认时选择的会话                                                                     |
 
 会话变量定义位于 `variables`，运行值位于 `globals['env.<key>']`。保留 `false`、`0` 和合法空值。执行来源和权限边界见 [Agent 运行协议](../runtime-contract.md)。
 

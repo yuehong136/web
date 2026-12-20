@@ -18,6 +18,7 @@ for (const mode of ['draft', 'published'] as const) {
       release: true,
       session_id: 'original',
     })
+    assert.equal(resumed.stream, true)
     assert.equal(resumed.session_id, 'original')
     assert.ok(!('release' in resumed))
   })
@@ -36,6 +37,29 @@ for (const mode of ['draft', 'published'] as const) {
     }
   })
 }
+
+test('public agent runs explicitly request events for initial and continued turns', async () => {
+  const original = globalThis.fetch
+  const calls: Record<string, unknown>[] = []
+  globalThis.fetch = async (url, init) => {
+    assert.match(String(url), /agentbots\/public\/completions/)
+    calls.push(JSON.parse(String(init?.body)))
+    return new Response()
+  }
+  try {
+    const base = { id: 'public', betaToken: 'test', release: true }
+    await agentAPI.runExternalAgent(base)
+    await agentAPI.runExternalAgent({ ...base, session_id: 'existing' })
+  } finally {
+    globalThis.fetch = original
+  }
+  assert.deepEqual(
+    calls.map((body) => body.stream),
+    [true, true],
+  )
+  assert.equal(calls[0]?.release, true)
+  assert.ok(!('release' in calls[1]!))
+})
 
 test('run bodies allowlist content and exclude executable authority', () => {
   const input = {
