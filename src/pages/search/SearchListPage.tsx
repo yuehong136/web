@@ -50,6 +50,7 @@ export const SearchListPage: FC = () => {
   const [sortDesc, setSortDesc] = useState(true)
   const [timeFormat, setTimeFormat] = useState<SearchTimeFormat>('detailed')
   const [filters, setFilters] = useState<SearchFeatureFilters>({
+    owner: [],
     summary: [],
     related: [],
   })
@@ -66,6 +67,7 @@ export const SearchListPage: FC = () => {
       orderby: sortBy,
       desc: sortDesc,
       keywords: keyword || undefined,
+      owner_ids: filters.owner.length ? filters.owner : undefined,
     })
 
   const filteredApps = useMemo(
@@ -80,10 +82,11 @@ export const SearchListPage: FC = () => {
     [filters, hasActiveFilters, searchApps],
   )
   const totalCount = hasActiveFilters ? filteredApps.length : total
+  const filtered = Boolean(keyword || filters.owner.length || hasActiveFilters)
   const [viewMode, setViewMode] = useCollectionView(
     'search',
     isLoading && !searchApps.length ? undefined : total,
-    Boolean(keyword) || hasActiveFilters,
+    filtered,
   )
   const pageData = useMemo(() => {
     if (!hasActiveFilters) return searchApps
@@ -92,9 +95,8 @@ export const SearchListPage: FC = () => {
   }, [currentPage, filteredApps, hasActiveFilters, pageSize, searchApps])
 
   const totalPages = Math.ceil(totalCount / pageSize)
-  if (totalPages === 0 && currentPage !== 1) setCurrentPage(1)
-  else if (totalPages > 0 && currentPage > totalPages)
-    setCurrentPage(totalPages)
+  if (!isLoading && !isError && currentPage > Math.max(totalPages, 1))
+    setCurrentPage(Math.max(totalPages, 1))
 
   const handleKeywordChange = useCallback((value: string) => {
     setKeyword(value)
@@ -121,10 +123,9 @@ export const SearchListPage: FC = () => {
   )
   const resetFilters = () => {
     handleKeywordChange('')
-    setFilters({ summary: [], related: [] })
+    setFilters({ owner: [], summary: [], related: [] })
   }
 
-  const filtered = Boolean(keyword) || hasActiveFilters
   const state = isError
     ? 'error'
     : isLoading && !pageData.length

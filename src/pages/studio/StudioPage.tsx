@@ -43,6 +43,7 @@ export function StudioPage() {
     name?: string
     names?: Map<string, string>
   } | null>(null)
+  const [owners, setOwners] = useState<string[]>([])
   const [sortDesc, setSortDesc] = useState(true)
   const [importOpen, setImportOpen] = useState(false)
   // Where create dialogs return focus: the header button, the grid's create
@@ -59,7 +60,7 @@ export function StudioPage() {
     handleInputChange,
     pagination,
     setPagination,
-  } = useFetchDialogList(STUDIO_APPS_PAGE_SIZE)
+  } = useFetchDialogList(STUDIO_APPS_PAGE_SIZE, { owners })
   const deleteApps = useDeleteDialogApps()
   const exportApps = useExportDialogApps()
   const apps = useMemo(
@@ -78,11 +79,13 @@ export function StudioPage() {
       ),
     [data.dialogs, store.filter.status, sortDesc],
   )
-  const filtered = Boolean(searchString || store.filter.status.length)
+  const filtered = Boolean(
+    searchString || owners.length || store.filter.status.length,
+  )
   const [view, setView] = useCollectionView(
     'studio',
     loading && !data.dialogs.length ? undefined : data.total,
-    Boolean(searchString),
+    Boolean(searchString || owners.length),
   )
   const state = isError
     ? 'error'
@@ -105,6 +108,7 @@ export function StudioPage() {
   const resetFilters = () => {
     store.clearSelection()
     handleInputChange('')
+    setOwners([])
     store.setFilter({ status: [] })
   }
   const editApp = (app: DialogApp) => {
@@ -183,6 +187,12 @@ export function StudioPage() {
           firstUse ? undefined : (
             <StudioFilterBar
               search={searchString}
+              owners={owners}
+              onOwnersChange={(next) => {
+                store.clearSelection()
+                setOwners(next)
+                setPagination({ ...pagination, current: 1 })
+              }}
               onSearchChange={(value) => {
                 if (value !== searchString) store.clearSelection()
                 handleInputChange(value)

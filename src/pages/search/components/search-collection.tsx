@@ -1,3 +1,4 @@
+import { useOwnerFilter } from '@/hooks/use-owner-filter'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -44,7 +45,11 @@ import {
 } from './utils'
 
 export type SearchSortBy = 'update_time' | 'create_time' | 'name'
-export type SearchFeatureFilters = { summary: string[]; related: string[] }
+export type SearchFeatureFilters = {
+  owner: string[]
+  summary: string[]
+  related: string[]
+}
 
 interface SearchFilterBarProps {
   keyword: string
@@ -82,6 +87,7 @@ export function SearchFilterBar({
     { value: 'disabled', label: t('searchPage.filters.disabled') },
   ]
   const chips: FilterDefinition[] = [
+    useOwnerFilter(filters.owner),
     {
       key: 'summary',
       label: t('searchPage.filters.summary'),
@@ -106,7 +112,9 @@ export function SearchFilterBar({
       onFilterChange={(key, value) =>
         onFiltersChange({ ...filters, [key]: value })
       }
-      onClearFilters={() => onFiltersChange({ summary: [], related: [] })}
+      onClearFilters={() =>
+        onFiltersChange({ owner: [], summary: [], related: [] })
+      }
       sort={{
         value: sortBy,
         onChange: (value) => onSortByChange(value as SearchSortBy),

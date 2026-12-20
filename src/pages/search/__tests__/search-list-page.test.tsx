@@ -8,6 +8,15 @@ import type { SearchAppListItem } from '@/types/search'
 import { SearchListPage } from '../SearchListPage'
 
 const mock = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn() }))
+vi.mock('@/hooks/use-team-request', () => ({
+  useFetchJoinedTeams: () => ({
+    joinedTeams: [
+      { tenant_id: 'blue', nickname: 'Blue team', role: 'normal' },
+      { tenant_id: 'red', nickname: 'Red team', role: 'normal' },
+      { tenant_id: 'pending', nickname: 'Invitation', role: 'invite' },
+    ],
+  }),
+}))
 vi.mock('@/hooks/use-search-request', () => ({
   useFetchSearchAppList: (params: unknown) => mock.list(params),
   useDeleteSearch: () => ({ deleteSearch: mock.remove }),
@@ -138,4 +147,57 @@ it('keeps the create action in the empty state only', async () => {
   ].find((element) => element.textContent?.startsWith('Create search app'))!
   await act(async () => create.click())
   expect(document.body.textContent).toContain('create-search')
+})
+
+it('retains the owner scope during a page load and clears it from an empty match', async () => {
+  list(apps, 30)
+  await render()
+  const openFilter = (key: string) =>
+    act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(`[data-filter-key="${key}"]`)!
+        .click(),
+    )
+  const choose = (name: string) =>
+    act(async () =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')]
+        .find((el) => el.textContent?.trim() === name)!
+        .click(),
+    )
+  await openFilter('owner')
+  expect(document.body.textContent).not.toContain('Invitation')
+  await choose('Blue team')
+  expect(mock.list.mock.lastCall?.[0]).toMatchObject({
+    owner_ids: ['blue'],
+    page: 1,
+    page_size: 12,
+  })
+  mock.list.mockReturnValueOnce({
+    searchApps: [],
+    total: 0,
+    isLoading: true,
+    isError: false,
+  })
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="Next"]')!
+      .click(),
+  )
+  expect(mock.list.mock.lastCall?.[0]).toMatchObject({
+    page: 2,
+    owner_ids: ['blue'],
+  })
+  list([], 0)
+  await choose('Red team')
+  expect(mock.list.mock.lastCall?.[0].page).toBe(1)
+  expect(mock.list.mock.lastCall?.[0].owner_ids).toEqual(['blue', 'red'])
+  await act(async () =>
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    ),
+  )
+  list(apps, 30)
+  await act(async () => button('Clear search and filters')!.click())
+  expect(mock.list.mock.lastCall?.[0].owner_ids).toBeUndefined()
+  expect(container.textContent).toContain('Handbook search')
 })

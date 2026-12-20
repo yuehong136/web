@@ -28,6 +28,15 @@ const agents = vi.hoisted(() => ({
   templates: [] as unknown[],
   setAgent: vi.fn(),
 }))
+vi.mock('@/hooks/use-team-request', () => ({
+  useFetchJoinedTeams: () => ({
+    joinedTeams: [
+      { tenant_id: 'blue', nickname: 'Blue team', role: 'normal' },
+      { tenant_id: 'red', nickname: 'Red team', role: 'normal' },
+      { tenant_id: 'pending', nickname: 'Invitation', role: 'invite' },
+    ],
+  }),
+}))
 vi.mock('@/api/dialog', () => ({ dialogAPI: api }))
 vi.mock('@/hooks/use-agent-request', () => ({
   useFetchAgentTemplates: () => ({
@@ -544,4 +553,29 @@ it('retains the failed name across a refresh and only retries that ID', async ()
     ['two'],
   ])
   expect(useStudioStore.getState().selectedIds).toEqual([])
+})
+
+it('scopes the studio query to selected teams and clears off-scope bulk actions', async () => {
+  useStudioStore.setState({ selectedIds: ['off-page'] })
+  await render()
+  await openMenu(container.querySelector('[data-filter-key="owner"]')!)
+  expect(menuItem('Invitation')).toBeUndefined()
+  await click(menuItem('Blue team'))
+  await settle()
+  expect(useStudioStore.getState().selectedIds).toEqual([])
+  expect(api.list.mock.lastCall?.[0].owner_ids).toEqual(['blue'])
+  api.list.mockResolvedValueOnce({ dialogs: [], total: 0 })
+  await click(menuItem('Red team'))
+  await settle()
+  expect(api.list.mock.lastCall?.[0]).toMatchObject({
+    owner_ids: ['blue', 'red'],
+    page: 1,
+  })
+  await closeMenu()
+  await click(button('Clear search and filters'))
+  await settle()
+  expect(container.textContent).toContain('Alpha')
+  expect(
+    container.querySelector('[data-filter-key="owner"]')?.textContent,
+  ).toBe('Owner')
 })

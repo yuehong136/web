@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { useOwnerFilter } from '@/hooks/use-owner-filter'
 import { useShallow } from 'zustand/react/shallow'
 import {
   FilterBar,
@@ -22,6 +23,8 @@ import { useStudioStore, type TimeFormatType } from '@/stores/studio'
 import type { DialogApp } from '@/types/api'
 
 interface StudioFilterBarProps {
+  owners: string[]
+  onOwnersChange: (owners: string[]) => void
   search: string
   onSearchChange: (value: string) => void
   sortDescending: boolean
@@ -32,6 +35,8 @@ interface StudioFilterBarProps {
 
 /** Search, status chip, one sort/display menu and the list/grid switch. */
 export function StudioFilterBar({
+  owners,
+  onOwnersChange,
   search,
   onSearchChange,
   sortDescending,
@@ -40,6 +45,7 @@ export function StudioFilterBar({
   onViewChange,
 }: StudioFilterBarProps) {
   const { t } = useTranslation()
+  const owner = useOwnerFilter(owners)
   const { status, timeFormat } = useStudioStore(
     useShallow((state) => ({
       status: state.filter.status,
@@ -60,6 +66,7 @@ export function StudioFilterBar({
         placeholder: t('studio.filters.searchPlaceholder'),
       }}
       filters={[
+        owner,
         {
           key: 'status',
           label: t('studio.filters.status'),
@@ -70,8 +77,13 @@ export function StudioFilterBar({
           ],
         },
       ]}
-      onFilterChange={(_, value) => setFilter({ status: value })}
-      onClearFilters={() => setFilter({ status: [] })}
+      onFilterChange={(key, value) =>
+        key === 'owner' ? onOwnersChange(value) : setFilter({ status: value })
+      }
+      onClearFilters={() => {
+        if (owners.length) onOwnersChange([])
+        setFilter({ status: [] })
+      }}
       sort={{
         value: sortDescending ? 'desc' : 'asc',
         onChange: (value) => onSortDescendingChange(value === 'desc'),

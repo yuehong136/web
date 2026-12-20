@@ -6,7 +6,11 @@ import {
   keepPreviousData,
 } from '@tanstack/react-query'
 import { useState, useCallback } from 'react'
-import { dialogAPI, type DialogListResponse } from '@/api/dialog'
+import {
+  dialogAPI,
+  type DialogListParams,
+  type DialogListResponse,
+} from '@/api/dialog'
 import { toast } from '@/lib/toast'
 import i18n from '@/locales/i18n'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
@@ -18,7 +22,7 @@ export const dialogKeys = {
   all: ['dialogApps'] as const,
   lists: () => [...dialogKeys.all, 'list'] as const,
   // 支持分页和搜索参数
-  list: (params?: { keywords?: string; page?: number; page_size?: number }) =>
+  list: (params?: DialogListParams) =>
     [...dialogKeys.lists(), params ?? {}] as const,
   details: () => [...dialogKeys.all, 'detail'] as const,
   detail: (id: string) => [...dialogKeys.details(), id] as const,
@@ -35,6 +39,7 @@ export const dialogListQueryOptions = (params: {
   keywords: string
   page: number
   page_size: number
+  owner_ids?: string[]
 }) =>
   queryOptions({
     queryKey: dialogKeys.list(params),
@@ -53,7 +58,7 @@ interface PaginationState {
 // 获取对话应用列表（带分页和搜索，与 ragflow 保持一致）
 export const useFetchDialogList = (
   initialPageSize = 30,
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean; owners?: string[] },
 ) => {
   const [searchString, setSearchString] = useState('')
   const [pagination, setPagination] = useState<PaginationState>({
@@ -80,6 +85,7 @@ export const useFetchDialogList = (
   } = useQuery({
     ...dialogListQueryOptions({
       keywords: debouncedSearchString,
+      ...(options?.owners?.length ? { owner_ids: options.owners } : {}),
       page: pagination.current,
       page_size: pagination.pageSize,
     }),
