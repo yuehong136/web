@@ -1,6 +1,7 @@
 export default {
   mcp: {
     errors: {
+      duplicateName: 'This server name is already in use. Choose another name.',
       invalidUrl:
         'Enter a complete HTTP or HTTPS URL. Put credentials in the request headers.',
       dns: 'The backend could not resolve the server name. Check the hostname and backend DNS.',

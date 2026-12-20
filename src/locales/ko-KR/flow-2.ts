@@ -112,7 +112,7 @@ export const translations = {
   'flow.comment': '기본값',
   'flow.crawler': '웹 크롤러',
   'flow.crawlerDescription':
-    '지정된 URL에서 HTML 소스 코드를 크롤링하는 구성 요소입니다.',
+    'HTTP 또는 HTTPS 웹 페이지를 Markdown, HTML 또는 일반 텍스트로 가져옵니다.',
   'flow.dataOperations': '데이터 작업',
   'flow.dataOperationsDescription':
     'Data 객체에 대한 다양한 작업을 수행합니다.',

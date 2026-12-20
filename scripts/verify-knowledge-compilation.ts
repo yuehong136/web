@@ -15,19 +15,28 @@ knowledgeRestConfig.baseURL = base + '/api'
 apiClient.setAuthToken(token)
 const { compilationAPI: api } = await import('../src/api/knowledge-compilation')
 
-const template = (await api.templates()).find(
-  (item) => item.kind === 'timeline',
-)
+const builtins = await api.templates()
+const template = builtins.find((item) => item.kind === 'timeline')
 assert.ok(template)
+const conversation = ['session_graph', 'session_essence'].map((kind) => {
+  const match = builtins.find((item) => item.kind === kind)
+  assert.ok(match)
+  assert.equal(match.config.kind, 'knowledge_graph')
+  return match
+})
 const group = await api.saveGroup({
   name: 'timeline-' + randomUUID(),
-  templates: [template],
+  templates: [template, ...conversation],
 })
 assert.ok(group.id)
 try {
   assert.equal(group.scope, 'file')
   const read = (await api.groups()).groups.find((item) => item.id === group.id)
   assert.equal(read?.templates[0]?.kind, 'timeline')
+  for (const item of conversation) {
+    const saved = read?.templates.find((value) => value.kind === item.kind)
+    assert.deepEqual(saved?.config, item.config)
+  }
 } finally {
   await api.removeGroup(group.id)
 }
@@ -45,6 +54,14 @@ assert.ok(page?.id)
 const hits = await api.search(dataset, 'apple')
 assert.equal(hits.items[0]?.slug_kwd, 'topic/apple')
 assert.ok(Number.isFinite(hits.items[0]?.score))
+const summary = hits.items.find((item) => item.compile_kwd === 'essence')
+assert.equal(summary?.title, 'Summary')
+assert.equal(summary?.doc_id, doc)
+assert.deepEqual(summary?.source_chunk_ids, ['session-source'])
+assert.ok(
+  summary.content.length > 4096 && summary.content.endsWith('End of synopsis'),
+)
+assert.ok(Number.isFinite(summary.score))
 const graph = await api.graph(dataset)
 assert.ok(graph.entities.length)
 const text = '## Apple\n\nFresh body'

@@ -1,4 +1,6 @@
 export const translations = {
+  'mcp.errors.duplicateName':
+    '이미 사용 중인 서버 이름입니다. 다른 이름을 선택하세요.',
   'mcp.form.basic': '기본 정보',
   'mcp.form.headers': '헤더',
   'mcp.form.variables': '변수',
