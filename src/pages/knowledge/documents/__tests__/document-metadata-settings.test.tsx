@@ -2,6 +2,7 @@ import { act, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { NaiveConfiguration } from '@/pages/knowledge/settings/configuration/naive'
 import { useFormContext } from 'react-hook-form'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { apiClient, APIError } from '@/api/client'
@@ -16,7 +17,7 @@ import { DocumentPageModals } from '../components/document-page-modals'
 vi.mock('@/lib/toast', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
-// Parser controls are unrelated to this regression. Keep the real form owner,
+// Keep the general parser controls in the real form owner,
 // metadata dialogs, page-modal wiring, mutation hooks and domain API.
 vi.mock('@/pages/knowledge/settings/ChunkMethodForm', () => ({
   ChunkMethodForm: ({
@@ -39,6 +40,7 @@ vi.mock('@/pages/knowledge/settings/ChunkMethodForm', () => ({
         >
           Change chunk size
         </button>
+        <NaiveConfiguration />
         <button type="button" onClick={onMetadataSettingsClick}>
           Metadata settings ({metadataCount})
         </button>
@@ -486,4 +488,41 @@ it('retains a confirmed edit across a rejected save and retries only the chosen 
   expect(batch.mock.calls.map((call) => call.slice(0, 2))).toEqual(
     Array(2).fill(['/v1/datasets/kb-1/documents/metadatas', expected]),
   )
+})
+
+it('saves built-in fields through the outer parser draft and preserves other metadata', async () => {
+  await click('Open parser')
+  const byLabel = (name: string) =>
+    [...document.querySelectorAll('label')].find(
+      (item) => item.textContent?.trim() === name,
+    )!
+  expect(byLabel('Parsing time')).toBeUndefined()
+  await act(async () => byLabel('Auto metadata').click())
+  await act(async () => byLabel('File name').click())
+  await act(async () => byLabel('Parsing time').click())
+  await saveTopDialog()
+  expect(puts).toEqual([])
+  expect(patches[0].parser_config).toEqual({
+    enable_metadata: true,
+    built_in_metadata: [
+      { key: 'source' },
+      { key: 'file_name', type: 'string' },
+      { key: 'update_time', type: 'time' },
+    ],
+  })
+  await reload()
+  await click('Open parser')
+  expect(
+    byLabel('Parsing time')
+      .querySelector('[role="checkbox"]')
+      ?.getAttribute('aria-checked'),
+  ).toBe('true')
+  await act(async () => byLabel('Parsing time').click())
+  await saveTopDialog()
+  expect(patches[1].parser_config).toEqual({
+    built_in_metadata: [
+      { key: 'source' },
+      { key: 'file_name', type: 'string' },
+    ],
+  })
 })

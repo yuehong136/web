@@ -431,9 +431,13 @@ export default {
           'Enable formula recognition. It may not work properly for Cyrillic documents.',
         mineruTable: 'Table recognition',
         mineruTableTooltip: 'Enable table recognition and extraction.',
+        builtInMetadata: 'Built-in metadata',
+        parseTime: 'Parsing time',
+        builtInMetadataHint:
+          'Parsing writes these fields without an AI model and replaces any existing values with the same names.',
         autoMetadata: 'Auto metadata',
         autoMetadataTooltip:
-          'Automatically extract metadata from documents. When enabled, the system uses AI models to extract metadata based on predefined field templates.',
+          'Choose built-in fields or configure custom fields for AI extraction.',
         settings: 'Settings',
         childrenChunks: 'Use child chunks for retrieval',
         childrenChunksTooltip:

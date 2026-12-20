@@ -66,6 +66,12 @@ export const ParserConfigDetails = ({
             value={<EnabledBadge />}
           />
         )}
+        {parserConfig.raptor?.do_raptor === true && (
+          <ConfigRow
+            label={t('knowledge.settings.raptor.afterParsing')}
+            value={<EnabledBadge />}
+          />
+        )}
         {parserConfig.toc_extraction && (
           <ConfigRow
             label={t('knowledge.chunks.info.tocExtraction')}

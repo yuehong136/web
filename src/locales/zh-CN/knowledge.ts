@@ -417,9 +417,12 @@ export default {
           '启用公式识别。注意：对于西里尔文档可能无法正常工作。',
         mineruTable: '表格识别',
         mineruTableTooltip: '启用表格识别和提取。',
+        builtInMetadata: '内置元数据',
+        parseTime: '解析时间',
+        builtInMetadataHint:
+          '解析时自动写入所选字段，覆盖已有的同名值，无需调用模型。',
         autoMetadata: '自动元数据',
-        autoMetadataTooltip:
-          '自动从文档中提取元数据。启用后，系统会使用 AI 模型根据预定义的字段模板自动提取文档元数据。',
+        autoMetadataTooltip: '选择内置字段，或设置由 AI 提取的自定义字段。',
         settings: '设置',
         childrenChunks: '子分块用于检索',
         childrenChunksTooltip:

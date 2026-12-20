@@ -15,6 +15,7 @@ import { Play, Trash2, Tag, AlertCircle, FileText, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { metadataConfigToFields } from '@/lib/metadata-config'
 import { cn } from '@/lib/utils'
 import type { KnowledgeBase, Document } from '@/types/api'
 import type { ReparseOptions } from '@/api/knowledge-document-ingest'
@@ -70,7 +71,17 @@ export const ReparseConfirmModal: FC<ReparseConfirmModalProps> = ({
   const hasMetadataEnabled =
     knowledgeBase?.enable_metadata === true ||
     knowledgeBase?.parser_config?.enable_metadata === true
-  const metadataFieldCount = knowledgeBase?.metadata_settings?.length ?? 0
+  const metadataFieldCount = new Set(
+    [
+      ...(knowledgeBase?.metadata_settings ?? []),
+      ...metadataConfigToFields(knowledgeBase?.parser_config?.metadata),
+      ...metadataConfigToFields(
+        knowledgeBase?.parser_config?.built_in_metadata,
+      ),
+    ]
+      .map((field) => field?.key)
+      .filter(Boolean),
+  ).size
 
   const hasExistingChunks = stats.totalChunks > 0
 
