@@ -49,6 +49,7 @@ export const Operator = {
   TavilyExtract: 'TavilyExtract',
   ImageGeneration: 'ImageGeneration',
   AkShare: 'AkShare',
+  QWeather: 'QWeather',
   WenCai: 'WenCai',
   YahooFinance: 'YahooFinance',
 
@@ -136,6 +137,7 @@ export const NodeMap: Record<string, string> = {
   [Operator.KeenableSearch]: 'ragNode',
   [Operator.TavilySearch]: 'ragNode',
   [Operator.TavilyExtract]: 'ragNode',
+  [Operator.QWeather]: 'ragNode',
   [Operator.WenCai]: 'ragNode',
   [Operator.YahooFinance]: 'ragNode',
   [Operator.ExeSQL]: 'ragNode',
@@ -558,17 +560,7 @@ export const initialWikipediaValues = {
 
 export { initialPubMedValues, initialCrawlerValues } from './tool-values'
 
-export const initialArXivValues = {
-  top_n: 12,
-  sort_by: 'relevance',
-  query: AgentGlobals.SysQuery,
-  outputs: {
-    formalized_content: {
-      value: '',
-      type: 'string',
-    },
-  },
-}
+export { initialArXivValues, initialQWeatherValues } from './tool-values'
 
 // Google节点初始值
 export const initialGoogleValues = {
@@ -623,7 +615,7 @@ export const initialGoogleScholarValues = {
 
 // GitHub节点初始值
 export const initialGithubValues = {
-  top_n: 5,
+  top_n: 10,
   query: AgentGlobals.SysQuery,
   outputs: {
     formalized_content: {
@@ -690,7 +682,7 @@ export const initialYahooFinanceValues = {
 
 // SearXNG节点初始值
 export const initialSearXNGValues = {
-  top_n: '10',
+  top_n: 10,
   searxng_url: '',
   query: AgentGlobals.SysQuery,
   outputs: {
@@ -1034,6 +1026,7 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.KeenableSearch]: [Operator.Begin],
   [Operator.TavilySearch]: [Operator.Begin],
   [Operator.TavilyExtract]: [Operator.Begin],
+  [Operator.QWeather]: [Operator.Begin],
   [Operator.WenCai]: [Operator.Begin],
   [Operator.YahooFinance]: [Operator.Begin],
   [Operator.ExeSQL]: [Operator.Begin],

@@ -89,6 +89,7 @@ export function importDsl(file: unknown): {
 }
 
 const credentialFields = new Set([
+  'web_apikey',
   'api_key',
   'password',
   'secret',

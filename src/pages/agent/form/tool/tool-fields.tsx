@@ -73,10 +73,12 @@ export function ToolNumberField({
   label,
   fallback,
   min = 1,
+  max,
   keepString = false,
 }: BaseFieldProps & {
   fallback?: number
   min?: number
+  max?: number
   keepString?: boolean
 }) {
   const form = useFormContext()
@@ -92,6 +94,7 @@ export function ToolNumberField({
             <Input
               type="number"
               min={min}
+              max={max}
               {...field}
               value={field.value ?? fallback ?? ''}
               onChange={(event) =>

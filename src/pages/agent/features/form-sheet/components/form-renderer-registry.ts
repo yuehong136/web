@@ -47,6 +47,7 @@ import { TokenizerForm } from '../../../form/tokenizer'
 import { UserFillUpForm } from '../../../form/user-fill-up'
 import { VariableAggregatorForm } from '../../../form/variable-aggregator'
 import { VariableAssignerForm } from '../../../form/variable-assigner'
+import { QWeatherForm } from '../../../form/qweather'
 import { WenCaiForm } from '../../../form/wencai'
 import { WikipediaForm } from '../../../form/wikipedia'
 import { YahooFinanceForm } from '../../../form/yahoo-finance'
@@ -110,6 +111,7 @@ export const migratedFormRenderers: Record<
   [Operator.KeenableSearch]: KeenableForm,
   [Operator.TavilySearch]: TavilyForm,
   [Operator.TavilyExtract]: TavilyExtractForm,
+  [Operator.QWeather]: QWeatherForm,
   [Operator.WenCai]: WenCaiForm,
   [Operator.YahooFinance]: YahooFinanceForm,
   [Operator.Email]: EmailForm,

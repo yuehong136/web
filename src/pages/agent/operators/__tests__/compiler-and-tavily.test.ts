@@ -214,3 +214,39 @@ void test('older Wikipedia Bokmål selections use the runtime language code in b
     },
   ])
 })
+
+void test('structured search defaults and weather secrets survive execution but stay out of exports', () => {
+  const nodes = [Operator.ArXiv, Operator.GitHub, Operator.SearXNG].map(
+    (label) => buildGraphNode(label, { id: label }),
+  )
+  const weather = { web_apikey: 'controlled-weather-value', type: 'airquality' }
+  nodes.push(
+    buildGraphNode(Operator.QWeather, { id: 'QWeather:1', form: weather }),
+    buildGraphNode(Operator.Agent, {
+      id: 'Agent:1',
+      form: { tools: [{ component_name: Operator.QWeather, params: weather }] },
+    }),
+  )
+  const dsl = serializeGraphToDsl({ graph: { nodes, edges: [] } })
+  const search = [Operator.ArXiv, Operator.GitHub, Operator.SearXNG].map(
+    (id) => dsl.components[id]?.obj.params,
+  )
+  assert.deepEqual(
+    search.map((p) => p?.top_n),
+    [12, 10, 10],
+  )
+  assert.equal(search[0]?.sort_by, 'submittedDate')
+  for (const p of search)
+    assert.deepEqual(p?.outputs, {
+      formalized_content: { type: 'string', value: '' },
+      json: { type: 'Array<Object>', value: [] },
+    })
+  assert.equal(
+    dsl.components['QWeather:1']?.obj.params?.web_apikey,
+    weather.web_apikey,
+  )
+  assert.ok(!JSON.stringify(exportDsl(dsl)).includes(weather.web_apikey))
+  assert.deepEqual(dsl.components['Agent:1']?.obj.params?.tools, [
+    { component_name: Operator.QWeather, params: weather },
+  ])
+})

@@ -138,6 +138,10 @@ const definitions: Record<Operator, Config> = {
   [Operator.AkShare]: agentTool('AkShare', {
     descriptionKey: 'flow.akShareDescription',
   }),
+  [Operator.QWeather]: agentTool('QWeather', {
+    consumesBeginInputs: true,
+    descriptionKey: 'flow.qWeatherDescription',
+  }),
   [Operator.WenCai]: agentTool('WenCai', { consumesBeginInputs: true }),
   [Operator.YahooFinance]: agentTool('Yahoo Finance', {
     allowSingleStepDebug: true,

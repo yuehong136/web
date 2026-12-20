@@ -38,3 +38,23 @@ export const initialCrawlerValues = {
   query: AgentGlobals.SysQuery,
   outputs: { formalized_content: { type: 'string', value: '' } },
 }
+
+export const initialArXivValues = {
+  top_n: 12,
+  sort_by: 'submittedDate',
+  query: AgentGlobals.SysQuery,
+  outputs: {
+    formalized_content: { type: 'string', value: '' },
+    json: { type: 'Array<Object>', value: [] },
+  },
+}
+
+export const initialQWeatherValues = {
+  query: AgentGlobals.SysQuery,
+  web_apikey: '',
+  user_type: 'free',
+  type: 'weather',
+  lang: 'zh',
+  time_period: 'now',
+  outputs: { formalized_content: { type: 'string', value: '' } },
+}

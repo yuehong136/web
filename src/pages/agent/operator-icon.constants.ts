@@ -2,6 +2,7 @@ import { Operator } from './constant'
 import {
   Bot,
   BookOpen,
+  CloudSun,
   ChartCandlestick,
   Code,
   Combine,
@@ -80,6 +81,7 @@ export const LucideIconMap: Record<string, typeof Bot> = {
   [Operator.TavilyExtract]: FileText,
   [Operator.ImageGeneration]: ImagePlus,
   [Operator.AkShare]: ChartCandlestick,
+  [Operator.QWeather]: CloudSun,
   [Operator.WenCai]: Search,
   [Operator.YahooFinance]: ChartCandlestick,
   [Operator.ExeSQL]: DatabaseZap,

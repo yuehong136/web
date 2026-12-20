@@ -132,7 +132,7 @@ export function AccordionOperators({
               Operator.DeepL,
               Operator.GitHub,
               Operator.Invoke,
-              Operator.WenCai,
+              Operator.QWeather,
               Operator.SearXNG,
               Operator.DocGenerator,
               Operator.Browser,

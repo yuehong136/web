@@ -56,7 +56,8 @@ export function GithubForm({ node }: INextOperatorForm) {
                   type="number"
                   min={1}
                   {...field}
-                  value={field.value ?? 5}
+                  max={100}
+                  value={field.value ?? 10}
                   onChange={(e) => field.onChange(Number(e.target.value))}
                 />
               </FormControl>

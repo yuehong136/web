@@ -15,7 +15,8 @@ export default function GithubToolForm({ node }: INextOperatorForm) {
       <ToolNumberField
         name="top_n"
         label={t('topN', 'Top N Results')}
-        fallback={5}
+        fallback={10}
+        max={100}
       />
     </ToolConfigForm>
   )

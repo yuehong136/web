@@ -27,7 +27,7 @@ const toolMenus = [
       Operator.GoogleScholar,
       Operator.ArXiv,
       Operator.AkShare,
-      Operator.WenCai,
+      Operator.QWeather,
     ],
   },
   {
