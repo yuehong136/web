@@ -8,6 +8,7 @@ export interface AdminUser {
   email: string // 用户邮箱（同时作为 username 标识符）
   nickname: string
   is_active: boolean | null
+  is_current?: boolean // Identity of the separate admin session.
   create_date?: string | null
 }
 

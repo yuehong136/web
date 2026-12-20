@@ -151,7 +151,7 @@ export function UserTable({
         <li key={user.email}>
           <UserRow
             user={user}
-            isSelf={user.email === currentUserEmail}
+            isSelf={user.is_current ?? user.email === currentUserEmail}
             actions={actions}
           />
         </li>

@@ -13,7 +13,8 @@ export function useFetchAdminUsers() {
   return useQuery({
     queryKey: adminKeys.users(),
     queryFn: () => adminAPI.listUsers(),
-    staleTime: 30_000,
+    // Identity markers from one admin sign-in cannot be reused after logout.
+    gcTime: 0,
     retry: false,
   })
 }
