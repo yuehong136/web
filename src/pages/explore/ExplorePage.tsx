@@ -17,6 +17,7 @@ import { toast } from '@/lib/toast'
 import { uploadConfig } from '@/config/chat'
 import { findFirstEnabledModelByType } from '@/stores/model'
 import { useModelSelectorRequest } from '@/hooks/use-model-selector-request'
+import { ModelOwner } from '@/hooks/model-owner'
 import { useDialogApps } from '@/hooks/use-dialog-apps'
 import {
   useChatSettings,
@@ -54,6 +55,32 @@ import { ExploreThread } from './components/explore-thread'
 const NO_CONVERSATIONS: never[] = []
 
 export const ExplorePage: FC = () => {
+  const apps = useDialogApps()
+  const [choice, setSelectedApp] = useState<string>()
+  const selectedApp =
+    choice ?? apps.data?.find((app) => app.status === '1')?.id ?? ''
+  const current = apps.data?.find((app) => app.id === selectedApp)
+  const owner = selectedApp
+    ? current?.tenant_id || null
+    : apps.isLoading
+      ? null
+      : undefined
+  return (
+    <ModelOwner.Provider value={owner}>
+      <ExploreWorkspace {...{ apps, selectedApp, setSelectedApp }} />
+    </ModelOwner.Provider>
+  )
+}
+
+function ExploreWorkspace({
+  apps,
+  selectedApp,
+  setSelectedApp,
+}: {
+  apps: ReturnType<typeof useDialogApps>
+  selectedApp: string
+  setSelectedApp: (id: string) => void
+}) {
   const { t } = useTranslation()
   const { myLLMs, modelRequest } = useModelSelectorRequest()
 
@@ -61,11 +88,10 @@ export const ExplorePage: FC = () => {
     data: dialogApps = [],
     isLoading: dialogAppsLoading,
     error: dialogAppsError,
-  } = useDialogApps()
+  } = apps
 
   // 状态管理
   const [activeTab, setActiveTab] = useState<ExploreTab>('workspace')
-  const [selectedApp, setSelectedApp] = useState<string>('')
   const [mode, setMode] = useState<'chat' | 'market'>('chat')
   const conversation = useExploreConversation()
   const {
@@ -186,6 +212,7 @@ export const ExplorePage: FC = () => {
     !editing && !isStreaming && !isLoadingConversation && !hasUploadingFiles
 
   if (
+    !selectedApp &&
     !modelRequest.error &&
     !modelRequest.loading &&
     myLLMs &&
@@ -193,10 +220,6 @@ export const ExplorePage: FC = () => {
   ) {
     const firstModel = findFirstEnabledModelByType(myLLMs, 'chat')
     if (firstModel) setSelectedModel(firstModel)
-  }
-  if (!selectedApp && !dialogAppsLoading) {
-    const activeApp = dialogApps.find((app) => app.status === '1')
-    if (activeApp) setSelectedApp(activeApp.id)
   }
 
   const handleSendMessage = useExploreSend({
@@ -315,7 +338,7 @@ export const ExplorePage: FC = () => {
     clearUploadFiles()
     setMode('market')
     setSelectedApp('')
-  }, [clearUploadFiles, resetConversation])
+  }, [clearUploadFiles, resetConversation, setSelectedApp])
 
   const handleAppSelect = useCallback(
     (appId: string) => {
@@ -325,7 +348,7 @@ export const ExplorePage: FC = () => {
       resetConversation()
       clearUploadFiles()
     },
-    [clearUploadFiles, resetConversation],
+    [clearUploadFiles, resetConversation, setSelectedApp],
   )
 
   const handleTopicsClick = useCallback(() => {

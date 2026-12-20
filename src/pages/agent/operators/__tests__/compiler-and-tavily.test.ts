@@ -77,3 +77,62 @@ test('Tavily inputs survive a graph round trip, while JSON export drops credenti
   assert.deepEqual(restored.components[extract.id]!.obj.params.urls, urls)
   assert.equal(restored.components[search.id]!.obj.params.query, 'sys.query')
 })
+
+test('web search graphs preserve provider-specific inputs but never export keys', () => {
+  const nodes = [
+    buildGraphNode(Operator.Google, {
+      id: 'Google:1',
+      form: {
+        api_key: 'test-google-secret',
+        country: 'ca',
+        language: 'fr',
+        start: 3,
+        num: 8,
+      },
+    }),
+    buildGraphNode(Operator.DuckDuckGo, { id: 'DuckDuckGo:2' }),
+    buildGraphNode(Operator.GoogleScholar, {
+      id: 'GoogleScholar:3',
+      form: {
+        year_low: 2001,
+        year_high: 2023,
+        patents: false,
+        sort_by: 'date',
+      },
+    }),
+  ]
+  const dsl = serializeGraphToDsl({ graph: { nodes, edges: [] } })
+  assert.equal(
+    dsl.components['Google:1']!.obj.params.api_key,
+    'test-google-secret',
+  )
+  const safe = exportDsl(dsl)
+  assert.equal(JSON.stringify(safe).includes('test-google-secret'), false)
+  const components = importDsl(safe).dsl.components
+  for (const [id, expected] of Object.entries({
+    'Google:1': {
+      q: 'sys.query',
+      country: 'ca',
+      language: 'fr',
+      start: 3,
+      num: 8,
+    },
+    'DuckDuckGo:2': { query: 'sys.query', channel: 'text', top_n: 10 },
+    'GoogleScholar:3': {
+      query: 'sys.query',
+      top_n: 12,
+      year_low: 2001,
+      year_high: 2023,
+      patents: false,
+      sort_by: 'date',
+    },
+  })) {
+    const params = components[id]!.obj.params
+    for (const [key, value] of Object.entries(expected))
+      assert.equal(params[key], value, id + '.' + key)
+    assert.deepEqual(Object.keys(params.outputs as object).sort(), [
+      'formalized_content',
+      'json',
+    ])
+  }
+})

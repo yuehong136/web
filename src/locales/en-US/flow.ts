@@ -629,7 +629,7 @@ export default {
     date: 'Date',
     duckDuckGo: 'DuckDuckGo',
     duckDuckGoDescription:
-      'A component that searches from duckduckgo.com, allowing you to specify the number of search results using TopN. It supplements the existing datasets.',
+      'Search the web or news with DuckDuckGo and limit the number of results.',
     emailDescription: 'Send an email to a specified address.',
     excelProcessor: 'Excel Processor',
     excelProcessorDescription: 'Excel Processor node',
@@ -663,10 +663,10 @@ export default {
       'A component that searches for repositories from https://github.com/. You can use Top N to specify the number of search results.',
     google: 'Google',
     googleDescription:
-      'A component that searches from https://www.google.com/, allowing you to specify the number of search results using TopN. It supplements the existing datasets. Please note that this requires an API key from serpapi.com.',
+      'Search Google with a SerpApi key. Choose a country, language and result range.',
     googleScholar: 'Google Scholar',
     googleScholarDescription:
-      'A component that searches https://scholar.google.com/. You can use Top N to specify the number of search results.',
+      'Search Google Scholar by year range and choose whether to include patents.',
     goto: 'Exception branch',
     invoke: 'HTTP request',
     invokeDescription:

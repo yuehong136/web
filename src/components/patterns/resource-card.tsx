@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import {
   ResourceLeading,
   ResourceName,
+  ResourceText,
   type ResourceItemProps,
 } from './resource-parts'
 import { ResourceCheckbox } from './resource-checkbox'
@@ -126,9 +127,18 @@ export function ResourceCard({
           ) : null}
         </div>
         {description ? (
-          <p className="line-clamp-2 min-h-[2lh] text-sm text-fg-muted">
-            {description}
-          </p>
+          onOpen ? (
+            <p
+              data-slot="resource-description"
+              className="line-clamp-2 min-h-[2lh] text-sm wrap-anywhere text-fg-muted"
+            >
+              {description}
+            </p>
+          ) : (
+            <ResourceText className="line-clamp-2 min-h-[2lh] text-sm wrap-anywhere text-fg-muted">
+              {description}
+            </ResourceText>
+          )
         ) : null}
         {chips ? (
           <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-space-xs">

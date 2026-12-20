@@ -204,3 +204,96 @@ test('the exact topic selects a folder and clearing it includes legacy pages', a
   assert.equal(urls[1].searchParams.get('topic'), topic)
   assert.equal(urls[2].searchParams.has('topic'), false)
 })
+
+test('revision details stay scoped to the active dataset and page', async (t) => {
+  const page = { slug: 'topic/a & b', title: 'a', page_type: 'topic' }
+  const snapshot = {
+    id: 'rev',
+    slug: page.slug,
+    kb_id: 'kb',
+    content_after: 'updated',
+    diff: '+updated',
+  }
+  const calls: { url: URL; init: RequestInit }[] = []
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      const url = new URL(input)
+      calls.push({ url, init })
+      return Response.json({
+        code: 0,
+        data: url.pathname.endsWith('/commits')
+          ? { commits: [snapshot], total: 1 }
+          : snapshot,
+      })
+    },
+  )
+  await compilationAPI.update('kb', page, 'updated', 'Describe the harvest')
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), {
+    content_md: 'updated',
+    comments: 'Describe the harvest',
+  })
+  await compilationAPI.revisions('kb', page.slug, 2)
+  assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), {
+    slug: page.slug,
+    page: '2',
+    page_size: '20',
+  })
+  assert.deepEqual(
+    await compilationAPI.revision('kb', page.slug, 'rev'),
+    snapshot,
+  )
+  assert.equal(calls[2].url.pathname, '/api/v1/datasets/kb/commits/rev')
+  await assert.rejects(
+    compilationAPI.revisions('other', page.slug, 1),
+    APIError,
+  )
+  await assert.rejects(
+    compilationAPI.revision('kb', 'topic/other', 'rev'),
+    APIError,
+  )
+  await assert.rejects(compilationAPI.revision('kb', page.slug, '..'), APIError)
+})
+
+test('renaming an extraction template preserves its child ID and custom fields', async (t) => {
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      assert.equal(
+        new URL(input).pathname,
+        '/api/v1/compilation_template_groups/group',
+      )
+      assert.equal(init.method, 'PUT')
+      const body = JSON.parse(String(init.body))
+      assert.deepEqual(body.templates, [
+        {
+          id: 'child',
+          kind: 'timeline',
+          name: 'History',
+          description: '',
+          config: {
+            entity: { fields: [{ type: 'date', description: 'Event date' }] },
+          },
+        },
+      ])
+      return Response.json({ code: 0, data: { id: 'group', ...body } })
+    },
+  )
+  await compilationAPI.saveGroup({
+    id: 'group',
+    name: 'Articles',
+    templates: [
+      {
+        id: 'child',
+        kind: 'timeline',
+        display_name: 'History',
+        name: 'Timeline',
+        config: {
+          entity: { fields: [{ type: 'date', description: 'Event date' }] },
+        },
+      },
+    ],
+  })
+})
