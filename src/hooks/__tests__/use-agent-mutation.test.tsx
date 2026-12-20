@@ -14,7 +14,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
 import { useSetAgent, useUpdateAgentSetting } from '@/hooks/use-agent-mutation'
-import { agentQueryKeys } from '@/hooks/use-agent-query'
+import {
+  agentQueryKeys,
+  agentVersionQueryOptions,
+} from '@/hooks/use-agent-query'
 import { createQueryClient } from '@/lib/query-client'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import type { AgentFlow } from '@/types/agent'
@@ -407,4 +410,49 @@ describe('agent route ownership', () => {
     }
     expect(useGraphStore.getState().nodes).toEqual([])
   })
+})
+
+it('refreshes the same version ID after publishing, scoped to the saved canvas', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity } },
+  })
+  const root = createRoot(document.createElement('div'))
+  let save!: ReturnType<typeof useSetAgent>['setAgent']
+  function Harness() {
+    save = useSetAgent({ showToast: false }).setAgent
+    return null
+  }
+  const detail = agentVersionQueryOptions('A', 'v1')
+  const other = agentVersionQueryOptions('B', 'v1')
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Harness />
+        </QueryClientProvider>,
+      ),
+    )
+    client.setQueryData(detail.queryKey, { title: 'Draft', release: false })
+    client.setQueryData(other.queryKey, { title: 'Other' })
+    const publish = { id: 'A', title: 'Published', release: true }
+    agentApiMock.setAgent.mockRejectedValueOnce(new Error('Failed to publish'))
+    await act(async () => {
+      await expect(save(publish)).rejects.toThrow('Failed to publish')
+    })
+    expect(client.getQueryState(detail.queryKey)?.isInvalidated).toBe(false)
+    agentApiMock.setAgent.mockResolvedValueOnce(publish)
+    await act(async () => {
+      await save(publish)
+    })
+    expect(client.getQueryState(detail.queryKey)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(other.queryKey)?.isInvalidated).toBe(false)
+    const updated = await client.fetchQuery({
+      ...detail,
+      queryFn: async () => publish,
+    })
+    expect(updated).toMatchObject({ title: 'Published', release: true })
+  } finally {
+    await act(async () => root.unmount())
+    client.clear()
+  }
 })

@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { agentAPI } from '@/api/agent'
 import { APIError } from '@/api/client-types'
-import { agentQueryKeys } from '@/hooks/use-agent-query'
+import {
+  agentVersionListQueryOptions,
+  agentVersionQueryOptions,
+} from '@/hooks/use-agent-query'
 import { adaptAgentFlow } from '../../adapters'
 import type { AgentFlow, AgentSession } from '@/types/agent'
 
@@ -14,18 +16,16 @@ export function useExploreRunSource(
   published: boolean,
 ) {
   const versions = useQuery({
-    queryKey: agentQueryKeys.versions(canvasId),
+    ...agentVersionListQueryOptions(canvasId),
     enabled: published,
-    queryFn: () => agentAPI.fetchVersions(canvasId),
   })
   const versionId = versions.data
     ?.filter((version) => version.release)
     .sort((a, b) => (b.create_time ?? 0) - (a.create_time ?? 0))[0]?.id
   const version = useQuery({
-    queryKey: agentQueryKeys.version(`${canvasId}:${versionId || ''}`),
+    ...agentVersionQueryOptions(canvasId, versionId || ''),
     enabled: published && Boolean(versionId),
-    queryFn: async () =>
-      adaptAgentFlow(await agentAPI.fetchVersion(canvasId, versionId!)),
+    select: adaptAgentFlow,
   })
   const restored = useMemo(
     () =>

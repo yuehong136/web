@@ -177,7 +177,7 @@ export const agentVersionQueryOptions = (
   agentId: string,
   versionId: string,
 ) => ({
-  queryKey: agentQueryKeys.version(`${agentId}:${versionId}`),
+  queryKey: agentQueryKeys.version(agentId, versionId),
   queryFn: () => agentAPI.fetchVersion(agentId, versionId),
 })
 

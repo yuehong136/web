@@ -20,7 +20,10 @@ export const agentQueryKeys = {
   templates: () => [...agentQueryKeys.all, 'templates'] as const,
   prompts: () => [...agentQueryKeys.all, 'prompts'] as const,
   versions: (id: string) => [...agentQueryKeys.all, 'versions', id] as const,
-  version: (id: string) => [...agentQueryKeys.all, 'version', id] as const,
+  // A save can refresh or publish a draft in place. Invalidate its details
+  // with the parent timeline even if the version ID has not changed.
+  version: (canvasId: string, versionId: string) =>
+    [...agentQueryKeys.versions(canvasId), versionId] as const,
   trace: (canvasId: string, messageId: string) =>
     [...agentQueryKeys.all, 'trace', canvasId, messageId] as const,
   inputForm: (canvasId: string, componentId: string) =>
