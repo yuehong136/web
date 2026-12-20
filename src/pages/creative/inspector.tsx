@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { ArrowLeft, ArrowRight, Copy, Lock, Trash2, Unlock } from 'lucide-react'
 import { newId } from '@/api/creative'
 import type { Clip, Cut, Shot, Sound } from '@/api/creative-document'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
@@ -44,7 +45,7 @@ export function Numeric({
     set(undefined)
   }
   return (
-    <label htmlFor={uid + '-frame'}>
+    <Label htmlFor={uid + '-frame'}>
       <span>{label}</span>
       <Input
         id={uid + '-frame'}
@@ -62,7 +63,7 @@ export function Numeric({
           if (e.key === 'Escape') set(undefined)
         }}
       />
-    </label>
+    </Label>
   )
 }
 
@@ -104,7 +105,7 @@ function Direction({ segment }: { segment: Segment }) {
   }
   return (
     <div className="cs-form">
-      <label htmlFor={uid + '-title'}>
+      <Label htmlFor={uid + '-title'}>
         {tx('clipName')}
         <Input
           id={uid + '-title'}
@@ -123,8 +124,8 @@ function Direction({ segment }: { segment: Segment }) {
             name(undefined)
           }}
         />
-      </label>
-      <label htmlFor={uid + '-scene'}>
+      </Label>
+      <Label htmlFor={uid + '-scene'}>
         {tx('scene')}
         <Input
           id={uid + '-scene'}
@@ -134,8 +135,8 @@ function Direction({ segment }: { segment: Segment }) {
           value={shot.scene}
           onChange={(e) => edit('scene', e.target.value)}
         />
-      </label>
-      <label htmlFor={uid + '-note'}>
+      </Label>
+      <Label htmlFor={uid + '-note'}>
         {tx('notes')}
         <Textarea
           id={uid + '-note'}
@@ -146,7 +147,7 @@ function Direction({ segment }: { segment: Segment }) {
           value={shot.note}
           onChange={(e) => edit('note', e.target.value)}
         />
-      </label>
+      </Label>
     </div>
   )
 }
