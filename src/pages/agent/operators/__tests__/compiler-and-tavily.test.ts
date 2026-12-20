@@ -10,7 +10,7 @@ import {
   deserializeDslToGraph,
 } from '../serializers'
 
-test('Compiler filters by file scope, keeps mixed groups and requires non-blank references', () => {
+void test('Compiler accepts tree-only or mixed file groups and requires non-blank references', () => {
   const tree = { id: 't', kind: 'tree', config: {} }
   const set = { id: 's', kind: 'set', config: {} }
   const file = {
@@ -19,14 +19,17 @@ test('Compiler filters by file scope, keeps mixed groups and requires non-blank 
     scope: 'file' as const,
     templates: [tree, set],
   }
+  const treeOnly = { ...file, id: 'tree-index', templates: [tree] }
   assert.deepEqual(
     pipelineGroups([
       file,
       { ...file, scope: 'dataset' },
-      { ...file, templates: [tree] },
+      treeOnly,
+      { ...file, templates: [{ ...tree, kind: 'artifacts' }] },
+      { ...file, templates: [{ ...tree, kind: 'empty' }] },
       { ...file, templates: [] },
     ]),
-    [file],
+    [file, treeOnly],
   )
   const form = {
     llm_id: 'a'.repeat(32),

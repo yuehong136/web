@@ -10,7 +10,9 @@ export function pipelineGroups(groups: CompilationGroup[]) {
   return groups.filter(
     (group) =>
       group.scope === 'file' &&
-      group.templates.some(({ kind }) => kind !== 'tree'),
+      group.templates.some(
+        ({ kind }) => kind && kind !== 'artifacts' && kind !== 'empty',
+      ),
   )
 }
 

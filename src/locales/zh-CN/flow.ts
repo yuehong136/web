@@ -1187,8 +1187,8 @@ export default {
     compiler: '结构编译',
     compilerDescription: '按模板提取文档结构，将原始分块传给下一步。',
     compilerGroups: '文件模板组 · 至少选一组',
-    compilerEmpty: '请先在知识库编译中创建含非树形模板的文件模板组。',
-    compilerTree: '此步骤跳过树形模板，树形模板在文档编译时执行。',
+    compilerEmpty: '请先在知识库编译中创建文件模板组。',
+    compilerTree: '用当前分块生成摘要树，流水线保留原分块。',
     compilerMissing: '移除不可用的组（{{count}}）',
     compilerOwner: '仅流水线所有者可选择模板组。',
     extractorDescription:

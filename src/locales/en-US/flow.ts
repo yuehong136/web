@@ -648,10 +648,9 @@ export default {
     compilerDescription:
       'Build structures from chunks and pass the original chunks to the next step.',
     compilerGroups: 'File template groups · Select at least one',
-    compilerEmpty:
-      'Create a file template group with a non-tree template in Knowledge compilation.',
+    compilerEmpty: 'Create a file template group in Knowledge compilation.',
     compilerTree:
-      'Tree templates run during document compilation. This step skips them.',
+      'Builds a summary tree from the current chunks. The pipeline keeps the original chunks.',
     compilerMissing: 'Remove unavailable groups ({{count}})',
     compilerOwner: 'Only the pipeline owner can select template groups.',
     extractorDescription:
