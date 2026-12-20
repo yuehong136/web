@@ -346,7 +346,7 @@ function Editor(props: Props & { saved: ImageSeries; reload: () => void }) {
           />
         )}
         {panel === 'shelf' && (
-          <ProjectShelf work={saved.artwork_id} close={back} />
+          <ProjectShelf work={saved.artwork_id} close={back} doc={doc} />
         )}
         {panel === 'review' && <SeriesReview s={s} />}
         {panel === 'results' && (

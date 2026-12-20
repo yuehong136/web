@@ -104,7 +104,13 @@ export const series = {
   flatTip:
     'Save references here. Use a layered template to swap products or backgrounds.',
   noAssets: 'Pin a version to reuse the same image across rows.',
-  fixedVersion: 'Pinned versions stay fixed when the cover changes',
+  inRows: 'Rows using this pin · {{count}}',
+  upgrade: 'Switch to V{{number}}',
+  comparePins: 'Switch from V{{before}} to V{{after}}',
+  pinImpact:
+    'The editor will replace this asset and recheck the rows listed below ({{count}}). You can undo this change. Both pins and earlier deliveries are kept.',
+  fixedVersion:
+    'Cover changes leave pins intact. Pin a newer version to switch.',
   pickVersion: 'Choose version',
   chooseHint:
     'Choose an artwork version. Layered versions are rendered without model calls.',

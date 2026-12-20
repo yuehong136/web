@@ -62,6 +62,53 @@ export async function verifySeries({
   await snap('41-mapping')
   await act('Import 2', importing)
   await ready()
+  // Pin two published versions. Only the first row uses the old image.
+  const shelf = page.getByRole('dialog', {
+    name: 'Project assets',
+    exact: true,
+  })
+  const background = scope.getByRole('combobox', { name: 'Row background' })
+  await act('Manage', scope)
+  for (const v of [1, 3]) {
+    await act('Choose version', shelf)
+    const picker = page.getByRole('dialog', {
+      name: 'Choose version',
+      exact: true,
+    })
+    await act(/^FORGE ·/, picker)
+    await act(new RegExp('^V' + v + ' ·'), picker)
+    await act('Pin to project', shelf)
+    await shelf.getByText('FORGE · V' + v, { exact: true }).waitFor()
+  }
+  await act('Close', shelf)
+  await background.click()
+  await page.getByRole('option', { name: 'FORGE · V1 · Background' }).click()
+  await ready()
+  const plans = () => events.filter((e) => e.name.endsWith('/plans')).length
+  const beforeUpgrade = plans()
+  await act('Manage', scope)
+  await act('Switch to V3', shelf)
+  const compare = page.getByRole('alertdialog', {
+    name: 'Switch from V1 to V3',
+  })
+  await compare.getByText('North', { exact: true }).waitFor()
+  assert.equal(await compare.getByText('South', { exact: true }).count(), 0)
+  await snap('41-upgrade')
+  await act('Apply change', compare)
+  await act('Close', shelf)
+  await ready()
+  assert.match(await background.innerText(), /V3/)
+  assert.equal(
+    plans(),
+    beforeUpgrade + 1,
+    'only the changed row needs a new preview',
+  )
+  await act('Undo', view)
+  await ready()
+  assert.match(await background.innerText(), /V1/)
+  await act('Undo', view)
+  await ready()
+  assert.doesNotMatch(await background.innerText(), /FORGE/)
   await act('North · Wide', view)
   await edit('NOVA', 'Only Wide', 'Only Wide')
   await ready()

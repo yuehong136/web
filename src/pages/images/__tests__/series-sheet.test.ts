@@ -15,7 +15,12 @@ import {
   toggle,
   type SeriesField,
 } from '@/pages/images/series-sheet'
-import type { SeriesSheet } from '@/api/image-series'
+import {
+  newerPin,
+  referencesTo,
+  switchPin,
+} from '@/pages/images/series-project'
+import type { ProjectAsset, SeriesSheet } from '@/api/image-series'
 
 const title: SeriesField = {
   id: 'a'.repeat(32),
@@ -159,5 +164,68 @@ describe('UTF-8 text import', () => {
     expect(
       mapTable(Array(11).fill(['a', 'b']), false, columns, [-1, 0, 1]),
     ).toBe('tooMany')
+  })
+})
+
+describe('explicit project pin updates', () => {
+  const base: ProjectAsset = {
+    id: 'one',
+    artwork_id: 'series',
+    title: 'Two copies',
+    version_id: 'first',
+    number: 1,
+    layer_id: 'base',
+    role: 'background',
+    digest: 'A',
+  }
+  const next: ProjectAsset = {
+    ...base,
+    id: 'two',
+    number: 2,
+    version_id: 'second',
+    digest: 'B',
+  }
+  it('only suggests newer pins for the same artwork, role and immutable layer', () => {
+    const others: ProjectAsset[] = [
+      { ...next, role: 'style' },
+      { ...next, layer_id: null },
+      { ...next, layer_id: 'different' },
+      { ...next, artwork_id: 'other' },
+    ]
+    const latest = { ...next, id: 'three', number: 3, version_id: 'third' }
+    expect(newerPin(base, [...others, base])).toBeUndefined()
+    expect(newerPin(base, [next, latest, ...others])).toBe(latest)
+    expect(newerPin(next, [base])).toBeUndefined()
+  })
+  it('only rechecks affected backgrounds and undoes one switch as a single edit', () => {
+    const original = make()
+    const [a, b] = original.rows
+    const picked = { ...a, background_id: base.id }
+    const sheet = { ...original, rows: [picked, b] }
+    const updated = switchPin(sheet, base, next)
+    expect(referencesTo(base, sheet.rows)).toEqual([picked])
+    expect(updated.rows[0].background_id).toBe(next.id)
+    expect(updated.rows[0].overrides).toBe(a.overrides)
+    expect(updated.rows[1]).toBe(b)
+    expect(
+      record(record(history(sheet), { sheet: updated }), 'undo').current,
+    ).toBe(sheet)
+    expect(switchPin(updated, base, next)).toBe(updated)
+  })
+  it('updates all uses within one product row without touching bindings or other pins', () => {
+    const a = { ...base, role: 'product' as const },
+      b = { ...next, role: 'product' as const }
+    const sheet = make()
+    sheet.rows[0].products = { first: a.id, second: a.id, keep: 'other' }
+    const result = switchPin(sheet, a, b)
+    expect(referencesTo(a, sheet.rows)).toHaveLength(1)
+    expect(result.rows[0].products).toEqual({
+      first: b.id,
+      second: b.id,
+      keep: 'other',
+    })
+    expect(sheet.rows[0].products.first).toBe(a.id)
+    expect(result.rows[1]).toBe(sheet.rows[1])
+    expect(switchPin(sheet, a, next)).toBe(sheet)
   })
 })

@@ -27,6 +27,13 @@
     gap: var(--space-md);
     flex-wrap: wrap;
   }
+  .series-compare-pins .template-image {
+    width: 100%;
+    height: min(8rem, 20dvh);
+  }
+  .series-compare-pins .template-image img {
+    max-height: min(8rem, 20dvh);
+  }
   .series-header {
     border-bottom: 1px solid var(--color-line-subtle);
   }

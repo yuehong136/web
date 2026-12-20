@@ -35,7 +35,7 @@ export function SeriesSelect({
 }: {
   title: string
   value: string
-  options: { value: string; label: string }[]
+  options: { value: string; label: ReactNode }[]
   choose: (value: string) => void
   disabled?: boolean
 }) {

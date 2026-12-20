@@ -98,7 +98,12 @@ export const series = {
   assetTip: '加入背景可换景，加入商品可替换未保护的图层。',
   flatTip: '整图模板可以收藏参考图。要替换背景和商品，请使用图层模板。',
   noAssets: '还没有素材。固定版本后，可在多行中复用同一张图。',
-  fixedVersion: '固定版本，不跟随主图变化',
+  inRows: '当前系列中有 {{count}} 行在用',
+  upgrade: '切换到 V{{number}}',
+  comparePins: '从 V{{before}} 切换到 V{{after}}',
+  pinImpact:
+    '只替换下方 {{count}} 行引用的素材并重新检查画面。可撤销，旧素材和历史交付都会保留。',
+  fixedVersion: '主图变化不会影响已固定素材。加入新版后可手动切换。',
   pickVersion: '从作品选择',
   chooseHint: '选择一个作品版本。图层版本会先合成预览，不调用模型。',
   pickLayer: '使用范围',

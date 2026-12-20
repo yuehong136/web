@@ -15,6 +15,7 @@ import {
 } from '@/api/image-series'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { AssetLabel } from '@/pages/images/series-assets'
 import { Axis } from '@/pages/images/layout-controls'
 import { SeriesSelect, useFieldName } from '@/pages/images/series-controls'
 import { change, layoutKey, sk } from '@/pages/images/series-sheet'
@@ -109,13 +110,7 @@ function SourceSelect({
     { value: 'default', label: t(sk + 'useDefault') },
     ...assets.map((a) => ({
       value: a.id,
-      label:
-        a.title +
-        ' · V' +
-        a.number +
-        ' · ' +
-        t(sk + 'roles.' + a.role) +
-        (a.layer_id ? ' · ' + t(sk + 'oneLayer') : ''),
+      label: <AssetLabel asset={a} key={a.id} />,
     })),
   ]
   if (value && !assets.some((a) => a.id === value))
