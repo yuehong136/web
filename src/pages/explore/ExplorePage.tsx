@@ -56,12 +56,10 @@ const NO_CONVERSATIONS: never[] = []
 
 export const ExplorePage: FC = () => {
   const apps = useDialogApps()
-  const [selectedApp, setSelectedApp] = useState('')
+  const [choice, setSelectedApp] = useState<string>()
+  const selectedApp =
+    choice ?? apps.data?.find((app) => app.status === '1')?.id ?? ''
   const current = apps.data?.find((app) => app.id === selectedApp)
-  if (!selectedApp && !apps.isLoading) {
-    const active = apps.data?.find((app) => app.status === '1')
-    if (active) setSelectedApp(active.id)
-  }
   const owner = selectedApp
     ? current?.tenant_id || null
     : apps.isLoading
@@ -69,11 +67,7 @@ export const ExplorePage: FC = () => {
       : undefined
   return (
     <ModelOwner.Provider value={owner}>
-      <ExploreWorkspace
-        apps={apps}
-        selectedApp={selectedApp}
-        setSelectedApp={setSelectedApp}
-      />
+      <ExploreWorkspace {...{ apps, selectedApp, setSelectedApp }} />
     </ModelOwner.Provider>
   )
 }
