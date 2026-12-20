@@ -472,3 +472,25 @@ test('raster data source guard handles large images and rejects malformed or act
   ])
     assert.equal(isSafeMarkdownImageSource(source), false, source)
 })
+
+test('a session alone does not grant sandbox artifact access and a corrected link can recover', async () => {
+  const path = '/api/v1/documents/artifact/plot.png?session_id=session-1'
+  await withFetch(
+    (async (input) => {
+      const url = new URL(String(input))
+      assert.equal(url.searchParams.get('session_id'), 'session-1')
+      if (!url.searchParams.has('run_id'))
+        return new Response(null, { status: 403 })
+      assert.equal(url.searchParams.get('run_id'), 'run-1')
+      return new Response('PNG', { headers: { 'content-type': 'image/png' } })
+    }) as typeof fetch,
+    async () => {
+      await assert.rejects(
+        () => fetchArtifactBlob(path),
+        PreviewResourceErrorResult,
+      )
+      const blob = await fetchArtifactBlob(path + '&run_id=run-1')
+      assert.equal(blob.type, 'image/png')
+    },
+  )
+})

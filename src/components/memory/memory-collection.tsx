@@ -169,6 +169,12 @@ export function MemoryCollection({
   onCreate,
 }: MemoryCollectionProps) {
   const { t } = useTranslation()
+  const models = (memory: Memory) => (
+    <>
+      <ModelChip reference={memory.llm_id} />
+      <ModelChip reference={memory.embd_id} />
+    </>
+  )
   const item = (memory: Memory): ResourceItemProps => ({
     name: memory.name,
     description: memory.description || t('memory.workspace.cardDescription'),
@@ -217,7 +223,7 @@ export function MemoryCollection({
             status={undefined}
             chips={
               <>
-                <ModelChip reference={memory.llm_id} />
+                {models(memory)}
                 {memory.memory_type.map((type) => (
                   <MemoryTypeBadge key={type} type={type} />
                 ))}
@@ -246,7 +252,18 @@ export function MemoryCollection({
       }
     >
       {memories.map((memory) => (
-        <ResourceRow key={memory.id} {...item(memory)} />
+        <ResourceRow
+          key={memory.id}
+          {...item(memory)}
+          description={
+            <span className="flex min-w-0 items-center gap-space-xs">
+              {models(memory)}
+              <span className="truncate">
+                {memory.description || t('memory.workspace.cardDescription')}
+              </span>
+            </span>
+          }
+        />
       ))}
     </ResourceList>
   )

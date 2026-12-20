@@ -1,8 +1,10 @@
 import { metadata } from './metadata'
 import knowledgeLogs from './knowledge-logs'
 import { chunkTags } from './chunk-tags'
+import { compilation } from './compilation'
 export default {
   knowledge: {
+    compilation,
     nameValidation: {
       required: 'Knowledge base name is required',
       tooLong:
@@ -21,6 +23,7 @@ export default {
       tokensCount: '{{count}} tokens',
     },
     nav: {
+      compilation: 'Knowledge compilation',
       label: 'Knowledge navigation',
       documents: 'Documents',
       graph: 'Knowledge graph',

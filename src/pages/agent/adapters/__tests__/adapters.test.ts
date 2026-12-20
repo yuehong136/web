@@ -300,13 +300,20 @@ test('agent session list query keeps supported backend filters explicit', () => 
       page: 2,
       page_size: 24,
       keywords: 'demo',
-      from_date: '2026-04-01',
-      to_date: '2026-04-27',
+      from_date: '2026-04-01 00:00:00',
+      to_date: '2026-04-27 23:59:59',
       orderby: 'update_time',
       desc: false,
       exp_user_id: 'external-user',
     },
   )
+})
+
+test('session filters preserve an explicit wall time and omit an empty bound', () => {
+  const from_date = '2026-11-01 01:30:00'
+  assert.deepEqual(buildAgentSessionListQuery({ from_date, to_date: '' }), {
+    from_date,
+  })
 })
 
 test('trace adapter treats non-array trace responses as empty lists like ragflow', () => {

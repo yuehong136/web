@@ -1,0 +1,63 @@
+/** Run against an isolated acceptance dataset containing the wiki, document and skill fixtures. */
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { apiClient, APIError } from '../src/api/client'
+import { knowledgeRestConfig } from '../src/api/knowledge-config'
+
+const base = process.env.DATASET_ACCEPTANCE_BASE
+const token = process.env.DATASET_ACCEPTANCE_TOKEN
+const [dataset, foreign] = JSON.parse(
+  process.env.DATASET_ACCEPTANCE_IDS || '[]',
+) as string[]
+const doc = process.env.DATASET_ACCEPTANCE_DOC
+assert.ok(base && token && dataset && foreign && doc && dataset !== foreign)
+knowledgeRestConfig.baseURL = base + '/api'
+apiClient.setAuthToken(token)
+const { compilationAPI: api } = await import('../src/api/knowledge-compilation')
+
+const template = (await api.templates()).find(
+  (item) => item.kind === 'timeline',
+)
+assert.ok(template)
+const group = await api.saveGroup({
+  name: 'timeline-' + randomUUID(),
+  templates: [template],
+})
+assert.ok(group.id)
+try {
+  assert.equal(group.scope, 'file')
+  const read = (await api.groups()).groups.find((item) => item.id === group.id)
+  assert.equal(read?.templates[0]?.kind, 'timeline')
+} finally {
+  await api.removeGroup(group.id)
+}
+assert.equal(
+  (await api.groups()).groups.some((item) => item.id === group.id),
+  false,
+)
+const articles = await api.articles(dataset, 1)
+assert.equal(articles.total, 1)
+const first = articles.items[0]
+assert.ok(first)
+assert.equal(first.slug, 'topic/apple')
+const page = await api.article(dataset, first)
+assert.ok(page?.id)
+const hits = await api.search(dataset, 'apple')
+assert.equal(hits.items[0]?.slug_kwd, 'topic/apple')
+assert.ok(Number.isFinite(hits.items[0]?.score))
+const graph = await api.graph(dataset)
+assert.ok(graph.entities.length)
+const text = '## Apple\n\nFresh body'
+const edited = await api.update(dataset, first, text)
+assert.equal(edited?.content_md_rendered, text)
+assert.equal((await api.article(dataset, first))?.content_md_rendered, text)
+assert.ok((await api.versions(page.id)).length)
+const key = (await api.skills(dataset))?.skill_with_weight[0]?.skill_kwd
+assert.ok(key)
+assert.ok((await api.skill(dataset, key))?.md_with_weight)
+await assert.rejects(
+  api.search(foreign, 'apple'),
+  (error: unknown) =>
+    error instanceof APIError && [403, 404].includes(error.status),
+)
+console.log('compilation Web acceptance')

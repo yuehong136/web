@@ -54,6 +54,7 @@ export default {
       knowledgeCreate: 'New knowledge base',
       knowledgeDocuments: 'Documents',
       knowledgeRetrieval: 'Retrieval test',
+      knowledgeCompilation: 'Knowledge compilation',
       knowledgeGraph: 'Knowledge graph',
       knowledgeLogs: 'Processing logs',
       knowledgeSettings: 'Knowledge base settings',

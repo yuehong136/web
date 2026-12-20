@@ -37,6 +37,7 @@ export interface TranslationContracts {
     'pageTitles.home': undefined
     'pageTitles.images': undefined
     'pageTitles.knowledge': undefined
+    'pageTitles.knowledgeCompilation': undefined
     'pageTitles.knowledgeCreate': undefined
     'pageTitles.knowledgeDocuments': undefined
     'pageTitles.knowledgeGraph': undefined

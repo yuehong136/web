@@ -36,11 +36,13 @@ function ToolRow({
   onRemove,
   editDisabledReason,
 }: ToolRowProps) {
+  const { t } = useTranslation()
   const editButton = (
     <Button
       type="button"
       variant="ghost"
       size="icon-sm"
+      aria-label={t('common.edit') + ' ' + title}
       data-tool-id={toolId}
       data-tool={toolId}
       onClick={onEdit}
@@ -71,6 +73,7 @@ function ToolRow({
             variant="ghost"
             size="icon-sm"
             className="size-4 rounded-radius-sm bg-transparent p-0 text-fg-muted hover:text-fg"
+            aria-label={t('common.remove') + ' ' + title}
             onClick={onRemove}
           >
             <X className="pointer-events-none size-full" />

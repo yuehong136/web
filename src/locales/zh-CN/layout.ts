@@ -53,6 +53,7 @@ export default {
       knowledgeCreate: '新建知识库',
       knowledgeDocuments: '文档',
       knowledgeRetrieval: '检索测试',
+      knowledgeCompilation: '知识编译',
       knowledgeGraph: '知识图谱',
       knowledgeLogs: '处理日志',
       knowledgeSettings: '知识库设置',

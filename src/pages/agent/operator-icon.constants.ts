@@ -78,6 +78,7 @@ export const LucideIconMap: Record<string, typeof Bot> = {
   [Operator.TavilySearch]: Search,
   [Operator.TavilyExtract]: FileText,
   [Operator.ImageGeneration]: ImagePlus,
+  [Operator.AkShare]: ChartCandlestick,
   [Operator.WenCai]: Search,
   [Operator.YahooFinance]: ChartCandlestick,
   [Operator.ExeSQL]: DatabaseZap,

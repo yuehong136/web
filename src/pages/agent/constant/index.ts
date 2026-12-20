@@ -48,6 +48,7 @@ export const Operator = {
   TavilySearch: 'TavilySearch',
   TavilyExtract: 'TavilyExtract',
   ImageGeneration: 'ImageGeneration',
+  AkShare: 'AkShare',
   WenCai: 'WenCai',
   YahooFinance: 'YahooFinance',
 
@@ -660,7 +661,6 @@ export const initialExeSqlValues = {
   },
 }
 
-// WenCai节点初始值
 export const initialWenCaiValues = {
   top_n: 20,
   query_type: 'stock',

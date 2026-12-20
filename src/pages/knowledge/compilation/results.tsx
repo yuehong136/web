@@ -1,0 +1,389 @@
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
+import { Suspense, lazy, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { APIError } from '@/api/client'
+import {
+  compilationAPI,
+  type ArtifactItem,
+  type SkillNode,
+  type CompilationKind,
+} from '@/api/knowledge-compilation'
+import {
+  compilationKeys,
+  useCompilationTask,
+} from '@/hooks/use-knowledge-compilation'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Textarea } from '@/components/ui/textarea'
+import { Feedback, Pager, Links } from './common'
+
+const StreamingXMarkdown = lazy(() =>
+  import('@/components/chat/streaming-x-markdown').then(
+    ({ StreamingXMarkdown }) => ({ default: StreamingXMarkdown }),
+  ),
+)
+// Compiled sources can contain arbitrary markdown. Don't fetch embedded media or open untrusted article links.
+function Markdown({ text }: { text: string }) {
+  return (
+    <Suspense fallback={<pre className="whitespace-pre-wrap">{text}</pre>}>
+      <StreamingXMarkdown
+        content={text}
+        isStreaming={false}
+        escapeRawHtml
+        className="markdown-content text-sm break-words"
+        components={{
+          a: ({ children }) => <span>{children}</span>,
+          img: ({ alt }) => <span>{typeof alt === 'string' ? alt : null}</span>,
+        }}
+      />
+    </Suspense>
+  )
+}
+function History({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const [enabled, toggle] = useState(false)
+  const versions = useQuery({
+    queryKey: compilationKeys.result(id, 'versions'),
+    queryFn: () => compilationAPI.versions(id),
+    enabled,
+    retry: false,
+  })
+  return (
+    <details onToggle={(event) => toggle(event.currentTarget.open)}>
+      <summary className="cursor-pointer">
+        {t('knowledge.compilation.versions')}
+      </summary>
+      <Feedback error={versions.error} retry={() => void versions.refetch()} />
+      {versions.isPending && t('knowledge.common.loading')}
+      {versions.data?.length === 0 && t('knowledge.compilation.empty')}
+      {versions.data?.map((item) => (
+        <p className="text-fg-muted" key={item.commit_id}>
+          {item.message} · {new Date(item.create_time).toLocaleString()}
+        </p>
+      ))}
+    </details>
+  )
+}
+export function Article({ id, page }: { id: string; page: ArtifactItem }) {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const key = compilationKeys.result(id, 'article', page.page_type, page.slug)
+  const article = useQuery({
+    queryKey: key,
+    queryFn: () => compilationAPI.article(id, page),
+    retry: false,
+  })
+  const [draft, edit] = useState<string | null>(null)
+  const save = useMutation({
+    meta: { errorFeedback: MutationErrorFeedback.Local },
+    mutationFn: async (content: string) => {
+      const result = await compilationAPI.update(id, page, content)
+      if (!result) throw new APIError(404, 'MISSING_PAGE', 'Missing page')
+      return result
+    },
+    onSuccess: async (result) => {
+      client.setQueryData(key, result)
+      edit(null)
+      if (result.id)
+        await client.invalidateQueries({
+          queryKey: compilationKeys.result(result.id, 'versions'),
+        })
+      await client.invalidateQueries({
+        queryKey: compilationKeys.result(id, 'search'),
+      })
+      await client.invalidateQueries({
+        queryKey: compilationKeys.result(id, 'articles'),
+      })
+    },
+  })
+  if (article.isPending) return t('knowledge.common.loading')
+  if (article.isError)
+    return (
+      <Feedback error={article.error} retry={() => void article.refetch()} />
+    )
+  const data = article.data
+  if (!data) return t('knowledge.compilation.empty')
+  return (
+    <article className="grid min-w-0 gap-space-sm py-space-sm">
+      {draft === null ? (
+        <>
+          <Markdown text={data.content_md_rendered} />
+          <div className="flex items-center gap-space-xs">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                save.reset()
+                edit(data.content_md_rendered)
+              }}
+            >
+              {t('common.edit')}
+            </Button>
+            {save.isSuccess && (
+              <output>{t('knowledge.compilation.saved')}</output>
+            )}
+          </div>
+          {data.id && <History id={data.id} />}
+        </>
+      ) : (
+        <>
+          <Textarea
+            rows={10}
+            aria-label={t('knowledge.compilation.article')}
+            value={draft}
+            onChange={(event) => edit(event.target.value)}
+            disabled={save.isPending}
+          />
+          <Feedback error={save.error} />
+          <div className="flex gap-space-xs">
+            <Button
+              type="button"
+              disabled={save.isPending || !draft.trim()}
+              onClick={() => save.mutate(draft)}
+            >
+              {t('knowledge.common.save')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={save.isPending}
+              onClick={() => edit(null)}
+            >
+              {t('knowledge.common.cancel')}
+            </Button>
+          </div>
+        </>
+      )}
+    </article>
+  )
+}
+function Wiki({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const [page, change] = useState(1)
+  const [active, open] = useState('')
+  const [showGraph, toggle] = useState(false)
+  const articles = useQuery({
+    queryKey: compilationKeys.result(id, 'articles', page),
+    queryFn: () => compilationAPI.articles(id, page),
+    retry: false,
+  })
+  const graph = useQuery({
+    queryKey: compilationKeys.result(id, 'graph'),
+    queryFn: () => compilationAPI.graph(id),
+    enabled: showGraph,
+    retry: false,
+  })
+  return (
+    <>
+      <Feedback error={articles.error} retry={() => void articles.refetch()} />
+      {articles.isPending && t('knowledge.common.loading')}
+      {articles.data?.total === 0 && (
+        <p className="text-fg-muted">{t('knowledge.compilation.empty')}</p>
+      )}
+      {articles.data?.items.map((item) => {
+        const identity = JSON.stringify([item.page_type, item.slug])
+        const selected = active === identity
+        return (
+          <div
+            className="min-w-0 border-t border-line pt-space-sm"
+            key={identity}
+          >
+            <button
+              className="w-full cursor-pointer rounded-radius-md py-space-xs text-left break-words text-accent-fg focus-ring hover:underline"
+              type="button"
+              aria-expanded={selected}
+              onClick={() => open(selected ? '' : identity)}
+            >
+              {item.title || item.slug}
+            </button>
+            {selected ? (
+              <Article id={id} page={item} />
+            ) : (
+              <p className="line-clamp-2 text-fg-muted">{item.summary}</p>
+            )}
+          </div>
+        )
+      })}
+      <Pager
+        page={page}
+        total={articles.data?.total ?? 0}
+        change={(value) => {
+          change(value)
+          open('')
+        }}
+      />
+      {!!articles.data?.total && (
+        <details onToggle={(event) => toggle(event.currentTarget.open)}>
+          <summary className="cursor-pointer font-medium">
+            {t('knowledge.compilation.graph')}
+          </summary>
+          <Feedback error={graph.error} retry={() => void graph.refetch()} />
+          {graph.isPending && t('knowledge.common.loading')}
+          {graph.data && <Links graph={graph.data} />}
+        </details>
+      )}
+    </>
+  )
+}
+function Skill({ id, node }: { id: string; node: SkillNode }) {
+  const { t } = useTranslation()
+  const [enabled, toggle] = useState(false)
+  const skill = useQuery({
+    queryKey: compilationKeys.result(id, 'skill', node.skill_kwd),
+    queryFn: () => compilationAPI.skill(id, node.skill_kwd),
+    enabled,
+    retry: false,
+  })
+  return (
+    <details
+      className="min-w-0 break-words"
+      onToggle={(event) => toggle(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer font-medium">{node.skill_kwd}</summary>
+      {enabled && (
+        <div className="grid min-w-0 gap-space-sm border-l border-line pl-space-sm">
+          <Feedback error={skill.error} retry={() => void skill.refetch()} />
+          {skill.isPending && t('knowledge.common.loading')}
+          {skill.data ? (
+            <Markdown text={skill.data.md_with_weight} />
+          ) : (
+            skill.isSuccess && t('knowledge.compilation.empty')
+          )}
+          {node.children_kwd?.map((child) => (
+            <Skill key={child.skill_kwd} id={id} node={child} />
+          ))}
+        </div>
+      )}
+    </details>
+  )
+}
+function Skills({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const tree = useQuery({
+    queryKey: compilationKeys.result(id, 'skills'),
+    queryFn: () => compilationAPI.skills(id),
+    retry: false,
+  })
+  if (tree.isError)
+    return <Feedback error={tree.error} retry={() => void tree.refetch()} />
+  if (tree.isPending) return t('knowledge.common.loading')
+  if (!tree.data?.skill_with_weight.length)
+    return <p className="text-fg-muted">{t('knowledge.compilation.empty')}</p>
+  return tree.data.skill_with_weight.map((node) => (
+    <Skill key={node.skill_kwd} id={id} node={node} />
+  ))
+}
+function Task({ id, kind }: { id: string; kind: CompilationKind }) {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const { trace, submit } = useCompilationTask(id, kind)
+  const [confirm, ask] = useState(false)
+  const progress = trace.data?.progress
+  const active = typeof progress === 'number' && progress >= 0 && progress < 1
+  const refresh = () =>
+    void client.invalidateQueries({ queryKey: compilationKeys.dataset(id) })
+  const disabled = trace.isFetching || submit.isPending || trace.isError
+  return (
+    <>
+      <p className="text-fg-muted">
+        {kind === 'artifact'
+          ? t('knowledge.compilation.wikiNote')
+          : t('knowledge.compilation.skillNote')}
+      </p>
+      <div className="flex flex-wrap items-center gap-space-xs">
+        <Button
+          type="button"
+          disabled={disabled}
+          onClick={() => submit.mutate(active ? 'stop' : 'run')}
+        >
+          {active
+            ? t('knowledge.compilation.stop')
+            : t('knowledge.compilation.run')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={trace.isFetching}
+          onClick={refresh}
+        >
+          {t('knowledge.common.refresh')}
+        </Button>
+        {!active && trace.data?.id && (
+          <Button
+            variant="ghost"
+            type="button"
+            disabled={disabled}
+            onClick={() => ask(true)}
+          >
+            {t('knowledge.compilation.clear')}
+          </Button>
+        )}
+      </div>
+      <Feedback error={trace.error} retry={refresh} />
+      {!confirm && <Feedback error={submit.error} />}
+      <ConfirmDialog
+        open={confirm}
+        onOpenChange={ask}
+        title={t('knowledge.compilation.clear')}
+        description={t('knowledge.compilation.clearNote')}
+        variant="destructive"
+        pending={submit.isPending}
+        onConfirm={() =>
+          submit.mutate('clear', { onSuccess: () => ask(false) })
+        }
+      >
+        {t(`knowledge.compilation.${kind}`)}
+        <Feedback error={submit.variables === 'clear' ? submit.error : null} />
+      </ConfirmDialog>
+      <output>
+        {active ? (
+          <span className="flex items-center gap-space-sm">
+            {t('knowledge.compilation.running')}{' '}
+            <progress value={progress} max={1} />
+          </span>
+        ) : typeof progress === 'number' ? (
+          progress < 0 ? (
+            t('knowledge.compilation.failed')
+          ) : (
+            t('knowledge.compilation.complete')
+          )
+        ) : submit.isSuccess && submit.variables === 'run' ? (
+          t('knowledge.compilation.queued')
+        ) : null}
+      </output>
+      <div
+        key={trace.data?.id + ':' + (progress !== undefined && progress >= 1)}
+        className="grid min-w-0 gap-space-sm"
+      >
+        {kind === 'artifact' ? <Wiki id={id} /> : <Skills id={id} />}
+      </div>
+    </>
+  )
+}
+export function Results({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const [kind, choose] = useState<CompilationKind>('artifact')
+  return (
+    <section className="flex min-w-0 flex-col gap-space-base">
+      <h2 className="text-base font-semibold">
+        {t('knowledge.compilation.output')}
+      </h2>
+      <div className="flex gap-space-xs">
+        {(['artifact', 'skill'] as const).map((item) => (
+          <Button
+            type="button"
+            key={item}
+            aria-pressed={kind === item}
+            variant={kind === item ? 'secondary' : 'ghost'}
+            onClick={() => choose(item)}
+          >
+            {t(`knowledge.compilation.${item}`)}
+          </Button>
+        ))}
+      </div>
+      <Task key={kind} id={id} kind={kind} />
+    </section>
+  )
+}

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import {
   ChevronLeft,
   FileText,
+  BookOpen,
   Network,
   ScrollText,
   Search,
@@ -20,6 +21,7 @@ import { KNOWLEDGE_SECTIONS, type KnowledgeSection } from './knowledge-sections'
 
 const SECTION_ICONS: Record<KnowledgeSection, typeof FileText> = {
   documents: FileText,
+  compilation: BookOpen,
   graph: Network,
   search: Search,
   logs: ScrollText,

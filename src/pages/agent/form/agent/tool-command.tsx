@@ -25,6 +25,7 @@ const toolMenus = [
       Operator.BGPT,
       Operator.GoogleScholar,
       Operator.ArXiv,
+      Operator.AkShare,
       Operator.WenCai,
     ],
   },

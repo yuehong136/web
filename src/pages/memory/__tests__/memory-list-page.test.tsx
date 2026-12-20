@@ -33,6 +33,8 @@ const memories = [
   {
     id: 'm1',
     name: 'Support memory',
+    llm_id: 'Support Chat@Example',
+    embd_id: 'Support Embedding@Example',
     description: 'Customer facts',
     memory_type: ['raw', 'semantic'],
     storage_type: 'table',
@@ -88,6 +90,8 @@ it('lists memory banks as rows with the server total and opens a bank', async ()
   const row = container.querySelector('[data-slot="resource-row"]')!
   expect(row.textContent).toContain('Support memory')
   expect(row.textContent).toContain('Team')
+  expect(row.textContent).toContain('Support Chat')
+  expect(row.textContent).toContain('Support Embedding')
   expect(
     container.querySelector('[data-slot="page-title-bar"]')?.textContent,
   ).toContain('Memory banks: 25')
@@ -100,6 +104,8 @@ it('shows memory types as neutral badges on cards', async () => {
   list(memories, 1)
   await render()
   const card = container.querySelector('[data-slot="resource-card"]')!
+  expect(card.textContent).toContain('Support Chat')
+  expect(card.textContent).toContain('Support Embedding')
   const badges = card.querySelectorAll('[data-slot="badge"]')
   expect([...badges].map((badge) => badge.textContent)).toEqual([
     'Raw',

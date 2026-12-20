@@ -143,6 +143,7 @@ export const useInitializeOperatorParams = () => {
       [Operator.TavilySearch]: initialTavilyValues,
       [Operator.TavilyExtract]: initialTavilyExtractValues,
       [Operator.ImageGeneration]: initialImageGenerationValues,
+      [Operator.AkShare]: getOperatorDefaultForm(Operator.AkShare),
       [Operator.WenCai]: initialWenCaiValues,
       [Operator.YahooFinance]: initialYahooFinanceValues,
       [Operator.Invoke]: initialInvokeValues,

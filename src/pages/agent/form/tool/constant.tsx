@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { Operator } from '../../constant'
 import type { INextOperatorForm } from '../../types'
+import { AkShareToolForm } from './akshare-tool-form'
 import ArxivToolForm from './arxiv-form'
 import BingToolForm from './bing-form'
 import CrawlerToolForm from './crawler-form'
@@ -29,6 +30,7 @@ function EmptyToolConfig() {
 export const ToolFormConfigMap: Partial<
   Record<Operator, ComponentType<INextOperatorForm>>
 > = {
+  [Operator.AkShare]: AkShareToolForm,
   [Operator.ArXiv]: ArxivToolForm,
   [Operator.Bing]: BingToolForm,
   [Operator.Code]: EmptyToolConfig,

@@ -249,6 +249,12 @@ export const agentOperatorRegistry: OperatorRegistry = {
       consumesBeginInputs: true,
     },
   ),
+  [LegacyOperator.AkShare]: defineOperator(LegacyOperator.AkShare, {
+    category: AgentOperatorCategory.TOOL,
+    mode: AgentOperatorMode.AGENT,
+    defaultName: 'AkShare',
+    descriptionKey: 'flow.akShareDescription',
+  }),
   [LegacyOperator.WenCai]: defineOperator(LegacyOperator.WenCai, {
     category: AgentOperatorCategory.TOOL,
     mode: AgentOperatorMode.AGENT,

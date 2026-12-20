@@ -70,8 +70,12 @@ export function buildAgentSessionListQuery(
   if (params.page !== undefined) query.page = params.page
   if (params.page_size !== undefined) query.page_size = params.page_size
   if (params.keywords) query.keywords = params.keywords
-  if (params.from_date) query.from_date = params.from_date
-  if (params.to_date) query.to_date = params.to_date
+  // The session table shows server-local dates. Keep calendar days free of UTC conversion.
+  const calendarDay = /^\d{4}-\d{2}-\d{2}$/
+  if (params.from_date)
+    query.from_date = params.from_date.replace(calendarDay, '$& 00:00:00')
+  if (params.to_date)
+    query.to_date = params.to_date.replace(calendarDay, '$& 23:59:59')
   if (params.orderby) query.orderby = params.orderby
   if (params.desc !== undefined) query.desc = params.desc
   if (params.exp_user_id) query.exp_user_id = params.exp_user_id

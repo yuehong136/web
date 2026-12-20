@@ -260,6 +260,17 @@ function workbenchRoutes(): RouteObject[] {
           ),
         },
         {
+          path: 'compilation',
+          handle: routeMeta(undefined, 'knowledgeCompilation'),
+          ...lazyPage(
+            () =>
+              import('@/pages/knowledge/KnowledgeDetailLayout').then((module) =>
+                module.loadCompilation(),
+              ),
+            'KnowledgeCompilationPage',
+          ),
+        },
+        {
           path: 'graph',
           handle: routeMeta(undefined, 'knowledgeGraph'),
           ...lazyPage(

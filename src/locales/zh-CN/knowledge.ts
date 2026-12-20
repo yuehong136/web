@@ -1,8 +1,10 @@
 import { metadata } from './metadata'
 import knowledgeLogs from './knowledge-logs'
 import { chunkTags } from './chunk-tags'
+import { compilation } from './compilation'
 export default {
   knowledge: {
+    compilation,
     nameValidation: {
       required: '知识库名称不能为空',
       tooLong: '名称不能超过 {{count}} 个 UTF-8 字节；中文和表情会占多个字节。',
@@ -20,6 +22,7 @@ export default {
       tokensCount: '{{count}} Token',
     },
     nav: {
+      compilation: '知识编译',
       label: '知识库导航',
       documents: '文档',
       graph: '知识图谱',

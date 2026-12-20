@@ -104,6 +104,7 @@ const operatorDefaultValues: Record<OperatorType, Record<string, unknown>> = {
   [Operator.TavilySearch]: initialTavilyValues,
   [Operator.TavilyExtract]: initialTavilyExtractValues,
   [Operator.ImageGeneration]: initialImageGenerationValues,
+  [Operator.AkShare]: { top_n: 10 },
   [Operator.WenCai]: initialWenCaiValues,
   [Operator.YahooFinance]: initialYahooFinanceValues,
   [Operator.ExeSQL]: initialExeSqlValues,

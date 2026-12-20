@@ -1,0 +1,158 @@
+import { APIError, apiClient } from './client'
+import { knowledgeRestConfig } from './knowledge-config'
+
+export interface CompilationTemplate {
+  id: string
+  name?: string
+  kind: string
+  config: Record<string, unknown>
+  description?: string
+  display_name?: string
+}
+export interface CompilationGroup {
+  id: string
+  name: string
+  description?: string
+  scope: 'file' | 'dataset'
+  templates: CompilationTemplate[]
+}
+export interface CompilationGraph {
+  entities: { name: string; description?: string; type?: string }[]
+  relations: { from: string; to: string; type?: string; description?: string }[]
+}
+export interface StructureGraph extends CompilationGraph {
+  template_id: string
+  template_name: string
+}
+export interface ArtifactItem {
+  page_type: string
+  slug: string
+  title: string
+  summary?: string
+}
+export interface Article extends ArtifactItem {
+  id?: string
+  content_md_rendered: string
+  source_doc_ids?: string[]
+}
+export interface CompilationHit {
+  id: string
+  compile_kwd: string
+  title: string
+  content: string
+  score: number
+  doc_id: string
+  source_chunk_ids: string[]
+  slug_kwd: string
+  page_type_kwd: string
+}
+export interface SkillNode {
+  skill_kwd: string
+  md_with_weight: string
+  children_kwd?: SkillNode[]
+}
+export type CompilationKind = 'artifact' | 'skill'
+
+const config = { ...knowledgeRestConfig, responseContract: 'rest200' } as const
+const groupsPath = '/v1/compilation_template_groups'
+const datasetPath = (id: string) => '/v1/datasets/' + encodeURIComponent(id)
+function segment(value: string) {
+  if (!value || value === '.' || value === '..' || /[\\/]/.test(value))
+    throw new APIError(400, 'INVALID_PATH', 'Invalid path')
+  return encodeURIComponent(value)
+}
+function pagePath(id: string, page: ArtifactItem) {
+  const prefix = page.page_type + '/'
+  const tail = page.slug.startsWith(prefix)
+    ? page.slug.slice(prefix.length)
+    : page.slug
+  return (
+    datasetPath(id) +
+    '/artifacts/' +
+    segment(page.page_type) +
+    '/' +
+    tail.split('/').map(segment).join('/')
+  )
+}
+export const compilationAPI = {
+  search: (id: string, q: string, limit = 10, signal?: AbortSignal) =>
+    apiClient.get<{ items: CompilationHit[] }>(
+      datasetPath(id) + '/compilation/search',
+      { ...config, params: { q, limit }, signal },
+    ),
+  templates: () =>
+    apiClient.get<CompilationTemplate[]>(
+      '/v1/compilation_templates/builtins',
+      config,
+    ),
+  groups: () =>
+    apiClient.get<{ groups: CompilationGroup[]; total: number }>(
+      groupsPath,
+      config,
+    ),
+  saveGroup: (group: {
+    id?: string
+    name: string
+    templates: CompilationTemplate[]
+    description?: string
+  }) => {
+    const payload = {
+      name: group.name.trim(),
+      description: group.description ?? '',
+      templates: group.templates.map(
+        ({ name, display_name, kind, config, description }) => ({
+          name: display_name || name,
+          kind,
+          config,
+          description: description ?? '',
+        }),
+      ),
+    }
+    return group.id
+      ? apiClient.put<CompilationGroup>(
+          groupsPath + '/' + segment(group.id),
+          payload,
+          config,
+        )
+      : apiClient.post<CompilationGroup>(groupsPath, payload, config)
+  },
+  removeGroup: (group: string) =>
+    apiClient.delete(groupsPath + '/' + segment(group), config),
+  structure: (id: string, doc: string) =>
+    apiClient.get<{ templates: StructureGraph[] }>(
+      datasetPath(id) + '/documents/' + segment(doc) + '/structure/graph',
+      config,
+    ),
+  articles: (id: string, page: number) =>
+    apiClient.get<{ total: number; items: ArtifactItem[] }>(
+      datasetPath(id) + '/artifacts',
+      { ...config, params: { page, page_size: 20 } },
+    ),
+  article: (id: string, page: ArtifactItem) =>
+    apiClient.get<Article | null>(pagePath(id, page), config),
+  update: (id: string, page: ArtifactItem, content: string) =>
+    apiClient.put<Article | null>(
+      pagePath(id, page),
+      { content_md: content },
+      config,
+    ),
+  graph: (id: string) =>
+    apiClient.get<CompilationGraph>(
+      datasetPath(id) + '/artifacts/graph',
+      config,
+    ),
+  versions: (id: string) =>
+    apiClient.get<
+      { commit_id: string; message: string; create_time: number }[]
+    >('/v1/files/' + segment(id) + '/versions', config),
+  skills: (id: string) =>
+    apiClient.get<{ skill_with_weight: SkillNode[] } | null>(
+      datasetPath(id) + '/skills',
+      config,
+    ),
+  skill: (id: string, key: string) =>
+    apiClient.get<{ md_with_weight: string } | null>(
+      datasetPath(id) + '/skills/' + key.split('/').map(segment).join('/'),
+      config,
+    ),
+}
