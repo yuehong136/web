@@ -1,0 +1,82 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .cs-rigs {
+    display: grid;
+    gap: var(--space-xs);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cs-rigs .cs-line > output {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cs-rig-add,
+  .cs-rig-strip > div,
+  .cs-rig-strip,
+  .cs-rig,
+  .cs-rig strong {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-width: 0;
+  }
+  .cs-rig-strip {
+    overflow: auto;
+    overscroll-behavior: contain;
+    max-height: 9rem;
+    flex-direction: column;
+    align-items: stretch;
+    scrollbar-width: thin;
+    padding: 2px;
+  }
+  .cs-rig-strip > div {
+    flex: none;
+    gap: var(--space-sm);
+  }
+  .cs-rig-add > div:first-child,
+  .cs-rig {
+    flex: 1;
+  }
+  .cs-rig {
+    padding: var(--space-xs);
+    border-radius: var(--radius-md);
+    gap: var(--space-sm);
+    text-align: start;
+    cursor: pointer;
+  }
+  .cs-rig:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .cs-rig:hover:enabled {
+    background: var(--color-fill-hover);
+  }
+  .cs-rig > svg {
+    width: 3.85rem;
+    color: var(--color-accent-fg);
+    background: var(--color-accent-soft);
+    border: 1px solid var(--color-accent-line);
+    border-radius: var(--radius-sm);
+    flex: none;
+  }
+  .cs-rig span {
+    min-width: 0;
+  }
+  .cs-rig strong {
+    font-size: var(--text-sm);
+    display: block;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .cs-rig strong svg {
+    display: inline-block;
+    width: 0.92rem;
+    height: 0.92rem;
+    vertical-align: middle;
+    margin-inline-end: var(--space-xs);
+  }
+  .cs-rig small {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+}

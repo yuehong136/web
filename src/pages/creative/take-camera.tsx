@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Tool, useText } from './common'
 import { useSetup, useTake } from './shoot-store'
 import { aimAt } from './take-window'
+import { ProjectCameras } from './project-cameras'
 import { tc } from './take-strip'
 
 function useAim() {
@@ -110,6 +111,7 @@ export function CameraFields() {
           </Button>
         ))}
       </div>
+      <ProjectCameras />
       <div className="cs-line">
         <strong>
           {tx('takeKeyframes')} <small>{keys.length} / 8</small>

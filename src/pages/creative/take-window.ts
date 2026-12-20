@@ -89,16 +89,30 @@ export function resizeKeys(keys: Aim[], range: Window): Aim[] {
   const { start, end } = range,
     first = keys[0].at,
     last = keys[keys.length - 1].at
-  return keys.reduce<Aim[]>(
-    (out, k) =>
-      putKey(out, {
-        ...k,
-        at: Math.round(
-          start + ((k.at - first) / (last - first)) * (end - 1 - start),
-        ),
-      }),
-    [],
-  )
+  const length = end - start
+  if (length === 1) return [{ ...keys[0], at: start }]
+  // A very short destination cannot keep all interior keys. Resample the
+  // path and retain both endpoints instead of overwriting the first frame.
+  if (length < keys.length)
+    return Array.from({ length }, (_, i) => {
+      const aim = aimAt(keys, first + (i * (last - first)) / (length - 1))
+      return {
+        ...aim,
+        at: start + i,
+        x: Math.round(aim.x),
+        y: Math.round(aim.y),
+        zoom: Math.round(aim.zoom),
+      }
+    })
+  let before = start - 1
+  return keys.map((key, i) => {
+    const ideal = Math.round(
+      start + ((key.at - first) / (last - first)) * (length - 1),
+    )
+    const at = clamp(ideal, before + 1, end - (keys.length - i))
+    before = at
+    return { ...key, at }
+  })
 }
 
 // Retain both residuals with correct source in-points. Existing split/substitute

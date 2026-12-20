@@ -161,8 +161,13 @@ function Menu({
     draft.setState({ playing: false })
     store.setState(
       next.clip
-        ? { focus: id, frame: next.start, view: 'cut' }
-        : { layer: id, view: 'board' },
+        ? {
+            focus: id,
+            frame: next.start,
+            view: store.getState().view === 'scenes' ? 'scenes' : 'cut',
+            loop: null,
+          }
+        : { layer: id, view: 'board', loop: null },
     )
   }
   return (

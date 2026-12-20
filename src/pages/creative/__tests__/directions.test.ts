@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { newId } from '@/api/creative'
 import type { ShootModel } from '@/api/creative-shoots'
 import { issue, money, selectRoute, subjects, submission } from '../direction'
+import { resizeKeys } from '../take-window'
 import { createShoot } from '../shoot-store'
 import { alternate, caps, library, rev } from './studio-fixtures'
 
@@ -117,4 +118,21 @@ it('keeps unverified providers out of the default and does not silently route to
   }
   const dir = submission(stale, source, rev, [alt], 'en')
   expect(issue(dir, stale, source, [alt])).toBe('route_unavailable')
+})
+
+it('retimes a project camera without losing the first or last framing on a short shot', () => {
+  const keys = [100, 101, 104, 198, 199].map((at, i) => ({
+    at,
+    x: 50 + i * 100,
+    y: 100 + i * 120,
+    zoom: 100 + i * 6,
+  }))
+  const preset = resizeKeys(keys, { start: 0, end: 10001, frame: 0 })
+  expect(resizeKeys(preset, { start: 100, end: 200, frame: 100 })).toEqual(keys)
+  for (const n of [2, 3, 4, 5, 6, 12, 60]) {
+    const path = resizeKeys(preset, { start: 3, end: 3 + n, frame: 3 })
+    expect(path[0]).toEqual({ ...keys[0], at: 3 })
+    expect(path.at(-1)).toEqual({ ...keys.at(-1), at: 2 + n })
+    expect(new Set(path.map((k) => k.at)).size).toBe(Math.min(n, keys.length))
+  }
 })
