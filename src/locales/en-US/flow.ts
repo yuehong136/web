@@ -134,7 +134,7 @@ export default {
       'Downstream nodes see the same contract that the runtime validates.',
     mergePath: 'Merge path',
     mergePathTip:
-      'Merge dot paths after a variable into one reference, for example {node@result}.answer.',
+      'Type a path after a variable, such as {node@result}.answer, then press Space to merge it into the reference.',
     testRun: 'Test run',
     temperature: 'Temperature',
     topP: 'Top P',

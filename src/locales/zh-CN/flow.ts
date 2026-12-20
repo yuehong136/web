@@ -116,7 +116,8 @@ export default {
     codeRuntimeShape: '运行时结构',
     codeRuntimeShapeTip: '下游节点看到的契约与运行时校验的契约一致。',
     mergePath: '合并路径',
-    mergePathTip: '将变量后的点路径合并为一个引用，例如 {node@result}.answer。',
+    mergePathTip:
+      '在变量后输入路径，例如 {node@result}.answer，按空格键将路径合并到引用中。',
     autoPlay: '自动播放',
     downloadFileTypeTip: '文件下载的类型',
     downloadFileType: '文件类型',

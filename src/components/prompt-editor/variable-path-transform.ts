@@ -1,4 +1,4 @@
-import type { TextNode } from 'lexical'
+import { $getSelection, $isRangeSelection, type TextNode } from 'lexical'
 import {
   appendPromptVariablePath,
   extractLeadingPromptVariablePath,
@@ -15,9 +15,20 @@ export function mergeLeadingVariablePathTextNode(textNode: TextNode): boolean {
   const leadingPath = extractLeadingPromptVariablePath(
     textNode.getTextContent(),
   )
-  if (!leadingPath) {
+  if (!leadingPath?.remainingText) {
     return false
   }
+
+  // A separator already in the prompt doesn't mean the path is complete.
+  const selection = $getSelection()
+  const caret =
+    $isRangeSelection(selection) &&
+    selection.isCollapsed() &&
+    selection.anchor.key === textNode.getKey()
+      ? selection.anchor.offset
+      : null
+  const consumed = leadingPath.pathSuffix.length
+  if (caret !== null && caret <= consumed) return false
 
   const nextVariable = appendPromptVariablePath(
     {
@@ -40,6 +51,7 @@ export function mergeLeadingVariablePathTextNode(textNode: TextNode): boolean {
     ),
   )
   textNode.setTextContent(leadingPath.remainingText)
+  if (caret !== null) textNode.select(caret - consumed, caret - consumed)
 
   return true
 }

@@ -4,8 +4,12 @@ import {
   $createParagraphNode,
   $createTextNode,
   $getRoot,
+  $getSelection,
+  $isRangeSelection,
+  TextNode,
   createEditor,
 } from 'lexical'
+import { mergeLeadingVariablePathTextNode } from '../variable-path-transform'
 import { VariableNode } from '../variable-node'
 
 test('VariableNode keeps data type separate from Lexical node type', async () => {
@@ -84,3 +88,46 @@ test('prompt state round trip preserves Chinese text and variable metadata', () 
     )
   })
 })
+
+for (const tail of ['', ' more text']) {
+  test(`paths remain editable before ${tail ? 'existing text' : 'the end of the prompt'} until a delimiter is typed`, () => {
+    const editor = createEditor({
+      namespace: 'VariablePathTest',
+      nodes: [VariableNode],
+      onError(error) {
+        throw error
+      },
+    })
+    editor.registerNodeTransform(TextNode, mergeLeadingVariablePathTextNode)
+    const update = (fn: () => void) => editor.update(fn, { discrete: true })
+    const content = () =>
+      editor.getEditorState().read(() => $getRoot().getTextContent())
+    update(() => {
+      const suffix = $createTextNode('.' + tail)
+      $getRoot().append(
+        $createParagraphNode().append(
+          new VariableNode('node@result', 'Result'),
+          suffix,
+        ),
+      )
+      suffix.select(1, 1)
+    })
+    const type = (char: string) =>
+      update(() => {
+        const selection = $getSelection()
+        assert.ok($isRangeSelection(selection))
+        selection.insertText(char)
+      })
+
+    let path = '.'
+    for (const char of 'answer_1') {
+      type(char)
+      path += char
+      assert.equal(content(), '{node@result}' + path + tail)
+    }
+    type(' ')
+    assert.equal(content(), '{node@result.answer_1} ' + tail)
+    type('x')
+    assert.equal(content(), '{node@result.answer_1} x' + tail)
+  })
+}
