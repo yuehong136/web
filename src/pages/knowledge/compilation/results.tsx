@@ -23,6 +23,7 @@ import { Feedback, Pager } from './common'
 
 import { Markdown } from './markdown'
 import { History } from './history'
+import { DownloadMarkdown, Sources } from './article-tools'
 export function Article({ id, page }: { id: string; page: ArtifactItem }) {
   const { t } = useTranslation()
   const client = useQueryClient()
@@ -64,6 +65,12 @@ export function Article({ id, page }: { id: string; page: ArtifactItem }) {
       })
     },
   })
+  function beginEdit(content: string) {
+    save.reset()
+    describe('')
+    toggle(false)
+    edit(content)
+  }
   if (article.isPending) return t('knowledge.common.loading')
   if (article.isError)
     return (
@@ -76,25 +83,27 @@ export function Article({ id, page }: { id: string; page: ArtifactItem }) {
       {draft === null ? (
         <>
           <Markdown text={data.content_md_rendered} />
-          <div className="flex items-center gap-space-xs">
+          <div className="flex flex-wrap items-center gap-space-xs">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => {
-                save.reset()
-                describe('')
-                toggle(false)
-                edit(data.content_md_rendered)
-              }}
+              onClick={() => beginEdit(data.content_md_rendered)}
             >
               {t('common.edit')}
             </Button>
+            <DownloadMarkdown
+              title={page.title}
+              content={data.content_md_rendered}
+            />
             {save.isSuccess && (
               <output>{t('knowledge.compilation.saved')}</output>
             )}
           </div>
-          {data.id && <History id={id} slug={data.slug} />}
+          <Sources id={id} docs={data.source_doc_ids} />
+          {data.id && (
+            <History id={id} slug={data.slug} beginEdit={beginEdit} />
+          )}
         </>
       ) : (
         <>
@@ -301,7 +310,14 @@ function Skill({ id, node }: { id: string; node: SkillNode }) {
           <Feedback error={skill.error} retry={() => void skill.refetch()} />
           {skill.isPending && t('knowledge.common.loading')}
           {skill.data ? (
-            <Markdown text={skill.data.md_with_weight} />
+            <>
+              <Markdown text={skill.data.md_with_weight} />
+              <DownloadMarkdown
+                title={node.skill_kwd}
+                content={skill.data.md_with_weight}
+              />
+              <Sources id={id} docs={skill.data.source_doc_ids} />
+            </>
           ) : (
             skill.isSuccess && t('knowledge.compilation.empty')
           )}

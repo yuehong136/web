@@ -1,4 +1,7 @@
 export const compilation = {
+  sources: 'Source documents',
+  download: 'Download Markdown',
+  editRevision: 'Use this version as a draft',
   findNode: 'Find a node',
   timeline: 'Timeline',
   outline: 'Outline',

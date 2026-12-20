@@ -6,8 +6,17 @@ import { Button } from '@/components/ui/button'
 import { compilationKeys } from '@/hooks/use-knowledge-compilation'
 import { Feedback, Pager } from './common'
 import { Markdown } from './markdown'
+import { DownloadMarkdown } from './article-tools'
 
-export function History({ id, slug }: { id: string; slug: string }) {
+export function History({
+  id,
+  slug,
+  beginEdit,
+}: {
+  id: string
+  slug: string
+  beginEdit: (content: string) => void
+}) {
   const { t } = useTranslation()
   const [enabled, toggle] = useState(false)
   const [page, change] = useState(1)
@@ -102,7 +111,23 @@ export function History({ id, slug }: { id: string; slug: string }) {
                       ))}
                     </pre>
                   ) : (
-                    <Markdown text={detail.data.content_after} />
+                    <>
+                      <Markdown text={detail.data.content_after} />
+                      <div className="flex flex-wrap gap-space-xs">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => beginEdit(detail.data.content_after)}
+                        >
+                          {t('knowledge.compilation.editRevision')}
+                        </Button>
+                        <DownloadMarkdown
+                          title={item.title}
+                          content={detail.data.content_after}
+                        />
+                      </div>
+                    </>
                   )}
                 </>
               )}

@@ -1,4 +1,7 @@
 export const compilation = {
+  sources: '来源文档',
+  download: '下载 Markdown',
+  editRevision: '用此版本创建草稿',
   findNode: '查找节点',
   timeline: '时间线',
   outline: '大纲',

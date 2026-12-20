@@ -248,7 +248,7 @@ export const compilationAPI = {
       config,
     ),
   skill: (id: string, key: string) =>
-    apiClient.get<{ md_with_weight: string } | null>(
+    apiClient.get<{ md_with_weight: string; source_doc_ids?: string[] } | null>(
       datasetPath(id) + '/skills/' + key.split('/').map(segment).join('/'),
       config,
     ),
