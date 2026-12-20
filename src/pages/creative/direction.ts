@@ -135,7 +135,7 @@ export function createSetup(source: Subject, frame: number): Setup {
     maskMotion: false,
     mask: blankInk(),
     markup: blankInk(),
-    feather: 0,
+    feather: 16,
     tool: 'box',
     width: 500,
     resolution: '480p',
