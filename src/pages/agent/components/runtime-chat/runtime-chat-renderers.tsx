@@ -8,6 +8,7 @@ import {
   type MarkdownComponents,
   useMarkdownComponents,
 } from '@/components/chat/MarkdownCodeBlock'
+import { StreamPause } from '@/components/chat/ChatBubbleLoading'
 import { StreamingXMarkdown } from '@/components/chat/streaming-x-markdown'
 import {
   extractReferencesFromSSEData,
@@ -63,6 +64,7 @@ export function RuntimeChatMarkdown({
         content={content}
         isStreaming={streaming}
       />
+      {streaming && <StreamPause key={content} />}
     </div>
   )
 }
