@@ -1,19 +1,4 @@
-import type { SelectOptionGroup } from '@/components/ui/multi-select-with-search'
-
 import type { SearchMode, SearchParams } from './types'
-
-export const CROSS_LANGUAGE_OPTIONS: SelectOptionGroup[] = [
-  'English',
-  'Chinese',
-  'Spanish',
-  'French',
-  'German',
-  'Japanese',
-  'Korean',
-  'Vietnamese',
-  'Arabic',
-  'Turkish',
-].map((language) => ({ label: language, value: language }))
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const
 

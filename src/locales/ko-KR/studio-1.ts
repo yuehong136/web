@@ -36,6 +36,7 @@ export const translations = {
   'studio.editor.Japanese': '일본어',
   'studio.editor.Korean': '한국어',
   'studio.editor.Vietnamese': '베트남어',
+  'studio.editor.Dutch': '네덜란드어',
   'studio.page.title': '스튜디오',
   'studio.page.import': '가져오기',
   'studio.stats.published': '게시됨',

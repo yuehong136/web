@@ -379,6 +379,7 @@ export default {
         japanese: 'Japanese',
         korean: 'Korean',
         vietnamese: 'Vietnamese',
+        dutch: 'Dutch',
       },
       variables: 'Variables',
       variablesTip: 'Define variables that can be used in the prompt',

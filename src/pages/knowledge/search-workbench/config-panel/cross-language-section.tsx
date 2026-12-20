@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
 
-import { CROSS_LANGUAGE_OPTIONS } from '../constants'
+import { searchLanguageOptions } from '@/constants/retrieval-languages'
 
 interface CrossLanguageSectionProps {
   selectedLanguages: string[]
@@ -38,7 +38,7 @@ export const CrossLanguageSection: React.FC<CrossLanguageSectionProps> = ({
       <MultiSelectWithSearch
         id={id}
         aria-describedby={helpId}
-        options={CROSS_LANGUAGE_OPTIONS}
+        options={searchLanguageOptions}
         value={selectedLanguages}
         onChange={onChange}
         placeholder={t('knowledge.search.config.languagePlaceholder')}

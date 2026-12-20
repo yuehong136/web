@@ -187,6 +187,7 @@ export const translations = {
   'chat.settings.languages.japanese': '일본어',
   'chat.settings.languages.korean': '한국어',
   'chat.settings.languages.vietnamese': '베트남어',
+  'chat.settings.languages.dutch': '네덜란드어',
   'chat.settings.variables': '변수',
   'chat.settings.addVariable': '변수 추가',
   'chat.settings.variableOptional': '선택 사항',

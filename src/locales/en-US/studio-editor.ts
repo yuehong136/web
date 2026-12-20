@@ -175,6 +175,7 @@ export const studioEditor = {
   Japanese: 'Japanese',
   Korean: 'Korean',
   Vietnamese: 'Vietnamese',
+  Dutch: 'Dutch',
   defaultName: 'New application',
   defaultDescription: 'AI assistant application',
   defaultPrompt: 'You are a helpful AI assistant.',

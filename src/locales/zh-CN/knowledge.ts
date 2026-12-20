@@ -280,6 +280,7 @@ export default {
           English: '英文',
           Japanese: '日文',
           Korean: '韩文',
+          Dutch: '荷兰语',
         },
         permission: {
           me: '仅自己可见',

@@ -83,8 +83,3 @@ export interface VariableForm {
   key: string
   optional: boolean
 }
-
-export interface LanguageOption {
-  value: string
-  label: string
-}

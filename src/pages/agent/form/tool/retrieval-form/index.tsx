@@ -1,3 +1,4 @@
+import { agentLanguageOptions } from '@/constants/retrieval-languages'
 import {
   Collapsible,
   CollapsibleContent,
@@ -45,19 +46,6 @@ const schema = z.object({
   toc_enhance: z.boolean().optional(),
   meta_data_filter: z.any().optional(),
 })
-
-const crossLanguageOptions = [
-  'Chinese',
-  'English',
-  'Japanese',
-  'Korean',
-  'French',
-  'German',
-  'Spanish',
-].map((value) => ({
-  label: value,
-  value,
-}))
 
 function RetrievalToolFields() {
   const { t } = useTranslation()
@@ -249,7 +237,7 @@ function RetrievalToolFields() {
                     </FormLabel>
                     <FormControl>
                       <MultiSelectWithSearch
-                        options={crossLanguageOptions}
+                        options={agentLanguageOptions}
                         value={Array.isArray(field.value) ? field.value : []}
                         onChange={field.onChange}
                         placeholder={t(

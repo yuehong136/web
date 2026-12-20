@@ -1,3 +1,4 @@
+import { agentLanguageOptions } from '@/constants/retrieval-languages'
 import { PromptEditor } from '@/components/prompt-editor'
 import {
   Collapsible,
@@ -54,19 +55,6 @@ const retrievalSchema = z.object({
   meta_data_filter: z.any().optional(),
   outputs: z.record(z.string(), z.any()).optional(),
 })
-
-const crossLanguageOptions = [
-  'Chinese',
-  'English',
-  'Japanese',
-  'Korean',
-  'French',
-  'German',
-  'Spanish',
-].map((value) => ({
-  label: value,
-  value,
-}))
 
 type RetrievalFormValues = z.input<typeof retrievalSchema>
 
@@ -287,7 +275,7 @@ export function RetrievalForm({ node }: INextOperatorForm) {
                       </FormLabel>
                       <FormControl>
                         <MultiSelectWithSearch
-                          options={crossLanguageOptions}
+                          options={agentLanguageOptions}
                           value={Array.isArray(field.value) ? field.value : []}
                           onChange={field.onChange}
                           placeholder={t(
