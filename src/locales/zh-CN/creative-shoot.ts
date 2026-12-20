@@ -214,4 +214,5 @@ export const shootLabels = {
   takeAskCost: '调用助手前会确认费用。',
   takeFrameStored: '已提取到项目素材，可用作参考图。',
   takeFollow: '查看本次试拍',
+  takePx: '{{n}} 像素',
 } as const

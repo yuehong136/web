@@ -201,7 +201,7 @@ export function InkFields() {
             value={[feather]}
             onValueChange={([n]) => store.setState({ feather: n })}
           />
-          <code>{feather} px</code>
+          <code>{tx('takePx', { n: feather })}</code>
         </div>
       )}
       {!!marks.length && (

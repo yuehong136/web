@@ -24,6 +24,7 @@ import { useSession } from './session'
 import { FPS, timecode } from './timeline'
 import { initialWindow, maxTrial } from './take-window'
 
+export const edgeKeys = { start: 'I', end: 'O' } as const
 export const tc = (value: number) => timecode(value).slice(3)
 export const seconds = (n: number) => String(+(n / FPS).toFixed(2))
 
@@ -312,17 +313,17 @@ export function TakeStrip({ grab, busy }: { grab: () => void; busy: boolean }) {
         <div className="cs-row cs-mark-in">
           <Tool
             label={tx('takeIn')}
-            shortcut="I"
+            shortcut={edgeKeys.start}
             onClick={() => edge('start', frame)}
           >
-            I
+            {edgeKeys.start}
           </Tool>
           <Tool
             label={tx('takeOut')}
-            shortcut="O"
+            shortcut={edgeKeys.end}
             onClick={() => edge('end', frame + 1)}
           >
-            O
+            {edgeKeys.end}
           </Tool>
           <Tool
             label={tx('takeReset')}

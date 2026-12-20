@@ -41,7 +41,7 @@ import { operationLabel, TakeApproval } from './take-approval'
 import { TakeViewer, TakeReview } from './take-viewer'
 import { TakeComposer } from './take-composer'
 import { TakeResults } from './take-results'
-import { useRehearsal } from './take-strip'
+import { edgeKeys, useRehearsal } from './take-strip'
 import { useCatalog, useShootActions, type useShoots } from './use-shoots'
 import { aimAt } from './take-window'
 import { FPS } from './timeline'
@@ -101,8 +101,8 @@ function useKeys(leave: () => void, busy: boolean) {
     } else if (key === 'arrowleft' || key === 'arrowright') {
       if (element.closest('[role=radio],[role=application]')) return
       s.seek(frame + (key === 'arrowleft' ? -1 : 1) * (e.shiftKey ? FPS : 1))
-    } else if (key === 'i') s.edge('start', frame)
-    else if (key === 'o') s.edge('end', frame + 1)
+    } else if (key === edgeKeys.start.toLowerCase()) s.edge('start', frame)
+    else if (key === edgeKeys.end.toLowerCase()) s.edge('end', frame + 1)
     else if (key === 'k' && s.operation === 'camera')
       s.aim(aimAt(s.keys, frame))
     else return

@@ -229,4 +229,5 @@ export const shootLabels = {
   takeAskCost: 'Review the cost before calling the assistant.',
   takeFrameStored: 'Saved to media for use as a reference.',
   takeFollow: 'See this take',
+  takePx: '{{n}} px',
 } as const
