@@ -12,7 +12,7 @@ import type {
   RuntimeAttachment,
   RuntimeMessage,
 } from '../features/runtime-workbench/types'
-import { normalizeRuntimeAttachments } from '../features/runtime-workbench/utils'
+import { mergeRuntimeAttachments } from '../features/runtime-workbench/wait-messages'
 import { applyRuntimeUserInputs } from '../features/runtime-workbench/wait-messages'
 import { XCardStatus, type AgentXCardCommand } from '../x-card'
 import type { ExploreSession, ExploreSessionListParams } from './types'
@@ -245,10 +245,12 @@ export function mapSessionMessageToRuntimeMessage(
   index: number,
 ): RuntimeMessage {
   const record = message as Record<string, unknown>
-  const files = [
-    ...normalizeRuntimeAttachments(message.files),
-    ...normalizeRuntimeAttachments(message.downloads),
-  ]
+  const files = mergeRuntimeAttachments(
+    [],
+    message.files,
+    message.downloads,
+    message.attachment,
+  )
   const a2ui = isRecord(record.a2ui) ? record.a2ui : undefined
   const xCardCommands = Array.isArray(a2ui?.commands)
     ? a2ui.commands.filter(

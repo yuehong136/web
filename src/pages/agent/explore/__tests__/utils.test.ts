@@ -447,3 +447,34 @@ test('explore rejects duplicate and synthesized answer IDs for keyed citations',
     false,
   )
 })
+
+test('saved answers recover standalone attachments and deduplicate generated documents by doc_id', () => {
+  const attachment = { doc_id: 'report', file_name: 'report.md', format: 'md' }
+  const messages = mapSessionMessagesToRuntimeMessages({
+    id: 's1',
+    messages: [
+      { id: 'a1', role: 'assistant', attachment },
+      {
+        id: 'a2',
+        role: 'assistant',
+        attachment,
+        downloads: [
+          {
+            doc_id: 'report',
+            filename: 'report.md',
+            preview_url: '/report/preview',
+          },
+          { doc_id: 'another', filename: 'report.md' },
+        ],
+      },
+    ],
+  })
+  assert.deepEqual(
+    messages[0]?.files?.map((f) => f.name),
+    ['report.md'],
+  )
+  assert.deepEqual(
+    messages[1]?.files?.map((f) => f.doc_id),
+    ['report', 'another'],
+  )
+})
