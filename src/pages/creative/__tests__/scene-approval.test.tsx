@@ -4,7 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Offer } from '@/api/creative-runs'
-import { newId } from '@/api/creative'
+import { creative, newId } from '@/api/creative'
+import { CueAudio } from '../cue-audio'
+import { recordingsFor } from '../voice-sources'
 import { setProductLanguage } from '@/locales/i18n'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { SceneApproval } from '../scene-approval'
@@ -115,6 +117,7 @@ afterEach(async () => {
   dialog.restore()
   host.remove()
   client.clear()
+  vi.restoreAllMocks()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
 })
@@ -220,4 +223,85 @@ it('keeps the chosen path and formats a single call when switching languages', a
   }
   expect(button('确认调用 1 次')?.disabled).toBe(true)
   expect(approve).not.toHaveBeenCalled()
+})
+
+it('checks a selected recording against its own saved text without changing a rewritten line', async () => {
+  const change = vi.fn()
+  const lookup = vi
+    .spyOn(creative, 'revision')
+    .mockResolvedValue({ ...snapshot.revision, id: source.origin.revision_id })
+  const render = async (line: typeof cue) =>
+    act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <SessionProvider data={snapshot} caps={caps} space={space}>
+              <CueAudio line={line} samples={true} change={change} />
+            </SessionProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      ),
+    )
+  const choose = async (name: string) => {
+    const control = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === name,
+    )
+    expect(control, name).toBeTruthy()
+    await act(async () => control!.click())
+  }
+  const rewritten = { ...cue, text: 'Return', end: 9600 }
+  await render(rewritten)
+  expect(lookup).not.toHaveBeenCalled()
+  vi.useFakeTimers()
+  try {
+    await choose('本句录音 · 1')
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync()
+    })
+  } finally {
+    vi.useRealTimers()
+  }
+  expect(lookup).toHaveBeenCalledExactlyOnceWith(
+    space.pid,
+    source.origin.revision_id,
+    expect.any(AbortSignal),
+  )
+  expect(host.querySelector('output')?.textContent).toContain('Wind')
+  expect(host.querySelector('output')?.textContent).toContain(
+    '台词或说话人不同',
+  )
+  expect(host.querySelector('input[type=range]')?.getAttribute('max')).toBe(
+    '9600',
+  )
+  await render({ ...cue, speaker: 'Pilot' })
+  expect(host.querySelector('output')?.textContent).toContain(
+    '台词或说话人不同',
+  )
+  await render({ ...cue, end: 9600 })
+  expect(host.querySelector('output')?.textContent).toContain(
+    '原文和说话人一致',
+  )
+  expect(change).not.toHaveBeenCalled()
+  await choose('附加录音')
+  expect(change).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      voice: expect.objectContaining({ asset_id: source.id, samples: 9600 }),
+    }),
+  )
+  expect(lookup).toHaveBeenCalledOnce()
+  expect(approve).not.toHaveBeenCalled()
+})
+
+it('keeps uploads and other lines out of this line’s takes', () => {
+  const other = {
+    ...source,
+    id: newId(),
+    origin: { ...source.origin, source_id: newId() },
+  }
+  const upload = {
+    ...source,
+    id: newId(),
+    origin: { ...source.origin, kind: 'upload' as const },
+  }
+  expect(recordingsFor(cue, [other, upload, source])).toEqual([source])
 })

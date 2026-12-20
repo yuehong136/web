@@ -267,3 +267,21 @@
     white-space: nowrap;
   }
 }
+
+@layer components {
+  .cs-recorded {
+    display: grid;
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    overflow-wrap: anywhere;
+    background: var(--color-fill-muted);
+    border-radius: var(--radius-md);
+  }
+  .cs-seq-form .cs-recorded span {
+    font-size: var(--text-sm);
+    color: var(--color-fg);
+  }
+  .cs-recorded[data-warning='true'] small:last-child {
+    color: var(--color-warning-fg);
+  }
+}

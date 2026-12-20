@@ -8,6 +8,7 @@ import {
   Play,
   Plus,
 } from 'lucide-react'
+import { useSceneVersion } from './use-scene-version'
 import { creative, newId } from '@/api/creative'
 import { jobs, pending, type Receipt } from '@/api/creative-jobs'
 import { Button } from '@/components/ui/button'
@@ -29,7 +30,6 @@ function download(blob: Blob, name: string) {
 }
 function Rendered({ job }: { job: Receipt }) {
   const { owner, pid, library, store } = useSession()
-  const base = useDesk((s) => s.base)
   const tx = useText()
   const [playing, set] = useState(false)
   const file = useQuery({
@@ -42,14 +42,7 @@ function Rendered({ job }: { job: Receipt }) {
     gcTime: 0,
   })
   const url = useObjectUrl(file.data)
-  const past = useQuery({
-    queryKey: ['creative', owner, pid, 'scene-version', job.revision_id],
-    queryFn: ({ signal }) => creative.revision(pid, job.revision_id, signal),
-    enabled: playing && job.revision_id !== base.id,
-    retry: false,
-    staleTime: Infinity,
-  })
-  const revision = job.revision_id === base.id ? base : past.data
+  const { revision, past } = useSceneVersion(job.revision_id, playing)
   const items = useMemo(
     () =>
       playing && revision

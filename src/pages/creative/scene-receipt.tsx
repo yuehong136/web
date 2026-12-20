@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useSceneVersion } from './use-scene-version'
 import {
   ArrowLeft,
   Check,
@@ -12,7 +12,6 @@ import {
   Square,
   Target as Crosshair,
 } from 'lucide-react'
-import { creative } from '@/api/creative'
 import { firstPending, isActive, type SceneRun } from '@/api/creative-runs'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -62,20 +61,10 @@ export function SceneReceipt({
   refresh,
 }: Control & { run: SceneRun }) {
   const tx = useText(),
-    { store, pid, owner, library } = useSession()
-  const base = useDesk((s) => s.base),
-    dirty = useDesk(isDirty)
-  const current = base.id === run.revision_id
+    { store, library } = useSession()
+  const dirty = useDesk(isDirty)
   const [stopping, stop] = useState(false)
-  const past = useQuery({
-    queryKey: ['creative', owner, pid, 'scene-version', run.revision_id],
-    queryFn: ({ signal }) => creative.revision(pid, run.revision_id, signal),
-    enabled: !current,
-    retry: false,
-    refetchOnWindowFocus: false,
-    staleTime: Infinity,
-  })
-  const revision = current ? base : past.data
+  const { current, revision, past } = useSceneVersion(run.revision_id)
   const tree = useMemo(
     () =>
       revision

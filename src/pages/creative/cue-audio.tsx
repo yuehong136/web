@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
-import { useSession } from './session'
+import { RecordedLine, recordingsFor, sourceOptions } from './voice-sources'
+import { useDesk, useSession } from './session'
 import { Tool, useText } from './common'
 import { Recording } from './wave-audition'
 import { attachAudio } from './scene-edits'
@@ -83,14 +84,19 @@ export function CueAudio({
   const voice = line.voice
   const current = library.get(voice?.asset_id ?? '')
   const available = Array.from(library.values()).filter(
-    (a) => a.properties.sound,
+    (a) => a.properties.sound && audioSamples(a) > 0,
   )
-  const chosen = library.get(choice)
+  const clips = useDesk((s) => s.doc.clips)
+  const chosen = available.find((a) => a.id === choice)
+  const takes = recordingsFor(line, available)
   const limit = line.end - line.start
-  function apply(source: Asset, start: number) {
+  function prepare(source: Asset, start: number) {
     const next = attachAudio(line, source, start)
     if (next.voice && voice) next.voice.volume = voice.volume
-    change(next)
+    return next
+  }
+  function apply(source: Asset, start: number) {
+    change(prepare(source, start))
     open(false)
   }
   return (
@@ -111,12 +117,14 @@ export function CueAudio({
           aria-expanded={picking}
           onClick={() => {
             open(!picking)
-            choose('')
+            choose(!voice && takes.length === 1 ? takes[0].id : '')
             offset(0)
           }}
         >
           <AudioLines />
-          {tx('lineAddAudio')}
+          {!voice && takes.length
+            ? tx('voiceExisting', { n: takes.length })
+            : tx('lineAddAudio')}
         </Button>
       </div>
       {picking &&
@@ -132,17 +140,19 @@ export function CueAudio({
                 choose(id)
                 offset(0)
               }}
-              options={available.map((a) => ({
-                label: a.name,
-                value: a.id,
-                description: tx('lineDuration', {
-                  n: secs(audioSamples(a)),
-                }),
-              }))}
+              searchPlaceholder={tx('voiceSearch')}
+              options={sourceOptions(available, clips, line, tx)}
             />
             {chosen && (
               <>
-                <Recording asset={chosen} text={chosen.name} />
+                {chosen.origin.kind === 'voice' && (
+                  <RecordedLine asset={chosen} line={line} />
+                )}
+                <Recording
+                  asset={chosen}
+                  text={chosen.name}
+                  voice={prepare(chosen, from).voice ?? undefined}
+                />
                 <SampleInput
                   name={tx('lineAudioStart')}
                   samples={samples}
