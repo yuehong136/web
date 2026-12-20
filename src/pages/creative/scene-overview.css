@@ -26,9 +26,6 @@
     gap: var(--space-base);
     padding-inline-end: var(--space-2xl);
   }
-  .cs-overview-head h2 {
-    padding-inline-end: 0;
-  }
   .cs-overview-episode {
     max-width: min(14rem, 36vw);
     min-width: 0;
@@ -254,6 +251,20 @@
   .cs-overview-foot > div:last-of-type {
     margin-inline-end: auto;
   }
+}
+/* Tune the shared dialog's default padding only within the scene browser. */
+@layer utilities {
+  .cs-overview-modal .cs-overview-head h2 {
+    padding-inline-end: 0;
+  }
+  .cs-overview-modal .cs-overview-head {
+    padding-inline-end: calc(
+      var(--space-md) + var(--control-height) + var(--space-sm)
+    );
+  }
+  .cs-overview-head > span {
+    padding-inline-end: 0;
+  }
   @media (max-width: 48rem) {
     .cs-overview-modal .cs-overview-head,
     .cs-overview-modal .cs-overview-body,
@@ -263,7 +274,13 @@
     .cs-overview-modal .cs-overview-head {
       gap: var(--space-sm);
       padding-block: var(--space-base);
-      padding-inline-end: var(--space-2xl);
+      padding-inline-end: calc(
+        var(--space-md) + var(--control-height) + var(--space-sm)
+      );
+    }
+    .cs-overview-episode {
+      flex: 1;
+      max-width: 13rem;
     }
     .cs-overview-modal .cs-overview-head h2 {
       font-size: var(--text-base);
@@ -288,6 +305,10 @@
       padding-inline: var(--space-xs);
     }
     .cs-overview-modal .cs-overview-foot {
+      padding-block: var(--space-sm);
+      font-size: var(--text-xs);
+      max-height: 32dvh;
+      overflow-y: auto;
       gap: var(--space-xs);
     }
     .cs-overview-head > span {
@@ -302,15 +323,83 @@
       flex: 1;
     }
   }
+  @media (max-width: 30rem) {
+    .cs-overview-modal .cs-overview-head,
+    .cs-overview-modal .cs-overview-body,
+    .cs-overview-modal .cs-overview-foot {
+      padding-inline-start: var(--space-base);
+    }
+    .cs-overview-modal .cs-overview-body,
+    .cs-overview-modal .cs-overview-foot {
+      padding-inline-end: var(--space-base);
+    }
+    .cs-overview-actions {
+      margin-inline: var(--space-base);
+    }
+    .cs-overview-modal .cs-overview-foot > button svg {
+      display: none;
+    }
+    .cs-overview-modal .cs-overview-foot > button:not(:only-of-type) {
+      flex: 1 0 auto;
+    }
+    .cs-overview-modal .cs-overview-foot > div:has(output) {
+      flex-basis: 100%;
+      justify-content: space-between;
+    }
+    .cs-overview-modal .cs-overview-foot > div output {
+      margin-inline-end: auto;
+    }
+    .cs-overview-actions > button {
+      max-width: 54%;
+      font-size: var(--text-xs);
+      line-height: 1.2;
+    }
+  }
   @media (max-height: 30rem) {
     .cs-overview-modal .cs-overview-head {
-      padding-block: var(--space-xs);
+      padding-block: var(--space-sm);
+      min-height: var(--control-height);
+    }
+    .cs-overview-modal .cs-overview-head h2 {
+      line-height: 1.35;
+    }
+    .cs-overview-modal .cs-overview-body {
+      padding-bottom: var(--space-sm);
+    }
+    .cs-overview-grid,
+    .cs-overview-short .cs-overview-grid {
+      padding-top: var(--space-sm);
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+      gap: var(--space-sm);
+    }
+    .cs-overview-card {
+      display: grid;
+      grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+    }
+    .cs-overview-cover {
+      aspect-ratio: auto;
+      min-height: 6rem;
+      border-radius: inherit;
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+    .cs-overview-detail {
+      padding: var(--space-sm);
+      gap: var(--space-xs);
+    }
+    .cs-overview-cover code,
+    .cs-overview-cover > button:first-child > span:not(.cs-seq-photo) {
+      padding-inline: var(--space-xs);
+    }
+    .cs-overview-tools button {
+      min-height: 1.6rem;
     }
     .cs-overview-actions {
       padding-bottom: var(--space-xs);
     }
     .cs-overview-modal .cs-overview-foot {
       max-height: 27dvh;
+      padding-inline: var(--space-sm);
       overflow-y: auto;
       padding-block: var(--space-xs);
     }

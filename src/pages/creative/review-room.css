@@ -150,12 +150,15 @@
     display: flex;
     margin-inline-end: auto;
   }
+}
+/* The base dialog utilities reserve desktop gutters. Leave room for native video controls. */
+@layer utilities {
   @media (max-width: 48rem) and (orientation: portrait) {
     .cs-review-grid[data-index='true'] {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
       gap: var(--space-sm);
-      height: max(18rem, calc(100dvh - 13rem));
+      height: max(18rem, calc(100dvh - 12rem));
     }
     .cs-review-modal .cs-review-controls {
       gap: 0;
@@ -171,9 +174,17 @@
       padding: var(--space-sm);
     }
     .cs-review-modal .cs-review-head {
-      padding-inline-end: var(--space-2xl);
+      padding-inline-end: calc(
+        var(--space-md) + var(--control-height) + var(--space-sm)
+      );
+      min-height: 3.25rem;
+      align-items: center;
     }
     .cs-review-head h2 {
+      padding-inline-end: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       font-size: var(--text-base);
       line-height: 1.4;
     }
@@ -185,8 +196,11 @@
     }
   }
   @media (max-height: 32rem) {
+    .cs-review-modal .cs-review-body {
+      padding-block: 0 var(--space-xs);
+    }
     .cs-review-grid {
-      height: max(9rem, calc(100dvh - 10rem));
+      height: max(9rem, calc(100dvh - 9rem));
     }
     .cs-review-grid[data-index='true'] {
       grid-template-columns: minmax(0, 1fr) minmax(10rem, 32%);
