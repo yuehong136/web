@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { KnowledgeSectionTemplate } from '@/pages/knowledge/components/knowledge-section-template'
+import { DocumentOutline } from './document-outline'
 import { Results } from './results'
 import { CompilationSearch } from './search'
 import { Templates } from './templates'
@@ -16,6 +17,7 @@ export function KnowledgeCompilationPage() {
       >
         <p className="text-fg-muted">{t('knowledge.compilation.subtitle')}</p>
         <CompilationSearch id={id} />
+        <DocumentOutline id={id} />
         <div className="grid gap-space-xl lg:grid-cols-2">
           <Templates id={id} />
           <Results id={id} />

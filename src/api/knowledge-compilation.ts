@@ -75,6 +75,18 @@ export interface CompilationHit {
   slug_kwd: string
   page_type_kwd: string
 }
+interface NavigationRow {
+  name: string
+  parent_kwd: string
+  depth_int: number
+  md_with_weight: string
+}
+
+export interface CompilationNavigation {
+  clusters: Array<NavigationRow & { doc_ids_kwd: string[] }>
+  documents: Array<NavigationRow & { doc_id: string }>
+}
+
 export interface SkillNode {
   skill_kwd: string
   md_with_weight: string
@@ -107,6 +119,11 @@ export const RAPTOR_DATASET_DOC = 'graph_raptor_x'
 const graphPath = (id: string, doc: string) =>
   datasetPath(id) + '/documents/' + segment(doc) + '/structure/graph'
 export const compilationAPI = {
+  navigation: (id: string, signal?: AbortSignal) =>
+    apiClient.get<CompilationNavigation>(datasetPath(id) + '/navigation', {
+      ...config,
+      signal,
+    }),
   search: (id: string, q: string, limit = 10, signal?: AbortSignal) =>
     apiClient.get<{ items: CompilationHit[] }>(
       datasetPath(id) + '/compilation/search',

@@ -138,6 +138,20 @@ if (topic) {
       error instanceof APIError && [403, 404].includes(error.status),
   )
 }
+const navigation = await api.navigation(dataset)
+const orchard = navigation.clusters.find((item) => item.name === 'navc_apple')
+assert.equal(orchard?.md_with_weight, 'Orchard')
+assert.equal(orchard.parent_kwd, 'root')
+assert.deepEqual(orchard.doc_ids_kwd, [doc])
+const source = navigation.documents.find((item) => item.doc_id === doc)
+assert.equal(source?.md_with_weight, 'Apple trees')
+assert.ok(source.name)
+assert.equal(source.parent_kwd, orchard.name)
+await assert.rejects(
+  api.navigation(foreign),
+  (error: unknown) =>
+    error instanceof APIError && [403, 404].includes(error.status),
+)
 const hits = await api.search(dataset, 'apple')
 assert.equal(hits.items[0]?.slug_kwd, 'topic/apple')
 assert.ok(Number.isFinite(hits.items[0]?.score))
