@@ -216,8 +216,13 @@
   .cs-take-approval {
     --cs-approval-pad: var(--space-sm);
     --cs-tint: var(--color-fill-muted);
-    gap: var(--space-md);
+    gap: var(--space-sm);
     font-size: var(--text-sm);
+  }
+  /* The dialog body is the only scroll region. Never shrink the list of
+     directions to zero when a small screen also needs the consent controls. */
+  .cs-take-approval > * {
+    flex-shrink: 0;
   }
   .cs-take-approval .cs-line,
   .cs-consent-summary {
@@ -241,9 +246,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .cs-consent-summary[data-many='true'] {
+  .cs-consent-summary:has(figure:nth-child(3)) {
     flex-direction: column-reverse;
     align-items: stretch;
+  }
+  @media (max-width: 32rem) {
+    .cs-consent-summary[data-many='true'] {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
   }
   .cs-consent-inputs {
     padding: 0;
@@ -261,6 +272,9 @@
   }
   .cs-consent-inputs:has(figure:only-child) {
     width: min(32%, 7rem);
+  }
+  .cs-consent-inputs:has(figure:nth-child(2):last-child) {
+    width: min(100%, 12.5rem);
   }
   .cs-consent-inputs figure > div {
     position: relative;
@@ -306,8 +320,6 @@
     gap: var(--space-xs);
   }
   .cs-take-prompts {
-    max-height: 7.5rem;
-    overflow: auto;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
   }
