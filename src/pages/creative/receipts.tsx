@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Loader, RefreshCw } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { jobs, pending, type Plan, type Receipt } from '@/api/creative-jobs'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useSession, useDesk, useJobs } from './session'
 import { isDirty } from './desk'
 import { dateTime, Problem, Tool, useText } from './common'
@@ -85,7 +86,9 @@ function Result({ job, children }: { job: Receipt; children: ReactNode }) {
   const { data } = useSession()
   const mutation = useRequest()
   const version = data.history.find((x) => x.id === job.revision_id)
-  const cancellable = job.state === 'queued'
+  const [stopping, confirm] = useState(false)
+  const exporting = job.kind !== 'plan' && pending(job)
+  const cancellable = job.state === 'queued' || exporting
   const resumable = job.kind !== 'plan' && job.state === 'interrupted'
   return (
     <section className="cs-receipt">
@@ -140,12 +143,38 @@ function Result({ job, children }: { job: Receipt; children: ReactNode }) {
           size="sm"
           variant="outline"
           loading={mutation.isPending}
-          onClick={() =>
-            mutation.mutate({ job, action: cancellable ? 'cancel' : 'resume' })
-          }
+          onClick={() => {
+            if (exporting) confirm(true)
+            else
+              mutation.mutate({
+                job,
+                action: cancellable ? 'cancel' : 'resume',
+              })
+          }}
         >
-          {tx(cancellable ? 'cancel' : 'resume')}
+          {tx(exporting ? 'stopExport' : cancellable ? 'cancel' : 'resume')}
         </Button>
+      )}
+      {exporting && stopping && (
+        <ConfirmDialog
+          open
+          onOpenChange={confirm}
+          title={tx('stopCurrentExport', { name: tx(job.kind) })}
+          description={tx('stopExportHint')}
+          cancelLabel={tx('keepExport')}
+          confirmLabel={tx('stopExport')}
+          pending={mutation.isPending}
+          onConfirm={() => {
+            if (!mutation.isPending) mutation.mutate({ job, action: 'cancel' })
+          }}
+        >
+          <p>
+            {[version?.label, dateTime(job.created_at)]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          <Problem reason={mutation.error} />
+        </ConfirmDialog>
       )}
     </section>
   )

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client'
 import { creative, newId } from '@/api/creative'
 import type { Asset } from '@/api/creative-document'
-import { jobs } from '@/api/creative-jobs'
+import { jobs, type Receipt } from '@/api/creative-jobs'
 import { imageArtworks } from '@/api/image-artworks'
 import { imageGenerations } from '@/api/image-generations'
 import { modelProvidersAPI } from '@/api/llm-providers'
@@ -37,6 +37,7 @@ import { indexCut, appendShots } from '../timeline'
 import { libraryOf, type DeskStore } from '../desk'
 import { keyOf } from '../common'
 import { Deliver } from '../delivery'
+import { Activity } from '../receipts'
 import { Storyboard } from '../storyboard'
 import { InlineCaption } from '../inline-caption'
 import { ProjectLibrary } from '../project-library'
@@ -180,6 +181,41 @@ it('requires explicit consent, never shares unselected media, and previews only 
   expect(desk.getState().doc).toBe(documentA)
   expect(request).toHaveBeenCalledTimes(1)
 })
+it('keeps a new export alive if a list update brings its stop button under the pointer', async () => {
+  const job: Receipt = {
+    ...receipt,
+    kind: 'package',
+    state: 'queued',
+    items: [],
+  }
+  vi.mocked(jobs.list).mockResolvedValue([job])
+  const change = vi.spyOn(jobs, 'change').mockImplementation(async () => {
+    const cancelled = { ...job, state: 'cancelled' as const }
+    vi.mocked(jobs.list).mockResolvedValue([cancelled])
+    return cancelled
+  })
+  await mount(<Activity>{() => null}</Activity>)
+  await settle(() => buttons('停止导出').length === 1)
+  await click('停止导出')
+  expect(document.querySelector('[role=alertdialog]')?.textContent).toContain(
+    '工程 ZIP',
+  )
+  await click('继续导出')
+  expect(change).not.toHaveBeenCalled()
+  vi.mocked(jobs.list).mockResolvedValue([{ ...job, state: 'running' }])
+  await click('刷新任务')
+  await settle(() => !!host.textContent?.includes('进行中'))
+  await click('停止导出')
+  await click('停止导出')
+  await settle(() => !!host.textContent?.includes('已取消'))
+  expect(change).toHaveBeenCalledOnce()
+  expect(change).toHaveBeenCalledWith(
+    space.pid,
+    expect.objectContaining({ id: job.id }),
+    'cancel',
+  )
+})
+
 it('keeps the same key when a planner response is unconfirmed and prevents a paid resume', async () => {
   const request = vi
     .spyOn(jobs, 'request')

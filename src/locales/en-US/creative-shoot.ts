@@ -241,4 +241,9 @@ export const shootLabels = {
   takeLocalMask: 'The fixed mask is only used for local compositing.',
   takeScopePreview: 'Images used for this take',
   takeCostLocal: 'Project rate card',
+  stopExport: 'Stop export',
+  stopCurrentExport: 'Stop the {{name}} export?',
+  stopExportHint:
+    'This stops the current export. Saved versions and media are kept.',
+  keepExport: 'Keep exporting',
 } as const

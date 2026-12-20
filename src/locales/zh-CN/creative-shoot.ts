@@ -224,4 +224,8 @@ export const shootLabels = {
   takeLocalMask: '选区仅在本地合成时使用，位置固定。',
   takeScopePreview: '本次使用的画面',
   takeCostLocal: '项目价表',
+  stopExport: '停止导出',
+  stopCurrentExport: '停止导出{{name}}？',
+  stopExportHint: '只停止这次导出。已保存的版本和素材会保留。',
+  keepExport: '继续导出',
 } as const
