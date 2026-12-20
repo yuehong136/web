@@ -24,6 +24,7 @@ const events = [],
   errors = [],
   checks = []
 let page,
+  previewGate,
   browser,
   attempts = 0
 const server = await preview({
@@ -98,6 +99,7 @@ async function open(locale, mode, width, height) {
         errors.push('Unexpected model operation')
         return route.abort()
       }
+      if (previewGate && name.endsWith('/plans')) await previewGate.promise
       const response = await route.fetch({
         url: base + u.pathname + u.search,
         headers: { ...req.headers(), authorization: 'Bearer ' + token },
@@ -329,9 +331,17 @@ async function delivery() {
   await btn('查看换景').waitFor()
   assert.equal(await btn('下载 PNG 压缩包').count(), 0)
   await snap('07-candidate')
+  previewGate = Promise.withResolvers()
+  const planning = page.waitForRequest('**/drafts/*/plans')
   await shared.fill('FINAL')
-  await btn('用当前草稿预览').waitFor({ timeout: 20000 })
-  await act('用当前草稿预览')
+  const review = btn('用当前草稿预览')
+  await Promise.all([planning, review.waitFor({ timeout: 20000 })])
+  const guarded = await review.isDisabled()
+  previewGate.resolve()
+  previewGate = undefined
+  await proof()
+  assert.ok(guarded, 'A candidate decision must wait for the current preview')
+  await review.click()
   await proof()
   await act('采用背景')
   await btn('恢复原背景').waitFor()

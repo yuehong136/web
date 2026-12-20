@@ -386,6 +386,7 @@ export function LayoutStudio({
                 s.isBusy ||
                 !draft.synced ||
                 changed ||
+                proof.isFetching ||
                 latest.isError ||
                 !observed
               }
