@@ -26,3 +26,29 @@ export const ChatBubbleLoading = React.memo(
 )
 
 ChatBubbleLoading.displayName = 'ChatBubbleLoading'
+
+/** Remount only this timer on a new answer fragment. Keep the markdown and its focus intact. */
+export function StreamPause() {
+  const { t } = useTranslation()
+  const [paused, setPaused] = React.useState(false)
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setPaused(true), 600)
+    return () => window.clearTimeout(timer)
+  }, [])
+  if (!paused) return null
+  return (
+    <output
+      aria-label={t('common.loading')}
+      className="inline-flex items-center gap-space-2xs text-fg-muted"
+    >
+      {[0, 1, 2].map((index) => (
+        <span
+          key={index}
+          aria-hidden
+          className="size-1.5 rounded-full bg-current motion-safe:animate-pulse"
+          style={{ animationDelay: `${index * 180}ms` }}
+        />
+      ))}
+    </output>
+  )
+}

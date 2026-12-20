@@ -31,7 +31,11 @@ import {
   buildDslOperatorParams,
   mergeOperatorFormWithDefaults,
 } from './defaults'
-import { serializeAgentTool, type AgentToolEntry } from './normalizers'
+import {
+  normalizeComponentFormForGraph,
+  serializeAgentTool,
+  type AgentToolEntry,
+} from './normalizers'
 import { inferCanvasTypeFromGraph } from './canvas-type'
 import {
   normalizeLegacyChunkerDsl,
@@ -161,32 +165,6 @@ function canBuildDefaultDownstreamEdges(operator?: OperatorType) {
     operator !== Operator.Tool &&
     operator !== Operator.Placeholder
   )
-}
-
-function normalizeComponentFormForGraph(
-  operator: OperatorType,
-  form?: FormRecord,
-): FormRecord {
-  const nextForm = { ...(form || {}) }
-
-  if (operator === Operator.Agent && Array.isArray(nextForm.tools)) {
-    nextForm.tools = (nextForm.tools as AgentToolEntry[]).filter(
-      (tool) => tool?.component_name !== Operator.Agent,
-    )
-  }
-
-  if (
-    operator === Operator.Categorize &&
-    !Array.isArray(nextForm.items) &&
-    nextForm.category_description &&
-    typeof nextForm.category_description === 'object'
-  ) {
-    nextForm.items = buildCategorizeListFromObject(
-      nextForm.category_description as Record<string, never>,
-    )
-  }
-
-  return nextForm
 }
 
 export function createDefaultNodeData(
@@ -472,9 +450,8 @@ export function deserializeDslToGraph(
               operator,
               normalizeComponentFormForGraph(
                 operator,
-                operator === Operator.Iteration
-                  ? { ...component?.obj?.params, ...graphForm }
-                  : (graphForm ?? component?.obj?.params),
+                graphForm,
+                component?.obj?.params,
               ),
             ),
           },

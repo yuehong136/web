@@ -4,7 +4,10 @@ import { getMutationErrorNotice } from '@/lib/mutation-error-feedback'
 import { conversationAPI } from '@/api/conversation'
 import { knowledgeAPI } from '@/api/knowledge'
 import { searchAPI } from '@/api/search'
-import { extractReferencesFromSSEData } from '@/utils/reference-replacer'
+import {
+  extractReferencesFromSSEData,
+  withDocumentUrls,
+} from '@/utils/reference-replacer'
 import type { TranscriptWriteOptions } from '@/lib/chat/transcript-store'
 import {
   assertSSEResponse,
@@ -215,7 +218,10 @@ export const useSearchExecution = (
             if (!ownsRequest() || signal.aborted) return
             captureSources(turnId, result.doc_aggs)
             updateTurn(turnId, {
-              chunks: result.chunks as ChunkResult[],
+              chunks: withDocumentUrls(
+                result.chunks as ChunkResult[],
+                result.doc_aggs,
+              ),
               docAggs: result.doc_aggs as DocAgg[],
               total: result.total,
               phase: config.summary

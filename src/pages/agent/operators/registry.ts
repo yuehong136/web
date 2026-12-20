@@ -108,7 +108,10 @@ const definitions: Record<Operator, Config> = {
     consumesBeginInputs: true,
   }),
   [Operator.PubMed]: agentTool('PubMed', { consumesBeginInputs: true }),
-  [Operator.ArXiv]: agentTool('ArXiv', { consumesBeginInputs: true }),
+  [Operator.ArXiv]: agentTool('ArXiv', {
+    descriptionKey: 'flow.arXivDescription',
+    consumesBeginInputs: true,
+  }),
   [Operator.Google]: agentTool('Google', {
     descriptionKey: 'flow.googleDescription',
     consumesBeginInputs: true,
@@ -118,8 +121,14 @@ const definitions: Record<Operator, Config> = {
     descriptionKey: 'flow.googleScholarDescription',
     consumesBeginInputs: true,
   }),
-  [Operator.GitHub]: agentTool('GitHub', { consumesBeginInputs: true }),
-  [Operator.SearXNG]: agentTool('SearXNG', { consumesBeginInputs: true }),
+  [Operator.GitHub]: agentTool('GitHub', {
+    descriptionKey: 'flow.gitHubDescription',
+    consumesBeginInputs: true,
+  }),
+  [Operator.SearXNG]: agentTool('SearXNG', {
+    descriptionKey: 'flow.searXNGDescription',
+    consumesBeginInputs: true,
+  }),
   [Operator.KeenableSearch]: agentTool('Keenable', {
     descriptionKey: 'flow.keenableSearchDescription',
     consumesBeginInputs: true,
@@ -137,6 +146,10 @@ const definitions: Record<Operator, Config> = {
   }),
   [Operator.AkShare]: agentTool('AkShare', {
     descriptionKey: 'flow.akShareDescription',
+  }),
+  [Operator.QWeather]: agentTool('QWeather', {
+    consumesBeginInputs: true,
+    descriptionKey: 'flow.qWeatherDescription',
   }),
   [Operator.WenCai]: agentTool('WenCai', { consumesBeginInputs: true }),
   [Operator.YahooFinance]: agentTool('Yahoo Finance', {
@@ -185,12 +198,34 @@ const definitions: Record<Operator, Config> = {
   [Operator.LoopStart]: sharedControl('Loop Item'),
   [Operator.ExitLoop]: sharedControl('Exit Loop'),
   [Operator.File]: pipelineNode('File', { isRootNode: true }),
-  [Operator.Parser]: pipelineNode('Parser'),
-  [Operator.Tokenizer]: pipelineNode('Tokenizer'),
+  [Operator.Parser]: pipelineNode('Parser', {
+    descriptionKey: 'flow.parserDescription',
+  }),
+  [Operator.Tokenizer]: pipelineNode('Tokenizer', {
+    descriptionKey: 'flow.tokenizerDescription',
+  }),
   [Operator.TokenChunker]: pipelineNode('Token Chunker', {
     descriptionKey: 'flow.tokenChunkerDescription',
   }),
-  [Operator.TitleChunker]: pipelineNode('Title Chunker'),
+  [Operator.TitleChunker]: pipelineNode('Title Chunker', {
+    descriptionKey: 'flow.titleChunkerDescription',
+  }),
+  [Operator.OneChunker]: pipelineNode('Whole document', {
+    descriptionKey: 'flow.oneChunkerDescription',
+  }),
+  [Operator.TableChunker]: pipelineNode('Table rows', {
+    descriptionKey: 'flow.tableChunkerDescription',
+  }),
+  [Operator.PresentationChunker]: pipelineNode('Slides', {
+    descriptionKey: 'flow.presentationChunkerDescription',
+  }),
+  [Operator.QAChunker]: pipelineNode('Question and answer pairs', {
+    descriptionKey: 'flow.qAChunkerDescription',
+  }),
+  [Operator.TagChunker]: pipelineNode('Tags', {
+    descriptionKey: 'flow.tagChunkerDescription',
+  }),
+
   [Operator.Compiler]: pipelineNode('Compiler', {
     descriptionKey: 'flow.compilerDescription',
   }),

@@ -170,27 +170,59 @@ const normalizeReferenceChunk = (
   return chunk
 }
 
+/** Resolve external sources within a single snapshot, never by array position. */
+export function withDocumentUrls<
+  T extends {
+    document_id?: string
+    doc_id?: string
+    url?: string | null
+    document_url?: string | null
+  },
+>(chunks: T[], aggregates: unknown): T[] {
+  const urls = new Map<string, string>()
+  if (Array.isArray(aggregates)) {
+    for (const doc of aggregates) {
+      if (!isRecord(doc)) continue
+      const id = readString(doc.doc_id) || readString(doc.document_id)
+      const url = readString(doc.url) || readString(doc.document_url)
+      if (id && url) urls.set(id, url)
+    }
+  }
+  return chunks.map((chunk) => {
+    if (readString(chunk.url)) return chunk
+    const id = chunk.document_id || chunk.doc_id
+    const url = readString(chunk.document_url) || (id && urls.get(id))
+    return url ? { ...chunk, url } : chunk
+  })
+}
+
 /** Extract canonical reference arrays/maps from stream frames or history. */
 export function extractReferencesFromSSEData(input: unknown): ReferenceChunk[] {
   if (!isRecord(input)) return []
-  const chunks = isRecord(input.reference)
-    ? input.reference.chunks
-    : input.chunks
+  const { chunks, doc_aggs } = isRecord(input.reference)
+    ? input.reference
+    : input
   if (Array.isArray(chunks)) {
     const hasInvalidRows = chunks.some((chunk) => !isRecord(chunk))
-    return chunks.flatMap((chunk, index) => {
-      const normalized = normalizeReferenceChunk(
-        chunk,
-        hasInvalidRows ? String(index) : undefined,
-      )
-      return normalized ? [normalized] : []
-    })
+    return withDocumentUrls(
+      chunks.flatMap((chunk, index) => {
+        const normalized = normalizeReferenceChunk(
+          chunk,
+          hasInvalidRows ? String(index) : undefined,
+        )
+        return normalized ? [normalized] : []
+      }),
+      doc_aggs,
+    )
   }
   if (!isRecord(chunks)) return []
-  return Object.entries(chunks)
-    .sort(([left], [right]) => Number(left) - Number(right))
-    .flatMap(([key, chunk]) => {
-      const normalized = normalizeReferenceChunk(chunk, key)
-      return normalized ? [normalized] : []
-    })
+  return withDocumentUrls(
+    Object.entries(chunks)
+      .sort(([left], [right]) => Number(left) - Number(right))
+      .flatMap(([key, chunk]) => {
+        const normalized = normalizeReferenceChunk(chunk, key)
+        return normalized ? [normalized] : []
+      }),
+    doc_aggs,
+  )
 }

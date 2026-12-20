@@ -102,7 +102,14 @@ export function ParserSetupBody({
   }
 
   const fileFormat = setup?.fileFormat
-  const parseMethod = setup?.parse_method
+  // Imported templates use DeepDOC, while the picker uses deepdoc. Keep the
+  // persisted value untouched unless the user chooses a different parser.
+  const parseMethod =
+    fileFormat === ParserFileType.PDF
+      ? (parserPdfBuiltInParseMethodOptions.find((option) =>
+          isParserMethodEqual(setup?.parse_method, option.value),
+        )?.value ?? setup?.parse_method)
+      : setup?.parse_method
   const controlClassName = getParserControlClassName()
   const controlTriggerClassName = cn(
     'h-12 rounded-radius-xl border-line bg-surface px-space-base py-space-sm text-base',

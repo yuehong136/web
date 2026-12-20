@@ -58,7 +58,7 @@ export function SearXNGForm({ node }: INextOperatorForm) {
                   min={1}
                   {...field}
                   value={Number(field.value ?? 10)}
-                  onChange={(e) => field.onChange(e.target.value)}
+                  onChange={(e) => field.onChange(Number(e.target.value))}
                 />
               </FormControl>
             </FormItem>

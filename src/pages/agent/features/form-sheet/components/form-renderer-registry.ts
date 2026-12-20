@@ -1,3 +1,4 @@
+import { forFixedChunkers } from '../../../constant/fixed-chunkers'
 import { BrowserForm } from '../../../form/browser-use'
 import { lazy, type ComponentType } from 'react'
 import { Operator } from '../../../constant'
@@ -34,6 +35,7 @@ import { RelevantForm } from '../../../form/relevant-form'
 import { RetrievalForm } from '../../../form/retrieval'
 import { RewriteQuestionForm } from '../../../form/rewrite-question'
 import { SearXNGForm } from '../../../form/searxng'
+import { FixedChunkerForm } from '../../../form/fixed-chunker'
 import { TitleChunkerForm } from '../../../form/title-chunker'
 import { PipelineChunkerForm } from '../../../form/pipeline-chunker'
 import { TokenChunkerForm } from '../../../form/token-chunker'
@@ -47,6 +49,7 @@ import { TokenizerForm } from '../../../form/tokenizer'
 import { UserFillUpForm } from '../../../form/user-fill-up'
 import { VariableAggregatorForm } from '../../../form/variable-aggregator'
 import { VariableAssignerForm } from '../../../form/variable-assigner'
+import { QWeatherForm } from '../../../form/qweather'
 import { WenCaiForm } from '../../../form/wencai'
 import { WikipediaForm } from '../../../form/wikipedia'
 import { YahooFinanceForm } from '../../../form/yahoo-finance'
@@ -91,6 +94,7 @@ export const migratedFormRenderers: Record<
   [Operator.Extractor]: ExtractorForm,
   [Operator.Compiler]: CompilerForm,
   [Operator.TitleChunker]: TitleChunkerForm,
+  ...forFixedChunkers(FixedChunkerForm),
   [Operator.DocGenerator]: DocGeneratorForm,
   [Operator.Browser]: BrowserForm,
   [Operator.HTMLReport]: HTMLReportForm,
@@ -110,6 +114,7 @@ export const migratedFormRenderers: Record<
   [Operator.KeenableSearch]: KeenableForm,
   [Operator.TavilySearch]: TavilyForm,
   [Operator.TavilyExtract]: TavilyExtractForm,
+  [Operator.QWeather]: QWeatherForm,
   [Operator.WenCai]: WenCaiForm,
   [Operator.YahooFinance]: YahooFinanceForm,
   [Operator.Email]: EmailForm,

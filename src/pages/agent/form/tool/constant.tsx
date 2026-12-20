@@ -19,6 +19,7 @@ import { DeepLToolForm } from '../deepl'
 import RetrievalToolForm from './retrieval-form'
 import SearXNGToolForm from './searxng-form'
 import TavilyToolForm, { TavilyExtractToolForm } from './tavily-form'
+import { QWeatherToolForm } from '../qweather'
 import WenCaiToolForm from './wencai-form'
 import WikipediaToolForm from './wikipedia-form'
 import YahooFinanceToolForm from './yahoo-finance-form'
@@ -50,6 +51,7 @@ export const ToolFormConfigMap: Partial<
   [Operator.KeenableSearch]: KeenableToolForm,
   [Operator.TavilySearch]: TavilyToolForm,
   [Operator.TavilyExtract]: TavilyExtractToolForm,
+  [Operator.QWeather]: QWeatherToolForm,
   [Operator.WenCai]: WenCaiToolForm,
   [Operator.Wikipedia]: WikipediaToolForm,
   [Operator.YahooFinance]: YahooFinanceToolForm,

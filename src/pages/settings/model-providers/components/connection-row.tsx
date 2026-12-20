@@ -242,7 +242,7 @@ export function ConnectionRow({
               ...(!google &&
                 baseUrl !== instance.base_url && { base_url: baseUrl }),
               ...(nextRegion !== instance.region && { region: nextRegion }),
-              ...(key && { api_key: google ? key.trim() : key }),
+              ...(key.trim() && { api_key: google ? key.trim() : key }),
               ...(!google && clear && { clear_api_key: true }),
             }
             if (!Object.keys(changes).length) {
@@ -344,7 +344,7 @@ export function ConnectionRow({
               >
                 <Checkbox
                   id={`clear-${instance.id}`}
-                  disabled={!!key}
+                  disabled={!!key.trim()}
                   checked={clear}
                   onCheckedChange={(checked) => setClear(checked === true)}
                 />

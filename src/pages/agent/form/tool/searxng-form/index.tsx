@@ -17,7 +17,6 @@ export default function SearXNGToolForm({ node }: INextOperatorForm) {
         name="top_n"
         label={t('topN', 'Top N Results')}
         fallback={10}
-        keepString
       />
       <ToolTextField
         name="searxng_url"

@@ -36,6 +36,18 @@ export const translations = {
   'flow.addRegularExpressions': '정규 표현식 추가',
   'flow.includeHeadingContent': '상위 제목 내용 분리',
   'flow.rootAsHeading': '첫 번째 chunk를 전역 컨텍스트로 설정',
+  'flow.multiColumn': '열 순서대로 읽기',
+  'flow.oneChunker': '전체 문서',
+  'flow.oneChunkerDescription': '파싱된 문서 전체를 하나의 청크로 유지합니다.',
+  'flow.tableChunker': '표 행',
+  'flow.tableChunkerDescription': '표의 각 행을 하나의 청크로 만듭니다.',
+  'flow.presentationChunker': '슬라이드',
+  'flow.presentationChunkerDescription':
+    '각 슬라이드를 하나의 청크로 유지합니다.',
+  'flow.qAChunker': '질문 및 답변',
+  'flow.qAChunkerDescription': '각 질문과 답변을 하나의 청크로 유지합니다.',
+  'flow.tagChunker': '태그',
+  'flow.tagChunkerDescription': '태그가 지정된 항목마다 청크를 만듭니다.',
   'flow.titleChunkerDescription':
     '제목 계층으로 문서를 섹션으로 분할합니다. 정규식 규칙으로 제목 수준을 정의한 다음 Hierarchy 또는 Group 모드를 선택하여 chunk 구조를 제어합니다.',
   'flow.stringTransform': '텍스트 처리',

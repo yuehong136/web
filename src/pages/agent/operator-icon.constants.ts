@@ -1,7 +1,9 @@
+import { forFixedChunkers, fixedChunkers } from './constant/fixed-chunkers'
 import { Operator } from './constant'
 import {
   Bot,
   BookOpen,
+  CloudSun,
   ChartCandlestick,
   Code,
   Combine,
@@ -80,6 +82,7 @@ export const LucideIconMap: Record<string, typeof Bot> = {
   [Operator.TavilyExtract]: FileText,
   [Operator.ImageGeneration]: ImagePlus,
   [Operator.AkShare]: ChartCandlestick,
+  [Operator.QWeather]: CloudSun,
   [Operator.WenCai]: Search,
   [Operator.YahooFinance]: ChartCandlestick,
   [Operator.ExeSQL]: DatabaseZap,
@@ -104,6 +107,7 @@ export const LucideIconMap: Record<string, typeof Bot> = {
   [Operator.Tokenizer]: Type,
   [Operator.TokenChunker]: ListTree,
   [Operator.TitleChunker]: Layers,
+  ...forFixedChunkers(Layers),
   [Operator.Extractor]: Filter,
   [Operator.Compiler]: BookOpen,
 }
@@ -166,6 +170,7 @@ const CATEGORY_MEMBERS: Record<
     Operator.Tokenizer,
     Operator.TokenChunker,
     Operator.TitleChunker,
+    ...fixedChunkers,
   ],
   note: [Operator.Note, Operator.Placeholder],
 }

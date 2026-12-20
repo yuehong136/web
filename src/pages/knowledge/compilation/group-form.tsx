@@ -10,7 +10,7 @@ import type {
   CompilationGroup,
   CompilationTemplate,
 } from '@/api/knowledge-compilation'
-import { WikiPreset } from './wiki-preset'
+import { WikiPreset, type WikiLayout } from './wiki-preset'
 import { Feedback } from './common'
 import { TemplateFields, hasInvalidFields } from './template-fields'
 
@@ -31,6 +31,7 @@ export function GroupForm({
   const [selected, select] = useState<CompilationTemplate[]>(
     group?.templates ?? [],
   )
+  const [draft, changeDraft] = useState<WikiLayout>()
   const [step, go] = useState(0)
   const choices = [
     ...(group?.templates ?? []),
@@ -168,13 +169,14 @@ export function GroupForm({
                       aria-label={title}
                       checked={!!chosen}
                       disabled={disabled || save.isPending}
-                      onCheckedChange={() =>
+                      onCheckedChange={() => {
+                        if (item.kind === 'artifacts') changeDraft(undefined)
                         select(
                           chosen
                             ? selected.filter((value) => value.id !== item.id)
                             : [...selected, item],
                         )
-                      }
+                      }}
                     />
                     <span className="min-w-0 break-words">
                       {title}
@@ -201,6 +203,8 @@ export function GroupForm({
         {step === 2 && wiki && (
           <WikiPreset
             config={wiki.config}
+            draft={draft}
+            changeDraft={changeDraft}
             update={(config) => replace({ ...wiki, config })}
           />
         )}

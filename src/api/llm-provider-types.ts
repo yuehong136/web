@@ -12,17 +12,25 @@ export const modelTypeSchema = z.enum([
   'video_generation',
 ])
 export type ModelType = z.infer<typeof modelTypeSchema>
+// Decode provider inventories and defaults at the HTTP boundary. Keep one
+// capability name in the picker, duplicate checks and outgoing updates.
+const canonicalType = (value: string) =>
+  value === 'vision' ? 'image2text' : value === 'asr' ? 'speech2text' : value
+export const responseModelTypeSchema = z
+  .string()
+  .transform(canonicalType)
+  .pipe(modelTypeSchema)
 export const modelStatusSchema = z.enum(['active', 'inactive'])
 export const modelIdSchema = z.string().regex(/^[0-9a-f]{32}$/)
 const capabilities = z
-  .array(modelTypeSchema)
+  .array(responseModelTypeSchema)
   .nonempty()
   .refine((types) => new Set(types).size === types.length)
 export const providerSchema = z
   .object({
     id: z.string().min(1).optional(),
     name: z.string().min(1),
-    model_types: z.array(modelTypeSchema),
+    model_types: z.array(responseModelTypeSchema),
     status: modelStatusSchema,
     url: z.record(z.string(), z.string()).optional(),
   })
@@ -137,7 +145,7 @@ export const tenantModelSchema = z
   .passthrough()
 export const modelDefaultSchema = z
   .object({
-    model_type: modelTypeSchema,
+    model_type: responseModelTypeSchema,
     model_id: z.union([modelIdSchema, z.literal('')]),
     model_provider: z.string().nullable(),
     model_instance: z.string().nullable(),
@@ -211,14 +219,14 @@ const catalogOfferSchema = z.object({
   provider_name: catalogName,
   region: z.string(),
   model_name: catalogName,
-  model_types: z.array(catalogName).nonempty(),
+  model_types: z.array(catalogName.transform(canonicalType)).nonempty(),
   max_tokens: limit,
   is_tools: z.boolean(),
 })
 export type CatalogOffer = z.infer<typeof catalogOfferSchema>
 export const catalogModelSchema = z.object({
   name: catalogName,
-  model_types: z.array(catalogName).nonempty(),
+  model_types: z.array(catalogName.transform(canonicalType)).nonempty(),
   alias: z.array(catalogName).default([]),
   max_tokens: limit.optional(),
   max_completion_tokens: limit.optional(),

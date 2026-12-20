@@ -52,6 +52,14 @@ export function ParserSetupAdvancedFields({
 
   return (
     <>
+      {fileFormat === ParserFileType.PDF &&
+        isParserMethodEqual(parseMethod, ParserParseMethod.DeepDOC) && (
+          <ParserSwitchField
+            control={form.control}
+            name={`setups.${index}.enable_multi_column`}
+            label={t('flow.multiColumn')}
+          />
+        )}
       {supportsHeaderFooterRemoval(fileFormat) ? (
         <ParserSwitchField
           control={form.control}

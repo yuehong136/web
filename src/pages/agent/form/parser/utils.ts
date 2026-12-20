@@ -475,6 +475,12 @@ export function serializeParserSetupsForDsl(value: unknown) {
           ...commonSetup,
           preprocess: normalizedPreprocess,
           parse_method: item.parse_method,
+          enable_multi_column: isParserMethodEqual(
+            item.parse_method,
+            ParserParseMethod.DeepDOC,
+          )
+            ? normalizeBoolean(item.enable_multi_column, undefined)
+            : undefined,
           lang:
             isParserMethodFromProvider(item.parse_method, 'MinerU') ||
             isParserMethodEqual(item.parse_method, 'mineru')

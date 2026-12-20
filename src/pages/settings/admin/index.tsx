@@ -17,6 +17,15 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores'
+import { ListPagination } from '@/components/patterns/list-pagination'
+import {
+  Select,
+  SelectContent,
+  SelectTrigger,
+  SelectItem,
+  SelectValue,
+} from '@/components/ui/select'
+import { listUsers, userOrders, userPage, USERS_PER_PAGE } from './user-list'
 import { AdminGate } from './components/admin-gate'
 import { ChangePasswordDialog } from './components/change-password-dialog'
 import { CreateUserDialog } from './components/create-user-dialog'
@@ -36,7 +45,9 @@ const UsersPanel: React.FC<{
   currentUserEmail?: string
   onLogout: () => void
 }> = ({ currentUserEmail, onLogout }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const [order, setOrder] = useState('original')
+  const [requested, setPage] = useState(1)
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState<UserStatusFilter>(
     UserStatusFilter.ALL,
@@ -69,21 +80,11 @@ const UsersPanel: React.FC<{
     if (isAuthError) onLogout()
   }, [isAuthError, onLogout])
 
-  const filteredUsers = useMemo(() => {
-    const needle = keyword.trim().toLowerCase()
-    return users.filter((user) => {
-      const matchesKeyword =
-        !needle ||
-        user.email.toLowerCase().includes(needle) ||
-        user.nickname.toLowerCase().includes(needle)
-      const matchesStatus =
-        statusFilter === UserStatusFilter.ALL ||
-        (statusFilter === UserStatusFilter.ACTIVE
-          ? user.is_active
-          : !user.is_active)
-      return matchesKeyword && matchesStatus
-    })
-  }, [users, keyword, statusFilter])
+  const filteredUsers = useMemo(
+    () => listUsers(users, keyword, statusFilter, order, i18n.language),
+    [users, keyword, statusFilter, order, i18n.language],
+  )
+  const { page, rows } = userPage(filteredUsers, requested)
   const active = users.filter((user) => user.is_active).length
 
   const handleCreate = useCallback(
@@ -201,7 +202,7 @@ const UsersPanel: React.FC<{
   else
     list = (
       <UserTable
-        users={filteredUsers}
+        users={rows}
         currentUserEmail={currentUserEmail}
         onChangePassword={setChangePassUser}
         onToggleStatus={(user) => void handleToggleStatus(user)}
@@ -289,7 +290,10 @@ const UsersPanel: React.FC<{
                 aria-label={t('settings.admin.users.search')}
                 placeholder={t('settings.admin.users.search')}
                 value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
+                onChange={(event) => {
+                  setKeyword(event.target.value)
+                  setPage(1)
+                }}
                 leftIcon={
                   <Search className="size-icon-sm" aria-hidden="true" />
                 }
@@ -298,7 +302,10 @@ const UsersPanel: React.FC<{
                 aria-label={t('settings.admin.users.statusFilter')}
                 size="sm"
                 value={statusFilter}
-                onValueChange={setStatusFilter}
+                onValueChange={(status: UserStatusFilter) => {
+                  setStatusFilter(status)
+                  setPage(1)
+                }}
                 options={[
                   {
                     value: UserStatusFilter.ALL,
@@ -314,9 +321,40 @@ const UsersPanel: React.FC<{
                   },
                 ]}
               />
+              <div className="ms-auto min-w-0">
+                <Select
+                  value={order}
+                  onValueChange={(value) => {
+                    setOrder(value)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger
+                    className="h-8"
+                    aria-label={t('common.patterns.filterBar.sort')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {userOrders.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {t('settings.admin.users.order.' + value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
           {list}
+          {!error && !isLoading && filteredUsers.length > USERS_PER_PAGE && (
+            <ListPagination
+              total={filteredUsers.length}
+              page={page}
+              pageSize={USERS_PER_PAGE}
+              onPageChange={setPage}
+            />
+          )}
         </SettingSection>
       </SettingsTemplate>
 

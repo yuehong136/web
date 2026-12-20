@@ -1,3 +1,4 @@
+import { forFixedChunkers, fixedChunkerForm } from '../constant/fixed-chunkers'
 import { initialCompilerValues } from '../constant/compiler'
 import { initialKeenableValues } from '../constant/keenable'
 import { initialDeepLValues } from '../constant/deepl'
@@ -61,6 +62,7 @@ import {
   initialVariableAggregatorValues,
   initialVariableAssignerValues,
   initialWaitingDialogueValues,
+  initialQWeatherValues,
   initialWenCaiValues,
   initialWikipediaValues,
   initialYahooFinanceValues,
@@ -106,6 +108,7 @@ const operatorDefaultValues: Record<OperatorType, Record<string, unknown>> = {
   [Operator.TavilyExtract]: initialTavilyExtractValues,
   [Operator.ImageGeneration]: initialImageGenerationValues,
   [Operator.AkShare]: { top_n: 10 },
+  [Operator.QWeather]: initialQWeatherValues,
   [Operator.WenCai]: initialWenCaiValues,
   [Operator.YahooFinance]: initialYahooFinanceValues,
   [Operator.ExeSQL]: initialExeSqlValues,
@@ -131,6 +134,7 @@ const operatorDefaultValues: Record<OperatorType, Record<string, unknown>> = {
   [Operator.Tokenizer]: initialTokenizerValues,
   [Operator.TokenChunker]: initialTokenChunkerValues,
   [Operator.TitleChunker]: initialTitleChunkerValues,
+  ...forFixedChunkers(fixedChunkerForm),
   [Operator.Extractor]: initialExtractorValues,
   [Operator.Compiler]: initialCompilerValues,
 }

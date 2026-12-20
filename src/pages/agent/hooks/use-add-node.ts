@@ -1,3 +1,4 @@
+import { forFixedChunkers, fixedChunkerForm } from '../constant/fixed-chunkers'
 import { useSharedModelOwner } from '@/hooks/model-owner'
 import { useDefaultModelReference } from '@/hooks/use-model-provider-request'
 import {
@@ -42,6 +43,7 @@ import {
   initialSearXNGValues,
   initialTavilyValues,
   initialTavilyExtractValues,
+  initialQWeatherValues,
   initialWenCaiValues,
   initialYahooFinanceValues,
   initialInvokeValues,
@@ -146,6 +148,7 @@ export const useInitializeOperatorParams = () => {
       [Operator.TavilyExtract]: initialTavilyExtractValues,
       [Operator.ImageGeneration]: initialImageGenerationValues,
       [Operator.AkShare]: getOperatorDefaultForm(Operator.AkShare),
+      [Operator.QWeather]: initialQWeatherValues,
       [Operator.WenCai]: initialWenCaiValues,
       [Operator.YahooFinance]: initialYahooFinanceValues,
       [Operator.Invoke]: initialInvokeValues,
@@ -178,6 +181,7 @@ export const useInitializeOperatorParams = () => {
       [Operator.Tokenizer]: initialTokenizerValues,
       [Operator.TokenChunker]: initialTokenChunkerValues,
       [Operator.TitleChunker]: initialTitleChunkerValues,
+      ...forFixedChunkers(fixedChunkerForm),
       [Operator.Compiler]: {
         ...getOperatorDefaultForm(Operator.Compiler),
         llm_id: defaultChatModel,

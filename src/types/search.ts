@@ -82,6 +82,8 @@ export interface SearchAppListItem {
 }
 
 export interface ChunkResult {
+  url?: string | null
+  document_url?: string | null
   document_metadata?: Record<string, unknown>
   chunk_id: string
   text: string
@@ -99,6 +101,7 @@ export interface ChunkResult {
 }
 
 export interface DocAgg {
+  url?: string | null
   doc_name: string
   doc_id: string
   count: number

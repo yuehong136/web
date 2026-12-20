@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { markdownConfig, useMarkdownComponents } from './MarkdownCodeBlock'
 import { AnswerListView, AnswerQuote, AnswerTable } from './answer-elements'
 import { AnswerReading } from './answer-reading'
-import { ChatBubbleLoading } from './ChatBubbleLoading'
+import { ChatBubbleLoading, StreamPause } from './ChatBubbleLoading'
 import { ReasoningDisclosure } from './reasoning-disclosure'
 import { CarouselWrapper } from './CarouselWrapper'
 import { ReferenceImageList } from './ReferenceImageList'
@@ -224,6 +224,7 @@ export const MessageParts = memo(function MessageParts({
                   ),
                 ])
               : renderPart(parts[0])}
+            {run.phase === 'running' && <StreamPause key={mainContent} />}
           </AnswerReading>
         )}
         {isStreaming &&

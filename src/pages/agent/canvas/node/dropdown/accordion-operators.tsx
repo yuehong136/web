@@ -1,3 +1,4 @@
+import { fixedChunkers } from '../../../constant/fixed-chunkers'
 import { agentAPI } from '@/api/agent'
 import { Button } from '@/components/ui/button'
 import { useQuery } from '@tanstack/react-query'
@@ -132,7 +133,7 @@ export function AccordionOperators({
               Operator.DeepL,
               Operator.GitHub,
               Operator.Invoke,
-              Operator.WenCai,
+              Operator.QWeather,
               Operator.SearXNG,
               Operator.DocGenerator,
               Operator.Browser,
@@ -228,6 +229,7 @@ export function PipelineAccordionOperators({
   const chunkerOperators = restrictSingleOperatorOnCanvas([
     Operator.TokenChunker,
     Operator.TitleChunker,
+    ...fixedChunkers,
   ]).filter(available)
   const showChunker =
     getOperatorTypeFromId(nodeId) !== Operator.Extractor &&

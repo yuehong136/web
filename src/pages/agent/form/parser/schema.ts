@@ -9,6 +9,7 @@ export const parserSchema = z.object({
         preprocess: z.array(z.string()).optional(),
         output_format: z.string().optional(),
         remove_header_footer: z.boolean().optional(),
+        enable_multi_column: z.boolean().optional(),
         remove_toc: z.boolean().optional(),
         flatten_media_to_text: z.boolean().optional(),
         parse_method: z.string().optional(),

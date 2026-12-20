@@ -1,3 +1,4 @@
+import { withDocumentUrls } from '@/utils/reference-replacer'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ChunkResult } from '@/types/search'
@@ -28,4 +29,23 @@ test('a highlight without marked words is left out', () => {
     'highlight' in toReferenceChunk(result({ highlight: '没有命中词' })),
     false,
   )
+})
+
+test('search and refinement carry per-document links into evidence cards', () => {
+  const [first, second] = withDocumentUrls(
+    [
+      result({ kb_id: '' }),
+      result({
+        doc_id: 'd2',
+        kb_id: '',
+        document_url: 'https://origin.example',
+      }),
+    ],
+    [
+      { doc_id: 'd2', url: 'https://wrong.example' },
+      { doc_id: 'd1', url: 'https://doc.example' },
+    ],
+  )
+  assert.equal(toReferenceChunk(first).url, 'https://doc.example')
+  assert.equal(toReferenceChunk(second).url, 'https://origin.example')
 })

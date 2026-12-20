@@ -456,3 +456,48 @@ it('keeps imported footnotes and example IDs separate from real passage links', 
     'Retrieved 2 chunks, cited 1',
   )
 })
+
+it('signals a pause only after 600ms of unchanged running text and clears immediately on stop', async () => {
+  vi.useFakeTimers()
+  const draw = (
+    content: string,
+    phase: 'running' | 'interrupted' | 'cancelRequested' = 'running',
+  ) =>
+    act(async () =>
+      root.render(
+        <MessageParts
+          content={content}
+          run={{ phase }}
+          onViewReference={() => {}}
+        />,
+      ),
+    )
+  const pause = () => host.querySelector('.markdown-content output')
+  const tick = (time: number) =>
+    act(async () => {
+      vi.advanceTimersByTime(time)
+    })
+  try {
+    await draw('First')
+    await tick(599)
+    expect(pause()).toBeNull()
+    await tick(1)
+    expect(pause()?.getAttribute('aria-label')).toBeTruthy()
+    await draw('First part')
+    expect(pause()).toBeNull()
+    await tick(300)
+    await draw('First part two')
+    await tick(300)
+    expect(pause()).toBeNull()
+    await tick(300)
+    expect(pause()).not.toBeNull()
+    await draw('First part two', 'cancelRequested')
+    expect(pause()).toBeNull()
+    await draw('First part two', 'interrupted')
+    await tick(1000)
+    expect(pause()).toBeNull()
+    expect(host.textContent).toContain('First part two')
+  } finally {
+    vi.useRealTimers()
+  }
+})

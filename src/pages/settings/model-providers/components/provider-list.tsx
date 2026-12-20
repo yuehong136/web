@@ -2,12 +2,12 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, SlidersHorizontal } from 'lucide-react'
 import {
-  modelTypeSchema,
   type ModelDefault,
   type ModelProvider,
   type TenantModel,
 } from '@/api/llm-provider-types'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
+import { modelDefaultFields } from '@/hooks/use-default-model-request'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useProviderInstances } from '@/hooks/use-model-provider-request'
@@ -135,9 +135,13 @@ export function ProviderList({
   className?: string
 }) {
   const { t } = useTranslation()
-  const total = modelTypeSchema.options.length
+  const slots = new Set<string>(Object.values(modelDefaultFields))
+  const total = slots.size
   const set = (defaults ?? []).filter(
-    (row) => row.enable && (row.model_id || row.model_name),
+    (row) =>
+      slots.has(row.model_type) &&
+      row.enable &&
+      (row.model_id || row.model_name),
   ).length
   return (
     <nav
