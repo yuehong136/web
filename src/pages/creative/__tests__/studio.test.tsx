@@ -1,0 +1,416 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, useLayoutEffect, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { APIError } from '@/api/client'
+import { creative, newId } from '@/api/creative'
+import type {
+  Asset,
+  Cut,
+  Snapshot,
+  Preview,
+  Revision,
+  StudioCapabilities,
+} from '@/api/creative-document'
+import { jobs, type Card, type Receipt } from '@/api/creative-jobs'
+import { imageArtworks } from '@/api/image-artworks'
+import { imageGenerations } from '@/api/image-generations'
+import { modelProvidersAPI } from '@/api/llm-providers'
+import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
+import type { ImageModel } from '@/pages/images/draft'
+import { Planner, eligible } from '../planner'
+import { Generate, imagePresets } from '../generate'
+import { buildProposal, Proposal } from '../proposal'
+import { SessionProvider, useSession } from '../session'
+import { SaveVersion, TrialBar } from '../versions'
+import { indexCut, appendShots, placeAudio } from '../timeline'
+import { libraryOf, type DeskStore } from '../desk'
+import { keyOf } from '../common'
+import { Storyboard } from '../storyboard'
+
+const now = '2026-12-20T09:00:00Z'
+const space = { owner: 'me', pid: newId() }
+const caps: StudioCapabilities = {
+  enabled: true,
+  planner: true,
+  media: true,
+  fps: 24,
+  fonts: [],
+  formats: { wide: [1280, 720], tall: [720, 1280], square: [1024, 1024] },
+}
+const picture: Asset = {
+  id: newId(),
+  kind: 'image',
+  properties: { width: 1280, height: 720, frames: 0, sound: false },
+  created_at: now,
+  size: 12,
+  digest: '0'.repeat(64),
+  variants: ['original'],
+  name: 'Still',
+  origin: { kind: 'upload' },
+}
+const alternate = { ...picture, id: newId(), name: 'Alternate' }
+const audio: Asset = {
+  ...picture,
+  id: newId(),
+  kind: 'audio',
+  name: 'Sound',
+  properties: { ...picture.properties, frames: 132, sound: true },
+}
+const library = libraryOf([picture, alternate, audio])
+const blank: Cut = {
+  schema_version: 'studio/1',
+  format: 'wide',
+  board: { format: 'wide', color: '#112233', layers: [] },
+  audio: [],
+  shots: [],
+  clips: [],
+}
+const documentA = appendShots({ ...blank, audio: [placeAudio([], audio, 0)] }, [
+  { asset: picture, title: 'A' },
+  { asset: picture, title: 'B' },
+]).document
+const rev: Revision = {
+  id: newId(),
+  label: 'Initial',
+  number: 1,
+  branch_id: newId(),
+  parent_id: null,
+  created_at: now,
+  document: documentA,
+}
+const data: Snapshot = {
+  project: { id: space.pid, title: 'Fixture', updated_at: now },
+  branches: [{ id: rev.branch_id, title: 'Main', updated_at: now, head: 1 }],
+  assets: [...library.values()],
+  history: [rev],
+  revision: rev,
+}
+const card: Card = {
+  asset_id: alternate.id,
+  scene: 'Place',
+  title: 'Detail',
+  note: '',
+  frames: 48,
+}
+const receipt: Receipt = {
+  id: newId(),
+  revision_id: rev.id,
+  kind: 'plan',
+  state: 'complete',
+  error: null,
+  created_at: now,
+  model: 'planner',
+  items: [card],
+  clip_id: null,
+  bytes: null,
+  sha256: null,
+  tokens: 20,
+  cost_usd: null,
+  price_source: null,
+}
+const model: ImageModel = {
+  id: newId(),
+  name: 'sketch',
+  provider_name: 'OpenAI',
+  provider_id: 'test',
+  instance_id: 'a',
+  instance_name: 'studio',
+  max_tokens: 0,
+  status: 'active',
+  effective_status: 'active',
+  is_tools: false,
+  model_types: ['image_generation'],
+  image_generation: {
+    parameters: {
+      size: { type: 'string', examples: ['auto', '1024x1024'] },
+      quality: { type: 'string', enum: ['low', 'high'] },
+    },
+    size_limits: {
+      min_pixels: 655360,
+      max_pixels: 8294400,
+      max_ratio: 3,
+      step: 16,
+      max_edge: 3840,
+      presets: ['auto'],
+    },
+    per_request: [],
+  },
+}
+const preview: Preview = {
+  base: rev.id,
+  proof: '5'.repeat(64),
+  dispatches: 0,
+  impact: {
+    board: false,
+    shots: true,
+    duration: 192,
+    previous_duration: 144,
+    placements: [],
+  },
+}
+let root: Root,
+  host: HTMLDivElement,
+  cache: QueryClient,
+  desk: DeskStore,
+  dialog: ReturnType<typeof stubNativeDialog>
+function Child({
+  children,
+  handle,
+}: {
+  children: ReactNode
+  handle: (s: DeskStore) => void
+}) {
+  const { store } = useSession()
+  useLayoutEffect(() => handle(store), [handle, store])
+  return <>{children}</>
+}
+async function mount(node: ReactNode, snapshot = data) {
+  cache.setQueryData(keyOf(space.owner, space.pid), snapshot)
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={cache}>
+        <MemoryRouter>
+          <SessionProvider
+            data={snapshot}
+            caps={caps}
+            space={space}
+            start={{ pid: space.pid, mode: 'agent', goal: 'Make a shot' }}
+          >
+            <Child
+              handle={(s) => {
+                desk = s
+              }}
+            >
+              {node}
+            </Child>
+          </SessionProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  )
+}
+const buttons = (name: string) =>
+  [...document.querySelectorAll('button')].filter(
+    (el) => (el.getAttribute('aria-label') ?? el.textContent)?.trim() === name,
+  )
+async function click(name: string) {
+  const button = buttons(name).at(-1)
+  expect(button?.disabled, name).toBe(false)
+  await act(async () => button!.click())
+}
+async function settle(ready: () => boolean) {
+  await vi.waitFor(
+    async () => {
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0))
+      })
+      expect(ready()).toBe(true)
+    },
+    { interval: 10, timeout: 2200 },
+  )
+}
+async function fill(
+  node: HTMLTextAreaElement | HTMLInputElement,
+  text: string,
+) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      node instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(node, text)
+    node.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  dialog = stubNativeDialog()
+  cache = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  vi.spyOn(jobs, 'planners').mockResolvedValue({
+    items: [
+      { id: model.id, name: 'planner', provider: 'OpenAI', instance: 'a' },
+    ],
+    max_output: 2400,
+  })
+  vi.spyOn(jobs, 'list').mockResolvedValue([])
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+  dialog.restore()
+  cache.clear()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('requires explicit consent, never shares unselected media, and previews only a user choice', async () => {
+  const request = vi.spyOn(jobs, 'request').mockImplementation(async () => {
+    vi.mocked(jobs.list).mockResolvedValue([receipt])
+    return receipt
+  })
+  await mount(<Planner save={vi.fn()} />)
+  await settle(() => buttons('获取提案')[0]?.disabled === false)
+  await click('获取提案')
+  expect(document.querySelector('[role=alertdialog]')?.textContent).toContain(
+    '0 份素材',
+  )
+  await click('取消')
+  expect(request).not.toHaveBeenCalled()
+  await click('Alternate')
+  await click('获取提案')
+  await click('调用一次')
+  await settle(() => buttons('预览剪辑').length > 0)
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(request).toHaveBeenCalledWith(
+    space.pid,
+    'plan',
+    {
+      revision_id: rev.id,
+      model_id: model.id,
+      goal: 'Make a shot',
+      language: 'zh',
+      assets: [alternate.id],
+      clip_id: null,
+      confirm_one_call: true,
+    },
+    expect.stringMatching(/^[0-9a-f]{32}$/),
+  )
+  expect(desk.getState().trial).toBeNull()
+  await click('预览剪辑')
+  expect(desk.getState().trial?.edit.document.clips).toHaveLength(3)
+  expect(desk.getState().doc).toBe(documentA)
+  expect(request).toHaveBeenCalledTimes(1)
+})
+it('keeps the same key when a planner response is unconfirmed and prevents a paid resume', async () => {
+  const request = vi
+    .spyOn(jobs, 'request')
+    .mockRejectedValue(new Error('not confirmed'))
+  await mount(<Planner save={vi.fn()} />)
+  await settle(() => buttons('获取提案')[0]?.disabled === false)
+  for (let i = 0; i < 2; i++) {
+    await click('获取提案')
+    await click('调用一次')
+    await settle(() => !!host.querySelector('[role=alert]'))
+  }
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(request.mock.calls[0][3]).toBe(request.mock.calls[1][3])
+  await expect(
+    jobs.change(space.pid, { ...receipt, state: 'interrupted' }, 'resume'),
+  ).rejects.toThrow('paid_retry_forbidden')
+})
+it('prevents stale proposals and limits single-use replacements to an eligible source', async () => {
+  const target = indexCut(documentA, library).video[1]
+  expect(eligible(picture, target)).toBe(false)
+  expect(eligible(audio, target)).toBe(false)
+  expect(eligible({ ...alternate, kind: 'video' }, target)).toBe(false)
+  expect(eligible(alternate, target)).toBe(true)
+  const edit = buildProposal(documentA, [card], library, target.clip.id, true)
+  expect(edit.document.audio).toBe(documentA.audio)
+  expect(edit.document.clips[0]).toBe(documentA.clips[0])
+  expect(edit.document.clips[1].frames).toBe(target.clip.frames)
+  expect(() =>
+    buildProposal(documentA, [card], libraryOf([]), null, false),
+  ).toThrow('source_missing')
+  await mount(<Proposal initial={[card]} revision={newId()} />)
+  expect(buttons('预览剪辑')[0]?.disabled).toBe(true)
+  expect(desk.getState().trial).toBeNull()
+})
+it('requires a successful server preflight before accepting a changed cut', async () => {
+  vi.spyOn(creative, 'preview').mockRejectedValue(
+    new APIError(412, 'REVISION_CHANGED', 'revision_changed'),
+  )
+  const doc = buildProposal(documentA, [card], library, null, false).document
+  await mount(<TrialBar document={doc} />)
+  await settle(() => !!host.querySelector('[role=alert]'))
+  expect(buttons('采用')[0].disabled).toBe(true)
+  expect(host.textContent).toContain('其他窗口')
+})
+it('offers a fork after a save conflict without overwriting the new main head', async () => {
+  const fork = { ...data.branches[0], id: newId(), title: 'Copy' }
+  const copy = { ...rev, id: newId(), branch_id: fork.id }
+  vi.spyOn(creative, 'fork').mockResolvedValue(fork)
+  vi.spyOn(creative, 'open').mockResolvedValue({
+    ...data,
+    history: [copy],
+    revision: copy,
+  })
+  const check = vi
+    .spyOn(creative, 'preview')
+    .mockRejectedValueOnce(
+      new APIError(412, 'REVISION_CHANGED', 'revision_changed'),
+    )
+    .mockResolvedValue({ ...preview, base: copy.id })
+  const commit = vi
+    .spyOn(creative, 'commit')
+    .mockResolvedValue({ ...copy, number: 2 })
+  await mount(<SaveVersion close={vi.fn()} />)
+  await settle(() => !!buttons('将修改保存为新分支').length)
+  expect(commit).not.toHaveBeenCalled()
+  await click('将修改保存为新分支')
+  await settle(() => commit.mock.calls.length === 1)
+  expect(check.mock.calls[1].slice(0, 3)).toEqual([space.pid, fork.id, copy.id])
+  expect(commit.mock.calls[0].slice(0, 3)).toEqual([
+    space.pid,
+    fork.id,
+    copy.id,
+  ])
+  expect(commit.mock.calls[0][4]).toBe(preview.proof)
+})
+it('generates no picture on opening or cancelling, validates presets and sends only text when confirmed', async () => {
+  vi.spyOn(imageArtworks, 'capabilities').mockResolvedValue(null)
+  vi.spyOn(modelProvidersAPI, 'models').mockResolvedValue([model])
+  vi.spyOn(imageGenerations, 'list').mockResolvedValue({
+    items: [],
+    next_cursor: null,
+  })
+  const submit = vi
+    .spyOn(imageGenerations, 'submit')
+    .mockRejectedValue(new Error('unknown'))
+  expect(imagePresets(model, '1280x720').sizes).toContain('1280x720')
+  expect(imagePresets(model, '1200x401').sizes).not.toContain('1200x401')
+  await mount(<Generate />)
+  await settle(() => !!host.querySelector('textarea'))
+  await fill(host.querySelector('textarea')!, 'New visual')
+  await settle(() => buttons('生成一张')[0]?.disabled === false)
+  await click('生成一张')
+  await click('取消')
+  expect(submit).not.toHaveBeenCalled()
+  for (let i = 0; i < 2; i++) {
+    await click('生成一张')
+    await click('生成一张')
+    await settle(() => !!host.querySelector('[role=alert]'))
+  }
+  expect(submit).toHaveBeenCalledTimes(2)
+  expect(submit.mock.calls[0][0]).toEqual({
+    model_id: model.id,
+    request_id: expect.any(String),
+    image_ids: [],
+    mask_file_id: null,
+    prompt: 'New visual',
+    source: 'studio',
+    params: {},
+  })
+  expect(submit.mock.calls[0][0]).toEqual(submit.mock.calls[1][0])
+})
+it('finds the final shot of a 1,920-shot storyboard and navigates to its exact frame', async () => {
+  const cut = appendShots(
+    blank,
+    Array.from({ length: 1920 }, (_, i) => ({
+      title: 'scene-' + i,
+      frames: 16,
+    })),
+  ).document
+  await mount(<Storyboard />, { ...data, revision: { ...rev, document: cut } })
+  await fill(host.querySelector('input[type=search]')!, 'scene-1919')
+  expect(host.querySelectorAll('article')).toHaveLength(1)
+  await click('scene-1919')
+  expect(desk.getState().frame).toBe(1919 * 16)
+  expect(desk.getState().focus).toBe(cut.clips[1919].id)
+  expect(desk.getState().right).toBe('properties')
+}, 15000)
