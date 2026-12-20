@@ -95,8 +95,8 @@
     border-color: var(--color-line);
   }
   .series-cell[data-active='true'] {
-    border-color: var(--color-accent-solid);
-    box-shadow: 0 0 0 1px var(--color-accent-solid);
+    border-color: var(--color-fg);
+    box-shadow: 0 0 0 1px var(--color-fg);
   }
   .series-cell[data-checked='false'] {
     background: transparent;
@@ -180,8 +180,8 @@
     gap: var(--space-sm);
   }
   .series-focus .layout-target:not(.template-target) {
-    border-color: var(--color-accent-solid);
-    box-shadow: 0 0 0 1px var(--color-overlay);
+    border-color: var(--color-fg-inverse);
+    box-shadow: 0 0 0 1px var(--color-fg);
   }
   @container (max-width:35rem) {
     .series-cell {

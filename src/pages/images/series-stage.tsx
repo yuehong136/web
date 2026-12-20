@@ -172,6 +172,14 @@ function Strip({ s, item, index }: Props & { item: SeriesRow; index: number }) {
   useEffect(() => {
     if (visible) seen(item.id)
   }, [item.id, visible, seen])
+  const current = s.row.id === item.id
+  useEffect(() => {
+    if (current && root.current) {
+      const container = root.current.parentElement
+      if (!container || container.scrollHeight <= container.clientHeight) return
+      root.current.scrollIntoView({ block: 'nearest' })
+    }
+  }, [current, index, root])
   const proof = s.proofs.get(item.id)
   return (
     <section ref={root} className="series-strip" aria-label={item.alias}>

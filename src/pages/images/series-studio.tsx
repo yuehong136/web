@@ -261,6 +261,7 @@ function Editor(props: Props & { saved: ImageSeries; reload: () => void }) {
     >
       <ModalContent
         className="series-studio flex max-w-none flex-col overflow-hidden max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none"
+        initialFocus={false}
         returnFocus={returnFocus}
         onKeyDown={(e) => {
           if (!e.currentTarget.contains(e.target as Node)) return

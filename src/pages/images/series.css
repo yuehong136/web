@@ -174,11 +174,11 @@
   }
   .series-value[data-current='true'] .layout-row button,
   .series-input:hover svg {
-    color: var(--color-accent-fg);
+    color: var(--color-fg);
   }
   .series-input:hover,
   .series-value[data-current='true'] .series-input {
-    border-color: var(--color-accent-solid);
+    border-color: var(--color-line-strong);
   }
   .series-footer {
     border-top: 1px solid var(--color-line-subtle);
@@ -314,14 +314,36 @@
     }
     .series-stats {
       display: flex;
+      flex: 1 0 100%;
+      justify-content: space-between;
       gap: var(--space-xs);
       align-items: center;
       font-size: var(--text-xs);
     }
     .series-actions {
       margin-inline: 0;
-      flex: 1;
+      flex: 1 0 100%;
       justify-content: flex-end;
+    }
+    .series-actions button {
+      padding-inline: var(--space-sm);
+    }
+    .series-actions button:first-child:not(:last-child) {
+      margin-inline-end: auto;
+    }
+    .series-tools button svg,
+    .series-actions button svg {
+      width: 1rem;
+      height: 1rem;
+    }
+    .series-actions button:nth-last-child(2) svg {
+      display: none;
+    }
+    .series-actions:has(.text-danger-fg) button:nth-child(2):nth-last-child(3) {
+      padding-inline: var(--space-2xs);
+    }
+    .series-stats strong {
+      font-weight: 500;
     }
     .series-group {
       padding: var(--space-sm) var(--space-md);

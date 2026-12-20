@@ -45,13 +45,18 @@ export function TemplateImage({ id }: { id?: string | null }) {
   )
 }
 
-function text(value: string, font_key: string, title: boolean): LayerText {
+function text(
+  value: string,
+  font_key: string,
+  title: boolean,
+  color = '#222222',
+): LayerText {
   return {
     value,
     font_key,
     size_px: title ? 86 : 44,
     line_height_px: title ? 114 : 60,
-    color: '#222222',
+    color,
     align: 'center',
   }
 }
@@ -98,6 +103,10 @@ export function TemplateForm({
   )
   const [choices, setChoices] = useState<Binding[]>(() => {
     const existing = layers.filter((l) => l.text)
+    // Start new captions in the artwork's ink color. Keep manual colors intact.
+    const ink =
+      existing.find((l) => l.layer_id === source.headline_id)?.text?.color ??
+      existing[0]?.text?.color
     const rows: Binding[] = existing.map((l, i) => ({
       layer_id: l.layer_id,
       role: l.layer_id === source.headline_id ? 'headline' : 'text',
@@ -110,14 +119,14 @@ export function TemplateForm({
         role: 'headline',
         enabled: !existing.length,
         movable: true,
-        caption: text('', font, true),
+        caption: text('', font, true, ink),
       })
     if (font)
       rows.push({
         role: 'date',
         enabled: false,
         movable: true,
-        caption: text('', font, false),
+        caption: text('', font, false, ink),
       })
     return rows
   })
