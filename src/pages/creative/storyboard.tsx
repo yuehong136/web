@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { Layers, Lock, PenLine, Plus, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -86,19 +87,100 @@ function ShotCard({ item }: { item: Segment }) {
   )
 }
 
+// Measure each row after responsive column changes. Only the active window owns
+// previews and pointer targets. The layout keeps the selected shot in view.
+function LargeBoard({
+  items,
+  filtered,
+}: {
+  items: Segment[]
+  filtered: boolean
+}) {
+  // TanStack's instance is stable while its visible range is mutable.
+  'use no memo'
+  const scroll = useRef<HTMLDivElement>(null)
+  const [columns, setColumns] = useState(3)
+  const focus = useDesk((s) => s.focus)
+  const selected = items.findIndex((i) => i.clip.id === focus)
+  useLayoutEffect(() => {
+    const el = scroll.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => {
+      const rem =
+        parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      const gap = parseFloat(getComputedStyle(el).columnGap) || rem
+      setColumns(
+        Math.max(
+          1,
+          Math.floor((entry.contentRect.width + gap) / (14 * rem + gap)),
+        ),
+      )
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  // eslint-disable-next-line react-hooks/incompatible-library -- This non-memoized owner consumes the mutable range locally, never passing it to memoized children.
+  const rows = useVirtualizer({
+    count: Math.ceil(items.length / columns),
+    getScrollElement: () => scroll.current,
+    estimateSize: () => 282,
+    overscan: 2,
+    useFlushSync: false,
+    directDomUpdates: true,
+    initialRect: { width: 900, height: 600 },
+  })
+  useLayoutEffect(() => {
+    rows.measure()
+  }, [columns, rows])
+  useLayoutEffect(() => {
+    if (selected >= 0 && !filtered)
+      rows.scrollToIndex(Math.floor(selected / columns), { align: 'auto' })
+    else rows.scrollToOffset(0)
+  }, [selected, columns, rows, filtered, items.length])
+  return (
+    <div ref={scroll} className="cs-shot-window">
+      <div className="cs-shot-size" ref={rows.containerRef}>
+        {rows.getVirtualItems().map((row) => (
+          <div
+            className="cs-cards"
+            key={row.key}
+            data-index={row.index}
+            ref={rows.measureElement}
+            style={{
+              gridTemplateColumns: 'repeat(' + columns + ',minmax(0,1fr))',
+            }}
+          >
+            {items
+              .slice(row.index * columns, (row.index + 1) * columns)
+              .map((item) => (
+                <ShotCard key={item.clip.id} item={item} />
+              ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function Storyboard() {
   const { store, caps } = useSession()
   const tx = useText()
   const clock = useTimeline()
   const [filter, setFilter] = useState('')
-  const items = filter
-    ? clock.video.filter(({ shot, index }) =>
-        [shot.title, shot.scene, shot.note, String(index + 1)]
-          .join(' ')
-          .toLocaleLowerCase()
-          .includes(filter.trim().toLocaleLowerCase()),
-      )
-    : clock.video
+  const needle = filter.trim().toLocaleLowerCase()
+  const items = useMemo(() => {
+    if (!needle) return clock.video
+    if (/^#\d+$/.test(needle)) {
+      const shot = clock.video[Number(needle.slice(1)) - 1]
+      return shot ? [shot] : []
+    }
+    return clock.video.filter(({ shot, index }) =>
+      [shot.title, shot.scene, shot.note, String(index + 1)]
+        .join(' ')
+        .toLocaleLowerCase()
+        .includes(needle),
+    )
+  }, [clock.video, needle])
   function add() {
     const s = store.getState()
     if (
@@ -117,7 +199,18 @@ export function Storyboard() {
           inputSize="sm"
           type="search"
           aria-label={tx('searchShots')}
-          placeholder={tx('searchShots')}
+          placeholder={tx('shotSearchHint')}
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Enter' &&
+              !e.nativeEvent.isComposing &&
+              items.length === 1
+            ) {
+              const s = store.getState()
+              s.move(items[0].start, items[0].clip.id)
+              s.inspect('properties', true)
+            }
+          }}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
@@ -125,6 +218,7 @@ export function Storyboard() {
           <Plus />
           {tx('addShot')}
         </Button>
+        <output className="cs-muted">{tx('shots', { n: items.length })}</output>
       </div>
       {!clock.video.length ? (
         <div className="cs-empty-stage">
@@ -142,6 +236,8 @@ export function Storyboard() {
         </div>
       ) : !items.length ? (
         <p className="cs-muted">{tx('noMatch')}</p>
+      ) : items.length > 24 ? (
+        <LargeBoard items={items} filtered={!!needle} />
       ) : (
         <div className="cs-cards">
           {items.map((item) => (

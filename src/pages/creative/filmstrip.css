@@ -208,3 +208,33 @@
     }
   }
 }
+@layer components {
+  .cs-sequence,
+  .cs-overview,
+  .cs-sequence > span {
+    position: absolute;
+    inset-block: 0;
+    height: 100%;
+  }
+  .cs-overview {
+    inset-inline: 0;
+    width: 100%;
+    pointer-events: none;
+  }
+  .cs-sequence > span {
+    background: var(--color-accent-solid);
+    pointer-events: none;
+  }
+  .cs-sequence > button {
+    position: sticky;
+    top: 0;
+    left: calc(68px + var(--space-xs));
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    cursor: zoom-in;
+    font-size: var(--text-xs);
+    margin: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm);
+  }
+}

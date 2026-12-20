@@ -33,6 +33,7 @@ import {
   type Segment,
   type Timeline,
 } from './timeline'
+import { SequenceOverview } from './sequence-overview'
 import './filmstrip.css'
 
 const gutter = 68
@@ -250,6 +251,7 @@ export function Filmstrip() {
     () => clock.video.filter((c) => c.end >= start && c.start <= end),
     [clock, start, end],
   )
+  const dense = clips.length > 120
   useEffect(() => {
     if (!scroll) return
     const update = () =>
@@ -368,73 +370,100 @@ export function Filmstrip() {
               const asset = library.get(e.dataTransfer.getData(ASSET_DRAG))
               if (asset) {
                 e.preventDefault()
-                actions.append(asset)
+                const shot = dense ? clock.at(at(e.clientX)) : undefined
+                if (shot) actions.audition(asset, shot.clip.id)
+                else actions.append(asset)
               }
             }}
           >
-            {clips.map((item) => {
-              const { clip, asset, shot } = item
-              return (
-                <div
-                  className="cs-strip-item"
-                  key={clip.id}
-                  style={position(item.start, clip.frames, scale)}
-                  data-current={focus === clip.id}
-                  data-drop={drop === clip.id}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onDragOver={(e) => {
-                    if (
-                      !trial &&
-                      (e.dataTransfer.types.includes(CLIP_DRAG) ||
-                        e.dataTransfer.types.includes(ASSET_DRAG))
-                    ) {
-                      e.preventDefault()
-                      highlight(clip.id)
-                    }
-                  }}
-                  onDragLeave={() => highlight('')}
-                  onDrop={(e) => {
-                    if (trial) return
-                    e.preventDefault()
-                    e.stopPropagation()
-                    highlight('')
-                    const asset = library.get(
-                      e.dataTransfer.getData(ASSET_DRAG),
-                    )
-                    const id = e.dataTransfer.getData(CLIP_DRAG)
-                    if (id) reorderClip(id, item.index)
-                    else if (asset) actions.audition(asset, clip.id)
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="cs-shot-strip"
-                    draggable={!trial && !clip.locked}
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData(CLIP_DRAG, clip.id)
-                      e.dataTransfer.effectAllowed = 'move'
+            {dense ? (
+              <SequenceOverview
+                items={clips}
+                scale={scale}
+                zoomTo={() => {
+                  const chosen =
+                    clock.positions.get(focus) ??
+                    clock.at(store.getState().frame) ??
+                    clips[0]
+                  setZoom(
+                    Math.min(
+                      512,
+                      Math.max(
+                        zoom * 2,
+                        Math.ceil((zoom * 88) / (chosen.clip.frames * scale)),
+                      ),
+                    ),
+                  )
+                  store.getState().move(chosen.start, chosen.clip.id)
+                }}
+              />
+            ) : (
+              clips.map((item) => {
+                const { clip, asset, shot } = item
+                return (
+                  <div
+                    className="cs-strip-item"
+                    key={clip.id}
+                    style={position(item.start, clip.frames, scale)}
+                    data-current={focus === clip.id}
+                    data-drop={drop === clip.id}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onDragOver={(e) => {
+                      if (
+                        !trial &&
+                        (e.dataTransfer.types.includes(CLIP_DRAG) ||
+                          e.dataTransfer.types.includes(ASSET_DRAG))
+                      ) {
+                        e.preventDefault()
+                        highlight(clip.id)
+                      }
                     }}
-                    onDragEnd={() => highlight('')}
-                    onClick={() => store.getState().move(item.start, clip.id)}
-                    onDoubleClick={() =>
-                      store.getState().inspect('properties', true)
-                    }
-                    title={shot.title}
-                    aria-label={shot.title}
+                    onDragLeave={() => highlight('')}
+                    onDrop={(e) => {
+                      if (trial) return
+                      e.preventDefault()
+                      e.stopPropagation()
+                      highlight('')
+                      const asset = library.get(
+                        e.dataTransfer.getData(ASSET_DRAG),
+                      )
+                      const id = e.dataTransfer.getData(CLIP_DRAG)
+                      if (id) reorderClip(id, item.index)
+                      else if (asset) actions.audition(asset, clip.id)
+                    }}
                   >
-                    {asset && <Poster space={space} asset={asset} />}
-                    <span>
-                      {clip.locked && <Lock />}
-                      {String(item.index + 1).padStart(2, '0')} · {shot.title}
-                    </span>
-                  </button>
-                  {!trial && !clip.locked && focus === clip.id && (
-                    <Handles onDrag={(edge, e) => handle(item, edge, e)} />
-                  )}
-                  {deltaLabel(clip.id)}
-                </div>
-              )
-            })}
+                    <button
+                      type="button"
+                      className="cs-shot-strip"
+                      draggable={!trial && !clip.locked}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(CLIP_DRAG, clip.id)
+                        e.dataTransfer.effectAllowed = 'move'
+                      }}
+                      onDragEnd={() => highlight('')}
+                      onClick={() => store.getState().move(item.start, clip.id)}
+                      onDoubleClick={() =>
+                        store.getState().inspect('properties', true)
+                      }
+                      title={shot.title}
+                      aria-label={shot.title}
+                    >
+                      {asset && clip.frames * scale >= 18 && (
+                        <Poster space={space} asset={asset} />
+                      )}
+                      <span>
+                        {clip.locked && <Lock />}
+                        {String(item.index + 1).padStart(2, '0')} · {shot.title}
+                      </span>
+                    </button>
+                    {!trial && !clip.locked && focus === clip.id && (
+                      <Handles onDrag={(edge, e) => handle(item, edge, e)} />
+                    )}
+                    {deltaLabel(clip.id)}
+                  </div>
+                )
+              })
+            )}
           </div>
           {(['a1', 'a2'] as const).map((lane) => (
             <div
