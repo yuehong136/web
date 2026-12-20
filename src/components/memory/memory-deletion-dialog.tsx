@@ -82,7 +82,7 @@ export function MemoryDeletionDialog({
                 : 'memory.deleteDialog.description',
             )}
           </AlertDialogDescription>
-          <p className="text-sm font-medium break-words text-fg">
+          <p className="text-sm font-medium wrap-anywhere text-fg">
             {memory.name}
           </p>
         </AlertDialogHeader>

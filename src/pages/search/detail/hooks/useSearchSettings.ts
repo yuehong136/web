@@ -34,6 +34,9 @@ const normalizeModelConfig = (
   return {
     ...buildDefaultConfig(),
     ...rawConfig,
+    similarity_threshold:
+      rawConfig.similarity_threshold ??
+      DEFAULT_SEARCH_CONFIG.similarity_threshold,
     // A partial or malformed scope must not silently broaden a search.
     kb_ids:
       Array.isArray(rawConfig.kb_ids) &&

@@ -145,3 +145,27 @@ test('operation appends require one ready confirmation per distinct memory and r
   ])
     await assert.rejects(append(), /Unconfirmed memory append/)
 })
+
+test('bank edits only resolve for a confirmed update of the requested memory', async (t) => {
+  const saved = { id: 'bank', name: 'Notes', description: 'New' }
+  const responses = [
+    { code: 102, data: false },
+    { code: 0, data: false },
+    { retcode: 0, data: { ...saved, id: 'other' } },
+    { code: 0, data: saved },
+  ]
+  const put = t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response(JSON.stringify(responses.shift()), {
+        headers: { 'content-type': 'application/json' },
+      }),
+  )
+  const update = () => memoryAPI.memory.update('bank', { description: 'New' })
+  await assert.rejects(update())
+  await assert.rejects(update(), { code: 'INVALID_MEMORY_UPDATE' })
+  await assert.rejects(update(), { code: 'INVALID_MEMORY_UPDATE' })
+  assert.deepEqual(await update(), saved)
+  assert.equal(put.mock.callCount(), 4)
+})

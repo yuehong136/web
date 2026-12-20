@@ -403,3 +403,18 @@ it('clears an absent scope and validates required inputs without sending a reque
   expect(update).not.toHaveBeenCalled()
   expect(toast.error).toHaveBeenCalledTimes(2)
 })
+
+it('falls back only for an absent or null similarity threshold', async () => {
+  const first = makeApp()
+  Reflect.set(first.search_config, 'similarity_threshold', null)
+  await renderApp(first)
+  expect(current.appliedConfig.similarity_threshold).toBe(0.2)
+  const next = makeApp('next')
+  Reflect.deleteProperty(next.search_config, 'similarity_threshold')
+  await renderApp(next)
+  expect(current.config.similarity_threshold).toBe(0.2)
+  const zero = makeApp('zero')
+  zero.search_config.similarity_threshold = 0
+  await renderApp(zero)
+  expect(current.appliedConfig.similarity_threshold).toBe(0)
+})

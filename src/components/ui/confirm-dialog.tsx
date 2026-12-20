@@ -84,7 +84,7 @@ export const ConfirmDialog = ({
           data-theme={theme}
           aria-busy={props.pending || undefined}
           className={cn(
-            'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-radius-xl border border-line bg-overlay text-fg shadow-elevation-high outline-hidden',
+            'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-radius-xl border border-line bg-overlay wrap-anywhere text-fg shadow-elevation-high outline-hidden',
             props.className,
           )}
           initialFocus={() =>
@@ -151,7 +151,7 @@ const ConfirmDialogBody = ({
             {icon}
           </span>
         ) : null}
-        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <div className="min-w-0 flex-1">
           <Alert.Title className="text-lg leading-7 font-semibold text-fg">
             {title}
           </Alert.Title>

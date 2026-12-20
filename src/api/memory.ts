@@ -12,7 +12,7 @@ import { createMemorySourcesAPI } from './memory-sources'
 import { createMemoryCompactionAPI } from './memory-compaction'
 export { createMemoryCompactionAPI } from './memory-compaction'
 export { createMemorySourcesAPI } from './memory-sources'
-import { apiClient } from './client'
+import { apiClient, APIError } from './client'
 import { createMemoryStartupAPI } from './memory-startup'
 export { createMemoryStartupAPI } from './memory-startup'
 import { createMemoryVerificationAPI } from './memory-verification'
@@ -451,8 +451,20 @@ export const memoryAPI = {
      * 更新记忆库
      * PUT /api/v1/memories/{id}
      */
-    update: (id: string, data: UpdateMemoryParams): Promise<Memory> =>
-      apiClient.put(`/memories/${id}`, data, sdkBase),
+    update: async (id: string, data: UpdateMemoryParams): Promise<Memory> => {
+      const saved = await apiClient.put<Memory>(
+        `/memories/${encodeURIComponent(id)}`,
+        data,
+        sdkBase,
+      )
+      if (saved?.id !== id || typeof saved.name !== 'string')
+        throw new APIError(
+          502,
+          'INVALID_MEMORY_UPDATE',
+          'Unconfirmed memory update',
+        )
+      return saved
+    },
 
     /**
      * 删除记忆库
