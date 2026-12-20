@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -318,7 +318,15 @@ export function TakeResults({
   )
 }
 
-export function TakeChoice({ r, index }: { r: Shoot; index: number }) {
+export function TakeChoice({
+  r,
+  index,
+  children,
+}: {
+  r: Shoot
+  index: number
+  children: ReactNode
+}) {
   const tx = useText(),
     draft = useTake()
   const { data, library, store } = useSession()
@@ -346,15 +354,23 @@ export function TakeChoice({ r, index }: { r: Shoot; index: number }) {
       >
         <X />
       </Tool>
-      <strong>{tx('takeSample', { letter: letter(index) })}</strong>
-      {asset && !stale && action !== 'frame' ? (
-        <Button size="sm" onClick={tryTake}>
-          {tx('takeChoose')}
-          <ArrowRight />
-        </Button>
-      ) : (
-        <span>{tx(stale ? 'takeObsolete' : 'takeFrameStored')}</span>
-      )}
+      <div className="cs-take-picked">
+        <strong>{tx('takeSample', { letter: letter(index) })}</strong>
+        {stale ? (
+          <small title={tx('takeObsolete')}>{tx('takeEarlier')}</small>
+        ) : (
+          action === 'frame' && <small>{tx('takeFrameStored')}</small>
+        )}
+      </div>
+      <div className="cs-take-next">
+        {children}
+        {asset && !stale && action !== 'frame' && (
+          <Button size="sm" onClick={tryTake}>
+            {tx(track === 'board' ? 'takeInDesign' : 'takeInCut')}
+            <ArrowRight />
+          </Button>
+        )}
+      </div>
     </div>
   )
 }

@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query'
 import { act, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -131,17 +135,28 @@ async function keyboard(el: Element, key: string, ime = false) {
     )
   })
 }
+function Project() {
+  const { data: snapshot } = useQuery({
+    queryKey: keyOf(space.owner, space.pid),
+    queryFn: async () => data,
+    initialData: data,
+    enabled: false,
+  })
+  return (
+    <SessionProvider
+      space={space}
+      data={snapshot}
+      caps={{ ...caps, shoots: true }}
+    >
+      <Scene />
+    </SessionProvider>
+  )
+}
 async function mount() {
   await act(async () =>
     root.render(
       <QueryClientProvider client={cache}>
-        <SessionProvider
-          space={space}
-          data={data}
-          caps={{ ...caps, shoots: true }}
-        >
-          <Scene />
-        </SessionProvider>
+        <Project />
       </QueryClientProvider>,
     ),
   )
@@ -313,7 +328,7 @@ it('treats a result as media until a specific range is auditioned and preserves 
   await click('试拍记录')
   await click('对比候选 A')
   expect(desk.getState().trial).toBe(null)
-  await click('对比并试用')
+  await click('放回剪辑试放')
   const preview = desk.getState().trial!.edit
   expect(preview.frame).toBe(7)
   expect(preview.document.clips[1].frames).toBe(19)
@@ -396,6 +411,76 @@ it('loads the exact earlier revision for comparison without enabling stale adopt
     old.id,
     expect.any(AbortSignal),
   )
-  expect(find('对比并试用')).toBeUndefined()
+  expect(find('放回剪辑试放')).toBeUndefined()
+  await click('继续创作')
+  await settled(() => !!find('添加为精修参考图'))
+  await click('添加为精修参考图')
+  await settled(() => !!input())
+  expect(shoots.quote).not.toHaveBeenCalled()
+  await typeText('沿用参考图的风格')
+  await click('检查范围与费用')
+  await settled(() => !!find('确认调用一次'))
+  expect(vi.mocked(shoots.quote).mock.calls[0][1]).toMatchObject({
+    revision_id: rev.id,
+    target_id: rev.document.clips[0].id,
+    action: 'edit',
+    reference_ids: [alternate.id],
+    variants: [{ prompt: '沿用参考图的风格' }],
+  })
+  expect(document.querySelectorAll('.cs-consent-inputs figure')).toHaveLength(2)
+  expect(shoots.approve).not.toHaveBeenCalled()
   expect(desk.getState().doc).toBe(rev.document)
 })
+
+it.each([false, true])(
+  'continues with the retained raw still only when first-frame generation is available (%s)',
+  async (enabled) => {
+    const r = offer({
+      action: 'edit',
+      revision_id: rev.id,
+      target_id: rev.document.clips[1].id,
+      frame: 0,
+      start: 0,
+      end: 24,
+      variants: [{}],
+    } as Direction)
+    r.state = 'complete'
+    const movie = {
+      ...picture,
+      id: newId(),
+      kind: 'video' as const,
+      properties: { ...picture.properties, frames: 24 },
+    }
+    r.items = [{ state: 'complete', asset_id: movie.id, raw_id: alternate.id }]
+    vi.mocked(shoots.recent).mockResolvedValue({
+      items: [r],
+      assets: [movie, alternate],
+    })
+    vi.mocked(shoots.catalog).mockResolvedValue(enabled ? modelList : [image])
+    await mount()
+    await click('试拍记录')
+    await settled(() => !!find('对比候选 A'))
+    await click('对比候选 A')
+    expect(host.querySelector('.cs-compare-origin')?.textContent).toContain('B')
+    await click('继续创作')
+    await settled(() => !!find('添加为精修参考图'))
+    expect(document.body.textContent).toContain('用于 01 · A')
+    expect(!!find('用作视频首帧')).toBe(enabled)
+    if (enabled) {
+      await click('用作视频首帧')
+      await settled(() => !!input())
+      expect(shoots.quote).not.toHaveBeenCalled()
+      await typeText('pan left')
+      await click('检查范围与费用')
+      await settled(() => !!find('确认调用一次'))
+      expect(vi.mocked(shoots.quote).mock.calls[0][1]).toMatchObject({
+        first_id: alternate.id,
+        reference_ids: [],
+        action: 'motion',
+        target_id: rev.document.clips[0].id,
+      })
+    }
+    expect(shoots.approve).not.toHaveBeenCalled()
+    expect(desk.getState().doc).toBe(rev.document)
+  },
+)

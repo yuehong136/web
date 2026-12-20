@@ -303,7 +303,13 @@ function Room({
       <div className="cs-direct-body" data-review={!!review}>
         <div className="cs-direct-view">
           {review && selected ? (
-            <TakeReview key={review.id} r={review} index={selected.index} />
+            <TakeReview
+              key={review.id}
+              r={review}
+              index={selected.index}
+              models={models}
+              reveal={() => enlarge(false)}
+            />
           ) : (
             <TakeViewer
               busy={!!active || actions.busy}

@@ -156,12 +156,57 @@
     background: var(--color-surface);
     border-top: 1px solid var(--color-line);
   }
-  .cs-choice-bar > :last-child {
-    margin-left: auto;
+  .cs-take-picked,
+  .cs-compare-origin {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .cs-take-picked strong,
+  .cs-compare-origin strong,
+  .cs-compare-origin code {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .cs-take-picked small {
+    line-height: 1.3;
+  }
+  .cs-take-next,
+  .cs-compare-sides {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-inline-start: auto;
+  }
+  .cs-compare-sides > span:not(:first-child) {
+    padding-inline-start: var(--space-md);
+    border-inline-start: 1px solid var(--color-line-strong);
+  }
+  .cs-next-take {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    overflow-wrap: anywhere;
     font-size: var(--text-sm);
   }
+  .cs-next-take small {
+    color: var(--color-fg-muted);
+    margin-bottom: var(--space-sm);
+    line-height: 1.5;
+  }
+  .cs-next-take button {
+    justify-content: flex-start;
+  }
   .cs-compare-stage > .cs-direct-meta {
+    flex: none;
     flex-wrap: wrap;
+  }
+  .cs-compare-origin {
+    flex: 1 1 10.5rem;
+  }
+  .cs-compare-origin strong {
+    color: var(--color-fg);
   }
   .cs-compare-stage .cs-compare-time {
     width: 100%;
@@ -298,17 +343,41 @@
     flex: none;
   }
   @container viewer (width < 30rem) {
-    .cs-compare-stage > .cs-direct-meta > strong {
-      display: none;
+    .cs-compare-origin {
+      flex-direction: row;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      flex-basis: 100%;
+    }
+    .cs-compare-origin code {
+      flex: none;
+    }
+    .cs-compare-sides,
+    .cs-take-next {
+      gap: var(--space-xs);
+      max-width: 100%;
+    }
+    .cs-compare-sides {
+      margin-inline: auto;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .cs-compare-sides > span:not(:first-child) {
+      padding-inline-start: var(--space-xs);
+    }
+    .cs-take-next button {
+      padding-inline: var(--space-sm);
     }
     .cs-compare-stage .cs-direct-meta {
       justify-content: space-evenly;
     }
     .cs-compare-stage .cs-direct-meta button {
-      padding-inline: var(--space-sm);
+      padding-inline: var(--space-xs);
     }
     .cs-choice-bar {
       padding-inline: var(--space-xs);
+      flex-wrap: wrap;
+      gap: var(--space-xs);
     }
   }
 }

@@ -495,7 +495,9 @@
       height: 2rem;
       margin-block: 0.65rem 0.25rem;
     }
-    .cs-direct-body:has(.cs-take-feed):not([data-review='true'])
+    .cs-direct-body:has(.cs-direct-panel:not([hidden]) .cs-take-feed):not(
+        [data-review='true']
+      )
       .cs-direct-view {
       display: none;
     }

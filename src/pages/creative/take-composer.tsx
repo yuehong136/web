@@ -242,7 +242,6 @@ function Options({ model }: { model: ShootModel }) {
           {tx(region === 'mask' ? 'takePatch' : 'takeHold')}
         </p>
       )}
-      {!motion && <References />}
       {source.layer && <CaptionSource />}
     </>
   )
@@ -266,6 +265,7 @@ export function TakeComposer({
   const d = useSetup((s) => s)
   const language = getCurrentLanguage().startsWith('zh') ? 'zh' : 'en'
   const model = chosen(d, operation, models)
+  const editing = operation === 'edit' && !!model
   const local = operation === 'camera' || operation === 'layout'
   const body = submission(d, source, data.revision, models, language)
   const problem = issue(body, d, source, models)
@@ -291,6 +291,7 @@ export function TakeComposer({
       >
         {!local && <ModelChoice models={models} action={operation} />}
         {(operation === 'layout' || operation === 'edit') && <Samples />}
+        {editing && d.editRefs.length > 0 && <References />}
         {operation === 'layout' ? (
           <CaptionSource />
         ) : operation === 'camera' ? (
@@ -307,6 +308,7 @@ export function TakeComposer({
             ) : (
               <p>{tx('route_unavailable')}</p>
             )}
+            {editing && !d.editRefs.length && <References />}
           </>
         )}
       </fieldset>

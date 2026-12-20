@@ -10,7 +10,7 @@ import { Pause, Play, Repeat2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { creative } from '@/api/creative'
 import type { Asset, Cut } from '@/api/creative-document'
-import type { Shoot } from '@/api/creative-shoots'
+import type { Shoot, ShootModel } from '@/api/creative-shoots'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -27,6 +27,7 @@ import { Cross } from './take-camera'
 import { InkTools, InkOverlay } from './take-ink'
 import { TakeStrip, tc } from './take-strip'
 import { TakeChoice } from './take-results'
+import { TakeNext } from './take-next'
 
 const Proof = lazy(() =>
   import('./board').then((m) => ({ default: m.BoardProof })),
@@ -105,7 +106,7 @@ export function TakeViewer({
     operation,
     playing,
   } = s
-  const region = activeRegion(s)
+  const region = !s.history && activeRegion(s)
   const layout = operation === 'layout'
   const camera = operation === 'camera'
   const { x, y, zoom } = aimAt(s.keys, frame)
@@ -154,7 +155,7 @@ export function TakeViewer({
                   playing={playing}
                   transform={style}
                 />
-                {camera && <Cross />}
+                {camera && !s.history && <Cross />}
                 {region && <InkOverlay />}
               </>
             )}
@@ -163,7 +164,7 @@ export function TakeViewer({
         {region && <InkTools />}
         {region && <small className="cs-mark-hint">{tx('takeInkHint')}</small>}
       </div>
-      {source.clip && <TakeStrip grab={grab} busy={busy} />}
+      {source.clip && !s.history && <TakeStrip grab={grab} busy={busy} />}
     </>
   )
 }
@@ -338,7 +339,17 @@ function ReviewImages({
   )
 }
 
-export function TakeReview({ r, index }: { r: Shoot; index: number }) {
+export function TakeReview({
+  r,
+  index,
+  models,
+  reveal,
+}: {
+  r: Shoot
+  index: number
+  models: ShootModel[]
+  reveal: () => void
+}) {
   const tx = useText(),
     draft = useTake()
   const { doc, error } = useOriginal(r)
@@ -349,16 +360,32 @@ export function TakeReview({ r, index }: { r: Shoot; index: number }) {
   const choices = r.items.flatMap((it, i) => (it.asset_id ? [i] : []))
   const compareWith = other === index ? -1 : other
   const hasRaw = !!r.items[index].raw_id
+  const { scope } = r
+  const d = scope.direction
+  const clip = doc?.clips.find((c) => c.id === d.target_id)
+  const shot = clip && doc?.shots.find((s) => s.id === clip.shot_id)
+  const name =
+    scope.track === 'board' ? tx('board') : (shot?.title ?? tx('clip'))
+  const range =
+    scope.track === 'v1'
+      ? tc(scope.start) + ' – ' + tc(scope.start + d.end - d.start - 1)
+      : ''
   return (
     <>
       <div className="cs-direct-stage cs-compare-stage">
         <div className="cs-direct-meta">
-          <strong>{tx('takeCompareAll')}</strong>
-          {choices.length > 1 && (
-            <>
+          <div className="cs-compare-origin" title={name}>
+            <strong>
+              {tx('vLabel', { n: scope.number })} · {name}
+            </strong>
+            {range && <code>{range}</code>}
+          </div>
+          {choices.length > 1 && !(raw && hasRaw) && (
+            <div className="cs-compare-sides">
+              <span>{tx('takeLeft')}</span>
               <SegmentedControl
                 size="sm"
-                aria-label={tx('takeBefore')}
+                aria-label={tx('takeLeft')}
                 value={String(compareWith)}
                 options={[
                   { value: '-1', label: tx('takeBefore') },
@@ -368,9 +395,10 @@ export function TakeReview({ r, index }: { r: Shoot; index: number }) {
                 ]}
                 onValueChange={(v) => compare(+v)}
               />
+              <span>{tx('takeRight')}</span>
               <SegmentedControl
                 size="sm"
-                aria-label={tx('after')}
+                aria-label={tx('takeRight')}
                 value={String(index)}
                 options={choices.map((i) => ({
                   value: String(i),
@@ -381,7 +409,7 @@ export function TakeReview({ r, index }: { r: Shoot; index: number }) {
                   draft.setState({ preview: { id: r.id, index: +v } })
                 }}
               />
-            </>
+            </div>
           )}
           {boardEdit && (
             <Button variant="outline" size="sm" onClick={() => solo(!layer)}>
@@ -417,7 +445,9 @@ export function TakeReview({ r, index }: { r: Shoot; index: number }) {
           {tx('takeInScope')}
         </Button>
       ) : (
-        <TakeChoice r={r} index={index} />
+        <TakeChoice r={r} index={index}>
+          <TakeNext receipt={r} index={index} models={models} reveal={reveal} />
+        </TakeChoice>
       )}
     </>
   )
