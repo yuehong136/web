@@ -195,6 +195,12 @@ const definitions: Record<Operator, Config> = {
     descriptionKey: 'flow.tokenChunkerDescription',
   }),
   [Operator.TitleChunker]: pipelineNode('Title Chunker'),
+  [Operator.OneChunker]: pipelineNode('Whole document'),
+  [Operator.TableChunker]: pipelineNode('Table rows'),
+  [Operator.PresentationChunker]: pipelineNode('Slides'),
+  [Operator.QAChunker]: pipelineNode('Question and answer pairs'),
+  [Operator.TagChunker]: pipelineNode('Tags'),
+
   [Operator.Compiler]: pipelineNode('Compiler', {
     descriptionKey: 'flow.compilerDescription',
   }),

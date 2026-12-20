@@ -1,3 +1,4 @@
+import { forFixedChunkers, fixedChunkers } from './constant/fixed-chunkers'
 import { Operator } from './constant'
 import {
   Bot,
@@ -106,6 +107,7 @@ export const LucideIconMap: Record<string, typeof Bot> = {
   [Operator.Tokenizer]: Type,
   [Operator.TokenChunker]: ListTree,
   [Operator.TitleChunker]: Layers,
+  ...forFixedChunkers(Layers),
   [Operator.Extractor]: Filter,
   [Operator.Compiler]: BookOpen,
 }
@@ -168,6 +170,7 @@ const CATEGORY_MEMBERS: Record<
     Operator.Tokenizer,
     Operator.TokenChunker,
     Operator.TitleChunker,
+    ...fixedChunkers,
   ],
   note: [Operator.Note, Operator.Placeholder],
 }

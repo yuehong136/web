@@ -1,3 +1,4 @@
+import { fixedChunkers } from '../../constant/fixed-chunkers'
 import isEqual from 'lodash/isEqual.js'
 import type { TFunction } from 'i18next'
 import { Operator } from '../../constant'
@@ -132,6 +133,7 @@ const DATA_COMPONENT_TYPES = new Set<string>([
   Operator.Tokenizer,
   Operator.TokenChunker,
   Operator.TitleChunker,
+  ...fixedChunkers,
   Operator.Compiler,
   Operator.Extractor,
 ])

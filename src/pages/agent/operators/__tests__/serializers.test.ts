@@ -1470,3 +1470,31 @@ test('BGPT preserves standalone and nested settings while exports remove both se
   assert.equal(exported.components[search.id]?.obj.params.days_back, 30)
   assert.equal(dsl.components[search.id]?.obj.params.api_key, params.api_key)
 })
+
+test('fixed ingestion chunkers survive editing and a fresh import with their edges intact', () => {
+  for (const operator of [
+    Operator.OneChunker,
+    Operator.TableChunker,
+    Operator.QAChunker,
+    Operator.PresentationChunker,
+    Operator.TagChunker,
+  ]) {
+    const graph = buildInitialGraph(AgentCanvasType.PIPELINE)
+    const id = operator + ':source'
+    const node = buildGraphNode(operator, { id })
+    assert.equal(node.type, 'chunkerNode')
+    const source = graph.nodes.at(-1)!.id
+    graph.nodes.push(node)
+    graph.edges.push({ ...graph.edges[0], id: 'chunk', source, target: id })
+    const saved = serializeGraphToDsl({ graph })
+    const restored = deserializeDslToGraph(exportDsl(saved)).graph
+    const second = serializeGraphToDsl({ graph: restored })
+    const component = second.components[id]
+    assert.equal(component.obj.component_name, operator)
+    assert.deepEqual(component.obj.params.outputs, {
+      chunks: { type: 'Array<Object>', value: [] },
+    })
+    assert.deepEqual(component.upstream, [source])
+    assert.deepEqual(second.components[source].downstream, [id])
+  }
+})

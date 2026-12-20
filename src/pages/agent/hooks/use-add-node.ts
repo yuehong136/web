@@ -1,3 +1,4 @@
+import { forFixedChunkers, fixedChunkerForm } from '../constant/fixed-chunkers'
 import { useSharedModelOwner } from '@/hooks/model-owner'
 import { useDefaultModelReference } from '@/hooks/use-model-provider-request'
 import {
@@ -180,6 +181,7 @@ export const useInitializeOperatorParams = () => {
       [Operator.Tokenizer]: initialTokenizerValues,
       [Operator.TokenChunker]: initialTokenChunkerValues,
       [Operator.TitleChunker]: initialTitleChunkerValues,
+      ...forFixedChunkers(fixedChunkerForm),
       [Operator.Compiler]: {
         ...getOperatorDefaultForm(Operator.Compiler),
         llm_id: defaultChatModel,

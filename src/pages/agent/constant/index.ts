@@ -1,4 +1,5 @@
 import { initialParserFormValues } from '../form/parser/utils'
+import { FixedChunker, fixedChunkers, forFixedChunkers } from './fixed-chunkers'
 import { AgentGlobals } from './agent-globals'
 import { TavilyTopic } from './tool-values'
 
@@ -82,6 +83,7 @@ export const Operator = {
   Tokenizer: 'Tokenizer',
   TokenChunker: 'TokenChunker',
   TitleChunker: 'TitleChunker',
+  ...FixedChunker,
   Extractor: 'Extractor',
   Compiler: 'Compiler',
 } as const
@@ -163,6 +165,7 @@ export const NodeMap: Record<string, string> = {
   [Operator.Tokenizer]: 'tokenizerNode',
   [Operator.TokenChunker]: 'chunkerNode',
   [Operator.TitleChunker]: 'chunkerNode',
+  ...forFixedChunkers('chunkerNode' as const),
   [Operator.Extractor]: 'contextNode',
   [Operator.Compiler]: 'contextNode',
 }
@@ -1052,10 +1055,21 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.Tokenizer]: [Operator.Begin],
   [Operator.TokenChunker]: [Operator.Begin],
   [Operator.TitleChunker]: [Operator.Begin],
+  ...forFixedChunkers([Operator.Begin]),
   [Operator.Extractor]: [Operator.Begin],
   [Operator.Compiler]: [Operator.Begin],
 }
 
+const pipelineNodes = [
+  Operator.File,
+  Operator.Parser,
+  Operator.Tokenizer,
+  Operator.TokenChunker,
+  Operator.TitleChunker,
+  ...fixedChunkers,
+  Operator.Extractor,
+  Operator.Compiler,
+]
 export const NoDebugOperatorsList = [
   Operator.Begin,
   Operator.Message,
@@ -1065,27 +1079,12 @@ export const NoDebugOperatorsList = [
   Operator.Iteration,
   Operator.UserFillUp,
   Operator.IterationStart,
-  Operator.File,
-  Operator.Parser,
-  Operator.Tokenizer,
-  Operator.TokenChunker,
-  Operator.TitleChunker,
-  Operator.Extractor,
-  Operator.Compiler,
+  ...pipelineNodes,
   Operator.Tool,
   Operator.Loop,
 ]
 
-export const NoCopyOperatorsList = [
-  Operator.Begin,
-  Operator.File,
-  Operator.Parser,
-  Operator.Tokenizer,
-  Operator.TokenChunker,
-  Operator.TitleChunker,
-  Operator.Extractor,
-  Operator.Compiler,
-]
+export const NoCopyOperatorsList = [Operator.Begin, ...pipelineNodes]
 
 // ==================== Placeholder节点尺寸 ====================
 export const PLACEHOLDER_NODE_WIDTH = 200
@@ -1322,6 +1321,7 @@ export const DataflowOperator = {
   Tokenizer: 'Tokenizer',
   TokenChunker: 'TokenChunker',
   TitleChunker: 'TitleChunker',
+  ...FixedChunker,
   Extractor: 'Extractor',
   Compiler: 'Compiler',
 } as const
