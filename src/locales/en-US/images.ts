@@ -184,6 +184,8 @@ export const images = {
   refused: 'The model declined this request. Revise your prompt or reference.',
   invalid_mask: 'Invalid selection. Paint the area again.',
   invalid_reference: 'A reference is unavailable. Upload it again.',
+  provider_quota:
+    'Insufficient Kling API credits. Check your resource pack expiry and account balance in the developer console.',
   invalid_parameters:
     'Invalid settings. Check the size, format and references.',
   notFound: 'The model or reference is unavailable. Select again.',

@@ -400,62 +400,69 @@ it('hands a new key over with the full configuration of each coding agent', asyn
   ).toBe(PLAINTEXT)
 })
 
-it('limits a new key’s media examples to its callable grants and never borrows chat from the tenant', async () => {
-  const video = model(77, 'clip-alias', {
-    provider: 'Google Cloud',
-    model_types: ['video_generation'],
-    servable_types: ['video_generation'],
-    endpoints: ['videos'],
-  })
-  const image = model(78, 'ungranted-image', {
-    provider: 'Gemini',
-    model_types: ['image_generation'],
-    servable_types: ['image_generation'],
-    endpoints: ['images.generations', 'images.edits'],
-  })
-  await render(
-    <KeyCreatedDialog
-      created={{
-        ...created,
-        allow_all_models: false,
-        allowed_model_ids: [video.model_id],
-      }}
-      catalog={{ ...catalog, models: [...catalog.models, image, video] }}
-      onClose={() => {}}
-    />,
-  )
-  const media = await waitFor(() => document.querySelector('details'))
-  await click(media.querySelector('summary')!)
-  expect(media.textContent).toContain('Video generation')
-  expect(media.textContent).not.toContain('Image generation')
-  expect(pageText()).not.toContain('ungranted-image')
-  expect(pageText()).not.toContain('qwen-max')
-  expect(
-    Array.from(document.querySelectorAll('[role="radio"]')).filter(
-      (item) => item.textContent === 'Python' && !media.contains(item),
-    ),
-  ).toHaveLength(0)
-  for (const language of ['Python', 'curl', 'Node.js']) {
-    await click(
-      Array.from(media.querySelectorAll('button')).find(
-        (item) => item.textContent?.trim() === language,
-      )!,
+it.each([
+  ['Google Cloud', 'gemini-omni-1.2-flash', '1280x720'],
+  ['Kling', 'kling-4.5-preview', '854x480'],
+])(
+  'limits a new key’s media examples to its callable %s grants and never borrows chat from the tenant',
+  async (provider, model_name, size) => {
+    const video = model(77, 'clip-alias', {
+      provider,
+      model_name,
+      model_types: ['video_generation'],
+      servable_types: ['video_generation'],
+      endpoints: ['videos'],
+    })
+    const image = model(78, 'ungranted-image', {
+      provider: 'Gemini',
+      model_types: ['image_generation'],
+      servable_types: ['image_generation'],
+      endpoints: ['images.generations', 'images.edits'],
+    })
+    await render(
+      <KeyCreatedDialog
+        created={{
+          ...created,
+          allow_all_models: false,
+          allowed_model_ids: [video.model_id],
+        }}
+        catalog={{ ...catalog, models: [...catalog.models, image, video] }}
+        onClose={() => {}}
+      />,
     )
-    const text = media.querySelector('pre')?.textContent ?? ''
-    expect(text).toContain('clip-alias')
-    expect(text).toContain('/v1/videos')
-    expect(text).toContain('"seconds":5')
-    expect(text).toContain('Idempotency-Key')
-    expect(text).toContain('VIDEO_REQUEST_ID')
-    expect(text).toContain('succeeded')
-    expect(text).toContain('copy_failed')
-    expect(text).toContain('120')
-    expect(text).toContain('"size":"1280x720"')
-    expect(text).toContain('/content')
-    expect(text).toContain('output.mp4')
-    expect(text).not.toContain(PLAINTEXT)
-  }
-})
+    const media = await waitFor(() => document.querySelector('details'))
+    await click(media.querySelector('summary')!)
+    expect(media.textContent).toContain('Video generation')
+    expect(media.textContent).not.toContain('Image generation')
+    expect(pageText()).not.toContain('ungranted-image')
+    expect(pageText()).not.toContain('qwen-max')
+    expect(
+      Array.from(document.querySelectorAll('[role="radio"]')).filter(
+        (item) => item.textContent === 'Python' && !media.contains(item),
+      ),
+    ).toHaveLength(0)
+    for (const language of ['Python', 'curl', 'Node.js']) {
+      await click(
+        Array.from(media.querySelectorAll('button')).find(
+          (item) => item.textContent?.trim() === language,
+        )!,
+      )
+      const text = media.querySelector('pre')?.textContent ?? ''
+      expect(text).toContain('clip-alias')
+      expect(text).toContain('/v1/videos')
+      expect(text).toContain('"seconds":5')
+      expect(text).toContain('Idempotency-Key')
+      expect(text).toContain('VIDEO_REQUEST_ID')
+      expect(text).toContain('succeeded')
+      expect(text).toContain('copy_failed')
+      expect(text).toContain('120')
+      expect(text).toContain('"size":"' + size + '"')
+      expect(text).toContain('/content')
+      expect(text).toContain('output.mp4')
+      expect(text).not.toContain(PLAINTEXT)
+    }
+  },
+)
 
 it('edits the model routes: tries a name, reorders, removes and saves them', async () => {
   mocks.updateSettings.mockResolvedValue({ ...catalog, model_routes: [] })

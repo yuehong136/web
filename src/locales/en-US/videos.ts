@@ -8,6 +8,11 @@ export const videos = {
   choose: 'Select a model',
   changed: 'This model is no longer available. Select another.',
   setup: 'Configure video models',
+  klingPreview:
+    '4.5 Preview requires API preview access. Choose 480p for a draft or 1080p for a finished video.',
+  kling:
+    'Submitted jobs cannot be cancelled. A first frame determines the aspect ratio. Each side must be at least 300 px, with a ratio from 2∶5 to 5∶2.',
+  resolution: 'Resolution',
   google:
     'Google Cloud requires a service account and the global region. Google may retain asynchronous interactions for up to 7 days.',
   prompt: 'Prompt',

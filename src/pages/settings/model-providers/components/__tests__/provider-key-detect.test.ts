@@ -27,3 +27,9 @@ it('does not guess for shared prefixes, short text, sentences or unlisted provid
 it('returns the catalog spelling of the provider name', () => {
   expect(detectKeyProvider('sk-ant-' + tail, ['anthropic'])).toBe('anthropic')
 })
+
+it('recognises a Kling token only when Kling is available', () => {
+  const key = 'api-key-kling-' + tail
+  expect(detectKeyProvider(key, ['Kling'])).toBe('Kling')
+  expect(detectKeyProvider(key, available)).toBeNull()
+})

@@ -127,6 +127,7 @@ export const FACTORY_DOC_LINKS: Record<string, string> = {
     'https://huggingface.co/docs/text-embeddings-inference/quick_tour',
   GPUStack: 'https://docs.gpustack.ai/latest/quickstart',
   VLLM: 'https://docs.vllm.ai/en/latest/',
+  Kling: 'https://klingai.com/dev',
   VolcEngine: 'https://www.volcengine.com/docs/82379/1302008',
   Bedrock: 'https://console.aws.amazon.com/',
   'Azure-OpenAI':
@@ -236,6 +237,7 @@ export const FACTORY_MODEL_TYPES: Record<
 
 // 默认 Base URL
 export const DEFAULT_BASE_URLS: Record<string, string> = {
+  Kling: 'https://api-beijing.klingai.com',
   VolcEngine: 'https://ark.cn-beijing.volces.com/api/v3',
   OpenRouter: 'https://openrouter.ai/api/v1',
   Ollama: 'http://localhost:11434',

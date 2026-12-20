@@ -138,6 +138,10 @@ export default {
         catalogHint: '留空使用供应商模型目录。',
       },
       connection: {
+        klingDescription:
+          '使用可灵开发者平台的 API Key 连接北京区，添加 Kling Image 4.0、Kling 4.5 Preview、4.0 和 4.0 Flash。',
+        klingProbe:
+          '测试与保存只查询任务，不会生成图片或视频。请另行确认 API 额度。',
         imageProbe: '测试连接和保存各会实际生成一张图片，可能分别计费。',
         instanceImageProbe:
           '若连接测试选中生图模型，会实际生成一张图片，可能产生费用。',

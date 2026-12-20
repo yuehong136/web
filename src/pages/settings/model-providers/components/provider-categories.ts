@@ -41,6 +41,7 @@ const MEMBERS: Record<Exclude<ProviderCategory, 'other'>, readonly string[]> = {
     'Moonshot',
     'BaiduYiyan',
     'VolcEngine',
+    'Kling',
     'Tencent Hunyuan',
     'Tencent Cloud',
     'XunFei Spark',

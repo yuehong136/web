@@ -7,6 +7,8 @@ import {
   canCancelVideo,
   awaitingVideo,
   supportsVideo,
+  videoSizes,
+  videoResolution,
   type VideoJob,
   type VideoRequest,
 } from '@/api/videos'
@@ -58,6 +60,30 @@ test('accepts only the configured current video models and gates cancellation by
     model_types: ['video_generation'],
   }
   assert.ok(supportsVideo(model))
+  const kling = { ...model, provider_name: 'Kling', name: 'kling-4.0' }
+  const flash = { ...kling, name: 'kling-4.0-flash' }
+  const preview = { ...kling, name: 'kling-4.5-preview' }
+  assert.ok(
+    supportsVideo(kling) && supportsVideo(flash) && supportsVideo(preview),
+  )
+  assert.deepEqual(videoSizes(preview).map(videoResolution), [
+    '480p',
+    '480p',
+    '1080p',
+    '1080p',
+  ])
+  assert.equal(videoSizes(preview)[0], '854x480')
+  assert.ok(!supportsVideo({ ...kling, name: 'kling-image-4.0' }))
+  assert.deepEqual(videoSizes(kling).map(videoResolution), [
+    '720p',
+    '720p',
+    '1080p',
+    '1080p',
+    '4K',
+    '4K',
+  ])
+  assert.deepEqual(videoSizes(flash), videoSizes(model))
+  assert.ok(!canCancelVideo({ ...queued, provider: 'Kling' }))
   assert.ok(
     supportsVideo({ ...model, name: 'doubao-seedance-2-5-flash-261115' }),
   )

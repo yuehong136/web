@@ -1,13 +1,15 @@
 import { shell, type SampleInput } from './samples'
 
-type VideoInput = Pick<SampleInput, 'baseUrl' | 'model' | 'prompt'>
+type VideoInput = Pick<SampleInput, 'baseUrl' | 'model' | 'prompt'> & {
+  videoSize: string
+}
 
 // One submission. A delayed copy can recover on the existing job, so check
 // its status without creating another video or retrying a paid POST.
 const pending = ['submitting', 'queued', 'running', 'copying', 'copy_failed']
 const attempts = 120
-const body = ({ model, prompt }: VideoInput) =>
-  JSON.stringify({ model, prompt, seconds: 5, size: '1280x720' })
+const body = ({ model, prompt, videoSize }: VideoInput) =>
+  JSON.stringify({ model, prompt, seconds: 5, size: videoSize })
 
 export function pythonVideoSample(sample: VideoInput) {
   return [

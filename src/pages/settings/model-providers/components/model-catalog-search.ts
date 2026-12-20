@@ -87,6 +87,9 @@ export function searchCatalog(
       ...(row.providers ?? []).map((offer) =>
         normalizeCatalogText(offer.provider_name),
       ),
+      ...((row.providers ?? []).some((offer) => offer.provider_name === 'Kling')
+        ? ['可灵']
+        : []),
       ...row.model_types.map(normalizeCatalogText),
       ...rowCapabilities(row).map((capability) =>
         normalizeCatalogText(capabilityName(capability)),

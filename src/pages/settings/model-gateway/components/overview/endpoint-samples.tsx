@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { videoSizes } from '@/api/videos'
 import type { GatewayCatalogModel } from '@/api/model-gateway'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import {
@@ -71,6 +72,12 @@ export function EndpointSamples({
     apiKey: t(`${overview}.sampleKey`),
     model: selected ? nameOf(selected) : '',
     prompt: t(`${overview}.${prompts[action]}`),
+    videoSize: selected
+      ? videoSizes({
+          provider_name: selected.provider,
+          name: selected.model_name,
+        })[0]
+      : '1280x720',
     edit,
     ark: selected?.provider === 'VolcEngine',
   }

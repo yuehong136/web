@@ -46,11 +46,15 @@ export function InstanceModelEditor({
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const allowedTypes =
-    provider === 'New API' ? gatewayTypes : modelTypeSchema.options
+  const kling = provider === 'Kling'
+  const allowedTypes: readonly ModelType[] = kling
+    ? ['image_generation', 'video_generation']
+    : provider === 'New API'
+      ? gatewayTypes
+      : modelTypeSchema.options
   const [name, setName] = useState(model?.name ?? draft?.model_name ?? '')
   const [types, setTypes] = useState<ModelType[]>(
-    model?.model_types ?? draft?.model_types ?? ['chat'],
+    model?.model_types ?? draft?.model_types ?? (kling ? [] : ['chat']),
   )
   const [tokens, setTokens] = useState<number | undefined>(
     model?.max_tokens ?? draft?.max_tokens ?? 0,
@@ -69,6 +73,9 @@ export function InstanceModelEditor({
         setFailed(false)
         if (
           !name.trim() ||
+          (kling &&
+            !model &&
+            !candidates?.some((candidate) => candidate.name === name.trim())) ||
           !types.length ||
           types.some((type) => !allowedTypes.includes(type)) ||
           tokens === undefined ||
@@ -123,7 +130,7 @@ export function InstanceModelEditor({
           ))}
         </datalist>
       ) : null}
-      <fieldset className="flex flex-wrap gap-space-sm">
+      <fieldset disabled={kling} className="flex flex-wrap gap-space-sm">
         <legend>{t('settings.models.localModel.type')}</legend>
         {allowedTypes.map((type) => (
           <label
@@ -148,6 +155,7 @@ export function InstanceModelEditor({
         {t('settings.models.instances.maxTokens')}
       </Label>
       <Input
+        disabled={kling}
         type="number"
         id={`${id}-tokens`}
         value={tokens ?? ''}
@@ -160,7 +168,7 @@ export function InstanceModelEditor({
         step={1}
         max={2147483647}
       />
-      {!types.includes('video_generation') && (
+      {!kling && !types.includes('video_generation') && (
         <label
           htmlFor={`${id}-tools`}
           className="flex items-center gap-space-sm"

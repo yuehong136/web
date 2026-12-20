@@ -81,11 +81,13 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
           provider={provider}
           title={title}
           description={t(
-            paddle
-              ? 'settings.models.paddleOCR.description'
-              : provider === 'SoMark'
-                ? 'settings.models.somark.description'
-                : 'settings.models.localModel.description',
+            provider === 'Kling'
+              ? 'settings.models.connection.klingDescription'
+              : paddle
+                ? 'settings.models.paddleOCR.description'
+                : provider === 'SoMark'
+                  ? 'settings.models.somark.description'
+                  : 'settings.models.localModel.description',
           )}
         />
         <fieldset
@@ -106,12 +108,17 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
           {typeof props.children === 'function'
             ? props.children(actions.invalidate)
             : props.children}
-          {imageCheck && (
+          {provider === 'Kling' && (
+            <p className="text-sm leading-relaxed text-fg-muted">
+              {t('settings.models.connection.klingProbe')}
+            </p>
+          )}
+          {imageCheck && provider !== 'Kling' && (
             <p className="text-sm text-fg-muted">
               {t('settings.models.connection.imageProbe')}
             </p>
           )}
-          {draft.modelType === 'video_generation' && (
+          {draft.modelType === 'video_generation' && provider !== 'Kling' && (
             <p className="text-sm text-fg-muted">
               {t('settings.models.connection.videoProbe')}
             </p>
@@ -140,9 +147,11 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
                   `settings.models.connection.${actions.verified ? 'valid' : 'invalid'}`,
                 )}
               </p>
-              <p className="text-xs text-fg-muted">
-                {t('settings.models.connection.scope')}
-              </p>
+              {provider !== 'Kling' && (
+                <p className="text-xs text-fg-muted">
+                  {t('settings.models.connection.scope')}
+                </p>
+              )}
             </div>
           )}
         </fieldset>

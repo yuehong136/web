@@ -8,6 +8,10 @@ export const videos = {
   choose: '选择模型',
   changed: '此模型已停用，请选择其他模型。',
   setup: '配置视频模型',
+  klingPreview: '4.5 Preview 需开通预览权限。480p 为样片，1080p 为正片。',
+  kling:
+    '提交后无法取消。使用首帧时，画幅跟随图片。图片宽高均须至少 300 像素，宽高比须在 2∶5 到 5∶2 之间。',
+  resolution: '分辨率',
   google:
     'Google Cloud 需使用服务账号和 global 区域。Google 可能保留异步交互记录最多 7 天。',
   prompt: '描述短片',

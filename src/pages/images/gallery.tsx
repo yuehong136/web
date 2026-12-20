@@ -55,6 +55,7 @@ function problem(batch: ImageBatch) {
       )
         return 'alphaInput'
       return 'invalid_reference'
+    case 'provider_quota':
     case 'invalid_parameters':
     case 'invalid_mask':
     case 'refused':

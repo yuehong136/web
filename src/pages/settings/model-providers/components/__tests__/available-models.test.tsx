@@ -212,3 +212,13 @@ it('groups the grid by kind of vendor, combines it with capability filters and c
   )
   expect(connect).toHaveBeenCalledExactlyOnceWith('OpenAI')
 })
+
+it('finds Kling by its Chinese name with both media filters', () => {
+  const provider = factory('Kling', 'image_generation,video_generation')
+  expect(
+    availableModelFilters([...factories, provider], [], '可灵', [
+      'image_generation',
+      'video_generation',
+    ]).filtered,
+  ).toEqual([provider])
+})

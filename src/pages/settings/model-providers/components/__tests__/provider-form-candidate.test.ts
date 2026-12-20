@@ -441,3 +441,24 @@ test('SoMark validates a hosted endpoint and uses one OCR envelope for verify an
     somark_keep_header_footer: false,
   })
 })
+
+test('Kling sends one API key to the Beijing catalog without a chat declaration', () => {
+  const draft = createProviderDraft('Kling')
+  draft.apiKey = '  synthetic  '
+  const result = buildProviderFormCandidate('Kling', draft, false, false)
+  assert.ok(result.ok)
+  const { instance } = buildInstancePayload(
+    'Kling',
+    'Beijing',
+    result.apiKey,
+    result.baseUrl,
+    result.fields,
+    '',
+  )
+  assert.deepEqual(instance, {
+    instance_name: 'Beijing',
+    api_key: 'synthetic',
+    base_url: 'https://api-beijing.klingai.com',
+    region: '',
+  })
+})

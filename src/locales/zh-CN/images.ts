@@ -170,6 +170,8 @@ export const images = {
   refused: '模型拒绝了本次请求，请修改描述或参考图。',
   invalid_mask: '选区无效，请重新涂抹。',
   invalid_reference: '参考图不可用，请重新上传。',
+  provider_quota:
+    '可灵 API 额度不足。请在开发者平台检查资源包有效期和账户余额。',
   invalid_parameters: '参数组合无效，请检查尺寸、格式和参考图。',
   notFound: '模型或参考图不可用，请重新选择。',
   conflict: '请求冲突，请刷新图库确认已有任务。',

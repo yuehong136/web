@@ -50,8 +50,11 @@ export function availableModelFilters(
   const allTags = sortProviderTags(
     available.map((factory) => factory.tags).join(','),
   )
-  const searched = available.filter((factory) =>
-    factory.name.toLowerCase().includes(searchTerm.toLowerCase()),
+  const term = searchTerm.trim().toLowerCase()
+  const searched = available.filter(
+    (factory) =>
+      factory.name.toLowerCase().includes(term) ||
+      (factory.name === 'Kling' && '可灵'.includes(term)),
   )
   const filtered = searched.filter((factory) => {
     const tags = sortProviderTags(factory.tags)

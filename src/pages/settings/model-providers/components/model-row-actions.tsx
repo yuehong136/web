@@ -105,16 +105,23 @@ export function ModelRowActions({
           <p className="px-space-sm py-space-xs text-xs break-all text-fg-muted">
             {t('common.modelPicker.identity', { id: model.id })}
           </p>
-          {model.model_types.includes('image_generation') && (
+          {model.provider_name === 'Kling' && (
             <p className="px-space-sm text-xs text-fg-muted">
-              {t('settings.models.connection.instanceImageProbe')}
+              {t('settings.models.connection.klingProbe')}
             </p>
           )}
-          {model.model_types.includes('video_generation') && (
-            <p className="px-space-sm text-xs text-fg-muted">
-              {t('settings.models.connection.videoProbe')}
-            </p>
-          )}
+          {model.provider_name !== 'Kling' &&
+            model.model_types.includes('image_generation') && (
+              <p className="px-space-sm text-xs text-fg-muted">
+                {t('settings.models.connection.instanceImageProbe')}
+              </p>
+            )}
+          {model.provider_name !== 'Kling' &&
+            model.model_types.includes('video_generation') && (
+              <p className="px-space-sm text-xs text-fg-muted">
+                {t('settings.models.connection.videoProbe')}
+              </p>
+            )}
           <Button
             type="button"
             variant="ghost"

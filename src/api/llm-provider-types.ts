@@ -85,7 +85,7 @@ const referenceLimitsSchema = z.object({
   min_pixels: positiveInteger,
   max_pixels: positiveInteger,
   min_edge: positiveInteger,
-  max_ratio: positiveInteger,
+  max_ratio: z.number().positive(),
 })
 export type ImageReferenceLimits = z.infer<typeof referenceLimitsSchema>
 export const imageGenerationSchema = z.object({

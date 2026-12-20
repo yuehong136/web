@@ -50,6 +50,7 @@ import hyperbolicLogo from '@lobehub/icons-static-svg/icons/hyperbolic-color.svg
 import iflytekLogo from '@lobehub/icons-static-svg/icons/iflytekcloud-color.svg?url&no-inline'
 import infinigenceLogo from '@lobehub/icons-static-svg/icons/infinigence-color.svg?url&no-inline'
 import jinaLogo from '@lobehub/icons-static-svg/icons/jina.svg?url&no-inline'
+import klingLogo from '@lobehub/icons-static-svg/icons/kling-color.svg?url&no-inline'
 import kimiLogo from '@lobehub/icons-static-svg/icons/kimi.svg?url&no-inline'
 import leptonLogo from '@lobehub/icons-static-svg/icons/leptonai-color.svg?url&no-inline'
 import lmStudioLogo from '@lobehub/icons-static-svg/icons/lmstudio.svg?url&no-inline'
@@ -148,6 +149,7 @@ export const LOBE_LOGOS: Record<string, LogoFile> = {
   iflytekcloud: { url: iflytekLogo },
   infinigence: { url: infinigenceLogo },
   jina: { url: jinaLogo, mono: true },
+  kling: { url: klingLogo },
   kimi: { url: kimiLogo, mono: true },
   leptonai: { url: leptonLogo },
   lmstudio: { url: lmStudioLogo, mono: true },

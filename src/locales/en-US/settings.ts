@@ -147,6 +147,10 @@ export default {
         catalogHint: 'Leave blank to use the provider catalog.',
       },
       connection: {
+        klingDescription:
+          'Use a Kling developer API key to connect to Beijing and add Kling Image 4.0, Kling 4.5 Preview, 4.0 and 4.0 Flash.',
+        klingProbe:
+          'Testing and saving only query task metadata. Check your API credits before generating.',
         imageProbe:
           'Testing and saving each generate one image. Each request may incur a charge.',
         instanceImageProbe:

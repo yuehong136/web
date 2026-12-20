@@ -6,6 +6,8 @@ import { APIError } from '@/api/client'
 import {
   awaitingVideo,
   supportsVideo,
+  videoSizes,
+  videoResolution,
   type VideoJob,
   type VideoRequest,
 } from '@/api/videos'
@@ -23,6 +25,11 @@ import { FrameField } from './frame-field'
 import { VideoHistory } from './video-history'
 
 type Draft = Omit<VideoRequest, 'request_id'>
+
+function isPortrait(size: Draft['size']) {
+  const [width, height] = size.split('x').map(Number)
+  return height > width
+}
 
 function feedback(error: unknown) {
   if (error instanceof APIError) {
@@ -72,8 +79,15 @@ function VideoForm({
     draft.frame_id ? { kind: 'runtime', fileId: draft.frame_id } : null,
   )
   if (!draft.model_id && models[0])
-    setDraft({ ...draft, model_id: models[0].id })
+    setDraft({
+      ...draft,
+      model_id: models[0].id,
+      size: videoSizes(models[0])[0],
+    })
   const model = models.find((item) => item.id === draft.model_id)
+  const kling = model?.provider_name === 'Kling'
+  const frameRatio = kling && !!draft.frame_id
+  const sizes = videoSizes(model)
   const disabled = busy || create.isPending
   // A reload must not turn an active render or copy retry into a second purchase.
   const duplicate = inFlight.find(
@@ -88,6 +102,7 @@ function VideoForm({
     !checking &&
     !duplicate &&
     !!model &&
+    sizes.includes(draft.size) &&
     !inventory.isError &&
     !disabled &&
     !!draft.prompt.trim() &&
@@ -144,7 +159,18 @@ function VideoForm({
                 id="video-model"
                 ariaLabel={t('studio.videos.model')}
                 value={draft.model_id}
-                onChange={(model_id) => change({ model_id })}
+                onChange={(model_id) => {
+                  const next = models.find((item) => item.id === model_id)
+                  const sizes = videoSizes(next)
+                  change({
+                    model_id,
+                    size: sizes.includes(draft.size)
+                      ? draft.size
+                      : (sizes.find(
+                          (size) => isPortrait(size) === isPortrait(draft.size),
+                        ) ?? sizes[0]),
+                  })
+                }}
                 placeholder={t('studio.videos.choose')}
                 options={models.map((item) => ({
                   value: item.id,
@@ -168,6 +194,14 @@ function VideoForm({
                 </Link>
               </Button>
             </div>
+          )}
+          {kling && (
+            <p className="text-xs leading-relaxed text-fg-muted">
+              {model.name === 'kling-4.5-preview' && (
+                <>{t('studio.videos.klingPreview')} </>
+              )}
+              {t('studio.videos.kling')}
+            </p>
           )}
           {model?.provider_name === 'Google Cloud' && (
             <p className="text-xs leading-relaxed text-fg-muted">
@@ -220,17 +254,42 @@ function VideoForm({
             />
           </div>
           <div className="min-w-0 space-y-space-xs">
-            <Label htmlFor="video-size">{t('studio.videos.orientation')}</Label>
+            <Label htmlFor="video-size">
+              {t(
+                frameRatio
+                  ? 'studio.videos.resolution'
+                  : 'studio.videos.orientation',
+              )}
+            </Label>
             <SelectWithSearch
               id="video-size"
               value={draft.size}
-              options={[
-                { value: '1280x720', label: t('studio.videos.landscape') },
-                { value: '720x1280', label: t('studio.videos.portrait') },
-              ]}
-              onChange={(value) =>
-                change({ size: value === '720x1280' ? value : '1280x720' })
-              }
+              options={sizes
+                .filter(
+                  (value) =>
+                    !frameRatio || isPortrait(value) === isPortrait(draft.size),
+                )
+                .map((value) => {
+                  const portrait = isPortrait(value)
+                  const shape = t(
+                    portrait
+                      ? 'studio.videos.portrait'
+                      : 'studio.videos.landscape',
+                  )
+                  const resolution = videoResolution(value)
+                  return {
+                    value,
+                    label: frameRatio
+                      ? resolution
+                      : kling
+                        ? shape + ' · ' + resolution
+                        : shape,
+                  }
+                })}
+              onChange={(value) => {
+                const size = sizes.find((item) => item === value)
+                if (size) change({ size })
+              }}
             />
           </div>
         </div>

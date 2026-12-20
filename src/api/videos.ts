@@ -6,13 +6,38 @@ import type { TenantModel } from './llm-provider-types'
 const id = z.string().regex(/^[a-f0-9]{32}$/)
 const maxBytes = 128 * 1024 * 1024
 export const MAX_FRAME_BYTES = 10 * 1024 * 1024
+const standardSizes = ['1280x720', '720x1280'] as const
+const fullHdSizes = ['1920x1080', '1080x1920'] as const
+const draftSizes = ['854x480', '480x854'] as const
+const previewSizes = [...draftSizes, ...fullHdSizes] as const
+const klingSizes = [
+  ...standardSizes,
+  ...fullHdSizes,
+  '3840x2160',
+  '2160x3840',
+] as const
+export function videoSizes(
+  model?: Pick<TenantModel, 'name' | 'provider_name'>,
+): readonly VideoRequest['size'][] {
+  if (model?.provider_name !== 'Kling') return standardSizes
+  if (model.name === 'kling-4.5-preview') return previewSizes
+  return model.name === 'kling-4.0' ? klingSizes : standardSizes
+}
+
+export function videoResolution(size: VideoRequest['size']) {
+  if (size === '854x480' || size === '480x854') return '480p'
+  if (size === '3840x2160' || size === '2160x3840') return '4K'
+  if (size === '1920x1080' || size === '1080x1920') return '1080p'
+  return '720p'
+}
+
 const input = z.object({
   request_id: z.string().regex(/^[a-zA-Z0-9_-]{8,96}$/),
   model_id: id,
   frame_id: id.nullable(),
   prompt: z.string().trim().min(1).max(2000),
   seconds: z.union([z.literal(5), z.literal(10)]),
-  size: z.enum(['1280x720', '720x1280']),
+  size: z.enum([...klingSizes, ...draftSizes]),
 })
 const video = input
   .extend({
@@ -46,6 +71,7 @@ export type VideoJob = z.infer<typeof video>
 
 // Keep the interactive allowlist aligned with common/video_protocol.py.
 const supported: Record<string, readonly string[]> = {
+  Kling: ['kling-4.5-preview', 'kling-4.0', 'kling-4.0-flash'],
   VolcEngine: [
     'doubao-seedance-2-5-260628',
     'doubao-seedance-2-5-flash-261115',

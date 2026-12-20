@@ -19,7 +19,12 @@ import {
   ModalDescription,
   ModalClose,
 } from '@/components/ui/modal-primitives'
-import { canCancelVideo, awaitingVideo, type VideoJob } from '@/api/videos'
+import {
+  canCancelVideo,
+  videoResolution,
+  awaitingVideo,
+  type VideoJob,
+} from '@/api/videos'
 import {
   useCancelVideo,
   useRemoveVideo,
@@ -143,7 +148,10 @@ function Job({ job, onRemove }: { job: VideoJob; onRemove: () => void }) {
           )}
         </time>
         <span>
-          {t('studio.videos.seconds', { value: job.seconds })} · {job.size}
+          {t('studio.videos.seconds', { value: job.seconds })} ·{' '}
+          {job.provider === 'Kling' && job.frame_id
+            ? videoResolution(job.size)
+            : job.size}
         </span>
       </div>
       <p className="max-h-24 overflow-auto text-sm wrap-anywhere whitespace-pre-wrap">
@@ -159,7 +167,13 @@ function Job({ job, onRemove }: { job: VideoJob; onRemove: () => void }) {
           {pending && (
             <LoaderCircle className="size-icon-sm shrink-0 motion-safe:animate-spin" />
           )}
-          {t('studio.videos.' + job.status)}
+          {t(
+            job.error_code === 'provider_quota'
+              ? 'studio.images.provider_quota'
+              : job.error_code === 'invalid_video_frame'
+                ? 'studio.videos.invalid'
+                : 'studio.videos.' + job.status,
+          )}
         </span>
         {job.status === 'succeeded' && <WatchVideo job={job} />}
         {canCancelVideo(job) && (

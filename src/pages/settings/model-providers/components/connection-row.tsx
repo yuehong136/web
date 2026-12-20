@@ -69,6 +69,7 @@ export function ConnectionRow({
       onError: (error) => setFailure(error),
     })
   }
+  const kling = instance.provider_name === 'Kling'
   const google = instance.provider_name === 'Google Cloud'
   const active = instance.status === 'active'
   const name =
@@ -200,7 +201,12 @@ export function ConnectionRow({
       {!editing && active && instance.provider_name === 'GiteeAI' && (
         <ProviderTasks instance={instance} />
       )}
-      {!editing && active && mayProbeImage && (
+      {!editing && active && kling && (
+        <p className="text-xs text-fg-muted">
+          {t('settings.models.connection.klingProbe')}
+        </p>
+      )}
+      {!editing && active && !kling && mayProbeImage && (
         <p className="text-xs text-fg-muted">
           {t('settings.models.connection.instanceImageProbe')}
         </p>
@@ -338,21 +344,23 @@ export function ConnectionRow({
                 {t('settings.models.form.vertexKeyHint')}
               </p>
             ) : (
-              <label
-                htmlFor={`clear-${instance.id}`}
-                className="flex items-center gap-space-sm text-sm text-fg-muted"
-              >
-                <Checkbox
-                  id={`clear-${instance.id}`}
-                  disabled={!!key.trim()}
-                  checked={clear}
-                  onCheckedChange={(checked) => setClear(checked === true)}
-                />
-                {t('settings.models.instances.clearKey')}
-              </label>
+              !kling && (
+                <label
+                  htmlFor={`clear-${instance.id}`}
+                  className="flex items-center gap-space-sm text-sm text-fg-muted"
+                >
+                  <Checkbox
+                    id={`clear-${instance.id}`}
+                    disabled={!!key.trim()}
+                    checked={clear}
+                    onCheckedChange={(checked) => setClear(checked === true)}
+                  />
+                  {t('settings.models.instances.clearKey')}
+                </label>
+              )
             )}
           </div>
-          {!google && (
+          {!google && !kling && (
             <div className="flex flex-col gap-space-xs">
               <Label htmlFor={`url-${instance.id}`}>
                 {t('settings.models.instances.baseUrl')}
@@ -364,32 +372,34 @@ export function ConnectionRow({
               />
             </div>
           )}
-          <div className="flex flex-col gap-space-xs">
-            <Label htmlFor={`region-${instance.id}`}>
-              {t(
-                google
-                  ? 'settings.models.form.region'
-                  : 'settings.models.instances.region',
+          {!kling && (
+            <div className="flex flex-col gap-space-xs">
+              <Label htmlFor={`region-${instance.id}`}>
+                {t(
+                  google
+                    ? 'settings.models.form.region'
+                    : 'settings.models.instances.region',
+                )}
+              </Label>
+              <Input
+                id={`region-${instance.id}`}
+                aria-describedby={
+                  google ? `location-hint-${instance.id}` : undefined
+                }
+                required={google}
+                value={region}
+                onChange={(event) => setRegion(event.target.value)}
+              />
+              {google && (
+                <p
+                  id={`location-hint-${instance.id}`}
+                  className="text-xs text-fg-muted"
+                >
+                  {t('settings.models.form.vertexRegionHint')}
+                </p>
               )}
-            </Label>
-            <Input
-              id={`region-${instance.id}`}
-              aria-describedby={
-                google ? `location-hint-${instance.id}` : undefined
-              }
-              required={google}
-              value={region}
-              onChange={(event) => setRegion(event.target.value)}
-            />
-            {google && (
-              <p
-                id={`location-hint-${instance.id}`}
-                className="text-xs text-fg-muted"
-              >
-                {t('settings.models.form.vertexRegionHint')}
-              </p>
-            )}
-          </div>
+            </div>
+          )}
           <div className="flex justify-end gap-space-sm sm:col-span-2">
             <Button
               type="button"

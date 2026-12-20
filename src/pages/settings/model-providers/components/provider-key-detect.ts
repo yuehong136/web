@@ -4,6 +4,7 @@
  * which is why a bare "sk-" key is not attributed to anyone.
  */
 const KEY_PREFIXES: readonly (readonly [prefix: string, provider: string])[] = [
+  ['api-key-kling-', 'Kling'],
   ['sk-ant-', 'Anthropic'],
   ['sk-or-', 'OpenRouter'],
   ['sk-proj-', 'OpenAI'],
