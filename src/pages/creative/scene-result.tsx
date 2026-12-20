@@ -20,7 +20,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Problem, Tool, useText } from './common'
 import { useDesk, useSession } from './session'
 import { useObjectUrl, Waveform } from './media'
-import { TICK } from './dialogue-clock'
+import { audioSamples, TICK } from './dialogue-clock'
 import { money } from './direction'
 import { applySuggestion, acceptVoice } from './scene-edits'
 import { Recording } from './cue-audio'
@@ -262,7 +262,7 @@ function VoiceResult({
     }))
     store.setState({ sceneLine: unit.target_id })
   }
-  const samples = voice.properties.frames * TICK
+  const samples = audioSamples(voice)
   return (
     <div className="cs-run-voice">
       <small>

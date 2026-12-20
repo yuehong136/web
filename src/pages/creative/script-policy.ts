@@ -1,6 +1,6 @@
 import type { Cut } from '@/api/creative-document'
 import { bookSchema, scriptSchema } from '@/api/creative-script'
-import { TICK } from './dialogue-clock'
+import { audioSamples, TICK } from './dialogue-clock'
 import { check, type Library } from './timeline'
 
 export function validateScript(previous: Cut, doc: Cut, assets: Library) {
@@ -106,8 +106,7 @@ export function validateScript(previous: Cut, doc: Cut, assets: Library) {
         check(
           asset?.properties.sound &&
             cue.voice.samples <= cue.end - cue.start &&
-            cue.voice.in_sample + cue.voice.samples <=
-              asset.properties.frames * TICK,
+            cue.voice.in_sample + cue.voice.samples <= audioSamples(asset),
           'invalid_sound',
         )
       }

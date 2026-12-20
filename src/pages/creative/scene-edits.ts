@@ -2,7 +2,7 @@ import { newId } from '@/api/creative'
 import type { Asset, Cut, Clip } from '@/api/creative-document'
 import type { Suggestion } from '@/api/creative-runs'
 import type { Cue, Pin, Role, Script, Look } from '@/api/creative-script'
-import { emptyScript, TICK } from './dialogue-clock'
+import { emptyScript, audioSamples, TICK } from './dialogue-clock'
 import { bookOf } from './scene-tree'
 import { check, patchById, clamp } from './timeline'
 
@@ -89,7 +89,7 @@ export function createLine(
 }
 
 export function attachAudio(line: Cue, asset: Asset, from = 0): Cue {
-  const span = asset.properties.frames * TICK
+  const span = audioSamples(asset)
   check(asset.properties.sound && from >= 0 && from < span, 'invalid_sound')
   return {
     ...line,

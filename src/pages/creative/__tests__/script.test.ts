@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { newId } from '@/api/creative'
-import { cutSchema } from '@/api/creative-document'
+import { assetSchema, cutSchema } from '@/api/creative-document'
 import { audio, documentA, library } from './studio-fixtures'
 import { clonePlacement, dialogue, emptyScript } from '../dialogue-clock'
+import { attachAudio } from '../scene-edits'
+import { libraryOf } from '../desk'
 import { validateEdit } from '../edit-policy'
 import { indexCut, split, trim } from '../timeline'
 
@@ -36,6 +38,23 @@ describe('Dialogue follows the use, not the shared shot', () => {
     expect(() =>
       cutSchema.parse({ ...documentA, book: { future: [] } }),
     ).toThrow()
+  })
+  it('preserves the partial final frame of a short voice all the way to validation', () => {
+    const recording = assetSchema.parse({
+      ...audio,
+      id: newId(),
+      properties: { ...audio.properties, frames: 19, audio_samples: 39168 },
+    })
+    const doc = withLine()
+    const lines = doc.clips[0].script!.lines
+    lines[0] = attachAudio(lines[0], recording, 360)
+    expect(lines[0].voice?.samples).toBe(38808)
+    const sources = libraryOf([...library.values(), recording])
+    validateEdit(documentA, doc, sources)
+    lines[0].voice!.samples++
+    expect(() => validateEdit(documentA, doc, sources)).toThrow('invalid_sound')
+    const legacy = { ...audio, properties: { ...audio.properties, frames: 19 } }
+    expect(attachAudio(lines[0], legacy).voice?.samples).toBe(38000)
   })
   it('carries a split across different frame and sample clocks with no replay or gap', () => {
     const doc = withLine()

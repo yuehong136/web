@@ -1,9 +1,14 @@
 import { newId } from '@/api/creative'
-import type { Clip, Cut } from '@/api/creative-document'
+import type { Asset, Clip, Cut } from '@/api/creative-document'
 import type { Cue, Script } from '@/api/creative-script'
 
 export const RATE = 48000
 export const TICK = RATE / 24
+
+// Older project media only has the whole-frame duration.
+export function audioSamples(asset: Asset) {
+  return asset.properties.audio_samples ?? asset.properties.frames * TICK
+}
 
 export function emptyScript(): Script {
   return { scene_id: null, pins: [], lines: [] }

@@ -12,7 +12,7 @@ import { Tool, useText } from './common'
 import { useMedia, Waveform } from './media'
 import { attachAudio } from './scene-edits'
 import { secs } from './cue-strip'
-import { RATE, TICK } from './dialogue-clock'
+import { RATE, audioSamples, TICK } from './dialogue-clock'
 
 export type ChangeCue = (cue: Cue, group?: string) => void
 export function SampleInput({
@@ -155,7 +155,7 @@ export function CueAudio({
                 label: a.name,
                 value: a.id,
                 description: tx('lineDuration', {
-                  n: secs(a.properties.frames * TICK),
+                  n: secs(audioSamples(a)),
                 }),
               }))}
             />
@@ -166,14 +166,14 @@ export function CueAudio({
                   name={tx('lineAudioStart')}
                   samples={samples}
                   amount={from}
-                  max={chosen.properties.frames * TICK - 1}
+                  max={audioSamples(chosen) - 1}
                   apply={offset}
                 />
                 <small>
-                  {chosen.properties.frames * TICK - from > limit
+                  {audioSamples(chosen) - from > limit
                     ? tx('lineShort', { s: secs(limit) })
                     : tx('lineOver', {
-                        n: secs(chosen.properties.frames * TICK - from),
+                        n: secs(audioSamples(chosen) - from),
                       })}
                 </small>
                 <Button
@@ -216,11 +216,10 @@ export function CueAudio({
             name={tx('lineAudioStart')}
             samples={samples}
             amount={voice.in_sample}
-            max={current.properties.frames * TICK - 1}
+            max={audioSamples(current) - 1}
             apply={(n) => apply(current, n)}
           />
-          {voice.in_sample + voice.samples <
-            current.properties.frames * TICK && (
+          {voice.in_sample + voice.samples < audioSamples(current) && (
             <small>{tx('lineShort', { s: secs(voice.samples) })}</small>
           )}
         </>

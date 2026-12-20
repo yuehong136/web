@@ -145,6 +145,7 @@ export const assetSchema = z.object({
     width: z.number().int(),
     height: z.number().int(),
     sound: z.boolean(),
+    audio_samples: z.number().int().positive().max(86400000).optional(),
     frames: frame,
     source_width: z.number().optional(),
     source_height: z.number().optional(),

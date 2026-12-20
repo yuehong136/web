@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { FileQuestion, ImageOff } from 'lucide-react'
 import { creative } from '@/api/creative'
 import type { Asset } from '@/api/creative-document'
+import { audioSamples, TICK } from './dialogue-clock'
 import { useText } from './common'
 
 export type Space = { owner: string; pid: string }
@@ -54,7 +55,7 @@ export function useMedia(
 export function Waveform({
   asset,
   from = 0,
-  frames = asset.properties.frames,
+  frames = audioSamples(asset) / TICK,
 }: {
   asset: Asset
   from?: number
@@ -62,7 +63,7 @@ export function Waveform({
 }) {
   const env = asset.properties.waveform ?? []
   const width = env.length || 1
-  const mult = width / Math.max(1, asset.properties.frames)
+  const mult = width / Math.max(1, audioSamples(asset) / TICK)
   const gain = 25 / Math.max(1, ...env)
   return (
     <svg
