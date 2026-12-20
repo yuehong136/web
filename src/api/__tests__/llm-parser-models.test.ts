@@ -286,7 +286,8 @@ test('writes RAGFlow model and instance lifecycle requests with an opaque ID and
           ? {
               ...model(17),
               name,
-              instance_id: 'primary',
+              instance_id: fixtureId(18),
+              instance_name: 'primary',
               provider_name: 'Fixture',
               is_tools: true,
             }

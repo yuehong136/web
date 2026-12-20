@@ -109,7 +109,9 @@ function confirmedModel(
   const row = tenantModelSchema.safeParse(value)
   if (
     !row.success ||
-    row.data.instance_id !== instance ||
+    (row.data.instance_id !== instance &&
+      (modelIdSchema.safeParse(instance).success ||
+        row.data.instance_name !== instance)) ||
     (id !== undefined && row.data.id !== id) ||
     row.data.name !== input.model_name ||
     row.data.max_tokens !== input.max_tokens ||

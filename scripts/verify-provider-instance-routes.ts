@@ -45,6 +45,7 @@ interface OwnerReadback {
     ocr_model_id: null
   }
 }
+let phase = 'preflight'
 const mode = process.env.I_WEB_ACCEPTANCE_MODE
 const descriptorPath = process.env.I_WEB_ACCEPTANCE_DESCRIPTOR
 assert.ok(
@@ -97,6 +98,7 @@ async function owner(): Promise<object> {
     (await api.providers()).some((row) => row.name === providerName),
     false,
   )
+  phase = 'defaults'
   const before = await api.defaults()
   assert.ok(before.every((row) => !['chat', 'ocr'].includes(row.model_type)))
   const draftName = instanceNames[0] + '-draft'
@@ -148,6 +150,7 @@ async function owner(): Promise<object> {
       }
     }
     const beforeVerification = await inventory()
+    phase = 'candidate'
     const verified = await api.verifyConnection(providerName, candidate)
     assert.equal(verified.verified, true)
     assert.equal(verified.model_name, modelName)
@@ -170,8 +173,10 @@ async function owner(): Promise<object> {
     )
     const { instance_name: _identity, ...savedCandidate } = instance
     assert.deepEqual(savedCandidate, candidate)
+    phase = 'instance-create'
     await api.createInstance(providerName, instance)
   }
+  phase = 'models'
   const models = (await api.models()).filter(
     (row) => row.provider_name === providerName && row.name === modelName,
   )
@@ -191,27 +196,33 @@ async function owner(): Promise<object> {
       (row) => row.value === second.id && row.kind === 'ocr',
     ),
   )
+  phase = 'instances'
   const instances = await api.instances(providerName)
   assert.equal(instances.length, 2)
   assert.ok(instances.every((row) => !Object.hasOwn(row, 'api_key')))
+  phase = 'draft-create'
   const draft = await api.createDraft(providerName, draftName)
+  phase = 'draft-inventory'
   const reserved = (await api.instances(providerName)).find(
     (row) => row.id === draft.id,
   )
   assert.ok(reserved && reserved.status === 'inactive' && !reserved.has_api_key)
   assert.equal(Object.hasOwn(reserved, 'api_key'), false)
   assert.ok((await api.models()).every((row) => row.instance_id !== draft.id))
+  phase = 'draft-delete'
   await api.deleteInstance(providerName, draft.id)
   assert.ok(
     (await api.instances(providerName)).every((row) => row.id !== draft.id),
   )
 
+  phase = 'model-probe'
   const target = await api.verifyInstance(
     providerName,
     first.instance_id,
     first,
   )
   assert.equal(target.model_name, first.name)
+  phase = 'model-probe-inventory'
   const verified = await api.models()
   assert.equal(
     verified.find((row) => row.id === first.id)?.extra?.verify,
@@ -221,6 +232,7 @@ async function owner(): Promise<object> {
     verified.find((row) => row.id === second.id),
     second,
   )
+  phase = 'instance-edit'
   await api.updateInstance(providerName, instanceNames[0], {
     api_key: '',
     base_url: 'https://w-edited.invalid',
@@ -236,6 +248,7 @@ async function owner(): Promise<object> {
     (await api.models()).find((row) => row.id === first.id)?.extra?.verify,
     'unknown',
   )
+  phase = 'defaults-set'
   await api.setDefault('chat', first.id)
   await api.setDefault('ocr', second.id)
   assert.equal(
@@ -266,17 +279,20 @@ async function owner(): Promise<object> {
     first.id,
     true,
   )
+  phase = 'model-add'
   const added = await api.addModel(providerName, instanceNames[0], {
     model_name: directModelName,
     model_types: ['chat'],
     max_tokens: 0,
     is_tools: true,
   })
+  phase = 'model-read'
   const direct = (await api.models()).find(
     (row) => row.name === directModelName,
   )
   assert.ok(direct?.is_tools)
   assert.equal(direct.id, added.id)
+  phase = 'model-patch'
   const changed = await api.editModel(
     providerName,
     first.instance_id,
@@ -293,12 +309,14 @@ async function owner(): Promise<object> {
     (await api.models()).find((row) => row.id === direct.id),
     changed,
   )
+  phase = 'model-add-batch'
   const additional = await api.addModel(providerName, first.instance_id, {
     model_name: additionalModelName,
     model_types: ['chat'],
     max_tokens: 0,
     is_tools: false,
   })
+  phase = 'model-delete-batch'
   await api.deleteModel(providerName, first.instance_id, [
     directModelName,
     additionalModelName,
@@ -312,6 +330,7 @@ async function owner(): Promise<object> {
     afterBatch.find((row) => row.id === second.id),
     second,
   )
+  phase = 'cleanup-default'
   await api.setDefault('ocr', '')
   await api.deleteInstance(providerName, instanceNames[1])
   assert.equal(
@@ -367,6 +386,7 @@ async function foreign(): Promise<object> {
     providerName,
     modelId: state.modelIds.surviving,
   })
+  phase = 'foreign-denials'
   const statuses = {
     instances: await denied(() => api.instances(providerName), 404),
     patch: await denied(
@@ -399,6 +419,7 @@ async function cleanup(): Promise<object> {
   )
   assert.equal(state.providerName, providerName)
   apiClient.setAuthToken(token(descriptor.ownerTokenFile))
+  phase = 'cleanup'
   record('reserve-web-provider-cleanup', {
     ownerId: owners.ownerId,
     providerName,
@@ -444,6 +465,7 @@ try {
   console.error(
     JSON.stringify({
       mode,
+      phase,
       status: 'failed',
       name: error instanceof Error ? error.name : 'Unknown',
       apiStatus: error instanceof APIError ? error.status : undefined,
