@@ -153,11 +153,13 @@ export const work = {
   replaceText: 'Replace with text',
   editText: 'Edit text',
   editTextHint:
-    'Compare the original layer on the left with the export preview on the right. Applying updates the current edit and keeps your saved versions.',
+    'Compare the current text on the left with the new preview on the right. Applying keeps saved versions intact.',
   textHint:
     'Compare the original on the left with the export preview on the right. Applying replaces this whole layer with text. You can restore the original.',
   preview: 'Preview text',
   raster: 'Original layer',
+  rasterHint:
+    'Restore the original image. New template text has a transparent source, so restoring it clears the text. You can undo this.',
   content: 'Enter text. Line breaks are preserved.',
   font: 'Font',
   color: 'Text color',

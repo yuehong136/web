@@ -136,11 +136,13 @@ export const work = {
   replaceText: '替换为文字',
   editText: '编辑文字',
   editTextHint:
-    '左侧是原图层，右侧是导出预览。确认只会更新当前编辑内容，已保存的版本会保留。',
+    '左侧是当前文字，右侧是修改预览。应用后，已保存的版本仍会保留。',
   textHint:
     '左侧是原图层，右侧是导出字体的预览。确认后整层都将显示为文字，可随时切回原件。',
   preview: '预览文字',
   raster: '原图层',
+  rasterHint:
+    '恢复原始图片。模板新增文字的底图是透明的，恢复后文字会消失，可撤销。',
   useSuggestion: '填入识别文字',
   suggestionUnavailable: '暂时无法加载识别文字，可手动输入。',
   recognition:

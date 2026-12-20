@@ -270,6 +270,14 @@
   .work-angle > *:last-child {
     margin-bottom: var(--space-xs);
   }
+  .work-text-proof > .drawing-transparency {
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface),
+      var(--color-inverse) 52%
+    );
+    --tile: color-mix(in srgb, var(--color-surface), var(--color-inverse) 60%);
+  }
   .work-text-proof > div {
     display: grid;
     place-items: center;

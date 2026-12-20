@@ -166,10 +166,13 @@ function TextDialog({
     preview,
     current,
   )
+  // Template text can start from an empty transparent source. Compare
+  // the actual caption before and after editing, keeping raster reset separate.
   const original = useLayerPreview(
     target.artwork_id,
     target.version_id,
     item.layer_id,
+    item.text ? initial : undefined,
   )
   const change = (value: Partial<LayerText>) => set({ ...form, ...value })
   return (
@@ -191,7 +194,19 @@ function TextDialog({
         </ModalDescription>
         <div className="work-text-proof">
           <div className="drawing-transparency">
-            {original.url && <img src={original.url} alt={t(ns + 'raster')} />}
+            {original.url ? (
+              <img
+                src={original.url}
+                alt={item.text ? initial.value : t(ns + 'raster')}
+              />
+            ) : original.error ? (
+              <WorkError
+                error={original.error}
+                retry={() => void original.refetch()}
+              />
+            ) : (
+              <span>{t('common.loading')}</span>
+            )}
           </div>
           <div
             className="drawing-transparency"
@@ -460,6 +475,7 @@ export function LayerFields(props: Props) {
                 type="button"
                 size="sm"
                 variant="ghost"
+                title={t(ns + 'rasterHint')}
                 onClick={() => edit({ type: 'text', id })}
               >
                 <Image />
