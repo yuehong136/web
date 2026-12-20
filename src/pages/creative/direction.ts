@@ -105,7 +105,7 @@ export interface Setup {
   mask: Ink
   markup: Ink
   feather: number
-  tool: EditMark['kind'] | 'move'
+  tool: EditMark['kind']
   width: number
   resolution: Direction['resolution']
   role: 'first' | 'pair' | 'references'

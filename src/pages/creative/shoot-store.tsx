@@ -26,7 +26,7 @@ export type StudioDraft = Setup & {
   playing: boolean
   history: boolean
   preview: PreviewPick | null
-  pinned: boolean
+  hidden: boolean
   seek: (n: number, live?: boolean) => void
   edge: (side: 'start' | 'end', value: number) => void
   setRange: (range: Window) => void
@@ -58,7 +58,7 @@ export function createShoot(source: Subject, at: number, models: ShootModel[]) {
     history: false,
     preview: null,
     playing: false,
-    pinned: false,
+    hidden: false,
     seek(n, live = false) {
       const range = get().range
       set({

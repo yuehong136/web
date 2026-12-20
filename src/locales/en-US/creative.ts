@@ -1,5 +1,8 @@
+import { shootLabels } from './creative-shoot'
+
 export default {
   creative: {
+    ...shootLabels,
     brand: 'Cairvo Studio',
     projects: 'My projects',
     recent: 'Recent projects',

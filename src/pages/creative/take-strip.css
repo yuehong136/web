@@ -1,0 +1,302 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .cs-take-strip {
+    min-inline-size: 0;
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--color-line);
+    padding: var(--space-sm) var(--space-lg) var(--space-md);
+    flex: none;
+    background: var(--color-surface);
+    container: shot-strip / inline-size;
+  }
+  .cs-take-bar,
+  .cs-take-times {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .cs-take-bar {
+    margin-inline: calc(-1 * var(--space-xs));
+  }
+  .cs-take-bar .cs-row {
+    gap: var(--space-2xs, 0.125rem);
+  }
+  .cs-tc-button {
+    padding-inline: var(--space-xs);
+  }
+  .cs-mark-in button {
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+  .cs-take-band {
+    position: relative;
+    height: clamp(2.625rem, 7vh, 4rem);
+    margin: var(--space-md) var(--space-sm) var(--space-sm);
+    isolation: isolate;
+  }
+  .cs-band-art,
+  .cs-take-scrubber,
+  .cs-take-trim,
+  .cs-take-trim > div,
+  .cs-take-trim > div > div,
+  .cs-take-scrubber > div,
+  .cs-take-scrubber > div > div {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+  }
+  .cs-band-art {
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--color-fill-muted);
+  }
+  .cs-band-art canvas {
+    width: 100%;
+    height: 100%;
+  }
+  .cs-band-art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to right,
+      var(--cs-shade) var(--start),
+      transparent var(--start) var(--end),
+      var(--cs-shade) var(--end)
+    );
+  }
+  .cs-take-scrubber {
+    cursor: ew-resize;
+  }
+  .cs-take-head {
+    width: 2px;
+    height: calc(100% + 0.5rem);
+    top: 50%;
+    background: var(--color-danger-solid);
+    box-shadow: 0 0 0 1px var(--cs-shade);
+  }
+  .cs-take-head::after {
+    content: '';
+    position: absolute;
+    top: -0.3rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0.65rem;
+    height: 0.7rem;
+    background: var(--color-danger-solid);
+    clip-path: polygon(0 0, 100% 0, 100% 52%, 50% 100%, 0 52%);
+  }
+  .cs-take-trim {
+    pointer-events: none;
+  }
+  .cs-take-trim > div > div > div:first-child {
+    position: absolute;
+    inset-block: 0;
+    border-block: 2px solid var(--color-accent-solid);
+    box-shadow:
+      inset 0 1px var(--cs-shade),
+      inset 0 -1px var(--cs-shade);
+  }
+  .cs-take-grip {
+    pointer-events: auto;
+    width: 1.35rem;
+    height: 100%;
+    top: 50%;
+    cursor: ew-resize;
+    outline: none;
+  }
+  .cs-take-grip::before {
+    position: absolute;
+    inset-block: 0;
+    content: '';
+    width: 0.75rem;
+    background: var(--color-accent-solid);
+    box-shadow: var(--shadow-sm);
+  }
+  .cs-take-grip::after {
+    position: absolute;
+    inset-block: 31%;
+    width: 2px;
+    border-radius: var(--radius-full);
+    content: '';
+    background: var(--color-accent-on-solid);
+  }
+  .cs-take-grip:not(:last-child) {
+    margin-inline-start: -0.575rem;
+  }
+  .cs-take-grip:last-child {
+    margin-inline-start: 0.575rem;
+  }
+  .cs-take-grip:not(:last-child)::before {
+    right: 0;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  }
+  .cs-take-grip:last-child::before {
+    left: 0;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+  .cs-take-grip:not(:last-child)::after {
+    right: 0.325rem;
+  }
+  .cs-take-grip:last-child::after {
+    left: 0.325rem;
+  }
+  .cs-take-grip:focus-within::before,
+  .cs-take-head:focus-within::after {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: 2px;
+  }
+  .cs-time-key {
+    position: absolute;
+    bottom: -0.56rem;
+    transform: translateX(-50%);
+    border-radius: var(--radius-full);
+    padding: var(--space-xs);
+    cursor: pointer;
+  }
+  .cs-time-key svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: var(--color-fg);
+    stroke: var(--color-surface);
+  }
+  .cs-time-key[aria-pressed='true'] svg {
+    fill: var(--color-accent-solid);
+  }
+  .cs-take-times,
+  .cs-take-times code {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+  .cs-take-times span {
+    color: var(--color-fg);
+  }
+  .cs-ink-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    max-width: 100%;
+    flex: none;
+    align-self: center;
+    padding: var(--space-2xs, 0.125rem);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+  .cs-ink-tools i {
+    height: 1.125rem;
+    border-left: 1px solid var(--color-line-strong);
+  }
+  .cs-ink-tools button[aria-pressed='true'] {
+    color: var(--color-accent-fg);
+    background: var(--color-accent-soft);
+  }
+  .cs-take-ink,
+  .cs-take-target {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .cs-take-target {
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .cs-take-target svg {
+    position: absolute;
+    width: 2.25rem;
+    height: 2.25rem;
+    color: var(--cs-image-text);
+    stroke-width: 1.4;
+    filter: drop-shadow(0 1px 2px var(--cs-shade));
+    transform: translate(-50%, -50%);
+  }
+  .cs-take-ink .edit-overlay:focus-visible:not([data-pointer]),
+  .cs-take-target:focus-visible {
+    outline-offset: -3px;
+  }
+  .cs-take-slider {
+    display: grid;
+    grid-template-columns: auto minmax(4rem, 1fr) 3.375rem;
+    align-items: center;
+    gap: var(--space-sm);
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+  .cs-take-slider code {
+    text-align: right;
+    color: var(--color-fg);
+  }
+  .cs-move-keys,
+  .cs-mark-buttons,
+  .cs-take-presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+  .cs-take-presets button {
+    flex: 1;
+    padding-inline: var(--space-xs);
+  }
+  .cs-move-keys button,
+  .cs-mark-buttons button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-xs) var(--space-sm);
+    font-size: var(--text-xs);
+    gap: var(--space-xs);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    min-height: 2rem;
+    cursor: pointer;
+  }
+  .cs-mark-buttons button {
+    min-width: 2rem;
+    border-radius: var(--radius-full);
+  }
+  .cs-move-keys button {
+    flex: 1;
+  }
+  .cs-move-keys span {
+    color: var(--color-fg-muted);
+  }
+  .cs-move-keys svg,
+  .cs-mark-buttons svg {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+  :is(.cs-move-keys, .cs-mark-buttons) button:hover {
+    background: var(--color-fill-hover);
+  }
+  :is(.cs-move-keys, .cs-mark-buttons) button[aria-pressed='true'] {
+    border-color: var(--color-accent-solid);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-fg);
+  }
+  .cs-move-keys button[aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+  @container shot-strip (max-width: 27rem) {
+    .cs-take-bar > button span,
+    .cs-tc-button svg {
+      display: none;
+    }
+    .cs-take-bar > button {
+      padding-inline: var(--space-sm);
+    }
+  }
+  @container shot-strip (max-width: 19rem) {
+    .cs-mark-in button:last-child {
+      display: none;
+    }
+    .cs-take-bar .cs-row {
+      gap: 0;
+    }
+  }
+}
