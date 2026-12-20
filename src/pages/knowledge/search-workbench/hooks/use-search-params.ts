@@ -80,6 +80,7 @@ export const useSearchParamsState = (): UseSearchParamsResult => {
     if (searchParams.rerank_id) badges.push('Rerank')
     if (searchParams.use_kg)
       badges.push(t('knowledge.search.badges.knowledgeGraph'))
+    if (searchParams.toc_enhance) badges.push(t('chat.settings.tocEnhance'))
     if (searchParams.keyword) badges.push(t('knowledge.search.badges.keyword'))
     if (selectedLanguages.length > 0) {
       badges.push(

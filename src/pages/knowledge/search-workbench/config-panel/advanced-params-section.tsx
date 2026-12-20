@@ -169,6 +169,21 @@ export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
               </span>
             </Label>
 
+            <Label
+              className="flex cursor-pointer items-center gap-space-xs"
+              title={t('chat.settings.tocEnhanceTip')}
+            >
+              <Checkbox
+                checked={searchParams.toc_enhance}
+                onCheckedChange={(checked) =>
+                  updateParam('toc_enhance', Boolean(checked))
+                }
+              />
+              <span className="text-xs text-fg-muted">
+                {t('chat.settings.tocEnhance')}
+              </span>
+            </Label>
+
             <Label className="flex cursor-pointer items-center gap-space-xs">
               <Checkbox
                 checked={searchParams.highlight}

@@ -24,6 +24,7 @@ export const knowledgeRetrievalAPI = {
       similarity_threshold?: number
       vector_similarity_weight?: number
       use_kg?: boolean
+      toc_enhance?: boolean
       top_k?: number
       rerank_id?: string | null
       tenant_rerank_id?: string | null

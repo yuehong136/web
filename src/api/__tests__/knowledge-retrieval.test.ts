@@ -36,6 +36,7 @@ test('both retrieval consumers use one REST query with the complete dataset sele
     similarity_threshold: 0.4,
     vector_similarity_weight: 0.6,
     use_kg: true,
+    toc_enhance: true,
     rerank_id: 'rerank',
     tenant_rerank_id: 'a'.repeat(32),
     search_id: 'search',

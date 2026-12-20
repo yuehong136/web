@@ -402,3 +402,20 @@ it.each([{ doc_id: 'outside' }, { kb_id: 'another' }])(
     expect(container.textContent).toContain('Version one.pdf')
   },
 )
+
+it('opts in to TOC enhancement without losing document and metadata scope', async () => {
+  await search()
+  expect(calls.at(-1)?.toc_enhance).toBe(false)
+  await act(async () => {
+    params.setSearchParams({ ...DEFAULT_SEARCH_PARAMS, toc_enhance: true })
+    params.setMetadataMode('auto')
+  })
+  await act(async () => execution.runSearch())
+  expect(params.activeConfigBadges).toContain('TOC enhancement')
+  await act(async () => execution.handleDocFilter('a', true))
+  expect(calls.at(-1)).toMatchObject({
+    toc_enhance: true,
+    doc_ids: ['a'],
+    meta_data_filter: { method: 'auto' },
+  })
+})

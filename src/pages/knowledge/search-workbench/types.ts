@@ -57,6 +57,7 @@ export interface SearchParams {
   similarity_threshold: number
   vector_similarity_weight: number
   use_kg: boolean
+  toc_enhance: boolean
   top_k: number
   rerank_id: string | null
   highlight: boolean
