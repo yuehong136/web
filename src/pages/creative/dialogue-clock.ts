@@ -5,6 +5,11 @@ import type { Cue, Script } from '@/api/creative-script'
 export const RATE = 48000
 export const TICK = RATE / 24
 
+// Use one display clock for the picker, audition and trim summary. Never
+// display a non-empty sub-millisecond selection as zero.
+export const secs = (n: number) =>
+  Number((n / RATE).toFixed(n > 0 && n < RATE / 1000 ? 6 : 3))
+
 // Minute clock for the 30-minute edit. Keep the subtitle export's millisecond rounding.
 export function cueTime(frame: number, cue: Cue) {
   const ms = Math.round(((frame * TICK + cue.start) * 1000) / RATE)

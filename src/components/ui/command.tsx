@@ -3,9 +3,12 @@ import { Search } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-interface CommandEntry {
+export interface CommandEntry {
   value: string
   disabled?: boolean
+  /** Match a structured search locally, or return undefined for normal text matching.
+   * Input is trimmed, lowercased and NFKC-normalized. */
+  matchQuery?: (query: string) => boolean | undefined
 }
 
 export interface CommandGroup<Item extends CommandEntry> {
@@ -85,9 +88,12 @@ export function Command<Item extends CommandEntry>({
       filter={
         searchText
           ? (item: Item, query) => {
+              const needle = normalize(query).trim()
+              if (!needle) return true
+              const match = item.matchQuery?.(needle)
+              if (match !== undefined) return match
               const haystack = normalize(searchText(item))
-              return normalize(query)
-                .trim()
+              return needle
                 .split(/\s+/)
                 .every((term) => haystack.includes(term))
             }

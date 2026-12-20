@@ -19,8 +19,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useText, Tool } from './common'
 import { CueAudio, SampleInput, type ChangeCue } from './cue-audio'
-import { jumpTo, secs, useSelectedLine } from './cue-strip'
-import { TICK } from './dialogue-clock'
+import { jumpTo, useSelectedLine } from './cue-strip'
+import { TICK, secs } from './dialogue-clock'
 import {
   changeLine,
   createLine,

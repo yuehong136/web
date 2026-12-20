@@ -5,7 +5,7 @@ import { useText } from './common'
 import { useObjectUrl } from './media'
 import { ReviewRoom } from './review-room'
 import type { Segment } from './timeline'
-import { secs } from './cue-strip'
+import { secs } from './dialogue-clock'
 
 export function SceneVideo({
   run,

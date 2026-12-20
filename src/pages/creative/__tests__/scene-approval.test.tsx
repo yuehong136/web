@@ -6,7 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Offer } from '@/api/creative-runs'
 import { creative, newId } from '@/api/creative'
 import { CueAudio } from '../cue-audio'
-import { recordingsFor } from '../voice-sources'
+import { recordingsFor, sourceOptions } from '../voice-sources'
+import { buildSearchGroups } from '@/components/ui/select-with-search.utils'
 import { setProductLanguage } from '@/locales/i18n'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { SceneApproval } from '../scene-approval'
@@ -290,6 +291,22 @@ it('checks a selected recording against its own saved text without changing a re
   )
   expect(lookup).toHaveBeenCalledOnce()
   expect(approve).not.toHaveBeenCalled()
+})
+
+it('matches zero-padded, compact and spaced shot numbers independently of recording IDs', () => {
+  const other = {
+    ...source,
+    id: '000105',
+    origin: { ...source.origin, source_id: newId() },
+  }
+  const options = sourceOptions([source, other], doc.clips, cue, (key) => key)
+  const [first, second] = buildSearchGroups(options).flatMap((g) => g.items)
+  for (const q of ['1', '01', '第1镜', '第 01 镜', 'shot 1', '#01', '1镜']) {
+    expect(first.matchQuery?.(q), q).toBe(true)
+    expect(second.matchQuery?.(q), q).toBe(false)
+  }
+  expect(first.matchQuery?.('11')).toBe(false)
+  expect(first.matchQuery?.('nova')).toBeUndefined()
 })
 
 it('keeps uploads and other lines out of this line’s takes', () => {

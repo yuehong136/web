@@ -3,13 +3,12 @@ import { Pause, Play } from 'lucide-react'
 import type { Asset } from '@/api/creative-document'
 import type { Voice } from '@/api/creative-script'
 import { Tool, useText } from './common'
-import { audioSamples, RATE, TICK } from './dialogue-clock'
+import { audioSamples, RATE, TICK, secs } from './dialogue-clock'
 import { useMedia, Waveform } from './media'
 import { shortAudio, type Listening } from './studio-audio'
 import { useSession } from './session'
 
 type Props = { asset: Asset; text: string; voice?: Voice }
-const seconds = (s: number) => Number((s / RATE).toFixed(4))
 export function Recording(props: Props) {
   return (
     <Audition
@@ -124,8 +123,8 @@ function Audition({ asset, voice, text }: Props) {
       el?.pause()
     }
   }, [audio, buffered, blob, url, offset, samples, request])
-  const span = tx('lineDuration', { n: seconds(samples) })
-  const stamp = tx('lineDuration', { n: seconds(at) })
+  const span = tx('lineDuration', { n: secs(samples) })
+  const stamp = tx('lineDuration', { n: secs(at) })
   const label = tx(active ? 'voicePause' : 'lineListen') + ' · ' + text
   return (
     <div className="cs-listen">
@@ -196,7 +195,7 @@ function Audition({ asset, voice, text }: Props) {
                 : asset.name}
         </small>
         <code title={tx('lineSamples', { n: samples })}>
-          {seconds(at)} / {span}
+          {secs(at)} / {span}
         </code>
       </div>
       {request && url && !buffered && (

@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { newId } from '@/api/creative'
 import { assetSchema, cutSchema } from '@/api/creative-document'
 import { audio, documentA, library } from './studio-fixtures'
-import { clonePlacement, dialogue, emptyScript } from '../dialogue-clock'
+import { clonePlacement, dialogue, emptyScript, secs } from '../dialogue-clock'
 import { attachAudio } from '../scene-edits'
 import { libraryOf } from '../desk'
 import { validateEdit } from '../edit-policy'
 import { indexCut, split, trim } from '../timeline'
+
+it('shows the same milliseconds for old whole-frame recordings and precise audio without losing very short excerpts', () => {
+  expect(secs(38000)).toBe(0.792)
+  expect(secs(64512)).toBe(1.344)
+  expect(secs(1)).toBeGreaterThan(0)
+})
 
 function withLine() {
   const doc = structuredClone(documentA)

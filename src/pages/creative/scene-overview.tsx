@@ -14,7 +14,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { SceneVideo } from './scene-video'
-import { secs } from './cue-strip'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import {
@@ -35,7 +34,7 @@ import { Tool, useText } from './common'
 import { useDesk, useSession } from './session'
 import { timecode, type Segment } from './timeline'
 import { isDirty, type ScenePane } from './desk'
-import { TICK } from './dialogue-clock'
+import { TICK, secs } from './dialogue-clock'
 import { ScenePoster, ordinal } from './scene-index'
 import type { Tree, Block } from './scene-tree'
 import {

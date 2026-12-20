@@ -33,10 +33,9 @@ import {
 } from './scene-work'
 import { Problem, Tool, useText } from './common'
 import { ScenePoster, ordinal } from './scene-index'
-import { secs } from './cue-strip'
 import { Recording } from './wave-audition'
 import { acceptVoice } from './scene-edits'
-import { audioSamples, cueTime, TICK } from './dialogue-clock'
+import { audioSamples, cueTime, TICK, secs } from './dialogue-clock'
 import { ContextText } from './scene-request'
 import type { Tree } from './scene-tree'
 

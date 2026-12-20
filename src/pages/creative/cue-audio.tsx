@@ -12,8 +12,7 @@ import { useDesk, useSession } from './session'
 import { Tool, useText } from './common'
 import { Recording } from './wave-audition'
 import { attachAudio } from './scene-edits'
-import { secs } from './cue-strip'
-import { RATE, audioSamples } from './dialogue-clock'
+import { RATE, audioSamples, secs } from './dialogue-clock'
 
 export type ChangeCue = (cue: Cue, group?: string) => void
 export function SampleInput({

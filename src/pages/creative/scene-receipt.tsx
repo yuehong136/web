@@ -29,9 +29,8 @@ import {
   waiting,
 } from './scene-work'
 import { indexCut } from './timeline'
-import { TICK } from './dialogue-clock'
+import { TICK, secs } from './dialogue-clock'
 import { ScenePoster } from './scene-index'
-import { secs } from './cue-strip'
 import { money } from './direction'
 
 type Control = {

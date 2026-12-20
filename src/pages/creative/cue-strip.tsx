@@ -9,14 +9,13 @@ import {
 import type { Cue } from '@/api/creative-script'
 import { useSession, useDesk, useTimeline } from './session'
 import { Tool, useText } from './common'
-import { cueAt, RATE, TICK } from './dialogue-clock'
+import { cueAt, TICK, secs } from './dialogue-clock'
 import { Waveform } from './media'
 import { changeLine, resizeCue } from './scene-edits'
 import { ordinal } from './scene-index'
 import { clamp, type Segment, timecode } from './timeline'
 import type { DeskStore } from './desk'
 
-export const secs = (n: number) => Number((n / RATE).toFixed(3))
 type Edge = 'start' | 'end' | 'move'
 export function useSelectedLine(item: Segment) {
   return useDesk((s) => {

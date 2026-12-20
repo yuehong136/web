@@ -260,3 +260,29 @@ it('gives every slider control a label and keeps incomplete numbers out of the l
   expect(change.mock.calls).toEqual([[1]])
   expect(input.valueAsNumber).toBe(1)
 })
+
+it('lets an option match a normalized structured query without changing ordinary keyword search', async () => {
+  const choose = vi.fn()
+  const option = (n: number) => ({
+    value: 'file-05-' + n,
+    label: 'Line ' + n,
+    keywords: ['narration'],
+    matchQuery: (q: string) =>
+      q.startsWith('shot ') ? Number(q.slice(5)) === n : undefined,
+  })
+  await render(
+    <SelectWithSearch options={[option(4), option(5)]} onChange={choose} />,
+  )
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('button[role="combobox"]')!
+      .click(),
+  )
+  await inputText(search(), '  Ｓｈｏｔ ０５ ')
+  expect(findOption('Line 4')).toBeUndefined()
+  expect(findOption('Line 5')).toBeTruthy()
+  await inputText(search(), 'narration')
+  expect(findOption('Line 4')).toBeTruthy()
+  expect(findOption('Line 5')).toBeTruthy()
+  expect(choose).not.toHaveBeenCalled()
+})

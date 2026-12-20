@@ -1,4 +1,5 @@
 import { isValidElement, type ReactNode } from 'react'
+import type { CommandEntry } from './command'
 
 function flattenReactNodeText(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') {
@@ -28,10 +29,8 @@ export function buildOptionSearchKeywords(
   return Array.from(new Set(keywords))
 }
 
-export interface SelectOption {
+export interface SelectOption extends CommandEntry {
   label: ReactNode
-  value: string
-  disabled?: boolean
   icon?: ReactNode
   description?: ReactNode
   keywords?: string[]
