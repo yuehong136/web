@@ -1305,7 +1305,7 @@ export const ExportFileType = {
 
 // ==================== Agent操作符列表 ====================
 export const CommonOperatorList = Object.values(Operator).filter(
-  (x) => x !== Operator.Note,
+  (x) => x !== Operator.Note && x !== Operator.PipelineChunker,
 )
 
 export const AgentOperatorList = [

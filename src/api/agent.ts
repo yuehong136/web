@@ -84,6 +84,13 @@ export function buildAgentSessionListQuery(
 }
 
 export const agentAPI = {
+  listIngestionComponents: (signal?: AbortSignal) =>
+    apiClient.get<{ name: string; category: string }[]>('/components', {
+      ...restBase,
+      params: { category: 'ingestion' },
+      signal,
+    }),
+
   externalApiBase: {
     baseURL: EXTERNAL_API_BASE_URL,
   },
