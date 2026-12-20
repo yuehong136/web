@@ -1,8 +1,6 @@
 import {
   useCallback,
   useSyncExternalStore,
-  useEffect,
-  useRef,
   useState,
   type ComponentProps,
 } from 'react'
@@ -94,19 +92,21 @@ export function Waveform({
 }
 
 export function useVisible<T extends HTMLElement>(margin = '120px') {
-  const ref = useRef<T>(null)
   const [visible, set] = useState(typeof IntersectionObserver === 'undefined')
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(
-      ([entry]) => set(entry.isIntersecting),
-      { rootMargin: margin },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [margin])
+  // A queued take first renders a placeholder. Subscribe when its poster
+  // actually mounts and disconnect on replacement or route suspension.
+  const ref = useCallback(
+    (node: T | null) => {
+      if (!node || typeof IntersectionObserver === 'undefined') return
+      const observer = new IntersectionObserver(
+        ([entry]) => set(entry.isIntersecting),
+        { rootMargin: margin },
+      )
+      observer.observe(node)
+      return () => observer.disconnect()
+    },
+    [margin],
+  )
   return { ref, visible }
 }
 

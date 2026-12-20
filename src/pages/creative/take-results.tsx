@@ -222,7 +222,7 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
           {tx('takeStop')}
         </Button>
       )}
-      {r.stopping && <small>{tx('takeStopping')}</small>}
+      {active && r.stopping && <small>{tx('takeStopping')}</small>}
       {(stale || action === 'frame') && first !== -1 && (
         <small>{tx(stale ? 'takeObsolete' : 'takeFrameStored')}</small>
       )}
@@ -249,11 +249,12 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
         onClick={() => expand(!more)}
       >
         <span>{dateTime(r.created_at)}</span>
-        <span>{info || tx('takeStored')}</span>
+        <span>{info || tx(first >= 0 ? 'takeStored' : 'takeLocal')}</span>
       </button>
       {more && (
         <small>
-          {info} · {scope.size.join(' × ')}
+          {info && info + ' · '}
+          {scope.size.join(' × ')}
           {scope.cost.source && ' · ' + scope.cost.source} · {r.id.slice(0, 8)}
         </small>
       )}

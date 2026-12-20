@@ -302,3 +302,49 @@ it('treats a result as media until a specific range is auditioned and preserves 
   await act(async () => desk.getState().discard())
   expect(desk.getState().doc).toBe(rev.document)
 })
+
+it('observes a poster mounted after polling and never reports storage while waiting', async () => {
+  const seen = vi.fn(),
+    disconnect = vi.fn()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe = seen
+      disconnect = disconnect
+    },
+  )
+  const r = offer({
+    action: 'camera',
+    revision_id: rev.id,
+    target_id: rev.document.clips[0].id,
+    frame: 12,
+    start: 12,
+    end: 60,
+    variants: [{}],
+  } as Direction)
+  Object.assign(r.scope, { model: null, instance: null, provider: null })
+  r.state = 'queued'
+  vi.mocked(shoots.recent).mockResolvedValue({ items: [r], assets: [] })
+  await mount()
+  await click('试拍记录')
+  await settled(() => !!document.querySelector('.cs-missing-take'))
+  expect(host.textContent).not.toContain('已加入项目素材')
+  vi.mocked(shoots.recent).mockResolvedValue({
+    items: [
+      {
+        ...r,
+        state: 'complete',
+        items: [{ state: 'complete', asset_id: alternate.id }],
+      },
+    ],
+    assets: [alternate],
+  })
+  await click('刷新任务')
+  await settled(() => !!find('对比候选 A'))
+  expect(seen).toHaveBeenCalledWith(find('对比候选 A'))
+  expect(host.textContent).toContain('已加入项目素材')
+  await act(async () => {
+    find('返回调整')!.click()
+  })
+  expect(disconnect).toHaveBeenCalled()
+})
