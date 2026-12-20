@@ -118,6 +118,7 @@ export type ImageGenerationSpec = z.infer<typeof imageGenerationSchema>
 export const tenantModelSchema = z
   .object({
     id: modelIdSchema,
+    tenant_id: z.string().min(1).optional(),
     name: z.string().min(1),
     provider_id: z.string().min(1),
     provider_name: z.string().min(1),

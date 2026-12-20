@@ -1,3 +1,4 @@
+import { useSharedModelOwner } from '@/hooks/model-owner'
 import { useDefaultModelReference } from '@/hooks/use-model-provider-request'
 import {
   initialBGPTValues,
@@ -85,7 +86,8 @@ import {
 
 export const useInitializeOperatorParams = () => {
   const { myLLMs } = useFetchMyLLMs()
-  const defaultModel = useDefaultModelReference('chat').reference
+  const personalDefault = useDefaultModelReference('chat').reference
+  const defaultModel = useSharedModelOwner() ? undefined : personalDefault
   const defaultChatModel = useMemo(
     () =>
       defaultModel ||

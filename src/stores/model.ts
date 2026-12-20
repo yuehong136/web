@@ -91,6 +91,12 @@ export const parseLLMValue = (
   }
 }
 
+// Older shared assets can address one connection among same-named provider models.
+export const legacyInstanceAlias = (model: MyLLMModel, provider: string) =>
+  model.instance_name
+    ? `${model.name}@${model.instance_name}@${provider}`
+    : undefined
+
 /** Tenant model IDs identify new selections independently of names and instances. */
 export const getLLMModelValue = (
   model: MyLLMModel,
@@ -142,6 +148,11 @@ export const resolveLLMValue = (
           )
             return true
           if (isModelId) return false
+          if (
+            value &&
+            value.trim() === legacyInstanceAlias(model, currentProviderName)
+          )
+            return true
           return (
             (!providerName || currentProviderName === providerName) &&
             model.name === modelName

@@ -1,3 +1,4 @@
+import { ModelOwner } from '@/hooks/model-owner'
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { usePageEntityTitle } from '@/components/layout/route-document'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -298,7 +299,7 @@ function AgentEditorSession() {
   }
 
   return (
-    <>
+    <ModelOwner.Provider value={flowDetail.user_id || undefined}>
       <StudioPageTemplate
         stackPanelOnNarrow
         toolbar={
@@ -446,6 +447,6 @@ function AgentEditorSession() {
           }}
         />
       ) : null}
-    </>
+    </ModelOwner.Provider>
   )
 }

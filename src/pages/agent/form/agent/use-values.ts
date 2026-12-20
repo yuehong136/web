@@ -1,3 +1,4 @@
+import { useSharedModelOwner } from '@/hooks/model-owner'
 import { useDefaultModelReference } from '@/hooks/use-model-provider-request'
 import get from 'lodash/get.js'
 import isEmpty from 'lodash/isEmpty.js'
@@ -19,7 +20,8 @@ function omitNonFormFields(values: Record<string, unknown>) {
 export function useValues(node?: RAGFlowNodeType) {
   const { t } = useTranslation()
   const { myLLMs } = useFetchMyLLMs()
-  const defaultModel = useDefaultModelReference('chat').reference
+  const personalDefault = useDefaultModelReference('chat').reference
+  const defaultModel = useSharedModelOwner() ? undefined : personalDefault
 
   return useMemo(() => {
     const formData = (node?.data?.form || {}) as Record<string, unknown>

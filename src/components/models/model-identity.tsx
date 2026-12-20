@@ -1,3 +1,4 @@
+import { ModelOwner } from '@/hooks/model-owner'
 import { useCallback, useContext, useSyncExternalStore } from 'react'
 import { QueryClientContext } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -16,10 +17,11 @@ const noop = () => {}
 /** Identity may use authorized cached metadata; rendering never probes a provider. */
 export function useModelIdentity(snapshot: ModelIdentitySnapshot) {
   const client = useContext(QueryClientContext)
+  const owner = useContext(ModelOwner)
   const subscribe = useCallback(
     (notify: () => void) => {
       if (!client) return noop
-      const key = llmKeys.myLLMs()
+      const key = llmKeys.myLLMs(owner)
       // Query creation can notify the cache during another component's render.
       // Only reread the model list, after the current render has returned.
       return client.getQueryCache().subscribe(({ type, query }) => {
@@ -32,11 +34,14 @@ export function useModelIdentity(snapshot: ModelIdentitySnapshot) {
         }
       })
     },
-    [client],
+    [client, owner],
   )
   const providers = useSyncExternalStore(
     subscribe,
-    () => client?.getQueryData<MyLLMProvider>(llmKeys.myLLMs()) ?? EMPTY,
+    () => {
+      const query = client?.getQueryState<MyLLMProvider>(llmKeys.myLLMs(owner))
+      return owner && query?.status === 'error' ? EMPTY : (query?.data ?? EMPTY)
+    },
     () => EMPTY,
   )
   return resolveMessageModelIdentity(snapshot, providers)

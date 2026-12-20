@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { SettingField } from './detail/setting-field'
+import { ModelOwner } from '@/hooks/model-owner'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
@@ -60,37 +62,24 @@ import {
 
 const SECTIONS = ['identity', 'policy', 'extraction'] as const
 
-function SettingField({
-  label,
-  description,
-  children,
-}: {
-  label: string
-  description?: string
-  children: ReactNode
-}) {
-  return (
-    <FormItem className="space-y-space-sm">
-      <FormLabel>{label}</FormLabel>
-      <FormControl>{children}</FormControl>
-      {description && (
-        <FormDescription className="text-xs leading-relaxed whitespace-pre-line">
-          {description}
-        </FormDescription>
-      )}
-      <FormMessage />
-    </FormItem>
-  )
-}
-
 export function MemorySettingsPage() {
   const { id } = useParams<{ id: string }>()
-  return id ? <MemorySettings key={id} memoryId={id} /> : null
+  const query = useMemoryConfig(id)
+  return id ? (
+    <ModelOwner.Provider value={query.data ? query.data.tenant_id : null}>
+      <MemorySettings key={id} memoryId={id} query={query} />
+    </ModelOwner.Provider>
+  ) : null
 }
 
-function MemorySettings({ memoryId }: { memoryId: string }) {
+function MemorySettings({
+  memoryId,
+  query,
+}: {
+  memoryId: string
+  query: ReturnType<typeof useMemoryConfig>
+}) {
   const { t } = useTranslation()
-  const query = useMemoryConfig(memoryId)
   const { data: memory } = useMemoryDetail(memoryId)
   const crumbs = useMemoryCrumbs(memory, `${ROUTES.MEMORY}/${memoryId}`)
   const messages = useMessageList(memoryId, { page: 1, page_size: 1 })

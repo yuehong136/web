@@ -449,8 +449,18 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         ...rest,
         data: { instances: [instance] },
       }),
-    models: (signal?: AbortSignal) =>
-      inventory('/v1/models', tenantModelSchema, (row) => row.id, {}, signal),
+    models: async (signal?: AbortSignal, ownerTenantId?: string) => {
+      const rows = await inventory(
+        '/v1/models',
+        tenantModelSchema,
+        (row) => row.id,
+        ownerTenantId ? { owner_tenant_id: ownerTenantId } : {},
+        signal,
+      )
+      if (ownerTenantId && rows.some((row) => row.tenant_id !== ownerTenantId))
+        invalid()
+      return rows
+    },
     addModel: async (
       provider: string,
       instance: string,

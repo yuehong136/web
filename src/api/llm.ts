@@ -61,10 +61,11 @@ export const llmAPI = {
     params?: {
       mdl_type?: LLMType
       available?: boolean
+      owner_tenant_id?: string
     },
     signal?: AbortSignal,
   ): Promise<Record<string, LLMModel[]>> => {
-    const rows = await modelProvidersAPI.models(signal)
+    const rows = await modelProvidersAPI.models(signal, params?.owner_tenant_id)
     const labels = tenantModelLabels(rows)
     const providers: Record<string, LLMModel[]> = {}
     for (const row of rows)
@@ -91,10 +92,11 @@ export const llmAPI = {
       mdl_type?: LLMType
       available?: boolean
       include_details?: boolean
+      owner_tenant_id?: string
     },
     signal?: AbortSignal,
   ): Promise<MyLLMProvider> => {
-    const rows = await modelProvidersAPI.models(signal)
+    const rows = await modelProvidersAPI.models(signal, params?.owner_tenant_id)
     return projectTenantModels(
       rows.filter(
         (row) => !params?.available || row.effective_status === 'active',

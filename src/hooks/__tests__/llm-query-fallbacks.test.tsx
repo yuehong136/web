@@ -4,26 +4,31 @@ import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { llmKeys, useFetchFactories, useFetchMyLLMs } from '../use-llm-request'
+import { ModelOwner } from '../model-owner'
+import { useModelIdentity } from '@/components/models/model-identity'
 import { llmAPI } from '@/api/llm'
 
 vi.mock('@/api/llm', () => ({
   llmAPI: { getMyLLMs: vi.fn(), getFactories: vi.fn() },
 }))
 
-type Snapshot = { myLLMs: object; factories: unknown[] }
+type Snapshot = { myLLMs: object; factories: unknown[]; label?: string }
 let root: Root, client: QueryClient, snapshots: Snapshot[]
 
 function Probe({ onRender }: { onRender: (snapshot: Snapshot) => void }) {
   const { myLLMs } = useFetchMyLLMs()
   const { factories } = useFetchFactories()
-  onRender({ myLLMs, factories })
+  const { label } = useModelIdentity({ reference: 'a'.repeat(32) })
+  onRender({ myLLMs, factories, label })
   return null
 }
-async function render() {
+async function render(owner?: string | null) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <Probe onRender={(snapshot) => snapshots.push(snapshot)} />
+        <ModelOwner.Provider value={owner}>
+          <Probe onRender={(snapshot) => snapshots.push(snapshot)} />
+        </ModelOwner.Provider>
       </QueryClientProvider>,
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -79,4 +84,37 @@ it('retains last successful model identity when a refresh fails', async () => {
   await render()
   expect(client.getQueryState(llmKeys.myLLMs())?.status).toBe('error')
   expect(snapshots.at(-1)?.myLLMs).toEqual(models)
+})
+
+it('keeps the model picker and read-only name scoped to the same owner through load, switch and revoked access', async () => {
+  vi.mocked(llmAPI.getFactories).mockResolvedValue([])
+  const load = vi
+    .mocked(llmAPI.getMyLLMs)
+    .mockReset()
+    .mockImplementation(async (params) => {
+      const name = params?.owner_tenant_id ?? 'personal'
+      return {
+        Example: {
+          tags: 'chat',
+          llm: [{ id: 'a'.repeat(32), name, type: 'chat', used_token: 0 }],
+        },
+      }
+    })
+  await render(null)
+  expect(load).not.toHaveBeenCalled()
+  for (const owner of [undefined, 'first', 'second']) {
+    await render(owner)
+    await render(owner)
+    expect(snapshots.at(-1)?.label).toBe(owner ?? 'personal')
+  }
+  load.mockRejectedValue(new Error('Access revoked'))
+  await act(async () =>
+    client.refetchQueries({ queryKey: llmKeys.myLLMs('first') }),
+  )
+  await render('first')
+  await render('first')
+  expect(snapshots.at(-1)?.label).toBeUndefined()
+  expect(snapshots.at(-1)?.myLLMs).toEqual({})
+  await render('second')
+  expect(snapshots.at(-1)?.label).toBe('second')
 })

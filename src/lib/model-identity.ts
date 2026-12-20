@@ -1,6 +1,7 @@
 import {
   getLLMModelLabel,
   getLLMModelValue,
+  legacyInstanceAlias,
   parseLLMValue,
   type MyLLMProvider,
 } from '@/stores/model'
@@ -27,8 +28,9 @@ export function resolveModelIdentity(
   const parsed = parseLLMValue(reference)
   const legacy = rows.filter(
     ({ provider, model }) =>
-      model.name === parsed.modelName &&
-      (!parsed.providerName || provider === parsed.providerName),
+      (model.name === parsed.modelName &&
+        (!parsed.providerName || provider === parsed.providerName)) ||
+      Boolean(reference && reference === legacyInstanceAlias(model, provider)),
   )
   const matches = [
     ...new Map(

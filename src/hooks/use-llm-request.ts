@@ -4,6 +4,7 @@
  * 使用 TanStack Query 管理 LLM 模型相关的服务器状态
  */
 
+import { modelOwnerKey, useModelOwner } from './model-owner'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import {
   modelOptions,
@@ -21,7 +22,8 @@ import {
 // Query Keys 统一管理
 export const llmKeys = {
   all: ['llm'] as const,
-  myLLMs: () => [...llmKeys.all, 'myLLMs'] as const,
+  myLLMs: (owner?: string | null) =>
+    [...llmKeys.all, 'myLLMs', ...modelOwnerKey(owner)] as const,
   factories: () => [...llmKeys.all, 'factories'] as const,
   available: () => [...llmKeys.all, 'available'] as const,
   rerank: () => [...llmKeys.all, 'knowledge-rerank'] as const,
@@ -65,14 +67,19 @@ export const useFetchMyLLMs = (options?: {
   refetchOnWindowFocus?: boolean
   includeDetails?: boolean
 }) => {
+  const owner = useModelOwner()
   const { data, isFetching, isPending, fetchStatus, isError, error, refetch } =
     useQuery<MyLLMProvider>({
-      queryKey: options?.includeDetails
-        ? [...llmKeys.myLLMs(), 'details']
-        : llmKeys.myLLMs(),
+      enabled: owner.enabled,
+      queryKey: [
+        ...llmKeys.myLLMs(owner.tenantId),
+        ...(options?.includeDetails ? ['details'] : []),
+      ],
       queryFn: ({ signal }) =>
         llmAPI.getMyLLMs(
-          options?.includeDetails ? { include_details: true } : undefined,
+          options?.includeDetails
+            ? { include_details: true, ...owner.scope }
+            : owner.scope,
           signal,
         ),
       staleTime: options?.staleTime ?? 5 * 60 * 1000,
@@ -81,7 +88,7 @@ export const useFetchMyLLMs = (options?: {
     })
 
   return {
-    myLLMs: data ?? EMPTY_MY_LLMS,
+    myLLMs: isError && owner.scope ? EMPTY_MY_LLMS : (data ?? EMPTY_MY_LLMS),
     isLoading: isFetching,
     isPending,
     isPaused: fetchStatus === 'paused',
