@@ -116,6 +116,37 @@
   .cs-look-choice :is(small, strong) {
     display: block;
   }
+  .cs-scope-meta,
+  .cs-scope-browse {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-width: 0;
+    min-height: 0;
+  }
+  .cs-scope-meta {
+    flex: none;
+  }
+  .cs-scope-meta > strong {
+    font-weight: 500;
+    font-size: var(--text-sm);
+  }
+  .cs-scope-row[aria-current='true'] {
+    border-inline-start: 2px solid var(--color-accent-line);
+  }
+  .cs-scope-rows:empty {
+    display: none;
+  }
+  .cs-scope-tools button {
+    white-space: normal;
+    height: auto;
+    min-height: var(--control-height-sm);
+  }
+  .cs-scope-group:has(:focus-visible),
+  .cs-scope-row:has(:focus-visible) {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: -2px;
+  }
   .cs-look-editor,
   .cs-look-scope {
     gap: var(--space-base);
@@ -240,5 +271,108 @@
       max-height: 4.5rem;
       overflow: auto;
     }
+  }
+}
+
+@layer utilities {
+  .cs-scope-foot {
+    flex-wrap: wrap;
+  }
+  .cs-scope-room .cs-scope-tools button {
+    font-size: var(--text-xs);
+    padding-inline: var(--space-sm);
+  }
+  .cs-scope-room .cs-scope-rows .cs-scope-group {
+    z-index: 2;
+  }
+  .cs-scope-room {
+    height: min(48rem, calc(100dvh - 2rem));
+  }
+  @media (min-width: 51rem) and (min-height: 34rem) {
+    .cs-scope-room .cs-look-scope {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: var(--space-lg);
+    }
+    .cs-scope-room .cs-scope-meta {
+      overflow-y: auto;
+      padding: var(--space-xs);
+    }
+    .cs-scope-room .cs-scope-browse {
+      overflow-y: auto;
+      padding: var(--space-xs);
+    }
+    .cs-scope-room .cs-scope-rows {
+      flex: 1;
+    }
+  }
+  @media (max-width: 51rem), (max-height: 34rem) {
+    .cs-scope-room .cs-scope-browse {
+      flex: none;
+    }
+    .cs-scope-room .cs-scope-rows {
+      overflow: visible;
+      min-height: auto;
+    }
+  }
+  @media (max-width: 34rem), (max-height: 29rem) {
+    :is(.cs-scope-room, .cs-scope-panel) :is(.cs-scope-foot, .cs-look-scope) {
+      padding-inline: var(--space-base);
+    }
+    .cs-scope-foot {
+      padding-block: var(--space-sm);
+      gap: var(--space-xs);
+      max-height: 36dvh;
+      overflow-y: auto;
+    }
+    .cs-scope-foot button {
+      height: auto;
+      min-height: var(--control-height-sm);
+      white-space: normal;
+    }
+    .cs-scope-total {
+      flex-basis: 100%;
+    }
+    .cs-scope-foot button:last-child {
+      flex: 1;
+    }
+  }
+}
+
+@layer utilities {
+  .cs-scope-browse [role='radio'] {
+    flex: 1 1 auto;
+    padding-inline: var(--space-xs);
+    font-size: var(--text-xs);
+    height: auto;
+    min-height: var(--control-height-sm);
+  }
+  .cs-scope-browse [role='radio'] > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .cs-scope-row {
+    scroll-margin-block-start: 3rem;
+  }
+  .cs-scope-group {
+    overflow-wrap: anywhere;
+  }
+  .cs-scope-row small {
+    color: inherit;
+    opacity: 0.85;
+  }
+}
+
+@layer components {
+  .cs-seq-form .cs-seq-setup .cs-line {
+    flex-wrap: wrap;
+  }
+  .cs-seq-setup .cs-line button {
+    flex: 1 0 auto;
+    max-width: 100%;
+    min-height: var(--control-height-sm);
+    height: auto;
+    white-space: normal;
   }
 }

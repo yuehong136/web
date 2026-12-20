@@ -1,3 +1,4 @@
+import { ScenePager } from './scene-pager'
 import {
   useDeferredValue,
   useId,
@@ -6,14 +7,7 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react'
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Mic2,
-  Search,
-  Maximize2,
-} from 'lucide-react'
+import { Check, Mic2, Search, Maximize2 } from 'lucide-react'
 import { TARGET_LIMIT as LIMIT } from '@/api/creative-runs'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,7 +27,7 @@ import { titleOf, type Target } from './scene-work'
 import { ordinal, ScenePoster } from './scene-index'
 import { secs } from './cue-strip'
 import { cueTime, TICK } from './dialogue-clock'
-import { Tool, useText } from './common'
+import { useText } from './common'
 import type { Block } from './scene-tree'
 
 function PickTarget({
@@ -306,49 +300,7 @@ export function SceneTargets({
       {add.length > left && left > 0 && (
         <small>{tx('targetSome', { n: left })}</small>
       )}
-      {pages > 1 && (
-        <div className="cs-target-pager">
-          <Tool
-            label={tx('targetLess')}
-            disabled={i === 0}
-            onClick={() => turn(i - 1)}
-          >
-            <ChevronLeft />
-          </Tool>
-          <small>{tx('targetResults', { n: match.length })}</small>
-          <div>
-            <Input
-              key={i}
-              type="text"
-              inputMode="numeric"
-              inputSize="sm"
-              defaultValue={i + 1}
-              aria-label={tx('targetPage')}
-              onFocus={(e) => e.currentTarget.select()}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  e.currentTarget.blur()
-                }
-              }}
-              onBlur={(e) => {
-                const n = Number(e.currentTarget.value)
-                if (Number.isInteger(n) && n > 0 && n <= pages) turn(n - 1)
-                else e.currentTarget.value = String(i + 1)
-              }}
-            />
-            <small> / {pages}</small>
-          </div>
-          <Tool
-            label={tx('targetMore')}
-            disabled={i + 1 === pages}
-            onClick={() => turn(i + 1)}
-          >
-            <ChevronRight />
-          </Tool>
-        </div>
-      )}
+      <ScenePager pages={pages} index={i} count={match.length} turn={turn} />
       {!visible.length && <small>{tx('targetNoMatch')}</small>}
     </div>
   ) : (

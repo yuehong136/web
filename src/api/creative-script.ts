@@ -11,6 +11,7 @@ const role = z.strictObject({
   kind: z.enum(['character', 'prop', 'place']),
   versions: z.array(look).min(1).max(48),
 })
+export const PIN_LIMIT = 24
 const pin = z.strictObject({
   role_id: id,
   version_id: id,
@@ -60,7 +61,7 @@ export const bookSchema = z.strictObject({
 })
 export const scriptSchema = z.strictObject({
   scene_id: id.nullable(),
-  pins: z.array(pin).max(24),
+  pins: z.array(pin).max(PIN_LIMIT),
   lines: z.array(line).max(128),
 })
 export const sceneImpactSchema = z.object({

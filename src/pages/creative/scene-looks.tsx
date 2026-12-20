@@ -28,7 +28,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tool, useText } from './common'
 import { ChooseImage } from './project-image'
 import { icons, LookImage } from './look-image'
-import { addVersion, bind } from './scene-edits'
+import { PIN_LIMIT } from '@/api/creative-script'
+import { addVersion, bind, pinsAtCapacity } from './scene-edits'
 import { ApplyLook } from './scene-scope'
 import type { SceneFocus } from './scene-viewer'
 import { useSession } from './session'
@@ -61,7 +62,8 @@ function LookEditor({
       (item.asset?.kind === 'image' && !role ? item.asset.id : null),
   )
   const [kind, setKind] = useState<Role['kind']>(role?.kind ?? 'character')
-  const [pin, mark] = useState(!role && !item.clip.locked)
+  const full = pinsAtCapacity(item.clip, role?.id)
+  const [pin, mark] = useState(!full && !role && !item.clip.locked)
   const same =
     !!from &&
     name.trim() === from.name &&
@@ -93,7 +95,7 @@ function LookEditor({
         if (!v) close()
       }}
     >
-      <DialogContent size="sm">
+      <DialogContent modal size="sm">
         <DialogHeader>
           <DialogTitle>{tx(role ? 'lookNewVersion' : 'lookAdd')}</DialogTitle>
         </DialogHeader>
@@ -146,7 +148,8 @@ function LookEditor({
             />
           </Label>
           {role && <p>{tx('lookKeep')}</p>}
-          {!item.clip.locked && (
+          {full && <p>{tx('scopeOverflow', { n: PIN_LIMIT })}</p>}
+          {!full && !item.clip.locked && (
             <Label className="cs-check" htmlFor={uid + 'pin'}>
               <Checkbox id={uid + 'pin'} checked={pin} onCheckedChange={mark} />
               {tx(role ? 'lookPinNext' : 'lookMark')}
@@ -190,6 +193,7 @@ function VersionCard({
   const current = role.versions[index]
   const stale = !!current && last !== current
   const locked = item.clip.locked
+  const full = pinsAtCapacity(item.clip, role.id)
   function apply(version: string | null, exception = '') {
     const ok = store.getState().edit((doc) => ({
       document: bind(doc, new Set([item.clip.id]), role.id, version, exception),
@@ -241,7 +245,8 @@ function VersionCard({
               </div>
             </div>
           )}
-          {!locked && (!current || stale) && (
+          {full && <p>{tx('scopeOverflow', { n: PIN_LIMIT })}</p>}
+          {!full && !locked && (!current || stale) && (
             <Button
               size="sm"
               variant={stale ? 'default' : 'outline'}

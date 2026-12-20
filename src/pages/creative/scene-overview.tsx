@@ -1,7 +1,6 @@
+import { ScenePager } from './scene-pager'
 import { useDeferredValue, useMemo, useState } from 'react'
 import {
-  ChevronLeft,
-  ChevronRight,
   Clapperboard,
   FileSearch,
   Images,
@@ -398,27 +397,7 @@ function Overview({ tree, block, runs, close }: Props & { close: () => void }) {
           </div>
         </DialogBody>
         <DialogFooter className="cs-overview-foot">
-          {total > 1 && (
-            <div>
-              <Tool
-                label={tx('overviewPrev')}
-                disabled={!number}
-                onClick={() => turn(number - 1)}
-              >
-                <ChevronLeft />
-              </Tool>
-              <code>
-                {number + 1}/{total}
-              </code>
-              <Tool
-                label={tx('overviewNext')}
-                disabled={number + 1 >= total}
-                onClick={() => turn(number + 1)}
-              >
-                <ChevronRight />
-              </Tool>
-            </div>
-          )}
+          <ScenePager pages={total} index={number} turn={turn} />
           {scenes.length ? (
             <>
               <div>
@@ -471,7 +450,7 @@ function Overview({ tree, block, runs, close }: Props & { close: () => void }) {
             </>
           ) : (
             <>
-              <small>{tx('overviewHint')}</small>
+              <small className="cs-overview-hint">{tx('overviewHint')}</small>
               <Button size="sm" onClick={close}>
                 {tx('close')}
               </Button>

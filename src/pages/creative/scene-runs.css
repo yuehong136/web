@@ -424,11 +424,6 @@
     gap: var(--space-sm);
     grid-template-columns: minmax(0, 1fr);
   }
-  .cs-target-pager {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
   .cs-target-search output {
     color: var(--color-warning-fg);
   }
@@ -444,20 +439,6 @@
 }
 
 @layer components {
-  .cs-target-pager > div {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-    white-space: nowrap;
-  }
-  .cs-target-pager > div > div {
-    width: 3.5rem;
-  }
-  .cs-target-pager input {
-    padding-inline: var(--space-xs);
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
   .cs-target-modal {
     height: min(50rem, calc(100dvh - 2rem));
   }

@@ -1,6 +1,7 @@
 import { newId } from '@/api/creative'
 import type { Asset, Cut, Clip } from '@/api/creative-document'
 import type { Suggestion } from '@/api/creative-runs'
+import { PIN_LIMIT } from '@/api/creative-script'
 import type { Cue, Pin, Role, Script, Look } from '@/api/creative-script'
 import { emptyScript, audioSamples, TICK } from './dialogue-clock'
 import { bookOf } from './scene-tree'
@@ -32,6 +33,16 @@ export function addVersion(
     : [...book.roles, { id: roleId, kind, versions: [look] }]
   return { ...doc, book: { ...book, roles } }
 }
+// Replacing a version consumes the same slot even at the limit.
+export function pinsAtCapacity(clip: Clip, roleId?: string) {
+  const pins = clip.script?.pins
+  return (
+    !!pins &&
+    pins.length >= PIN_LIMIT &&
+    !pins.some((p) => p.role_id === roleId)
+  )
+}
+
 export function bind(
   doc: Cut,
   ids: ReadonlySet<string>,

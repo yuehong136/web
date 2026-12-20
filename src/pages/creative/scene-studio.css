@@ -504,4 +504,23 @@
   .cs-seq-blank strong {
     font-size: var(--text-base);
   }
+  .cs-target-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cs-target-pager > div {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    white-space: nowrap;
+  }
+  .cs-target-pager > div > div {
+    width: 3.5rem;
+  }
+  .cs-target-pager input {
+    padding-inline: var(--space-xs);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
 }
