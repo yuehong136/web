@@ -106,14 +106,23 @@ export function MemoryFilterBar({
 
 function MemoryPermission({ memory }: { memory: Memory }) {
   const { t } = useTranslation()
+  const owner = memory.permissions === 'team' && memory.owner_name?.trim()
   const Icon = memory.permissions === 'team' ? Users : LockKeyhole
   return (
-    <span className="inline-flex items-center gap-space-xs text-xs text-fg-subtle">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-space-xs text-xs text-fg-subtle">
       <Icon className="size-icon-xs shrink-0" aria-hidden="true" />
       {t(
         memory.permissions === 'team'
           ? 'memory.fields.team'
           : 'memory.fields.onlyMe',
+      )}
+      {owner && (
+        <>
+          <span aria-hidden="true">·</span>
+          <bdi className="truncate" title={owner}>
+            {owner}
+          </bdi>
+        </>
       )}
     </span>
   )
