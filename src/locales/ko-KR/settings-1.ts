@@ -1,4 +1,12 @@
 export const translations = {
+  'settings.admin.users.order.original': '기본 순서',
+  'settings.admin.users.order.newest': '최신순',
+  'settings.admin.users.order.oldest': '오래된 순',
+  'settings.admin.users.order.nameAsc': '이름 오름차순',
+  'settings.admin.users.order.nameDesc': '이름 내림차순',
+  'settings.admin.users.order.emailAsc': '이메일 오름차순',
+  'settings.admin.users.order.emailDesc': '이메일 내림차순',
+
   'settings.models.somark.description':
     '데이터셋과 파이프라인에서 이 OCR 모델로 PDF 파일을 분석합니다.',
   'settings.models.somark.keyHint':

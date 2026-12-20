@@ -1499,6 +1499,15 @@ export default {
         hidePassword: '隐藏密码',
       },
       users: {
+        order: {
+          original: '默认顺序',
+          newest: '最新创建优先',
+          oldest: '最早创建优先',
+          nameAsc: '昵称升序',
+          nameDesc: '昵称降序',
+          emailAsc: '邮箱升序',
+          emailDesc: '邮箱降序',
+        },
         title: '用户',
         description: '可以登录本部署的账号。',
         search: '搜索邮箱或昵称',

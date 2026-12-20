@@ -1611,6 +1611,15 @@ export default {
         hidePassword: 'Hide password',
       },
       users: {
+        order: {
+          original: 'Default order',
+          newest: 'Newest first',
+          oldest: 'Oldest first',
+          nameAsc: 'Name A–Z',
+          nameDesc: 'Name Z–A',
+          emailAsc: 'Email A–Z',
+          emailDesc: 'Email Z–A',
+        },
         title: 'Users',
         description: 'Accounts that can sign in to this deployment.',
         search: 'Search email or name',
