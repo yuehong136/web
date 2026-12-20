@@ -94,6 +94,10 @@ export function ModelProvidersPage() {
     setRegion('')
     setManualMode(false)
   }
+  const savedDraft = () => {
+    select({ kind: 'provider', name: provider })
+    close()
+  }
   const open = (value: string, key = '') => {
     close()
     setCatalogOpen(false)
@@ -255,6 +259,7 @@ export function ModelProvidersPage() {
           initialKey={pastedKey}
           close={close}
           configureManually={() => setManualMode(true)}
+          onDraftSaved={savedDraft}
         />
       )}
       <ApiKeyModal
@@ -309,10 +314,7 @@ export function ModelProvidersPage() {
             <SaveConnectionDraft
               provider={provider}
               name={name.trim()}
-              onSaved={() => {
-                select({ kind: 'provider', name: provider })
-                close()
-              }}
+              onSaved={savedDraft}
             />
             <ProviderRegionField
               provider={provider}

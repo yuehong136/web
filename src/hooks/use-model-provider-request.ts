@@ -116,13 +116,11 @@ export const useTenantModels = () => useQuery(tenantModelsQueryOptions())
 export const useModelDefaults = () => useQuery(modelDefaultsQueryOptions())
 
 /** Guard every continuation, including invalidation, against a changed account. */
-export function useModelProviderMutation() {
+export function useModelProviderMutation<T = unknown>() {
   const client = useQueryClient()
   return useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
-    mutationFn: async (
-      operation: (isCurrent: () => boolean) => Promise<unknown>,
-    ) => {
+    mutationFn: async (operation: (isCurrent: () => boolean) => Promise<T>) => {
       const isCurrent = apiClient.captureOwner()
       try {
         const result = await operation(isCurrent)

@@ -369,7 +369,9 @@ it('tests the saved connection and retries a rejected rename without a credentia
     await act(async () => button.click())
     await flush()
   }
+  const initialReads = mocks.models.mock.calls.length
   await click('Test connection')
+  expect(mocks.models.mock.calls.length).toBeGreaterThan(initialReads)
   expect(row().querySelector('[role="alert"]')?.textContent).toContain(
     'Connection test failed',
   )
@@ -756,6 +758,24 @@ it('adds only unmatched models to one connection and retries just the rejected m
   await flush()
   expect(document.body.textContent).toContain('Added 1')
   expect(document.body.textContent).not.toContain('private-endpoint')
+  await click('Retry')
+  const cancel = document.querySelector<HTMLButtonElement>(
+    '[role="alertdialog"] button',
+  )!
+  await act(async () => {
+    cancel.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  await flush()
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+  expect(document.querySelector('dialog input[type="search"]')).toBe(search)
+  expect(search.value).toBe('Example')
+  expect(mocks.addModel).toHaveBeenCalledTimes(2)
   await click('Retry')
   await confirm()
   expect(

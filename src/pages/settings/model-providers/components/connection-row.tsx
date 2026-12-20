@@ -1,9 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { KeyRound, MapPin } from 'lucide-react'
-import { useMutation } from '@tanstack/react-query'
 import { APIError } from '@/api/client'
-import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import type { ModelInstance } from '@/api/llm-provider-types'
 import { Button } from '@/components/ui/button'
@@ -51,12 +49,10 @@ export function ConnectionRow({
   const [nameError, setNameError] = useState<
     'nameTaken' | 'invalidName' | null
   >(null)
-  const check = useMutation({
-    meta: { errorFeedback: MutationErrorFeedback.Local },
-    mutationFn: () =>
-      modelProvidersAPI.verifyInstance(instance.provider_name, instance.id),
-    retry: false,
-  })
+  const check =
+    useModelProviderMutation<
+      Awaited<ReturnType<typeof modelProvidersAPI.verifyInstance>>
+    >()
   const [key, setKey] = useState('')
   const [baseUrl, setBaseUrl] = useState(instance.base_url)
   const [region, setRegion] = useState(instance.region)
@@ -152,7 +148,14 @@ export function ConnectionRow({
               variant="ghost"
               disabled={mutation.isPending}
               loading={check.isPending}
-              onClick={() => check.mutate()}
+              onClick={() =>
+                check.mutate(() =>
+                  modelProvidersAPI.verifyInstance(
+                    instance.provider_name,
+                    instance.id,
+                  ),
+                )
+              }
             >
               {t('settings.models.connection.validate')}
             </Button>

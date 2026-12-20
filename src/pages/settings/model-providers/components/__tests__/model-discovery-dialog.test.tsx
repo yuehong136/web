@@ -15,12 +15,14 @@ const mocks = vi.hoisted(() => ({
   discover: vi.fn(),
   verify: vi.fn(),
   create: vi.fn(),
+  draft: vi.fn(),
 }))
 vi.mock('@/api/llm-providers', () => ({
   modelProvidersAPI: {
     discoverModels: mocks.discover,
     verifyConnection: mocks.verify,
     createInstance: mocks.create,
+    createDraft: mocks.draft,
   },
 }))
 const model = (name: string, display: string, source = 'remote') => ({
@@ -692,4 +694,30 @@ it('waits for both New API credentials and invalidates verification after editin
   expect(mocks.create.mock.calls.at(-1)![1].custom_models).toEqual(
     mocks.verify.mock.calls.at(-1)![1].custom_models,
   )
+})
+
+it('reserves just the connection name in the discovery-only form without sending credentials', async () => {
+  const saved = vi.fn()
+  mocks.draft.mockResolvedValue({})
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ModelDiscoveryDialog
+          provider="New API"
+          initialKey="fixture"
+          close={close}
+          onDraftSaved={saved}
+        />
+      </QueryClientProvider>,
+    ),
+  )
+  await change('discovery-instance-name', '  Reserved  ')
+  await click(button('Save name only'))
+  expect(mocks.draft).not.toHaveBeenCalled()
+  await click(button('Confirm'))
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  expect(mocks.draft).toHaveBeenCalledWith('New API', 'Reserved')
+  expect(mocks.discover).not.toHaveBeenCalled()
+  expect(mocks.create).not.toHaveBeenCalled()
+  expect(mocks.verify).not.toHaveBeenCalled()
 })

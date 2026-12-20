@@ -283,6 +283,9 @@ export const DialogContent: React.FC<DialogContentProps> = ({
         !event.defaultPrevented &&
         !event.isComposing
       ) {
+        // Base UI confirmations live inside the native modal. Leave Escape
+        // to that layer even while initial focus is moving to its controls.
+        if (dialogRef.current?.querySelector('[role="alertdialog"]')) return
         // Avoid a second native cancel after closing this controlled modal.
         if (modal) event.preventDefault()
         closeFromEscape()
@@ -310,7 +313,8 @@ export const DialogContent: React.FC<DialogContentProps> = ({
       open={modal ? undefined : true}
       onCancel={(event) => {
         event.preventDefault()
-        onOpenChange(false)
+        if (!event.currentTarget.querySelector('[role="alertdialog"]'))
+          onOpenChange(false)
       }}
       data-theme={scopedTheme}
       data-placement={placement}

@@ -12,6 +12,7 @@ import type {
 import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
 import { useAuthStore } from '@/stores/auth'
 import { DEFAULT_BASE_URLS } from '../constants'
+import { SaveConnectionDraft } from './save-connection-draft'
 import { CustomModelDrafts } from './custom-model-drafts'
 import { DiscoveredModelPicker } from './discovered-model-picker'
 import { useProviderFeedback } from './use-provider-feedback'
@@ -59,6 +60,7 @@ type Props = {
   provider: string
   close: () => void
   configureManually?: () => void
+  onDraftSaved?: () => void
   /** A key the user already pasted elsewhere (provider catalog). */
   initialKey?: string
 }
@@ -73,6 +75,7 @@ function ModelDiscoveryForm({
   provider,
   close,
   configureManually,
+  onDraftSaved,
   initialKey = '',
 }: Props) {
   const { t } = useTranslation()
@@ -337,6 +340,11 @@ function ModelDiscoveryForm({
                 setName(event.target.value)
                 invalidate()
               }}
+            />
+            <SaveConnectionDraft
+              provider={provider}
+              name={name.trim()}
+              onSaved={onDraftSaved ?? close}
             />
             <Button
               type="button"
