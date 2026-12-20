@@ -1,0 +1,141 @@
+import { z } from 'zod'
+import { apiClient } from '@/api/client'
+import {
+  projectPath,
+  studioBlob,
+  studioConfig,
+  studioPart,
+  studioValue,
+  studioWrite,
+} from '@/api/creative'
+import { studioId as id } from '@/api/creative-document'
+
+const planners = z.object({
+  items: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      provider: z.string(),
+      instance: z.string(),
+    }),
+  ),
+  max_output: z.number().int().positive(),
+})
+const shot = z.object({
+  title: z.string().min(1).max(120),
+  scene: z.string().max(64),
+  note: z.string().max(1000),
+  asset_id: id.nullable(),
+  frames: z.number().int().min(1).max(43200),
+})
+const receipt = z
+  .object({
+    id,
+    revision_id: id,
+    kind: z.enum(['plan', 'review', 'package']),
+    state: z.enum([
+      'queued',
+      'running',
+      'complete',
+      'failed',
+      'interrupted',
+      'cancelled',
+    ]),
+    error: z.string().nullable(),
+    created_at: z.string(),
+    model: z.string().nullable(),
+    items: z.array(shot).max(8),
+    clip_id: id.nullable(),
+    bytes: z.number().positive().nullable(),
+    sha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable(),
+    tokens: z.number().nonnegative().nullable(),
+    cost_usd: z.number().nonnegative().nullable(),
+    price_source: z.string().nullable(),
+  })
+  .refine(
+    (r) =>
+      r.state !== 'complete' ||
+      (r.kind === 'plan' ? r.items.length > 0 : !!r.bytes && !!r.sha256),
+  )
+const receipts = z.object({ items: z.array(receipt) })
+export type Receipt = z.infer<typeof receipt>
+export type Card = z.infer<typeof shot>
+export type Plan = {
+  revision_id: string
+  model_id: string
+  goal: string
+  language: 'zh' | 'en'
+  assets: string[]
+  clip_id: string | null
+  confirm_one_call: true
+}
+const jobPath = (pid: string, jid: string) =>
+  projectPath(pid) + '/jobs/' + studioPart(jid)
+export const pending = (job: Receipt) =>
+  job.state === 'running' || job.state === 'queued'
+export const jobs = {
+  async planners(signal?: AbortSignal) {
+    return studioValue(
+      planners,
+      await apiClient.get<unknown>('/v1/creative/planners', {
+        ...studioConfig,
+        signal,
+      }),
+    )
+  },
+  async list(pid: string, bid: string, signal?: AbortSignal) {
+    return studioValue(
+      receipts,
+      await apiClient.get<unknown>(
+        projectPath(pid) + '/jobs?branch_id=' + studioPart(bid),
+        { ...studioConfig, signal },
+      ),
+    ).items
+  },
+  async request(
+    pid: string,
+    kind: 'plan' | 'review' | 'package',
+    body: Plan | { revision_id: string },
+    key: string,
+  ) {
+    const planning = kind === 'plan'
+    return studioValue(
+      receipt,
+      await apiClient.post<unknown>(
+        projectPath(pid) + (planning ? '/plans' : '/exports'),
+        planning ? body : { kind, revision_id: body.revision_id },
+        studioWrite(key),
+      ),
+    )
+  },
+  async change(pid: string, job: Receipt, action: 'resume' | 'cancel') {
+    if (
+      action === 'resume' &&
+      (job.state !== 'interrupted' || job.kind === 'plan')
+    )
+      throw new Error('paid_retry_forbidden')
+    return studioValue(
+      receipt,
+      await apiClient.post<unknown>(
+        jobPath(pid, job.id) + '/' + action,
+        {},
+        studioConfig,
+      ),
+    )
+  },
+  async content(pid: string, job: Receipt, signal?: AbortSignal) {
+    if (!job.bytes || job.state !== 'complete' || job.kind === 'plan')
+      throw new Error('delivery_missing')
+    const blob = await studioBlob(
+      jobPath(pid, job.id) + '/content',
+      [job.kind === 'review' ? 'video/mp4' : 'application/zip'],
+      512 * 1024 ** 2,
+      signal,
+    )
+    if (blob.size !== job.bytes) throw new Error('media_offline')
+    return blob
+  },
+}

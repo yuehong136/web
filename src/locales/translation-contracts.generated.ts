@@ -6,6 +6,7 @@ export interface TranslationContracts {
     'invitations.pending': { count: number }
     'invitations.title': undefined
     'nav.agents': undefined
+    'nav.creative': undefined
     'nav.explore': undefined
     'nav.home': undefined
     'nav.images': undefined
@@ -28,6 +29,7 @@ export interface TranslationContracts {
     'pageTitles.appearance': undefined
     'pageTitles.autoFill': undefined
     'pageTitles.channels': undefined
+    'pageTitles.creative': undefined
     'pageTitles.datasource': undefined
     'pageTitles.datasourceDetail': undefined
     'pageTitles.documentChunks': undefined

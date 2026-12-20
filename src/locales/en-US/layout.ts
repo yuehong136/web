@@ -44,6 +44,7 @@ export default {
     },
     /** Browser tab titles, one per route (`handle.title` in the router). */
     pageTitles: {
+      creative: 'Cairvo Studio',
       videos: 'Videos',
       images: 'Images',
       home: 'Home',
@@ -106,6 +107,7 @@ export default {
     /** Spoken by the route announcer after a page change. */
     routeAnnouncement: '{{title}} page',
     nav: {
+      creative: 'Creative Studio',
       videos: 'Videos',
       images: 'Images',
       home: 'Home',

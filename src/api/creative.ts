@@ -93,6 +93,23 @@ export function studioBlob(
 }
 
 export const creative = {
+  practiceFile(url: string) {
+    const asset = new URL(url, window.location.href)
+    if (asset.origin !== window.location.origin)
+      throw new APIError(422, 'INVALID_ASSET', 'invalid_media')
+    return apiClient.get<Blob>(asset.href, {
+      skipAuth: true,
+      credentials: 'omit',
+      readResponse: async (res) => {
+        if (
+          !res.ok ||
+          !res.headers.get('Content-Type')?.startsWith('image/jpeg')
+        )
+          throw new APIError(502, 'INVALID_ASSET', 'invalid_media')
+        return await res.blob()
+      },
+    })
+  },
   async capabilities(signal?: AbortSignal) {
     return studioValue(
       capabilitySchema,

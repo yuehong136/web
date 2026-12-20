@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { direct } from '../inspector'
 import type { Asset, Cut, Revision } from '@/api/creative-document'
 import { newId } from '@/api/creative'
 import {
@@ -163,4 +164,20 @@ it('finds every cut boundary in an indexed 1920-shot project including the final
   }
   expect(index.at(index.length)).toBeUndefined()
   expect(timecode(index.length)).toBe('00:21:20:00')
+})
+
+it('changes a single split title without renaming the adjacent slate or rewriting its source', () => {
+  const part = split(initial, indexCut(initial, library).video[0], 20).document
+  const changed = direct(part, indexCut(part, library).video[1], {
+    title: 'Insert',
+  })
+  const edited = indexCut(changed, library)
+  expect(edited.video.map((item) => item.shot.title)).toEqual([
+    'A',
+    'Insert',
+    'B',
+  ])
+  expect(edited.video[0].clip.take_id).toBe(part.clips[0].take_id)
+  expect(edited.video[1].clip.take_id).not.toBe(part.clips[0].take_id)
+  expect(edited.video[1].asset).toBe(a)
 })
