@@ -77,6 +77,29 @@ try {
     const saved = read?.templates.find((value) => value.kind === item.kind)
     assert.deepEqual(saved?.config, item.config)
   }
+  const tree = builtins.find((item) => item.kind === 'tree')
+  assert.ok(tree)
+  const timeline = read.templates[0]
+  const treeName = 'Summary-' + randomUUID()
+  const timelineName = 'History-' + randomUUID()
+  const saved = await api.saveGroup({
+    ...read,
+    templates: [
+      { kind: tree.kind, config: tree.config, name: treeName },
+      { ...timeline, display_name: timelineName },
+    ],
+  })
+  const after = (await api.groups()).groups.find((item) => item.id === group.id)
+  assert.ok(after)
+  assert.equal(after.templates.length, 2)
+  const retained = after.templates.find((item) => item.id === timeline.id)
+  assert.equal(retained?.name, timelineName)
+  const added = after.templates.find((item) => item.kind === 'tree')
+  assert.ok(added?.id)
+  assert.equal(added.name, treeName)
+  assert.notEqual(added.id, tree.id)
+  assert.ok(!read.templates.some((item) => item.id === added.id))
+  assert.deepEqual(after.templates, saved.templates)
 } finally {
   await api.removeGroup(group.id)
 }
