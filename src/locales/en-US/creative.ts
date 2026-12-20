@@ -318,9 +318,9 @@ export default {
     package: 'Project ZIP',
     plan: 'Shot proposal',
     reviewHelp:
-      'Render the cut and both audio tracks. Unassigned shots render as slates.',
+      'Mix dialogue and audio with the picture. Subtitles are selectable. Empty shots appear as slates.',
     packageHelp:
-      'Includes the review, OTIO timeline, sources, alternate takes, canvas and manifest. Check the media before sharing.',
+      'Includes the review, OTIO timeline, available SRT and VTT captions, originals, alternate takes, canvas and manifest. Check the media before sharing.',
     newDelivery: 'Export current version',
     queued: 'Queued',
     running: 'Running',

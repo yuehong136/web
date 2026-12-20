@@ -355,4 +355,8 @@ export const sceneLabels = {
   voiceReset: '还原范围',
   sceneExpandTools: '展开编辑面板',
   sceneShowViewer: '恢复画面',
+  reviewLocate: '定位镜头与台词',
+  reviewSearch: '搜索台词、说话人或镜头',
+  reviewEmpty: '没有匹配的内容',
+  reviewBack: '回到这一帧编辑',
 } as const

@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Check, Download, FilePenLine, Play, Replace, X } from 'lucide-react'
+import { Check, FilePenLine, Play, Replace, X } from 'lucide-react'
 import {
   sceneRuns,
   type SceneRun,
@@ -8,14 +8,6 @@ import {
   type Unit,
 } from '@/api/creative-runs'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { Problem, Tool, useText } from './common'
 import { useDesk, useSession } from './session'
@@ -27,7 +19,7 @@ import { Recording } from './wave-audition'
 import { secs } from './cue-strip'
 import type { Tree } from './scene-tree'
 import type { Target } from './scene-work'
-import { CaptionTrack } from './scene-captions'
+import { ReviewRoom } from './review-room'
 import { ordinal } from './scene-index'
 
 function SceneVideo({
@@ -43,10 +35,6 @@ function SceneVideo({
   name: string
   target?: Target
 }) {
-  const clips = useMemo(
-    () => target?.block.items.map((item) => item.clip),
-    [target],
-  )
   const { owner, pid } = useSession(),
     tx = useText()
   const query = useQuery({
@@ -59,62 +47,20 @@ function SceneVideo({
   })
   const url = useObjectUrl(query.data)
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) close()
-      }}
-    >
-      <DialogContent size="2xl" modal>
-        <DialogHeader>
-          <DialogTitle>{name}</DialogTitle>
-        </DialogHeader>
-        <DialogBody className="cs-run-preview">
-          {url ? (
-            // eslint-disable-next-line jsx-a11y/media-has-caption -- CaptionTrack inserts the local WebVTT track for this exact scene revision.
-            <video
-              aria-label={name}
-              src={url}
-              controls
-              playsInline
-              preload="metadata"
-            >
-              <CaptionTrack clips={clips} />
-            </video>
-          ) : query.error ? (
-            <Problem reason={query.error}>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void query.refetch()}
-              >
-                {tx('retry')}
-              </Button>
-            </Problem>
-          ) : (
-            <output>{tx('loadingMedia')}</output>
-          )}
-          <small>
-            {tx('lineDuration', { n: secs(unit.samples) })} ·{' '}
-            {tx(unit.cached ? 'runCache' : 'runFreshRender')}
-          </small>
-        </DialogBody>
-        <DialogFooter>
-          {url && (
-            <Button asChild variant="outline">
-              <a
-                href={url}
-                download={`Cairvo-${run.id.slice(0, 8)}-${unit.target_id.slice(0, 8)}.mp4`}
-              >
-                <Download />
-                {tx('download')}
-              </a>
-            </Button>
-          )}
-          <Button onClick={close}>{tx('close')}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ReviewRoom
+      name={name}
+      file={'Cairvo-' + run.id.slice(0, 8) + '-' + unit.target_id.slice(0, 8)}
+      source={url}
+      revision={run.revision_id}
+      items={target?.block.items}
+      error={query.error}
+      retry={() => void query.refetch()}
+      note={[
+        tx('lineDuration', { n: secs(unit.samples) }),
+        tx(unit.cached ? 'runCache' : 'runFreshRender'),
+      ].join(' · ')}
+      close={close}
+    />
   )
 }
 

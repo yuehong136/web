@@ -12,9 +12,11 @@ import { keyOf } from '../common'
 import { newId } from '@/api/creative'
 import { addVersion, bind, describePlacement } from '../scene-edits'
 import { makeBatch } from '../scene-work'
-import { vttFor } from '../scene-captions'
+import { reviewIndex } from '../review-room'
+import { indexCut } from '../timeline'
+import { captionFile, vttFor } from '../scene-captions'
 import { groupShots } from '../scene-tree'
-import { audio, data, documentA, space, caps } from './studio-fixtures'
+import { audio, data, documentA, space, caps, library } from './studio-fixtures'
 
 let root: Root,
   host: HTMLDivElement,
@@ -434,4 +436,16 @@ it('limits a paid batch, retains unknown rates, and generates escaped local capt
     '00:00:03.200 --> 00:00:05.800\nSea &lt;sky&gt; &amp; sail',
   )
   expect(vttFor([clip])).toContain('00:00:00.200 --> 00:00:02.800')
+  expect(captionFile([a, clip], false)).toBe(
+    '1\n00:00:03,200 --> 00:00:05,800\nSea &lt;sky&gt; &amp; sail\n',
+  )
+  const items = indexCut({ ...grouped, clips: [a, clip] }, library).video
+  const all = reviewIndex(items),
+    scene = reviewIndex(items.slice(1))
+  expect(all.lines[0].from).toBe(153600)
+  expect(scene.lines[0].from).toBe(9600)
+  expect(scene.lines[0].cue).toBe(cue.id)
+  expect(scene.base).toBe(72)
+  expect(scene.shots[0].from).toBe(0)
+  expect(scene.shots[0].item.clip.id).toBe(b.id)
 })

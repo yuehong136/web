@@ -9,8 +9,7 @@
     flex: none;
   }
   .cs-run-foot small,
-  .cs-run-approval :is(small, p),
-  .cs-run-preview small {
+  .cs-run-approval :is(small, p) {
     font-size: var(--text-xs);
     line-height: 1.55;
     color: var(--color-fg-muted);
@@ -113,7 +112,6 @@
     color: var(--color-fg);
   }
   .cs-run-approval,
-  .cs-run-preview,
   .cs-run-sum > div,
   .cs-run-plan,
   .cs-run-plan li > div,
@@ -128,8 +126,7 @@
     overflow-wrap: anywhere;
     gap: var(--space-sm);
   }
-  .cs-run-approval,
-  .cs-run-preview {
+  .cs-run-approval {
     gap: var(--space-base);
   }
   .cs-run-sum {
@@ -270,16 +267,6 @@
   }
   .cs-run-diff > span {
     white-space: pre-wrap;
-  }
-  .cs-run-preview > video {
-    max-height: 62vh;
-    object-fit: contain;
-    width: 100%;
-    border-radius: var(--radius-md);
-    background: var(--color-sunken);
-  }
-  .cs-run-preview > small {
-    text-align: center;
   }
   @media (max-width: 35rem) {
     .cs-run-batch > strong {

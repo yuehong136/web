@@ -1,0 +1,184 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .cs-review-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cs-review-head small,
+  .cs-review-list small {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+  .cs-review-grid {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-base);
+    height: min(65dvh, 45rem);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .cs-review-grid[data-index='true'] {
+    grid-template-columns: minmax(0, 1fr) clamp(15rem, 24%, 22rem);
+  }
+  .cs-review-screen,
+  .cs-review-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    gap: var(--space-sm);
+  }
+  .cs-review-screen video {
+    object-fit: contain;
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+    border-radius: var(--radius-md);
+    background: var(--color-sunken);
+  }
+  .cs-review-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+  }
+  .cs-review-controls code {
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  .cs-review-scroll > div {
+    position: relative;
+    width: 100%;
+  }
+  .cs-review-scroll [data-index] {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+  }
+  .cs-review-list .cs-review-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .cs-review-scroll [data-index] > button {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    width: 100%;
+    border-radius: var(--radius-md);
+    text-align: start;
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+    box-sizing: border-box;
+  }
+  .cs-review-scroll [data-index] > button:hover {
+    background: var(--color-fill-hover);
+  }
+  .cs-review-scroll [data-index] > button[aria-current] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-fg);
+  }
+  .cs-review-scroll [data-index] > button:focus-visible {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: -2px;
+  }
+  .cs-review-scroll [data-index] > button > span:last-child {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .cs-review-list small {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  .cs-review-list svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+  .cs-review-poster {
+    flex: none;
+    width: 4.375rem;
+    aspect-ratio: 1.6;
+    display: grid;
+    place-items: center;
+    background: var(--color-fill-pressed);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .cs-review-poster img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .cs-review-modal .cs-review-foot {
+    flex-wrap: wrap;
+  }
+  .cs-review-foot > div {
+    display: flex;
+    margin-inline-end: auto;
+  }
+  @media (max-width: 48rem) and (orientation: portrait) {
+    .cs-review-grid[data-index='true'] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: var(--space-sm);
+      height: max(18rem, calc(100dvh - 13rem));
+    }
+    .cs-review-modal .cs-review-controls {
+      gap: 0;
+    }
+    .cs-review-foot > div {
+      margin: 0;
+    }
+  }
+  @media (max-width: 40rem), (max-height: 32rem) {
+    .cs-review-modal .cs-review-head,
+    .cs-review-modal .cs-review-body,
+    .cs-review-modal .cs-review-foot {
+      padding: var(--space-sm);
+    }
+    .cs-review-modal .cs-review-head {
+      padding-inline-end: var(--space-2xl);
+    }
+    .cs-review-head h2 {
+      font-size: var(--text-base);
+      line-height: 1.4;
+    }
+    .cs-review-modal .cs-review-foot {
+      gap: var(--space-xs);
+    }
+    .cs-review-modal .cs-review-foot :is(button, a) {
+      padding-inline: var(--space-sm);
+    }
+  }
+  @media (max-height: 32rem) {
+    .cs-review-grid {
+      height: max(9rem, calc(100dvh - 10rem));
+    }
+    .cs-review-grid[data-index='true'] {
+      grid-template-columns: minmax(0, 1fr) minmax(10rem, 32%);
+    }
+    .cs-review-list .cs-review-poster {
+      display: none;
+    }
+    .cs-review-list,
+    .cs-review-screen,
+    .cs-review-controls {
+      gap: var(--space-xs);
+    }
+    .cs-review-head small {
+      display: none;
+    }
+  }
+}

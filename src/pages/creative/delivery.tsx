@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   Clapperboard,
@@ -17,8 +17,8 @@ import { useDesk, useSession, useJobs, useTimeline } from './session'
 import { useImport, useActions } from './actions'
 import { Poster, useObjectUrl } from './media'
 import { Activity, SaveFirst, useRequest } from './receipts'
-import { CaptionTrack } from './scene-captions'
-import { timecode } from './timeline'
+import { ReviewRoom } from './review-room'
+import { indexCut, timecode } from './timeline'
 
 function download(blob: Blob, name: string) {
   const link = document.createElement('a')
@@ -28,7 +28,7 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 15000)
 }
 function Rendered({ job }: { job: Receipt }) {
-  const { owner, pid } = useSession()
+  const { owner, pid, library, store } = useSession()
   const base = useDesk((s) => s.base)
   const tx = useText()
   const [playing, set] = useState(false)
@@ -45,10 +45,18 @@ function Rendered({ job }: { job: Receipt }) {
   const past = useQuery({
     queryKey: ['creative', owner, pid, 'scene-version', job.revision_id],
     queryFn: ({ signal }) => creative.revision(pid, job.revision_id, signal),
-    enabled: !!url && job.revision_id !== base.id,
+    enabled: playing && job.revision_id !== base.id,
     retry: false,
     staleTime: Infinity,
   })
+  const revision = job.revision_id === base.id ? base : past.data
+  const items = useMemo(
+    () =>
+      playing && revision
+        ? indexCut(revision.document, library).video
+        : undefined,
+    [revision, library, playing],
+  )
   const save = useMutation({
     retry: false,
     gcTime: 0,
@@ -64,32 +72,36 @@ function Rendered({ job }: { job: Receipt }) {
   })
   return (
     <>
-      {url && (
-        // eslint-disable-next-line jsx-a11y/media-has-caption -- CaptionTrack creates an escaped WebVTT track bound to this job's revision.
-        <video
-          aria-label={tx('review')}
-          src={url}
-          controls
-          playsInline
-          className="w-full rounded-radius-md"
-        >
-          <CaptionTrack
-            clips={
-              job.revision_id === base.id
-                ? base.document.clips
-                : past.data?.document.clips
-            }
-          />
-        </video>
+      {playing && (
+        <ReviewRoom
+          name={tx('review')}
+          revision={job.revision_id}
+          items={items}
+          note={
+            revision &&
+            [tx('vLabel', { n: revision.number }), revision.label].join(' · ')
+          }
+          source={url}
+          file={'Cairvo-' + job.id.slice(0, 8)}
+          close={() => set(false)}
+          error={file.error ?? (revision ? null : past.error)}
+          retry={() => {
+            if (file.error) void file.refetch()
+            if (past.error && !revision) void past.refetch()
+          }}
+        />
       )}
-      <Problem reason={save.error ?? file.error} />
+      <Problem reason={save.error} />
       <div className="cs-row">
-        {job.kind === 'review' && !url && (
+        {job.kind === 'review' && (
           <Button
             variant="outline"
             size="sm"
             loading={file.isFetching}
-            onClick={() => (playing ? void file.refetch() : set(true))}
+            onClick={() => {
+              store.setState({ playing: false })
+              set(true)
+            }}
           >
             <Play />
             {tx('openReview')}

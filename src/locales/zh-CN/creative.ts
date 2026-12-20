@@ -305,9 +305,9 @@ export default {
     review: '审片 MP4',
     package: '工程 ZIP',
     plan: '镜头提案',
-    reviewHelp: '按当前顺序渲染画面与两条音轨。待补的镜头会显示占位画面。',
+    reviewHelp: '画面混合配音与音轨，字幕可开关。待补镜头会显示占位画面。',
     packageHelp:
-      '包含审片、OTIO 时间线、原素材与备选、画板及清单。交给他人前请检查素材。',
+      '包含审片、OTIO 时间线、原素材与备选、画板和清单。有字幕时附 SRT 和 VTT，交接前请检查素材。',
     newDelivery: '导出当前版本',
     queued: '等待执行',
     running: '进行中',

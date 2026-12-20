@@ -372,4 +372,8 @@ export const sceneLabels = {
   voiceReset: 'Reset range',
   sceneExpandTools: 'Expand editing tools',
   sceneShowViewer: 'Restore viewer',
+  reviewLocate: 'Find shots and lines',
+  reviewSearch: 'Search lines, speakers or shots',
+  reviewEmpty: 'No matches',
+  reviewBack: 'Edit from this frame',
 } as const
