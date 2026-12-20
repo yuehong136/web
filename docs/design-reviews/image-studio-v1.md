@@ -42,7 +42,21 @@
 
 [工作台](../../src/pages/images/edit-studio.tsx)通过[请求钩子](../../src/hooks/use-edit-request.ts)和[编辑 API](../../src/api/image-edits.ts)读写草稿、查询批次和费用。后端仓的 `docs/image-studio/EDITS.md` 记录模型能力、任务状态、采用与恢复协议。
 
+## 3.3A · 可编辑模板
+
+1. 从「我的作品」打开一个版本或进入「多尺寸排版」，点「个人模板」→「存为模板」。[设置表单](../../src/pages/images/template-form.tsx)显示来源。只有一个原版时，其他画幅按规则推算，套用后需逐一核对。同步过的普通草稿会保留三个画板各自的位置。
+2. 将已有文字标成标题、日期或普通文案，或新增标题、日期。选择 1 至 24 处可填内容，决定每处能否移动和缩放。默认保护可见主体。平面图整张作为底图，上面的文字仍在原图中。新增文字单独成层。
+3. [模板列表](../../src/pages/images/template-library.tsx)只显示本人在这件作品下保存的模板。每次「套用」都会从模板记录的来源版本打开独立草稿。原版、模板和以前填写的草稿都保留。若要重新设计模板，请返回原版另存。
+4. 在[填写区](../../src/pages/images/template-fields.tsx)改字，三种尺寸共用一份文案。点「只改横版」可为横幅单写一份，点「恢复共享」再次跟随。可以在画布上选中文字框。允许移动的图层支持拖动、方向键微调和 Shift 加方向键移动 10 像素。单个对象恢复自动排版时会回到该画板保存的位置。
+5. 文字和受保护主体或其他文字重叠时，保留预览并阻止问题画板交付。有可修改的字段时点「定位文字」回到输入框。也可以取消勾选该尺寸。5% 安全区为裁切风险提示。
+6. 核对底部的版本数、主体层数、可编辑文字数和调用次数，再保存所选尺寸。模板填写、保存和导出均不调用模型。分层作品可单独确认一次背景生成，查看候选后再采用。通用 AI 标注编辑会生成新的平面分支。
+7. 打开新版本可继续编辑文字。对照框左侧显示编辑前的内容，右侧显示新预览。模板新增文字使用透明原件，恢复原件会清空该层文字，可以撤销。
+
+[排版 API](../../src/api/image-layouts.ts)核对模板身份、父版与交付修订。删除模板后无法再次套用，已有草稿仍可编辑、另存和发布。删除来源版本或被引用的背景前需解除相应引用。服务端能力、模板字段和删除约束见后端仓 `docs/image-studio/TEMPLATES.md`。
+
 ## 产品依据
+
+[Figma Buzz 品牌控制](https://help.figma.com/hc/en-us/articles/33155043230487-Set-up-brand-controls-for-your-team-with-Figma-Buzz)提供了锁定对象和套用前核对的参考。[Google Pics 图层编辑](https://blog.google/products-and-platforms/products/workspace/nano-banana-google-pics/)用于核对单独编辑对象的路径。[Canva Autofill](https://www.canva.dev/docs/apps/rest-apis/reference/autofills/create-design-autofill-job/)将模板与填充数据分开。当前范围是单件作品下的个人模板，一份草稿一次交付最多三个尺寸。
 
 [Figma Buzz 多尺寸设计](https://help.figma.com/hc/en-us/articles/34324344840855-Resize-assets-in-Figma-Buzz)用于核对共享内容与单尺寸覆盖。[Konva 透明命中实现](https://github.com/konvajs/konva/blob/46b890fea10a92e3d91a51bba346d7b35cc5580c/src/Shape.ts#L835-L885)用于核对图层选择。[InvokeAI 候选提交](https://github.com/invoke-ai/InvokeAI/blob/244e4237ffd7e5a06800e4dae17f80eabde5cc88/invokeai/frontend/webv2/src/workbench/canvasProjectMutations.ts#L788-L832)用于核对预览、采用和提交的时机。
 
@@ -57,6 +71,8 @@
 
 下列开源链接固定到核对时读取的提交，便于复查。应用依赖按仓库锁文件安装，源码参考和实际安装版本分开管理。
 
+- [Penpot 组件的属性分组](https://github.com/penpot/penpot/blob/366d8de68a3d90dc2e0eaa732cdecf43a6224156/common/src/app/common/types/component.cljc#L42-L65)将内容与几何等修改分开处理。模板分别保存共享文案、单尺寸覆盖和位置，恢复共享文字时保留手调位置。[ComfyUI 的输入校验](https://github.com/Comfy-Org/ComfyUI_frontend/blob/c722f5bda16a6ac16f700067769cd5d5e67d76b4/src/stores/appModeStore.ts#L90-L118)提供了检查输入是否仍绑定到有效对象的参考。此处由服务端核对图层身份、来源和可改属性。
+- [InvokeAI 的候选状态检查](https://github.com/invoke-ai/InvokeAI/blob/8adf6f21b26d5a4ef9f2eb53fcafe9e02bded5b3/invokeai/frontend/webv2/src/workbench/canvas-engine/controllers/stagedResultController.ts#L78-L138)用于核对采用前的重新确认。排版换景的候选绑定在原草稿修订，用户改稿后需重新预览，保存版本时再次检查计划。
 - [InvokeAI 的候选采用](https://github.com/invoke-ai/InvokeAI/blob/8adf6f21b26d5a4ef9f2eb53fcafe9e02bded5b3/invokeai/frontend/webv2/src/workbench/canvasProjectMutations.ts#L775-L835)和 [LobeHub 的任务轮询](https://github.com/lobehub/lobehub/blob/89aa2179b1dcb527daac0621db4fa49f0a828f80/src/store/image/slices/generationBatch/action.ts#L160-L224)分别用于核对候选和正式版本的边界、活动任务的恢复。这里由后端持有批次，前端只在需要时读取进度。
 - [ComfyUI 的羽化](https://github.com/Comfy-Org/ComfyUI/blob/3c786618c44d24ee483cc5a5ca9f943e10a8ee3a/comfy_extras/nodes_mask.py#L303-L348)与 [Krita AI Diffusion 的选区处理](https://github.com/Acly/krita-ai-diffusion/blob/76feb9a9dfd565d7c3412526a6c305611c5a129c/ai_diffusion/backend/workflow.py#L912-L922)用于核对边缘过渡。严格选区采用到内部边界的距离计算权重，保护外侧像素。
 - [InvokeAI 的画布对象变换](https://github.com/invoke-ai/InvokeAI/blob/efebbd8e16f1eddaa8e20d4c9a3b43597965269c/invokeai/frontend/webv1/src/features/controlLayers/konva/CanvasEntity/CanvasEntityTransformer.ts#L218-L290)与 [Konva Transformer](https://github.com/konvajs/konva/blob/a76ac5a43f2cd9c55313078386dc4de6929348cc/src/shapes/Transformer.ts#L297-L318)提供了拖动、旋转吸附、变换边界的参照。[画布实现](../../src/pages/images/layer-scene.ts)按需加载 Konva Core、Image 和 Transformer。中心点、位移和缩放以原图像素记录，视口缩放独立。参照 [指针缩放](https://konvajs.org/docs/sandbox/Zooming_Relative_To_Pointer.html)和[键盘事件](https://konvajs.org/docs/events/Keyboard_Events.html)分别处理视口和微调。
@@ -87,6 +103,8 @@ npm run check:bundle-size
 ```
 
 [绘画浏览器脚本](../../scripts/browser/verify-image-studio.mjs)由后端仓的 `tests/acceptance/test_image_studio_web.py` 调用。先构建当前 Web，再按后端的 `docs/image-studio/LAYOUTS.md` 执行。它通过标准输入拿到隔离服务的短期凭证，独立启动本机构建预览，不复用登录会话。
+
+用 `-k templates` 可单独检查模板场景。在英文桌面创建模板并锁定主体，核对短屏按钮、共享与独立文案、撤销和重做。在中文手机视口恢复同一草稿，核对两份交付。后端读取图层、文字、原件和成图尺寸，断言填写和交付没有新增模型调用。[草稿回归](../../src/pages/images/__tests__/studio-draft.test.tsx)覆盖输入分组、位置限制与恢复普通排版。
 
 [批量编辑浏览器验收](../../scripts/browser/verify-image-edits.mjs)复用同一后端入口，检查多点标注、混合尺寸、费用确认、冲突恢复、采用和触屏操作。[几何单测](../../src/pages/images/__tests__/edit-geometry.test.ts)校验坐标和笔迹，[会话回归](../../src/pages/images/__tests__/edit-session.test.tsx)覆盖草稿同步与已打开的费用面板刷新。
 
