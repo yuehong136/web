@@ -14,6 +14,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { ROUTES } from '@/constants'
 import { dateTime, message, Problem, Tool, useText } from './common'
@@ -277,7 +278,7 @@ export function SaveVersion({ close }: { close: () => void }) {
           <DialogTitle>{tx('save')}</DialogTitle>
         </DialogHeader>
         <DialogBody className="cs-form">
-          <label htmlFor={uid + '-label'}>
+          <Label htmlFor={uid + '-label'}>
             {tx('versionName')}
             <Input
               id={uid + '-label'}
@@ -293,13 +294,13 @@ export function SaveVersion({ close }: { close: () => void }) {
                   accept()
               }}
             />
-          </label>
+          </Label>
           <p className="cs-muted">{tx('saveExplanation')}</p>
           {preview.isPending && <output>{tx('checkEdit')}</output>}
           {preview.data && <Impact value={preview.data} />}
           <Problem reason={save.error ?? preview.error} />
           {conflict && (
-            <label htmlFor={uid + '-branch'}>
+            <Label htmlFor={uid + '-branch'}>
               {tx('branchName')}
               <Input
                 id={uid + '-branch'}
@@ -307,7 +308,7 @@ export function SaveVersion({ close }: { close: () => void }) {
                 maxLength={80}
                 onChange={(e) => rename(e.target.value)}
               />
-            </label>
+            </Label>
           )}
           <Problem reason={fork.error} />
         </DialogBody>

@@ -1,0 +1,329 @@
+import Konva from 'konva/lib/Core'
+import { Rect } from 'konva/lib/shapes/Rect'
+import { Line } from 'konva/lib/shapes/Line'
+import { Text } from 'konva/lib/shapes/Text'
+import { Image as Picture } from 'konva/lib/shapes/Image'
+import { Transformer } from 'konva/lib/shapes/Transformer'
+import type { Cut, Layer, StudioCapabilities } from '@/api/creative-document'
+import { newLayer } from './edit-policy'
+import { clamp } from './timeline'
+
+type Stroke = Layer['points']
+export type Instrument = {
+  tool: 'select' | 'ink' | 'hand'
+  color: string
+  size: number
+}
+interface CanvasState {
+  board: Cut['board']
+  active: string
+  locked: boolean
+  brush: Instrument
+  zoom: number
+}
+interface Options {
+  change: (id: string, patch: Partial<Layer>) => void
+  select: (id: string) => void
+  stroke: (layer: Layer) => void
+  caps: StudioCapabilities
+}
+export function strokeLayer(
+  points: Stroke,
+  brush: Instrument,
+  size: [number, number],
+) {
+  const bounds = (axis: 0 | 1) => {
+    const ns = points.map((p) => p[axis])
+    const pad = Math.ceil((brush.size * 600) / size[axis]) + 1
+    const start = Math.max(0, Math.min(...ns) - pad)
+    const end = Math.min(1000, Math.max(...ns) + pad)
+    return { start, span: Math.max(1, end - start) }
+  }
+  const x = bounds(0),
+    y = bounds(1)
+  return newLayer('ink', {
+    color: brush.color,
+    size: brush.size,
+    x: x.start,
+    y: y.start,
+    width: x.span,
+    height: y.span,
+    points: points.map(([a, b]) => [
+      Math.round(((a - x.start) * 1000) / x.span),
+      Math.round(((b - y.start) * 1000) / y.span),
+    ]),
+  })
+}
+
+export function createDrawing(host: HTMLDivElement, options: Options) {
+  const stage = new Konva.Stage({ container: host })
+  const surface = new Konva.Layer()
+  const canvas = new Konva.Group()
+  const overlay = new Konva.Layer()
+  const resize = new Transformer({
+    rotateEnabled: false,
+    flipEnabled: false,
+    ignoreStroke: true,
+    anchorSize: 8,
+    anchorCornerRadius: 2,
+    borderStrokeWidth: 1.5,
+    boundBoxFunc: (prev, next) =>
+      next.width >= 5 && next.height >= 5 ? next : prev,
+  })
+  const images = new Map<string, HTMLImageElement>()
+  const nodes = new Map<string, Konva.Group>()
+  stage.add(surface, overlay)
+  surface.add(canvas)
+  overlay.add(resize)
+  let state: CanvasState | undefined
+  let scale = 1
+  let line: Line | undefined
+  let stroke: Stroke = []
+  let pan = { x: 0, y: 0 }
+  function selection(s: CanvasState) {
+    const node = nodes.get(s.active)
+    resize.nodes(
+      !s.locked && s.brush.tool === 'select' && node?.draggable() ? [node] : [],
+    )
+    overlay.batchDraw()
+  }
+  function layout() {
+    if (!state) return
+    const [width, height] = options.caps.formats[state.board.format]
+    const w = host.clientWidth,
+      h = host.clientHeight
+    if (!w || !h) return
+    stage.size({ width: w, height: h })
+    scale =
+      Math.max(0.015, Math.min((w - 34) / width, (h - 34) / height)) *
+      state.zoom
+    canvas.scale({ x: scale, y: scale })
+    canvas.position({
+      x: (w - width * scale) / 2 + pan.x,
+      y: (h - height * scale) / 2 + pan.y,
+    })
+    canvas.clip({ x: 0, y: 0, width, height })
+    canvas.draggable(state.brush.tool === 'hand')
+    host.style.cursor =
+      state.brush.tool === 'ink'
+        ? 'crosshair'
+        : state.brush.tool === 'hand'
+          ? 'grab'
+          : 'default'
+    resize.forceUpdate()
+    stage.batchDraw()
+  }
+
+  function draw(s: CanvasState) {
+    const [width, height] = options.caps.formats[s.board.format]
+    canvas.destroyChildren()
+    nodes.clear()
+    canvas.add(new Rect({ width, height, fill: s.board.color }))
+    for (const l of s.board.layers) {
+      if (!l.visible) continue
+      const w = (l.width * width) / 1000,
+        h = (l.height * height) / 1000
+      const movable = !s.locked && !l.locked && s.brush.tool === 'select'
+      const group = new Konva.Group({
+        x: (l.x * width) / 1000,
+        y: (l.y * height) / 1000,
+        width: w,
+        height: h,
+        draggable: movable,
+        opacity: l.opacity / 100,
+        clipX: 0,
+        clipY: 0,
+        clipWidth: w,
+        clipHeight: h,
+        listening: !s.locked && s.brush.tool === 'select' && !l.locked,
+      })
+      // A bounded hit target also keeps whitespace in the editable text frame selectable.
+      group.add(
+        new Rect({
+          width: w,
+          height: h,
+          fill: l.kind === 'rect' ? l.color : 'transparent',
+        }),
+      )
+      if (l.kind === 'text') {
+        const family =
+          options.caps.fonts.find((f) => f.key === l.font)?.family ??
+          'sans-serif'
+        group.add(
+          new Text({
+            text: l.text,
+            fontSize: l.size,
+            fontFamily: family,
+            wrap: 'none',
+            lineHeight: 1.2,
+            y: -l.size * 0.15,
+            width: w,
+            height: h + l.size * 0.2,
+            fill: l.color,
+            listening: false,
+          }),
+        )
+      } else if (l.kind === 'image' && l.asset_id) {
+        const image = images.get(l.asset_id)
+        if (image) {
+          const fit = (l.fit === 'cover' ? Math.max : Math.min)(
+            w / image.naturalWidth,
+            h / image.naturalHeight,
+          )
+          const iw = image.naturalWidth * fit,
+            ih = image.naturalHeight * fit
+          group.add(
+            new Picture({
+              image,
+              width: iw,
+              height: ih,
+              x: (w - iw) / 2,
+              y: (h - ih) / 2,
+              listening: false,
+            }),
+          )
+        }
+      } else if (l.kind === 'ink') {
+        group.add(
+          new Line({
+            points: l.points.flatMap(([x, y]) => [
+              (x * w) / 1000,
+              (y * h) / 1000,
+            ]),
+            stroke: l.color,
+            strokeWidth: l.size,
+            lineJoin: 'round',
+            listening: false,
+          }),
+        )
+      }
+      canvas.add(group)
+      nodes.set(l.id, group)
+      group.on('pointerdown', () => options.select(l.id))
+      group.on('dragmove', () => {
+        const x = group.x(),
+          y = group.y()
+        const snap = (n: number, total: number, len: number) =>
+          [0, (total - len) / 2, total - len].find(
+            (v) => Math.abs(n - v) * scale <= 4,
+          ) ?? n
+        group.position({ x: snap(x, width, w), y: snap(y, height, h) })
+      })
+      group.on('dragend transformend', () => {
+        const x = clamp(Math.round((group.x() * 1000) / width), -1000, 1000)
+        const y = clamp(Math.round((group.y() * 1000) / height), -1000, 1000)
+        const nextW = clamp(Math.round(l.width * group.scaleX()), 1, 2000)
+        const nextH = clamp(Math.round(l.height * group.scaleY()), 1, 2000)
+        options.change(l.id, { x, y, width: nextW, height: nextH })
+      })
+    }
+    selection(s)
+    layout()
+  }
+  function point(): [number, number] | undefined {
+    const p = canvas.getRelativePointerPosition()
+    if (!p || !state) return
+    const [w, h] = options.caps.formats[state.board.format]
+    return [
+      clamp(Math.round((p.x * 1000) / w), 0, 1000),
+      clamp(Math.round((p.y * 1000) / h), 0, 1000),
+    ]
+  }
+  stage.on('pointerdown', (e) => {
+    if (!state || state.locked || e.evt.button !== 0) return
+    if (state.brush.tool === 'select') {
+      if (e.target === stage || e.target.getParent() === canvas)
+        options.select('')
+      return
+    }
+    if (state.brush.tool !== 'ink') return
+    const p = point()
+    if (!p) return
+    stroke = [p]
+    line = new Line({
+      points: [],
+      stroke: state.brush.color,
+      strokeWidth: state.brush.size,
+      lineJoin: 'round',
+      listening: false,
+    })
+    canvas.add(line)
+  })
+  stage.on('pointermove', () => {
+    if (!line || !state || stroke.length >= 800) return
+    const p = point()
+    if (!p) return
+    const last = stroke[stroke.length - 1]
+    if (Math.hypot(last[0] - p[0], last[1] - p[1]) < 1.25) return
+    stroke.push(p)
+    const [w, h] = options.caps.formats[state.board.format]
+    line.points(stroke.flatMap(([x, y]) => [(x * w) / 1000, (y * h) / 1000]))
+    surface.batchDraw()
+  })
+  function finish() {
+    if (!line || !state) return
+    line.destroy()
+    line = undefined
+    if (stroke.length > 1)
+      options.stroke(
+        strokeLayer(
+          stroke,
+          state.brush,
+          options.caps.formats[state.board.format],
+        ),
+      )
+    stroke = []
+  }
+  stage.on('pointerup pointercancel pointerleave', finish)
+  canvas.on('dragend', () => {
+    if (!state || state.brush.tool !== 'hand') return
+    const [w, h] = options.caps.formats[state.board.format]
+    pan = {
+      x: canvas.x() - (stage.width() - w * scale) / 2,
+      y: canvas.y() - (stage.height() - h * scale) / 2,
+    }
+  })
+  const observer = new ResizeObserver(layout)
+  observer.observe(host)
+  return {
+    update(s: CanvasState) {
+      const prev = state
+      state = s
+      if (
+        (s.zoom === 1 && prev?.zoom !== 1) ||
+        prev?.board.format !== s.board.format
+      )
+        pan = { x: 0, y: 0 }
+      const color = getComputedStyle(host).getPropertyValue(
+        '--color-accent-solid',
+      )
+      resize.borderStroke(color)
+      resize.anchorStroke(color)
+      if (
+        prev?.board !== s.board ||
+        prev?.brush.tool !== s.brush.tool ||
+        prev?.locked !== s.locked
+      )
+        draw(s)
+      else {
+        selection(s)
+        layout()
+      }
+    },
+    image(id: string, img?: HTMLImageElement) {
+      if (img) images.set(id, img)
+      else images.delete(id)
+      if (state) draw(state)
+    },
+    reset() {
+      pan = { x: 0, y: 0 }
+      layout()
+    },
+    destroy() {
+      observer.disconnect()
+      images.clear()
+      stage.destroy()
+    },
+  }
+}
+export type Drawing = ReturnType<typeof createDrawing>
