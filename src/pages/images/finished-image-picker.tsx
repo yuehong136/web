@@ -33,6 +33,9 @@ import '@/pages/images/finished-image-picker.css'
 type Props = {
   purpose: 'video_frame' | 'export'
   disabled?: boolean
+  versionsOnly?: boolean
+  label?: string
+  hint?: string
   exclude?: string[]
   onSelect: (fileId: string, source?: VersionSource) => void
 }
@@ -276,7 +279,7 @@ function Choices(props: Props) {
   if (support.isPending) return <output>{t('common.loading')}</output>
   return (
     <>
-      {support.data?.compose && (
+      {!props.versionsOnly && support.data?.compose && (
         <SegmentedControl
           size="sm"
           aria-label={t(ns + 'origin')}
@@ -301,7 +304,7 @@ function Choices(props: Props) {
       <div className="min-h-0 space-y-space-sm overflow-auto overscroll-contain p-space-2xs">
         {source === 'works' && support.data?.compose ? (
           <Works {...props} />
-        ) : (
+        ) : props.versionsOnly ? null : (
           <Originals {...props} />
         )}
       </div>
@@ -312,15 +315,15 @@ export function FinishedImagePicker(props: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const video = props.purpose === 'video_frame'
-  const title = t(video ? 'studio.videos.gallery' : key + 'add')
+  const title = props.label ?? t(video ? 'studio.videos.gallery' : key + 'add')
   return (
     <ModalRoot open={open} onOpenChange={setOpen}>
       <ModalTrigger
         render={
           <Button
             type="button"
-            size={video ? 'sm' : 'icon'}
-            variant={video ? 'outline' : 'ghost'}
+            size={video || props.label ? 'sm' : 'icon'}
+            variant={video || props.label ? 'outline' : 'ghost'}
             disabled={props.disabled}
             aria-label={title}
             title={title}
@@ -328,7 +331,7 @@ export function FinishedImagePicker(props: Props) {
         }
       >
         <Images />
-        {video && title}
+        {(video || props.label) && title}
       </ModalTrigger>
       <ModalContent className="finished-picker flex max-w-3xl flex-col gap-space-sm overflow-hidden p-space-md">
         <header className="flex items-center justify-between gap-space-xs">
@@ -347,7 +350,7 @@ export function FinishedImagePicker(props: Props) {
           </ModalClose>
         </header>
         <ModalDescription className="text-xs text-fg-muted">
-          {t(key + (video ? 'video' : 'reference'))}
+          {props.hint ?? t(key + (video ? 'video' : 'reference'))}
         </ModalDescription>
         {open && (
           <Choices

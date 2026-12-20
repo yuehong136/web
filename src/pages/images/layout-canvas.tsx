@@ -43,16 +43,18 @@ export function nudge(rect: Rect, dx: number, dy: number) {
   }
 }
 
-function MoveTarget({
+export function LayoutMoveTarget({
   rect,
-  board,
-  draft,
+  format,
+  manual,
+  commit,
   edit,
 }: {
   edit?: () => void
   rect: Rect
-  board: LayoutBoard
-  draft: StudioDraft
+  format: BoardId
+  manual?: Pick<Placement, 'x' | 'y' | 'scale'>
+  commit: (value: Placement) => void
 }) {
   const { t } = useTranslation()
   const start = useRef<
@@ -60,10 +62,9 @@ function MoveTarget({
     | undefined
   >(undefined)
   const [drag, setDrag] = useState<Placement>()
-  const manual = board.positions.find((p) => p.layer_id === rect.layer_id)
   const position = { ...rect, ...manual }
   const box = drag ?? position
-  const [width, height] = boardSizes[board.id]
+  const [width, height] = boardSizes[format]
   const move = (e: PointerEvent<HTMLButtonElement>) => {
     const origin = start.current
     if (!origin || origin.pointer !== e.pointerId) return
@@ -111,7 +112,7 @@ function MoveTarget({
         setDrag(undefined)
         start.current = undefined
         if (next && (next.x !== position.x || next.y !== position.y))
-          place(draft, board, next)
+          commit(next)
       }}
       onKeyDown={(event) => {
         if (event.key === 'Enter' && edit) {
@@ -134,7 +135,7 @@ function MoveTarget({
             : event.key === 'ArrowDown'
               ? amount
               : 0
-        place(draft, board, nudge(position, dx / width, dy / height))
+        commit(nudge(position, dx / width, dy / height))
       }}
     >
       {drag && (
@@ -281,7 +282,7 @@ export function LayoutCanvas({
                 )
               })}
             {rect && !disabled && !immovable(draft.live, rect.layer_id) && (
-              <MoveTarget
+              <LayoutMoveTarget
                 key={board.id + rect.layer_id}
                 rect={rect}
                 edit={
@@ -289,8 +290,11 @@ export function LayoutCanvas({
                     ? () => focusField?.(rect.layer_id)
                     : undefined
                 }
-                board={board}
-                draft={draft}
+                format={board.id}
+                manual={board.positions.find(
+                  (p) => p.layer_id === rect.layer_id,
+                )}
+                commit={(next) => place(draft, board, next)}
               />
             )}
           </div>
