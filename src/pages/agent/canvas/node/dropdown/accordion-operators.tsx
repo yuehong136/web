@@ -222,6 +222,7 @@ export function PipelineAccordionOperators({
     supported.has(operator.toLowerCase())
   const operators = [
     ...restrictSingleOperatorOnCanvas([Operator.Parser, Operator.Tokenizer]),
+    Operator.Compiler,
     Operator.Extractor,
   ].filter(available)
   const chunkerOperators = restrictSingleOperatorOnCanvas([
@@ -230,6 +231,7 @@ export function PipelineAccordionOperators({
   ]).filter(available)
   const showChunker =
     getOperatorTypeFromId(nodeId) !== Operator.Extractor &&
+    getOperatorTypeFromId(nodeId) !== Operator.Compiler &&
     chunkerOperators.length > 0
 
   if (!operators.length && !showChunker) {

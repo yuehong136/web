@@ -10,6 +10,7 @@ import { resolveLocalizedText } from '@/lib/agent'
 import { toast } from '@/lib/toast'
 import type { AgentTraceItem } from '@/types/agent'
 import { adaptAgentTraceItems } from '../../../adapters'
+import { compilerConfigured } from '../../../constant/compiler'
 import { BeginId, Operator } from '../../../constant'
 import { useGetBeginNodeDataInputs } from '../../../hooks/use-get-begin-query'
 import { useSaveGraph } from '../../../hooks/use-save-graph'
@@ -52,6 +53,12 @@ export function usePipelineWorkbench({
 }: UsePipelineWorkbenchOptions): PipelineRuntimeController {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const invalidCompiler = useGraphStore((state) =>
+    state.nodes?.some(
+      ({ data }) =>
+        data.label === Operator.Compiler && !compilerConfigured(data.form),
+    ),
+  )
   const getNode = useGraphStore((state) => state.getNode)
   const findNodeByName = useGraphStore((state) => state.findNodeByName)
   const updateNodeForm = useGraphStore((state) => state.updateNodeForm)
@@ -202,8 +209,10 @@ export function usePipelineWorkbench({
       }
 
       clearPipelineState()
-      if (!findNodeByName(Operator.Tokenizer)) {
-        const message = t('agent.pipelineRun.notices.tokenizerRequired')
+      if (invalidCompiler || !findNodeByName(Operator.Tokenizer)) {
+        const message = invalidCompiler
+          ? t('flow.compilerRequired')
+          : t('agent.pipelineRun.notices.tokenizerRequired')
         setLastError(message)
         setStatus(PipelineRuntimeStatus.ERROR)
         onViewChange(PipelineWorkbenchView.RUN)
@@ -322,6 +331,7 @@ export function usePipelineWorkbench({
       canvasId,
       clearPipelineState,
       findNodeByName,
+      invalidCompiler,
       getNode,
       onViewChange,
       owner,

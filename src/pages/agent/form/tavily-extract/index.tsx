@@ -26,10 +26,16 @@ import {
 import { useFormValues } from '../../hooks/use-form-values'
 import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../../types'
-import { FormWrapper, Output, transferOutputs } from '../components'
+import {
+  ApiKeyField,
+  FormWrapper,
+  Output,
+  transferOutputs,
+} from '../components'
 
 const schema = z.object({
-  urls: z.string().optional(),
+  api_key: z.string().optional(),
+  urls: z.union([z.string(), z.array(z.string())]).optional(),
   extract_depth: z.string().optional(),
   format: z.string().optional(),
   outputs: z.record(z.string(), z.any()).optional(),
@@ -54,6 +60,7 @@ export function TavilyExtractForm({ node }: INextOperatorForm) {
   return (
     <Form {...form}>
       <FormWrapper>
+        <ApiKeyField />
         <FormField
           control={form.control}
           name="urls"
@@ -65,9 +72,16 @@ export function TavilyExtractForm({ node }: INextOperatorForm) {
                   rows={4}
                   placeholder="https://example.com"
                   {...field}
-                  value={field.value ?? ''}
+                  value={
+                    Array.isArray(field.value)
+                      ? field.value.join('\n')
+                      : (field.value ?? '')
+                  }
                 />
               </FormControl>
+              <p className="text-xs text-fg-muted">
+                {t('flow.tavilyUrlsHint')}
+              </p>
             </FormItem>
           )}
         />

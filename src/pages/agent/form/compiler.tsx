@@ -1,0 +1,116 @@
+import { useQuery } from '@tanstack/react-query'
+import { useId } from 'react'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { compilationAPI } from '@/api/knowledge-compilation'
+import { compilationKeys } from '@/hooks/use-knowledge-compilation'
+import { useSharedModelOwner } from '@/hooks/model-owner'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Form, FormField } from '@/components/ui/form'
+import { initialCompilerValues, pipelineGroups } from '../constant/compiler'
+import { useFormValues } from '../hooks/use-form-values'
+import { useWatchFormChange } from '../hooks/use-watch-form-change'
+import type { INextOperatorForm } from '../types'
+import { FormWrapper, Output, buildOutputList } from './components'
+import { LLMSelectField } from './components/llm-select-field'
+
+export function CompilerForm({ node }: INextOperatorForm) {
+  const { t } = useTranslation()
+  const prefix = useId()
+  const shared = useSharedModelOwner()
+  const groups = useQuery({
+    queryKey: compilationKeys.groups(),
+    queryFn: compilationAPI.groups,
+    enabled: !shared,
+    retry: false,
+  })
+  const options = pipelineGroups(groups.data?.groups ?? [])
+  const values = useFormValues(initialCompilerValues, node)
+  const form = useForm<typeof initialCompilerValues>({ defaultValues: values })
+  useWatchFormChange(node?.id, form)
+  return (
+    <Form {...form}>
+      <FormWrapper>
+        <LLMSelectField />
+        <FormField
+          control={form.control}
+          name="compilation_template_group_ids"
+          render={({ field }) => {
+            const selected = field.value ?? []
+            const missing = selected.filter(
+              (id) => !options.some((option) => option.id === id),
+            )
+            return (
+              <fieldset className="min-w-0 space-y-space-sm text-sm">
+                <legend className="font-medium">
+                  {t('flow.compilerGroups')}
+                </legend>
+                {shared ? (
+                  <p className="text-fg-muted">{t('flow.compilerOwner')}</p>
+                ) : groups.isError ? (
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={() => void groups.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                ) : groups.isPending ? (
+                  t('common.loading')
+                ) : (
+                  <>
+                    {!options.length && (
+                      <p className="text-fg-muted">{t('flow.compilerEmpty')}</p>
+                    )}
+                    {options.map(({ id, name, templates }) => (
+                      <label
+                        key={id}
+                        htmlFor={prefix + id}
+                        className="flex cursor-pointer items-start gap-space-sm break-words"
+                      >
+                        <Checkbox
+                          id={prefix + id}
+                          checked={selected.includes(id)}
+                          onCheckedChange={(next) =>
+                            field.onChange(
+                              next === true
+                                ? [...selected, id]
+                                : selected.filter((item) => item !== id),
+                            )
+                          }
+                        />
+                        <span className="min-w-0">
+                          {name}
+                          {templates.some(({ kind }) => kind === 'tree') && (
+                            <span className="block text-xs text-fg-muted">
+                              {t('flow.compilerTree')}
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    ))}
+                    {!!missing.length && (
+                      <Button
+                        variant="outline"
+                        type="button"
+                        onClick={() =>
+                          field.onChange(
+                            selected.filter((id) => !missing.includes(id)),
+                          )
+                        }
+                      >
+                        {t('flow.compilerMissing', { count: missing.length })}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </fieldset>
+            )
+          }}
+        />
+        <Output list={buildOutputList(initialCompilerValues.outputs)} />
+      </FormWrapper>
+    </Form>
+  )
+}

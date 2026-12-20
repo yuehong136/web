@@ -82,6 +82,7 @@ export const Operator = {
   TokenChunker: 'TokenChunker',
   TitleChunker: 'TitleChunker',
   Extractor: 'Extractor',
+  Compiler: 'Compiler',
 } as const
 
 export type Operator = (typeof Operator)[keyof typeof Operator]
@@ -104,7 +105,6 @@ export const RewriteQuestionHandleId = {
   Right: 'b',
 } as const
 
-// ==================== 节点映射 ====================
 export const NodeMap: Record<string, string> = {
   [Operator.Begin]: 'beginNode',
   [Operator.Retrieval]: 'retrievalNode',
@@ -162,9 +162,9 @@ export const NodeMap: Record<string, string> = {
   [Operator.TokenChunker]: 'chunkerNode',
   [Operator.TitleChunker]: 'chunkerNode',
   [Operator.Extractor]: 'contextNode',
+  [Operator.Compiler]: 'contextNode',
 }
 
-// ==================== Agent对话模式 ====================
 export const AgentDialogueMode = {
   Conversational: 'conversational',
   Task: 'task',
@@ -740,7 +740,6 @@ export const initialTavilyValues = {
   },
 }
 
-// TavilyExtract节点初始值
 export const TavilyExtractDepth = {
   Basic: 'basic',
   Advanced: 'advanced',
@@ -752,6 +751,7 @@ export const TavilyExtractFormat = {
 } as const
 
 export const initialTavilyExtractValues = {
+  api_key: '',
   urls: '',
   extract_depth: TavilyExtractDepth.Basic,
   format: TavilyExtractFormat.Markdown,
@@ -960,7 +960,6 @@ export const initialExcelProcessorValues = {
 }
 
 export { initialDocGeneratorValues } from '../form/doc-generator/constants'
-// Pipeline节点初始值
 export const initialFileValues = {
   outputs: {
     name: { type: 'string', value: '' },
@@ -1063,6 +1062,7 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.TokenChunker]: [Operator.Begin],
   [Operator.TitleChunker]: [Operator.Begin],
   [Operator.Extractor]: [Operator.Begin],
+  [Operator.Compiler]: [Operator.Begin],
 }
 
 export const NoDebugOperatorsList = [
@@ -1080,6 +1080,7 @@ export const NoDebugOperatorsList = [
   Operator.TokenChunker,
   Operator.TitleChunker,
   Operator.Extractor,
+  Operator.Compiler,
   Operator.Tool,
   Operator.Loop,
 ]
@@ -1092,6 +1093,7 @@ export const NoCopyOperatorsList = [
   Operator.TokenChunker,
   Operator.TitleChunker,
   Operator.Extractor,
+  Operator.Compiler,
 ]
 
 // ==================== Placeholder节点尺寸 ====================
@@ -1330,12 +1332,10 @@ export const DataflowOperator = {
   TokenChunker: 'TokenChunker',
   TitleChunker: 'TitleChunker',
   Extractor: 'Extractor',
+  Compiler: 'Compiler',
 } as const
 
-// ==================== Pipeline相关常量 ====================
 export const FileId = 'File'
-
-// RetrievalFrom 已在上方定义，避免重复声明
 
 export const BeginQueryTypeMap = {
   [BeginQueryType.Line]: TypesWithArray.String,

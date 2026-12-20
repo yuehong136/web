@@ -1181,6 +1181,16 @@ export default {
     titleChunkerDescription:
       '按标题层级将文档切分为章节，并可用正则规则选择层级或分组方式。',
     extractor: '提取器',
+    tavilyUrlsHint:
+      '用逗号或换行分隔网址，也可引用变量，如 {sys.query}。留空时使用用户问题。',
+    compilerRequired: '请为每个结构编译节点选择聊天模型和至少一个文件模板组。',
+    compiler: '结构编译',
+    compilerDescription: '按模板提取文档结构，将原始分块传给下一步。',
+    compilerGroups: '文件模板组 · 至少选一组',
+    compilerEmpty: '请先在知识库编译中创建含非树形模板的文件模板组。',
+    compilerTree: '此步骤跳过树形模板，树形模板在文档编译时执行。',
+    compilerMissing: '移除不可用的组（{{count}}）',
+    compilerOwner: '仅流水线所有者可选择模板组。',
     extractorDescription:
       '使用 LLM 从文档块（例如摘要、分类等）中提取结构化见解。',
     fileFormat: '文件格式',

@@ -178,6 +178,10 @@ export const useInitializeOperatorParams = () => {
       [Operator.Tokenizer]: initialTokenizerValues,
       [Operator.TokenChunker]: initialTokenChunkerValues,
       [Operator.TitleChunker]: initialTitleChunkerValues,
+      [Operator.Compiler]: {
+        ...getOperatorDefaultForm(Operator.Compiler),
+        llm_id: defaultChatModel,
+      },
       [Operator.Extractor]: {
         ...initialExtractorValues,
         llm_id: defaultChatModel,

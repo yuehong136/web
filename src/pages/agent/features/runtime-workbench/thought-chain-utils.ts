@@ -131,6 +131,7 @@ const DATA_COMPONENT_TYPES = new Set<string>([
   Operator.Tokenizer,
   Operator.TokenChunker,
   Operator.TitleChunker,
+  Operator.Compiler,
   Operator.Extractor,
 ])
 

@@ -12,6 +12,7 @@ import { CrawlerForm } from '../../../form/crawler'
 import { DataOperationsForm } from '../../../form/data-operations'
 import { DuckDuckGoForm } from '../../../form/duckduckgo'
 import { EmailForm } from '../../../form/email'
+import { CompilerForm } from '../../../form/compiler'
 import { ExtractorForm } from '../../../form/extractor'
 import { ExeSQLForm } from '../../../form/exesql'
 import { GithubForm } from '../../../form/github'
@@ -88,6 +89,7 @@ export const migratedFormRenderers: Record<
   [Operator.PipelineChunker]: PipelineChunkerForm,
   [Operator.TokenChunker]: TokenChunkerForm,
   [Operator.Extractor]: ExtractorForm,
+  [Operator.Compiler]: CompilerForm,
   [Operator.TitleChunker]: TitleChunkerForm,
   [Operator.DocGenerator]: DocGeneratorForm,
   [Operator.Browser]: BrowserForm,

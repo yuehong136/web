@@ -121,6 +121,7 @@ export function resolveTraceKind(value: unknown): TraceSpanKind {
   if (
     text.includes('parser') ||
     text.includes('splitter') ||
+    text.includes('compiler') ||
     text.includes('extractor') ||
     text.includes('data') ||
     text.includes('file') ||

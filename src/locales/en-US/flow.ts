@@ -640,6 +640,20 @@ export default {
     exitLoopDescription:
       'Equivalent to "break". This node has no configuration items. When the loop body reaches this node, the loop terminates.',
     extractor: 'Transformer',
+    tavilyUrlsHint:
+      'Separate URLs with commas or new lines, or enter a variable such as {sys.query}. Leave blank to use the query.',
+    compilerRequired:
+      'Select a chat model and at least one file template group for each Compiler.',
+    compiler: 'Compiler',
+    compilerDescription:
+      'Build structures from chunks and pass the original chunks to the next step.',
+    compilerGroups: 'File template groups · Select at least one',
+    compilerEmpty:
+      'Create a file template group with a non-tree template in Knowledge compilation.',
+    compilerTree:
+      'Tree templates run during document compilation. This step skips them.',
+    compilerMissing: 'Remove unavailable groups ({{count}})',
+    compilerOwner: 'Only the pipeline owner can select template groups.',
     extractorDescription:
       'Use an LLM to extract structured insights from document chunks—such as summaries, classifications, etc.',
     fileDescription: 'File node',

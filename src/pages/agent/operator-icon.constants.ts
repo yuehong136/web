@@ -1,6 +1,7 @@
 import { Operator } from './constant'
 import {
   Bot,
+  BookOpen,
   ChartCandlestick,
   Code,
   Combine,
@@ -104,6 +105,7 @@ export const LucideIconMap: Record<string, typeof Bot> = {
   [Operator.TokenChunker]: ListTree,
   [Operator.TitleChunker]: Layers,
   [Operator.Extractor]: Filter,
+  [Operator.Compiler]: BookOpen,
 }
 
 /**
@@ -131,6 +133,7 @@ const CATEGORY_MEMBERS: Record<
     Operator.Agent,
     Operator.RewriteQuestion,
     Operator.KeywordExtract,
+    Operator.Compiler,
     Operator.Extractor,
   ],
   knowledge: [Operator.Retrieval],

@@ -10,6 +10,7 @@ const pipelineOperators = new Set<string>([
   Operator.TitleChunker,
   'Splitter',
   'HierarchicalMerger',
+  Operator.Compiler,
   Operator.Extractor,
 ])
 

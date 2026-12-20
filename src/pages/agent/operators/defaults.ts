@@ -1,3 +1,4 @@
+import { initialCompilerValues } from '../constant/compiler'
 import { initialKeenableValues } from '../constant/keenable'
 import { initialDeepLValues } from '../constant/deepl'
 import {
@@ -131,6 +132,7 @@ const operatorDefaultValues: Record<OperatorType, Record<string, unknown>> = {
   [Operator.TokenChunker]: initialTokenChunkerValues,
   [Operator.TitleChunker]: initialTitleChunkerValues,
   [Operator.Extractor]: initialExtractorValues,
+  [Operator.Compiler]: initialCompilerValues,
 }
 
 function cloneValue<T>(value: T): T {

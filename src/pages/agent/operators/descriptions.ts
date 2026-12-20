@@ -54,6 +54,7 @@ export const operatorDescriptions: Partial<Record<Operator, string>> = {
   Tokenizer: '将文本切分为 token。',
   TokenChunker: '按 Token、字符数、分隔符或单块模式切分文档。',
   TitleChunker: '按标题层级或分组规则切分文档。',
+  Compiler: '使用文件模板组编译结构化信息，并传递原始分块。',
   Extractor: '从文档块中抽取结构化信息。',
 }
 

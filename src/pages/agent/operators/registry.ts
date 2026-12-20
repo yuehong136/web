@@ -118,9 +118,12 @@ const definitions: Record<Operator, Config> = {
     consumesBeginInputs: true,
   }),
   [Operator.TavilySearch]: agentTool('Tavily Search', {
+    descriptionKey: 'flow.tavilySearchDescription',
     consumesBeginInputs: true,
   }),
-  [Operator.TavilyExtract]: agentTool('Tavily Extract'),
+  [Operator.TavilyExtract]: agentTool('Tavily Extract', {
+    descriptionKey: 'flow.tavilyExtractDescription',
+  }),
   [Operator.ImageGeneration]: agentTool('Image Generation', {
     descriptionKey: 'flow.imageGenerationDescription',
     consumesBeginInputs: true,
@@ -181,6 +184,9 @@ const definitions: Record<Operator, Config> = {
     descriptionKey: 'flow.tokenChunkerDescription',
   }),
   [Operator.TitleChunker]: pipelineNode('Title Chunker'),
+  [Operator.Compiler]: pipelineNode('Compiler', {
+    descriptionKey: 'flow.compilerDescription',
+  }),
   [Operator.Extractor]: pipelineNode('Extractor', {
     allowSingleStepDebug: true,
   }),
