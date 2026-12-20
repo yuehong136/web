@@ -19,6 +19,7 @@ import {
 } from '@/pages/settings/model-gateway/components/models/model-status'
 import { ProviderBalance } from './provider-balance'
 import { ProviderTasks } from './provider-tasks'
+import { ConnectionModels } from './connection-models'
 import { InstanceModelForm } from './instance-model-form'
 import { ModelMutationError } from './model-mutation-error'
 
@@ -59,6 +60,7 @@ export function ConnectionRow({
   const [key, setKey] = useState('')
   const [baseUrl, setBaseUrl] = useState(instance.base_url)
   const [region, setRegion] = useState(instance.region)
+  const [activate, setActivate] = useState(false)
   const [clear, setClear] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
   const [removing, setRemoving] = useState(false)
@@ -83,6 +85,7 @@ export function ConnectionRow({
     setNameError(null)
     setKey('')
     setClear(false)
+    setActivate(false)
     setBaseUrl(instance.base_url)
     setRegion(instance.region)
     setFailure(null)
@@ -154,6 +157,7 @@ export function ConnectionRow({
               {t('settings.models.connection.validate')}
             </Button>
           )}
+          <ConnectionModels instance={instance} />
           <InstanceModelForm
             provider={instance.provider_name}
             instance={instance.id}
@@ -228,6 +232,7 @@ export function ConnectionRow({
             }
             const nextRegion = google ? region.trim() : region
             const changes = {
+              ...(!active && activate && { status: 'active' as const }),
               ...(nextName !== instance.instance_name && {
                 instance_name: nextName,
               }),
@@ -270,6 +275,21 @@ export function ConnectionRow({
             )
           }}
         >
+          {!active && (
+            <Label
+              htmlFor={`activate-${instance.id}`}
+              className="flex items-center gap-space-sm text-sm text-fg sm:col-span-2"
+            >
+              <Checkbox
+                id={`activate-${instance.id}`}
+                checked={activate}
+                onCheckedChange={setActivate}
+              />
+              {t('settings.models.instances.enabled', {
+                name: instance.instance_name,
+              })}
+            </Label>
+          )}
           <div className="sm:col-span-2">
             <Input
               ref={nameInput}

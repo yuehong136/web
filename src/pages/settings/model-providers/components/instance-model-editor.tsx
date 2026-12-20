@@ -41,7 +41,7 @@ export function InstanceModelEditor({
   existingNames?: ReadonlySet<string>
   /** The provider's catalog models to offer by name; choosing one fills in what the catalog declares. */
   candidates?: readonly CatalogModel[]
-  model?: Pick<TenantModel, 'name' | 'model_types' | 'max_tokens'>
+  model?: Pick<TenantModel, 'name' | 'model_types' | 'max_tokens' | 'is_tools'>
   onCancel?: () => void
 }) {
   const { t } = useTranslation()
@@ -55,7 +55,9 @@ export function InstanceModelEditor({
   const [tokens, setTokens] = useState<number | undefined>(
     model?.max_tokens ?? draft?.max_tokens ?? 0,
   )
-  const [tools, setTools] = useState(draft?.is_tools ?? false)
+  const [tools, setTools] = useState(
+    model?.is_tools ?? draft?.is_tools ?? false,
+  )
   const [failed, setFailed] = useState(false)
   return (
     <form
@@ -72,6 +74,7 @@ export function InstanceModelEditor({
           tokens === undefined ||
           !Number.isSafeInteger(tokens) ||
           tokens < 0 ||
+          tokens > 2147483647 ||
           (!model && existingNames.has(name.trim()))
         ) {
           setFailed(true)
@@ -155,9 +158,9 @@ export function InstanceModelEditor({
         }
         min={0}
         step={1}
-        disabled={!!model}
+        max={2147483647}
       />
-      {!model && !types.includes('video_generation') && (
+      {!types.includes('video_generation') && (
         <label
           htmlFor={`${id}-tools`}
           className="flex items-center gap-space-sm"

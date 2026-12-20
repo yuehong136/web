@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import {
+  CheckCircle2,
+  CircleAlert,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from 'lucide-react'
+import { modelProvidersAPI } from '@/api/llm-providers'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
 import type { TenantModel } from '@/api/llm-provider-types'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,15 +36,30 @@ export function ModelRowActions({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const check = useModelProviderMutation()
+  const disabled = pending || check.isPending
+  const verification = model.extra?.verify
   const actions = t('common.modelPicker.actions', { name: model.name })
   return (
     <span className="flex items-center justify-end gap-space-xs">
+      {verification === 'success' && (
+        <CheckCircle2
+          aria-label={t('settings.models.instances.probePassed')}
+          className="size-icon-sm text-success-fg"
+        />
+      )}
+      {verification === 'fail' && (
+        <CircleAlert
+          aria-label={t('settings.models.instances.probeFailed')}
+          className="size-icon-sm text-danger-fg"
+        />
+      )}
       <Switch
         aria-label={t('settings.models.instances.enabled', {
           name: model.name,
         })}
         checked={model.status === 'active'}
-        disabled={pending}
+        disabled={disabled}
         onCheckedChange={onToggle}
       />
       <InstanceModelForm
@@ -50,13 +73,19 @@ export function ModelRowActions({
             variant="ghost"
             aria-label={t('settings.models.instances.editModelTypes')}
             title={t('settings.models.instances.editModelTypes')}
-            disabled={pending}
+            disabled={disabled}
           >
             <Pencil aria-hidden className="size-icon-sm" />
           </Button>
         }
       />
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          if (next && !check.isPending) check.reset()
+          setOpen(next)
+        }}
+      >
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -76,11 +105,52 @@ export function ModelRowActions({
           <p className="px-space-sm py-space-xs text-xs break-all text-fg-muted">
             {t('common.modelPicker.identity', { id: model.id })}
           </p>
+          {model.model_types.includes('image_generation') && (
+            <p className="px-space-sm text-xs text-fg-muted">
+              {t('settings.models.connection.instanceImageProbe')}
+            </p>
+          )}
+          {model.model_types.includes('video_generation') && (
+            <p className="px-space-sm text-xs text-fg-muted">
+              {t('settings.models.connection.videoProbe')}
+            </p>
+          )}
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            disabled={pending}
+            className="w-full justify-start"
+            loading={check.isPending}
+            disabled={disabled || model.effective_status !== 'active'}
+            onClick={() =>
+              check.mutate(() =>
+                modelProvidersAPI.verifyInstance(
+                  model.provider_name,
+                  model.instance_id,
+                  model,
+                ),
+              )
+            }
+          >
+            {t('settings.models.instances.testModel')}
+          </Button>
+          {check.isError && (
+            <p role="alert" className="px-space-sm text-xs text-danger-fg">
+              {t('settings.models.connection.invalid')}
+            </p>
+          )}
+          {check.isSuccess && (
+            <output className="block px-space-sm text-xs break-all text-success-fg">
+              {t('settings.models.connection.verifiedModel', {
+                name: model.name,
+              })}
+            </output>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
             onClick={() => {
               setOpen(false)
               onRemove()

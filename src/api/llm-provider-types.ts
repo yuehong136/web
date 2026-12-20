@@ -126,6 +126,9 @@ export const tenantModelSchema = z
     model_types: capabilities,
     status: modelStatusSchema,
     effective_status: modelStatusSchema,
+    extra: z
+      .object({ verify: z.enum(['success', 'fail', 'unknown']).optional() })
+      .optional(),
     max_tokens: z.number().int().nonnegative().safe(),
     is_tools: z.boolean(),
     image_generation: imageGenerationSchema.optional(),

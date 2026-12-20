@@ -70,17 +70,18 @@ export function InstanceModelForm({
               ? undefined
               : (catalog.data ?? []).filter((item) => !taken.has(item.name))
           }
+          existingNames={taken}
           pending={mutation.isPending}
           submitLabel={t('common.save')}
           onCancel={() => setOpen(false)}
           onSubmit={async (input) => {
             await mutation.mutateAsync(() =>
               model
-                ? modelProvidersAPI.editModelTypes(
+                ? modelProvidersAPI.editModel(
                     provider,
                     instance,
-                    model.name,
-                    input.model_types,
+                    model.id,
+                    input,
                   )
                 : modelProvidersAPI.addModel(provider, instance, input),
             )

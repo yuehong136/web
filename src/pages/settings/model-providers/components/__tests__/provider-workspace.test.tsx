@@ -21,7 +21,9 @@ const mocks = vi.hoisted(() => ({
   providers: vi.fn(),
   instances: vi.fn(),
   models: vi.fn(),
-  editModelTypes: vi.fn(),
+  catalog: vi.fn(),
+  addModel: vi.fn(),
+  editModel: vi.fn(),
   updateInstance: vi.fn(),
   verifyInstance: vi.fn(),
   instanceTasks: vi.fn(),
@@ -404,7 +406,7 @@ it('tests the saved connection and retries a rejected rename without a credentia
   expect(row().querySelector('form')).toBeNull()
 })
 
-it('edits only the registered types, keeps a rejected draft, and refreshes inventory and defaults', async () => {
+it('edits registered settings, keeps a rejected draft, and refreshes inventory and defaults', async () => {
   mocks.instances.mockResolvedValue([
     {
       id: 'instance-a',
@@ -425,7 +427,7 @@ it('edits only the registered types, keeps a rejected draft, and refreshes inven
     is_tools: true,
   }
   mocks.models.mockResolvedValue([model])
-  mocks.editModelTypes
+  mocks.editModel
     .mockRejectedValueOnce(
       new APIError(409, 'CONFLICT', 'private server detail'),
     )
@@ -436,7 +438,7 @@ it('edits only the registered types, keeps a rejected draft, and refreshes inven
   const trigger = await vi.waitFor(async () => {
     await flush()
     const button = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Edit model types"]',
+      '[aria-label="Edit model"]',
     )
     expect(button).not.toBeNull()
     return button!
@@ -447,7 +449,20 @@ it('edits only the registered types, keeps a rejected draft, and refreshes inven
     [...dialog.querySelectorAll('input:disabled')].map(
       (field) => (field as HTMLInputElement).value,
     ),
-  ).toEqual(['Registered/model', '8192'])
+  ).toEqual(['Registered/model'])
+  const maxTokens =
+    dialog.querySelector<HTMLInputElement>('input[type=number]')!
+  expect(maxTokens.value).toBe('8192')
+  expect(
+    dialog.querySelector('[id$="-tools"]')?.getAttribute('aria-checked'),
+  ).toBe('true')
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(maxTokens, '0')
+    maxTokens.dispatchEvent(new Event('input', { bubbles: true }))
+  })
   const types = [...dialog.querySelectorAll<HTMLLabelElement>('fieldset label')]
   const toggle = (name: string) =>
     types
@@ -461,7 +476,7 @@ it('edits only the registered types, keeps a rejected draft, and refreshes inven
   expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
     'Select at least one model type.',
   )
-  expect(mocks.editModelTypes).not.toHaveBeenCalled()
+  expect(mocks.editModel).not.toHaveBeenCalled()
 
   await act(async () => toggle('Embedding').click())
   await act(async () => submit())
@@ -477,11 +492,16 @@ it('edits only the registered types, keeps a rejected draft, and refreshes inven
   await act(async () => submit())
   await flush()
   await flush()
-  expect(mocks.editModelTypes).toHaveBeenLastCalledWith(
+  expect(mocks.editModel).toHaveBeenLastCalledWith(
     'OpenAI',
     'instance-a',
-    'Registered/model',
-    ['embedding'],
+    model.id,
+    {
+      model_name: model.name,
+      model_types: ['embedding'],
+      max_tokens: 0,
+      is_tools: true,
+    },
   )
   expect(
     client.getQueryState(modelProviderKeys.defaults())?.isInvalidated,
@@ -688,4 +708,73 @@ it('checks balances only on supported active connections, clears stale results o
   expect(container.textContent).not.toContain('USD')
   await click('Provider balance')
   expect(container.textContent).not.toContain('Credits12.5')
+})
+
+it('adds only unmatched models to one connection and retries just the rejected model', async () => {
+  mocks.instances.mockResolvedValue([instance()])
+  const catalog = ['Existing', 'Example A', 'Example B', 'Other'].map(
+    (name) => ({ ...model, name }),
+  )
+  mocks.catalog.mockResolvedValue(catalog)
+  mocks.models.mockResolvedValue([
+    catalog[0],
+    { ...catalog[2], instance_id: 'other' },
+  ])
+  mocks.addModel
+    .mockResolvedValueOnce(catalog[1])
+    .mockRejectedValueOnce(new Error('private-endpoint'))
+    .mockResolvedValueOnce(catalog[2])
+  await render()
+  const click = async (text: string) => {
+    const button = await vi.waitFor(async () => {
+      await flush()
+      const found = [
+        ...document.querySelectorAll<HTMLButtonElement>('button'),
+      ].find((el) => el.textContent === text)
+      expect(found?.disabled).toBe(false)
+      return found!
+    })
+    await act(async () => button.click())
+    await flush()
+  }
+  await click('Manage models')
+  await flush()
+  const search = document.querySelector<HTMLInputElement>(
+    'dialog input[type="search"]',
+  )!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(search, 'Example')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await click('Add matching models (2)')
+  expect(mocks.addModel).not.toHaveBeenCalled()
+  mocks.models.mockResolvedValue([catalog[0], catalog[1]])
+  await confirm()
+  await flush()
+  expect(document.body.textContent).toContain('Added 1')
+  expect(document.body.textContent).not.toContain('private-endpoint')
+  await click('Retry')
+  await confirm()
+  expect(
+    mocks.addModel.mock.calls.map(([provider, id, input]) => [
+      provider,
+      id,
+      input.model_name,
+    ]),
+  ).toEqual(
+    ['Example A', 'Example B', 'Example B'].map((name) => [
+      'OpenAI',
+      'instance-a',
+      name,
+    ]),
+  )
+  await click('Remove matching models (1)')
+  expect(mocks.deleteModel).not.toHaveBeenCalled()
+  await confirm()
+  expect(mocks.deleteModel).toHaveBeenCalledWith('OpenAI', 'instance-a', [
+    'Example A',
+  ])
 })

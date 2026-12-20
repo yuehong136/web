@@ -39,6 +39,7 @@ import { ModelCatalogDialog } from './components/model-catalog-dialog'
 import { ProviderCatalogDialog } from './components/provider-catalog-dialog'
 import { gatewayIndex } from './components/provider-health'
 import { ProviderList, type ModelsSelection } from './components/provider-list'
+import { SaveConnectionDraft } from './components/save-connection-draft'
 import { ProviderRegionField } from './components/provider-region-field'
 import { SystemSetting } from './components/system-setting'
 
@@ -304,6 +305,14 @@ export function ModelProvidersPage() {
               value={name}
               onChange={(event) => setName(event.target.value)}
               required
+            />
+            <SaveConnectionDraft
+              provider={provider}
+              name={name.trim()}
+              onSaved={() => {
+                select({ kind: 'provider', name: provider })
+                close()
+              }}
             />
             <ProviderRegionField
               provider={provider}

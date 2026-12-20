@@ -7,6 +7,8 @@ import {
   type CatalogModel,
   providerSchema,
   modelTypeSchema,
+  modelIdSchema,
+  type TenantModel,
   instanceSchema,
   tenantModelSchema,
   modelDefaultSchema,
@@ -96,6 +98,27 @@ function verifiedModel(response: unknown) {
     .safeParse(response)
   if (!decoded.success) invalid()
   return decoded.data
+}
+
+function confirmedModel(
+  value: unknown,
+  instance: string,
+  input: InstanceModelInput,
+  id?: string,
+) {
+  const row = tenantModelSchema.safeParse(value)
+  if (
+    !row.success ||
+    row.data.instance_id !== instance ||
+    (id !== undefined && row.data.id !== id) ||
+    row.data.name !== input.model_name ||
+    row.data.max_tokens !== input.max_tokens ||
+    row.data.is_tools !== input.is_tools ||
+    row.data.model_types.length !== input.model_types.length ||
+    !input.model_types.every((type) => row.data.model_types.includes(type))
+  )
+    invalid()
+  return row.data
 }
 
 /** A partial page must never become an authoritative model or credential inventory. */
@@ -366,13 +389,45 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       )
       return verifiedModel(response)
     },
-    verifyInstance: async (provider: string, instance: string) =>
-      verifiedModel(
+    verifyInstance: async (
+      provider: string,
+      instance: string,
+      model?: Pick<TenantModel, 'id' | 'name' | 'model_types'>,
+    ) => {
+      const result = verifiedModel(
         await apiClient.get(`${instancePath(provider, instance)}/connection`, {
           ...rest,
+          ...(model && { params: { model_id: modelIdSchema.parse(model.id) } }),
           cache: 'no-store',
         }),
-      ),
+      )
+      if (
+        model &&
+        (result.model_name !== model.name ||
+          !model.model_types.includes(result.model_type))
+      )
+        invalid()
+      return result
+    },
+    createDraft: async (provider: string, name: string) => {
+      const draft = instanceSchema.safeParse(
+        await apiClient.post(
+          `${providerPath(provider)}/instances`,
+          { instance_name: name },
+          rest,
+        ),
+      )
+      if (
+        !draft.success ||
+        !modelIdSchema.safeParse(draft.data.id).success ||
+        draft.data.instance_name !== name ||
+        draft.data.provider_name !== provider ||
+        draft.data.has_api_key ||
+        draft.data.status !== 'inactive'
+      )
+        invalid()
+      return draft.data
+    },
     createInstance: (
       provider: string,
       input: InstanceInput,
@@ -394,27 +449,45 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       }),
     models: (signal?: AbortSignal) =>
       inventory('/v1/models', tenantModelSchema, (row) => row.id, {}, signal),
-    addModel: (provider: string, instance: string, input: InstanceModelInput) =>
-      apiClient.post(
-        `${instancePath(provider, instance)}/models`,
-        {
-          model_name: input.model_name,
-          model_type: input.model_types,
-          max_tokens: input.max_tokens,
-          extra: { is_tools: input.is_tools },
-        },
-        rest,
-      ),
-    editModelTypes: (
+    addModel: async (
       provider: string,
       instance: string,
-      name: string,
-      types: ModelType[],
+      input: InstanceModelInput,
     ) =>
-      apiClient.put(
-        `${instancePath(provider, instance)}/models`,
-        { model_name: [name], model_type: types },
-        rest,
+      confirmedModel(
+        await apiClient.post(
+          `${instancePath(provider, instance)}/models`,
+          {
+            model_name: input.model_name,
+            model_type: input.model_types,
+            max_tokens: input.max_tokens,
+            extra: { is_tools: input.is_tools },
+          },
+          rest,
+        ),
+        instance,
+        input,
+      ),
+    editModel: async (
+      provider: string,
+      instance: string,
+      id: string,
+      input: InstanceModelInput,
+    ) =>
+      confirmedModel(
+        await apiClient.patch(
+          `${instancePath(provider, instance)}/models/${encodeURIComponent(input.model_name)}`,
+          {
+            model_id: modelIdSchema.parse(id),
+            model_type: input.model_types,
+            max_tokens: input.max_tokens,
+            extra: { is_tools: input.is_tools },
+          },
+          rest,
+        ),
+        instance,
+        input,
+        id,
       ),
     setModelStatus: (
       provider: string,
@@ -428,10 +501,14 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         { model_id: id, status: active ? 'active' : 'inactive' },
         rest,
       ),
-    deleteModel: (provider: string, instance: string, name: string) =>
+    deleteModel: (
+      provider: string,
+      instance: string,
+      name: string | string[],
+    ) =>
       apiClient.delete(`${instancePath(provider, instance)}/models`, {
         ...rest,
-        data: { model_name: [name] },
+        data: { model_name: Array.isArray(name) ? name : [name] },
       }),
     defaults: async (signal?: AbortSignal) => {
       const response: unknown = await apiClient.get('/v1/models/default', {

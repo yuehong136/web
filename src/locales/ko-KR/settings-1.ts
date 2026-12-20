@@ -50,7 +50,7 @@ export const translations = {
   'settings.models.localModel.editTitle': '{{provider}} 모델 편집',
   'settings.models.allProviders': '전체',
   'settings.models.instances.name': '인스턴스 이름',
-  'settings.models.instances.editModelTypes': '모델 유형 편집',
+  'settings.models.instances.editModelTypes': '모델 편집',
   'settings.models.instances.modelTypeRequired':
     '모델 유형을 하나 이상 선택하세요.',
   'settings.models.instances.maxTokens': '최대 토큰 수(0 허용)',

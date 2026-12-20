@@ -281,7 +281,17 @@ test('writes RAGFlow model and instance lifecycle requests with an opaque ID and
         path: new URL(String(input)).pathname,
         body: JSON.parse(String(init?.body)),
       })
-      return response(true)
+      return response(
+        init?.method === 'POST'
+          ? {
+              ...model(17),
+              name,
+              instance_id: 'primary',
+              provider_name: 'Fixture',
+              is_tools: true,
+            }
+          : true,
+      )
     },
   )
   const id = fixtureId(17)
@@ -689,4 +699,82 @@ test('tenant model names with embedded @ remain labels and default updates use o
     writes,
     items.map((item) => ({ model_type: 'chat', model_id: item.id })),
   )
+})
+
+test('reserves a name, probes a selected ID and edits the same registration without credential fields', async (t) => {
+  const registration = {
+    ...model(17),
+    name: 'group/a',
+    instance_id: fixtureId(19),
+    extra: { verify: 'unknown' },
+  }
+  const input = {
+    model_name: registration.name,
+    model_types: ['chat', 'image2text'] as ['chat', 'image2text'],
+    max_tokens: 0,
+    is_tools: false,
+  }
+  const draft = {
+    ...registration,
+    id: registration.instance_id,
+    has_api_key: false,
+    region: '',
+    base_url: '',
+    status: 'inactive',
+  }
+  const calls: Array<{ path: string; method?: string; body?: unknown }> = []
+  let reply: unknown = draft
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (url: URL | string | Request, init?: RequestInit) => {
+      const u = new URL(String(url))
+      calls.push({
+        path: u.pathname + u.search,
+        method: init?.method,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      })
+      return response(reply)
+    },
+  )
+  const reserve = () =>
+    modelProvidersAPI.createDraft('Provider', draft.instance_name)
+  assert.equal((await reserve()).id, draft.id)
+  assert.deepEqual(calls[0].body, { instance_name: draft.instance_name })
+  reply = { ...draft, status: 'active' }
+  await assert.rejects(reserve())
+  const verify = () =>
+    modelProvidersAPI.verifyInstance('Provider', draft.id, {
+      id: registration.id,
+      name: registration.name,
+      model_types: input.model_types,
+    })
+  reply = { verified: true, model_name: 'wrong row', model_type: 'chat' }
+  await assert.rejects(verify())
+  reply = { verified: true, model_name: registration.name, model_type: 'chat' }
+  await verify()
+  assert.deepEqual(calls.at(-1), {
+    path: `/api/v1/providers/Provider/instances/${draft.id}/connection?model_id=${registration.id}`,
+    method: 'GET',
+    body: undefined,
+  })
+  const save = () =>
+    modelProvidersAPI.editModel('Provider', draft.id, registration.id, input)
+  reply = { ...registration, id: fixtureId(1) }
+  await assert.rejects(save())
+  reply = registration
+  assert.equal((await save()).id, registration.id)
+  assert.deepEqual(calls.at(-1), {
+    path: `/api/v1/providers/Provider/instances/${draft.id}/models/group%2Fa`,
+    method: 'PATCH',
+    body: {
+      model_id: registration.id,
+      model_type: input.model_types,
+      max_tokens: 0,
+      extra: { is_tools: false },
+    },
+  })
+  reply = null
+  await modelProvidersAPI.deleteModel('Provider', draft.id, ['group/a', 'b'])
+  assert.deepEqual(calls.at(-1)?.body, { model_name: ['group/a', 'b'] })
 })
