@@ -17,10 +17,7 @@ import {
   createLine,
   changeLine,
 } from '../scene-edits'
-import { makeBatch } from '../scene-work'
-import { reviewIndex } from '../review-room'
 import { indexCut } from '../timeline'
-import { captionFile, vttFor } from '../scene-captions'
 import { groupShots, divide } from '../scene-tree'
 import {
   frozenRun,
@@ -418,51 +415,6 @@ it('scopes the quote, limits approvals to one call and recovers a paused receipt
   expect(resume.mock.calls[0][4]).toBe(1)
   expect(start).toHaveBeenCalledTimes(1)
 })
-it('limits a paid batch, retains unknown rates, and generates escaped local caption times', () => {
-  const unit = {
-    target_id: newId(),
-    clip_id: newId(),
-    scene_id: null,
-    samples: 10,
-    cached: false,
-    estimate_micros: 4,
-    state: 'pending' as const,
-  }
-  const steps = [
-    { ...unit, state: 'uncertain' as const },
-    { ...unit, estimate_micros: null },
-    ...Array.from({ length: 10 }, () => unit),
-  ]
-  const batch = makeBatch({ model: 'voice', proof: '1'.repeat(64), steps }, 32)
-  expect(batch).toMatchObject({ first: 1, count: 8, cost: null, later: 3 })
-  const [a, b] = grouped.clips
-  const cue = {
-    start: 9600,
-    end: 134400,
-    text: 'Sea <sky> & sail',
-    speaker: '',
-    subtitle: true,
-    id: newId(),
-    voice: null,
-  }
-  const clip = { ...b, script: { ...b.script!, lines: [cue] } }
-  expect(vttFor([a, clip])).toContain(
-    '00:00:03.200 --> 00:00:05.800\nSea &lt;sky&gt; &amp; sail',
-  )
-  expect(vttFor([clip])).toContain('00:00:00.200 --> 00:00:02.800')
-  expect(captionFile([a, clip], false)).toBe(
-    '1\n00:00:03,200 --> 00:00:05,800\nSea &lt;sky&gt; &amp; sail\n',
-  )
-  const items = indexCut({ ...grouped, clips: [a, clip] }, library).video
-  const all = reviewIndex(items),
-    scene = reviewIndex(items.slice(1))
-  expect(all.lines[0].from).toBe(153600)
-  expect(scene.lines[0].from).toBe(9600)
-  expect(scene.lines[0].cue).toBe(cue.id)
-  expect(scene.base).toBe(72)
-  expect(scene.shots[0].from).toBe(0)
-  expect(scene.shots[0].item.clip.id).toBe(b.id)
-})
 it('keeps cross-episode selections explicit while filtering and opens a scope without a dispatch', async () => {
   const base = divide(grouped, indexCut(grouped, library).video[1], 'East')
   const cue = createLine(base.clips[1], 0, 'Goodnight')
@@ -567,4 +519,63 @@ it('retrieves an older checkpoint and returns to the same filtered page without 
   expect(button('仅本版')?.getAttribute('aria-pressed')).toBe('true')
   expect(document.activeElement).toBe(host.querySelector('.cs-run-row'))
   expect(resume).not.toHaveBeenCalled()
+})
+
+it('keeps a large voice selection explicit, reversible, and ordered across filters and pages', async () => {
+  const doc = structuredClone(grouped)
+  const clip = doc.clips[0]
+  const first = createLine(clip, 0, 'First')
+  clip.script!.lines = Array.from({ length: 65 }, (_, i) => ({
+    ...first,
+    id: newId(),
+    start: i * 2000,
+    end: i * 2000 + 1500,
+    text: 'Voice ' + i,
+    speaker: i === 64 ? 'Fisher' : 'Waves',
+  }))
+  const quote = vi
+    .spyOn(sceneRuns, 'quote')
+    .mockRejectedValue(new Error('mock'))
+  vi.mocked(sceneRuns.models).mockResolvedValue([
+    {
+      id: newId(),
+      name: 'Reader',
+      provider: 'OpenAI',
+      instance: 'Team',
+      modes: ['voice'],
+    },
+  ])
+  await mount(doc)
+  await click('任务')
+  await available('配音')
+  await click('配音')
+  const rows = () => host.querySelectorAll('.cs-run-pick')
+  const search = () =>
+    host.querySelector<HTMLInputElement>(
+      'input[type=search][aria-label="搜索集、场次、镜头或台词"]',
+    )!
+  expect(host.textContent).toContain('已选 0 / 32')
+  expect(rows()).toHaveLength(32)
+  await click('选中本页 32 项')
+  await click('查看下页')
+  expect(button('配音第 1 镜 · Voice 32')?.disabled).toBe(true)
+  await click('查看下页')
+  expect(rows()).toHaveLength(1)
+  await click('清空选择')
+  await click('配音第 1 镜 · Voice 64')
+  await click('查看上页')
+  expect(host.textContent).toContain('其中 1 项在当前页外')
+  expect(button('选中本页 32 项')).toBeUndefined()
+  await click('配音第 1 镜 · Voice 33')
+  await typeIn(search(), 'fIsHer')
+  expect(rows()).toHaveLength(1)
+  await click('查看已选')
+  expect(rows()).toHaveLength(2)
+  expect(rows()[0].textContent).toContain('Voice 33')
+  expect(rows()[0].textContent).toContain('00:01.375')
+  await click('返回筛选')
+  expect(search().value).toBe('fIsHer')
+  expect(rows()).toHaveLength(1)
+  expect(quote).not.toHaveBeenCalled()
+  expect(isDirty(desk.getState())).toBe(false)
 })

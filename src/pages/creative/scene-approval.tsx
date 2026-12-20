@@ -36,7 +36,7 @@ import { ScenePoster, ordinal } from './scene-index'
 import { secs } from './cue-strip'
 import { Recording } from './wave-audition'
 import { acceptVoice } from './scene-edits'
-import { audioSamples, TICK } from './dialogue-clock'
+import { audioSamples, cueTime, TICK } from './dialogue-clock'
 import { ContextText } from './scene-request'
 import type { Tree } from './scene-tree'
 
@@ -276,6 +276,7 @@ export function SceneApproval({
                   {[
                     target.block.episode?.title,
                     tx('lineThis', { n: ordinal(target.shot.index) }),
+                    target.cue && cueTime(target.shot.start, target.cue),
                     plan.model,
                     selection.voice,
                   ]
@@ -370,6 +371,9 @@ export function SceneApproval({
                 const r = byId.get(s.target_id)
                 const info = [
                   r?.block.episode?.title,
+                  r && tx('lineThis', { n: ordinal(r.shot.index) }),
+                  r?.cue?.speaker,
+                  r?.cue && cueTime(r.shot.start, r.cue),
                   r?.cue
                     ? tx('runChars', { n: s.characters ?? 0 })
                     : tx('unitShots', { n: s.shots ?? 0 }),

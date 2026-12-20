@@ -27,7 +27,11 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { newId } from '@/api/creative'
-import type { SceneRun, RunMode } from '@/api/creative-runs'
+import {
+  TARGET_LIMIT as LIMIT,
+  type SceneRun,
+  type RunMode,
+} from '@/api/creative-runs'
 import { Tool, useText } from './common'
 import { useDesk, useSession } from './session'
 import { timecode, type Segment } from './timeline'
@@ -51,8 +55,7 @@ type Jump = (
   pane: ScenePane,
   line?: { id: string; start: number },
 ) => void
-const PAGE = 48,
-  LIMIT = 32
+const PAGE = 48
 
 function Card({
   card,

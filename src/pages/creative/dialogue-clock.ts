@@ -5,6 +5,12 @@ import type { Cue, Script } from '@/api/creative-script'
 export const RATE = 48000
 export const TICK = RATE / 24
 
+// Minute clock for the 30-minute edit. Keep the subtitle export's millisecond rounding.
+export function cueTime(frame: number, cue: Cue) {
+  const ms = Math.round(((frame * TICK + cue.start) * 1000) / RATE)
+  return new Date(ms).toISOString().slice(14, 23)
+}
+
 // Older project media only has the whole-frame duration.
 export function audioSamples(asset: Asset) {
   return asset.properties.audio_samples ?? asset.properties.frames * TICK

@@ -6,7 +6,7 @@ import type {
   RunPlan,
 } from '@/api/creative-runs'
 import type { Cue } from '@/api/creative-script'
-import { firstPending } from '@/api/creative-runs'
+import { firstPending, TARGET_LIMIT } from '@/api/creative-runs'
 import type { Block, Tree } from './scene-tree'
 import type { Segment } from './timeline'
 
@@ -76,7 +76,7 @@ export function titleOf(target: Target) {
 export function makeBatch(plan: RunPlan, size: number) {
   const first = firstPending(plan)
   const ready = plan.steps.slice(first)
-  const max = Math.min(ready.length, plan.model ? 8 : 32)
+  const max = Math.min(ready.length, plan.model ? 8 : TARGET_LIMIT)
   const count = Math.max(0, Math.min(max, Math.floor(size)))
   const now = ready.slice(0, count)
   const known = now.every((s) => s.estimate_micros != null)

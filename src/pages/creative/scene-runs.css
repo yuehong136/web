@@ -415,3 +415,27 @@
     }
   }
 }
+@layer components {
+  .cs-target-search {
+    display: grid;
+    gap: var(--space-sm);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cs-target-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cs-target-search output {
+    color: var(--color-warning-fg);
+  }
+  .cs-target-search .cs-run-scopes {
+    justify-content: space-between;
+  }
+  .cs-target-search .cs-run-scopes button {
+    white-space: normal;
+  }
+  .cs-run-pick > span:last-child {
+    min-width: 0;
+  }
+}

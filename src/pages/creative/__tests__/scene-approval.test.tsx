@@ -14,6 +14,10 @@ import { groupShots, sceneTree } from '../scene-tree'
 import { changeLine, createLine } from '../scene-edits'
 import { audio, caps, data, documentA, library, space } from './studio-fixtures'
 
+import { captionFile, vttFor } from '../scene-captions'
+import { reviewIndex } from '../review-room'
+import { makeBatch } from '../scene-work'
+
 const grouped = groupShots(documentA, 'Episode')
 const clip = grouped.clips[0]
 const cue = createLine(clip, 0, 'Wind')
@@ -147,4 +151,50 @@ it('requires a conscious repeat decision, including after returning from the alt
   await act(async () => submit().click())
   expect(approve).toHaveBeenCalledExactlyOnceWith(1, true)
   expect(isDirty(store.getState())).toBe(false)
+})
+
+it('limits a paid batch, retains unknown rates, and generates escaped local caption times', () => {
+  const unit = {
+    target_id: newId(),
+    clip_id: newId(),
+    scene_id: null,
+    samples: 10,
+    cached: false,
+    estimate_micros: 4,
+    state: 'pending' as const,
+  }
+  const steps = [
+    { ...unit, state: 'uncertain' as const },
+    { ...unit, estimate_micros: null },
+    ...Array.from({ length: 10 }, () => unit),
+  ]
+  const batch = makeBatch({ model: 'voice', proof: '1'.repeat(64), steps }, 32)
+  expect(batch).toMatchObject({ first: 1, count: 8, cost: null, later: 3 })
+  const [a, b] = grouped.clips
+  const cue = {
+    start: 9600,
+    end: 134400,
+    text: 'Sea <sky> & sail',
+    speaker: '',
+    subtitle: true,
+    id: newId(),
+    voice: null,
+  }
+  const clip = { ...b, script: { ...b.script!, lines: [cue] } }
+  expect(vttFor([a, clip])).toContain(
+    '00:00:03.200 --> 00:00:05.800\nSea &lt;sky&gt; &amp; sail',
+  )
+  expect(vttFor([clip])).toContain('00:00:00.200 --> 00:00:02.800')
+  expect(captionFile([a, clip], false)).toBe(
+    '1\n00:00:03,200 --> 00:00:05,800\nSea &lt;sky&gt; &amp; sail\n',
+  )
+  const items = indexCut({ ...grouped, clips: [a, clip] }, library).video
+  const all = reviewIndex(items),
+    scene = reviewIndex(items.slice(1))
+  expect(all.lines[0].from).toBe(153600)
+  expect(scene.lines[0].from).toBe(9600)
+  expect(scene.lines[0].cue).toBe(cue.id)
+  expect(scene.base).toBe(72)
+  expect(scene.shots[0].from).toBe(0)
+  expect(scene.shots[0].item.clip.id).toBe(b.id)
 })

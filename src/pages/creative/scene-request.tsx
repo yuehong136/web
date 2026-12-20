@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Check, ChevronRight, History, Mic2, Save } from 'lucide-react'
+import { Check, ChevronRight, History, Save } from 'lucide-react'
 import type { Field, RunMode, Selection } from '@/api/creative-runs'
-import { voiceNames } from '@/api/creative-runs'
+import { voiceNames, TARGET_LIMIT } from '@/api/creative-runs'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -18,68 +18,12 @@ import {
   modes,
   shared,
   targetList,
-  titleOf,
   type Intent,
-  type Target,
 } from './scene-work'
-import { Organize, ordinal, ScenePoster } from './scene-index'
-import { secs } from './cue-strip'
-import { TICK } from './dialogue-clock'
+import { Organize } from './scene-index'
+import { SceneTargets } from './scene-targets'
 import type { SceneFocus } from './scene-viewer'
 
-function PickTarget({
-  row,
-  checked,
-  disabled,
-  set,
-}: {
-  row: Target
-  checked: boolean
-  disabled: boolean
-  set: (on: boolean) => void
-}) {
-  const tx = useText(),
-    { block, shot, cue, id } = row
-  const span = cue ? cue.end - cue.start : (block.end - block.start) * TICK
-  const name = titleOf(row)
-  const title = [
-    block.episode?.title,
-    cue
-      ? tx('lineThis', { n: ordinal(shot.index) })
-      : tx('unitShots', { n: block.items.length }),
-    cue?.speaker,
-    tx('lineDuration', { n: secs(span) }),
-  ]
-    .filter(Boolean)
-    .join(' · ')
-  return (
-    <Label
-      className="cs-run-pick"
-      data-picked={checked}
-      htmlFor={'target-' + id}
-    >
-      <Checkbox
-        id={'target-' + id}
-        aria-label={
-          cue
-            ? tx('runTargetCue', { n: shot.index + 1, text: name })
-            : tx('runTargetScene', { name })
-        }
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={set}
-      />
-      <ScenePoster item={shot} />
-      <span>
-        <strong>{name}</strong>
-        <small>
-          {cue?.voice && <Mic2 />}
-          {title}
-        </small>
-      </span>
-    </Label>
-  )
-}
 export function ContextText({
   mode,
   fields,
@@ -137,30 +81,17 @@ export function SceneRequest({
     intent?.targets ?? (intent?.target ? [intent.target] : null),
   )
   const options = useMemo(() => targetList(tree, mode), [tree, mode])
-  const current = options.filter((t) => t.block === block)
-  const manual = new Set(picks ?? current.map((t) => t.id))
-  const targets = options
-    .filter((r) => manual.has(r.id))
-    .map((r) => r.id)
-    .slice(0, 32)
-  const selected = new Set(targets)
+  const targets = useMemo(() => {
+    const manual = picks && new Set(picks)
+    if (manual && manual.size > TARGET_LIMIT) return []
+    if (!manual && options.length > TARGET_LIMIT) return []
+    return options
+      .filter((r) => (manual ? manual.has(r.id) : r.block === block))
+      .map((r) => r.id)
+  }, [options, picks, block])
   const paid = mode !== 'preview'
   const speech = mode === 'voice'
   const ready = targets.length && (!paid || choice) && !busy && !pending
-  const scope = [
-    ['scopeBlock', current],
-    [
-      'scopeEpisode',
-      options.filter(
-        (t) => block.episode && t.block.episode?.id === block.episode.id,
-      ),
-    ],
-    ...(speech
-      ? [['runFresh', options.filter((t) => !t.cue?.voice)] as const]
-      : []),
-    ['scopeAll', options],
-    ['scopeClear', []],
-  ] as const
   function send() {
     if (!ready || dirty) return
     store.setState({ playing: false })
@@ -245,42 +176,19 @@ export function SceneRequest({
         <section>
           <div className="cs-line">
             <strong>{tx('runChoose')}</strong>
-            <small>{tx('runSelectN', { n: targets.length })}</small>
+            <small>
+              <output>{tx('runSelectN', { n: targets.length })}</output>
+            </small>
           </div>
           {options.length ? (
-            <>
-              <div className="cs-run-scopes">
-                {scope.map(([key, rows]) => (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    key={key}
-                    disabled={!rows.length && key !== 'scopeClear'}
-                    onClick={() => pick(rows.slice(0, 32).map((r) => r.id))}
-                  >
-                    {tx(key)}
-                  </Button>
-                ))}
-              </div>
-              {options.length > 32 && <small>{tx('runLimit')}</small>}
-              <div className="cs-run-options">
-                {options.map((row) => (
-                  <PickTarget
-                    row={row}
-                    checked={selected.has(row.id)}
-                    key={row.id}
-                    disabled={targets.length === 32 && !selected.has(row.id)}
-                    set={(on) =>
-                      pick(
-                        on
-                          ? [...targets, row.id]
-                          : targets.filter((id) => id !== row.id),
-                      )
-                    }
-                  />
-                ))}
-              </div>
-            </>
+            <SceneTargets
+              key={mode}
+              block={block}
+              targets={targets}
+              options={options}
+              change={pick}
+              speech={speech}
+            />
           ) : speech ? (
             <Button
               variant="outline"

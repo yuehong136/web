@@ -16,11 +16,12 @@ const mode = z.enum(['preview', 'script', 'voice'])
 const voices = z.enum(['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'])
 export const voiceNames = voices.options
 const field = z.enum(['notes', 'roles', 'dialogue'])
+export const TARGET_LIMIT = 32
 const selection = z.strictObject({
   revision_id: id,
   mode,
   model_id: id.nullable(),
-  targets: z.array(id).min(1).max(32),
+  targets: z.array(id).min(1).max(TARGET_LIMIT),
   fields: z.array(field).max(3),
   voice: voices.nullable(),
   language: z.enum(['zh', 'en']),
@@ -61,7 +62,7 @@ const unit = z.object({
 const plan = z.object({
   proof,
   model: z.string().nullable(),
-  steps: z.array(unit).min(1).max(32),
+  steps: z.array(unit).min(1).max(TARGET_LIMIT),
 })
 const quote = plan.extend({ dispatches: z.literal(0) })
 export const sceneRunSchema = plan.extend({
