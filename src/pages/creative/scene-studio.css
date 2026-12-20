@@ -402,7 +402,7 @@
     padding: var(--space-md);
   }
   .cs-seq-blank strong {
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
   }
   .cs-workspace[data-small='true'] .cs-seq-body {
     flex-direction: column;
