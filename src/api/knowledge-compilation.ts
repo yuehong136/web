@@ -25,6 +25,7 @@ export interface CompilationGroup {
 export interface CompilationGraph {
   entities: {
     id?: string
+    slug?: string
     name: string
     description?: string
     type?: string

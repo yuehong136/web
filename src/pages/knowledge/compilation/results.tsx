@@ -18,7 +18,8 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { Textarea } from '@/components/ui/textarea'
-import { Feedback, Pager, Links } from './common'
+import { Representation } from './representation'
+import { Feedback, Pager } from './common'
 
 import { Markdown } from './markdown'
 import { History } from './history'
@@ -258,7 +259,23 @@ function Wiki({ id }: { id: string }) {
           </summary>
           <Feedback error={graph.error} retry={() => void graph.refetch()} />
           {graph.isPending && t('knowledge.common.loading')}
-          {graph.data && <Links graph={graph.data} />}
+          {graph.data && showGraph && (
+            <Representation
+              graph={graph.data}
+              details={(node) =>
+                node.slug && node.type ? (
+                  <Article
+                    id={id}
+                    page={{
+                      slug: node.slug,
+                      page_type: node.type,
+                      title: node.name,
+                    }}
+                  />
+                ) : null
+              }
+            />
+          )}
         </details>
       )}
     </>

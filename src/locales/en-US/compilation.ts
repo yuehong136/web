@@ -1,4 +1,7 @@
 export const compilation = {
+  findNode: 'Find a node',
+  timeline: 'Timeline',
+  outline: 'Outline',
   missingGroup: 'Unavailable template group. Uncheck to remove.',
   details: 'Group details',
   description: 'Description',

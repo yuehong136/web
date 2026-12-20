@@ -1,4 +1,7 @@
 export const compilation = {
+  findNode: '查找节点',
+  timeline: '时间线',
+  outline: '大纲',
   missingGroup: '模板组不可用，取消勾选可移除。',
   details: '模板组信息',
   description: '说明',
