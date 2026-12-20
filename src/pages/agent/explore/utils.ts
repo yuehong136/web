@@ -12,8 +12,10 @@ import type {
   RuntimeAttachment,
   RuntimeMessage,
 } from '../features/runtime-workbench/types'
-import { mergeRuntimeAttachments } from '../features/runtime-workbench/wait-messages'
-import { applyRuntimeUserInputs } from '../features/runtime-workbench/wait-messages'
+import {
+  mergeRuntimeAttachments,
+  applyRuntimeUserInputs,
+} from '../features/runtime-workbench/wait-messages'
 import { XCardStatus, type AgentXCardCommand } from '../x-card'
 import type { ExploreSession, ExploreSessionListParams } from './types'
 import { extractSessionStatus, extractSessionTitle } from '../adapters/session'
