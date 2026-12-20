@@ -7,9 +7,11 @@ export const template = {
   created: '模板已保存，可以开始填文案了。',
   empty: '把这版设计留给下一次',
   start: '保留商品、背景和排版，下次只改标题或日期。',
-  fieldCount: '{{count}} 处可填',
+  fieldCount_one: '{{count}} 处可填',
+  fieldCount_other: '{{count}} 处可填',
   included: '含已采用背景',
-  fixedCount: '保护 {{count}} 个图层',
+  fixedCount_one: '保护 {{count}} 个图层',
+  fixedCount_other: '保护 {{count}} 个图层',
   deleteName: '删除模板「{{name}}」',
   apply: '套用',
   applyName: '套用模板「{{name}}」',
@@ -43,7 +45,9 @@ export const template = {
   protectHint: '锁定所选图层的位置和大小。文字遮挡主体时，发布前会提醒你调整。',
   privateHint: '存为个人模板不会生成新版本，也不会调用模型。',
   editing: '填写模板',
-  editingHint:
+  editingHint_one:
+    '三个画板共享文案。已保护 {{count}} 个图层，单独改动只在当前尺寸生效。',
+  editingHint_other:
     '三个画板共享文案。已保护 {{count}} 个图层，单独改动只在当前尺寸生效。',
   solo: '只改{{board}}',
   soloName: '只改{{board}}的{{field}}',

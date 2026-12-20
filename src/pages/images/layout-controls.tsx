@@ -222,11 +222,13 @@ function ObjectPosition({ draft, board, proof, target, select }: Props) {
           <SelectContent>
             {layers.map((layer) => (
               <SelectItem key={layer.layer_id} value={layer.layer_id}>
-                {draft.live.template &&
-                  immovable(draft.live, layer.layer_id) && (
-                    <Lock className="size-icon-xs shrink-0 text-fg-muted" />
-                  )}
-                <span className="truncate">{label(layer.layer_id)}</span>
+                <span className="flex min-w-0 items-center gap-space-xs">
+                  {draft.live.template &&
+                    immovable(draft.live, layer.layer_id) && (
+                      <Lock className="size-icon-xs shrink-0 text-fg-muted" />
+                    )}
+                  <span className="truncate">{label(layer.layer_id)}</span>
+                </span>
               </SelectItem>
             ))}
           </SelectContent>

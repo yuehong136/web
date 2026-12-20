@@ -14,7 +14,9 @@ import { installWorkspaceFixtures } from './workspace-fixtures.mjs'
 const { base, token, dir, scenario } = JSON.parse(fs.readFileSync(0, 'utf8'))
 assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
 assert.ok(
-  ['delivery', 'editing', 'batch', 'recovery'].includes(scenario) && token,
+  ['delivery', 'editing', 'batch', 'recovery', 'templates'].includes(
+    scenario,
+  ) && token,
 )
 assert.ok(fs.existsSync('dist/index.html'), 'Build the Web client first')
 const events = [],
@@ -182,6 +184,76 @@ async function studio(english = false) {
   await page.locator('.work-stage canvas').first().waitFor({ timeout: 15000 })
   await page.locator('.work-loading').waitFor({ state: 'hidden' })
 }
+async function templates() {
+  await open('en-US', 'light', 1280, 720)
+  await studio(true)
+  const box = (name) => page.getByRole('textbox', { name, exact: true })
+  const toggle = (name) =>
+    page.getByRole('checkbox', { name, exact: true }).click()
+  await act('My templates')
+  await act('Save as template')
+  await page.getByRole('textbox', { name: /Template name/ }).fill('Autumn')
+  await toggle('Add Date')
+  assert.ok(await btn('Save as template').isDisabled())
+  await box('Enter Date').fill('09.21')
+  await snap('31-template')
+  const dialog = page.getByRole('dialog', { name: 'Save as template' })
+  assert.ok(
+    await dialog.evaluate((node) => {
+      const rect = node.getBoundingClientRect()
+      const footer = node.querySelector('footer')?.getBoundingClientRect()
+      return (
+        footer && footer.bottom <= rect.bottom + 1 && rect.bottom <= innerHeight
+      )
+    }),
+    'The submit action must be visible on short screens',
+  )
+  await act('Save as template')
+  await text('1 protected layer').waitFor()
+  await act('Apply template “Autumn”')
+  const title = box('Headline')
+  await proof()
+  assert.equal(await title.inputValue(), 'FORGE')
+  await page.getByRole('combobox', { name: 'Artboard object' }).click()
+  await page.getByRole('option', { name: 'Layer 2' }).click()
+  await page.getByText(/This object is protected/).waitFor()
+  assert.equal(
+    await page.locator('.layout-target:not(.template-target)').count(),
+    0,
+  )
+  await title.fill('CIDER')
+  await title.blur()
+  await title.fill('GOLD')
+  await act('Undo')
+  assert.equal(await title.inputValue(), 'CIDER')
+  await act('Redo')
+  await act('Wide 16:9')
+  await act('Edit Headline on Wide only')
+  await title.fill('SALE')
+  await act('Square 1:1')
+  assert.equal(await title.inputValue(), 'GOLD')
+  await act('Wide 16:9')
+  assert.equal(await title.inputValue(), 'SALE')
+  await act('Restore shared Headline on Wide')
+  assert.equal(await title.inputValue(), 'GOLD')
+  await box('Date').fill('10.01')
+  await toggle('Include Story 9:16')
+  await proof()
+  await snap('32-filled')
+  await act('Save versions (2)')
+  await btn('Open Wide').waitFor({ timeout: 25000 })
+  await act('Close', page.locator('.work-studio'))
+  await page.locator('.work-studio').waitFor({ state: 'hidden' })
+  await open('zh-CN', 'dark', 390, 844)
+  await studio()
+  await act('恢复草稿')
+  await btn('打开横版').waitFor({ timeout: 25000 })
+  assert.equal(await box('标题').inputValue(), 'GOLD')
+  assert.equal(await box('日期').inputValue(), '10.01')
+  await snap('33-template-restored')
+  assert.equal(events.filter((e) => e.name.endsWith('/derivations')).length, 1)
+}
+
 async function delivery() {
   await open('zh-CN', 'light', 1380, 920)
   await studio()
@@ -487,7 +559,8 @@ try {
       process.env.BROWSER_CHANNEL ||
       (process.platform === 'darwin' ? 'chrome' : undefined),
   })
-  if (scenario === 'delivery') await delivery()
+  if (scenario === 'templates') await templates()
+  else if (scenario === 'delivery') await delivery()
   else if (scenario === 'editing') await editing()
   else await verifyEdits({ scenario, events, open, studio, snap, btn, act })
   assert.deepEqual(errors, [])
