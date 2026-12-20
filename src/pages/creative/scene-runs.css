@@ -22,9 +22,9 @@
   .cs-run-batch,
   .cs-run-sum,
   .cs-run-field,
-  .cs-seq-form .cs-run-field,
+  :is(.cs-seq-form, .cs-target-modal) .cs-run-field,
   .cs-run-target,
-  .cs-seq-form .cs-run-pick,
+  :is(.cs-seq-form, .cs-target-modal) .cs-run-pick,
   .cs-run-row,
   .cs-run-plan li,
   .cs-step-status,
@@ -55,7 +55,7 @@
     overscroll-behavior: contain;
     scrollbar-width: thin;
   }
-  .cs-seq-form .cs-run-pick,
+  :is(.cs-seq-form, .cs-target-modal) .cs-run-pick,
   .cs-run-row {
     padding: var(--space-sm);
     border-radius: var(--radius-md);
@@ -70,6 +70,9 @@
   .cs-run-pick:hover,
   .cs-run-row:hover {
     background: var(--color-fill-hover);
+  }
+  .cs-run-pick[aria-current='true'][data-picked='false'] {
+    box-shadow: inset 2px 0 0 var(--color-accent-solid);
   }
   .cs-run-pick[data-picked='true'] {
     background: var(--color-accent-soft);
@@ -105,7 +108,7 @@
     flex: none;
   }
   .cs-run-field,
-  .cs-seq-form .cs-run-field {
+  :is(.cs-seq-form, .cs-target-modal) .cs-run-field {
     cursor: pointer;
     font-size: var(--text-sm);
     line-height: 1.5;
@@ -437,5 +440,111 @@
   }
   .cs-run-pick > span:last-child {
     min-width: 0;
+  }
+}
+
+@layer components {
+  .cs-target-pager > div {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    white-space: nowrap;
+  }
+  .cs-target-pager > div > div {
+    width: 3.5rem;
+  }
+  .cs-target-pager input {
+    padding-inline: var(--space-xs);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .cs-target-modal {
+    height: min(50rem, calc(100dvh - 2rem));
+  }
+  .cs-target-modal small {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+    line-height: 1.5;
+  }
+  .cs-target-modal .cs-run-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: var(--space-sm);
+    align-content: start;
+    max-height: none;
+    overflow: visible;
+    margin-block-start: var(--space-sm);
+  }
+  .cs-target-modal .cs-run-pick {
+    width: 100%;
+    margin: 0;
+    border: 1px solid var(--color-line);
+    padding: var(--space-md);
+  }
+  .cs-target-modal .cs-run-pick .cs-seq-photo {
+    width: clamp(4rem, 10vw, 7rem);
+    aspect-ratio: 16/10;
+  }
+  .cs-target-modal .cs-target-foot > button {
+    min-width: 6.5rem;
+  }
+  .cs-target-modal .cs-run-pick:has(:focus-visible) {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: -2px;
+  }
+  .cs-target-modal .cs-target-foot output {
+    margin-inline-end: auto;
+    color: var(--color-fg-muted);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-sm);
+  }
+  @media (min-width: 44rem) and (min-height: 32rem) {
+    .cs-target-modal .cs-target-body {
+      display: flex;
+      flex-direction: column;
+    }
+    .cs-target-modal .cs-run-options {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      scrollbar-gutter: stable;
+      padding-inline-end: var(--space-xs);
+    }
+  }
+  @media (min-width: 44rem) {
+    .cs-target-modal .cs-target-search {
+      flex: none;
+      align-items: center;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-sm) var(--space-base);
+    }
+    .cs-target-modal .cs-target-hint {
+      grid-column: 1/-1;
+    }
+    .cs-target-modal .cs-target-pager {
+      grid-area: 3/2;
+    }
+    .cs-target-modal .cs-run-scopes {
+      grid-area: 3/1;
+    }
+    .cs-target-modal .cs-run-field {
+      grid-column: 1/-1;
+    }
+    .cs-target-modal .cs-target-search button {
+      padding-inline: var(--space-sm);
+    }
+  }
+}
+@layer utilities {
+  @media (max-width: 44rem), (max-height: 31rem) {
+    .cs-target-modal :is(.cs-target-head, .cs-target-body, .cs-target-foot) {
+      padding-inline: var(--space-md);
+    }
+    .cs-target-modal :is(.cs-target-head, .cs-target-foot) {
+      padding-block: var(--space-sm);
+    }
+    .cs-target-modal .cs-target-head {
+      padding-block-start: var(--space-md);
+    }
   }
 }

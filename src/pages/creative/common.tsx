@@ -10,11 +10,17 @@ import type catalog from '@/locales/en-US/creative'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { EditError } from './timeline'
 
-export type Label = keyof typeof catalog.creative
+type TextKey<K> = K extends `${infer Base}_${'one' | 'other'}` ? Base : K
+export type Label = TextKey<keyof typeof catalog.creative>
 export function useText() {
   const { t } = useTranslation()
   return (key: Label, values?: Record<string, string | number>) =>
-    t('creative.' + key, values ?? {})
+    t(
+      'creative.' + key,
+      typeof values?.n === 'number'
+        ? { ...values, count: values.n }
+        : (values ?? {}),
+    )
 }
 export function message(reason: unknown) {
   if (reason instanceof APIError) {

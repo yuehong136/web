@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Offer } from '@/api/creative-runs'
 import { newId } from '@/api/creative'
+import { setProductLanguage } from '@/locales/i18n'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { SceneApproval } from '../scene-approval'
 import { SessionProvider, useSession } from '../session'
@@ -197,4 +198,26 @@ it('limits a paid batch, retains unknown rates, and generates escaped local capt
   expect(scene.base).toBe(72)
   expect(scene.shots[0].from).toBe(0)
   expect(scene.shots[0].item.clip.id).toBe(b.id)
+})
+
+it('keeps the chosen path and formats a single call when switching languages', async () => {
+  await act(async () => button('新配音 · 核对费用')!.click())
+  try {
+    await act(async () => {
+      await setProductLanguage('en-US')
+    })
+    expect(button('Approve 1 call')?.disabled).toBe(true)
+    expect(document.querySelector('dialog')?.textContent).toContain(
+      '1 model call',
+    )
+    expect(document.querySelector('dialog')?.textContent).toContain(
+      '4 characters',
+    )
+  } finally {
+    await act(async () => {
+      await setProductLanguage('zh-CN')
+    })
+  }
+  expect(button('确认调用 1 次')?.disabled).toBe(true)
+  expect(approve).not.toHaveBeenCalled()
 })

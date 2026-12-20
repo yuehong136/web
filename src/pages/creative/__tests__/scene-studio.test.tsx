@@ -556,6 +556,18 @@ it('keeps a large voice selection explicit, reversible, and ordered across filte
     )!
   expect(host.textContent).toContain('已选 0 / 32')
   expect(rows()).toHaveLength(32)
+  await click('展开选择范围')
+  const jump = document.querySelector<HTMLInputElement>(
+    'dialog [aria-label="跳至页码"]',
+  )!
+  jump.focus()
+  await typeIn(jump, '3')
+  await act(async () => jump.blur())
+  expect(document.querySelectorAll('dialog .cs-run-pick')).toHaveLength(1)
+  await click('完成选择')
+  expect(rows()).toHaveLength(1)
+  await click('查看上页')
+  await click('查看上页')
   await click('选中本页 32 项')
   await click('查看下页')
   expect(button('配音第 1 镜 · Voice 32')?.disabled).toBe(true)

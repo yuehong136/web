@@ -442,6 +442,9 @@
     border-block-end: 1px solid var(--color-line);
     flex: none;
   }
+  .cs-seq-tabs [role='radio'] {
+    padding-inline: var(--space-xs);
+  }
   .cs-seq-side {
     width: clamp(19.5rem, 26cqw, 27rem);
     border-inline-start: 1px solid var(--color-line);

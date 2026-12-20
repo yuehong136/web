@@ -1,7 +1,30 @@
-import { useDeferredValue, useId, useMemo, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Mic2, Search } from 'lucide-react'
+import {
+  useDeferredValue,
+  useId,
+  useMemo,
+  useState,
+  useLayoutEffect,
+  useRef,
+} from 'react'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Mic2,
+  Search,
+  Maximize2,
+} from 'lucide-react'
 import { TARGET_LIMIT as LIMIT } from '@/api/creative-runs'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogHeader,
+  DialogBody,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { useSession } from './session'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -16,11 +39,13 @@ import type { Block } from './scene-tree'
 function PickTarget({
   row,
   checked,
+  pointed,
   disabled,
   set,
 }: {
   row: Target
   checked: boolean
+  pointed: boolean
   disabled: boolean
   set: (on: boolean) => void
 }) {
@@ -42,6 +67,7 @@ function PickTarget({
     <Label
       className="cs-run-pick"
       data-picked={checked}
+      aria-current={pointed ? 'true' : undefined}
       htmlFor={'target-' + id}
     >
       <Checkbox
@@ -124,20 +150,40 @@ export function SceneTargets({
 }: Props) {
   const tx = useText()
   const onlyId = useId()
+  const [wide, expand] = useState(false)
+  const { store, audio } = useSession()
+  const trigger = useRef<HTMLButtonElement>(null)
   const selected = new Set(targets)
   const [missing, fresh] = useState(false)
   const [scope, set] = useState<Scope>('scopeAll')
   const [query, write] = useState('')
   const text = query.trim().toLocaleLowerCase()
   const needle = useDeferredValue(text)
-  const [page, turn] = useState(() =>
-    Math.max(
-      0,
-      Math.floor(options.findIndex((r) => selected.has(r.id)) / LIMIT),
-    ),
-  )
-  const [only, show] = useState(false)
+  const [manualPage, turn] = useState<number | null>(null)
+  const scroll = useRef<HTMLDivElement>(null)
   const large = options.length > LIMIT
+  const anchor =
+    manualPage === null
+      ? options.find((r) =>
+          selected.size ? selected.has(r.id) : r.block === block,
+        )
+      : undefined
+  const page =
+    manualPage ?? (anchor ? Math.floor(options.indexOf(anchor) / LIMIT) : 0)
+  const anchorId = anchor?.id
+  useLayoutEffect(() => {
+    const list = scroll.current
+    const node = list?.querySelector<HTMLElement>('[aria-current=true]')
+    if (!list || !node || !anchorId || list.contains(document.activeElement))
+      return
+    if ((large && page > 0) || anchor !== options[0])
+      node.scrollIntoView?.({
+        block: 'nearest',
+        inline: 'nearest',
+        behavior: 'instant',
+      })
+  }, [anchorId, anchor, large, page, options, wide])
+  const [only, show] = useState(false)
   const activeScope =
     scope === 'scopeEpisode' && !block.episode ? 'scopeAll' : scope
   const scoped = useMemo(
@@ -163,8 +209,12 @@ export function SceneTargets({
     turn(0)
     show(false)
   }
+  const apply = (ids: string[]) => {
+    turn(page)
+    change(ids)
+  }
   const clear = () => {
-    change([])
+    apply([])
     show(false)
   }
   const preset: Scope[] = [
@@ -173,158 +223,233 @@ export function SceneTargets({
     ...(speech && !large ? ['targetUnvoiced' as const] : []),
     'scopeAll',
   ]
-  return (
-    <>
-      {large ? (
-        <div className="cs-target-search">
-          <small>{tx('runLimit')}</small>
-          {!focus && (
-            <>
-              <Input
-                type="search"
-                inputSize="sm"
-                value={query}
-                leftIcon={<Search />}
-                placeholder={tx('targetSearch')}
-                aria-label={tx('targetSearch')}
-                onChange={(e) => {
-                  write(e.target.value)
-                  reset()
-                }}
-              />
-              <SegmentedControl
-                size="sm"
-                fullWidth
-                aria-label={tx('targetFilter')}
-                value={activeScope}
-                options={preset.map((value) => ({ value, label: tx(value) }))}
-                onValueChange={(v) => {
-                  set(v)
-                  reset()
-                }}
-              />
-              {speech && (
-                <Label className="cs-run-field" htmlFor={onlyId}>
-                  <Checkbox
-                    id={onlyId}
-                    checked={missing}
-                    aria-label={tx('targetUnvoiced')}
-                    onCheckedChange={(v) => {
-                      fresh(v)
-                      reset()
-                    }}
-                  />
-                  {tx('targetUnvoiced')}
-                </Label>
-              )}
-            </>
-          )}
-          <div className="cs-run-scopes">
-            {!!selected.size && (
-              <Button
-                size="sm"
-                variant={focus ? 'secondary' : 'ghost'}
-                aria-pressed={focus}
-                onClick={() => show(!focus)}
-              >
-                {tx(focus ? 'targetBack' : 'targetPicked')}
-              </Button>
-            )}
-            {add.length > 0 && add.length <= left && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={text !== needle}
-                onClick={() => change([...targets, ...add.map((r) => r.id)])}
-              >
-                <Check />
-                {tx('targetAdd', { n: add.length })}
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!targets.length}
-              onClick={clear}
-            >
-              {tx('scopeClear')}
-            </Button>
-          </div>
-          {hidden > 0 && (
-            <small>
-              <output>{tx('targetHidden', { n: hidden })}</output>
-            </small>
-          )}
-          {add.length > left && left > 0 && (
-            <small>{tx('targetSome', { n: left })}</small>
-          )}
-          {pages > 1 && (
-            <div className="cs-target-pager">
-              <Tool
-                label={tx('targetLess')}
-                disabled={i === 0}
-                onClick={() => turn(i - 1)}
-              >
-                <ChevronLeft />
-              </Tool>
-              <small>
-                {tx('targetPages', { n: match.length, i: i + 1, pages })}
-              </small>
-              <Tool
-                label={tx('targetMore')}
-                disabled={i + 1 === pages}
-                onClick={() => turn(i + 1)}
-              >
-                <ChevronRight />
-              </Tool>
-            </div>
-          )}
-          {!visible.length && <small>{tx('targetNoMatch')}</small>}
-        </div>
-      ) : (
-        <div className="cs-run-scopes">
-          {preset.map((key) => {
-            const rows = filterRows(options, block, key, '')
-            return (
-              <Button
-                size="sm"
-                variant="ghost"
-                key={key}
-                disabled={!rows.length}
-                onClick={() => change(rows.map((t) => t.id))}
-              >
-                {tx(key === 'targetUnvoiced' ? 'runFresh' : key)}
-              </Button>
-            )
-          })}
-          <Button size="sm" variant="ghost" onClick={clear}>
-            {tx('scopeClear')}
-          </Button>
-        </div>
-      )}
-      <div
-        className="cs-run-options"
-        key={[i, needle, activeScope, focus, missing].join('/')}
-      >
-        {visible.map((row) => (
-          <PickTarget
-            key={row.id}
-            row={row}
-            checked={selected.has(row.id)}
-            disabled={
-              (!focus && large && text !== needle) ||
-              (left === 0 && !selected.has(row.id))
-            }
-            set={(on) => {
-              const next = on
-                ? [...targets, row.id]
-                : targets.filter((id) => id !== row.id)
-              if (!next.length) show(false)
-              change(next)
+  const controls = large ? (
+    <div className="cs-target-search">
+      <small className="cs-target-hint">{tx('runLimit')}</small>
+      {!focus && (
+        <>
+          <Input
+            type="search"
+            inputSize="sm"
+            value={query}
+            leftIcon={<Search />}
+            placeholder={tx('targetSearch')}
+            aria-label={tx('targetSearch')}
+            onChange={(e) => {
+              write(e.target.value)
+              reset()
             }}
           />
-        ))}
+          <SegmentedControl
+            size="sm"
+            fullWidth
+            aria-label={tx('targetFilter')}
+            value={activeScope}
+            options={preset.map((value) => ({ value, label: tx(value) }))}
+            onValueChange={(v) => {
+              set(v)
+              reset()
+            }}
+          />
+          {speech && (
+            <Label className="cs-run-field" htmlFor={onlyId}>
+              <Checkbox
+                id={onlyId}
+                checked={missing}
+                aria-label={tx('targetUnvoiced')}
+                onCheckedChange={(v) => {
+                  fresh(v)
+                  reset()
+                }}
+              />
+              {tx('targetUnvoiced')}
+            </Label>
+          )}
+        </>
+      )}
+      <div className="cs-run-scopes">
+        {!!selected.size && (
+          <Button
+            size="sm"
+            variant={focus ? 'secondary' : 'ghost'}
+            aria-pressed={focus}
+            onClick={() => show(!focus)}
+          >
+            {tx(focus ? 'targetBack' : 'targetPicked')}
+          </Button>
+        )}
+        {add.length > 0 && add.length <= left && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={text !== needle}
+            onClick={() => apply([...targets, ...add.map((r) => r.id)])}
+          >
+            <Check />
+            {tx('targetAdd', { n: add.length })}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!targets.length}
+          onClick={clear}
+        >
+          {tx('scopeClear')}
+        </Button>
       </div>
+      {hidden > 0 && (
+        <small>
+          <output>{tx('targetHidden', { n: hidden })}</output>
+        </small>
+      )}
+      {add.length > left && left > 0 && (
+        <small>{tx('targetSome', { n: left })}</small>
+      )}
+      {pages > 1 && (
+        <div className="cs-target-pager">
+          <Tool
+            label={tx('targetLess')}
+            disabled={i === 0}
+            onClick={() => turn(i - 1)}
+          >
+            <ChevronLeft />
+          </Tool>
+          <small>{tx('targetResults', { n: match.length })}</small>
+          <div>
+            <Input
+              key={i}
+              type="text"
+              inputMode="numeric"
+              inputSize="sm"
+              defaultValue={i + 1}
+              aria-label={tx('targetPage')}
+              onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  e.currentTarget.blur()
+                }
+              }}
+              onBlur={(e) => {
+                const n = Number(e.currentTarget.value)
+                if (Number.isInteger(n) && n > 0 && n <= pages) turn(n - 1)
+                else e.currentTarget.value = String(i + 1)
+              }}
+            />
+            <small> / {pages}</small>
+          </div>
+          <Tool
+            label={tx('targetMore')}
+            disabled={i + 1 === pages}
+            onClick={() => turn(i + 1)}
+          >
+            <ChevronRight />
+          </Tool>
+        </div>
+      )}
+      {!visible.length && <small>{tx('targetNoMatch')}</small>}
+    </div>
+  ) : (
+    <div className="cs-run-scopes">
+      {preset.map((key) => {
+        const rows = filterRows(options, block, key, '')
+        return (
+          <Button
+            size="sm"
+            variant="ghost"
+            key={key}
+            disabled={!rows.length}
+            onClick={() => change(rows.map((t) => t.id))}
+          >
+            {tx(key === 'targetUnvoiced' ? 'runFresh' : key)}
+          </Button>
+        )
+      })}
+      <Button size="sm" variant="ghost" onClick={clear}>
+        {tx('scopeClear')}
+      </Button>
+    </div>
+  )
+  const content = (
+    <div
+      className="cs-run-options"
+      ref={scroll}
+      key={[i, needle, activeScope, focus, missing].join('/')}
+    >
+      {visible.map((row) => (
+        <PickTarget
+          key={row.id}
+          row={row}
+          pointed={row.id === anchorId}
+          checked={selected.has(row.id)}
+          disabled={
+            (!focus && large && text !== needle) ||
+            (left === 0 && !selected.has(row.id))
+          }
+          set={(on) => {
+            const next = on
+              ? [...targets, row.id]
+              : targets.filter((id) => id !== row.id)
+            if (!next.length) show(false)
+            apply(next)
+          }}
+        />
+      ))}
+    </div>
+  )
+  if (!large)
+    return (
+      <>
+        {controls}
+        {content}
+      </>
+    )
+  return (
+    <>
+      <Button
+        ref={trigger}
+        size="sm"
+        variant="outline"
+        aria-haspopup="dialog"
+        onClick={() => {
+          store.setState({ playing: false })
+          audio.claim()
+          expand(true)
+        }}
+      >
+        <Maximize2 />
+        {tx('targetExpand')}
+      </Button>
+      {!wide && (
+        <>
+          {controls}
+          {content}
+        </>
+      )}
+      <Dialog open={wide} onOpenChange={expand}>
+        <DialogContent
+          size="3xl"
+          modal
+          returnFocusRef={trigger}
+          className="cs-target-modal"
+        >
+          <DialogHeader className="cs-target-head">
+            <DialogTitle>
+              {tx(speech ? 'targetVoices' : 'targetScenes')}
+            </DialogTitle>
+          </DialogHeader>
+          <DialogBody className="cs-target-body">
+            {controls}
+            {content}
+          </DialogBody>
+          <DialogFooter className="cs-target-foot">
+            <output>{tx('runSelectN', { n: targets.length })}</output>
+            <Button onClick={() => expand(false)}>{tx('targetDone')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
