@@ -8,13 +8,14 @@ import fs from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { verifySeries } from './verify-image-series.mjs'
 import { verifyEdits } from './verify-image-edits.mjs'
 import { installWorkspaceFixtures } from './workspace-fixtures.mjs'
 
 const { base, token, dir, scenario } = JSON.parse(fs.readFileSync(0, 'utf8'))
 assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
 assert.ok(
-  ['delivery', 'editing', 'batch', 'recovery', 'templates'].includes(
+  ['delivery', 'editing', 'batch', 'recovery', 'templates', 'series'].includes(
     scenario,
   ) && token,
 )
@@ -78,7 +79,15 @@ async function open(locale, mode, width, height) {
         })
       const name =
         req.method() + ' ' + u.pathname.replaceAll(/[a-f0-9]{32}/g, 'id')
-      const run = name.endsWith('/runs')
+      const series = name.endsWith('/series/id/runs')
+      if (
+        series &&
+        (scenario !== 'series' || req.postDataJSON().max_calls !== 0)
+      ) {
+        errors.push('Unexpected series operation')
+        return route.abort()
+      }
+      const run = !series && name.endsWith('/runs')
       if (run) attempts += req.postDataJSON().targets.length
       if (
         (run && (!['batch', 'recovery'].includes(scenario) || attempts > 2)) ||
@@ -210,6 +219,8 @@ async function templates() {
   )
   await act('Save as template')
   await text('1 protected layer').waitFor()
+  if (scenario === 'series')
+    return verifySeries({ page, act, btn, snap, studio, open, dir, events })
   await act('Apply template “Autumn”')
   const title = box('Headline')
   await proof()
@@ -559,7 +570,7 @@ try {
       process.env.BROWSER_CHANNEL ||
       (process.platform === 'darwin' ? 'chrome' : undefined),
   })
-  if (scenario === 'templates') await templates()
+  if (scenario === 'templates' || scenario === 'series') await templates()
   else if (scenario === 'delivery') await delivery()
   else if (scenario === 'editing') await editing()
   else await verifyEdits({ scenario, events, open, studio, snap, btn, act })
