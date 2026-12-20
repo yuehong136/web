@@ -170,7 +170,7 @@ export const work = {
   applyText: 'Apply text',
   errors: {
     text_overlap:
-      'Text covers a protected object. Move the text or scale it down.',
+      'Text overlaps a protected object or other text. Move it or scale it down.',
     template_changed:
       'The layout changed. Recreate the template from its original version.',
     template_locked:
