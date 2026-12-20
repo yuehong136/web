@@ -212,19 +212,22 @@ export function PipelineAccordionOperators({
 
   // The catalogue can contain components without an editor, or File,
   // the fixed entry point. Restrict adding nodes, never reading saved DSL.
+  // Go publishes lowercase registry keys, Python publishes DSL names.
   const supported = new Set(
     catalogue.data
       .filter((item) => item.category === 'ingestion')
-      .map((item) => item.name),
+      .map((item) => item.name.toLowerCase()),
   )
+  const available = (operator: Operator) =>
+    supported.has(operator.toLowerCase())
   const operators = [
     ...restrictSingleOperatorOnCanvas([Operator.Parser, Operator.Tokenizer]),
     Operator.Extractor,
-  ].filter((operator) => supported.has(operator))
+  ].filter(available)
   const chunkerOperators = restrictSingleOperatorOnCanvas([
     Operator.TokenChunker,
     Operator.TitleChunker,
-  ]).filter((operator) => supported.has(operator))
+  ]).filter(available)
   const showChunker =
     getOperatorTypeFromId(nodeId) !== Operator.Extractor &&
     chunkerOperators.length > 0
