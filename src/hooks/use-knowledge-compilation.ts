@@ -28,16 +28,18 @@ export const compilationKeys = {
   result: (id: string, kind: string, ...parts: (string | number)[]) =>
     [...compilationKeys.dataset(id), 'result', kind, ...parts] as const,
 }
-export function useTemplateGroups() {
+export function useTemplateGroups(enabled = true) {
   const client = useQueryClient()
   const groups = useQuery({
     queryKey: compilationKeys.groups(),
     queryFn: compilationAPI.groups,
+    enabled,
     retry: false,
   })
   const templates = useQuery({
     queryKey: compilationKeys.templates(),
     queryFn: compilationAPI.templates,
+    enabled,
     retry: false,
   })
   const refresh = () =>

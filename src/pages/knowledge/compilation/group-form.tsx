@@ -1,0 +1,224 @@
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import type { useTemplateGroups } from '@/hooks/use-knowledge-compilation'
+import type {
+  CompilationGroup,
+  CompilationTemplate,
+} from '@/api/knowledge-compilation'
+import { WikiPreset } from './wiki-preset'
+import { Feedback } from './common'
+import { TemplateFields, hasInvalidFields } from './template-fields'
+
+export function GroupForm({
+  group,
+  editor,
+  done,
+}: {
+  group?: CompilationGroup
+  editor: ReturnType<typeof useTemplateGroups>
+  done: () => void
+}) {
+  const { t } = useTranslation()
+  const prefix = useId()
+  const { save, templates } = editor
+  const [name, setName] = useState(group?.name ?? '')
+  const [description, setDescription] = useState(group?.description ?? '')
+  const [selected, select] = useState<CompilationTemplate[]>(
+    group?.templates ?? [],
+  )
+  const [step, go] = useState(0)
+  const choices = [
+    ...(group?.templates ?? []),
+    ...(templates.data ?? []).filter(
+      (item) =>
+        item.kind !== 'empty' &&
+        !group?.templates.some((current) => current.kind === item.kind),
+    ),
+  ]
+  const names = selected.map((item) =>
+    (item.display_name ?? item.name ?? '').trim(),
+  )
+  const invalidNames =
+    names.some((n) => !n) || new Set(names).size !== names.length
+  const wiki = selected.find((item) => item.kind === 'artifacts')
+  const steps = [
+    t('knowledge.compilation.details'),
+    t('knowledge.compilation.configure'),
+    ...(wiki ? [t('knowledge.compilation.preset')] : []),
+  ]
+  const last = step === steps.length - 1
+  const canSubmit =
+    name.trim() &&
+    (step === 0 ||
+      (selected.length && !invalidNames && !selected.some(hasInvalidFields)))
+  const replace = (next: CompilationTemplate) =>
+    select(selected.map((item) => (item.id === next.id ? next : item)))
+  return (
+    <form
+      className="grid min-w-0 gap-space-sm rounded-radius-md border border-line p-space-base"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!canSubmit || save.isPending) return
+        if (!last) {
+          go(step + 1)
+          return
+        }
+        save.mutate(
+          { id: group?.id, name, description, templates: selected },
+          { onSuccess: done },
+        )
+      }}
+    >
+      <ol
+        className="flex flex-wrap gap-space-xs"
+        aria-label={t('knowledge.compilation.steps')}
+      >
+        {steps.map((label, index) => (
+          <li key={label}>
+            <Button
+              type="button"
+              size="sm"
+              variant={index === step ? 'secondary' : 'ghost'}
+              aria-current={index === step ? 'step' : undefined}
+              disabled={index >= step || save.isPending}
+              onClick={() => go(index)}
+            >
+              {index + 1} · {label}
+            </Button>
+          </li>
+        ))}
+      </ol>
+      <fieldset className="grid min-w-0 gap-space-sm" disabled={save.isPending}>
+        <legend className="mb-space-xs font-medium" aria-live="polite">
+          {steps[step]}
+        </legend>
+        {step === 0 && (
+          <>
+            <label className="grid gap-space-xs">
+              {t('knowledge.compilation.groupName')}
+              <Input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
+                maxLength={128}
+              />
+            </label>
+            <label className="grid gap-space-xs">
+              {t('knowledge.compilation.description')}
+              <Textarea
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                maxLength={1024}
+              />
+            </label>
+            {group && (
+              <p className="text-fg-muted">
+                {t('knowledge.compilation.usedByOthers')}
+              </p>
+            )}
+          </>
+        )}
+        {step === 1 && (
+          <>
+            <p className="text-fg-muted">
+              {t('knowledge.compilation.groupNote')}
+            </p>
+            {templates.isPending && t('knowledge.common.loading')}
+            <Feedback
+              error={templates.error}
+              retry={() => void templates.refetch()}
+            />
+            {choices.map((item) => {
+              const title =
+                item.display_name && item.kind === 'session_graph'
+                  ? t('knowledge.compilation.conversation')
+                  : item.display_name && item.kind === 'session_essence'
+                    ? t('knowledge.compilation.synopsis')
+                    : item.display_name || item.name
+              const chosen = selected.find((value) => value.id === item.id)
+              const disabled = selected.some(
+                (value) =>
+                  (value.kind === 'artifacts') !==
+                    (item.kind === 'artifacts') ||
+                  (item.kind === 'artifacts' && item.id !== value.id),
+              )
+              return (
+                <div key={item.id} className="grid min-w-0 gap-space-xs">
+                  <Label
+                    htmlFor={prefix + item.id}
+                    className="flex items-start gap-space-sm py-space-xs"
+                  >
+                    <Checkbox
+                      id={prefix + item.id}
+                      aria-label={title}
+                      checked={!!chosen}
+                      disabled={disabled || save.isPending}
+                      onCheckedChange={() =>
+                        select(
+                          chosen
+                            ? selected.filter((value) => value.id !== item.id)
+                            : [...selected, item],
+                        )
+                      }
+                    />
+                    <span className="min-w-0 break-words">
+                      {title}
+                      {!chosen && item.description && (
+                        <span className="block text-xs text-fg-muted">
+                          {item.description}
+                        </span>
+                      )}
+                    </span>
+                  </Label>
+                  {chosen && (
+                    <TemplateFields template={chosen} replace={replace} />
+                  )}
+                </div>
+              )
+            })}
+            {invalidNames && (
+              <p role="alert" className="text-danger-fg">
+                {t('knowledge.compilation.invalidNames')}
+              </p>
+            )}
+          </>
+        )}
+        {step === 2 && wiki && (
+          <WikiPreset
+            config={wiki.config}
+            update={(config) => replace({ ...wiki, config })}
+          />
+        )}
+      </fieldset>
+      <Feedback error={save.error} />
+      <div className="flex flex-wrap gap-space-xs">
+        {step > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={save.isPending}
+            onClick={() => go(step - 1)}
+          >
+            {t('knowledge.compilation.previous')}
+          </Button>
+        )}
+        <Button type="submit" disabled={save.isPending || !canSubmit}>
+          {last ? t('knowledge.common.save') : t('knowledge.compilation.next')}
+        </Button>
+        <Button
+          type="button"
+          disabled={save.isPending}
+          variant="ghost"
+          onClick={done}
+        >
+          {t('knowledge.common.cancel')}
+        </Button>
+      </div>
+    </form>
+  )
+}

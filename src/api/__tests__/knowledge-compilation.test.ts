@@ -255,3 +255,45 @@ test('revision details stay scoped to the active dataset and page', async (t) =>
   )
   await assert.rejects(compilationAPI.revision('kb', page.slug, '..'), APIError)
 })
+
+test('renaming an extraction template preserves its child ID and custom fields', async (t) => {
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      assert.equal(
+        new URL(input).pathname,
+        '/api/v1/compilation_template_groups/group',
+      )
+      assert.equal(init.method, 'PUT')
+      const body = JSON.parse(String(init.body))
+      assert.deepEqual(body.templates, [
+        {
+          id: 'child',
+          kind: 'timeline',
+          name: 'History',
+          description: '',
+          config: {
+            entity: { fields: [{ type: 'date', description: 'Event date' }] },
+          },
+        },
+      ])
+      return Response.json({ code: 0, data: { id: 'group', ...body } })
+    },
+  )
+  await compilationAPI.saveGroup({
+    id: 'group',
+    name: 'Articles',
+    templates: [
+      {
+        id: 'child',
+        kind: 'timeline',
+        display_name: 'History',
+        name: 'Timeline',
+        config: {
+          entity: { fields: [{ type: 'date', description: 'Event date' }] },
+        },
+      },
+    ],
+  })
+})

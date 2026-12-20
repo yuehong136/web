@@ -4,8 +4,6 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ROUTES } from '@/constants'
@@ -16,186 +14,16 @@ import {
   assignedGroups,
   toggleGroup,
 } from '@/hooks/use-knowledge-compilation'
-import type {
-  CompilationGroup,
-  CompilationTemplate,
-} from '@/api/knowledge-compilation'
+import type { CompilationGroup } from '@/api/knowledge-compilation'
 import type { Document } from '@/types/api'
-import { WikiPreset } from './wiki-preset'
+import { GroupForm } from './group-form'
+import { useSharedModelOwner } from '@/hooks/model-owner'
 import { RAPTOR_DATASET_DOC } from '@/api/knowledge-compilation'
 import { DocumentStructure } from './document-structure'
 import { Feedback, Pager } from './common'
 
 type Editor = ReturnType<typeof useTemplateGroups>
 
-function GroupForm({
-  group,
-  editor,
-  done,
-}: {
-  group?: CompilationGroup
-  editor: Editor
-  done: () => void
-}) {
-  const { t } = useTranslation()
-  const { save, templates } = editor
-  const [name, setName] = useState(group?.name ?? '')
-  const [selected, select] = useState<CompilationTemplate[]>(
-    group?.templates ?? [],
-  )
-  const choices = [
-    ...(group?.templates ?? []),
-    ...(templates.data ?? []).filter((item) => item.kind !== 'empty'),
-  ]
-  return (
-    <form
-      className="grid gap-space-sm rounded-radius-md border border-line p-space-base"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!name.trim() || !selected.length || save.isPending) return
-        save.mutate(
-          {
-            id: group?.id,
-            name,
-            description: group?.description,
-            templates: selected,
-          },
-          { onSuccess: done },
-        )
-      }}
-    >
-      <Label htmlFor="compilation-name">
-        {t('knowledge.compilation.groupName')}
-        <Input
-          id="compilation-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          required
-          maxLength={128}
-        />
-      </Label>
-      <fieldset className="grid gap-space-xs">
-        <legend className="font-medium">
-          {t('knowledge.compilation.templates')}
-        </legend>
-        <p className="text-fg-muted">{t('knowledge.compilation.groupNote')}</p>
-        {group && (
-          <p className="text-fg-muted">
-            {t('knowledge.compilation.usedByOthers')}
-          </p>
-        )}
-        {templates.isPending && t('knowledge.common.loading')}
-        <Feedback
-          error={templates.error}
-          retry={() => void templates.refetch()}
-        />
-        {choices.map((item) => {
-          const title =
-            item.display_name && item.kind === 'session_graph'
-              ? t('knowledge.compilation.conversation')
-              : item.display_name && item.kind === 'session_essence'
-                ? t('knowledge.compilation.synopsis')
-                : item.display_name || item.name
-          const chosen = selected.find((value) => value.id === item.id)
-          const disabled = selected.some(
-            (value) =>
-              (value.kind === 'artifacts') !== (item.kind === 'artifacts') ||
-              (item.kind === 'artifacts' && item.id !== value.id),
-          )
-          return (
-            <div key={item.id}>
-              <Label
-                htmlFor={'builtin-' + item.id}
-                className="flex items-start gap-space-sm py-space-xs"
-              >
-                <Checkbox
-                  id={'builtin-' + item.id}
-                  aria-label={title}
-                  checked={!!chosen}
-                  disabled={disabled}
-                  onCheckedChange={() =>
-                    select(
-                      chosen
-                        ? selected.filter((value) => value.id !== item.id)
-                        : [...selected, item],
-                    )
-                  }
-                />
-                <span>
-                  {title}
-                  {item.description && (
-                    <span className="block text-xs text-fg-muted">
-                      {item.description}
-                    </span>
-                  )}
-                </span>
-              </Label>
-              {chosen?.kind === 'artifacts' ? (
-                <WikiPreset
-                  config={chosen.config}
-                  update={(config) =>
-                    select(
-                      selected.map((value) =>
-                        value === chosen ? { ...value, config } : value,
-                      ),
-                    )
-                  }
-                />
-              ) : (
-                chosen && (
-                  <Label htmlFor={'rules-' + item.id}>
-                    {t('knowledge.compilation.rules')}
-                    <Textarea
-                      id={'rules-' + item.id}
-                      maxLength={4096}
-                      value={
-                        typeof chosen.config.global_rules === 'string'
-                          ? chosen.config.global_rules
-                          : ''
-                      }
-                      onChange={(event) =>
-                        select(
-                          selected.map((value) =>
-                            value === chosen
-                              ? {
-                                  ...value,
-                                  config: {
-                                    ...value.config,
-                                    global_rules: event.target.value,
-                                  },
-                                }
-                              : value,
-                          ),
-                        )
-                      }
-                    />
-                  </Label>
-                )
-              )}
-            </div>
-          )
-        })}
-      </fieldset>
-      <Feedback error={save.error} />
-      <div className="flex flex-wrap gap-space-xs">
-        <Button
-          type="submit"
-          disabled={save.isPending || !selected.length || !name.trim()}
-        >
-          {t('knowledge.common.save')}
-        </Button>
-        <Button
-          type="button"
-          disabled={save.isPending}
-          variant="ghost"
-          onClick={done}
-        >
-          {t('knowledge.common.cancel')}
-        </Button>
-      </div>
-    </form>
-  )
-}
 function GroupEditor({
   editor,
   groups,
@@ -408,7 +236,8 @@ function Selection({
 }
 export function Templates({ id }: { id: string }) {
   const { t } = useTranslation()
-  const editor = useTemplateGroups()
+  const shared = useSharedModelOwner()
+  const editor = useTemplateGroups(!shared)
   const [page, setPage] = useState(1)
   const [documentId, choose] = useState('')
   const docs = useFetchDocumentList({
@@ -429,9 +258,15 @@ export function Templates({ id }: { id: string }) {
         error={editor.groups.error}
         retry={() => void editor.groups.refetch()}
       />
-      <GroupEditor editor={editor} groups={groups} />
+      {shared ? (
+        <p className="text-fg-muted">
+          {t('knowledge.compilation.accountTemplates')}
+        </p>
+      ) : (
+        <GroupEditor editor={editor} groups={groups} />
+      )}
       <Feedback error={docs.error} retry={() => void docs.refetch()} />
-      {docs.isLoading || editor.groups.isPending ? (
+      {docs.isLoading || (!shared && editor.groups.isPending) ? (
         t('knowledge.common.loading')
       ) : !docs.total && !docs.isError ? (
         <p>
@@ -471,7 +306,7 @@ export function Templates({ id }: { id: string }) {
       >
         {datasetLabel}
       </Button>
-      {doc && editor.groups.isSuccess && (
+      {doc && !shared && editor.groups.isSuccess && (
         <Selection key={doc.id} id={id} doc={doc} groups={groups} />
       )}
       {(aggregate || doc) && (

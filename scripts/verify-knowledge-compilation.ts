@@ -38,6 +38,21 @@ try {
   )
   assert.equal(stored?.scope, 'dataset')
   assert.deepEqual(stored.templates[0]?.config, wikiConfig)
+  const changed = { ...wikiConfig, global_rules: 'Keep explicit citations' }
+  await api.saveGroup({
+    ...stored,
+    description: 'Project guide',
+    templates: [
+      { ...stored.templates[0], name: 'Project Wiki', config: changed },
+    ],
+  })
+  const renamed = (await api.groups()).groups.find(
+    (item) => item.id === stored.id,
+  )
+  assert.equal(renamed?.description, 'Project guide')
+  assert.equal(renamed?.templates[0].id, stored.templates[0].id)
+  assert.equal(renamed?.templates[0].name, 'Project Wiki')
+  assert.deepEqual(renamed?.templates[0].config, changed)
 } finally {
   await api.removeGroup(wikiGroup.id)
 }

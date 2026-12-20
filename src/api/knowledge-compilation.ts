@@ -136,7 +136,8 @@ export const compilationAPI = {
       name: group.name.trim(),
       description: group.description ?? '',
       templates: group.templates.map(
-        ({ name, display_name, kind, config, description }) => ({
+        ({ id, name, display_name, kind, config, description }) => ({
+          ...(group.id && id ? { id } : {}),
           name: display_name || name,
           kind,
           config,
