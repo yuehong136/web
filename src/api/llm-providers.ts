@@ -6,7 +6,7 @@ import {
   providerPresetSchema,
   type CatalogModel,
   providerSchema,
-  modelTypeSchema,
+  responseModelTypeSchema,
   modelIdSchema,
   type TenantModel,
   instanceSchema,
@@ -93,7 +93,7 @@ function verifiedModel(response: unknown) {
     .object({
       verified: z.literal(true),
       model_name: z.string().min(1),
-      model_type: modelTypeSchema,
+      model_type: responseModelTypeSchema,
     })
     .safeParse(response)
   if (!decoded.success) invalid()

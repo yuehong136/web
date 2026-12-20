@@ -779,3 +779,51 @@ test('reserves a name, probes a selected ID and edits the same registration with
   await modelProvidersAPI.deleteModel('Provider', draft.id, ['group/a', 'b'])
   assert.deepEqual(calls.at(-1)?.body, { model_name: ['group/a', 'b'] })
 })
+
+test('normalizes incoming vision and asr without changing stored defaults or conflating speech output', async (t) => {
+  const calls: unknown[] = []
+  const types = ['chat', 'vision', 'asr', 'tts', 'ocr']
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        calls.push(JSON.parse(String(init.body)))
+        return response(true)
+      }
+      if (new URL(String(input)).pathname.endsWith('/default'))
+        return response({
+          models: types.map((type, i) => ({
+            model_type: type,
+            model_id: fixtureId(i),
+            model_provider: 'A',
+            model_instance: 'i',
+            model_name: 'm',
+            enable: true,
+          })),
+        })
+      return response({
+        items: [{ ...model(1), model_types: types }],
+        total: 1,
+        page: 1,
+        page_size: 100,
+      })
+    },
+  )
+  const canonical = ['chat', 'image2text', 'speech2text', 'tts', 'ocr']
+  assert.deepEqual((await modelProvidersAPI.models())[0].model_types, canonical)
+  const defaults = await modelProvidersAPI.defaults()
+  assert.deepEqual(
+    defaults.map((m) => m.model_type),
+    canonical,
+  )
+  for (const item of defaults)
+    await modelProvidersAPI.setDefault(item.model_type, item.model_id)
+  assert.deepEqual(
+    calls,
+    canonical.map((model_type, i) => ({ model_type, model_id: fixtureId(i) })),
+  )
+  types.push('image2text')
+  await assert.rejects(modelProvidersAPI.defaults(), APIError)
+  await assert.rejects(modelProvidersAPI.models(), APIError)
+})

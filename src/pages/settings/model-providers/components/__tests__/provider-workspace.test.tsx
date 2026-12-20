@@ -398,6 +398,15 @@ it('tests the saved connection and retries a rejected rename without a credentia
   expect(document.activeElement).toBe(input)
   expect(row().textContent).toContain('already has an instance')
   expect(row().textContent).not.toContain('private')
+  const credential = row().querySelector<HTMLInputElement>('#key-instance-a')!
+  expect(credential.type).toBe('password')
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(credential, '   ')
+    credential.dispatchEvent(new Event('input', { bubbles: true }))
+  })
   await change('backup')
   await click('Save')
   expect(mocks.updateInstance).toHaveBeenLastCalledWith(
