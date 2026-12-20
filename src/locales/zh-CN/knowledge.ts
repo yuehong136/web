@@ -5,6 +5,26 @@ import { compilation } from './compilation'
 export default {
   knowledge: {
     compilation,
+    library: {
+      title: '从已有文件添加',
+      hint: '添加到「{{name}}」，保留与其他知识库的关联。',
+      root: '我的文件',
+      datasets: '知识库文件',
+      up: '上一级目录',
+      choose: '选择目标目录',
+      confirm: '将「{{name}}」移动到所选目录。',
+      move: '移动',
+      moveFile: '移动 {{name}}',
+      moved: '文件已移动。',
+      here: '移到这里',
+      empty: '本页暂无可用文件。',
+      noFolders: '本页暂无可用子目录。',
+      linked: '已关联',
+      pending: '已提交',
+      queued: '已提交请求。刷新可查看各文件的关联结果。',
+      add: '添加（{{count}}）',
+      unselect: '取消选择 {{name}}',
+    },
     nameValidation: {
       required: '知识库名称不能为空',
       tooLong: '名称不能超过 {{count}} 个 UTF-8 字节；中文和表情会占多个字节。',

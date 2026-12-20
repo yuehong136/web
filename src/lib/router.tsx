@@ -239,7 +239,10 @@ function workbenchRoutes(): RouteObject[] {
           path: 'documents',
           handle: routeMeta(undefined, 'knowledgeDocuments'),
           ...lazyPage(
-            () => import('@/pages/knowledge/documents'),
+            () =>
+              import('@/pages/knowledge/KnowledgeDetailLayout').then((module) =>
+                module.loadDocuments(),
+              ),
             'KnowledgeDocumentsPage',
             () =>
               import('@/pages/knowledge/knowledge-route-data').then(

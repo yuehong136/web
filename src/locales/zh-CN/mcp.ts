@@ -1,6 +1,7 @@
 export default {
   mcp: {
     errors: {
+      duplicateName: '服务器名称已被使用，请换一个名称。',
       invalidUrl: '请填写完整的 HTTP 或 HTTPS 地址，在请求头中设置凭据。',
       dns: '后端无法解析服务器域名。请检查域名和后端 DNS 设置。',
       nonPublic:

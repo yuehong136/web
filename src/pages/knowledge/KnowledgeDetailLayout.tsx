@@ -70,5 +70,6 @@ const KnowledgeDetailLayout: FC = () => {
 
 export { KnowledgeDetailLayout }
 
-// Keep compilation's dependency list with its parent layout, off the shared entry.
+// Keep these sections’ dependency lists with their parent layout, off the shared entry.
+export const loadDocuments = () => import('./documents/KnowledgeDocumentsPage')
 export const loadCompilation = () => import('./compilation')

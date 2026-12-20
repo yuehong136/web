@@ -60,7 +60,7 @@ export function useAgentToolInitialValues() {
         case Operator.SearXNG:
           return pick(initialValues, 'searxng_url', 'top_n')
         case Operator.Crawler:
-          return pick(initialValues, 'proxy', 'extract_type')
+          return pick(initialValues, 'extract_type')
         default:
           return omit(initialValues, 'query', 'outputs')
       }

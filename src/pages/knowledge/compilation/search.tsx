@@ -16,7 +16,8 @@ import { Article } from './results'
 function Hit({ id, hit }: { id: string; hit: CompilationHit }) {
   const { t } = useTranslation()
   const [open, toggle] = useState(false)
-  const wiki = hit.slug_kwd && hit.page_type_kwd
+  const essence = hit.compile_kwd === 'essence'
+  const wiki = !essence && hit.slug_kwd && hit.page_type_kwd
   const source =
     hit.doc_id && hit.doc_id !== id && !['.', '..'].includes(hit.doc_id)
   return (
@@ -38,7 +39,16 @@ function Hit({ id, hit }: { id: string; hit: CompilationHit }) {
           {t('knowledge.compilation.similarity')} {hit.score.toFixed(3)}
         </span>
       </div>
-      <p className="line-clamp-3 text-fg-muted">{hit.content}</p>
+      {essence ? (
+        <details>
+          <summary className="cursor-pointer text-accent-fg focus-ring">
+            {t('knowledge.compilation.essence')}
+          </summary>
+          <p className="break-words whitespace-pre-wrap">{hit.content}</p>
+        </details>
+      ) : (
+        <p className="line-clamp-3 text-fg-muted">{hit.content}</p>
+      )}
       {source && (
         <Link
           className="text-accent-fg hover:underline"
