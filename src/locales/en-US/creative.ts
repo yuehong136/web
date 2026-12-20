@@ -351,5 +351,53 @@ export default {
     saveCanvas: 'Canvas PNG',
     originWarning: 'Check alternate takes and hidden layers before sharing.',
     paid_retry_forbidden: 'Model requests cannot be retried automatically.',
+    planGoal: 'Creative brief',
+    oneChange: 'Replace selected',
+    buildCut: 'Append shots',
+    noTarget: 'Select an unlocked shot first.',
+    pickCandidates: 'Choose alternate takes',
+    sendMetadata: 'Selected sources · {{n}}/24',
+    metadataHelp:
+      'The planner sees only the names, types and durations of chosen sources. Unassigned shots remain editable slates.',
+    model: 'Model',
+    askOnce: 'Request proposal',
+    approvePlan: 'Approve one planning request',
+    sendOnce: 'Send once',
+    planConsent:
+      'Send the brief and metadata for {{n}} sources to {{model}}. A replacement also includes the target title and length. Media files stay private.',
+    planCharge:
+      'Up to {{n}} output tokens. Charges depend on usage. Any cost estimate appears after the response. No media will be generated or changed.',
+    noPlanner: 'No planner is available. Arrange shots manually.',
+    manualHint:
+      'Arrange and preview shots before adding them to the edit. Change order, adjust timing or assign media later.',
+    previewPlan: 'Preview cut',
+    manualOrder: 'Arrange manually',
+    candidateRequired:
+      'Choose at least one different source. Video must be long enough for this shot.',
+    sourceCount: 'Include {{n}} shots',
+    selectCard: 'Include shot {{n}}',
+    itemSource: 'Picture for shot {{n}}',
+    frameCount: 'Duration (frames)',
+    withAudio: 'Include source audio',
+    oldPlan:
+      'Preview requires the original saved version with no pending edits.',
+    openCards: 'Review and adjust',
+    closeCards: 'Collapse proposal',
+    viewTarget: 'Target · {{title}}',
+    planPlaceholder:
+      'For example, tell the story of a red sail in three shots. Open wide and end on a detail.',
+    sourceChoice: 'Assign source',
+    moveEarlier: 'Move shot up',
+    moveLater: 'Move shot down',
+    newPlanHint:
+      'Results will appear here. You can keep working while you wait.',
+    planHeld:
+      'An unconfirmed request is never sent automatically. Submit again to check the same request.',
+    chooseLength: 'Use source duration',
+    recipeReset: 'Reset from sources',
+    sourcePrivacy: 'Only names, types and durations will be shared.',
+    emptyCard: 'Add empty shot',
+    feedbackOnly:
+      'Only the selected placement changes. Timing, original sound and other uses are kept.',
   },
 }

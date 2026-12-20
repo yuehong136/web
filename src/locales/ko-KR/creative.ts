@@ -29,4 +29,5 @@ export const resource = withEnglishFallback(english, {
   'creative.review': '검토 MP4',
   'creative.package': '프로젝트 ZIP',
   'creative.plan': '샷 제안',
+  'creative.model': '모델',
 })
