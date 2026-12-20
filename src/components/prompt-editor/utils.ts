@@ -108,8 +108,17 @@ export function normalizeVariableReference(value?: string | null) {
   return nextValue
 }
 
+/** Only the first @ separates the component from the output name. */
+export function splitVariableReference(value?: string) {
+  if (typeof value !== 'string') return []
+  const separator = value.indexOf('@')
+  return separator < 0
+    ? [value]
+    : [value.slice(0, separator), value.slice(separator + 1)]
+}
+
 function splitPromptVariablePath(value: string): PromptVariablePathParts {
-  const [nodeId, variable = ''] = value.split('@')
+  const [nodeId, variable] = splitVariableReference(value)
 
   if (!nodeId || !variable) {
     return {
@@ -203,14 +212,7 @@ export function parsePromptVariableReferences(value?: string | null) {
 
 export function parseStructuredOutputReference(value?: string | null) {
   const normalizedValue = normalizeVariableReference(value)
-  const separatorIndex = normalizedValue.indexOf('@')
-
-  if (separatorIndex < 0) {
-    return undefined
-  }
-
-  const nodeId = normalizedValue.slice(0, separatorIndex)
-  const field = normalizedValue.slice(separatorIndex + 1)
+  const [nodeId, field = ''] = splitVariableReference(normalizedValue)
 
   if (
     !nodeId ||

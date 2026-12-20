@@ -39,3 +39,19 @@ export const downloadGeneratedAttachment = (
     filename,
     { ...downloadConfig, params: { ext } },
   )
+
+export function isAttachmentId(value: unknown): value is string {
+  return typeof value === 'string' && !!value && !/^\.{1,2}$|[\\/]/.test(value)
+}
+
+// Never send a session token to a URL supplied by a workflow.
+export const getGeneratedAttachmentPreviewUrl = (
+  docId: string,
+  ext?: string,
+): string => {
+  if (!isAttachmentId(docId)) {
+    throw new TypeError('Invalid attachment identifier')
+  }
+  const query = ext ? `?ext=${encodeURIComponent(ext)}` : ''
+  return `${API_BASE_URL}/api/${API_VERSION}/agents/attachments/${encodeURIComponent(docId)}/preview${query}`
+}

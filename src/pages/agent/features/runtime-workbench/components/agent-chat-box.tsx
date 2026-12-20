@@ -1,13 +1,12 @@
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { useCurrentUserAvatar } from '@/hooks/use-current-user-avatar'
-import { memo, useCallback, useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from '@/lib/toast'
 import type { RuntimeComposerControls } from '../../../components/runtime-chat/runtime-chat-panel'
 import { EMPTY_RUNTIME_CHAT_DRAFT } from '../../../components/runtime-chat/types'
 import { RuntimeChatPanel } from '../../../components/runtime-chat'
-import { downloadRuntimeAttachment } from '../../../components/runtime-chat/download-runtime-attachment'
-import type { AgentRuntimeController, RuntimeAttachment } from '../types'
+import { useDownloadRuntimeAttachment } from '../../../components/runtime-chat/download-runtime-attachment'
+import type { AgentRuntimeController } from '../types'
 
 interface AgentChatBoxProps {
   controller: AgentRuntimeController
@@ -23,20 +22,7 @@ function AgentChatBoxBase({ controller, composer }: AgentChatBoxProps) {
     () => <EntityAvatar {...user} shape="circle" />,
     [user],
   )
-  const handleDownloadAttachment = useCallback(
-    async (file: RuntimeAttachment) => {
-      try {
-        await downloadRuntimeAttachment(file, t)
-      } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : t('agent.runtimePanel.chatBox.downloadFailed'),
-        )
-      }
-    },
-    [t],
-  )
+  const handleDownloadAttachment = useDownloadRuntimeAttachment()
 
   return (
     <RuntimeChatPanel

@@ -3,21 +3,18 @@ import type { ReactNode } from 'react'
 import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { VariableOptionGroup } from '@/components/prompt-editor/types'
+import { splitVariableReference } from '@/components/prompt-editor/utils'
 import { filterQueryVariableOptionGroupsByTypes } from '../form/components/query-variable-utils'
 import { structuredFields } from '../utils/structured-variables'
 import { AgentStructuredOutputField, Operator } from '../constant'
 import useGraphStore from '../store'
 
-function splitValue(value?: string) {
-  return typeof value === 'string' ? value.split('@') : []
-}
-
 function getNodeId(value: string) {
-  return splitValue(value).at(0)
+  return splitVariableReference(value).at(0)
 }
 
 function getStructuredField(value?: string) {
-  return splitValue(value).at(1) || ''
+  return splitVariableReference(value).at(1) || ''
 }
 
 function getStructuredBaseValue(value?: string) {
@@ -90,7 +87,7 @@ export function useFindAgentStructuredOutputLabel() {
         icon?: ReactNode
       }>,
     ) => {
-      const fields = splitValue(value)
+      const fields = splitVariableReference(value)
       if (
         getOperatorTypeFromId(fields.at(0)) === Operator.Agent &&
         fields.at(1)?.startsWith(AgentStructuredOutputField)

@@ -69,6 +69,7 @@ export interface RuntimeChatRowHandlers {
 interface RuntimeChatRowProps extends RuntimeChatRowHandlers {
   rows: RuntimeRows
   rowKey: string
+  privateAttachments?: boolean
   canvasId: string
   /** The newest row: only it can still ask the reader for input. */
   latest: boolean
@@ -113,6 +114,7 @@ function RuntimeMessageRow({
   userId,
   onSubmitAwaitingInputs,
   onXCardAction,
+  privateAttachments,
   onDownloadAttachment,
   onViewReference,
   onCopy,
@@ -228,6 +230,7 @@ function RuntimeMessageRow({
                   ) : null}
                   <RuntimeAttachmentList
                     message={message}
+                    privateAttachments={privateAttachments}
                     onDownloadAttachment={onDownloadAttachment}
                   />
                 </>

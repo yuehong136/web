@@ -19,6 +19,7 @@ import { documentKeys, TaskStatus } from '@/hooks/use-document-request'
 import type { Document } from '@/types/api'
 
 export const compilationKeys = {
+  wikiPresets: () => ['compilation', 'wiki-presets'] as const,
   templates: () => ['compilation', 'builtins'] as const,
   groups: () => ['compilation', 'groups'] as const,
   dataset: (id: string) => ['compilation', 'dataset', id] as const,

@@ -1,6 +1,12 @@
 import { APIError, apiClient } from './client'
 import { knowledgeRestConfig } from './knowledge-config'
 
+export interface WikiPreset {
+  id: string
+  topic: string
+  instruction: string
+  page_example: string
+}
 export interface CompilationTemplate {
   id: string
   name?: string
@@ -80,6 +86,11 @@ export const compilationAPI = {
       datasetPath(id) + '/compilation/search',
       { ...config, params: { q, limit }, signal },
     ),
+  wikiPresets: ({ signal }: { signal?: AbortSignal } = {}) =>
+    apiClient.get<WikiPreset[]>('/v1/compilation_templates/wiki_presets', {
+      ...config,
+      signal,
+    }),
   templates: () =>
     apiClient.get<CompilationTemplate[]>(
       '/v1/compilation_templates/builtins',

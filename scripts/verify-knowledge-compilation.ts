@@ -16,6 +16,31 @@ apiClient.setAuthToken(token)
 const { compilationAPI: api } = await import('../src/api/knowledge-compilation')
 
 const builtins = await api.templates()
+const wiki = builtins.find((item) => item.id === 'wiki')
+assert.ok(wiki)
+assert.equal(wiki.kind, 'artifacts')
+const layouts = await api.wikiPresets()
+const engineering = layouts.find((item) => item.id === 'engineering')
+assert.ok(engineering?.page_example && engineering.instruction)
+assert.ok(layouts.some((item) => item.id === 'brand'))
+const wikiConfig = {
+  ...wiki.config,
+  example: engineering.page_example,
+  global_rules: engineering.instruction,
+}
+const wikiGroup = await api.saveGroup({
+  name: 'wiki-' + randomUUID(),
+  templates: [{ ...wiki, config: wikiConfig }],
+})
+try {
+  const stored = (await api.groups()).groups.find(
+    (item) => item.id === wikiGroup.id,
+  )
+  assert.equal(stored?.scope, 'dataset')
+  assert.deepEqual(stored.templates[0]?.config, wikiConfig)
+} finally {
+  await api.removeGroup(wikiGroup.id)
+}
 const template = builtins.find((item) => item.kind === 'timeline')
 assert.ok(template)
 const conversation = ['session_graph', 'session_essence'].map((kind) => {

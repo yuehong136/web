@@ -1,3 +1,4 @@
+import isEqual from 'lodash/isEqual.js'
 import type { TFunction } from 'i18next'
 import { Operator } from '../../constant'
 import type { INodeData, INodeEvent } from '../../hooks/use-node-loading'
@@ -212,7 +213,12 @@ const collectNodeField = (
     return undefined
   }
 
-  if (values.length === 1) {
+  // Start and finish can report the same query. Preserve changes and
+  // outputs, and only compare snapshots within one node invocation.
+  if (
+    values.length === 1 ||
+    (field === 'inputs' && values.length === 2 && isEqual(values[0], values[1]))
+  ) {
     return values[0]
   }
 

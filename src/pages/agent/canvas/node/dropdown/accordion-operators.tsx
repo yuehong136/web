@@ -1,3 +1,6 @@
+import { agentAPI } from '@/api/agent'
+import { Button } from '@/components/ui/button'
+import { useQuery } from '@tanstack/react-query'
 import {
   Accordion,
   AccordionContent,
@@ -94,7 +97,6 @@ export function AccordionOperators({
         <AccordionContent className="flex flex-col gap-space-base text-fg">
           <OperatorItemList
             operators={[
-              Operator.PipelineChunker,
               Operator.Code,
               Operator.StringTransform,
               Operator.DataOperations,
@@ -178,29 +180,63 @@ export function PipelineAccordionOperators({
   const { getOperatorTypeFromId } = useGraphStore((state) => state)
   const { t } = useTranslation()
 
-  const operators = useMemo(() => {
-    const list = [
-      ...restrictSingleOperatorOnCanvas([Operator.Parser, Operator.Tokenizer]),
-    ]
-    list.push(Operator.Extractor)
-    return list
-  }, [restrictSingleOperatorOnCanvas])
+  const catalogue = useQuery({
+    queryKey: ['components', 'ingestion'],
+    queryFn: ({ signal }) => agentAPI.listIngestionComponents(signal),
+    staleTime: 60_000,
+    retry: false,
+  })
 
-  const chunkerOperators = useMemo(() => {
-    return [
-      ...restrictSingleOperatorOnCanvas([
-        Operator.TokenChunker,
-        Operator.TitleChunker,
-      ]),
-    ]
-  }, [restrictSingleOperatorOnCanvas])
-
-  const showChunker = useMemo(() => {
+  if (catalogue.isPending) {
     return (
-      getOperatorTypeFromId(nodeId) !== Operator.Extractor &&
-      chunkerOperators.length > 0
+      <output className="block p-space-sm text-sm">
+        {t('common.loading')}
+      </output>
     )
-  }, [chunkerOperators.length, getOperatorTypeFromId, nodeId])
+  }
+  if (catalogue.isError) {
+    return (
+      <div className="flex items-center justify-between gap-space-xs p-space-sm text-sm">
+        <p role="alert">{t('common.operationFailed')}</p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => void catalogue.refetch()}
+        >
+          {t('common.retry')}
+        </Button>
+      </div>
+    )
+  }
+
+  // The catalogue can contain components without an editor, or File,
+  // the fixed entry point. Restrict adding nodes, never reading saved DSL.
+  // Go publishes lowercase registry keys, Python publishes DSL names.
+  const supported = new Set(
+    catalogue.data
+      .filter((item) => item.category === 'ingestion')
+      .map((item) => item.name.toLowerCase()),
+  )
+  const available = (operator: Operator) =>
+    supported.has(operator.toLowerCase())
+  const operators = [
+    ...restrictSingleOperatorOnCanvas([Operator.Parser, Operator.Tokenizer]),
+    Operator.Extractor,
+  ].filter(available)
+  const chunkerOperators = restrictSingleOperatorOnCanvas([
+    Operator.TokenChunker,
+    Operator.TitleChunker,
+  ]).filter(available)
+  const showChunker =
+    getOperatorTypeFromId(nodeId) !== Operator.Extractor &&
+    chunkerOperators.length > 0
+
+  if (!operators.length && !showChunker) {
+    return (
+      <p className="p-space-sm text-sm text-fg-muted">{t('common.noData')}</p>
+    )
+  }
 
   return (
     <>

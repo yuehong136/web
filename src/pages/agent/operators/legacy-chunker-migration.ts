@@ -10,7 +10,7 @@ const LEGACY_NODE_TYPE_RENAMES: Record<string, string> = {
   splitterNode: 'chunkerNode',
 }
 const VARIABLE_REF_PATTERN =
-  /(\{+\s*)([A-Za-z0-9:_-]+)(@[A-Za-z0-9_.-]+)(\s*\}+)/g
+  /(\{+\s*)([A-Za-z0-9:_-]+)(@[A-Za-z0-9_@.-]+)(\s*\}+)/g
 
 function cloneValue<T>(value: T): T {
   if (typeof structuredClone === 'function') {

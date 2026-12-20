@@ -1,0 +1,157 @@
+import { useId, useState, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { compilationAPI } from '@/api/knowledge-compilation'
+import { compilationKeys } from '@/hooks/use-knowledge-compilation'
+import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Feedback } from './common'
+
+type Config = Record<string, unknown>
+
+export function WikiPreset({
+  config,
+  update,
+}: {
+  config: Config
+  update: (value: Config) => void
+}) {
+  const { t } = useTranslation()
+  const id = useId()
+  const example = useRef<HTMLTextAreaElement>(null)
+  const [selection, select] = useState('')
+  const [undo, setUndo] = useState<Config>()
+  const presets = useQuery({
+    queryKey: compilationKeys.wikiPresets(),
+    queryFn: compilationAPI.wikiPresets,
+    retry: false,
+  })
+  const items = presets.data ?? []
+  const topics = [...new Set(items.map((item) => item.topic))]
+  const preset = items.find((item) => item.id === selection)
+
+  return (
+    <div className="grid min-w-0 gap-space-sm">
+      <Feedback error={presets.error} retry={() => void presets.refetch()} />
+      {presets.isPending && <output>{t('knowledge.common.loading')}</output>}
+      {items.length > 0 && (
+        <>
+          <Label htmlFor={id}>{t('knowledge.compilation.preset')}</Label>
+          <Select value={selection} onValueChange={select}>
+            <SelectTrigger id={id}>
+              <SelectValue
+                placeholder={t('knowledge.compilation.browsePresets')}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {topics.map((topic) => (
+                <SelectGroup key={topic}>
+                  <SelectLabel>
+                    {t('knowledge.compilation.topics.' + topic, {
+                      defaultValue:
+                        topic || t('knowledge.compilation.artifact'),
+                    })}
+                  </SelectLabel>
+                  {items
+                    .filter((item) => item.topic === topic)
+                    .map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {t('knowledge.compilation.presets.' + item.id, {
+                          defaultValue: item.id,
+                        })}
+                      </SelectItem>
+                    ))}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
+          {preset && (
+            <div className="grid min-w-0 gap-space-sm">
+              <Textarea
+                readOnly
+                aria-label={t('knowledge.compilation.browsePresets')}
+                className="h-36 resize-y text-xs"
+                value={
+                  preset.instruction.trim() +
+                  '\n\n' +
+                  preset.page_example.trim()
+                }
+              />
+              <div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setUndo(config)
+                    update({
+                      ...config,
+                      global_rules: preset.instruction,
+                      example: preset.page_example,
+                    })
+                    select('')
+                    example.current?.focus()
+                  }}
+                >
+                  {t('knowledge.compilation.applyPreset')}
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {undo && (
+        <div className="flex flex-wrap items-center gap-space-sm">
+          <output>{t('knowledge.compilation.presetApplied')}</output>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              update(undo)
+              setUndo(undefined)
+            }}
+          >
+            {t('knowledge.compilation.undoPreset')}
+          </Button>
+        </div>
+      )}
+      <Label htmlFor={id + '-example'}>
+        {t('knowledge.compilation.example')}
+      </Label>
+      <Textarea
+        ref={example}
+        id={id + '-example'}
+        className="min-h-40 resize-y"
+        value={typeof config.example === 'string' ? config.example : ''}
+        onChange={(event) => {
+          setUndo(undefined)
+          update({ ...config, example: event.target.value })
+        }}
+      />
+      <Label htmlFor={id + '-rules'}>{t('knowledge.compilation.rules')}</Label>
+      <Textarea
+        id={id + '-rules'}
+        maxLength={4096}
+        className="resize-y"
+        value={
+          typeof config.global_rules === 'string' ? config.global_rules : ''
+        }
+        onChange={(event) => {
+          setUndo(undefined)
+          update({ ...config, global_rules: event.target.value })
+        }}
+      />
+    </div>
+  )
+}

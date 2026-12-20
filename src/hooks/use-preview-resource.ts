@@ -1,3 +1,4 @@
+import { getGeneratedAttachmentPreviewUrl } from '@/api/document-files'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   assertNonEmptyBlob,
@@ -21,6 +22,7 @@ interface UsePreviewResourceParams {
   docId?: string | null
   docName?: string
   docType?: string
+  generatedAttachment?: boolean
   loadBlob?: (signal: AbortSignal) => Promise<Blob>
 }
 
@@ -37,6 +39,7 @@ export const usePreviewResource = ({
   docId,
   docName,
   docType,
+  generatedAttachment,
   loadBlob,
 }: UsePreviewResourceParams): PreviewResource => {
   const objectUrlRef = useRef<string | null>(null)
@@ -46,10 +49,12 @@ export const usePreviewResource = ({
     () => getFileType(docName, docType),
     [docName, docType],
   )
-  const sourceUrl = useMemo(
-    () => (docId ? getDocumentUrl(docId) : undefined),
-    [docId],
-  )
+  const sourceUrl = useMemo(() => {
+    if (!docId) return undefined
+    return generatedAttachment
+      ? getGeneratedAttachmentPreviewUrl(docId, docType)
+      : getDocumentUrl(docId)
+  }, [docId, generatedAttachment, docType])
 
   useEffect(() => {
     if (!docId || !sourceUrl) {

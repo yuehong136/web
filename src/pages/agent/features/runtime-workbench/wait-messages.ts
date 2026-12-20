@@ -83,13 +83,20 @@ export function mergeRuntimeAttachments(
   const result = [...existing]
   for (const file of payloads.flatMap(normalizeRuntimeAttachments)) {
     if (
-      !result.some(
-        (item) =>
+      !result.some((item) => {
+        // One document can appear in message_end, workflow_finished
+        // and the stored transcript with different URL metadata.
+        const docId = file.doc_id || file.docId
+        const existingId = item.doc_id || item.docId
+        if (docId || existingId)
+          return typeof docId === 'string' && docId === existingId
+        return (
           (file.id !== undefined || file.url !== undefined) &&
           item.id === file.id &&
           item.name === file.name &&
-          item.url === file.url,
-      )
+          item.url === file.url
+        )
+      })
     )
       result.push(file)
   }

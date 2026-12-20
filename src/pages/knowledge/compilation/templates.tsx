@@ -21,6 +21,7 @@ import type {
   CompilationTemplate,
 } from '@/api/knowledge-compilation'
 import type { Document } from '@/types/api'
+import { WikiPreset } from './wiki-preset'
 import { Feedback, Links, Pager } from './common'
 
 type Editor = ReturnType<typeof useTemplateGroups>
@@ -127,34 +128,47 @@ function GroupForm({
                   )}
                 </span>
               </Label>
-              {chosen && (
-                <Label htmlFor={'rules-' + item.id}>
-                  {t('knowledge.compilation.rules')}
-                  <Textarea
-                    id={'rules-' + item.id}
-                    maxLength={4096}
-                    value={
-                      typeof chosen.config.global_rules === 'string'
-                        ? chosen.config.global_rules
-                        : ''
-                    }
-                    onChange={(event) =>
-                      select(
-                        selected.map((value) =>
-                          value === chosen
-                            ? {
-                                ...value,
-                                config: {
-                                  ...value.config,
-                                  global_rules: event.target.value,
-                                },
-                              }
-                            : value,
-                        ),
-                      )
-                    }
-                  />
-                </Label>
+              {chosen?.kind === 'artifacts' ? (
+                <WikiPreset
+                  config={chosen.config}
+                  update={(config) =>
+                    select(
+                      selected.map((value) =>
+                        value === chosen ? { ...value, config } : value,
+                      ),
+                    )
+                  }
+                />
+              ) : (
+                chosen && (
+                  <Label htmlFor={'rules-' + item.id}>
+                    {t('knowledge.compilation.rules')}
+                    <Textarea
+                      id={'rules-' + item.id}
+                      maxLength={4096}
+                      value={
+                        typeof chosen.config.global_rules === 'string'
+                          ? chosen.config.global_rules
+                          : ''
+                      }
+                      onChange={(event) =>
+                        select(
+                          selected.map((value) =>
+                            value === chosen
+                              ? {
+                                  ...value,
+                                  config: {
+                                    ...value.config,
+                                    global_rules: event.target.value,
+                                  },
+                                }
+                              : value,
+                          ),
+                        )
+                      }
+                    />
+                  </Label>
+                )
               )}
             </div>
           )

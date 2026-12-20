@@ -126,3 +126,20 @@ test('conversation templates retain graph extraction and synthesis settings when
   await compilationAPI.saveGroup({ ...group, name: 'Updated' })
   assert.deepEqual(methods, ['POST', 'PUT'])
 })
+
+test('wiki layouts load by ID and preserve multiple presets per topic', async (t) => {
+  const presets = ['brand', 'market'].map((id) => ({
+    id,
+    topic: 'marketing',
+    instruction: 'Preserve sources',
+    page_example: '# ' + id,
+  }))
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    assert.equal(
+      new URL(input).pathname,
+      '/api/v1/compilation_templates/wiki_presets',
+    )
+    return Response.json({ code: 0, data: presets })
+  })
+  assert.deepEqual(await compilationAPI.wikiPresets(), presets)
+})
