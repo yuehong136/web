@@ -1,4 +1,9 @@
 export const translations = {
+  'flow.lengthMode': '글자 수',
+  'flow.windowCharacters': '청크당 글자 수',
+  'flow.sharedCharacters': '겹치는 글자 수',
+  'flow.dropEmptyChunks': '빈 청크 제거',
+  'flow.dropDuplicateChunks': '동일한 청크의 첫 번째 사본만 유지',
   'flow.bGPTDescription':
     '과학 논문에서 연구 방법, 표본 크기, 결과 및 한계점을 검색합니다.',
   'flow.bgptDaysBack': '검색 기간(일)',

@@ -30,11 +30,16 @@ const tokenChunkerSchema = z.object({
   delimiter_mode: z
     .enum([
       TokenChunkerDelimiterMode.TokenSize,
+      TokenChunkerDelimiterMode.Length,
       TokenChunkerDelimiterMode.Delimiter,
       TokenChunkerDelimiterMode.One,
     ])
     .optional(),
   chunk_token_size: z.number().optional(),
+  chunk_size: z.number().int().positive(),
+  overlap: z.number().int().nonnegative(),
+  drop_empty: z.boolean(),
+  drop_duplicates: z.boolean(),
   overlapped_percent: z.number().optional(),
   delimiters: z.array(z.object({ value: z.string().optional() })).optional(),
   enable_children: z.boolean().optional(),
@@ -125,6 +130,7 @@ export function TokenChunkerForm({ node }: INextOperatorForm) {
     control: form.control,
     name: 'delimiter_mode',
   })
+  const size = useWatch({ control: form.control, name: 'chunk_size' }) ?? 256
   const enableChildren = useWatch({
     control: form.control,
     name: 'enable_children',
@@ -145,12 +151,17 @@ export function TokenChunkerForm({ node }: INextOperatorForm) {
               <FormControl>
                 <SegmentedControl
                   fullWidth
+                  className="grid grid-cols-2"
                   value={field.value ?? TokenChunkerDelimiterMode.TokenSize}
                   onValueChange={field.onChange}
                   options={[
                     {
                       value: TokenChunkerDelimiterMode.TokenSize,
                       label: t('flow.tokenSize', 'Token Size'),
+                    },
+                    {
+                      value: TokenChunkerDelimiterMode.Length,
+                      label: t('flow.lengthMode'),
                     },
                     {
                       value: TokenChunkerDelimiterMode.Delimiter,
@@ -166,6 +177,63 @@ export function TokenChunkerForm({ node }: INextOperatorForm) {
             </FormItem>
           )}
         />
+
+        {delimiterMode === TokenChunkerDelimiterMode.Length && (
+          <div className="grid grid-cols-2 gap-space-sm">
+            {(['chunk_size', 'overlap'] as const).map((name) => {
+              const length = name === 'chunk_size'
+              const max = length ? Number.MAX_SAFE_INTEGER : size - 1
+              const min = length ? 1 : 0
+              return (
+                <FormField
+                  key={name}
+                  control={form.control}
+                  name={name}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {length
+                          ? t('flow.windowCharacters')
+                          : t('flow.sharedCharacters')}
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="number"
+                          min={min}
+                          max={max}
+                          step={1}
+                          value={field.value ?? ''}
+                          onChange={(event) => {
+                            const input = event.target.valueAsNumber
+                            if (Number.isNaN(input)) {
+                              field.onChange(undefined)
+                              return
+                            }
+                            const value = Math.max(
+                              min,
+                              Math.min(max, Math.trunc(input)),
+                            )
+                            field.onChange(value)
+                            if (length && form.getValues('overlap') >= value)
+                              form.setValue('overlap', value - 1, {
+                                shouldDirty: true,
+                              })
+                          }}
+                          onBlur={() => {
+                            if (field.value == null)
+                              field.onChange(length ? 256 : 0)
+                            field.onBlur()
+                          }}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              )
+            })}
+          </div>
+        )}
 
         {delimiterMode === TokenChunkerDelimiterMode.TokenSize && (
           <>
@@ -279,6 +347,28 @@ export function TokenChunkerForm({ node }: INextOperatorForm) {
 
         {delimiterMode !== TokenChunkerDelimiterMode.One && (
           <fieldset className="space-y-space-sm">
+            {(['drop_empty', 'drop_duplicates'] as const).map((name) => (
+              <FormField
+                key={name}
+                name={name}
+                control={form.control}
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between gap-space-sm">
+                    <FormLabel>
+                      {name === 'drop_empty'
+                        ? t('flow.dropEmptyChunks')
+                        : t('flow.dropDuplicateChunks')}
+                    </FormLabel>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            ))}
             <FormField
               control={form.control}
               name="enable_children"

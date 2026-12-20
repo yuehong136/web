@@ -2,7 +2,11 @@ export type ITitleChunkerRule = { levels: Array<{ expression: string }> }
 
 export type ITokenChunkerForm = {
   outputs?: Record<string, any>
-  delimiter_mode?: 'token_size' | 'delimiter' | 'one'
+  delimiter_mode?: 'token_size' | 'delimiter' | 'one' | 'length'
+  chunk_size?: number
+  overlap?: number
+  drop_empty?: boolean
+  drop_duplicates?: boolean
   chunk_token_size?: number
   overlapped_percent?: number
   delimiters?: Array<{ value: string }>

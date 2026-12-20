@@ -1,5 +1,6 @@
 export const TokenChunkerDelimiterMode = {
   TokenSize: 'token_size',
+  Length: 'length',
   Delimiter: 'delimiter',
   One: 'one',
 } as const

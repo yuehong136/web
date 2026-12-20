@@ -80,6 +80,7 @@ function isDelimiterMode(
 ): value is TokenChunkerDelimiterModeType {
   return (
     value === TokenChunkerDelimiterMode.TokenSize ||
+    value === TokenChunkerDelimiterMode.Length ||
     value === TokenChunkerDelimiterMode.Delimiter ||
     value === TokenChunkerDelimiterMode.One
   )
@@ -102,6 +103,8 @@ export function normalizeTokenChunkerFormForStore(
   form: Record<string, unknown> = {},
 ) {
   const delimiterMode = resolveDelimiterMode(form)
+  const size = Math.trunc(toNumber(form.chunk_size))
+  const chunkSize = size > 0 && Number.isSafeInteger(size) ? size : 256
   const childrenDelimiters = normalizeDelimiterItems(
     form.children_delimiters,
     [],
@@ -110,6 +113,13 @@ export function normalizeTokenChunkerFormForStore(
   return {
     outputs: tokenChunkerOutputs,
     delimiter_mode: delimiterMode,
+    chunk_size: chunkSize,
+    overlap: Math.max(
+      0,
+      Math.min(chunkSize - 1, Math.trunc(toNumber(form.overlap))),
+    ),
+    drop_empty: form.drop_empty === true,
+    drop_duplicates: form.drop_duplicates === true,
     chunk_token_size: toNumber(form.chunk_token_size, 512),
     overlapped_percent: normalizeOverlapPercent(form.overlapped_percent),
     delimiters: normalizeDelimiterItems(form.delimiters),
@@ -132,6 +142,7 @@ export function serializeTokenChunkerFormForDsl(
   )
   const delimiterMode = nextForm.delimiter_mode
   const useDelimiterMode = delimiterMode === TokenChunkerDelimiterMode.Delimiter
+  const useLength = delimiterMode === TokenChunkerDelimiterMode.Length
   const useOneMode = delimiterMode === TokenChunkerDelimiterMode.One
   const delimiters = useDelimiterMode
     ? normalizeDelimiterItems(nextForm.delimiters, [])
@@ -147,10 +158,20 @@ export function serializeTokenChunkerFormForDsl(
 
   return {
     outputs: tokenChunkerOutputs,
+    delimiter_mode: delimiterMode,
+    ...(useLength && {
+      chunk_size: nextForm.chunk_size,
+      overlap: nextForm.overlap,
+    }),
+    ...(!useOneMode && {
+      drop_empty: nextForm.drop_empty,
+      drop_duplicates: nextForm.drop_duplicates,
+    }),
     chunk_token_size: toNumber(nextForm.chunk_token_size, 512),
-    overlapped_percent: useOneMode
-      ? 0
-      : toNumber(nextForm.overlapped_percent, 0) / 100,
+    overlapped_percent:
+      useOneMode || useLength
+        ? 0
+        : toNumber(nextForm.overlapped_percent, 0) / 100,
     delimiters,
     children_delimiters: childrenDelimiters,
     table_context_size: imageTableContextWindow,
