@@ -25,6 +25,7 @@ export type StudioDraft = Setup & {
   source: Subject
   playing: boolean
   history: boolean
+  suggestionUndo?: { prior: Sample[]; applied: Sample[]; index: number }
   preview: PreviewPick | null
   hidden: boolean
   seek: (n: number, live?: boolean) => void

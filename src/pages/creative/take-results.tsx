@@ -6,6 +6,7 @@ import {
   CircleDashed,
   Clock3,
   CopyPlus,
+  Layers,
   Film,
   RotateCw,
   Square,
@@ -28,19 +29,36 @@ function Ideas({ ideas }: { ideas: NonNullable<ShootItem['ideas']> }) {
     draft = useTake()
   const count = useSetup((s) => s.samples.length)
   const operation = useSetup((s) => s.operation)
-  const canCopy = operation === 'edit' || operation === 'motion'
-  const select = (instruction: string, add: boolean) => {
+  const locked = useSetup((s) => s.source.locked)
+  const canCopy = !locked && (operation === 'edit' || operation === 'motion')
+  const select = (instructions: string[], add = false) => {
     const { samples, sample } = draft.getState()
-    if (add)
-      draft.setState({
-        samples: [...samples, { ...samples[sample], prompt: instruction }],
-        sample: samples.length,
-      })
-    else draft.getState().samplePatch({ prompt: instruction })
-    draft.setState({ history: false, preview: null })
+    const next = instructions.map((prompt) => ({ ...samples[sample], prompt }))
+    const applied = [...samples]
+    const index = add ? samples.length : sample
+    applied.splice(index, add ? 0 : 1, ...next)
+    if (applied.length > 4) return
+    draft.setState({
+      samples: applied,
+      sample: index,
+      suggestionUndo: { prior: samples, applied, index: sample },
+      history: false,
+      playing: false,
+      preview: null,
+    })
   }
   return (
     <div className="cs-direct-ideas">
+      {canCopy && operation === 'edit' && count === 1 && ideas.length > 1 && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => select(ideas.map((idea) => idea.instruction))}
+        >
+          <Layers />
+          {tx('takeApplyIdeas', { last: letter(ideas.length - 1) })}
+        </Button>
+      )}
       {ideas.map(({ label, instruction }, index) => (
         <div key={index}>
           <strong>{label}</strong>
@@ -50,7 +68,7 @@ function Ideas({ ideas }: { ideas: NonNullable<ShootItem['ideas']> }) {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => select(instruction, false)}
+                onClick={() => select([instruction])}
               >
                 {tx('takeUseIdea')}
               </Button>
@@ -58,7 +76,7 @@ function Ideas({ ideas }: { ideas: NonNullable<ShootItem['ideas']> }) {
                 <Tool
                   disabled={count >= 4}
                   label={tx('takeAddIdea')}
-                  onClick={() => select(instruction, true)}
+                  onClick={() => select([instruction], true)}
                 >
                   <CopyPlus />
                 </Tool>

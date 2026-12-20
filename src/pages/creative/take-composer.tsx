@@ -1,6 +1,13 @@
 import { useId } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowRight, CopyPlus, LoaderCircle, Sparkles, X } from 'lucide-react'
+import {
+  ArrowRight,
+  CopyPlus,
+  LoaderCircle,
+  Sparkles,
+  Undo2,
+  X,
+} from 'lucide-react'
 import type { ShootModel, Direction } from '@/api/creative-shoots'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import {
@@ -143,6 +150,10 @@ function Prompt({
   const motion = useSetup((s) => s.operation === 'motion')
   const count = useSetup((s) => s.samples.length)
   const agent = forAction('ideas', models)
+  // Any later edit replaces the array. Never undo through the author's edits.
+  const undo = useSetup((s) =>
+    s.suggestionUndo?.applied === s.samples ? s.suggestionUndo : undefined,
+  )
   return (
     <>
       <div className="cs-take-prompt">
@@ -170,7 +181,24 @@ function Prompt({
               {tx('takeAI')}
             </Button>
           )}
-          <small>{prompt.length} / 1800</small>
+          {undo ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                draft.setState({
+                  samples: undo.prior,
+                  sample: undo.index,
+                  suggestionUndo: undefined,
+                })
+              }
+            >
+              <Undo2 />
+              {tx('takeUndoIdeas')}
+            </Button>
+          ) : (
+            <small>{prompt.length} / 1800</small>
+          )}
         </div>
       </div>
       {agent.length > 1 && <ModelChoice action="ideas" models={models} />}
@@ -259,16 +287,24 @@ export function TakeComposer({
   const tx = useText(),
     draft = useTake()
   const { data } = useSession()
-  const { operation, source } = useSetup(
-    useShallow((s) => ({ operation: s.operation, source: s.source })),
-  )
-  const d = useSetup((s) => s)
   const language = getCurrentLanguage().startsWith('zh') ? 'zh' : 'en'
-  const model = chosen(d, operation, models)
+  const { operation, source, model, hasRefs, canAsk, problem, calls } =
+    useSetup(
+      useShallow((s) => {
+        const body = submission(s, s.source, data.revision, models, language)
+        return {
+          operation: s.operation,
+          source: s.source,
+          model: chosen(s, s.operation, models),
+          hasRefs: s.editRefs.length > 0,
+          canAsk: !!chosen(s, 'ideas', models),
+          calls: body.variants.length,
+          problem: issue(body, s, s.source, models),
+        } as const
+      }),
+    )
   const editing = operation === 'edit' && !!model
   const local = operation === 'camera' || operation === 'layout'
-  const body = submission(d, source, data.revision, models, language)
-  const problem = issue(body, d, source, models)
   const submit = (ideas: boolean) => {
     const s = draft.getState()
     const payload = submission(
@@ -281,17 +317,16 @@ export function TakeComposer({
     )
     if (!busy && !issue(payload, s, source, models)) actions.quote(payload)
   }
-  const calls = body.variants.length
   return (
     <>
       <fieldset
-        disabled={busy || source.locked}
+        disabled={actions.busy || source.locked}
         className="cs-direct-controls"
         key={operation}
       >
         {!local && <ModelChoice models={models} action={operation} />}
         {(operation === 'layout' || operation === 'edit') && <Samples />}
-        {editing && d.editRefs.length > 0 && <References />}
+        {editing && hasRefs && <References />}
         {operation === 'layout' ? (
           <CaptionSource />
         ) : operation === 'camera' ? (
@@ -300,7 +335,7 @@ export function TakeComposer({
           <>
             <Prompt
               models={models}
-              ideasDisabled={busy || !chosen(d, 'ideas', models)}
+              ideasDisabled={busy || !canAsk}
               ask={() => submit(true)}
             />
             {model ? (
@@ -308,7 +343,7 @@ export function TakeComposer({
             ) : (
               <p>{tx('route_unavailable')}</p>
             )}
-            {editing && !d.editRefs.length && <References />}
+            {editing && !hasRefs && <References />}
           </>
         )}
       </fieldset>
@@ -318,13 +353,15 @@ export function TakeComposer({
         )}
         <div className="cs-line">
           <small>
-            {problem
-              ? tx(problem)
-              : local
-                ? tx('takeNoCharge')
-                : tx(calls === 1 ? 'takeOneCall' : 'takeCallCount', {
-                    n: calls,
-                  })}
+            {busy && !actions.busy && !source.locked
+              ? tx('takeDraftPending')
+              : problem
+                ? tx(problem)
+                : local
+                  ? tx('takeNoCharge')
+                  : tx(calls === 1 ? 'takeOneCall' : 'takeCallCount', {
+                      n: calls,
+                    })}
           </small>
         </div>
         <Button disabled={busy || !!problem} onClick={() => submit(false)}>

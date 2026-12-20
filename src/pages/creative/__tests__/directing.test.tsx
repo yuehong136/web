@@ -337,6 +337,56 @@ it('treats a result as media until a specific range is auditioned and preserves 
   expect(desk.getState().doc).toBe(rev.document)
 })
 
+it('turns suggestions into editable variants with one undo and never approves a batch implicitly', async () => {
+  const r = offer({
+    action: 'ideas',
+    model_id: ideas.id,
+    revision_id: rev.id,
+    target_id: rev.document.clips[0].id,
+    frame: 0,
+    start: 0,
+    end: 48,
+    variants: [{}],
+  } as Direction)
+  r.state = 'complete'
+  r.scope.route = 'ideas'
+  r.items = [
+    {
+      state: 'complete',
+      ideas: ['映在海面', '横越海峡', '凝视远方'].map((instruction) => ({
+        label: instruction,
+        instruction,
+      })),
+    },
+  ]
+  vi.mocked(shoots.recent).mockResolvedValue({ items: [r], assets: [] })
+  await mount()
+  await typeText('清晨短片')
+  await click('试拍记录')
+  await click('填入方案 A–C')
+  expect(input().value).toBe('映在海面')
+  await click('方案 C')
+  expect(input().value).toBe('凝视远方')
+  await click('撤销套用')
+  expect(input().value).toBe('清晨短片')
+  expect(find('方案 B')).toBeUndefined()
+  await click('试拍记录')
+  await click('填入方案 A–C')
+  await click('试拍记录')
+  expect(find('填入方案 A–C')).toBeUndefined()
+  await click('试拍记录')
+  await click('方案 B')
+  await typeText('掠过海岸')
+  expect(find('撤销套用')).toBeUndefined()
+  expect(shoots.quote).not.toHaveBeenCalled()
+  await click('检查范围与费用')
+  await settled(() => !!document.querySelector('dialog'))
+  expect(
+    vi.mocked(shoots.quote).mock.calls[0][1].variants.map((v) => v.prompt),
+  ).toEqual(['映在海面', '掠过海岸', '凝视远方'])
+  expect(shoots.approve).not.toHaveBeenCalled()
+})
+
 it('observes a poster mounted after polling and never reports storage while waiting', async () => {
   const seen = vi.fn(),
     disconnect = vi.fn()
@@ -360,6 +410,12 @@ it('observes a poster mounted after polling and never reports storage while wait
   r.state = 'queued'
   vi.mocked(shoots.recent).mockResolvedValue({ items: [r], assets: [] })
   await mount()
+  await settled(() => !!find('查看本次试拍'))
+  expect(input().closest('fieldset')?.disabled).toBe(false)
+  await typeText('准备下一版')
+  expect(find('检查范围与费用')?.disabled).toBe(true)
+  expect(find('给我几个方向')?.disabled).toBe(true)
+  expect(shoots.quote).not.toHaveBeenCalled()
   await click('试拍记录')
   await settled(() => !!document.querySelector('.cs-missing-take'))
   expect(host.textContent).not.toContain('已加入项目素材')
@@ -377,6 +433,10 @@ it('observes a poster mounted after polling and never reports storage while wait
   await settled(() => !!find('对比候选 A'))
   expect(seen).toHaveBeenCalledWith(find('对比候选 A'))
   expect(host.textContent).toContain('已加入项目素材')
+  await click('试拍记录')
+  expect(input().value).toBe('准备下一版')
+  expect(find('检查范围与费用')?.disabled).toBe(false)
+  await click('试拍记录')
   await act(async () => {
     find('返回调整')!.click()
   })
