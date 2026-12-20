@@ -99,12 +99,17 @@ async function owner(): Promise<object> {
   )
   const before = await api.defaults()
   assert.ok(before.every((row) => !['chat', 'ocr'].includes(row.model_type)))
+  const draftName = instanceNames[0] + '-draft'
+  const directModelName = `${modelName}/direct`
+  const additionalModelName = `${modelName}/additional`
   record('reserve-web-provider-rows', {
     scratchDatabase: descriptor.scratchDatabase,
     ownerId: owners.ownerId,
     providerName,
     instanceNames,
+    draftName,
     modelName,
+    additionalModels: [directModelName, additionalModelName],
     providerBaseURLs: descriptor.providerBaseURLs,
     defaults: ['chat', 'ocr'],
   })
@@ -189,6 +194,33 @@ async function owner(): Promise<object> {
   const instances = await api.instances(providerName)
   assert.equal(instances.length, 2)
   assert.ok(instances.every((row) => !Object.hasOwn(row, 'api_key')))
+  const draft = await api.createDraft(providerName, draftName)
+  const reserved = (await api.instances(providerName)).find(
+    (row) => row.id === draft.id,
+  )
+  assert.ok(reserved && reserved.status === 'inactive' && !reserved.has_api_key)
+  assert.equal(Object.hasOwn(reserved, 'api_key'), false)
+  assert.ok((await api.models()).every((row) => row.instance_id !== draft.id))
+  await api.deleteInstance(providerName, draft.id)
+  assert.ok(
+    (await api.instances(providerName)).every((row) => row.id !== draft.id),
+  )
+
+  const target = await api.verifyInstance(
+    providerName,
+    first.instance_id,
+    first,
+  )
+  assert.equal(target.model_name, first.name)
+  const verified = await api.models()
+  assert.equal(
+    verified.find((row) => row.id === first.id)?.extra?.verify,
+    'success',
+  )
+  assert.deepEqual(
+    verified.find((row) => row.id === second.id),
+    second,
+  )
   await api.updateInstance(providerName, instanceNames[0], {
     api_key: '',
     base_url: 'https://w-edited.invalid',
@@ -200,6 +232,10 @@ async function owner(): Promise<object> {
   assert.equal(edited.has_api_key, true)
   assert.equal(edited.base_url, 'https://w-edited.invalid')
   assert.equal(edited.region, '')
+  assert.equal(
+    (await api.models()).find((row) => row.id === first.id)?.extra?.verify,
+    'unknown',
+  )
   await api.setDefault('chat', first.id)
   await api.setDefault('ocr', second.id)
   assert.equal(
@@ -230,8 +266,7 @@ async function owner(): Promise<object> {
     first.id,
     true,
   )
-  const directModelName = `${modelName}/direct`
-  await api.addModel(providerName, instanceNames[0], {
+  const added = await api.addModel(providerName, instanceNames[0], {
     model_name: directModelName,
     model_types: ['chat'],
     max_tokens: 0,
@@ -241,8 +276,42 @@ async function owner(): Promise<object> {
     (row) => row.name === directModelName,
   )
   assert.ok(direct?.is_tools)
-  await api.deleteModel(providerName, instanceNames[0], directModelName)
-  assert.ok((await api.models()).every((row) => row.id !== direct.id))
+  assert.equal(direct.id, added.id)
+  const changed = await api.editModel(
+    providerName,
+    first.instance_id,
+    direct.id,
+    {
+      model_name: direct.name,
+      model_types: ['chat', 'image2text'],
+      max_tokens: 4096,
+      is_tools: false,
+    },
+  )
+  assert.equal(changed.id, direct.id)
+  assert.deepEqual(
+    (await api.models()).find((row) => row.id === direct.id),
+    changed,
+  )
+  const additional = await api.addModel(providerName, first.instance_id, {
+    model_name: additionalModelName,
+    model_types: ['chat'],
+    max_tokens: 0,
+    is_tools: false,
+  })
+  await api.deleteModel(providerName, first.instance_id, [
+    directModelName,
+    additionalModelName,
+  ])
+  const afterBatch = await api.models()
+  assert.ok(
+    afterBatch.every((row) => row.id !== direct.id && row.id !== additional.id),
+  )
+  assert.ok(afterBatch.some((row) => row.id === first.id))
+  assert.deepEqual(
+    afterBatch.find((row) => row.id === second.id),
+    second,
+  )
   await api.setDefault('ocr', '')
   await api.deleteInstance(providerName, instanceNames[1])
   assert.equal(
@@ -279,7 +348,9 @@ async function owner(): Promise<object> {
       'empty region',
       'default dependency denial',
       'disable and reenable',
-      'direct model registration and deletion by name',
+      'inactive credential-free draft inventory and deletion',
+      'targeted verification, same-name isolation and endpoint invalidation',
+      'incremental registration, encoded path edit and scoped batch deletion',
       'unreferenced instance deletion',
     ],
   }
