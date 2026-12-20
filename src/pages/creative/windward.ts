@@ -66,12 +66,11 @@ export async function practice(
   const media: Asset[] = []
   for (const [i, url] of stills.entries()) {
     // Static Vite assets, never an address supplied by a model or project.
-    const response = await fetch(url, { credentials: 'omit' })
-    if (!response.ok) throw new Error('sample')
+    const photo = await creative.practiceFile(url)
     media.push(
       await creative.upload(
         pid,
-        new File([await response.blob()], names[i] + '.jpg', {
+        new File([photo], names[i] + '.jpg', {
           type: 'image/jpeg',
         }),
       ),

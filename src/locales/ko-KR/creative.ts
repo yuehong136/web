@@ -21,4 +21,9 @@ export const resource = withEnglishFallback(english, {
   'creative.layers': '레이어',
   'creative.import': '미디어 가져오기',
   'creative.start': '새 작업 시작',
+  'creative.undo': '실행 취소',
+  'creative.redo': '다시 실행',
+  'creative.adopt': '적용',
+  'creative.playing': '일시정지',
+  'creative.play': '재생',
 })
