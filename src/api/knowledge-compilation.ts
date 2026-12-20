@@ -130,7 +130,7 @@ export const compilationAPI = {
   saveGroup: (group: {
     id?: string
     name: string
-    templates: CompilationTemplate[]
+    templates: Array<Omit<CompilationTemplate, 'id'> & { id?: string }>
     description?: string
   }) => {
     const payload = {

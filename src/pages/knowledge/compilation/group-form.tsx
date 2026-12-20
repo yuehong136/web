@@ -69,7 +69,17 @@ export function GroupForm({
           return
         }
         save.mutate(
-          { id: group?.id, name, description, templates: selected },
+          {
+            id: group?.id,
+            name,
+            description,
+            // Built-in IDs identify choices, not saved children of this group.
+            templates: selected.map(({ id, ...fields }) =>
+              group?.templates.some((item) => item.id === id)
+                ? { ...fields, id }
+                : fields,
+            ),
+          },
           { onSuccess: done },
         )
       }}
