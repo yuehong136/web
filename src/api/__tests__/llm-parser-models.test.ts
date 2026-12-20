@@ -657,3 +657,36 @@ test('instance tasks use the encoded stable identity and only return validated t
     await assert.rejects(read(), APIError)
   }
 })
+
+test('tenant model names with embedded @ remain labels and default updates use only IDs', async (t) => {
+  const items = ['llama@q8_0', 'model@a@b|x'].map((name, i) => ({
+    ...model(i + 1),
+    name,
+  }))
+  const writes: unknown[] = []
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input), 'https://fixture.test').pathname
+      if (path === '/api/v1/models')
+        return response({ items, total: 2, page: 1, page_size: 100 })
+      assert.equal(path, '/api/v1/models/default')
+      assert.equal(init?.method, 'PATCH')
+      writes.push(JSON.parse(String(init?.body)))
+      return response(true)
+    },
+  )
+  const configured = await llmAPI.getMyLLMs()
+  for (const item of items) {
+    const selected = configured.Provider.llm.find(
+      (row) => row.label === item.name,
+    )
+    assert.equal(selected?.reference, item.id)
+    await modelProvidersAPI.setDefault('chat', selected!.reference!)
+  }
+  assert.deepEqual(
+    writes,
+    items.map((item) => ({ model_type: 'chat', model_id: item.id })),
+  )
+})

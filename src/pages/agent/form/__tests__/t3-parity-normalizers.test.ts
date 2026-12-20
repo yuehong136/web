@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildWebhookTestRequest } from '../../webhook-sheet/utils'
 import type { TFunction } from 'i18next'
+import { getParserSetupSummary } from '../parser/constants'
 import {
   ParserFileType,
   parserDefaultVisibleFileTypes,
@@ -679,4 +680,22 @@ test('Webhook JSON examples send objects, with separate array fields', () => {
     ((key: string) => key) as TFunction,
   )
   assert.deepEqual(request.body, { payload: {}, rows: [{}] })
+})
+
+test('audio and video parser summaries retain @ and pipe characters in model names', () => {
+  const t = ((key: string) => key) as TFunction
+  for (const fileFormat of [ParserFileType.Audio, ParserFileType.Video]) {
+    for (const llm_id of [
+      'llama@q8_0',
+      'model@a@b|x',
+      'model@a@b|x@Provider',
+    ]) {
+      const setup = { fileFormat, llm_id }
+      assert.ok(getParserSetupSummary(t, setup).endsWith(llm_id))
+      assert.equal(
+        serializeParserSetupsForDsl([setup])[fileFormat]?.llm_id,
+        llm_id,
+      )
+    }
+  }
 })

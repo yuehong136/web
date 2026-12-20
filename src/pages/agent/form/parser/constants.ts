@@ -206,15 +206,6 @@ export function getParserOutputFormatLabel(value?: string) {
   return value
 }
 
-function getCompactParserModelLabel(value?: string) {
-  if (!value) {
-    return ''
-  }
-
-  const [modelName] = value.split('@')
-  return modelName || value
-}
-
 export function getParserSetupSummary(
   t: TFunction,
   setup?: Pick<
@@ -233,8 +224,7 @@ export function getParserSetupSummary(
     ]
       .filter(Boolean)
       .join(' -> '),
-    getParserParseMethodLabel(setup.parse_method) ||
-      getCompactParserModelLabel(setup.llm_id),
+    getParserParseMethodLabel(setup.parse_method) || setup.llm_id,
   ].filter(Boolean)
 
   return summaryParts.join(' · ')
