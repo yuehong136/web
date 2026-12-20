@@ -54,6 +54,15 @@ export interface Article extends ArtifactItem {
   content_md_rendered: string
   source_doc_ids?: string[]
 }
+export interface Revision {
+  id: string
+  kb_id: string
+  file_id: string
+  slug: string
+  title: string
+  comments?: string
+  create_time: number
+}
 export interface CompilationHit {
   id: string
   compile_kwd: string
@@ -175,10 +184,15 @@ export const compilationAPI = {
     ),
   article: (id: string, page: ArtifactItem) =>
     apiClient.get<Article | null>(pagePath(id, page), config),
-  update: (id: string, page: ArtifactItem, content: string) =>
+  update: (
+    id: string,
+    page: ArtifactItem,
+    content: string,
+    comments?: string,
+  ) =>
     apiClient.put<Article | null>(
       pagePath(id, page),
-      { content_md: content },
+      { content_md: content, comments },
       config,
     ),
   graph: (id: string) =>
@@ -186,6 +200,42 @@ export const compilationAPI = {
       datasetPath(id) + '/artifacts/graph',
       config,
     ),
+  revisions: async (
+    id: string,
+    slug: string,
+    page: number,
+    signal?: AbortSignal,
+  ) => {
+    const data = await apiClient.get<{ commits: Revision[]; total: number }>(
+      datasetPath(id) + '/commits',
+      { ...config, params: { slug, page, page_size: 20 }, signal },
+    )
+    if (
+      !slug ||
+      !data.commits.every((item) => item.kb_id === id && item.slug === slug)
+    )
+      throw new APIError(502, 'INVALID_HISTORY', 'Unexpected article history')
+    return data
+  },
+  revision: async (
+    id: string,
+    slug: string,
+    commit: string,
+    signal?: AbortSignal,
+  ) => {
+    const result = await apiClient.get<
+      Revision & { diff: string; content_after: string }
+    >(datasetPath(id) + '/commits/' + segment(commit), { ...config, signal })
+    if (
+      result.id !== commit ||
+      result.kb_id !== id ||
+      result.slug !== slug ||
+      typeof result.content_after !== 'string' ||
+      typeof result.diff !== 'string'
+    )
+      throw new APIError(502, 'INVALID_REVISION', 'Unexpected article revision')
+    return result
+  },
   versions: (id: string) =>
     apiClient.get<
       { commit_id: string; message: string; create_time: number }[]

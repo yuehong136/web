@@ -1,5 +1,5 @@
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
-import { Suspense, lazy, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { APIError } from '@/api/client'
@@ -20,53 +20,8 @@ import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { Textarea } from '@/components/ui/textarea'
 import { Feedback, Pager, Links } from './common'
 
-const StreamingXMarkdown = lazy(() =>
-  import('@/components/chat/streaming-x-markdown').then(
-    ({ StreamingXMarkdown }) => ({ default: StreamingXMarkdown }),
-  ),
-)
-// Compiled sources can contain arbitrary markdown. Don't fetch embedded media or open untrusted article links.
-function Markdown({ text }: { text: string }) {
-  return (
-    <Suspense fallback={<pre className="whitespace-pre-wrap">{text}</pre>}>
-      <StreamingXMarkdown
-        content={text}
-        isStreaming={false}
-        escapeRawHtml
-        className="markdown-content text-sm break-words"
-        components={{
-          a: ({ children }) => <span>{children}</span>,
-          img: ({ alt }) => <span>{typeof alt === 'string' ? alt : null}</span>,
-        }}
-      />
-    </Suspense>
-  )
-}
-function History({ id }: { id: string }) {
-  const { t } = useTranslation()
-  const [enabled, toggle] = useState(false)
-  const versions = useQuery({
-    queryKey: compilationKeys.result(id, 'versions'),
-    queryFn: () => compilationAPI.versions(id),
-    enabled,
-    retry: false,
-  })
-  return (
-    <details onToggle={(event) => toggle(event.currentTarget.open)}>
-      <summary className="cursor-pointer">
-        {t('knowledge.compilation.versions')}
-      </summary>
-      <Feedback error={versions.error} retry={() => void versions.refetch()} />
-      {versions.isPending && t('knowledge.common.loading')}
-      {versions.data?.length === 0 && t('knowledge.compilation.empty')}
-      {versions.data?.map((item) => (
-        <p className="text-fg-muted" key={item.commit_id}>
-          {item.message} · {new Date(item.create_time).toLocaleString()}
-        </p>
-      ))}
-    </details>
-  )
-}
+import { Markdown } from './markdown'
+import { History } from './history'
 export function Article({ id, page }: { id: string; page: ArtifactItem }) {
   const { t } = useTranslation()
   const client = useQueryClient()
@@ -77,20 +32,29 @@ export function Article({ id, page }: { id: string; page: ArtifactItem }) {
     retry: false,
   })
   const [draft, edit] = useState<string | null>(null)
+  const [comments, describe] = useState('')
+  const [preview, toggle] = useState(false)
   const save = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: async (content: string) => {
-      const result = await compilationAPI.update(id, page, content)
+      const result = await compilationAPI.update(
+        id,
+        page,
+        content,
+        comments.trim(),
+      )
       if (!result) throw new APIError(404, 'MISSING_PAGE', 'Missing page')
       return result
     },
     onSuccess: async (result) => {
       client.setQueryData(key, result)
       edit(null)
-      if (result.id)
-        await client.invalidateQueries({
-          queryKey: compilationKeys.result(result.id, 'versions'),
-        })
+      await client.invalidateQueries({
+        queryKey: compilationKeys.result(id, 'versions', page.slug),
+      })
+      await client.invalidateQueries({
+        queryKey: compilationKeys.result(id, 'graph'),
+      })
       await client.invalidateQueries({
         queryKey: compilationKeys.result(id, 'search'),
       })
@@ -118,6 +82,8 @@ export function Article({ id, page }: { id: string; page: ArtifactItem }) {
               size="sm"
               onClick={() => {
                 save.reset()
+                describe('')
+                toggle(false)
                 edit(data.content_md_rendered)
               }}
             >
@@ -127,22 +93,51 @@ export function Article({ id, page }: { id: string; page: ArtifactItem }) {
               <output>{t('knowledge.compilation.saved')}</output>
             )}
           </div>
-          {data.id && <History id={data.id} />}
+          {data.id && <History id={id} slug={data.slug} />}
         </>
       ) : (
         <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={preview}
+            onClick={() => toggle(!preview)}
+          >
+            {t('knowledge.compilation.preview')}
+          </Button>
+          {preview ? (
+            <Markdown text={draft} />
+          ) : (
+            <Textarea
+              rows={10}
+              aria-label={t('knowledge.compilation.article')}
+              value={draft}
+              onChange={(event) => edit(event.target.value)}
+              disabled={save.isPending}
+              maxLength={2000000}
+            />
+          )}
           <Textarea
-            rows={10}
-            aria-label={t('knowledge.compilation.article')}
-            value={draft}
-            onChange={(event) => edit(event.target.value)}
+            aria-label={t('knowledge.compilation.message')}
+            placeholder={t('knowledge.compilation.message')}
+            rows={2}
+            maxLength={4096}
+            required
+            value={comments}
+            onChange={(event) => describe(event.target.value)}
             disabled={save.isPending}
           />
           <Feedback error={save.error} />
           <div className="flex gap-space-xs">
             <Button
               type="button"
-              disabled={save.isPending || !draft.trim()}
+              disabled={
+                save.isPending ||
+                !draft.trim() ||
+                !comments.trim() ||
+                draft === data.content_md_rendered
+              }
               onClick={() => save.mutate(draft)}
             >
               {t('knowledge.common.save')}

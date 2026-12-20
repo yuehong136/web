@@ -114,10 +114,20 @@ assert.ok(Number.isFinite(summary.score))
 const graph = await api.graph(dataset)
 assert.ok(graph.entities.length)
 const text = '## Apple\n\nFresh body'
-const edited = await api.update(dataset, first, text)
+const edited = await api.update(dataset, first, text, 'Add the fresh body')
 assert.equal(edited?.content_md_rendered, text)
 assert.equal((await api.article(dataset, first))?.content_md_rendered, text)
 assert.ok((await api.versions(page.id)).length)
+const history = await api.revisions(dataset, first.slug, 1)
+assert.equal(history.commits[0]?.comments, 'Add the fresh body')
+const detail = await api.revision(dataset, first.slug, history.commits[0].id)
+assert.equal(detail.content_after, text)
+assert.match(detail.diff, /\+Fresh body/)
+await assert.rejects(
+  api.revision(foreign, first.slug, detail.id),
+  (error: unknown) =>
+    error instanceof APIError && [403, 404].includes(error.status),
+)
 const key = (await api.skills(dataset))?.skill_with_weight[0]?.skill_kwd
 assert.ok(key)
 assert.ok((await api.skill(dataset, key))?.md_with_weight)

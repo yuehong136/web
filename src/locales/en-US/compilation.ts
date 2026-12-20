@@ -1,4 +1,8 @@
 export const compilation = {
+  changes: 'View changes',
+  revision: 'Read this version',
+  message: 'What changed?',
+  preview: 'Preview draft',
   conversation:
     'Session graph · Connect people, decisions and events in conversations',
   synopsis: 'Session essence · Summarize each entity across conversations',

@@ -1,4 +1,8 @@
 export const compilation = {
+  changes: '查看变更',
+  revision: '阅读此版本',
+  message: '本次修改说明',
+  preview: '预览草稿',
   conversation: '会话图谱 · 关联对话中的人物、决策和事件',
   synopsis: '会话精要 · 跨对话汇总每个实体的相关信息',
   essence: '查看会话精要',
