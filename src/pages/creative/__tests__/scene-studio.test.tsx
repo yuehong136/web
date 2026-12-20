@@ -7,7 +7,7 @@ import { sceneRuns, type Offer, type SceneRun } from '@/api/creative-runs'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { SceneStudio } from '../scene-studio'
 import { useSession, SessionProvider } from '../session'
-import { type DeskStore } from '../desk'
+import { isDirty, type DeskStore } from '../desk'
 import { keyOf } from '../common'
 import { newId } from '@/api/creative'
 import { addVersion, bind, describePlacement } from '../scene-edits'
@@ -221,6 +221,38 @@ it('edits a timed subtitle, nudges by one sample or one frame and keeps playback
   expect(line()).toBeUndefined()
   await act(async () => desk.getState().undo())
   expect(line()?.end).toBe(end - 2001)
+})
+
+it('recognizes an exact return to the saved sound range, including after undo and redo', async () => {
+  const doc = structuredClone(grouped)
+  doc.clips[0].script!.lines = [
+    {
+      id: newId(),
+      text: '风',
+      speaker: '',
+      start: 0,
+      end: 96000,
+      subtitle: true,
+      voice: { asset_id: audio.id, in_sample: 0, samples: 96000, volume: 100 },
+    },
+  ]
+  await mount(doc)
+  await click('台词')
+  const start = host.querySelector<HTMLInputElement>(
+    '.cs-voice-box input[type="number"]',
+  )!
+  await act(async () => {
+    start.focus()
+    start.value = '0.25'
+    start.blur()
+  })
+  expect(isDirty(desk.getState())).toBe(true)
+  await click('还原范围')
+  expect(isDirty(desk.getState())).toBe(false)
+  await act(async () => desk.getState().undo())
+  expect(isDirty(desk.getState())).toBe(true)
+  await act(async () => desk.getState().undo(true))
+  expect(desk.getState().doc).toBe(desk.getState().base.document)
 })
 
 it('auditions the selected span, trims voice independently, and restores without changing subtitle timing', async () => {

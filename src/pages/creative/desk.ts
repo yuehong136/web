@@ -1,4 +1,5 @@
 import type { RunMode } from '@/api/creative-runs'
+import isEqual from 'lodash/isEqual'
 import { createStore } from 'zustand/vanilla'
 import type { Asset, Cut, Revision } from '@/api/creative-document'
 import { validateEdit } from './edit-policy'
@@ -69,6 +70,11 @@ interface Desk {
   inspect: (panel: Panel | null, mobile?: boolean) => void
 }
 export type DeskState = Desk
+// Compare only at edit boundaries. Playback, navigation and route guards can
+// continue to test identity even when a trim was reset by hand or by redo.
+function savedCut(base: Revision, doc: Cut) {
+  return isEqual(doc, base.document) ? base.document : doc
+}
 const bounded = (cut: Cut, frame: number) =>
   clamp(Math.round(frame), 0, Math.max(0, duration(cut) - 1))
 const selected = (s: Pick<Desk, 'focus' | 'view' | 'layer'>) =>
@@ -147,7 +153,7 @@ export function createDesk(
         if (!next) return false
         set((s) => ({
           ...focusEdit(s, next),
-          doc: next.document,
+          doc: savedCut(s.base, next.document),
           failure: null,
           past:
             group && s.group === group
@@ -202,7 +208,7 @@ export function createDesk(
         if (!s.trial || s.committing) return
         const { edit, before } = s.trial
         set({
-          doc: edit.document,
+          doc: savedCut(s.base, edit.document),
           directing: false,
           trial: null,
           right: null,
@@ -224,7 +230,7 @@ export function createDesk(
         const entry = capture(s)
         set({
           ...focusEdit(s, next),
-          doc: next.document,
+          doc: savedCut(s.base, next.document),
           group: null,
           failure: null,
           past: redo ? [...s.past, entry] : s.past.slice(0, -1),
