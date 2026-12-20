@@ -7,7 +7,11 @@ export type PlaySpan = {
   samples: number
   volume: number
 }
-export type Listening = { stop: () => void; elapsed: () => number }
+export type Listening = {
+  stop: () => void
+  elapsed: () => number
+  level: (volume: number) => void
+}
 
 // Only decode small audio proxies into RAM. A long scoring track or the
 // soundtrack of a video streams from its media element instead.
@@ -119,6 +123,11 @@ export class StudioAudio {
     node.onended = cleanup
     node.start(at, span.offset, span.duration)
     return {
+      level: (volume) => {
+        // Ramp only the gain. Recreating the source would restart the spoken line.
+        if (node.onended)
+          gain.gain.setTargetAtTime(volume / 100, context.currentTime, 0.008)
+      },
       stop: () => {
         if (node.onended) {
           node.stop()

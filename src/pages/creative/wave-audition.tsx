@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import type { Asset } from '@/api/creative-document'
 import type { Voice } from '@/api/creative-script'
@@ -13,9 +13,12 @@ const seconds = (s: number) => Number((s / RATE).toFixed(4))
 export function Recording(props: Props) {
   return (
     <Audition
-      key={[props.asset.id, props.voice?.in_sample, props.voice?.samples].join(
-        '-',
-      )}
+      key={[
+        props.asset.id,
+        props.voice?.in_sample,
+        props.voice?.samples,
+        props.voice?.volume === 0,
+      ].join('-')}
       {...props}
     />
   )
@@ -29,13 +32,20 @@ function Audition({ asset, voice, text }: Props) {
   const samples = voice?.samples ?? audioSamples(asset)
   const volume = voice?.volume ?? 100
   const [at, seek] = useState(0)
-  const [request, play] = useState<{ from: number } | null>(null)
+  const [request, play] = useState<{ from: number; buffered: boolean } | null>(
+    null,
+  )
+  const current = useRef<Listening | null>(null)
+  const gain = useEffectEvent(() => volume)
   const [failed, fail] = useState(false)
   const element = useRef<HTMLAudioElement>(null)
   const release = useRef<(() => void) | null>(null)
   // A receipt may contain dozens of takes. Fetch only on explicit audition.
-  const { url, blob, isError } = useMedia(session, request ? asset : undefined)
-  const buffered = shortAudio(asset) && typeof AudioContext !== 'undefined'
+  const { url, blob, isError, refetch } = useMedia(
+    session,
+    request ? asset : undefined,
+  )
+  const buffered = !!request?.buffered
   const active = !!request && !isError && !!volume
   const stop = () => {
     release.current?.()
@@ -44,15 +54,19 @@ function Audition({ asset, voice, text }: Props) {
   }
   const start = (from: number) => {
     store.setState({ playing: false })
-    audio.unlock()
+    const context = audio.unlock()
+    if (isError) void refetch()
     release.current?.()
     release.current = audio.claim(() => play(null))
     fail(false)
-    play({ from })
+    play({ from, buffered: !!context && shortAudio(asset) })
   }
   useEffect(() => () => release.current?.(), [])
   useEffect(() => {
-    if (!request || !blob || !url || !volume) return
+    current.current?.level(volume)
+  }, [volume])
+  useEffect(() => {
+    if (!request || !blob || !url) return
     let off = false,
       raf = 0
     let handle: Listening | undefined
@@ -77,20 +91,23 @@ function Audition({ asset, voice, text }: Props) {
         if (buffer)
           handle = audio.schedule(
             buffer,
-            { start: 0, offset, samples, volume },
+            { start: 0, offset, samples, volume: gain() },
             from,
           )
       } else if (el) {
-        audio.level(el, volume)
+        audio.level(el, gain())
         el.currentTime = (offset + from) / RATE
         await el.play()
         if (off) return
         handle = {
+          level: (value) => audio.level(el, value),
           stop: () => el.pause(),
           elapsed: () => Math.round(el.currentTime * RATE) - offset - from,
         }
       }
       if (!handle) throw new Error('playback_failed')
+      current.current = handle
+      if (!buffered) handle.level(gain())
       step()
     }
     void begin().catch(() => {
@@ -102,10 +119,11 @@ function Audition({ asset, voice, text }: Props) {
     return () => {
       off = true
       cancelAnimationFrame(raf)
+      current.current = null
       handle?.stop()
       el?.pause()
     }
-  }, [audio, buffered, blob, url, offset, samples, volume, request])
+  }, [audio, buffered, blob, url, offset, samples, request])
   const span = tx('lineDuration', { n: seconds(samples) })
   const stamp = tx('lineDuration', { n: seconds(at) })
   const label = tx(active ? 'voicePause' : 'lineListen') + ' · ' + text

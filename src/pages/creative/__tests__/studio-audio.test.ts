@@ -32,7 +32,11 @@ it('shares the decoding work and stops scheduled sources on a loop or unmount', 
     stop: ReturnType<typeof vi.fn>
   }> = []
   const decodeAudioData = vi.fn().mockResolvedValue({})
-  const gain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() }
+  const gain = {
+    gain: { value: 1, setTargetAtTime: vi.fn() },
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+  }
   const close = vi.fn().mockResolvedValue(undefined)
   class Context {
     currentTime = 1
@@ -67,6 +71,14 @@ it('shares the decoding work and stops scheduled sources on a loop or unmount', 
   expect(nodes[0].stop).toHaveBeenCalledOnce()
   expect(nodes[1].start).toHaveBeenCalledWith(1, 10001 / 48000, 64112 / 48000)
   stop()
+  const audition = bus.schedule(a!, item, item.start)!
+  audition.level(125)
+  expect(gain.gain.setTargetAtTime).toHaveBeenCalledWith(1.25, 1, 0.008)
+  expect(nodes[2].start).toHaveBeenCalledTimes(1)
+  expect(nodes).toHaveLength(3)
+  audition.stop()
+  audition.level(85)
+  expect(gain.gain.setTargetAtTime).toHaveBeenCalledTimes(1)
   expect(nodes[1].stop).toHaveBeenCalledOnce()
   bus.release()
   expect(close).toHaveBeenCalledOnce()

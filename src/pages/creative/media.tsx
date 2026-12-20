@@ -39,7 +39,7 @@ export function useMedia(
   asset?: Pick<Asset, 'id' | 'variants'>,
   variant: 'proxy' | 'poster' = 'proxy',
 ) {
-  const { data, isError } = useQuery({
+  const { data, isError, refetch } = useQuery({
     queryKey: ['creative', space.owner, 'bytes', space.pid, asset?.id, variant],
     queryFn: ({ signal }) =>
       creative.content(space.pid, asset!.id, variant, signal),
@@ -49,7 +49,7 @@ export function useMedia(
     staleTime: Infinity,
     gcTime: variant === 'poster' ? 90000 : 4000,
   })
-  return { url: useObjectUrl(data), blob: data, isError }
+  return { url: useObjectUrl(data), blob: data, isError, refetch }
 }
 
 export function Waveform({
