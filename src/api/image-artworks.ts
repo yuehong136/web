@@ -16,6 +16,7 @@ const caps = z.object({
   schema_versions: z.array(z.number()),
   compose: z.boolean(),
   layouts: z.boolean().optional(),
+  templates: z.boolean().optional(),
   background: z.boolean().optional(),
   edits: z.boolean().optional(),
   text_suggestions: z.boolean().optional(),
@@ -45,7 +46,7 @@ const transform = z.strictObject({
   scale_y: scale,
   rotate_deg: z.number().min(-180).max(180),
 })
-const caption = z.strictObject({
+export const layerCaption = z.strictObject({
   value: z
     .string()
     .min(1)
@@ -67,7 +68,7 @@ const layer = z.strictObject({
   opacity: z.number().min(0).max(1),
   z_index: count.max(99),
   mode: z.enum(['text', 'raster']),
-  text: caption.optional(),
+  text: layerCaption.optional(),
   transform,
 })
 export const layerOutput = z
@@ -206,6 +207,7 @@ const impact = z.object({
   revision: count.positive(),
   versions: count,
   affects_primary: z.boolean(),
+  templates: count.optional(),
   pending_tasks: count,
   related_artworks: count,
   chats: count,
@@ -238,7 +240,7 @@ export type VersionSource = VersionTarget & { file_id: string }
 export type RenderJob = z.infer<typeof render>
 export type LayerOutput = z.infer<typeof layerOutput>
 export type RasterLayer = z.infer<typeof layer>
-export type LayerText = z.infer<typeof caption>
+export type LayerText = z.infer<typeof layerCaption>
 export type ArtworkContext = Pick<
   ArtworkVersion,
   'schema_version' | 'parent_version_id' | 'inputs'
@@ -428,7 +430,7 @@ export const imageArtworks = {
       { ...config, signal, cache: 'no-store', redirect: 'error' },
     )
     return checked(
-      z.strictObject({ text: caption.shape.value.nullable() }),
+      z.strictObject({ text: layerCaption.shape.value.nullable() }),
       response,
     ).text
   },

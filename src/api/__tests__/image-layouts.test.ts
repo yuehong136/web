@@ -226,3 +226,97 @@ test('only a private binary pack is accepted on download', async (t) => {
   await assert.rejects(api.pack(work, [base, id]), rejected)
   assert.equal((await api.pack(work, [base, id])).size, 4)
 })
+
+test('template creation binds a draft revision and application verifies its immutable parent and template', async (t) => {
+  const caption = {
+    value: 'July',
+    font_key: 'sans_zh',
+    size_px: 48,
+    line_height_px: 64,
+    color: '#121212',
+    align: 'left' as const,
+  }
+  const design = {
+    name: 'Field test',
+    fields: [{ caption, role: 'date' as const, movable: true }],
+    protected_ids: [],
+  }
+  const template = {
+    id: request,
+    name: design.name,
+    created_at: now,
+    base_version_id: base,
+    source_revision: 7,
+    fields: ['date' as const],
+    protected_count: 0,
+    has_background: false,
+  }
+  const binding = {
+    id: request,
+    name: template.name,
+    engine: 'template-1',
+    schema_version: 1,
+    fields: [
+      {
+        ...design.fields[0],
+        added: true,
+        layer_id: id,
+        overrides: { wide: 'Aug' },
+      },
+    ],
+    boxes: { square: {}, wide: {}, story: {} },
+    protected_ids: [],
+  }
+  const instance = { ...draft, state: { ...draft.state, template: binding } }
+  const responses = [
+    { items: [template] },
+    template,
+    { ...template, source_revision: 8 },
+    instance,
+    draft,
+    { ...instance, base_version_id: work },
+    {
+      ...instance,
+      state: { ...instance.state, template: { ...binding, id: work } },
+    },
+    true,
+  ]
+  const calls: {
+    method?: string
+    path: string
+    body?: unknown
+    token: string | null
+  }[] = []
+  t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
+    calls.push({
+      method: init.method,
+      path: new URL(String(url)).pathname,
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
+      token: new Headers(init.headers).get('Idempotency-Key'),
+    })
+    assert.equal(new URL(String(url)).search, '')
+    return reply(responses.shift())
+  })
+  assert.deepEqual(await api.templates(work), [template])
+  assert.deepEqual(await api.freeze(work, draft, design, request), template)
+  await assert.rejects(api.freeze(work, draft, design, request), rejected)
+  assert.deepEqual(await api.applyTemplate(work, template, request), instance)
+  for (let i = 0; i < 3; i++)
+    await assert.rejects(api.applyTemplate(work, template, request), rejected)
+  await assert.rejects(api.deleteTemplate(work, '../other', request), rejected)
+  await api.deleteTemplate(work, request, request)
+  assert.deepEqual(calls[1].body, {
+    ...design,
+    request_id: request,
+    draft_id: id,
+    revision: 7,
+  })
+  assert.deepEqual(calls[3].body, {
+    request_id: request,
+    base_version_id: base,
+  })
+  assert.equal(calls[3].path, path + '/templates/' + request + '/drafts')
+  assert.equal(calls[7].token, request)
+  assert.equal(calls[7].method, 'DELETE')
+  assert.equal(responses.length, 0)
+})

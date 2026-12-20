@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { apiClient, APIError } from '@/api/client'
-import { layerOutput } from '@/api/image-artworks'
+import { layerCaption, layerOutput } from '@/api/image-artworks'
 import { API_BASE_URL } from '@/constants'
 
 const config = {
@@ -14,6 +14,62 @@ const revision = z.number().int().positive()
 const stamp = z.string().datetime({ offset: true })
 const fraction = z.number().min(0).max(1)
 const boardId = z.enum(['square', 'wide', 'story'])
+const role = z.enum(['headline', 'date', 'text'])
+const templateRow = z.object({
+  id,
+  name: z.string().min(1).max(160),
+  created_at: stamp,
+  base_version_id: id,
+  source_revision: revision,
+  fields: z.array(role).min(1).max(24),
+  protected_count: z.number().int().min(0).max(99),
+  has_background: z.boolean(),
+})
+const templateField = z.strictObject({
+  layer_id: id,
+  role,
+  added: z.boolean(),
+  movable: z.boolean(),
+  caption: layerCaption,
+  overrides: z.partialRecord(boardId, z.string().min(1).max(8192)),
+})
+const binding = z
+  .strictObject({
+    schema_version: z.literal(1),
+    id,
+    name: templateRow.shape.name,
+    engine: z.literal('template-1'),
+    fields: z.array(templateField).min(1).max(24),
+    protected_ids: z.array(id).max(99),
+    boxes: z.record(
+      boardId,
+      z.record(
+        id,
+        z.strictObject({
+          x: z.number(),
+          y: z.number(),
+          width: z.number().positive(),
+          height: z.number().positive(),
+        }),
+      ),
+    ),
+  })
+  .refine(
+    ({ fields }) =>
+      new Set(fields.map((field) => field.layer_id)).size === fields.length,
+  )
+export type ImageTemplate = z.infer<typeof templateRow>
+export type TemplateField = z.infer<typeof templateField>
+export type TemplateFieldInput = Pick<TemplateField, 'role' | 'movable'> &
+  (
+    | { layer_id: string; caption?: never }
+    | { layer_id?: never; caption: TemplateField['caption'] }
+  )
+export type TemplateDesign = {
+  name: string
+  fields: TemplateFieldInput[]
+  protected_ids: string[]
+}
 const offset = z.object({
   layer_id: id,
   x: fraction,
@@ -34,6 +90,7 @@ const state = z.object({
   output: layerOutput.nullable(),
   locked: z.array(id).max(100),
   headline_id: id.nullable(),
+  template: binding.optional(),
   boards: z
     .array(board)
     .length(3)
@@ -69,6 +126,7 @@ const result = z.object({
   base_version_id: id,
   revision,
   background_batch_id: id.nullable(),
+  template_id: id.optional(),
   boards: z.partialRecord(boardId, id),
   version_ids: z.array(id).min(1).max(3),
 })
@@ -95,6 +153,7 @@ const proof = z.object({
           .nullable(),
         warnings: z.array(z.string()),
         error: z.string().nullable(),
+        issue_layer_id: id.optional(),
         positions: z
           .array(
             offset.extend({
@@ -179,6 +238,7 @@ function verifyDelivery(data: LayoutResult, work: string, draft: LayoutDraft) {
   const keys = selected(draft)
   if (
     data.artwork_id !== work ||
+    data.template_id !== draft.state.template?.id ||
     data.base_version_id !== draft.base_version_id ||
     data.revision !== draft.revision ||
     data.draft_id !== draft.id ||
@@ -193,6 +253,79 @@ function verifyDelivery(data: LayoutResult, work: string, draft: LayoutDraft) {
 }
 
 export const imageLayouts = {
+  async templates(work: string, signal?: AbortSignal) {
+    return checked(
+      z.object({ items: z.array(templateRow).max(50) }),
+      await apiClient.get<unknown>(path(work) + '/templates', {
+        ...config,
+        signal,
+      }),
+    ).items
+  },
+  async freeze(
+    work: string,
+    draft: LayoutDraft,
+    design: TemplateDesign,
+    request_id: string,
+  ) {
+    if (draft.state.template || (draft.candidate && !draft.candidate.accepted))
+      return invalid()
+    const data = checked(
+      templateRow,
+      await apiClient.post<unknown>(
+        path(work) + '/templates',
+        {
+          ...design,
+          request_id,
+          draft_id: draft.id,
+          revision: draft.revision,
+        },
+        config,
+      ),
+    )
+    if (
+      data.base_version_id !== draft.base_version_id ||
+      data.source_revision !== draft.revision ||
+      data.name !== design.name.trim() ||
+      data.has_background !== !!draft.candidate?.accepted ||
+      data.fields.join() !== design.fields.map((f) => f.role).join() ||
+      data.protected_count !== design.protected_ids.length
+    )
+      return invalid()
+    return data
+  },
+  async applyTemplate(
+    work: string,
+    template: ImageTemplate,
+    request_id: string,
+  ) {
+    const data = readDraft(
+      await apiClient.post<unknown>(
+        path(work) + '/templates/' + checked(id, template.id) + '/drafts',
+        {
+          base_version_id: template.base_version_id,
+          request_id,
+        },
+        config,
+      ),
+      template.base_version_id,
+    )
+    if (
+      data.state.template?.id !== template.id ||
+      data.state.template.name !== template.name
+    )
+      return invalid()
+    return data
+  },
+  async deleteTemplate(work: string, template: string, request_id: string) {
+    return checked(
+      z.literal(true),
+      await apiClient.delete<unknown>(
+        path(work) + '/templates/' + checked(id, template),
+        { ...config, headers: { 'Idempotency-Key': request_id } },
+      ),
+    )
+  },
   async list(work: string, base: string, signal?: AbortSignal) {
     return checked(
       z.object({ items: z.array(summary).max(50) }),
