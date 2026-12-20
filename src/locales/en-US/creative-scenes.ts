@@ -290,7 +290,6 @@ export const sceneLabels = {
   runEndTitle: 'End the remaining steps?',
   runEndHint:
     'Keep existing results and skip pending steps. This run cannot resume.',
-  runRead: 'View results',
   runApply: 'Use suggestion',
   runUsed: 'Applied',
   runBefore: 'Original',
@@ -309,7 +308,6 @@ export const sceneLabels = {
   runStats_other: '{{count}} tokens · {{value}}',
   runNoMedia: 'Media unavailable.',
   runLineOld: 'Rewriting detaches the existing take.',
-  runDialog: 'The original line will be sent for AI speech synthesis.',
   runReviewFrom: 'Based on version {{n}}',
   runSingle: 'Start with one',
   runApproveAll: 'Batch max',

@@ -1,7 +1,5 @@
 export const shootLabels = {
   direct: '试拍',
-  directTitle: '镜头试拍',
-  directLayer: '画板精修',
   returnCut: '返回项目',
   takeTarget: '选择镜头或图层',
   takeIn: '设为入点',

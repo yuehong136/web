@@ -1,7 +1,5 @@
 export const shootLabels = {
   direct: 'Direct',
-  directTitle: 'Direct a shot',
-  directLayer: 'Direct a layer',
   returnCut: 'Back to project',
   takeTarget: 'Choose shot or layer',
   takeIn: 'Mark in',
