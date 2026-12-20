@@ -70,6 +70,7 @@ function Surface() {
       ))}
       {currentController.editForm.selectedChunk && (
         <ChunkEditOverlay
+          weightFields={currentController.editForm.fields}
           selectedChunk={currentController.editForm.selectedChunk}
           editingChunkContent={currentController.editForm.editingChunkContent}
           onEditingChunkContentChange={

@@ -1,3 +1,4 @@
+import { useTagWeights } from '../use-tag-weights'
 import { useCallback, useState } from 'react'
 import { fileToBase64 } from '@/lib/utils'
 import type { ChunkData } from '../types'
@@ -12,15 +13,20 @@ export const useChunkEditForm = (ownerKey: string) => {
   const [isMarkdownPreview, setIsMarkdownPreview] = useState(false)
   const [session, setSession] = useState(0)
 
-  const populate = useCallback((chunk: ChunkData) => {
-    setSession((value) => value + 1)
-    setSelectedChunk(chunk)
-    setEditingChunkContent(chunk.content_with_weight)
-    setEditingImportantKwd(chunk.important_kwd || [])
-    setEditingQuestionKwd(chunk.question_kwd || [])
-    setEditingImage([])
-    setIsMarkdownPreview(false)
-  }, [])
+  const { fields, resetWeights, payload } = useTagWeights(selectedChunk)
+  const populate = useCallback(
+    (chunk: ChunkData) => {
+      setSession((value) => value + 1)
+      resetWeights()
+      setSelectedChunk(chunk)
+      setEditingChunkContent(chunk.content_with_weight)
+      setEditingImportantKwd(chunk.important_kwd || [])
+      setEditingQuestionKwd(chunk.question_kwd || [])
+      setEditingImage([])
+      setIsMarkdownPreview(false)
+    },
+    [resetWeights],
+  )
 
   const selectChunk = useCallback(
     (chunk: ChunkData) => {
@@ -41,13 +47,14 @@ export const useChunkEditForm = (ownerKey: string) => {
   const reset = useCallback(() => {
     setSession((value) => value + 1)
     setIsEditMode(false)
+    resetWeights()
     setSelectedChunk(null)
     setEditingChunkContent('')
     setEditingImportantKwd([])
     setEditingQuestionKwd([])
     setEditingImage([])
     setIsMarkdownPreview(false)
-  }, [])
+  }, [resetWeights])
 
   const [previousOwner, setPreviousOwner] = useState(ownerKey)
   if (previousOwner !== ownerKey) {
@@ -57,15 +64,17 @@ export const useChunkEditForm = (ownerKey: string) => {
 
   const clearSelected = reset
 
-  const canSubmit = editingChunkContent.trim().length > 0 && !!selectedChunk
+  const canSubmit =
+    editingChunkContent.trim().length > 0 && !!selectedChunk && payload !== null
 
   const toPayloadAsync = useCallback(async () => {
-    if (!selectedChunk) return null
+    if (!selectedChunk || !payload) return null
     const imageBase64 =
       editingImage.length > 0 ? await fileToBase64(editingImage[0]) : undefined
     if (editingImage.length > 0 && !imageBase64)
       throw new Error('Image conversion produced no data')
     return {
+      ...payload,
       chunkId: selectedChunk.chunk_id,
       content: editingChunkContent.trim(),
       important_kwd: editingImportantKwd,
@@ -76,6 +85,7 @@ export const useChunkEditForm = (ownerKey: string) => {
     }
   }, [
     selectedChunk,
+    payload,
     editingChunkContent,
     editingImportantKwd,
     editingQuestionKwd,
@@ -83,6 +93,7 @@ export const useChunkEditForm = (ownerKey: string) => {
   ])
 
   return {
+    fields,
     selectedChunk,
     session,
     isEditMode,

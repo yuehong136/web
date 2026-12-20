@@ -30,6 +30,8 @@ interface CanonicalChunk {
   important_kwd?: string[]
   questions?: string[]
   question_kwd?: string[]
+  tag_feas?: Record<string, number>
+  tag_kwd?: string[]
   image_id?: string
   img_id?: string
   available?: boolean
@@ -52,6 +54,8 @@ interface LegacyChunk {
   docnm_kwd: string
   important_kwd: string[]
   question_kwd: string[]
+  tag_feas?: Record<string, number>
+  tag_kwd?: string[]
   img_id: string
   available_int: number
   positions: number[][]
@@ -98,6 +102,8 @@ const normalizeChunk = (chunk: CanonicalChunk) => ({
   docnm_kwd: chunk.docnm_kwd ?? '',
   important_kwd: chunk.important_keywords ?? chunk.important_kwd ?? [],
   question_kwd: chunk.questions ?? chunk.question_kwd ?? [],
+  tag_kwd: chunk.tag_kwd,
+  tag_feas: chunk.tag_feas,
   img_id: chunk.image_id ?? chunk.img_id ?? '',
   available_int:
     chunk.available === undefined
@@ -191,6 +197,8 @@ export const knowledgeDocumentAPI = {
     content_with_weight: string
     important_kwd?: string[]
     question_kwd?: string[]
+    tag_feas?: Record<string, number>
+    tag_kwd?: string[]
     available_int?: number
     /** 图片 Base64 编码（纯 Base64，不含 Data URL 前缀）。 */
     image_base64?: string
@@ -202,6 +210,8 @@ export const knowledgeDocumentAPI = {
           content: params.content_with_weight,
           important_keywords: params.important_kwd ?? [],
           questions: params.question_kwd ?? [],
+          tag_feas: params.tag_feas,
+          tag_kwd: params.tag_kwd,
           image_base64: params.image_base64,
         },
         sdkBase,
@@ -214,6 +224,8 @@ export const knowledgeDocumentAPI = {
     content_with_weight: string
     important_kwd?: string[]
     question_kwd?: string[]
+    tag_feas?: Record<string, number>
+    tag_kwd?: string[]
     /** 图片 Base64 编码（纯 Base64，不含 Data URL 前缀）。 */
     image_base64?: string
     image_update_mode?: 'append' | 'replace'
@@ -225,6 +237,8 @@ export const knowledgeDocumentAPI = {
           content: params.content_with_weight,
           important_keywords: params.important_kwd ?? [],
           questions: params.question_kwd ?? [],
+          tag_feas: params.tag_feas,
+          tag_kwd: params.tag_kwd,
           image_base64: params.image_base64,
           image_update_mode: params.image_update_mode,
         },

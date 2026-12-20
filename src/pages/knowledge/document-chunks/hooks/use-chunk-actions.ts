@@ -28,6 +28,8 @@ interface ChunkContent {
   content_with_weight: string
   important_kwd?: string[]
   question_kwd?: string[]
+  tag_feas?: Record<string, number>
+  tag_kwd?: string[]
   image_base64?: string
 }
 
@@ -167,6 +169,8 @@ export const useChunkActions = ({
       content: string
       important_kwd?: string[]
       question_kwd?: string[]
+      tag_feas?: Record<string, number>
+      tag_kwd?: string[]
       image_base64?: string
       image_update_mode?: 'append' | 'replace'
       imageId?: string
@@ -186,6 +190,8 @@ export const useChunkActions = ({
       content: string
       important_kwd?: string[]
       question_kwd?: string[]
+      tag_feas?: Record<string, number>
+      tag_kwd?: string[]
       image_base64?: string
     }) => {
       const { content, ...fields } = params

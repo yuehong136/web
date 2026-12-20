@@ -1,3 +1,5 @@
+import type { TagWeightFields } from '../use-tag-weights'
+import { TagWeights } from './tag-weights'
 import { Key, MessageCircleQuestion, Save, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button, Tooltip } from '@/components/ui'
@@ -12,6 +14,7 @@ interface ChunkEditOverlayProps {
   onEditingChunkContentChange: (content: string) => void
   editingImportantKwd: string[]
   onEditingImportantKwdChange: (keywords: string[]) => void
+  weightFields: TagWeightFields
   editingQuestionKwd: string[]
   onEditingQuestionKwdChange: (questions: string[]) => void
   editingImage: File[]
@@ -31,6 +34,7 @@ export const ChunkEditOverlay = ({
   onEditingChunkContentChange,
   editingImportantKwd,
   onEditingImportantKwdChange,
+  weightFields,
   editingQuestionKwd,
   onEditingQuestionKwdChange,
   editingImage,
@@ -126,6 +130,7 @@ export const ChunkEditOverlay = ({
             placeholder={t('knowledge.chunks.edit.questionPlaceholder')}
             variant="warning"
           />
+          <TagWeights {...weightFields} />
         </fieldset>
       </div>
 

@@ -1,3 +1,4 @@
+import type { TagWeightFields } from '../use-tag-weights'
 import type { MetadataEntry } from '../types'
 import type { UploadFile } from '@/components/ui/file-uploader'
 import { AddChunkModal } from './add-chunk-modal'
@@ -12,6 +13,7 @@ interface ChunkModalsProps {
   onNewChunkContentChange: (content: string) => void
   newImportantKwd: string[]
   onNewImportantKwdChange: (keywords: string[]) => void
+  weightFields: TagWeightFields
   newQuestionKwd: string[]
   onNewQuestionKwdChange: (questions: string[]) => void
   newImage: UploadFile[]
@@ -49,6 +51,7 @@ export const ChunkModals = ({
   onNewChunkContentChange,
   newImportantKwd,
   onNewImportantKwdChange,
+  weightFields,
   newQuestionKwd,
   onNewQuestionKwdChange,
   newImage,
@@ -86,6 +89,7 @@ export const ChunkModals = ({
       onContentChange={onNewChunkContentChange}
       importantKwd={newImportantKwd}
       onImportantKwdChange={onNewImportantKwdChange}
+      weightFields={weightFields}
       questionKwd={newQuestionKwd}
       onQuestionKwdChange={onNewQuestionKwdChange}
       image={newImage}

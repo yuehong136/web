@@ -1,3 +1,5 @@
+import type { TagWeightFields } from '../use-tag-weights'
+import { TagWeights } from './tag-weights'
 import type { ReactNode } from 'react'
 import {
   Image as ImageIcon,
@@ -26,6 +28,7 @@ interface AddChunkModalProps {
   onContentChange: (content: string) => void
   importantKwd: string[]
   onImportantKwdChange: (keywords: string[]) => void
+  weightFields: TagWeightFields
   questionKwd: string[]
   onQuestionKwdChange: (questions: string[]) => void
   image: UploadFile[]
@@ -42,6 +45,7 @@ export const AddChunkModal = ({
   onContentChange,
   importantKwd,
   onImportantKwdChange,
+  weightFields,
   questionKwd,
   onQuestionKwdChange,
   image,
@@ -152,6 +156,7 @@ export const AddChunkModal = ({
               variant="warning"
             />
 
+            <TagWeights {...weightFields} />
             <div className="flex justify-end space-x-3 pt-2">
               <Button variant="outline" onClick={onClose} disabled={isPending}>
                 {t('knowledge.chunks.modal.cancel')}

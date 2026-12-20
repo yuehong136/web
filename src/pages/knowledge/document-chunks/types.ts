@@ -14,6 +14,8 @@ export interface ChunkData {
   docnm_kwd: string
   important_kwd: string[]
   question_kwd: string[]
+  tag_feas?: Record<string, number>
+  tag_kwd?: string[]
   img_id: string
   available_int: number
   positions: number[][]

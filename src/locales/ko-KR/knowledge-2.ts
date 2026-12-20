@@ -1,4 +1,9 @@
 export const translations = {
+  'knowledge.chunks.edit.addWeight': '가중치 태그 추가',
+  'knowledge.chunks.edit.weightName': '태그 이름',
+  'knowledge.chunks.edit.tagWeight': '가중치',
+  'knowledge.chunks.edit.weightError':
+    '중복되지 않는 태그 이름과 0보다 큰 가중치를 입력하세요.',
   'knowledge.search.config.useKg': '지식 그래프 사용',
   'knowledge.search.rerank.providerOther': '기타',
   'knowledge.search.rerank.label': 'Rerank 모델',

@@ -250,6 +250,7 @@ const DocumentChunksContent = () => {
             onEditingChunkContentChange={editForm.setEditingChunkContent}
             editingImportantKwd={editForm.editingImportantKwd}
             onEditingImportantKwdChange={editForm.setEditingImportantKwd}
+            weightFields={editForm.fields}
             editingQuestionKwd={editForm.editingQuestionKwd}
             onEditingQuestionKwdChange={editForm.setEditingQuestionKwd}
             editingImage={editForm.editingImage}
@@ -276,6 +277,7 @@ const DocumentChunksContent = () => {
         onNewChunkContentChange={addForm.setContent}
         newImportantKwd={addForm.importantKwd}
         onNewImportantKwdChange={addForm.setImportantKwd}
+        weightFields={addForm.fields}
         newQuestionKwd={addForm.questionKwd}
         onNewQuestionKwdChange={addForm.setQuestionKwd}
         newImage={addForm.image}
