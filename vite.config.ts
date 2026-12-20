@@ -421,6 +421,20 @@ export default defineConfig(({ mode }) => {
               // interaction layer. Menus, lists and cards stay with their users.
               { name: 'base-render', test: BASE_RENDER, priority: 5 },
               { name: 'base-interactions', test: BASE_INTERACTIONS },
+              // Claim isEqual and its helpers first. The drawing route needs
+              // equality without the object utilities from the Agent editor.
+              // Pool only modules shared by multiple lazy entries. Otherwise
+              // each helper chain adds a request on the Agent cold path.
+              {
+                name: 'lodash-equal',
+                test: /[\\/]node_modules[\\/]lodash-es[\\/]isEqual\.js$/,
+                priority: 2,
+              },
+              {
+                name: 'shared-lodash',
+                test: /[\\/]node_modules[\\/]lodash-es[\\/]/,
+                minShareCount: 3,
+              },
             ],
           },
         },
