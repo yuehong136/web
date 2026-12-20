@@ -75,8 +75,8 @@ export function useRunModels() {
 
 type Request =
   | { action: 'quote'; selection: Selection }
-  | { action: 'start'; offer: Offer; count: number }
-  | { action: Command; run: SceneRun; count?: number }
+  | { action: 'start'; offer: Offer; count: number; repeat: boolean }
+  | { action: Command; run: SceneRun; count?: number; repeat?: boolean }
 export function useRunActions() {
   const { owner, pid, data } = useSession()
   const client = useQueryClient()
@@ -90,8 +90,15 @@ export function useRunActions() {
       if (req.action === 'quote')
         return sceneRuns.quote(pid, req.selection, newId())
       if (req.action === 'start')
-        return sceneRuns.start(pid, req.offer, req.count)
-      return sceneRuns.control(pid, req.run, req.action, newId(), req.count)
+        return sceneRuns.start(pid, req.offer, req.count, req.repeat)
+      return sceneRuns.control(
+        pid,
+        req.run,
+        req.action,
+        newId(),
+        req.count,
+        req.repeat,
+      )
     },
     onSuccess: async (item) => {
       if ('plan' in item) return

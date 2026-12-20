@@ -318,3 +318,100 @@
     padding-inline: var(--space-sm);
   }
 }
+@layer components {
+  .cs-run-plan li:has(.cs-run-alt) {
+    flex-wrap: wrap;
+  }
+  .cs-run-plan li:has(.cs-run-alt) > div {
+    flex: 1 0 36%;
+  }
+  .cs-run-alt {
+    flex: 1 0 100%;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    padding: var(--space-base);
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+  }
+  .cs-run-alt > strong {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    color: var(--color-fg);
+    font-size: var(--text-sm);
+  }
+  .cs-run-dialog .cs-run-approval > .cs-run-alt {
+    flex: none;
+  }
+  .cs-run-path {
+    padding: 0 var(--space-lg) var(--space-md);
+    min-width: 0;
+    flex: none;
+  }
+  .cs-run-alt > strong svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    color: var(--color-accent-fg);
+  }
+  .cs-run-alt > small {
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+  .cs-run-plan .cs-run-unconfirmed {
+    color: var(--color-warning-fg);
+  }
+  .cs-run-alt > button {
+    white-space: normal;
+    min-width: 0;
+  }
+}
+@layer utilities {
+  @media (max-width: 35rem), (max-height: 32rem) {
+    .cs-run-dialog > div,
+    .cs-run-dialog > .cs-run-approval {
+      padding-inline: var(--space-base);
+    }
+    .cs-run-dialog > div:first-of-type {
+      padding-block: var(--space-base);
+      padding-inline-end: calc(
+        var(--space-md) + var(--control-height) + var(--space-sm)
+      );
+    }
+    .cs-run-dialog h2 {
+      padding-inline-end: 0;
+      font-size: var(--text-base);
+    }
+    .cs-run-dialog .cs-run-path {
+      padding-bottom: var(--space-base);
+    }
+    .cs-run-dialog .cs-run-path button {
+      white-space: normal;
+      line-height: 1.3;
+    }
+    .cs-run-dialog .cs-run-approval {
+      gap: var(--space-sm);
+      padding-bottom: var(--space-base);
+    }
+    .cs-run-dialog > div:last-of-type {
+      flex-wrap: wrap;
+      padding-block: var(--space-sm);
+    }
+    .cs-run-dialog > div:last-of-type button,
+    .cs-run-dialog .cs-run-alt button {
+      white-space: normal;
+    }
+    .cs-run-dialog .cs-run-sum {
+      gap: var(--space-sm);
+    }
+    .cs-run-dialog .cs-run-sum > div {
+      gap: var(--space-xs);
+    }
+    .cs-run-dialog .cs-run-sum strong {
+      font-size: var(--text-sm);
+    }
+  }
+}

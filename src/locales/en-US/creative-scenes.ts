@@ -414,4 +414,16 @@ export const sceneLabels = {
   historyNone: 'No tasks match these filters',
   historyPage: 'Page {{n}}',
   historyRetry: 'Retry loading task',
+  runPrevious: 'Previous request unconfirmed',
+  runAcceptRepeat:
+    'I checked the previous request and understand another call could incur a second charge',
+  runMatch: 'Version {{n}} has the same line and voice',
+  runReuse: 'Use recording without a model call',
+  runReuseHint:
+    'Only this recording goes into your draft. No tasks in this batch will run.',
+  runAttached: 'This take is already in the cut',
+  runAlternative: 'Available take',
+  runFound: 'A matching take is available',
+  runExisting: 'Existing recording',
+  runInstead: 'New recording · Check cost',
 } as const

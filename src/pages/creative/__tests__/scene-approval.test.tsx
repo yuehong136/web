@@ -1,0 +1,150 @@
+import { act, useLayoutEffect } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { Offer } from '@/api/creative-runs'
+import { newId } from '@/api/creative'
+import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
+import { SceneApproval } from '../scene-approval'
+import { SessionProvider, useSession } from '../session'
+import { type DeskStore, isDirty } from '../desk'
+import { indexCut } from '../timeline'
+import { groupShots, sceneTree } from '../scene-tree'
+import { changeLine, createLine } from '../scene-edits'
+import { audio, caps, data, documentA, library, space } from './studio-fixtures'
+
+const grouped = groupShots(documentA, 'Episode')
+const clip = grouped.clips[0]
+const cue = createLine(clip, 0, 'Wind')
+const doc = changeLine(grouped, clip.id, cue)
+const tree = sceneTree(doc, indexCut(doc, library))
+const source = {
+  ...audio,
+  origin: { kind: 'voice' as const, source_id: cue.id, revision_id: newId() },
+}
+const snapshot = {
+  ...data,
+  revision: { ...data.revision, document: doc },
+  assets: data.assets.map((a) => (a.id === audio.id ? source : a)),
+}
+const offer: Offer = {
+  key: newId(),
+  selection: {
+    revision_id: data.revision.id,
+    voice: 'nova',
+    mode: 'voice',
+    language: 'zh',
+    model_id: newId(),
+    targets: [cue.id],
+    fields: [],
+  },
+  plan: {
+    proof: 'e'.repeat(64),
+    model: 'tts-1',
+    steps: [
+      {
+        target_id: cue.id,
+        scene_id: clip.script!.scene_id!,
+        clip_id: clip.id,
+        characters: 4,
+        samples: cue.end - cue.start,
+        state: 'pending',
+        estimate_micros: 60,
+        cached: false,
+        alternative: { asset_id: audio.id, version: 1 },
+        previous_unknown: true,
+      },
+    ],
+  },
+}
+let root: Root,
+  host: HTMLDivElement,
+  dialog: ReturnType<typeof stubNativeDialog>,
+  store: DeskStore,
+  client: QueryClient
+const close = vi.fn(),
+  approve = vi.fn()
+function Test() {
+  const s = useSession()
+  useLayoutEffect(() => {
+    store = s.store
+  }, [s.store])
+  return (
+    <SceneApproval
+      value={offer}
+      tree={tree}
+      pending={false}
+      stale={false}
+      error={null}
+      close={close}
+      approve={approve}
+    />
+  )
+}
+beforeEach(async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  host = document.createElement('div')
+  document.body.append(host)
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  dialog = stubNativeDialog()
+  root = createRoot(host)
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <SessionProvider
+            data={snapshot}
+            caps={{ ...caps, production: true }}
+            space={space}
+          >
+            <Test />
+          </SessionProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  )
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  dialog.restore()
+  host.remove()
+  client.clear()
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+})
+const button = (name: string) =>
+  Array.from(
+    document.querySelectorAll<HTMLButtonElement>('dialog button'),
+  ).find(
+    (b) => (b.getAttribute('aria-label') ?? b.textContent)?.trim() === name,
+  )
+it('offers the existing take before a billable action, reuses it as an undoable edit and leaves the revision untouched', async () => {
+  expect(button('确认调用 1 次')).toBeUndefined()
+  await act(async () => button('沿用录音，不调用模型')!.click())
+  expect(close).toHaveBeenCalledOnce()
+  expect(approve).not.toHaveBeenCalled()
+  expect(store.getState().doc.clips[0].script!.lines[0].voice?.asset_id).toBe(
+    audio.id,
+  )
+  expect(isDirty(store.getState())).toBe(true)
+  await act(async () => store.getState().undo())
+  expect(isDirty(store.getState())).toBe(false)
+})
+it('requires a conscious repeat decision, including after returning from the alternative', async () => {
+  const fresh = () => button('新配音 · 核对费用')!
+  const submit = () => button('确认调用 1 次')!
+  const acknowledge = () =>
+    document.querySelector<HTMLButtonElement>('dialog button[role="checkbox"]')!
+  await act(async () => fresh().click())
+  expect(submit().disabled).toBe(true)
+  await act(async () => acknowledge().click())
+  expect(submit().disabled).toBe(false)
+  await act(async () => button('试听已有录音')!.click())
+  await act(async () => fresh().click())
+  expect(submit().disabled).toBe(true)
+  await act(async () => acknowledge().click())
+  await act(async () => submit().click())
+  expect(approve).toHaveBeenCalledExactlyOnceWith(1, true)
+  expect(isDirty(store.getState())).toBe(false)
+})

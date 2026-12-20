@@ -44,6 +44,10 @@ const unit = z.object({
   shots: count.optional(),
   estimate_micros: count.nullable(),
   cached: z.boolean(),
+  previous_unknown: z.boolean().optional(),
+  alternative: z
+    .object({ asset_id: id, version: z.number().int().positive() })
+    .optional(),
   state: z.enum(['pending', 'active', 'ready', 'failed', 'uncertain']),
   error: z.string().nullish(),
   bytes: count.optional(),
@@ -137,8 +141,13 @@ export function firstPending(plan: RunPlan) {
 }
 const path = (pid: string) => projectPath(pid) + '/scene-runs'
 
-function approval(plan: RunPlan, count: number) {
-  return { count, calls: plan.model ? count : 0, proof: plan.proof }
+function approval(plan: RunPlan, count: number, repeat: boolean) {
+  return {
+    count,
+    calls: plan.model ? count : 0,
+    proof: plan.proof,
+    ...(repeat ? { acknowledge_previous: true } : {}),
+  }
 }
 
 export const sceneRuns = {
@@ -216,12 +225,17 @@ export const sceneRuns = {
     )
     return { selection: spec, key, plan }
   },
-  async start(pid: string, { selection, key, plan }: Offer, count: number) {
+  async start(
+    pid: string,
+    { selection, key, plan }: Offer,
+    count: number,
+    repeat = false,
+  ) {
     return studioValue(
       sceneRunSchema,
       await apiClient.post<unknown>(
         path(pid),
-        { selection, ...approval(plan, count) },
+        { selection, ...approval(plan, count, repeat) },
         editHeaders(selection.revision_id, key),
       ),
     )
@@ -232,6 +246,7 @@ export const sceneRuns = {
     action: Command,
     key: string,
     count = 1,
+    repeat = false,
   ) {
     return studioValue(
       sceneRunSchema,
@@ -240,7 +255,7 @@ export const sceneRuns = {
         {
           action,
           epoch: run.epoch,
-          approval: action === 'resume' ? approval(run, count) : null,
+          approval: action === 'resume' ? approval(run, count, repeat) : null,
         },
         editHeaders(run.revision_id, key),
       ),

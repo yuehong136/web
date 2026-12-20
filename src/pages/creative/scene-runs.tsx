@@ -76,11 +76,12 @@ export function SceneRuns({ feed, save, ...focus }: Props) {
     if (action === 'resume') show(selected)
     else actions.send({ action, run: selected }, receive)
   }
-  const approve = (count: number) => {
+  const approve = (count: number, repeat: boolean) => {
     if (!review || changed) return
     if ('id' in review)
-      actions.send({ action: 'resume', run: review, count }, receive)
-    else actions.send({ action: 'start', offer: review, count }, receive)
+      actions.send({ action: 'resume', run: review, count, repeat }, receive)
+    else
+      actions.send({ action: 'start', offer: review, count, repeat }, receive)
   }
   return (
     <>
