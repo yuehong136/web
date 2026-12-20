@@ -83,10 +83,10 @@ export const layout = {
     publish: '保存 {{count}} 个版本',
   },
   errors: {
-    text_overlap: '文字与主体或其他文字重叠。请移动文字或缩小文字框。',
+    text_overlap:
+      '文字与主体或其他文字重叠。请缩短或移动文字，固定内容需回到原版调整。',
     template_changed: '模板布局已变化，请从原版本重新创建。',
-
-    text_overflow: '文字超出文本框，请缩短标题或返回图层调整字号。',
+    text_overflow: '文字超出文本框，请缩短内容或返回图层调整字号。',
     layer_outside: '有对象超出了画板。调整位置、缩放或恢复自动排版。',
     empty_layout: '画板为空，请显示至少一个图层。',
     font_unavailable: '字体暂不可用，请返回图层选择其他字体。',
