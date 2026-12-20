@@ -25,11 +25,14 @@ const listKey = (owner: string, work: string, base: string) =>
 export const inProgress = (item: EditItem) =>
   item.state === 'waiting' || item.state === 'running'
 
+const usageKey = (owner: string, work: string, draft: string) =>
+  [...artworkKeys.work(owner, work), 'edit-usage', draft] as const
+
 export function useEditUsage(work: string, draft: string) {
   const owner = useAuthStore(imageOwner)
   return useQuery({
     ...read,
-    queryKey: [...artworkKeys.work(owner, work), 'edit-usage', draft],
+    queryKey: usageKey(owner, work, draft),
     queryFn: ({ signal }) => imageEdits.usage(work, draft, signal),
   })
 }
@@ -72,12 +75,15 @@ export function useEditRequests(work: string, base: string, id?: string) {
   const previous = useRef(jobs)
   useEffect(() => {
     if (jobs && previous.current !== jobs) {
+      if (id && previous.current !== undefined) {
+        void client.invalidateQueries({ queryKey: usageKey(owner, work, id) })
+      }
       void client.invalidateQueries({
         queryKey: imageGenerationKeys.gallery(owner),
       })
     }
     previous.current = jobs
-  }, [client, jobs, owner])
+  }, [client, id, jobs, owner, work])
   const save = useMutation({
     ...write,
     mutationFn: (input: Save) =>
