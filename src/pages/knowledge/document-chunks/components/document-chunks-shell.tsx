@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { ExternalLink, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -18,6 +25,11 @@ import type { ChunkData, ChunkListDocument, ChunkPanelTab } from '../types'
 
 /** The workspace splits once it is this wide; narrower, the panel is a sheet. */
 const SPLIT_MIN_WIDTH = 960
+const Structure = lazy(() =>
+  import('../../compilation/document-structure').then(
+    ({ DocumentStructure }) => ({ default: DocumentStructure }),
+  ),
+)
 
 interface PreviewProps {
   docId?: string
@@ -170,6 +182,28 @@ const ChunkSidePanel = ({
       label: t('knowledge.chunks.workspace.sourceTab'),
       content: <DocumentPreviewPane {...preview} />,
     },
+    ...(preview.docInfo?.kb_id &&
+    preview.docInfo.id === preview.docId &&
+    !isDocumentDisabled(preview.docInfo)
+      ? [
+          {
+            value: 'structure' as const,
+            label: t('knowledge.compilation.file'),
+            content: (
+              <div className="h-full min-w-0 space-y-space-sm overflow-auto p-space-md text-sm">
+                <Suspense fallback={t('knowledge.common.loading')}>
+                  <Structure
+                    id={preview.docInfo.kb_id}
+                    doc={preview.docInfo.id}
+                    label={preview.docInfo.name}
+                    run={String(preview.docInfo.run)}
+                  />
+                </Suspense>
+              </div>
+            ),
+          },
+        ]
+      : []),
     ...(infoPanel
       ? [
           {

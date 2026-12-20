@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { compilationKeys } from '@/hooks/use-knowledge-compilation'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
+import { Representation } from './representation'
 import { Feedback, Links } from './common'
 
 interface Scope {
@@ -55,7 +56,6 @@ function RaptorTree({ id, doc, graph }: Scope & { graph: StructureGraph }) {
   const { t } = useTranslation()
   const panel = useRef<HTMLDivElement>(null)
   const [chosen, select] = useState('')
-  const [source, preview] = useState('')
   const nodes = new Map(
     graph.entities.filter((n) => n.id).map((n) => [n.id!, n]),
   )
@@ -67,12 +67,7 @@ function RaptorTree({ id, doc, graph }: Scope & { graph: StructureGraph }) {
   if (!current?.id) return <Links graph={graph} />
   const navigate = (target: string) => {
     select(target)
-    preview('')
   }
-  const sources =
-    doc === RAPTOR_DATASET_DOC
-      ? []
-      : Array.from(new Set(current.source_chunk_ids?.filter(Boolean)))
   return (
     <div
       ref={panel}
@@ -127,26 +122,41 @@ function RaptorTree({ id, doc, graph }: Scope & { graph: StructureGraph }) {
           )
         )
       })}
-      {sources.length > 0 && (
-        <div className="flex max-h-64 flex-wrap gap-space-xs overflow-auto">
-          {sources.map((chunk, index) => (
-            <Button
-              key={chunk}
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-expanded={source === chunk}
-              onClick={() => preview(source === chunk ? '' : chunk)}
-            >
-              {t('knowledge.compilation.treeSource', { number: index + 1 })}
-            </Button>
-          ))}
-        </div>
-      )}
+      <SourceLinks
+        key={current.id}
+        id={id}
+        doc={doc}
+        ids={current.source_chunk_ids}
+      />
+    </div>
+  )
+}
+
+function SourceLinks({ id, doc, ids }: { ids?: string[] } & Scope) {
+  const { t } = useTranslation()
+  const [source, preview] = useState('')
+  const sources = [...new Set(ids?.filter(Boolean))]
+  if (doc === RAPTOR_DATASET_DOC || !sources.length) return null
+  return (
+    <>
+      <div className="flex max-h-64 flex-wrap gap-space-xs overflow-auto">
+        {sources.map((chunk, index) => (
+          <Button
+            key={chunk}
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-expanded={source === chunk}
+            onClick={() => preview(source === chunk ? '' : chunk)}
+          >
+            {t('knowledge.compilation.treeSource', { number: index + 1 })}
+          </Button>
+        ))}
+      </div>
       {source && sources.includes(source) && (
         <SourceChunk id={id} doc={doc} source={source} />
       )}
-    </div>
+    </>
   )
 }
 
@@ -245,7 +255,17 @@ export function DocumentStructure({
                   </ConfirmDialog>
                 </>
               ) : (
-                <Links graph={graph} />
+                <Representation
+                  graph={graph}
+                  kind={graph.kind}
+                  details={(node) => (
+                    <SourceLinks
+                      id={id}
+                      doc={doc}
+                      ids={node.source_chunk_ids}
+                    />
+                  )}
+                />
               )}
             </section>
           )

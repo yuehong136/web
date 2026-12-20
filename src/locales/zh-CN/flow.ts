@@ -336,8 +336,7 @@ export default {
     baiduDescription:
       '此组件用于从 www.baidu.com 获取搜索结果。通常，它作为知识库的补充。Top N 指定您需要调整的搜索结果数量。',
     duckDuckGo: 'DuckDuckGo',
-    duckDuckGoDescription:
-      '此元件用於從 www.duckduckgo.com 取得搜尋結果。通常，它作為知識庫的補充。 Top N 指定您需要調整的搜尋結果數。',
+    duckDuckGoDescription: '使用 DuckDuckGo 搜索网页或新闻，可限制返回条数。',
     searXNG: 'SearXNG',
     searXNGDescription:
       '该组件通过您提供的 SearXNG 实例地址进行搜索。请设置 Top N 和实例 URL。',
@@ -609,7 +608,7 @@ export default {
     relevance: '关联',
     google: 'Google',
     googleDescription:
-      '此组件用于从https://www.google.com/获取搜索结果。通常，它作为知识库的补充。Top N 和 SerpApi API 密钥指定您需要调整的搜索结果数量。',
+      '使用 SerpApi 密钥搜索 Google，可指定国家或地区、语言和结果范围。',
     bing: 'Bing',
     bingDescription:
       '此组件用于从 https://www.bing.com/ 获取搜索结果。通常，它作为知识库的补充。Top N 和 Bing Subscription-Key 指定您需要调整的搜索结果数量。',
@@ -618,7 +617,7 @@ export default {
     language: '语言',
     googleScholar: '谷歌学术',
     googleScholarDescription:
-      '此组件用于从 https://scholar.google.com/ 获取搜索结果。通常，它作为知识库的补充。Top N 指定您需要调整的搜索结果数量。',
+      '按年份范围搜索 Google 学术，可选择是否包含专利。',
     yearLow: '开始年份',
     yearHigh: '结束年份',
     patents: '专利',

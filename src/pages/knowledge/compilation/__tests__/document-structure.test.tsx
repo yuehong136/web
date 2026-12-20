@@ -104,3 +104,45 @@ it('resolves edges by ID and refuses foreign sources and cross-document drill-do
     vi.unstubAllGlobals()
   }
 })
+
+it('keeps repeated headings and orphaned nodes accessible even with cyclic edges', async () => {
+  const { Representation } = await import('../representation')
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const graph = {
+    entities: [
+      { id: 'a', name: 'Repeated', description: 'first' },
+      { id: 'b', name: 'Repeated', description: 'second' },
+      { name: 'Orphan' },
+    ],
+    relations: [
+      { from: 'a', to: 'b', type: 'include' },
+      { from: 'b', to: 'a', type: 'include' },
+      { from: 'a', to: 'missing', type: 'include' },
+    ],
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  try {
+    await act(async () =>
+      root.render(
+        <Representation
+          graph={graph}
+          kind="page_index"
+          details={(entity) => <output>{entity.description}</output>}
+        />,
+      ),
+    )
+    const headings = [...host.querySelectorAll('ol button')].filter(
+      (el) => el.textContent === 'Repeated',
+    )
+    expect(headings).toHaveLength(2)
+    expect(host.querySelectorAll('ol button')).toHaveLength(3)
+    await act(async () => (headings[1] as HTMLButtonElement).click())
+    expect(host.querySelector('output')?.textContent).toBe('second')
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+    vi.unstubAllGlobals()
+  }
+})

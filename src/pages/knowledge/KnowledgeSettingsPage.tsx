@@ -45,6 +45,7 @@ import { GraphRagFormFields } from '@/components/forms/GraphRagFormFields'
 import { RaptorFormFields } from '@/components/forms/RaptorFormFields'
 import { GeneralForm } from './settings/GeneralForm'
 import { ChunkMethodForm } from './settings/ChunkMethodForm'
+import { DefaultTemplates } from './settings/default-templates'
 import { PipelineSelect } from './settings/PipelineSelect'
 import { LinkDataSource } from './settings/LinkDataSource'
 import {
@@ -390,6 +391,9 @@ const KnowledgeSettingsPage: React.FC = () => {
 
                       {selectedParserId ? (
                         <div className="space-y-space-md border-t border-line-subtle pt-space-md">
+                          {selectedParserId === 'naive' && id && (
+                            <DefaultTemplates datasetId={id} />
+                          )}
                           <ChunkMethodForm
                             onMetadataSettingsClick={() =>
                               setMetadataModalOpen(true)

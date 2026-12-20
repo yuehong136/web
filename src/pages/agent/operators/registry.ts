@@ -93,7 +93,10 @@ const definitions: Record<Operator, Config> = {
   [Operator.Iteration]: sharedControl('Iteration'),
   [Operator.IterationStart]: sharedControl('Iteration Item'),
   [Operator.Code]: agentNode('Code Exec', { allowSingleStepDebug: true }),
-  [Operator.DuckDuckGo]: agentTool('DuckDuckGo', { consumesBeginInputs: true }),
+  [Operator.DuckDuckGo]: agentTool('DuckDuckGo', {
+    descriptionKey: 'flow.duckDuckGoDescription',
+    consumesBeginInputs: true,
+  }),
   [Operator.Wikipedia]: agentTool('Wikipedia', { consumesBeginInputs: true }),
   [Operator.DeepL]: agentTool('DeepL', {
     descriptionKey: 'flow.deepLDescription',
@@ -106,9 +109,13 @@ const definitions: Record<Operator, Config> = {
   }),
   [Operator.PubMed]: agentTool('PubMed', { consumesBeginInputs: true }),
   [Operator.ArXiv]: agentTool('ArXiv', { consumesBeginInputs: true }),
-  [Operator.Google]: agentTool('Google', { consumesBeginInputs: true }),
+  [Operator.Google]: agentTool('Google', {
+    descriptionKey: 'flow.googleDescription',
+    consumesBeginInputs: true,
+  }),
   [Operator.Bing]: agentTool('Bing', { consumesBeginInputs: true }),
   [Operator.GoogleScholar]: agentTool('Google Scholar', {
+    descriptionKey: 'flow.googleScholarDescription',
     consumesBeginInputs: true,
   }),
   [Operator.GitHub]: agentTool('GitHub', { consumesBeginInputs: true }),
