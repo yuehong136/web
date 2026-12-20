@@ -177,7 +177,7 @@ export function FrameReview({
             ]}
           />
         ) : (
-          <span>{tx('newInterval')}</span>
+          <span>{afterLabel ?? tx('newInterval')}</span>
         )}
         {tools}
       </div>

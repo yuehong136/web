@@ -7,12 +7,14 @@ import {
   type CSSProperties,
 } from 'react'
 import { Pause, Play, Repeat2 } from 'lucide-react'
-import type { Asset } from '@/api/creative-document'
+import { useQuery } from '@tanstack/react-query'
+import { creative } from '@/api/creative'
+import type { Asset, Cut } from '@/api/creative-document'
 import type { Shoot } from '@/api/creative-shoots'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { Tool, useText } from './common'
+import { Problem, Tool, useText } from './common'
 import { activeRegion, letter } from './direction'
 import { useTake, useSetup } from './shoot-store'
 import { useSession } from './session'
@@ -68,23 +70,21 @@ function Picture({
     </div>
   )
 }
-function CanvasProof({ preview = false }: { preview?: boolean }) {
+function CanvasProof() {
   const { data } = useSession()
   const { board } = data.revision.document
   const source = useSetup((s) => s.source)
   const text = useSetup((s) => s.text)
   const row = useSetup((s) => s.samples[s.sample])
-  const layers = preview
-    ? board.layers.map((l) => {
-        if (l.id === source.id && l.kind === 'image' && row.picture_id)
-          return { ...l, asset_id: row.picture_id }
-        if (l.id === text && row.caption) return { ...l, text: row.caption }
-        return l
-      })
-    : board.layers
+  const layers = board.layers.map((l) => {
+    if (l.id === source.id && l.kind === 'image' && row.picture_id)
+      return { ...l, asset_id: row.picture_id }
+    if (l.id === text && row.caption) return { ...l, text: row.caption }
+    return l
+  })
   return (
     <Suspense>
-      <Proof board={preview ? { ...board, layers } : board} zoom={1} />
+      <Proof board={{ ...board, layers }} zoom={1} />
     </Suspense>
   )
 }
@@ -144,7 +144,7 @@ export function TakeViewer({
             style={{ '--frame-ratio': w / h } as CSSProperties}
           >
             {layout ? (
-              <CanvasProof preview />
+              <CanvasProof />
             ) : (
               <>
                 <Picture
@@ -203,19 +203,41 @@ function useLoop(length: number, start: number) {
   }
 }
 
+// Compare with the placement used at approval time, including its source
+// offset and original crop. An old result never writes to the new revision.
+function useOriginal(r: Shoot) {
+  const { pid, owner, data } = useSession()
+  const rid = r.scope.direction.revision_id
+  const current = rid === data.revision.id
+  const earlier = useQuery({
+    queryKey: ['creative', owner, 'revision', pid, rid],
+    queryFn: ({ signal }) => creative.revision(pid, rid, signal),
+    enabled: !current,
+    staleTime: Infinity,
+    retry: false,
+  })
+  return current
+    ? { doc: data.revision.document, error: null }
+    : { doc: earlier.data?.document, error: earlier.error }
+}
+
 function ReviewImages({
   r,
   index,
   raw,
   other,
+  doc,
+  board,
 }: {
   r: Shoot
   index: number
   raw: boolean
   other: number
+  doc: Cut
+  board: boolean
 }) {
   const tx = useText()
-  const { library, caps, data } = useSession()
+  const { library, caps } = useSession()
   const {
     scope: { direction: d, action, track, source_id },
   } = r
@@ -223,8 +245,7 @@ function ReviewImages({
   const before = library.get(source_id ?? '')
   const asset = library.get((raw ? result.raw_id : result.asset_id) ?? '')
   const otherAsset = library.get(r.items[other]?.asset_id ?? '')
-  const clip = data.revision.document.clips.find((c) => c.id === d.target_id)
-  const current = d.revision_id === data.revision.id
+  const clip = doc.clips.find((c) => c.id === d.target_id)
   const video =
     track === 'v1' &&
     !raw &&
@@ -240,9 +261,28 @@ function ReviewImages({
     video ? d.frame - d.start : 0,
   )
   const [w, h] =
-    track === 'v1' && current && !raw
-      ? caps.formats[data.revision.document.format]
-      : [asset?.properties.width ?? 1, asset?.properties.height ?? 1]
+    track === 'v1' && !raw
+      ? caps.formats[doc.format]
+      : board
+        ? caps.formats[doc.board.format]
+        : [asset?.properties.width ?? 1, asset?.properties.height ?? 1]
+  const compareDesign = (i: number, image?: Asset) => {
+    const layers = doc.board.layers.map((l) => {
+      if (i < 0) return l
+      if (l.id === d.target_id && l.kind === 'image' && image)
+        return { ...l, asset_id: image.id }
+      const caption = d.variants[i]?.caption
+      return l.id === d.text_id && l.kind === 'text' && caption
+        ? { ...l, text: caption }
+        : l
+    })
+    return (
+      <Suspense>
+        <Proof board={{ ...doc.board, layers }} zoom={1} />
+      </Suspense>
+    )
+  }
+  const compose = board && action === 'edit'
   const title = tx('takeSample', { letter: letter(index) })
   return (
     <>
@@ -256,10 +296,12 @@ function ReviewImages({
         }
         afterLabel={raw ? tx('takeRaw') : title}
         before={
-          raw ? undefined : otherAsset ? (
+          raw ? undefined : compose ? (
+            compareDesign(other, otherAsset)
+          ) : otherAsset ? (
             <Picture asset={otherAsset} frame={frame} playing={playing} />
-          ) : !current ? undefined : action === 'layout' ? (
-            <CanvasProof />
+          ) : action === 'layout' ? (
+            compareDesign(-1)
           ) : (
             <Picture
               asset={before}
@@ -269,7 +311,13 @@ function ReviewImages({
             />
           )
         }
-        after={<Picture asset={asset} frame={frame} playing={playing} />}
+        after={
+          compose ? (
+            compareDesign(index, asset)
+          ) : (
+            <Picture asset={asset} frame={frame} playing={playing} />
+          )
+        }
       />
       {length > 1 && (
         <div className="cs-take-slider cs-compare-time">
@@ -293,6 +341,9 @@ function ReviewImages({
 export function TakeReview({ r, index }: { r: Shoot; index: number }) {
   const tx = useText(),
     draft = useTake()
+  const { doc, error } = useOriginal(r)
+  const [layer, solo] = useState(false)
+  const boardEdit = r.scope.track === 'board' && r.scope.action === 'edit'
   const [raw, original] = useState(false)
   const [other, compare] = useState(-1)
   const choices = r.items.flatMap((it, i) => (it.asset_id ? [i] : []))
@@ -332,6 +383,12 @@ export function TakeReview({ r, index }: { r: Shoot; index: number }) {
               />
             </>
           )}
+          {boardEdit && (
+            <Button variant="outline" size="sm" onClick={() => solo(!layer)}>
+              <Repeat2 />
+              {tx(layer ? 'board' : 'takePlate')}
+            </Button>
+          )}
           {hasRaw && (
             <Button variant="outline" size="sm" onClick={() => original(!raw)}>
               <Repeat2 />
@@ -339,13 +396,21 @@ export function TakeReview({ r, index }: { r: Shoot; index: number }) {
             </Button>
           )}
         </div>
-        <ReviewImages
-          key={index + String(raw)}
-          r={r}
-          index={index}
-          raw={raw && hasRaw}
-          other={compareWith}
-        />
+        {error ? (
+          <Problem reason={error} />
+        ) : !doc ? (
+          <output>{tx('loading')}</output>
+        ) : (
+          <ReviewImages
+            key={String(raw && hasRaw)}
+            doc={doc}
+            board={r.scope.action === 'layout' || (boardEdit && !layer)}
+            r={r}
+            index={index}
+            raw={raw && hasRaw}
+            other={compareWith}
+          />
+        )}
       </div>
       {raw && hasRaw ? (
         <Button variant="outline" onClick={() => original(false)}>

@@ -167,6 +167,7 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
     (c) => c.id === d.target_id,
   )
   const subject =
+    !stale &&
     clip &&
     session.data.revision.document.shots.find((s) => s.id === clip.shot_id)
   const info = [scope.model, scope.instance].filter(Boolean).join(' · ')

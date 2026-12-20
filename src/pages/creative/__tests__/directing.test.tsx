@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { newId } from '@/api/creative'
+import { creative, newId } from '@/api/creative'
 import {
   shoots,
   type Shoot,
@@ -347,4 +347,36 @@ it('observes a poster mounted after polling and never reports storage while wait
     find('返回调整')!.click()
   })
   expect(disconnect).toHaveBeenCalled()
+})
+
+it('loads the exact earlier revision for comparison without enabling stale adoption', async () => {
+  const old = { ...rev, id: newId() }
+  const request = vi.spyOn(creative, 'revision').mockResolvedValue(old)
+  const r = offer({
+    action: 'camera',
+    revision_id: old.id,
+    target_id: rev.document.clips[0].id,
+    frame: 12,
+    start: 12,
+    end: 60,
+    variants: [{}],
+  } as Direction)
+  r.state = 'complete'
+  r.items = [{ state: 'complete', asset_id: alternate.id }]
+  vi.mocked(shoots.recent).mockResolvedValue({
+    items: [r],
+    assets: [alternate],
+  })
+  await mount()
+  await click('试拍记录')
+  expect(request).not.toHaveBeenCalled()
+  await click('对比候选 A')
+  await settled(() => !!find('并排'))
+  expect(request).toHaveBeenCalledWith(
+    space.pid,
+    old.id,
+    expect.any(AbortSignal),
+  )
+  expect(find('对比并试用')).toBeUndefined()
+  expect(desk.getState().doc).toBe(rev.document)
 })
