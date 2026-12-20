@@ -210,6 +210,9 @@
     .cs-transport {
       gap: 0;
     }
+    .cs-monitor[data-dual='true'] .cs-source {
+      flex: 1;
+    }
     .cs-monitor[data-dual='true'] .cs-program {
       display: none;
     }

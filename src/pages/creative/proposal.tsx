@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Film, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, Film, Plus, X } from 'lucide-react'
 import { newId } from '@/api/creative'
 import type { Asset, Cut } from '@/api/creative-document'
 import type { Card } from '@/api/creative-jobs'
@@ -101,6 +101,11 @@ export function Proposal({
   const space = useSession()
   const { store, library, data } = space
   const [entries, set] = useState(() => initial.map(prepare))
+  const [expanded, expand] = useState(() =>
+    !revision && entries.length === 1 && !entries[0].asset_id
+      ? entries[0].key
+      : '',
+  )
   const [sound, includeSound] = useState(false)
   const chosen = entries.filter((e) => e.used)
   const stale = useDesk(
@@ -137,6 +142,7 @@ export function Proposal({
         const edit = (value: Partial<Card & { used: boolean }>) =>
           patch(entry.key, value)
         const n = i + 1
+        const editing = !!target || expanded === entry.key
         return (
           <div
             className="cs-shot-entry"
@@ -151,14 +157,45 @@ export function Proposal({
                   onCheckedChange={(used) => edit({ used })}
                 />
               )}
-              <code>{String(n).padStart(2, '0')}</code>
-              {asset && (
-                <div className="cs-entry-poster">
-                  <Poster space={space} asset={asset} />
-                </div>
-              )}
-              <code>{timecode(entry.frames).slice(3)}</code>
-              {!target && (
+              <button
+                type="button"
+                className="cs-entry-head"
+                disabled={!!target}
+                aria-expanded={editing}
+                aria-label={tx('adjustShot', {
+                  n,
+                  title: entry.title || tx('slate'),
+                })}
+                onClick={() => expand(editing ? '' : entry.key)}
+              >
+                <span className="cs-entry-poster">
+                  {asset ? (
+                    <Poster space={space} asset={asset} />
+                  ) : (
+                    <Film className="size-icon-sm" />
+                  )}
+                </span>
+                <span className="cs-entry-text">
+                  <strong className="truncate">
+                    {entry.title || tx('slate')}
+                  </strong>
+                  <span className="cs-muted">
+                    <code>
+                      {String(n).padStart(2, '0')} ·{' '}
+                      {timecode(entry.frames).slice(3)}
+                    </code>
+                    {!asset && ' · ' + tx('slate')}
+                  </span>
+                </span>
+                {!target && <ChevronDown className="size-icon-sm" />}
+              </button>
+            </div>
+            {!editing && entry.note && (
+              <p className="line-clamp-2 text-fg-muted">{entry.note}</p>
+            )}
+            {!target && editing && (
+              <div className="cs-line">
+                <strong>{tx('shotDetails')}</strong>
                 <div className="cs-tools">
                   <Tool
                     label={tx('moveEarlier')}
@@ -184,81 +221,82 @@ export function Proposal({
                     </Tool>
                   )}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
             {target ? (
               <>
                 <strong>{asset?.name}</strong>
-                <span>{entry.title}</span>
                 <p>{entry.note}</p>
                 <span className="cs-muted">{tx('feedbackOnly')}</span>
               </>
             ) : (
-              <>
-                <Input
-                  aria-label={tx('clipName')}
-                  inputSize="sm"
-                  value={entry.title}
-                  maxLength={120}
-                  onChange={(e) => edit({ title: e.target.value })}
-                />
-                <Select
-                  value={entry.asset_id ?? 'slate'}
-                  onValueChange={(id) => {
-                    const a = library.get(id)
-                    edit({
-                      asset_id: a?.id ?? null,
-                      frames:
-                        a?.kind === 'video'
-                          ? Math.min(entry.frames, a.properties.frames)
-                          : entry.frames,
-                    })
-                  }}
-                >
-                  <SelectTrigger aria-label={tx('itemSource', { n })}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="slate">{tx('slate')}</SelectItem>
-                    {options.map((a) => (
-                      <SelectItem key={a.id} value={a.id}>
-                        {a.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <div className="cs-fields">
-                  <div>
-                    <span className="cs-muted">{tx('scene')}</span>
-                    <Input
-                      inputSize="sm"
-                      value={entry.scene}
-                      aria-label={tx('scene')}
-                      maxLength={64}
-                      onChange={(e) => edit({ scene: e.target.value })}
+              editing && (
+                <>
+                  <Input
+                    aria-label={tx('clipName')}
+                    inputSize="sm"
+                    value={entry.title}
+                    maxLength={120}
+                    onChange={(e) => edit({ title: e.target.value })}
+                  />
+                  <Select
+                    value={entry.asset_id ?? 'slate'}
+                    onValueChange={(id) => {
+                      const a = library.get(id)
+                      edit({
+                        asset_id: a?.id ?? null,
+                        frames:
+                          a?.kind === 'video'
+                            ? Math.min(entry.frames, a.properties.frames)
+                            : entry.frames,
+                      })
+                    }}
+                  >
+                    <SelectTrigger aria-label={tx('itemSource', { n })}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="slate">{tx('slate')}</SelectItem>
+                      {options.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="cs-fields">
+                    <div>
+                      <span className="cs-muted">{tx('scene')}</span>
+                      <Input
+                        inputSize="sm"
+                        value={entry.scene}
+                        aria-label={tx('scene')}
+                        maxLength={64}
+                        onChange={(e) => edit({ scene: e.target.value })}
+                      />
+                    </div>
+                    <Numeric
+                      label={tx('frameCount')}
+                      value={entry.frames}
+                      min={1}
+                      max={
+                        asset?.kind === 'video'
+                          ? asset.properties.frames
+                          : MAX_FRAMES
+                      }
+                      change={(frames) => edit({ frames })}
                     />
                   </div>
-                  <Numeric
-                    label={tx('frameCount')}
-                    value={entry.frames}
-                    min={1}
-                    max={
-                      asset?.kind === 'video'
-                        ? asset.properties.frames
-                        : MAX_FRAMES
-                    }
-                    change={(frames) => edit({ frames })}
+                  <Textarea
+                    value={entry.note}
+                    rows={2}
+                    maxLength={1000}
+                    aria-label={tx('notes')}
+                    placeholder={tx('describe')}
+                    onChange={(e) => edit({ note: e.target.value })}
                   />
-                </div>
-                <Textarea
-                  value={entry.note}
-                  rows={2}
-                  maxLength={1000}
-                  aria-label={tx('notes')}
-                  placeholder={tx('describe')}
-                  onChange={(e) => edit({ note: e.target.value })}
-                />
-              </>
+                </>
+              )
             )}
           </div>
         )
@@ -267,12 +305,13 @@ export function Proposal({
         <Button
           size="sm"
           variant="outline"
-          onClick={() =>
-            set([
-              ...entries,
-              prepare(empty(tx('newCard', { n: entries.length + 1 }))),
-            ])
-          }
+          onClick={() => {
+            const card = prepare(
+              empty(tx('newCard', { n: entries.length + 1 })),
+            )
+            set([...entries, card])
+            expand(card.key)
+          }}
         >
           <Plus />
           {tx('emptyCard')}
@@ -289,6 +328,22 @@ export function Proposal({
         </div>
       )}
       <div className="cs-foot-action">
+        {!!frames && (
+          <div className="cs-duration-map" aria-hidden="true">
+            {chosen.map((e) => {
+              const media = library.get(e.asset_id ?? '')
+              return (
+                <span
+                  key={e.key}
+                  data-open={e.key === expanded}
+                  style={{ flex: e.frames }}
+                >
+                  {media && <Poster space={space} asset={media} />}
+                </span>
+              )
+            })}
+          </div>
+        )}
         <div className="cs-line">
           <span className="cs-muted">
             {tx('sourceCount', { n: chosen.length })}

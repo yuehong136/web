@@ -446,5 +446,6 @@ export default {
     newImageBrief: '画面生成只会提交本次输入的内容。',
     noVideoJobs: '暂无已完成的视频，可直接导入本地素材。',
     versionCopy: '复制第 {{n}} 版',
+    adjustShot: '调整镜头 {{n}} · {{title}}',
   },
 }

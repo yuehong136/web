@@ -45,6 +45,10 @@ function Right({ save, active }: { save: () => void; active: boolean }) {
   const right = useDesk((s) => s.right)
   const source = library.get(useDesk((s) => s.source))
   const name = active ? right : null
+  const drawer = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (drawer.current) drawer.current.scrollTop = 0
+  }, [name])
   return (
     <aside className="cs-right" hidden={!name}>
       <header className="cs-line">
@@ -56,7 +60,7 @@ function Right({ save, active }: { save: () => void; active: boolean }) {
           <X />
         </Tool>
       </header>
-      <div className="cs-drawer">
+      <div className="cs-drawer" ref={drawer}>
         <Retain show={name === 'agent'}>
           <Planner save={save} />
         </Retain>

@@ -475,5 +475,6 @@ export default {
     newImageBrief: 'Only the current prompt will be submitted.',
     noVideoJobs: 'No completed videos. Import your own media.',
     versionCopy: 'Copy version {{n}}',
+    adjustShot: 'Edit shot {{n}} · {{title}}',
   },
 }
