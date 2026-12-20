@@ -508,8 +508,7 @@ export default {
       identityTab: '身份与模型',
       policyTab: '容量与遗忘',
       extractionTab: '记忆提取',
-      modelLock:
-        '存在消息记录或尚未完成检查时，记忆类型与提取模型保持只读。嵌入模型在创建后固定。',
+      modelLock: '仅在确认记忆库为空后，才能修改记忆类型、嵌入模型和提取模型。',
       policyDescription: '设置记忆库的容量边界，以及容量管理时采用的遗忘策略。',
       capacityDescription:
         '这是配置的容量上限，不代表当前实际用量。消息内容与嵌入向量都会占用容量。',

@@ -169,3 +169,27 @@ test('bank edits only resolve for a confirmed update of the requested memory', a
   assert.deepEqual(await update(), saved)
   assert.equal(put.mock.callCount(), 4)
 })
+
+test('forget only succeeds on an explicit true response for the requested message', async (t) => {
+  const responses = [
+    { code: 102, data: false },
+    { code: 0, data: false },
+    { retcode: 0, data: true },
+  ]
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      assert.equal(init?.method, 'DELETE')
+      assert.equal(
+        new URL(String(input)).pathname,
+        '/api/v1/messages/bank%2Fx:11',
+      )
+      return Response.json(responses.shift())
+    },
+  )
+  const forget = () => memoryAPI.message.forget('bank/x', 11)
+  await assert.rejects(forget())
+  await assert.rejects(forget(), { code: 'INVALID_MEMORY_FORGET' })
+  await forget()
+})

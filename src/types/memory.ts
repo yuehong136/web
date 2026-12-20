@@ -121,13 +121,14 @@ export interface CreateMemoryParams {
 
 /**
  * 更新记忆库请求参数
- * 记忆类型仅在记忆库为空时可修改；身份和存储字段保持固定。
+ * 记忆类型与嵌入模型仅在记忆库为空时可修改；身份和存储字段保持固定。
  */
 export interface UpdateMemoryParams {
   name?: string
   description?: string
   avatar?: string
   permissions?: PermissionType
+  embd_id?: string
   memory_type?: string[]
   llm_id?: string
   memory_size?: number
@@ -229,7 +230,7 @@ export interface CreateMemoryFormValues {
 
 /**
  * 记忆库设置表单值
- * 注意：memory_type, storage_type, embd_id 不可编辑（只读展示）
+ * 存储类型只读，记忆类型和嵌入模型仅在空库可编辑
  */
 export interface MemorySettingsFormValues {
   name: string

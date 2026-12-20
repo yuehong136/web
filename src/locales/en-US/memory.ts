@@ -547,7 +547,7 @@ export default {
       policyTab: 'Capacity & forgetting',
       extractionTab: 'Extraction',
       modelLock:
-        'Memory types and the extraction model remain read-only while records exist or the record check is incomplete. The embedding model is fixed after creation.',
+        'Memory types, the embedding model and the extraction model can only be changed after the memory is confirmed empty.',
       policyDescription:
         'Set a capacity limit and choose a forgetting policy for capacity management.',
       capacityDescription:

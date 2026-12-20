@@ -160,8 +160,21 @@ export function createMemoryMessagesAPI(
      * 遗忘消息（软删除）
      * DELETE /api/v1/messages/{memory_id}:{message_id}
      */
-    forget: (memoryId: string, messageId: string | number): Promise<void> =>
-      client.delete(messagePath(memoryId, messageId), sdkBase),
+    forget: async (
+      memoryId: string,
+      messageId: string | number,
+    ): Promise<void> => {
+      const acknowledged: unknown = await client.delete(
+        messagePath(memoryId, messageId),
+        sdkBase,
+      )
+      if (acknowledged !== true)
+        throw new APIError(
+          502,
+          'INVALID_MEMORY_FORGET',
+          'Unconfirmed memory removal',
+        )
+    },
 
     /**
      * 添加消息到记忆

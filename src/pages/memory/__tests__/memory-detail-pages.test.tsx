@@ -9,6 +9,7 @@ import { MemorySettingsPage } from '../MemorySettingsPage'
 
 const mock = vi.hoisted(() => ({
   messages: vi.fn(),
+  check: vi.fn(),
   update: vi.fn(),
   forget: vi.fn(),
   save: vi.fn(),
@@ -24,9 +25,7 @@ vi.mock('@/hooks/use-memory', () => ({
     refetch: vi.fn(),
   }),
   useMessageList: (_id: string, params: { page_size: number }) =>
-    params.page_size === 1
-      ? { data: { message_list: [], total_count: 3 }, isPending: false }
-      : mock.messages(params),
+    params.page_size === 1 ? mock.check() : mock.messages(params),
   useUpdateMessageState: () => ({ mutate: mock.update, isPending: false }),
   useForgetMessage: () => ({ mutateAsync: mock.forget, isPending: false }),
   useUpdateMemory: () => ({ mutateAsync: mock.save, isPending: false }),
@@ -130,6 +129,10 @@ async function render(path: string) {
 beforeEach(async () => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
   vi.clearAllMocks()
+  mock.check.mockReturnValue({
+    data: { message_list: [], total_count: 3 },
+    isPending: false,
+  })
   mock.inspected.length = 0
   await changeLanguage('en-US')
   container = document.createElement('div')
@@ -223,7 +226,7 @@ it('offers start paths when the memory has no messages yet', async () => {
 
 it('shows locked models with their logos and saves without the memory type', async () => {
   listMessages([])
-  mock.save.mockResolvedValue(undefined)
+  mock.save.mockResolvedValue({ ...memory, name: 'Renamed memory' })
   await render('/memory/m1/settings')
   const head = container.querySelector('[data-slot="page-title-bar"]')!
   expect(head.querySelector('h1')?.textContent).toBe('Settings & policies')
@@ -260,4 +263,30 @@ it('shows locked models with their logos and saves without the memory type', asy
   expect(id).toBe('m1')
   expect(data.name).toBe('Renamed memory')
   expect(data.memory_type).toBeUndefined()
+  expect(data.embd_id).toBeUndefined()
+  expect(data.llm_id).toBeUndefined()
+})
+
+it.each([
+  { message_list: [] },
+  { message_list: [source], total_count: 0 },
+  { message_list: [], total_count: -1 },
+])(
+  'keeps protected settings locked on an unconfirmed empty page %j',
+  async (data) => {
+    mock.check.mockReturnValue({ data })
+    await render('/memory/m1/settings')
+    expect(
+      container.querySelectorAll('[data-slot="memory-model-row"]'),
+    ).toHaveLength(2)
+  },
+)
+
+it('unlocks empty memories even when their storage limit is positive', async () => {
+  mock.check.mockReturnValue({ data: { message_list: [], total_count: 0 } })
+  await render('/memory/m1/settings')
+  expect(
+    container.querySelectorAll('[data-slot="memory-model-row"]'),
+  ).toHaveLength(0)
+  expect(byLabel('Embedding model')).toBeTruthy()
 })

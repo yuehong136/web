@@ -33,6 +33,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { AvatarUpload } from '@/components/memory/AvatarUpload'
+import { EmbeddingModelSelector } from '@/components/knowledge/EmbeddingModelSelector'
 import { ChatModelSelector } from '@/components/memory/ChatModelSelector'
 import { MemoryTypeSelect } from '@/components/memory/MemoryTypeSelect'
 import { MemoryTypeBadge } from '@/components/memory/memory-labels'
@@ -94,14 +95,14 @@ function MemorySettings({ memoryId }: { memoryId: string }) {
   const crumbs = useMemoryCrumbs(memory, `${ROUTES.MEMORY}/${memoryId}`)
   const messages = useMessageList(memoryId, { page: 1, page_size: 1 })
   // Model names and logos resolve from the cached provider list.
-  useFetchMyLLMs()
+  const models = useFetchMyLLMs()
   const update = useUpdateMemory()
   const schema = useMemo(() => getMemorySettingsSchema(t), [t])
   const form = useForm<MemorySettingsValues>({
     resolver: zodResolver(schema),
     defaultValues: getMemorySettingsValues(),
   })
-  const { isDirty } = form.formState
+  const { isDirty, dirtyFields } = form.formState
   const [activeSection, setActiveSection] = useState<string>('identity')
   useEffect(() => {
     if (query.data && !form.formState.isDirty)
@@ -111,14 +112,27 @@ function MemorySettings({ memoryId }: { memoryId: string }) {
   const locked =
     messages.isPending ||
     messages.isError ||
-    (messages.data?.total_count ?? 0) > 0
+    messages.isFetching ||
+    messages.data?.total_count !== 0 ||
+    messages.data.message_list?.length !== 0
+  const restrictedDraft =
+    locked &&
+    Boolean(
+      dirtyFields.memory_type || dirtyFields.embd_id || dirtyFields.llm_id,
+    )
   const submit = async (values: MemorySettingsValues) => {
+    if (restrictedDraft || update.isPending) return
     try {
-      await update.mutateAsync({
+      const saved = await update.mutateAsync({
         id: memoryId,
-        data: locked ? { ...values, memory_type: undefined } : values,
+        data: {
+          ...values,
+          memory_type: dirtyFields.memory_type ? values.memory_type : undefined,
+          embd_id: dirtyFields.embd_id ? values.embd_id : undefined,
+          llm_id: dirtyFields.llm_id ? values.llm_id : undefined,
+        },
       })
-      form.reset(values)
+      form.reset(getMemorySettingsValues(saved))
     } catch {
       /* The mutation owns error feedback; keep unsaved input. */
     }
@@ -169,7 +183,7 @@ function MemorySettings({ memoryId }: { memoryId: string }) {
                   size="sm"
                   type="submit"
                   form="memory-settings"
-                  disabled={!isDirty || update.isPending}
+                  disabled={!isDirty || update.isPending || restrictedDraft}
                 >
                   <Save aria-hidden="true" className="size-icon-sm" />
                   {t(update.isPending ? 'common.loading' : 'common.save')}
@@ -304,6 +318,18 @@ function MemorySettings({ memoryId }: { memoryId: string }) {
                           className="size-icon-sm shrink-0"
                         />
                         {t('memory.workspace.modelLock')}
+                        {(messages.isError ||
+                          (!messages.isFetching &&
+                            messages.data?.total_count == null)) && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void messages.refetch()}
+                          >
+                            {t('common.retry')}
+                          </Button>
+                        )}
                       </p>
                     )}
                     <FormField
@@ -335,18 +361,43 @@ function MemorySettings({ memoryId }: { memoryId: string }) {
                         </FormItem>
                       )}
                     />
-                    <div className="space-y-space-sm">
-                      <p className="text-sm font-medium">
-                        {t('memory.fields.embeddingModel')}
-                      </p>
-                      <MemoryModelRow
-                        reference={config.embd_id}
-                        hint={t('memory.common.notEditable')}
-                      />
-                      <p className="text-xs text-fg-subtle">
-                        {t('memory.fields.embeddingModelTooltip')}
-                      </p>
-                    </div>
+                    <FormField
+                      control={form.control}
+                      name="embd_id"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            {t('memory.fields.embeddingModel')}
+                          </FormLabel>
+                          {locked ? (
+                            <MemoryModelRow
+                              reference={field.value}
+                              hint={t('memory.detail.lockedHint')}
+                            />
+                          ) : (
+                            <FormControl>
+                              <EmbeddingModelSelector
+                                selectedModelId={field.value}
+                                onSelect={(id) => field.onChange(id || '')}
+                                modelProviders={models.myLLMs}
+                                isLoadingModels={models.isLoading}
+                                error={
+                                  models.isError
+                                    ? t('common.modelPicker.loadFailed')
+                                    : undefined
+                                }
+                                onRetry={models.refetch}
+                                showLabel={false}
+                              />
+                            </FormControl>
+                          )}
+                          <FormDescription>
+                            {t('memory.fields.embeddingModelTooltip')}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                     <FormField
                       control={form.control}
                       name="llm_id"
