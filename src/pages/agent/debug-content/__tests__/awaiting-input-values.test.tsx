@@ -10,6 +10,8 @@ it('submits the pause form with the server-provided values and numeric types', a
   const root = createRoot(container)
   const submit = vi.fn()
   const fields: BeginQuery[] = [
+    { key: 'data', type: 'object', value: { nested: [true, 0] } },
+    { key: 'rows', type: 'object', value: [{ id: 1 }] },
     { key: 'count', type: 'number', value: 0 },
     { key: 'ratio', type: 'float', value: 2.5 },
     { key: 'accepted', type: 'boolean', value: false },

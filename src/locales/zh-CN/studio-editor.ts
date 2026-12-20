@@ -170,6 +170,7 @@ export const studioEditor = {
   Japanese: '日语',
   Korean: '韩语',
   Vietnamese: '越南语',
+  Dutch: '荷兰语',
   defaultName: '新建应用',
   defaultDescription: 'AI 助手应用',
   defaultPrompt: '你是一个智能助手，请提供有帮助的回答。',

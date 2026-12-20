@@ -4,8 +4,7 @@ import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
 import type { AgentShareAccess } from './access'
 import {
   buildInitialShareValues,
-  isEmptyShareValue,
-  isRequiredShareInput,
+  isInvalidShareInput,
   type ShareFormValues,
 } from './utils'
 import type { useSharedAgentRunner } from './use-shared-agent-runner'
@@ -126,9 +125,8 @@ export function useShareStartup({
       ready &&
       beginReady &&
       !hasRetiredInput &&
-      !Object.entries(inputs ?? {}).some(
-        ([key, field]) =>
-          isRequiredShareInput(field) && isEmptyShareValue(formValues[key]),
+      !Object.entries(inputs ?? {}).some(([key, field]) =>
+        isInvalidShareInput(field, formValues[key]),
       ),
     setBeginReady,
     pendingMessage,

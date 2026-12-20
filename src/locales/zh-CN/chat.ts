@@ -361,6 +361,7 @@ export default {
         japanese: '日语',
         korean: '韩语',
         vietnamese: '越南语',
+        dutch: '荷兰语',
       },
       variables: '动态变量',
       variablesTip: '定义可在提示词中使用的动态变量',

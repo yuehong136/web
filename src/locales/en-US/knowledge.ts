@@ -291,6 +291,7 @@ export default {
           English: 'English',
           Japanese: 'Japanese',
           Korean: 'Korean',
+          Dutch: 'Dutch',
         },
         permission: {
           me: 'Only me',

@@ -19,7 +19,11 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { BeginQueryType } from '../constant'
 import type { BeginQuery } from '../types'
-import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
+import {
+  isRetiredWorkflowInputType,
+  jsonInputText,
+  parseJsonInput,
+} from '../utils/workflow-input-types'
 import { FileUploadDirectUpload } from './uploader'
 
 const StringFields = [
@@ -64,7 +68,7 @@ const DebugContent = ({
   className,
   maxHeight,
 }: IProps) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const hasRetiredInput = parameters.some((input) =>
     isRetiredWorkflowInputType(input.type),
   )
@@ -94,6 +98,17 @@ const DebugContent = ({
               : typeof initial === 'string'
                 ? initial
                 : ''
+        } else if (type === BeginQueryType.Object) {
+          value = jsonInputText(cur.value) || (cur.optional ? '' : '{}')
+          fieldSchema = z.string().transform((draft, ctx) => {
+            const parsed = parseJsonInput(draft, cur.optional)
+            if (parsed !== undefined) return parsed
+            ctx.addIssue({
+              code: 'custom',
+              message: i18n.t('flow.jsonInputError'),
+            })
+            return z.NEVER
+          })
         } else if (type === BeginQueryType.File) {
           const fileSchema = z.array(z.object({}).passthrough())
           fieldSchema = cur.optional ? fileSchema : fileSchema.min(1)
@@ -126,7 +141,7 @@ const DebugContent = ({
     )
 
     return { schema: z.object(obj.schema), values: obj.values }
-  }, [parameters, prefillValues])
+  }, [parameters, prefillValues, i18n])
 
   const form = useForm<z.infer<typeof formSchemaValues.schema>>({
     defaultValues: formSchemaValues.values,
@@ -150,142 +165,85 @@ const DebugContent = ({
         )
       }
 
-      const props = {
-        key: idx,
-        label: q.name ?? q.key,
-        name: idx,
-      }
-
-      const BeginQueryTypeWidgetMap: Record<string, ReactNode> = {
-        [BeginQueryType.Line]: (
-          <FormField
-            key={idx}
-            control={form.control}
-            name={props.name}
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <FormLabel>{props.label}</FormLabel>
-                <FormControl>
-                  <Input {...field} value={(field.value as string) || ''} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ),
-        [BeginQueryType.Paragraph]: (
-          <FormField
-            key={idx}
-            control={form.control}
-            name={props.name}
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <FormLabel>{props.label}</FormLabel>
-                <FormControl>
-                  <Textarea
-                    rows={3}
-                    {...field}
-                    value={(field.value as string) || ''}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ),
-        [BeginQueryType.Options]: (
-          <FormField
-            key={idx}
-            control={form.control}
-            name={props.name}
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <FormLabel>{props.label}</FormLabel>
-                <FormControl>
-                  <SelectWithSearch
-                    allowClear
-                    value={typeof field.value === 'string' ? field.value : ''}
-                    onChange={field.onChange}
-                    ariaLabel={props.label}
-                    placeholder={t('common.select', '请选择')}
-                    options={(q.options || []).map((option) => ({
-                      label: String(option),
-                      value: String(option),
-                    }))}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ),
-        [BeginQueryType.Integer]: (
-          <FormField
-            key={idx}
-            control={form.control}
-            name={props.name}
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <FormLabel>{props.label}</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step={q.type === BeginQueryType.Integer ? 1 : 'any'}
-                    {...field}
-                    value={(field.value as number) || 0}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ),
-        [BeginQueryType.Boolean]: (
-          <FormField
-            key={idx}
-            control={form.control}
-            name={props.name}
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <FormLabel>{props.label}</FormLabel>
-                <FormControl>
-                  <Switch
-                    checked={(field.value as boolean) || false}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ),
-        [BeginQueryType.File]: (
-          <FormField
-            key={idx}
-            control={form.control}
-            name={props.name}
-            render={({ field }) => (
-              <FormItem className="w-full">
-                <FormLabel>{props.label}</FormLabel>
-                <FormControl>
-                  <FileUploadDirectUpload
-                    canvasId={canvasId}
-                    value={field.value}
-                    onChange={field.onChange}
-                    multiple
-                    maxFiles={5}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ),
-      }
-
+      const label = q.name ?? q.key
+      const type = inputWidgetType(q.type)
       return (
-        BeginQueryTypeWidgetMap[inputWidgetType(q.type)] ??
-        BeginQueryTypeWidgetMap[BeginQueryType.Paragraph]
+        <FormField
+          control={form.control}
+          name={idx}
+          render={({ field }) => {
+            function widget() {
+              const text = typeof field.value === 'string' ? field.value : ''
+              switch (type) {
+                case BeginQueryType.Line:
+                  return <Input {...field} value={text} />
+                case BeginQueryType.Options:
+                  return (
+                    <SelectWithSearch
+                      allowClear
+                      value={text}
+                      onChange={field.onChange}
+                      ariaLabel={label}
+                      placeholder={t('common.select')}
+                      options={(q.options || []).map((option) => ({
+                        label: String(option),
+                        value: String(option),
+                      }))}
+                    />
+                  )
+                case BeginQueryType.Integer:
+                  return (
+                    <Input
+                      type="number"
+                      step={q.type === BeginQueryType.Integer ? 1 : 'any'}
+                      {...field}
+                      value={(field.value as number) || 0}
+                    />
+                  )
+                case BeginQueryType.Boolean:
+                  return (
+                    <Switch
+                      checked={Boolean(field.value)}
+                      onCheckedChange={field.onChange}
+                    />
+                  )
+                case BeginQueryType.File:
+                  return (
+                    <FileUploadDirectUpload
+                      canvasId={canvasId}
+                      value={field.value}
+                      onChange={field.onChange}
+                      multiple
+                      maxFiles={5}
+                    />
+                  )
+                case BeginQueryType.Object:
+                  return (
+                    <Textarea
+                      {...field}
+                      rows={5}
+                      value={text}
+                      placeholder="{}"
+                      className="font-mono"
+                      spellCheck={false}
+                    />
+                  )
+                default:
+                  return <Textarea {...field} rows={3} value={text} />
+              }
+            }
+
+            return (
+              <FormItem
+                className={type === BeginQueryType.File ? 'w-full' : 'flex-1'}
+              >
+                <FormLabel>{label}</FormLabel>
+                <FormControl>{widget()}</FormControl>
+                <FormMessage role="alert" />
+              </FormItem>
+            )
+          }}
+        />
       )
     },
     [canvasId, form, t],

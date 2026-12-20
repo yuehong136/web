@@ -302,7 +302,7 @@ export interface AgentInputFormSchema {
 export interface AgentShareInputField {
   key?: string
   type?: string
-  value?: string
+  value?: string | number | boolean | Record<string, unknown> | unknown[]
   optional?: boolean
   required?: boolean
   name?: string

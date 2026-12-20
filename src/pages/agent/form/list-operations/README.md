@@ -57,7 +57,8 @@ this dispatch. No relevant revert/re-land changes the selected behavior.
 The local backend core adaptation is commit
 `0f9de26cc2384c34dd110935eb64c35a747c9acb`; isolated acceptance used backend HEAD
 `0550829cd6cea9d2611fa3fa6e3b2f6ddfd5b660` with its existing concurrent working
-tree changes preserved. The current beta completions endpoint defaults to SSE;
+tree changes preserved. The Web client requests SSE explicitly for beta completions.
+In these checks,
 strict failures use code 100 in SSE and code 102 in the non-streaming envelope.
 The normal authenticated endpoint also returns business code 102 under HTTP 200.
 

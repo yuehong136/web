@@ -1,17 +1,12 @@
+import { retrievalLanguages } from '@/constants/retrieval-languages'
 import { GenerationPresetType } from '@/constants/llm'
 import type { ChatSettings } from './chat-settings.types'
 
 // 跨语言检索可选语言；value 是 prompt_config.cross_languages 的协议值，不翻译
-export const CROSS_LANGUAGE_OPTIONS = [
-  { value: 'English', labelKey: 'chat.settings.languages.english' },
-  { value: 'Chinese', labelKey: 'chat.settings.languages.chinese' },
-  { value: 'Spanish', labelKey: 'chat.settings.languages.spanish' },
-  { value: 'French', labelKey: 'chat.settings.languages.french' },
-  { value: 'German', labelKey: 'chat.settings.languages.german' },
-  { value: 'Japanese', labelKey: 'chat.settings.languages.japanese' },
-  { value: 'Korean', labelKey: 'chat.settings.languages.korean' },
-  { value: 'Vietnamese', labelKey: 'chat.settings.languages.vietnamese' },
-] as const
+export const CROSS_LANGUAGE_OPTIONS = retrievalLanguages.map((value) => ({
+  value,
+  labelKey: `chat.settings.languages.${value.toLowerCase()}`,
+}))
 
 /**
  * 默认聊天设置

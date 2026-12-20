@@ -836,3 +836,26 @@ test('repeated node inputs show a single query without losing changes or loop it
     [first, [first, second]],
   )
 })
+
+test('JSON object and array inputs preserve structure, even with attachment-like keys', () => {
+  for (const value of [
+    { name: 'Row', extra: false },
+    [{ id: 'a', count: 0 }],
+    [],
+  ]) {
+    const inputs = [
+      {
+        key: 'data',
+        name: 'Data',
+        type: BeginQueryType.Object,
+        optional: false,
+        value,
+      },
+    ]
+    assert.deepEqual(buildRuntimeInputObject(inputs).data.value, value)
+    assert.equal(
+      formatRuntimeInputSummary(inputs),
+      'Data: ' + JSON.stringify(value),
+    )
+  }
+})

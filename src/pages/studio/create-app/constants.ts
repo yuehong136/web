@@ -1,9 +1,4 @@
-import type {
-  AppConfig,
-  LanguageOption,
-  TempAppConfig,
-  VariableForm,
-} from './types'
+import type { AppConfig, TempAppConfig, VariableForm } from './types'
 
 export const DEFAULT_APP_NAME = '新建应用'
 export const DEFAULT_APP_DESCRIPTION = '这是一个AI助手应用'
@@ -21,17 +16,6 @@ export const MARKDOWN_EDITOR_PLACEHOLDER = `# AI助手系统提示词
 - 友好和耐心
 - 提供准确信息
 - 快速响应问题`
-
-export const SUPPORTED_LANGUAGES: LanguageOption[] = [
-  { value: 'English', label: '英语' },
-  { value: 'Chinese', label: '中文' },
-  { value: 'Spanish', label: '西班牙语' },
-  { value: 'French', label: '法语' },
-  { value: 'German', label: '德语' },
-  { value: 'Japanese', label: '日语' },
-  { value: 'Korean', label: '韩语' },
-  { value: 'Vietnamese', label: '越南语' },
-]
 
 export const DEFAULT_VARIABLE_FORM: VariableForm = {
   key: '',

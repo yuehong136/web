@@ -12,7 +12,7 @@ The editor, Explore and share/widget share domain request construction and respo
 
 ## Requests and failures
 
-`src/api/agent-execution.ts` constructs an allowlist of protocol fields. Both Web completion methods use one request function; external share keeps separate authentication and routing.
+`src/api/agent-execution.ts` constructs an allowlist of protocol fields. The editor, Explore, share and widget explicitly request SSE with `stream: true` on new runs and resumed sessions. External share keeps separate authentication and routing.
 
 JSON requests and SSE preflight throw the shared `APIError`, preserving HTTP status and stable server `error_code`. `assertResponse` checks HTTP/JSON business results; `assertSSEResponse` additionally requires a readable stream. Pipeline's successful JSON task acknowledgements use ordinary response validation.
 

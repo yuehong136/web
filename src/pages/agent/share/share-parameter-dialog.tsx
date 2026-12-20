@@ -13,8 +13,7 @@ import {
 import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
 import { ShareInputField } from './share-input-field'
 import {
-  isEmptyShareValue,
-  isRequiredShareInput,
+  isInvalidShareInput,
   type ShareFormValue,
   type ShareFormValues,
   type getShareInputEntries,
@@ -56,7 +55,9 @@ export function ShareParameterDialog({
   const fields = useRef<HTMLDivElement>(null)
   const [invalid, setInvalid] = useState<ShareInputEntry>()
   const missing =
-    invalid && isEmptyShareValue(values[invalid.key]) ? invalid : undefined
+    invalid && isInvalidShareInput(invalid.field, values[invalid.key])
+      ? invalid
+      : undefined
   const hasRetiredInput = entries.some(({ field }) =>
     isRetiredWorkflowInputType(field.type),
   )
@@ -65,9 +66,8 @@ export function ShareParameterDialog({
     onOpenChange(next)
   }
   const confirm = () => {
-    const first = entries.find(
-      ({ key, field }) =>
-        isRequiredShareInput(field) && isEmptyShareValue(values[key]),
+    const first = entries.find(({ key, field }) =>
+      isInvalidShareInput(field, values[key]),
     )
     // Each attempt returns focus to the field, including repeated submits.
     setInvalid(first && { ...first })
@@ -122,9 +122,11 @@ export function ShareParameterDialog({
               role="alert"
               className="max-h-[20dvh] overflow-y-auto text-sm wrap-anywhere text-danger-fg"
             >
-              {t('agent.share.requiredInput', {
-                name: missing.field.label || missing.key,
-              })}
+              {missing.field.type === 'object'
+                ? t('flow.jsonInputError')
+                : t('agent.share.requiredInput', {
+                    name: missing.field.label || missing.key,
+                  })}
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-space-sm">

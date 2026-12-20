@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/select'
 import { RerankModelSelector } from '@/components/knowledge'
 import type { KnowledgeBase, LLMModel } from '@/types/api'
-import { SUPPORTED_LANGUAGES } from '../constants'
+import { retrievalLanguages } from '@/constants/retrieval-languages'
 import { CenterConfigSection } from './center-config-section'
 import { ChatReferenceSettings } from './chat-reference-settings'
 import { NumericField, ToggleField, type ConfigBindings } from './config-fields'
@@ -231,7 +231,7 @@ export function KnowledgeConfig({
             {t('studio.editor.crossLanguages')}
           </legend>
           <div className="flex flex-wrap gap-space-xs">
-            {SUPPORTED_LANGUAGES.map(({ value }) => {
+            {retrievalLanguages.map((value) => {
               const selected =
                 config.prompt_config.cross_languages.includes(value)
               return (

@@ -5,6 +5,7 @@ import {
   type StreamingAnswerState,
 } from '@/utils/streaming-answer'
 import type { BeginQuery } from '../../types'
+import { jsonInputText } from '../../utils/workflow-input-types'
 import {
   AgentRuntimeStatus,
   RuntimeWorkbenchView,
@@ -241,7 +242,10 @@ export function buildRuntimeInputObject(
 export function formatRuntimeInputSummary(values: BeginQuery[] = []) {
   return values
     .filter((item) => item.key)
-    .map((item) => `${item.name ?? item.key}: ${toDisplayValue(item.value)}`)
+    .map(
+      (item) =>
+        `${item.name ?? item.key}: ${item.type === 'object' ? jsonInputText(item.value) : toDisplayValue(item.value)}`,
+    )
     .join('\n')
 }
 

@@ -187,6 +187,7 @@ test('runAgent uses the RESTful agent completion endpoint', async () => {
     calls[0]?.url,
     'http://localhost:8000/api/v1/agents/chat/completions',
   )
+  assert.equal(calls[0]?.body.stream, true)
   assert.equal(calls[0]?.body.agent_id, 'agent-1')
   assert.equal(calls[0]?.body.query, 'hello')
   assert.equal(calls[0]?.body.session_id, 'session-1')
@@ -220,6 +221,7 @@ test('runAgentSession uses the consolidated RESTful completion endpoint', async 
     calls[0]?.url,
     'http://localhost:8000/api/v1/agents/chat/completions',
   )
+  assert.equal(calls[0]?.body.stream, true)
   assert.equal(calls[0]?.body.agent_id, 'agent-1')
   assert.equal(calls[0]?.body.session_id, 'session-1')
 })

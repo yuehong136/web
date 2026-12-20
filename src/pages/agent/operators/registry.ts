@@ -101,6 +101,7 @@ const definitions: Record<Operator, Config> = {
   }),
   [Operator.BGPT]: agentTool('BGPT', {
     descriptionKey: 'flow.bGPTDescription',
+    allowSingleStepDebug: true,
     consumesBeginInputs: true,
   }),
   [Operator.PubMed]: agentTool('PubMed', { consumesBeginInputs: true }),

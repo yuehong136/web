@@ -1,5 +1,10 @@
+import {
+  agentLanguageOptions,
+  searchLanguageOptions,
+} from '@/constants/retrieval-languages'
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { LANGUAGE_OPTIONS } from '@/pages/knowledge/create/constants'
 import { generationPresetOptions } from '@/constants/llm'
 import enUS from '@/locales/en-US/chat'
 import zhCN from '@/locales/zh-CN/chat'
@@ -36,5 +41,16 @@ test('label keys stored in chat setting options resolve in both languages', () =
     for (const key of keys) {
       assert.equal(typeof lookup(resource, key), 'string', key)
     }
+  }
+})
+
+test('Dutch is selectable in knowledge creation, chat, search and Agent retrieval', () => {
+  assert.ok(LANGUAGE_OPTIONS.includes('Dutch'))
+  for (const options of [
+    CROSS_LANGUAGE_OPTIONS,
+    searchLanguageOptions,
+    agentLanguageOptions,
+  ]) {
+    assert.equal(options.filter(({ value }) => value === 'Dutch').length, 1)
   }
 })

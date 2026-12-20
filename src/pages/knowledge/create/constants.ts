@@ -13,5 +13,6 @@ export const LANGUAGE_OPTIONS = [
   'English',
   'Japanese',
   'Korean',
+  'Dutch',
 ] as const
 export const PERMISSION_OPTIONS = ['me', 'team'] as const

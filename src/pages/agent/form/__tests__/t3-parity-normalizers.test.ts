@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { buildWebhookTestRequest } from '../../webhook-sheet/utils'
+import type { TFunction } from 'i18next'
+import { getParserSetupSummary } from '../parser/constants'
 import {
   ParserFileType,
   parserDefaultVisibleFileTypes,
@@ -637,6 +640,62 @@ test('parser cleanup switches survive saved DSL reload for every supported forma
       assert.equal(reloaded[0]?.remove_header_footer, expected)
       assert.equal(reloaded[0]?.remove_toc, expected)
       assert.deepEqual(serializeParserSetupsForDsl(reloaded), dsl)
+    }
+  }
+})
+
+test('structured defaults survive Begin and UserFillUp edits without losing the Webhook schema type', () => {
+  for (const value of [{ name: 'nested', enabled: false }, [{ id: 1 }], []]) {
+    const input = { payload: { type: 'object', name: 'Payload', value } }
+    const normalized = normalizeBeginInputsForEditor(input)
+    assert.equal(normalized[0].value, JSON.stringify(value))
+    assert.deepEqual(
+      serializeBeginInputsForStore(normalized).payload.value,
+      value,
+    )
+  }
+  const outputs = buildBeginWebhookOutputs({
+    body: [
+      { key: 'details', type: 'object' },
+      { key: 'rows', type: 'array<object>' },
+    ],
+  })
+  assert.deepEqual(outputs['body.details'], { type: 'object' })
+  assert.deepEqual(outputs['body.rows'], { type: 'array<object>' })
+})
+
+test('Webhook JSON examples send objects, with separate array fields', () => {
+  const { request } = buildWebhookTestRequest(
+    'canvas',
+    {
+      methods: ['POST'],
+      content_types: 'application/json',
+      schema: {
+        body: [
+          { key: 'payload', type: 'object' },
+          { key: 'rows', type: 'array<object>' },
+        ],
+      },
+    },
+    ((key: string) => key) as TFunction,
+  )
+  assert.deepEqual(request.body, { payload: {}, rows: [{}] })
+})
+
+test('audio and video parser summaries retain @ and pipe characters in model names', () => {
+  const t = ((key: string) => key) as TFunction
+  for (const fileFormat of [ParserFileType.Audio, ParserFileType.Video]) {
+    for (const llm_id of [
+      'llama@q8_0',
+      'model@a@b|x',
+      'model@a@b|x@Provider',
+    ]) {
+      const setup = { fileFormat, llm_id }
+      assert.ok(getParserSetupSummary(t, setup).endsWith(llm_id))
+      assert.equal(
+        serializeParserSetupsForDsl([setup])[fileFormat]?.llm_id,
+        llm_id,
+      )
     }
   }
 })

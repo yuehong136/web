@@ -1,3 +1,4 @@
+import { searchLanguageOptions } from '@/constants/retrieval-languages'
 import {
   getMetadataMode,
   toMetadataCondition,
@@ -10,10 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { SliderWithInput } from '@/components/ui/slider-with-input'
-import {
-  MultiSelectWithSearch,
-  type SelectOptionGroup,
-} from '@/components/ui/multi-select-with-search'
+import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
 import {
   Select,
   SelectContent,
@@ -56,19 +54,6 @@ export interface SearchSettingsFieldsProps {
   config: SearchConfig
   onConfigChange: (partial: Partial<SearchConfig>) => void
 }
-
-const CROSS_LANGUAGE_OPTIONS: SelectOptionGroup[] = [
-  'English',
-  'Chinese',
-  'Spanish',
-  'French',
-  'German',
-  'Japanese',
-  'Korean',
-  'Vietnamese',
-  'Arabic',
-  'Turkish',
-].map((language) => ({ label: language, value: language }))
 
 const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
   knowledgeBases,
@@ -523,7 +508,7 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
             ) : null}
           </Label>
           <MultiSelectWithSearch
-            options={CROSS_LANGUAGE_OPTIONS}
+            options={searchLanguageOptions}
             value={config.cross_languages || []}
             onChange={(languages) =>
               onConfigChange({ cross_languages: languages })

@@ -48,6 +48,7 @@ export function ShareInputField({
   }
 
   const required = isRequiredShareInput(field)
+  const json = field.type === BeginQueryType.Object
   const description =
     typeof field.description === 'string' ? field.description.trim() : ''
   const control = {
@@ -92,13 +93,17 @@ export function ShareInputField({
         </Badge>
       </div>
 
-      {field.type === BeginQueryType.Paragraph ? (
+      {json || field.type === BeginQueryType.Paragraph ? (
         <Textarea
           value={typeof value === 'string' ? value : ''}
           rows={4}
           {...control}
           onChange={(event) => onChange(fieldKey, event.target.value)}
-          placeholder={t('agent.share.inputTextPlaceholder', 'Enter text')}
+          className={json ? 'font-mono' : undefined}
+          spellCheck={json ? false : undefined}
+          placeholder={
+            json ? '{}' : t('agent.share.inputTextPlaceholder', 'Enter text')
+          }
         />
       ) : field.type === BeginQueryType.Options ? (
         <NativeSelect

@@ -10,6 +10,7 @@ export function buildAgentRunBody(payload: RunAgentPayload) {
       ? 'published'
       : 'draft')
   return {
+    stream: true,
     query: payload.query || '',
     session_id: payload.session_id,
     files: payload.files || [],

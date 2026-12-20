@@ -55,6 +55,7 @@ export const translations = {
   'knowledge.create.options.language.English': '영어',
   'knowledge.create.options.language.Japanese': '일본어',
   'knowledge.create.options.language.Korean': '한국어',
+  'knowledge.create.options.language.Dutch': '네덜란드어',
   'knowledge.create.options.permission.me': '나만',
   'knowledge.create.validation.title': '유효성 검사 실패',
   'knowledge.create.validation.embeddingRequired': 'Embedding 모델 선택',
