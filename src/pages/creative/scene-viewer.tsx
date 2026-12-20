@@ -13,6 +13,8 @@ import { type Block, type Tree } from './scene-tree'
 import { useText, Tool } from './common'
 import { ordinal, ScenePoster } from './scene-index'
 import { timecode, type Segment } from './timeline'
+import { CueStrip } from './cue-strip'
+import lineStyles from './scene-lines.css?inline'
 import { Monitor } from './monitor'
 
 export type SceneFocus = { tree: Tree; block: Block; item: Segment }
@@ -107,6 +109,7 @@ export function SceneViewer({
 }: SceneFocus & { focus: boolean }) {
   const tx = useText()
   const { store } = useSession()
+  const lines = useDesk((s) => s.scenePane === 'sceneLines')
   const loop = useDesk((s) => s.loop)
   const i = tree.blocks.indexOf(block)
   const go = (delta: number) => {
@@ -114,7 +117,7 @@ export function SceneViewer({
     if (next) store.getState().move(next.start, next.items[0].clip.id)
   }
   const toggle = () => {
-    if (loop?.start === block.start && loop.end === block.end)
+    if (!loop?.cue && loop?.start === block.start && loop.end === block.end)
       store.setState({ loop: null, playing: false })
     else
       store.setState({
@@ -143,7 +146,9 @@ export function SceneViewer({
         </Tool>
         <Tool
           label={tx('sceneWatch')}
-          active={loop?.start === block.start && loop.end === block.end}
+          active={
+            !loop?.cue && loop?.start === block.start && loop.end === block.end
+          }
           onClick={toggle}
         >
           <Repeat2 />
@@ -156,7 +161,13 @@ export function SceneViewer({
         </Tool>
       </div>
       <Monitor />
-      {!focus && <Reel tree={tree} block={block} item={item} />}
+      {lines && <style>{lineStyles}</style>}
+      {!focus &&
+        (lines ? (
+          <CueStrip item={item} />
+        ) : (
+          <Reel tree={tree} block={block} item={item} />
+        ))}
     </section>
   )
 }

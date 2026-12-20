@@ -177,3 +177,46 @@ it('excludes intentional exceptions from defaults and group actions until explic
     '原有例外将清除',
   )
 })
+
+it('edits a timed subtitle, nudges by one sample or one frame and keeps playback isolated', async () => {
+  await mount()
+  await click('台词')
+  await typeIn(
+    document.querySelector('textarea[aria-label="台词内容"]')!,
+    '新潮已至。',
+  )
+  await click('添加台词')
+  const line = () => desk.getState().doc.clips[0].script?.lines[0]
+  expect(line()?.text).toBe('新潮已至。')
+  expect(host.querySelector('.cs-subtitle')?.textContent).toContain(
+    '新潮已至。',
+  )
+  const end = line()!.end
+  const nudge = async (altKey: boolean) => {
+    await act(async () => {
+      button('台词终点')!.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'ArrowLeft',
+          bubbles: true,
+          altKey,
+        }),
+      )
+    })
+  }
+  await nudge(true)
+  await nudge(false)
+  expect(line()?.end).toBe(end - 2001)
+  await click('循环这句')
+  expect(desk.getState().loop).toMatchObject({
+    start: 0,
+    end: grouped.clips[0].frames - 1,
+  })
+  await click('循环这句')
+  await click('显示字幕')
+  expect(line()?.subtitle).toBe(false)
+  expect(host.querySelector('.cs-subtitle')).toBeNull()
+  await click('删除这句台词')
+  expect(line()).toBeUndefined()
+  await act(async () => desk.getState().undo())
+  expect(line()?.end).toBe(end - 2001)
+})

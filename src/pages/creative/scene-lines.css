@@ -1,0 +1,278 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .cs-cue-strip {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md) var(--space-base);
+    flex: none;
+    color: var(--color-fg);
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+    min-width: 0;
+  }
+  .cs-cue-strip > .cs-line {
+    justify-content: flex-start;
+    gap: var(--space-xs);
+  }
+  .cs-cue-strip > .cs-line code {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+    margin-inline-start: auto;
+  }
+  .cs-cue-grid {
+    position: relative;
+    isolation: isolate;
+  }
+  .cs-cue-grid input[type='range'] {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    margin: 0;
+    height: 1.75rem;
+    opacity: 0;
+    cursor: ew-resize;
+  }
+  .cs-cue-grid:has(input:focus-visible) .cs-cue-bed {
+    outline: 2px solid var(--color-line-focus);
+  }
+  .cs-cue-grid > i {
+    position: absolute;
+    pointer-events: none;
+    top: 0;
+    bottom: 0;
+    border-inline-start: 2px solid var(--color-accent-solid);
+    z-index: 3;
+  }
+  .cs-cue-grid > i:before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: -5px;
+    width: 8px;
+    height: 8px;
+    background: var(--color-accent-solid);
+    border-radius: var(--radius-sm);
+  }
+  .cs-cue-bed,
+  .cs-cue-lane {
+    position: relative;
+    height: 1.75rem;
+    background: var(--color-fill-muted);
+    border-radius: var(--radius-sm);
+    color: var(--color-fg-muted);
+  }
+  .cs-cue-bed > span {
+    position: absolute;
+    inset-block: 0;
+  }
+  .cs-cue-lane {
+    margin-block-start: var(--space-xs);
+    height: 3.1rem;
+    background:
+      repeating-linear-gradient(
+        to right,
+        var(--color-line) 0px 1px,
+        transparent 1px 10%
+      ),
+      var(--color-fill-muted);
+  }
+  .cs-cue-lane > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    height: 100%;
+    font-size: var(--text-xs);
+  }
+  .cs-cue-lane > span svg {
+    width: 1rem;
+  }
+  .cs-cue-slice {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    background: var(--color-fill-pressed);
+    color: var(--color-fg);
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  }
+  .cs-cue-slice[data-chosen='true'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-fg);
+    box-shadow: inset 0 0 0 1px var(--color-accent-solid);
+    z-index: 2;
+  }
+  .cs-cue-slice > span {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    height: 52%;
+    pointer-events: none;
+  }
+  .cs-cue-slice button {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+    overflow: hidden;
+    font-size: var(--text-xs);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .cs-cue-slice button:focus-visible {
+    outline-offset: 1px;
+  }
+  .cs-cue-drag {
+    padding: 0 var(--space-base);
+    text-align: start;
+  }
+  .cs-cue-slice:has(> span) .cs-cue-drag {
+    padding-block-end: 1.35rem;
+  }
+  .cs-cue-slice .cs-cue-edge {
+    inset-inline: auto;
+    right: -4px;
+    display: grid;
+    place-items: center;
+    width: 1rem;
+    background: var(--color-accent-solid);
+    color: var(--color-accent-on-solid);
+    border-radius: var(--radius-sm);
+    cursor: ew-resize;
+  }
+  .cs-cue-slice .cs-cue-edge:has(+ .cs-cue-edge) {
+    right: auto;
+    left: -4px;
+  }
+  .cs-cue-edge svg {
+    width: 1rem;
+  }
+  .cs-cue-slice output {
+    position: absolute;
+    bottom: 100%;
+    inset-inline-start: 0;
+    white-space: nowrap;
+    padding: var(--space-xs);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: var(--elevation-low);
+    font-size: var(--text-xs);
+  }
+  .cs-cue-inputs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm);
+  }
+  .cs-cue-inputs input,
+  .cs-sample input {
+    font-variant-numeric: tabular-nums;
+  }
+  .cs-seq-form .cs-cue-check,
+  .cs-cue-timing > .cs-line,
+  .cs-script-list small,
+  .cs-voice-level {
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    gap: var(--space-sm);
+  }
+  .cs-seq-form .cs-cue-check {
+    cursor: pointer;
+  }
+  .cs-cue-check svg,
+  .cs-cue-timing button svg,
+  .cs-script-list svg,
+  .cs-voice-level > svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+  .cs-cue-check {
+    margin-inline-end: auto;
+  }
+  .cs-cue-timing,
+  .cs-voice-box,
+  .cs-script-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+  .cs-cue-timing > .cs-line {
+    justify-content: space-between;
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+  .cs-cue-timing > button {
+    cursor: pointer;
+  }
+  .cs-cue-timing > button strong {
+    color: var(--color-fg);
+    font-size: var(--text-sm);
+  }
+  .cs-voice-box {
+    border-top: 1px solid var(--color-line);
+    padding-top: var(--space-base);
+  }
+  .cs-voice-source .cs-wave {
+    color: var(--color-accent-fg);
+    height: 2rem;
+  }
+  .cs-voice-player {
+    width: 100%;
+    min-width: 0;
+    height: 2.5rem;
+  }
+  .cs-voice-level code {
+    font-size: var(--text-xs);
+    min-width: 4ch;
+  }
+  .cs-script-list {
+    gap: var(--space-xs);
+  }
+  .cs-script-list button {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    text-align: start;
+    font-size: var(--text-sm);
+    cursor: pointer;
+    padding: var(--space-sm);
+    border-radius: var(--radius-md);
+    overflow-wrap: anywhere;
+  }
+  .cs-script-list button:hover {
+    background: var(--color-fill-hover);
+  }
+  .cs-script-list button[aria-current='true'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-fg);
+  }
+  .cs-script-list small {
+    width: 100%;
+  }
+  .cs-script-list small span:first-of-type {
+    margin-inline-end: auto;
+    min-width: 0;
+  }
+  .cs-script-list small svg {
+    color: var(--color-accent-fg);
+    width: 0.875rem;
+  }
+  .cs-workspace[data-small='true'] .cs-cue-strip {
+    padding: var(--space-xs) var(--space-base) var(--space-sm);
+    gap: var(--space-xs);
+  }
+  .cs-workspace[data-small='true'] .cs-cue-lane {
+    height: 2.5rem;
+  }
+  .cs-workspace[data-small='true'] .cs-cue-slice .cs-cue-edge {
+    width: 1.35rem;
+  }
+  .cs-workspace[data-small='true'] .cs-cue-strip > .cs-line code {
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+}

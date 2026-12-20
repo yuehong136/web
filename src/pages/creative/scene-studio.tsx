@@ -6,6 +6,7 @@ import { sceneTree } from './scene-tree'
 import { SceneIndex } from './scene-index'
 import { SceneViewer } from './scene-viewer'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { SceneLines } from './scene-lines'
 import { SceneLooks } from './scene-looks'
 import { SceneShots } from './scene-shots'
 import { useDesk, useSession, useTimeline } from './session'
@@ -60,13 +61,15 @@ export function SceneStudio({
                   fullWidth
                   value={pane}
                   aria-label={tx('sceneTabs')}
-                  options={(['sceneShots', 'sceneRoles'] as const).map(
-                    (value) => ({ value, label: tx(value) }),
-                  )}
+                  options={(
+                    ['sceneShots', 'sceneRoles', 'sceneLines'] as const
+                  ).map((value) => ({ value, label: tx(value) }))}
                   onValueChange={(scenePane) => store.setState({ scenePane })}
                 />
               </div>
-              {pane === 'sceneRoles' ? (
+              {pane === 'sceneLines' ? (
+                <SceneLines tree={tree} item={item} block={block} />
+              ) : pane === 'sceneRoles' ? (
                 <SceneLooks tree={tree} item={item} block={block} />
               ) : (
                 <SceneShots tree={tree} item={item} block={block} />

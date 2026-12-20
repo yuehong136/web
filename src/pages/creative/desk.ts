@@ -43,7 +43,8 @@ interface Desk {
   frame: number
   playing: boolean
   scenePane: ScenePane
-  loop: { start: number; end: number } | null
+  sceneLine: string | null
+  loop: { start: number; end: number; cue?: string } | null
   directing: boolean
   trial: Trial | null
   left: boolean
@@ -127,6 +128,7 @@ export function createDesk(
       playing: false,
       directing: false,
       scenePane: 'sceneShots',
+      sceneLine: null,
       loop: null,
       trial: null,
       left: true,
@@ -255,6 +257,7 @@ export function createDesk(
         set((s) => ({
           frame: bounded(s.trial?.edit.document ?? s.doc, frame),
           focus: focus ?? s.focus,
+          sceneLine: null,
           loop:
             s.loop && frame >= s.loop.start && frame < s.loop.end
               ? s.loop
