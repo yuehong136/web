@@ -13,6 +13,7 @@ import {
   effective,
   layoutKey,
   linked,
+  positionIssue,
   printable,
   sk,
   type SeriesField,
@@ -51,7 +52,10 @@ export function SeriesFieldDialog({
     doc.update(change(row, changeScope, 'values', field.id, value))
     stop()
   }
-  const problem = board?.issue_layer_id === field.id && board.error
+  const problem =
+    board?.issue_layer_id === field.id &&
+    !positionIssue(board.error) &&
+    board.error
   return (
     <SeriesDialog
       initialFocus={ref}

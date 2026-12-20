@@ -135,7 +135,7 @@ export function SeriesReview({ s }: Props) {
                   disabled={mutation.isPending}
                   onClick={() => {
                     mutation.reset()
-                    s.locate(cell, true)
+                    s.locate(cell)
                   }}
                   aria-label={t(sk + 'inspectCell', { name: label })}
                 >

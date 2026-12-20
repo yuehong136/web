@@ -130,7 +130,7 @@ function Cell({ s, item, format }: CellProps) {
         aria-label={name}
         aria-pressed={active}
         onClick={() => {
-          if (problem && ready) s.locate({ row: item, format, board }, true)
+          if (problem && ready) s.locate({ row: item, format, board })
           else s.selectCell(item, format)
         }}
         onDoubleClick={() => {
@@ -312,7 +312,7 @@ function Focus({ s }: Props) {
           size="sm"
           variant="outline"
           disabled={locked}
-          onClick={() => s.locate({ row, format, board }, true)}
+          onClick={() => s.locate({ row, format, board })}
         >
           <TriangleAlert />
           {t(sk + 'locate')}

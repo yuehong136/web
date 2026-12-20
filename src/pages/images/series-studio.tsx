@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Check,
@@ -76,10 +76,12 @@ function Sync({ s }: { s: SeriesStudio }) {
   )
 }
 function Toolbar({
+  heading,
   s,
   exit,
   disabled,
 }: {
+  heading: RefObject<HTMLHeadingElement | null>
   s: SeriesStudio
   exit: () => void
   disabled: boolean
@@ -89,7 +91,9 @@ function Toolbar({
   return (
     <header className="series-header">
       <div className="series-title">
-        <ModalTitle>{t(sk + 'title')}</ModalTitle>
+        <ModalTitle ref={heading} tabIndex={-1} className="outline-hidden">
+          {t(sk + 'title')}
+        </ModalTitle>
         <Input
           inputSize="sm"
           maxLength={80}
@@ -173,7 +177,7 @@ function DeliveryBar({ s }: { s: SeriesStudio }) {
             variant="ghost"
             className="text-danger-fg"
             disabled={s.locked}
-            onClick={() => s.locate(first, true)}
+            onClick={() => s.locate(first)}
           >
             {t(sk + 'problems', { count: blocked.length })}
           </Button>
@@ -227,6 +231,7 @@ function DeliveryBar({ s }: { s: SeriesStudio }) {
 function Editor(props: Props & { saved: ImageSeries; reload: () => void }) {
   const { t } = useTranslation()
   const { close, studio, copying, saved, returnFocus } = props
+  const heading = useRef<HTMLHeadingElement>(null)
   const s = useSeriesStudio(saved, studio)
   const { doc, panel, open } = s
   const [closing, finish] = useState(false)
@@ -261,7 +266,7 @@ function Editor(props: Props & { saved: ImageSeries; reload: () => void }) {
     >
       <ModalContent
         className="series-studio flex max-w-none flex-col overflow-hidden max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none"
-        initialFocus={false}
+        initialFocus={heading}
         returnFocus={returnFocus}
         onKeyDown={(e) => {
           if (!e.currentTarget.contains(e.target as Node)) return
@@ -281,7 +286,12 @@ function Editor(props: Props & { saved: ImageSeries; reload: () => void }) {
           else doc.undo?.()
         }}
       >
-        <Toolbar s={s} exit={exit} disabled={pending || closePending} />
+        <Toolbar
+          heading={heading}
+          s={s}
+          exit={exit}
+          disabled={pending || closePending}
+        />
         {(problem || save.isError || !!props.error || !s.online) && (
           <div className="series-banner">
             {problem && <p role="alert">{t(sk + problem)}</p>}

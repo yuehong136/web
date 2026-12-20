@@ -76,7 +76,7 @@ function PropSync({ s, kind }: { s: SeriesStudio; kind: Kind }) {
           open
           title={value === undefined ? t(sk + 'clear.' + kind) : title}
           description={t(sk + 'affects', {
-            formats: [format, ...affected]
+            formats: (value === undefined ? [format, ...affected] : affected)
               .map((f) => t(layoutKey + 'board.' + f))
               .join(' · '),
           })}
@@ -239,7 +239,7 @@ function visible(row: SeriesRow, key: string, initial: boolean) {
 }
 export function SeriesObjects({ s }: Props) {
   const { t } = useTranslation()
-  const { row, format, saved, target, board } = s
+  const { row, format, saved, target, board, bindControls } = s
   const field = saved.fields.find((f) => f.id === target)
   const name = useFieldName(saved.fields)
   const layer = saved.objects.find((o) => o.id === target)
@@ -256,7 +256,12 @@ export function SeriesObjects({ s }: Props) {
     })),
   ]
   return (
-    <section className="series-group">
+    <section
+      ref={bindControls}
+      className="series-group focus-ring"
+      aria-label={t(sk + 'layers')}
+      tabIndex={-1}
+    >
       <div className="layout-row">
         <strong>{t(sk + 'layers')}</strong>
         <span className="inline-flex items-center gap-space-2xs text-xs text-fg-muted">
