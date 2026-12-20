@@ -121,3 +121,36 @@ test('Studio library lists compact named branches and keeps creation pinned to M
   assert.equal((await creative.create('Example', 'wide', key)).branch_id, bid)
   await assert.rejects(creative.projects(), /invalid_document/)
 })
+
+test('Windward copies an authenticated, indexed original and rejects any substitute', async (t) => {
+  const still = {
+    id: bid,
+    name: 'Sail',
+    digest: proof,
+    size: 470905,
+    kind: 'image',
+    created_at: 'now',
+    properties: { width: 1536, height: 864, frames: 0, sound: false },
+    variants: ['proxy', 'poster', 'original'],
+    origin: { kind: 'sample', index: 0 },
+  }
+  const requests: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    requests.push(new URL(url).pathname)
+    assert.equal(init.method, 'POST')
+    assert.equal(new Headers(init.headers).get('idempotency-key'), key)
+    assert.deepEqual(JSON.parse(String(init.body)), { index: 0, name: 'Sail' })
+    return reply(
+      requests.length === 1
+        ? still
+        : { ...still, origin: { kind: 'sample', index: 1 } },
+    )
+  })
+  await assert.rejects(creative.practice(pid, -1, 'Sail', key), APIError)
+  assert.deepEqual(await creative.practice(pid, 0, 'Sail', key), still)
+  await assert.rejects(creative.practice(pid, 0, 'Sail', key), APIError)
+  assert.deepEqual(
+    requests,
+    Array(2).fill('/api/v1/creative/projects/' + pid + '/samples/windward'),
+  )
+})

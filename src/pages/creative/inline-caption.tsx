@@ -61,7 +61,7 @@ export function InlineCaption({
         aria-label={tx('inlineEdit')}
         aria-invalid={!valid}
         variant="chat"
-        className="absolute resize-none overflow-auto bg-transparent p-0 whitespace-pre outline-offset-2 focus-visible:outline-2 focus-visible:outline-line-focus"
+        className="cs-caption-input absolute resize-none overflow-auto bg-transparent p-0 whitespace-pre focus-visible:outline-2 focus-visible:outline-line-focus"
         spellCheck={false}
         wrap="off"
         value={text}

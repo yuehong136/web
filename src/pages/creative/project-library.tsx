@@ -266,7 +266,10 @@ export function ProjectLibrary({
             </p>
             <Problem reason={creation.error} />
           </section>
-          <Practice busy={busy || !caps.media} start={() => start('sample')} />
+          <Practice
+            busy={busy || !caps.media || !caps.windward}
+            start={() => start('sample')}
+          />
         </div>
         {!caps.media && <p className="cs-muted">{tx('unavailable')}</p>}
         <h2 className="cs-recent-header">

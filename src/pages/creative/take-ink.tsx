@@ -99,7 +99,7 @@ export function InkTools() {
     { mode, current } = useBrush()
   const { mark, marks, undo, redo, selected } = useInk()
   const { ink, undoInk, source } = store.getState()
-  const hidden = useSetup((s) => s.hidden)
+  const marksHidden = useSetup((s) => s.hidden)
   const off = source.locked
   return (
     <div className="cs-ink-tools" aria-label={tx('takeInkTools')}>
@@ -112,7 +112,7 @@ export function InkTools() {
               key={kind}
               disabled={off}
               label={t(editNs + 'tool.' + kind)}
-              active={current === kind && !hidden}
+              active={current === kind && !marksHidden}
               onClick={() =>
                 store.setState({ tool: kind, hidden: false, playing: false })
               }
@@ -146,11 +146,11 @@ export function InkTools() {
         <Trash2 />
       </Tool>
       <Tool
-        label={tx(hidden ? 'takeShow' : 'takeHide')}
-        active={hidden}
-        onClick={() => store.setState({ hidden: !hidden })}
+        label={tx(marksHidden ? 'takeShow' : 'takeHide')}
+        active={marksHidden}
+        onClick={() => store.setState({ hidden: !marksHidden })}
       >
-        {hidden ? <EyeOff /> : <Eye />}
+        {marksHidden ? <EyeOff /> : <Eye />}
       </Tool>
     </div>
   )

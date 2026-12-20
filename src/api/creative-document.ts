@@ -144,7 +144,15 @@ export const assetSchema = z.object({
   }),
   variants: z.array(z.enum(['proxy', 'poster', 'original'])),
   origin: z.object({
-    kind: z.enum(['upload', 'board', 'gallery', 'artwork', 'video', 'shoot']),
+    kind: z.enum([
+      'upload',
+      'board',
+      'gallery',
+      'artwork',
+      'video',
+      'shoot',
+      'sample',
+    ]),
     action: z.enum(['frame', 'camera', 'layout', 'motion', 'edit']).optional(),
     index: z.number().int().min(0).max(3).optional(),
     raw: z.boolean().optional(),
@@ -179,6 +187,7 @@ export const capabilitySchema = z.discriminatedUnion('enabled', [
     fps: z.literal(24),
     planner: z.boolean(),
     shoots: z.boolean().optional(),
+    windward: z.boolean().optional(),
     media: z.boolean(),
     fonts: z.array(z.object({ key: z.string(), family: z.string() })),
     formats: z.object({

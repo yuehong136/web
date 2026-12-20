@@ -68,7 +68,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     background: oklch(from var(--color-scrim) 0 0 0);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--elevation-medium);
     overflow: hidden;
     max-height: 100%;
   }

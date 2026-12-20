@@ -94,23 +94,6 @@ export function studioBlob(
 }
 
 export const creative = {
-  practiceFile(url: string) {
-    const asset = new URL(url, window.location.href)
-    if (asset.origin !== window.location.origin)
-      throw new APIError(422, 'INVALID_ASSET', 'invalid_media')
-    return apiClient.get<Blob>(asset.href, {
-      skipAuth: true,
-      credentials: 'omit',
-      readResponse: async (res) => {
-        if (
-          !res.ok ||
-          !res.headers.get('Content-Type')?.startsWith('image/jpeg')
-        )
-          throw new APIError(502, 'INVALID_ASSET', 'invalid_media')
-        return await res.blob()
-      },
-    })
-  },
   async capabilities(signal?: AbortSignal) {
     return studioValue(
       capabilitySchema,
@@ -246,6 +229,25 @@ export const creative = {
         studioWrite(key, 240000),
       ),
     )
+  },
+  async practice(pid: string, index: number, name: string, key = newId()) {
+    if (!Number.isInteger(index) || index < 0 || index > 2)
+      throw new APIError(422, 'INVALID_ASSET', 'invalid_media')
+    const still = studioValue(
+      assetSchema,
+      await apiClient.post<unknown>(
+        projectPath(pid) + '/samples/windward',
+        { index, name },
+        studioWrite(key, 120000),
+      ),
+    )
+    if (
+      still.kind !== 'image' ||
+      still.origin.kind !== 'sample' ||
+      still.origin.index !== index
+    )
+      throw new APIError(502, 'INVALID_ASSET', 'invalid_media')
+    return still
   },
   async copy(pid: string, body: Reference, key = newId()) {
     return studioValue(

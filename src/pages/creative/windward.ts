@@ -1,8 +1,8 @@
 import { creative, newId } from '@/api/creative'
 import type { Asset, Layer, StudioCapabilities } from '@/api/creative-document'
-import wide from '@/assets/creative/windward-1.jpg'
-import mid from '@/assets/creative/windward-2.jpg'
-import sky from '@/assets/creative/windward-3.jpg'
+import wide from '@/assets/creative/windward-1.avif'
+import mid from '@/assets/creative/windward-2.avif'
+import sky from '@/assets/creative/windward-3.avif'
 import { newLayer } from './edit-policy'
 import { appendShots, placeAudio } from './timeline'
 
@@ -64,17 +64,9 @@ export async function practice(
   label: string,
 ) {
   const media: Asset[] = []
-  for (const [i, url] of stills.entries()) {
-    // Static Vite assets, never an address supplied by a model or project.
-    const photo = await creative.practiceFile(url)
-    media.push(
-      await creative.upload(
-        pid,
-        new File([photo], names[i] + '.jpg', {
-          type: 'image/jpeg',
-        }),
-      ),
-    )
+  // Previews are for the library only. Each copy uses the packaged full-size source.
+  for (const i of stills.keys()) {
+    media.push(await creative.practice(pid, i, names[i] + '.jpg'))
   }
   const audio = await creative.upload(
     pid,
