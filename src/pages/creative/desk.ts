@@ -41,6 +41,7 @@ interface Desk {
   source: string
   frame: number
   playing: boolean
+  directing: boolean
   trial: Trial | null
   left: boolean
   right: Panel | null
@@ -120,6 +121,7 @@ export function createDesk(
       source: '',
       frame: 0,
       playing: false,
+      directing: false,
       trial: null,
       left: true,
       right: null,
@@ -190,6 +192,7 @@ export function createDesk(
         const { edit, before } = s.trial
         set({
           doc: edit.document,
+          directing: false,
           trial: null,
           right: null,
           mobile: null,

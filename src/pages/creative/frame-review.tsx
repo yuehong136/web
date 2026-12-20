@@ -64,6 +64,8 @@ export function ReviewStops({ value }: { value: Preview }) {
 }
 
 interface Comparison {
+  beforeLabel?: string
+  afterLabel?: string
   tools?: ReactNode
   before?: ReactNode
   after: ReactNode
@@ -73,6 +75,8 @@ interface Comparison {
 
 export function FrameReview({
   tools,
+  beforeLabel,
+  afterLabel,
   before,
   after,
   previousRatio,
@@ -101,10 +105,14 @@ export function FrameReview({
                 {before}
               </div>
               {edge > 10 && (
-                <span className="cs-badge cs-before">{tx('before')}</span>
+                <span className="cs-badge cs-before">
+                  {beforeLabel ?? tx('before')}
+                </span>
               )}
               {edge < 90 && (
-                <span className="cs-badge cs-after">{tx('after')}</span>
+                <span className="cs-badge cs-after">
+                  {afterLabel ?? tx('after')}
+                </span>
               )}
               <Range.Root<number>
                 className="cs-wipe-slider"
@@ -132,13 +140,17 @@ export function FrameReview({
               {(mode === 'pair' || mode === 'before') && (
                 <div className="cs-picture cs-reference">
                   {before}
-                  <span className="cs-badge cs-before">{tx('before')}</span>
+                  <span className="cs-badge cs-before">
+                    {beforeLabel ?? tx('before')}
+                  </span>
                 </div>
               )}
               {(mode === 'pair' || mode === 'after') && (
                 <div className="cs-picture">
                   {after}
-                  <span className="cs-badge cs-after">{tx('after')}</span>
+                  <span className="cs-badge cs-after">
+                    {afterLabel ?? tx('after')}
+                  </span>
                 </div>
               )}
             </>
@@ -153,7 +165,7 @@ export function FrameReview({
             value={mode}
             onValueChange={choose}
             options={[
-              { value: 'before', label: tx('before') },
+              { value: 'before', label: beforeLabel ?? tx('before') },
               {
                 value: 'wipe',
                 label: tx('wipeMode'),
@@ -161,7 +173,7 @@ export function FrameReview({
                 disabled: !aligned,
               },
               { value: 'pair', label: tx('pairMode'), icon: <Columns2 /> },
-              { value: 'after', label: tx('after') },
+              { value: 'after', label: afterLabel ?? tx('after') },
             ]}
           />
         ) : (

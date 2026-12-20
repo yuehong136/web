@@ -126,7 +126,7 @@ function BoardZoom({
   )
 }
 
-function Proof({ board, zoom }: { board: Artboard; zoom: number }) {
+export function BoardProof({ board, zoom }: { board: Artboard; zoom: number }) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<Drawing | undefined>(undefined)
   const { caps } = useSession()
@@ -172,8 +172,8 @@ function BoardReview({ before, after }: { before: Artboard; after: Artboard }) {
         <FrameReview
           previousRatio={ratio(before)}
           ratio={ratio(after)}
-          before={<Proof board={before} zoom={zoom} />}
-          after={<Proof board={after} zoom={zoom} />}
+          before={<BoardProof board={before} zoom={zoom} />}
+          after={<BoardProof board={after} zoom={zoom} />}
           tools={<BoardZoom zoom={zoom} scale={scale} board={after} />}
         />
       </div>

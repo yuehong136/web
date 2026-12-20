@@ -10,6 +10,9 @@ import {
 import { X, Images } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useFiles } from './actions'
+import { useShoots } from './use-shoots'
+import { shooting } from '@/api/creative-shoots'
+import { isDirty } from './desk'
 import { mediaAccept, Problem, Tool, useText } from './common'
 import { Deliver } from './delivery'
 import { Filmstrip } from './filmstrip'
@@ -26,6 +29,9 @@ import { Header, Rail } from './workspace-controls'
 import './workspace.css'
 import './panels.css'
 
+const Direct = lazy(() =>
+  import('./take-workspace').then((m) => ({ default: m.TakeWorkspace })),
+)
 const Generate = lazy(() =>
   import('./generate').then((m) => ({ default: m.Generate })),
 )
@@ -101,7 +107,10 @@ function useWidth() {
 }
 
 export function Workspace() {
-  const { store } = useSession()
+  const { store, caps, data } = useSession()
+  const feed = useShoots()
+  const savedForTake = useRef(false)
+  const directing = useDesk((s) => s.directing && !s.trial)
   const tx = useText()
   const [saving, showSave] = useState(false)
   const [focus, focusMode] = useState(false)
@@ -128,7 +137,44 @@ export function Workspace() {
   const overlay = compact && (showLeft || showRight)
   const close = () =>
     showLeft ? store.setState({ mobile: null }) : store.getState().inspect(null)
-  const layout = { compact, small, focus, focusMode, save }
+  const openTake = () =>
+    store.setState({
+      directing: true,
+      playing: false,
+      mobile: null,
+      failure: null,
+    })
+  const direct =
+    caps.shoots && caps.media
+      ? () => {
+          if (isDirty(store.getState())) {
+            savedForTake.current = true
+            save()
+          } else openTake()
+        }
+      : undefined
+  const closeTake = () => {
+    store.setState({ directing: false, playing: false })
+    requestAnimationFrame(() =>
+      root.current
+        ?.querySelector<HTMLButtonElement>('.cs-launch-take')
+        ?.focus(),
+    )
+  }
+  const closeSave = () => {
+    showSave(false)
+    if (savedForTake.current && !isDirty(store.getState())) openTake()
+    savedForTake.current = false
+  }
+  const layout = {
+    compact,
+    small,
+    focus,
+    focusMode,
+    save,
+    direct,
+    shooting: feed.data?.items.some(shooting),
+  }
   return (
     <div
       className="cs-workspace"
@@ -138,7 +184,7 @@ export function Workspace() {
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
-          if (!trial) files.setOver(true)
+          if (!trial && !directing) files.setOver(true)
         }
       }}
       onDragLeave={(e) => {
@@ -148,7 +194,7 @@ export function Workspace() {
       onDrop={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
-          if (!trial) files.add(e.dataTransfer.files)
+          if (!trial && !directing) files.add(e.dataTransfer.files)
         }
       }}
     >
@@ -165,63 +211,75 @@ export function Workspace() {
           e.target.value = ''
         }}
       />
-      <Header {...layout} />
-      {files.over && <div className="cs-drop">{tx('dropHint')}</div>}
-      {files.transfer.isPending && (
-        <output className="cs-notice">{tx('importing')}</output>
-      )}
-      <Problem reason={files.transfer.error} dismiss={files.transfer.reset} />
-      <Problem
-        reason={reason}
-        dismiss={() => store.setState({ failure: null })}
-      />
-      {trial && <TrialBar document={trial.edit.document} />}
-      <div className="cs-stage" data-overlay={overlay}>
-        {overlay && (
-          <button
-            type="button"
-            aria-label={tx('close')}
-            className="cs-veil"
-            onClick={close}
+      <Suspense fallback={<output className="m-auto">{tx('loading')}</output>}>
+        <Retain show={directing}>
+          <Direct
+            key={data.revision.id}
+            feed={feed}
+            wide={!small}
+            leave={closeTake}
           />
+        </Retain>
+      </Suspense>
+      <Activity mode={directing ? 'hidden' : 'visible'}>
+        <Header {...layout} />
+        {files.over && <div className="cs-drop">{tx('dropHint')}</div>}
+        {files.transfer.isPending && (
+          <output className="cs-notice">{tx('importing')}</output>
         )}
-        {showLeft && (
-          <aside className="cs-left" aria-label={tx('panelMedia')}>
-            <Shelf
-              browse={
-                <Tool
-                  label={tx('addInLibrary')}
-                  onClick={() => store.getState().inspect('gallery', true)}
-                >
-                  <Images />
-                </Tool>
-              }
-              compact={compact}
-              busy={files.transfer.isPending}
-              add={() => input.current?.click()}
+        <Problem reason={files.transfer.error} dismiss={files.transfer.reset} />
+        <Problem
+          reason={reason}
+          dismiss={() => store.setState({ failure: null })}
+        />
+        {trial && <TrialBar document={trial.edit.document} />}
+        <div className="cs-stage" data-overlay={overlay}>
+          {overlay && (
+            <button
+              type="button"
+              aria-label={tx('close')}
+              className="cs-veil"
+              onClick={close}
             />
-          </aside>
-        )}
-        <div className="cs-main" inert={overlay}>
-          {view === 'cut' ? (
-            <>
-              <Monitor />
-              <Filmstrip />
-            </>
-          ) : view === 'story' ? (
-            <Storyboard />
-          ) : (
-            <Suspense
-              fallback={<output className="m-auto">{tx('loading')}</output>}
-            >
-              <Board />
-            </Suspense>
           )}
+          {showLeft && (
+            <aside className="cs-left" aria-label={tx('panelMedia')}>
+              <Shelf
+                browse={
+                  <Tool
+                    label={tx('addInLibrary')}
+                    onClick={() => store.getState().inspect('gallery', true)}
+                  >
+                    <Images />
+                  </Tool>
+                }
+                compact={compact}
+                busy={files.transfer.isPending}
+                add={() => input.current?.click()}
+              />
+            </aside>
+          )}
+          <div className="cs-main" inert={overlay}>
+            {view === 'cut' ? (
+              <>
+                <Monitor />
+                <Filmstrip />
+              </>
+            ) : view === 'story' ? (
+              <Storyboard />
+            ) : (
+              <Suspense
+                fallback={<output className="m-auto">{tx('loading')}</output>}
+              >
+                <Board />
+              </Suspense>
+            )}
+          </div>
+          <Right active={showRight} save={save} />
+          {!focus && !trial && <Rail compact={compact} />}
         </div>
-        <Right active={showRight} save={save} />
-        {!focus && !trial && <Rail compact={compact} />}
-      </div>
-      {saving && <SaveVersion close={() => showSave(false)} />}
+      </Activity>
+      {saving && <SaveVersion close={closeSave} />}
     </div>
   )
 }

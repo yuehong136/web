@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import {
   ArrowUpFromLine,
   Clapperboard,
+  Aperture,
   Columns3,
   Frame,
   GitBranch,
@@ -38,6 +39,8 @@ import { patchLayer } from './edit-policy'
 import { clamp, FPS, indexCut } from './timeline'
 
 export type Layout = {
+  direct?: () => void
+  shooting?: boolean
   compact: boolean
   small: boolean
   focus: boolean
@@ -47,6 +50,7 @@ export type Layout = {
 
 function Keys({ close }: { close: () => void }) {
   const tx = useText()
+  const { caps } = useSession()
   const keys: [Label, string][] = [
     ['groupPlayback', 'Space'],
     ['nudge', '← / →'],
@@ -59,6 +63,7 @@ function Keys({ close }: { close: () => void }) {
     ['focus', 'F'],
     ['escapePanel', 'Esc'],
   ]
+  if (caps.shoots) keys.push(['direct', 'D'])
   return (
     <Dialog
       open
@@ -82,7 +87,7 @@ function Keys({ close }: { close: () => void }) {
     </Dialog>
   )
 }
-function useShortcuts({ save, focus, focusMode }: Layout) {
+function useShortcuts({ direct, save, focus, focusMode }: Layout) {
   const { store, library } = useSession()
   const toggle = useClock()
   const actions = useActions()
@@ -124,6 +129,11 @@ function useShortcuts({ save, focus, focusMode }: Layout) {
       else if (focus) focusMode(false)
       else if (s.mobile === 'left') store.setState({ mobile: null })
       else s.inspect(null)
+      return
+    }
+    if (key === 'd' && !s.trial && !e.repeat && direct) {
+      e.preventDefault()
+      direct()
       return
     }
     if (key === 'f' && !e.repeat) {
@@ -258,6 +268,21 @@ export function Header(layout: Layout) {
         onValueChange={store.getState().setView}
       />
       <div className="cs-header-actions">
+        {!!layout.direct && !trial && !focus && (
+          <Button
+            variant="outline"
+            size={small ? 'icon-sm' : 'sm'}
+            className="cs-launch-take"
+            aria-label={tx('direct')}
+            aria-keyshortcuts="D"
+            data-active={layout.shooting}
+            title={tx('direct') + ' · D'}
+            onClick={layout.direct}
+          >
+            <Aperture />
+            {!small && tx('direct')}
+          </Button>
+        )}
         {!trial && !focus && (
           <>
             <Tool
