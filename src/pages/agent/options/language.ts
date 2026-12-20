@@ -176,7 +176,7 @@ export const LanguageOptions = [
     label: '日本語',
   },
   {
-    value: 'no',
+    value: 'nb',
     label: 'Norsk (bokmål)',
   },
   {

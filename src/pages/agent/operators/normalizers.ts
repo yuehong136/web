@@ -141,10 +141,26 @@ function normalizeBeginSecurity(form: FormRecord = {}) {
   return { ...form, security }
 }
 
+// Older Wikipedia pickers saved the generic code for the Bokmål option.
+function normalizeWikipedia(form: FormRecord = {}) {
+  return form.language === 'no' ? { ...form, language: 'nb' } : form
+}
+
+function normalizeWikipediaTool(tool: AgentToolEntry) {
+  return tool?.component_name === Operator.Wikipedia && tool.params
+    ? { ...tool, params: normalizeWikipedia(tool.params) }
+    : tool
+}
+
 const storeNormalizers: Partial<
   Record<OperatorType, (form?: FormRecord) => FormRecord>
 > = {
   [Operator.Begin]: normalizeBeginSecurity,
+  [Operator.Wikipedia]: normalizeWikipedia,
+  [Operator.Agent]: (form = {}) =>
+    Array.isArray(form.tools)
+      ? { ...form, tools: form.tools.map(normalizeWikipediaTool) }
+      : form,
   [Operator.Retrieval]: normalizeRetrievalFormForStore,
   [Operator.Iteration]: normalizeIterationFormForStore,
   [Operator.Invoke]: normalizeInvokeFormForStore,
@@ -174,7 +190,7 @@ export type AgentToolEntry = {
 export function serializeAgentTool(tool: AgentToolEntry): AgentToolEntry {
   return tool?.component_name === Operator.PubMed && tool.params
     ? { ...tool, params: serializePubMedForm(tool.params) }
-    : tool
+    : normalizeWikipediaTool(tool)
 }
 
 const dslNormalizers: Partial<

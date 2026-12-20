@@ -183,3 +183,31 @@ test('Wikipedia and PubMed expose JSON to downstream nodes and omit unconfigured
     dsl.components,
   )
 })
+
+test('older Wikipedia Bokmål selections use the runtime language code in both forms', () => {
+  const nodes = [
+    buildGraphNode(Operator.Wikipedia, {
+      id: 'Wiki',
+      form: { language: 'no' },
+    }),
+    buildGraphNode(Operator.Agent, {
+      id: 'Nested',
+      form: {
+        tools: [
+          {
+            component_name: Operator.Wikipedia,
+            params: { language: 'no', top_n: 3 },
+          },
+        ],
+      },
+    }),
+  ]
+  const { components } = serializeGraphToDsl({ graph: { nodes, edges: [] } })
+  assert.equal(components.Wiki!.obj.params.language, 'nb')
+  assert.deepEqual(components.Nested!.obj.params.tools, [
+    {
+      component_name: Operator.Wikipedia,
+      params: { language: 'nb', top_n: 3 },
+    },
+  ])
+})
