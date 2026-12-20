@@ -1,3 +1,4 @@
+import type { RunMode } from '@/api/creative-runs'
 import { createStore } from 'zustand/vanilla'
 import type { Asset, Cut, Revision } from '@/api/creative-document'
 import { validateEdit } from './edit-policy'
@@ -44,6 +45,7 @@ interface Desk {
   playing: boolean
   scenePane: ScenePane
   sceneLine: string | null
+  sceneTask: { id?: string; mode?: RunMode; target?: string } | null
   loop: { start: number; end: number; cue?: string } | null
   directing: boolean
   trial: Trial | null
@@ -129,6 +131,7 @@ export function createDesk(
       directing: false,
       scenePane: 'sceneShots',
       sceneLine: null,
+      sceneTask: null,
       loop: null,
       trial: null,
       left: true,

@@ -4,6 +4,8 @@ import {
   Clapperboard,
   CopyPlus,
   GitMerge,
+  Play,
+  Sparkles,
   MoreHorizontal,
   NotebookPen,
   Plus,
@@ -211,6 +213,36 @@ export function SceneShots({ tree, block, item }: SceneFocus) {
             />
           </Label>
           <small>{tx('sceneKeepAudio')}</small>
+          <div className="cs-seq-quick">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                store.setState({
+                  playing: false,
+                  scenePane: 'sceneRuns',
+                  sceneTask: { mode: 'preview', target: scene.id },
+                })
+              }
+            >
+              <Play />
+              {tx('runSample')}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                store.setState({
+                  playing: false,
+                  scenePane: 'sceneRuns',
+                  sceneTask: { mode: 'script', target: scene.id },
+                })
+              }
+            >
+              <Sparkles />
+              {tx('runAnalyze')}
+            </Button>
+          </div>
         </section>
       ) : (
         <section className="cs-seq-setup">

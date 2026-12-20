@@ -7,6 +7,9 @@ import { SceneIndex } from './scene-index'
 import { SceneViewer } from './scene-viewer'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { SceneLines } from './scene-lines'
+import { SceneRuns } from './scene-runs'
+import { useRunFeed } from './use-scene-runs'
+import { isActive } from '@/api/creative-runs'
 import { SceneLooks } from './scene-looks'
 import { SceneShots } from './scene-shots'
 import { useDesk, useSession, useTimeline } from './session'
@@ -23,11 +26,18 @@ export function SceneStudio({
   showIndex,
   compact,
   focus,
+  save,
   blocked = false,
 }: Surface) {
   const tx = useText()
   const { store, caps } = useSession()
   const pane = useDesk((s) => s.scenePane)
+  const feed = useRunFeed()
+  const progress = feed.data?.items.find(
+    (r) =>
+      isActive(r) ||
+      (r.state === 'paused' && r.revision_id === store.getState().base.id),
+  )
   const doc = useDesk((s) => s.doc)
   const timeline = useTimeline()
   const tree = useMemo(() => sceneTree(doc, timeline), [doc, timeline])
@@ -62,12 +72,33 @@ export function SceneStudio({
                   value={pane}
                   aria-label={tx('sceneTabs')}
                   options={(
-                    ['sceneShots', 'sceneRoles', 'sceneLines'] as const
-                  ).map((value) => ({ value, label: tx(value) }))}
+                    [
+                      'sceneShots',
+                      'sceneRoles',
+                      'sceneLines',
+                      'sceneRuns',
+                    ] as const
+                  ).map((value) => ({
+                    value,
+                    label:
+                      value === 'sceneRuns' && progress ? (
+                        <span className="cs-run-now">{tx(value)}</span>
+                      ) : (
+                        tx(value)
+                      ),
+                  }))}
                   onValueChange={(scenePane) => store.setState({ scenePane })}
                 />
               </div>
-              {pane === 'sceneLines' ? (
+              {pane === 'sceneRuns' ? (
+                <SceneRuns
+                  tree={tree}
+                  item={item}
+                  block={block}
+                  feed={feed}
+                  save={save}
+                />
+              ) : pane === 'sceneLines' ? (
                 <SceneLines tree={tree} item={item} block={block} />
               ) : pane === 'sceneRoles' ? (
                 <SceneLooks tree={tree} item={item} block={block} />

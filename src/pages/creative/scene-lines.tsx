@@ -258,6 +258,20 @@ function EditLine({ item, line, add }: Shot & { line: Cue; add: () => void }) {
           <Captions />
           {tx('lineShow')}
         </Label>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            store.setState({
+              playing: false,
+              scenePane: 'sceneRuns',
+              sceneTask: { mode: 'voice', target: line.id },
+            })
+          }
+        >
+          <Mic2 />
+          {tx('lineAI')}
+        </Button>
       </div>
       <Timing
         item={item}

@@ -17,6 +17,7 @@ import { useDesk, useSession, useJobs, useTimeline } from './session'
 import { useImport, useActions } from './actions'
 import { Poster, useObjectUrl } from './media'
 import { Activity, SaveFirst, useRequest } from './receipts'
+import { CaptionTrack } from './scene-captions'
 import { timecode } from './timeline'
 
 function download(blob: Blob, name: string) {
@@ -28,6 +29,7 @@ function download(blob: Blob, name: string) {
 }
 function Rendered({ job }: { job: Receipt }) {
   const { owner, pid } = useSession()
+  const base = useDesk((s) => s.base)
   const tx = useText()
   const [playing, set] = useState(false)
   const file = useQuery({
@@ -40,6 +42,13 @@ function Rendered({ job }: { job: Receipt }) {
     gcTime: 0,
   })
   const url = useObjectUrl(file.data)
+  const past = useQuery({
+    queryKey: ['creative', owner, pid, 'scene-version', job.revision_id],
+    queryFn: ({ signal }) => creative.revision(pid, job.revision_id, signal),
+    enabled: !!url && job.revision_id !== base.id,
+    retry: false,
+    staleTime: Infinity,
+  })
   const save = useMutation({
     retry: false,
     gcTime: 0,
@@ -56,14 +65,22 @@ function Rendered({ job }: { job: Receipt }) {
   return (
     <>
       {url && (
-        // eslint-disable-next-line jsx-a11y/media-has-caption -- The cut can contain uncaptioned private rushes and has no subtitle track.
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- CaptionTrack creates an escaped WebVTT track bound to this job's revision.
         <video
           aria-label={tx('review')}
           src={url}
           controls
           playsInline
           className="w-full rounded-radius-md"
-        />
+        >
+          <CaptionTrack
+            clips={
+              job.revision_id === base.id
+                ? base.document.clips
+                : past.data?.document.clips
+            }
+          />
+        </video>
       )}
       <Problem reason={save.error ?? file.error} />
       <div className="cs-row">

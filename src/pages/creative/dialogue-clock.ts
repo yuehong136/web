@@ -69,7 +69,7 @@ export function cueAt(clip: Clip, frame: number) {
   )
 }
 
-export function dialogue(doc: Cut) {
+export function dialogue(doc: Pick<Cut, 'clips'>) {
   let pos = 0
   return doc.clips.flatMap((clip) => {
     const start = pos

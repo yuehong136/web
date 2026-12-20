@@ -1,0 +1,133 @@
+import { useState } from 'react'
+import {
+  isActive,
+  type SceneRun,
+  type Offer,
+  type Selection,
+} from '@/api/creative-runs'
+import { Button } from '@/components/ui/button'
+import { Problem, useText } from './common'
+import { useSession, useDesk } from './session'
+import { useRunActions, type RunFeed } from './use-scene-runs'
+import { waiting } from './scene-work'
+import { SceneApproval } from './scene-approval'
+import { SceneRequest } from './scene-request'
+import { SceneHistory, SceneReceipt } from './scene-receipt'
+import type { SceneFocus } from './scene-viewer'
+import styles from './scene-runs.css?inline'
+
+type Props = SceneFocus & { feed: RunFeed; save: () => void }
+export function SceneRuns({ feed, save, ...focus }: Props) {
+  const tx = useText(),
+    { store } = useSession()
+  const state = useDesk((s) => s.sceneTask)
+  const actions = useRunActions()
+  const items = feed.data?.items ?? []
+  const active = items.find(isActive)
+  const resume = items.find(
+    (r) => waiting(r) && r.revision_id === store.getState().base.id,
+  )
+  const selected = state?.id
+    ? items.find((r) => r.id === state.id)
+    : !state
+      ? (active ?? resume ?? items[0])
+      : undefined
+  const [review, show] = useState<Offer | SceneRun | null>(null)
+  const refreshed =
+    review && 'id' in review ? items.find((r) => r.id === review.id) : undefined
+  const changed =
+    review &&
+    'id' in review &&
+    (!refreshed ||
+      refreshed.epoch !== review.epoch ||
+      refreshed.state !== 'paused')
+  const refresh = () => void feed.refetch()
+  function switchTo(id?: string) {
+    actions.reset()
+    store.setState({ sceneTask: id ? { id } : { mode: 'preview' } })
+  }
+  const history = () => switchTo('history')
+  const create = () => switchTo()
+  function receive(item: Offer | SceneRun) {
+    if ('plan' in item) show(item)
+    else {
+      show(null)
+      store.setState({ sceneTask: { id: item.id } })
+    }
+  }
+  const quote = (selection: Selection) =>
+    actions.send({ action: 'quote', selection }, receive)
+  const control = (action: 'resume' | 'pause' | 'stop') => {
+    if (!selected) return
+    actions.reset()
+    if (action === 'resume') show(selected)
+    else actions.send({ action, run: selected }, receive)
+  }
+  const approve = (count: number) => {
+    if (!review || changed) return
+    if ('id' in review)
+      actions.send({ action: 'resume', run: review, count }, receive)
+    else actions.send({ action: 'start', offer: review, count }, receive)
+  }
+  return (
+    <>
+      <style>{styles}</style>
+      {feed.error && (
+        <Problem reason={feed.error}>
+          <Button variant="ghost" size="sm" onClick={refresh}>
+            {tx('retry')}
+          </Button>
+        </Problem>
+      )}
+      {!review && <Problem reason={actions.error} dismiss={actions.reset} />}
+      {feed.isPending ? (
+        <output className="cs-muted">{tx('busy')}</output>
+      ) : selected ? (
+        <SceneReceipt
+          key={selected.id}
+          run={selected}
+          busy={!!active}
+          history={history}
+          pending={actions.pending}
+          create={create}
+          control={control}
+          refresh={refresh}
+        />
+      ) : state?.id ? (
+        <SceneHistory
+          items={items}
+          refresh={refresh}
+          select={switchTo}
+          create={create}
+        />
+      ) : (
+        <SceneRequest
+          {...focus}
+          intent={
+            state?.mode ? { mode: state.mode, target: state.target } : null
+          }
+          hasHistory={!!items.length}
+          history={history}
+          pending={actions.pending}
+          quote={quote}
+          busy={!!active}
+          save={save}
+        />
+      )}
+      {review && (
+        <SceneApproval
+          tree={focus.tree}
+          value={review}
+          pending={actions.pending}
+          stale={!!changed}
+          error={changed ? 'run_changed' : actions.error}
+          close={() => {
+            show(null)
+            actions.reset()
+          }}
+          approve={approve}
+        />
+      )}
+    </>
+  )
+}

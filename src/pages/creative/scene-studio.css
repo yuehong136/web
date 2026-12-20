@@ -340,6 +340,28 @@
     width: 2px;
     box-shadow: var(--elevation-low);
   }
+  .cs-seq-quick {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  .cs-seq-quick > button {
+    flex: 1;
+    min-width: max-content;
+  }
+  .cs-run-now {
+    display: inline-flex;
+    gap: var(--space-xs);
+    align-items: center;
+  }
+  .cs-run-now:after {
+    content: '';
+    height: 0.4rem;
+    width: 0.4rem;
+    border-radius: 50%;
+    background: var(--color-accent-solid);
+  }
   .cs-seq-tabs {
     padding: var(--space-base) var(--space-base) var(--space-sm);
     border-block-end: 1px solid var(--color-line);

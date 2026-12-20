@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { sceneRuns } from '@/api/creative-runs'
+import { sceneRuns, type Offer, type SceneRun } from '@/api/creative-runs'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { SceneStudio } from '../scene-studio'
 import { useSession, SessionProvider } from '../session'
@@ -11,6 +11,8 @@ import { type DeskStore } from '../desk'
 import { keyOf } from '../common'
 import { newId } from '@/api/creative'
 import { addVersion, bind, describePlacement } from '../scene-edits'
+import { makeBatch } from '../scene-work'
+import { vttFor } from '../scene-captions'
 import { groupShots } from '../scene-tree'
 import { data, documentA, space, caps } from './studio-fixtures'
 
@@ -219,4 +221,137 @@ it('edits a timed subtitle, nudges by one sample or one frame and keeps playback
   expect(line()).toBeUndefined()
   await act(async () => desk.getState().undo())
   expect(line()?.end).toBe(end - 2001)
+})
+
+async function available(name: string) {
+  await vi.waitFor(
+    async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(button(name)?.disabled, name).toBe(false)
+    },
+    { timeout: 2600, interval: 15 },
+  )
+}
+it('scopes the quote, limits approvals to one call and recovers a paused receipt', async () => {
+  const model = {
+    id: newId(),
+    name: 'Reader',
+    provider: 'OpenAI',
+    instance: 'Team',
+    modes: ['script' as const],
+  }
+  vi.mocked(sceneRuns.models).mockResolvedValue([model])
+  let receipt: SceneRun
+  const quote = vi
+    .spyOn(sceneRuns, 'quote')
+    .mockImplementation(async (_, selection, key): Promise<Offer> => ({
+      key,
+      selection,
+      plan: {
+        proof: '0'.repeat(64),
+        model: model.name,
+        steps: selection.targets.map((id, i) => ({
+          target_id: id,
+          clip_id: grouped.clips[i].id,
+          scene_id: id,
+          samples: 144000,
+          shots: 1,
+          estimate_micros: 300,
+          cached: false,
+          state: 'pending',
+        })),
+      },
+    }))
+  const start = vi
+    .spyOn(sceneRuns, 'start')
+    .mockImplementation(async (_, offer, count) => {
+      receipt = {
+        ...offer.plan,
+        selection: offer.selection,
+        revision_id: data.revision.id,
+        id: newId(),
+        epoch: 1,
+        until: count,
+        state: 'paused',
+        created_at: data.revision.created_at,
+        updated_at: data.revision.created_at,
+      }
+      receipt.steps[0] = {
+        ...receipt.steps[0],
+        state: 'ready',
+        notes: { summary: 'Safe summary', attention: [], suggestions: [] },
+      }
+      vi.mocked(sceneRuns.recent).mockResolvedValue({
+        items: [receipt],
+        assets: [],
+      })
+      return receipt
+    })
+  const resume = vi
+    .spyOn(sceneRuns, 'control')
+    .mockImplementation(async (_, run) => ({ ...run, state: 'running' }))
+  await mount()
+  await click('任务')
+  await available('审稿')
+  await click('审稿')
+  await click('全部')
+  await available('核对任务')
+  await click('核对任务')
+  await available('确认调用 1 次')
+  expect(quote.mock.calls[0][1]).toMatchObject({
+    fields: [],
+    mode: 'script',
+    targets: grouped.book!.episodes[0].scenes.map((s) => s.id),
+  })
+  expect(start).not.toHaveBeenCalled()
+  await click('确认调用 1 次')
+  await available('核对并继续')
+  expect(start).toHaveBeenCalledTimes(1)
+  expect(start.mock.calls[0][1].key).toBe(quote.mock.calls[0][2])
+  expect(start.mock.calls[0][2]).toBe(1)
+  expect(host.textContent).toContain('Safe summary')
+  await click('镜头')
+  await click('任务')
+  await available('核对并继续')
+  await click('核对并继续')
+  expect(resume).not.toHaveBeenCalled()
+  await click('确认调用 1 次')
+  expect(resume.mock.calls[0][2]).toBe('resume')
+  expect(resume.mock.calls[0][4]).toBe(1)
+  expect(start).toHaveBeenCalledTimes(1)
+})
+it('limits a paid batch, retains unknown rates, and generates escaped local caption times', () => {
+  const unit = {
+    target_id: newId(),
+    clip_id: newId(),
+    scene_id: null,
+    samples: 10,
+    cached: false,
+    estimate_micros: 4,
+    state: 'pending' as const,
+  }
+  const steps = [
+    { ...unit, state: 'uncertain' as const },
+    { ...unit, estimate_micros: null },
+    ...Array.from({ length: 10 }, () => unit),
+  ]
+  const batch = makeBatch({ model: 'voice', proof: '1'.repeat(64), steps }, 32)
+  expect(batch).toMatchObject({ first: 1, count: 8, cost: null, later: 3 })
+  const [a, b] = grouped.clips
+  const cue = {
+    start: 9600,
+    end: 134400,
+    text: 'Sea <sky> & sail',
+    speaker: '',
+    subtitle: true,
+    id: newId(),
+    voice: null,
+  }
+  const clip = { ...b, script: { ...b.script!, lines: [cue] } }
+  expect(vttFor([a, clip])).toContain(
+    '00:00:03.200 --> 00:00:05.800\nSea &lt;sky&gt; &amp; sail',
+  )
+  expect(vttFor([clip])).toContain('00:00:00.200 --> 00:00:02.800')
 })
