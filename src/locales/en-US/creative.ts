@@ -497,5 +497,7 @@ export default {
     fpsValue: '{{n}} fps',
     matchFormat: 'Fit {{size}}',
     copyAndTry: 'Import & try',
+    reviewSequence: 'Compare cut',
+    reviewBoard: 'Compare board',
   },
 }

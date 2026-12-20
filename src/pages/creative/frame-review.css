@@ -102,6 +102,7 @@
   }
   .cs-review-modes {
     min-height: 2rem;
+    flex-wrap: wrap;
   }
   @container viewer (width<22rem) {
     .cs-review-modes button svg {

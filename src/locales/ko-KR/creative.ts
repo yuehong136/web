@@ -35,4 +35,6 @@ export const resource = withEnglishFallback(english, {
   'creative.fpsValue': '초당 {{n}}프레임',
   'creative.matchFormat': '{{size}} 맞춤',
   'creative.copyAndTry': '가져와서 비교',
+  'creative.reviewSequence': '편집 비교',
+  'creative.reviewBoard': '아트보드 비교',
 })

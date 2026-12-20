@@ -118,12 +118,9 @@ export function Proposal({
   const apply = () => {
     const desk = store.getState()
     if (stale || desk.trial) return
-    if (desk.view === 'board') desk.setView('cut')
-    store
-      .getState()
-      .audition(revision ? 'plan' : 'recipe', (doc) =>
-        buildProposal(doc, chosen, library, target, sound),
-      )
+    desk.audition(revision ? 'plan' : 'recipe', (doc) =>
+      buildProposal(doc, chosen, library, target, sound),
+    )
   }
   const patch = (key: string, change: Partial<Card & { used: boolean }>) =>
     set((old) => old.map((e) => (e.key === key ? { ...e, ...change } : e)))

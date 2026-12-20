@@ -17,13 +17,12 @@ import {
   useState,
   type RefObject,
 } from 'react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
-import { type Layer } from '@/api/creative-document'
+import type { Cut, Layer } from '@/api/creative-document'
 import { ASSET_DRAG, useActions } from './actions'
 import { Tool, useText } from './common'
-import { liveDocument } from './desk'
+import { FrameReview } from './frame-review'
 import { createDrawing, type Drawing, type Instrument } from './drawing-scene'
 import { addLayer, newLayer, patchLayer } from './edit-policy'
 import { useMedia } from './media'
@@ -60,26 +59,144 @@ function Loaded({
   return null
 }
 
+type Artboard = Cut['board']
+
+function BoardImages({
+  board,
+  drawing,
+}: {
+  board: Artboard
+  drawing: RefObject<Drawing | undefined>
+}) {
+  const files = Array.from(
+    new Set(
+      board.layers.flatMap((l) =>
+        l.asset_id && l.visible ? [l.asset_id] : [],
+      ),
+    ),
+  )
+
+  return files.map((id) => <Loaded key={id} id={id} drawing={drawing} />)
+}
+
+function BoardZoom({
+  zoom,
+  scale,
+  reset,
+  board,
+}: {
+  zoom: number
+  scale: (value: number) => void
+  reset?: () => void
+  board: Artboard
+}) {
+  const tx = useText()
+  const { caps } = useSession()
+  const [width, height] = caps.formats[board.format]
+  return (
+    <>
+      <div className="cs-tools">
+        <Tool
+          label={tx('canvasOut')}
+          onClick={() => scale(Math.max(0.25, zoom - 0.25))}
+        >
+          <Minus />
+        </Tool>
+        <code>{Math.round(zoom * 100)}%</code>
+        <Tool
+          label={tx('canvasIn')}
+          onClick={() => scale(Math.min(5, zoom + 0.25))}
+        >
+          <Plus />
+        </Tool>
+        <Tool
+          label={tx('zoomFit')}
+          onClick={() => {
+            scale(1)
+            reset?.()
+          }}
+        >
+          <Scan />
+        </Tool>
+      </div>
+      <code>
+        {width} × {height}
+      </code>
+    </>
+  )
+}
+
+function Proof({ board, zoom }: { board: Artboard; zoom: number }) {
+  const host = useRef<HTMLDivElement>(null)
+  const scene = useRef<Drawing | undefined>(undefined)
+  const { caps } = useSession()
+  useLayoutEffect(() => {
+    const drawing = createDrawing(host.current!, { caps })
+    scene.current = drawing
+    return () => {
+      drawing.destroy()
+      scene.current = undefined
+    }
+  }, [caps])
+  useLayoutEffect(() => {
+    scene.current?.update({
+      board,
+      active: '',
+      locked: true,
+      brush: { tool: 'select', color: board.color, size: 1 },
+      zoom,
+    })
+  }, [board, zoom, caps])
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        ref={host}
+        className="pointer-events-none absolute inset-0"
+      />
+      <BoardImages board={board} drawing={scene} />
+    </>
+  )
+}
+
+function BoardReview({ before, after }: { before: Artboard; after: Artboard }) {
+  const { caps } = useSession()
+  const [zoom, scale] = useState(1)
+  const ratio = (board: Artboard) => {
+    const [w, h] = caps.formats[board.format]
+    return w / h
+  }
+  return (
+    <div className="cs-monitor">
+      <div className="cs-program">
+        <FrameReview
+          previousRatio={ratio(before)}
+          ratio={ratio(after)}
+          before={<Proof board={before} zoom={zoom} />}
+          after={<Proof board={after} zoom={zoom} />}
+          tools={<BoardZoom zoom={zoom} scale={scale} board={after} />}
+        />
+      </div>
+    </div>
+  )
+}
+
 export function Board() {
   const { caps, store, library } = useSession()
   const tx = useText()
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<Drawing | undefined>(undefined)
-  const live = useDesk((s) => liveDocument(s).board)
   const active = useDesk((s) => s.layer)
   const trial = useDesk((s) => s.trial)
-  const prev = useDesk((s) => s.doc.board)
+  const board = useDesk((s) => s.doc.board)
   const [editing, setEditing] = useState<Layer>()
   const field = useRef<HTMLTextAreaElement>(null)
-  const [before, compare] = useState(false)
-  const board = trial && before ? prev : live
   const [zoom, scale] = useState(1)
   const [brush, tool] = useState<Instrument>({
     tool: 'select',
     color: '#f5663e',
     size: 9,
   })
-  const [width, height] = caps.formats[board.format]
   const caption = board.layers.find(
     (l) => l.id === active && l.kind === 'text' && l.visible && !l.locked,
   )
@@ -128,13 +245,6 @@ export function Board() {
       store.getState().inspect('layers', true)
     }
   }
-  const files = Array.from(
-    new Set(
-      board.layers.flatMap((l) =>
-        l.asset_id && l.visible ? [l.asset_id] : [],
-      ),
-    ),
-  )
   const buttons = [
     ['select', MousePointer2],
     ['hand', Hand],
@@ -154,7 +264,11 @@ export function Board() {
         }
       }}
     >
+      {trial && (
+        <BoardReview before={board} after={trial.edit.document.board} />
+      )}
       <div
+        hidden={!!trial}
         className="cs-board-viewport"
         onPointerDownCapture={(event) => {
           if (field.current && event.target !== field.current)
@@ -175,138 +289,96 @@ export function Board() {
           />
         )}
       </div>
-      {files.map((id) => (
-        <Loaded key={id} id={id} drawing={scene} />
-      ))}
-      <div className="cs-board-dock">
-        {trial ? (
+      <BoardImages board={board} drawing={scene} />
+      {!trial && (
+        <div className="cs-board-dock">
           <div className="cs-tools">
-            <Button
-              size="sm"
-              variant={before ? 'secondary' : 'ghost'}
-              onClick={() => compare(true)}
-            >
-              {tx('before')}
-            </Button>
-            <Button
-              size="sm"
-              variant={!before ? 'secondary' : 'ghost'}
-              onClick={() => compare(false)}
-            >
-              {tx('after')}
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className="cs-tools">
-              {buttons.map(([id, Icon]) => (
-                <Tool
-                  key={id}
-                  active={brush.tool === id}
-                  label={tx(id)}
-                  onClick={() => tool({ ...brush, tool: id })}
-                >
-                  <Icon />
-                </Tool>
-              ))}
-              {caption && (
-                <Tool
-                  label={tx('inlineEdit')}
-                  onClick={() => setEditing(caption)}
-                >
-                  <TextCursorInput />
-                </Tool>
-              )}
+            {buttons.map(([id, Icon]) => (
               <Tool
-                disabled={!caps.fonts.length}
-                label={tx('addText')}
-                onClick={() =>
-                  add(
-                    newLayer('text', {
-                      font: caps.fonts[0].key,
-                      size: 64,
-                      text: tx('text'),
-                      x: 150,
-                      y: 390,
-                      width: 750,
-                      height: 200,
-                      color: board.color === '#ffffff' ? '#292828' : '#ffffff',
-                    }),
-                  )
-                }
+                key={id}
+                active={brush.tool === id}
+                label={tx(id)}
+                onClick={() => tool({ ...brush, tool: id })}
               >
-                <Type />
+                <Icon />
               </Tool>
+            ))}
+            {caption && (
               <Tool
-                label={tx('addRect')}
-                onClick={() =>
-                  add(
-                    newLayer('rect', {
-                      x: 240,
-                      y: 260,
-                      width: 490,
-                      height: 270,
-                      color: brush.color,
-                    }),
-                  )
-                }
+                label={tx('inlineEdit')}
+                onClick={() => setEditing(caption)}
               >
-                <Square />
+                <TextCursorInput />
               </Tool>
-              <Tool
-                label={tx('openLayers')}
-                onClick={() => store.getState().inspect('layers', true)}
-              >
-                <Layers />
-              </Tool>
-            </div>
-            {brush.tool === 'ink' && (
-              <div className="cs-tools">
-                <Input
-                  type="color"
-                  value={brush.color}
-                  aria-label={tx('color')}
-                  onChange={(e) => tool({ ...brush, color: e.target.value })}
-                />
-                <Slider
-                  aria-label={tx('lineSize')}
-                  min={1}
-                  max={120}
-                  value={[brush.size]}
-                  onValueChange={([size]) => tool({ ...brush, size })}
-                />
-              </div>
             )}
-          </>
-        )}
-        <div className="cs-tools">
-          <Tool
-            label={tx('canvasOut')}
-            onClick={() => scale(Math.max(0.25, zoom - 0.25))}
-          >
-            <Minus />
-          </Tool>
-          <code>{Math.round(zoom * 100)}%</code>
-          <Tool
-            label={tx('canvasIn')}
-            onClick={() => scale(Math.min(5, zoom + 0.25))}
-          >
-            <Plus />
-          </Tool>
-          <Tool
-            label={tx('zoomFit')}
-            onClick={() => {
-              scale(1)
-              scene.current?.reset()
-            }}
-          >
-            <Scan />
-          </Tool>
+            <Tool
+              disabled={!caps.fonts.length}
+              label={tx('addText')}
+              onClick={() =>
+                add(
+                  newLayer('text', {
+                    font: caps.fonts[0].key,
+                    size: 64,
+                    text: tx('text'),
+                    x: 150,
+                    y: 390,
+                    width: 750,
+                    height: 200,
+                    color: board.color === '#ffffff' ? '#292828' : '#ffffff',
+                  }),
+                )
+              }
+            >
+              <Type />
+            </Tool>
+            <Tool
+              label={tx('addRect')}
+              onClick={() =>
+                add(
+                  newLayer('rect', {
+                    x: 240,
+                    y: 260,
+                    width: 490,
+                    height: 270,
+                    color: brush.color,
+                  }),
+                )
+              }
+            >
+              <Square />
+            </Tool>
+            <Tool
+              label={tx('openLayers')}
+              onClick={() => store.getState().inspect('layers', true)}
+            >
+              <Layers />
+            </Tool>
+          </div>
+          {brush.tool === 'ink' && (
+            <div className="cs-tools">
+              <Input
+                type="color"
+                value={brush.color}
+                aria-label={tx('color')}
+                onChange={(e) => tool({ ...brush, color: e.target.value })}
+              />
+              <Slider
+                aria-label={tx('lineSize')}
+                min={1}
+                max={120}
+                value={[brush.size]}
+                onValueChange={([size]) => tool({ ...brush, size })}
+              />
+            </div>
+          )}
+          <BoardZoom
+            zoom={zoom}
+            scale={scale}
+            reset={() => scene.current?.reset()}
+            board={board}
+          />
         </div>
-        <code>
-          {width} × {height}
-        </code>
-      </div>
+      )}
     </div>
   )
 }

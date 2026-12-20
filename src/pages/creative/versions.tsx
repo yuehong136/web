@@ -101,6 +101,13 @@ export function TrialBar({ document }: { document: Cut }) {
   const { store } = useSession()
   const { preview } = usePreflight(document)
   const board = useDesk((s) => s.view === 'board')
+  const revision = useDesk((s) => s.trial?.kind === 'revision')
+  const impact = preview.data?.impact
+  const multiple =
+    revision &&
+    impact?.board &&
+    impact.duration > 0 &&
+    (impact.shots || impact.placements.some((p) => p.track !== 'board'))
   const unsaved = useDesk((s) => s.doc !== s.base.document)
   const tx = useText()
   return (
@@ -119,6 +126,17 @@ export function TrialBar({ document }: { document: Cut }) {
         )}
       </div>
       <div className="cs-tools">
+        {multiple && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              store.setState({ playing: false, view: board ? 'cut' : 'board' })
+            }
+          >
+            {tx(board ? 'reviewSequence' : 'reviewBoard')}
+          </Button>
+        )}
         {!board && preview.data && <ReviewStops value={preview.data} />}
         <Button variant="ghost" size="sm" onClick={store.getState().discard}>
           <X />
@@ -351,8 +369,6 @@ export function Versions() {
     mutationFn: (id: string) => creative.revision(pid, id),
     onSuccess: (old: Revision) => {
       const s = store.getState()
-      if (!old.document.clips.length && !old.document.audio.length)
-        s.setView('board')
       s.audition('revision', () => ({
         document: old.document,
         frame: 0,

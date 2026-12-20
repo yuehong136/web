@@ -466,5 +466,7 @@ export default {
     fpsValue: '{{n}} 帧/秒',
     matchFormat: '匹配 {{size}}',
     copyAndTry: '导入并试换',
+    reviewSequence: '对照剪辑',
+    reviewBoard: '对照画板',
   },
 }

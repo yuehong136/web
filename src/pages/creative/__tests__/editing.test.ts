@@ -181,3 +181,50 @@ it('changes a single split title without renaming the adjacent slate or rewritin
   expect(edited.video[1].clip.take_id).not.toBe(part.clips[0].take_id)
   expect(edited.video[1].asset).toBe(a)
 })
+
+it('returns from a proposed cut to the original board, layer, position and drawer', () => {
+  const board = addLayer(initial, newLayer('rect', {})).document
+  const d = desk(board)
+  d.getState().setView('board')
+  d.getState().inspect('agent', true)
+  d.getState().move(84, board.clips[1].id)
+  const run = () =>
+    d
+      .getState()
+      .audition('plan', (doc) =>
+        appendShots(doc, [{ title: 'Extra', asset: b }]),
+      )
+  expect(run()).toBe(true)
+  expect(d.getState().view).toBe('cut')
+  expect(d.getState().focus).not.toBe(board.clips[1].id)
+  d.getState().discard()
+  expect(d.getState()).toMatchObject({
+    view: 'board',
+    layer: board.board.layers[0].id,
+    focus: board.clips[1].id,
+    frame: 84,
+    right: 'agent',
+    mobile: 'right',
+  })
+  expect(d.getState().past).toHaveLength(0)
+  run()
+  d.getState().adopt()
+  expect(d.getState().doc.clips).toHaveLength(3)
+  d.getState().undo()
+  expect(d.getState().doc).toBe(board)
+  expect(d.getState().layer).toBe(board.board.layers[0].id)
+})
+it('chooses a still review for an earlier artboard and restores the current filmstrip when dismissed', () => {
+  const d = desk()
+  const proof = addLayer(empty, newLayer('rect', {}))
+  d.getState().move(35, initial.clips[0].id)
+  d.getState().audition('revision', () => proof)
+  expect(d.getState().view).toBe('board')
+  d.getState().discard()
+  expect(d.getState()).toMatchObject({
+    view: 'cut',
+    frame: 35,
+    layer: '',
+    focus: initial.clips[0].id,
+  })
+})

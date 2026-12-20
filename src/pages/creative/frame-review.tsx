@@ -64,6 +64,7 @@ export function ReviewStops({ value }: { value: Preview }) {
 }
 
 interface Comparison {
+  tools?: ReactNode
   before?: ReactNode
   after: ReactNode
   previousRatio: number
@@ -71,6 +72,7 @@ interface Comparison {
 }
 
 export function FrameReview({
+  tools,
   before,
   after,
   previousRatio,
@@ -165,6 +167,7 @@ export function FrameReview({
         ) : (
           <span>{tx('newInterval')}</span>
         )}
+        {tools}
       </div>
     </>
   )

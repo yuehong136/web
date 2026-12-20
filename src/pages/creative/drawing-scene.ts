@@ -84,9 +84,13 @@ export function frameImage(
   return { width: w, height: h, x: (width - w) / 2, y: (height - h) / 2 }
 }
 
-export function createDrawing(host: HTMLDivElement, options: Options) {
-  const stage = new Konva.Stage({ container: host })
-  const surface = new Konva.Layer()
+export function createDrawing(
+  host: HTMLDivElement,
+  options: Options | Pick<Options, 'caps'>,
+) {
+  const controls = 'select' in options ? options : undefined
+  const stage = new Konva.Stage({ container: host, listening: !!controls })
+  const surface = new Konva.Layer({ listening: !!controls })
   const canvas = new Konva.Group()
   const overlay = new Konva.Layer()
   const resize = new Transformer({
@@ -123,8 +127,10 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
       h = host.clientHeight
     if (!w || !h) return
     stage.size({ width: w, height: h })
+    // The editor leaves room for handles. Review must fill the frame exactly.
+    const pad = controls ? 34 : 0
     scale =
-      Math.max(0.015, Math.min((w - 34) / width, (h - 34) / height)) *
+      Math.max(0.015, Math.min((w - pad) / width, (h - pad) / height)) *
       state.zoom
     canvas.scale({ x: scale, y: scale })
     canvas.position({
@@ -261,9 +267,10 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
         )
       }
       canvas.add(group)
+      if (!controls) continue
       nodes.set(l.id, group)
-      group.on('pointerdown', () => options.select(l.id))
-      group.on('dblclick dbltap', () => options.activate(l))
+      group.on('pointerdown', () => controls.select(l.id))
+      group.on('dblclick dbltap', () => controls.activate(l))
       group.on('dragmove', () => {
         const x = group.x(),
           y = group.y()
@@ -278,7 +285,7 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
         const y = clamp(Math.round((group.y() * 1000) / height), -1000, 1000)
         const nextW = clamp(Math.round(l.width * group.scaleX()), 1, 2000)
         const nextH = clamp(Math.round(l.height * group.scaleY()), 1, 2000)
-        options.change(l.id, { x, y, width: nextW, height: nextH })
+        controls.change(l.id, { x, y, width: nextW, height: nextH })
       })
     }
     selection(s)
@@ -294,10 +301,10 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
     ]
   }
   stage.on('pointerdown', (e) => {
-    if (!state || state.locked || e.evt.button !== 0) return
+    if (!controls || !state || state.locked || e.evt.button !== 0) return
     if (state.brush.tool === 'select') {
       if (e.target === stage || e.target.getParent() === canvas)
-        options.select('')
+        controls.select('')
       return
     }
     if (state.brush.tool !== 'ink') return
@@ -329,7 +336,7 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
     line.destroy()
     line = undefined
     if (stroke.length > 1)
-      options.stroke(
+      controls?.stroke(
         strokeLayer(
           stroke,
           state.brush,

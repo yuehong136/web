@@ -24,9 +24,7 @@ export type Panel =
 export type Trial = {
   kind: 'swap' | 'plan' | 'recipe' | 'revision' | 'layer'
   edit: SceneEdit
-  beforeFrame: number
-  beforeFocus: string
-  beforeView: View
+  before: Pick<Desk, 'frame' | 'focus' | 'layer' | 'view' | 'right' | 'mobile'>
 }
 export type Transform = (cut: Cut) => SceneEdit
 interface HistoryEntry {
@@ -66,7 +64,8 @@ interface Desk {
 export type DeskState = Desk
 const bounded = (cut: Cut, frame: number) =>
   clamp(Math.round(frame), 0, Math.max(0, duration(cut) - 1))
-const selected = (s: Desk) => (s.view === 'board' ? s.layer : s.focus)
+const selected = (s: Pick<Desk, 'focus' | 'view' | 'layer'>) =>
+  s.view === 'board' ? s.layer : s.focus
 const capture = (s: Desk): HistoryEntry => ({
   document: s.doc,
   focus: selected(s),
@@ -154,11 +153,22 @@ export function createDesk(
           trial: {
             kind,
             edit: next,
-            beforeFrame: s.frame,
-            beforeFocus: selected(s),
-            beforeView: s.view,
+            before: {
+              frame: s.frame,
+              focus: s.focus,
+              layer: s.layer,
+              view: s.view,
+              right: s.right,
+              mobile: s.mobile,
+            },
           },
-          view: s.view === 'story' ? 'cut' : s.view,
+          view:
+            kind === 'layer' ||
+            (kind === 'revision' &&
+              (!duration(next.document) ||
+                (s.view === 'board' && next.document.board.layers.length > 0)))
+              ? 'board'
+              : 'cut',
           mobile: null,
           failure: null,
           group: null,
@@ -169,19 +179,15 @@ export function createDesk(
         const trial = get().trial
         if (!trial) return
         set({
-          view: trial.beforeView,
+          ...trial.before,
           trial: null,
           playing: false,
-          frame: trial.beforeFrame,
-          ...(trial.beforeView === 'board'
-            ? { layer: trial.beforeFocus }
-            : { focus: trial.beforeFocus }),
         })
       },
       adopt() {
         const s = get()
         if (!s.trial || s.committing) return
-        const { edit, beforeFocus, beforeFrame } = s.trial
+        const { edit, before } = s.trial
         set({
           doc: edit.document,
           trial: null,
@@ -190,7 +196,7 @@ export function createDesk(
           playing: false,
           past: [
             ...s.past.slice(-59),
-            { document: s.doc, frame: beforeFrame, focus: beforeFocus },
+            { document: s.doc, frame: before.frame, focus: selected(before) },
           ],
           future: [],
           group: null,
