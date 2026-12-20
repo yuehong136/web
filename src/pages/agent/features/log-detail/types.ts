@@ -10,6 +10,7 @@ export type LogDetailSource =
   | { mode: 'live'; controller: AgentRuntimeController }
   | {
       mode: 'session'
+      initialView?: 'transcript' | 'trace'
       canvasId: string
       sessionId: string
     }

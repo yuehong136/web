@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Download, ExternalLink, RefreshCw } from 'lucide-react'
+import { useWorkbenchViewport } from '@/components/layout/use-workbench-viewport'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { DetailTemplate } from '@/components/page-templates'
 import { InlineStats, type InlineStat } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
@@ -67,6 +69,29 @@ export default function AgentLogsPage() {
       ]
     : []
 
+  const { wide } = useWorkbenchViewport()
+  const list = (
+    <SessionListPane
+      params={logList.params}
+      pageSessions={logList.sessions}
+      sessions={logList.filteredSessions}
+      total={logList.total}
+      isLoading={logList.query.isLoading}
+      isError={logList.query.isError}
+      isFiltered={logList.isStatusFiltered}
+      onChange={logList.setParams}
+      onRetry={() => {
+        void logList.query.refetch()
+      }}
+      onOpenExplore={() => navigate(openExplorePath)}
+    />
+  )
+  const detail = (
+    <SessionDetailPane
+      canvasId={canvasId}
+      sessionId={logList.params.sessionId}
+    />
+  )
   return (
     <DetailTemplate
       title={t('agents.logs')}
@@ -121,6 +146,23 @@ export default function AgentLogsPage() {
           recentAgents={canvasPicker.recentAgents}
           onSelectAgent={(canvas) => logList.setParams({ canvas, page: 1 })}
         />
+      ) : !wide ? (
+        <>
+          {list}
+          <Sheet
+            open={Boolean(logList.params.sessionId)}
+            onOpenChange={(open) => {
+              if (!open) logList.setParams({ sessionId: undefined })
+            }}
+          >
+            <SheetContent className="flex w-full flex-col gap-space-sm px-0 pb-0 sm:max-w-2xl">
+              <SheetTitle className="px-space-md">
+                {t('agent.logDetail.defaultTitle')}
+              </SheetTitle>
+              <div className="min-h-0 flex-1">{detail}</div>
+            </SheetContent>
+          </Sheet>
+        </>
       ) : (
         <ResizablePanelGroup
           orientation="horizontal"
@@ -128,31 +170,15 @@ export default function AgentLogsPage() {
         >
           <ResizablePanel
             defaultSize="24%"
-            minSize="18%"
-            maxSize="36%"
-            className="min-w-72"
+            minSize="18rem"
+            maxSize="45%"
+            className="min-w-0"
           >
-            <SessionListPane
-              params={logList.params}
-              pageSessions={logList.sessions}
-              sessions={logList.filteredSessions}
-              total={logList.total}
-              isLoading={logList.query.isLoading}
-              isError={logList.query.isError}
-              isFiltered={logList.isStatusFiltered}
-              onChange={logList.setParams}
-              onRetry={() => {
-                void logList.query.refetch()
-              }}
-              onOpenExplore={() => navigate(openExplorePath)}
-            />
+            {list}
           </ResizablePanel>
           <ResizableHandle className="w-px bg-line-subtle transition-colors hover:bg-line-strong" />
           <ResizablePanel defaultSize="76%" minSize="52%" className="min-w-0">
-            <SessionDetailPane
-              canvasId={canvasId}
-              sessionId={logList.params.sessionId}
-            />
+            {detail}
           </ResizablePanel>
         </ResizablePanelGroup>
       )}

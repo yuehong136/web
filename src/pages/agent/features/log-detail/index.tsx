@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TraceFailures } from '../trace-workbench/components/trace-failures'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { formatRelativeTime } from '@/lib/utils'
 import type { LogDetailSource } from './types'
@@ -49,7 +50,7 @@ export function LogDetail(props: LogDetailSource & { children?: ReactNode }) {
         </div>
       )
     }
-    return (
+    const trace = (
       <TraceWorkbench
         key={viewModel.traceRun.runId}
         viewModel={viewModel.traceRun}
@@ -61,6 +62,34 @@ export function LogDetail(props: LogDetailSource & { children?: ReactNode }) {
           else void refetchSession()
         }}
       />
+    )
+    if (!viewModel.transcript.length) return trace
+    // Saved messages keep their own sources even after the trace expires.
+    return (
+      <Tabs
+        key={JSON.stringify([props.canvasId, props.sessionId])}
+        defaultValue={props.initialView ?? 'trace'}
+        className="flex h-full min-h-0 min-w-0 flex-col"
+      >
+        <TabsList
+          aria-label={t('agent.logDetail.defaultTitle')}
+          className="shrink-0 px-space-md"
+        >
+          <TabsTrigger value="transcript">
+            {t('agent.logDetail.sections.transcript')}
+          </TabsTrigger>
+          <TabsTrigger value="trace">{t('agent.trace.trace')}</TabsTrigger>
+        </TabsList>
+        <TabsContent
+          value="transcript"
+          className="mt-0 min-h-0 flex-1 overflow-auto py-space-md"
+        >
+          <Transcript messages={viewModel.transcript} />
+        </TabsContent>
+        <TabsContent value="trace" className="mt-0 min-h-0 flex-1">
+          {trace}
+        </TabsContent>
+      </Tabs>
     )
   }
 

@@ -21,5 +21,12 @@ export function SessionDetailPane({
         description={t('agents.runLogs.detailDescription')}
       />
     )
-  return <LogDetail mode="session" canvasId={canvasId} sessionId={sessionId} />
+  return (
+    <LogDetail
+      mode="session"
+      initialView="transcript"
+      canvasId={canvasId}
+      sessionId={sessionId}
+    />
+  )
 }
