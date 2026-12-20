@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -23,6 +24,7 @@ import {
 } from './desk'
 import type { Start } from './launch'
 import type { Space } from './media'
+import { StudioAudio } from './studio-audio'
 import { indexCut, type Library } from './timeline'
 
 type Context = Space & {
@@ -30,6 +32,7 @@ type Context = Space & {
   data: Snapshot
   start?: Start
   store: DeskStore
+  audio: StudioAudio
   library: Library
   assets: (incoming: Asset[]) => void
   update: (fn: (snapshot: Snapshot) => Snapshot) => void
@@ -123,6 +126,7 @@ export function SessionProvider({
       pid,
       start,
       update,
+      audio: new StudioAudio(),
       store,
       assets,
       jobKey: [
@@ -134,6 +138,29 @@ export function SessionProvider({
       ] as const,
     }
   })
+  useEffect(() => {
+    const { store, audio } = session
+    const unsubscribe = store.subscribe((state, before) => {
+      if (state.playing && !before.playing) {
+        audio.claim()
+        const doc = liveDocument(state)
+        if (
+          doc.audio.length ||
+          doc.clips.some((c) => c.script?.lines.some((l) => l.voice))
+        )
+          audio.unlock()
+      }
+    })
+    const stop = () => {
+      if (document.hidden) audio.claim()
+    }
+    document.addEventListener('visibilitychange', stop)
+    return () => {
+      document.removeEventListener('visibilitychange', stop)
+      unsubscribe()
+      audio.release()
+    }
+  }, [session])
   const value = useMemo(
     () => ({ ...session, data, caps, library: libraryOf(data.assets) }),
     [session, data, caps],

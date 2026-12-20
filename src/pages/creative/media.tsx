@@ -49,7 +49,7 @@ export function useMedia(
     staleTime: Infinity,
     gcTime: variant === 'poster' ? 90000 : 4000,
   })
-  return { url: useObjectUrl(data), isError }
+  return { url: useObjectUrl(data), blob: data, isError }
 }
 
 export function Waveform({

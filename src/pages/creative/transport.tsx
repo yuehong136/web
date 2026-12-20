@@ -13,12 +13,13 @@ import type { Asset, Sound } from '@/api/creative-document'
 import { Tool, useText } from './common'
 import { liveDocument } from './desk'
 import { dialogue, TICK } from './dialogue-clock'
+import { shortAudio } from './studio-audio'
 import { useMedia } from './media'
 import { useDesk, useSession, useTimeline } from './session'
 import { clamp, duration, FPS, timecode } from './timeline'
 
 export function useClock() {
-  const { store } = useSession()
+  const { store, audio } = useSession()
   const playing = useDesk((s) => s.playing)
   const timeline = useTimeline()
   const loop = useDesk((s) => (s.view === 'scenes' ? s.loop : null))
@@ -29,7 +30,9 @@ export function useClock() {
     const length = timeline.length
     const focusAt = (frame: number) => timeline.at(frame)?.clip.id ?? ''
     store.setState({ focus: focusAt(initial) })
-    let raf = 0
+    let raf = 0,
+      pass = 0
+    audio.anchor(initial * TICK, start)
     const tick = (stamp: number) => {
       const s = store.getState()
       if (!s.playing) return
@@ -39,6 +42,17 @@ export function useClock() {
         loop && absolute >= loop.end
           ? loop.start + ((absolute - loop.start) % (loop.end - loop.start))
           : absolute
+      if (loop && absolute >= loop.end) {
+        const size = loop.end - loop.start
+        const cycle = Math.floor((absolute - loop.start) / size)
+        if (cycle !== pass) {
+          pass = cycle
+          audio.anchor(
+            loop.start * TICK,
+            start + ((cycle * size + loop.start - initial) * 1000) / FPS,
+          )
+        }
+      }
       if (frame >= length) {
         store.setState({
           playing: false,
@@ -59,7 +73,7 @@ export function useClock() {
       cancelAnimationFrame(raf)
       document.removeEventListener('visibilitychange', pause)
     }
-  }, [store, playing, timeline, loop])
+  }, [store, playing, timeline, loop, audio])
   return () => {
     const state = store.getState()
     const length = duration(liveDocument(state))
@@ -77,6 +91,11 @@ export function useClock() {
 function useFollow(playing: boolean, frame: number, url?: string) {
   const { store } = useSession()
   const ref = useRef<HTMLMediaElement | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !url) return
+    return () => el.pause()
+  }, [url])
   useEffect(() => {
     const el = ref.current
     if (!el || !url) return
@@ -132,32 +151,67 @@ export function SyncedVideo({
   )
 }
 
+type SoundPlacement = Pick<Sound, 'volume' | 'in_frame' | 'frames' | 'start'>
+
+function BufferedSound({ blob, item }: { blob: Blob; item: SoundPlacement }) {
+  const { audio, store } = useSession()
+  useEffect(() => {
+    let cancel = false,
+      unfollow: (() => void) | undefined
+    const failed = () => {
+      if (!cancel && store.getState().playing)
+        store.setState({ failure: 'playback_failed', playing: false })
+    }
+    const pending = audio.decode(blob)
+    if (!pending) failed()
+    else
+      void pending
+        .then((buffer) => {
+          if (cancel || !store.getState().playing) return
+          unfollow = audio.follow(buffer, {
+            start: Math.round(item.start * TICK),
+            offset: Math.round(item.in_frame * TICK),
+            samples: Math.round(item.frames * TICK),
+            volume: item.volume,
+          })
+        })
+        .catch(failed)
+    return () => {
+      cancel = true
+      unfollow?.()
+    }
+  }, [audio, store, blob, item])
+  return null
+}
 function Voice({
   item,
   asset,
   frame,
   playing,
 }: {
-  item: Pick<Sound, 'volume' | 'in_frame' | 'frames' | 'start'>
+  item: SoundPlacement
   asset: Asset
   frame: number
   playing: boolean
 }) {
   const space = useSession()
-  const { url, isError } = useMedia(space, asset)
+  const { url, blob, isError } = useMedia(space, asset)
+  const buffered = shortAudio(asset) && typeof AudioContext !== 'undefined'
   const on = frame >= item.start && frame < item.start + item.frames
   const ref = useFollow(
     playing && on,
     item.in_frame + Math.max(0, frame - item.start),
-    url,
+    buffered ? undefined : url,
   )
   useEffect(() => {
-    if (ref.current) ref.current.volume = clamp(item.volume / 100, 0, 1)
-  }, [ref, item.volume, url])
+    if (ref.current && playing) space.audio.level(ref.current, item.volume)
+  }, [ref, space.audio, playing, item.volume, url])
   useEffect(() => {
     if (isError && playing && on)
       space.store.setState({ failure: 'media_offline', playing: false })
   }, [space, isError, playing, on])
+  if (buffered)
+    return playing && blob ? <BufferedSound blob={blob} item={item} /> : null
   return url ? (
     // eslint-disable-next-line jsx-a11y/media-has-caption -- Nonvisual mixer input, controlled by the transport.
     <audio
@@ -177,6 +231,7 @@ export function Transport() {
   const frame = useDesk((s) => s.frame)
   const playing = useDesk((s) => s.playing)
   const [muted, mute] = useState(false)
+  const loop = useDesk((s) => (s.view === 'scenes' ? s.loop : null))
   const doc = useDesk(liveDocument)
   const audio = useMemo(
     () => [
@@ -219,6 +274,8 @@ export function Transport() {
           .filter(
             (a) =>
               a.volume > 0 &&
+              (!loop ||
+                (a.start < loop.end && a.start + a.frames > loop.start)) &&
               frame + FPS >= a.start &&
               frame < a.start + a.frames &&
               library.has(a.asset_id),
