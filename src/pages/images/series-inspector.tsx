@@ -19,6 +19,7 @@ import { SeriesBackground, SeriesObjects } from '@/pages/images/series-objects'
 import {
   effective,
   layoutKey,
+  positionIssue,
   sk,
   validName,
 } from '@/pages/images/series-sheet'
@@ -46,6 +47,7 @@ function CopyFields({ s }: Props) {
           !!(
             s.unchanged(row) &&
             board?.error &&
+            !positionIssue(board.error) &&
             board.issue_layer_id === field.id
           )
         return (
@@ -184,7 +186,7 @@ export function SeriesInspector({ s }: Props) {
                   size="sm"
                   variant="ghost"
                   disabled={locked}
-                  onClick={() => s.locate({ row, format, board }, true)}
+                  onClick={() => s.locate({ row, format, board })}
                 >
                   {t(sk + 'locate')}
                 </Button>

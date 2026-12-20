@@ -77,6 +77,27 @@ export async function verifySeries({
   await scope.getByText('NOVA', { exact: true }).waitFor()
   await ready()
   await snap('42-independent')
+  // An independent headline moved off the canvas should take the user to
+  // position controls. Repairing geometry must not discard the local copy.
+  const horizontal = scope.getByRole('slider', { name: 'Horizontal' })
+  await horizontal.press('Home')
+  const fix = btn('Fix 1', view)
+  await fix.waitFor()
+  await act('Review', view)
+  await act('Inspect North · Wide')
+  await page.waitForFunction(() =>
+    document.activeElement?.matches(
+      '.series-inspector input[type=range], .series-inspector [role=slider]',
+    ),
+  )
+  assert.equal(
+    await page.getByRole('dialog', { name: 'Edit Headline' }).count(),
+    0,
+  )
+  await act('Relink position', scope)
+  await scope.getByText('NOVA', { exact: true }).waitFor()
+  await ready()
+  await fix.waitFor({ state: 'hidden' })
   const checks = events.filter((e) => e.name.endsWith('/plans')).length
   await view
     .getByRole('checkbox', { name: 'Include North · Square', exact: true })

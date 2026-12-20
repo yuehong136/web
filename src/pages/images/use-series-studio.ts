@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   seriesFormats,
@@ -18,6 +18,8 @@ import {
   change,
   move,
   newRow,
+  positionIssue,
+  readyBoard,
   rowContent,
   toggle,
   type SeriesField,
@@ -44,6 +46,10 @@ export function useSeriesStudio(saved: ImageSeries, studio: Studio) {
   const [focus, zoom] = useState(
     () => window.matchMedia?.('(max-width: 760px)').matches ?? false,
   )
+  const objectControls = useRef<HTMLElement>(null)
+  const bindControls = useCallback((section: HTMLElement | null) => {
+    objectControls.current = section
+  }, [])
   const [target, select] = useState(saved.fields[0].id)
   const [field, edit] = useState<SeriesField>()
   const last = saved.runs[0]
@@ -124,14 +130,33 @@ export function useSeriesStudio(saved: ImageSeries, studio: Studio) {
     pick(item.id)
     showFormat(f)
   }
-  function locate(cell: Selection, force = false) {
+  function locate(cell: Selection) {
     selectCell(cell.row, cell.format)
     open(undefined)
     const id = cell.board?.issue_layer_id
     const targetField = saved.fields.find((f) => f.id === id)
-    if (id) select(id)
-    if (targetField && (!cell.board?.png || force)) edit(targetField)
-    else zoom(true)
+    const object = saved.objects.find((item) => item.id === id)
+    if (id && (targetField || object)) select(id)
+    if (
+      targetField &&
+      (!positionIssue(cell.board?.error) || !targetField.movable)
+    ) {
+      edit(targetField)
+      return
+    }
+    // A failed bounds check can have no preview. Keep the grid available
+    // while focusing the control that can correct the offending layer.
+    if (cell.board?.png) zoom(true)
+    requestAnimationFrame(() => {
+      const section = objectControls.current
+      if (!section) return
+      const slider = section.querySelector<HTMLElement>(
+        'input[type="range"], [role="slider"]',
+      )
+      const control = slider ?? section
+      control.focus({ preventScroll: true })
+      section.scrollIntoView({ block: 'nearest' })
+    })
   }
   function replace(next: SeriesRow[]) {
     patch({ ...sheet, rows: next })
@@ -141,7 +166,7 @@ export function useSeriesStudio(saved: ImageSeries, studio: Studio) {
   }
   function add(duplicate = false) {
     if (rows.length >= 10) return
-    const next = newRow(rows.length)
+    const next = newRow(rows.length, rows)
     const inserted = duplicate
       ? { ...row, id: next.id, alias: next.alias }
       : next
@@ -163,7 +188,7 @@ export function useSeriesStudio(saved: ImageSeries, studio: Studio) {
       ...sheet,
       rows: rows.map((r) => ({
         ...r,
-        selected: seriesFormats.filter((f) => !boardFor(r.id, f)?.error),
+        selected: seriesFormats.filter((f) => readyBoard(boardFor(r.id, f))),
       })),
     })
   }
@@ -221,6 +246,7 @@ export function useSeriesStudio(saved: ImageSeries, studio: Studio) {
     format,
     selectCell,
     target,
+    bindControls,
     select,
     focus,
     zoom,

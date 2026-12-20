@@ -10,12 +10,30 @@ import {
 export const sk = 'studio.images.work.series.'
 export const layoutKey = 'studio.images.work.layout.'
 export type SeriesField = ImageSeries['fields'][number]
-export function newRow(index: number): SeriesRow {
+export function positionIssue(error: string | null | undefined) {
+  return (
+    error === 'layer_outside' ||
+    error === 'text_overlap' ||
+    error === 'invalid_geometry'
+  )
+}
+export function readyBoard(board?: {
+  error: string | null
+  warnings: string[]
+}) {
+  return !!board && !board.error && !board.warnings.length
+}
+export function newRow(index: number, existing: SeriesRow[] = []): SeriesRow {
+  const aliases = new Set(existing.map((row) => row.alias.trim()))
+  let alias: string
+  do {
+    alias = String(++index).padStart(2, '0')
+  } while (aliases.has(alias))
   return {
     id: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
       byte.toString(16).padStart(2, '0'),
     ).join(''),
-    alias: String(index + 1).padStart(2, '0'),
+    alias,
     values: {},
     positions: {},
     visibility: {},

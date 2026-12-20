@@ -8,6 +8,8 @@ import {
   linked,
   move,
   newRow,
+  positionIssue,
+  readyBoard,
   record,
   rowContent,
   toggle,
@@ -30,6 +32,28 @@ const make = (): SeriesSheet => ({
   rows: [newRow(0), newRow(1)],
 })
 describe('stable rows, explicit overrides and local history', () => {
+  it('routes bounds errors to position controls and leaves invalid copy editable', () => {
+    expect(
+      ['layer_outside', 'invalid_geometry', 'text_overlap'].every(
+        positionIssue,
+      ),
+    ).toBe(true)
+    expect(
+      ['field_required', 'unsupported_glyph', 'text_overflow'].some(
+        positionIssue,
+      ),
+    ).toBe(false)
+  })
+  it('only selects checked formats without errors or warnings as ready', () => {
+    expect(readyBoard({ error: null, warnings: [] })).toBe(true)
+    expect(readyBoard({ error: null, warnings: ['safe_area'] })).toBe(false)
+    expect(readyBoard({ error: 'field_required', warnings: [] })).toBe(false)
+    expect(readyBoard()).toBe(false)
+  })
+  it('skips existing auto-numbered names after deleting or reordering rows', () => {
+    const rows = [newRow(1), newRow(2)]
+    expect(newRow(rows.length, rows).alias).toBe('04')
+  })
   it('keeps geometry, visibility and text independent when re-linking a title', () => {
     const first = newRow(0)
     const id = title.id
