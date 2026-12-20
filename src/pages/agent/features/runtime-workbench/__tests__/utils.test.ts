@@ -813,3 +813,26 @@ test('buildRuntimeSummary keeps the public runtime rail shape stable', () => {
     lastError: undefined,
   })
 })
+
+test('repeated node inputs show a single query without losing changes or loop iterations', () => {
+  const data = {
+    component_id: 'Agent:1',
+    component_type: 'Agent',
+    component_name: 'Writer',
+  }
+  const first = { query: 'one', nested: { page: 1 } }
+  const second = { ...first, query: 'two' }
+  const nodes = buildRuntimeThoughtChainNodes([
+    { event: 'node_started', data: { ...data, inputs: first } },
+    {
+      event: 'node_finished',
+      data: { ...data, inputs: structuredClone(first) },
+    },
+    { event: 'node_started', data: { ...data, inputs: first } },
+    { event: 'node_finished', data: { ...data, inputs: second } },
+  ])
+  assert.deepEqual(
+    nodes.map(({ inputs }) => inputs),
+    [first, [first, second]],
+  )
+})
