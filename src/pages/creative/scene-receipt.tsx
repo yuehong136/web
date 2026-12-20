@@ -85,6 +85,7 @@ export function SceneReceipt({
   )
   const active = isActive(run),
     paused = waiting(run)
+  const hasControls = active || paused
   const canPause = run.state === 'queued' || run.state === 'running'
   const left = run.steps.length - firstPending(run)
   return (
@@ -99,7 +100,7 @@ export function SceneReceipt({
             <Tool label={tx('runRefresh')} onClick={refresh}>
               <RefreshCw />
             </Tool>
-            {!active && !paused && (
+            {!hasControls && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -148,7 +149,7 @@ export function SceneReceipt({
         </section>
         {tree && <ReceiptSteps run={run} current={current} tree={tree} />}
       </div>
-      {(active || paused) && (
+      {hasControls && (
         <footer className="cs-run-foot">
           <div className="cs-run-stop">
             <Button
