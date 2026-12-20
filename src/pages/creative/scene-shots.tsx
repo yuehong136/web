@@ -27,6 +27,7 @@ import {
   describeScene,
   divide,
   duplicateScene,
+  sceneCopyName,
   mergeBefore,
   moveScene,
 } from './scene-tree'
@@ -151,9 +152,10 @@ export function SceneShots({ tree, block, item }: SceneFocus) {
                       duplicateScene(
                         doc,
                         block,
-                        tx('sceneCopyTitle', { title: scene.title }).slice(
-                          0,
-                          120,
+                        sceneCopyName(
+                          episode,
+                          scene.title,
+                          tx('sceneCopySuffix'),
                         ),
                       ),
                     )

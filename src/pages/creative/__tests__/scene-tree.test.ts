@@ -8,6 +8,7 @@ import {
   moveScene,
   mergeBefore,
   duplicateScene,
+  sceneCopyName,
   sceneTree,
 } from '../scene-tree'
 import {
@@ -102,4 +103,22 @@ it('bounds spoken ranges to neighbors and rejects stale script or audio suggesti
   expect(() => acceptVoice(adopted, voiced, a.id, first.id, audio)).toThrow(
     'revision_changed',
   )
+})
+
+it('names repeated variations once and preserves a unique suffix at the title limit', () => {
+  const episode = {
+    id: newId(),
+    title: 'Cut',
+    scenes: ['夜 2', '夜 2 副本', '夜 2 副本 2'].map((title) => ({
+      id: newId(),
+      note: '',
+      title,
+    })),
+  }
+  expect(sceneCopyName(episode, '夜 2 副本 2', '副本')).toBe('夜 2 副本 3')
+  expect(sceneCopyName(episode, '夜 2 副本 副本', '副本')).toBe('夜 2 副本 3')
+  episode.scenes.push({ id: newId(), note: '', title: 'Sky copy' })
+  expect(sceneCopyName(episode, 'Sky copy', 'copy')).toBe('Sky copy 2')
+  const long = 'x'.repeat(116) + '🌊AB'
+  expect(sceneCopyName(episode, long, '副本')).toBe('x'.repeat(116) + ' 副本')
 })

@@ -35,7 +35,7 @@ export const sceneLabels = {
   sceneBack: '整场前移',
   sceneForward: '整场后移',
   sceneDuplicate: '复用整场',
-  sceneCopyTitle: '{{title}} 副本',
+  sceneCopySuffix: '副本',
   sceneKeepAudio: '镜头和对白一起移动，原声轨留在原时间。',
   sceneArrange: '管理场次',
   sceneControls: '场次与镜头',

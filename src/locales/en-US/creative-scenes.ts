@@ -35,7 +35,7 @@ export const sceneLabels = {
   sceneBack: 'Move scene earlier',
   sceneForward: 'Move scene later',
   sceneDuplicate: 'Duplicate scene',
-  sceneCopyTitle: '{{title}} copy',
+  sceneCopySuffix: 'copy',
   sceneKeepAudio:
     'Dialogue follows shots. Other audio stays at its original time.',
   sceneArrange: 'Organize scenes',

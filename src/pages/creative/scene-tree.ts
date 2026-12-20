@@ -179,6 +179,28 @@ export function mergeBefore(doc: Cut, block: Block) {
   )
 }
 
+// Number variations within the episode. Reserve suffix space before truncating
+// the source, including when the last character is a surrogate pair.
+export function sceneCopyName(episode: Episode, title: string, label: string) {
+  const used = new Set(episode.scenes.map((s) => s.title.trim()))
+  const marker = ' ' + label
+  let stem = title.trim()
+  while (stem) {
+    const base = stem.replace(/ \d+$/, '')
+    if (!base.endsWith(marker)) break
+    stem = base.slice(0, -marker.length).trimEnd()
+  }
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? marker : marker + ' ' + n
+    const prefix = (stem || title)
+      .slice(0, 120 - suffix.length)
+      .replace(/[\uD800-\uDBFF]$/, '')
+      .trimEnd()
+    const name = prefix + suffix
+    if (!used.has(name)) return name
+  }
+}
+
 export function duplicateScene(
   doc: Cut,
   block: Block,
