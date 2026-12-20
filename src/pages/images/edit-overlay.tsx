@@ -185,12 +185,6 @@ export function Markup({
       replace(index, moveMark(selected, ...moves[e.key]))
     }
   }
-  const strict = m.task.mode === 'strict'
-  const box = Math.min(size.width, size.height)
-  const radius = Math.max(
-    box * 0.019,
-    Math.min(box * 0.06, (11 * size.width) / display),
-  )
   const at = (e: PointerEvent<SVGSVGElement>) =>
     position(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY)
   const clear = () => {
@@ -266,9 +260,6 @@ export function Markup({
         ...list.slice(preview.index + 1),
       ]
     : list
-  const paths = marks.map((mark, i) => (
-    <Path key={i} mark={mark} size={size} mask={strict} />
-  ))
   return (
     <svg
       className="edit-overlay"
@@ -295,89 +286,123 @@ export function Markup({
     >
       <desc id={key + '-hint'}>{t(k + 'keyboard')}</desc>
       {!m.hidden && (
-        <>
-          {strict ? (
-            <>
-              <defs>
-                <mask
-                  id={key}
-                  maskUnits="userSpaceOnUse"
-                  x={0}
-                  y={0}
-                  width={size.width}
-                  height={size.height}
-                >
-                  <rect width="100%" height="100%" fill="black" />
-                  {paths}
-                </mask>
-              </defs>
-              <rect
-                width="100%"
-                height="100%"
-                fill="var(--color-danger-solid)"
-                fillOpacity=".5"
-                mask={'url(#' + key + ')'}
-              />
-            </>
-          ) : (
-            paths
-          )}
-          {marks.map((mark, i) => {
-            if (mark.kind === 'erase') return null
-            const point = mark.points[0]
-            const x = (point.x * size.width) / GRID
-            const y = (point.y * size.height) / GRID
-            const cx = Math.max(
-              radius * 1.2,
-              Math.min(size.width - radius * 1.2, x),
-            )
-            const cy = Math.min(
-              size.height - radius * 1.2,
-              y >= radius * 3.2 ? y - 2 * radius : y + 2 * radius,
-            )
-            const selected = i === (preview?.index ?? m.index)
-            return (
-              <g key={i} className="edit-pin" data-mark={i} aria-hidden>
-                <line
-                  x1={cx}
-                  y1={cy}
-                  x2={x}
-                  y2={y}
-                  stroke="var(--color-danger-solid)"
-                  strokeWidth={radius * 0.16}
-                />
-                {selected && (
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r={radius * 1.27}
-                    fill="var(--color-danger-solid)"
-                  />
-                )}
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={radius}
-                  stroke="var(--color-danger-on-solid)"
-                  strokeWidth={radius * 0.13}
-                  fill="var(--color-danger-solid)"
-                />
-                <text
-                  x={cx}
-                  y={cy}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fill="var(--color-danger-on-solid)"
-                  fontSize={radius * 1.22}
-                  fontWeight="600"
-                >
-                  {i + 1}
-                </text>
-              </g>
-            )
-          })}
-        </>
+        <MarkPaths
+          marks={marks}
+          strict={m.task.mode === 'strict'}
+          size={size}
+          display={display}
+          active={preview?.index ?? m.index}
+        />
       )}
     </svg>
+  )
+}
+
+// Identical geometry on editable canvases and read-only consent thumbnails.
+export function MarkPaths({
+  marks,
+  strict,
+  size,
+  display,
+  active = -1,
+}: {
+  marks: EditMark[]
+  strict: boolean
+  size: Size
+  display: number
+  active?: number
+}) {
+  const key = useId()
+  const box = Math.min(size.width, size.height)
+  const radius = Math.max(
+    box * 0.019,
+    Math.min(box * 0.06, (11 * size.width) / display),
+  )
+  const paths = marks.map((mark, i) => (
+    <Path key={i} mark={mark} size={size} mask={strict} />
+  ))
+  return (
+    <>
+      {strict ? (
+        <>
+          <defs>
+            <mask
+              id={key}
+              maskUnits="userSpaceOnUse"
+              x={0}
+              y={0}
+              width={size.width}
+              height={size.height}
+            >
+              <rect width="100%" height="100%" fill="black" />
+              {paths}
+            </mask>
+          </defs>
+          <rect
+            width="100%"
+            height="100%"
+            fill="var(--color-danger-solid)"
+            fillOpacity=".5"
+            mask={'url(#' + key + ')'}
+          />
+        </>
+      ) : (
+        paths
+      )}
+      {marks.map((mark, i) => {
+        if (mark.kind === 'erase') return null
+        const point = mark.points[0]
+        const x = (point.x * size.width) / GRID
+        const y = (point.y * size.height) / GRID
+        const cx = Math.max(
+          radius * 1.2,
+          Math.min(size.width - radius * 1.2, x),
+        )
+        const cy = Math.min(
+          size.height - radius * 1.2,
+          y >= radius * 3.2 ? y - 2 * radius : y + 2 * radius,
+        )
+        const selected = i === active
+        return (
+          <g key={i} className="edit-pin" data-mark={i} aria-hidden>
+            <line
+              x1={cx}
+              y1={cy}
+              x2={x}
+              y2={y}
+              stroke="var(--color-danger-solid)"
+              strokeWidth={radius * 0.16}
+            />
+            {selected && (
+              <circle
+                cx={cx}
+                cy={cy}
+                r={radius * 1.27}
+                fill="var(--color-danger-solid)"
+              />
+            )}
+            <circle
+              cx={cx}
+              cy={cy}
+              r={radius}
+              stroke="var(--color-danger-on-solid)"
+              strokeWidth={radius * 0.13}
+              fill="var(--color-danger-solid)"
+            />
+            <text
+              x={cx}
+              y={cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="var(--color-danger-on-solid)"
+              fontSize={radius * 1.22}
+              fontWeight="600"
+            >
+              {i + 1}
+            </text>
+          </g>
+        )
+      })}
+    </>
   )
 }

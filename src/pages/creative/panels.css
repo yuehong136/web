@@ -147,7 +147,7 @@
   .cs-fields > * {
     min-width: 0;
   }
-  .cs-form label:not(.cs-pick-label),
+  .cs-form label:not(.cs-pick-label, .cs-check),
   .cs-fields > div {
     display: flex;
     align-items: stretch;

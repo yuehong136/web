@@ -187,7 +187,7 @@
     background: var(--cs-tint);
     border-radius: var(--radius-lg);
   }
-  .cs-consent-summary > div {
+  .cs-consent-summary > * {
     min-width: 0;
   }
   .cs-consent-summary strong {
@@ -196,11 +196,47 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .cs-consent-summary img {
-    height: 4rem;
-    aspect-ratio: 1.66;
-    object-fit: cover;
+  .cs-consent-summary[data-many='true'] {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .cs-consent-inputs {
+    padding: 0;
+    border: 0;
+    display: flex;
+    gap: var(--space-xs);
+    flex: none;
+  }
+  .cs-consent-inputs figure {
+    margin: 0;
+    flex: 0 1 7rem;
+    min-width: 0;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+  .cs-consent-inputs:has(figure:only-child) {
+    width: min(32%, 7rem);
+  }
+  .cs-consent-inputs figure > div {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: var(--color-surface);
     border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .cs-consent-inputs :is(img, svg) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .cs-consent-inputs [data-fit='true'] img {
+    object-fit: cover;
+  }
+  .cs-consent-inputs figcaption {
+    margin-top: var(--space-xs);
+    overflow-wrap: anywhere;
   }
   .cs-consent-summary p {
     font-size: var(--text-xs);
@@ -243,12 +279,14 @@
     border-top: 1px solid var(--color-line);
   }
   .cs-take-prompts b {
+    flex: none;
     font-size: var(--text-xs);
     color: var(--color-fg-muted);
   }
   .cs-take-approval .cs-check,
   .cs-direct-panel .cs-check {
     display: flex;
+    flex-direction: row;
     align-items: flex-start;
     gap: var(--space-sm);
     line-height: 1.5;

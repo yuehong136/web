@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { shooting, type Shoot, type ShootItem } from '@/api/creative-shoots'
 import { Button } from '@/components/ui/button'
-import { Cost, operationLabel } from './take-approval'
+import { Cost, operationLabel, RateSource } from './take-approval'
 import { useSession } from './session'
 import { useTake, useSetup } from './shoot-store'
 import { dateTime, Tool, useText, Problem } from './common'
@@ -256,7 +256,13 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
         <small>
           {info && info + ' · '}
           {scope.size.join(' × ')}
-          {scope.cost.source && ' · ' + scope.cost.source} · {r.id.slice(0, 8)}
+          {scope.cost.source && (
+            <>
+              {' '}
+              · <RateSource value={scope.cost.source} />
+            </>
+          )}{' '}
+          · {r.id.slice(0, 8)}
         </small>
       )}
     </article>

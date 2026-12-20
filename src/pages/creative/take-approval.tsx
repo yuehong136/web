@@ -12,7 +12,8 @@ import {
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
-import { type Shoot } from '@/api/creative-shoots'
+import type { Direction, Shoot } from '@/api/creative-shoots'
+import { MarkPaths } from '@/pages/images/edit-overlay'
 import { useText, Problem, dateTime } from './common'
 import { letter, money } from './direction'
 import { useSetup } from './shoot-store'
@@ -20,6 +21,7 @@ import { tc, seconds } from './take-strip'
 import type { Intent, ShootActions } from './use-shoots'
 import { Poster } from './media'
 import { useSession } from './session'
+import { Still } from './take-sources'
 
 export const operationLabel = {
   frame: 'takeLocalFrame',
@@ -38,6 +40,80 @@ export function Cost({ cost }: { cost: Shoot['scope']['cost'] }) {
   return tx(cost.basis === 'metered' ? 'takeMetered' : 'takeUnknown')
 }
 
+export function RateSource({ value }: { value: string }) {
+  const tx = useText()
+  if (value.startsWith('ark_')) return tx('takePriceArk')
+  if (value === 'litellm') return 'LiteLLM'
+  if (value === 'custom') return tx('takeCostLocal')
+  return value
+}
+
+// Freeze the approved frame and vector paths. The media poster of a source
+// video can show a completely different frame from the one being disclosed.
+function Inputs({ d }: { d: Direction }) {
+  const tx = useText()
+  const space = useSession()
+  const [width, height] = useSetup((s) => s.source.size)
+  const pair = d.last_id || d.use_last
+  const images = [
+    {
+      id: d.first_id,
+      frame: d.frame,
+      label: tx(d.action === 'motion' ? 'takeStart' : 'takeVideoFrame'),
+    },
+    ...(pair
+      ? [{ id: d.last_id, frame: d.end - 1, label: tx('takeFinish') }]
+      : []),
+    ...d.reference_ids.map((id, i) => ({
+      id,
+      frame: -1,
+      label: tx('takeReferences') + ' ' + (i + 1),
+    })),
+  ]
+  return (
+    <fieldset className="cs-consent-inputs" aria-label={tx('takeScopePreview')}>
+      {images.map(({ id, frame, label }, i) => {
+        const asset = space.library.get(id ?? '')
+        return (
+          <figure
+            key={i}
+            title={asset?.name ?? label}
+            style={
+              frame >= 0 && !!id && width < height
+                ? { flexBasis: (7 * width) / height + 'rem' }
+                : undefined
+            }
+          >
+            <div
+              data-fit={frame >= 0 && !!id}
+              style={
+                frame >= 0 && !!id ? { aspectRatio: width / height } : undefined
+              }
+            >
+              {asset ? (
+                <Poster space={space} asset={asset} />
+              ) : frame >= 0 && !id ? (
+                <Still frame={frame} />
+              ) : null}
+              {!i && d.action === 'edit' && d.marks.length > 0 && (
+                <svg viewBox={'0 0 ' + width + ' ' + height} aria-hidden="true">
+                  <MarkPaths
+                    size={{ width, height }}
+                    strict={d.mode === 'mask'}
+                    display={110}
+                    marks={d.marks}
+                  />
+                </svg>
+              )}
+            </div>
+            {images.length > 1 && <figcaption>{label}</figcaption>}
+          </figure>
+        )
+      })}
+    </fieldset>
+  )
+}
+
 export function TakeApproval({
   intent,
   actions,
@@ -47,7 +123,6 @@ export function TakeApproval({
 }) {
   const tx = useText(),
     uid = useId()
-  const session = useSession()
   const target = useSetup((s) => s.source)
   const { offer, direction: d } = intent
   const { scope } = offer
@@ -86,7 +161,8 @@ export function TakeApproval({
       ? tx('takeMovieInputs', {
           n: d.reference_ids.length + 1 + Number(!!(d.last_id || d.use_last)),
         })
-      : tx('takeEditInputs', { n: d.reference_ids.length })
+      : tx(scope.track === 'board' ? 'takeEditBase' : 'takeEditStill')
+  const many = !!(d.last_id || d.use_last || d.reference_ids.length)
   return (
     <Dialog
       open
@@ -99,12 +175,8 @@ export function TakeApproval({
           <DialogTitle>{tx(ideas ? 'takeQuoteIdea' : 'takeQuote')}</DialogTitle>
         </DialogHeader>
         <DialogBody className="cs-form cs-take-approval">
-          <section className="cs-consent-summary">
-            {target.asset && !ideas && (
-              <div>
-                <Poster space={session} asset={target.asset} />
-              </div>
-            )}
+          <section className="cs-consent-summary" data-many={many}>
+            {!ideas && <Inputs d={d} />}
             <div>
               <strong>
                 {tx(operationLabel[action])} · {target.name}
@@ -149,8 +221,11 @@ export function TakeApproval({
             <dd>
               {brief}
               {!motion &&
+                !!d.reference_ids.length &&
+                ' ' + tx('takeEditInputs', { n: d.reference_ids.length })}
+              {!motion &&
                 d.marks.length > 0 &&
-                ' ' + tx('takeEditMarks', { n: d.marks.length })}
+                ' ' + tx(d.mode === 'mask' ? 'takeEditMask' : 'takeEditMarks')}
               {!!d.text_id && ' ' + tx('takeCaptionPrivate')}
             </dd>
             {motion && (
@@ -161,7 +236,7 @@ export function TakeApproval({
                     s: generated,
                     d: seconds(d.end - d.start),
                   })}
-                  {d.mode === 'mask' && ' ' + tx('takeMaskMovie')}
+                  {d.mode === 'mask' && ' ' + tx('takeLocalMask')}
                 </dd>
               </>
             )}
@@ -173,6 +248,14 @@ export function TakeApproval({
                 <span>{v.prompt}</span>
               </p>
             ))}
+            {d.marks.map((m, i) =>
+              m.kind !== 'erase' && m.note.trim() ? (
+                <p key={'m' + i}>
+                  <b>{tx('takeMarkNo', { n: i + 1 })}</b>
+                  <span>{m.note}</span>
+                </p>
+              ) : null,
+            )}
           </div>
           <div>
             <div className="cs-line">
@@ -181,9 +264,7 @@ export function TakeApproval({
               </strong>
               {cost.source && (
                 <small>
-                  {cost.source.startsWith('ark_')
-                    ? tx('takePriceArk')
-                    : cost.source}
+                  <RateSource value={cost.source} />
                 </small>
               )}
             </div>

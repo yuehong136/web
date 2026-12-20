@@ -110,9 +110,8 @@ const input = () =>
   document.querySelector<HTMLTextAreaElement>(
     'textarea[aria-label="创作要求"]',
   )!
-async function typeText(text: string) {
+async function typeText(text: string, el = input()) {
   await act(async () => {
-    const el = input()
     Object.getOwnPropertyDescriptor(
       HTMLTextAreaElement.prototype,
       'value',
@@ -225,6 +224,10 @@ it('binds mark and range hotkeys to this tool only, and keeps references separat
   await keyboard(panel, 'o')
   await click('局部重绘')
   await keyboard(host.querySelector('svg.edit-overlay')!, 'Enter')
+  const note = host.querySelector<HTMLTextAreaElement>(
+    'textarea:not([aria-label="创作要求"])',
+  )!
+  await typeText('保留礁石', note)
   await typeText('沿海')
   await keyboard(input(), 'ArrowRight')
   await click('检查范围与费用')
@@ -235,12 +238,28 @@ it('binds mark and range hotkeys to this tool only, and keeps references separat
     end: 3,
     frame: 2,
     mode: 'mask',
-    marks: [{ kind: 'box' }],
+    marks: [{ kind: 'box', note: '保留礁石' }],
   })
+  const disclosure = document.querySelector('.cs-take-approval')!
+  expect(disclosure.querySelector('svg mask')).toBeTruthy()
+  expect(disclosure.textContent).toContain('保留礁石')
+  expect(disclosure.textContent).toContain('所选整帧')
+  expect(disclosure.textContent).not.toContain('0 张参考图')
+  expect(shoots.frame).toHaveBeenCalledWith(
+    space.pid,
+    rev.id,
+    request.target_id,
+    2,
+    expect.anything(),
+  )
   await click('取消')
   await settled(() => !find('确认调用一次'))
   await click('给我几个方向')
   await settled(() => !!find('确认调用一次'))
+  expect(document.querySelector('.cs-consent-inputs')).toBeNull()
+  expect(
+    document.querySelector('.cs-take-approval')?.textContent,
+  ).not.toContain('保留礁石')
   expect(vi.mocked(shoots.quote).mock.calls[1][1]).toMatchObject({
     action: 'ideas',
     model_id: ideas.id,

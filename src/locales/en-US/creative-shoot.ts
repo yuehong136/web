@@ -128,8 +128,8 @@ export const shootLabels = {
   takeVisible: 'Sent to model',
   takeOnlyWords:
     'Brief, timing and language only. The assistant cannot see the image.',
-  takeEditInputs: 'Full source image, directions and {{n}} reference images.',
-  takeEditMarks: 'Includes {{n}} annotations and notes.',
+  takeEditInputs: 'Also sends {{n}} reference images.',
+  takeEditMarks: 'Includes a marked guide, positions and notes.',
   takeCaptionPrivate: 'Captions are changed inside the project.',
   takeMovieInputs:
     'Directions and {{n}} full images. No source video or audio.',
@@ -231,4 +231,14 @@ export const shootLabels = {
   takeFrameStored: 'Saved to media for use as a reference.',
   takeFollow: 'See this take',
   takePx: '{{n}} px',
+  trial_copy_failed:
+    'The model replied, but the copy was interrupted. Check usage before trying again.',
+  takeEditBase: 'Full source image and directions.',
+  takeEditStill:
+    'The selected full frame and directions, without video or audio.',
+  takeEditMask: 'Includes a mask, positions and notes.',
+  takeMarkNo: 'Mark {{n}}',
+  takeLocalMask: 'The fixed mask is only used for local compositing.',
+  takeScopePreview: 'Images used for this take',
+  takeCostLocal: 'Project rate card',
 } as const
