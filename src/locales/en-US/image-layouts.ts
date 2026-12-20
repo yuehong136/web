@@ -88,12 +88,11 @@ export const layout = {
   },
   errors: {
     text_overlap:
-      'Text overlaps a protected object or other text. Move it or scale it down.',
+      'Text overlaps an object or other text. Shorten or move it. Adjust locked content in the original.',
     template_changed:
       'The layout changed. Recreate the template from its original version.',
-
     text_overflow:
-      'Text does not fit. Shorten the title or reduce the font size in Layers.',
+      'Text does not fit. Shorten it or reduce the font size in Layers.',
     layer_outside:
       'An object extends beyond the artboard. Move it, reduce its size or reset its position.',
     empty_layout: 'This artboard is empty. Show at least one layer.',
