@@ -10,12 +10,18 @@ import { useSession, SessionProvider } from '../session'
 import { isDirty, type DeskStore } from '../desk'
 import { keyOf } from '../common'
 import { newId } from '@/api/creative'
-import { addVersion, bind, describePlacement } from '../scene-edits'
+import {
+  addVersion,
+  bind,
+  describePlacement,
+  createLine,
+  changeLine,
+} from '../scene-edits'
 import { makeBatch } from '../scene-work'
 import { reviewIndex } from '../review-room'
 import { indexCut } from '../timeline'
 import { captionFile, vttFor } from '../scene-captions'
-import { groupShots } from '../scene-tree'
+import { groupShots, divide } from '../scene-tree'
 import { audio, data, documentA, space, caps, library } from './studio-fixtures'
 
 let root: Root,
@@ -448,4 +454,70 @@ it('limits a paid batch, retains unknown rates, and generates escaped local capt
   expect(scene.base).toBe(72)
   expect(scene.shots[0].from).toBe(0)
   expect(scene.shots[0].item.clip.id).toBe(b.id)
+})
+it('keeps cross-episode selections explicit while filtering and opens a scope without a dispatch', async () => {
+  const base = divide(grouped, indexCut(grouped, library).video[1], 'East')
+  const cue = createLine(base.clips[1], 0, 'Goodnight')
+  const doc = changeLine(base, base.clips[1].id, cue)
+  const quote = vi.spyOn(sceneRuns, 'quote')
+  const start = vi.spyOn(sceneRuns, 'start')
+  await mount(doc)
+  await click('全片总览')
+  await click('缺配音 1')
+  expect(document.querySelectorAll('.cs-overview-card')).toHaveLength(1)
+  await click('选中匹配场次')
+  await click('全部 2')
+  await typeIn(
+    document.querySelector<HTMLInputElement>('.cs-overview-actions input')!,
+    'not found',
+  )
+  expect(document.querySelector('dialog')?.textContent).toContain(
+    '另有 1 场未显示',
+  )
+  await click('只看已选')
+  expect(document.querySelector('.cs-overview-card')?.textContent).toContain(
+    'Goodnight',
+  )
+  await click('返回筛选')
+  await click('重置筛选')
+  await click('选中匹配场次')
+  await click('预览')
+  await available('核对任务')
+  expect(desk.getState().sceneTask?.targets).toEqual(
+    doc.clips.map((c) => c.script!.scene_id),
+  )
+  expect(
+    document.querySelectorAll('.cs-run-pick[data-picked="true"]'),
+  ).toHaveLength(2)
+  expect(quote).not.toHaveBeenCalled()
+  expect(start).not.toHaveBeenCalled()
+  expect(isDirty(desk.getState())).toBe(false)
+})
+it('prepares only editable missing cues across the selected scenes', async () => {
+  const [a, b] = grouped.clips
+  const cue = createLine(b, 0, 'Hello')
+  const doc = changeLine(
+    changeLine(grouped, a.id, createLine(a, 0, 'Locked')),
+    b.id,
+    cue,
+  )
+  const locked = {
+    ...doc,
+    clips: doc.clips.map((c) => ({ ...c, locked: c.id === a.id })),
+  }
+  await mount(locked)
+  await click('全片总览')
+  await click('选中匹配场次')
+  await click('补配音 · 1 句')
+  expect(desk.getState().sceneTask).toMatchObject({
+    mode: 'voice',
+    targets: [cue.id],
+  })
+  await click('全片总览')
+  await click('打开场次 B')
+  expect(desk.getState()).toMatchObject({
+    frame: a.frames,
+    focus: b.id,
+    scenePane: 'sceneShots',
+  })
 })

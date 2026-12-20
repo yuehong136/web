@@ -102,9 +102,16 @@ export function SceneRuns({ feed, save, ...focus }: Props) {
         />
       ) : (
         <SceneRequest
+          key={state?.request ?? state?.target ?? state?.mode}
           {...focus}
           intent={
-            state?.mode ? { mode: state.mode, target: state.target } : null
+            state?.mode
+              ? {
+                  mode: state.mode,
+                  target: state.target,
+                  targets: state.targets,
+                }
+              : null
           }
           hasHistory={!!items.length}
           history={history}

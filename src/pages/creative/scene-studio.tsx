@@ -78,7 +78,13 @@ export function SceneStudio({
           data-expanded={expanded}
           inert={drawer || blocked}
         >
-          <SceneViewer tree={tree} item={item} block={block} focus={focus} />
+          <SceneViewer
+            runs={feed.data?.items}
+            tree={tree}
+            item={item}
+            block={block}
+            focus={focus}
+          />
           {!focus && (
             <aside className="cs-seq-side" aria-label={tx('sceneTabs')}>
               <div className="cs-seq-tabs">

@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Tool, useText } from './common'
 import { Poster, useVisible } from './media'
 import { useSession } from './session'
+import { containsText } from './scene-overview-index'
 import { groupShots, type Block, type Tree } from './scene-tree'
 import { FPS, timecode, type Segment } from './timeline'
 
@@ -136,18 +137,7 @@ export function SceneIndex({
   const matches = (block: Block) => {
     if (flagged && !block.items.some((s) => tree.risks.has(s.clip.id)))
       return false
-    if (!query) return true
-    const words = [
-      block.episode?.title,
-      block.scene?.title,
-      block.scene?.note,
-      ...block.items.flatMap(({ clip, shot }) => [
-        shot.title,
-        shot.note,
-        ...(clip.script?.lines ?? []).flatMap((l) => [l.speaker, l.text]),
-      ]),
-    ]
-    return words.some((s) => s?.toLocaleLowerCase().includes(query))
+    return containsText(block, query)
   }
   const canGroup = tree.blocks.some(
     (b) => !b.scene && b.items.some((s) => !s.clip.locked),

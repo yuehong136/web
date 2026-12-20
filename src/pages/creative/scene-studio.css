@@ -255,6 +255,13 @@
     padding: var(--space-sm) var(--space-md);
     gap: var(--space-xs);
   }
+  .cs-seq-title .cs-overview-trigger {
+    padding-inline: var(--space-xs);
+    color: var(--color-fg-muted);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-title .cs-overview-trigger span {
+    display: none;
+  }
   .cs-seq-title > div {
     display: flex;
     flex: 1;

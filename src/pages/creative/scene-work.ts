@@ -48,7 +48,7 @@ export const progress = {
   uncertain: 'runUncertain',
 } as const satisfies Record<Unit['state'], string>
 export type Target = { id: string; block: Block; shot: Segment; cue?: Cue }
-export type Intent = { mode: RunMode; target?: string }
+export type Intent = { mode: RunMode; target?: string; targets?: string[] }
 export const waiting = (r: SceneRun) => r.state === 'paused'
 export function targetList(tree: Tree, mode: RunMode): Target[] {
   if (mode === 'voice')

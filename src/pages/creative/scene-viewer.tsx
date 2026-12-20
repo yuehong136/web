@@ -16,6 +16,8 @@ import { timecode, type Segment } from './timeline'
 import { CueStrip } from './cue-strip'
 import lineStyles from './scene-lines.css?inline'
 import { Monitor } from './monitor'
+import { OverviewButton } from './scene-overview'
+import type { SceneRun } from '@/api/creative-runs'
 
 export type SceneFocus = { tree: Tree; block: Block; item: Segment }
 function Reel({ block, item, tree }: SceneFocus) {
@@ -106,7 +108,8 @@ export function SceneViewer({
   block,
   item,
   focus,
-}: SceneFocus & { focus: boolean }) {
+  runs,
+}: SceneFocus & { focus: boolean; runs?: SceneRun[] }) {
   const tx = useText()
   const { store } = useSession()
   const lines = useDesk((s) => s.scenePane === 'sceneLines')
@@ -134,6 +137,7 @@ export function SceneViewer({
           <small>{block.episode?.title ?? tx('scenes')}</small>
           <strong>{block.scene?.title ?? item.shot.title}</strong>
         </div>
+        {!focus && <OverviewButton tree={tree} block={block} runs={runs} />}
         <Tool label={tx('scenePrevious')} disabled={!i} onClick={() => go(-1)}>
           <ChevronLeft />
         </Tool>

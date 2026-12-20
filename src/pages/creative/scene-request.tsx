@@ -134,7 +134,7 @@ export function SceneRequest({
   const allowed = models.data?.filter((m) => m.modes.includes(mode)) ?? []
   const choice = allowed.find((m) => m.id === model) ?? allowed[0]
   const [picks, pick] = useState<string[] | null>(
-    intent?.target ? [intent.target] : null,
+    intent?.targets ?? (intent?.target ? [intent.target] : null),
   )
   const options = useMemo(() => targetList(tree, mode), [tree, mode])
   const current = options.filter((t) => t.block === block)

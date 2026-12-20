@@ -46,7 +46,13 @@ interface Desk {
   playing: boolean
   scenePane: ScenePane
   sceneLine: string | null
-  sceneTask: { id?: string; mode?: RunMode; target?: string } | null
+  sceneTask: {
+    id?: string
+    mode?: RunMode
+    target?: string
+    targets?: string[]
+    request?: string
+  } | null
   loop: { start: number; end: number; cue?: string } | null
   directing: boolean
   trial: Trial | null
