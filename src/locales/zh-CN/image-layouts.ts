@@ -83,7 +83,7 @@ export const layout = {
     publish: '保存 {{count}} 个版本',
   },
   errors: {
-    text_overlap: '文字遮住了受保护的主体。请移动文字或缩小文字框。',
+    text_overlap: '文字与主体或其他文字重叠。请移动文字或缩小文字框。',
     template_changed: '模板布局已变化，请从原版本重新创建。',
 
     text_overflow: '文字超出文本框，请缩短标题或返回图层调整字号。',

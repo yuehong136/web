@@ -157,7 +157,7 @@ export const work = {
   lineHeight: '行高 (px)',
   applyText: '应用文字',
   errors: {
-    text_overlap: '文字遮住了受保护的主体。请移动文字或缩小文字框。',
+    text_overlap: '文字与主体或其他文字重叠。请移动文字或缩小文字框。',
     template_changed: '模板布局已变化，请从原版本重新创建。',
     template_locked: '模板已锁定此属性，请从原版调整。',
     template_source: '请选择有效的文字层，或从普通排版新建模板。',
