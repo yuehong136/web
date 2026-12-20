@@ -224,6 +224,7 @@ type Props = {
   error: unknown
   retry: () => void
   close: () => void
+  onEdit?: () => void
 }
 
 export function ReviewRoom({
@@ -236,6 +237,7 @@ export function ReviewRoom({
   error,
   retry,
   close,
+  onEdit = close,
 }: Props) {
   const tx = useText()
   const { store, audio, caps } = useSession()
@@ -248,14 +250,17 @@ export function ReviewRoom({
   const vtt = useCaptionFile(clips, true)
   const srt = useCaptionFile(clips, false)
   const index = useMemo(() => reviewIndex(items ?? []), [items])
-  const active = index.shots.find((s) => s.from <= at && at < s.until)
-  const frame = Math.floor(at / TICK)
+  // The media API reports the exclusive end on completion. Keep the final frame editable.
+  const last = Math.min(length, index.shots.at(-1)?.until ?? length)
+  const sample = last ? Math.min(at, last - 1) : at
+  const active = index.shots.find((s) => s.from <= sample && sample < s.until)
+  const frame = Math.floor(sample / TICK)
   const back = () => {
     if (!active || !current) return
     const state = store.getState()
     if (state.base.id !== revision || isDirty(state)) return
-    const line = index.lines.find((c) => c.from <= at && at < c.until)
-    close()
+    const line = index.lines.find((c) => c.from <= sample && sample < c.until)
+    onEdit()
     state.inspect(null)
     state.setView(
       caps.production && active.item.clip.script?.scene_id ? 'scenes' : 'cut',
@@ -342,21 +347,29 @@ export function ReviewRoom({
                   </code>
                   <Tool
                     label={tx('nextFrame')}
-                    disabled={(frame + 1) * TICK >= length}
+                    disabled={(frame + 1) * TICK >= last}
                     onClick={() => seek((frame + 1) * TICK)}
                   >
                     <ChevronRight />
                   </Tool>
-                  {current && active && (
-                    <Tool label={tx('reviewBack')} onClick={back}>
+                  {current && active && !!length && !failed && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="cs-review-return"
+                      aria-label={tx('reviewBack')}
+                      title={tx('reviewBack')}
+                      onClick={back}
+                    >
                       <LocateFixed />
-                    </Tool>
+                      <span>{tx('reviewBack')}</span>
+                    </Button>
                   )}
                 </div>
                 {failed && <Problem reason="playback_failed" />}
               </div>
               {!!items?.length && (
-                <ReviewIndex at={at} seek={seek} index={index} />
+                <ReviewIndex at={sample} seek={seek} index={index} />
               )}
             </div>
           ) : (

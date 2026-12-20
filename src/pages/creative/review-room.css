@@ -31,6 +31,9 @@
     min-height: 0;
     gap: var(--space-sm);
   }
+  .cs-review-screen {
+    container-type: inline-size;
+  }
   .cs-review-screen video {
     object-fit: contain;
     width: 100%;
@@ -48,6 +51,25 @@
   .cs-review-controls code {
     font-size: var(--text-xs);
     white-space: nowrap;
+  }
+  @container (width < 30rem) {
+    .cs-review-screen .cs-review-controls {
+      gap: 0;
+    }
+    .cs-review-return span {
+      display: none;
+    }
+    .cs-review-controls .cs-review-return {
+      padding-inline: var(--space-sm);
+    }
+  }
+  @container (width < 18rem) {
+    .cs-review-screen .cs-review-controls code {
+      font-size: calc(var(--text-xs) * 0.92);
+    }
+    .cs-review-controls > button {
+      flex-shrink: 1;
+    }
   }
   .cs-review-scroll > div {
     position: relative;
