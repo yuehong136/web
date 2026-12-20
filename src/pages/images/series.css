@@ -27,6 +27,22 @@
     gap: var(--space-md);
     flex-wrap: wrap;
   }
+  .series-compare-pins {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-sm);
+    margin-block: var(--space-md);
+  }
+  .series-compare-source {
+    display: grid;
+    min-width: 0;
+    justify-items: center;
+    gap: var(--space-xs);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
   .series-compare-pins .template-image {
     width: 100%;
     height: min(8rem, 20dvh);

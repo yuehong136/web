@@ -77,7 +77,7 @@ export function AssetLabel({ asset }: { asset: ProjectAsset }) {
 function Comparison({ asset }: { asset: ProjectAsset }) {
   const { name, file } = usePinSource(asset)
   return (
-    <div className="grid min-w-0 justify-items-center gap-space-xs text-xs">
+    <div className="series-compare-source">
       <TemplateImage id={file} />
       <span>{'V' + asset.number + ' · ' + name}</span>
     </div>
@@ -172,7 +172,7 @@ function AssetTile({
           <p className="truncate text-center font-medium">
             {asset.title + ' · ' + t(sk + 'roles.' + asset.role)}
           </p>
-          <div className="series-compare-pins my-space-md grid grid-cols-[1fr_auto_1fr] items-center gap-space-sm">
+          <div className="series-compare-pins">
             <Comparison asset={asset} />
             <ArrowRight aria-hidden className="size-icon-sm text-fg-muted" />
             <Comparison asset={upgrade} />
