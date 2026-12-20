@@ -9,7 +9,8 @@ import {
   type SceneEdit,
 } from './timeline'
 
-export type View = 'cut' | 'story' | 'board'
+export type View = 'cut' | 'story' | 'board' | 'scenes'
+export type ScenePane = 'sceneShots' | 'sceneRoles' | 'sceneLines' | 'sceneRuns'
 export type Panel =
   | 'files'
   | 'properties'
@@ -41,6 +42,8 @@ interface Desk {
   source: string
   frame: number
   playing: boolean
+  scenePane: ScenePane
+  loop: { start: number; end: number } | null
   directing: boolean
   trial: Trial | null
   left: boolean
@@ -83,6 +86,7 @@ function focusEdit(s: Desk, edit: SceneEdit) {
     focus: clip ? key : s.view === 'board' ? s.focus : '',
     layer: layer ? key : s.view !== 'board' ? s.layer : '',
     playing: false,
+    loop: null,
   }
 }
 
@@ -122,6 +126,8 @@ export function createDesk(
       frame: 0,
       playing: false,
       directing: false,
+      scenePane: 'sceneShots',
+      loop: null,
       trial: null,
       left: true,
       right: null,
@@ -249,6 +255,10 @@ export function createDesk(
         set((s) => ({
           frame: bounded(s.trial?.edit.document ?? s.doc, frame),
           focus: focus ?? s.focus,
+          loop:
+            s.loop && frame >= s.loop.start && frame < s.loop.end
+              ? s.loop
+              : null,
           playing: false,
           group: null,
         }))
@@ -259,10 +269,14 @@ export function createDesk(
             ? {}
             : {
                 view,
+                loop: null,
                 group: null,
                 playing: false,
                 right:
-                  s.right === 'properties' || s.right === 'layers'
+                  s.right === 'properties' ||
+                  s.right === 'layers' ||
+                  view === 'scenes' ||
+                  s.view === 'scenes'
                     ? null
                     : s.right,
                 mobile: null,

@@ -71,7 +71,10 @@ export type Tree = ReturnType<typeof sceneTree>
 function assign(clip: Clip, scene_id: string) {
   return { ...clip, script: { ...(clip.script ?? emptyScript()), scene_id } }
 }
-export function groupShots(doc: Cut, episodeName: string): Cut {
+export function groupShots(
+  doc: Cut,
+  episodeName: string | ((n: number) => string),
+): Cut {
   const book = bookOf(doc)
   const episodes = book.episodes.slice()
   const shots = new Map(doc.shots.map((s) => [s.id, s]))
@@ -87,7 +90,10 @@ export function groupShots(doc: Cut, episodeName: string): Cut {
     if (!group || group.scenes.length >= 512) {
       group = {
         id: newId(),
-        title: episodeName + ' ' + (episodes.length + 1),
+        title:
+          typeof episodeName === 'function'
+            ? episodeName(episodes.length + 1)
+            : episodeName + ' ' + (episodes.length + 1),
         scenes: [],
       }
       episodes.push(group)

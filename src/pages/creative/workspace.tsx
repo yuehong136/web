@@ -29,6 +29,9 @@ import { Header, Rail } from './workspace-controls'
 import './workspace.css'
 import './panels.css'
 
+const Scenes = lazy(() =>
+  import('./scene-studio').then((m) => ({ default: m.SceneStudio })),
+)
 const Direct = lazy(() =>
   import('./take-workspace').then((m) => ({ default: m.TakeWorkspace })),
 )
@@ -127,6 +130,7 @@ export function Workspace() {
     store.setState({ playing: false })
     showSave(true)
   }
+  const scenes = view === 'scenes' && caps.production
   const showLeft = left && !focus && !trial && (!compact || mobile === 'left')
   const showRight =
     !!right &&
@@ -134,9 +138,11 @@ export function Workspace() {
     !trial &&
     (right !== 'source' || view !== 'cut') &&
     (!compact || mobile === 'right' || right === 'source')
-  const overlay = compact && (showLeft || showRight)
+  const overlay = scenes ? showRight : compact && (showLeft || showRight)
   const close = () =>
-    showLeft ? store.setState({ mobile: null }) : store.getState().inspect(null)
+    showLeft && !scenes
+      ? store.setState({ mobile: null })
+      : store.getState().inspect(null)
   const openTake = () =>
     store.setState({
       directing: true,
@@ -233,7 +239,7 @@ export function Workspace() {
           dismiss={() => store.setState({ failure: null })}
         />
         {trial && <TrialBar document={trial.edit.document} />}
-        <div className="cs-stage" data-overlay={overlay}>
+        <div className="cs-stage" data-overlay={overlay} data-scenes={!!scenes}>
           {overlay && (
             <button
               type="button"
@@ -242,7 +248,7 @@ export function Workspace() {
               onClick={close}
             />
           )}
-          {showLeft && (
+          {showLeft && !scenes && (
             <aside className="cs-left" aria-label={tx('panelMedia')}>
               <Shelf
                 browse={
@@ -259,24 +265,38 @@ export function Workspace() {
               />
             </aside>
           )}
-          <div className="cs-main" inert={overlay}>
-            {view === 'cut' ? (
-              <>
-                <Monitor />
-                <Filmstrip />
-              </>
-            ) : view === 'story' ? (
-              <Storyboard />
-            ) : (
-              <Suspense
-                fallback={<output className="m-auto">{tx('loading')}</output>}
-              >
-                <Board />
-              </Suspense>
-            )}
-          </div>
+          {scenes ? (
+            <Suspense
+              fallback={<output className="m-auto">{tx('loading')}</output>}
+            >
+              <Scenes
+                showIndex={showLeft && !overlay}
+                blocked={overlay}
+                focus={focus}
+                compact={compact}
+                save={save}
+              />
+            </Suspense>
+          ) : (
+            <div className="cs-main" inert={overlay}>
+              {view === 'cut' ? (
+                <>
+                  <Monitor />
+                  <Filmstrip />
+                </>
+              ) : view === 'story' ? (
+                <Storyboard />
+              ) : (
+                <Suspense
+                  fallback={<output className="m-auto">{tx('loading')}</output>}
+                >
+                  <Board />
+                </Suspense>
+              )}
+            </div>
+          )}
           <Right active={showRight} save={save} />
-          {!focus && !trial && <Rail compact={compact} />}
+          {!scenes && !focus && !trial && <Rail compact={compact} />}
         </div>
       </Activity>
       {saving && <SaveVersion close={closeSave} />}

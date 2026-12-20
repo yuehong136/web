@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,6 +12,7 @@ import {
 import type { Asset, Sound } from '@/api/creative-document'
 import { Tool, useText } from './common'
 import { liveDocument } from './desk'
+import { dialogue, TICK } from './dialogue-clock'
 import { useMedia } from './media'
 import { useDesk, useSession, useTimeline } from './session'
 import { clamp, duration, FPS, timecode } from './timeline'
@@ -20,6 +21,7 @@ export function useClock() {
   const { store } = useSession()
   const playing = useDesk((s) => s.playing)
   const timeline = useTimeline()
+  const loop = useDesk((s) => (s.view === 'scenes' ? s.loop : null))
   useEffect(() => {
     if (!playing) return
     const start = performance.now()
@@ -31,8 +33,12 @@ export function useClock() {
     const tick = (stamp: number) => {
       const s = store.getState()
       if (!s.playing) return
-      const frame =
+      const absolute =
         initial + Math.floor((Math.max(0, stamp - start) * FPS) / 1000)
+      const frame =
+        loop && absolute >= loop.end
+          ? loop.start + ((absolute - loop.start) % (loop.end - loop.start))
+          : absolute
       if (frame >= length) {
         store.setState({
           playing: false,
@@ -53,14 +59,17 @@ export function useClock() {
       cancelAnimationFrame(raf)
       document.removeEventListener('visibilitychange', pause)
     }
-  }, [store, playing, timeline])
+  }, [store, playing, timeline, loop])
   return () => {
     const state = store.getState()
     const length = duration(liveDocument(state))
     if (length)
       store.setState({
         playing: !state.playing,
-        frame: !state.playing && state.frame >= length - 1 ? 0 : state.frame,
+        frame:
+          !state.playing && state.frame >= length - 1
+            ? (state.loop?.start ?? 0)
+            : state.frame,
       })
   }
 }
@@ -129,7 +138,7 @@ function Voice({
   frame,
   playing,
 }: {
-  item: Sound
+  item: Pick<Sound, 'volume' | 'in_frame' | 'frames' | 'start'>
   asset: Asset
   frame: number
   playing: boolean
@@ -168,7 +177,28 @@ export function Transport() {
   const frame = useDesk((s) => s.frame)
   const playing = useDesk((s) => s.playing)
   const [muted, mute] = useState(false)
-  const audio = useDesk((s) => liveDocument(s).audio)
+  const doc = useDesk(liveDocument)
+  const audio = useMemo(
+    () => [
+      ...doc.audio,
+      ...dialogue(doc).flatMap(({ line, at }) => {
+        const v = line.voice
+        return v
+          ? [
+              {
+                id: line.id,
+                asset_id: v.asset_id,
+                volume: v.volume,
+                start: at / TICK,
+                in_frame: v.in_sample / TICK,
+                frames: v.samples / TICK,
+              },
+            ]
+          : []
+      }),
+    ],
+    [doc],
+  )
   const pos = clock.at(frame)
   const jump = (f: number) =>
     store.getState().move(f, clock.at(f)?.clip.id ?? '')
@@ -229,7 +259,10 @@ export function Transport() {
           onClick={() => {
             store.setState({
               playing: !playing,
-              frame: !playing && frame >= clock.length - 1 ? 0 : frame,
+              frame:
+                !playing && frame >= clock.length - 1
+                  ? (store.getState().loop?.start ?? 0)
+                  : frame,
             })
           }}
         >

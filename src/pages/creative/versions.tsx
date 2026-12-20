@@ -50,11 +50,16 @@ function Impact({ value, compact }: { value: Preview; compact?: boolean }) {
   const { library } = useSession()
   const { duration, previous_duration, placements, board, shots } = value.impact
   const count = placements.length
-  const sameAudio = !placements.some(
-    (p) => p.track === 'a1' || p.track === 'a2',
-  )
+  const seq = value.impact.sequence
+  const sameAudio =
+    !seq && !placements.some((p) => p.track === 'a1' || p.track === 'a2')
   const summary = [
     count ? tx('savedClips', { n: count }) : '',
+    seq?.book ? tx('sceneBookChanged') : '',
+    seq?.dirty.length ? tx('sceneChanged', { n: seq.dirty.length }) : '',
+    seq?.reusable.length ? tx('sceneReused', { n: seq.reusable.length }) : '',
+    seq?.removed.length ? tx('sceneRetired', { n: seq.removed.length }) : '',
+    seq?.risks.length ? tx('sceneRiskCount', { n: seq.risks.length }) : '',
     board ? tx('canvasChanged') : shots && !count ? tx('shotsChanged') : '',
     count === 1 && placements[0].uses > 1
       ? tx('uses', { n: placements[0].uses })

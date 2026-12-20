@@ -1,1 +1,1 @@
-export const creativeStatus = { translated: 38, englishFallback: 656 } as const
+export const creativeStatus = { translated: 38, englishFallback: 734 } as const

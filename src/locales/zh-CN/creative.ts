@@ -1,7 +1,9 @@
+import { sceneLabels } from './creative-scenes'
 import { shootLabels } from './creative-shoot'
 
 export default {
   creative: {
+    ...sceneLabels,
     ...shootLabels,
     brand: 'Cairvo Studio',
     projects: '我的项目',

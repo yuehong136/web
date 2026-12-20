@@ -14,6 +14,7 @@ import { FrameReview } from './frame-review'
 import { ASSET_DRAG, useActions, useSwapIssue } from './actions'
 import { Tool, useText } from './common'
 import { liveDocument } from './desk'
+import { cueAt } from './dialogue-clock'
 import { Missing, useMedia } from './media'
 import { useDesk, useSession, useTimeline } from './session'
 import { FPS, indexCut, timecode, type Segment } from './timeline'
@@ -195,6 +196,7 @@ function Program({ ratio }: { ratio: Format }) {
   const [over, hover] = useState(false)
   const old = useMemo(() => indexCut(base, library), [base, library])
   const current = timeline.at(frame)
+  const cue = current && cueAt(current.clip, frame - current.start)
   const compare = trial && old.length > 0 && old.at(frame)
   const [w, h] = caps.formats[ratio]
   useMedia(
@@ -254,6 +256,11 @@ function Program({ ratio }: { ratio: Format }) {
             }}
           >
             <Picture item={current} frame={frame} playing={playing} />
+            {cue?.subtitle && (
+              <span className="cs-subtitle" dir="auto">
+                {cue.text}
+              </span>
+            )}
           </div>
         ) : (
           <div className="cs-empty-stage">

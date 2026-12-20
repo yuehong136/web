@@ -4,6 +4,7 @@ import {
   Clapperboard,
   Aperture,
   Columns3,
+  GalleryVerticalEnd,
   Frame,
   GitBranch,
   History,
@@ -108,7 +109,7 @@ function useShortcuts({ direct, save, focus, focusMode }: Layout) {
     const key = e.key.toLowerCase()
     const command = e.ctrlKey || e.metaKey
     const typing = el.closest(
-      'textarea, input, [contenteditable=true], [role=listbox], [role=menu], [role=combobox], [role=slider]',
+      'textarea, input, select, [contenteditable=true], [role=listbox], [role=menu], [role=combobox], [role=slider]',
     )
     if (command && key === 's' && !e.shiftKey) {
       e.preventDefault()
@@ -142,7 +143,7 @@ function useShortcuts({ direct, save, focus, focusMode }: Layout) {
     }
     if (
       key === ' ' &&
-      s.view === 'cut' &&
+      (s.view === 'cut' || s.view === 'scenes') &&
       !el.closest('button,a,video,audio,[role=radio]')
     ) {
       e.preventDefault()
@@ -156,6 +157,7 @@ function useShortcuts({ direct, save, focus, focusMode }: Layout) {
     }
     const board = s.view === 'board'
     if (
+      s.view !== 'scenes' &&
       (key === 'backspace' || key === 'delete') &&
       (board ? s.layer : s.focus) &&
       !e.repeat
@@ -184,7 +186,7 @@ function useShortcuts({ direct, save, focus, focusMode }: Layout) {
         (doc) => ({ document: patchLayer(doc, layer.id, patch) }),
         'move-' + layer.id,
       )
-    } else if (s.view === 'cut' && horizontal) {
+    } else if ((s.view === 'cut' || s.view === 'scenes') && horizontal) {
       e.preventDefault()
       const frame = Math.max(0, s.frame + horizontal * (e.shiftKey ? FPS : 1))
       const item = indexCut(s.doc, library)
@@ -200,7 +202,7 @@ function useShortcuts({ direct, save, focus, focusMode }: Layout) {
 
 export function Header(layout: Layout) {
   const { focus, focusMode, compact, small, save } = layout
-  const { store, data } = useSession()
+  const { store, data, caps } = useSession()
   const tx = useText()
   const trial = useDesk((s) => !!s.trial)
   const view = useDesk((s) => s.view)
@@ -216,13 +218,14 @@ export function Header(layout: Layout) {
     ['story', Columns3],
     ['cut', Clapperboard],
   ]
+  if (caps.production) tabs.splice(2, 0, ['scenes', GalleryVerticalEnd])
   const inspect = (panel: Panel) => store.getState().inspect(panel, true)
   return (
     <header className="cs-header">
       <div className="cs-heading">
         {!focus && (
           <Tool
-            label={tx('toggleMedia')}
+            label={tx(view === 'scenes' ? 'sceneIndex' : 'toggleMedia')}
             active={media}
             disabled={trial}
             onClick={() =>

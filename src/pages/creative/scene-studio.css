@@ -1,0 +1,445 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .cs-stage[data-scenes='true'] > .cs-right {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: 8;
+    width: min(25rem, 92%);
+    box-shadow: var(--elevation-high);
+  }
+  .cs-seq-body,
+  .cs-seq-index,
+  .cs-seq-side,
+  .cs-seq-view,
+  .cs-seq-nav,
+  .cs-seq-form,
+  .cs-seq-form > section,
+  .cs-seq-blank {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+  }
+  .cs-seq-index {
+    width: clamp(13.25rem, 18cqw, 18rem);
+  }
+  .cs-seq-nav,
+  .cs-seq-form {
+    flex: 1;
+    gap: var(--space-md);
+    padding: var(--space-md);
+  }
+  .cs-seq-nav {
+    overflow: hidden;
+    padding-block-end: var(--space-sm);
+  }
+  .cs-seq-nav .cs-line,
+  .cs-seq-form .cs-line {
+    justify-content: flex-start;
+    gap: var(--space-xs);
+    min-height: 1.75rem;
+  }
+  .cs-seq-nav .cs-line strong,
+  .cs-seq-form .cs-line strong {
+    margin-inline-end: auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cs-seq-nav .cs-line svg {
+    color: var(--color-fg-muted);
+  }
+  .cs-seq-search {
+    position: relative;
+  }
+  .cs-seq-search > svg {
+    z-index: 1;
+    color: var(--color-fg-subtle);
+    width: 0.92rem;
+    position: absolute;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    inset-inline-start: 0.6rem;
+    pointer-events: none;
+  }
+  .cs-seq-scroll,
+  .cs-seq-form {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .cs-seq-scroll {
+    flex: 1;
+    min-height: 0;
+    margin-inline: calc(var(--space-sm) * -1);
+    padding-inline: var(--space-xs);
+  }
+  .cs-seq-scroll > section {
+    margin-bottom: var(--space-md);
+  }
+  .cs-seq-episode,
+  .cs-seq-entry,
+  .cs-seq-entry small,
+  .cs-seq-title,
+  .cs-seq-reel .cs-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+  .cs-seq-entry,
+  .cs-seq-episode {
+    width: 100%;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    text-align: start;
+    color: var(--color-fg);
+    padding: var(--space-sm);
+  }
+  .cs-seq-episode {
+    font-size: var(--text-xs);
+    padding-inline: var(--space-xs);
+    color: var(--color-fg-muted);
+    gap: var(--space-xs);
+  }
+  .cs-seq-entry svg,
+  .cs-seq-episode svg {
+    width: 0.9rem;
+    height: 0.9rem;
+    flex: none;
+  }
+  .cs-seq-episode strong,
+  .cs-seq-entry strong,
+  .cs-seq-title strong,
+  .cs-seq-title small,
+  .cs-seq-takes button strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .cs-seq-episode small {
+    white-space: nowrap;
+    margin-inline-start: auto;
+    font-weight: 400;
+  }
+  .cs-seq-entry + .cs-seq-entry {
+    margin-block-start: var(--space-xs);
+  }
+  .cs-seq-entry:hover,
+  .cs-seq-episode:hover {
+    background: var(--color-fill-hover);
+  }
+  .cs-seq-entry[aria-current='true'] {
+    background: var(--color-accent-soft);
+    box-shadow: inset 0 0 0 1px var(--color-accent-line);
+  }
+  .cs-seq-entry[aria-current='true'] strong code {
+    color: var(--color-accent-fg);
+  }
+  .cs-seq-entry > span:last-child {
+    min-width: 0;
+    flex: 1;
+  }
+  .cs-seq-entry strong {
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+  .cs-seq-entry strong code {
+    color: var(--color-fg-subtle);
+    margin-inline-end: var(--space-xs);
+  }
+  .cs-seq-entry small {
+    margin-top: var(--space-xs);
+    gap: var(--space-xs);
+    white-space: nowrap;
+    flex-wrap: wrap;
+  }
+  .cs-seq-photo {
+    width: clamp(3.5rem, 5cqw, 5rem);
+    aspect-ratio: 1.42;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    display: grid;
+    place-items: center;
+    background: var(--color-fill-pressed);
+    flex: none;
+  }
+  .cs-seq-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .cs-seq-warn {
+    color: var(--color-warning-fg);
+  }
+  .cs-seq-body {
+    flex: 1;
+    flex-direction: row;
+    position: relative;
+    overflow: hidden;
+  }
+  .cs-seq-view {
+    flex: 1;
+    background: var(--cs-tint);
+  }
+  .cs-seq-view .cs-monitor {
+    flex: 1;
+    height: auto;
+    padding-top: 0;
+  }
+  .cs-seq-title {
+    padding: var(--space-sm) var(--space-md);
+    gap: var(--space-xs);
+  }
+  .cs-seq-title > div {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    min-width: 0;
+    gap: var(--space-sm);
+  }
+  .cs-seq-title strong {
+    font-size: var(--text-base);
+    font-weight: 550;
+  }
+  .cs-seq-title small {
+    max-width: 45%;
+    border-inline-end: 1px solid var(--color-line-strong);
+    padding-inline-end: var(--space-sm);
+  }
+  .cs-seq-reel {
+    padding: var(--space-sm) var(--space-md) var(--space-md);
+    background: var(--color-surface);
+    border-block-start: 1px solid var(--color-line);
+  }
+  .cs-seq-reel .cs-line,
+  .cs-seq-form small,
+  .cs-seq-nav small,
+  .cs-seq-title small,
+  .cs-seq-form p,
+  .cs-seq-blank p {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+    line-height: 1.55;
+  }
+  .cs-seq-scrub {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    margin-bottom: var(--space-xs);
+    height: 1.35rem;
+  }
+  .cs-seq-scrub:before,
+  .cs-seq-scrub > div {
+    content: '';
+    position: absolute;
+    background: var(--color-fill-pressed);
+    width: 100%;
+    height: 3px;
+    border-radius: var(--radius-full);
+  }
+  .cs-seq-scrub > div {
+    background: var(--color-accent-solid);
+  }
+  .cs-seq-scrub > div:after {
+    content: '';
+    position: absolute;
+    inset-inline-end: -0.25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--color-accent-solid);
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+  }
+  .cs-seq-scrub input {
+    cursor: ew-resize;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  .cs-seq-scrub:focus-within {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: 2px;
+  }
+  .cs-seq-takes {
+    display: flex;
+    gap: var(--space-xs);
+    padding: 3px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    margin: -3px;
+  }
+  .cs-seq-takes button {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    flex: 1 0 6.8rem;
+    min-width: 0;
+    height: clamp(4.35rem, 11.2cqh, 8rem);
+    border-radius: var(--radius-md);
+    color: var(--cs-image-text);
+    cursor: pointer;
+  }
+  .cs-seq-takes button[aria-current='true'] {
+    outline: 2px solid var(--color-accent-solid);
+    outline-offset: 1px;
+  }
+  .cs-seq-takes button .cs-seq-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    z-index: -1;
+  }
+  .cs-seq-takes button .cs-seq-photo:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      0deg,
+      var(--cs-shade),
+      transparent 55%,
+      color-mix(in oklch, var(--cs-shade) 70%, transparent)
+    );
+  }
+  .cs-seq-takes button:hover .cs-seq-photo {
+    filter: brightness(1.12);
+  }
+  .cs-seq-takes button > span:not(.cs-seq-photo) {
+    position: absolute;
+    inset-inline: var(--space-sm);
+    top: var(--space-xs);
+    display: flex;
+    gap: var(--space-xs);
+    align-items: center;
+  }
+  .cs-seq-takes svg {
+    height: 0.88rem;
+    width: 0.88rem;
+  }
+  .cs-seq-takes button strong {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    position: absolute;
+    bottom: var(--space-xs);
+    inset-inline: var(--space-sm);
+    text-align: start;
+  }
+  .cs-seq-takes i {
+    position: absolute;
+    inset-block: 0;
+    background: var(--cs-image-text);
+    width: 2px;
+    box-shadow: var(--elevation-low);
+  }
+  .cs-seq-side {
+    width: clamp(19.5rem, 26cqw, 27rem);
+    border-inline-start: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+  .cs-seq-form {
+    padding: 0;
+    gap: 0;
+  }
+  .cs-seq-form > section {
+    gap: var(--space-base);
+    padding: var(--space-md);
+    flex: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cs-seq-form > section + section {
+    border-block-start: 1px solid var(--color-line);
+  }
+  .cs-seq-form label,
+  .cs-seq-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+    min-width: 0;
+  }
+  .cs-seq-form :is(input, textarea, select) {
+    color: var(--color-fg);
+    font-size: var(--text-sm);
+  }
+  .cs-seq-timing {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cs-seq-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: var(--space-sm);
+  }
+  .cs-seq-setup > svg,
+  .cs-seq-blank > svg {
+    width: 1.6rem;
+    height: 1.6rem;
+    color: var(--color-accent-fg);
+  }
+  .cs-seq-blank {
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-md);
+    text-align: center;
+    padding: var(--space-md);
+  }
+  .cs-seq-blank strong {
+    font-size: var(--text-lg);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-body {
+    flex-direction: column;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-body:has(.cs-seq-side) .cs-seq-view {
+    flex: 0 0 clamp(15rem, 47cqh, 31rem);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-side {
+    width: auto;
+    flex: 1;
+    min-height: 16rem;
+    border: 0;
+    border-block-start: 1px solid var(--color-line);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-title {
+    padding: var(--space-xs) var(--space-sm);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-title strong {
+    font-size: var(--text-sm);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-reel {
+    padding: 0 var(--space-sm) var(--space-sm);
+    background: transparent;
+    border: 0;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-reel .cs-line {
+    display: none;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-takes button {
+    height: 3rem;
+    flex-basis: 4.5rem;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-takes button strong {
+    display: none;
+  }
+  @container studio (height < 39rem) {
+    .cs-seq-takes button {
+      height: 3.3rem;
+    }
+    .cs-seq-reel .cs-line {
+      display: none;
+    }
+  }
+}

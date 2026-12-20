@@ -83,7 +83,13 @@ export function SessionProvider({
     const key = keyOf(owner, pid, bid)
     const mode = start?.mode
     const view =
-      mode === 'board' || mode === 'story' || mode === 'cut' ? mode : undefined
+      mode === 'board' || mode === 'story' || mode === 'cut'
+        ? mode
+        : caps.production &&
+            (mode === 'scenes' ||
+              (!mode && data.revision.document.book?.episodes.length))
+          ? 'scenes'
+          : undefined
     const store = createDesk(
       data.revision,
       () => libraryOf(cache.getQueryData<Snapshot>(key)?.assets ?? data.assets),
