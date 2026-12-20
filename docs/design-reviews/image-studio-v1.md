@@ -54,6 +54,10 @@
 
 [排版 API](../../src/api/image-layouts.ts)核对模板身份、父版与交付修订。删除模板后无法再次套用，已有草稿仍可编辑、另存和发布。删除来源版本或被引用的背景前需解除相应引用。服务端能力、模板字段和删除约束见后端仓 `docs/image-studio/TEMPLATES.md`。
 
+## 3.3B · 系列与项目素材
+
+「个人模板」→「做系列」可将 1 至 10 组资料套用到三种画幅，按行使用不同的背景与商品，逐幅确认后保存为可编辑版本。[系列编辑](image-series.md)说明列映射、独立设置、素材版本对比、失败重试、打包和验收入口。
+
 ## 产品依据
 
 [Figma Buzz 品牌控制](https://help.figma.com/hc/en-us/articles/33155043230487-Set-up-brand-controls-for-your-team-with-Figma-Buzz)提供了锁定对象和套用前核对的参考。[Google Pics 图层编辑](https://blog.google/products-and-platforms/products/workspace/nano-banana-google-pics/)用于核对单独编辑对象的路径。[Canva Autofill](https://www.canva.dev/docs/apps/rest-apis/reference/autofills/create-design-autofill-job/)将模板与填充数据分开。当前范围是单件作品下的个人模板，一份草稿一次交付最多三个尺寸。
