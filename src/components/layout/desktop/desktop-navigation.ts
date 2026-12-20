@@ -6,6 +6,7 @@ import {
   Compass,
   Database,
   Home,
+  PanelsTopLeft,
   Images,
   Clapperboard,
   Search,
@@ -78,6 +79,12 @@ export const desktopNavigationItems: Record<
     },
   ],
   [DesktopActivity.TOOLS]: [
+    {
+      labelKey: 'layout.nav.creative',
+      fallbackLabel: 'Creative Studio',
+      href: ROUTES.CREATIVE,
+      icon: PanelsTopLeft,
+    },
     {
       labelKey: 'layout.nav.images',
       fallbackLabel: 'Images',

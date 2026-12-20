@@ -142,6 +142,8 @@ export const getWorkbenchSection = (pathname: string): WorkbenchSection => {
   if (pathname.startsWith('/explore') || pathname.startsWith('/search'))
     return 'explore'
   if (
+    pathname === ROUTES.CREATIVE ||
+    pathname.startsWith(ROUTES.CREATIVE + '/') ||
     pathname === ROUTES.IMAGES ||
     pathname === ROUTES.VIDEOS ||
     pathname.startsWith('/tools') ||

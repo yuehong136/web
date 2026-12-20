@@ -185,7 +185,7 @@ function RenderOptions() {
         const Icon = kind === 'review' ? Clapperboard : FileArchive
         return (
           <Button
-            className="cs-choice"
+            className="cs-choice items-start justify-start p-space-md text-left whitespace-normal"
             key={kind}
             variant="outline"
             disabled={

@@ -1,0 +1,353 @@
+import { useEffect, useEffectEvent, useState } from 'react'
+import {
+  ArrowUpFromLine,
+  Clapperboard,
+  Columns3,
+  Frame,
+  GitBranch,
+  History,
+  Keyboard,
+  Layers,
+  Maximize,
+  Minimize,
+  PanelLeft,
+  Redo2,
+  Save,
+  SlidersHorizontal,
+  Sparkles,
+  Undo2,
+  ListVideo,
+  type LucideIcon,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import {
+  Dialog,
+  DialogBody,
+  DialogHeader,
+  DialogTitle,
+  DialogContent,
+} from '@/components/ui/dialog'
+import { useDesk, useSession } from './session'
+import { useActions } from './actions'
+import { useClock } from './transport'
+import { type Label, Tool, useText } from './common'
+import { isDirty, type Panel, type View } from './desk'
+import { patchLayer } from './edit-policy'
+import { clamp, FPS, indexCut } from './timeline'
+
+export type Layout = {
+  compact: boolean
+  small: boolean
+  focus: boolean
+  focusMode: (value: boolean) => void
+  save: () => void
+}
+
+function Keys({ close }: { close: () => void }) {
+  const tx = useText()
+  const keys: [Label, string][] = [
+    ['groupPlayback', 'Space'],
+    ['nudge', '← / →'],
+    ['stepSecond', 'Shift + ← / →'],
+    ['split', 'S'],
+    ['save', '⌘ / Ctrl + S'],
+    ['undo', '⌘ / Ctrl + Z'],
+    ['redo', '⌘ / Ctrl + Shift + Z'],
+    ['removeItem', 'Delete'],
+    ['focus', 'F'],
+    ['escapePanel', 'Esc'],
+  ]
+  return (
+    <Dialog
+      open
+      onOpenChange={(v) => {
+        if (!v) close()
+      }}
+    >
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle>{tx('guideKeys')}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="cs-form">
+          {keys.map(([id, k]) => (
+            <div className="cs-line" key={id}>
+              <span>{tx(id)}</span>
+              <kbd>{k}</kbd>
+            </div>
+          ))}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  )
+}
+function useShortcuts({ save, focus, focusMode }: Layout) {
+  const { store, library } = useSession()
+  const toggle = useClock()
+  const actions = useActions()
+  const handle = useEffectEvent((e: KeyboardEvent) => {
+    const el = e.target
+    if (
+      e.defaultPrevented ||
+      e.isComposing ||
+      e.altKey ||
+      !(el instanceof HTMLElement) ||
+      document.querySelector(
+        '[role="dialog"],[role="alertdialog"],dialog[open]',
+      )
+    )
+      return
+    const s = store.getState()
+    if (s.committing) return
+    const key = e.key.toLowerCase()
+    const command = e.ctrlKey || e.metaKey
+    const typing = el.closest(
+      'textarea, input, [contenteditable=true], [role=listbox], [role=menu], [role=combobox], [role=slider]',
+    )
+    if (command && key === 's' && !e.shiftKey) {
+      e.preventDefault()
+      if (typing) el.blur()
+      if (isDirty(store.getState()) && !s.trial) save()
+      return
+    }
+    if (typing) return
+    if (command) {
+      if (key === 'z') {
+        e.preventDefault()
+        s.undo(e.shiftKey)
+      }
+      return
+    }
+    if (key === 'escape') {
+      if (s.trial) s.discard()
+      else if (focus) focusMode(false)
+      else if (s.mobile === 'left') store.setState({ mobile: null })
+      else s.inspect(null)
+      return
+    }
+    if (key === 'f' && !e.repeat) {
+      focusMode(!focus)
+      return
+    }
+    if (
+      key === ' ' &&
+      s.view === 'cut' &&
+      !el.closest('button,a,video,audio,[role=radio]')
+    ) {
+      e.preventDefault()
+      if (!e.repeat) toggle()
+      return
+    }
+    if (s.trial) return
+    if (key === 's' && s.view === 'cut' && !e.repeat) {
+      actions.cut()
+      return
+    }
+    const board = s.view === 'board'
+    if (
+      (key === 'backspace' || key === 'delete') &&
+      (board ? s.layer : s.focus) &&
+      !e.repeat
+    ) {
+      e.preventDefault()
+      actions.remove()
+      return
+    }
+    const horizontal = key === 'arrowleft' ? -1 : key === 'arrowright' ? 1 : 0
+    const vertical = key === 'arrowup' ? -1 : key === 'arrowdown' ? 1 : 0
+    if (
+      !(horizontal || vertical) ||
+      el.closest('[role=radiogroup],audio,video')
+    )
+      return
+    if (board && s.layer) {
+      const layer = s.doc.board.layers.find((l) => l.id === s.layer)
+      if (!layer) return
+      e.preventDefault()
+      const delta = e.shiftKey ? 10 : 1
+      const patch = {
+        x: clamp(layer.x + delta * horizontal, -1000, 1000),
+        y: clamp(layer.y + delta * vertical, -1000, 1000),
+      }
+      s.edit(
+        (doc) => ({ document: patchLayer(doc, layer.id, patch) }),
+        'move-' + layer.id,
+      )
+    } else if (s.view === 'cut' && horizontal) {
+      e.preventDefault()
+      const frame = Math.max(0, s.frame + horizontal * (e.shiftKey ? FPS : 1))
+      const item = indexCut(s.doc, library)
+      s.move(frame, item.at(Math.min(frame, item.length - 1))?.clip.id ?? '')
+    }
+  })
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => handle(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
+}
+
+export function Header(layout: Layout) {
+  const { focus, focusMode, compact, small, save } = layout
+  const { store, data } = useSession()
+  const tx = useText()
+  const trial = useDesk((s) => !!s.trial)
+  const view = useDesk((s) => s.view)
+  const dirty = useDesk(isDirty)
+  const canUndo = useDesk((s) => !!s.past.length && !s.committing)
+  const canRedo = useDesk((s) => !!s.future.length && !s.committing)
+  const media = useDesk((s) => (compact ? s.mobile === 'left' : s.left))
+  const branch = data.branches.find((b) => b.id === data.revision.branch_id)
+  const [keys, showKeys] = useState(false)
+  useShortcuts(layout)
+  const tabs: [View, LucideIcon][] = [
+    ['board', Frame],
+    ['story', Columns3],
+    ['cut', Clapperboard],
+  ]
+  const inspect = (panel: Panel) => store.getState().inspect(panel, true)
+  return (
+    <header className="cs-header">
+      <div className="cs-heading">
+        {!focus && (
+          <Tool
+            label={tx('toggleMedia')}
+            active={media}
+            disabled={trial}
+            onClick={() =>
+              store.setState(
+                compact
+                  ? { mobile: media ? null : 'left', left: true }
+                  : { left: !media, mobile: null },
+              )
+            }
+          >
+            <PanelLeft />
+          </Tool>
+        )}
+        <button
+          type="button"
+          className="cs-name"
+          disabled={trial}
+          onClick={() => inspect('history')}
+          title={data.project.title}
+        >
+          <strong>{data.project.title}</strong>
+          <span>
+            <GitBranch />
+            {branch?.title} · {tx('vLabel', { n: data.revision.number })}
+            {dirty && !trial && <b aria-label={tx('unsaved')} />}
+          </span>
+        </button>
+      </div>
+      <SegmentedControl
+        value={view}
+        iconOnly={small}
+        disabled={trial}
+        aria-label={tx('viewChoice')}
+        size="sm"
+        options={tabs.map(([value, Icon]) => ({
+          value,
+          label: tx(value),
+          icon: <Icon />,
+        }))}
+        onValueChange={store.getState().setView}
+      />
+      <div className="cs-header-actions">
+        {!trial && !focus && (
+          <>
+            <Tool
+              label={tx('undo')}
+              shortcut="⌘ Z"
+              disabled={!canUndo}
+              onClick={() => store.getState().undo()}
+            >
+              <Undo2 />
+            </Tool>
+            <Tool
+              label={tx('redo')}
+              shortcut="⌘ ⇧ Z"
+              disabled={!canRedo}
+              onClick={() => store.getState().undo(true)}
+            >
+              <Redo2 />
+            </Tool>
+          </>
+        )}
+        <Tool
+          label={tx(focus ? 'exitFocus' : 'focus')}
+          shortcut="F"
+          onClick={() => focusMode(!focus)}
+        >
+          {focus ? <Minimize /> : <Maximize />}
+        </Tool>
+        {!focus && !trial && (
+          <>
+            {!compact && (
+              <Tool label={tx('guideKeys')} onClick={() => showKeys(true)}>
+                <Keyboard />
+              </Tool>
+            )}
+            {compact ? (
+              <Tool label={tx('save')} disabled={!dirty} onClick={save}>
+                <Save />
+              </Tool>
+            ) : (
+              <Button
+                size="sm"
+                disabled={!dirty}
+                variant="outline"
+                onClick={save}
+              >
+                <Save />
+                {tx(dirty ? 'save' : 'saved')}
+              </Button>
+            )}
+            <Button
+              size={small ? 'icon-sm' : 'sm'}
+              aria-label={tx('export')}
+              onClick={() => inspect('export')}
+            >
+              <ArrowUpFromLine />
+              {!small && tx('export')}
+            </Button>
+          </>
+        )}
+      </div>
+      {keys && <Keys close={() => showKeys(false)} />}
+    </header>
+  )
+}
+
+export function Rail({ compact }: { compact: boolean }) {
+  const tx = useText()
+  const { store, caps } = useSession()
+  const board = useDesk((s) => s.view === 'board')
+  const right = useDesk((s) =>
+    compact && s.mobile !== 'right' ? null : s.right,
+  )
+  const tools: [Panel, LucideIcon][] = [
+    board ? ['layers', Layers] : ['properties', SlidersHorizontal],
+    ['recipe', ListVideo],
+    ['history', History],
+  ]
+  if (caps.planner) tools.splice(1, 0, ['agent', Sparkles])
+  return (
+    <fieldset className="cs-rail" aria-label={tx('workspaceTools')}>
+      {tools.map(([id, Icon]) => (
+        <Button
+          key={id}
+          size="sm"
+          variant={right === id ? 'secondary' : 'ghost'}
+          aria-pressed={right === id}
+          onClick={() =>
+            store.getState().inspect(right === id ? null : id, true)
+          }
+        >
+          <Icon />
+          <span>{tx(id)}</span>
+        </Button>
+      ))}
+    </fieldset>
+  )
+}

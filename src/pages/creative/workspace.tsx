@@ -1,0 +1,203 @@
+import {
+  Activity,
+  lazy,
+  Suspense,
+  useRef,
+  useState,
+  useLayoutEffect,
+  type ReactNode,
+} from 'react'
+import { X } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { useFiles } from './actions'
+import { mediaAccept, Problem, Tool, useText } from './common'
+import { Deliver } from './delivery'
+import { Filmstrip } from './filmstrip'
+import { Inspector } from './inspector'
+import { LayersPanel } from './layers'
+import { Monitor, Source } from './monitor'
+import { Planner } from './planner'
+import { Arrange } from './proposal'
+import { useDesk, useSession } from './session'
+import { Shelf } from './shelf'
+import { Storyboard } from './storyboard'
+import { LeaveGuard, SaveVersion, TrialBar, Versions } from './versions'
+import { Header, Rail } from './workspace-controls'
+import './workspace.css'
+import './panels.css'
+
+const Board = lazy(() => import('./board').then((m) => ({ default: m.Board })))
+function Retain({ show, children }: { show: boolean; children: ReactNode }) {
+  const [mounted, keep] = useState(show)
+  if (show && !mounted) keep(true)
+  if (!mounted) return null
+  return <Activity mode={show ? 'visible' : 'hidden'}>{children}</Activity>
+}
+function Right({ save, active }: { save: () => void; active: boolean }) {
+  const { store, library } = useSession()
+  const tx = useText()
+  const right = useDesk((s) => s.right)
+  const source = library.get(useDesk((s) => s.source))
+  const name = active ? right : null
+  return (
+    <aside className="cs-right" hidden={!name}>
+      <header className="cs-line">
+        <h2>{name && tx(name)}</h2>
+        <Tool
+          label={tx('close')}
+          onClick={() => store.getState().inspect(null)}
+        >
+          <X />
+        </Tool>
+      </header>
+      <div className="cs-drawer">
+        <Retain show={name === 'agent'}>
+          <Planner save={save} />
+        </Retain>
+        <Retain show={name === 'recipe'}>
+          <Arrange />
+        </Retain>
+        {name === 'history' && <Versions />}
+        {name === 'export' && <Deliver save={save} />}
+        {name === 'properties' && <Inspector />}
+        {name === 'layers' && <LayersPanel />}
+        {name === 'source' && source && (
+          <Source key={source.id} asset={source} />
+        )}
+      </div>
+    </aside>
+  )
+}
+function useWidth() {
+  const root = useRef<HTMLDivElement>(null)
+  const [width, set] = useState(1200)
+  useLayoutEffect(() => {
+    const panel = root.current
+    if (!panel) return
+    const observer = new ResizeObserver((entries) =>
+      set(entries[0].contentRect.width),
+    )
+    observer.observe(panel)
+    set(panel.getBoundingClientRect().width)
+    return () => observer.disconnect()
+  }, [])
+  return { root, compact: width < 990, small: width < 775 }
+}
+
+export function Workspace() {
+  const { store } = useSession()
+  const tx = useText()
+  const [saving, showSave] = useState(false)
+  const [focus, focusMode] = useState(false)
+  const { root, compact, small } = useWidth()
+  const input = useRef<HTMLInputElement>(null)
+  const files = useFiles()
+  const trial = useDesk((s) => s.trial)
+  const left = useDesk((s) => s.left)
+  const right = useDesk((s) => s.right)
+  const mobile = useDesk((s) => s.mobile)
+  const view = useDesk((s) => s.view)
+  const reason = useDesk((s) => s.failure)
+  const save = () => {
+    store.setState({ playing: false })
+    showSave(true)
+  }
+  const showLeft = left && !focus && !trial && (!compact || mobile === 'left')
+  const showRight =
+    !!right &&
+    !focus &&
+    !trial &&
+    (right !== 'source' || view !== 'cut') &&
+    (!compact || mobile === 'right' || right === 'source')
+  const overlay = compact && (showLeft || showRight)
+  const close = () =>
+    showLeft ? store.setState({ mobile: null }) : store.getState().inspect(null)
+  const layout = { compact, small, focus, focusMode, save }
+  return (
+    <div
+      className="cs-workspace"
+      ref={root}
+      data-compact={compact}
+      data-small={small}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          if (!trial) files.setOver(true)
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+          files.setOver(false)
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          if (!trial) files.add(e.dataTransfer.files)
+        }
+      }}
+    >
+      <LeaveGuard />
+      <Input
+        type="file"
+        className="hidden"
+        ref={input}
+        hidden
+        multiple
+        accept={mediaAccept}
+        onChange={(e) => {
+          files.add(e.target.files)
+          e.target.value = ''
+        }}
+      />
+      <Header {...layout} />
+      {files.over && <div className="cs-drop">{tx('dropHint')}</div>}
+      {files.transfer.isPending && (
+        <output className="cs-notice">{tx('importing')}</output>
+      )}
+      <Problem reason={files.transfer.error} dismiss={files.transfer.reset} />
+      <Problem
+        reason={reason}
+        dismiss={() => store.setState({ failure: null })}
+      />
+      {trial && <TrialBar document={trial.edit.document} />}
+      <div className="cs-stage" data-overlay={overlay}>
+        {overlay && (
+          <button
+            type="button"
+            aria-label={tx('close')}
+            className="cs-veil"
+            onClick={close}
+          />
+        )}
+        {showLeft && (
+          <aside className="cs-left" aria-label={tx('panelMedia')}>
+            <Shelf
+              compact={compact}
+              busy={files.transfer.isPending}
+              add={() => input.current?.click()}
+            />
+          </aside>
+        )}
+        <div className="cs-main" inert={overlay}>
+          {view === 'cut' ? (
+            <>
+              <Monitor />
+              <Filmstrip />
+            </>
+          ) : view === 'story' ? (
+            <Storyboard />
+          ) : (
+            <Suspense
+              fallback={<output className="m-auto">{tx('loading')}</output>}
+            >
+              <Board />
+            </Suspense>
+          )}
+        </div>
+        <Right active={showRight} save={save} />
+        {!focus && !trial && <Rail compact={compact} />}
+      </div>
+      {saving && <SaveVersion close={() => showSave(false)} />}
+    </div>
+  )
+}

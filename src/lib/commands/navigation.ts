@@ -10,7 +10,13 @@ const activityRoutes: ReadonlyArray<
   [DesktopActivity.BUILD, [ROUTES.AGENTS, ROUTES.STUDIO]],
   [
     DesktopActivity.TOOLS,
-    [ROUTES.TOOLS, ROUTES.MCP_SERVERS, ROUTES.IMAGES, ROUTES.VIDEOS],
+    [
+      ROUTES.TOOLS,
+      ROUTES.MCP_SERVERS,
+      ROUTES.CREATIVE,
+      ROUTES.IMAGES,
+      ROUTES.VIDEOS,
+    ],
   ],
 ]
 

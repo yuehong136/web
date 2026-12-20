@@ -205,7 +205,7 @@ export function Board() {
                 <Square />
               </Tool>
               <Tool
-                label={tx('layers')}
+                label={tx('openLayers')}
                 onClick={() => store.getState().inspect('layers', true)}
               >
                 <Layers />
@@ -232,14 +232,14 @@ export function Board() {
         )}
         <div className="cs-tools">
           <Tool
-            label={tx('zoomOut')}
+            label={tx('canvasOut')}
             onClick={() => scale(Math.max(0.25, zoom - 0.25))}
           >
             <Minus />
           </Tool>
           <code>{Math.round(zoom * 100)}%</code>
           <Tool
-            label={tx('zoomIn')}
+            label={tx('canvasIn')}
             onClick={() => scale(Math.min(5, zoom + 0.25))}
           >
             <Plus />

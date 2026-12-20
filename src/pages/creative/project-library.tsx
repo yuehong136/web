@@ -221,6 +221,7 @@ export function ProjectLibrary({
             <div className="cs-composer">
               {caps.planner && (
                 <Textarea
+                  variant="chat"
                   maxLength={1800}
                   aria-label={tx('promptForPlan')}
                   value={goal}

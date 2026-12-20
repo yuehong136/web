@@ -190,10 +190,12 @@ function AssetDetail({ asset }: { asset: Asset }) {
 
 export function Shelf({
   browse,
+  compact,
   add,
   busy,
 }: {
   browse?: ReactNode
+  compact?: boolean
   add: () => void
   busy: boolean
 }) {
@@ -214,13 +216,14 @@ export function Shelf({
         <Tool label={tx('import')} disabled={busy} onClick={add}>
           <Import />
         </Tool>
-        <Tool
-          className="cs-mobile"
-          label={tx('close')}
-          onClick={() => store.setState({ mobile: null })}
-        >
-          <X />
-        </Tool>
+        {compact && (
+          <Tool
+            label={tx('close')}
+            onClick={() => store.setState({ mobile: null })}
+          >
+            <X />
+          </Tool>
+        )}
       </header>
       {data.assets.length > 6 && (
         <Input

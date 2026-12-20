@@ -19,11 +19,14 @@ import { clamp, duration, FPS, timecode } from './timeline'
 export function useClock() {
   const { store } = useSession()
   const playing = useDesk((s) => s.playing)
+  const timeline = useTimeline()
   useEffect(() => {
     if (!playing) return
     const start = performance.now()
     const initial = store.getState().frame
-    const length = duration(liveDocument(store.getState()))
+    const length = timeline.length
+    const focusAt = (frame: number) => timeline.at(frame)?.clip.id ?? ''
+    store.setState({ focus: focusAt(initial) })
     let raf = 0
     const tick = (stamp: number) => {
       const s = store.getState()
@@ -31,10 +34,14 @@ export function useClock() {
       const frame =
         initial + Math.floor((Math.max(0, stamp - start) * FPS) / 1000)
       if (frame >= length) {
-        store.setState({ playing: false, frame: Math.max(0, length - 1) })
+        store.setState({
+          playing: false,
+          frame: Math.max(0, length - 1),
+          focus: focusAt(length - 1),
+        })
         return
       }
-      if (frame !== s.frame) store.setState({ frame })
+      if (frame !== s.frame) store.setState({ frame, focus: focusAt(frame) })
       raf = requestAnimationFrame(tick)
     }
     const pause = () => {
@@ -46,7 +53,7 @@ export function useClock() {
       cancelAnimationFrame(raf)
       document.removeEventListener('visibilitychange', pause)
     }
-  }, [store, playing])
+  }, [store, playing, timeline])
   return () => {
     const state = store.getState()
     const length = duration(liveDocument(state))
@@ -215,7 +222,8 @@ export function Transport() {
         </Tool>
         <Tool
           label={tx(playing ? 'playing' : 'play')}
-          className="cs-play"
+          variant="default"
+          className="cs-play rounded-radius-full"
           shortcut="Space"
           disabled={disabled}
           onClick={() => {

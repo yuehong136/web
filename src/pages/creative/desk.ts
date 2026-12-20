@@ -184,6 +184,8 @@ export function createDesk(
         set({
           doc: edit.document,
           trial: null,
+          right: null,
+          mobile: null,
           playing: false,
           past: [
             ...s.past.slice(-59),

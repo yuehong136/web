@@ -384,6 +384,14 @@ function workbenchRoutes(): RouteObject[] {
       element: <Navigate to={MCP_PATH} replace />,
     },
     {
+      path: ROUTES.CREATIVE + '/:projectId?',
+      handle: routeMeta('tools', 'creative'),
+      ...lazyPage(
+        () => import('@/pages/creative/creative-page'),
+        'CreativePage',
+      ),
+    },
+    {
       path: ROUTES.IMAGES,
       handle: routeMeta('tools', 'images'),
       ...lazyPage(

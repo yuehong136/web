@@ -30,4 +30,5 @@ export const resource = withEnglishFallback(english, {
   'creative.package': '프로젝트 ZIP',
   'creative.plan': '샷 제안',
   'creative.model': '모델',
+  'creative.gallery': '내 작업',
 })
