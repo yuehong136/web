@@ -146,9 +146,17 @@ export function SceneReceipt({
             <Tool label={tx('runRefresh')} onClick={refresh}>
               <RefreshCw />
             </Tool>
-            <Tool label={tx('runMake')} onClick={create} disabled={pending}>
-              <Plus />
-            </Tool>
+            {!active && !paused && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={create}
+                disabled={pending}
+              >
+                <Plus />
+                {tx('runMake')}
+              </Button>
+            )}
           </div>
           <small>
             {[
@@ -187,8 +195,8 @@ export function SceneReceipt({
         </section>
         {tree && <ReceiptSteps run={run} current={current} tree={tree} />}
       </div>
-      <footer className="cs-run-foot">
-        {active || paused ? (
+      {(active || paused) && (
+        <footer className="cs-run-foot">
           <div className="cs-run-stop">
             <Button
               variant="outline"
@@ -223,13 +231,8 @@ export function SceneReceipt({
               </Button>
             )}
           </div>
-        ) : (
-          <Button variant="outline" size="sm" onClick={create}>
-            <Plus />
-            {tx('runMake')}
-          </Button>
-        )}
-      </footer>
+        </footer>
+      )}
       <ConfirmDialog
         open={stopping}
         onOpenChange={stop}

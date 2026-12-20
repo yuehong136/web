@@ -353,4 +353,6 @@ export const sceneLabels = {
   voiceLength: '使用时长',
   voiceExcerpt: '截取 {{from}}–{{to}} 秒 · 原长 {{total}} 秒',
   voiceReset: '还原范围',
+  sceneExpandTools: '展开编辑面板',
+  sceneShowViewer: '恢复画面',
 } as const

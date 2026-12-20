@@ -274,6 +274,7 @@ export function Workspace() {
                 blocked={overlay}
                 focus={focus}
                 compact={compact}
+                small={small}
                 save={save}
               />
             </Suspense>

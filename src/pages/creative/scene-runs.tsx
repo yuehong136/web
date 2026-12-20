@@ -21,16 +21,16 @@ export function SceneRuns({ feed, save, ...focus }: Props) {
   const tx = useText(),
     { store } = useSession()
   const state = useDesk((s) => s.sceneTask)
+  const saved = useDesk((s) => s.base.id)
   const actions = useRunActions()
   const items = feed.data?.items ?? []
   const active = items.find(isActive)
-  const resume = items.find(
-    (r) => waiting(r) && r.revision_id === store.getState().base.id,
-  )
+  const current = items.filter((r) => r.revision_id === saved)
+  const resume = current.find(waiting)
   const selected = state?.id
     ? items.find((r) => r.id === state.id)
     : !state
-      ? (active ?? resume ?? items[0])
+      ? (active ?? resume ?? current[0])
       : undefined
   const [review, show] = useState<Offer | SceneRun | null>(null)
   const refreshed =

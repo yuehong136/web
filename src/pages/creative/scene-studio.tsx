@@ -1,7 +1,13 @@
-import { useMemo } from 'react'
-import { Columns3, ListTree, Sparkles } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  Columns3,
+  ListTree,
+  Sparkles,
+  PanelTopClose,
+  PanelTopOpen,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useText } from './common'
+import { Tool, useText } from './common'
 import { sceneTree } from './scene-tree'
 import { SceneIndex } from './scene-index'
 import { SceneViewer } from './scene-viewer'
@@ -18,6 +24,7 @@ import styles from './scene-studio.css?inline'
 type Surface = {
   showIndex: boolean
   compact: boolean
+  small?: boolean
   focus: boolean
   blocked?: boolean
   save: () => void
@@ -25,12 +32,14 @@ type Surface = {
 export function SceneStudio({
   showIndex,
   compact,
+  small = false,
   focus,
   save,
   blocked = false,
 }: Surface) {
   const tx = useText()
   const { store, caps } = useSession()
+  const [openFor, expand] = useState<string | null>(null)
   const pane = useDesk((s) => s.scenePane)
   const feed = useRunFeed()
   const progress = feed.data?.items.find(
@@ -42,6 +51,9 @@ export function SceneStudio({
   const timeline = useTimeline()
   const tree = useMemo(() => sceneTree(doc, timeline), [doc, timeline])
   const item = useDesk((s) => timeline.at(s.frame) ?? timeline.video.at(-1))
+  const paused = useDesk((s) => !s.playing)
+  const expanded =
+    small && !focus && paused && !!item && item.clip.id === openFor
   const block = item && tree.locate.get(item.clip.id)
   const drawer = showIndex && compact && !!item
   return (
@@ -61,7 +73,11 @@ export function SceneStudio({
         </aside>
       )}
       {item && block ? (
-        <div className="cs-seq-body" inert={drawer || blocked}>
+        <div
+          className="cs-seq-body"
+          data-expanded={expanded}
+          inert={drawer || blocked}
+        >
           <SceneViewer tree={tree} item={item} block={block} focus={focus} />
           {!focus && (
             <aside className="cs-seq-side" aria-label={tx('sceneTabs')}>
@@ -89,6 +105,20 @@ export function SceneStudio({
                   }))}
                   onValueChange={(scenePane) => store.setState({ scenePane })}
                 />
+                {small && (
+                  <Tool
+                    label={tx(
+                      expanded ? 'sceneShowViewer' : 'sceneExpandTools',
+                    )}
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      if (!expanded) store.setState({ playing: false })
+                      expand(expanded ? null : item.clip.id)
+                    }}
+                  >
+                    {expanded ? <PanelTopOpen /> : <PanelTopClose />}
+                  </Tool>
+                )}
               </div>
               {pane === 'sceneRuns' ? (
                 <SceneRuns

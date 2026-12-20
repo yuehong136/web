@@ -1,4 +1,5 @@
 @import '../../styles/layer-order.css';
+@import './scene-adaptive.css';
 @layer components {
   .cs-stage[data-scenes='true'] > .cs-right {
     position: absolute;
@@ -485,49 +486,5 @@
   }
   .cs-seq-blank strong {
     font-size: var(--text-base);
-  }
-  .cs-workspace[data-small='true'] .cs-seq-body {
-    flex-direction: column;
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-  .cs-workspace[data-small='true'] .cs-seq-body:has(.cs-seq-side) .cs-seq-view {
-    flex: 0 0 clamp(15rem, 47cqh, 31rem);
-  }
-  .cs-workspace[data-small='true'] .cs-seq-side {
-    width: auto;
-    flex: 1;
-    min-height: 16rem;
-    border: 0;
-    border-block-start: 1px solid var(--color-line);
-  }
-  .cs-workspace[data-small='true'] .cs-seq-title {
-    padding: var(--space-xs) var(--space-sm);
-  }
-  .cs-workspace[data-small='true'] .cs-seq-title strong {
-    font-size: var(--text-sm);
-  }
-  .cs-workspace[data-small='true'] .cs-seq-reel {
-    padding: 0 var(--space-sm) var(--space-sm);
-    background: transparent;
-    border: 0;
-  }
-  .cs-workspace[data-small='true'] .cs-seq-reel .cs-line {
-    display: none;
-  }
-  .cs-workspace[data-small='true'] .cs-seq-takes button {
-    height: 3rem;
-    flex-basis: 4.5rem;
-  }
-  .cs-workspace[data-small='true'] .cs-seq-takes button strong {
-    display: none;
-  }
-  @container studio (height < 39rem) {
-    .cs-seq-takes button {
-      height: 3.3rem;
-    }
-    .cs-seq-reel .cs-line {
-      display: none;
-    }
   }
 }

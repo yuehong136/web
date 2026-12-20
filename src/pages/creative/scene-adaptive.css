@@ -1,0 +1,153 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  /* The app shell and the studio header take different amounts of height.
+     Measure the usable space left inside this particular editor. */
+  .cs-workspace .cs-stage[data-scenes='true'] {
+    container: scene-area / size;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-body {
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-body:has(.cs-seq-side) .cs-seq-view {
+    flex: 0 0 clamp(12rem, 51%, 32rem);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-side {
+    width: auto;
+    flex: 1;
+    min-height: 0;
+    border: 0;
+    border-block-start: 1px solid var(--color-line);
+  }
+  .cs-workspace[data-small='true']
+    .cs-seq-body[data-expanded='true']
+    .cs-seq-view {
+    display: none;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-tabs {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-tabs [role='radiogroup'] {
+    min-width: 0;
+    flex: 1;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-title {
+    padding: var(--space-xs) var(--space-sm);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-title strong {
+    font-size: var(--text-sm);
+  }
+  .cs-workspace[data-small='true'] .cs-seq-reel {
+    padding: 0 var(--space-sm) var(--space-sm);
+    background: transparent;
+    border: 0;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-reel .cs-line {
+    display: none;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-takes button {
+    height: 3rem;
+    flex-basis: 4.5rem;
+  }
+  .cs-workspace[data-small='true'] .cs-seq-takes button strong {
+    display: none;
+  }
+  @container studio (width < 36rem) {
+    .cs-workspace:has(.cs-seq-body) .cs-heading {
+      flex: 1 1 0;
+      gap: var(--space-xs);
+    }
+    .cs-workspace:has(.cs-seq-body) .cs-header {
+      column-gap: var(--space-xs);
+    }
+  }
+  @container scene-area (height < 39rem) {
+    .cs-seq-view .cs-seq-takes button {
+      height: 3.3rem;
+    }
+    .cs-seq-view .cs-seq-reel .cs-line {
+      display: none;
+    }
+    .cs-seq-side .cs-seq-tabs {
+      padding: var(--space-sm);
+    }
+  }
+  @container scene-area (height < 34rem) {
+    .cs-workspace[data-small='true'] .cs-seq-view .cs-seq-takes {
+      display: none;
+    }
+    .cs-workspace[data-small='true']
+      .cs-seq-body:has(.cs-seq-side)
+      .cs-seq-view {
+      flex-basis: 47%;
+    }
+    .cs-workspace[data-small='true'] .cs-seq-view .cs-seq-reel {
+      padding-bottom: 0;
+    }
+    .cs-workspace[data-small='true'] .cs-seq-view .cs-cue-strip {
+      padding-block: 0;
+      gap: 0;
+    }
+    .cs-workspace[data-small='true'] .cs-seq-view .cs-cue-lane {
+      height: 2rem;
+    }
+    .cs-workspace[data-small='true'] .cs-seq-view .cs-cue-strip > .cs-line {
+      display: none;
+    }
+  }
+  @container scene-area (width >= 32rem) and (height < 28rem) {
+    .cs-workspace[data-small='true'] .cs-seq-body {
+      flex-direction: row;
+    }
+    .cs-workspace[data-small='true']
+      .cs-seq-body:has(.cs-seq-side)
+      .cs-seq-view {
+      flex: 1;
+    }
+    .cs-workspace[data-small='true']
+      .cs-seq-body[data-expanded='false']
+      .cs-seq-side {
+      flex: 0 0 clamp(16.25rem, 46%, 20rem);
+      border-inline-start: 1px solid var(--color-line);
+      border-block-start: 0;
+    }
+    .cs-workspace .cs-seq-view .cs-monitor {
+      padding-inline: var(--space-sm);
+    }
+    .cs-workspace[data-small='true'] .cs-seq-body .cs-seq-tabs {
+      gap: var(--space-xs);
+      padding: var(--space-xs);
+    }
+  }
+  @container scene-area (height < 22rem) {
+    .cs-workspace .cs-seq-view .cs-seq-takes {
+      display: none;
+    }
+    .cs-workspace .cs-seq-view .cs-seq-title {
+      padding-block: var(--space-xs);
+    }
+    .cs-workspace .cs-seq-view .cs-seq-reel {
+      padding-block: 0;
+    }
+    .cs-workspace .cs-seq-side .cs-seq-form > section {
+      padding: var(--space-sm);
+      gap: var(--space-sm);
+    }
+    .cs-workspace .cs-seq-side .cs-run-foot {
+      padding: var(--space-sm);
+    }
+    .cs-workspace .cs-seq-view .cs-cue-strip {
+      padding-block: 0;
+      gap: 0;
+    }
+    .cs-workspace .cs-seq-view .cs-cue-lane {
+      height: 2rem;
+    }
+    .cs-workspace .cs-seq-view .cs-cue-strip > .cs-line {
+      display: none;
+    }
+  }
+}

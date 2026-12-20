@@ -370,4 +370,6 @@ export const sceneLabels = {
   voiceLength: 'Length used',
   voiceExcerpt: '{{from}}–{{to}} s of {{total}} s',
   voiceReset: 'Reset range',
+  sceneExpandTools: 'Expand editing tools',
+  sceneShowViewer: 'Restore viewer',
 } as const
