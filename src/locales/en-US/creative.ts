@@ -476,5 +476,7 @@ export default {
     noVideoJobs: 'No completed videos. Import your own media.',
     versionCopy: 'Copy version {{n}}',
     adjustShot: 'Edit shot {{n}} · {{title}}',
+    shotSearchHint: 'Shot, scene or #number',
+    zoomShot: 'Zoom to selected shot',
   },
 }

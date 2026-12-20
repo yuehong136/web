@@ -223,6 +223,28 @@
     overflow: auto;
     overscroll-behavior: contain;
   }
+  .cs-shot-window {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+    column-gap: var(--space-lg);
+    padding: 4px;
+  }
+  .cs-shot-size {
+    position: relative;
+  }
+  .cs-shot-size > .cs-cards {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    padding-block-end: var(--space-lg);
+  }
+  .cs-shot-size .cs-card {
+    content-visibility: visible;
+  }
   .cs-story > .cs-line {
     flex-wrap: wrap;
     justify-content: flex-start;

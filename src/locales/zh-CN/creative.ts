@@ -447,5 +447,7 @@ export default {
     noVideoJobs: '暂无已完成的视频，可直接导入本地素材。',
     versionCopy: '复制第 {{n}} 版',
     adjustShot: '调整镜头 {{n}} · {{title}}',
+    shotSearchHint: '搜索镜头、场景或输入 #镜号',
+    zoomShot: '放大到选中镜头',
   },
 }

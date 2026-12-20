@@ -406,7 +406,16 @@ it('finds the final shot of a 1,920-shot storyboard and navigates to its exact f
       frames: 16,
     })),
   ).document
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(240)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(480)
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(840)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(840)
   await mount(<Storyboard />, { ...data, revision: { ...rev, document: cut } })
+  const count = host.querySelectorAll('article').length
+  expect(count).toBeGreaterThan(0)
+  expect(count).toBeLessThan(40)
+  await fill(host.querySelector('input[type=search]')!, '#1920')
+  expect(host.querySelectorAll('article')).toHaveLength(1)
   await fill(host.querySelector('input[type=search]')!, 'scene-1919')
   expect(host.querySelectorAll('article')).toHaveLength(1)
   await click('scene-1919')
