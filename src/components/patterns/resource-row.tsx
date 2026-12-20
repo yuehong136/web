@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import {
   ResourceLeading,
   ResourceName,
+  ResourceText,
   type ResourceItemProps,
 } from './resource-parts'
 import { ResourceCheckbox } from './resource-checkbox'
@@ -160,9 +161,9 @@ export function ResourceRow({
           className="min-w-0 font-medium text-fg"
         />
         {description ? (
-          <span className="hidden min-w-0 flex-1 truncate text-fg-subtle sm:block">
+          <ResourceText className="hidden min-w-0 flex-1 truncate text-fg-subtle sm:block">
             {description}
-          </span>
+          </ResourceText>
         ) : null}
       </div>
       {status !== undefined ? (

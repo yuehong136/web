@@ -13,11 +13,20 @@ export { TooltipProvider, AppTooltipProvider } from './tooltip-provider'
 // the id of the actual popup while visible, without a second offscreen copy.
 const Description = React.createContext<string | undefined>(undefined)
 
-export function TooltipRoot({ children }: { children: React.ReactNode }) {
+export function TooltipRoot({
+  children,
+  canOpen,
+}: {
+  children: React.ReactNode
+  canOpen?: () => boolean
+}) {
   const id = React.useId()
   const [open, setOpen] = React.useState(false)
   return (
-    <Primitive.Root onOpenChange={setOpen}>
+    <Primitive.Root
+      open={open}
+      onOpenChange={(next) => setOpen(next && (canOpen?.() ?? true))}
+    >
       <Description.Provider value={open ? id : undefined}>
         {children}
       </Description.Provider>

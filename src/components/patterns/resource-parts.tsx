@@ -1,4 +1,9 @@
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import {
+  TooltipContent,
+  TooltipRoot,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { EntityAvatar, type EntityAvatarSize } from './entity-avatar'
 import type { EntityKind } from './entity-kind'
@@ -61,7 +66,15 @@ export function ResourceLeading({
   return <EntityAvatar name={name} size={size} {...avatar} />
 }
 
-/** The title, as a button when the item has a primary action. */
+function clipped(element: HTMLElement | null) {
+  return (
+    element &&
+    (element.scrollWidth > element.clientWidth ||
+      element.scrollHeight > element.clientHeight)
+  )
+}
+
+/** A stretched card action covers the description as well as the title. */
 export function ResourceName({
   name,
   onOpen,
@@ -71,24 +84,73 @@ export function ResourceName({
   onOpen?: () => void
   className?: string
 }) {
+  const title = useRef<HTMLButtonElement>(null)
+  const [hint, setHint] = useState('')
   if (!onOpen)
     return (
-      <span data-slot="resource-name" className={cn('truncate', className)}>
+      <ResourceText className={cn('truncate', className)} slot="resource-name">
         {name}
+      </ResourceText>
+    )
+  function measure() {
+    const description =
+      title.current
+        ?.closest('article')
+        ?.querySelector<HTMLElement>('[data-slot="resource-description"]') ??
+      null
+    const parts = [
+      clipped(title.current) && name,
+      clipped(description) && description?.textContent,
+    ].filter(Boolean)
+    setHint(parts.join('\n'))
+    return parts.length > 0
+  }
+  return (
+    <TooltipRoot canOpen={measure}>
+      <TooltipTrigger asChild>
+        <button
+          ref={title}
+          type="button"
+          data-slot="resource-name"
+          onClick={onOpen}
+          className={cn(
+            'max-w-full truncate rounded-radius-sm text-left outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-line-focus',
+            className,
+          )}
+        >
+          {name}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="wrap-anywhere">{hint}</TooltipContent>
+    </TooltipRoot>
+  )
+}
+
+export function ResourceText({
+  children,
+  className,
+  slot = 'resource-description',
+}: {
+  children: ReactNode
+  className: string
+  slot?: string
+}) {
+  const text = useRef<HTMLSpanElement>(null)
+  if (typeof children !== 'string')
+    return (
+      <span data-slot={slot} className={className}>
+        {children}
       </span>
     )
   return (
-    <button
-      type="button"
-      data-slot="resource-name"
-      onClick={onOpen}
-      className={cn(
-        'max-w-full truncate rounded-radius-sm text-left outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-line-focus',
-        className,
-      )}
-    >
-      {name}
-    </button>
+    <TooltipRoot canOpen={() => !!clipped(text.current)}>
+      <TooltipTrigger asChild>
+        <span ref={text} tabIndex={0} className={className} data-slot={slot}>
+          {children}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="wrap-anywhere">{children}</TooltipContent>
+    </TooltipRoot>
   )
 }
 
