@@ -628,3 +628,27 @@ it('opens the current parse log from a running or failed row without navigating 
   expect(panel()?.textContent).not.toContain('Extracting tables')
   expect(router.state.location.pathname).toBe('/knowledge/kb/documents')
 })
+
+it('shows a cancellation after queue history and preserves the raw log', async () => {
+  const marker = '[cancel_requested] Task stopped by user.'
+  mocks.list.mockResolvedValue({
+    docs: [
+      doc('cancelled', {
+        run: '2',
+        progress: 0,
+        progress_msg: '10:20:00 In queue\n10:20:05 ' + marker,
+      }),
+    ],
+    total: 1,
+  })
+  await render()
+  await act(async () =>
+    container.querySelector<HTMLElement>('tbody td:nth-child(3)')!.click(),
+  )
+  const steps = panel()!.querySelector('[data-slot="document-parse-steps"]')!
+  expect(steps.textContent).toContain('In queue')
+  expect(steps.lastElementChild?.getAttribute('data-state')).toBe('cancelled')
+  expect(steps.lastElementChild?.textContent).toContain('Cancelled')
+  expect(steps.lastElementChild?.textContent).toContain('10:20:05')
+  expect(panel()!.querySelector('details')?.textContent).toContain(marker)
+})

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Check, X } from 'lucide-react'
+import { Ban, Check, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { DocumentParseLog } from './document-parse-log'
 
@@ -9,15 +9,15 @@ export interface ParseStep {
   time?: string
   /** Seconds the backend reported for the step, e.g. "(12.3s)". */
   duration?: string
-  state: 'done' | 'running' | 'error'
+  state: 'done' | 'running' | 'error' | 'cancelled'
 }
 
 const TIME = /^(\d{1,2}:\d{2}:\d{2})\s+/
 const DURATION = /\((\d+(?:\.\d+)?)\s*s\)/
 
 /**
- * One step per line of the backend's `progress_msg`; error lines fail, and
- * the last line of a running parse is the step in progress.
+ * One step per line of the backend's `progress_msg`. Preserve terminal markers.
+ * The last line of a running parse is the step in progress.
  */
 export function parseSteps(message: string, running: boolean): ParseStep[] {
   const lines = message
@@ -28,11 +28,14 @@ export function parseSteps(message: string, running: boolean): ParseStep[] {
     const time = line.match(TIME)?.[1]
     const text = time ? line.replace(TIME, '') : line
     const duration = text.match(DURATION)?.[1]
-    const state: ParseStep['state'] = text.includes('[ERROR]')
-      ? 'error'
-      : running && index === lines.length - 1
-        ? 'running'
-        : 'done'
+    let state: ParseStep['state'] = 'done'
+    if (text.includes('[ERROR]')) state = 'error'
+    else if (
+      text.startsWith('[cancel_requested]') ||
+      text === 'Task stopped by user.'
+    )
+      state = 'cancelled'
+    else if (running && index === lines.length - 1) state = 'running'
     return {
       text,
       time,
@@ -45,6 +48,10 @@ export function parseSteps(message: string, running: boolean): ParseStep[] {
 const VISIBLE_STEPS = 6
 
 function StepIcon({ state }: { state: ParseStep['state'] }) {
+  if (state === 'cancelled')
+    return (
+      <Ban aria-hidden="true" className="size-4 shrink-0 text-warning-fg" />
+    )
   if (state === 'running')
     return (
       <span
@@ -121,7 +128,9 @@ export function DocumentParseSteps({
                     : 'text-fg-muted',
               )}
             >
-              {step.text}
+              {step.state === 'cancelled'
+                ? t('knowledge.documents.taskStatus.cancel')
+                : step.text}
             </span>
             {step.duration || step.time ? (
               <span className="shrink-0 font-mono text-fg-subtle">
