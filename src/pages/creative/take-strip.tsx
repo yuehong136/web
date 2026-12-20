@@ -152,8 +152,11 @@ function Trim() {
         thumbAlignment="center"
         onValueChange={(n) => seek(n)}
       >
-        <Range.Control title={tx('takeScrub')}>
-          <Range.Track style={{ marginInline: portion(0.5) }}>
+        <Range.Control className="cs-take-track" title={tx('takeScrub')}>
+          <Range.Track
+            className="cs-take-track"
+            style={{ marginInline: portion(0.5) }}
+          >
             <Range.Thumb
               className="cs-take-head"
               aria-label={tx('takeCursor')}
@@ -176,18 +179,20 @@ function Trim() {
           else if (b !== end) edge('end', b)
         }}
       >
-        <Range.Control>
-          <Range.Track>
-            <Range.Indicator />
+        <Range.Control className="cs-take-track">
+          <Range.Track className="cs-take-track">
+            <Range.Indicator className="cs-take-selection" />
             <Range.Thumb
               index={0}
               className="cs-take-grip"
+              data-edge="start"
               aria-label={tx('takeInLabel')}
               aria-valuetext={tc(start)}
             />
             <Range.Thumb
               index={1}
               className="cs-take-grip"
+              data-edge="end"
               aria-label={tx('takeOutLabel')}
               aria-valuetext={tc(end - 1)}
             />

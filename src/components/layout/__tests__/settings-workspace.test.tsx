@@ -346,6 +346,7 @@ it('keeps secondary destinations in More and routes feature navigation into the 
     'Skill library',
     'Memory',
     'Studio',
+    'Creative Studio',
     'Images',
     'Videos',
     'Tools',

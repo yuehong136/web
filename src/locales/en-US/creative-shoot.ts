@@ -28,7 +28,7 @@ export const shootLabels = {
   takeMask: 'Mask',
   takeGuide: 'Guide',
   takeMode: 'Edit area',
-  takeMaskHint: 'Paint where the change should appear. Keep the rest.',
+  takeMaskHint: 'Paint the area to change. Pixels outside it stay unchanged.',
   takeGuideHint:
     'Place pins or arrows and add notes. The model can change the entire frame.',
   takeMotionMask: 'Composite inside mask',
@@ -176,7 +176,8 @@ export const shootLabels = {
   takeChoosePlate: 'Choose a frame',
   takeMediaHint: 'Try a result in the edit without changing its audio.',
   takeAimAt: 'Zoom centre',
-  takeTip: 'Use Whole for light or weather. Mask works best for local objects.',
+  takeTip:
+    'Use Whole to change light or weather. Brush along an object’s outline for a local edit.',
   needLayout: 'Set a picture or caption for each variant.',
   needCaption: 'Complete every caption.',
   needEnd: 'Choose a last image or the end of a video range.',

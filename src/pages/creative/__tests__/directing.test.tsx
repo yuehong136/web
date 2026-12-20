@@ -223,7 +223,7 @@ it('binds mark and range hotkeys to this tool only, and keeps references separat
   await keyboard(panel, 'i')
   await keyboard(panel, 'ArrowRight')
   await keyboard(panel, 'o')
-  await click('保护区外')
+  await click('局部重绘')
   await keyboard(host.querySelector('svg.edit-overlay')!, 'Enter')
   await typeText('沿海')
   await keyboard(input(), 'ArrowRight')

@@ -39,13 +39,15 @@
   }
   .cs-band-art,
   .cs-take-scrubber,
-  .cs-take-trim,
-  .cs-take-trim > div,
-  .cs-take-trim > div > div,
-  .cs-take-scrubber > div,
-  .cs-take-scrubber > div > div {
+  .cs-take-trim {
     position: absolute;
     inset: 0;
+    touch-action: none;
+  }
+  /* Base UI positions Track relatively and the indicator inherits its height.
+     Keep the control, both hands and the playhead as tall as the filmstrip. */
+  .cs-take-track {
+    height: 100%;
     touch-action: none;
   }
   .cs-band-art {
@@ -92,9 +94,7 @@
   .cs-take-trim {
     pointer-events: none;
   }
-  .cs-take-trim > div > div > div:first-child {
-    position: absolute;
-    inset-block: 0;
+  .cs-take-selection {
     border-block: 2px solid var(--color-accent-solid);
     box-shadow:
       inset 0 1px var(--cs-shade),
@@ -102,7 +102,7 @@
   }
   .cs-take-grip {
     pointer-events: auto;
-    width: 1.35rem;
+    width: 1.5rem;
     height: 100%;
     top: 50%;
     cursor: ew-resize;
@@ -124,24 +124,24 @@
     content: '';
     background: var(--color-accent-on-solid);
   }
-  .cs-take-grip:not(:last-child) {
-    margin-inline-start: -0.575rem;
+  .cs-take-grip[data-edge='start'] {
+    margin-inline-start: -0.625rem;
   }
-  .cs-take-grip:last-child {
-    margin-inline-start: 0.575rem;
+  .cs-take-grip[data-edge='end'] {
+    margin-inline-start: 0.625rem;
   }
-  .cs-take-grip:not(:last-child)::before {
+  .cs-take-grip[data-edge='start']::before {
     right: 0;
     border-radius: var(--radius-sm) 0 0 var(--radius-sm);
   }
-  .cs-take-grip:last-child::before {
+  .cs-take-grip[data-edge='end']::before {
     left: 0;
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
-  .cs-take-grip:not(:last-child)::after {
+  .cs-take-grip[data-edge='start']::after {
     right: 0.325rem;
   }
-  .cs-take-grip:last-child::after {
+  .cs-take-grip[data-edge='end']::after {
     left: 0.325rem;
   }
   .cs-take-grip:focus-within::before,
