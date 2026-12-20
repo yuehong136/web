@@ -228,3 +228,32 @@ it('chooses a still review for an earlier artboard and restores the current film
     focus: initial.clips[0].id,
   })
 })
+
+it('rejects no-op replacements and respects the marked source out-point before preview', () => {
+  const item = indexCut(initial, library).video[0]
+  expect(() => substitute(initial, item, a)).toThrow('same_source')
+  const source = {
+    ...a,
+    id: newId(),
+    properties: { ...a.properties, frames: item.clip.frames + 20 },
+  }
+  expect(() =>
+    substitute(initial, item, source, 8, 7 + item.clip.frames),
+  ).toThrow('source_too_short')
+  expect(() => substitute(initial, item, source, 21)).toThrow(
+    'source_too_short',
+  )
+  const edit = substitute(initial, item, source, 8, 8 + item.clip.frames)
+  expect(edit.document.clips[0]).toMatchObject({
+    in_frame: 8,
+    frames: item.clip.frames,
+  })
+  expect(edit.document.audio).toBe(initial.audio)
+  const changed = indexCut(edit.document, libraryOf([a, b, c, source])).video[0]
+  expect(() => substitute(edit.document, changed, source, 8)).toThrow(
+    'same_source',
+  )
+  expect(
+    substitute(edit.document, changed, source, 4).document.clips[0].in_frame,
+  ).toBe(4)
+})

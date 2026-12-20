@@ -179,20 +179,50 @@ export function placeAudio(
 
 // A take belongs to a shot, the selected take belongs to one placement.
 // Never change the binding of other uses or touch their audio.
-export function substitute(doc: Cut, target: Segment, asset: Asset): SceneEdit {
-  const { clip, shot, start } = target
-  check(!clip.locked, 'placement_locked')
-  check(asset.kind !== 'audio', 'invalid_source')
-  check(
-    asset.kind !== 'video' || asset.properties.frames >= clip.frames,
-    'source_too_short',
+export function swapIssue(
+  target: Segment,
+  asset: Asset,
+  from = 0,
+  end = asset.properties.frames,
+) {
+  if (target.clip.locked) return 'placement_locked'
+  if (
+    asset.kind === 'audio' ||
+    from < 0 ||
+    !Number.isInteger(from) ||
+    !Number.isInteger(end) ||
+    (asset.kind === 'image' && from !== 0)
   )
+    return 'invalid_source'
+  if (
+    asset.kind === 'video' &&
+    Math.min(end, asset.properties.frames) - from < target.clip.frames
+  )
+    return 'source_too_short'
+  if (asset.id === target.asset?.id && from === target.clip.in_frame)
+    return 'same_source'
+  return undefined
+}
+
+export function substitute(
+  doc: Cut,
+  target: Segment,
+  asset: Asset,
+  from = 0,
+  end?: number,
+): SceneEdit {
+  const { clip, shot, start } = target
+  const reason = swapIssue(target, asset, from, end)
+  if (reason) throw new EditError(reason)
   const existing = shot.takes.find((t) => t.asset_id === asset.id)
   const take = existing ?? { id: newId(), asset_id: asset.id }
   const shots = existing
     ? doc.shots
     : patchById(doc.shots, shot.id, { takes: [...shot.takes, take] })
-  const clips = patchById(doc.clips, clip.id, { take_id: take.id, in_frame: 0 })
+  const clips = patchById(doc.clips, clip.id, {
+    take_id: take.id,
+    in_frame: from,
+  })
   return { document: { ...doc, shots, clips }, focus: clip.id, frame: start }
 }
 

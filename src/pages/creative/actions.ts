@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { creative, newId } from '@/api/creative'
 import type { Asset, Reference, Sound, Clip } from '@/api/creative-document'
 import { addLayer, newLayer, patchLayer } from './edit-policy'
-import { useSession } from './session'
+import { useDesk, useSession, useTimeline } from './session'
 import {
   appendShots,
   check,
@@ -11,6 +11,7 @@ import {
   placeAudio,
   split,
   substitute,
+  swapIssue,
   patchById,
   removeUse,
 } from './timeline'
@@ -48,6 +49,20 @@ export function useImport() {
     },
   })
   return receive
+}
+
+export function useSwapIssue(asset: Asset, from = 0, end?: number) {
+  const board = useDesk((s) => s.view === 'board')
+  const layer = useDesk((s) => s.doc.board.layers.find((l) => l.id === s.layer))
+  const focus = useDesk((s) => s.focus)
+  const target = useTimeline().positions.get(focus)
+  if (board) {
+    if (asset.kind !== 'image' || layer?.kind !== 'image' || !layer.visible)
+      return 'invalid_source'
+    if (layer.locked) return 'placement_locked'
+    return layer.asset_id === asset.id ? 'same_source' : undefined
+  }
+  return target ? swapIssue(target, asset, from, end) : 'pick_shot'
 }
 
 export function useActions() {
@@ -109,16 +124,17 @@ export function useActions() {
     })
     if (ok) store.setState({ right: null, mobile: null })
   }
-  function audition(asset: Asset, id?: string, from = 0) {
+  function audition(asset: Asset, id?: string, from = 0, end?: number) {
     const s = store.getState()
     if (s.view === 'board') {
       const target = id ?? s.layer
       return s.audition('layer', (doc) => {
         const before = doc.board.layers.find((l) => l.id === target)
         check(
-          asset.kind === 'image' && before?.kind === 'image',
+          asset.kind === 'image' && before?.kind === 'image' && before.visible,
           'invalid_source',
         )
+        check(before.asset_id !== asset.id, 'same_source')
         return {
           document: patchLayer(doc, target, { asset_id: asset.id }),
           focus: target,
@@ -131,12 +147,7 @@ export function useActions() {
         index.positions.get(id ?? s.focus) ??
         (!s.focus ? index.at(s.frame) : undefined)
       check(target, 'pick_shot')
-      const edit = substitute(doc, target, asset)
-      if (from && asset.kind === 'video')
-        edit.document.clips = patchById(edit.document.clips, target.clip.id, {
-          in_frame: from,
-        })
-      return edit
+      return substitute(doc, target, asset, from, end)
     })
   }
   function cut() {

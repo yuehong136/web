@@ -468,5 +468,7 @@ export default {
     copyAndTry: '导入并试换',
     reviewSequence: '对照剪辑',
     reviewBoard: '对照画板',
+    currentTake: '已用此画面',
+    shortSelection: '所选范围短于目标镜头',
   },
 }

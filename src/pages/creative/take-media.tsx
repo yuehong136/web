@@ -7,6 +7,7 @@ import type { ImageBatch } from '@/api/image-generations'
 import { useDocumentImage } from '@/hooks/use-document-image'
 import { useActions, useImport } from './actions'
 import { Problem, useText } from './common'
+import { swapIssue } from './timeline'
 import { useVisible } from './media'
 import { useDesk, useSession, useTimeline } from './session'
 
@@ -57,11 +58,12 @@ export function CopyActions({ source }: { source: Reference }) {
     view === 'board'
       ? image &&
         layer?.kind === 'image' &&
+        layer.visible &&
         !layer.locked &&
         (!exists || layer.asset_id !== exists.id)
       : !!selected &&
         !selected.clip.locked &&
-        (!exists || selected.asset?.id !== exists.id)
+        (!exists || !swapIssue(selected, exists))
   const copy = {
     ...source,
     name:

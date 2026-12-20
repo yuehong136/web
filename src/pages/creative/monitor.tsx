@@ -11,7 +11,7 @@ import {
 import type { Asset, Format } from '@/api/creative-document'
 import { Button } from '@/components/ui/button'
 import { FrameReview } from './frame-review'
-import { ASSET_DRAG, useActions } from './actions'
+import { ASSET_DRAG, useActions, useSwapIssue } from './actions'
 import { Tool, useText } from './common'
 import { liveDocument } from './desk'
 import { Missing, useMedia } from './media'
@@ -68,21 +68,12 @@ export function Source({ asset }: { asset: Asset }) {
   const tx = useText()
   const actions = useActions()
   const view = useDesk((s) => s.view)
-  const focus = useDesk((s) => s.focus)
-  const layer = useDesk((s) => s.layer)
-  const doc = useDesk((s) => s.doc)
-  const target = doc.clips.find((c) => c.id === focus)
-  const swap =
-    view === 'board'
-      ? doc.board.layers.some(
-          (l) => l.kind === 'image' && l.id === layer && !l.locked,
-        )
-      : target && !target.locked
   const timed = asset.kind !== 'image'
   const max = asset.properties.frames
   const [start, mark] = useState(0)
   const [end, finish] = useState(max)
   const [position, move] = useState(0)
+  const issue = useSwapIssue(asset, start, end)
   const range = timed ? { start, frames: end - start } : undefined
   const read = (el: HTMLMediaElement) =>
     move(Math.max(0, Math.min(max - 1, Math.floor(el.currentTime * FPS))))
@@ -159,18 +150,21 @@ export function Source({ asset }: { asset: Asset }) {
         </div>
       )}
       <div className="cs-source-controls">
-        {swap &&
-          asset.kind !== 'audio' &&
-          (view !== 'board' || asset.kind === 'image') && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => actions.audition(asset, undefined, start)}
-            >
-              <ArrowRightLeft />
-              {tx('swap')}
-            </Button>
-          )}
+        {(issue === 'source_too_short' || issue === 'same_source') && (
+          <span className="cs-muted">
+            {tx(issue === 'same_source' ? 'currentTake' : 'shortSelection')}
+          </span>
+        )}
+        {!issue && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => actions.audition(asset, undefined, start, end)}
+          >
+            <ArrowRightLeft />
+            {tx('swap')}
+          </Button>
+        )}
         <Button
           size="sm"
           onClick={() => actions.append(asset, undefined, undefined, range)}

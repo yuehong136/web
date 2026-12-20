@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { creative } from '@/api/creative'
 import type { Asset } from '@/api/creative-document'
-import { ASSET_DRAG, useActions, useFiles } from './actions'
+import { ASSET_DRAG, useActions, useFiles, useSwapIssue } from './actions'
 import { mediaAccept, Problem, Tool, useText } from './common'
 import { Poster, useVisible } from './media'
 import { useDesk, useSession } from './session'
@@ -120,13 +120,10 @@ function AssetDetail({ asset }: { asset: Asset }) {
   const files = useFiles()
   const input = useRef<HTMLInputElement>(null)
   const board = useDesk((s) => s.view === 'board')
-  const target = useDesk((s) =>
-    s.doc.board.layers.find((l) => l.id === s.layer),
+  const canSwap = !useSwapIssue(asset)
+  const monitoring = useDesk(
+    (s) => s.right === 'source' && s.source === asset.id,
   )
-  const clip = useDesk((s) => s.doc.clips.find((c) => c.id === s.focus))
-  const canSwap = board
-    ? target?.kind === 'image' && !target.locked && asset.kind === 'image'
-    : !!clip && !clip.locked && asset.kind !== 'audio'
   return (
     <div className="cs-shelf-bottom">
       <div className="cs-line">
@@ -163,7 +160,7 @@ function AssetDetail({ asset }: { asset: Asset }) {
       {files.transfer.isSuccess && <output>{tx('relinked')}</output>}
       {where && <Where asset={asset} />}
       <div className="cs-row">
-        {canSwap && (
+        {canSwap && !monitoring && (
           <Button
             size="sm"
             variant="outline"

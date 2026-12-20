@@ -37,4 +37,6 @@ export const resource = withEnglishFallback(english, {
   'creative.copyAndTry': '가져와서 비교',
   'creative.reviewSequence': '편집 비교',
   'creative.reviewBoard': '아트보드 비교',
+  'creative.currentTake': '현재 사용 중',
+  'creative.shortSelection': '선택한 구간이 더 짧습니다',
 })

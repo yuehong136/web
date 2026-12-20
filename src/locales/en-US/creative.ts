@@ -499,5 +499,7 @@ export default {
     copyAndTry: 'Import & try',
     reviewSequence: 'Compare cut',
     reviewBoard: 'Compare board',
+    currentTake: 'Already in use',
+    shortSelection: 'Selection shorter than shot',
   },
 }
