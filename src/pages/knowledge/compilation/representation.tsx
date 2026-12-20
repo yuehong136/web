@@ -148,14 +148,14 @@ export function Representation({
                 {timeline && (
                   <span
                     aria-hidden
-                    className="absolute top-space-sm -left-1 size-2 rounded-full bg-accent-fg"
+                    className="absolute top-space-sm left-0 size-2 -translate-x-1/2 rounded-full bg-accent-fg"
                   />
                 )}
                 <button
                   type="button"
                   aria-pressed={key === selected}
                   onClick={() => select(key)}
-                  className="w-full cursor-pointer rounded-radius-sm px-space-xs text-left break-words focus-ring hover:bg-fill-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
+                  className="w-full cursor-pointer rounded-radius-sm px-space-xs text-left break-words focus-ring hover:bg-fill-hover aria-pressed:bg-accent-soft"
                 >
                   {entity.type === 'timestamp' ? (
                     <strong>{entity.name}</strong>
@@ -168,7 +168,7 @@ export function Representation({
           })}
         </ol>
       ) : (
-        <div className="h-72 min-w-0 overflow-hidden rounded-radius-md border border-line">
+        <div className="h-80 min-w-0 overflow-hidden rounded-radius-md border border-line">
           <Suspense fallback={t('knowledge.common.loading')}>
             <ForceGraph
               data={data}

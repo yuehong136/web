@@ -98,7 +98,7 @@ function TemplateSection({
           ))}
           <Button
             type="button"
-            className="justify-self-start"
+            className="w-fit"
             variant="ghost"
             size="sm"
             disabled={rows.length === 1}

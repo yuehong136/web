@@ -84,7 +84,7 @@ export function History({ id, slug }: { id: string; slug: string }) {
                     </Button>
                   </div>
                   {compare ? (
-                    <pre className="bg-surface-muted max-h-96 overflow-auto rounded-radius-sm p-space-xs text-xs break-words whitespace-pre-wrap">
+                    <pre className="max-h-96 overflow-auto rounded-radius-sm bg-sunken p-space-xs text-xs break-words whitespace-pre-wrap">
                       {detail.data.diff.split('\n').map((line, index) => (
                         <span
                           className={
