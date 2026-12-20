@@ -288,3 +288,33 @@
     }
   }
 }
+@layer components {
+  .cs-seq-form.cs-history > section:last-child {
+    gap: var(--space-xs);
+  }
+  .cs-history .cs-run-scopes button[aria-pressed='true'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-fg);
+  }
+  .cs-history .cs-run-row {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .cs-history .cs-run-row:focus-visible {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: -2px;
+  }
+  .cs-history .cs-history-unknown {
+    color: var(--color-warning-fg);
+  }
+  .cs-history-nav.cs-run-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .cs-history-nav.cs-run-foot > button {
+    width: auto;
+    padding-inline: var(--space-sm);
+  }
+}

@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Check,
-  ChevronRight,
   CircleAlert,
   CircleDashed,
   Pause,
@@ -51,52 +50,6 @@ function Counts({ run }: { run: SceneRun }) {
     <span className="cs-run-count" data-active={isActive(run) || waiting(run)}>
       {tx(statuses[run.state])} · {n}/{run.steps.length}
     </span>
-  )
-}
-export function SceneHistory({
-  items,
-  select,
-  create,
-  refresh,
-}: { items: SceneRun[]; select: (id: string) => void } & Pick<
-  Control,
-  'create' | 'refresh'
->) {
-  const tx = useText()
-  return (
-    <div className="cs-seq-form">
-      <section>
-        <div className="cs-line">
-          <strong>{tx('runHistory')}</strong>
-          <Tool label={tx('runRefresh')} onClick={refresh}>
-            <RefreshCw />
-          </Tool>
-          <Tool label={tx('runMake')} onClick={create}>
-            <Plus />
-          </Tool>
-        </div>
-        {!items.length && <p>{tx('runNoHistory')}</p>}
-        {items.map((run) => (
-          <button
-            type="button"
-            key={run.id}
-            className="cs-run-row"
-            onClick={() => select(run.id)}
-          >
-            <span>
-              <strong>{tx(modeTitles[run.selection.mode])}</strong>
-              <small>
-                {[dateTime(run.created_at), run.model, run.selection.voice]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </small>
-            </span>
-            <Counts run={run} />
-            <ChevronRight />
-          </button>
-        ))}
-      </section>
-    </div>
   )
 }
 export function SceneReceipt({

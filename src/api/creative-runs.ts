@@ -95,6 +95,30 @@ const recent = z.object({
   items: z.array(sceneRunSchema),
   assets: z.array(assetSchema),
 })
+const summary = sceneRunSchema
+  .pick({
+    id: true,
+    revision_id: true,
+    state: true,
+    created_at: true,
+    model: true,
+  })
+  .extend({
+    number: count,
+    ready: count,
+    total: count,
+    uncertain: count,
+    mode,
+    voice: voices.nullable(),
+  })
+const archive = z.object({ items: z.array(summary), next: id.nullable() })
+export type RunSummary = z.infer<typeof summary>
+export type HistoryFilter = {
+  mode?: RunMode
+  revision?: string
+  attention?: boolean
+  before?: string
+}
 export type RunMode = z.infer<typeof mode>
 export type Field = z.infer<typeof field>
 export type Suggestion = z.infer<typeof suggestion>
@@ -132,6 +156,51 @@ export const sceneRuns = {
       recent,
       await apiClient.get<unknown>(
         path(pid) + '?branch_id=' + studioPart(branch),
+        { ...studioConfig, signal },
+      ),
+    )
+  },
+  async archived(
+    pid: string,
+    branch: string,
+    run: string,
+    signal?: AbortSignal,
+  ) {
+    const result = studioValue(
+      recent,
+      await apiClient.get<unknown>(
+        path(pid) +
+          '?branch_id=' +
+          studioPart(branch) +
+          '&run_id=' +
+          studioPart(run),
+        { ...studioConfig, signal },
+      ),
+    )
+    return {
+      run: studioValue(
+        sceneRunSchema,
+        result.items.find((r) => r.id === run),
+      ),
+      assets: result.assets,
+    }
+  },
+  async history(
+    pid: string,
+    branch: string,
+    filters: HistoryFilter,
+    signal?: AbortSignal,
+  ) {
+    const params = new URLSearchParams({ branch_id: studioPart(branch) })
+    if (filters.mode) params.set('mode', mode.parse(filters.mode))
+    if (filters.revision)
+      params.set('revision_id', studioPart(filters.revision))
+    if (filters.attention) params.set('attention', 'true')
+    if (filters.before) params.set('before', studioPart(filters.before))
+    return studioValue(
+      archive,
+      await apiClient.get<unknown>(
+        path(pid) + '/history?' + params.toString(),
         { ...studioConfig, signal },
       ),
     )

@@ -5,6 +5,7 @@ import {
   isActive,
   sceneRuns,
   type Offer,
+  type HistoryFilter,
   type SceneRun,
   type Command,
   type Selection,
@@ -33,6 +34,35 @@ export function useRunFeed() {
 }
 export type RunFeed = ReturnType<typeof useRunFeed>
 
+export function useArchive(filter: HistoryFilter) {
+  const { owner, pid, data, caps } = useSession()
+  const branch = data.revision.branch_id
+  return useQuery({
+    queryKey: [...feedKey(owner, pid, branch), 'history', filter],
+    queryFn: ({ signal }) => sceneRuns.history(pid, branch, filter, signal),
+    enabled: !!caps.production,
+    retry: false,
+  })
+}
+
+// The live feed is bounded. Only load an older receipt when explicitly selected.
+export function useArchivedRun(id?: string) {
+  const { owner, pid, data, caps, assets, library } = useSession()
+  const branch = data.revision.branch_id
+  const query = useQuery({
+    queryKey: [...feedKey(owner, pid, branch), 'receipt', id],
+    queryFn: ({ signal }) => sceneRuns.archived(pid, branch, id!, signal),
+    enabled: !!caps.production && !!id,
+    retry: false,
+    refetchInterval: (q) =>
+      q.state.data && isActive(q.state.data.run) ? 1500 : false,
+  })
+  useEffect(() => {
+    const fresh = query.data?.assets.filter((a) => !library.has(a.id))
+    if (fresh?.length) assets(fresh)
+  }, [query.data, library, assets])
+  return query
+}
 export function useRunModels() {
   const { owner, caps } = useSession()
   return useQuery({

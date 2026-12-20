@@ -22,7 +22,15 @@ import { reviewIndex } from '../review-room'
 import { indexCut } from '../timeline'
 import { captionFile, vttFor } from '../scene-captions'
 import { groupShots, divide } from '../scene-tree'
-import { audio, data, documentA, space, caps, library } from './studio-fixtures'
+import {
+  frozenRun,
+  audio,
+  data,
+  documentA,
+  space,
+  caps,
+  library,
+} from './studio-fixtures'
 
 let root: Root,
   host: HTMLDivElement,
@@ -520,4 +528,43 @@ it('prepares only editable missing cues across the selected scenes', async () =>
     focus: b.id,
     scenePane: 'sceneShots',
   })
+})
+
+it('retrieves an older checkpoint and returns to the same filtered page without resuming', async () => {
+  const { id, row, summary } = frozenRun(grouped)
+  const after = newId()
+  const list = vi
+    .spyOn(sceneRuns, 'history')
+    .mockImplementation(async (_pid, _branch, filter) =>
+      filter.before
+        ? { items: [summary], next: null }
+        : { items: [], next: after },
+    )
+  const archived = vi
+    .spyOn(sceneRuns, 'archived')
+    .mockResolvedValue({ run: row, assets: [] })
+  const resume = vi.spyOn(sceneRuns, 'control')
+  await mount()
+  await act(async () =>
+    desk.setState({ sceneTask: { id: 'history' }, scenePane: 'sceneRuns' }),
+  )
+  await available('仅本版')
+  await click('仅本版')
+  await available('更早记录')
+  await click('更早记录')
+  await available('较新记录')
+  expect(list.mock.calls.at(-1)?.[2]).toMatchObject({
+    before: after,
+    revision: data.revision.id,
+  })
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('.cs-run-row')!.click(),
+  )
+  await available('核对并继续')
+  expect(archived.mock.calls[0][2]).toBe(id)
+  await click('任务记录')
+  await available('较新记录')
+  expect(button('仅本版')?.getAttribute('aria-pressed')).toBe('true')
+  expect(document.activeElement).toBe(host.querySelector('.cs-run-row'))
+  expect(resume).not.toHaveBeenCalled()
 })

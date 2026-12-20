@@ -1,3 +1,4 @@
+import type { SceneRun } from '@/api/creative-runs'
 import { newId } from '@/api/creative'
 import type { Card, Receipt } from '@/api/creative-jobs'
 import type { ImageModel } from '@/pages/images/draft'
@@ -148,4 +149,50 @@ export {
   receipt,
   model,
   preview,
+}
+
+export function frozenRun(grouped: Cut) {
+  const id = newId(),
+    target = grouped.clips[0].script!.scene_id!
+  const row: SceneRun = {
+    id,
+    revision_id: data.revision.id,
+    model: null,
+    proof: '0'.repeat(64),
+    epoch: 1,
+    until: 0,
+    state: 'paused',
+    selection: {
+      revision_id: data.revision.id,
+      mode: 'preview',
+      language: 'zh',
+      voice: null,
+      model_id: null,
+      targets: [target],
+      fields: [],
+    },
+    created_at: data.revision.created_at,
+    updated_at: data.revision.created_at,
+    steps: [
+      {
+        samples: 144000,
+        cached: false,
+        estimate_micros: 0,
+        clip_id: grouped.clips[0].id,
+        state: 'pending',
+        target_id: target,
+        scene_id: target,
+      },
+    ],
+  }
+  const summary = {
+    ...row,
+    mode: row.selection.mode,
+    voice: null,
+    number: 1,
+    ready: 0,
+    total: 1,
+    uncertain: 0,
+  }
+  return { id, row, summary }
 }

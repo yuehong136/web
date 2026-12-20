@@ -8,11 +8,12 @@ import {
 import { Button } from '@/components/ui/button'
 import { Problem, useText } from './common'
 import { useSession, useDesk } from './session'
-import { useRunActions, type RunFeed } from './use-scene-runs'
+import { useRunActions, useArchivedRun, type RunFeed } from './use-scene-runs'
 import { waiting } from './scene-work'
 import { SceneApproval } from './scene-approval'
 import { SceneRequest } from './scene-request'
-import { SceneHistory, SceneReceipt } from './scene-receipt'
+import { SceneReceipt } from './scene-receipt'
+import { SceneHistory, type ArchiveScope } from './scene-history'
 import type { SceneFocus } from './scene-viewer'
 import styles from './scene-runs.css?inline'
 
@@ -27,21 +28,33 @@ export function SceneRuns({ feed, save, ...focus }: Props) {
   const active = items.find(isActive)
   const current = items.filter((r) => r.revision_id === saved)
   const resume = current.find(waiting)
-  const selected = state?.id
+  const [scope, setScope] = useState<ArchiveScope>({ pages: [] })
+  const live = state?.id
     ? items.find((r) => r.id === state.id)
     : !state
       ? (active ?? resume ?? current[0])
       : undefined
+  const archivedId =
+    !live && !feed.isPending && state?.id && state.id !== 'history'
+      ? state.id
+      : undefined
+  const archived = useArchivedRun(archivedId)
+  const selected = live ?? archived.data?.run
   const [review, show] = useState<Offer | SceneRun | null>(null)
   const refreshed =
-    review && 'id' in review ? items.find((r) => r.id === review.id) : undefined
+    review && 'id' in review && review.id === selected?.id
+      ? selected
+      : undefined
   const changed =
     review &&
     'id' in review &&
     (!refreshed ||
       refreshed.epoch !== review.epoch ||
       refreshed.state !== 'paused')
-  const refresh = () => void feed.refetch()
+  const refresh = () => {
+    void feed.refetch()
+    if (archivedId) void archived.refetch()
+  }
   function switchTo(id?: string) {
     actions.reset()
     store.setState({ sceneTask: id ? { id } : { mode: 'preview' } })
@@ -82,6 +95,17 @@ export function SceneRuns({ feed, save, ...focus }: Props) {
       {!review && <Problem reason={actions.error} dismiss={actions.reset} />}
       {feed.isPending ? (
         <output className="cs-muted">{tx('busy')}</output>
+      ) : archivedId && archived.error ? (
+        <Problem reason={archived.error}>
+          <Button size="sm" variant="ghost" onClick={history}>
+            {tx('runHistory')}
+          </Button>
+          <Button size="sm" onClick={refresh}>
+            {tx('historyRetry')}
+          </Button>
+        </Problem>
+      ) : archivedId && archived.isPending ? (
+        <output className="cs-muted">{tx('busy')}</output>
       ) : selected ? (
         <SceneReceipt
           key={selected.id}
@@ -95,7 +119,9 @@ export function SceneRuns({ feed, save, ...focus }: Props) {
         />
       ) : state?.id ? (
         <SceneHistory
-          items={items}
+          live={items}
+          scope={scope}
+          change={setScope}
           refresh={refresh}
           select={switchTo}
           create={create}
