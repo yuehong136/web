@@ -57,6 +57,33 @@ export function strokeLayer(
   })
 }
 
+// Crop the source rather than clipping a much larger child. A Transformer measures
+// children before the group clip, so oversized children would move the handles off the artboard.
+export function frameImage(
+  fit: Layer['fit'],
+  sw: number,
+  sh: number,
+  width: number,
+  height: number,
+) {
+  if (fit === 'cover') {
+    const scale = Math.max(width / sw, height / sh)
+    const w = Math.min(sw, width / scale),
+      h = Math.min(sh, height / scale)
+    return {
+      width,
+      height,
+      x: 0,
+      y: 0,
+      crop: { x: (sw - w) / 2, y: (sh - h) / 2, width: w, height: h },
+    }
+  }
+  const scale = Math.min(width / sw, height / sh)
+  const w = sw * scale,
+    h = sh * scale
+  return { width: w, height: h, x: (width - w) / 2, y: (height - h) / 2 }
+}
+
 export function createDrawing(host: HTMLDivElement, options: Options) {
   const stage = new Konva.Stage({ container: host })
   const surface = new Konva.Layer()
@@ -205,19 +232,16 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
       } else if (l.kind === 'image' && l.asset_id) {
         const image = images.get(l.asset_id)
         if (image) {
-          const fit = (l.fit === 'cover' ? Math.max : Math.min)(
-            w / image.naturalWidth,
-            h / image.naturalHeight,
-          )
-          const iw = image.naturalWidth * fit,
-            ih = image.naturalHeight * fit
           group.add(
             new Picture({
               image,
-              width: iw,
-              height: ih,
-              x: (w - iw) / 2,
-              y: (h - ih) / 2,
+              ...frameImage(
+                l.fit,
+                image.naturalWidth,
+                image.naturalHeight,
+                w,
+                h,
+              ),
               listening: false,
             }),
           )

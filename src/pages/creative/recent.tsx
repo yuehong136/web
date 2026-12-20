@@ -47,7 +47,15 @@ export function ResolveProject({ owner, pid }: Space) {
   return <Navigate replace to={projectLink(pid, current.id)} />
 }
 
-function Cover({ space, asset }: { space: Space; asset: string }) {
+function Cover({
+  space,
+  asset,
+  still,
+}: {
+  space: Space
+  asset: string
+  still: boolean
+}) {
   const tx = useText()
   const { url, isError } = useMedia(
     space,
@@ -55,7 +63,19 @@ function Cover({ space, asset }: { space: Space; asset: string }) {
     'poster',
   )
   return url ? (
-    <img alt="" decoding="async" draggable={false} src={url} />
+    <>
+      {still && (
+        <img
+          className="cs-matte"
+          aria-hidden="true"
+          alt=""
+          decoding="async"
+          draggable={false}
+          src={url}
+        />
+      )}
+      <img alt="" decoding="async" draggable={false} src={url} />
+    </>
   ) : isError ? (
     <ImageOff aria-label={tx('media_offline')} className="size-icon-md" />
   ) : null
@@ -93,12 +113,13 @@ export function Recent({
           tx('vLabel', { n: head })
         }
       >
-        <div className="cs-cover">
+        <div className="cs-cover" data-still={!clips && !!layers}>
           {visible && cover_id ? (
             <Cover
               key={cover_id}
               space={{ owner, pid: project.id }}
               asset={cover_id}
+              still={!clips && !!layers}
             />
           ) : (
             <Layers className="size-icon-lg" />

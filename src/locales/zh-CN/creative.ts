@@ -462,5 +462,7 @@ export default {
     inlineEdit: '在画板上编辑文字',
     captionHelp: 'Enter 完成 · Shift + Enter 换行 · Esc 取消',
     captionLimit: '输入 1 到 11 行文字，按 Esc 取消',
+    stillHelp: '下载这一版的完整画面。项目中的图层仍可继续编辑。',
+    fpsValue: '{{n}} 帧/秒',
   },
 }

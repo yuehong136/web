@@ -27,6 +27,7 @@ import { SaveVersion, TrialBar } from '../versions'
 import { indexCut, appendShots, placeAudio } from '../timeline'
 import { libraryOf, type DeskStore } from '../desk'
 import { keyOf } from '../common'
+import { Deliver } from '../delivery'
 import { Storyboard } from '../storyboard'
 import { InlineCaption } from '../inline-caption'
 import { ProjectLibrary } from '../project-library'
@@ -571,4 +572,25 @@ it('snapshots a live FileList before clearing the picker, including consecutive 
   expect(host.textContent).toContain('Frame.png')
   expect(host.textContent).toContain('Sound.wav')
   expect(upload).not.toHaveBeenCalled()
+})
+
+it('downloads the saved portrait from one action without offering an empty cut', async () => {
+  const board = { ...blank.board, format: 'tall' as const }
+  const revision = { ...rev, document: { ...blank, board } }
+  const freeze = vi.spyOn(creative, 'freeze').mockResolvedValue(picture)
+  const read = vi
+    .spyOn(creative, 'content')
+    .mockResolvedValue(new Blob(['png']))
+  const link = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => {})
+  await mount(<Deliver save={vi.fn()} />, { ...data, revision })
+  await act(async () => desk.getState().setView('board'))
+  expect(host.textContent).toContain('720 × 1280')
+  expect(host.textContent).not.toMatch(/帧\/秒|先加入画面/)
+  await click('导出 PNG')
+  await settle(() => read.mock.calls.length > 0)
+  expect(freeze).toHaveBeenCalledWith(space.pid, rev.id, expect.any(String))
+  expect(read).toHaveBeenCalledWith(space.pid, picture.id, 'original')
+  expect(link).toHaveBeenCalledOnce()
 })

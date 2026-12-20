@@ -32,4 +32,5 @@ export const resource = withEnglishFallback(english, {
   'creative.model': '모델',
   'creative.gallery': '내 작업',
   'creative.layerCount': '레이어 {{n}}개',
+  'creative.fpsValue': '초당 {{n}}프레임',
 })

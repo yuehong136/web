@@ -492,5 +492,8 @@ export default {
     captionHelp:
       'Enter to apply · Shift + Enter for a new line · Esc to cancel',
     captionLimit: 'Enter 1–11 lines of text or press Esc to cancel',
+    stillHelp:
+      'Download the full image. The layers in your project stay editable.',
+    fpsValue: '{{n}} fps',
   },
 }

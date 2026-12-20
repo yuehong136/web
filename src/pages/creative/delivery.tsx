@@ -93,10 +93,11 @@ function Rendered({ job }: { job: Receipt }) {
   )
 }
 
-function Snapshot() {
+function Snapshot({ direct = false }: { direct?: boolean }) {
   const tx = useText()
   const session = useSession()
-  const { store, pid, data } = session
+  const { store, pid, data, caps } = session
+  const format = useDesk((s) => s.doc.board.format)
   const base = useDesk((s) => s.base)
   const dirty = useDesk(isDirty)
   const transfer = useImport()
@@ -113,8 +114,11 @@ function Snapshot() {
   })
   return (
     <section className="cs-form">
-      <strong>{tx('saveCanvas')}</strong>
-      <p className="cs-muted">{tx('freezeHelp')}</p>
+      <div className="cs-line">
+        <strong>{tx('saveCanvas')}</strong>
+        <code>{caps.formats[format].join(' × ')}</code>
+      </div>
+      <p className="cs-muted">{tx(direct ? 'stillHelp' : 'freezeHelp')}</p>
       {asset && !dirty ? (
         <>
           <div className="cs-preview">
@@ -144,20 +148,27 @@ function Snapshot() {
         </>
       ) : (
         <Button
-          variant="outline"
-          disabled={dirty}
+          variant={direct ? 'default' : 'outline'}
+          disabled={dirty || transfer.isPending || original.isPending}
           loading={transfer.isPending}
           onClick={() =>
-            transfer.mutate([
+            transfer.mutate(
+              [
+                {
+                  revision: base.id,
+                  name: tx('canvasSnapshot', { n: base.number }),
+                },
+              ],
               {
-                revision: base.id,
-                name: tx('canvasSnapshot', { n: base.number }),
+                onSuccess: ([png]) => {
+                  if (direct && png) original.mutate(png.id)
+                },
               },
-            ])
+            )
           }
         >
           <FileImage />
-          {tx('freeze')}
+          {tx(direct ? 'canvasPng' : 'freeze')}
         </Button>
       )}
       <Problem reason={original.error ?? transfer.error} />
@@ -222,17 +233,21 @@ export function Deliver({ save }: { save: () => void }) {
   const doc = useDesk((s) => s.doc)
   const tx = useText()
   const number = useDesk((s) => s.base.number)
+  const stillOnly = board && !doc.clips.length && !doc.audio.length
   return (
     <div className="cs-form">
       <div className="cs-line">
         <strong>{tx('vLabel', { n: number })}</strong>
-        <code>
-          {caps.formats[doc.format].join(' × ')} · {caps.fps}
-        </code>
+        {!stillOnly && (
+          <code>
+            {caps.formats[doc.format].join(' × ')} ·{' '}
+            {tx('fpsValue', { n: caps.fps })}
+          </code>
+        )}
       </div>
       <SaveFirst save={save} />
-      {board && <Snapshot />}
-      <RenderOptions />
+      {board && <Snapshot direct={stillOnly} />}
+      {!stillOnly && <RenderOptions />}
       {!board && !!doc.board.layers.length && <Snapshot />}
       <Activity>{(job) => <Rendered job={job} />}</Activity>
     </div>
