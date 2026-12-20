@@ -1,5 +1,6 @@
 import type { Asset, Clip, Cut, Shot, Sound } from '@/api/creative-document'
 import { newId } from '@/api/creative'
+import { scriptWindow } from './dialogue-clock'
 
 export const FPS = 24
 export const MAX_FRAMES = FPS * 60 * 30
@@ -238,12 +239,18 @@ export function split(
     check(index > 0 && index < clip.frames, 'split_inside')
     const right = {
       ...clip,
+      ...scriptWindow(clip, index, clip.frames),
       id,
       frames: clip.frames - index,
       in_frame: asset?.kind === 'video' ? clip.in_frame + index : 0,
     }
     const clips = doc.clips.slice()
-    clips.splice(item.index, 1, { ...clip, frames: index }, right)
+    clips.splice(
+      item.index,
+      1,
+      { ...clip, ...scriptWindow(clip, 0, index), frames: index },
+      right,
+    )
     return { document: { ...doc, clips }, focus: id, frame }
   }
   check(index > 0 && index < item.frames, 'split_inside')
@@ -287,8 +294,18 @@ export function trim(
     frames: source.frames + right - left,
     in_frame: timed ? source.in_frame + left : 0,
   }
-  if ('clip' in item)
-    return { ...doc, clips: patchById(doc.clips, source.id, patch) }
+  if ('clip' in item) {
+    const partial = scriptWindow(item.clip, left, source.frames + right)
+    check(
+      !item.clip.script ||
+        partial.script?.lines.length === item.clip.script.lines.length,
+      'cue_cut',
+    )
+    return {
+      ...doc,
+      clips: patchById(doc.clips, source.id, { ...patch, ...partial }),
+    }
+  }
   return {
     ...doc,
     audio: patchById(doc.audio, item.id, {

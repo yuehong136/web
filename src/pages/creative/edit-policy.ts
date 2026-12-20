@@ -1,5 +1,6 @@
 import type { Cut, Layer } from '@/api/creative-document'
 import { newId } from '@/api/creative'
+import { validateScript } from './script-policy'
 import {
   check,
   indexCut,
@@ -53,7 +54,7 @@ function unchanged<T extends { locked: boolean }>(old: T, next: T | undefined) {
   return (
     old === next ||
     (!!next &&
-      Object.keys(old).every(
+      Object.keys({ ...old, ...next }).every(
         (key) =>
           key === 'locked' ||
           JSON.stringify(old[key as keyof T]) ===
@@ -81,6 +82,7 @@ export function validateEdit(previous: Cut, doc: Cut, assets: Library) {
     ),
     'invalid_shot',
   )
+  validateScript(previous, doc, assets)
   const timeline = indexCut(doc, assets)
   check(timeline.length <= MAX_FRAMES, 'sequence_limit')
   for (const { asset, clip } of timeline.video) {

@@ -16,6 +16,7 @@ import {
   removeUse,
 } from './timeline'
 
+import { clonePlacement } from './dialogue-clock'
 export const ASSET_DRAG = 'application/x-cairvo-studio-asset'
 export const CLIP_DRAG = 'application/x-cairvo-studio-clip'
 
@@ -204,11 +205,11 @@ export function useActions() {
         }
       }
       const clips = doc.clips.slice()
-      clips.splice(clips.findIndex((c) => c.id === item.id) + 1, 0, {
-        ...item,
-        id,
-        locked: false,
-      })
+      clips.splice(
+        clips.findIndex((c) => c.id === item.id) + 1,
+        0,
+        clonePlacement(item, id),
+      )
       const next = { ...doc, clips }
       return {
         document: next,

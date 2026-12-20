@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-export const studioId = z.string().regex(/^[a-f0-9]{32}$/)
+import {
+  bookSchema,
+  sceneImpactSchema,
+  scriptSchema,
+  studioId,
+} from '@/api/creative-script'
+export { studioId }
 const id = studioId
 const orientation = z.enum(['wide', 'tall', 'square'])
 const fit = z.enum(['cover', 'contain'])
@@ -38,6 +44,7 @@ const shot = z.strictObject({
 const placement = { id, in_frame: frame, frames: span, locked: z.boolean() }
 const clip = z.strictObject({
   ...placement,
+  script: scriptSchema.optional(),
   shot_id: id,
   take_id: id.nullable(),
   fit,
@@ -59,6 +66,7 @@ export const cutSchema = z.strictObject({
     color,
     layers: z.array(layer).max(48),
   }),
+  book: bookSchema.optional(),
   shots: z.array(shot).max(2048),
   clips: z.array(clip).max(2048),
   audio: z.array(audio).max(512),
@@ -101,6 +109,7 @@ export const historySchema = z.object({
 })
 const track = z.enum(['board', 'v1', 'a1', 'a2'])
 const impact = z.object({
+  sequence: sceneImpactSchema.optional(),
   placements: z.array(
     z.object({
       id,
