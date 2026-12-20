@@ -143,3 +143,42 @@ test('wiki layouts load by ID and preserve multiple presets per topic', async (t
   })
   assert.deepEqual(await compilationAPI.wikiPresets(), presets)
 })
+
+test('RAPTOR tree deletion targets only the selected scope and never accepts a missing acknowledgement', async (t) => {
+  const calls: URL[] = []
+  const replies = [
+    { code: 403, message: 'Denied' },
+    { code: 0, data: { deleted: 0 } },
+    { code: 0, data: true },
+    { code: 0, data: { deleted: 1 } },
+  ]
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      calls.push(new URL(input))
+      assert.equal(init.method, 'DELETE')
+      return Response.json(replies.shift())
+    },
+  )
+  await assert.rejects(
+    compilationAPI.deleteRaptorTree('kb', '../doc'),
+    APIError,
+  )
+  for (let i = 0; i < 3; i++)
+    await assert.rejects(
+      compilationAPI.deleteRaptorTree('kb', 'doc + 1'),
+      APIError,
+    )
+  await compilationAPI.deleteRaptorTree('kb', 'graph_raptor_x')
+  assert.equal(calls.length, 4)
+  calls.forEach((url, index) => {
+    assert.equal(
+      url.pathname,
+      '/api/v1/datasets/kb/documents/' +
+        (index === 3 ? 'graph_raptor_x' : 'doc%20%2B%201') +
+        '/structure/graph',
+    )
+    assert.deepEqual([...url.searchParams], [['template_id', 'raptor']])
+  })
+})

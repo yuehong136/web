@@ -87,11 +87,6 @@ export function toggleGroup(
 
 export function useDocumentCompilation(id: string, doc: Document) {
   const client = useQueryClient()
-  const structure = useQuery({
-    queryKey: compilationKeys.result(id, 'structure', doc.id, doc.run),
-    queryFn: () => compilationAPI.structure(id, doc.id),
-    retry: false,
-  })
   const mutate = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: async (action: 'stop' | 'parse' | string[]) => {
@@ -125,7 +120,7 @@ export function useDocumentCompilation(id: string, doc: Document) {
     onSettled: () =>
       client.invalidateQueries({ queryKey: documentKeys.datasetLists(id) }),
   })
-  return { structure, mutate }
+  return { mutate }
 }
 
 export function useCompilationTask(id: string, kind: CompilationKind) {

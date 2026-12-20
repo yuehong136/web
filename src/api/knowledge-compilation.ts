@@ -23,10 +23,17 @@ export interface CompilationGroup {
   templates: CompilationTemplate[]
 }
 export interface CompilationGraph {
-  entities: { name: string; description?: string; type?: string }[]
+  entities: {
+    id?: string
+    name: string
+    description?: string
+    type?: string
+    source_chunk_ids?: string[]
+  }[]
   relations: { from: string; to: string; type?: string; description?: string }[]
 }
 export interface StructureGraph extends CompilationGraph {
+  kind?: string
   template_id: string
   template_name: string
 }
@@ -80,6 +87,9 @@ function pagePath(id: string, page: ArtifactItem) {
     tail.split('/').map(segment).join('/')
   )
 }
+export const RAPTOR_DATASET_DOC = 'graph_raptor_x'
+const graphPath = (id: string, doc: string) =>
+  datasetPath(id) + '/documents/' + segment(doc) + '/structure/graph'
 export const compilationAPI = {
   search: (id: string, q: string, limit = 10, signal?: AbortSignal) =>
     apiClient.get<{ items: CompilationHit[] }>(
@@ -130,10 +140,15 @@ export const compilationAPI = {
   removeGroup: (group: string) =>
     apiClient.delete(groupsPath + '/' + segment(group), config),
   structure: (id: string, doc: string) =>
-    apiClient.get<{ templates: StructureGraph[] }>(
-      datasetPath(id) + '/documents/' + segment(doc) + '/structure/graph',
-      config,
-    ),
+    apiClient.get<{ templates: StructureGraph[] }>(graphPath(id, doc), config),
+  deleteRaptorTree: async (id: string, doc: string) => {
+    const result = await apiClient.delete<{ deleted: number }>(
+      graphPath(id, doc),
+      { ...config, params: { template_id: 'raptor' } },
+    )
+    if (result?.deleted !== 1)
+      throw new APIError(502, 'INVALID_DELETE', 'RAPTOR deletion unconfirmed')
+  },
   articles: (id: string, page: number) =>
     apiClient.get<{ total: number; items: ArtifactItem[] }>(
       datasetPath(id) + '/artifacts',

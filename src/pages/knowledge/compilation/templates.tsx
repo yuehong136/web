@@ -22,7 +22,9 @@ import type {
 } from '@/api/knowledge-compilation'
 import type { Document } from '@/types/api'
 import { WikiPreset } from './wiki-preset'
-import { Feedback, Links, Pager } from './common'
+import { RAPTOR_DATASET_DOC } from '@/api/knowledge-compilation'
+import { DocumentStructure } from './document-structure'
+import { Feedback, Pager } from './common'
 
 type Editor = ReturnType<typeof useTemplateGroups>
 
@@ -290,7 +292,7 @@ function Selection({
   groups: CompilationGroup[]
 }) {
   const { t } = useTranslation()
-  const { structure, mutate } = useDocumentCompilation(id, doc)
+  const { mutate } = useDocumentCompilation(id, doc)
   const [draft, setDraft] = useState<string[] | null>(null)
   const [confirm, ask] = useState(false)
   const assigned = assignedGroups(doc.parser_config)
@@ -401,31 +403,6 @@ function Selection({
         {doc.name}
         <Feedback error={mutate.variables === 'parse' ? mutate.error : null} />
       </ConfirmDialog>
-      <div className="flex items-center justify-between border-t border-line pt-space-base">
-        <h3 className="font-medium">{t('knowledge.compilation.file')}</h3>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => void structure.refetch()}
-        >
-          {t('knowledge.common.refresh')}
-        </Button>
-      </div>
-      <Feedback
-        error={structure.error}
-        retry={() => void structure.refetch()}
-      />
-      {structure.isPending && t('knowledge.common.loading')}
-      {structure.data?.templates.length === 0 && (
-        <p className="text-fg-subtle">{t('knowledge.compilation.empty')}</p>
-      )}
-      {structure.data?.templates.map((graph) => (
-        <section key={graph.template_id}>
-          <h4>{graph.template_name}</h4>
-          <Links graph={graph} />
-        </section>
-      ))}
     </>
   )
 }
@@ -439,6 +416,8 @@ export function Templates({ id }: { id: string }) {
     page,
     page_size: 20,
   })
+  const aggregate = documentId === RAPTOR_DATASET_DOC
+  const datasetLabel = t('knowledge.compilation.datasetTree')
   const doc = docs.documents.find((value) => value.id === documentId)
   const groups = editor.groups.data?.groups ?? []
   return (
@@ -466,7 +445,7 @@ export function Templates({ id }: { id: string }) {
         </p>
       ) : (
         <SelectWithSearch
-          value={documentId}
+          value={aggregate ? '' : documentId}
           onChange={choose}
           placeholder={t('knowledge.compilation.choose')}
           ariaLabel={t('knowledge.compilation.choose')}
@@ -484,8 +463,25 @@ export function Templates({ id }: { id: string }) {
           choose('')
         }}
       />
+      <Button
+        type="button"
+        variant="outline"
+        aria-pressed={aggregate}
+        onClick={() => choose(aggregate ? '' : RAPTOR_DATASET_DOC)}
+      >
+        {datasetLabel}
+      </Button>
       {doc && editor.groups.isSuccess && (
         <Selection key={doc.id} id={id} doc={doc} groups={groups} />
+      )}
+      {(aggregate || doc) && (
+        <DocumentStructure
+          key={JSON.stringify([id, documentId])}
+          id={id}
+          doc={documentId}
+          label={doc?.name ?? datasetLabel}
+          run={doc?.run ?? ''}
+        />
       )}
     </section>
   )
