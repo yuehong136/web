@@ -31,6 +31,7 @@ import {
   buildDslOperatorParams,
   mergeOperatorFormWithDefaults,
 } from './defaults'
+import { serializeAgentTool, type AgentToolEntry } from './normalizers'
 import { inferCanvasTypeFromGraph } from './canvas-type'
 import {
   normalizeLegacyChunkerDsl,
@@ -62,12 +63,6 @@ const createHumanId =
   (() => uuidv4())
 
 type FormRecord = Record<string, unknown>
-type AgentToolEntry = {
-  component_name?: string
-  id?: string
-  name?: string
-  params?: FormRecord
-}
 
 export { normalizeLegacyChunkerDsl } from './legacy-chunker-migration'
 export { inferCanvasTypeFromGraph } from './canvas-type'
@@ -479,7 +474,7 @@ export function deserializeDslToGraph(
                 operator,
                 operator === Operator.Iteration
                   ? { ...component?.obj?.params, ...graphForm }
-                  : graphForm ?? component?.obj?.params,
+                  : (graphForm ?? component?.obj?.params),
               ),
             ),
           },
@@ -567,9 +562,9 @@ export function buildDslComponentsByGraph(
 
   const buildAgentTools = (nodeId: string): AgentToolEntry[] => {
     const node = nodes.find((item) => item.id === nodeId)
-    const form = { ...((node?.data.form as FormRecord | undefined) || {}) }
-    const tools = Array.isArray(form.tools)
-      ? (form.tools as AgentToolEntry[]).filter(
+    const values = (node?.data.form as FormRecord | undefined)?.tools
+    const tools = Array.isArray(values)
+      ? (values as AgentToolEntry[]).filter(
           (tool) => tool?.component_name !== Operator.Agent,
         )
       : []
@@ -596,7 +591,7 @@ export function buildDslComponentsByGraph(
         ]
       })
 
-    return tools.concat(childAgents)
+    return tools.map(serializeAgentTool).concat(childAgents)
   }
 
   const buildAgentFormForDsl = (nodeId: string) => {

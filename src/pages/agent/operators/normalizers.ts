@@ -158,10 +158,30 @@ const storeNormalizers: Partial<
   [Operator.ListOperations]: normalizeListOperationsFormForStore,
 }
 
+function serializePubMedForm({ email, ...params }: FormRecord = {}) {
+  return typeof email === 'string' && email.trim()
+    ? { ...params, email: email.trim() }
+    : params
+}
+
+export type AgentToolEntry = {
+  component_name?: string
+  id?: string
+  name?: string
+  params?: FormRecord
+}
+
+export function serializeAgentTool(tool: AgentToolEntry): AgentToolEntry {
+  return tool?.component_name === Operator.PubMed && tool.params
+    ? { ...tool, params: serializePubMedForm(tool.params) }
+    : tool
+}
+
 const dslNormalizers: Partial<
   Record<OperatorType, (form?: FormRecord) => FormRecord>
 > = {
   [Operator.Retrieval]: serializeRetrievalFormForDsl,
+  [Operator.PubMed]: serializePubMedForm,
   [Operator.Iteration]: serializeIterationFormForDsl,
   [Operator.Invoke]: serializeInvokeFormForDsl,
   [Operator.VariableAggregator]: serializeVariableAggregatorFormForDsl,

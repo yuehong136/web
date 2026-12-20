@@ -551,10 +551,8 @@ export const initialWikipediaValues = {
   language: 'en',
   query: AgentGlobals.SysQuery,
   outputs: {
-    formalized_content: {
-      value: '',
-      type: 'string',
-    },
+    formalized_content: { type: 'string', value: '' },
+    json: { type: 'Array<Object>', value: [] },
   },
 }
 

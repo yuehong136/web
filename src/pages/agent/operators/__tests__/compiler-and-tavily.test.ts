@@ -136,3 +136,50 @@ test('web search graphs preserve provider-specific inputs but never export keys'
     ])
   }
 })
+
+test('Wikipedia and PubMed expose JSON to downstream nodes and omit unconfigured PubMed email', () => {
+  const nodes = [
+    buildGraphNode(Operator.Wikipedia, { id: 'Wikipedia:1' }),
+    buildGraphNode(Operator.PubMed, { id: 'PubMed:2', form: { email: '   ' } }),
+    buildGraphNode(Operator.Agent, {
+      id: 'Agent:3',
+      form: {
+        tools: [
+          { component_name: Operator.PubMed, params: { top_n: 8, email: '' } },
+          {
+            component_name: Operator.PubMed,
+            params: { top_n: 3, email: 'user@example.com' },
+          },
+        ],
+      },
+    }),
+  ]
+  const dsl = serializeGraphToDsl({ graph: { nodes, edges: [] } })
+  const outputs = {
+    formalized_content: { type: 'string', value: '' },
+    json: { type: 'Array<Object>', value: [] },
+  }
+  assert.deepEqual(dsl.components['Wikipedia:1']!.obj.params, {
+    top_n: 10,
+    query: 'sys.query',
+    language: 'en',
+    outputs,
+  })
+  assert.deepEqual(dsl.components['PubMed:2']!.obj.params, {
+    top_n: 12,
+    query: 'sys.query',
+    outputs,
+  })
+  assert.deepEqual(dsl.components['Agent:3']!.obj.params.tools, [
+    { component_name: Operator.PubMed, params: { top_n: 8 } },
+    {
+      component_name: Operator.PubMed,
+      params: { top_n: 3, email: 'user@example.com' },
+    },
+  ])
+  const restored = deserializeDslToGraph(dsl)
+  assert.deepEqual(
+    serializeGraphToDsl({ graph: restored.graph }).components,
+    dsl.components,
+  )
+})
