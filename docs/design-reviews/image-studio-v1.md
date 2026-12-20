@@ -37,8 +37,8 @@
 2. 用「标注引导」在[画布](../../src/pages/images/edit-canvas.tsx)上打点、画箭头、框选或涂画，逐条填写要求。编号对应[独立的标注图](https://developers.openai.com/api/docs/guides/image-generation#guide-an-edit-with-markup)。多个标注合为一次编辑，模型仍可改变其他区域和输出尺寸。只写整体要求可以做整图编辑。此入口目前为火山引擎 Seedream 5.5 开放整图编辑。
 3. 需要保留其他区域时选「仅改选区」，用矩形或笔刷添加区域，橡皮擦去多余部分。服务端将结果裁回原尺寸，逐像素保留选区外的 RGBA。羽化只向选区内延伸，默认 24 像素，可调至 0 至 64 像素。预检时核对模型接收的完整底图及选区，不要把选区当成隐私遮挡。
 4. [标注快捷键](../../src/pages/images/use-edit-marks.ts)在画布聚焦时生效。Enter 或空格在中央放置标注，方向键移动，按住 Shift 加大步幅，Delete 或退格删除。可撤销和重做。[草稿](../../src/pages/images/use-edit-session.ts)在停手 450 毫秒后同步。离线时保留页面，发生冲突时可另存。刷新后可从「创作记录」点「回到编辑草稿」。
-5. [提交前](../../src/pages/images/edit-approval.tsx)逐项核对来源、发送内容、尺寸、费用和最多调用次数。预检有效五分钟。费用未定、范围重叠和上次结果未知分别确认。若服务商结果未知，请先核对账单。同批待发任务会暂停，刷新不会重发。「只重试这一项」需要重新确认费用。
-6. 在[结果区](../../src/pages/images/edit-results.tsx)滑动或并排对比，勾选满意的候选，点「采用所选」。各项分别追加到来源版本下，保留原版和主图。丢弃候选不会撤销已经发生的模型用量。
+5. [提交前](../../src/pages/images/edit-approval.tsx)逐项核对来源、发送内容、尺寸、费用和最多调用次数。预检有效五分钟。费用未定、范围重叠和上次结果未知分别确认。若服务商结果未知，请先核对账单。同批尚未发送的任务会取消，刷新不会重发。「只重试这一项」需要重新确认费用。
+6. 在[结果区](../../src/pages/images/edit-results.tsx)滑动或并排对比，勾选满意的候选，点「采用所选」。各项分别追加到来源版本下，保留原版和主图。草稿用量包括重试和已丢弃候选。底图的生成费用单独计算。
 
 [工作台](../../src/pages/images/edit-studio.tsx)通过[请求钩子](../../src/hooks/use-edit-request.ts)和[编辑 API](../../src/api/image-edits.ts)读写草稿、查询批次和费用。后端仓的 `docs/image-studio/EDITS.md` 记录模型能力、任务状态、采用与恢复协议。
 
@@ -55,10 +55,10 @@
 
 ## 源码核对与实现取舍
 
+下列开源链接固定到核对时读取的提交，便于复查。应用依赖按仓库锁文件安装，源码参考和实际安装版本分开管理。
+
 - [InvokeAI 的候选采用](https://github.com/invoke-ai/InvokeAI/blob/8adf6f21b26d5a4ef9f2eb53fcafe9e02bded5b3/invokeai/frontend/webv2/src/workbench/canvasProjectMutations.ts#L775-L835)和 [LobeHub 的任务轮询](https://github.com/lobehub/lobehub/blob/89aa2179b1dcb527daac0621db4fa49f0a828f80/src/store/image/slices/generationBatch/action.ts#L160-L224)分别用于核对候选和正式版本的边界、活动任务的恢复。这里由后端持有批次，前端只在需要时读取进度。
 - [ComfyUI 的羽化](https://github.com/Comfy-Org/ComfyUI/blob/3c786618c44d24ee483cc5a5ca9f943e10a8ee3a/comfy_extras/nodes_mask.py#L303-L348)与 [Krita AI Diffusion 的选区处理](https://github.com/Acly/krita-ai-diffusion/blob/76feb9a9dfd565d7c3412526a6c305611c5a129c/ai_diffusion/backend/workflow.py#L912-L922)用于核对边缘过渡。严格选区采用到内部边界的距离计算权重，保护外侧像素。
-  下列开源链接固定到核对时读取的提交，便于复查。应用依赖按仓库锁文件安装，源码参考和实际安装版本分开管理。
-
 - [InvokeAI 的画布对象变换](https://github.com/invoke-ai/InvokeAI/blob/efebbd8e16f1eddaa8e20d4c9a3b43597965269c/invokeai/frontend/webv1/src/features/controlLayers/konva/CanvasEntity/CanvasEntityTransformer.ts#L218-L290)与 [Konva Transformer](https://github.com/konvajs/konva/blob/a76ac5a43f2cd9c55313078386dc4de6929348cc/src/shapes/Transformer.ts#L297-L318)提供了拖动、旋转吸附、变换边界的参照。[画布实现](../../src/pages/images/layer-scene.ts)按需加载 Konva Core、Image 和 Transformer。中心点、位移和缩放以原图像素记录，视口缩放独立。参照 [指针缩放](https://konvajs.org/docs/sandbox/Zooming_Relative_To_Pointer.html)和[键盘事件](https://konvajs.org/docs/events/Keyboard_Events.html)分别处理视口和微调。
 - [tldraw 的历史合并](https://github.com/tldraw/tldraw/blob/4ef85f2787670b6eaaf5e4f94786dac1bac9bd93/packages/editor/src/lib/editor/managers/HistoryManager/HistoryManager.ts#L268-L304)将一次操作的连续变化合并。[排版历史](../../src/pages/images/layer-history.ts)在拖动结束时提交，滑杆一次连续调整只占一个撤销步骤。最多保留 80 步。撤销后产生新改动会清空重做栈。
 - [dnd-kit 的键盘排序](https://github.com/clauderic/dnd-kit/blob/5fb553acf8c1b76812db82f595290903ebd56508/packages/dom/src/sortable/plugins/SortableKeyboardPlugin.ts#L54-L92)及 [React 绑定](https://github.com/clauderic/dnd-kit/blob/5fb553acf8c1b76812db82f595290903ebd56508/packages/react/src/sortable/useSortable.ts)用于核对键盘和指针的职责。[图层排序](../../src/pages/images/layer-order.tsx)复用本仓已有的 core 与 sortable。拖动时将方向键和 Esc 交给排序器，结束后交还对话框。顺序只改变深度，原件标识和来源编号稳定。
