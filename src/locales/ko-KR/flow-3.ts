@@ -36,6 +36,7 @@ export const translations = {
   'flow.addRegularExpressions': '정규 표현식 추가',
   'flow.includeHeadingContent': '상위 제목 내용 분리',
   'flow.rootAsHeading': '첫 번째 chunk를 전역 컨텍스트로 설정',
+  'flow.multiColumn': '열 순서대로 읽기',
   'flow.oneChunker': '전체 문서',
   'flow.oneChunkerDescription': '파싱된 문서 전체를 하나의 청크로 유지합니다.',
   'flow.tableChunker': '표 행',

@@ -1252,6 +1252,7 @@ Tokenizer 会根据所选方式将内容存储为对应的数据结构。`,
     },
     filenameEmbdWeight: '文件名嵌入权重',
     parserMethod: '解析方法',
+    multiColumn: '按分栏顺序读取正文',
     removeHeaderFooter: '移除页眉页脚',
     removeHeaderFooterTip:
       '移除识别出的页眉和页脚区域。PDF 纯文本解析无法识别这些区域。',

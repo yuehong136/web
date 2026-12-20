@@ -1,3 +1,4 @@
+import { buildCategorizeListFromObject } from '../utils'
 import {
   AgentDialogueMode,
   WebhookSecurityAuthType,
@@ -152,6 +153,76 @@ function normalizeWikipediaTool(tool: AgentToolEntry) {
     : tool
 }
 
+function normalizeTokenizer(form: FormRecord = {}) {
+  return Array.isArray(form.setups) && !form.setups.length
+    ? { ...form, setups: {} }
+    : form
+}
+
+function restoreOperatorForm(
+  operator: OperatorType,
+  graph: FormRecord | undefined,
+  component: FormRecord | undefined,
+) {
+  if (operator === Operator.Iteration) return { ...component, ...graph }
+  if (
+    operator === Operator.Parser &&
+    Array.isArray(graph?.setups) &&
+    component?.setups &&
+    typeof component.setups === 'object'
+  ) {
+    const definitions = component.setups as FormRecord
+    return {
+      ...graph,
+      setups: graph.setups.map((item: FormRecord) => {
+        if (!item || typeof item.fileFormat !== 'string') return item
+        const original = definitions[item.fileFormat]
+        if (!original || typeof original !== 'object') return item
+        const { suffix, enable_multi_column } = original as FormRecord
+        return { suffix, enable_multi_column, ...item }
+      }),
+    }
+  }
+  if (operator !== Operator.Tokenizer) return graph ?? component
+  // Older book templates put an empty list in the editor while the executable
+  // component can carry the dataset's embedding model. Keep object settings.
+  const restored = { ...component, ...graph }
+  const fallback = component?.setups
+  if (fallback && typeof fallback === 'object' && !Array.isArray(fallback)) {
+    const setup = normalizeTokenizer(restored).setups
+    if (setup && typeof setup === 'object' && !Array.isArray(setup))
+      restored.setups = { ...fallback, ...setup }
+  }
+  return restored
+}
+
+export function normalizeComponentFormForGraph(
+  operator: OperatorType,
+  form?: FormRecord,
+  component?: FormRecord,
+): FormRecord {
+  const nextForm = { ...restoreOperatorForm(operator, form, component) }
+
+  if (operator === Operator.Agent && Array.isArray(nextForm.tools)) {
+    nextForm.tools = (nextForm.tools as AgentToolEntry[]).filter(
+      (tool) => tool?.component_name !== Operator.Agent,
+    )
+  }
+
+  if (
+    operator === Operator.Categorize &&
+    !Array.isArray(nextForm.items) &&
+    nextForm.category_description &&
+    typeof nextForm.category_description === 'object'
+  ) {
+    nextForm.items = buildCategorizeListFromObject(
+      nextForm.category_description as Record<string, never>,
+    )
+  }
+
+  return nextForm
+}
+
 const storeNormalizers: Partial<
   Record<OperatorType, (form?: FormRecord) => FormRecord>
 > = {
@@ -166,6 +237,7 @@ const storeNormalizers: Partial<
   [Operator.Invoke]: normalizeInvokeFormForStore,
   [Operator.VariableAggregator]: normalizeVariableAggregatorFormForStore,
   [Operator.Parser]: normalizeParserFormForStore,
+  [Operator.Tokenizer]: normalizeTokenizer,
   [Operator.TokenChunker]: normalizeTokenChunkerFormForStore,
   [Operator.TitleChunker]: normalizeTitleChunkerFormForStore,
   [Operator.Extractor]: normalizeExtractorFormForStore,

@@ -201,6 +201,7 @@ export default {
       needsAttention: 'Needs attention',
     },
     parserMethod: 'Parse method',
+    multiColumn: 'Read columns in sequence',
     removeHeaderFooter: 'Remove headers and footers',
     removeHeaderFooterTip:
       'Remove identified header and footer regions. Plain-text PDF parsing cannot identify these regions.',

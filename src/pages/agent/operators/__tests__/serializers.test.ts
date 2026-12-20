@@ -1490,11 +1490,63 @@ test('fixed ingestion chunkers survive editing and a fresh import with their edg
     const restored = deserializeDslToGraph(exportDsl(saved)).graph
     const second = serializeGraphToDsl({ graph: restored })
     const component = second.components[id]
+    assert.ok(component)
     assert.equal(component.obj.component_name, operator)
     assert.deepEqual(component.obj.params.outputs, {
       chunks: { type: 'Array<Object>', value: [] },
     })
     assert.deepEqual(component.upstream, [source])
-    assert.deepEqual(second.components[source].downstream, [id])
+    assert.deepEqual(second.components[source]?.downstream, [id])
   }
+})
+
+test('legacy book editors keep tokenizer model overrides and normalize only the empty setup list', () => {
+  const id = 'Tokenizer:last'
+  const graph = buildInitialGraph(AgentCanvasType.PIPELINE)
+  const tokenizer = buildGraphNode(Operator.Tokenizer, { id })
+  graph.nodes.push(tokenizer)
+  const dsl = serializeGraphToDsl({ graph })
+  const component = dsl.components[id]
+  assert.ok(component)
+  for (const previous of [undefined, { embedding_model: 'a'.repeat(32) }]) {
+    component.obj.params.setups = previous
+    tokenizer.data.form = { setups: [] }
+    const restored = deserializeDslToGraph(dsl).graph
+    const saved = serializeGraphToDsl({ graph: restored })
+    assert.deepEqual(saved.components[id]?.obj.params.setups, previous ?? {})
+    assert.deepEqual(
+      (
+        saved.graph?.nodes.find((node) => node.id === id)?.data.form as Record<
+          string,
+          unknown
+        >
+      )?.setups,
+      previous ?? {},
+    )
+  }
+})
+
+test('paper and audio pipelines keep multi-column reading and explicit suffixes when the graph omits them', () => {
+  const graph = buildInitialGraph(AgentCanvasType.PIPELINE)
+  const parser = graph.nodes[1]
+  assert.ok(parser)
+  const dsl = serializeGraphToDsl({ graph })
+  const component = dsl.components[parser.id]
+  assert.ok(component)
+  component.obj.params.setups = {
+    audio: { suffix: ['wav'] },
+    pdf: { enable_multi_column: true },
+  }
+  parser.data.form = {
+    setups: [
+      { fileFormat: 'audio' },
+      { fileFormat: 'pdf', parse_method: 'DeepDOC' },
+    ],
+  }
+  const restored = deserializeDslToGraph(dsl).graph
+  const params = serializeGraphToDsl({ graph: restored }).components[parser.id]
+    ?.obj.params
+  const setups = params?.setups as Record<string, Record<string, unknown>>
+  assert.deepEqual(setups.audio?.suffix, ['wav'])
+  assert.equal(setups.pdf?.enable_multi_column, true)
 })
