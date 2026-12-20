@@ -77,6 +77,8 @@ export const compilation = {
   versions: '修订记录',
   entities: '实体',
   relations: '关联',
+  filterTopic: '按主题筛选百科页面',
+  allTopics: '全部主题',
   graph: '百科关联',
   next: '下一页',
   previous: '上一页',

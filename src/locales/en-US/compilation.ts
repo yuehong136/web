@@ -85,6 +85,8 @@ export const compilation = {
   versions: 'Revision history',
   entities: 'Entities',
   relations: 'Links',
+  filterTopic: 'Filter Wiki pages by topic',
+  allTopics: 'All topics',
   graph: 'Wiki links',
   next: 'Next page',
   previous: 'Previous page',

@@ -76,6 +76,30 @@ assert.ok(first)
 assert.equal(first.slug, 'topic/apple')
 const page = await api.article(dataset, first)
 assert.ok(page?.id)
+const topic = process.env.DATASET_ACCEPTANCE_TOPIC
+if (topic) {
+  const topics = await api.artifactTopics(dataset, { page: 1, page_size: 200 })
+  assert.ok(topics.total > 0)
+  assert.ok(
+    topics.items.some(
+      (item) => item.topic === topic && item.slug === 'topic/solar-system',
+    ),
+  )
+  const scoped = await api.articles(dataset, 1, topic)
+  assert.equal(scoped.total, 1)
+  assert.equal(scoped.items[0]?.slug, first.slug)
+  assert.equal(scoped.items[0]?.topic, topic)
+  assert.equal(page.topic, topic)
+  assert.equal(
+    (await api.articles(dataset, 1, 'missing-' + randomUUID())).total,
+    0,
+  )
+  await assert.rejects(
+    api.artifactTopics(foreign, { page: 1, page_size: 200 }),
+    (error: unknown) =>
+      error instanceof APIError && [403, 404].includes(error.status),
+  )
+}
 const hits = await api.search(dataset, 'apple')
 assert.equal(hits.items[0]?.slug_kwd, 'topic/apple')
 assert.ok(Number.isFinite(hits.items[0]?.score))

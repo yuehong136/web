@@ -6,6 +6,7 @@ import { APIError } from '@/api/client'
 import {
   compilationAPI,
   type ArtifactItem,
+  type ArtifactTopic,
   type SkillNode,
   type CompilationKind,
 } from '@/api/knowledge-compilation'
@@ -15,6 +16,7 @@ import {
 } from '@/hooks/use-knowledge-compilation'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { Textarea } from '@/components/ui/textarea'
 import { Feedback, Pager, Links } from './common'
 
@@ -164,9 +166,26 @@ function Wiki({ id }: { id: string }) {
   const [page, change] = useState(1)
   const [active, open] = useState('')
   const [showGraph, toggle] = useState(false)
+  const [topic, setTopic] = useState('')
+  const topics = useQuery({
+    queryKey: compilationKeys.result(id, 'articles', 'topics'),
+    queryFn: async ({ signal }) => {
+      const folders: ArtifactTopic[] = []
+      for (let next = 1; ; next++) {
+        const { items, total } = await compilationAPI.artifactTopics(
+          id,
+          { page: next, page_size: 200 },
+          signal,
+        )
+        folders.push(...items)
+        if (!items.length || folders.length >= total) return folders
+      }
+    },
+    retry: false,
+  })
   const articles = useQuery({
-    queryKey: compilationKeys.result(id, 'articles', page),
-    queryFn: () => compilationAPI.articles(id, page),
+    queryKey: compilationKeys.result(id, 'articles', page, topic),
+    queryFn: ({ signal }) => compilationAPI.articles(id, page, topic, signal),
     retry: false,
   })
   const graph = useQuery({
@@ -177,6 +196,26 @@ function Wiki({ id }: { id: string }) {
   })
   return (
     <>
+      <Feedback error={topics.error} retry={() => void topics.refetch()} />
+      {(topic || !!topics.data?.length) && (
+        <SelectWithSearch
+          value={topic}
+          allowClear
+          placeholder={t('knowledge.compilation.allTopics')}
+          ariaLabel={t('knowledge.compilation.filterTopic')}
+          fallbackLabel={topic}
+          onChange={(value) => {
+            setTopic(value)
+            change(1)
+            open('')
+            toggle(false)
+          }}
+          options={(topics.data ?? []).map(({ topic, title }) => ({
+            value: topic,
+            label: title || topic,
+          }))}
+        />
+      )}
       <Feedback error={articles.error} retry={() => void articles.refetch()} />
       {articles.isPending && t('knowledge.common.loading')}
       {articles.data?.total === 0 && (
@@ -198,6 +237,9 @@ function Wiki({ id }: { id: string }) {
             >
               {item.title || item.slug}
             </button>
+            {!topic && item.topic && (
+              <p className="truncate text-xs text-fg-subtle">{item.topic}</p>
+            )}
             {selected ? (
               <Article id={id} page={item} />
             ) : (
@@ -214,7 +256,7 @@ function Wiki({ id }: { id: string }) {
           open('')
         }}
       />
-      {!!articles.data?.total && (
+      {!topic && !!articles.data?.total && (
         <details onToggle={(event) => toggle(event.currentTarget.open)}>
           <summary className="cursor-pointer font-medium">
             {t('knowledge.compilation.graph')}
@@ -357,7 +399,7 @@ function Task({ id, kind }: { id: string; kind: CompilationKind }) {
         key={trace.data?.id + ':' + (progress !== undefined && progress >= 1)}
         className="grid min-w-0 gap-space-sm"
       >
-        {kind === 'artifact' ? <Wiki id={id} /> : <Skills id={id} />}
+        {kind === 'artifact' ? <Wiki key={id} id={id} /> : <Skills id={id} />}
       </div>
     </>
   )

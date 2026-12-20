@@ -182,3 +182,25 @@ test('RAPTOR tree deletion targets only the selected scope and never accepts a m
     assert.deepEqual([...url.searchParams], [['template_id', 'raptor']])
   })
 })
+
+test('the exact topic selects a folder and clearing it includes legacy pages', async (t) => {
+  const urls: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    urls.push(new URL(input))
+    return Response.json({ code: 0, data: { items: [], total: 0 } })
+  })
+  const topic = 'Atlas / 太阳 + Oceans'
+  await compilationAPI.artifactTopics('shared kb', { page: 2, page_size: 200 })
+  await compilationAPI.articles('shared kb', 1, topic)
+  await compilationAPI.articles('shared kb', 1)
+  assert.equal(
+    urls[0].pathname,
+    '/api/v1/datasets/shared%20kb/artifacts_topics',
+  )
+  assert.deepEqual(Object.fromEntries(urls[0].searchParams), {
+    page: '2',
+    page_size: '200',
+  })
+  assert.equal(urls[1].searchParams.get('topic'), topic)
+  assert.equal(urls[2].searchParams.has('topic'), false)
+})

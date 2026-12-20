@@ -37,7 +37,13 @@ export interface StructureGraph extends CompilationGraph {
   template_id: string
   template_name: string
 }
+export interface ArtifactTopic {
+  topic: string
+  title: string
+  slug: string
+}
 export interface ArtifactItem {
+  topic?: string
   page_type: string
   slug: string
   title: string
@@ -149,10 +155,23 @@ export const compilationAPI = {
     if (result?.deleted !== 1)
       throw new APIError(502, 'INVALID_DELETE', 'RAPTOR deletion unconfirmed')
   },
-  articles: (id: string, page: number) =>
+  artifactTopics: (
+    id: string,
+    params: { page: number; page_size: number },
+    signal?: AbortSignal,
+  ) =>
+    apiClient.get<{ total: number; items: ArtifactTopic[] }>(
+      datasetPath(id) + '/artifacts_topics',
+      { ...config, params, signal },
+    ),
+  articles: (id: string, page: number, topic?: string, signal?: AbortSignal) =>
     apiClient.get<{ total: number; items: ArtifactItem[] }>(
       datasetPath(id) + '/artifacts',
-      { ...config, params: { page, page_size: 20 } },
+      {
+        ...config,
+        params: { page, page_size: 20, ...(topic ? { topic } : {}) },
+        signal,
+      },
     ),
   article: (id: string, page: ArtifactItem) =>
     apiClient.get<Article | null>(pagePath(id, page), config),
