@@ -463,4 +463,12 @@ export const sceneLabels = {
   targetDone: 'Done',
   targetVoices: 'Select voice lines',
   targetScenes: 'Select scenes',
+  lookRevShort: 'v{{n}}',
+  reviewSrt: 'SRT',
+  reviewVtt: 'VTT',
+  reviewVideo: 'MP4',
+  reviewSrtAction: 'Download SRT subtitles',
+  reviewVttAction: 'Download WebVTT subtitles',
+  reviewVideoAction: 'Download review MP4',
+  lineTimeRange: '{{start}} – {{end}} s',
 } as const

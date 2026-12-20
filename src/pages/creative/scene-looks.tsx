@@ -208,8 +208,10 @@ function VersionCard({
         <span>
           <strong>{current?.name ?? last.name}</strong>
           <small>
-            {tx(names[role.kind])} · v
-            {current ? index + 1 : role.versions.length}
+            {tx('chapTitle', {
+              name: tx(names[role.kind]),
+              n: current ? index + 1 : role.versions.length,
+            })}
             {stale && (
               <span className={pin?.exception ? '' : 'cs-seq-warn'}>
                 {pin?.exception ? <Pin /> : <AlertTriangle />}
@@ -229,7 +231,10 @@ function VersionCard({
               <LookImage role={role} look={last} />
               <div>
                 <small>
-                  {tx('lookLatest')} · v{role.versions.length}
+                  {tx('chapTitle', {
+                    name: tx('lookLatest'),
+                    n: role.versions.length,
+                  })}
                 </small>
                 <strong>{last.name}</strong>
                 <p>{last.note}</p>

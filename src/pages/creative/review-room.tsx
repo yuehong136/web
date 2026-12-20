@@ -372,28 +372,32 @@ export function ReviewRoom({
               <Button asChild size="sm" variant="ghost">
                 <a
                   href={srt}
-                  aria-label={tx('download') + ' SRT'}
+                  aria-label={tx('reviewSrtAction')}
                   download={file + '.srt'}
                 >
-                  SRT
+                  {tx('reviewSrt')}
                 </a>
               </Button>
               <Button asChild size="sm" variant="ghost">
                 <a
                   href={vtt}
-                  aria-label={tx('download') + ' WebVTT'}
+                  aria-label={tx('reviewVttAction')}
                   download={file + '.vtt'}
                 >
-                  VTT
+                  {tx('reviewVtt')}
                 </a>
               </Button>
             </div>
           )}
           {source && (
             <Button asChild variant="outline" size="sm">
-              <a href={source} download={file + '.mp4'}>
+              <a
+                href={source}
+                aria-label={tx('reviewVideoAction')}
+                download={file + '.mp4'}
+              >
                 <Download />
-                MP4
+                {tx('reviewVideo')}
               </a>
             </Button>
           )}

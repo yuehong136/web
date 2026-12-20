@@ -443,4 +443,12 @@ export const sceneLabels = {
   targetDone: '完成选择',
   targetVoices: '选择配音台词',
   targetScenes: '选择场次',
+  lookRevShort: 'v{{n}}',
+  reviewSrt: 'SRT',
+  reviewVtt: 'VTT',
+  reviewVideo: 'MP4',
+  reviewSrtAction: '下载 SRT 字幕',
+  reviewVttAction: '下载 WebVTT 字幕',
+  reviewVideoAction: '下载审片 MP4',
+  lineTimeRange: '{{start}} – {{end}} 秒',
 } as const

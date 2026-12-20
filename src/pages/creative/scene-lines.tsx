@@ -131,7 +131,10 @@ function Timing({
         <Clock3 />
         <strong>{tx('lineMore')}</strong>
         <code>
-          {secs(line.start)} – {secs(line.end)} s
+          {tx('lineTimeRange', {
+            start: secs(line.start),
+            end: secs(line.end),
+          })}
         </code>
         {detail ? <ChevronDown /> : <ChevronRight />}
       </button>

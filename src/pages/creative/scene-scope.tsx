@@ -101,7 +101,10 @@ export function ApplyLook({
               <>
                 <div>
                   <small>
-                    {tx('lookCurrent')} · v{versions.indexOf(old) + 1}
+                    {tx('chapTitle', {
+                      name: tx('lookCurrent'),
+                      n: versions.indexOf(old) + 1,
+                    })}
                   </small>
                   <LookImage role={role} look={old} />
                   <strong>{old.name}</strong>
@@ -112,7 +115,7 @@ export function ApplyLook({
             )}
             <div>
               <small>
-                {tx('lookTarget')} · v{num}
+                {tx('chapTitle', { name: tx('lookTarget'), n: num })}
               </small>
               <LookImage role={role} look={candidate} />
               <strong>{candidate.name}</strong>
@@ -132,7 +135,7 @@ export function ApplyLook({
               options={versions
                 .map((v, i) => ({
                   value: v.id,
-                  label: 'v' + (i + 1) + ' · ' + v.name,
+                  label: tx('chapTitle', { name: v.name, n: i + 1 }),
                 }))
                 .reverse()}
             />
@@ -207,11 +210,15 @@ export function ApplyLook({
                         {s.clip.locked && (
                           <LockKeyhole aria-label={tx('sceneClipLocked')} />
                         )}
-                        <code>{before(s) ? 'v' + before(s) : '–'}</code>
+                        <code>
+                          {before(s)
+                            ? tx('lookRevShort', { n: before(s) })
+                            : '–'}
+                        </code>
                         {chosen ? (
                           <>
                             <ArrowRight />
-                            <code>v{num}</code>
+                            <code>{tx('lookRevShort', { n: num })}</code>
                           </>
                         ) : (
                           before(s) === num && <Check />
