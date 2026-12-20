@@ -1,4 +1,5 @@
-import { useDeferredValue, useEffect, useRef, useState } from 'react'
+import { useDeferredValue, useState } from 'react'
+import { StudioList } from './studio-list'
 import {
   AlertTriangle,
   Captions,
@@ -72,21 +73,17 @@ function Entry({
 }) {
   const tx = useText()
   const { store } = useSession()
-  const ref = useRef<HTMLButtonElement>(null)
+
   const risk = block.items.filter((item) => tree.risks.has(item.clip.id)).length
   const length = block.items.reduce(
     (n, item) => n + (item.clip.script?.lines.length ?? 0),
     0,
   )
   const head = block.items[0]
-  useEffect(() => {
-    if (current)
-      ref.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [current])
   return (
     <button
       type="button"
-      ref={ref}
+      title={block.scene?.title}
       aria-current={current ? 'true' : undefined}
       className="cs-seq-entry"
       onClick={() => {
@@ -150,6 +147,23 @@ export function SceneIndex({
         .filter(({ block }) => matches(block)),
     }))
     .filter((g) => g.blocks.length)
+  type Row = { id: string } & (
+    | { block: Block; index: number }
+    | { title: string; total: number; closed: boolean }
+  )
+  const rows: Row[] = []
+  for (const { episode, blocks } of sections) {
+    const id = 'episode-' + (episode?.id ?? blocks[0].block.id)
+    const closed = collapsed.includes(id)
+    rows.push({
+      id,
+      closed,
+      title: episode?.title || tx('noScene'),
+      total: blocks.length,
+    })
+    if (!closed)
+      for (const item of blocks) rows.push({ id: item.block.id, ...item })
+  }
   return (
     <nav className="cs-seq-nav" aria-label={tx('sceneIndex')}>
       <div className="cs-line">
@@ -188,15 +202,34 @@ export function SceneIndex({
           {tx('sceneRiskCount', { n: tree.risks.size })}
         </Button>
       )}
-      <div className="cs-seq-scroll">
-        {sections.map(({ episode, blocks }) => {
-          const id = episode?.id ?? blocks[0].block.id,
-            closed = collapsed.includes(id)
-          return (
-            <section key={id}>
+      {rows.length ? (
+        <StudioList
+          className="cs-seq-scroll"
+          count={rows.length}
+          label={tx('sceneIndex')}
+          estimate={64}
+          active={rows.findIndex((r) => r.id === current?.id)}
+          rowKey={(i) => rows[i].id}
+          reset={query + ':' + flagged}
+          navigate
+        >
+          {(i) => {
+            const row = rows[i]
+            if ('block' in row)
+              return (
+                <Entry
+                  block={row.block}
+                  current={row.id === current?.id}
+                  tree={tree}
+                  number={row.index}
+                />
+              )
+            const { id, title, total, closed } = row
+            return (
               <button
                 className="cs-seq-episode"
                 aria-expanded={!closed}
+                title={title}
                 onClick={() =>
                   toggle(
                     closed
@@ -207,24 +240,15 @@ export function SceneIndex({
                 type="button"
               >
                 {closed ? <ChevronRight /> : <ChevronDown />}
-                <strong>{episode?.title || tx('noScene')}</strong>
-                <small>{tx('sceneCount', { n: blocks.length })}</small>
+                <strong>{title}</strong>
+                <small>{tx('sceneCount', { n: total })}</small>
               </button>
-              {!closed &&
-                blocks.map(({ block, index }) => (
-                  <Entry
-                    key={block.id}
-                    block={block}
-                    current={block.id === current?.id}
-                    tree={tree}
-                    number={index}
-                  />
-                ))}
-            </section>
-          )
-        })}
-        {!sections.length && <p className="cs-muted">{tx('sceneNoMatch')}</p>}
-      </div>
+            )
+          }}
+        </StudioList>
+      ) : (
+        <p className="cs-muted">{tx('sceneNoMatch')}</p>
+      )}
       {canGroup && tree.scenes.size > 0 && <Organize />}
     </nav>
   )

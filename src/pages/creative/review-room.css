@@ -71,22 +71,13 @@
       flex-shrink: 1;
     }
   }
-  .cs-review-scroll > div {
-    position: relative;
-    width: 100%;
-  }
-  .cs-review-scroll [data-index] {
-    position: absolute;
-    inset: 0 0 auto;
-    width: 100%;
-  }
   .cs-review-list .cs-review-scroll {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
   }
-  .cs-review-scroll [data-index] > button {
+  .cs-review-scroll [role='listitem'] > button {
     display: flex;
     align-items: center;
     cursor: pointer;
@@ -97,18 +88,18 @@
     padding: var(--space-sm);
     box-sizing: border-box;
   }
-  .cs-review-scroll [data-index] > button:hover {
+  .cs-review-scroll [role='listitem'] > button:hover {
     background: var(--color-fill-hover);
   }
-  .cs-review-scroll [data-index] > button[aria-current] {
+  .cs-review-scroll [role='listitem'] > button[aria-current] {
     background: var(--color-accent-soft);
     color: var(--color-accent-fg);
   }
-  .cs-review-scroll [data-index] > button:focus-visible {
+  .cs-review-scroll [role='listitem'] > button:focus-visible {
     outline: 2px solid var(--color-line-focus);
     outline-offset: -2px;
   }
-  .cs-review-scroll [data-index] > button > span:last-child {
+  .cs-review-scroll [role='listitem'] > button > span:last-child {
     min-width: 0;
     display: flex;
     flex-direction: column;

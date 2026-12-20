@@ -134,8 +134,12 @@ export function SceneViewer({
     <section className="cs-seq-view" aria-label={tx('sceneControls')}>
       <div className="cs-seq-title">
         <div>
-          <small>{block.episode?.title ?? tx('scenes')}</small>
-          <strong>{block.scene?.title ?? item.shot.title}</strong>
+          <small title={block.episode?.title}>
+            {block.episode?.title ?? tx('scenes')}
+          </small>
+          <strong title={block.scene?.title ?? item.shot.title}>
+            {block.scene?.title ?? item.shot.title}
+          </strong>
         </div>
         {!focus && <OverviewButton tree={tree} block={block} runs={runs} />}
         <Tool label={tx('scenePrevious')} disabled={!i} onClick={() => go(-1)}>

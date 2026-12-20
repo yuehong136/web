@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, useEffect, useLayoutEffect } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { useMemo, useRef, useState, useEffect } from 'react'
+import { StudioList } from './studio-list'
 import {
   Captions,
   ChevronLeft,
@@ -116,36 +116,19 @@ function ReviewBrowse({
   selected: number
   seek: (value: number) => void
 }) {
-  const scroll = useRef<HTMLDivElement>(null)
-  // eslint-disable-next-line react-hooks/incompatible-library -- Read the mutable range only here, just like the storyboard grid.
-  const view = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scroll.current,
-    getItemKey: (i) => rows[i].key,
-    estimateSize: () => 68,
-    overscan: 4,
-    useFlushSync: false,
-    directDomUpdates: true,
-    initialRect: { width: 300, height: 540 },
-  })
-  useLayoutEffect(() => {
-    if (selected >= 0 && !scroll.current?.contains(document.activeElement))
-      view.scrollToIndex(selected, { align: 'auto' })
-  }, [view, selected])
+  const tx = useText()
   return (
-    <div ref={scroll} className="cs-review-scroll">
-      <div ref={view.containerRef}>
-        {view.getVirtualItems().map((r) => (
-          <div key={r.key} data-index={r.index} ref={view.measureElement}>
-            <AnchorRow
-              row={rows[r.index]}
-              on={r.index === selected}
-              seek={seek}
-            />
-          </div>
-        ))}
-      </div>
-    </div>
+    <StudioList
+      className="cs-review-scroll"
+      label={tx('reviewLocate')}
+      count={rows.length}
+      active={selected}
+      estimate={68}
+      rowKey={(i) => rows[i].key}
+      navigate
+    >
+      {(i) => <AnchorRow row={rows[i]} on={i === selected} seek={seek} />}
+    </StudioList>
   )
 }
 function ReviewIndex({

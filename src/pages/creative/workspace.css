@@ -233,20 +233,13 @@
     position: relative;
     scrollbar-width: thin;
     overscroll-behavior: contain;
-    column-gap: var(--space-lg);
-    padding: 4px;
+    padding-block: 4px;
   }
-  .cs-shot-size {
-    position: relative;
-  }
-  .cs-shot-size > .cs-cards {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
+  .cs-shot-window .cs-cards {
     padding-block-end: var(--space-lg);
+    padding-inline: 4px;
   }
-  .cs-shot-size .cs-card {
+  .cs-shot-window .cs-card {
     content-visibility: visible;
   }
   .cs-story > .cs-line {

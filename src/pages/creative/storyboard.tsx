@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { useMemo, useState } from 'react'
+import { StudioList } from './studio-list'
 import { Layers, Lock, PenLine, Plus, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -96,69 +96,38 @@ function LargeBoard({
   items: Segment[]
   filtered: boolean
 }) {
-  // TanStack's instance is stable while its visible range is mutable.
-  'use no memo'
-  const scroll = useRef<HTMLDivElement>(null)
   const [columns, setColumns] = useState(3)
+  const tx = useText()
   const focus = useDesk((s) => s.focus)
-  const selected = items.findIndex((i) => i.clip.id === focus)
-  useLayoutEffect(() => {
-    const el = scroll.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => {
-      const rem =
-        parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-      const gap = parseFloat(getComputedStyle(el).columnGap) || rem
-      setColumns(
-        Math.max(
-          1,
-          Math.floor((entry.contentRect.width + gap) / (14 * rem + gap)),
-        ),
-      )
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-  // eslint-disable-next-line react-hooks/incompatible-library -- This non-memoized owner consumes the mutable range locally, never passing it to memoized children.
-  const rows = useVirtualizer({
-    count: Math.ceil(items.length / columns),
-    getScrollElement: () => scroll.current,
-    estimateSize: () => 282,
-    overscan: 2,
-    useFlushSync: false,
-    directDomUpdates: true,
-    initialRect: { width: 900, height: 600 },
-  })
-  useLayoutEffect(() => {
-    rows.measure()
-  }, [columns, rows])
-  useLayoutEffect(() => {
-    if (selected >= 0 && !filtered)
-      rows.scrollToIndex(Math.floor(selected / columns), { align: 'auto' })
-    else rows.scrollToOffset(0)
-  }, [selected, columns, rows, filtered, items.length])
+  const selected = filtered ? 0 : items.findIndex((i) => i.clip.id === focus)
   return (
-    <div ref={scroll} className="cs-shot-window">
-      <div className="cs-shot-size" ref={rows.containerRef}>
-        {rows.getVirtualItems().map((row) => (
-          <div
-            className="cs-cards"
-            key={row.key}
-            data-index={row.index}
-            ref={rows.measureElement}
-            style={{
-              gridTemplateColumns: 'repeat(' + columns + ',minmax(0,1fr))',
-            }}
-          >
-            {items
-              .slice(row.index * columns, (row.index + 1) * columns)
-              .map((item) => (
-                <ShotCard key={item.clip.id} item={item} />
-              ))}
-          </div>
-        ))}
-      </div>
-    </div>
+    <StudioList
+      className="cs-shot-window"
+      label={tx('story')}
+      count={Math.ceil(items.length / columns)}
+      active={Math.floor(Math.max(0, selected) / columns)}
+      reset={columns}
+      estimate={282}
+      rowKey={(i) => items[i * columns].clip.id}
+      onWidth={(width) => {
+        const rem =
+          parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+        setColumns(Math.max(1, Math.floor((width + rem) / (15 * rem))))
+      }}
+    >
+      {(i) => (
+        <div
+          className="cs-cards"
+          style={{
+            gridTemplateColumns: 'repeat(' + columns + ',minmax(0,1fr))',
+          }}
+        >
+          {items.slice(i * columns, (i + 1) * columns).map((item) => (
+            <ShotCard key={item.clip.id} item={item} />
+          ))}
+        </div>
+      )}
+    </StudioList>
   )
 }
 
