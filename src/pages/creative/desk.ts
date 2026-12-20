@@ -19,6 +19,7 @@ export type Panel =
   | 'history'
   | 'export'
   | 'generate'
+  | 'gallery'
   | 'source'
 export type Trial = {
   kind: 'swap' | 'plan' | 'recipe' | 'revision' | 'layer'

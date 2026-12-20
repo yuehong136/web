@@ -7,7 +7,7 @@ import {
   useLayoutEffect,
   type ReactNode,
 } from 'react'
-import { X } from 'lucide-react'
+import { X, Images } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useFiles } from './actions'
 import { mediaAccept, Problem, Tool, useText } from './common'
@@ -26,6 +26,12 @@ import { Header, Rail } from './workspace-controls'
 import './workspace.css'
 import './panels.css'
 
+const Generate = lazy(() =>
+  import('./generate').then((m) => ({ default: m.Generate })),
+)
+const Gallery = lazy(() =>
+  import('./gallery').then((m) => ({ default: m.Gallery })),
+)
 const Board = lazy(() => import('./board').then((m) => ({ default: m.Board })))
 function Retain({ show, children }: { show: boolean; children: ReactNode }) {
   const [mounted, keep] = useState(show)
@@ -57,6 +63,12 @@ function Right({ save, active }: { save: () => void; active: boolean }) {
         <Retain show={name === 'recipe'}>
           <Arrange />
         </Retain>
+        <Suspense fallback={<output>{tx('loading')}</output>}>
+          <Retain show={name === 'generate'}>
+            <Generate />
+          </Retain>
+          {name === 'gallery' && <Gallery />}
+        </Suspense>
         {name === 'history' && <Versions />}
         {name === 'export' && <Deliver save={save} />}
         {name === 'properties' && <Inspector />}
@@ -172,6 +184,14 @@ export function Workspace() {
         {showLeft && (
           <aside className="cs-left" aria-label={tx('panelMedia')}>
             <Shelf
+              browse={
+                <Tool
+                  label={tx('addInLibrary')}
+                  onClick={() => store.getState().inspect('gallery', true)}
+                >
+                  <Images />
+                </Tool>
+              }
               compact={compact}
               busy={files.transfer.isPending}
               add={() => input.current?.click()}
