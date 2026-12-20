@@ -87,6 +87,12 @@ function GroupForm({
           retry={() => void templates.refetch()}
         />
         {choices.map((item) => {
+          const title =
+            item.display_name && item.kind === 'session_graph'
+              ? t('knowledge.compilation.conversation')
+              : item.display_name && item.kind === 'session_essence'
+                ? t('knowledge.compilation.synopsis')
+                : item.display_name || item.name
           const chosen = selected.find((value) => value.id === item.id)
           const disabled = selected.some(
             (value) =>
@@ -101,7 +107,7 @@ function GroupForm({
               >
                 <Checkbox
                   id={'builtin-' + item.id}
-                  aria-label={item.display_name || item.name}
+                  aria-label={title}
                   checked={!!chosen}
                   disabled={disabled}
                   onCheckedChange={() =>
@@ -113,7 +119,7 @@ function GroupForm({
                   }
                 />
                 <span>
-                  {item.display_name || item.name}
+                  {title}
                   {item.description && (
                     <span className="block text-xs text-fg-muted">
                       {item.description}

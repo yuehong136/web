@@ -275,6 +275,7 @@ export const agentOperatorRegistry: OperatorRegistry = {
     category: AgentOperatorCategory.DATA,
     mode: AgentOperatorMode.SHARED,
     defaultName: 'Crawler',
+    descriptionKey: 'flow.crawlerDescription',
   }),
   [LegacyOperator.Invoke]: defineOperator(LegacyOperator.Invoke, {
     category: AgentOperatorCategory.DATA,

@@ -69,6 +69,31 @@ export const resource = withEnglishFallback(english, {
   'knowledge.compilation.previous': '이전 페이지',
   'knowledge.compilation.changed':
     '문서가 변경되었습니다. 저장 전에 선택을 확인하세요.',
+  'knowledge.library.title': '기존 파일에서 추가',
+  'knowledge.library.hint':
+    '“{{name}}”에 파일을 추가합니다. 다른 지식 베이스와의 연결은 유지됩니다.',
+  'knowledge.library.root': '내 파일',
+  'knowledge.library.datasets': '지식 베이스 파일',
+  'knowledge.library.up': '상위 폴더',
+  'knowledge.library.choose': '대상 폴더 선택',
+  'knowledge.library.confirm': '“{{name}}”을 선택한 폴더로 이동합니다.',
+  'knowledge.library.move': '이동',
+  'knowledge.library.moveFile': '{{name}} 이동',
+  'knowledge.library.moved': '파일을 이동했습니다.',
+  'knowledge.library.here': '여기로 이동',
+  'knowledge.library.empty': '이 페이지에 파일이 없습니다.',
+  'knowledge.library.noFolders': '이 페이지에 하위 폴더가 없습니다.',
+  'knowledge.library.linked': '이미 추가됨',
+  'knowledge.library.pending': '요청됨',
+  'knowledge.library.queued':
+    '요청을 제출했습니다. 새로 고침하여 추가된 파일을 확인하세요.',
+  'knowledge.library.add': '추가 ({{count}})',
+  'knowledge.library.unselect': '{{name}} 선택 해제',
+  'knowledge.compilation.conversation':
+    '대화 그래프 · 대화 속 인물, 결정, 사건 연결',
+  'knowledge.compilation.synopsis':
+    '대화 요약 · 여러 대화에서 각 개체의 정보 종합',
+  'knowledge.compilation.essence': '대화 요약 읽기',
   ...part0,
   ...part1,
   'knowledge.documents.generate.tasksTitle': '생성 작업',

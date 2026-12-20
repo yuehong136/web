@@ -1,4 +1,8 @@
 export const compilation = {
+  conversation:
+    'Session graph · Connect people, decisions and events in conversations',
+  synopsis: 'Session essence · Summarize each entity across conversations',
+  essence: 'Read session summary',
   query: 'Search compiled content by meaning',
   similarity: 'Vector similarity',
   sourceDocument: 'Open source document',

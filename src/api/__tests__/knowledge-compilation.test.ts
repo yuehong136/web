@@ -92,3 +92,37 @@ test('saved templates preserve model identity and built-in rules. Failed saves r
   })
   await assert.rejects(compilationAPI.saveGroup(input), APIError)
 })
+
+test('conversation templates retain graph extraction and synthesis settings when saved and edited', async (t) => {
+  const templates = ['session_graph', 'session_essence'].map((kind) => ({
+    id: kind,
+    kind,
+    display_name: kind,
+    config: {
+      kind: 'knowledge_graph',
+      entity: [{ name: 'topic', example: 'Shared release' }],
+      synthesis: { enabled: kind === 'session_essence' },
+    },
+  }))
+  const methods: string[] = []
+  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => {
+    methods.push(String(init.method))
+    const payload = JSON.parse(String(init.body))
+    assert.deepEqual(
+      payload.templates,
+      templates.map(({ kind, config }) => ({
+        kind,
+        name: kind,
+        config,
+        description: '',
+      })),
+    )
+    return Response.json({ code: 0, data: { ...payload, id: 'saved' } })
+  })
+  const group = await compilationAPI.saveGroup({
+    name: 'Conversations',
+    templates,
+  })
+  await compilationAPI.saveGroup({ ...group, name: 'Updated' })
+  assert.deepEqual(methods, ['POST', 'PUT'])
+})

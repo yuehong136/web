@@ -154,6 +154,11 @@ function DocumentsPage() {
               </span>
             </Button>
             <DocumentCreateMenu
+              dataset={
+                currentKnowledgeBase && currentKnowledgeBase.id === kbId
+                  ? currentKnowledgeBase
+                  : undefined
+              }
               onOpenUpload={() => upload.openUpload()}
               onOpenCreate={pageModals.setCreateMode}
             />
