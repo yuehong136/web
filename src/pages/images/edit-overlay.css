@@ -1,0 +1,31 @@
+@import '../../styles/layer-order.css';
+
+@layer components {
+  .edit-overlay {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .edit-overlay {
+    outline-offset: 2px;
+    user-select: none;
+  }
+  .edit-overlay[data-enabled='true'] {
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .edit-overlay[data-enabled='true'] .edit-pin {
+    cursor: grab;
+  }
+  .edit-overlay[data-enabled='true'] .edit-pin:active {
+    cursor: grabbing;
+  }
+  .edit-overlay:focus {
+    outline: none;
+  }
+  .edit-overlay:focus-visible:not([data-pointer]) {
+    outline: 2px solid var(--color-line-focus);
+  }
+}

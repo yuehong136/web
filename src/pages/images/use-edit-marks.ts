@@ -1,9 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { MAX_MARKS, type EditTask, type EditMark } from '@/api/image-edits'
 import {
-  moveMark,
   remainingPoints,
-  shape,
   supportsTool,
   type Tool,
 } from '@/pages/images/edit-geometry'
@@ -131,43 +129,6 @@ export function useEditMarks(session: Session) {
       }
     }
   }
-  const onCanvasKey = (e: KeyboardEvent) => {
-    if (
-      locked ||
-      hidden ||
-      session.blocked ||
-      e.nativeEvent.isComposing ||
-      e.ctrlKey ||
-      e.metaKey
-    )
-      return
-    const delta = e.shiftKey ? 500 : 50
-    const moves: Record<string, [number, number]> = {
-      ArrowLeft: [-delta, 0],
-      ArrowRight: [delta, 0],
-      ArrowDown: [0, delta],
-      ArrowUp: [0, -delta],
-    }
-    const selected = list[index]
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      const mark = shape(
-        current,
-        [
-          { x: 4000, y: 4000 },
-          { x: 6000, y: 6000 },
-        ],
-        width,
-      )
-      if (mark) add(mark, false)
-    } else if (selected && (e.key === 'Backspace' || e.key === 'Delete')) {
-      e.preventDefault()
-      remove(index)
-    } else if (selected && e.key in moves) {
-      e.preventDefault()
-      replace(index, moveMark(selected, ...moves[e.key]))
-    }
-  }
   return {
     task,
     current,
@@ -196,7 +157,7 @@ export function useEditMarks(session: Session) {
     feather: (value: number) => record(list, task.mode, false, value),
     clear: () => record([]),
     shortcuts,
-    onCanvasKey,
+    blocked: session.blocked,
   }
 }
 export type Marks = ReturnType<typeof useEditMarks>
