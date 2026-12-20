@@ -236,7 +236,10 @@ export function Header(layout: Layout) {
           <strong>{data.project.title}</strong>
           <span>
             <GitBranch />
-            {branch?.title} · {tx('vLabel', { n: data.revision.number })}
+            <span className="cs-branch" title={branch?.title}>
+              {branch?.title}
+            </span>{' '}
+            · {tx('vLabel', { n: data.revision.number })}
             {dirty && !trial && <b aria-label={tx('unsaved')} />}
           </span>
         </button>

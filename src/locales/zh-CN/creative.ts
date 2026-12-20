@@ -459,5 +459,8 @@ export default {
     wipeMode: '滑动',
     pairMode: '并排',
     newInterval: '新增时段 · 此处没有原画面',
+    inlineEdit: '在画板上编辑文字',
+    captionHelp: 'Enter 完成 · Shift + Enter 换行 · Esc 取消',
+    captionLimit: '输入 1 到 11 行文字，按 Esc 取消',
   },
 }

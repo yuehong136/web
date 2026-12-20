@@ -20,11 +20,13 @@ interface CanvasState {
   locked: boolean
   brush: Instrument
   zoom: number
+  caption?: { layer: Layer; input: HTMLTextAreaElement }
 }
 interface Options {
   change: (id: string, patch: Partial<Layer>) => void
   select: (id: string) => void
   stroke: (layer: Layer) => void
+  activate: (layer: Layer) => void
   caps: StudioCapabilities
 }
 export function strokeLayer(
@@ -103,6 +105,43 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
       y: (h - height * scale) / 2 + pan.y,
     })
     canvas.clip({ x: 0, y: 0, width, height })
+    // Keep native selection, IME and keyboard input aligned with the transformed artboard.
+    if (state.caption) {
+      const { layer, input } = state.caption
+      const family =
+        options.caps.fonts.find((f) => f.key === layer.font)?.family ??
+        'sans-serif'
+      const fontSize = Math.max(14, layer.size * scale)
+      const boxWidth = Math.min(
+        w - 10,
+        Math.max(96, (width * scale * layer.width) / 1000),
+      )
+      const boxHeight = Math.min(
+        h - 10,
+        Math.max(fontSize * 1.2, (height * scale * layer.height) / 1000),
+      )
+      Object.assign(input.style, {
+        left:
+          clamp(
+            canvas.x() + (width * scale * layer.x) / 1000,
+            4,
+            w - boxWidth - 4,
+          ) + 'px',
+        top:
+          clamp(
+            canvas.y() + (height * scale * layer.y) / 1000 - fontSize * 0.15,
+            4,
+            h - boxHeight - 4,
+          ) + 'px',
+        width: boxWidth + 'px',
+        height: boxHeight + 'px',
+        fontFamily: family,
+        fontSize: fontSize + 'px',
+        lineHeight: '1.2',
+        color: layer.color,
+        caretColor: layer.color,
+      })
+    }
     canvas.draggable(state.brush.tool === 'hand')
     host.style.cursor =
       state.brush.tool === 'ink'
@@ -120,7 +159,7 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
     nodes.clear()
     canvas.add(new Rect({ width, height, fill: s.board.color }))
     for (const l of s.board.layers) {
-      if (!l.visible) continue
+      if (!l.visible || l.id === s.caption?.layer.id) continue
       const w = (l.width * width) / 1000,
         h = (l.height * height) / 1000
       const movable = !s.locked && !l.locked && s.brush.tool === 'select'
@@ -200,6 +239,7 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
       canvas.add(group)
       nodes.set(l.id, group)
       group.on('pointerdown', () => options.select(l.id))
+      group.on('dblclick dbltap', () => options.activate(l))
       group.on('dragmove', () => {
         const x = group.x(),
           y = group.y()
@@ -301,6 +341,7 @@ export function createDrawing(host: HTMLDivElement, options: Options) {
       resize.anchorStroke(color)
       if (
         prev?.board !== s.board ||
+        prev?.caption?.layer !== s.caption?.layer ||
         prev?.brush.tool !== s.brush.tool ||
         prev?.locked !== s.locked
       )

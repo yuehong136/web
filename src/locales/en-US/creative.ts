@@ -488,5 +488,9 @@ export default {
     wipeMode: 'Wipe',
     pairMode: 'Side by side',
     newInterval: 'New section · No previous picture at this time',
+    inlineEdit: 'Edit text on canvas',
+    captionHelp:
+      'Enter to apply · Shift + Enter for a new line · Esc to cancel',
+    captionLimit: 'Enter 1–11 lines of text or press Esc to cancel',
   },
 }

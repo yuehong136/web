@@ -71,6 +71,10 @@
     white-space: nowrap;
     overflow: hidden;
   }
+  .cs-name .cs-branch {
+    display: block;
+    text-overflow: ellipsis;
+  }
   .cs-name svg {
     width: 1em;
     height: 1em;
@@ -339,9 +343,29 @@
     flex: 1;
     position: relative;
   }
-  .cs-board-canvas {
+  .cs-board-viewport {
     flex: 1;
+    min-height: 0;
     position: relative;
+    overflow: hidden;
+  }
+  .cs-caption-tip {
+    position: absolute;
+    inset: auto 50% var(--space-sm) auto;
+    transform: translateX(50%);
+    background: var(--cs-shade);
+    color: var(--cs-image-text);
+    font-size: var(--text-xs);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-md);
+    text-align: center;
+    width: max-content;
+    max-width: 95%;
+    pointer-events: none;
+  }
+  .cs-board-canvas {
+    position: absolute;
+    inset: 0;
     min-height: 0;
     overflow: hidden;
     background: radial-gradient(var(--color-line-strong) 0.8px, transparent 1px)
@@ -361,6 +385,15 @@
   .cs-board-dock > .cs-tools + .cs-tools {
     padding-inline-start: var(--space-sm);
     border-inline-start: 1px solid var(--color-line);
+  }
+  .cs-board-dock input[type='color']::-webkit-color-swatch-wrapper,
+  .cs-form input[type='color']::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  .cs-board-dock input[type='color']::-webkit-color-swatch,
+  .cs-form input[type='color']::-webkit-color-swatch {
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-sm);
   }
   .cs-board-dock input[type='color'],
   .cs-form input[type='color'] {
@@ -418,7 +451,10 @@
       padding: var(--space-xs) var(--space-sm);
     }
     .cs-heading {
-      flex: 1;
+      flex: 1 1 auto;
+    }
+    .cs-header-actions {
+      flex: 0 0 auto;
     }
     .cs-header > [role='radiogroup'] {
       order: 3;

@@ -8,6 +8,7 @@ import {
   Square,
   Type,
   Layers,
+  TextCursorInput,
 } from 'lucide-react'
 import {
   useEffect,
@@ -27,6 +28,7 @@ import { createDrawing, type Drawing, type Instrument } from './drawing-scene'
 import { addLayer, newLayer, patchLayer } from './edit-policy'
 import { useMedia } from './media'
 import { useDesk, useSession } from './session'
+import { InlineCaption } from './inline-caption'
 
 function Loaded({
   id,
@@ -67,6 +69,8 @@ export function Board() {
   const active = useDesk((s) => s.layer)
   const trial = useDesk((s) => s.trial)
   const prev = useDesk((s) => s.doc.board)
+  const [editing, setEditing] = useState<Layer>()
+  const field = useRef<HTMLTextAreaElement>(null)
   const [before, compare] = useState(false)
   const board = trial && before ? prev : live
   const [zoom, scale] = useState(1)
@@ -76,10 +80,17 @@ export function Board() {
     size: 9,
   })
   const [width, height] = caps.formats[board.format]
+  const caption = board.layers.find(
+    (l) => l.id === active && l.kind === 'text' && l.visible && !l.locked,
+  )
   useLayoutEffect(() => {
     const drawing = createDrawing(host.current!, {
       caps,
       select: (id) => store.setState({ layer: id, group: null }),
+      activate: (layer) => {
+        if (layer.kind === 'text') setEditing(layer)
+        else store.getState().inspect('layers', true)
+      },
       change: (id, patch) =>
         store
           .getState()
@@ -93,10 +104,25 @@ export function Board() {
     }
   }, [caps, store])
   useLayoutEffect(() => {
-    scene.current?.update({ board, active, locked: !!trial, brush, zoom })
-  }, [board, active, trial, brush, zoom, caps])
+    scene.current?.update({
+      board,
+      active,
+      locked: !!trial,
+      brush,
+      zoom,
+      caption:
+        editing && field.current
+          ? { layer: editing, input: field.current }
+          : undefined,
+    })
+  }, [board, active, trial, brush, zoom, caps, editing])
   const actions = useActions()
   function add(layer: Layer) {
+    if (layer.kind === 'text') {
+      tool({ ...brush, tool: 'select' })
+      setEditing(layer)
+      return
+    }
     if (store.getState().edit((doc) => addLayer(doc, layer))) {
       tool({ ...brush, tool: 'select' })
       store.getState().inspect('layers', true)
@@ -128,12 +154,27 @@ export function Board() {
         }
       }}
     >
-      <section
-        className="cs-board-canvas"
-        ref={host}
-        aria-label={tx('board')}
-        onDoubleClick={() => store.getState().inspect('layers', true)}
-      />
+      <div
+        className="cs-board-viewport"
+        onPointerDownCapture={(event) => {
+          if (field.current && event.target !== field.current)
+            field.current.blur()
+        }}
+      >
+        <section
+          className="cs-board-canvas"
+          ref={host}
+          aria-label={tx('board')}
+        />
+        {editing && !trial && (
+          <InlineCaption
+            key={editing.id}
+            layer={editing}
+            input={field}
+            finish={() => setEditing(undefined)}
+          />
+        )}
+      </div>
       {files.map((id) => (
         <Loaded key={id} id={id} drawing={scene} />
       ))}
@@ -168,6 +209,14 @@ export function Board() {
                   <Icon />
                 </Tool>
               ))}
+              {caption && (
+                <Tool
+                  label={tx('inlineEdit')}
+                  onClick={() => setEditing(caption)}
+                >
+                  <TextCursorInput />
+                </Tool>
+              )}
               <Tool
                 disabled={!caps.fonts.length}
                 label={tx('addText')}

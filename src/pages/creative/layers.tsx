@@ -193,7 +193,7 @@ export function LayersPanel() {
       <div className="cs-line">
         <span>{tx('background')}</span>
         <Input
-          className="max-w-20"
+          className="w-12 p-1"
           type="color"
           value={board.color}
           aria-label={tx('background')}

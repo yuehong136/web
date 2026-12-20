@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, useLayoutEffect, type ReactNode } from 'react'
+import { act, createRef, useLayoutEffect, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -28,6 +28,8 @@ import { indexCut, appendShots, placeAudio } from '../timeline'
 import { libraryOf, type DeskStore } from '../desk'
 import { keyOf } from '../common'
 import { Storyboard } from '../storyboard'
+import { InlineCaption } from '../inline-caption'
+import { newLayer } from '../edit-policy'
 import { FrameReview, ReviewStops } from '../frame-review'
 
 const now = '2026-12-20T09:00:00Z'
@@ -483,4 +485,63 @@ it('jumps once per changed frame and gives the visual priority over a matching a
   expect(desk.getState().frame).toBe(0)
   await click('上一处改动')
   expect(desk.getState().frame).toBe(72)
+})
+
+it('keeps IME composition local and commits a whole caption as one undoable edit', async () => {
+  const field = createRef<HTMLTextAreaElement>()
+  const done = vi.fn()
+  const layer = newLayer('text', { text: 'Title', font: 'sans' })
+  await mount(<InlineCaption layer={layer} input={field} finish={done} />)
+  const input = field.current!
+  const enter = async (isComposing: boolean) =>
+    act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          isComposing,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    })
+  await fill(input, '雾港')
+  await enter(true)
+  expect(done).not.toHaveBeenCalled()
+  expect(desk.getState().past).toHaveLength(0)
+  await fill(input, '雾港\nVoyage')
+  await enter(false)
+  await act(async () => input.blur())
+  expect(done).toHaveBeenCalledOnce()
+  expect(desk.getState().doc.board.layers[0].text).toBe('雾港\nVoyage')
+  expect(desk.getState().past).toHaveLength(1)
+  desk.getState().undo()
+  expect(desk.getState().doc).toBe(rev.document)
+})
+it('discards a new caption on Escape and never inserts an empty layer', async () => {
+  const field = createRef<HTMLTextAreaElement>()
+  const done = vi.fn()
+  await mount(
+    <InlineCaption
+      layer={newLayer('text', { text: 'Title', font: 'sans' })}
+      input={field}
+      finish={done}
+    />,
+  )
+  const input = field.current!
+  await fill(input, '')
+  expect(input.getAttribute('aria-invalid')).toBe('true')
+  await fill(input, 'Discard')
+  await act(async () => {
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    input.blur()
+  })
+  expect(done).toHaveBeenCalledOnce()
+  expect(desk.getState().doc.board.layers).toHaveLength(0)
+  expect(desk.getState().past).toHaveLength(0)
 })
