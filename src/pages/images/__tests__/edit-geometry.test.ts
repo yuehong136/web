@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict'
-import test from 'node:test'
+import { assert, test } from 'vitest'
 import type { EditMark, EditTask } from '@/api/image-edits'
 import {
   blankTask,
