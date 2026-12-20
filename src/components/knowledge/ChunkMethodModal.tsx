@@ -1,5 +1,5 @@
 import type { FC } from 'react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { Button, Switch } from '@/components/ui'
@@ -101,6 +101,7 @@ function ParserDraftModal({
     control: methods.control,
     name: 'parser_config.metadata',
   })
+  const autoRaptorId = useId()
   const autoRaptor = useWatch({
     control: methods.control,
     name: 'parser_config.raptor.do_raptor',
@@ -172,9 +173,13 @@ function ParserDraftModal({
                       />
                     </>
                   )}
-                  <label className="flex items-center justify-between gap-space-sm text-sm text-fg">
+                  <label
+                    htmlFor={autoRaptorId}
+                    className="flex items-center justify-between gap-space-sm text-sm text-fg"
+                  >
                     {t('knowledge.settings.raptor.afterParsing')}
                     <Switch
+                      id={autoRaptorId}
                       aria-label={t('knowledge.settings.raptor.afterParsing')}
                       checked={autoRaptor === true}
                       disabled={busy}
