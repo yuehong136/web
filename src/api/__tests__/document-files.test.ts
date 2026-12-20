@@ -4,6 +4,7 @@ import { APIError, apiClient, type RequestConfig } from '../client'
 import {
   downloadDocumentFile,
   downloadGeneratedAttachment,
+  getGeneratedAttachmentPreviewUrl,
 } from '../document-files'
 
 test('document and generated attachment downloads keep separate REST resources', async () => {
@@ -109,5 +110,15 @@ test('canonical document downloads preserve JSON bytes and reject HTTP errors', 
     if (originalDocument)
       Object.defineProperty(globalThis, 'document', originalDocument)
     else Reflect.deleteProperty(globalThis, 'document')
+  }
+})
+
+test('generated previews use only the authenticated attachment endpoint', () => {
+  assert.equal(
+    getGeneratedAttachmentPreviewUrl('中文?#', 'md&x=y'),
+    'http://localhost:8000/api/v1/agents/attachments/%E4%B8%AD%E6%96%87%3F%23/preview?ext=md%26x%3Dy',
+  )
+  for (const badId of ['', '.', '..', 'a\\b', '//example.com']) {
+    assert.throws(() => getGeneratedAttachmentPreviewUrl(badId), TypeError)
   }
 })

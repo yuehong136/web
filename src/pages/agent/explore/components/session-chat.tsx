@@ -5,6 +5,7 @@ import {
 } from '@/components/patterns/empty-start'
 import { useCurrentUserAvatar } from '@/hooks/use-current-user-avatar'
 import { useMemo } from 'react'
+import { useDownloadRuntimeAttachment } from '../../components/runtime-chat/download-runtime-attachment'
 import { useTranslation } from 'react-i18next'
 import {
   AppScene,
@@ -102,6 +103,7 @@ export function SessionChat({
   onStop,
 }: SessionChatProps) {
   const { t } = useTranslation()
+  const downloadAttachment = useDownloadRuntimeAttachment()
   const navigate = useNavigate()
   const user = useCurrentUserAvatar()
   // One node for every render, so a key press does not render the rows.
@@ -213,6 +215,8 @@ export function SessionChat({
             className="h-full"
           >
             <RuntimeChatMessageList
+              privateAttachments
+              onDownloadAttachment={downloadAttachment}
               canvasId={canvasId}
               rows={rows}
               userAvatar={userAvatar}

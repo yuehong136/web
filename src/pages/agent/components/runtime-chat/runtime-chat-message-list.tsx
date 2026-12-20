@@ -32,6 +32,7 @@ interface RuntimeChatMessageListProps extends Pick<
   RuntimeChatRowHandlers,
   'onSubmitAwaitingInputs' | 'onXCardAction' | 'onDownloadAttachment'
 > {
+  privateAttachments?: boolean
   canvasId: string
   /** The rows to show: a run's own (`RuntimeTranscript.rows`) or a stored list's. */
   rows: RuntimeRows
@@ -67,6 +68,7 @@ export function RuntimeChatMessageList({
   userId,
   onSubmitAwaitingInputs,
   onXCardAction,
+  privateAttachments,
   onDownloadAttachment,
 }: RuntimeChatMessageListProps) {
   const { t } = useTranslation()
@@ -165,6 +167,7 @@ export function RuntimeChatMessageList({
                 userId={userId}
                 onSubmitAwaitingInputs={submitAwaitingInputs}
                 onXCardAction={xCardAction}
+                privateAttachments={privateAttachments}
                 onDownloadAttachment={downloadAttachment}
                 onViewReference={handleViewReference}
                 onCopy={handleCopy}

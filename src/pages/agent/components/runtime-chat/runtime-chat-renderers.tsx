@@ -1,3 +1,4 @@
+import { RuntimeAttachmentPreview } from './runtime-attachment-preview'
 import { useTranslation } from 'react-i18next'
 import { Bot, Download, User } from 'lucide-react'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
@@ -81,8 +82,10 @@ const getAttachmentExtension = (file: RuntimeAttachment) => {
 
 export function RuntimeAttachmentList({
   message,
+  privateAttachments,
   onDownloadAttachment,
 }: {
+  privateAttachments?: boolean
   message: RuntimeMessage
   onDownloadAttachment?: (file: RuntimeAttachment) => void | Promise<void>
 }) {
@@ -117,7 +120,10 @@ export function RuntimeAttachmentList({
         const chip =
           'flex w-60 max-w-full items-center gap-space-sm rounded-radius-md border border-line-subtle bg-surface p-space-sm'
         return (
-          <li key={`${file.id || file.name}-${index}`} className="max-w-full">
+          <li
+            key={`${file.id || file.name}-${index}`}
+            className="flex max-w-full items-center gap-space-xs"
+          >
             {onDownloadAttachment ? (
               <button
                 type="button"
@@ -135,6 +141,7 @@ export function RuntimeAttachmentList({
             ) : (
               <div className={chip}>{details}</div>
             )}
+            {privateAttachments && <RuntimeAttachmentPreview file={file} />}
           </li>
         )
       })}

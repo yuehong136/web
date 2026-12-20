@@ -119,6 +119,7 @@ export function RuntimeChatPanel({
               density={density}
               onSubmitAwaitingInputs={onSubmitAwaitingInputs}
               onXCardAction={onXCardAction}
+              privateAttachments
               onDownloadAttachment={onDownloadAttachment}
             />
           </ChatScrollViewport>
