@@ -104,7 +104,7 @@ function VariablePickerGroup({
 }) {
   return (
     <fieldset className="min-w-0 space-y-[2px]">
-      <legend className="px-space-xs py-space-xs text-xs font-medium tracking-wide text-fg-subtle uppercase">
+      <legend className="max-w-full px-space-xs py-space-xs text-xs font-medium tracking-wide break-all text-fg-subtle uppercase">
         {group.title}
       </legend>
       {group.options.map((option, position) => (
@@ -160,7 +160,7 @@ function VariablePickerList({
   }, [anchor, listLabelId])
 
   return (
-    <div className="max-h-64 space-y-space-sm">
+    <div className="space-y-space-sm">
       <span id={listLabelId} className="sr-only">
         {t('flow.insertVariable')}
       </span>
@@ -356,7 +356,7 @@ export default function VariablePickerMenuPlugin({
         </div>
         <ScrollArea
           className="typeahead-popover-scroll min-h-0 flex-1"
-          viewportClassName="typeahead-popover-scroll-viewport p-space-xs"
+          viewportClassName="typeahead-popover-scroll-viewport max-h-[min(16rem,40dvh)] p-space-xs"
           viewportRef={scrollViewportRef}
         >
           <VariablePickerList
