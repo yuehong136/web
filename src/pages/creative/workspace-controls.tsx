@@ -6,6 +6,7 @@ import {
   Frame,
   GitBranch,
   History,
+  ImagePlus,
   Keyboard,
   Layers,
   Maximize,
@@ -328,6 +329,7 @@ export function Rail({ compact }: { compact: boolean }) {
   )
   const tools: [Panel, LucideIcon][] = [
     board ? ['layers', Layers] : ['properties', SlidersHorizontal],
+    ['generate', ImagePlus],
     ['recipe', ListVideo],
     ['history', History],
   ]

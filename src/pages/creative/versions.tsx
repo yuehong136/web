@@ -71,22 +71,25 @@ function Impact({ value, compact }: { value: Preview; compact?: boolean }) {
     <div className="cs-impact">
       <p>{summary}</p>
       <ul>
-        {placements.slice(0, 32).map((p) => (
-          <li key={p.id}>
-            <span>
-              {tx(p.track)} · {tx(p.change)}
-            </span>
-            <span>
-              {[
-                library.get(p.before ?? '')?.name,
-                library.get(p.after ?? '')?.name,
-              ]
-                .filter(Boolean)
-                .join(' → ')}
-            </span>
-            {p.start !== null && <code>{timecode(p.start)}</code>}
-          </li>
-        ))}
+        {[...placements]
+          .sort((a, b) => (a.start ?? -1) - (b.start ?? -1))
+          .slice(0, 32)
+          .map((p) => (
+            <li key={p.id}>
+              <span>
+                {tx(p.track)} · {tx(p.change)}
+              </span>
+              <span>
+                {[
+                  library.get(p.before ?? '')?.name,
+                  library.get(p.after ?? '')?.name,
+                ]
+                  .filter(Boolean)
+                  .join(' → ')}
+              </span>
+              {p.start !== null && <code>{timecode(p.start)}</code>}
+            </li>
+          ))}
       </ul>
       {count > 32 && <small>+{count - 32}</small>}
     </div>

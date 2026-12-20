@@ -335,3 +335,78 @@
     flex: none;
   }
 }
+
+@layer components {
+  .cs-entry-head,
+  .cs-entry-text {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+    flex: 1;
+    text-align: start;
+    border-radius: var(--radius-sm);
+  }
+  .cs-entry-head:enabled {
+    cursor: pointer;
+  }
+  .cs-entry-head[aria-expanded='true'] > svg {
+    transform: rotate(180deg);
+  }
+  .cs-entry-head .cs-entry-poster {
+    width: 3.65rem;
+  }
+  .cs-entry-text {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .cs-entry-text strong {
+    font-size: var(--text-sm);
+  }
+  .cs-shot-entry:has([aria-expanded='true']) {
+    border-color: var(--color-line-strong);
+  }
+  .cs-duration-map {
+    display: flex;
+    height: 1.3rem;
+    gap: 2px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .cs-duration-map > span {
+    min-width: 2px;
+    overflow: hidden;
+    background: var(--color-fill-pressed);
+  }
+  .cs-duration-map > span[data-open='true'] {
+    outline: 2px solid var(--color-action-bg);
+    outline-offset: -2px;
+  }
+  .cs-duration-map img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .cs-impact {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cs-impact li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-sm);
+    padding-block: var(--space-sm);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .cs-impact li span:first-child {
+    color: var(--color-fg);
+  }
+  .cs-impact li span:nth-child(2) {
+    overflow-wrap: anywhere;
+  }
+  .cs-drawer {
+    scroll-padding-bottom: 6.5rem;
+  }
+}
