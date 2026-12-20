@@ -29,6 +29,7 @@ import { libraryOf, type DeskStore } from '../desk'
 import { keyOf } from '../common'
 import { Storyboard } from '../storyboard'
 import { InlineCaption } from '../inline-caption'
+import { ProjectLibrary } from '../project-library'
 import { newLayer } from '../edit-policy'
 import { FrameReview, ReviewStops } from '../frame-review'
 
@@ -544,4 +545,30 @@ it('discards a new caption on Escape and never inserts an empty layer', async ()
   expect(done).toHaveBeenCalledOnce()
   expect(desk.getState().doc.board.layers).toHaveLength(0)
   expect(desk.getState().past).toHaveLength(0)
+})
+
+it('snapshots a live FileList before clearing the picker, including consecutive selections', async () => {
+  vi.spyOn(creative, 'projects').mockResolvedValue([])
+  const upload = vi.spyOn(creative, 'upload')
+  await mount(<ProjectLibrary owner="me" caps={caps} enter={vi.fn()} />)
+  const picker = host.querySelector<HTMLInputElement>('input[type=file]')!
+  const selected: File[] = []
+  Object.defineProperties(picker, {
+    files: { get: () => selected },
+    value: {
+      get: () => '',
+      set: () => {
+        selected.length = 0
+      },
+    },
+  })
+  await act(async () => {
+    for (const name of ['Frame.png', 'Sound.wav']) {
+      selected.push(new File(['local'], name))
+      picker.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  })
+  expect(host.textContent).toContain('Frame.png')
+  expect(host.textContent).toContain('Sound.wav')
+  expect(upload).not.toHaveBeenCalled()
 })

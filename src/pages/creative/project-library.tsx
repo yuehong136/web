@@ -122,7 +122,10 @@ export function ProjectLibrary({
     })
   }
   const add = (incoming: FileList | null) => {
-    if (incoming && !busy) setFiles((prev) => prev.concat(Array.from(incoming)))
+    if (!incoming?.length || busy) return
+    // File pickers and drag data stores can clear their live list before React runs the updater.
+    const selection = Array.from(incoming)
+    setFiles((prev) => prev.concat(selection))
   }
   const drop = (e: DragEvent) => {
     e.preventDefault()
