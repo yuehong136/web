@@ -162,7 +162,6 @@ export function ExploreComposer({
       }}
       autoSize={{ minRows: 2, maxRows: 8 }}
       labels={{
-        submit: t('studio.editor.send'),
         stop: t('explore.sender.stop'),
       }}
       slots={{
