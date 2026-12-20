@@ -47,7 +47,7 @@ export function studioWrite(key: string, timeout = 45000) {
     headers: { 'Idempotency-Key': studioPart(key) },
   }
 }
-function editHeaders(revision: string, key?: string) {
+export function editHeaders(revision: string, key?: string) {
   return {
     ...studioConfig,
     headers: {

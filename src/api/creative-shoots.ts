@@ -1,0 +1,274 @@
+import { z } from 'zod'
+import { apiClient } from '@/api/client'
+import { assetSchema, studioId as id } from '@/api/creative-document'
+import {
+  editHeaders,
+  projectPath,
+  studioBlob,
+  studioConfig,
+  studioPart,
+  studioValue,
+} from '@/api/creative'
+import type { EditMark } from '@/api/image-edits'
+
+const unsigned = z.number().int().nonnegative()
+const coord = unsigned.max(1000)
+const route = z.enum([
+  'mask',
+  'whole',
+  'markup',
+  'pair',
+  'first',
+  'references',
+  'ideas',
+])
+const adapter = z.object({
+  id,
+  name: z.string(),
+  provider: z.string(),
+  instance: z.string(),
+  routes: z.array(route),
+})
+const catalog = z.object({
+  items: z.array(adapter),
+  max_variants: z.literal(4),
+  max_frames: z.literal(288),
+})
+const action = z.enum(['edit', 'motion', 'frame', 'camera', 'layout', 'ideas'])
+const key = z.object({
+  at: unsigned,
+  x: coord,
+  y: coord,
+  zoom: unsigned.min(100).max(250),
+})
+const variant = z.object({
+  picture_id: id.nullable(),
+  caption: z.string().max(280).nullable(),
+})
+const mark = z.object({
+  kind: z.enum(['brush', 'erase', 'pin', 'arrow', 'box']),
+  points: z
+    .array(z.object({ x: unsigned.max(10000), y: unsigned.max(10000) }))
+    .min(1)
+    .max(256),
+  width: unsigned.min(30).max(4000),
+})
+// The receipt retains geometry and editable captions. The sending copy alone
+// carries private per-mark instructions and variant prompts.
+const placement = z.object({
+  revision_id: id,
+  target_id: id,
+  action,
+  model_id: id.nullable(),
+  start: unsigned,
+  end: unsigned,
+  frame: unsigned,
+  text_id: id.nullable(),
+  mode: z.enum(['mask', 'whole', 'markup']),
+  feather: unsigned.max(64),
+  marks: z.array(mark).max(12),
+  variants: z.array(variant).min(1).max(4),
+  reference_ids: z.array(id).max(3),
+  first_id: id.nullable(),
+  last_id: id.nullable(),
+  use_last: z.boolean(),
+  resolution: z.enum(['480p', '720p']),
+  keys: z.array(key).max(8),
+  language: z.enum(['en', 'zh']),
+})
+const currency = z.enum(['USD', 'CNY']).nullable()
+const cost = z.object({
+  calls: unsigned.max(4),
+  currency,
+  amount_micros: unsigned.nullable(),
+  source: z.string().nullable(),
+  basis: z.enum(['local', 'estimate', 'metered', 'unknown']),
+  rate: unsigned.optional(),
+})
+const scope = z.object({
+  adapter: z.literal('studio-shoot/1'),
+  action,
+  route: z.union([route, z.enum(['layout', 'frame', 'camera'])]),
+  track: z.enum(['v1', 'board']),
+  source_id: id.nullable(),
+  start: unsigned,
+  branch_id: id,
+  number: unsigned,
+  direction: placement,
+  provider: z.string().nullable(),
+  instance: z.string().nullable(),
+  model: z.string().nullable(),
+  size: z.tuple([unsigned.positive(), unsigned.positive()]),
+  seconds: unsigned,
+  cost,
+  selected_pixels: unsigned.nullable(),
+  previous_unknown: z.boolean(),
+})
+const result = z.object({
+  state: z.enum([
+    'waiting',
+    'sending',
+    'submitted',
+    'copying',
+    'running',
+    'failed',
+    'uncertain',
+    'complete',
+    'recoverable',
+    'stopped',
+  ]),
+  asset_id: id.optional(),
+  raw_id: id.optional(),
+  error: z.string().nullish(),
+  ideas: z
+    .array(
+      z.object({ label: z.string().max(60), instruction: z.string().max(600) }),
+    )
+    .max(3)
+    .optional(),
+  source: z.string().nullish(),
+  currency: currency.optional(),
+  cost_micros: unsigned.nullish(),
+  tokens: unsigned.nullish(),
+  submitted: z.boolean().optional(),
+  progress: z.string().optional(),
+})
+const receipt = z
+  .object({
+    id,
+    state: z.enum([
+      'quoted',
+      'expired',
+      'queued',
+      'running',
+      'complete',
+      'partial',
+      'failed',
+      'uncertain',
+      'recoverable',
+      'stopped',
+    ]),
+    created_at: z.string().datetime({ offset: true }),
+    expires_at: z.string().datetime({ offset: true }),
+    scope,
+    proof: z.string().regex(/^[0-9a-f]{64}$/),
+    stopping: z.boolean(),
+    items: z.array(result).min(1).max(4),
+  })
+  .refine(
+    ({ scope: s, items }) =>
+      s.direction.action === s.action &&
+      s.direction.variants.length === items.length &&
+      s.direction.start <= s.direction.frame &&
+      s.direction.frame < s.direction.end &&
+      s.direction.end - s.direction.start <= 288 &&
+      s.cost.calls === (s.direction.model_id ? items.length : 0) &&
+      (s.cost.basis === 'local') === !s.direction.model_id,
+  )
+const recent = z.object({
+  items: z.array(receipt),
+  assets: z.array(assetSchema),
+})
+export type Shoot = z.infer<typeof receipt>
+export type ShootItem = z.infer<typeof result>
+export type ShootAction = z.infer<typeof action>
+export type ShootModel = z.infer<typeof adapter>
+export type ShootRoute = z.infer<typeof route>
+export type Direction = Omit<
+  z.infer<typeof placement>,
+  'marks' | 'variants'
+> & {
+  marks: EditMark[]
+  variants: (z.infer<typeof variant> & { prompt: string })[]
+}
+export type Consent = {
+  accept_metered: boolean
+  accept_unknown: boolean
+  acknowledge_previous: boolean
+}
+const path = (pid: string) => projectPath(pid) + '/shoots'
+export const shooting = (r: Shoot) =>
+  r.state === 'queued' || r.state === 'running'
+export const shoots = {
+  async catalog(signal?: AbortSignal) {
+    return studioValue(
+      catalog,
+      await apiClient.get<unknown>('/v1/creative/shoots', {
+        ...studioConfig,
+        signal,
+      }),
+    ).items
+  },
+  frame(
+    pid: string,
+    rid: string,
+    tid: string,
+    frame: number,
+    signal?: AbortSignal,
+  ) {
+    return studioBlob(
+      projectPath(pid) +
+        '/revisions/' +
+        studioPart(rid) +
+        '/frames/' +
+        studioPart(tid) +
+        '?frame=' +
+        unsigned.parse(frame),
+      ['image/png'],
+      128 * 1024 ** 2,
+      signal,
+    )
+  },
+  async recent(pid: string, bid: string, signal?: AbortSignal) {
+    return studioValue(
+      recent,
+      await apiClient.get<unknown>(
+        path(pid) + '?branch_id=' + studioPart(bid),
+        { ...studioConfig, signal },
+      ),
+    )
+  },
+  async quote(pid: string, direction: Direction, key: string) {
+    return studioValue(
+      receipt,
+      await apiClient.post<unknown>(path(pid), direction, {
+        ...editHeaders(direction.revision_id, key),
+        timeout: 120000,
+      }),
+    )
+  },
+  async approve(
+    pid: string,
+    offer: Shoot,
+    direction: Direction,
+    consent: Consent,
+    key: string,
+  ) {
+    const { calls, currency, amount_micros } = offer.scope.cost
+    return studioValue(
+      receipt,
+      await apiClient.post<unknown>(
+        path(pid) + '/' + studioPart(offer.id) + '/approve',
+        {
+          direction,
+          proof: offer.proof,
+          max_calls: calls,
+          budget_micros: amount_micros,
+          currency,
+          ...consent,
+        },
+        editHeaders(direction.revision_id, key),
+      ),
+    )
+  },
+  async change(pid: string, sid: string, action: 'stop' | 'collect') {
+    return studioValue(
+      receipt,
+      await apiClient.post<unknown>(
+        path(pid) + '/' + studioPart(sid) + '/' + action,
+        {},
+        studioConfig,
+      ),
+    )
+  },
+}
