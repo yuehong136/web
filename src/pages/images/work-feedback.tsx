@@ -12,6 +12,22 @@ export function WorkError({
 }) {
   const { t } = useTranslation()
   const allowed = [
+    'series_busy',
+    'series_limit',
+    'asset_changed',
+    'asset_limit',
+    'asset_in_use',
+    'invalid_asset',
+    'series_plan_expired',
+    'series_selection',
+    'series_retry_failed_only',
+    'series_render_failed',
+    'series_blocked',
+    'export_changed',
+    'pack_failed',
+    'series_in_use',
+    'draft_changed',
+    'field_required',
     'text_overflow',
     'text_overlap',
     'template_changed',

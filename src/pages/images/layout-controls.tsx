@@ -28,7 +28,7 @@ type Props = {
   target?: string
   select: (id: string) => void
 }
-function Axis({
+export function Axis({
   label,
   value,
   change,

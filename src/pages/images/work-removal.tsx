@@ -36,7 +36,13 @@ export function WorkRemoval({
       {!!error && <WorkError error={error} />}
     </div>
   )
-  if (!data || data.affects_primary || data.pending_tasks || data.templates)
+  if (
+    !data ||
+    data.affects_primary ||
+    data.pending_tasks ||
+    data.templates ||
+    data.project_assets
+  )
     return (
       <ModalRoot
         open
@@ -52,11 +58,13 @@ export function WorkRemoval({
                 ? ns + 'loadError'
                 : !data
                   ? 'common.loading'
-                  : data.templates
-                    ? ns + 'errors.template_in_use'
-                    : data.affects_primary
-                      ? ns + 'errors.primary_in_use'
-                      : ns + 'errors.artwork_busy',
+                  : data.project_assets
+                    ? ns + 'errors.asset_in_use'
+                    : data.templates
+                      ? ns + 'errors.template_in_use'
+                      : data.affects_primary
+                        ? ns + 'errors.primary_in_use'
+                        : ns + 'errors.artwork_busy',
             )}
           </ModalDescription>
           <div className="text-sm">{notes}</div>

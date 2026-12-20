@@ -1,8 +1,10 @@
+import { series, seriesErrors } from './image-series'
 import { edits } from './image-edits'
 import { template } from './image-templates'
 import { layout } from './image-layouts'
 
 export const work = {
+  series,
   template,
   layout,
   edits,
@@ -171,6 +173,7 @@ export const work = {
   lineHeight: 'Line height (px)',
   applyText: 'Apply text',
   errors: {
+    ...seriesErrors,
     text_overlap:
       'Text overlaps a protected object or other text. Move it or scale it down.',
     template_changed:

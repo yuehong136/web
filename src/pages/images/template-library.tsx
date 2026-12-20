@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import {
   ArrowRight,
   Check,
+  Grid2x2,
+  FolderOpen,
   LayoutTemplate,
   LockKeyhole,
   Plus,
@@ -10,6 +12,8 @@ import {
   X,
 } from 'lucide-react'
 import type { ImageTemplate, TemplateDesign } from '@/api/image-layouts'
+import type { SeriesSummary, SeriesSheet } from '@/api/image-series'
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
@@ -18,6 +22,8 @@ import {
   ModalRoot,
   ModalDescription,
 } from '@/components/ui/modal-primitives'
+import { useSeriesLibrary } from '@/hooks/use-series-request'
+import { sk } from '@/pages/images/series-sheet'
 import { useTemplateRequests } from '@/hooks/use-layout-request'
 import { imageOwner } from '@/hooks/use-image-generation-request'
 import { createSubmissionIds } from '@/lib/submission-ids'
@@ -27,6 +33,12 @@ import { ns, WorkError } from '@/pages/images/work-feedback'
 import { useAuthStore } from '@/stores/auth'
 import '@/pages/images/templates.css'
 
+const Editor = lazyPanel(async () => ({
+  default: (await import('@/pages/images/series-studio')).SeriesEditor,
+}))
+const Shelf = lazyPanel(async () => ({
+  default: (await import('@/pages/images/series-assets')).ProjectShelf,
+}))
 const key = ns + 'template.'
 export function TemplateLibrary({
   studio: s,
@@ -43,7 +55,26 @@ export function TemplateLibrary({
   const lock = useRef(false)
   const { draft, work } = s
   const { list, mutation, owner } = useTemplateRequests(work.id)
-  const busy = mutation.isPending
+  const enabled = !!s.support.series
+  const series = useSeriesLibrary(work.id, enabled)
+  const [editing, select] = useState<string>()
+  const [shelf, showShelf] = useState(false)
+  const [discard, ask] = useState<SeriesSummary>()
+  const [anchor, focus] = useState<HTMLElement>()
+  const busy = mutation.isPending || series.mutation.isPending
+  const disabled = busy || draft.unsynced || !draft.online
+  function newSeries(template: string, copy?: SeriesSheet) {
+    if (disabled || s.isBusy) return
+    series.mutation.mutate(
+      { action: 'create', template, copy },
+      {
+        onSuccess: (data) => {
+          if (data && owner === imageOwner(useAuthStore.getState()))
+            select(data.id)
+        },
+      },
+    )
+  }
   const canSave =
     !!s.id &&
     !draft.live.template &&
@@ -115,7 +146,7 @@ export function TemplateLibrary({
       open
       onOpenChange={(open, event) => {
         if (open) return
-        if (busy || lock.current) {
+        if (busy || lock.current || editing || shelf || discard) {
           event.cancel()
           return
         }
@@ -125,7 +156,13 @@ export function TemplateLibrary({
         } else close()
       }}
     >
-      <ModalContent className="template-dialog flex max-w-xl flex-col overflow-hidden">
+      <ModalContent
+        className={
+          enabled
+            ? 'template-dialog flex max-w-2xl flex-col overflow-hidden'
+            : 'template-dialog flex max-w-xl flex-col overflow-hidden'
+        }
+      >
         <header className="template-header">
           <div className="min-w-0">
             <ModalTitle className="flex items-center gap-space-sm text-base font-semibold">
@@ -167,6 +204,30 @@ export function TemplateLibrary({
                   <Check />
                   {t(key + 'created')}
                 </output>
+              )}
+              {enabled && series.list.isError && (
+                <WorkError
+                  error={series.list.error}
+                  retry={() => void series.list.refetch()}
+                />
+              )}
+              {series.mutation.isError && !editing && !discard && (
+                <WorkError error={series.mutation.error} />
+              )}
+              {s.support.project_assets && (
+                <div className="flex flex-wrap items-center justify-between gap-space-xs">
+                  <p>{t(sk + 'libraryHint')}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={disabled}
+                    onClick={() => showShelf(true)}
+                  >
+                    <FolderOpen />
+                    {t(sk + 'assets')}
+                  </Button>
+                </div>
               )}
               {list.isPending && <output>{t('common.loading')}</output>}
               {list.isError && (
@@ -255,13 +316,89 @@ export function TemplateLibrary({
                             onClick={() => apply(item)}
                           >
                             {t(key + 'apply')}
-                            <ArrowRight />
+                            {!enabled && <ArrowRight />}
                           </Button>
+                          {enabled && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={disabled}
+                              aria-label={t(sk + 'makeName', {
+                                name: item.name,
+                              })}
+                              onClick={(e) => {
+                                focus(e.currentTarget)
+                                newSeries(item.id)
+                              }}
+                            >
+                              <Grid2x2 />
+                              {t(sk + 'make')}
+                            </Button>
+                          )}
                         </div>
                       </li>
                     )
                   })}
                 </ul>
+              )}
+              {enabled && !!series.list.data?.length && (
+                <section className="grid gap-space-sm">
+                  <h3 className="template-heading">
+                    <Grid2x2 />
+                    {t(sk + 'drafts')}
+                  </h3>
+                  {series.list.data.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-space-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <strong title={item.name} className="block truncate">
+                          {item.name}
+                        </strong>
+                        <p>
+                          {t(sk + 'draftInfo', {
+                            count: item.count,
+                            revision: item.revision,
+                          }) +
+                            ' · ' +
+                            new Date(item.updated_at).toLocaleString(
+                              i18n.language,
+                            )}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        disabled={disabled}
+                        aria-label={t(sk + 'removeName', { name: item.name })}
+                        onClick={() => {
+                          series.mutation.reset()
+                          ask(item)
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={disabled}
+                        aria-label={t(sk + 'resumeName', { name: item.name })}
+                        onClick={(e) => {
+                          focus(e.currentTarget)
+                          series.mutation.reset()
+                          select(item.id)
+                        }}
+                      >
+                        {t(sk + 'resume')}
+                        <ArrowRight />
+                      </Button>
+                    </div>
+                  ))}
+                </section>
               )}
               {!canSave && (
                 <p>
@@ -290,6 +427,54 @@ export function TemplateLibrary({
               )}
             </footer>
           </>
+        )}
+        {editing && enabled && (
+          <Editor
+            key={owner + editing}
+            returnFocus={anchor}
+            studio={s}
+            id={editing}
+            close={() => {
+              series.mutation.reset()
+              select(undefined)
+            }}
+            openVersion={(id) => {
+              close()
+              s.choose(id)
+            }}
+            fork={newSeries}
+            copying={series.mutation.isPending}
+            error={series.mutation.error}
+          />
+        )}
+        {shelf && s.support.project_assets && (
+          <Shelf work={work.id} close={() => showShelf(false)} />
+        )}
+        {discard && (
+          <ConfirmDialog
+            open
+            title={t(sk + 'removeName', { name: discard.name })}
+            description={t(sk + 'removeHint')}
+            variant="destructive"
+            pending={busy}
+            confirmLabel={t('common.delete')}
+            onOpenChange={(value) => {
+              if (!value && !busy) {
+                ask(undefined)
+                series.mutation.reset()
+              }
+            }}
+            onConfirm={() =>
+              series.mutation.mutate(
+                { action: 'remove', item: discard },
+                { onSuccess: () => ask(undefined) },
+              )
+            }
+          >
+            {series.mutation.isError && (
+              <WorkError error={series.mutation.error} />
+            )}
+          </ConfirmDialog>
         )}
         {removal && (
           <ConfirmDialog

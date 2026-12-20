@@ -1,8 +1,10 @@
+import { series, seriesErrors } from './image-series'
 import { edits } from './image-edits'
 import { template } from './image-templates'
 import { layout } from './image-layouts'
 
 export const work = {
+  series,
   template,
   layout,
   edits,
@@ -159,6 +161,7 @@ export const work = {
   lineHeight: '行高 (px)',
   applyText: '应用文字',
   errors: {
+    ...seriesErrors,
     text_overlap: '文字与主体或其他文字重叠。请移动文字或缩小文字框。',
     template_changed: '模板布局已变化，请从原版本重新创建。',
     template_locked: '模板已锁定此属性，请从原版调整。',
