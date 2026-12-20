@@ -45,7 +45,7 @@
     padding-block: var(--space-xs) var(--space-sm);
   }
   .cs-estimates strong {
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
   }
   .cs-estimates span {
     font-size: var(--text-xs);
