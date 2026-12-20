@@ -45,7 +45,7 @@ export function StreamPause() {
         <span
           key={index}
           aria-hidden
-          className="size-1 rounded-full bg-current motion-safe:animate-pulse"
+          className="size-1.5 rounded-full bg-current motion-safe:animate-pulse"
           style={{ animationDelay: `${index * 180}ms` }}
         />
       ))}

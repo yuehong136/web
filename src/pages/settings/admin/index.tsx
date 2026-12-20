@@ -321,7 +321,7 @@ const UsersPanel: React.FC<{
                   },
                 ]}
               />
-              <div className="min-w-0 sm:ms-auto">
+              <div className="ms-auto min-w-0">
                 <Select
                   value={order}
                   onValueChange={(value) => {
@@ -330,7 +330,7 @@ const UsersPanel: React.FC<{
                   }}
                 >
                   <SelectTrigger
-                    className="h-control-sm"
+                    className="h-8"
                     aria-label={t('common.patterns.filterBar.sort')}
                   >
                     <SelectValue />
