@@ -285,3 +285,27 @@ test('an unrelated PDF edit never adds a page cap or replaces the saved range', 
     )
   }
 })
+
+test('automatic RAPTOR belongs to the document and only patches the explicit switch', () => {
+  const initial = hydrateParserDraft(
+    document({ parser_config: { raptor: { use_raptor: true, unknown: 2 } } }),
+  )
+  assert.deepEqual(serializeParserDraft(initial, initial, {}), {})
+  const dirty = { parser_config: { raptor: { do_raptor: true } } }
+  const draft = (value: unknown) => ({
+    ...initial,
+    parser_config: {
+      raptor: { do_raptor: value, use_raptor: true, unknown: 2 },
+    },
+  })
+  const patch = serializeParserDraft(initial, draft(true), dirty)
+  assert.deepEqual(patch, { parser_config: { raptor: { do_raptor: true } } })
+  const reopened = hydrateParserDraft(document(draft(true)))
+  assert.deepEqual(serializeParserDraft(reopened, draft(false), dirty), {
+    parser_config: { raptor: { do_raptor: false } },
+  })
+  assert.throws(
+    () => serializeParserDraft(initial, draft('false'), dirty),
+    APIError,
+  )
+})

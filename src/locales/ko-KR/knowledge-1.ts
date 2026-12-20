@@ -400,6 +400,7 @@ export const translations = {
     '청크를 계층형 커뮤니티로 묶고 LLM으로 각 커뮤니티의 요약을 생성합니다.',
   'knowledge.settings.raptor.clusteringMethodTooltip':
     'GMM은 가우시안 혼합 군집화를, AHC는 계층적 군집화를 사용합니다. 다음 RAPTOR 실행부터 변경 사항이 적용됩니다.',
+  'knowledge.settings.raptor.afterParsing': '이 문서 분석 후 RAPTOR 자동 실행',
   'knowledge.settings.raptor.enable': 'RAPTOR 검색 강화 사용',
   'knowledge.settings.raptor.enableTooltip':
     'RAPTOR는 여러 단계의 추론이 필요한 복잡한 질의응답에 주로 사용합니다. 지식 베이스의 문서 페이지에서 생성 > RAPTOR를 실행하세요.',

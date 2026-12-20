@@ -621,6 +621,7 @@ export default {
           'Chunks are clustered into hierarchical communities. The system then uses an LLM to generate a summary for each community.',
       },
       raptor: {
+        afterParsing: 'Run RAPTOR after parsing this document',
         clusteringMethod: 'Clustering method',
         clusteringMethodTooltip:
           'GMM uses Gaussian mixture clustering; AHC uses hierarchical clustering. Changes apply on the next RAPTOR run.',

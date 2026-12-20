@@ -2,7 +2,7 @@ import type { FC } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
-import { Button } from '@/components/ui'
+import { Button, Switch } from '@/components/ui'
 import {
   Dialog,
   DialogBody,
@@ -101,6 +101,10 @@ function ParserDraftModal({
     control: methods.control,
     name: 'parser_config.metadata',
   })
+  const autoRaptor = useWatch({
+    control: methods.control,
+    name: 'parser_config.raptor.do_raptor',
+  })
   const parseType = useWatch({ control: methods.control, name: 'parseType' })
   const parserId = useWatch({ control: methods.control, name: 'parser_id' })
   const pipelineId = useWatch({ control: methods.control, name: 'pipeline_id' })
@@ -168,6 +172,23 @@ function ParserDraftModal({
                       />
                     </>
                   )}
+                  <label className="flex items-center justify-between gap-space-sm text-sm text-fg">
+                    {t('knowledge.settings.raptor.afterParsing')}
+                    <Switch
+                      aria-label={t('knowledge.settings.raptor.afterParsing')}
+                      checked={autoRaptor === true}
+                      disabled={busy}
+                      onCheckedChange={(checked) =>
+                        methods.setValue(
+                          'parser_config.raptor.do_raptor',
+                          checked,
+                          {
+                            shouldDirty: true,
+                          },
+                        )
+                      }
+                    />
+                  </label>
                 </fieldset>
               </form>
             </ParserFieldScope.Provider>

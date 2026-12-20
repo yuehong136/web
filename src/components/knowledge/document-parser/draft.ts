@@ -8,7 +8,7 @@ export type ParserFormValues = {
   parseType: 1 | 2
   parser_id: string
   pipeline_id: string
-  parser_config: Record<string, unknown>
+  parser_config: Record<string, unknown> & { raptor?: Record<string, unknown> }
 }
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -186,6 +186,12 @@ export function validateParserConfigPatch(
         return invalidDraft()
     } else if (objectFields.has(key)) {
       if (!isRecord(value)) return invalidDraft()
+      if (
+        key === 'raptor' &&
+        Object.hasOwn(value, 'do_raptor') &&
+        typeof value.do_raptor !== 'boolean'
+      )
+        return invalidDraft()
     } else if (key === 'metadata') {
       if (!isRecord(value) && !Array.isArray(value)) return invalidDraft()
       if (
