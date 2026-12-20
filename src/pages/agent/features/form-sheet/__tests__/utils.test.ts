@@ -66,6 +66,7 @@ test('debug availability is driven by registry metadata', () => {
     Operator.Agent,
     Operator.ExeSQL,
     Operator.YahooFinance,
+    Operator.BGPT,
     Operator.Browser,
   ]) {
     assert.equal(
