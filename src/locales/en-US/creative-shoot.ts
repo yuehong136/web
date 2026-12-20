@@ -245,4 +245,11 @@ export const shootLabels = {
   takeDraftPending: 'Prepare the next take while this runs',
   takeApplyIdeas: 'Fill variants A–{{last}}',
   takeUndoIdeas: 'Undo',
+  takeCostDetail: 'Recent take estimates',
+  takeCosts: 'Costs',
+  takeKnownCost: 'Known est. {{amount}}',
+  takeUnpriced: '{{n}} unpriced',
+  takeCostCount: 'Current branch · {{n}} takes shown · {{m}} calls submitted',
+  takeCostNote:
+    'Estimates exclude unpriced calls. Each currency is shown separately. Final charges are set by the provider.',
 } as const

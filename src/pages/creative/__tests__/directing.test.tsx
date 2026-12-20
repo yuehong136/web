@@ -544,3 +544,41 @@ it.each([false, true])(
     expect(desk.getState().doc).toBe(rev.document)
   },
 )
+
+it('separates currencies and partial estimates without treating missing prices as free', async () => {
+  const d = {
+    action: 'edit',
+    model_id: image.id,
+    revision_id: rev.id,
+    target_id: rev.document.clips[0].id,
+    start: 0,
+    end: 48,
+    frame: 0,
+    variants: [{}, {}, {}],
+  } as Direction
+  const a = offer(d),
+    b = offer({ ...d, model_id: newId(), variants: d.variants.slice(0, 1) })
+  const sent = { state: 'complete', submitted: true } as const
+  a.state = 'partial'
+  a.items = [
+    { ...sent, cost_micros: 11545, currency: 'USD' },
+    { state: 'uncertain', submitted: true },
+    { state: 'stopped' },
+  ]
+  b.state = 'complete'
+  b.scope.model = 'B'
+  b.items = [{ ...sent, cost_micros: 180000, currency: 'CNY' }]
+  vi.mocked(shoots.recent).mockResolvedValue({ items: [a, b], assets: [] })
+  await mount()
+  await click('试拍记录')
+  await settled(() => !!find('本页试拍费用估算'))
+  expect(host.textContent).toContain('已知估算 $0.011545')
+  await click('本页试拍费用估算')
+  const summary = document.querySelector('.cs-recent-detail')?.textContent
+  expect(summary).toContain('已提交 3 次模型调用')
+  expect(summary).toContain('1 次待核对')
+  expect(summary).toContain('$0.011545')
+  expect(summary).toContain('¥0.18')
+  expect(summary).not.toContain('$0.191545')
+  expect(shoots.quote).not.toHaveBeenCalled()
+})

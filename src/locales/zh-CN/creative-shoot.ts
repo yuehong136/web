@@ -225,4 +225,10 @@ export const shootLabels = {
   takeDraftPending: '试拍中，可先调整下一版',
   takeApplyIdeas: '填入方案 A–{{last}}',
   takeUndoIdeas: '撤销套用',
+  takeCostDetail: '本页试拍费用估算',
+  takeCosts: '费用明细',
+  takeKnownCost: '已知估算 {{amount}}',
+  takeUnpriced: '{{n}} 次待核对',
+  takeCostCount: '当前分支 · 本页 {{n}} 次试拍，已提交 {{m}} 次模型调用',
+  takeCostNote: '按币种分列，待核对的调用未计入。实际费用以供应商账单为准。',
 } as const

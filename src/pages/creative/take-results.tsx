@@ -14,13 +14,14 @@ import {
 } from 'lucide-react'
 import { shooting, type Shoot, type ShootItem } from '@/api/creative-shoots'
 import { Button } from '@/components/ui/button'
-import { Cost, operationLabel, RateSource } from './take-approval'
+import { operationLabel, RateSource } from './take-approval'
 import { useSession } from './session'
 import { useTake, useSetup } from './shoot-store'
 import { dateTime, Tool, useText, Problem } from './common'
 import { Poster, useVisible } from './media'
 import { auditionDesign, auditionRange } from './take-window'
-import { letter, money } from './direction'
+import { letter } from './direction'
+import { RecentUsage, Usage } from './take-usage'
 import { tc } from './take-strip'
 import type { ShootActions } from './use-shoots'
 
@@ -133,39 +134,6 @@ function Tile({
   )
 }
 
-function Usage({ r }: { r: Shoot }) {
-  const tx = useText()
-  const { cost } = r.scope
-  const used = r.items.filter((i) => i.submitted)
-  const sum = used.reduce((n, i) => n + (i.cost_micros ?? 0), 0)
-  const currency = used[0]?.currency
-  const amount =
-    currency &&
-    used.every((i) => i.cost_micros != null && i.currency === currency)
-      ? money(currency, sum)
-      : null
-  const tokens = used.reduce((n, i) => n + (i.tokens ?? 0), 0)
-  return (
-    <div className="cs-usage">
-      <span>
-        {cost.calls ? tx('takeSent', { n: used.length }) : tx('takeLocal')}
-      </span>
-      {tokens > 0 && <span>{tx('takeUsed', { n: tokens })}</span>}
-      {cost.calls > 0 && (
-        <span>
-          {amount ? (
-            tx('takeEstimated', { amount })
-          ) : shooting(r) ? (
-            <Cost cost={cost} />
-          ) : (
-            tx('costNotSet')
-          )}
-        </span>
-      )}
-    </div>
-  )
-}
-
 function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
   const tx = useText(),
     draft = useTake()
@@ -260,7 +228,7 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
           <ArrowRight />
         </Button>
       )}
-      <Usage r={r} />
+      <Usage r={r} expanded={more} />
       <button
         type="button"
         className="cs-take-when"
@@ -312,6 +280,7 @@ export function TakeResults({
           <ArrowLeft />
         </Tool>
         <strong>{tx('takeDrafts')}</strong>
+        <RecentUsage items={items} />
         <Tool label={tx('checkActivity')} onClick={refresh}>
           <RotateCw />
         </Tool>
