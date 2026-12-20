@@ -161,6 +161,7 @@ it('hides a provider from the list only after the instances query confirms an em
   )
   expect(list()?.textContent).toContain('OpenAI')
   expect(detail()?.textContent).toContain('Loading')
+  expect(list()?.textContent).toContain('0 of 7 set')
   await act(async () => resolve([]))
   await flush()
   expect(list()?.querySelector('button[aria-current]')).toBeNull()
