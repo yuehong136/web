@@ -1142,6 +1142,8 @@ export default {
       config: {
         fallbackMode: 'Retrieval configuration',
         mode: 'Retrieval mode',
+        textOnly:
+          'This knowledge base has no embedding model. Retrieval uses full-text matching.',
         modeDescription: 'Choose the recall strategy for this retrieval task.',
         unavailable: 'Unavailable',
         vectorWeight: 'Vector weight',

@@ -29,6 +29,12 @@ export const normalizeDataset = (dto: DatasetDTO): KnowledgeBase =>
     chunk_num: dto.chunk_count ?? 0,
     parser_id: dto.chunk_method ?? 'naive',
     embd_id: dto.embedding_model ?? '',
+    // Projections can omit model fields. Only an explicitly unbound dataset is text-only.
+    ...(dto.embedding_model !== undefined &&
+    !dto.embedding_model?.trim() &&
+    !dto.tenant_embd_id
+      ? { text_only: true }
+      : {}),
   }) as unknown as KnowledgeBase
 
 /** toDatasetBody 的入参：CreateKBRequest 与 UpdateKBRequest 的并集（取较宽松的可空类型）。 */

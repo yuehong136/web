@@ -35,7 +35,8 @@ function KnowledgeSearchWorkbench({
   const metadataKeysQuery = useMetadataFieldKeys(id)
   const { knowledgeBase: currentKnowledgeBase } = useFetchKnowledgeDetail(id)
 
-  const params = useSearchParamsState()
+  const textOnly = currentKnowledgeBase?.text_only === true
+  const params = useSearchParamsState(textOnly)
   const execution = useSearchExecution({
     kbId: id,
     initialDocument,
@@ -208,13 +209,15 @@ function KnowledgeSearchWorkbench({
         </div>
       </div>
       <ConfigPanelSheet
+        key={String(textOnly)}
+        textOnly={textOnly}
         open={configPanel.open}
         onClose={closeConfigPanel}
         onApply={handleApplyConfig}
         initialConfig={configSnapshot}
         advancedOpen={configPanel.advancedOpen}
         onToggleAdvanced={configPanel.toggleAdvanced}
-        rerankModels={rerankQuery.data ?? []}
+        rerankModels={rerankQuery.isError ? [] : (rerankQuery.data ?? [])}
         rerankLoading={rerankQuery.isLoading}
         rerankError={rerankErrorText}
         onRetryModels={rerankQuery.refetch}

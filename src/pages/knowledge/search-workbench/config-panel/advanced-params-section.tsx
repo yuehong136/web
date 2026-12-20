@@ -13,6 +13,7 @@ import type { SearchParams } from '../types'
 
 interface AdvancedParamsSectionProps {
   open: boolean
+  textOnly?: boolean
   onToggle: () => void
   pageSize: number
   onPageSizeChange: (size: number) => void
@@ -27,6 +28,7 @@ interface AdvancedParamsSectionProps {
 
 export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
   open,
+  textOnly,
   onToggle,
   pageSize,
   onPageSizeChange,
@@ -110,24 +112,26 @@ export const AdvancedParamsSection: React.FC<AdvancedParamsSectionProps> = ({
           </div>
 
           <div className="space-y-4">
-            <SliderWithInput
-              label={t('knowledge.search.config.vectorSimilarityWeight')}
-              tooltip={t(
-                'knowledge.search.config.vectorSimilarityWeightTooltip',
-              )}
-              value={searchParams.vector_similarity_weight}
-              onChange={(value) =>
-                updateParam(
-                  'vector_similarity_weight',
-                  Number(value.toFixed(2)),
-                )
-              }
-              min={0}
-              max={1}
-              step={0.01}
-              precision={2}
-              showSwitch={false}
-            />
+            {!textOnly && (
+              <SliderWithInput
+                label={t('knowledge.search.config.vectorSimilarityWeight')}
+                tooltip={t(
+                  'knowledge.search.config.vectorSimilarityWeightTooltip',
+                )}
+                value={searchParams.vector_similarity_weight}
+                onChange={(value) =>
+                  updateParam(
+                    'vector_similarity_weight',
+                    Number(value.toFixed(2)),
+                  )
+                }
+                min={0}
+                max={1}
+                step={0.01}
+                precision={2}
+                showSwitch={false}
+              />
+            )}
 
             <SliderWithInput
               label="Top-K"

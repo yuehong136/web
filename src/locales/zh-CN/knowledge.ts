@@ -1083,6 +1083,7 @@ export default {
       config: {
         fallbackMode: '检索配置',
         mode: '检索模式',
+        textOnly: '此知识库未绑定嵌入模型，检索时使用全文匹配。',
         modeDescription: '选择本次检索使用的召回策略。',
         unavailable: '暂不可用',
         vectorWeight: '向量权重',

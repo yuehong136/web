@@ -27,6 +27,7 @@ interface ConfigPanelSheetProps {
   onClose: () => void
   onApply: (config: SearchConfigState) => void
   initialConfig: SearchConfigState
+  textOnly?: boolean
 
   advancedOpen: boolean
   onToggleAdvanced: () => void
@@ -104,14 +105,21 @@ export const ConfigPanelSheet: React.FC<ConfigPanelSheetProps> = (props) => {
         </div>
 
         <div className="scrollbar-thin min-h-0 flex-1 space-y-space-xl overflow-y-auto px-space-lg py-space-lg">
-          <SearchModeSection
-            searchMode={draft.searchMode}
-            onSearchModeChange={(searchMode) =>
-              updateDraft((current) => ({ ...current, searchMode }))
-            }
-          />
+          {props.textOnly ? (
+            <p className="text-sm text-fg-muted">
+              {t('knowledge.search.config.textOnly')}
+            </p>
+          ) : (
+            <SearchModeSection
+              searchMode={draft.searchMode}
+              onSearchModeChange={(searchMode) =>
+                updateDraft((current) => ({ ...current, searchMode }))
+              }
+            />
+          )}
 
           <AdvancedParamsSection
+            textOnly={props.textOnly}
             open={props.advancedOpen}
             onToggle={props.onToggleAdvanced}
             pageSize={draft.pageSize}

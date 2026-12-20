@@ -571,6 +571,7 @@ export interface KnowledgeBase {
   parser_id: string
   pipeline_id?: string | null
   embd_id: string
+  text_only?: boolean
   nickname?: string
   tenant_avatar?: string | null
   update_time: number // 时间戳格式
@@ -606,12 +607,11 @@ export interface DatasetDTO {
   tenant_id?: string
   permission?: string
   language?: string
-  // 重命名后的字段
   document_count?: number
   chunk_count?: number
   chunk_method?: string
-  embedding_model?: string
-  // 透传字段
+  embedding_model?: string | null
+  tenant_embd_id?: string | number | null
   token_num?: number
   nickname?: string
   tenant_avatar?: string | null

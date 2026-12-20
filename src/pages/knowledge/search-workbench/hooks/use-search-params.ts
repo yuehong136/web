@@ -36,7 +36,9 @@ export interface UseSearchParamsResult {
   activeConfigBadges: string[]
 }
 
-export const useSearchParamsState = (): UseSearchParamsResult => {
+export const useSearchParamsState = (
+  textOnly = false,
+): UseSearchParamsResult => {
   const { t } = useTranslation()
 
   const [searchParams, setSearchParams] = React.useState<SearchParams>(() => ({
@@ -110,9 +112,11 @@ export const useSearchParamsState = (): UseSearchParamsResult => {
   }, [activeMetaDataFilter, searchParams, selectedLanguages.length, t])
 
   return {
-    searchParams,
+    searchParams: textOnly
+      ? { ...searchParams, vector_similarity_weight: 0 }
+      : searchParams,
     setSearchParams,
-    searchMode,
+    searchMode: textOnly ? { type: 'sparse' } : searchMode,
     setSearchMode,
     selectedLanguages,
     setSelectedLanguages,

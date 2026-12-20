@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import { MetadataFilter } from '@/components/chat/MetadataFilter'
+import { normalizeDataset } from '@/api/knowledge'
 import { ConfigPanelSheet } from '../config-panel'
 import { ResultPanel } from '../result-panel'
 import { useSearchExecution } from '../hooks/use-search-execution'
@@ -48,8 +49,8 @@ const config: SearchConfigState = {
   metadataSemiAutoFields: [],
 }
 
-function Harness() {
-  const p = useSearchParamsState()
+function Harness({ textOnly = false }: { textOnly?: boolean }) {
+  const p = useSearchParamsState(textOnly)
   const e = useSearchExecution({
     kbId: 'kb',
     searchParams: p.searchParams,
@@ -417,5 +418,34 @@ it('opts in to TOC enhancement without losing document and metadata scope', asyn
     toc_enhance: true,
     doc_ids: ['a'],
     meta_data_filter: { method: 'auto' },
+  })
+})
+
+it('uses sparse retrieval only for an explicitly unbound dataset, and restores fusion on a model change', async () => {
+  const kb = { id: 'kb', name: 'Library' }
+  const plain = normalizeDataset({ ...kb, embedding_model: '' })
+  expect(plain.text_only).toBe(true)
+  expect(normalizeDataset(kb).text_only).toBeFalsy()
+  expect(
+    normalizeDataset({ ...kb, embedding_model: 'registered' }).text_only,
+  ).toBeFalsy()
+  expect(
+    normalizeDataset({
+      ...kb,
+      embedding_model: '',
+      tenant_embd_id: 'registered',
+    }).text_only,
+  ).toBeFalsy()
+  await act(async () => root.render(<Harness textOnly={plain.text_only} />))
+  await search()
+  expect(calls.at(-1)).toMatchObject({
+    search_mode: { type: 'sparse' },
+    vector_similarity_weight: 0,
+  })
+  await act(async () => root.render(<Harness />))
+  await search()
+  expect(calls.at(-1)).toMatchObject({
+    search_mode: DEFAULT_SEARCH_MODE,
+    vector_similarity_weight: DEFAULT_SEARCH_PARAMS.vector_similarity_weight,
   })
 })
