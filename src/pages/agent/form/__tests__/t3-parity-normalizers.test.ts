@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { buildWebhookTestRequest } from '../../webhook-sheet/utils'
+import type { TFunction } from 'i18next'
 import {
   ParserFileType,
   parserDefaultVisibleFileTypes,
@@ -639,4 +641,42 @@ test('parser cleanup switches survive saved DSL reload for every supported forma
       assert.deepEqual(serializeParserSetupsForDsl(reloaded), dsl)
     }
   }
+})
+
+test('structured defaults survive Begin and UserFillUp edits without losing the Webhook schema type', () => {
+  for (const value of [{ name: 'nested', enabled: false }, [{ id: 1 }], []]) {
+    const input = { payload: { type: 'object', name: 'Payload', value } }
+    const normalized = normalizeBeginInputsForEditor(input)
+    assert.equal(normalized[0].value, JSON.stringify(value))
+    assert.deepEqual(
+      serializeBeginInputsForStore(normalized).payload.value,
+      value,
+    )
+  }
+  const outputs = buildBeginWebhookOutputs({
+    body: [
+      { key: 'details', type: 'object' },
+      { key: 'rows', type: 'array<object>' },
+    ],
+  })
+  assert.deepEqual(outputs['body.details'], { type: 'object' })
+  assert.deepEqual(outputs['body.rows'], { type: 'array<object>' })
+})
+
+test('Webhook JSON examples send objects, with separate array fields', () => {
+  const { request } = buildWebhookTestRequest(
+    'canvas',
+    {
+      methods: ['POST'],
+      content_types: 'application/json',
+      schema: {
+        body: [
+          { key: 'payload', type: 'object' },
+          { key: 'rows', type: 'array<object>' },
+        ],
+      },
+    },
+    ((key: string) => key) as TFunction,
+  )
+  assert.deepEqual(request.body, { payload: {}, rows: [{}] })
 })

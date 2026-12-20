@@ -1,18 +1,11 @@
 import { memo, useMemo } from 'react'
 import type { NodeProps } from '@xyflow/react'
 import { Position } from '@xyflow/react'
-import {
-  AlignLeft,
-  FileUp,
-  Hash,
-  ListChecks,
-  Paperclip,
-  ToggleLeft,
-  Type,
-} from 'lucide-react'
+import { FileUp } from 'lucide-react'
+import { beginInputIcon } from './begin-input-icons'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { BeginQueryType, NodeHandleId } from '../../constant'
+import { NodeHandleId } from '../../constant'
 import { normalizeBeginInputsForEditor } from '../../form/begin/utils'
 import { isRetiredWorkflowInputType } from '../../utils/workflow-input-types'
 import { LabelCard } from './card'
@@ -21,15 +14,6 @@ import { RightHandleStyle } from './handle-icon'
 import NodeHeader from './node-header'
 import { NodeWrapper } from './node-wrapper'
 import { SummaryList } from './summary-list'
-
-const FileInputIconMap = {
-  [BeginQueryType.Line]: Type,
-  [BeginQueryType.Paragraph]: AlignLeft,
-  [BeginQueryType.Options]: ListChecks,
-  [BeginQueryType.File]: Paperclip,
-  [BeginQueryType.Integer]: Hash,
-  [BeginQueryType.Boolean]: ToggleLeft,
-} as const
 
 function InnerFileNode({ id, data, selected }: NodeProps) {
   const { t } = useTranslation()
@@ -62,9 +46,7 @@ function InnerFileNode({ id, data, selected }: NodeProps) {
           <LabelCard>{t('flow.noInputs', 'No inputs configured')}</LabelCard>
         }
         renderItem={(input, index, { withDivider }) => {
-          const Icon =
-            FileInputIconMap[input.type as keyof typeof FileInputIconMap] ||
-            Type
+          const Icon = beginInputIcon(input.type)
 
           return (
             <div

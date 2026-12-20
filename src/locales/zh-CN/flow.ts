@@ -236,6 +236,8 @@ export default {
     file: '文件',
     integer: '数字',
     boolean: '布尔值',
+    object: 'JSON 对象或数组',
+    jsonInputError: '请输入有效的 JSON 对象或数组。',
     retiredInputType: '已停用的输入类型',
     retiredInputEditHint: '请选择受支持的输入类型，或返回输入列表删除此字段。',
     retiredInputRunHint:

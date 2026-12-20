@@ -1,6 +1,7 @@
 import {
   BeginId,
   JsonSchemaDataType,
+  TypesWithArray,
   WebhookContentType,
   WebhookMethod,
   WebhookSecurityAuthType,
@@ -30,6 +31,10 @@ const sampleValueByType = (field: SchemaField) => {
     case JsonSchemaDataType.Number:
     case 'integer':
       return 1
+    case JsonSchemaDataType.Object:
+      return {}
+    case TypesWithArray.ArrayObject:
+      return [{}]
     case JsonSchemaDataType.Boolean:
       return true
     case 'file':

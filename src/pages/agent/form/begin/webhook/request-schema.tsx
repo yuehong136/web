@@ -36,6 +36,9 @@ export function WebhookRequestSchema() {
       JsonSchemaDataType.Boolean,
     ]
 
+    if (contentType === WebhookContentType.ApplicationJson) {
+      return [...base, JsonSchemaDataType.Object]
+    }
     return contentType === WebhookContentType.MultipartFormData
       ? [...base, FileRequestType]
       : base

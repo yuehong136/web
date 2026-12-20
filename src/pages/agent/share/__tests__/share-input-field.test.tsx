@@ -152,3 +152,61 @@ it('returns focus to the first missing parameter and applies the error to that f
     native.restore()
   }
 })
+
+it('keeps widget JSON presets editable and sends only parsed objects or arrays', async () => {
+  const native = stubNativeDialog()
+  const submit = vi.fn()
+  const inputs = {
+    data: { type: 'object', name: 'Data', value: { id: 1 } },
+    optional: { type: 'object', optional: true },
+  }
+  const form = (draft: string) => (
+    <ShareParameterDialog
+      open
+      entries={getShareInputEntries(inputs)}
+      values={buildInitialShareValues(inputs, { data: draft })}
+      confirmLabel="Apply"
+      onOpenChange={vi.fn()}
+      onChange={vi.fn()}
+      onUpload={vi.fn()}
+      onSubmit={submit}
+    />
+  )
+  try {
+    const defaults = buildInitialShareValues(inputs)
+    expect(buildShareInputsPayload(inputs, defaults).data.value).toEqual({
+      id: 1,
+    })
+    for (const draft of ['{', '', 'true', 'null', '0', '"text"']) {
+      await render(form(draft))
+      const confirm = Array.from(
+        document.querySelectorAll('dialog button'),
+      ).find((b) => b.textContent === 'Apply') as HTMLButtonElement
+      await act(async () => confirm.click())
+      expect(document.activeElement).toBe(document.querySelector('textarea'))
+      expect(document.querySelector('textarea')?.value).toBe(draft)
+      expect(document.querySelector('[role="alert"]')?.textContent).toMatch(
+        /JSON object or array/,
+      )
+      expect(submit).not.toHaveBeenCalled()
+    }
+    for (const value of [
+      [],
+      [{ name: 'test', custom: false }],
+      { data: [1] },
+    ]) {
+      const draft = JSON.stringify(value)
+      await render(form(draft))
+      expect(document.querySelector('[role="alert"]')).toBeNull()
+      const payload = buildShareInputsPayload(
+        inputs,
+        buildInitialShareValues(inputs, { data: draft }),
+      )
+      expect(payload.data.value).toEqual(value)
+      expect(payload.optional.value).toEqual('')
+    }
+  } finally {
+    await cleanup()
+    native.restore()
+  }
+})

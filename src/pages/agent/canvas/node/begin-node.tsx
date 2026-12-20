@@ -1,15 +1,8 @@
 import { memo, useMemo } from 'react'
 import type { NodeProps } from '@xyflow/react'
 import { Position } from '@xyflow/react'
-import {
-  AlignLeft,
-  Hash,
-  ListChecks,
-  Paperclip,
-  Play,
-  ToggleLeft,
-  Type,
-} from 'lucide-react'
+import { Play } from 'lucide-react'
+import { beginInputIcon } from './begin-input-icons'
 import { useTranslation } from 'react-i18next'
 import { Badge, badgeLook } from '@/components/ui/badge'
 import type { IBeginNode } from '../../types'
@@ -25,15 +18,6 @@ import NodeHeader from './node-header'
 import { NodeWrapper } from './node-wrapper'
 
 const MAX_VISIBLE_INPUTS = 3
-
-const BeginInputIconMap = {
-  [BeginQueryType.Line]: Type,
-  [BeginQueryType.Paragraph]: AlignLeft,
-  [BeginQueryType.Options]: ListChecks,
-  [BeginQueryType.File]: Paperclip,
-  [BeginQueryType.Integer]: Hash,
-  [BeginQueryType.Boolean]: ToggleLeft,
-} as const
 
 function getBeginModeLabel(
   t: ReturnType<typeof useTranslation>['t'],
@@ -70,22 +54,9 @@ function getBeginInputTypeLabel(
     return t('flow.retiredInputType')
   }
 
-  switch (type) {
-    case BeginQueryType.Line:
-      return t('flow.line', 'Line')
-    case BeginQueryType.Paragraph:
-      return t('flow.paragraph', 'Paragraph')
-    case BeginQueryType.Options:
-      return t('flow.options', 'Options')
-    case BeginQueryType.File:
-      return t('flow.file', 'File')
-    case BeginQueryType.Integer:
-      return t('flow.integer', 'Integer')
-    case BeginQueryType.Boolean:
-      return t('flow.boolean', 'Boolean')
-    default:
-      return type || t('common.unassigned', 'Unassigned')
-  }
+  return type && Object.values(BeginQueryType).some((value) => value === type)
+    ? t(`flow.${type}`, type)
+    : type || t('common.unassigned', 'Unassigned')
 }
 
 function InnerBeginNode({ id, data, selected }: NodeProps<IBeginNode>) {
@@ -129,19 +100,14 @@ function InnerBeginNode({ id, data, selected }: NodeProps<IBeginNode>) {
         ) : visibleInputs.length > 0 ? (
           <>
             {visibleInputs.map((input, index) => {
-              const Icon =
-                BeginInputIconMap[input.type as keyof typeof BeginInputIconMap]
+              const Icon = beginInputIcon(input.type)
 
               return (
                 <LabelCard
                   key={`${input.key || input.name || 'input'}-${index}`}
                   className="flex items-center gap-space-sm"
                 >
-                  {Icon ? (
-                    <Icon className="size-3.5 shrink-0 text-fg-muted" />
-                  ) : (
-                    <Type className="size-3.5 shrink-0 text-fg-muted" />
-                  )}
+                  <Icon className="size-3.5 shrink-0 text-fg-muted" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-fg">
                       {input.name ||

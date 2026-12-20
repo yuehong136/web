@@ -1,4 +1,5 @@
 import type { BeginQuery } from '../../types'
+import { jsonInputText, parseJsonInput } from '../../utils/workflow-input-types'
 import {
   coerceBeginInputOrder,
   getOrderedBeginInputEntries,
@@ -24,6 +25,11 @@ type BeginSchema = {
   query?: WebhookSchemaSection
   headers?: WebhookSchemaSection
   body?: WebhookSchemaSection
+}
+
+function editorValue(input?: Partial<Pick<BeginQuery, 'type' | 'value'>>) {
+  if (input?.type === 'object') return jsonInputText(input.value)
+  return typeof input?.value === 'string' ? input.value : ''
 }
 
 function normalizeOptionValue(value: unknown): BeginOptionValue {
@@ -70,7 +76,7 @@ export function normalizeBeginInputsForEditor(
       return {
         key: nextItem.key || '',
         name: nextItem.name || '',
-        value: typeof nextItem.value === 'string' ? nextItem.value : '',
+        value: editorValue(nextItem),
         type: nextItem.type || 'line',
         optional: Boolean(nextItem.optional),
         order: coerceBeginInputOrder(nextItem.order) ?? index,
@@ -91,7 +97,7 @@ export function normalizeBeginInputsForEditor(
     ([key, value], index) => ({
       key,
       name: value?.name || key,
-      value: typeof value?.value === 'string' ? value.value : '',
+      value: editorValue(value),
       type: value?.type || 'line',
       optional: Boolean(value?.optional),
       label: value?.label,
@@ -119,7 +125,10 @@ export function serializeBeginInputsForStore(
 
       result[key] = {
         name: item.name?.trim() || key,
-        value: typeof item.value === 'string' ? item.value : '',
+        value:
+          item.type === 'object'
+            ? (parseJsonInput(item.value) ?? item.value)
+            : editorValue(item),
         type: item.type || 'line',
         optional: Boolean(item.optional),
         label: item.label,

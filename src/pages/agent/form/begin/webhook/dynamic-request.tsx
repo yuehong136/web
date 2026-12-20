@@ -62,7 +62,8 @@ export function DynamicRequest({
                       <Input
                         {...keyField}
                         value={keyField.value ?? ''}
-                        placeholder="key"
+                        aria-label={t('flow.key')}
+                        placeholder={t('flow.key')}
                       />
                     </FormControl>
                   </FormItem>
@@ -77,6 +78,7 @@ export function DynamicRequest({
                     <FormControl>
                       <SelectWithSearch
                         value={typeField.value || operatorList[0] || 'string'}
+                        ariaLabel={t('flow.type')}
                         onChange={typeField.onChange}
                         options={buildOptions(operatorList)}
                       />
@@ -95,6 +97,7 @@ export function DynamicRequest({
                     </span>
                     <FormControl>
                       <Switch
+                        aria-label={t('common.required')}
                         checked={Boolean(requiredField.value)}
                         onCheckedChange={(checked) =>
                           requiredField.onChange(Boolean(checked))
@@ -110,6 +113,7 @@ export function DynamicRequest({
               type="button"
               variant="ghost"
               size="icon"
+              aria-label={t('common.delete')}
               onClick={() => remove(index)}
             >
               <Trash2 className="size-4" />

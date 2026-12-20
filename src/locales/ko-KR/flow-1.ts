@@ -104,6 +104,8 @@ export const translations = {
   'flow.begin': '시작',
   'flow.beginInput': '입력 시작',
   'flow.boolean': '불리언',
+  'flow.object': 'JSON 객체 또는 배열',
+  'flow.jsonInputError': '유효한 JSON 객체 또는 배열을 입력하세요.',
   'flow.cashFlowStatement': '현금 흐름표',
   'flow.ccEmail': '참조 이메일',
   'flow.channel': '채널',

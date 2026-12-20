@@ -326,6 +326,8 @@ export default {
     beginInput: 'Begin input',
     dragToReorderInput: 'Drag to reorder input',
     boolean: 'Boolean',
+    object: 'JSON object or array',
+    jsonInputError: 'Enter a valid JSON object or array.',
     cashFlowStatement: 'Cash flow statement',
     ccEmail: 'CC email',
     channel: 'Channel',

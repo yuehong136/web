@@ -1174,7 +1174,6 @@ export const VariableType = {
 
 export type VariableType = (typeof VariableType)[keyof typeof VariableType]
 
-// ==================== Begin节点查询类型 ====================
 export const BeginQueryType = {
   Line: 'line',
   Paragraph: 'paragraph',
@@ -1182,6 +1181,7 @@ export const BeginQueryType = {
   File: 'file',
   Integer: 'integer',
   Boolean: 'boolean',
+  Object: 'object',
 } as const
 
 export type BeginQueryType =
@@ -1337,7 +1337,6 @@ export const FileId = 'File'
 
 // RetrievalFrom 已在上方定义，避免重复声明
 
-// ==================== BeginQueryType映射 ====================
 export const BeginQueryTypeMap = {
   [BeginQueryType.Line]: TypesWithArray.String,
   [BeginQueryType.Paragraph]: TypesWithArray.String,
@@ -1345,4 +1344,5 @@ export const BeginQueryTypeMap = {
   [BeginQueryType.File]: 'File',
   [BeginQueryType.Integer]: TypesWithArray.Number,
   [BeginQueryType.Boolean]: TypesWithArray.Boolean,
+  [BeginQueryType.Object]: TypesWithArray.Object,
 } as const

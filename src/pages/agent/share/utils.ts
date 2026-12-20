@@ -1,6 +1,10 @@
 import { BeginQueryType } from '../constant'
 import { getOrderedBeginInputEntries } from '../utils/begin-input-order'
-import { isRetiredWorkflowInputType } from '../utils/workflow-input-types'
+import {
+  isRetiredWorkflowInputType,
+  jsonInputText,
+  parseJsonInput,
+} from '../utils/workflow-input-types'
 import type { AgentShareInputField, AgentShareSummary } from '@/types/agent'
 
 export type ShareFormValue = string | number | boolean | unknown[]
@@ -35,7 +39,11 @@ export function getDefaultShareInputValue(
 ): ShareFormValue {
   const value = preset ?? field.value
   if (field.type === BeginQueryType.Boolean) return asBoolean(value)
-  if (value !== undefined) return value
+  if (field.type === BeginQueryType.Object) {
+    return jsonInputText(value)
+  }
+  if (value != null && (typeof value !== 'object' || Array.isArray(value)))
+    return value
 
   switch (field.type) {
     case BeginQueryType.Integer:
@@ -80,7 +88,13 @@ export function buildShareInputsPayload(
         {
           ...field,
           key: undefined,
-          value: values[key] ?? getDefaultShareInputValue(field),
+          value:
+            field.type === BeginQueryType.Object
+              ? parseJsonInput(
+                  values[key] ?? getDefaultShareInputValue(field),
+                  !isRequiredShareInput(field),
+                )
+              : (values[key] ?? getDefaultShareInputValue(field)),
         },
       ]),
   )
@@ -117,4 +131,14 @@ export function formatShareInputSummary(values: ShareFormValues) {
 
 export function isRequiredShareInput(field: AgentShareInputField) {
   return field.required !== false && !field.optional
+}
+
+export function isInvalidShareInput(
+  field: AgentShareInputField,
+  value: unknown,
+) {
+  const required = isRequiredShareInput(field)
+  return field.type === BeginQueryType.Object
+    ? parseJsonInput(value, !required) === undefined
+    : required && isEmptyShareValue(value)
 }
