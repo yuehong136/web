@@ -26,4 +26,7 @@ export const resource = withEnglishFallback(english, {
   'creative.adopt': '적용',
   'creative.playing': '일시정지',
   'creative.play': '재생',
+  'creative.review': '검토 MP4',
+  'creative.package': '프로젝트 ZIP',
+  'creative.plan': '샷 제안',
 })

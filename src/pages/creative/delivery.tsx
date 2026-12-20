@@ -1,0 +1,240 @@
+import { useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import {
+  Clapperboard,
+  Download,
+  FileArchive,
+  FileImage,
+  Play,
+  Plus,
+} from 'lucide-react'
+import { creative, newId } from '@/api/creative'
+import { jobs, pending, type Receipt } from '@/api/creative-jobs'
+import { Button } from '@/components/ui/button'
+import { Problem, useText } from './common'
+import { isDirty } from './desk'
+import { useDesk, useSession, useJobs, useTimeline } from './session'
+import { useImport, useActions } from './actions'
+import { Poster, useObjectUrl } from './media'
+import { Activity, SaveFirst, useRequest } from './receipts'
+import { timecode } from './timeline'
+
+function download(blob: Blob, name: string) {
+  const link = document.createElement('a')
+  link.download = name
+  link.href = URL.createObjectURL(blob)
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 15000)
+}
+function Rendered({ job }: { job: Receipt }) {
+  const { owner, pid } = useSession()
+  const tx = useText()
+  const [playing, set] = useState(false)
+  const file = useQuery({
+    queryKey: ['creative', owner, 'download', pid, job.id],
+    queryFn: ({ signal }) => jobs.content(pid, job, signal),
+    enabled: playing,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    retry: false,
+    gcTime: 0,
+  })
+  const url = useObjectUrl(file.data)
+  const save = useMutation({
+    retry: false,
+    gcTime: 0,
+    mutationFn: async () => {
+      const blob = file.data ?? (await jobs.content(pid, job))
+      download(
+        blob,
+        'Cairvo-' +
+          job.id.slice(0, 8) +
+          (job.kind === 'package' ? '.zip' : '.mp4'),
+      )
+    },
+  })
+  return (
+    <>
+      {url && (
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- The cut can contain uncaptioned private rushes and has no subtitle track.
+        <video
+          aria-label={tx('review')}
+          src={url}
+          controls
+          playsInline
+          className="w-full rounded-radius-md"
+        />
+      )}
+      <Problem reason={save.error ?? file.error} />
+      <div className="cs-row">
+        {job.kind === 'review' && !url && (
+          <Button
+            variant="outline"
+            size="sm"
+            loading={file.isFetching}
+            onClick={() => (playing ? void file.refetch() : set(true))}
+          >
+            <Play />
+            {tx('openReview')}
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          loading={save.isPending}
+          disabled={file.isFetching}
+          onClick={() => save.mutate()}
+        >
+          <Download />
+          {tx('download')}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+function Snapshot() {
+  const tx = useText()
+  const session = useSession()
+  const { store, pid, data } = session
+  const base = useDesk((s) => s.base)
+  const dirty = useDesk(isDirty)
+  const transfer = useImport()
+  const actions = useActions()
+  const asset = data.assets.find(
+    (a) => a.origin.kind === 'board' && a.origin.revision_id === base.id,
+  )
+  const original = useMutation({
+    retry: false,
+    mutationFn: async (id: string) => {
+      const blob = await creative.content(pid, id, 'original')
+      download(blob, 'Cairvo-v' + base.number + '.png')
+    },
+  })
+  return (
+    <section className="cs-form">
+      <strong>{tx('saveCanvas')}</strong>
+      <p className="cs-muted">{tx('freezeHelp')}</p>
+      {asset && !dirty ? (
+        <>
+          <div className="cs-preview">
+            <Poster space={session} asset={asset} />
+          </div>
+          <div className="cs-row">
+            <Button
+              size="sm"
+              variant="outline"
+              loading={original.isPending}
+              onClick={() => original.mutate(asset.id)}
+            >
+              <Download />
+              {tx('imageDownload')}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                store.getState().setView('cut')
+                actions.append(asset)
+              }}
+            >
+              <Plus />
+              {tx('addToEdit')}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <Button
+          variant="outline"
+          disabled={dirty}
+          loading={transfer.isPending}
+          onClick={() =>
+            transfer.mutate([
+              {
+                revision: base.id,
+                name: tx('canvasSnapshot', { n: base.number }),
+              },
+            ])
+          }
+        >
+          <FileImage />
+          {tx('freeze')}
+        </Button>
+      )}
+      <Problem reason={original.error ?? transfer.error} />
+    </section>
+  )
+}
+function RenderOptions() {
+  const tx = useText()
+  const { caps } = useSession()
+  const { length } = useTimeline()
+  const dirty = useDesk(isDirty)
+  const base = useDesk((s) => s.base)
+  const active = useJobs()
+  const submit = useRequest()
+  if (!length || !caps.media)
+    return (
+      <p className="cs-muted">{tx(!length ? 'noCut' : 'media_unavailable')}</p>
+    )
+  return (
+    <section className="cs-form">
+      <strong>
+        {tx('newDelivery')} · {timecode(length)}
+      </strong>
+      {(['review', 'package'] as const).map((kind) => {
+        const Icon = kind === 'review' ? Clapperboard : FileArchive
+        return (
+          <Button
+            className="cs-choice"
+            key={kind}
+            variant="outline"
+            disabled={
+              dirty ||
+              active.isLoading ||
+              submit.isPending ||
+              active.data?.some((j) => j.kind === kind && pending(j))
+            }
+            onClick={() =>
+              submit.mutate({
+                kind,
+                key: newId(),
+                body: { revision_id: base.id },
+              })
+            }
+          >
+            <Icon />
+            <span>
+              {tx(kind)}
+              <span className="cs-muted">
+                {tx(kind === 'package' ? 'packageHelp' : 'reviewHelp')}
+              </span>
+            </span>
+          </Button>
+        )
+      })}
+      <Problem reason={submit.error} />
+    </section>
+  )
+}
+export function Deliver({ save }: { save: () => void }) {
+  const { caps } = useSession()
+  const board = useDesk((s) => s.view === 'board')
+  const doc = useDesk((s) => s.doc)
+  const tx = useText()
+  const number = useDesk((s) => s.base.number)
+  return (
+    <div className="cs-form">
+      <div className="cs-line">
+        <strong>{tx('vLabel', { n: number })}</strong>
+        <code>
+          {caps.formats[doc.format].join(' × ')} · {caps.fps}
+        </code>
+      </div>
+      <SaveFirst save={save} />
+      {board && <Snapshot />}
+      <RenderOptions />
+      {!board && !!doc.board.layers.length && <Snapshot />}
+      <Activity>{(job) => <Rendered job={job} />}</Activity>
+    </div>
+  )
+}
