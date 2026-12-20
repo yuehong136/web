@@ -72,6 +72,7 @@ const asset = z.object({
   title: z.string(),
   version_id: id,
   number: positive,
+  thumbnail_file_id: id.nullish(),
   layer_id: id.nullable(),
   role,
   digest,
