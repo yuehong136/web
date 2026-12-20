@@ -5,6 +5,27 @@ import { compilation } from './compilation'
 export default {
   knowledge: {
     compilation,
+    library: {
+      title: 'From existing files',
+      hint: 'Add files to “{{name}}”. Existing links to other knowledge bases are kept.',
+      root: 'My files',
+      datasets: 'Knowledge base files',
+      up: 'Parent folder',
+      choose: 'Choose a destination',
+      confirm: 'Move “{{name}}” to the selected folder.',
+      move: 'Move',
+      moveFile: 'Move {{name}}',
+      moved: 'File moved.',
+      here: 'Move here',
+      empty: 'No files on this page.',
+      noFolders: 'No subfolders on this page.',
+      linked: 'Already added',
+      pending: 'Submitted',
+      queued:
+        'Request submitted. Refresh to check which files have been added.',
+      add: 'Add ({{count}})',
+      unselect: 'Deselect {{name}}',
+    },
     nameValidation: {
       required: 'Knowledge base name is required',
       tooLong:

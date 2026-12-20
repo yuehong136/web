@@ -34,3 +34,9 @@ export const initialBGPTValues = {
     json: { type: 'Array<Object>', value: [] },
   },
 }
+
+export const initialCrawlerValues = {
+  extract_type: 'markdown',
+  query: AgentGlobals.SysQuery,
+  outputs: { formalized_content: { type: 'string', value: '' } },
+}

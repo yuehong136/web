@@ -558,7 +558,7 @@ export const initialWikipediaValues = {
   },
 }
 
-export { initialPubMedValues } from './tool-values'
+export { initialPubMedValues, initialCrawlerValues } from './tool-values'
 
 export const initialArXivValues = {
   top_n: 12,
@@ -688,13 +688,6 @@ export const initialYahooFinanceValues = {
       type: 'string',
     },
   },
-}
-
-// Crawler节点初始值
-export const initialCrawlerValues = {
-  proxy: '',
-  extract_type: 'markdown',
-  query: '',
 }
 
 // SearXNG节点初始值

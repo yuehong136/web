@@ -34,7 +34,7 @@ beforeEach(async () => {
   api.createServer.mockResolvedValue(undefined)
   api.updateServer.mockResolvedValue(undefined)
   api.testConnection.mockResolvedValue([])
-  await i18n.changeLanguage('en-US')
+  await setProductLanguage('en-US')
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -105,7 +105,7 @@ it('uses native arrow-key tabs and preserves draft headers and JSON variables ac
 })
 
 it('localizes the complete configuration flow and exposes a named close action', async () => {
-  await act(async () => i18n.changeLanguage('zh-CN'))
+  await act(async () => setProductLanguage('zh-CN'))
   expect(container.textContent).toContain('编辑 MCP 服务器')
   expect(tab('基本配置')).toBeTruthy()
   expect(container.querySelector('label[for]')?.textContent).toContain(
@@ -131,10 +131,10 @@ it('offers the two protocols supported by the production API', () => {
   ])
 })
 
-it.each(['en-US', 'zh-CN'])(
+it.each(['en-US', 'zh-CN'] as const)(
   'sends seconds for a preview test and keeps a safe failure with the draft in %s',
   async (language) => {
-    await act(async () => i18n.changeLanguage(language))
+    await act(async () => setProductLanguage(language))
     api.testConnection.mockRejectedValueOnce(new Error('private-credential'))
     await click(tab(i18n.t('mcp.form.test')))
     await click(
@@ -166,10 +166,10 @@ it.each(['en-US', 'zh-CN'])(
   },
 )
 
-it.each(['en-US', 'zh-CN'])(
+it.each(['en-US', 'zh-CN'] as const)(
   'keeps the edit open and reports a localized save failure in %s',
   async (language) => {
-    await act(async () => i18n.changeLanguage(language))
+    await act(async () => setProductLanguage(language))
     api.updateServer.mockRejectedValueOnce(new Error('private-sql-secret'))
     await act(async () =>
       container
@@ -254,5 +254,38 @@ it.each(['en-US', 'zh-CN'] as const)(
     await click(start)
     expect(container.textContent).toContain(i18n.t('mcp.form.testFailed'))
     expect(container.textContent).not.toContain('untrusted message')
+  },
+)
+
+it.each(['en-US', 'zh-CN'] as const)(
+  'keeps edits and localizes a duplicate name in %s',
+  async (language) => {
+    await act(async () => setProductLanguage(language))
+    api.updateServer.mockRejectedValueOnce(
+      new APIError(200, 'MCP_DUPLICATE_NAME', 'private-details'),
+    )
+    const name = container.querySelector<HTMLInputElement>('input')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(name, 'Taken')
+      name.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const save = async () =>
+      act(async () => {
+        container
+          .querySelector('form')!
+          .dispatchEvent(
+            new Event('submit', { bubbles: true, cancelable: true }),
+          )
+      })
+    await save()
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      i18n.t('mcp.errors.duplicateName'),
+    )
+    expect(name.value).toBe('Taken')
+    expect(container.textContent).not.toContain('private-details')
   },
 )

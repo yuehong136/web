@@ -811,7 +811,8 @@ export default {
     yahooFinance: '雅虎财经',
     yahooFinanceDescription: '该组件根据提供的股票代码查询有关公司的信息。',
     crawler: '网页爬虫',
-    crawlerDescription: '该组件可用于从指定url爬取html源码。',
+    crawlerDescription:
+      '读取指定的 HTTP 或 HTTPS 网页，提取 Markdown、HTML 或纯文本。',
     proxy: '代理',
     crawlerResultOptions: {
       html: 'Html',

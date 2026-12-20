@@ -1,4 +1,7 @@
 export const compilation = {
+  conversation: '会话图谱 · 关联对话中的人物、决策和事件',
+  synopsis: '会话精要 · 跨对话汇总每个实体的相关信息',
+  essence: '查看会话精要',
   query: '按语义检索编译成果',
   similarity: '向量相似度',
   sourceDocument: '查看来源文档',

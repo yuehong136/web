@@ -2,6 +2,7 @@ import { APIError } from '@/api/client-types'
 
 // Only local copy is safe to render. URLs and upstream messages may carry secrets.
 const connectionErrors = {
+  MCP_DUPLICATE_NAME: 'mcp.errors.duplicateName',
   MCP_INVALID_URL: 'mcp.errors.invalidUrl',
   MCP_DNS_FAILED: 'mcp.errors.dns',
   MCP_NON_PUBLIC: 'mcp.errors.nonPublic',

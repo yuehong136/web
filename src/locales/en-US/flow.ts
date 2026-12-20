@@ -612,7 +612,7 @@ export default {
     comment: 'Default value',
     crawler: 'Web crawler',
     crawlerDescription:
-      'A component that crawls HTML source code from a specified URL.',
+      'Retrieve an HTTP or HTTPS page as Markdown, HTML or plain text.',
     dataOperations: 'Data operations',
     dataOperationsDescription: 'Perform various operations on a Data object.',
     date: 'Date',

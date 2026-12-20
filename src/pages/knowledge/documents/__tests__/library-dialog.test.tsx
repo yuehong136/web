@@ -1,0 +1,126 @@
+import { act, createRef } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
+import { APIError } from '@/api/client'
+import { knowledgeFiles, type LibraryFile } from '@/api/knowledge-files'
+import { setProductLanguage } from '@/locales/i18n'
+import { LibraryDialog } from '../components/library-dialog'
+
+let native: ReturnType<typeof stubNativeDialog>
+let root: Root
+let container: HTMLDivElement
+let client: QueryClient
+
+const file = (id: string, type = 'pdf'): LibraryFile => ({
+  id,
+  type,
+  parent_id: 'root',
+  name: id,
+  kbs_info: [],
+})
+const contents = (...entries: LibraryFile[]) => ({
+  folder: 'root',
+  entries,
+  total: entries.length,
+})
+const named = (name: string) =>
+  document.querySelector<HTMLButtonElement>('[aria-label="' + name + '"]')!
+const action = (name: string) =>
+  Array.from(document.querySelectorAll('button')).find(
+    (element) => element.textContent === name,
+  )!
+const click = async (element: HTMLElement) => {
+  await act(async () => {
+    element.click()
+    await new Promise((resolve) => setTimeout(resolve, 12))
+  })
+}
+const render = async () => {
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <LibraryDialog
+          trigger={createRef()}
+          close={vi.fn()}
+          dataset={{ id: 'kb', name: 'Demo' }}
+        />
+      </QueryClientProvider>,
+    ),
+  )
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 12))
+  })
+}
+beforeEach(async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  await setProductLanguage('en-US')
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  native = stubNativeDialog()
+  client = new QueryClient()
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  native.restore()
+  client.clear()
+  container.remove()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('keeps failed selections, distinguishes the receipt from readback and disables duplicate links', async () => {
+  const row = file('Report.pdf')
+  const linked = { ...file('First.pdf'), kbs_info: [{ kb_id: 'kb' }] }
+  const list = vi
+    .spyOn(knowledgeFiles, 'list')
+    .mockResolvedValue(contents(row, linked))
+  const link = vi
+    .spyOn(knowledgeFiles, 'link')
+    .mockRejectedValueOnce(new APIError(403, '403', 'internal'))
+    .mockResolvedValue()
+  await render()
+  expect(named('First.pdf').hasAttribute('disabled')).toBe(true)
+  await click(named('Report.pdf'))
+  await click(action('Add (1)'))
+  expect(named('Report.pdf').getAttribute('aria-checked')).toBe('true')
+  expect(document.querySelector('[role=alert]')?.textContent).toContain(
+    'do not have access',
+  )
+  await click(action('Add (1)'))
+  expect(link).toHaveBeenLastCalledWith(['Report.pdf'], 'kb')
+  expect(document.body.textContent).toContain('Submitted')
+  expect(named('Report.pdf').hasAttribute('disabled')).toBe(true)
+  list.mockResolvedValue(contents({ ...row, kbs_info: [{ kb_id: 'kb' }] }))
+  await click(action('Refresh'))
+  expect(document.body.textContent).toContain('Already added')
+  expect(document.body.textContent).not.toContain('Submitted')
+  expect(link).toHaveBeenCalledTimes(2)
+})
+
+it('only moves unlinked files to a different ordinary folder', async () => {
+  const row = file('Report.pdf')
+  const source = contents(
+    row,
+    file('.knowledgebase', 'folder'),
+    file('Archive', 'folder'),
+    { ...file('Linked.pdf'), kbs_info: [{ kb_id: 'other' }] },
+  )
+  vi.spyOn(knowledgeFiles, 'list').mockImplementation(async (parent) =>
+    parent === 'Archive' ? { ...contents(), folder: 'Archive' } : source,
+  )
+  const move = vi.spyOn(knowledgeFiles, 'move').mockResolvedValue()
+  await render()
+  expect(named('Move Linked.pdf')).toBeNull()
+  await click(named('Move Report.pdf'))
+  expect(action('Knowledge base files')).toBeUndefined()
+  expect(action('Move here').disabled).toBe(true)
+  await click(action('Archive'))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 12))
+  })
+  await click(action('Move here'))
+  expect(move).toHaveBeenCalledExactlyOnceWith('Report.pdf', 'Archive')
+})

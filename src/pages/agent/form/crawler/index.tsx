@@ -5,7 +5,6 @@ import {
   FormItem,
   FormLabel,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -30,13 +29,11 @@ import {
 
 const schema = z.object({
   query: z.string().optional(),
-  proxy: z.string().optional(),
   extract_type: z.string().optional(),
   outputs: z.record(z.string(), z.any()).optional(),
 })
 
 const defaultValues = {
-  proxy: '',
   extract_type: 'markdown',
 }
 
@@ -56,24 +53,7 @@ export function CrawlerForm({ node }: INextOperatorForm) {
   return (
     <Form {...form}>
       <FormWrapper>
-        <QueryVariable />
-
-        <FormField
-          control={form.control}
-          name="proxy"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('flow.proxy', 'Proxy')}</FormLabel>
-              <FormControl>
-                <Input
-                  placeholder="http://127.0.0.1:8888"
-                  {...field}
-                  value={field.value ?? ''}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
+        <QueryVariable label={t('flow.url')} />
 
         <FormField
           control={form.control}

@@ -16,6 +16,7 @@ const toolMenus = [
       Operator.KeenableSearch,
       Operator.TavilySearch,
       Operator.TavilyExtract,
+      Operator.Crawler,
       Operator.Google,
       Operator.DuckDuckGo,
       Operator.Wikipedia,
