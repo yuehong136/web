@@ -20,7 +20,7 @@ export const CLIP_DRAG = 'application/x-cairvo-studio-clip'
 
 type Transfer =
   | { file: File; replace?: string }
-  | { copy: Reference }
+  | { copy: Reference; key?: string }
   | { revision: string; name: string }
 export function useImport() {
   const scope = useSession()
@@ -34,7 +34,7 @@ export function useImport() {
           'file' in r
             ? await creative.upload(scope.pid, r.file, r.replace)
             : 'copy' in r
-              ? await creative.copy(scope.pid, r.copy)
+              ? await creative.copy(scope.pid, r.copy, r.key)
               : await creative.freeze(scope.pid, r.revision, r.name)
         if ('replace' in r && r.replace)
           await cache.resetQueries({

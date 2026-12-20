@@ -76,16 +76,29 @@ function Setting({
   values,
   value,
   select,
+  match,
 }: {
   name: 'quality' | 'size'
   values: string[]
   value: string
   select: (v: string) => void
+  match?: string
 }) {
   const tx = useText()
   return !values.length ? null : (
     <div>
-      <span className="cs-muted">{tx(name)}</span>
+      <div className="cs-line">
+        <span className="cs-muted">{tx(name)}</span>
+        {match && values.includes(match) && value !== match && (
+          <button
+            type="button"
+            className="rounded-radius-sm text-xs text-accent-fg focus-ring hover:underline"
+            onClick={() => select(match)}
+          >
+            {tx('matchFormat', { size: match.replace('x', ' × ') })}
+          </button>
+        )}
+      </div>
       <Select
         value={value || 'default'}
         onValueChange={(v) => select(v === 'default' ? '' : v)}
@@ -161,7 +174,11 @@ function StudioImage({ models }: { models: ImageModel[] }) {
   const formId = useId()
   const shot = useTimeline().positions.get(useDesk((s) => s.focus))?.shot
   const board = useDesk((s) => s.view === 'board')
-  const screen = useDesk((s) => caps.formats[s.doc.format].join('x'))
+  const screen = useDesk((s) =>
+    caps.formats[s.view === 'board' ? s.doc.board.format : s.doc.format].join(
+      'x',
+    ),
+  )
   const [choice, choose] = useState(models[0].id)
   const model = models.find((m) => m.id === choice) ?? models[0]
   const [text, describe] = useState('')
@@ -263,6 +280,7 @@ function StudioImage({ models }: { models: ImageModel[] }) {
         <Setting
           name="size"
           values={sizes}
+          match={screen}
           value={sizes.includes(size) ? size : ''}
           select={resize}
         />
@@ -296,8 +314,9 @@ function StudioImage({ models }: { models: ImageModel[] }) {
               ' · ' +
               model.instance_name,
             summary:
-              [size, quality].filter(Boolean).join(' · ') ||
-              tx('serviceDefault'),
+              [draft.params.size, draft.params.quality]
+                .filter(Boolean)
+                .join(' · ') || tx('serviceDefault'),
           })
         }
       >

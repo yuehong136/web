@@ -33,4 +33,6 @@ export const resource = withEnglishFallback(english, {
   'creative.gallery': '내 작업',
   'creative.layerCount': '레이어 {{n}}개',
   'creative.fpsValue': '초당 {{n}}프레임',
+  'creative.matchFormat': '{{size}} 맞춤',
+  'creative.copyAndTry': '가져와서 비교',
 })

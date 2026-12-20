@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { newId } from '@/api/creative'
 import { ArrowRightLeft, Check, ImageOff, LibraryBig, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Reference } from '@/api/creative-document'
@@ -35,7 +37,8 @@ export function PictureFile({
 
 export function CopyActions({ source }: { source: Reference }) {
   const tx = useText()
-  const { data } = useSession()
+  const { data, store } = useSession()
+  const [key] = useState(newId)
   const actions = useActions()
   const transfer = useImport()
   const exists = data.assets.find(
@@ -64,6 +67,31 @@ export function CopyActions({ source }: { source: Reference }) {
     name:
       Array.from(source.name.trim()).slice(0, 120).join('') || tx('newVisual'),
   }
+  function bringIn(preview: boolean) {
+    const started = store.getState()
+    const target = view === 'board' ? layer?.id : selected?.clip.id
+    transfer.mutate([{ copy, key }], {
+      onSuccess: ([asset]) => {
+        // A large copy may finish after the editor has picked a different shot.
+        // Keep the media in the library without interrupting the new operation.
+        const now = store.getState()
+        if (
+          !preview ||
+          !target ||
+          !asset ||
+          now.trial ||
+          now.committing ||
+          now.doc !== started.doc ||
+          now.view !== view ||
+          now.right !== started.right ||
+          now.mobile !== started.mobile ||
+          (view === 'board' ? now.layer : now.focus) !== target
+        )
+          return
+        actions.audition(asset, target)
+      },
+    })
+  }
   return (
     <>
       <Problem reason={transfer.error} />
@@ -91,15 +119,30 @@ export function CopyActions({ source }: { source: Reference }) {
           </div>
         </>
       ) : (
-        <Button
-          size="sm"
-          variant="outline"
-          loading={transfer.isPending}
-          onClick={() => transfer.mutate([{ copy }])}
-        >
-          <LibraryBig />
-          {tx('copyMedia')}
-        </Button>
+        <div className="cs-row">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={transfer.isPending}
+            onClick={() => bringIn(false)}
+          >
+            <LibraryBig />
+            {tx('copyMedia')}
+          </Button>
+          {canSwap && (
+            <Button
+              size="sm"
+              disabled={transfer.isPending}
+              onClick={() => bringIn(true)}
+            >
+              <ArrowRightLeft />
+              {tx('copyAndTry')}
+            </Button>
+          )}
+          {transfer.isPending && (
+            <output className="cs-muted">{tx('importing')}</output>
+          )}
+        </div>
       )}
     </>
   )

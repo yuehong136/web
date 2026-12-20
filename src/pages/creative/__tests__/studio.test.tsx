@@ -5,26 +5,35 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client'
 import { creative, newId } from '@/api/creative'
-import type {
-  Asset,
-  Cut,
-  Snapshot,
-  Preview,
-  Revision,
-  StudioCapabilities,
-} from '@/api/creative-document'
-import { jobs, type Card, type Receipt } from '@/api/creative-jobs'
+import type { Asset } from '@/api/creative-document'
+import { jobs } from '@/api/creative-jobs'
 import { imageArtworks } from '@/api/image-artworks'
 import { imageGenerations } from '@/api/image-generations'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
-import type { ImageModel } from '@/pages/images/draft'
+import { CopyActions } from '../take-media'
+import {
+  space,
+  caps,
+  picture,
+  alternate,
+  audio,
+  library,
+  blank,
+  documentA,
+  rev,
+  data,
+  card,
+  receipt,
+  model,
+  preview,
+} from './studio-fixtures'
 import { Planner, eligible } from '../planner'
 import { Generate, imagePresets } from '../generate'
 import { buildProposal, Proposal } from '../proposal'
 import { SessionProvider, useSession } from '../session'
 import { SaveVersion, TrialBar } from '../versions'
-import { indexCut, appendShots, placeAudio } from '../timeline'
+import { indexCut, appendShots } from '../timeline'
 import { libraryOf, type DeskStore } from '../desk'
 import { keyOf } from '../common'
 import { Deliver } from '../delivery'
@@ -34,127 +43,6 @@ import { ProjectLibrary } from '../project-library'
 import { newLayer } from '../edit-policy'
 import { FrameReview, ReviewStops } from '../frame-review'
 
-const now = '2026-12-20T09:00:00Z'
-const space = { owner: 'me', pid: newId() }
-const caps: StudioCapabilities = {
-  enabled: true,
-  planner: true,
-  media: true,
-  fps: 24,
-  fonts: [],
-  formats: { wide: [1280, 720], tall: [720, 1280], square: [1024, 1024] },
-}
-const picture: Asset = {
-  id: newId(),
-  kind: 'image',
-  properties: { width: 1280, height: 720, frames: 0, sound: false },
-  created_at: now,
-  size: 12,
-  digest: '0'.repeat(64),
-  variants: ['original'],
-  name: 'Still',
-  origin: { kind: 'upload' },
-}
-const alternate = { ...picture, id: newId(), name: 'Alternate' }
-const audio: Asset = {
-  ...picture,
-  id: newId(),
-  kind: 'audio',
-  name: 'Sound',
-  properties: { ...picture.properties, frames: 132, sound: true },
-}
-const library = libraryOf([picture, alternate, audio])
-const blank: Cut = {
-  schema_version: 'studio/1',
-  format: 'wide',
-  board: { format: 'wide', color: '#112233', layers: [] },
-  audio: [],
-  shots: [],
-  clips: [],
-}
-const documentA = appendShots({ ...blank, audio: [placeAudio([], audio, 0)] }, [
-  { asset: picture, title: 'A' },
-  { asset: picture, title: 'B' },
-]).document
-const rev: Revision = {
-  id: newId(),
-  label: 'Initial',
-  number: 1,
-  branch_id: newId(),
-  parent_id: null,
-  created_at: now,
-  document: documentA,
-}
-const data: Snapshot = {
-  project: { id: space.pid, title: 'Fixture', updated_at: now },
-  branches: [{ id: rev.branch_id, title: 'Main', updated_at: now, head: 1 }],
-  assets: [...library.values()],
-  history: [rev],
-  revision: rev,
-}
-const card: Card = {
-  asset_id: alternate.id,
-  scene: 'Place',
-  title: 'Detail',
-  note: '',
-  frames: 48,
-}
-const receipt: Receipt = {
-  id: newId(),
-  revision_id: rev.id,
-  kind: 'plan',
-  state: 'complete',
-  error: null,
-  created_at: now,
-  model: 'planner',
-  items: [card],
-  clip_id: null,
-  bytes: null,
-  sha256: null,
-  tokens: 20,
-  cost_usd: null,
-  price_source: null,
-}
-const model: ImageModel = {
-  id: newId(),
-  name: 'sketch',
-  provider_name: 'OpenAI',
-  provider_id: 'test',
-  instance_id: 'a',
-  instance_name: 'studio',
-  max_tokens: 0,
-  status: 'active',
-  effective_status: 'active',
-  is_tools: false,
-  model_types: ['image_generation'],
-  image_generation: {
-    parameters: {
-      size: { type: 'string', examples: ['auto', '1024x1024'] },
-      quality: { type: 'string', enum: ['low', 'high'] },
-    },
-    size_limits: {
-      min_pixels: 655360,
-      max_pixels: 8294400,
-      max_ratio: 3,
-      step: 16,
-      max_edge: 3840,
-      presets: ['auto'],
-    },
-    per_request: [],
-  },
-}
-const preview: Preview = {
-  base: rev.id,
-  proof: '5'.repeat(64),
-  dispatches: 0,
-  impact: {
-    board: false,
-    shots: true,
-    duration: 192,
-    previous_duration: 144,
-    placements: [],
-  },
-}
 let root: Root,
   host: HTMLDivElement,
   cache: QueryClient,
@@ -379,8 +267,14 @@ it('generates no picture on opening or cancelling, validates presets and sends o
     .mockRejectedValue(new Error('unknown'))
   expect(imagePresets(model, '1280x720').sizes).toContain('1280x720')
   expect(imagePresets(model, '1200x401').sizes).not.toContain('1200x401')
-  await mount(<Generate />)
+  const board = { ...blank.board, format: 'tall' as const }
+  const revision = { ...rev, document: { ...documentA, board } }
+  await mount(<Generate />, { ...data, revision })
   await settle(() => !!host.querySelector('textarea'))
+  expect(buttons('匹配 1280 × 720')).toHaveLength(1)
+  await act(async () => desk.getState().setView('board'))
+  expect(buttons('匹配 1280 × 720')).toHaveLength(0)
+  await click('匹配 720 × 1280')
   await fill(host.querySelector('textarea')!, 'New visual')
   await settle(() => buttons('生成一张')[0]?.disabled === false)
   await click('生成一张')
@@ -399,7 +293,7 @@ it('generates no picture on opening or cancelling, validates presets and sends o
     mask_file_id: null,
     prompt: 'New visual',
     source: 'studio',
-    params: {},
+    params: { size: '720x1280' },
   })
   expect(submit.mock.calls[0][0]).toEqual(submit.mock.calls[1][0])
 })
@@ -594,3 +488,46 @@ it('downloads the saved portrait from one action without offering an empty cut',
   expect(read).toHaveBeenCalledWith(space.pid, picture.id, 'original')
   expect(link).toHaveBeenCalledOnce()
 })
+
+it.each([false, true])(
+  'imports once and auditions only if focus is unchanged (moved=%s)',
+  async (moved) => {
+    const source = {
+      kind: 'gallery' as const,
+      source_id: newId(),
+      file_id: newId(),
+      name: 'New still',
+    }
+    const asset = { ...picture, id: newId(), name: source.name, origin: source }
+    let finish!: (loaded: Asset) => void
+    const request = new Promise<Asset>((resolve) => {
+      finish = resolve
+    })
+    const copy = vi.spyOn(creative, 'copy').mockReturnValue(request)
+    await mount(<CopyActions source={source} />)
+    await click('导入并试换')
+    await settle(() => buttons('导入并试换')[0]?.disabled === true)
+    const second = documentA.clips[1].id
+    if (moved) await act(async () => desk.getState().move(72, second))
+    await act(async () => finish(asset))
+    await settle(() => desk.getState().source === asset.id)
+    expect(copy).toHaveBeenCalledOnce()
+    expect(copy).toHaveBeenCalledWith(
+      space.pid,
+      source,
+      expect.stringMatching(/^[0-9a-f]{32}$/),
+    )
+    const { trial, doc, focus } = desk.getState()
+    expect(doc).toBe(documentA)
+    if (moved) {
+      expect(trial).toBeNull()
+      expect(focus).toBe(second)
+    } else {
+      expect(trial?.edit.document.audio).toBe(documentA.audio)
+      expect(trial?.edit.document.clips[1]).toBe(documentA.clips[1])
+      expect(trial?.edit.document.shots[0].takes.at(-1)?.asset_id).toBe(
+        asset.id,
+      )
+    }
+  },
+)

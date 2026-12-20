@@ -495,5 +495,7 @@ export default {
     stillHelp:
       'Download the full image. The layers in your project stay editable.',
     fpsValue: '{{n}} fps',
+    matchFormat: 'Fit {{size}}',
+    copyAndTry: 'Import & try',
   },
 }
