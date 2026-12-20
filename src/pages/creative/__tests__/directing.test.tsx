@@ -1,0 +1,304 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, useLayoutEffect } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { newId } from '@/api/creative'
+import {
+  shoots,
+  type Shoot,
+  type Direction,
+  type ShootModel,
+} from '@/api/creative-shoots'
+import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
+import { keyOf } from '../common'
+import type { DeskStore } from '../desk'
+import { SessionProvider, useSession } from '../session'
+import { TakeWorkspace } from '../take-workspace'
+import { useShoots } from '../use-shoots'
+import { space, caps, data, picture, alternate, rev } from './studio-fixtures'
+
+let root: Root,
+  host: HTMLDivElement,
+  desk: DeskStore,
+  cache: QueryClient,
+  dialog: ReturnType<typeof stubNativeDialog>
+const image: ShootModel = {
+  id: newId(),
+  name: 'A',
+  provider: 'OpenAI',
+  instance: 'test',
+  routes: ['mask', 'markup', 'whole'],
+}
+const motion: ShootModel = {
+  ...image,
+  id: newId(),
+  name: 'B',
+  provider: 'VolcEngine',
+  routes: ['pair', 'first', 'references'],
+}
+const ideas: ShootModel = { ...image, id: newId(), routes: ['ideas'] }
+const modelList = [image, motion, ideas]
+function offer(d: Direction, previous_unknown = false): Shoot {
+  const paid = !!d.model_id
+  return {
+    id: newId(),
+    state: 'quoted',
+    created_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 900000).toISOString(),
+    proof: 'a'.repeat(64),
+    stopping: false,
+    scope: {
+      adapter: 'studio-shoot/1',
+      action: d.action,
+      route:
+        d.action === 'edit'
+          ? d.mode
+          : d.action === 'motion'
+            ? 'first'
+            : 'camera',
+      track: 'v1',
+      source_id: picture.id,
+      start: d.start,
+      branch_id: rev.branch_id,
+      number: 1,
+      direction: d,
+      provider: 'OpenAI',
+      instance: 'test',
+      model: 'A',
+      size: [1280, 720],
+      seconds: d.action === 'motion' ? 4 : 0,
+      cost: {
+        amount_micros: null,
+        calls: paid ? d.variants.length : 0,
+        currency: paid ? 'USD' : null,
+        basis: paid ? 'metered' : 'local',
+        source: null,
+      },
+      selected_pixels: null,
+      previous_unknown,
+    },
+    items: d.variants.map(() => ({ state: 'waiting' })),
+  }
+}
+function Scene() {
+  const session = useSession()
+  useLayoutEffect(() => {
+    desk = session.store
+  }, [session.store])
+  return <TakeWorkspace feed={useShoots()} wide leave={() => {}} />
+}
+const find = (name: string) =>
+  Array.from(document.querySelectorAll('button')).find(
+    (b) => (b.getAttribute('aria-label') ?? b.textContent)?.trim() === name,
+  )
+const click = async (name: string) => {
+  const b = find(name)
+  expect(b?.disabled, name).toBe(false)
+  await act(async () => b!.click())
+}
+const settled = async (ready: () => boolean) =>
+  vi.waitFor(
+    async () => {
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0))
+      })
+      expect(ready()).toBe(true)
+    },
+    { timeout: 2600, interval: 16 },
+  )
+const input = () =>
+  document.querySelector<HTMLTextAreaElement>(
+    'textarea[aria-label="创作要求"]',
+  )!
+async function typeText(text: string) {
+  await act(async () => {
+    const el = input()
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value',
+    )!.set!.call(el, text)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+async function keyboard(el: Element, key: string, ime = false) {
+  await act(async () => {
+    el.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        isComposing: ime,
+      }),
+    )
+  })
+}
+async function mount() {
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={cache}>
+        <SessionProvider
+          space={space}
+          data={data}
+          caps={{ ...caps, shoots: true }}
+        >
+          <Scene />
+        </SessionProvider>
+      </QueryClientProvider>,
+    ),
+  )
+  await settled(() => !!input())
+}
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  )
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  cache = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  cache.setQueryData(keyOf(space.owner, space.pid), data)
+  dialog = stubNativeDialog()
+  vi.spyOn(shoots, 'catalog').mockResolvedValue(modelList)
+  vi.spyOn(shoots, 'recent').mockResolvedValue({ items: [], assets: [] })
+  vi.spyOn(shoots, 'frame').mockResolvedValue(new Blob())
+  vi.spyOn(shoots, 'quote').mockImplementation(async (_, d) => offer(d))
+  vi.spyOn(shoots, 'approve').mockImplementation(async (_, r) => r)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  cache.clear()
+  dialog.restore()
+  host.remove()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('handles IME, two variants, explicit consent and duplicate clicks at the actual submission button', async () => {
+  await mount()
+  await typeText('保留小船')
+  await keyboard(input(), 'Enter', true)
+  await click('复制成另一版')
+  await typeText('保留云层')
+  expect(shoots.quote).not.toHaveBeenCalled()
+  await click('检查范围与费用')
+  await settled(() => !!find('确认调用 2 次'))
+  expect(find('确认调用 2 次')?.disabled).toBe(true)
+  expect(shoots.approve).not.toHaveBeenCalled()
+  await click('取消')
+  await settled(() => !find('确认调用 2 次'))
+  expect(input().value).toBe('保留云层')
+  await click('检查范围与费用')
+  await settled(() => !!find('确认调用 2 次'))
+  const box = document.querySelector<HTMLButtonElement>('[role="checkbox"]')!
+  await act(async () => box.click())
+  const ok = find('确认调用 2 次')!
+  expect(ok.disabled).toBe(false)
+  await act(async () => {
+    ok.click()
+    ok.click()
+  })
+  await settled(() => vi.mocked(shoots.approve).mock.calls.length === 1)
+  const [, r, d, consent] = vi.mocked(shoots.approve).mock.calls[0]
+  expect(d.variants.map((v) => v.prompt)).toEqual(['保留小船', '保留云层'])
+  expect(consent).toEqual({
+    accept_metered: true,
+    accept_unknown: false,
+    acknowledge_previous: false,
+  })
+  expect(r.scope.cost.calls).toBe(2)
+  expect(desk.getState().doc).toBe(rev.document)
+})
+
+it('binds mark and range hotkeys to this tool only, and keeps references separate from a text-only request', async () => {
+  await mount()
+  const panel = host.querySelector('section.cs-direct')!
+  await keyboard(panel, 'ArrowRight')
+  await keyboard(panel, 'i')
+  await keyboard(panel, 'ArrowRight')
+  await keyboard(panel, 'o')
+  await click('保护区外')
+  await keyboard(host.querySelector('svg.edit-overlay')!, 'Enter')
+  await typeText('沿海')
+  await keyboard(input(), 'ArrowRight')
+  await click('检查范围与费用')
+  await settled(() => !!find('确认调用一次'))
+  const request = vi.mocked(shoots.quote).mock.calls[0][1]
+  expect(request).toMatchObject({
+    start: 1,
+    end: 3,
+    frame: 2,
+    mode: 'mask',
+    marks: [{ kind: 'box' }],
+  })
+  await click('取消')
+  await settled(() => !find('确认调用一次'))
+  await click('给我几个方向')
+  await settled(() => !!find('确认调用一次'))
+  expect(vi.mocked(shoots.quote).mock.calls[1][1]).toMatchObject({
+    action: 'ideas',
+    model_id: ideas.id,
+    marks: [],
+    reference_ids: [],
+    mode: 'whole',
+  })
+  expect(shoots.approve).not.toHaveBeenCalled()
+})
+
+it('constrains motion to a verified role, confirms time separately and never submits when switching tools', async () => {
+  await mount()
+  await click('生成片段')
+  await typeText('camera left')
+  await click('首尾帧')
+  expect(find('检查范围与费用')?.disabled).toBe(true)
+  await click('多参考')
+  expect(find('检查范围与费用')?.disabled).toBe(true)
+  await click('首帧')
+  await click('检查范围与费用')
+  await settled(() => !!find('确认调用一次'))
+  expect(document.body.textContent).toContain('4 秒无声视频')
+  expect(vi.mocked(shoots.quote).mock.calls[0][1]).toMatchObject({
+    model_id: motion.id,
+    action: 'motion',
+    reference_ids: [],
+    last_id: null,
+    resolution: '480p',
+  })
+  expect(shoots.approve).not.toHaveBeenCalled()
+})
+
+it('treats a result as media until a specific range is auditioned and preserves the original shot when discarded', async () => {
+  const direction = {
+    target_id: rev.document.clips[0].id,
+    revision_id: rev.id,
+    action: 'edit',
+    start: 7,
+    end: 26,
+    frame: 7,
+    variants: [{}],
+  } as Direction
+  const r = offer(direction)
+  r.state = 'complete'
+  r.items = [{ state: 'complete', asset_id: alternate.id }]
+  vi.mocked(shoots.recent).mockResolvedValue({
+    items: [r],
+    assets: [alternate],
+  })
+  await mount()
+  await click('试拍记录')
+  await click('对比候选 A')
+  expect(desk.getState().trial).toBe(null)
+  await click('对比并试用')
+  const preview = desk.getState().trial!.edit
+  expect(preview.frame).toBe(7)
+  expect(preview.document.clips[1].frames).toBe(19)
+  expect(preview.document.audio).toBe(rev.document.audio)
+  await act(async () => desk.getState().discard())
+  expect(desk.getState().doc).toBe(rev.document)
+})
