@@ -639,6 +639,9 @@ it('keeps unsent work on a network outage and releases the session if access is 
   page.detail.error = new APIError(403, 'FORBIDDEN', 'private access details')
   await renderPage()
   expect(host.querySelector('textarea')).toBeNull()
+  expect(host.textContent).toContain(
+    'You do not have permission to access this resource.',
+  )
   expect(host.textContent).not.toMatch(
     /Published answer|private access details|Research desk/,
   )

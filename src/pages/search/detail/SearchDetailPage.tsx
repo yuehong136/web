@@ -98,7 +98,11 @@ function PrivateSearchDetail() {
   if (unavailable)
     return (
       <PageErrorState
-        title={t('searchPage.workspace.failed')}
+        title={t(
+          error instanceof APIError && error.status === 403
+            ? 'common.errors.forbidden'
+            : 'searchPage.workspace.failed',
+        )}
         description={null}
         onRetry={() => void refetch()}
       />
