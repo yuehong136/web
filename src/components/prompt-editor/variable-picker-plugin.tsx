@@ -339,7 +339,7 @@ export default function VariablePickerMenuPlugin({
 
     return ReactDOM.createPortal(
       <div
-        className="typeahead-popover nodrag nopan nowheel flex w-80 max-w-[calc(100dvw-2rem)] flex-col overflow-hidden rounded-radius-md border border-line bg-overlay shadow-lg"
+        className="typeahead-popover nodrag nopan nowheel flex w-80 flex-col overflow-hidden rounded-radius-md border border-line bg-overlay shadow-lg"
         onWheelCapture={trapPopoverScroll}
         onPointerDown={handlePointerDown}
         onTouchStart={stopCanvasGesturePropagation}
@@ -356,7 +356,7 @@ export default function VariablePickerMenuPlugin({
         </div>
         <ScrollArea
           className="typeahead-popover-scroll min-h-0 flex-1"
-          viewportClassName="typeahead-popover-scroll-viewport max-h-[min(16rem,40dvh)] p-space-xs"
+          viewportClassName="typeahead-popover-scroll-viewport p-space-xs"
           viewportRef={scrollViewportRef}
         >
           <VariablePickerList

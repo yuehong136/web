@@ -16,6 +16,7 @@
 }
 
 .typeahead-popover-scroll-viewport {
+  max-height: min(16rem, 40dvh);
   padding-bottom: var(--space-sm, 8px);
   scrollbar-gutter: stable both-edges;
 }
