@@ -130,11 +130,13 @@ beforeEach(async () => {
       </QueryClientProvider>,
     ),
   )
+  expect(mocks.catalog).not.toHaveBeenCalled()
   await act(async () =>
     document
       .querySelector<HTMLButtonElement>('button[aria-label="Model catalog"]')!
       .click(),
   )
+  await act(() => vi.dynamicImportSettled())
   await vi.waitFor(() => expect(rows()).toHaveLength(2))
 })
 

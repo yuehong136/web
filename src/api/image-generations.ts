@@ -1,8 +1,19 @@
 import { z } from 'zod'
+import type { ArtworkContext } from '@/api/image-artworks'
+import { imageUsageMetrics } from '@/api/image-usage-metrics'
 import { API_BASE_URL } from '@/constants'
 import { apiClient, APIError } from './client'
 
 const id = z.string().regex(/^[0-9a-f]{32}$/)
+const batchUsage = imageUsageMetrics.safeExtend({ batch_id: id })
+const pixel = z.number().int().nonnegative()
+const placement = z.object({
+  z_index: z.number().int().min(0).max(99),
+  bounds: z
+    .array(pixel)
+    .length(4)
+    .refine(([left, top, right, bottom]) => right > left && bottom > top),
+})
 const generatedImage = z
   .object({
     id,
@@ -10,6 +21,10 @@ const generatedImage = z
     url: z.string(),
     mime_type: z.enum(['image/png', 'image/jpeg', 'image/webp']),
     size: z.number().int().positive(),
+    // Optional layout hints must never make a legacy or otherwise readable file inaccessible.
+    width: z.number().int().positive().optional().catch(undefined),
+    height: z.number().int().positive().optional().catch(undefined),
+    layer: placement.optional().catch(undefined),
   })
   .refine(
     (image) => image.url === `/api/v1/documents/runtime/${image.id}/image`,
@@ -20,6 +35,16 @@ const batch = z
     request_id: z.string().min(1),
     source: z.enum(['studio', 'chat']),
     saved: z.boolean(),
+    edit_candidate: z.boolean().optional(),
+    edit_target: z
+      .object({ artwork_id: id, version_id: id, edit_id: id, task_id: id })
+      .optional()
+      .catch(undefined),
+    background_candidate: z.boolean().optional(),
+    layout_target: z
+      .object({ artwork_id: id, version_id: id, draft_id: id })
+      .optional()
+      .catch(undefined),
     model_id: id,
     model_name: z.string(),
     provider: z.string(),
@@ -33,6 +58,15 @@ const batch = z
     error_code: z.string().nullable(),
     created_at: z.string().datetime({ offset: true }),
     images: z.array(generatedImage),
+    artwork: z
+      .object({
+        id,
+        version_ids: z.array(id.nullable()).max(100),
+        removed_indexes: z.array(pixel.max(99)).max(100).optional(),
+        link_state: z.enum(['pending', 'ready', 'degraded']),
+      })
+      .optional()
+      .catch(undefined),
   })
   .refine((value) => (value.state === 'succeeded') === value.images.length > 0)
 const gallery = z.object({ items: z.array(batch), next_cursor: id.nullable() })
@@ -41,8 +75,7 @@ export type ImageBatch = z.infer<typeof batch>
 export type ImageRequest = Pick<
   ImageBatch,
   'request_id' | 'source' | 'model_id' | 'prompt'
-> &
-  Partial<
+> & { artwork_context?: ArtworkContext } & Partial<
     Pick<
       ImageBatch,
       'params' | 'image_ids' | 'mask_file_id' | 'chat_id' | 'session_id'
@@ -60,6 +93,10 @@ function detailPath(batchId: string) {
 
 export function isImagePending(value: ImageBatch) {
   return value.state === 'queued' || value.state === 'running'
+}
+
+export function isImageLinking(value: ImageBatch) {
+  return value.state === 'succeeded' && value.artwork?.link_state === 'pending'
 }
 
 export const imageGenerations = {
@@ -83,6 +120,21 @@ export const imageGenerations = {
       await apiClient.get<unknown>(detailPath(batchId), { ...config, signal }),
     )
     if (!parsed.success || parsed.data.id !== batchId) throw invalid()
+    return parsed.data
+  },
+  async usage(batchId: string, signal?: AbortSignal) {
+    const parsed = batchUsage.safeParse(
+      await apiClient.get<unknown>(`${detailPath(batchId)}/usage`, {
+        ...config,
+        signal,
+      }),
+    )
+    if (!parsed.success || parsed.data.batch_id !== batchId)
+      throw new APIError(
+        502,
+        'INVALID_IMAGE_USAGE',
+        'Invalid image batch usage',
+      )
     return parsed.data
   },
   async list(cursor?: string, signal?: AbortSignal) {

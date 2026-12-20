@@ -44,8 +44,10 @@ const click = async (label: string) => {
   )
   expect(control).toBeDefined()
   await act(async () => control!.click())
+  await act(() => vi.dynamicImportSettled())
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+    await new Promise((resolve) => setTimeout(resolve, 0))
   })
 }
 
@@ -97,6 +99,31 @@ it('loads on demand, labels partial totals, and discards results when denied', a
   expect(document.querySelector('[role="alert"]')).toBeTruthy()
   expect(document.body.textContent).not.toContain('Poster')
   expect(document.body.textContent).not.toContain('private')
+})
+
+it('separates Ark estimates from recorded dollars and counts only the remaining unknowns', async () => {
+  const estimate = {
+    requests: 1,
+    cost_cny: 0.44,
+    input_cny: 0.05,
+    output_cny: 0.39,
+    cost_usd: 0.062857144,
+  }
+  vi.mocked(fetchImageUsage).mockResolvedValue({
+    ...summary,
+    totals: { ...metrics, estimate },
+    items: [{ ...summary.items[0], estimate }],
+  })
+  await click('Image usage')
+  expect(document.body.textContent).toContain('$0.03')
+  expect(document.body.textContent).toContain('Ark list prices')
+  expect(document.body.textContent).toContain('0.44')
+  expect(document.body.textContent).not.toMatch(/unknown cost|excluded|0\.09/)
+  await act(async () => {
+    await setProductLanguage('zh-CN')
+  })
+  expect(document.body.textContent).toContain('未计入已知费用')
+  expect(document.body.textContent).not.toContain('费用未知')
 })
 
 it('shows an empty period, retries after failure, and excludes tenant controls for a member', async () => {

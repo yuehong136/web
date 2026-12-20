@@ -8,7 +8,7 @@ export const translations = {
   'flow.browser': '브라우저',
   'flow.maxSteps': '최대 단계 수',
   'flow.headless': '헤드리스',
-  'flow.enableDefaultExtensions': '기본 확장 기능 활성화',
+  'flow.enableDefaultExtensions': '관리형 확장 프로그램 사용',
   'flow.chromiumSandbox': 'Chromium 샌드박스',
   'flow.uploadSources': '업로드 소스',
   'flow.ListOperationsOptions.sort': '정렬',

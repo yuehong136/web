@@ -1132,10 +1132,10 @@ export default {
         'Whether a layer of text comes with its text, lines, fonts and colours.',
       // A provider's own values and limits, ahead of the general text above.
       VolcEngine: {
-        size: 'Resolution: 1K, 1.5K or 2K (default), the shape then follows the prompt; or WIDTHxHEIGHT in pixels, with 921600 (1280x720) to 8294400 (2880x2880) pixels in total and an aspect ratio from 1:16 to 16:1. Splitting into layers takes 1K, 1.5K, 2K or auto (default) only.',
+        size: 'Choose a supported preset or enter WIDTHxHEIGHT with at least 921600 pixels and a ratio up to 16:1. For layers use a preset or auto.',
         output_format:
-          'File format of the image; png by default. Layers are always png.',
-        mode: 'The rewriting mode; Seedream 5.5 has the standard one.',
+          'Format of the output or base image. Transparent layers use PNG.',
+        mode: 'The rewriting mode. Seedream 5.5 supports standard only.',
       },
     },
     imageGenerationPerRequestTip:

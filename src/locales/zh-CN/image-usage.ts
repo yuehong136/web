@@ -12,11 +12,16 @@ export const imageUsage = {
   successful: '成功请求',
   generated: '出图张数',
   cost: '已知费用 (USD)',
+  reference: '公开价估算',
+  referenceHint_one:
+    '{{count}} 次请求在出图时缺价，按火山方舟公开价估算为 {{amount}}，未计入已知费用。',
+  referenceHint_other:
+    '{{count}} 次请求在出图时缺价，按火山方舟公开价估算为 {{amount}}，未计入已知费用。',
   unknown: '未知',
   missing_one: '{{count}} 次请求费用未知，未计入金额。',
   missing_other: '{{count}} 次请求费用未知，未计入金额。',
   excluded: '{{count}} 次费用未知',
-  estimate: '费用按出图时的价格估算，实际金额以厂商账单为准。',
+  estimate: '已知费用按出图时的单价估算，实际金额以厂商账单为准。',
   breakdown: '按模型与来源',
   top: '显示前 100 组，合计包含全部 {{count}} 组。',
   requestCount_one: '{{count}} 次请求',

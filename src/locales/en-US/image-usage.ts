@@ -12,12 +12,17 @@ export const imageUsage = {
   successful: 'Successful',
   generated: 'Images',
   cost: 'Known cost (USD)',
+  reference: 'List price estimate',
+  referenceHint_one:
+    'We estimate {{amount}} at Ark list prices for {{count}} unpriced request, separate from known costs.',
+  referenceHint_other:
+    'We estimate {{amount}} at Ark list prices for {{count}} unpriced requests, separate from known costs.',
   unknown: 'Unknown',
   missing_one: 'The total excludes {{count}} request with an unknown cost.',
   missing_other: 'The total excludes {{count}} requests with unknown costs.',
   excluded: '{{count}} excluded',
   estimate:
-    'Estimated using the price at generation time. Refer to the provider’s invoice for final charges.',
+    'Known costs use the price at generation time. Refer to the provider’s invoice for final charges.',
   breakdown: 'By model and source',
   top: 'Showing the top 100 of {{count}} groups. Totals include all groups.',
   requestCount_one: '{{count}} request',

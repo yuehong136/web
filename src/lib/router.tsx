@@ -142,10 +142,6 @@ function loadMediaPages() {
   return import('@/pages/media-pages')
 }
 
-function loadMediaData() {
-  return import('@/pages/media-route-data')
-}
-
 function workbenchRoutes(): RouteObject[] {
   return [
     {
@@ -387,15 +383,19 @@ function workbenchRoutes(): RouteObject[] {
     {
       path: ROUTES.IMAGES,
       handle: routeMeta('tools', 'images'),
-      ...lazyPage(loadMediaPages, 'ImagesPage', () =>
-        loadMediaData().then((module) => module.imagesData),
+      ...lazyPage(
+        () => loadMediaPages().then((module) => module.loadImages()),
+        'ImagesPage',
+        () => loadMediaPages().then((module) => module.imagesData),
       ),
     },
     {
       path: ROUTES.VIDEOS,
       handle: routeMeta('tools', 'videos'),
-      ...lazyPage(loadMediaPages, 'VideosPage', () =>
-        loadMediaData().then((module) => module.videosData),
+      ...lazyPage(
+        () => loadMediaPages().then((module) => module.loadVideos()),
+        'VideosPage',
+        () => loadMediaPages().then((module) => module.videosData),
       ),
     },
     {

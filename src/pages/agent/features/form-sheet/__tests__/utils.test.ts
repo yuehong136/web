@@ -399,9 +399,13 @@ test('Browser description metadata follows the active locale without changing pr
     operatorDefinition: getOperatorDefinition(Operator.Browser),
     t: i18n.t.bind(i18n),
   }
-  assert.match(resolveFormSheetDescription(options), /OpenAI-compatible/)
+  const english = resolveFormSheetDescription(options)
+  assert.match(english, /OpenAI uses the Responses API/)
+  assert.match(english, /OpenAI-compatible Chat Completions/)
   await i18n.changeLanguage('zh-CN')
-  assert.match(resolveFormSheetDescription(options), /兼容 OpenAI/)
+  const chinese = resolveFormSheetDescription(options)
+  assert.match(chinese, /OpenAI 使用 Responses API/)
+  assert.match(chinese, /兼容 OpenAI Chat Completions/)
   assert.equal(resolveLegacyRendererKey(Operator.Browser), 'Browser')
 })
 

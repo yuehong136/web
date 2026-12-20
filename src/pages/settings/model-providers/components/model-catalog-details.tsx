@@ -175,7 +175,7 @@ function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
         ? t('settings.models.regions.intl')
         : value
   return (
-    <Table wrapperClassName="rounded-radius-md border border-line-subtle text-sm">
+    <Table wrapperClassName="catalog-offers rounded-radius-md border border-line-subtle text-sm">
       <TableHeader>
         <TableRow>
           <TableHead>{t('settings.models.modelCatalog.provider')}</TableHead>
@@ -194,7 +194,9 @@ function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
           const copied = Boolean(copiedStates[key])
           return (
             <TableRow key={key} className="group">
-              <TableCell>
+              <TableCell
+                data-label={t('settings.models.modelCatalog.provider')}
+              >
                 <span className="flex items-center gap-space-sm whitespace-nowrap">
                   <ProviderLogo provider={offer.provider_name} size="sm" />
                   {offer.provider_name}
@@ -205,7 +207,7 @@ function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
                   )}
                 </span>
               </TableCell>
-              <TableCell>
+              <TableCell data-label={t('settings.models.modelCatalog.modelId')}>
                 <span className="flex items-center gap-space-2xs">
                   <code className="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">
                     {offer.model_name}
@@ -242,7 +244,9 @@ function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
                   </Tooltip>
                 </span>
               </TableCell>
-              <TableCell>
+              <TableCell
+                data-label={t('settings.models.modelCatalog.capabilities')}
+              >
                 <CapabilityIcons
                   compact
                   capabilities={catalogCapabilities(
@@ -251,7 +255,9 @@ function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
                   )}
                 />
               </TableCell>
-              <TableCell>
+              <TableCell
+                data-label={t('settings.models.modelCatalog.contextShort')}
+              >
                 {offer.max_tokens ? (
                   <ContextSize plain tokens={offer.max_tokens} />
                 ) : (

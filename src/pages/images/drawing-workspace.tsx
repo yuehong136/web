@@ -1,428 +1,396 @@
 import { useRef, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { ArrowUpRight, ChevronDown, WandSparkles } from 'lucide-react'
-import { APIError } from '@/api/client'
-import type { ImageBatch } from '@/api/image-generations'
-import {
-  referenceLimits,
-  exceedsWanPrompt,
-} from '@/components/image-editor/image-limits'
-import { Switch } from '@/components/ui/switch'
-import { ParameterField } from '@/components/image-editor/parameter-field'
-import { Form } from '@/components/ui/form'
-import { Label } from '@/components/ui/label'
+import { ArrowUp, ImagePlus, Layers, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { SelectWithSearch } from '@/components/ui/select-with-search'
-import { Textarea } from '@/components/ui/textarea'
-import { ROUTES } from '@/constants'
-import {
-  useSubmitImage,
-  useImageGallery,
-} from '@/hooks/use-image-generation-request'
-import { useTenantModels } from '@/hooks/use-model-provider-request'
-import { Gallery } from './gallery'
-import { References } from './references'
-import {
-  canGenerate,
-  initialDraft,
-  createSubmissionKeys,
-  selectedParameters,
-  sizeIssue,
-  repeatWarning,
-  visibleParameters,
-  type Draft,
-} from './draft'
+import { lazyPanel } from '@/components/ui/lazy-panel'
+import { FinishedImagePicker } from '@/pages/images/finished-image-picker'
+import { BranchTag } from '@/pages/images/work-entry'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Form } from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
+import { InputGroupTextarea } from '@/components/ui/input-group'
+import { DrawingOptions, ModelPicker } from '@/pages/images/drawing-options'
+import { Gallery } from '@/pages/images/gallery'
+import { References } from '@/pages/images/references'
+import { useDrawing, type Drawing } from '@/pages/images/use-drawing'
+import { imageTypes } from '@/pages/images/use-reference-uploads'
+import '@/components/patterns/chat/prompt-input.css'
+import '@/components/patterns/chat/tide-composer.css'
+import '@/pages/images/drawing.css'
 
-function submitError(error: unknown) {
-  if (error instanceof APIError) {
-    switch (error.status) {
-      case 404:
-        return 'notFound'
-      case 409:
-        return 'conflict'
-      case 422:
-        return 'invalid_parameters'
-      case 429:
-        return 'rateLimit'
-    }
-  }
-  return 'unconfirmed'
-}
+const VersionStudio = lazyPanel(async () => ({
+  default: (await import('@/pages/images/version-studio')).VersionStudio,
+}))
 
-const basic = [
-  'size',
-  'n',
-  'quality',
-  'aspect_ratio',
-  'resolution',
-  'width',
-  'height',
-  'image_size',
-]
-export function DrawingWorkspace({ reference }: { reference: string | null }) {
-  const inventory = useTenantModels()
-  const gallery = useImageGallery()
-  const [exact, setExact] = useState(false)
-  const models = inventory.data?.filter(canGenerate) ?? []
+function Composer({ drawing }: { drawing: Drawing }) {
   const { t } = useTranslation()
-  const form = useForm<Draft>({
-    defaultValues: initialDraft(reference, models),
-  })
-  const { control, register, getValues, setValue, reset } = form
-  const [modelId, refs, mask, layers] = useWatch({
-    control,
-    name: [
-      'model_id',
-      'image_ids',
-      'mask_file_id',
-      'params.layer_decomposition',
-    ],
-  })
-  // The catalogue can arrive after the form mounts. Pin its first choice once:
-  // a refresh must never silently switch the provider of an existing draft.
-  const [initialId, setInitialId] = useState(modelId)
-  if (!initialId && models.length)
-    setInitialId(initialDraft(reference, models).model_id)
-  const model = models.find((item) => item.id === (modelId || initialId))
-  const spec = model?.image_generation
-  const parameters = visibleParameters(
-    spec?.parameters ?? {},
-    layers === true,
-    refs.length > 0,
-    exact,
+  const {
+    form,
+    model,
+    refs,
+    layers,
+    disabled,
+    uploads,
+    max,
+    mask,
+    limits,
+    issue,
+    message,
+  } = drawing
+  const input = useRef<HTMLInputElement>(null)
+  const field = form.register('prompt')
+  const work = drawing.binding.parent?.artwork_id ?? drawing.binding.root
+  const action = t(
+    layers
+      ? 'studio.images.layers'
+      : refs.length && !drawing.referencesOnly
+        ? 'studio.images.edit'
+        : 'studio.images.create',
   )
-  const limits = referenceLimits(model)
-  const max = mask && spec?.mask_encoding ? limits.masked : limits.max
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState(
-    reference && !/^[0-9a-f]{32}$/.test(reference) ? 'invalidRef' : '',
-  )
-  const prompt = useRef<HTMLTextAreaElement>(null)
-  const submit = useSubmitImage()
-  const [keys] = useState(createSubmissionKeys)
-  const lock = useRef(false)
-  const disabled = busy || submit.isPending
-  const promptField = register('prompt')
-  const scrollToForm = () => {
-    prompt.current?.focus()
-    prompt.current?.scrollIntoView({ block: 'center' })
-  }
-  const reuse = (batch: ImageBatch) => {
-    setExact(batch.params.width != null || batch.params.height != null)
-    reset({
-      model_id: batch.model_id,
-      image_ids: batch.image_ids,
-      mask_file_id: batch.mask_file_id,
-      params: batch.params,
-      prompt: batch.prompt,
-    })
-    setMessage('')
-    scrollToForm()
-  }
-  const add = (id: string) => {
-    const current = getValues('image_ids')
-    if (current.length < max && !current.includes(id))
-      setValue('image_ids', [...current, id])
-    setMessage('')
-  }
-  const issue = !spec
-    ? ''
-    : refs.length > max
-      ? 'limit'
-      : mask && !spec?.mask_encoding
-        ? 'unsupported'
-        : layers === true && refs.length !== 1
-          ? 'layerHint'
-          : ''
-  const cannotSubmit =
-    !model || inventory.isError || disabled || gallery.isPending || !!issue
-  const send = async () => {
-    if (cannotSubmit || lock.current) return
-    const values = getValues()
-    const params = selectedParameters(values.params, parameters)
-    if (
-      params.background === 'transparent' &&
-      params.output_format === 'jpeg'
-    ) {
-      setMessage('transparency')
-      return
-    }
-    const draft: Draft = {
-      ...values,
-      params,
-      model_id: model.id,
-      prompt: values.prompt.trim(),
-    }
-    if (exceedsWanPrompt(model.provider_name, draft.prompt)) {
-      setMessage('wanPrompt')
-      prompt.current?.focus()
-      return
-    }
-    if (!draft.prompt && !layers) {
-      prompt.current?.focus()
-      return
-    }
-    const warning =
-      sizeIssue(model.provider_name, params, refs.length > 0, exact) ??
-      repeatWarning(
-        draft,
-        gallery.data?.pages.flatMap((page) => page.items) ?? [],
-      )
-    if (warning) {
-      setMessage(warning)
-      return
-    }
-    lock.current = true
-    setMessage('')
-    try {
-      await submit.mutateAsync(keys.request(draft))
-      keys.confirm(draft)
-      setMessage('received')
-    } catch (error) {
-      setMessage(submitError(error))
-    } finally {
-      lock.current = false
-    }
-  }
-  const renderParameter = ([name, parameter]: [
-    string,
-    (typeof parameters)[string],
-  ]) => (
-    <ParameterField
-      key={model?.id + name}
-      provider={model?.provider_name ?? ''}
-      path={'params.' + name}
-      name={name}
-      parameter={parameter}
-    />
-  )
-  const advanced = Object.entries(parameters).filter(
-    ([key]) => !basic.includes(key),
-  )
+  const uploadTitle = t('studio.images.addHint', { max })
   return (
-    <div className="media-workspace-columns">
-      <aside className="media-workspace-controls">
-        <Form {...form}>
-          <form
-            onChange={() => setMessage('')}
-            className="space-y-space-base p-space-lg"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void send()
+    <Form {...form}>
+      <form
+        className="drawing-composer tide-composer"
+        onChange={() => drawing.setMessage('')}
+        onSubmit={(event) => {
+          event.preventDefault()
+          drawing.request()
+        }}
+      >
+        <div className="drawing-input-panel prompt-input">
+          {work && drawing.studio.caps?.write && (
+            <BranchTag work={work} drawing={drawing} />
+          )}
+          {(drawing.previous ||
+            drawing.dropped.length > 0 ||
+            drawing.recipient ||
+            layers) && (
+            <div className="flex flex-wrap items-center justify-between gap-space-xs px-space-xs text-xs text-fg-muted">
+              {layers && (
+                <span className="inline-flex items-center gap-space-xs text-accent-fg">
+                  <Layers className="size-icon-sm" />
+                  {t('studio.images.layerHint')}
+                </span>
+              )}
+              {drawing.recipient && (
+                <output>
+                  {t('studio.images.recipient', {
+                    provider: drawing.recipient,
+                    count: refs.length,
+                  })}
+                </output>
+              )}
+              {drawing.dropped.length > 0 && (
+                <output>
+                  {t('studio.images.dropped', {
+                    names: drawing.dropped
+                      .map((key) => t('flow.imageGenerationParams.' + key, key))
+                      .join(' · '),
+                  })}
+                </output>
+              )}
+              {drawing.previous && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto text-xs"
+                  disabled={disabled}
+                  onClick={drawing.restore}
+                >
+                  <Undo2 />
+                  {t('studio.images.restoreDraft')}
+                </Button>
+              )}
+            </div>
+          )}
+          <References
+            ids={refs}
+            referencesOnly={drawing.referencesOnly}
+            mask={mask}
+            max={max}
+            masked={limits.masked}
+            disabled={disabled}
+            uploads={uploads}
+            reorder={drawing.reorder}
+            edit={() => void drawing.select(refs[0], false)}
+            clear={() => {
+              form.setValue('mask_file_id', null)
+              drawing.setMessage('')
             }}
-          >
-            <fieldset
-              disabled={disabled}
-              className="min-w-0 space-y-space-base"
-            >
-              <div className="space-y-space-xs">
-                <Label className="text-sm font-medium" htmlFor="drawing-model">
-                  {t('flow.imageGenerationModel')}
-                </Label>
-                {inventory.isPending ? (
-                  <output className="text-sm text-fg-muted">
-                    {t('common.loading')}
-                  </output>
-                ) : inventory.isError ? (
-                  <div role="alert" className="text-sm text-danger-fg">
-                    {t('studio.images.modelsError')}{' '}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void inventory.refetch()}
-                    >
-                      {t('common.retry')}
-                    </Button>
-                  </div>
-                ) : models.length > 0 ? (
-                  <>
-                    <SelectWithSearch
-                      id="drawing-model"
-                      ariaLabel={t('flow.imageGenerationModel')}
-                      value={model?.id ?? ''}
-                      placeholder={t('flow.selectModel')}
-                      options={models.map((item) => ({
-                        value: item.id,
-                        label: item.name,
-                        description:
-                          item.provider_name + ' · ' + item.instance_name,
-                      }))}
-                      onChange={(next) => {
-                        if (next !== model?.id) {
-                          setExact(false)
-                          reset({ ...getValues(), model_id: next, params: {} })
-                          setMessage('')
-                        }
-                      }}
-                    />
-                    {!model && (
-                      <p role="alert" className="text-sm text-warning-fg">
-                        {t('studio.images.missing')}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <div className="rounded-radius-md bg-fill-muted p-space-sm text-sm text-fg-muted">
-                    <p>{t('flow.noImageModels')}</p>
-                    <Button type="button" size="sm" variant="link" asChild>
-                      <Link to={ROUTES.SETTINGS_MODEL_PROVIDERS}>
-                        {t('studio.images.configure')}
-                        <ArrowUpRight />
-                      </Link>
-                    </Button>
-                  </div>
-                )}
-              </div>
-              <div className="space-y-space-xs">
-                <Label className="text-sm font-medium" htmlFor="drawing-prompt">
-                  {t('studio.images.prompt')}
-                </Label>
-                <Textarea
-                  {...promptField}
-                  ref={(element) => {
-                    promptField.ref(element)
-                    prompt.current = element
-                  }}
-                  id="drawing-prompt"
-                  required={!layers}
-                  maxLength={32000}
-                  rows={5}
-                  className="resize-y leading-relaxed"
-                  placeholder={t('studio.images.hint')}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === 'Enter' &&
-                      !event.shiftKey &&
-                      !event.nativeEvent.isComposing &&
-                      event.keyCode !== 229
-                    ) {
-                      event.preventDefault()
-                      if (!event.repeat)
-                        event.currentTarget.form?.requestSubmit()
-                    }
-                  }}
-                />
-              </div>
-              {(max > 0 || refs.length > 0) && (
-                <References
-                  ids={refs}
-                  max={max}
-                  mask={mask}
-                  limits={limits}
-                  add={add}
-                  setBusy={setBusy}
-                  setMask={(id) => setValue('mask_file_id', id)}
-                  remove={(index) => {
-                    setValue(
-                      'image_ids',
-                      refs.filter((_, i) => i !== index),
-                    )
-                    if (index === 0) setValue('mask_file_id', null)
-                  }}
-                />
-              )}
-              {spec?.parameters.resolution &&
-                spec.parameters.width &&
-                spec.parameters.height && (
-                  <div className="flex items-center justify-between gap-space-sm">
-                    <Label htmlFor="drawing-exact">
-                      {t('studio.images.exact')}
-                    </Label>
-                    <Switch
-                      id="drawing-exact"
-                      size="sm"
-                      checked={exact}
-                      onCheckedChange={(value) => {
-                        setExact(value)
-                        setMessage('')
-                      }}
-                    />
-                  </div>
-                )}
-              <div className="grid grid-cols-2 gap-space-sm [&>*]:min-w-0">
-                {Object.entries(parameters)
-                  .filter(([key]) => basic.includes(key))
-                  .map(renderParameter)}
-              </div>
-              {model?.provider_name === 'Tongyi-Qianwen' && (
-                <p className="text-xs text-fg-muted">
-                  {t(
-                    refs.length
-                      ? 'studio.images.wanEdit'
-                      : 'studio.images.wanSize',
-                  )}
-                </p>
-              )}
-              {advanced.length > 0 && (
-                <details className="group border-t border-line-subtle">
-                  <summary className="flex cursor-pointer list-none items-center justify-between py-space-sm text-sm font-medium">
-                    {t('studio.images.advanced')}
-                    <ChevronDown className="size-icon-sm group-open:rotate-180" />
-                  </summary>
-                  <div className="space-y-space-base pt-space-xs">
-                    {advanced.map(renderParameter)}
-                  </div>
-                </details>
-              )}
-            </fieldset>
-            {layers === true && !issue && (
-              <p className="text-xs text-fg-muted">
-                {t('studio.images.layerHint')}
-              </p>
+          />
+          <InputGroupTextarea
+            {...field}
+            id="drawing-prompt"
+            aria-label={t('studio.images.prompt')}
+            placeholder={t(
+              layers
+                ? 'studio.images.splitHint'
+                : refs.length
+                  ? 'studio.images.editHint'
+                  : 'studio.images.hint',
             )}
-            {issue && (
-              <p role="alert" className="text-sm text-warning-fg">
-                {t('studio.images.' + issue, { max })}
-              </p>
+            required={!layers}
+            maxLength={32000}
+            disabled={drawing.pending}
+            rows={2}
+            className="drawing-prompt px-space-xs py-space-xs leading-relaxed focus:ring-0"
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Enter' &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing &&
+                event.keyCode !== 229
+              ) {
+                event.preventDefault()
+                if (!event.repeat) event.currentTarget.form?.requestSubmit()
+              }
+            }}
+          />
+          <div className="drawing-toolbar">
+            {max > 0 && (
+              <>
+                <div hidden>
+                  <Input
+                    type="file"
+                    ref={input}
+                    multiple
+                    accept={(
+                      drawing.inputLimits?.mime_types ?? imageTypes
+                    ).join(',')}
+                    aria-label={t('studio.images.references')}
+                    onChange={(event) => {
+                      const files = Array.from(event.target.files ?? [])
+                      event.target.value = ''
+                      if (!disabled) uploads.add(files)
+                    }}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="secondary"
+                  className="rounded-radius-lg"
+                  aria-label={t('studio.images.add')}
+                  title={
+                    refs.length >= max
+                      ? t('studio.images.limit', { max })
+                      : uploadTitle
+                  }
+                  disabled={disabled || refs.length >= max}
+                  onClick={() => input.current?.click()}
+                >
+                  <ImagePlus />
+                </Button>
+                <FinishedImagePicker
+                  purpose="export"
+                  disabled={disabled || refs.length >= max}
+                  exclude={refs}
+                  onSelect={(file, source) => drawing.add([file], source)}
+                />
+              </>
+            )}
+            <div className="drawing-picker">
+              <ModelPicker
+                inventory={drawing.inventory}
+                models={drawing.models}
+                model={model}
+                disabled={disabled}
+                change={drawing.change}
+              />
+            </div>
+            {model && (
+              <DrawingOptions
+                key={model.id}
+                model={model}
+                parameters={drawing.parameters}
+                exact={drawing.exact}
+                setExact={drawing.setExact}
+                toggleLayers={drawing.toggleLayers}
+                resetOptions={drawing.resetOptions}
+                editing={!!refs.length}
+                referenceHelp={drawing.referenceHelp}
+                layers={layers}
+                disabled={disabled}
+              />
             )}
             <Button
               type="submit"
+              className="drawing-submit ml-auto rounded-radius-lg"
+              disabled={drawing.cannotSubmit}
+              aria-label={action}
+              title={action}
+              loading={drawing.pending}
               onClick={(event) => {
                 if (event.detail > 1) event.preventDefault()
               }}
-              className="w-full"
-              size="lg"
-              disabled={cannotSubmit}
-              loading={submit.isPending}
             >
-              <WandSparkles />
-              {t(
-                layers
-                  ? 'studio.images.layers'
-                  : refs.length
-                    ? 'studio.images.edit'
-                    : 'studio.images.create',
-              )}
+              <span>{action}</span>
+              {!drawing.pending && (layers ? <Layers /> : <ArrowUp />)}
             </Button>
-            {message && (
-              <p
-                role={message === 'received' ? 'status' : 'alert'}
-                className={
-                  message === 'received'
-                    ? 'text-sm text-fg-muted'
-                    : 'text-sm text-danger-fg'
-                }
-              >
-                {t('studio.images.' + message)}
+          </div>
+          {issue &&
+            !(
+              layers &&
+              refs.length !== 1 &&
+              issue === t('studio.images.layerHint')
+            ) && (
+              <p role="alert" className="px-space-xs text-xs text-warning-fg">
+                {issue}
               </p>
             )}
-          </form>
-        </Form>
-      </aside>
-      <Gallery
-        gallery={gallery}
-        disabled={disabled}
-        max={max}
-        selected={refs}
-        onReuse={reuse}
-        onAttach={(id) => {
-          add(id)
-          scrollToForm()
+          {drawing.loadingEditor && (
+            <output className="text-xs text-fg-muted">
+              {t('studio.images.loadingEditor')}
+            </output>
+          )}
+          {message && (
+            <p
+              role={message === 'received' ? 'status' : 'alert'}
+              className={
+                message === 'received'
+                  ? 'sr-only'
+                  : 'px-space-xs text-xs text-danger-fg'
+              }
+            >
+              {message === 'referenceLimits'
+                ? drawing.referenceHelp
+                : t('studio.images.' + message, { max })}
+            </p>
+          )}
+        </div>
+      </form>
+    </Form>
+  )
+}
+
+function DrawingDialogs({ drawing }: { drawing: Drawing }) {
+  const { t } = useTranslation()
+  const { editor, confirmSplit } = drawing
+  const options = confirmSplit?.params.layer_decomposition_options
+  const recognition =
+    options &&
+    typeof options === 'object' &&
+    'text_recognition' in options &&
+    options.text_recognition === true
+  const receipt = t('studio.images.splitCharge', {
+    max: drawing.splitMax,
+    model: drawing.model?.name,
+  })
+  return (
+    <>
+      <ConfirmDialog
+        open={!!drawing.replace}
+        onOpenChange={(open) => {
+          if (!open) drawing.setReplace(undefined)
+        }}
+        title={t('studio.images.changeBase')}
+        description={t('studio.images.resetMask')}
+        confirmLabel={t('studio.images.changeBase')}
+        onConfirm={drawing.confirmReorder}
+      />
+      <ConfirmDialog
+        open={!!confirmSplit}
+        onOpenChange={(open) => {
+          if (!open) drawing.setConfirmSplit(undefined)
+        }}
+        title={t('studio.images.splitConfirm')}
+        description={
+          recognition
+            ? [
+                receipt,
+                t(
+                  drawing.studio.caps?.text_suggestions
+                    ? 'studio.images.work.recognition'
+                    : 'studio.images.work.recognitionOff',
+                ),
+              ].join(' ')
+            : receipt
+        }
+        confirmLabel={t('studio.images.layers')}
+        pending={drawing.pending}
+        onConfirm={() => {
+          if (confirmSplit) void drawing.send(confirmSplit)
         }}
       />
+      {editor && (
+        <editor.Editor
+          fileId={editor.fileId}
+          initialMaskId={
+            editor.newBase ? undefined : (drawing.mask ?? undefined)
+          }
+          onClose={() => drawing.setEditor(undefined)}
+          onConfirm={drawing.confirmMask}
+        />
+      )}
+    </>
+  )
+}
+
+export function DrawingWorkspace({ reference }: { reference: string | null }) {
+  const { t } = useTranslation()
+  const drawing = useDrawing(reference)
+  const [dragging, setDragging] = useState(false)
+  return (
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        if (!(
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        ))
+          return
+        if (!drawing.disabled) setDragging(true)
+      }}
+      onDragLeave={(event) => {
+        if (!(
+          event.relatedTarget instanceof Node &&
+          event.currentTarget.contains(event.relatedTarget)
+        ))
+          setDragging(false)
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        setDragging(false)
+        if (!(
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        ))
+          return
+        if (!drawing.disabled)
+          drawing.uploads.add(Array.from(event.dataTransfer.files))
+      }}
+      onPaste={(event) => {
+        if (!(
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        ))
+          return
+        const files = Array.from(event.clipboardData.files)
+        if (!files.length || drawing.disabled) return
+        event.preventDefault()
+        drawing.uploads.add(files)
+      }}
+    >
+      <Gallery drawing={drawing} />
+      <Composer drawing={drawing} />
+      {drawing.studio.target && drawing.studio.caps && (
+        <VersionStudio
+          key={drawing.studio.target.artwork_id}
+          drawing={drawing}
+          target={drawing.studio.target}
+          support={drawing.studio.caps}
+        />
+      )}
+      <DrawingDialogs drawing={drawing} />
+      {dragging && (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-radius-xl border-2 border-dashed border-accent-line bg-surface text-sm font-medium text-accent-fg">
+          {t('studio.images.drop')}
+        </div>
+      )}
     </div>
   )
 }

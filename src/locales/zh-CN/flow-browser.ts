@@ -4,12 +4,12 @@ export const browserMessages = {
   browserUploadedFile: '已上传文件引用',
   browser: '浏览器',
   browserDescription:
-    '通过兼容 OpenAI 的模型和提示词自动执行浏览器任务，上传有权访问的文件或网址，并保存下载文件。',
+    '请选择支持严格工具调用的模型。OpenAI 使用 Responses API，其他服务商需兼容 OpenAI Chat Completions。模型通过无障碍快照操作浏览器，可上传已授权文件并保存下载结果。',
   maxSteps: '最大步数',
   headless: '无头模式',
-  enableDefaultExtensions: '启用默认扩展',
+  enableDefaultExtensions: '启用受管扩展',
   enableDefaultExtensionsTip:
-    '启用 browser-use 的广告拦截、Cookie 处理和网址清理扩展，运行时可能下载扩展。',
+    '仅加载管理员已配置的 Chromium 扩展。服务器未配置扩展时，请关闭此项。',
   chromiumSandbox: 'Chromium 沙箱',
   chromiumSandboxTip:
     '普通宿主机建议启用 Chromium 沙箱；以 root 运行的容器可能需要关闭。',

@@ -162,6 +162,31 @@ export default defineConfig(({ mode }) => {
       monacoStaticAssetsPlugin(),
       embeddedDocumentsPlugin(),
       {
+        // Reuse the tree-shakable Lodash modules already shipped by the diagram
+        // renderer. Only rewrite app method imports and pptx-preview's named
+        // ESM imports. CJS and other packages retain their own resolution.
+        name: 'share-lodash-es-modules',
+        apply: 'build',
+        enforce: 'pre',
+        resolveId(source, importer, options) {
+          if (!importer || options.kind !== 'import-statement') return
+          const appMethod =
+            source.startsWith('lodash/') &&
+            importer.startsWith(
+              path.resolve(PROJECT_DIR, 'src').replaceAll('\\', '/') + '/',
+            )
+          const slides =
+            source === 'lodash' &&
+            importer.endsWith('/pptx-preview/dist/pptx-preview.es.js')
+          if (appMethod || slides)
+            return this.resolve(
+              source.replace(/^lodash/, 'lodash-es'),
+              importer,
+              { skipSelf: true },
+            )
+        },
+      },
+      {
         name: 'deduplicate-static-preloads',
         apply: 'build',
         generateBundle(_, bundle) {
@@ -342,7 +367,10 @@ export default defineConfig(({ mode }) => {
         output: {
           // Organized output paths
           entryFileNames: 'js/[name]-[hash].js',
-          chunkFileNames: 'js/chunks/[name]-[hash].js',
+          // Thousands of static imports repeat the same chunk names. Only the
+          // content hash is needed on the wire. Keep names in the manifest
+          // and hidden source maps for profiling and diagnostics.
+          chunkFileNames: 'js/chunks/[hash:12].js',
           assetFileNames: 'assets/[ext]/[name]-[hash].[ext]',
 
           // One hand-written group: the framework, which every document

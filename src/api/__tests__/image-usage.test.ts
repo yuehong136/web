@@ -43,6 +43,19 @@ test('loads the personal image totals and preserves unknown costs', async (t) =>
     days: '7',
     scope: 'mine',
   })
+  const estimate = {
+    requests: 1,
+    cost_usd: null,
+    cost_cny: 0.44,
+    input_cny: 0.05,
+    output_cny: 0.39,
+  }
+  Object.assign(data.totals, { estimate })
+  Object.assign(data.items[0], { estimate, provider: 'VolcEngine' })
+  assert.deepEqual(await fetchImageUsage({ days: 7, scope: 'mine' }), data)
+  estimate.requests = 2
+  await assert.rejects(fetchImageUsage({ days: 7, scope: 'mine' }), APIError)
+  estimate.requests = 1
   await assert.rejects(fetchImageUsage({ days: 7, scope: 'tenant' }), APIError)
   data.scope = 'tenant'
   await assert.rejects(fetchImageUsage({ days: 7, scope: 'tenant' }), APIError)

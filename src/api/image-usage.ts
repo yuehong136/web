@@ -1,23 +1,17 @@
 import { z } from 'zod'
+import { imageUsageMetrics } from '@/api/image-usage-metrics'
 import { API_BASE_URL } from '@/constants'
 import { apiClient, APIError } from './client'
 
 const count = z.number().int().nonnegative().safe()
-const metrics = z.object({
-  requests: count,
-  successful: count,
-  generated_images: count,
-  unknown_costs: count,
-  cost_usd: z.number().nonnegative().nullable(),
-})
 const summary = z.object({
   scope: z.enum(['mine', 'tenant']),
   days: z.union([z.literal(1), z.literal(7), z.literal(30)]),
   can_view_tenant: z.boolean(),
-  totals: metrics,
+  totals: imageUsageMetrics,
   groups: count,
   items: z.array(
-    metrics.extend({
+    imageUsageMetrics.safeExtend({
       provider: z.string(),
       model_name: z.string(),
       agent_id: z.string().nullable(),

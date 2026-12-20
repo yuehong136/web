@@ -1,0 +1,17 @@
+@import '../../styles/layer-order.css';
+
+@layer components {
+  .finished-picker {
+    max-height: 85dvh;
+  }
+  .finished-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    gap: var(--space-sm);
+  }
+  @media (width < 32rem) {
+    .finished-picker-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}

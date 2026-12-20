@@ -1,79 +1,15 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Images, Upload, X } from 'lucide-react'
+import { Upload, X } from 'lucide-react'
 import {
   DocumentImage,
   DocumentImagePreviewProvider,
 } from '@/components/knowledge/document-image'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  ModalRoot,
-  ModalContent,
-  ModalTitle,
-  ModalClose,
-  ModalTrigger,
-} from '@/components/ui/modal-primitives'
-import {
-  useImageGallery,
-  useUploadImage,
-} from '@/hooks/use-image-generation-request'
+import { FinishedImagePicker } from '@/pages/images/finished-image-picker'
+import { useUploadImage } from '@/hooks/use-image-generation-request'
 import { MAX_FRAME_BYTES } from '@/api/videos'
-
-function Choices({ onSelect }: { onSelect: (id: string) => void }) {
-  const { t } = useTranslation()
-  const gallery = useImageGallery()
-  const pictures =
-    gallery.data?.pages.flatMap((page) =>
-      page.items.flatMap((batch) => batch.images),
-    ) ?? []
-  return (
-    <div className="space-y-space-base">
-      {gallery.isPending && <output>{t('common.loading')}</output>}
-      {gallery.isError && (
-        <p role="alert">
-          {t('studio.images.galleryError')}{' '}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void gallery.refetch()}
-          >
-            {t('common.retry')}
-          </Button>
-        </p>
-      )}
-      {gallery.isSuccess && !pictures.length && (
-        <p>{t('studio.images.empty')}</p>
-      )}
-      <div className="media-workspace-frames grid gap-space-sm">
-        {pictures.map((image) => (
-          <div
-            className="flex aspect-square items-center justify-center overflow-hidden rounded-radius-md bg-fill-muted"
-            key={image.id}
-          >
-            <DocumentImage
-              source={{ kind: 'runtime', fileId: image.id }}
-              alt={image.name}
-              className="aspect-square w-full object-contain"
-              onClick={() => onSelect(image.id)}
-            />
-          </div>
-        ))}
-      </div>
-      {gallery.hasNextPage && (
-        <Button
-          type="button"
-          variant="outline"
-          loading={gallery.isFetchingNextPage}
-          disabled={gallery.isFetching}
-          onClick={() => void gallery.fetchNextPage()}
-        >
-          {t('studio.images.more')}
-        </Button>
-      )}
-    </div>
-  )
-}
 
 export function FrameField({
   id,
@@ -88,9 +24,7 @@ export function FrameField({
   const input = useRef<HTMLInputElement>(null)
   const upload = useUploadImage()
   const [error, setError] = useState(false)
-  const [open, setOpen] = useState(false)
   const select = (value: string | null) => {
-    setOpen(false)
     setError(false)
     onChange(value)
   }
@@ -165,34 +99,11 @@ export function FrameField({
           <Upload />
           {t('studio.videos.upload')}
         </Button>
-        <ModalRoot open={open} onOpenChange={setOpen}>
-          <ModalTrigger
-            render={<Button type="button" size="sm" variant="outline" />}
-          >
-            <Images />
-            {t('studio.videos.gallery')}
-          </ModalTrigger>
-          <ModalContent className="space-y-space-base p-space-lg">
-            <div className="flex items-center justify-between gap-space-base">
-              <ModalTitle className="font-semibold">
-                {t('studio.videos.gallery')}
-              </ModalTitle>
-              <ModalClose
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t('common.close')}
-                  />
-                }
-              >
-                <X />
-              </ModalClose>
-            </div>
-            {open && <Choices onSelect={select} />}
-          </ModalContent>
-        </ModalRoot>
+        <FinishedImagePicker
+          purpose="video_frame"
+          disabled={upload.isPending}
+          onSelect={select}
+        />
       </div>
       <p className="text-xs text-fg-muted">{t('studio.videos.frameHelp')}</p>
       {error && (

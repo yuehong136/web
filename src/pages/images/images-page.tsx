@@ -1,5 +1,5 @@
 import { MediaWorkspace } from '@/components/page-templates/media-workspace'
-import { DrawingWorkspace } from './drawing-workspace'
+import { DrawingWorkspace } from '@/pages/images/drawing-workspace'
 
 export function ImagesPage() {
   return (

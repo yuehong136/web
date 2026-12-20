@@ -4,12 +4,12 @@ export const browserMessages = {
   browserUploadedFile: 'Uploaded file reference',
   browser: 'Browser',
   browserDescription:
-    'Automate browser tasks with an OpenAI-compatible model and prompt. Upload scoped files or URLs and save downloaded files.',
+    'Choose a model with strict tool calling. OpenAI uses the Responses API. Other providers need OpenAI-compatible Chat Completions. The model uses accessibility snapshots to navigate, upload approved files and save downloads.',
   maxSteps: 'Max steps',
   headless: 'Headless',
-  enableDefaultExtensions: 'Enable default extensions',
+  enableDefaultExtensions: 'Enable managed extensions',
   enableDefaultExtensionsTip:
-    'Enable browser-use extensions for blocking ads, handling cookies and cleaning URLs. This may download extensions at runtime.',
+    'Load administrator-provisioned Chromium extensions. Leave this off when none are configured.',
   chromiumSandbox: 'Chromium sandbox',
   chromiumSandboxTip:
     'Enable the Chromium sandbox on regular hosts. Containers running as root may require it to be disabled.',

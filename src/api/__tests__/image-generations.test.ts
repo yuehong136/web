@@ -114,3 +114,97 @@ test('invalid file URLs, foreign IDs and invalid states never enter the gallery'
   await assert.rejects(imageGenerations.list(done.id), APIError)
   await assert.rejects(imageGenerations.remove('../all'), APIError)
 })
+
+test('reads optional pixel dimensions and layer hints, ignoring unsafe extras or malformed hints on usable private files', async (t) => {
+  const layer = { z_index: 1, bounds: [0, 2, 800, 512] }
+  const replies = [
+    reply({
+      ...done,
+      images: [
+        {
+          ...image,
+          width: 1200,
+          height: 600,
+          layer: { ...layer, raw_details: 'unused' },
+          untrusted: 'unused',
+        },
+      ],
+    }),
+    ...[
+      [1, 2, 0, 5],
+      [0, -1, 3, 4],
+      [0, 0, 2, 1, 2],
+      [1, 1, 3.5, 5],
+    ].map((bounds) =>
+      reply({
+        ...done,
+        images: [
+          { ...image, width: -1, height: 0, layer: { ...layer, bounds } },
+        ],
+      }),
+    ),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => replies.shift())
+  assert.deepEqual((await imageGenerations.detail(done.id)).images, [
+    { ...image, width: 1200, height: 600, layer },
+  ])
+  while (replies.length) {
+    const [file] = (await imageGenerations.detail(done.id)).images
+    assert.equal(file.id, image.id)
+    assert.equal(file.layer, undefined)
+    assert.equal(file.width, undefined)
+    assert.equal(file.height, undefined)
+  }
+})
+
+test('keeps batch charges scoped to their request and never converts missing costs to zero', async (t) => {
+  const id = 'a'.repeat(32)
+  const data = {
+    batch_id: id,
+    requests: 2,
+    successful: 1,
+    generated_images: 3,
+    unknown_costs: 1,
+    cost_usd: 0.125 as number | null,
+  }
+  const calls: URL[] = []
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push(new URL(String(input)))
+      assert.equal(init?.method ?? 'GET', 'GET')
+      return new Response(
+        JSON.stringify({ code: 0, message: 'success', data }),
+        { headers: { 'content-type': 'application/json' } },
+      )
+    },
+  )
+  await assert.rejects(imageGenerations.usage('../unsafe'), APIError)
+  assert.equal(calls.length, 0)
+  assert.deepEqual(await imageGenerations.usage(id), data)
+  assert.equal(calls[0].pathname, `/api/v1/image-generations/${id}/usage`)
+  await assert.rejects(imageGenerations.usage('b'.repeat(32)), APIError)
+  data.unknown_costs = 2
+  data.cost_usd = 0
+  await assert.rejects(imageGenerations.usage(id), APIError)
+  data.cost_usd = null
+  assert.deepEqual(await imageGenerations.usage(id), data)
+  const estimate = {
+    requests: 1,
+    cost_usd: 0.062857144,
+    cost_cny: 0.44,
+    input_cny: 0.05,
+    output_cny: 0.39,
+  }
+  Object.assign(data, { estimate })
+  assert.deepEqual(await imageGenerations.usage(id), data)
+  estimate.requests = 2
+  await assert.rejects(imageGenerations.usage(id), APIError)
+  estimate.requests = 1
+  estimate.output_cny = 0.13
+  await assert.rejects(imageGenerations.usage(id), APIError)
+  estimate.output_cny = 0.39
+  data.unknown_costs = 3
+  await assert.rejects(imageGenerations.usage(id), APIError)
+})

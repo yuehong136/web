@@ -68,11 +68,48 @@ export const imageParameterSchema: z.ZodType<ImageParameter> = z.lazy(() =>
     })
     .passthrough(),
 )
+const positiveInteger = z.number().int().positive()
+const referenceLimitsSchema = z.object({
+  mime_types: z
+    .array(z.enum(['image/png', 'image/jpeg', 'image/webp']))
+    .nonempty(),
+  max_bytes: positiveInteger,
+  min_pixels: positiveInteger,
+  max_pixels: positiveInteger,
+  min_edge: positiveInteger,
+  max_ratio: positiveInteger,
+})
+export type ImageReferenceLimits = z.infer<typeof referenceLimitsSchema>
 export const imageGenerationSchema = z.object({
   parameters: z.record(z.string(), imageParameterSchema),
   mask_encoding: z.enum(['alpha', 'binary', 'grayscale']).optional(),
   max_references: z.number().int().nonnegative().optional(),
   per_request: z.array(z.string()),
+  reference_limits: referenceLimitsSchema.optional(),
+  size_limits: z
+    .object({
+      presets: z.array(z.string()),
+      min_pixels: positiveInteger,
+      max_pixels: positiveInteger,
+      max_ratio: z.number().positive(),
+      step: positiveInteger,
+      max_edge: positiveInteger.nullable(),
+    })
+    .optional(),
+  layout_background: z.boolean().optional(),
+  edit_modes: z
+    .array(z.enum(['whole', 'markup', 'mask']))
+    .optional()
+    .catch(undefined),
+  layer_limits: z
+    .object({
+      reference: referenceLimitsSchema.optional(),
+      sizes: z.array(z.string()).nonempty(),
+      max_outputs: positiveInteger,
+      default_max_outputs: positiveInteger,
+    })
+    .optional(),
+  transparent_requires_reference: z.boolean().optional(),
   // Switches that, once a tool turns one on, leave no parameter to the chat
   // model. Absent on older backends.
   per_request_unless: z.array(z.string()).optional(),

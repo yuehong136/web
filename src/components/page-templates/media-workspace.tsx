@@ -29,7 +29,11 @@ export function MediaWorkspace({
   return (
     <div
       ref={bindRoot}
-      className="@container h-full min-h-0 overflow-y-auto text-fg"
+      className={
+        kind === 'images'
+          ? '@container flex h-full min-h-0 flex-col overflow-hidden text-fg'
+          : '@container h-full min-h-0 overflow-y-auto text-fg'
+      }
     >
       <WorkbenchHeaderSlot
         placement={placement}

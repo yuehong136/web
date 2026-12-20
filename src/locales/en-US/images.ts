@@ -1,4 +1,126 @@
+import { work } from './image-artworks'
+
 export const images = {
+  work,
+  catalog: 'Image model catalog',
+  catalogHint:
+    'Only image generation models are shown. To connect a model, go to Model providers in Settings.',
+  usage: {
+    button: 'Usage',
+    title: 'Usage for this generation',
+    attempts: 'Model requests',
+    successful: 'Successful requests',
+    outputs: 'Images generated',
+    cost: 'Recorded cost',
+    reference_one: 'Ark list price · {{count}} request',
+    reference_other: 'Ark list price · {{count}} requests',
+    breakdown: 'Input {{input}} + output {{output}}',
+    dollarReference: 'LiteLLM estimates {{amount}} for the same usage.',
+    referenceHint:
+      'No price was available at generation time. Current estimates are separate from recorded costs. Check your provider’s bill for actual charges.',
+    unknown: 'Cost unknown',
+    partial: 'This total excludes requests with unknown costs ({{count}}).',
+    empty:
+      'No usage recorded yet. Charges may still apply. Refresh later or check with the provider.',
+    failed:
+      'Usage for this generation is unavailable. Check image usage under Model providers in Settings.',
+    hint: 'All candidates or layers from one request share this record. Costs use available rates. Check your provider’s bill for actual charges.',
+  },
+  newDrawing: 'New drawing',
+  recipient:
+    'Submitting will send {{count}} reference image(s) to {{provider}}.',
+  base: 'Base',
+  auxiliary: 'Reference {{index}}',
+  moveLeft: 'Move image {{index}} earlier',
+  moveRight: 'Move image {{index}} later',
+  uploadFailed: 'Upload failed',
+  uploadBlocked:
+    'Retry or remove failed uploads, then check the order before generating.',
+  quantity: '× {{count}}',
+  dimensions: 'Size',
+  options: 'Settings',
+  sizeHelp:
+    'Choose {{presets}} or enter WIDTHxHEIGHT. Use {{min}}–{{max}} pixels and a ratio up to {{ratio}}:1.',
+  edgeHelp: ' Both edges must be multiples of {{step}}, up to {{max}} px.',
+  modelDefault: 'Use model default',
+  resetOptions: 'Reset all settings',
+  transparentReference:
+    'For transparency, use one reference with an alpha channel and set the output format to PNG.',
+  referenceLimits:
+    'Use {{formats}}, up to {{mb}} MB per image. Each edge must be at least {{edge}} pixels. Use {{min}}–{{max}} pixels in total and a ratio up to {{ratio}}:1.',
+  splitInput:
+    'Check access to the original file. Splitting requires one PNG or JPEG. See settings for size limits.',
+  alphaInput:
+    'Check access to the reference. Some models require an image with an alpha channel.',
+  restoreDraft: 'Restore previous draft',
+  dropped: 'Review settings. Removed incompatible fields ({{names}}).',
+  editHint: 'Describe your changes or add more references…',
+  splitHint: 'Optionally describe objects or text to separate…',
+  addHint: 'Upload, drop or paste up to {{max}} images',
+  changeBase: 'Change base image',
+  resetMask:
+    'The selection belongs to the current base. Changing it clears the selection. You can restore your previous draft.',
+  splitConfirm: 'Split this image into layers?',
+  splitCharge:
+    '{{model}} may return up to {{max}} images including the base. Each output is billed.',
+  drop: 'Drop to add references',
+  modelSize:
+    'This size is outside the model limits. Choose a preset or check the size panel.',
+  layerSize: 'For layers, choose a resolution preset or use the model default.',
+  removedRef: 'References from this batch were removed. Check the base image.',
+  versions: 'Compare versions',
+  sideBySide: 'Side by side',
+  wipe: 'Swipe',
+  compareHint:
+    'For matching sizes, drag the divider or use the arrow keys to compare.',
+  reveal: 'Drag to compare images',
+  chooseFirst: 'Edit first',
+  chooseSecond: 'Edit second',
+  center: 'Center',
+  editThis: 'Edit',
+  paint: 'Paint selection',
+  compareBase: 'Compare with base',
+  actions: 'Image actions',
+  pickCompare: 'Select for comparison',
+  deleteBatch: 'Delete batch',
+  openWork: 'View image',
+  layerFiles: 'Layers · {{count}}',
+  candidate: 'Option {{index}} of {{count}}',
+  viewFiles: 'View layers',
+  fit: 'Reset view',
+  layerBase: 'Background',
+  layerIndex: 'Layer {{index}}',
+  stack: 'Stack preview',
+  singleLayer: 'View files',
+  stackHint:
+    'Toggle layers for this preview only. No generation credits are used.',
+  stackLarge: 'This set is large. View and download each layer separately.',
+  stackMissing:
+    'Positions are incomplete. View and download each file separately.',
+  placement: 'Canvas ({{x}}, {{y}}), placed at {{width}} × {{height}}',
+  fileIndex: 'File {{index}}',
+  compare: 'Compare',
+  candidates: 'Options',
+  search: 'Search loaded images by prompt or model',
+  issues: 'Review ({{count}})',
+  refresh: 'Refresh images',
+  firstPick: 'Select the first image',
+  nextPick: 'Choose a second image to compare',
+  noMatch: 'No matches in the loaded images.',
+  fileTotal: 'Images affected: {{count}}.',
+  exampleTitle: {
+    cover: 'Editorial cover',
+    product: 'Product photo',
+    story: 'Storyboard',
+  },
+  example: {
+    cover:
+      'A landscape cover for an urban walking essay. Dappled shadows on a street corner, warm film tones, room for a title on the left.',
+    product:
+      'A matte pale green water bottle on white stone, sunlight from the left, crisp shadows and a minimal background.',
+    story:
+      'Three panels of the same wooden boat passing a valley, a bridge and a fishing port. Pencil lines and light washes, moving from wide to close-up.',
+  },
   delivery_failed:
     'The provider charged for this image, but delivery failed after 30 minutes. Contact your administrator. Do not resubmit.',
   selectionLimit: 'With a selection you can use up to {{max}} references.',
@@ -31,7 +153,7 @@ export const images = {
   changeSelection: 'Edit selection',
   clear: 'Clear selection',
   unsupported: 'Select a model that supports masking or clear the selection.',
-  attach: 'Use as reference',
+  attach: 'Add reference',
   attached: 'Added',
   layers: 'Split layers',
   layerHint:
@@ -39,13 +161,13 @@ export const images = {
   transparency: 'Choose a format that supports transparency, such as PNG.',
   deleting: 'Delete this batch?',
   deleteNote:
-    'This permanently removes the batch from your gallery. Images used in conversations will stay there.',
+    'This permanently removes the batch from your gallery. Images used in artwork versions and conversations are kept.',
   deleteError: 'Couldn’t delete this batch. Try again.',
   save: 'Keep a copy',
   saved: 'Saved separately',
   ephemeral: 'Removed when you delete the chat',
   saveError: 'Couldn’t save this batch. Try again.',
-  gallery: 'My images',
+  gallery: 'My work',
   galleryError: 'Gallery update failed. Refresh for the latest status.',
   empty: 'No images yet',
   emptyHint: 'Describe a new scene or upload a reference to edit.',
