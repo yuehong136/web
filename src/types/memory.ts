@@ -54,6 +54,8 @@ export interface Memory {
 
   // 模型配置
   embd_id: string // 嵌入模型 ID
+  /** Opaque vector-space equality key supplied by the memory list. */
+  embedding_space?: string | null
   llm_id: string // LLM 模型 ID
 
   // 容量和策略

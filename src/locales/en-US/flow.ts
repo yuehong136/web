@@ -511,6 +511,10 @@ export default {
     selectField: 'Select field',
     selectFields: 'Select metadata fields',
     selectMemories: 'Select memories',
+    memoryEmbeddingRule:
+      'Choose memories that use compatible embedding models.',
+    memoryEmbeddingConflict:
+      'Remove unavailable or incompatible memories before adding another.',
     selectRerankModel: 'Select rerank model',
     semiAuto: 'Semi Auto',
     senderEmail: 'From email address',

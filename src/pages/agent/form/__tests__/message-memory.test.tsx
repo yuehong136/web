@@ -40,10 +40,26 @@ beforeEach(() => {
   })
   vi.spyOn(memoryAPI.memory, 'list').mockResolvedValue({
     memory_list: [
-      { id: 'memory-old', name: 'Old memory' },
-      { id: 'memory-new', name: 'New memory' },
+      {
+        id: 'memory-old',
+        name: 'Old memory',
+        embd_id: 'Vector A',
+        embedding_space: 'first',
+      },
+      {
+        id: 'memory-new',
+        name: 'New memory',
+        embd_id: 'Vector B',
+        embedding_space: 'first',
+      },
+      {
+        id: 'other',
+        name: 'Other memory',
+        embd_id: 'Vector C',
+        embedding_space: 'other',
+      },
     ],
-    total_count: 2,
+    total_count: 3,
   } as Awaited<ReturnType<typeof memoryAPI.memory.list>>)
 })
 afterEach(async () => {
@@ -54,10 +70,10 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
-async function render(enabled?: boolean) {
+async function render(enabled?: boolean, ids = ['memory-old']) {
   const form: Record<string, unknown> = {
     content: ['Owned response'],
-    memory_ids: ['memory-old'],
+    memory_ids: ids,
   }
   if (enabled !== undefined) form.structured_memory = enabled
   const node = buildGraphNode(Operator.Message, { id: 'Message:source', form })
@@ -88,6 +104,17 @@ function current() {
   return useGraphStore.getState().nodes.find((n) => n.id === 'Message:source')!
     .data.form as Record<string, unknown>
 }
+async function openMemorySelector() {
+  await vi.waitFor(() => expect(container.textContent).toContain('Old memory'))
+  const triggers = [...container.querySelectorAll<HTMLButtonElement>('button')]
+  const selector = triggers.find((el) =>
+    el.textContent?.includes('Old memory'),
+  )!
+  await act(async () => selector.click())
+}
+const option = (key: string) =>
+  document.querySelector<HTMLElement>(`[data-value="${key}"]`)!
+
 it('legacy Message starts off, an explicit switch writes a boolean and a saved reload restores it', async () => {
   await render()
   expect(structuredSwitch().getAttribute('aria-checked')).toBe('false')
@@ -117,12 +144,7 @@ it('changing the memory selection preserves the explicit mode and never creates 
   const create = vi.spyOn(memoryAPI.sources, 'create'),
     maintenance = vi.spyOn(memoryAPI.dreaming, 'create')
   await render(true)
-  await vi.waitFor(() => expect(container.textContent).toContain('Old memory'))
-  const triggers = [...container.querySelectorAll<HTMLButtonElement>('button')]
-  const selector = triggers.find((el) =>
-    el.textContent?.includes('Old memory'),
-  )!
-  await act(async () => selector.click())
+  await openMemorySelector()
   await vi.waitFor(() =>
     expect(document.querySelector('[data-value="memory-new"]')).not.toBeNull(),
   )
@@ -163,4 +185,51 @@ it('explains authenticated structured scope in both locales and preserves the le
   await act(async () => structuredSwitch().click())
   await vi.waitFor(() => expect(current().structured_memory).toBe(false))
   expect(current().user_id).toBe(' legacy user ')
+})
+
+it('uses server vector spaces, lets the user remove stale selections and unlocks the menu after clearing', async () => {
+  await render(true, ['memory-old', 'other'])
+  await openMemorySelector()
+  await vi.waitFor(() => expect(option('memory-new')).not.toBeNull())
+  expect(option('memory-new').textContent).toContain('Vector B')
+  expect(container.textContent).toContain('flow.memoryEmbeddingConflict')
+  expect(option('memory-new').hasAttribute('data-disabled')).toBe(true)
+  await act(async () => option('other').click())
+  await vi.waitFor(() => expect(current().memory_ids).toEqual(['memory-old']))
+  expect(option('memory-new').hasAttribute('data-disabled')).toBe(false)
+  expect(option('other').hasAttribute('data-disabled')).toBe(true)
+  await act(async () => option('other').click())
+  expect(current().memory_ids).toEqual(['memory-old'])
+  await act(async () => option('memory-old').click())
+  await vi.waitFor(() => expect(current().memory_ids).toEqual([]))
+  expect(option('other').hasAttribute('data-disabled')).toBe(false)
+  await act(async () => option('other').click())
+  await vi.waitFor(() => expect(current().memory_ids).toEqual(['other']))
+})
+
+it('never guesses the embedding space of an unavailable selected bank', async () => {
+  await render(true, ['memory-old', 'missing'])
+  await openMemorySelector()
+  await vi.waitFor(() => expect(option('memory-new')).not.toBeNull())
+  expect(option('memory-new').hasAttribute('data-disabled')).toBe(true)
+  expect(current().memory_ids).toEqual(['memory-old', 'missing'])
+  await act(async () => option('memory-old').click())
+  await vi.waitFor(() => expect(current().memory_ids).toEqual(['missing']))
+  expect(option('memory-new').hasAttribute('data-disabled')).toBe(true)
+})
+
+it('falls back to exact embedding IDs when the server omits vector space metadata', async () => {
+  vi.mocked(memoryAPI.memory.list).mockResolvedValue({
+    memory_list: [
+      { id: 'memory-old', name: 'Old memory', embd_id: 'a' },
+      { id: 'memory-new', name: 'New memory', embd_id: 'b' },
+      { id: 'matching', name: 'Matching', embd_id: 'a' },
+    ],
+    total_count: 3,
+  } as Awaited<ReturnType<typeof memoryAPI.memory.list>>)
+  await render(true)
+  await openMemorySelector()
+  await vi.waitFor(() => expect(option('matching')).not.toBeNull())
+  expect(option('matching').hasAttribute('data-disabled')).toBe(false)
+  expect(option('memory-new').hasAttribute('data-disabled')).toBe(true)
 })
