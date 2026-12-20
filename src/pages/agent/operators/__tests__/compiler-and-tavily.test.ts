@@ -159,18 +159,18 @@ void test('Wikipedia and PubMed expose JSON to downstream nodes and omit unconfi
     formalized_content: { type: 'string', value: '' },
     json: { type: 'Array<Object>', value: [] },
   }
-  assert.deepEqual(dsl.components['Wikipedia:1'].obj.params, {
+  assert.deepEqual(dsl.components['Wikipedia:1']?.obj.params, {
     top_n: 10,
     query: 'sys.query',
     language: 'en',
     outputs,
   })
-  assert.deepEqual(dsl.components['PubMed:2'].obj.params, {
+  assert.deepEqual(dsl.components['PubMed:2']?.obj.params, {
     top_n: 12,
     query: 'sys.query',
     outputs,
   })
-  assert.deepEqual(dsl.components['Agent:3'].obj.params.tools, [
+  assert.deepEqual(dsl.components['Agent:3']?.obj.params.tools, [
     { component_name: Operator.PubMed, params: { top_n: 8 } },
     {
       component_name: Operator.PubMed,
@@ -203,8 +203,8 @@ void test('older Wikipedia Bokmål selections use the runtime language code in b
     }),
   ]
   const { components } = serializeGraphToDsl({ graph: { nodes, edges: [] } })
-  assert.equal(components.Wiki.obj.params.language, 'nb')
-  assert.deepEqual(components.Nested.obj.params.tools, [
+  assert.equal(components.Wiki?.obj.params.language, 'nb')
+  assert.deepEqual(components.Nested?.obj.params.tools, [
     {
       component_name: Operator.Wikipedia,
       params: { language: 'nb', top_n: 3 },
