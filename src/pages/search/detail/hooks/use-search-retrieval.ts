@@ -1,3 +1,4 @@
+import { withDocumentUrls } from '@/utils/reference-replacer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { knowledgeAPI } from '@/api/knowledge'
 import type { ChunkResult, DocAgg, SearchTurn } from '@/types/search'
@@ -88,7 +89,10 @@ export function useSearchRetrieval(
               : { ...values, [turnId]: response.doc_aggs },
           )
         updateTurn(turnId, {
-          chunks: response.chunks as ChunkResult[],
+          chunks: withDocumentUrls(
+            response.chunks as ChunkResult[],
+            response.doc_aggs,
+          ),
           total: response.total,
           docAggs: response.doc_aggs,
         })

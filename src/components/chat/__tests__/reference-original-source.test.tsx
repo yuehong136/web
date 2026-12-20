@@ -1,3 +1,4 @@
+import { extractReferencesFromSSEData } from '@/utils/reference-replacer'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -178,4 +179,39 @@ describe('original source links', () => {
     expect(sheet.querySelector('a')).toBeNull()
     expect(sheet.textContent).toContain('暂无可查看的原始来源')
   })
+})
+
+it('joins page links by document identity on the current frame only and respects direct links and file precedence', async () => {
+  const chunks = {
+    '7': { ...webChunk, url: null },
+    '13': { document_id: 'd2', document_url: 'https://direct.example/path' },
+    '22': { ...documentChunk, url: 'https://web.example/' },
+    '24': { document_id: 'd4' },
+  }
+  const doc_aggs = [
+    { doc_id: 'd4', url: 'javascript:alert(1)' },
+    { doc_id: 'd2', url: 'https://wrong.example' },
+    { doc_id: webChunk.document_id, url: 'https://web.example/path' },
+  ]
+  const rows = extractReferencesFromSSEData({ reference: { chunks, doc_aggs } })
+  expect(rows.map((x) => x.reference_key)).toEqual(['7', '13', '22', '24'])
+  expect(getOriginalSource(rows[0])).toEqual({
+    kind: 'web',
+    url: 'https://web.example/path',
+  })
+  expect(getOriginalSource(rows[1])).toEqual({
+    kind: 'web',
+    url: 'https://direct.example/path',
+  })
+  expect(getOriginalSource(rows[2])?.kind).toBe('document')
+  expect(getOriginalSource(rows[3])).toBeNull()
+  expect(
+    getOriginalSource(extractReferencesFromSSEData({ chunks })[0]),
+  ).toBeNull()
+  const sheet = await openSheet(rows[0])
+  expect(
+    sheet
+      .querySelector('a[href="https://web.example/path"]')
+      ?.getAttribute('rel'),
+  ).toContain('noreferrer')
 })
