@@ -173,7 +173,11 @@ export function changedFields(
   }
   walk(c.base, c.current, c.incoming, [
     path.at(-1) === 'order' ? 'order' : path[0],
-    ...(path[0] === 'board' ? path.slice(1) : []),
+    ...(path[0] === 'board'
+      ? path.slice(1)
+      : path[0] === 'shots'
+        ? path.slice(2)
+        : []),
   ])
   return rows
 }
@@ -186,4 +190,21 @@ export function unlocked(prev: Cut, next: Cut) {
   return [...next.clips, ...next.audio, ...next.board.layers].filter(
     (c) => locked.has(c.id) && !c.locked,
   ).length
+}
+
+export function directionChanges(prev: Cut, next: Cut) {
+  const old = new Map(prev.shots.map((s) => [s.id, s]))
+  return next.shots.flatMap((s) => {
+    const before = old.get(s.id)
+    if (!before) return []
+    return (['scene', 'note'] as const)
+      .filter((k) => s[k] !== before[k])
+      .map((k) => ({
+        key: s.id + k,
+        title: s.title,
+        label: k === 'scene' ? ('scene' as const) : ('notes' as const),
+        before: before[k],
+        after: s[k],
+      }))
+  })
 }

@@ -125,7 +125,6 @@ export const reviewLabels = {
   pass_readonly: 'This review link is view only.',
   invalid_comparison: 'Compare different versions of the same media type.',
   release_outdated: 'Review the latest revision before publishing.',
-  approval_required: 'Approval is required.',
   screen_exists: 'Select the existing review for this version.',
   rvAdd: 'Added',
   rvRemove: 'Removed',
@@ -251,4 +250,5 @@ export const reviewLabels = {
   rvFindCut: 'Go to changed span · {{time}}',
   rvStopCut: 'Stop cut preview',
   rvPlayCut: 'Loop with ½ s on each side',
+  review_approval_required: 'Approval is required.',
 } as const

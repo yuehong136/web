@@ -117,3 +117,23 @@
     }
   }
 }
+
+@layer components {
+  .tm-direction-list,
+  .tm-direction-list > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+  .tm-direction-list > div {
+    padding: var(--space-sm) var(--space-md);
+    border-inline-start: 2px solid var(--color-accent-solid);
+    background: var(--color-fill-muted);
+    border-radius: var(--radius-sm);
+    line-height: 1.55;
+    white-space: pre-wrap;
+  }
+  .tm-direction-list del {
+    color: var(--color-fg-muted);
+  }
+}

@@ -10,13 +10,8 @@ import { useSession, SessionProvider } from '../session'
 import { isDirty, type DeskStore } from '../desk'
 import { keyOf } from '../common'
 import { newId } from '@/api/creative'
-import {
-  addVersion,
-  bind,
-  describePlacement,
-  createLine,
-  changeLine,
-} from '../scene-edits'
+import { addVersion, bind, createLine, changeLine } from '../scene-edits'
+import { describePlacement } from '../shot-details'
 import { indexCut } from '../timeline'
 import { groupShots, divide } from '../scene-tree'
 import {

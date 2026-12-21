@@ -1,7 +1,8 @@
 import { useId, useState } from 'react'
 import { ArrowLeft, ArrowRight, Copy, Lock, Trash2, Unlock } from 'lucide-react'
-import { newId } from '@/api/creative'
-import type { Clip, Cut, Shot, Sound } from '@/api/creative-document'
+import { describePlacement } from './shot-details'
+import { ShotTitle } from './shot-title'
+import type { Clip, Sound } from '@/api/creative-document'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -67,39 +68,16 @@ export function Numeric({
   )
 }
 
-// A split initially shares its shot. Editing its direction must not retitle other cuts.
-export function direct(
-  doc: Cut,
-  segment: Segment,
-  patch: Partial<Pick<Shot, 'scene' | 'title' | 'note'>>,
-): Cut {
-  const { clip, shot } = segment
-  if (!doc.clips.some((c) => c.id !== clip.id && c.shot_id === shot.id))
-    return { ...doc, shots: patchById<Shot>(doc.shots, shot.id, patch) }
-  const takes = shot.takes.map((t) => ({ ...t, id: newId() }))
-  const selected = shot.takes.findIndex((t) => t.id === clip.take_id)
-  const clone = { ...shot, ...patch, id: newId(), takes }
-  return {
-    ...doc,
-    shots: [...doc.shots, clone],
-    clips: patchById(doc.clips, clip.id, {
-      shot_id: clone.id,
-      take_id: takes[selected]?.id ?? null,
-    }),
-  }
-}
-
 function Direction({ segment }: { segment: Segment }) {
   const { shot, clip } = segment
   const tx = useText()
   const { store } = useSession()
   const uid = useId()
-  const [draft, name] = useState<string>()
   const edit = (key: 'title' | 'scene' | 'note', value: string) => {
     store
       .getState()
       .edit(
-        (doc) => ({ document: direct(doc, segment, { [key]: value }) }),
+        (doc) => ({ document: describePlacement(doc, clip.id, key, value) }),
         clip.id + key,
       )
   }
@@ -107,22 +85,13 @@ function Direction({ segment }: { segment: Segment }) {
     <div className="cs-form">
       <Label htmlFor={uid + '-title'}>
         {tx('clipName')}
-        <Input
+        <ShotTitle
           id={uid + '-title'}
-          inputSize="sm"
-          disabled={clip.locked}
-          maxLength={120}
-          value={draft ?? shot.title}
-          onChange={(e) => name(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing)
-              e.currentTarget.blur()
-          }}
-          onBlur={() => {
-            if (draft?.trim() && draft !== shot.title)
-              edit('title', draft.trim())
-            name(undefined)
-          }}
+          key={clip.id}
+          compact
+          title={shot.title}
+          locked={clip.locked}
+          update={(v) => edit('title', v)}
         />
       </Label>
       <Label htmlFor={uid + '-scene'}>

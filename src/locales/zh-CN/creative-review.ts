@@ -124,7 +124,6 @@ export const reviewLabels = {
   pass_readonly: '此审片链接仅供查看。',
   invalid_comparison: '请对照两个不同版本的同类媒体。',
   release_outdated: '已有新版本，请审阅最新版本后再发布。',
-  approval_required: '请先通过评审。',
   screen_exists: '这个版本已有审片，请从列表中打开。',
   rvAdd: '新增',
   rvRemove: '移除',
@@ -248,4 +247,5 @@ export const reviewLabels = {
   rvFindCut: '定位切换差异 · {{time}}',
   rvStopCut: '停止切点预览',
   rvPlayCut: '循环对照 · 前后各半秒',
+  review_approval_required: '请先通过评审。',
 } as const

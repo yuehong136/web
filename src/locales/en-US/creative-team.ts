@@ -120,4 +120,6 @@ export const teamLabels = {
   tmReplace: 'Current version → merged version',
   tmHold: 'Resolve each conflict, then preview the result.',
   tmShowMore: 'Show more changes',
+  tmFocused:
+    'Choose only this field. Independent changes are kept and shown in the merge preview.',
 } as const

@@ -111,4 +111,5 @@ export const teamLabels = {
   tmReplace: '当前版本 → 合并后',
   tmHold: '逐项核对差异，之后再试放。',
   tmShowMore: '展开更多差异',
+  tmFocused: '只决定这一项。其他互不冲突的修改会保留，可在合并结果中核对。',
 } as const

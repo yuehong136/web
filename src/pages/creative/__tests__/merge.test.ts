@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { documentA, data } from './studio-fixtures'
 import {
   changedFields,
+  directionChanges,
   conflictTitle,
   itemNames,
   remaining,
@@ -75,4 +76,24 @@ it('prevents large collection comparisons from flooding the dialog', () => {
     12,
   )
   expect(rows).toHaveLength(13)
+})
+
+it('names the actual conflict field and shows independent direction changes in context', () => {
+  const s = documentA.shots[0]
+  const title = {
+    key: 'shots/' + s.id + '/title',
+    base: 'A',
+    current: 'B',
+    incoming: 'C',
+  }
+  expect(changedFields(title, names, tx, 6)).toEqual([
+    { label: 'tmShot · rvTitleDelta', values: ['A', 'B', 'C'] },
+  ])
+  const next = {
+    ...documentA,
+    shots: [{ ...s, title: 'B', note: 'Mist' }, ...documentA.shots.slice(1)],
+  }
+  expect(directionChanges(documentA, next)).toMatchObject([
+    { title: 'B', label: 'notes', after: 'Mist' },
+  ])
 })

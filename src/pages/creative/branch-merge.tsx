@@ -33,6 +33,7 @@ import { isDirty } from './desk'
 import { Problem, Tool, useText } from './common'
 import {
   changedFields,
+  directionChanges,
   conflictTitle,
   itemNames,
   remaining,
@@ -114,7 +115,9 @@ function Summary({
   prev: Cut
 }) {
   const tx = useText()
+  const [limit, more] = useState(8)
   const risk = unlocked(prev, doc)
+  const changes = directionChanges(prev, doc)
   const { items, audio, format } = plan.delta
   return (
     <div className="tm-results">
@@ -122,6 +125,28 @@ function Summary({
       {!!risk && <span className="tm-risk">{tx('tmRisk', { n: risk })}</span>}
       {!isEqual(prev.book, doc.book) && <span>{tx('sceneBookChanged')}</span>}
       {!isEqual(prev.shots, doc.shots) && <span>{tx('shotsChanged')}</span>}
+      {changes.length > 0 && (
+        <div className="tm-direction-list">
+          {changes.slice(0, limit).map((row) => (
+            <div key={row.key}>
+              <small>
+                {row.title} · {tx(row.label)}
+              </small>
+              {row.before && <del>{row.before}</del>}
+              <span>{row.after || '—'}</span>
+            </div>
+          ))}
+          {limit < changes.length && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => more(limit + 12)}
+            >
+              {tx('tmShowMore')}
+            </Button>
+          )}
+        </div>
+      )}
       <Suspense fallback={<output>{tx('checkEdit')}</output>}>
         {(items.length > 0 || audio || format) && (
           <DeltaList delta={plan.delta} />
@@ -251,7 +276,14 @@ function Resolve({
               choice={chosen}
               pick={(side) => change({ ...picks, [selected.key]: side })}
             />
-            <small>{tx('tmContext')}</small>
+            <small>
+              {tx(
+                selected.key.startsWith('shots/') &&
+                  selected.key.split('/').length === 3
+                  ? 'tmFocused'
+                  : 'tmContext',
+              )}
+            </small>
           </>
         )}
         {result.isFetching && <output>{tx('checkEdit')}</output>}

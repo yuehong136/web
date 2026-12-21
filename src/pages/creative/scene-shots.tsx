@@ -32,7 +32,9 @@ import {
   moveScene,
 } from './scene-tree'
 import { useSession } from './session'
-import { describePlacement, patchScript } from './scene-edits'
+import { patchScript } from './scene-edits'
+import { describePlacement } from './shot-details'
+import { ShotTitle } from './shot-title'
 import { Organize, ordinal } from './scene-index'
 import type { SceneFocus } from './scene-viewer'
 import { appendShots, reorder, timecode, trim, FPS } from './timeline'
@@ -284,21 +286,12 @@ export function SceneShots({ tree, block, item }: SceneFocus) {
           htmlFor="cs-placement-title"
         >
           {tx('seqExtra')}
-          <Input
+          <ShotTitle
             id="cs-placement-title"
-            key={item.shot.title}
-            defaultValue={item.shot.title}
-            disabled={item.clip.locked}
-            maxLength={120}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing)
-                e.currentTarget.blur()
-            }}
-            onBlur={(e) => {
-              const el = e.currentTarget
-              el.value = el.value.trim() || item.shot.title
-              describeShot('title', el.value)
-            }}
+            key={item.clip.id}
+            title={item.shot.title}
+            locked={item.clip.locked}
+            update={(v) => describeShot('title', v)}
           />
         </Label>
         <Label
