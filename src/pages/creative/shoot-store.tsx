@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { createStore, useStore } from 'zustand'
 import type { EditMark } from '@/api/image-edits'
+import type { EditSkill, Knobs } from './skill-model'
 import type { ShootModel } from '@/api/creative-shoots'
 import {
   activeRegion,
@@ -23,6 +24,10 @@ import { clamp } from './timeline'
 export type PreviewPick = { id: string; index: number }
 export type StudioDraft = Setup & {
   source: Subject
+  skillChoice?: string
+  skillInputs?: Record<string, Knobs>
+  skillEdit?: EditSkill
+  skillUndo?: { before: Aim[]; applied: Aim[] }
   playing: boolean
   history: boolean
   suggestionUndo?: { prior: Sample[]; applied: Sample[]; index: number }

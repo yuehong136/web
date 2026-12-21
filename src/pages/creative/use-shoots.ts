@@ -8,6 +8,9 @@ import {
   type Direction,
   type Consent,
 } from '@/api/creative-shoots'
+import { studioSkills } from '@/api/creative-skills'
+import type { SkillRequest } from '@/api/creative-recipes'
+import { skillKeys } from './use-skills'
 import { useSession } from './session'
 import { useTake } from './shoot-store'
 
@@ -49,6 +52,7 @@ const local: Consent = {
 }
 type Command =
   | { kind: 'quote'; direction: Direction }
+  | { kind: 'skill'; input: SkillRequest }
   | { kind: 'approve'; intent: Intent; consent: Consent }
   | { kind: 'collect' | 'stop'; id: string }
 
@@ -64,9 +68,14 @@ export function useShootActions() {
     gcTime: 0,
     networkMode: 'always',
     mutationFn: async (cmd: Command): Promise<Intent | Shoot> => {
-      if (cmd.kind === 'quote') {
-        const { direction } = cmd
-        const offer = await shoots.quote(pid, direction, newId())
+      if (cmd.kind === 'quote' || cmd.kind === 'skill') {
+        const { direction, offer } =
+          cmd.kind === 'skill'
+            ? await studioSkills.quote(pid, cmd.input, newId())
+            : {
+                direction: cmd.direction,
+                offer: await shoots.quote(pid, cmd.direction, newId()),
+              }
         const request = newId()
         if (offer.scope.cost.calls) return { direction, offer, request }
         return shoots.approve(pid, offer, direction, local, request)
@@ -83,6 +92,8 @@ export function useShootActions() {
         return
       }
       review(null)
+      if (result.scope.skill)
+        void cache.invalidateQueries({ queryKey: skillKeys.root(owner) })
       await cache.cancelQueries({ queryKey: id })
       cache.setQueryData<Recent>(id, (prior) => ({
         items: [
@@ -115,6 +126,7 @@ export function useShootActions() {
         request.reset()
       }
     },
+    skill: (input: SkillRequest) => send({ kind: 'skill', input }),
     quote: (direction: Direction) => send({ kind: 'quote', direction }),
     approve: (intent: Intent, consent: Consent) =>
       send({ kind: 'approve', intent, consent }),

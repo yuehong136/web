@@ -57,6 +57,7 @@ interface Desk {
   reviewing: { seed?: { revision_id: string; media_id: string } } | null
   reviewDraft: boolean
   directing: boolean
+  crafting?: boolean
   trial: Trial | null
   left: boolean
   right: Panel | null

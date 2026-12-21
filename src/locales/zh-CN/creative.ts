@@ -1,3 +1,4 @@
+import { skillLabels } from './creative-skills'
 import { reviewLabels } from './creative-review'
 import { teamLabels } from './creative-team'
 import { briefLabels } from './creative-brief'
@@ -7,6 +8,7 @@ import { shootLabels } from './creative-shoot'
 
 export default {
   creative: {
+    ...skillLabels,
     ...reviewLabels,
     ...teamLabels,
     ...briefLabels,
