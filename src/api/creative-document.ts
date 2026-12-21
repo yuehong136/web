@@ -192,7 +192,7 @@ export const usesSchema = z.object({
 })
 const dimensions = z.tuple([z.number().positive(), z.number().positive()])
 export const capabilitySchema = z.discriminatedUnion('enabled', [
-  z.object({ enabled: z.literal(false) }),
+  z.object({ enabled: z.literal(false), shared_inbox: z.boolean().optional() }),
   z.object({
     enabled: z.literal(true),
     fps: z.literal(24),
@@ -200,6 +200,7 @@ export const capabilitySchema = z.discriminatedUnion('enabled', [
     shoots: z.boolean().optional(),
     production: z.boolean().optional(),
     collaboration: z.boolean().optional(),
+    shared_inbox: z.boolean().optional(),
     windward: z.boolean().optional(),
     media: z.boolean(),
     fonts: z.array(z.object({ key: z.string(), family: z.string() })),

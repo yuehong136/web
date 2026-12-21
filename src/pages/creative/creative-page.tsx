@@ -139,8 +139,11 @@ function Studio({ owner }: { owner: string }) {
       ) : !caps.data.enabled ? (
         <div className="cs-library">
           <div className="cs-library-body">
-            <BranchInbox owner={owner} standalone />
-            <p className="text-fg-muted">{tx('disabled')}</p>
+            {caps.data.shared_inbox ? (
+              <BranchInbox owner={owner} standalone />
+            ) : (
+              <p className="text-fg-muted">{tx('disabled')}</p>
+            )}
           </div>
         </div>
       ) : pid && !bid ? (

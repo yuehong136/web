@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client'
 import { creative, newId } from '@/api/creative'
+import { teams } from '@/api/creative-team'
 import type { Asset } from '@/api/creative-document'
 import { jobs, type Receipt } from '@/api/creative-jobs'
 import { imageArtworks } from '@/api/image-artworks'
@@ -476,6 +477,33 @@ it('discards a new caption on Escape and never inserts an empty layer', async ()
   expect(done).toHaveBeenCalledOnce()
   expect(desk.getState().doc.board.layers).toHaveLength(0)
   expect(desk.getState().past).toHaveLength(0)
+})
+
+it('only fetches shared branches when advertised, independently of personal collaboration access', async () => {
+  vi.spyOn(creative, 'projects').mockResolvedValue([])
+  const project = data.project
+  const branch = data.branches[0]
+  const list = vi
+    .spyOn(teams, 'inbox')
+    .mockResolvedValue([{ project, branch, role: 'editor', author: 'A' }])
+  const library = (shared_inbox?: boolean) => (
+    <ProjectLibrary
+      owner="me"
+      caps={{ ...caps, shared_inbox, collaboration: false }}
+      enter={vi.fn()}
+    />
+  )
+  await mount(library())
+  await mount(library(false))
+  expect(list).not.toHaveBeenCalled()
+  await mount(library(true))
+  await settle(() => !!host.querySelector('.tm-inbox a'))
+  expect(list).toHaveBeenCalledOnce()
+  expect(host.querySelector('.tm-inbox a')?.getAttribute('href')).toContain(
+    '?branch=' + rev.branch_id + '&team=1',
+  )
+  await mount(library(false))
+  expect(host.querySelector('.tm-inbox')).toBeNull()
 })
 
 it('snapshots a live FileList before clearing the picker, including consecutive selections', async () => {

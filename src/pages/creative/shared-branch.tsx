@@ -28,13 +28,18 @@ export function BranchInbox({
     queryKey: teamKeys.inbox(owner),
     queryFn: ({ signal }) => teams.inbox(signal),
     staleTime: 15000,
-    refetchInterval: 45000,
+    refetchInterval: (q) => (q.state.error ? false : 45000),
     gcTime: 0,
     retry: false,
   })
+  const empty = standalone ? (
+    <p className="text-fg-muted">
+      {tx('disabled')} · {tx('tmNoShared')}
+    </p>
+  ) : null
   if (inbox.isError) {
     if (inbox.error instanceof APIError && inbox.error.status === 404)
-      return null
+      return empty
     return (
       <Problem reason={inbox.error}>
         <Button
@@ -50,7 +55,9 @@ export function BranchInbox({
   if (!inbox.data?.length)
     return standalone && inbox.isLoading ? (
       <output>{tx('loading')}</output>
-    ) : null
+    ) : (
+      empty
+    )
   return (
     <section className="tm-inbox">
       <style>{styles}</style>

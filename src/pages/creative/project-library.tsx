@@ -272,7 +272,7 @@ export function ProjectLibrary({
             start={() => start('sample')}
           />
         </div>
-        <BranchInbox owner={owner} />
+        {caps.shared_inbox && <BranchInbox owner={owner} />}
         {!caps.media && <p className="cs-muted">{tx('unavailable')}</p>}
         <h2 className="cs-recent-header">
           <FolderOpen />
