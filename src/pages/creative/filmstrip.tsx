@@ -81,7 +81,7 @@ function Controls({
   zoom: number
   setZoom: (z: number) => void
 }) {
-  const { store } = useSession()
+  const { store, sharedBranch } = useSession()
   const doc = useDesk(liveDocument)
   const focus = useDesk((s) => s.focus)
   const trial = useDesk((s) => !!s.trial)
@@ -111,7 +111,7 @@ function Controls({
         </Tool>
         <Tool
           label={tx(selected?.locked ? 'unlock' : 'lock')}
-          disabled={!selected || trial}
+          disabled={!selected || trial || !!sharedBranch}
           onClick={() => actions.lock(focus)}
         >
           {selected?.locked ? <Lock /> : <Unlock />}

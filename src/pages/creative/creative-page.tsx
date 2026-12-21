@@ -17,6 +17,7 @@ import { ProjectLibrary } from './project-library'
 import { projectLink, ResolveProject } from './recent'
 import { SessionProvider } from './session'
 import { Workspace } from './workspace'
+import { SharedBranch, BranchInbox } from './shared-branch'
 
 function Project({
   owner,
@@ -108,7 +109,13 @@ function Studio({ owner }: { owner: string }) {
       >
         {title}
       </WorkbenchHeaderSlot>
-      {caps.isError ? (
+      {pid && bid && params.get('team') === '1' ? (
+        <SharedBranch
+          key={'team:' + pid + ':' + bid}
+          scope={{ owner, pid, bid }}
+          leave={() => void navigate(ROUTES.CREATIVE)}
+        />
+      ) : caps.isError ? (
         <Problem reason={caps.error}>
           <Button variant="outline" onClick={() => void caps.refetch()}>
             {tx('retry')}
@@ -117,7 +124,12 @@ function Studio({ owner }: { owner: string }) {
       ) : !caps.data ? (
         <output className="m-auto">{tx('loading')}</output>
       ) : !caps.data.enabled ? (
-        <div className="m-auto text-fg-muted">{tx('disabled')}</div>
+        <div className="cs-library">
+          <div className="cs-library-body">
+            <BranchInbox owner={owner} standalone />
+            <p className="text-fg-muted">{tx('disabled')}</p>
+          </div>
+        </div>
       ) : pid && !bid ? (
         <ResolveProject owner={owner} pid={pid} />
       ) : pid && bid ? (

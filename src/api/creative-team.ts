@@ -13,6 +13,7 @@ import {
   projectSchema,
   branchSchema,
   snapshotSchema,
+  capabilitySchema,
   assetSchema,
   historySchema,
   cutSchema,
@@ -44,6 +45,7 @@ const teamInfo = z.object({
     .nullable(),
   members: z.array(person.extend({ user_id: id, role, active: z.boolean() })),
 })
+const sharedSnapshot = snapshotSchema.extend({ capabilities: capabilitySchema })
 const count = z.number().int().nonnegative()
 export const deltaSchema = z.object({
   format: z.boolean(),
@@ -182,13 +184,18 @@ export const teams = {
   },
   async open(s: Scope, signal?: AbortSignal) {
     const cut = studioValue(
-      snapshotSchema,
+      sharedSnapshot,
       await apiClient.get<unknown>(teamRoot(s) + '/cut', {
         ...studioConfig,
         signal,
       }),
     )
     if (
+      !cut.capabilities.enabled ||
+      !cut.capabilities.collaboration ||
+      cut.capabilities.shoots ||
+      cut.capabilities.planner ||
+      cut.capabilities.production ||
       cut.project.id !== s.pid ||
       cut.revision.branch_id !== s.bid ||
       cut.branches.length !== 1 ||
@@ -197,7 +204,7 @@ export const teams = {
       cut.assets.some((a) => a.variants.includes('original'))
     )
       throw new APIError(502, 'INCONSISTENT_SHARED_CUT', 'invalid_document')
-    return cut
+    return { ...cut, capabilities: cut.capabilities }
   },
   async upload(s: Scope, file: File, proof: string, key = newId()) {
     if (file.size > 128 * 1024 ** 2)

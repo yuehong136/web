@@ -11,7 +11,7 @@ import type { Asset } from '@/api/creative-document'
 import { audioSamples, TICK } from './dialogue-clock'
 import { useText } from './common'
 
-export type Space = { owner: string; pid: string }
+export type Space = { owner: string; pid: string; sharedBranch?: string }
 // The same decoded media may appear in both monitors and several thumbnails.
 const urls = new WeakMap<Blob, { url: string; refs: number }>()
 export function useObjectUrl(blob?: Blob) {
@@ -40,14 +40,28 @@ export function useMedia(
   variant: 'proxy' | 'poster' = 'proxy',
 ) {
   const { data, isError, refetch } = useQuery({
-    queryKey: ['creative', space.owner, 'bytes', space.pid, asset?.id, variant],
+    queryKey: [
+      'creative',
+      space.owner,
+      'bytes',
+      space.pid,
+      asset?.id,
+      variant,
+      ...(space.sharedBranch ? [space.sharedBranch] : []),
+    ],
     queryFn: ({ signal }) =>
-      creative.content(space.pid, asset!.id, variant, signal),
+      creative.content(
+        space.pid,
+        asset!.id,
+        variant,
+        signal,
+        space.sharedBranch,
+      ),
     enabled: !!asset && asset.variants.includes(variant),
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: Infinity,
-    gcTime: variant === 'poster' ? 90000 : 4000,
+    gcTime: space.sharedBranch ? 0 : variant === 'poster' ? 90000 : 4000,
   })
   return { url: useObjectUrl(data), blob: data, isError, refetch }
 }

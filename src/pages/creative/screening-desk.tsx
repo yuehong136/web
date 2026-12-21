@@ -397,7 +397,7 @@ export function ProjectScreenings({
   leave: () => void
   save: () => void
 }) {
-  const { data, store, owner, pid, audio, library } = useSession()
+  const { data, store, owner, pid, audio, library, sharedBranch } = useSession()
   const review = useDesk((s) => s.reviewing)
   const dirty = useDesk(isDirty)
   const base = data.revision
@@ -425,7 +425,7 @@ export function ProjectScreenings({
       head={base.number}
       current={base}
       leave={leave}
-      save={save}
+      save={sharedBranch ? undefined : save}
       seed={review?.seed}
       edit={dirty ? undefined : edit}
       dirty={mark}

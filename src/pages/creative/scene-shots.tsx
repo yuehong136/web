@@ -39,7 +39,7 @@ import { appendShots, reorder, timecode, trim, FPS } from './timeline'
 
 export function SceneShots({ tree, block, item }: SceneFocus) {
   const tx = useText()
-  const { store, library } = useSession()
+  const { store, library, sharedBranch } = useSession()
   const { edit } = store.getState()
   const { episode, scene } = block
   const i = tree.blocks.indexOf(block)
@@ -215,36 +215,38 @@ export function SceneShots({ tree, block, item }: SceneFocus) {
             />
           </Label>
           <small>{tx('sceneKeepAudio')}</small>
-          <div className="cs-seq-quick">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                store.setState({
-                  playing: false,
-                  scenePane: 'sceneRuns',
-                  sceneTask: { mode: 'preview', target: scene.id },
-                })
-              }
-            >
-              <Play />
-              {tx('runSample')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                store.setState({
-                  playing: false,
-                  scenePane: 'sceneRuns',
-                  sceneTask: { mode: 'script', target: scene.id },
-                })
-              }
-            >
-              <Sparkles />
-              {tx('runAnalyze')}
-            </Button>
-          </div>
+          {!sharedBranch && (
+            <div className="cs-seq-quick">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  store.setState({
+                    playing: false,
+                    scenePane: 'sceneRuns',
+                    sceneTask: { mode: 'preview', target: scene.id },
+                  })
+                }
+              >
+                <Play />
+                {tx('runSample')}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  store.setState({
+                    playing: false,
+                    scenePane: 'sceneRuns',
+                    sceneTask: { mode: 'script', target: scene.id },
+                  })
+                }
+              >
+                <Sparkles />
+                {tx('runAnalyze')}
+              </Button>
+            </div>
+          )}
         </section>
       ) : (
         <section className="cs-seq-setup">

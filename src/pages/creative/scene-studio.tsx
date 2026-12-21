@@ -38,7 +38,7 @@ export function SceneStudio({
   blocked = false,
 }: Surface) {
   const tx = useText()
-  const { store, caps } = useSession()
+  const { store, caps, sharedBranch } = useSession()
   const [openFor, expand] = useState<string | null>(null)
   const pane = useDesk((s) => s.scenePane)
   const feed = useRunFeed()
@@ -100,15 +100,17 @@ export function SceneStudio({
                       'sceneLines',
                       'sceneRuns',
                     ] as const
-                  ).map((value) => ({
-                    value,
-                    label:
-                      value === 'sceneRuns' && progress ? (
-                        <span className="cs-run-now">{tx(value)}</span>
-                      ) : (
-                        tx(value)
-                      ),
-                  }))}
+                  )
+                    .filter((v) => !sharedBranch || v !== 'sceneRuns')
+                    .map((value) => ({
+                      value,
+                      label:
+                        value === 'sceneRuns' && progress ? (
+                          <span className="cs-run-now">{tx(value)}</span>
+                        ) : (
+                          tx(value)
+                        ),
+                    }))}
                   onValueChange={(scenePane) => store.setState({ scenePane })}
                 />
                 {small && (
@@ -126,7 +128,7 @@ export function SceneStudio({
                   </Tool>
                 )}
               </div>
-              {pane === 'sceneRuns' ? (
+              {pane === 'sceneRuns' && !sharedBranch ? (
                 <SceneRuns
                   tree={tree}
                   item={item}

@@ -185,6 +185,7 @@ export function Inspector() {
         <Tool
           label={tx(locked ? 'unlock' : 'lock')}
           active={locked}
+          disabled={!!space.sharedBranch}
           onClick={() => actions.lock(item.id)}
         >
           {locked ? <Lock /> : <Unlock />}

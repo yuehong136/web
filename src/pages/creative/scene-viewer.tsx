@@ -113,7 +113,7 @@ export function SceneViewer({
   runs,
 }: SceneFocus & { focus: boolean; runs?: SceneRun[] }) {
   const tx = useText()
-  const { store } = useSession()
+  const { store, sharedBranch } = useSession()
   const lines = useDesk((s) => s.scenePane === 'sceneLines')
   const loop = useDesk((s) => s.loop)
   const i = tree.blocks.indexOf(block)
@@ -143,7 +143,9 @@ export function SceneViewer({
             {block.scene?.title ?? item.shot.title}
           </strong>
         </div>
-        {!focus && <OverviewButton tree={tree} block={block} runs={runs} />}
+        {!focus && !sharedBranch && (
+          <OverviewButton tree={tree} block={block} runs={runs} />
+        )}
         <Tool label={tx('scenePrevious')} disabled={!i} onClick={() => go(-1)}>
           <ChevronLeft />
         </Tool>

@@ -24,7 +24,7 @@ import { useDesk, useSession } from './session'
 import { timecode } from './timeline'
 
 function usePreflight(document: Cut) {
-  const { pid, owner } = useSession()
+  const { pid, owner, sharedBranch } = useSession()
   const base = useDesk((s) => s.base)
   const [key] = useState(newId)
   const label = useText()('vLabel', { n: base.number + 1 })
@@ -37,6 +37,7 @@ function usePreflight(document: Cut) {
         base.id,
         { document, label },
         signal,
+        !!sharedBranch,
       ),
     retry: false,
     gcTime: 0,
@@ -231,7 +232,7 @@ function useFork() {
 
 export function SaveVersion({ close }: { close: () => void }) {
   const tx = useText()
-  const { pid, data, update, store } = useSession()
+  const { pid, data, update, store, sharedBranch, team } = useSession()
   const doc = useDesk((s) => s.doc)
   const { preview, key, base, label: initial } = usePreflight(doc)
   const uid = useId()
@@ -246,7 +247,14 @@ export function SaveVersion({ close }: { close: () => void }) {
       const plan =
         preview.data && edit.label === initial
           ? preview.data
-          : await creative.preview(pid, base.branch_id, base.id, edit)
+          : await creative.preview(
+              pid,
+              base.branch_id,
+              base.id,
+              edit,
+              undefined,
+              !!sharedBranch,
+            )
       return creative.commit(
         pid,
         base.branch_id,
@@ -254,11 +262,16 @@ export function SaveVersion({ close }: { close: () => void }) {
         edit,
         plan.proof,
         key,
+        team.proof(),
+        !!sharedBranch,
       )
     },
     retry: false,
     onMutate: () => store.setState({ committing: true, playing: false }),
-    onSettled: () => store.setState({ committing: false }),
+    onSettled: () => {
+      store.setState({ committing: false })
+      if (team.active) void team.refresh()
+    },
     onSuccess(revision) {
       update((current) => ({
         ...current,
@@ -277,17 +290,25 @@ export function SaveVersion({ close }: { close: () => void }) {
             parent_id: revision.parent_id,
             label: revision.label,
           },
-          ...current.history,
+          ...(sharedBranch ? [] : current.history),
         ].slice(0, 100),
       }))
       store.getState().ack(revision)
       close()
     },
   })
-  const conflict = message(save.error ?? preview.error) === 'revision_changed'
+  const stale = message(save.error ?? preview.error) === 'revision_changed'
+  const conflict = stale && !sharedBranch
+  const missingLock = !!sharedBranch && !team.held
+  const foreign = team.active && !!team.status.data?.checkout && !team.held
   const pending = save.isPending || fork.isPending
   const blocked =
-    !label.trim() || pending || (conflict ? !branch.trim() : !preview.isSuccess)
+    (!!sharedBranch && stale) ||
+    missingLock ||
+    (!conflict && foreign) ||
+    !label.trim() ||
+    pending ||
+    (conflict ? !branch.trim() : !preview.isSuccess)
   const accept = () => {
     if (!blocked) {
       if (conflict)
@@ -333,7 +354,13 @@ export function SaveVersion({ close }: { close: () => void }) {
           <p className="cs-muted">{tx('saveExplanation')}</p>
           {preview.isPending && <output>{tx('checkEdit')}</output>}
           {preview.data && <Impact value={preview.data} />}
-          <Problem reason={save.error ?? preview.error} />
+          {missingLock && <p className="cs-muted">{tx('tmGrabToSave')}</p>}
+          {foreign && !sharedBranch && <Problem reason="sequence_held" />}
+          {sharedBranch && stale ? (
+            <Problem reason="shared_outdated" />
+          ) : (
+            <Problem reason={save.error ?? preview.error} />
+          )}
           {conflict && (
             <Label htmlFor={uid + '-branch'}>
               {tx('branchName')}

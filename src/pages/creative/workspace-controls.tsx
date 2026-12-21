@@ -13,6 +13,8 @@ import {
   Layers,
   Maximize,
   MessagesSquare,
+  Users,
+  LockKeyhole,
   Minimize,
   PanelLeft,
   Redo2,
@@ -42,6 +44,7 @@ import { clamp, FPS, indexCut } from './timeline'
 
 export type Layout = {
   screen?: () => void
+  people?: () => void
   direct?: () => void
   shooting?: boolean
   compact: boolean
@@ -204,7 +207,7 @@ function useShortcuts({ direct, save, focus, focusMode }: Layout) {
 
 export function Header(layout: Layout) {
   const { focus, focusMode, compact, small, save } = layout
-  const { store, data, caps } = useSession()
+  const { store, data, caps, team, sharedBranch } = useSession()
   const tx = useText()
   const trial = useDesk((s) => !!s.trial)
   const view = useDesk((s) => s.view)
@@ -220,7 +223,8 @@ export function Header(layout: Layout) {
     ['story', Columns3],
     ['cut', Clapperboard],
   ]
-  if (caps.production) tabs.splice(2, 0, ['scenes', GalleryVerticalEnd])
+  if (caps.production || sharedBranch)
+    tabs.splice(2, 0, ['scenes', GalleryVerticalEnd])
   const inspect = (panel: Panel) => store.getState().inspect(panel, true)
   return (
     <header className="cs-header">
@@ -245,7 +249,7 @@ export function Header(layout: Layout) {
           type="button"
           className="cs-name"
           disabled={trial}
-          onClick={() => inspect('history')}
+          onClick={sharedBranch ? layout.people : () => inspect('history')}
           title={data.project.title}
         >
           <strong>{data.project.title}</strong>
@@ -258,6 +262,11 @@ export function Header(layout: Layout) {
             {dirty && !trial && <b aria-label={tx('unsaved')} />}
           </span>
         </button>
+        {caps.collaboration && !focus && !trial && (
+          <Tool label={tx('tmTeam')} active={team.held} onClick={layout.people}>
+            {team.status.data?.checkout ? <LockKeyhole /> : <Users />}
+          </Tool>
+        )}
       </div>
       <SegmentedControl
         value={view}
@@ -350,14 +359,16 @@ export function Header(layout: Layout) {
                 {tx(dirty ? 'save' : 'saved')}
               </Button>
             )}
-            <Button
-              size={small ? 'icon-sm' : 'sm'}
-              aria-label={tx('export')}
-              onClick={() => inspect('export')}
-            >
-              <ArrowUpFromLine />
-              {!small && tx('export')}
-            </Button>
+            {!sharedBranch && (
+              <Button
+                size={small ? 'icon-sm' : 'sm'}
+                aria-label={tx('export')}
+                onClick={() => inspect('export')}
+              >
+                <ArrowUpFromLine />
+                {!small && tx('export')}
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -368,7 +379,7 @@ export function Header(layout: Layout) {
 
 export function Rail({ compact }: { compact: boolean }) {
   const tx = useText()
-  const { store, caps } = useSession()
+  const { store, caps, sharedBranch } = useSession()
   const board = useDesk((s) => s.view === 'board')
   const right = useDesk((s) =>
     compact && s.mobile !== 'right' ? null : s.right,
@@ -379,6 +390,8 @@ export function Rail({ compact }: { compact: boolean }) {
     ['recipe', ListVideo],
     ['history', History],
   ]
+  if (sharedBranch) tools.splice(1, 1)
+  if (sharedBranch) tools.pop()
   if (caps.planner) tools.splice(1, 0, ['agent', Sparkles])
   return (
     <fieldset className="cs-rail" aria-label={tx('workspaceTools')}>

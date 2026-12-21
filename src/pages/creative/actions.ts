@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { teams } from '@/api/creative-team'
 import { creative, newId } from '@/api/creative'
 import type { Asset, Reference, Sound, Clip } from '@/api/creative-document'
 import { addLayer, newLayer, patchLayer } from './edit-policy'
@@ -31,9 +32,16 @@ export function useImport() {
     retry: false,
     mutationFn: async (requests: Transfer[]) => {
       const loaded: Asset[] = []
+      const contribute = async (r: Transfer) => {
+        const proof = scope.team.proof()
+        check(!!proof, 'checkout_expired')
+        check('file' in r && !r.replace, 'team_permission')
+        return teams.upload(scope.team.scope, r.file, proof)
+      }
       for (const r of requests) {
-        const asset =
-          'file' in r
+        const asset = scope.sharedBranch
+          ? await contribute(r)
+          : 'file' in r
             ? await creative.upload(scope.pid, r.file, r.replace)
             : 'copy' in r
               ? await creative.copy(scope.pid, r.copy, r.key)

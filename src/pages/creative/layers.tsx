@@ -153,7 +153,7 @@ function LayerDetails({ layer }: { layer: Layer }) {
 
 export function LayersPanel() {
   const tx = useText()
-  const { store, library } = useSession()
+  const { store, library, sharedBranch } = useSession()
   const { remove, lock } = useActions()
   const board = useDesk((s) => s.doc.board)
   const focus = useDesk((s) => s.layer)
@@ -242,6 +242,7 @@ export function LayersPanel() {
               </Tool>
               <Tool
                 label={tx(l.locked ? 'unlock' : 'lock') + ' · ' + title}
+                disabled={!!sharedBranch}
                 onClick={() => lock(l.id)}
               >
                 {l.locked ? <Lock /> : <Unlock />}

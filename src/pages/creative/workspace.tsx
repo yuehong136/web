@@ -25,6 +25,7 @@ import { useDesk, useSession } from './session'
 import { Shelf } from './shelf'
 import { Storyboard } from './storyboard'
 import { LeaveGuard, SaveVersion, TrialBar, Versions } from './versions'
+import { TeamNotice, TeamPanel } from './team-panel'
 import { Header, Rail } from './workspace-controls'
 import './workspace.css'
 import './panels.css'
@@ -113,7 +114,8 @@ function useWidth() {
 }
 
 export function Workspace() {
-  const { store, caps, data } = useSession()
+  const { store, caps, data, sharedBranch, team } = useSession()
+  const [people, manage] = useState(false)
   const feed = useShoots()
   const savedForTake = useRef(false)
   const reviewing = useDesk((s) => !!s.reviewing)
@@ -132,9 +134,13 @@ export function Workspace() {
   const reason = useDesk((s) => s.failure)
   const save = () => {
     store.setState({ playing: false })
+    if (sharedBranch && !team.proof()) {
+      manage(true)
+      return
+    }
     showSave(true)
   }
-  const scenes = view === 'scenes' && caps.production
+  const scenes = view === 'scenes' && !!(caps.production || sharedBranch)
   const showLeft = left && !focus && !trial && (!compact || mobile === 'left')
   const showRight =
     !!right &&
@@ -177,6 +183,10 @@ export function Workspace() {
     savedForTake.current = false
   }
   const layout = {
+    people: () => {
+      store.setState({ playing: false })
+      manage(true)
+    },
     compact,
     small,
     focus,
@@ -265,6 +275,7 @@ export function Workspace() {
       )}
       <Activity mode={directing || reviewing ? 'hidden' : 'visible'}>
         <Header {...layout} />
+        {team.active && !trial && <TeamNotice manage={layout.people} />}
         {files.over && <div className="cs-drop">{tx('dropHint')}</div>}
         {files.transfer.isPending && (
           <output className="cs-notice">{tx('importing')}</output>
@@ -288,15 +299,19 @@ export function Workspace() {
             <aside className="cs-left" aria-label={tx('panelMedia')}>
               <Shelf
                 browse={
-                  <Tool
-                    label={tx('addInLibrary')}
-                    onClick={() => store.getState().inspect('gallery', true)}
-                  >
-                    <Images />
-                  </Tool>
+                  !sharedBranch && (
+                    <Tool
+                      label={tx('addInLibrary')}
+                      onClick={() => store.getState().inspect('gallery', true)}
+                    >
+                      <Images />
+                    </Tool>
+                  )
                 }
                 compact={compact}
-                busy={files.transfer.isPending}
+                busy={
+                  files.transfer.isPending || (!!sharedBranch && !team.held)
+                }
                 add={() => input.current?.click()}
               />
             </aside>
@@ -336,6 +351,7 @@ export function Workspace() {
           {!scenes && !focus && !trial && <Rail compact={compact} />}
         </div>
       </Activity>
+      {people && <TeamPanel close={() => manage(false)} />}
       {saving && <SaveVersion close={closeSave} />}
     </div>
   )

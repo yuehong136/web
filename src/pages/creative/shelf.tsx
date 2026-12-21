@@ -114,6 +114,7 @@ function AssetTile({ asset }: { asset: Asset }) {
 }
 
 function AssetDetail({ asset }: { asset: Asset }) {
+  const { sharedBranch } = useSession()
   const [where, setWhere] = useState(false)
   const tx = useText()
   const actions = useActions()
@@ -130,31 +131,35 @@ function AssetDetail({ asset }: { asset: Asset }) {
         <strong className="truncate" title={asset.name}>
           {asset.name}
         </strong>
-        <Tool
-          label={tx('useCount')}
-          active={where}
-          onClick={() => setWhere(!where)}
-        >
-          <MapPin />
-        </Tool>
-        <Tool
-          label={tx('relink')}
-          disabled={files.transfer.isPending}
-          onClick={() => input.current?.click()}
-        >
-          <Link2 />
-        </Tool>
-        <Input
-          ref={input}
-          hidden
-          type="file"
-          className="hidden"
-          accept={mediaAccept}
-          onChange={(e) => {
-            files.add(e.target.files, asset.id)
-            e.target.value = ''
-          }}
-        />
+        {!sharedBranch && (
+          <>
+            <Tool
+              label={tx('useCount')}
+              active={where}
+              onClick={() => setWhere(!where)}
+            >
+              <MapPin />
+            </Tool>
+            <Tool
+              label={tx('relink')}
+              disabled={files.transfer.isPending}
+              onClick={() => input.current?.click()}
+            >
+              <Link2 />
+            </Tool>
+            <Input
+              ref={input}
+              hidden
+              type="file"
+              className="hidden"
+              accept={mediaAccept}
+              onChange={(e) => {
+                files.add(e.target.files, asset.id)
+                e.target.value = ''
+              }}
+            />
+          </>
+        )}
       </div>
       <Problem reason={files.transfer.error} />
       {files.transfer.isSuccess && <output>{tx('relinked')}</output>}

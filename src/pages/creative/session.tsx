@@ -8,6 +8,9 @@ import {
 } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useStore } from 'zustand'
+import { teamKeys, teams } from '@/api/creative-team'
+import { creative } from '@/api/creative'
+import { useTeam, type BranchTeam } from './use-team'
 import type {
   Asset,
   Snapshot,
@@ -28,6 +31,7 @@ import { StudioAudio } from './studio-audio'
 import { indexCut, type Library } from './timeline'
 
 type Context = Space & {
+  team: BranchTeam
   caps: StudioCapabilities
   data: Snapshot
   start?: Start
@@ -35,6 +39,7 @@ type Context = Space & {
   audio: StudioAudio
   library: Library
   assets: (incoming: Asset[]) => void
+  reload: () => Promise<void>
   update: (fn: (snapshot: Snapshot) => Snapshot) => void
   jobKey: readonly string[]
 }
@@ -80,15 +85,22 @@ export function SessionProvider({
   bid?: string
   start?: Start
 }) {
-  const { owner, pid } = space
+  const { owner, pid, sharedBranch } = space
+  const team = useTeam(
+    { owner, pid, bid: data.revision.branch_id },
+    !!caps.collaboration,
+    data.revision.id,
+  )
   const cache = useQueryClient()
   const [session] = useState(() => {
-    const key = keyOf(owner, pid, bid)
+    const key = sharedBranch
+      ? teamKeys.memberCut({ owner, pid, bid: sharedBranch })
+      : keyOf(owner, pid, bid)
     const mode = start?.mode
     const view =
       mode === 'board' || mode === 'story' || mode === 'cut'
         ? mode
-        : caps.production &&
+        : (caps.production || sharedBranch) &&
             (mode === 'scenes' ||
               (!mode && data.revision.document.book?.episodes.length))
           ? 'scenes'
@@ -103,6 +115,7 @@ export function SessionProvider({
     if (start?.partial) store.setState({ failure: 'partialImport' })
     const update = (fn: (s: Snapshot) => Snapshot) => {
       cache.setQueryData<Snapshot>(key, (old) => (old ? fn(old) : old))
+      if (sharedBranch) return
       void cache.invalidateQueries({
         queryKey: ['creative', owner, 'projects'],
         refetchType: 'none',
@@ -124,11 +137,22 @@ export function SessionProvider({
     return {
       owner,
       pid,
+      sharedBranch,
       start,
       update,
       audio: new StudioAudio(),
       store,
       assets,
+      reload: async () => {
+        const before = store.getState().doc
+        const next = sharedBranch
+          ? await teams.open({ owner, pid, bid: sharedBranch })
+          : await creative.open(pid, bid)
+        if (store.getState().doc !== before || store.getState().committing)
+          throw new Error('revision_changed')
+        cache.setQueryData(key, next)
+        store.getState().reset(next.revision)
+      },
       jobKey: [
         'creative',
         owner,
@@ -162,8 +186,8 @@ export function SessionProvider({
     }
   }, [session])
   const value = useMemo(
-    () => ({ ...session, data, caps, library: libraryOf(data.assets) }),
-    [session, data, caps],
+    () => ({ ...session, data, caps, team, library: libraryOf(data.assets) }),
+    [session, data, caps, team],
   )
   return <Session.Provider value={value}>{children}</Session.Provider>
 }

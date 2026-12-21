@@ -20,6 +20,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Aspect, mediaAccept, Problem, useText } from './common'
 import { launch, type Launch, type Start, type StartMode } from './launch'
 import { Recent, useProjectIndex } from './recent'
+import { BranchInbox } from './shared-branch'
 import { shotTitles, stills } from './windward'
 import { timecode } from './timeline'
 import './library.css'
@@ -271,6 +272,7 @@ export function ProjectLibrary({
             start={() => start('sample')}
           />
         </div>
+        <BranchInbox owner={owner} />
         {!caps.media && <p className="cs-muted">{tx('unavailable')}</p>}
         <h2 className="cs-recent-header">
           <FolderOpen />
