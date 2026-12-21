@@ -13,7 +13,7 @@ import { Poster } from './media'
 import { useSession } from './session'
 import { useSetup, useTake } from './shoot-store'
 import { disclosure, outputLabel, toolLabels } from './skill-model'
-import { positionAt } from './skill-timing'
+import { displayCurve, positionAt } from './skill-timing'
 import { SkillEstimate } from './skill-estimate'
 import { tc, seconds } from './take-strip'
 
@@ -101,7 +101,9 @@ function Positions({
   const start = useSetup((s) => s.range.start)
   const end = useSetup((s) => s.range.end)
   const valid = source.clip && end - start > 1
-  const rows = recipe.points.map((p) => ({
+  const active = displayCurve(recipe, { start, end })
+  const before = prior && displayCurve(prior, { start, end })
+  const rows = active.map((p) => ({
     ...p,
     at: positionAt(p.at, { start, end }),
   }))
@@ -121,11 +123,9 @@ function Positions({
       </div>
       <div className="sk-positions">
         {rows.map((row, i) => {
-          const p = recipe.points[i]
+          const p = active[i]
           const old =
-            prior && prior.points.length === rows.length
-              ? prior.points[i]
-              : undefined
+            before && before.length === rows.length ? before[i] : undefined
           const changed =
             old &&
             (old.x !== p.x ||
@@ -200,7 +200,33 @@ function Positions({
           })}
         </small>
       )}
-      {tail > 0 && (
+      {recipe.hold && (
+        <div className="sk-hold sk-protected">
+          <span>
+            {tx(recipe.hold.edge === 'start' ? 'skLockedIn' : 'skLockedOut')}
+          </span>
+          <code>
+            {tx('skDuration', {
+              frames: recipe.hold.frames,
+              secs: seconds(recipe.hold.frames),
+            })}
+          </code>
+        </div>
+      )}
+      {!!prior?.hold &&
+        (!recipe.hold ||
+          prior.hold.edge !== recipe.hold.edge ||
+          prior.hold.frames !== recipe.hold.frames) && (
+          <small>
+            {tx('skPriorHold', {
+              side: tx(
+                prior.hold.edge === 'start' ? 'skLockedIn' : 'skLockedOut',
+              ),
+              duration: seconds(prior.hold.frames),
+            })}
+          </small>
+        )}
+      {tail > 0 && recipe.hold?.edge !== 'end' && (
         <div className="sk-hold">
           <span>{tx('skHold')}</span>
           <code>{tx('skDuration', { frames: tail, secs: seconds(tail) })}</code>

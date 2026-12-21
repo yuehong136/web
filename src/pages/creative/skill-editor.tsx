@@ -182,16 +182,28 @@ export function SkillEditor({
         >
           <ChevronLeft />
         </Tool>
-        <div>
-          <small>{tx(base ? 'skEdit' : 'skNew')}</small>
-          <h2>
+        <div className="sk-name">
+          <Label htmlFor={uid}>
             {base
               ? tx('skVersionLine', {
                   version: base.number + 1,
-                  name: seed.title.trim() || base.package.title,
+                  name: tx('skRename'),
                 })
-              : tx('skUnsaved')}
-          </h2>
+              : tx('skRename')}
+          </Label>
+          <Input
+            id={uid}
+            aria-label={tx('skRename')}
+            inputSize="sm"
+            disabled={writes.isPending}
+            maxLength={80}
+            value={seed.title}
+            required
+            placeholder={tx('skPlaceholder')}
+            onChange={(e) =>
+              change({ ...edit, seed: { ...seed, title: e.target.value } })
+            }
+          />
         </div>
         {base && (
           <Tool
@@ -209,20 +221,8 @@ export function SkillEditor({
         )}
       </header>
       <div className="sk-fields" inert={writes.isPending}>
-        <div className="sk-field">
-          <Label htmlFor={uid}>{tx('skRename')}</Label>
-          <Input
-            id={uid}
-            maxLength={80}
-            value={seed.title}
-            placeholder={tx('skPlaceholder')}
-            onChange={(e) =>
-              change({ ...edit, seed: { ...seed, title: e.target.value } })
-            }
-          />
-        </div>
-        <div className="sk-field">
-          <Label>{tx('skChooseTool')}</Label>
+        <div className="sk-method">
+          <Label htmlFor={uid + '-method'}>{tx('skChooseTool')}</Label>
           <Select
             value={current}
             onValueChange={(id) => {
@@ -234,7 +234,7 @@ export function SkillEditor({
               choose(0)
             }}
           >
-            <SelectTrigger aria-label={tx('skSwap')}>
+            <SelectTrigger id={uid + '-method'} aria-label={tx('skSwap')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

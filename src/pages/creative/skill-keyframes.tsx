@@ -1,12 +1,28 @@
-import { DiamondPlus, DiamondMinus, Crosshair } from 'lucide-react'
+import {
+  DiamondPlus,
+  DiamondMinus,
+  Crosshair,
+  LockKeyhole,
+  LockKeyholeOpen,
+  Timer,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import type { SkillCamera } from '@/api/creative-recipes'
 import { Tool, useText } from './common'
 import { useSetup, useTake } from './shoot-store'
 import type { Aim } from './take-window'
 import { Numeric } from './inspector'
-import { tc } from './take-strip'
-import { frameSlot, insertPoint } from './skill-timing'
+import { seconds, tc } from './take-strip'
+import {
+  boundary,
+  displayCurve,
+  frameSlot,
+  insertPoint,
+  holdCandidate,
+  releaseHold,
+  reframe,
+} from './skill-timing'
 import { ZoomGraph } from './skill-stage'
 
 type EditPoint = {
@@ -25,7 +41,11 @@ export function KeyFrameEditor({
 }: EditPoint) {
   const draft = useTake()
   const tx = useText()
-  const { points } = camera
+  const start = useSetup((s) => s.range.start)
+  const end = useSetup((s) => s.range.end)
+  const { hold } = camera
+  const points = displayCurve(camera, { start, end })
+  const edge = boundary(camera)
   const i = Math.min(index, points.length - 1)
   const point = points[i]
   const inner = i > 0 && i < points.length - 1
@@ -36,33 +56,51 @@ export function KeyFrameEditor({
       .getState()
       .seek(start + Math.round((points[to].at * (end - start - 1)) / 10000))
   }
-  const start = useSetup((s) => s.range.start)
-  const end = useSetup((s) => s.range.end)
   const clip = useSetup((s) => !!s.source.clip)
+  const candidate = keys.length
+    ? holdCandidate(camera, { start, end })
+    : undefined
+  const maximum = end - start - points.length + 2
+  const added = candidate && candidate.points.length > points.length
   const slot = clip ? frameSlot(points, i, { start, end }) : undefined
   const fixed =
     !inner ||
     !slot ||
     slot.locked ||
     (slot.min === slot.max && slot.at === slot.min)
-  function setField(field: keyof Aim, value: number) {
-    update({
-      ...camera,
-      points: points.map((p, j) => (j === i ? { ...p, [field]: value } : p)),
-    })
+  function changeLength(frames: number) {
+    if (!hold) return
+    update({ ...camera, hold: { ...hold, frames } })
+    select(edge)
   }
   function move(n: number) {
-    if (slot && !fixed) setField('at', slot.position(n))
+    if (!slot || fixed) return
+    const at = slot.position(n)
+    if (hold && edge === i) {
+      const frame = start + Math.round((at * (end - start - 1)) / 10000)
+      changeLength(hold.edge === 'start' ? frame - start + 1 : end - frame)
+    } else {
+      update({
+        ...camera,
+        points: points.map((p, j) => (i === j ? { ...p, at } : p)),
+      })
+    }
   }
+  const next =
+    keys.length && insertPoint(points, { start, end, frame: start }, hold)
   function add() {
-    const result = insertPoint(points, draft.getState().range)
+    const result = insertPoint(points, draft.getState().range, hold)
     if (!result) return
     update({ ...camera, points: result.points })
     select(result.index)
   }
   function remove() {
     if (!inner) return
-    update({ ...camera, points: points.filter((_, j) => j !== i) })
+    update({
+      ...camera,
+      hold: i === edge ? undefined : hold,
+      points: camera.points.filter((_, j) => j !== i),
+    })
     select(i - 1)
   }
   const sliders = [
@@ -75,13 +113,7 @@ export function KeyFrameEditor({
       <div className="cs-line">
         <strong>{tx('skFrames', { amount: points.length })}</strong>
         <div className="cs-row">
-          <Tool
-            label={tx('takeAddKey')}
-            onClick={add}
-            disabled={
-              !keys.length || points.length >= 8 || end - start <= points.length
-            }
-          >
+          <Tool label={tx('takeAddKey')} onClick={add} disabled={!next}>
             <DiamondPlus />
           </Tool>
           <Tool label={tx('takeDeleteKey')} onClick={remove} disabled={!inner}>
@@ -102,7 +134,55 @@ export function KeyFrameEditor({
           </button>
         ))}
       </div>
-      <ZoomGraph keys={keys} select={select} />
+      <ZoomGraph keys={keys} select={select} hold={hold} />
+      {hold ? (
+        <div className="sk-pin">
+          <div className="cs-line">
+            <strong>
+              <LockKeyhole />
+              {tx(hold.edge === 'start' ? 'skLockedIn' : 'skLockedOut')}
+            </strong>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => update(releaseHold(camera, { start, end }))}
+            >
+              <LockKeyholeOpen />
+              {tx('skUnpin')}
+            </Button>
+          </div>
+          {maximum >= 2 && (
+            <div className="sk-timing">
+              <Numeric
+                key={'hold' + edge}
+                label={tx('skHoldFrames')}
+                value={hold.frames}
+                min={2}
+                max={maximum}
+                change={changeLength}
+              />
+              <code>{tx('skSeconds', { seconds: seconds(hold.frames) })}</code>
+            </div>
+          )}
+          <small>{tx('skHoldHelp')}</small>
+        </div>
+      ) : (
+        candidate?.hold && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              update(candidate)
+              select(boundary(candidate))
+            }}
+          >
+            {added ? <Timer /> : <LockKeyhole />}
+            {tx(added ? 'skAddHold' : 'skPinHold', {
+              duration: seconds(candidate.hold.frames),
+            })}
+          </Button>
+        )
+      )}
       {slot && (
         <div className="sk-timing">
           <Numeric
@@ -139,7 +219,7 @@ export function KeyFrameEditor({
             max={max}
             step={1}
             value={[point[field]]}
-            onValueChange={([n]) => setField(field, n)}
+            onValueChange={([n]) => update(reframe(camera, i, { [field]: n }))}
           />
           <code>{point[field] / unit}%</code>
         </div>

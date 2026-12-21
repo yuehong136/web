@@ -184,6 +184,17 @@ export const skillLabels = {
   skSeconds: '{{seconds}} s',
   skPosition: 'Frame',
   skShiftTime: 'Keyframe position',
+  skill_hold_fit:
+    'Too short for the fixed hold. Extend the range or shorten the hold in the editor.',
+  skLockedIn: 'Fixed start hold',
+  skLockedOut: 'Fixed end hold',
+  skPinHold: 'Lock hold · {{duration}} s',
+  skAddHold: 'Add {{duration}} s end hold',
+  skHoldHelp:
+    'Keep the frame count across shots. Changing focus or zoom adjusts both ends of the hold.',
+  skUnpin: 'Scale with clip',
+  skHoldFrames: 'Hold frames',
+  skPriorHold: 'Previously {{side}} · {{duration}} s',
   skHold: 'End hold',
   skRetime: 'Frame {{from}} → {{to}}',
   skCountChanged: '{{before}} → {{after}} keyframes',

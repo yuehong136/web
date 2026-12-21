@@ -16,7 +16,7 @@ import { positionAt } from './skill-timing'
 import { Picture } from './take-viewer'
 import { TakeStrip, tc } from './take-strip'
 import type { motionPreview } from './skill-model'
-import type { SkillRecipe } from '@/api/creative-recipes'
+import type { SkillCamera, SkillRecipe } from '@/api/creative-recipes'
 
 const Board = lazy(() =>
   import('./board').then((m) => ({ default: m.BoardProof })),
@@ -26,9 +26,11 @@ type Plan = ReturnType<typeof motionPreview>
 export function ZoomGraph({
   keys,
   select,
+  hold,
 }: {
   keys: Aim[]
   select?: (index: number) => void
+  hold?: SkillCamera['hold']
 }) {
   const tx = useText()
   const draft = useTake()
@@ -64,6 +66,16 @@ export function ZoomGraph({
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
         >
+          {hold && (
+            <rect
+              x={hold.edge === 'start' ? 0 : x(last - hold.frames + 1)}
+              y={0}
+              width={x(first + hold.frames - 1)}
+              height={100}
+              fill="currentColor"
+              opacity=".16"
+            />
+          )}
           <path
             d="M0 0 H100 M0 50 H100 M0 100 H100"
             stroke="var(--color-line)"

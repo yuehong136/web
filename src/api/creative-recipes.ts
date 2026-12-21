@@ -12,9 +12,20 @@ export const cameraPoint = z
   })
   .strict()
 
+export function sameFraming(
+  a: z.infer<typeof cameraPoint>,
+  b: z.infer<typeof cameraPoint>,
+) {
+  return a.x === b.x && a.y === b.y && a.zoom === b.zoom
+}
+
 export const cameraRecipe = z
   .object({
     tool: z.literal('camera/1'),
+    hold: z
+      .object({ edge: z.enum(['start', 'end']), frames: int.min(2).max(287) })
+      .strict()
+      .optional(),
     points: z
       .array(cameraPoint)
       .min(2)
@@ -27,6 +38,11 @@ export const cameraRecipe = z
       ),
   })
   .strict()
+  .refine(({ points, hold }) => {
+    if (!hold) return true
+    const i = hold.edge === 'start' ? 0 : points.length - 2
+    return points.length >= 3 && sameFraming(points[i], points[i + 1])
+  })
 const line = z
   .string()
   .refine((v) =>

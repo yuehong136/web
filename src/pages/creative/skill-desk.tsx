@@ -24,6 +24,7 @@ import {
   supporting,
   demoRecipe,
 } from './skill-model'
+import { displayCurve, reframe } from './skill-timing'
 import { SkillStage } from './skill-stage'
 import { type ShelfGroup, SkillPicker } from './skill-picker'
 import { Controls } from './skill-controls'
@@ -165,7 +166,10 @@ export function SkillDesk({
   const model = options.find((m) => m.id === preferred)
   const camera = editing && recipe?.tool === 'camera/1' ? recipe : undefined
   const index = camera ? Math.min(point, camera.points.length - 1) : 0
-  const rig = camera?.points[index]
+  const rig = useMemo(
+    () => camera && displayCurve(camera, { start, end })[index],
+    [camera, start, end, index],
+  )
   const seek = useSetup((s) => s.seek)
   const studio = useDesk((s) => s.directing)
   useLayoutEffect(() => {
@@ -290,12 +294,7 @@ export function SkillDesk({
                         ...editing,
                         seed: {
                           ...editing.seed,
-                          recipe: {
-                            ...camera,
-                            points: camera.points.map((pt, i) =>
-                              i === index ? p : pt,
-                            ),
-                          },
+                          recipe: reframe(camera, index, { x: p.x, y: p.y }),
                         },
                       },
                       playing: false,

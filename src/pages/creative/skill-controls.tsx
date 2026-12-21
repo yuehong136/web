@@ -39,6 +39,8 @@ import { useSession } from './session'
 import { downloadJson } from './download'
 import { letter, type Subject } from './direction'
 import { SkillEstimate } from './skill-estimate'
+import { holdEdge } from './skill-timing'
+import { seconds } from './take-strip'
 import { ZoomGraph } from './skill-stage'
 import {
   disclosure,
@@ -130,6 +132,7 @@ function AdjustMove({
   const tx = useText()
   const source = useSetup((s) => s.source)
   const duration = useSetup((s) => s.range.end - s.range.start)
+  const hold = holdEdge(recipe, knobs.reverse)
   return (
     <>
       <div className="cs-line">
@@ -147,7 +150,20 @@ function AdjustMove({
           <RotateCcw />
         </Tool>
       </div>
-      <ZoomGraph keys={plan.keys} />
+      <ZoomGraph keys={plan.keys} hold={hold} />
+      {hold && (
+        <div className="cs-line sk-protected">
+          <small>
+            {tx(hold.edge === 'start' ? 'skLockedIn' : 'skLockedOut')}
+          </small>
+          <code>
+            {tx('skDuration', {
+              frames: hold.frames,
+              secs: seconds(hold.frames),
+            })}
+          </code>
+        </div>
+      )}
       <div className="cs-take-slider">
         <span>{tx('skStrength')}</span>
         <Slider
@@ -340,7 +356,15 @@ export function Controls({
     plan.keys.length >= 2 &&
     (knobs.strength !== 100 || knobs.reverse || knobs.mirror)
   const begin = (copy = false) => {
-    const from = { ...seed, recipe: altered ? recordMove(plan.keys) : recipe }
+    const from = {
+      ...seed,
+      recipe: altered
+        ? {
+            ...recordMove(plan.keys),
+            ...(recipe.hold ? { hold: holdEdge(recipe, knobs.reverse) } : {}),
+          }
+        : recipe,
+    }
     edit(
       makeEdition(
         from,

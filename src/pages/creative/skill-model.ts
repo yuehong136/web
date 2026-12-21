@@ -12,6 +12,7 @@ import type { ShootModel, ShootRoute } from '@/api/creative-shoots'
 import type { Subject } from './direction'
 import type { Aim, Window } from './take-window'
 import type { Label } from './common'
+import { cameraOffsets } from './skill-timing'
 
 export const starterLabels: Record<SkillBuiltin, Label> = {
   push: 'skPush',
@@ -120,8 +121,10 @@ export function projectMove(
 ): { keys: Aim[]; problem?: Label } {
   const span = range.end - range.start - 1
   if (span < 1) return { keys: [], problem: 'frame_range' }
-  const keys = recipe.points.map((p) => {
-    const frame = Math.floor((p.at * span + 5000) / 10000)
+  const offsets = cameraOffsets(recipe, span)
+  if (!offsets) return { keys: [], problem: 'skill_hold_fit' }
+  const keys = recipe.points.map((p, i) => {
+    const frame = offsets[i]
     return {
       at: range.start + (settings.reverse ? span - frame : frame),
       x: settings.mirror ? 1000 - p.x : p.x,

@@ -229,6 +229,13 @@ it('keeps one stage from picking through editing, and compares the changed hold 
   expect(find('转到关键帧 00:02:05')).toBeDefined()
   await click('预演')
   expect(find('转到关键帧 00:02:12')).toBeDefined()
+  await click('固定停稳时长 · 0.5 秒')
+  expect(host.querySelector('.sk-pin input')?.getAttribute('value')).toBe('12')
+  expect(host.querySelector('.sk-hold')?.textContent).toContain(
+    '结尾停稳已固定',
+  )
+  await click('改为按比例')
+  expect(host.querySelector('.sk-pin')).toBeNull()
   await click('返回技能库')
   await click('放弃修改')
   expect(list('转到关键帧 00:02:05')).toHaveLength(1)
