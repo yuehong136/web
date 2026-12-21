@@ -1,7 +1,7 @@
 @import '../../styles/layer-order.css';
 @layer components {
   .da-monitor {
-    container: monitor / inline-size;
+    container: monitor / size;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -64,6 +64,22 @@
     display: grid;
     place-items: center;
     position: relative;
+  }
+  .da-sample {
+    display: block;
+    width: 100cqw;
+    height: 100cqh;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+  }
+  .da-transport.da-inspect {
+    justify-content: center;
+    gap: var(--space-md);
+    color: var(--color-accent-fg);
+    font-size: var(--text-xs);
+  }
+  .da-no-image {
+    flex-shrink: 0;
   }
   .da-crop {
     display: grid;
@@ -159,9 +175,9 @@
   .da-transport code span {
     margin-inline-start: 0.12rem;
   }
-  .da-transport > div:has([role='slider']) {
-    margin-inline: var(--space-sm);
-    min-width: 3.6rem;
+  .da-scrub {
+    margin-inline: var(--space-md);
+    min-width: 2.8rem;
     max-width: 54rem;
     flex: 1;
   }
@@ -453,6 +469,50 @@
       display: none;
     }
   }
+  @container monitor (height < 25rem) {
+    .da-rail {
+      display: none;
+    }
+    .da-identify,
+    .da-transport {
+      min-height: 2.5rem;
+      padding-block: var(--space-xs);
+    }
+  }
+  @container monitor (width < 29rem) {
+    .da-title small {
+      display: inline;
+    }
+    .da-identify:has(.da-role) .da-title strong {
+      display: none;
+    }
+    .da-transport:has([role='radiogroup']) [role='radiogroup'] {
+      flex: 1 0 100%;
+      justify-content: center;
+    }
+    .da-transport [role='radio'] {
+      flex: 1;
+    }
+    .da-identify .da-role {
+      flex-shrink: 1;
+    }
+    .da-role [role='radio'] {
+      padding-inline: var(--space-sm);
+    }
+    .da-no-image {
+      max-width: 37%;
+    }
+    .da-bar .da-search {
+      flex: 1 1 40%;
+      min-width: 7rem;
+    }
+    .da-grid .da-preset {
+      margin-inline: 0;
+      flex: 1 1 100%;
+      justify-content: space-around;
+      gap: 0;
+    }
+  }
   @container studio (width<46rem) {
     .da-rail {
       display: none;
@@ -467,21 +527,11 @@
     .da-title {
       min-width: 2rem;
     }
-    .da-workspace:not([data-large='true']) .da-transport [role='radiogroup'] {
-      position: absolute;
-      top: 3.1rem;
-      right: 1rem;
-      background: var(--color-surface);
-      z-index: 1;
-    }
     .da-identify .da-actions {
       gap: 0;
     }
     .da-grid {
       padding-top: var(--space-xs);
-    }
-    .da-grid .da-preset {
-      display: none;
     }
   }
 }

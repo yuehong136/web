@@ -45,7 +45,7 @@ export function restricted(row: Row, image: string | null): Label | undefined {
   if (row.full) return 'take_limit'
   if (row.length > maxTrial) return 'daLong'
   if (row.layer?.kind === 'image' && !image) return 'daImageFirst'
-  if (row.clip && row.length < 4 && !image) return 'daShort'
+  if (row.clip && row.length < 3 && !image) return 'daShort'
   return undefined
 }
 export function roleOf(scope: MissionScope, id: string): Role {

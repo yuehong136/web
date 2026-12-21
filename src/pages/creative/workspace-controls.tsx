@@ -51,6 +51,7 @@ export type Layout = {
   skills?: () => void
   shooting?: boolean
   compact: boolean
+  tight?: boolean
   small: boolean
   focus: boolean
   focusMode: (value: boolean) => void
@@ -231,6 +232,7 @@ export function Header(layout: Layout) {
   const { focus, focusMode, compact, small, save } = layout
   const { store, data, caps, team, sharedBranch } = useSession()
   const tx = useText()
+  const concise = compact || (!!layout.agent && layout.tight)
   const trial = useDesk((s) => !!s.trial)
   const view = useDesk((s) => s.view)
   const dirty = useDesk(isDirty)
@@ -307,21 +309,21 @@ export function Header(layout: Layout) {
         {!!layout.agent && !trial && !focus && (
           <Button
             variant="secondary"
-            size="sm"
-            className="cs-launch-agent"
+            size={small ? 'icon-sm' : 'sm'}
+            className="cs-launch-agent border-accent-line bg-accent-soft text-accent-fg hover:bg-accent-solid hover:text-accent-on-solid"
             aria-label={tx('daName')}
             aria-keyshortcuts="A"
             title={tx('daLaunch') + ' · A'}
             onClick={layout.agent}
           >
             <Sparkles />
-            <span>{tx('daAgent')}</span>
+            {!small && <span>{tx('daAgent')}</span>}
           </Button>
         )}
         {!!layout.skills && !trial && !focus && (
           <Button
             variant="secondary"
-            size={compact ? 'icon-sm' : 'sm'}
+            size={concise ? 'icon-sm' : 'sm'}
             className="cs-launch-skills"
             aria-label={tx('skSkills')}
             aria-keyshortcuts="K"
@@ -329,13 +331,13 @@ export function Header(layout: Layout) {
             onClick={layout.skills}
           >
             <Blocks />
-            {!compact && tx('skSkills')}
+            {!concise && tx('skSkills')}
           </Button>
         )}
         {!!layout.direct && !trial && !focus && (
           <Button
             variant="outline"
-            size={small ? 'icon-sm' : 'sm'}
+            size={concise ? 'icon-sm' : 'sm'}
             className="cs-launch-take"
             aria-label={tx('direct')}
             aria-keyshortcuts="D"
@@ -344,7 +346,7 @@ export function Header(layout: Layout) {
             onClick={layout.direct}
           >
             <Aperture />
-            {!small && tx('direct')}
+            {!concise && tx('direct')}
           </Button>
         )}
         {!trial && !focus && (
@@ -378,7 +380,7 @@ export function Header(layout: Layout) {
           <>
             {layout.screen && (
               <Button
-                size={compact ? 'icon-sm' : 'sm'}
+                size={concise ? 'icon-sm' : 'sm'}
                 variant="ghost"
                 className="cs-open-screen"
                 aria-label={tx('rvScreenDesk')}
@@ -386,7 +388,7 @@ export function Header(layout: Layout) {
                 onClick={layout.screen}
               >
                 <MessagesSquare />
-                {!compact && tx('rvScreen')}
+                {!concise && tx('rvScreen')}
               </Button>
             )}
             {!compact && (
@@ -450,6 +452,7 @@ export function Rail({ compact }: { compact: boolean }) {
         <Button
           key={id}
           size="sm"
+          className="text-xs whitespace-normal"
           variant={right === id ? 'secondary' : 'ghost'}
           aria-pressed={right === id}
           onClick={() =>

@@ -52,6 +52,8 @@ describe('directing saved placements', () => {
       ),
     ).toBeUndefined()
     expect(restricted({ ...a, length: 289 }, null)).toBe('daLong')
+    expect(restricted({ ...a, length: 3 }, null)).toBeUndefined()
+    expect(restricted({ ...a, length: 2 }, null)).toBe('daShort')
     expect(
       briefProblem(
         { ...brief, scope: { ...scope, fields: ['frames'] } },

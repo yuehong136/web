@@ -194,7 +194,7 @@ function Tile({ d, row, grid }: { d: Director; row: Row; grid: boolean }) {
           ) : changed ? (
             <Pencil />
           ) : (
-            <LockKeyhole />
+            <Check />
           )}
         </span>
       )}
@@ -262,6 +262,7 @@ export function Strip({ d, grid = false }: { d: Director; grid?: boolean }) {
           <Button
             variant="ghost"
             size="sm"
+            className="aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
             aria-pressed={only}
             onClick={() => {
               included(!only)

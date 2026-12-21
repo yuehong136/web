@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import {
   ArrowRight,
   Blocks,
+  Check,
   ChevronDown,
   ChevronRight,
   Film,
@@ -225,7 +226,7 @@ function Inputs({ d }: { d: Director }) {
             <Button
               key={field}
               size="sm"
-              className="justify-start"
+              className="justify-start aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
               variant={included ? 'secondary' : 'outline'}
               aria-pressed={included}
               disabled={!available && !included}
@@ -244,6 +245,7 @@ function Inputs({ d }: { d: Director }) {
             >
               {icon}
               {tx(label)}
+              {included && <Check className="ms-auto" />}
             </Button>
           )
         })}
@@ -448,12 +450,17 @@ export function DirectorBrief({
       {!!d.rows.length && (
         <footer className="da-footer">
           <small>
-            {problem
-              ? tx(problem)
-              : tx('daScope', {
+            {problem && problem !== 'daNeedGoal' ? (
+              tx(problem)
+            ) : (
+              <>
+                {tx('daScope', {
                   nEdit: s.targets.length,
                   nRef: s.references.length,
                 })}
+                {problem && <> · {tx(problem)}</>}
+              </>
+            )}
           </small>
           <div className="da-buttons">
             {state.back && (

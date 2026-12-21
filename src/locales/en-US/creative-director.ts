@@ -248,4 +248,5 @@ export const directorLabels = {
   daQueuedDetail: 'Waiting for a worker…',
   daRequestRetry: 'No response. Confirm again to reuse the same request ID.',
   daHistoryHint: 'Based on version {{version}}',
+  daTextOnly: 'Text and settings only',
 } as const

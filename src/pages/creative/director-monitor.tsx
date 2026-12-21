@@ -18,6 +18,7 @@ import {
   Pause,
   Play,
   Repeat2,
+  ScanEye,
   VolumeX,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -141,6 +142,53 @@ function useTransport(d: Director, row: Row) {
     toggle,
     seek: (n: number) => set({ id: row.id, frame: n, playing: false }),
   }
+}
+
+function Inspection({
+  d,
+  row,
+  frame,
+  jpeg,
+}: {
+  d: Director
+  row: Row
+  frame: number
+  jpeg: string
+}) {
+  const tx = useText()
+  const index = d.shown.indexOf(row)
+  return (
+    <>
+      <div className="da-screen">
+        <img
+          className="da-sample"
+          alt={tx('daFrameRead')}
+          src={'data:image/jpeg;base64,' + jpeg}
+        />
+      </div>
+      <div className="da-transport da-inspect">
+        <Tool
+          label={tx('daPrev')}
+          onClick={() => d.patch({ focus: d.shown[index - 1].id })}
+          disabled={!index}
+        >
+          <ChevronLeft />
+        </Tool>
+        <span className="da-line">
+          <ScanEye />
+          {tx('daFrameRead')} · {index + 1} / {d.shown.length}
+        </span>
+        <code>{timecode(frame).slice(3)}</code>
+        <Tool
+          label={tx('daNext')}
+          disabled={index + 1 >= d.shown.length}
+          onClick={() => d.patch({ focus: d.shown[index + 1].id })}
+        >
+          <ChevronRight />
+        </Tool>
+      </div>
+    </>
+  )
 }
 
 function Projection({ d, row }: { d: Director; row: Row }) {
@@ -288,7 +336,9 @@ function Projection({ d, row }: { d: Director; row: Row }) {
               <span>/ {timecode(row.length).slice(3)}</span>
             </code>
             <Slider
+              className="da-scrub"
               aria-label={tx('daFrame')}
+              aria-valuetext={timecode(frame)}
               min={0}
               max={row.length - 1}
               value={[frame]}
@@ -335,7 +385,10 @@ export function DirectorMonitor({ d }: { d: Director }) {
   const row = d.focused
   const tx = useText()
   const name = useRowName()
-  const { grid, large } = d.state
+  const { grid, large, review } = d.state
+  const offer = review?.kind === 'plan' ? review.offer : undefined
+  const slot = row && offer?.context.slots[d.selected.indexOf(row)]
+  const jpeg = slot?.image && offer?.stills[slot.image - 1]
   if (!row)
     return (
       <div className="da-empty">
@@ -350,6 +403,9 @@ export function DirectorMonitor({ d }: { d: Director }) {
           <small>{name(row)}</small>
           <strong title={row.name}>{row.name || name(row)}</strong>
         </div>
+        {offer && !jpeg && (
+          <small className="da-no-image">{tx('daTextOnly')}</small>
+        )}
         <RolePicker d={d} row={row} />
         <div className="da-actions">
           <Tool
@@ -371,7 +427,16 @@ export function DirectorMonitor({ d }: { d: Director }) {
         <Strip d={d} grid />
       ) : (
         <>
-          <Projection d={d} row={row} />
+          {jpeg && slot?.sampled_frame !== undefined ? (
+            <Inspection
+              d={d}
+              row={row}
+              frame={slot.sampled_frame}
+              jpeg={jpeg}
+            />
+          ) : (
+            <Projection d={d} row={row} />
+          )}
           {!large && <Strip d={d} />}
         </>
       )}

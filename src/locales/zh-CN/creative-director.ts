@@ -232,4 +232,5 @@ export const directorLabels = {
   daQueuedDetail: '正在等待执行资源…',
   daRequestRetry: '刚才的请求没有返回。再次确认会沿用同一请求号。',
   daHistoryHint: '基于第 {{version}} 版',
+  daTextOnly: '仅发送文字和参数',
 } as const

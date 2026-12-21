@@ -129,6 +129,7 @@ function Adjust({ d, m, row, beat, step }: EditorProps) {
             <Button
               size="sm"
               variant="outline"
+              className="aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
               aria-pressed={step.controls.mirror}
               onClick={() =>
                 update({
@@ -143,6 +144,7 @@ function Adjust({ d, m, row, beat, step }: EditorProps) {
             <Button
               size="sm"
               variant="outline"
+              className="aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
               aria-pressed={step.controls.reverse}
               onClick={() =>
                 update({
@@ -174,6 +176,7 @@ function Adjust({ d, m, row, beat, step }: EditorProps) {
               <Button
                 variant="ghost"
                 key={i}
+                className="aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
                 aria-pressed={pick === i}
                 onClick={() =>
                   d.patch((s) => ({

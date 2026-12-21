@@ -117,6 +117,7 @@ function Result({
               key={i}
               size="sm"
               variant="ghost"
+              className="aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
               aria-pressed={variant === i}
               disabled={d.write.isPending}
               onClick={() => select(i, picked?.include ?? false)}

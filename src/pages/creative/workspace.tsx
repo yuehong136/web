@@ -116,7 +116,7 @@ function useWidth() {
     set(panel.getBoundingClientRect().width)
     return () => observer.disconnect()
   }, [])
-  return { root, compact: width < 990, small: width < 775 }
+  return { root, compact: width < 990, small: width < 775, tight: width < 1200 }
 }
 
 export function Workspace() {
@@ -131,7 +131,7 @@ export function Workspace() {
   const tx = useText()
   const [saving, showSave] = useState(false)
   const [focus, focusMode] = useState(false)
-  const { root, compact, small } = useWidth()
+  const { root, compact, small, tight } = useWidth()
   const input = useRef<HTMLInputElement>(null)
   const files = useFiles()
   const trial = useDesk((s) => s.trial)
@@ -208,6 +208,7 @@ export function Workspace() {
     },
     compact,
     small,
+    tight,
     focus,
     focusMode,
     save,
