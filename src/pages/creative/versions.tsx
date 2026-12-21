@@ -21,6 +21,7 @@ import { dateTime, message, Problem, Tool, useText } from './common'
 import { isDirty } from './desk'
 import { ReviewStops } from './frame-review'
 import { useDesk, useSession } from './session'
+import { describePlacement } from './placement-description'
 import { timecode } from './timeline'
 
 function usePreflight(document: Cut) {
@@ -46,7 +47,17 @@ function usePreflight(document: Cut) {
   return { base, label, key, preview }
 }
 
-function Impact({ value, compact }: { value: Preview; compact?: boolean }) {
+function Impact({
+  value,
+  compact,
+  from,
+  to,
+}: {
+  value: Preview
+  compact?: boolean
+  from?: Cut
+  to?: Cut
+}) {
   const tx = useText()
   const { library } = useSession()
   const { duration, previous_duration, placements, board, shots } = value.impact
@@ -86,14 +97,7 @@ function Impact({ value, compact }: { value: Preview; compact?: boolean }) {
               <span>
                 {tx(p.track)} · {tx(p.change)}
               </span>
-              <span>
-                {[
-                  library.get(p.before ?? '')?.name,
-                  library.get(p.after ?? '')?.name,
-                ]
-                  .filter(Boolean)
-                  .join(' → ')}
-              </span>
+              <span>{describePlacement(p, library, tx, from, to)}</span>
               {p.start !== null && <code>{timecode(p.start)}</code>}
             </li>
           ))}
@@ -353,7 +357,9 @@ export function SaveVersion({ close }: { close: () => void }) {
           </Label>
           <p className="cs-muted">{tx('saveExplanation')}</p>
           {preview.isPending && <output>{tx('checkEdit')}</output>}
-          {preview.data && <Impact value={preview.data} />}
+          {preview.data && (
+            <Impact value={preview.data} from={base.document} to={doc} />
+          )}
           {missingLock && <p className="cs-muted">{tx('tmGrabToSave')}</p>}
           {foreign && !sharedBranch && <Problem reason="sequence_held" />}
           {sharedBranch && stale ? (

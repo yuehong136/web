@@ -4,6 +4,7 @@ import { cutSchema, type Asset } from '@/api/creative-document'
 import { characterKit, characterCut, parts, poseNames, rig } from '../character'
 import { poseChange } from '../character-motion'
 import { createDesk, libraryOf } from '../desk'
+import { describePlacement } from '../placement-description'
 import { newLayer, validateEdit } from '../edit-policy'
 import { blank, rev, picture } from './studio-fixtures'
 
@@ -149,4 +150,27 @@ describe('Lan layered project', () => {
     ).toBe(false)
     expect(store.getState().failure).toBe('lan_bounds')
   })
+})
+it('explains same-asset rotation instead of repeating a name', () => {
+  const { doc, library } = fixture()
+  const hand = doc.board.layers[3]
+  const after = structuredClone(doc)
+  after.board.layers[3].pivot!.angle = -35
+  const info = describePlacement(
+    {
+      id: hand.id,
+      track: 'board',
+      change: 'changed',
+      before: hand.asset_id,
+      after: hand.asset_id,
+      start: null,
+      frames: null,
+      uses: 1,
+    },
+    library,
+    (k) => k,
+    doc,
+    after,
+  )
+  expect(info).toBe('hand · 0° → -35°')
 })

@@ -309,4 +309,7 @@ export const sequenceLabels = {
   lanPartsHint: 'Select a part to position or rotate it on the board',
   lanHidden: 'Hidden',
   lanJointHint: 'Rotation uses a pivot in thousandths of the layer size.',
+  lanPosition: 'Position',
+  lanDimension: 'Size',
+  lanOrder: 'Stacking order',
 } as const

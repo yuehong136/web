@@ -280,4 +280,7 @@ export const sequenceLabels = {
   lanPartsHint: '选中部件，回到画板调整位置或角度',
   lanHidden: '已隐藏',
   lanJointHint: '围绕图层内的支点旋转，位置用千分比表示。',
+  lanPosition: '位置',
+  lanDimension: '尺寸',
+  lanOrder: '层级',
 } as const
