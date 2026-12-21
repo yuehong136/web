@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 import { useStore } from 'zustand'
 import { useMutation } from '@tanstack/react-query'
 import {
@@ -212,7 +219,15 @@ function Composer({
   )
 }
 type Filter = 'rvTodo' | 'rvDone' | 'rvAll'
-export function NotesDock({ discussion }: { discussion: Discussion }) {
+export function NotesDock({
+  discussion,
+  reveal,
+  ref,
+}: {
+  discussion: Discussion
+  reveal: () => void
+  ref: React.Ref<{ reset: () => void }>
+}) {
   const { store, screen, edit, roots, replies, resolve, sync } = discussion
   const tx = useText()
   const [filter, change] = useState<Filter>('rvAll')
@@ -233,6 +248,7 @@ export function NotesDock({ discussion }: { discussion: Discussion }) {
   useEffect(() => {
     if (search === '') field.current?.focus()
   }, [search])
+  const open = useEffectEvent(reveal)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -244,14 +260,15 @@ export function NotesDock({ discussion }: { discussion: Discussion }) {
         e.defaultPrevented ||
         !(e.target instanceof HTMLElement) ||
         e.target.closest(
-          'input,textarea,select,[contenteditable=true],[role=combobox]',
+          'input:not([type=range]),textarea,select,[contenteditable=true],[role=combobox]',
         ) ||
         document.querySelector('[role=dialog],[role=alertdialog],dialog[open]')
       )
         return
-      if (!input.current) return
+      if (!input.current || input.current.readOnly) return
       e.preventDefault()
-      input.current.focus()
+      open()
+      requestAnimationFrame(() => input.current?.focus())
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
@@ -270,6 +287,7 @@ export function NotesDock({ discussion }: { discussion: Discussion }) {
     change('rvAll')
     find(null)
   }
+  useImperativeHandle(ref, () => ({ reset }))
   const empty = !roots.length
   const board = screen.kind === 'board'
   return (

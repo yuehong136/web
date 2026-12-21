@@ -7,7 +7,7 @@
     display: flex;
     flex-direction: column;
     container: reel / inline-size;
-    --rv-matte: oklch(from var(--color-scrim) min(l, 0.18) c h);
+    --rv-matte: oklch(from var(--color-scrim) min(l, 0.18) c h / 1);
     --rv-light: var(--scale-gray-1, var(--color-accent-on-solid));
     background: var(--color-sunken);
   }
@@ -40,6 +40,8 @@
   }
   .rv-inks {
     gap: 0;
+    padding-inline-start: var(--space-xs);
+    border-inline-start: 1px solid var(--color-line);
   }
   .rv-inks span[data-ink] {
     border-radius: 50%;
@@ -123,11 +125,12 @@
     top: auto;
     bottom: var(--space-sm);
   }
-  .rv-projector[data-wipe='true'] > .rv-pane:first-child {
+  .rv-projector[data-wipe='true'] > .rv-pane:first-child,
+  .rv-projector .rv-wipe-zone {
     position: absolute;
     inset: 0;
   }
-  .rv-projector[data-wipe='true'] > .rv-pane:nth-child(2) {
+  .rv-projector[data-wipe='true'] > .rv-pane:nth-child(2) .rv-aperture {
     clip-path: inset(0 0 0 var(--wipe));
   }
   .rv-projector[data-wipe='true'] > .rv-pane:nth-child(2) .rv-label {

@@ -115,7 +115,7 @@ export function useScreeningClock(
         e.metaKey ||
         !(e.target instanceof HTMLElement) ||
         e.target.closest(
-          'input,textarea,select,[contenteditable=true],[role=slider],[role=radio],[role=combobox],[role=listbox],[role=menu]',
+          'input:not([type=range]),textarea,select,[contenteditable=true],[role=combobox],[role=listbox],[role=menu]',
         ) ||
         document.querySelector('[role=dialog],[role=alertdialog],dialog[open]')
       )
@@ -134,6 +134,16 @@ export function useScreeningClock(
         return
       }
       if (s.frames < 2) return
+      const adjusting = e.target.closest(
+        'input[type=range],[role=slider],[role=radio]',
+      )
+      if (
+        adjusting &&
+        k !== 'i' &&
+        k !== 'o' &&
+        !(k === ' ' && e.target.closest('.rv-rail-bar'))
+      )
+        return
       if (k === ' ' && !e.target.closest('button,a')) {
         if (!e.repeat) s.toggle()
       } else if (k === 'arrowleft' || k === 'arrowright')

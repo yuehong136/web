@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useStore } from 'zustand'
 import { PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-react'
 import type { Feedback, ScreenInfo, Screening } from '@/api/creative-reviews'
@@ -89,10 +96,23 @@ export function ScreeningSpace({
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [draft])
-  const choose = (n: Feedback) => {
-    store.getState().jump(n)
+  const notes = useRef<{ reset: () => void }>(null)
+  const reveal = () => {
     fold(false)
     onRead?.()
+  }
+  const ink = useEffectEvent(reveal)
+  useEffect(
+    () =>
+      store.subscribe((s, before) => {
+        if (s.marks.length > before.marks.length) ink()
+      }),
+    [store],
+  )
+  const choose = (n: Feedback) => {
+    store.getState().jump(n)
+    notes.current?.reset()
+    reveal()
   }
   const err = main.query.error ?? second.query.error
   const ready = !!main.url && (!reference || !!second.url)
@@ -150,6 +170,8 @@ export function ScreeningSpace({
         {note}
         <div className="rv-notes-host" hidden={!!panel}>
           <NotesDock
+            ref={notes}
+            reveal={reveal}
             discussion={{ ...features, screen, store, roots, replies }}
           />
         </div>

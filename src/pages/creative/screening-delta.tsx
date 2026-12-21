@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Problem, useText } from './common'
 import { timecode } from './timeline'
 
+import { screeningLabel } from './screening-model'
 const names = {
   start: 'rvShift',
   frames: 'rvLength',
@@ -114,12 +115,12 @@ export function ComparePanel({
           }}
           options={options.map((r) => ({
             value: r.id,
-            label: tx('vLabel', { n: r.number }) + ' · ' + r.title,
+            label: screeningLabel(tx('vLabel', { n: r.number }), r.title),
           }))}
         />
         <small>
-          {tx('rvPrimary')} · {tx('vLabel', { n: screen.number })} ·{' '}
-          {screen.title}
+          {tx('rvPrimary')} ·{' '}
+          {screeningLabel(tx('vLabel', { n: screen.number }), screen.title)}
         </small>
       </div>
       <Problem reason={delta.error} />

@@ -16,6 +16,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Tool, useText } from './common'
 import {
   atFrame,
+  hasDraft,
   brushCapacity,
   dragMark,
   inSpan,
@@ -74,21 +75,26 @@ export function Brushes({
               }
             })}
           />
-          {active !== 'move' && !locked && (
-            <fieldset className="rv-inks" aria-label={tx('rvColor')}>
-              {each(palette).map((k) => (
-                <Tool
-                  key={k}
-                  label={tx(palette[k])}
-                  disabled={locked}
-                  active={color === k}
-                  onClick={() => store.setState({ color: k })}
-                >
-                  <span data-ink={k}>{k === color && <Check />}</span>
-                </Tool>
-              ))}
-            </fieldset>
-          )}
+          <fieldset className="rv-inks" aria-label={tx('rvColor')}>
+            {each(palette).map((k) => (
+              <Tool
+                key={k}
+                label={tx(palette[k])}
+                disabled={locked}
+                active={color === k}
+                onClick={() => {
+                  if (hidden) toggle()
+                  store.setState({
+                    color: k,
+                    tool: active === 'move' ? 'pin' : active,
+                    playing: false,
+                  })
+                }}
+              >
+                <span data-ink={k}>{k === color && <Check />}</span>
+              </Tool>
+            ))}
+          </fieldset>
           <Tool
             label={tx('rvUndo')}
             disabled={!marks.length || locked}
@@ -200,14 +206,14 @@ export function Drawing({
     reviewPoint(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect())
   const start = (e: PenEvent) => {
     if (!on || !e.isPrimary || e.button !== 0) return
-    e.currentTarget.setPointerCapture(e.pointerId)
     const s = store.getState()
-    s.seek(
-      s.range && !inSpan(s.frame, s.range) && s.marks.length
-        ? s.range.start
-        : s.frame,
-    )
-    if (!s.marks.length && (!s.range || !inSpan(s.frame, s.range)))
+    if (s.range && !inSpan(s.frame, s.range) && hasDraft(s)) {
+      s.seek(s.range.start)
+      return
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+    s.seek(s.frame)
+    if (!s.range || !inSpan(s.frame, s.range))
       store.setState({ range: atFrame(s.frame) })
     set({
       pid: e.pointerId,

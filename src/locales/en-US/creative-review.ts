@@ -236,4 +236,5 @@ export const reviewLabels = {
   rvWorking: 'Preparing review media…',
   rvSavedOnly: 'Saved revisions',
   rvExact: 'The file and its timecodes stay fixed as editing continues.',
+  rvDisconnected: 'Sync paused. Your draft is still here.',
 } as const

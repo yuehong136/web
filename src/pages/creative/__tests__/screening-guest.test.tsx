@@ -120,3 +120,47 @@ it('reveals drawing and text only for a writable room', async () => {
   expect(host.querySelector('[role=radiogroup]')).not.toBeNull()
   expect(host.querySelector('.rv-compose [aria-pressed]')).toBeNull()
 })
+
+it('allows range shortcuts from the scrubber without hijacking cursor keys or typing in the draft', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(
+    () => undefined,
+  )
+  vi.spyOn(guestReview, 'room').mockResolvedValue({
+    ...item,
+    kind: 'review',
+    frames: 72,
+    feedback: true,
+  })
+  await show(secret)
+  const slider = host.querySelector<HTMLInputElement>('input[type=range]')!
+  const press = (el: HTMLElement, key: string) =>
+    el.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }),
+    )
+  const scrub = (v: string) => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(slider, v)
+    slider.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  act(() => {
+    slider.focus()
+    scrub('12')
+  })
+  act(() => {
+    expect(press(slider, 'i')).toBe(false)
+    scrub('35')
+  })
+  act(() => {
+    expect(press(slider, 'o')).toBe(false)
+    expect(press(slider, 'ArrowRight')).toBe(true)
+  })
+  const input = host.querySelector('textarea')!
+  act(() => {
+    expect(press(input, 'i')).toBe(true)
+  })
+  expect(host.querySelector('.rv-compose code')?.textContent).toBe(
+    '00:00:00:12 – 00:00:01:11',
+  )
+})

@@ -12,6 +12,7 @@ import {
   MessagesSquare,
   Plus,
 } from 'lucide-react'
+import { APIError } from '@/api/client'
 import { reviews, type Room, type Screening } from '@/api/creative-reviews'
 import { teamKeys, type Scope } from '@/api/creative-team'
 import type { Revision } from '@/api/creative-document'
@@ -25,7 +26,7 @@ import { isDirty } from './desk'
 import { indexCut } from './timeline'
 import { useCaptionFile } from './scene-captions'
 import { ScreeningSpace, ScreeningShell, ReviewState } from './screening-space'
-import { createScreen, hasDraft } from './screening-model'
+import { createScreen, hasDraft, screeningLabel } from './screening-model'
 import { NewScreening, type ReviewSeed } from './screening-new'
 import { ScreeningLinks } from './screening-links'
 import { ComparePanel } from './screening-delta'
@@ -54,9 +55,11 @@ function Session({
   ctx,
   room,
   sync,
+  offline,
 }: {
   ctx: Context
   room: Room
+  offline: boolean
   sync: () => Promise<unknown>
 }) {
   const { scope, items, edit, current, dirty } = ctx
@@ -131,7 +134,7 @@ function Session({
             }}
             options={items.map((r) => ({
               value: r.id,
-              label: tx('vLabel', { n: r.number }) + ' · ' + r.title,
+              label: screeningLabel(tx('vLabel', { n: r.number }), r.title),
             }))}
           />
         </div>
@@ -183,6 +186,16 @@ function Session({
             screen: previous,
             load: (signal) => reviews.media(scope, previous, signal),
           }
+        }
+        note={
+          offline && (
+            <div role="alert" className="rv-row rv-tip">
+              {tx('rvDisconnected')}
+              <Button variant="outline" size="sm" onClick={() => void sync()}>
+                {tx('rvReconnect')}
+              </Button>
+            </div>
+          )
         }
         tools={
           canEdit && (
@@ -283,7 +296,10 @@ function Active({ id, ctx }: { id: string; ctx: Context }) {
       exact: true,
     })
   }
-  if (room.error || !room.data)
+  const revoked =
+    room.error instanceof APIError &&
+    [401, 403, 404, 410].includes(room.error.status)
+  if (revoked || !room.data)
     return (
       <div className="rv-vacant">
         {room.error ? (
@@ -300,7 +316,9 @@ function Active({ id, ctx }: { id: string; ctx: Context }) {
         </Button>
       </div>
     )
-  return <Session ctx={ctx} room={room.data} sync={sync} />
+  return (
+    <Session ctx={ctx} room={room.data} sync={sync} offline={!!room.error} />
+  )
 }
 export function ScreeningDesk(props: Props) {
   const { scope, save, seed } = props
@@ -324,6 +342,8 @@ export function ScreeningDesk(props: Props) {
       )
     : (items.find((s) => s.revision_id === props.current?.id) ?? items[0])
   const active = creating ? undefined : (id ?? suggested?.id)
+  // Pin the initial pass. A collaborator creating a new pass must not move our playhead or discard our note.
+  if (active && !id) choose(active)
   const onOpen = (r: Screening) => {
     const row = items.find((s) => s.id === r.id)
     if (!row) cache.setQueryData(key, [{ ...r, open: 0 }, ...items])

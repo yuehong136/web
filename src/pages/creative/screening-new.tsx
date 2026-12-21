@@ -173,7 +173,10 @@ export function NewScreening({ scope, items, seed, open, save }: Props) {
         <div className="rv-cover-title">
           <strong>{data.project.title}</strong>
           <span>
-            {origin?.title} · {revision?.label}
+            {origin?.title}
+            {revision?.label && revision.label !== data.project.title
+              ? ' · ' + revision.label
+              : ''}
           </span>
         </div>
         <div className="rv-sheet" data-count={display.length}>
@@ -316,10 +319,10 @@ export function NewScreening({ scope, items, seed, open, save }: Props) {
                   : 'rvRender',
           )}
         </Button>
-        <small className="rv-row">
+        <div className="rv-row rv-snapshot-tip">
           <ShieldCheck />
-          {tx('rvExact')}
-        </small>
+          <small>{tx('rvExact')}</small>
+        </div>
       </div>
     </div>
   )

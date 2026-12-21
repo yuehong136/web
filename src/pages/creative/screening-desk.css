@@ -98,6 +98,10 @@
     border-radius: var(--radius-sm);
     padding: 0.2em 0.45em;
   }
+  .rv-form .rv-snapshot-tip {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
   .rv-form .rv-row svg,
   .rv-log svg,
   .rv-root .rv-row > svg {

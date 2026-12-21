@@ -233,4 +233,5 @@ export const reviewLabels = {
   rvWorking: '准备审片文件…',
   rvSavedOnly: '已保存版本',
   rvExact: '固定媒体与时间码，后续剪辑不会改动此版。',
+  rvDisconnected: '同步中断，草稿仍在此页。',
 } as const

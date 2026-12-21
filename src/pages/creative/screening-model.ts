@@ -3,6 +3,8 @@ import type { Feedback, Mark, PostNote } from '@/api/creative-reviews'
 import { clamp, timecode } from './timeline'
 
 export type Span = { start: number; end: number }
+export const screeningLabel = (version: string, title: string) =>
+  title.split(' · ').includes(version) ? title : version + ' · ' + title
 export const inSpan = (frame: number, span: Span) =>
   span.start <= frame && frame < span.end
 export const stamp = ({ start, end }: Span) =>

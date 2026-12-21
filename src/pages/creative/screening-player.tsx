@@ -387,19 +387,26 @@ export function ScreeningPlayer({
           />
         </Picture>
         {wipe && (
-          <>
-            <div className="rv-splitter" />
-            {/* eslint-disable-next-line no-restricted-syntax -- The entire image acts as a keyboard-accessible wipe surface. */}
-            <input
-              className="rv-wipe"
-              aria-label={tx('rvWipe')}
-              type="range"
-              min={0}
-              max={100}
-              value={ratio}
-              onChange={(e) => wipeTo(Number(e.currentTarget.value))}
-            />
-          </>
+          <div className="rv-pane rv-wipe-zone">
+            <div
+              className="rv-aperture"
+              style={
+                { '--ratio': screen.width / screen.height } as CSSProperties
+              }
+            >
+              <div className="rv-splitter" />
+              {/* eslint-disable-next-line no-restricted-syntax -- The entire image acts as a keyboard-accessible wipe surface. */}
+              <input
+                className="rv-wipe"
+                aria-label={tx('rvWipe')}
+                type="range"
+                min={0}
+                max={100}
+                value={ratio}
+                onChange={(e) => wipeTo(Number(e.currentTarget.value))}
+              />
+            </div>
+          </div>
         )}
       </div>
       {failure && (
