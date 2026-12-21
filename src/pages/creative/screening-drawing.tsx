@@ -37,7 +37,7 @@ const each = <T extends Record<string, unknown>>(v: T) =>
   Object.keys(v) as (keyof T & string)[]
 export function Brushes({
   store,
-  hidden,
+  hidden: marksHidden,
   toggle,
   edit,
 }: {
@@ -62,7 +62,7 @@ export function Brushes({
             iconOnly
             value={active}
             onValueChange={(tool) => {
-              if (hidden) toggle()
+              if (marksHidden) toggle()
               store.setState({ tool, playing: false })
             }}
             options={each(tools).map((value) => {
@@ -83,7 +83,7 @@ export function Brushes({
                 disabled={locked}
                 active={color === k}
                 onClick={() => {
-                  if (hidden) toggle()
+                  if (marksHidden) toggle()
                   store.setState({
                     color: k,
                     tool: active === 'move' ? 'pin' : active,
@@ -106,14 +106,14 @@ export function Brushes({
         </>
       )}
       <Tool
-        label={tx(hidden ? 'rvShow' : 'rvHide')}
-        active={hidden}
+        label={tx(marksHidden ? 'rvShow' : 'rvHide')}
+        active={marksHidden}
         onClick={() => {
           store.setState({ tool: 'move' })
           toggle()
         }}
       >
-        {hidden ? <EyeOff /> : <Eye />}
+        {marksHidden ? <EyeOff /> : <Eye />}
       </Tool>
     </div>
   )
@@ -182,7 +182,7 @@ export function Drawing({
   roots,
   ratio,
   edit,
-  hidden,
+  hidden: marksHidden,
 }: {
   store: ScreenStore
   roots: Feedback[]
@@ -199,7 +199,7 @@ export function Drawing({
   const locked = useStore(store, (s) => !!s.reply || s.posting)
   const [pending, set] = useState<{ mark: Mark; pid: number } | null>(null)
   const limit = brushCapacity(marks)
-  const on = !hidden && !locked && edit && active !== 'move' && limit >= 4
+  const on = !marksHidden && !locked && edit && active !== 'move' && limit >= 4
   const width = ratio >= 1 ? 960 : 960 * ratio,
     height = ratio >= 1 ? 960 / ratio : 960
   const at = (e: PenEvent) =>
@@ -237,7 +237,7 @@ export function Drawing({
   const strokes = roots.filter(
     (n) => inSpan(frame, n) && (n.id === selected || !n.resolved),
   )
-  const visible = hidden
+  const visible = marksHidden
     ? []
     : [
         ...strokes.flatMap((n) => n.marks),

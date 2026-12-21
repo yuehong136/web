@@ -1,4 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import {
+  useDefaultSecondaryNavigation,
+  useRegisterSecondaryNavigation,
+} from '@/components/layout/workbench-navigation'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, PanelsTopLeft } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -70,6 +74,15 @@ function Studio({ owner }: { owner: string }) {
   const { projectId: pid } = useParams()
   const [params] = useSearchParams()
   const bid = params.get('branch')
+  // A project has its own media, sequence and inspector rails. Keep tools
+  // in the shell flyout without changing the user's global sidebar preference.
+  const tools = useDefaultSecondaryNavigation().tools
+  useRegisterSecondaryNavigation(
+    useMemo(
+      () => (pid ? { ...tools, hasSecondaryContent: false } : null),
+      [pid, tools],
+    ),
+  )
   const { bindRoot, placement, target } = useWorkbenchHeader('title')
   const tx = useText()
   const navigate = useNavigate()

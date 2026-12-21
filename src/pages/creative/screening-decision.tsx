@@ -18,6 +18,7 @@ import {
   type Room,
 } from '@/api/creative-reviews'
 import { teamKeys, type Scope } from '@/api/creative-team'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { screeningLabel } from './screening-model'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -96,6 +97,7 @@ function Actions({ scope, room, sync, dirty, head }: Props) {
   const [reason, write] = useState('')
   const [agree, accept] = useState(false)
   const [key] = useState(newId)
+  const [confirm, setConfirm] = useState(false)
   const [checked, ack] = useState(room.serial)
   const open = room.notes.filter((n) => !n.thread_id && !n.resolved)
   const required = open.filter((n) => n.blocking).length
@@ -241,11 +243,33 @@ function Actions({ scope, room, sync, dirty, head }: Props) {
       <Button
         disabled={blocked}
         loading={send.isPending}
-        onClick={() => send.mutate()}
+        onClick={() =>
+          action === 'publish' ? setConfirm(true) : send.mutate()
+        }
       >
         <Icon />
         {tx(names[action])}
       </Button>
+      {action === 'publish' && confirm && (
+        <ConfirmDialog
+          open
+          onOpenChange={setConfirm}
+          title={tx('rvPublishCheck', { n: room.number })}
+          description={tx('rvReleaseNote')}
+          icon={<PackageCheck />}
+          pending={send.isPending}
+          confirmLabel={tx('rvFinalize')}
+          cancelLabel={tx('cancel')}
+          onConfirm={() => {
+            if (!blocked && !send.isPending) send.mutate()
+            else if (blocked) setConfirm(false)
+          }}
+        >
+          <strong className="break-words">{room.title}</strong>
+          {blocked && <p>{tx('review_changed')}</p>}
+          <Problem reason={send.error} />
+        </ConfirmDialog>
+      )}
     </div>
   )
 }

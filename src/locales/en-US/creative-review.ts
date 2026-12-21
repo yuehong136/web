@@ -144,7 +144,7 @@ export const reviewLabels = {
   rvPrimary: 'Current version B',
   rvSeekDelta: 'Go to change',
   rvNoCompare: 'Open another review of this media type to compare versions.',
-  rvDifference: 'A → B · Changed placements {{n}}',
+  rvDifference: 'Changed shots · {{n}}',
   rvRequest: 'Request changes',
   rvApprove: 'Approve',
   rvReopen: 'Reopen review',
@@ -237,4 +237,7 @@ export const reviewLabels = {
   rvSavedOnly: 'Saved revisions',
   rvExact: 'The file and its timecodes stay fixed as editing continues.',
   rvDisconnected: 'Sync paused. Your draft is still here.',
+  rvPublishCheck: 'Publish v{{n}} to this project?',
+  rvFinalize: 'Confirm release',
+  rvStableTime: 'Duration unchanged · {{time}}',
 } as const

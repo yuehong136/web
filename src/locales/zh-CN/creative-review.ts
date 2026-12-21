@@ -143,7 +143,7 @@ export const reviewLabels = {
   rvPrimary: '当前 B 版',
   rvSeekDelta: '定位到变更处',
   rvNoCompare: '同类媒体有两版审片后，可同步播放并定位变更。',
-  rvDifference: 'A → B · {{n}} 个镜头位置有变化',
+  rvDifference: '{{n}} 个镜头有改动',
   rvRequest: '要求修改',
   rvApprove: '通过评审',
   rvReopen: '重新征集意见',
@@ -234,4 +234,7 @@ export const reviewLabels = {
   rvSavedOnly: '已保存版本',
   rvExact: '固定媒体与时间码，后续剪辑不会改动此版。',
   rvDisconnected: '同步中断，草稿仍在此页。',
+  rvPublishCheck: '将第 {{n}} 版发布到项目？',
+  rvFinalize: '确认发布此版',
+  rvStableTime: '时长不变 · {{time}}',
 } as const

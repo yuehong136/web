@@ -17,7 +17,7 @@
     overflow: auto;
   }
   .rv-creation h2 {
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
     font-weight: 600;
     line-height: 1.35;
   }
@@ -43,7 +43,7 @@
   }
   .rv-cover-title strong {
     color: var(--color-fg);
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
   }
   .rv-cover-info code:last-child {
     margin-inline-start: auto;

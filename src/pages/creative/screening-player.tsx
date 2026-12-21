@@ -331,7 +331,7 @@ export function ScreeningPlayer({
     <Brushes
       store={store}
       hidden={hidden}
-      toggle={() => hide(!hidden)}
+      toggle={() => hide((current) => !current)}
       edit={edit && !wipe}
     />
   )

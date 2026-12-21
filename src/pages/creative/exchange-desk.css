@@ -140,7 +140,7 @@
   .ex-aim {
     position: absolute;
     padding: 1px var(--space-xs);
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-sm);
     background: color-mix(in oklch, var(--ex-dark) 83%, transparent);
     color: var(--ex-ink);
     display: flex;

@@ -46,8 +46,12 @@ export function DeltaList({
             <strong>{n.title}</strong>
             <small>{n.flags.map((f) => tx(names[f])).join(' · ')}</small>
             <span className="rv-row">
-              {n.before !== null && <code>{timecode(n.before)}</code>}
-              {n.before !== null && n.after !== null && <ArrowRight />}
+              {n.before !== null && n.before !== n.after && (
+                <code>{timecode(n.before)}</code>
+              )}
+              {n.before !== null &&
+                n.after !== null &&
+                n.before !== n.after && <ArrowRight />}
               {n.after !== null && <code>{timecode(n.after)}</code>}
               {seek && n.after !== null && <LocateFixed />}
             </span>

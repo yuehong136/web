@@ -344,7 +344,7 @@ export function BranchMerge({ close }: { close: () => void }) {
         if (!v) close()
       }}
     >
-      <DialogContent size="xl" className="tm-merge">
+      <DialogContent size="xl" className="tm-merge" modal>
         <style>{styles}</style>
         <DialogHeader>
           <DialogTitle>{tx('tmMerge')}</DialogTitle>

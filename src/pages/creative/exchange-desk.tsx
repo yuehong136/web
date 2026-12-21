@@ -200,11 +200,15 @@ function Receive({ blocked, close }: { blocked: boolean; close: () => void }) {
         </strong>
         {plan && (
           <div className="ex-facts" aria-live="polite">
-            <div>
-              <code>{timecode(plan.previous_frames)}</code>
-              <ArrowRight />
-              <code>{timecode(plan.frames)}</code>
-            </div>
+            {plan.previous_frames === plan.frames ? (
+              <p>{tx('rvStableTime', { time: timecode(plan.frames) })}</p>
+            ) : (
+              <div>
+                <code>{timecode(plan.previous_frames)}</code>
+                <ArrowRight />
+                <code>{timecode(plan.frames)}</code>
+              </div>
+            )}
             {!!plan.fixed_audio && (
               <p>{tx('exAudio', { n: plan.fixed_audio })}</p>
             )}
