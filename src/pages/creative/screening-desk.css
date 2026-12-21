@@ -111,10 +111,7 @@
   }
   .rv-proof,
   .rv-gate-status,
-  .rv-log li,
-  .rv-deltas,
-  .rv-deltas > button,
-  .rv-deltas > div {
+  .rv-log li {
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -137,9 +134,7 @@
     color: var(--color-fg-muted);
   }
   .rv-log li,
-  .rv-pass,
-  .rv-deltas > button,
-  .rv-deltas > div {
+  .rv-pass {
     padding-block: var(--space-sm);
     border-top: 1px solid var(--color-line);
   }
@@ -149,18 +144,6 @@
     align-items: center;
     gap: var(--space-xs);
   }
-  .rv-deltas > button {
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    align-items: flex-start;
-  }
-  .rv-deltas > button:focus-visible {
-    outline: 2px solid var(--color-line-focus);
-  }
-  .rv-deltas > button:hover {
-    background: var(--color-fill-hover);
-  }
-  .rv-deltas code,
   .rv-log strong svg {
     color: var(--color-accent-fg);
   }

@@ -9,6 +9,7 @@ import { Problem, useText } from './common'
 import { timecode } from './timeline'
 
 import { screeningLabel } from './screening-model'
+import styles from './screening-delta.css?inline'
 const names = {
   start: 'rvShift',
   frames: 'rvLength',
@@ -34,6 +35,7 @@ export function DeltaList({
   if (!count && !board && !format && !audio) return <p>{tx('rvDeltaNone')}</p>
   return (
     <div className="rv-deltas">
+      <style>{styles}</style>
       {format && <p>{tx('rvFormat')}</p>}
       {board && <p>{tx('rvLayers', { n: layers })}</p>}
       {audio && <p>{tx('rvAudio')}</p>}

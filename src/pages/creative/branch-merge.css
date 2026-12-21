@@ -1,0 +1,119 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .tm-merge {
+    container: merge / inline-size;
+  }
+  .tm-merge small,
+  .tm-merge .tm-head {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+  .tm-step,
+  .tm-results,
+  .tm-progress,
+  .tm-body {
+    display: flex;
+    gap: var(--space-sm);
+    min-width: 0;
+    font-size: var(--text-sm);
+  }
+  .tm-body,
+  .tm-results {
+    flex-direction: column;
+    gap: var(--space-md);
+    overflow-wrap: anywhere;
+  }
+  .tm-step,
+  .tm-progress {
+    align-items: center;
+  }
+  .tm-step > *:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .tm-step > span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    max-width: 44%;
+  }
+  .tm-progress {
+    flex-wrap: wrap;
+  }
+  .tm-progress small {
+    margin-inline-start: auto;
+  }
+  .tm-progress output {
+    color: var(--color-accent-fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .tm-risk {
+    color: var(--color-warning-fg);
+  }
+  .tm-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) repeat(3, minmax(0, 1fr));
+    font-size: var(--text-xs);
+    isolation: isolate;
+  }
+  .tm-grid > * {
+    align-self: stretch;
+    min-width: 0;
+  }
+  .tm-head {
+    display: flex;
+    align-items: center;
+    padding: var(--space-xs);
+  }
+  .tm-grid > button {
+    margin: var(--space-xs);
+    font-size: var(--text-xs);
+    padding-inline: var(--space-xs);
+    min-height: 2.25rem;
+  }
+  .tm-line {
+    display: contents;
+  }
+  .tm-line > div {
+    padding: var(--space-sm) var(--space-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .tm-line > div:nth-child(-n + 2) {
+    color: var(--color-fg-muted);
+  }
+  .tm-line > div[data-picked='true'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-fg);
+  }
+  .tm-color {
+    display: inline-block;
+    vertical-align: middle;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-line);
+    width: 1em;
+    height: 1em;
+    margin-inline-end: var(--space-xs);
+  }
+  @container merge (width < 32rem) {
+    .tm-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .tm-grid > div:first-child,
+    .tm-grid > button svg {
+      display: none;
+    }
+    .tm-line > .tm-field {
+      grid-column: 1/-1;
+      background: var(--color-sunken);
+    }
+    .tm-grid > button {
+      margin: var(--space-xs) 1px;
+      white-space: normal;
+      line-height: 1.2;
+    }
+  }
+}

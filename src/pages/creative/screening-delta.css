@@ -1,0 +1,49 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .rv-deltas,
+  .rv-deltas > button,
+  .rv-deltas > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: var(--space-xs);
+    text-align: start;
+  }
+  .rv-deltas > button,
+  .rv-deltas > div {
+    padding: var(--space-sm);
+    border-top: 1px solid var(--color-line);
+    overflow-wrap: anywhere;
+  }
+  .rv-deltas .rv-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+  }
+  .rv-deltas .rv-row svg {
+    width: 1em;
+    height: 1em;
+    flex: none;
+  }
+  .rv-deltas > button {
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    align-items: flex-start;
+  }
+  .rv-deltas > button:focus-visible {
+    outline: 2px solid var(--color-line-focus);
+  }
+  .rv-deltas > button:hover {
+    background: var(--color-fill-hover);
+  }
+  .rv-deltas code {
+    color: var(--color-accent-fg);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-xs);
+  }
+  .rv-deltas small {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+}

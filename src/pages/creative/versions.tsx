@@ -1,7 +1,7 @@
-import { useId, useState, useEffect } from 'react'
+import { lazy, Suspense, useId, useState, useEffect } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useBlocker, useNavigate } from 'react-router-dom'
-import { Check, Eye, GitBranch, History, Save, X } from 'lucide-react'
+import { Check, Eye, GitBranch, GitMerge, History, Save, X } from 'lucide-react'
 import { creative, newId } from '@/api/creative'
 import type { Cut, Preview, Revision } from '@/api/creative-document'
 import { Button } from '@/components/ui/button'
@@ -388,8 +388,12 @@ export function SaveVersion({ close }: { close: () => void }) {
   )
 }
 
+const BranchMerge = lazy(() =>
+  import('./branch-merge').then((m) => ({ default: m.BranchMerge })),
+)
 export function Versions() {
-  const { store, data, pid } = useSession()
+  const { store, data, pid, caps, sharedBranch } = useSession()
+  const [merge, combine] = useState(false)
   const tx = useText()
   const go = useNavigate()
   const [from, select] = useState(data.revision.id)
@@ -430,6 +434,27 @@ export function Versions() {
           </Button>
         ))}
       </div>
+      {caps.collaboration && !sharedBranch && data.branches.length > 1 && (
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={dirty}
+            onClick={() => {
+              store.setState({ playing: false, failure: null })
+              combine(true)
+            }}
+          >
+            <GitMerge />
+            {tx('tmMerge')}
+          </Button>
+          {merge && (
+            <Suspense fallback={<output>{tx('loading')}</output>}>
+              <BranchMerge close={() => combine(false)} />
+            </Suspense>
+          )}
+        </>
+      )}
       <h3>{tx('allVersions')}</h3>
       <div className="cs-revisions">
         {data.history.map((r) => (
