@@ -579,3 +579,55 @@ test('the long-cut index cannot skip a placement or attribute a pin to the wrong
     )
   }
 })
+
+test('a pinned camera works locally, a document requires a model and every selected file must be disclosed', async (t) => {
+  const use = {
+    pin: {
+      provider: 'studio' as const,
+      space_id: 'builtin',
+      skill_id: 'push',
+      version: '1',
+      version_id: 'push',
+      digest: 'a'.repeat(64),
+    },
+    files: [],
+    implicit: false,
+  }
+  const scope = { ...input.scope, methods: { host: 'chat', uses: [use] } }
+  const local = projectBrief.parse({ ...input, scope })
+  assert.equal(
+    projectBrief.safeParse({
+      ...input,
+      scope: { ...scope, image_id: key },
+      goal: 'test',
+      model_id: key,
+    }).success,
+    false,
+  )
+  const rule = {
+    ...use,
+    pin: {
+      ...use.pin,
+      provider: 'core',
+      space_id: target,
+      skill_id: reference,
+      version_id: mid,
+    },
+    files: ['references/brief.md'],
+  }
+  const docs = { ...scope, methods: { host: 'studio', uses: [rule] } }
+  assert.equal(projectBrief.safeParse({ ...input, scope: docs }).success, false)
+  assert.ok(projectBrief.parse({ scope: docs, goal: 'test', model_id: key }))
+  const cam = { name: 'push', version: '1', operation: card.options[0].recipe }
+  let data: unknown = offer
+  t.mock.method(globalThis, 'fetch', async () => reply(data))
+  await assert.rejects(director.quote(pid, local), APIError)
+  data = { ...offer, context: { ...offer.context, methods: [cam] } }
+  assert.ok(await director.quote(pid, local))
+  await assert.rejects(director.quote(pid, input), APIError)
+  data = {
+    ...offer,
+    context: { ...offer.context, methods: [{ ...cam, version: '2' }] },
+  }
+  await assert.rejects(director.quote(pid, local), APIError)
+})

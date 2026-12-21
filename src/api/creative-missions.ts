@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { methodScope, methodContext } from '@/api/skill-use-contract'
 import {
   arc,
   citedImage,
@@ -46,6 +47,7 @@ const scope = z
     references: ids,
     fields: z.array(field).max(4).refine(unique),
     skills: z.array(id).max(6).refine(unique),
+    methods: methodScope.optional(),
     image_id: id.nullable(),
     video_id: id.nullable(),
     previous_id: id.nullable(),
@@ -54,6 +56,22 @@ const scope = z
     (v) => v.targets.length > 0 && unique([...v.targets, ...v.references]),
   )
   .refine((s) => {
+    if (s.methods) {
+      const ids = [
+        ...s.skills,
+        ...s.methods.uses
+          .filter((u) => u.pin.provider === 'studio')
+          .map((u) => u.pin.skill_id),
+      ]
+      if (
+        s.inspect_id ||
+        s.image_id ||
+        s.video_id ||
+        ids.length > 6 ||
+        !unique(ids)
+      )
+        return false
+    }
     if (s.inspect_id)
       return (
         s.targets.length <= 3 &&
@@ -93,7 +111,8 @@ export const projectBrief = z
   .refine(({ scope: s, model_id, goal }) =>
     model_id
       ? !!goal.trim()
-      : !goal &&
+      : !s.methods?.uses.some((u) => u.pin.provider !== 'studio') &&
+        !goal &&
         !s.fields.length &&
         !s.image_id &&
         !s.video_id &&
@@ -232,6 +251,7 @@ const context = z.strictObject({
   language: z.enum(['zh', 'en']),
   slots: z.array(slot).min(1).max(48),
   sequence: sequence.optional(),
+  methods: z.array(methodContext).min(1).max(4).optional(),
   options: z
     .array(
       z.strictObject({

@@ -1,3 +1,4 @@
+import { matchesMethods } from '@/api/skill-use-contract'
 import isEqual from 'lodash/isEqual'
 import type { Cut } from '@/api/creative-document'
 import { positions } from '@/api/creative-evidence'
@@ -85,6 +86,7 @@ export const director = {
     )
     const { scope: s } = brief
     const { slots } = result.context
+    verify(matchesMethods(s.methods?.uses, result.context.methods))
     verify(
       modelMatches(result.model, brief.model_id) &&
         result.context.language === s.language &&

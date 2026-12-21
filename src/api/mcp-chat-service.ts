@@ -1,3 +1,5 @@
+import type { MethodUse } from '@/api/skill-use-contract'
+
 /**
  * MCP 聊天请求体（/v1/llm/enhanced_chat_sse）。
  * 结构化消费者的传输在本领域，事件读取与状态归共享 streaming runtime。
@@ -44,6 +46,7 @@ export interface MCPChatServiceRequest {
   mcp_timeout?: number
   verbose_tool_use?: boolean
   files?: string[]
+  methods?: MethodUse[]
   // 结构化输出控制
   structured_output?: boolean
   // 增量流式输出（后端默认已改为false，前端需要显式传true）
