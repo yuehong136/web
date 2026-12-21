@@ -1,0 +1,305 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .rv-root {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    container: screening / size;
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-size: var(--text-sm);
+    --rv-gap: clamp(0.625rem, 1.2cqw, 1.25rem);
+  }
+  .rv-root:only-child {
+    height: 100%;
+  }
+  .rv-guest {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    background: var(--color-surface);
+    color: var(--color-fg);
+  }
+  .rv-root code,
+  .rv-form code {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    font-size: var(--text-xs);
+  }
+  .rv-head,
+  .rv-row,
+  .rv-head-actions,
+  .rv-brand,
+  .rv-state,
+  .rv-title > small,
+  .rv-guest-detail {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+  .rv-head {
+    flex: none;
+    justify-content: space-between;
+    padding: var(--space-sm) var(--rv-gap);
+    border-bottom: 1px solid var(--color-line);
+    min-height: 3.75rem;
+  }
+  .rv-head-actions {
+    margin-inline-start: auto;
+    flex: none;
+    gap: var(--space-xs);
+  }
+  .rv-head-actions svg,
+  .rv-brand svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: none;
+  }
+  .rv-title {
+    min-width: 0;
+  }
+  .rv-title h2,
+  .rv-title > strong,
+  .rv-title > small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rv-title h2,
+  .rv-brand {
+    font-weight: 600;
+  }
+  .rv-brand {
+    flex: none;
+  }
+  .rv-guest .rv-brand {
+    padding-inline-end: var(--rv-gap);
+    border-inline-end: 1px solid var(--color-line);
+  }
+  .rv-title > small,
+  .rv-guest-detail,
+  .rv-root small,
+  .rv-form small {
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+  .rv-guest-detail {
+    flex: none;
+  }
+  .rv-state {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--color-accent-fg);
+    flex: none;
+    gap: 0.45rem;
+    white-space: nowrap;
+  }
+  .rv-state:before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .rv-state[data-state='changes'] {
+    color: var(--color-warning-fg);
+  }
+  .rv-state[data-state='approved'],
+  .rv-state[data-state='published'] {
+    color: var(--color-success-fg);
+  }
+  .rv-layout {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+  .rv-side,
+  .rv-notes-host {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .rv-side {
+    flex: none;
+    width: clamp(19.25rem, 26cqw, 26rem);
+    border-inline-start: 1px solid var(--color-line);
+  }
+  .rv-notes-host {
+    flex: 1;
+  }
+  .rv-side[hidden],
+  .rv-notes-host[hidden] {
+    display: none;
+  }
+  .rv-side-title {
+    padding: var(--space-md);
+    font-weight: 600;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .rv-tip {
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    color: var(--color-fg-muted);
+    padding: var(--space-sm) var(--space-md);
+    overflow-wrap: anywhere;
+  }
+  .rv-loading,
+  .rv-vacant {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-md);
+    justify-content: center;
+    text-align: center;
+    color: var(--color-fg-muted);
+    padding: var(--space-lg);
+    font-size: var(--text-sm);
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .rv-vacant > strong {
+    font-size: var(--text-base);
+    color: var(--color-fg);
+  }
+  .rv-vacant > p {
+    max-width: 25em;
+  }
+  .rv-loading {
+    background: var(--color-sunken);
+  }
+  .rv-pane-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-md);
+    gap: var(--space-md);
+  }
+  .rv-form,
+  .rv-field {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    font-size: var(--text-sm);
+  }
+  .rv-form .rv-row {
+    flex-wrap: wrap;
+  }
+  .rv-field {
+    gap: var(--space-sm);
+  }
+  .rv-form p,
+  .rv-field small {
+    font-size: var(--text-xs);
+    line-height: 1.55;
+    color: var(--color-fg-muted);
+    overflow-wrap: anywhere;
+  }
+  .rv-form strong {
+    overflow-wrap: anywhere;
+  }
+  .rv-select {
+    min-width: 0;
+    width: clamp(11rem, 27cqw, 27rem);
+  }
+  .rv-tabs {
+    padding: var(--space-sm);
+    border-bottom: 1px solid var(--color-line);
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+  .rv-tabs > [role='radiogroup'] {
+    flex: 1;
+  }
+  .rv-head .rv-narrow {
+    display: none;
+  }
+  @container screening (width < 55rem) {
+    .rv-head .rv-wide,
+    .rv-brand > span,
+    .rv-guest-detail {
+      display: none;
+    }
+    .rv-head .rv-narrow {
+      display: inline-flex;
+    }
+    .rv-head,
+    .rv-head-actions {
+      gap: var(--space-xs);
+    }
+    .rv-select {
+      width: clamp(7rem, 36cqw, 22rem);
+    }
+  }
+  @container screening (width < 46rem) and (height > 29rem) {
+    .rv-layout {
+      flex-direction: column;
+      overflow: auto;
+    }
+    .rv-layout:not([data-folded='true']) > .rv-player {
+      flex: none;
+      height: clamp(14.75rem, 46cqh, 33rem);
+    }
+    .rv-side {
+      width: 100%;
+      flex: 1;
+      min-height: 15rem;
+      border-inline-start: none;
+      border-top: 1px solid var(--color-line);
+    }
+    .rv-filter {
+      justify-content: center;
+    }
+    .rv-tip {
+      padding-block: var(--space-xs);
+    }
+  }
+  @container screening (width < 37rem) {
+    .rv-head {
+      min-height: 3rem;
+      flex-wrap: wrap;
+      padding-inline: var(--space-sm);
+    }
+    .rv-title {
+      flex: 1;
+    }
+    .rv-head .rv-select {
+      flex: 1;
+    }
+    .rv-head-actions {
+      margin-inline-start: 0;
+    }
+    .rv-brand {
+      display: none;
+    }
+  }
+  @container screening (height < 29rem) {
+    .rv-head {
+      min-height: 2.75rem;
+      padding-block: var(--space-xs);
+    }
+    .rv-side {
+      width: min(19rem, 42cqw);
+      overflow: auto;
+    }
+    .rv-notes-host {
+      min-height: 12rem;
+    }
+    .rv-tip {
+      display: none;
+    }
+  }
+}

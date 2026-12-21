@@ -89,6 +89,14 @@ const leaveForDocument: LoaderFunction = ({ request }) =>
 const standaloneRoutes: RouteObject[] = [
   ...authRoutes,
   {
+    path: ROUTES.SCREENING + '/:link',
+    handle: routeMeta(undefined, 'creative'),
+    ...lazyPage(
+      () => import('@/pages/creative/screening-guest'),
+      'ScreeningGuest',
+    ),
+  },
+  {
     path: ROUTES.SEARCH_SHARE,
     handle: routeMeta(undefined, 'searchApp'),
     ...lazyPage(

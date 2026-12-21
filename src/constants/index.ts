@@ -28,6 +28,7 @@ export const ROUTES = {
   DATAFLOW_RESULT: '/dataflow-result',
   MCP_SERVERS: '/mcp-servers',
   CREATIVE: '/creative',
+  SCREENING: '/creative/screen',
   IMAGES: '/images',
   VIDEOS: '/videos',
   STUDIO: '/studio',
