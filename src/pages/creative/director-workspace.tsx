@@ -22,6 +22,7 @@ import { dateTime, Problem, useText } from './common'
 import { useDesk, useSession } from './session'
 import { type Director, useDirector } from './use-director'
 import { stateLabel } from './director-model'
+import { useMissionAddress } from './use-mission-address'
 import { DirectorMonitor } from './director-monitor'
 import { DirectorBrief } from './director-brief'
 import { ReviewMonitor } from './review-sheet'
@@ -234,6 +235,7 @@ export function DirectorWorkspace({
   const { mission, state, patch, source, write } = d
   const fail = useDesk((s) => s.failure)
   const back = useRef<HTMLButtonElement>(null)
+  useMissionAddress(state.id)
   useNavigation(d, leave)
   useEffect(() => {
     back.current?.focus({ preventScroll: true })

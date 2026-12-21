@@ -226,7 +226,8 @@ async function key(target: HTMLElement, name: string) {
     )
   })
 }
-async function mount(enabled = true) {
+const baseLink = '/?branch=' + rev.branch_id + '&keep=1'
+async function mount(enabled = true, initialMission?: string) {
   await import('../director-workspace')
   const element = (
     <SessionProvider
@@ -234,10 +235,16 @@ async function mount(enabled = true) {
       data={data}
       caps={{ ...caps, shoots: true, skills: true, director: enabled }}
     >
-      <Workspace />
+      <Workspace initialMission={initialMission} />
     </SessionProvider>
   )
-  router = createMemoryRouter([{ path: '/', element }])
+  router = createMemoryRouter([{ path: '/', element }], {
+    initialEntries: [
+      baseLink +
+        (initialMission ? '&mission=' + initialMission : '') +
+        '#anchor',
+    ],
+  })
   await act(async () =>
     root.render(
       <QueryClientProvider client={cache}>
@@ -245,6 +252,7 @@ async function mount(enabled = true) {
       </QueryClientProvider>,
     ),
   )
+  if (initialMission) return
   await key(document.body, 'a')
   if (enabled) await settle(() => !!find('镜头中帧'))
 }
@@ -262,6 +270,23 @@ async function accept() {
   await click('发送并规划')
   await settle(() => !!find('补充要求'))
 }
+it('restores a linked proposal without resubmitting and removes only its receipt on exit', async () => {
+  await mount(true, ongoing.id)
+  await settle(() => !!find('补充要求'))
+  expect(router!.state.location.search).toBe(
+    baseLink.slice(1) + '&mission=' + ongoing.id,
+  )
+  await click('返回工作台')
+  await settle(() => router!.state.location.search === baseLink.slice(1))
+  expect(router!.state.location.hash).toBe('#anchor')
+  await key(document.body, 'a')
+  await settle(() =>
+    router!.state.location.search.endsWith('mission=' + ongoing.id),
+  )
+  expect(director.plan).not.toHaveBeenCalled()
+  expect(director.batch).not.toHaveBeenCalled()
+})
+
 it('gates the dedicated shortcut and never reads a disabled planner catalog', async () => {
   await mount(false)
   expect(find('项目 Agent')).toBeUndefined()
@@ -300,6 +325,9 @@ it('keeps raw samples out of the project cache, requires a fresh decision and on
   await settle(() => !!find('发送并规划'))
   expect(find('发送并规划')!.disabled).toBe(true)
   await accept()
+  expect(router!.state.location.search).toBe(
+    baseLink.slice(1) + '&mission=' + ongoing.id,
+  )
   expect(director.plan).toHaveBeenCalledTimes(1)
   expect(vi.mocked(director.plan).mock.calls[0][3]).toMatchObject({
     proof: quote.proof,
