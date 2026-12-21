@@ -57,6 +57,7 @@ interface Desk {
   reviewing: { seed?: { revision_id: string; media_id: string } } | null
   reviewDraft: boolean
   directing: boolean
+  orchestrating: boolean
   crafting?: boolean
   trial: Trial | null
   left: boolean
@@ -146,6 +147,7 @@ export function createDesk(
       reviewing: null,
       reviewDraft: false,
       directing: false,
+      orchestrating: false,
       scenePane: 'sceneShots',
       sceneLine: null,
       sceneTask: null,
@@ -221,6 +223,7 @@ export function createDesk(
         set({
           doc: savedCut(s.base, edit.document),
           directing: false,
+          orchestrating: false,
           trial: null,
           right: null,
           mobile: null,

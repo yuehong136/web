@@ -252,3 +252,28 @@ export function grant(o: ApprovalOffer, c: Consent): Permission {
     acknowledge_previous: o.budget.previous && c.acknowledge_previous,
   }
 }
+
+export function stateLabel(
+  state: Mission['state'] | Mission['steps'][number]['state'],
+): Label {
+  return (
+    {
+      queued: 'daQueued',
+      running: 'daWorking',
+      active: 'daWorking',
+      sending: 'daSending',
+      stopping: 'daStopping',
+      pausing: 'daPausing',
+      paused: 'daPaused',
+      stopped: 'daStopped',
+      complete: 'daComplete',
+      failed: 'daFailed',
+      uncertain: 'daUncertain',
+      partial: 'daPartial',
+      ready: 'daReady',
+      skipped: 'daSkipped',
+      pending: 'daPending',
+      recoverable: 'daRecoverable',
+    } as const
+  )[state]
+}

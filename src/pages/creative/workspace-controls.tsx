@@ -47,6 +47,7 @@ export type Layout = {
   screen?: () => void
   people?: () => void
   direct?: () => void
+  agent?: () => void
   skills?: () => void
   shooting?: boolean
   compact: boolean
@@ -58,7 +59,7 @@ export type Layout = {
 
 function Keys({ close }: { close: () => void }) {
   const tx = useText()
-  const { caps } = useSession()
+  const { caps, sharedBranch } = useSession()
   const keys: [Label, string][] = [
     ['groupPlayback', 'Space'],
     ['nudge', '← / →'],
@@ -71,6 +72,7 @@ function Keys({ close }: { close: () => void }) {
     ['focus', 'F'],
     ['escapePanel', 'Esc'],
   ]
+  if (caps.director && caps.media && !sharedBranch) keys.push(['daName', 'A'])
   if (caps.shoots) keys.push(['direct', 'D'])
   if (caps.shoots && caps.media && caps.skills) keys.push(['skSkills', 'K'])
   return (
@@ -96,7 +98,14 @@ function Keys({ close }: { close: () => void }) {
     </Dialog>
   )
 }
-function useShortcuts({ direct, skills, save, focus, focusMode }: Layout) {
+function useShortcuts({
+  agent,
+  direct,
+  skills,
+  save,
+  focus,
+  focusMode,
+}: Layout) {
   const { store, library } = useSession()
   const toggle = useClock()
   const actions = useActions()
@@ -138,6 +147,11 @@ function useShortcuts({ direct, skills, save, focus, focusMode }: Layout) {
       else if (focus) focusMode(false)
       else if (s.mobile === 'left') store.setState({ mobile: null })
       else s.inspect(null)
+      return
+    }
+    if (key === 'a' && !s.trial && !e.repeat && agent) {
+      e.preventDefault()
+      agent()
       return
     }
     if (key === 'k' && !s.trial && !e.repeat && skills) {
@@ -235,7 +249,7 @@ export function Header(layout: Layout) {
     tabs.splice(2, 0, ['scenes', GalleryVerticalEnd])
   const inspect = (panel: Panel) => store.getState().inspect(panel, true)
   return (
-    <header className="cs-header">
+    <header className="cs-header" data-agent={!!layout.agent}>
       <div className="cs-heading">
         {!focus && (
           <Tool
@@ -290,6 +304,20 @@ export function Header(layout: Layout) {
         onValueChange={store.getState().setView}
       />
       <div className="cs-header-actions">
+        {!!layout.agent && !trial && !focus && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="cs-launch-agent"
+            aria-label={tx('daName')}
+            aria-keyshortcuts="A"
+            title={tx('daLaunch') + ' · A'}
+            onClick={layout.agent}
+          >
+            <Sparkles />
+            <span>{tx('daAgent')}</span>
+          </Button>
+        )}
         {!!layout.skills && !trial && !focus && (
           <Button
             variant="secondary"
@@ -414,7 +442,8 @@ export function Rail({ compact }: { compact: boolean }) {
   ]
   if (sharedBranch) tools.splice(1, 1)
   if (sharedBranch) tools.pop()
-  if (caps.planner) tools.splice(1, 0, ['agent', Sparkles])
+  if (caps.planner && (!caps.director || !caps.media || sharedBranch))
+    tools.splice(1, 0, ['agent', Sparkles])
   return (
     <fieldset className="cs-rail" aria-label={tx('workspaceTools')}>
       {tools.map(([id, Icon]) => (

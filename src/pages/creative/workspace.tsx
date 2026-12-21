@@ -30,6 +30,12 @@ import { Header, Rail } from './workspace-controls'
 import './workspace.css'
 import './panels.css'
 
+const ProjectAgent = lazy(() =>
+  import('./director-workspace').then((m) => ({
+    default: m.DirectorWorkspace,
+  })),
+)
+type StudioTool = 'manual' | 'skill' | 'project'
 const Screenings = lazy(() =>
   import('./screening-desk').then((m) => ({ default: m.ProjectScreenings })),
 )
@@ -117,9 +123,10 @@ export function Workspace() {
   const { store, caps, data, sharedBranch, team } = useSession()
   const [people, manage] = useState(false)
   const feed = useShoots()
-  const savedForTake = useRef<'manual' | 'skill' | null>(null)
+  const savedForTake = useRef<StudioTool | null>(null)
   const launcher = useRef('.cs-launch-take')
   const reviewing = useDesk((s) => !!s.reviewing)
+  const orchestrating = useDesk((s) => s.orchestrating && !s.trial)
   const directing = useDesk((s) => s.directing && !s.trial)
   const tx = useText()
   const [saving, showSave] = useState(false)
@@ -154,18 +161,23 @@ export function Workspace() {
     showLeft && !scenes
       ? store.setState({ mobile: null })
       : store.getState().inspect(null)
-  const openTake = (target: 'manual' | 'skill') => {
+  const openTake = (target: StudioTool) => {
     launcher.current =
-      target === 'skill' ? '.cs-launch-skills' : '.cs-launch-take'
+      target === 'project'
+        ? '.cs-launch-agent'
+        : target === 'skill'
+          ? '.cs-launch-skills'
+          : '.cs-launch-take'
     store.setState({
-      directing: true,
+      directing: target !== 'project',
+      orchestrating: target === 'project',
       crafting: target === 'skill',
       playing: false,
       mobile: null,
       failure: null,
     })
   }
-  const begin = (target: 'manual' | 'skill') => {
+  const begin = (target: StudioTool) => {
     if (isDirty(store.getState())) {
       savedForTake.current = target
       save()
@@ -173,7 +185,12 @@ export function Workspace() {
   }
   const direct = caps.shoots && caps.media ? () => begin('manual') : undefined
   const closeTake = () => {
-    store.setState({ directing: false, playing: false })
+    store.setState({
+      directing: false,
+      orchestrating: false,
+      playing: false,
+      failure: null,
+    })
     requestAnimationFrame(() =>
       root.current?.querySelector<HTMLButtonElement>(launcher.current)?.focus(),
     )
@@ -195,6 +212,10 @@ export function Workspace() {
     focusMode,
     save,
     direct,
+    agent:
+      caps.director && caps.media && !sharedBranch
+        ? () => begin('project')
+        : undefined,
     skills:
       caps.shoots && caps.media && caps.skills
         ? () => begin('skill')
@@ -221,7 +242,7 @@ export function Workspace() {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
           // File drags from a portalled dialog also bubble through React.
-          if (!trial && !directing && !reviewing)
+          if (!trial && !directing && !reviewing && !orchestrating)
             files.setOver(e.currentTarget.contains(e.target as Node))
         }
       }}
@@ -236,6 +257,7 @@ export function Workspace() {
           if (
             !trial &&
             !directing &&
+            !orchestrating &&
             !reviewing &&
             e.currentTarget.contains(e.target as Node)
           )
@@ -257,6 +279,20 @@ export function Workspace() {
         }}
       />
       <Suspense fallback={<output className="m-auto">{tx('loading')}</output>}>
+        <Retain show={orchestrating}>
+          <ProjectAgent
+            key={data.revision.id}
+            leave={closeTake}
+            arrange={
+              caps.planner
+                ? () => {
+                    closeTake()
+                    store.getState().inspect('agent', true)
+                  }
+                : undefined
+            }
+          />
+        </Retain>
         <Retain show={directing}>
           <Direct
             key={data.revision.id}
@@ -287,7 +323,9 @@ export function Workspace() {
           />
         </Suspense>
       )}
-      <Activity mode={directing || reviewing ? 'hidden' : 'visible'}>
+      <Activity
+        mode={directing || orchestrating || reviewing ? 'hidden' : 'visible'}
+      >
         <Header {...layout} />
         {team.active && !trial && <TeamNotice manage={layout.people} />}
         {files.over && <div className="cs-drop">{tx('dropHint')}</div>}
