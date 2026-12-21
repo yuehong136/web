@@ -333,3 +333,10 @@
     }
   }
 }
+
+@layer utilities {
+  .rv-tabs [role='radio'] {
+    min-height: var(--control-height-sm);
+    padding-inline: var(--space-xs);
+  }
+}

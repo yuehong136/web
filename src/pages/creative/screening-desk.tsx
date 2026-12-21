@@ -238,7 +238,6 @@ function Session({
           <div className="rv-tabs">
             <SegmentedControl
               size="sm"
-              className="[&>button]:min-h-[var(--control-height-sm)] [&>button]:px-space-xs"
               aria-label={tx('rvView')}
               value={tab}
               onValueChange={(value) => {
