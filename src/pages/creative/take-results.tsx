@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { operationLabel, RateSource } from './take-approval'
 import { useSession } from './session'
 import { useTake, useSetup } from './shoot-store'
+import { TakeInspection } from './take-inspection'
 import { dateTime, Tool, useText, Problem } from './common'
 import { Poster, useVisible } from './media'
 import { auditionDesign, auditionRange } from './take-window'
@@ -392,6 +393,11 @@ export function TakeChoice({
           action === 'frame' && <small>{tx('takeFrameStored')}</small>
         )}
       </div>
+      <TakeInspection
+        r={r}
+        index={index}
+        name={tx('takeSample', { letter: letter(index) })}
+      />
       <div className="cs-take-next">
         {children}
         {asset && !stale && action !== 'frame' && (

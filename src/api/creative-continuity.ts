@@ -223,6 +223,37 @@ export const continuity = {
     )
     return result
   },
+  async citation(
+    pid: string,
+    mid: string,
+    sample: { image: number; sha256: string },
+    signal?: AbortSignal,
+  ) {
+    const proof = studioValue(z.string().regex(/^[a-f0-9]{64}$/), sample.sha256)
+    const ordinal = studioValue(time.positive().max(12), sample.image)
+    const blob = await studioBlob(
+      projectPath(pid) +
+        '/missions/' +
+        studioPart(mid) +
+        '/samples/' +
+        ordinal +
+        '?proof=' +
+        proof,
+      ['image/jpeg'],
+      512 * 1024,
+      signal,
+    )
+    const bytes = await crypto.subtle.digest(
+      'SHA-256',
+      await blob.arrayBuffer(),
+    )
+    verify(
+      Array.from(new Uint8Array(bytes), (v) =>
+        v.toString(16).padStart(2, '0'),
+      ).join('') === proof,
+    )
+    return blob
+  },
   frame(pid: string, r: FrameStamp, at: number, signal?: AbortSignal) {
     const proof = studioValue(
       z.string().regex(/^[a-f0-9]{64}$/),

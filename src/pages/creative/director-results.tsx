@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { type Mission, working } from '@/api/creative-missions'
+import { TakeInspection } from './take-inspection'
 import { useText, Problem, Tool } from './common'
 import { useSession } from './session'
 import { Poster } from './media'
@@ -113,6 +114,7 @@ function Result({
           </Tool>
         )}
       </div>
+      {shot && <TakeInspection r={shot} index={variant} name={name} />}
       {!!shot && options.length > 1 && (
         <fieldset className="da-captions" aria-label={tx('daVersions')}>
           {options.map((i) => (
