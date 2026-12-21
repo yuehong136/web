@@ -251,5 +251,11 @@ export const reviewLabels = {
   rvStopCut: 'Stop cut preview',
   rvPlayCut: 'Loop with ½ s on each side',
   review_approval_required: 'Approval is required.',
+  rvScrubCut: 'Scrub across this cut',
+  rvEdges: 'Frames around the change',
+  rvBeforeCut: 'Before',
+  rvFirstCut: 'First',
+  rvLastCut: 'Last',
+  rvAfterCut: 'After',
   rvShortNumber: 'V{{n}}',
 } as const

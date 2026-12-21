@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Repeat, Square } from 'lucide-react'
 import type { Delta } from '@/api/creative-team'
 import { Button } from '@/components/ui/button'
 import { Tool, useText } from './common'
+import { CutEdges, CutScrubber } from './cut-scrubber'
 import { cutWindows, withHandles } from './cut-windows'
 import { stamp, type ScreenStore, type Span } from './screening-model'
 
@@ -39,9 +40,9 @@ function CutMap({
   const length = window.end - window.start
   const pct = (n: number) => (100 * n) / length + '%'
   return (
-    <span className="rv-cut-map" aria-hidden>
+    <span className="rv-cut-map">
       {(['before', 'after'] as const).map((side) => (
-        <span key={side}>
+        <span key={side} aria-hidden>
           {tx(side === 'before' ? 'rvSideA' : 'rvSideB')}
           <span>
             <i
@@ -77,6 +78,7 @@ function CutMap({
           </span>
         </span>
       ))}
+      <CutScrubber span={window} store={store} />
     </span>
   )
 }
@@ -135,6 +137,13 @@ export function CutCompare({
           </>
         )}
       </div>
+      <CutMap
+        store={store}
+        items={items}
+        frames={frames}
+        other={other}
+        focus={focus}
+      />
       <button
         type="button"
         className="rv-find-cut"
@@ -142,18 +151,12 @@ export function CutCompare({
         title={tx('rvFindCut', { time })}
         onClick={() => go(index)}
       >
-        <CutMap
-          store={store}
-          items={items}
-          frames={frames}
-          other={other}
-          focus={focus}
-        />
         <span aria-live="polite">
           <code>{time}</code>
           <small>{tx('frames', { n: focus.end - focus.start })}</small>
         </span>
       </button>
+      <CutEdges span={focus} store={store} />
       <Button
         size="sm"
         variant="outline"

@@ -148,7 +148,7 @@ export function useScreeningClock(
         adjusting &&
         k !== 'i' &&
         k !== 'o' &&
-        !(k === ' ' && e.target.closest('.rv-rail-bar'))
+        !(k === ' ' && e.target.closest('.rv-rail-bar,.rv-local-seek'))
       )
         return
       if (k === ' ' && !e.target.closest('button,a')) {

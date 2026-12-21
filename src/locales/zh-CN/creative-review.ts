@@ -248,5 +248,11 @@ export const reviewLabels = {
   rvStopCut: '停止切点预览',
   rvPlayCut: '循环对照 · 前后各半秒',
   review_approval_required: '请先通过评审。',
+  rvScrubCut: '拖动查看切点前后画面',
+  rvEdges: '切换差异的边界帧',
+  rvBeforeCut: '变化前',
+  rvFirstCut: '首帧',
+  rvLastCut: '末帧',
+  rvAfterCut: '变化后',
   rvShortNumber: 'V{{n}}',
 } as const
