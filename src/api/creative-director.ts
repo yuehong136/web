@@ -217,7 +217,10 @@ export const director = {
     return result
   },
   async preflight(pid: string, plan: Mission, steps: Decision[], key: string) {
-    const input = studioValue(projectDraft, { steps })
+    const input = studioValue(projectDraft, {
+      steps,
+      ...(plan.trial_id ? { reuse_from: plan.trial_id } : {}),
+    })
     const result = studioValue(
       batchOffer,
       await apiClient.post<unknown>(item(pid, plan.id) + '/preflight', input, {
@@ -227,7 +230,8 @@ export const director = {
     )
     const { entries } = result
     verify(entries.length === input.steps.length)
-    for (const { direction: d } of entries) {
+    for (const { direction: d, reused } of entries) {
+      verify(!reused || reused.batch_id === plan.trial_id)
       const proposed = input.steps.find((b) => b.target_id === d.target_id)
       const selected =
         d.skill.source === 'relight'
@@ -256,9 +260,14 @@ export const director = {
     shoots: string[],
     auth: Permission,
     key: string,
+    expires?: number,
   ) {
     const body = {
-      draft: studioValue(projectDraft, { steps }),
+      draft: studioValue(projectDraft, {
+        steps,
+        ...(plan.trial_id ? { reuse_from: plan.trial_id } : {}),
+      }),
+      ...(plan.trial_id ? { expires } : {}),
       shoots: shoots.map(studioPart),
       consent: studioValue(permission, auth),
     }
@@ -272,6 +281,7 @@ export const director = {
     verify(
       result.kind === 'batch' &&
         result.parent_id === plan.id &&
+        result.draft?.reuse_from === body.draft.reuse_from &&
         result.revision_id === plan.revision_id &&
         isEqual(
           result.steps.map((s) => s.shoot_id),

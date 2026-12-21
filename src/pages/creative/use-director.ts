@@ -358,6 +358,7 @@ export function useDirector(initialMission?: string) {
                 r.offer.entries.map((e) => e.offer.id),
                 auth,
                 r.request,
+                r.offer.expires,
               )
             : await director.control(
                 pid,

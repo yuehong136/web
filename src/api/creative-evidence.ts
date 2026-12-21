@@ -32,6 +32,10 @@ export const checked = stamp
       r.curve.length === Math.min(r.frames, 36) &&
       r.flags.every((f) => f.at < f.end && f.end <= r.frames),
   )
+export const retainedStamp = stamp.extend({
+  batch_id: id,
+  variant: z.literal(0),
+})
 export const inspection = z.union([
   checked,
   stamp.extend({ status: z.literal('unavailable') }),

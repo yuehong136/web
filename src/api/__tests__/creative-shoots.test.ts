@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { shoots, type Direction } from '@/api/creative-shoots'
+import {
+  shoots,
+  batchEntry,
+  skillQuote,
+  type Direction,
+} from '@/api/creative-shoots'
 import { APIError } from '@/api/client'
 const pid = 'a'.repeat(32),
   rid = 'b'.repeat(32),
@@ -127,4 +132,87 @@ test('inconsistent cost or a foreign path cannot be approved', async (t) => {
   await assert.rejects(shoots.change('../project', sid, 'stop'), APIError)
   assert.throws(() => shoots.frame(pid, rid, sid, -1))
   assert.equal(spy.mock.callCount(), 1)
+})
+
+test('a retained take must match a checked local shot and can never authorize a new generation', () => {
+  const stamp = {
+    variant: 0,
+    target_id: pid,
+    shoot_id: sid,
+    asset_id: rid,
+    digest: proof,
+    proxy_digest: '2'.repeat(64),
+  }
+  const reused = { ...stamp, batch_id: bid }
+  const skill = {
+    source: 'push',
+    controls: { strength: 80, mirror: false, reverse: false },
+  }
+  const lens = {
+    ...direction,
+    action: 'camera',
+    model_id: null,
+    skill,
+    start: 0,
+    end: 24,
+    frame: 0,
+    use_last: false,
+    variants: [{ prompt: '', picture_id: null, caption: null }],
+    keys: [
+      { at: 0, x: 500, y: 500, zoom: 100 },
+      { at: 23, x: 500, y: 500, zoom: 116 },
+    ],
+  }
+  const inspection = {
+    ...stamp,
+    status: 'checked',
+    curve: Array(24).fill(42),
+    frames: 24,
+    expected: 24,
+    flags: [],
+  }
+  const result = {
+    ...receipt,
+    state: 'complete',
+    items: [{ state: 'complete', inspection, asset_id: rid }],
+    scope: {
+      ...receipt.scope,
+      provider: null,
+      instance: null,
+      model: null,
+      action: 'camera',
+      route: 'camera',
+      direction: lens,
+      cost: {
+        basis: 'local',
+        calls: 0,
+        amount_micros: null,
+        currency: null,
+        source: null,
+      },
+      skill: {
+        id: 'push',
+        series_id: null,
+        number: 1,
+        title: null,
+        tool: 'camera/1',
+      },
+    },
+  }
+  const item = {
+    offer: result,
+    direction: { ...lens, skill: { ...skill, value: '' } },
+    reused,
+  }
+  assert.ok(batchEntry.parse(item))
+  assert.equal(skillQuote.safeParse(item).success, false)
+  for (const bad of [
+    { reused: undefined },
+    { reused: { ...reused, proxy_digest: proof } },
+    { direction: { ...item.direction, keys: [] } },
+    { offer: { ...result, state: 'quoted' } },
+    { reused: { ...reused, asset_id: bid } },
+  ]) {
+    assert.equal(batchEntry.safeParse({ ...item, ...bad }).success, false)
+  }
 })

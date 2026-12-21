@@ -134,6 +134,13 @@ export const directorLabels = {
   daUnpriced: '接受未定价的调用',
   daRepeatUnknown: '上次提交结果未知，仍确认再次调用',
   daReviewPlan: '确认规划请求',
+  daKept: '沿用原候选',
+  daKeptLabel: '已沿用',
+  daKeepSummary:
+    '沿用 {{kept}} 镜，只渲染改动的 {{fresh}} 镜。原候选可随时回看。',
+  daKeepOnly: '沿用所选镜头，直接对照原候选。',
+  daRenderFew: '只渲染 {{fresh}} 镜',
+  daOpenKept: '查看所选候选',
   daReviewBatch: '确认试拍清单',
   daNoSend: '尚未发送到模型',
   daScopeRead: '发送给规划模型的内容',

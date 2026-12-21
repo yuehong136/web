@@ -100,7 +100,7 @@ function Result({
               {skill && ' · ' + (skill.title || tx(stampedLabel(skill)))}
             </strong>
             <small>
-              {tx(stateLabel(s.state))}
+              {s.reused ? tx('daKeptLabel') : tx(stateLabel(s.state))}
               {options.length > 1 && ' · ' + letter(variant)}
             </small>
           </span>

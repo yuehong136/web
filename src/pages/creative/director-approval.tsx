@@ -284,13 +284,21 @@ function BatchRead({ d }: { d: Director }) {
           })}
       </>
     )
+  const kept = r.offer.entries.filter((e) => e.reused).length
+  const fresh = r.offer.entries.length - kept
   return (
     <>
       <section className="da-section">
         <h2>{tx('daReviewBatch')}</h2>
-        <p>{tx('daBatchNote')}</p>
+        <p>
+          {!kept
+            ? tx('daBatchNote')
+            : fresh
+              ? tx('daKeepSummary', { kept, fresh })
+              : tx('daKeepOnly')}
+        </p>
       </section>
-      {r.offer.entries.map(({ direction, offer }) => {
+      {r.offer.entries.map(({ direction, offer, reused }) => {
         const row = d.selected.find((x) => x.id === direction.target_id)
         if (!row) return null
         const { skill, model, instance, provider, cost, seconds } = offer.scope
@@ -316,7 +324,7 @@ function BatchRead({ d }: { d: Director }) {
                 </strong>
                 <small>
                   {skill && (skill.title ?? tx(stampedLabel(skill)))} ·{' '}
-                  {cost.calls ? tx(source) : local}
+                  {reused ? tx('daKept') : cost.calls ? tx(source) : local}
                 </small>
               </span>
             </button>
@@ -391,6 +399,10 @@ export function DirectorApproval({ d }: { d: Director }) {
     hour: '2-digit',
     minute: '2-digit',
   }).format(expires)
+  const fresh =
+    r.kind === 'batch' && r.offer.entries.some((e) => e.reused)
+      ? r.offer.entries.filter((e) => !e.reused).length
+      : null
   const planning = r.kind === 'plan'
   const busy = d.write.isPending
   const outdated =
@@ -451,17 +463,21 @@ export function DirectorApproval({ d }: { d: Director }) {
             }}
           >
             {planning ? <Send /> : <Check />}
-            {tx(
-              planning
-                ? d.scope.inspect_id
-                  ? 'vqSend'
-                  : d.scope.arc?.auto_trial
-                    ? 'sqAutoAsk'
-                    : 'daAcceptPlan'
-                : r.kind === 'batch'
-                  ? 'daAcceptRun'
-                  : 'daResume',
-            )}
+            {fresh !== null
+              ? fresh
+                ? tx('daRenderFew', { fresh })
+                : tx('daOpenKept')
+              : tx(
+                  planning
+                    ? d.scope.inspect_id
+                      ? 'vqSend'
+                      : d.scope.arc?.auto_trial
+                        ? 'sqAutoAsk'
+                        : 'daAcceptPlan'
+                    : r.kind === 'batch'
+                      ? 'daAcceptRun'
+                      : 'daResume',
+                )}
           </Button>
         </div>
       </footer>

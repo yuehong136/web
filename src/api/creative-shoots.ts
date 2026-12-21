@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { inspection } from '@/api/creative-evidence'
+import isEqual from 'lodash/isEqual'
+import { inspection, retainedStamp } from '@/api/creative-evidence'
 import { apiClient } from '@/api/client'
 import {
   cameraRecipe,
@@ -213,12 +214,11 @@ const generated = placement.extend({
     .min(1)
     .max(4),
 })
-export const skillQuote = z
+const skillEntry = z
   .object({ offer: shootReceipt, direction: generated })
   .refine(({ offer, direction: d }) => {
     const s = offer.scope
     return (
-      offer.state === 'quoted' &&
       s.skill?.id === d.skill.source &&
       s.direction.skill?.source === d.skill.source &&
       s.action === d.action &&
@@ -237,6 +237,36 @@ export const skillQuote = z
       d.mode === 'whole'
     )
   })
+export const skillQuote = skillEntry.refine(
+  ({ offer }) => offer.state === 'quoted',
+)
+export function keptTake(r: z.infer<typeof retainedStamp>, offer: Shoot) {
+  const x = offer.items[0]?.inspection
+  return (
+    offer.state === 'complete' &&
+    offer.scope.action === 'camera' &&
+    !offer.scope.cost.calls &&
+    !offer.scope.previous_unknown &&
+    offer.items.length === 1 &&
+    x?.status === 'checked' &&
+    x.frames === x.expected &&
+    x.shoot_id === r.shoot_id &&
+    x.target_id === r.target_id &&
+    x.asset_id === r.asset_id &&
+    x.digest === r.digest &&
+    x.proxy_digest === r.proxy_digest &&
+    x.variant === 0
+  )
+}
+export const batchEntry = skillEntry
+  .safeExtend({ reused: retainedStamp.optional() })
+  .refine(({ offer, reused, direction }) =>
+    reused
+      ? keptTake(reused, offer) &&
+        isEqual(direction.keys, offer.scope.direction.keys) &&
+        isEqual(direction.skill.controls, offer.scope.direction.skill?.controls)
+      : offer.state === 'quoted',
+  )
 export type Consent = {
   accept_metered: boolean
   accept_unknown: boolean

@@ -3,6 +3,7 @@ import { methodScope, methodContext } from '@/api/skill-use-contract'
 import {
   arc,
   citedImage,
+  retainedStamp,
   findings,
   sequence,
   transitions,
@@ -22,7 +23,8 @@ import {
 import {
   shootAdapter,
   shootReceipt,
-  skillQuote,
+  keptTake,
+  batchEntry,
   trialCost,
 } from '@/api/creative-shoots'
 
@@ -202,7 +204,10 @@ const option = skillStamp
       : s.tool === 'look/1' || s.tool === 'animate/1',
   )
 export const projectDraft = z
-  .strictObject({ steps: z.array(decision).min(1).max(36) })
+  .strictObject({
+    reuse_from: id.optional(),
+    steps: z.array(decision).min(1).max(36),
+  })
   .refine((d) => unique(d.steps.map((s) => s.target_id)))
 const slot = z.strictObject({
   slot: uint,
@@ -288,7 +293,7 @@ export const planOffer = offer
       ]) && (v.model ? v.cost.calls === 1 : !v.stills.length && !v.cost.calls),
   )
 export const batchOffer = offer
-  .extend({ entries: z.array(skillQuote).min(1).max(36) })
+  .extend({ entries: z.array(batchEntry).min(1).max(36) })
   .refine(
     ({ entries, budget }) =>
       unique(entries.map((e) => e.offer.id)) &&
@@ -302,6 +307,7 @@ export const batchOffer = offer
       ),
   )
 const step = z.object({
+  reused: retainedStamp.optional(),
   target_id: id,
   shoot_id: id,
   source: tool,
@@ -421,6 +427,14 @@ export const projectMission = summary
         m.steps.every(
           (s) =>
             targets.has(s.target_id) &&
+            (!s.reused ||
+              (s.reused.batch_id === m.draft?.reuse_from &&
+                s.reused.batch_id !== m.id &&
+                s.reused.shoot_id === s.shoot_id &&
+                s.reused.target_id === s.target_id &&
+                s.state === 'complete' &&
+                !s.cost.calls &&
+                !s.previous)) &&
             m.draft?.steps.some(
               (d) => d.target_id === s.target_id && d.source === s.source,
             ),
@@ -489,6 +503,12 @@ export const missionDetail = z
     const known = new Set(assets.map((a) => a.id))
     return (
       unique(shoots.map((s) => s.id)) &&
+      m.steps.every(
+        ({ reused: r }) =>
+          !r ||
+          (shoots.some((s) => s.id === r.shoot_id && keptTake(r, s)) &&
+            assets.some((a) => a.id === r.asset_id && a.digest === r.digest)),
+      ) &&
       shoots.every(
         (s) =>
           s.scope.direction.revision_id === m.revision_id &&

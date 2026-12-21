@@ -1,6 +1,13 @@
 import english from '../en-US/creative'
 import { withEnglishFallback } from './fallback'
 export const resource = withEnglishFallback(english, {
+  'creative.daKept': '기존 후보 유지',
+  'creative.daKeptLabel': '다시 사용함',
+  'creative.daKeepSummary':
+    '기존 {{kept}}개 유지, 변경된 {{fresh}}개만 렌더링합니다. 기존 후보는 그대로 남습니다.',
+  'creative.daKeepOnly': '다시 렌더링하지 않고 선택한 후보를 사용합니다.',
+  'creative.daRenderFew': '{{fresh}}개만 렌더링',
+  'creative.daOpenKept': '선택한 후보 보기',
   'creative.method_model': '텍스트 지침을 사용하려면 기획 모델을 선택하세요.',
   'creative.method_unavailable':
     '스킬이 변경되었거나 이용할 수 없습니다. 돌아가서 다시 선택하세요.',

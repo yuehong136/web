@@ -140,6 +140,13 @@ export const directorLabels = {
   daUnpriced: 'Accept unpriced calls',
   daRepeatUnknown: 'Submit again despite the unresolved previous call',
   daReviewPlan: 'Review planning request',
+  daKept: 'Keep original take',
+  daKeptLabel: 'Reused',
+  daKeepSummary:
+    'Keep {{kept}} and render only the {{fresh}} changed shots. All previous takes remain available.',
+  daKeepOnly: 'Use the existing takes without rendering again.',
+  daRenderFew: 'Render {{fresh}} changed',
+  daOpenKept: 'Review selected takes',
   daReviewBatch: 'Review trial list',
   daNoSend: 'No model call yet',
   daScopeRead: 'Planner input',
