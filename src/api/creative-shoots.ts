@@ -1,5 +1,12 @@
 import { z } from 'zod'
 import { apiClient } from '@/api/client'
+import {
+  cameraRecipe,
+  skillRef,
+  skillStamp,
+  invocation,
+  type SkillInvocation,
+} from '@/api/creative-recipes'
 import { assetSchema, studioId as id } from '@/api/creative-document'
 import {
   editHeaders,
@@ -75,6 +82,7 @@ const placement = z.object({
   resolution: z.enum(['480p', '720p']),
   keys: z.array(key).max(8),
   language: z.enum(['en', 'zh']),
+  skill: skillRef.optional(),
 })
 const currency = z.enum(['USD', 'CNY']).nullable()
 const cost = z.object({
@@ -95,6 +103,7 @@ const scope = z.object({
   branch_id: id,
   number: unsigned,
   direction: placement,
+  skill: skillStamp.optional(),
   provider: z.string().nullable(),
   instance: z.string().nullable(),
   model: z.string().nullable(),
@@ -132,6 +141,9 @@ const result = z.object({
   tokens: unsigned.nullish(),
   submitted: z.boolean().optional(),
   progress: z.string().optional(),
+  move: z
+    .object({ label: z.string().min(1).max(60), recipe: cameraRecipe })
+    .optional(),
 })
 const receipt = z
   .object({
@@ -176,11 +188,44 @@ export type ShootModel = z.infer<typeof adapter>
 export type ShootRoute = z.infer<typeof route>
 export type Direction = Omit<
   z.infer<typeof placement>,
-  'marks' | 'variants'
+  'marks' | 'variants' | 'skill'
 > & {
+  skill?: SkillInvocation
   marks: EditMark[]
   variants: (z.infer<typeof variant> & { prompt: string })[]
 }
+const generated = placement.extend({
+  skill: invocation,
+  marks: z.array(mark.extend({ note: z.string().max(1200) })).length(0),
+  variants: z
+    .array(variant.extend({ prompt: z.string().max(1800) }))
+    .min(1)
+    .max(4),
+})
+export const skillQuote = z
+  .object({ offer: receipt, direction: generated })
+  .refine(({ offer, direction: d }) => {
+    const s = offer.scope
+    return (
+      offer.state === 'quoted' &&
+      s.skill?.id === d.skill.source &&
+      s.direction.skill?.source === d.skill.source &&
+      s.action === d.action &&
+      s.direction.target_id === d.target_id &&
+      s.direction.revision_id === d.revision_id &&
+      s.direction.model_id === d.model_id &&
+      s.direction.start === d.start &&
+      s.direction.end === d.end &&
+      s.direction.frame === d.frame &&
+      d.variants.length === s.direction.variants.length &&
+      d.reference_ids.length === 0 &&
+      !d.first_id &&
+      !d.last_id &&
+      !d.use_last &&
+      !d.variants.some((v) => v.picture_id) &&
+      d.mode === 'whole'
+    )
+  })
 export type Consent = {
   accept_metered: boolean
   accept_unknown: boolean

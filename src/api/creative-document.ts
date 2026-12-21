@@ -198,6 +198,7 @@ export const capabilitySchema = z.discriminatedUnion('enabled', [
     fps: z.literal(24),
     planner: z.boolean(),
     shoots: z.boolean().optional(),
+    skills: z.boolean().optional(),
     production: z.boolean().optional(),
     collaboration: z.boolean().optional(),
     shared_inbox: z.boolean().optional(),
