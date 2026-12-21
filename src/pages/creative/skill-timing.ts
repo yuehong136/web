@@ -166,9 +166,25 @@ export function holdCandidate(
       }
     }
   }
-  if (n >= 8 || duration < n + 1) return
+  return addEndHold(camera, range, Math.min(12, duration - n + 1))
+}
+
+export function addEndHold(
+  camera: SkillCamera,
+  range: ShotRange,
+  frames: number,
+): SkillCamera | undefined {
+  const { points } = camera
+  const n = points.length
+  const duration = range.end - range.start
+  if (frames < 2 || frames >= duration) return
+  if (n >= 3 && sameFraming(points[n - 1], points[n - 2])) {
+    const result: SkillCamera = { ...camera, hold: { edge: 'end', frames } }
+    const offsets = cameraOffsets(result, duration - 1)
+    return offsets && new Set(offsets).size === n ? result : undefined
+  }
+  if (n >= 8 || duration - frames < n - 1) return
   // When adding a dedicated stop, leave room for all existing keys.
-  const frames = Math.min(12, duration - n + 1)
   const span = duration - 1
   const travel = duration - frames
   const motion = points.map((p, i) => {

@@ -210,7 +210,10 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
               move?.recipe ?? recordMove(d.keys),
             )
             draft.setState({
-              skillEdit: editing ?? makeEdition(seed),
+              skillEdit: editing ?? {
+                ...makeEdition(seed),
+                proposal: move?.recipe,
+              },
               skillTrace: undefined,
               history: false,
               preview: null,

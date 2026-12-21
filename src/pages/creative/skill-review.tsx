@@ -21,6 +21,7 @@ type Release = Pick<SkillCard, 'package' | 'number' | 'visibility' | 'binding'>
 type Settings = {
   version: Release
   current?: SkillCard
+  proposal?: Camera
   evidence?: SkillStats
   editing?: boolean
   point: number
@@ -239,6 +240,7 @@ function Positions({
 export function SkillReview({
   version,
   current,
+  proposal,
   evidence,
   editing,
   point,
@@ -248,7 +250,7 @@ export function SkillReview({
 }: Settings) {
   const tx = useText()
   const recipe = version.package.recipe
-  const prior = current?.package.recipe
+  const prior = current?.package.recipe ?? proposal
   const changedGuide =
     'guide' in recipe &&
     prior &&

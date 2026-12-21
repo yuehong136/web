@@ -33,6 +33,7 @@ import { letter } from './direction'
 import { useDesk } from './session'
 import { SkillModel, HandOff } from './skill-controls'
 import { SkillReview } from './skill-review'
+import { SkillCalibration } from './skill-calibration'
 import { KeyFrameEditor } from './skill-keyframes'
 import { toolIcons } from './skill-picker'
 import {
@@ -229,7 +230,12 @@ export function SkillEditor({
               const tool = tools.find((t) => t === id)
               if (!tool || tool === current) return
               const next = demoRecipe(tool, recipe)
-              change({ ...edit, model: null, seed: { ...seed, recipe: next } })
+              change({
+                ...edit,
+                proposal: undefined,
+                model: null,
+                seed: { ...seed, recipe: next },
+              })
               select(0)
               choose(0)
             }}
@@ -271,6 +277,7 @@ export function SkillEditor({
                   if (rig) {
                     change({
                       ...edit,
+                      proposal: undefined,
                       seed: pack(rig.title, {
                         tool: 'camera/1',
                         points: rig.keys,
@@ -291,6 +298,14 @@ export function SkillEditor({
                   ))}
                 </SelectContent>
               </Select>
+            )}
+            {edit.proposal && (
+              <SkillCalibration
+                camera={recipe}
+                original={edit.proposal}
+                update={update}
+                select={select}
+              />
             )}
             <KeyFrameEditor
               camera={recipe}
@@ -361,6 +376,7 @@ export function SkillEditor({
             visibility: edit.visibility,
           }}
           current={base}
+          proposal={edit.proposal}
           point={point}
           select={select}
           variant={variant}

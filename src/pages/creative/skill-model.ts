@@ -48,6 +48,7 @@ export type Entry = {
 export type EditSkill = {
   seed: SkillPackage
   base?: SkillCard
+  proposal?: SkillCamera
   model: string | null
   visibility: SkillEdition['visibility']
   fresh: boolean

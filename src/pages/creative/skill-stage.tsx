@@ -185,7 +185,7 @@ export function SkillStage({
   editing,
 }: {
   plan: Plan
-  reference?: { number: number; plan: Plan }
+  reference?: { number: number | undefined; plan: Plan }
   recipe: SkillRecipe
   busy: boolean
   focus: boolean
@@ -216,7 +216,10 @@ export function SkillStage({
   if (reference)
     options.push({
       value: 'reference',
-      label: tx('skLiveVersion', { n: reference.number }),
+      label:
+        reference.number === undefined
+          ? tx('skProposal')
+          : tx('skLiveVersion', { n: reference.number }),
     })
   options.push({ value: 'preview', label: tx('skPreview') })
   const mode =

@@ -140,10 +140,10 @@ export function SkillDesk({
     [recipe, knobs, source, start, end],
   )
   const prior = editing?.base ?? history?.latest
+  const proposal = editing?.proposal
   const reference = useMemo(() => {
-    const prev = prior?.package.recipe
+    const prev = prior?.package.recipe ?? proposal
     if (
-      !prior ||
       !prev ||
       prev.tool !== recipe?.tool ||
       'guide' in prev ||
@@ -157,8 +157,8 @@ export function SkillDesk({
       { start, end },
     )
     if (old.error) return
-    return { number: prior.number, plan: old }
-  }, [prior, recipe, source, variant, start, end])
+    return { number: prior?.number, plan: old }
+  }, [prior, proposal, recipe, source, variant, start, end])
   const options = recipe ? supporting(models, recipe) : []
   const preferred = entry?.card
     ? entry.card.binding?.id
