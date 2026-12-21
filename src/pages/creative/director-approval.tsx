@@ -73,16 +73,25 @@ function PlanRead({
 }) {
   const tx = useText()
   const { context: c, model, stills } = offer
+  const inspecting = !!d.scope.inspect_id
   const name = useRowName()
   return (
     <>
       <div className="da-section">
-        <h2>{tx('daReviewPlan')}</h2>
+        <h2>{tx(inspecting ? 'vqApproval' : 'daReviewPlan')}</h2>
         <div className="da-kicker">
           <ShieldCheck />
           {tx(d.write.isPending ? 'daSubmitting' : 'daNoSend')}
         </div>
-        <p>{tx(d.scope.arc?.auto_trial ? 'sqAutoConfirm' : 'daPlanNote')}</p>
+        <p>
+          {tx(
+            inspecting
+              ? 'vqCharge'
+              : d.scope.arc?.auto_trial
+                ? 'sqAutoConfirm'
+                : 'daPlanNote',
+          )}
+        </p>
         {d.scope.arc && c.sequence && (
           <strong>
             {tx('sqHandOff', {
@@ -106,9 +115,17 @@ function PlanRead({
         <p className="da-copy">{goal}</p>
       </div>
       <section className="da-section">
-        <h3>{tx('daScopeRead')}</h3>
+        <h3>{tx(inspecting ? 'vqScopeRead' : 'daScopeRead')}</h3>
         <small>
-          {tx('daDisclose', { frames: stills.length, slots: c.slots.length })}
+          {inspecting
+            ? tx('vqDisclosure', {
+                shots: c.slots.length,
+                frames: stills.length,
+              })
+            : tx('daDisclose', {
+                frames: stills.length,
+                slots: c.slots.length,
+              })}
         </small>
         {c.slots.map((slot, i) => {
           const row = d.selected[i]
@@ -133,10 +150,15 @@ function PlanRead({
               <button
                 type="button"
                 className="da-row-button"
-                onClick={() => d.patch({ focus: row.id, grid: false })}
+                onClick={() => d.locate(row.id)}
                 aria-current={row.id === d.focused?.id}
               >
-                {slot.image ? (
+                {inspecting ? (
+                  <b className="vq-digits">
+                    {numberTag(slot.image!)}–
+                    {numberTag(slot.evidence!.at(-1)!.image)}
+                  </b>
+                ) : slot.image ? (
                   <img
                     alt={tx('daFrameRead')}
                     src={'data:image/jpeg;base64,' + stills[slot.image - 1]}
@@ -147,7 +169,14 @@ function PlanRead({
                 <span>
                   <strong>{slot.name || name(row)}</strong>
                   <small>
-                    {name(row)} · {tx(slot.editable ? 'daEdit' : 'daRef')}
+                    {name(row)} ·{' '}
+                    {tx(
+                      inspecting
+                        ? 'vqStarting'
+                        : slot.editable
+                          ? 'daEdit'
+                          : 'daRef',
+                    )}
                   </small>
                 </span>
               </button>
@@ -169,7 +198,7 @@ function PlanRead({
             </div>
           )
         })}
-        <small>{tx('daPlanSending')}</small>
+        <small>{tx(inspecting ? 'vqSourceCall' : 'daPlanSending')}</small>
       </section>
       <details className="da-disclosure">
         <summary>
@@ -267,7 +296,7 @@ function BatchRead({ d }: { d: Director }) {
             <button
               type="button"
               className="da-row-button"
-              onClick={() => d.patch({ focus: row.id, grid: false })}
+              onClick={() => d.locate(row.id)}
               aria-current={row.id === d.focused?.id}
             >
               <Miniature row={row} />
@@ -376,7 +405,15 @@ export function DirectorApproval({ d }: { d: Director }) {
       </div>
       <footer className="da-footer">
         <div className="da-kv">
-          <strong>{tx(planning ? 'daPlanCost' : 'daRunCost')}</strong>
+          <strong>
+            {tx(
+              planning && d.scope.inspect_id
+                ? 'vqEstimate'
+                : planning
+                  ? 'daPlanCost'
+                  : 'daRunCost',
+            )}
+          </strong>
           <Cost budget={offer.budget} />
         </div>
         <small className="da-line">
@@ -406,9 +443,11 @@ export function DirectorApproval({ d }: { d: Director }) {
             {planning ? <Send /> : <Check />}
             {tx(
               planning
-                ? d.scope.arc?.auto_trial
-                  ? 'sqAutoAsk'
-                  : 'daAcceptPlan'
+                ? d.scope.inspect_id
+                  ? 'vqSend'
+                  : d.scope.arc?.auto_trial
+                    ? 'sqAutoAsk'
+                    : 'daAcceptPlan'
                 : r.kind === 'batch'
                   ? 'daAcceptRun'
                   : 'daResume',

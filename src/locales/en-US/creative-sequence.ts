@@ -175,7 +175,7 @@ export const sequenceLabels = {
   vqHints:
     'Compare original and generated images with a separate model review of subject, framing and continuity. Select up to three shots.',
   vqSelectHint:
-    'Only checked shots with one full-length candidate can be sent.',
+    'Review inspected full shots with one camera, edit or motion take.',
   vqQuestion: 'Review brief',
   vqPrompt:
     'Compare each source midpoint with the take. Check subject details, edge cropping and continuity. Cite images and distinguish a change of scale from an actual issue.',
@@ -186,7 +186,7 @@ export const sequenceLabels = {
   vqPrivate:
     'One source midpoint and distinct first, middle and last frames of each take. Only the listed text and images are shared. Images are at most 512 px on the long edge.',
   vqApproval: 'Check review request',
-  vqDisclosure: '{{frames}} images across {{shots}} shots, in the order shown.',
+  vqDisclosure: '{{frames}} images from {{shots}} shots, numbered as shown.',
   vqSend: 'Send for review',
   vqCharge:
     'One metered review returns suggestions. No reshoot or edit runs automatically.',
@@ -221,4 +221,31 @@ export const sequenceLabels = {
   vqLookHelp:
     'Include selected character, prop and place notes and their exceptions',
   vqStarting: 'Not reviewed',
+  vqScopeRead: 'Shot details to send',
+  vqEstimate: 'Review cost',
+  vqNoModel: 'No model',
+  vqBoth: 'Source and take',
+  vqBegin: 'Select shots to compare the frames',
+  vqSelectAll: 'Select all',
+  vqInspect: 'Take review',
+  vqReshoot: 'Preview {{n}} reframes',
+  vqOmits:
+    'Only shots with a framing concern and a proposed camera move can be reframed.',
+  vqMark: 'Image {{n}} · {{kind}}',
+  vqFrameLabel: '{{name}}, {{kind}}, frame {{n}}',
+  vqReading: 'Cited',
+  vqStill: 'Sampled frames',
+  vqNoCorrection: 'This review includes notes without a proposed camera move.',
+  vqFixLocal: 'Local reframe',
+  vqRelease: 'Review approval',
+  vqHighlights: 'Highlights indicate the images cited for the selected shot',
+  vqRestore: 'View review evidence',
+  vqFrom: 'Preview a reframe from the source',
+  vqTitle: 'Review & reframe',
+  vqPrev: 'Previous image',
+  vqNext: 'Next image',
+  vqComparing: 'Visual comparison',
+  vqSeekHint: 'Open an image and use arrow keys to step through',
+  vqProgress: '{{n}} of {{total}} selected',
+  vqPast: 'Back to reviewed takes',
 } as const

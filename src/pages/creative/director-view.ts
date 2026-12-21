@@ -27,6 +27,12 @@ type Review =
       mission: Mission
       request: string
     }
+export type Examination = {
+  targets: string[]
+  goal: string
+  model: string | null | undefined
+  looks: boolean
+}
 export type View = {
   scope: MissionScope
   model?: string | null
@@ -57,11 +63,17 @@ export type View = {
     focus: string
     back: View['back']
   } | null
+  exam: Examination | null
+  cited: number | null
+  remix: boolean
   screen: boolean
   reveal: boolean
 }
 export const empty = {
   alternate: null,
+  exam: null,
+  cited: null,
+  remix: false,
   screen: false,
   review: null,
   edits: {},

@@ -35,6 +35,7 @@ import {
 import { Miniature, useRowName } from './director-strip'
 import { letter, money } from './direction'
 import { stampedLabel } from './skill-model'
+import { ReviewNotes, ReviewActions, findingLabel } from './review-findings'
 import { SequenceProposal } from './sequence-proposal'
 import type { Director } from './use-director'
 export function PlanningUsage({ mission: m }: { mission: Mission }) {
@@ -322,7 +323,9 @@ function Beat({ d, m, row, beat, step }: EditorProps) {
   const available = m.options.find(
     (o) => o.targets.includes(row.id) && o.recipe,
   )
-  const canPick = beat.source || available?.id
+  const finding = m.proposal?.findings?.find((x) => x.target_id === row.id)
+  const canPick = beat.source || (!finding ? available?.id : undefined)
+  const editable = !finding || !!beat.source
   const prior = d.detail?.baseline?.find((b) => b.target_id === row.id)
   const el = useDirectorSelection(
     selected,
@@ -347,33 +350,41 @@ function Beat({ d, m, row, beat, step }: EditorProps) {
           <span>
             <strong>
               {name} ·{' '}
-              {option
-                ? (option.title ?? tx(stampedLabel(option)))
-                : tx('daKeep')}
+              {finding && !option
+                ? tx(findingLabel(finding))
+                : option
+                  ? (option.title ?? tx(stampedLabel(option)))
+                  : tx('daKeep')}
             </strong>
             <small>{row.name}</small>
           </span>
         </button>
-        <Tool
-          active={!!step}
-          label={tx(step ? 'daSkip' : 'daInclude') + ' · ' + name}
-          disabled={d.write.isPending || d.stale || (!step && !canPick)}
-          onClick={() => {
-            const v = step
-              ? null
-              : (d.state.parked[row.id] ??
-                replaceDecision(beat, canPick!, row, m))
-            d.decide(row.id, v)
-          }}
-        >
-          {step ? <CircleCheck /> : <CircleDashed />}
-        </Tool>
+        {editable && (
+          <Tool
+            active={!!step}
+            label={tx(step ? 'daSkip' : 'daInclude') + ' · ' + name}
+            disabled={d.write.isPending || d.stale || (!step && !canPick)}
+            onClick={() => {
+              const v = step
+                ? null
+                : (d.state.parked[row.id] ??
+                  replaceDecision(beat, canPick!, row, m))
+              d.decide(row.id, v)
+            }}
+          >
+            {step ? <CircleCheck /> : <CircleDashed />}
+          </Tool>
+        )}
       </div>
       {prior && differs(prior, step) && (
         <Previous {...{ d, m, row, step, prior, selected }} />
       )}
-      {beat.reason && <p>{beat.reason}</p>}
-      {selected && <Adjust {...{ d, m, row, beat, step }} />}
+      {finding ? (
+        <ReviewNotes f={finding} d={d} repair={!!beat.source} />
+      ) : (
+        beat.reason && <p>{beat.reason}</p>
+      )}
+      {selected && editable && <Adjust {...{ d, m, row, beat, step }} />}
     </article>
   )
 }
@@ -425,38 +436,42 @@ export function DirectorProposal({ d, m }: { d: Director; m: Mission }) {
           </div>
         </div>
       </div>
-      {!d.stale && (
-        <footer className="da-footer">
-          <small>
-            {busy
-              ? tx('daPreflighting')
-              : problem
-                ? tx(problem)
-                : paid
-                  ? tx('daCalls', { calls: paid })
-                  : tx('daNoCall')}
-          </small>
-          <div className="da-buttons">
-            <Button
-              variant="outline"
-              onClick={() => d.follow(!!m.model)}
-              disabled={busy}
-            >
-              {m.model ? <MessagesSquare /> : <ChevronRight />}
-              {tx(m.model ? 'daFollow' : 'daBack')}
-            </Button>
-            <Button
-              loading={busy}
-              disabled={busy || (!tried && !!problem)}
-              onClick={tried ? () => d.show(m.trial_id!) : d.preview}
-            >
-              {tried
-                ? tx('sqTry')
-                : tx('daEstimate', { countItems: d.steps.length })}
-              <ArrowRight />
-            </Button>
-          </div>
-        </footer>
+      {m.scope.inspect_id ? (
+        <ReviewActions d={d} m={m} problem={problem} />
+      ) : (
+        !d.stale && (
+          <footer className="da-footer">
+            <small>
+              {busy
+                ? tx('daPreflighting')
+                : problem
+                  ? tx(problem)
+                  : paid
+                    ? tx('daCalls', { calls: paid })
+                    : tx('daNoCall')}
+            </small>
+            <div className="da-buttons">
+              <Button
+                variant="outline"
+                onClick={() => d.follow(!!m.model)}
+                disabled={busy}
+              >
+                {m.model ? <MessagesSquare /> : <ChevronRight />}
+                {tx(m.model ? 'daFollow' : 'daBack')}
+              </Button>
+              <Button
+                loading={busy}
+                disabled={busy || (!tried && !!problem)}
+                onClick={tried ? () => d.show(m.trial_id!) : d.preview}
+              >
+                {tried
+                  ? tx('sqTry')
+                  : tx('daEstimate', { countItems: d.steps.length })}
+                <ArrowRight />
+              </Button>
+            </div>
+          </footer>
+        )
       )}
     </>
   )

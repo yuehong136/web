@@ -24,6 +24,8 @@ import { type Director, useDirector } from './use-director'
 import { stateLabel } from './director-model'
 import { DirectorMonitor } from './director-monitor'
 import { DirectorBrief } from './director-brief'
+import { ReviewMonitor } from './review-sheet'
+import { ReviewDesk } from './review-desk'
 import { DirectorResults } from './director-results'
 import { DirectorProposal } from './director-proposal'
 import { SequenceSwitch } from './sequence-scope'
@@ -109,10 +111,24 @@ function Log({ d }: { d: Director }) {
 }
 function Steps({ d }: { d: Director }) {
   const tx = useText()
-  const stage = d.mission?.kind === 'batch' ? 2 : d.mission ? 1 : 0
+  const reviewing = d.state.screen || !!d.mission?.scope.inspect_id
+  const stage = reviewing
+    ? d.state.screen
+      ? 0
+      : d.mission?.kind === 'plan'
+        ? 1
+        : 2
+    : d.mission?.kind === 'batch'
+      ? 2
+      : d.mission
+        ? 1
+        : 0
+  const steps = reviewing
+    ? (['vqInspect', 'vqReport', 'vqFixLocal'] as const)
+    : (['daBrief', 'daPlan', 'daBatch'] as const)
   return (
     <ol className="da-steps">
-      {(['daBrief', 'daPlan', 'daBatch'] as const).map((label, i) => (
+      {steps.map((label, i) => (
         <li
           key={label}
           aria-current={i === stage ? 'step' : undefined}
@@ -137,7 +153,7 @@ function useNavigation(d: Director, leave: () => void) {
       !(el instanceof HTMLElement) ||
       d.state.history ||
       document.querySelector(
-        '[role="dialog"],[role="alertdialog"],[role="listbox"],[role="menu"]',
+        'dialog[open],[role="dialog"],[role="alertdialog"],[role="listbox"],[role="menu"]',
       )
     )
       return
@@ -150,12 +166,20 @@ function useNavigation(d: Director, leave: () => void) {
     if (e.key === 'Escape') {
       if (d.state.large) d.patch({ large: false })
       else if (d.state.review) d.cancel()
+      else if (d.state.screen && !d.write.isPending) {
+        d.dismiss()
+        d.patch({ screen: false })
+      } else if (d.state.remix) d.patch({ remix: false })
       else if (!d.write.isPending) leave()
       e.preventDefault()
       return
     }
     if (el.closest('[role=radio],[role=tab],[role=slider]')) return
-    if (d.scope.arc && !d.state.id && !d.state.review) return
+    if (
+      (d.state.screen && !d.state.review) ||
+      (d.scope.arc && !d.state.id && !d.state.review)
+    )
+      return
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (step && d.focused) {
       const next = d.shown[d.shown.indexOf(d.focused) + step]
@@ -280,11 +304,18 @@ export function DirectorWorkspace({
       {state.history && <Log d={d} />}
       <Fallback d={d}>
         {d.stale && <output className="da-old">{tx('daPast')}</output>}
-        {drafting && state.scope.arc ? (
+        {state.screen &&
+        !state.review &&
+        mission?.kind === 'batch' &&
+        state.exam ? (
+          <ReviewDesk d={d} m={mission} exam={state.exam} />
+        ) : drafting && state.scope.arc ? (
           <SequenceDesk d={d} />
         ) : (
           <div className="da-desk">
-            <DirectorMonitor d={d} />
+            <ReviewMonitor d={d}>
+              <DirectorMonitor d={d} />
+            </ReviewMonitor>
             <aside
               className="da-panel"
               hidden={state.large}

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { type Mission, working } from '@/api/creative-missions'
+import { InspectBatch } from './review-desk'
 import { TakeInspection } from './take-inspection'
 import { useText, Problem, Tool } from './common'
 import { useSession } from './session'
@@ -261,11 +262,13 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
             )}
             <h2>
               {tx(
-                live && m.state === 'running' && m.scope.arc?.auto_trial
-                  ? 'sqAutoRun'
-                  : live && m.state === 'sending'
-                    ? 'daPlannerWaiting'
-                    : stateLabel(m.state),
+                live && m.scope.inspect_id
+                  ? 'vqWait'
+                  : live && m.state === 'running' && m.scope.arc?.auto_trial
+                    ? 'sqAutoRun'
+                    : live && m.state === 'sending'
+                      ? 'daPlannerWaiting'
+                      : stateLabel(m.state),
               )}
             </h2>
             {live ? <p>{tx('daNavigate')}</p> : <PlanningUsage mission={m} />}
@@ -279,6 +282,14 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
         <footer className="da-footer">
           {live ? (
             <Interrupt d={d} m={m} />
+          ) : m.scope.inspect_id ? (
+            <Button
+              variant="outline"
+              onClick={() => d.show(m.scope.inspect_id!)}
+            >
+              <ArrowUpLeft />
+              {tx('vqPast')}
+            </Button>
           ) : !d.stale ? (
             <Button variant="outline" onClick={() => d.follow(false)}>
               <ArrowUpLeft />
@@ -329,6 +340,7 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
             )}
             {live && <small>{tx('daNavigate')}</small>}
             {!live && !ready && <small>{tx('daNoResults')}</small>}
+            {ready && <InspectBatch d={d} />}
             {ready && !d.stale && <small>{tx('daReviewNote')}</small>}
             <div className="da-kv">
               <Button

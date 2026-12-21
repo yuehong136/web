@@ -277,7 +277,7 @@ export function TakeInspection({
       </button>
       {open && (
         <Dialog open onOpenChange={set}>
-          <DialogContent size="md">
+          <DialogContent size="md" modal>
             <DialogHeader>
               <DialogTitle>
                 {tx('vqStatus')}

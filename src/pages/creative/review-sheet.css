@@ -1,0 +1,274 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .da-input-item .da-row-button > b.vq-digits {
+    white-space: nowrap;
+    width: auto;
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .vq-sheet {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    container: reviewSheet / inline-size;
+    background: var(--color-sunken);
+  }
+  .vq-sheet > header,
+  .vq-sheet h2,
+  .vq-link,
+  .vq-label,
+  .vq-title,
+  .vq-markers,
+  .vq-report-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+  .vq-sheet > header,
+  .vq-link,
+  .vq-report-title {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .vq-sheet > header {
+    padding: var(--space-sm) var(--da-pad);
+    min-height: 3.5rem;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .vq-sheet .da-scroll {
+    scrollbar-gutter: stable;
+  }
+  .vq-contact,
+  .vq-band,
+  .vq-tile,
+  .vq-link > div,
+  .vq-list,
+  .vq-findings,
+  .vq-option label > span:last-child,
+  .vq-grades {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-sm);
+  }
+  .vq-contact {
+    margin-inline: auto;
+    max-width: 85rem;
+    gap: var(--da-gap);
+  }
+  .vq-title {
+    text-align: start;
+    justify-self: start;
+    gap: var(--space-md);
+    line-height: 1.6;
+  }
+  .vq-title strong {
+    white-space: nowrap;
+    flex: none;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    letter-spacing: 0.03em;
+    border-inline-end: 1px solid var(--color-line-strong);
+    padding-inline-end: var(--space-md);
+  }
+  .vq-title span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .vq-title:hover,
+  .vq-band[data-active='true'] .vq-title strong,
+  .vq-option[data-selected='true'] label b {
+    color: var(--color-accent-fg);
+  }
+  .vq-images {
+    display: grid;
+    gap: var(--space-sm);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+  }
+  .vq-tile {
+    gap: 0;
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    text-align: start;
+    overflow: hidden;
+    position: relative;
+  }
+  .vq-tile:first-child {
+    margin-inline-end: var(--space-xs);
+  }
+  .vq-tile:hover,
+  .vq-tile[data-cited='true'] {
+    border-color: var(--color-accent-line);
+  }
+  .vq-tile[data-cited='true'] {
+    background: var(--color-accent-soft);
+    box-shadow: 0 0 0 1px var(--color-accent-line);
+    color: var(--color-accent-fg);
+  }
+  .vq-shot,
+  .vq-proof {
+    display: grid;
+    place-items: center;
+    position: relative;
+    aspect-ratio: 16/9;
+    width: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--color-sunken);
+    font-size: var(--text-xs);
+  }
+  .vq-shot img,
+  .vq-proof img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+  }
+  .vq-shot > svg {
+    display: none;
+    position: absolute;
+    bottom: var(--space-sm);
+    inset-inline-end: var(--space-sm);
+    background: var(--color-surface);
+    border-radius: var(--radius-sm);
+    padding: var(--space-xs);
+  }
+  .vq-tile:is(:focus-visible, :hover) .vq-shot svg {
+    display: block;
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .vq-label {
+    padding: var(--space-sm);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-sm);
+  }
+  .vq-label b {
+    line-height: 1.6;
+    padding-inline: var(--space-xs);
+    border-radius: var(--radius-sm);
+    background: var(--color-sunken);
+    color: var(--color-fg);
+  }
+  .vq-tile[data-cited='true'] b {
+    background: var(--color-accent-solid);
+    color: var(--color-accent-on-solid);
+  }
+  .vq-label small {
+    margin-inline-start: auto;
+  }
+  .vq-proof {
+    max-height: 62dvh;
+    border-radius: var(--radius-lg);
+  }
+  .vq-enlarge .vq-time {
+    margin-top: var(--space-md);
+  }
+  .vq-enlarge output {
+    font-size: var(--text-sm);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .vq-option,
+  .vq-link {
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-line);
+  }
+  .vq-link {
+    background: var(--color-sunken);
+  }
+  .vq-option[data-selected='true'] {
+    background: var(--da-tint);
+    border-color: var(--color-accent-line);
+  }
+  .vq-option label > span:last-child,
+  .vq-link > div {
+    gap: 0;
+  }
+  .vq-option label {
+    cursor: pointer;
+  }
+  .vq-option label:has(:disabled) {
+    cursor: default;
+    color: var(--color-fg-muted);
+  }
+  .vq-option .vq-chip {
+    padding-inline-start: 0;
+    margin-top: var(--space-xs);
+  }
+  .vq-option label small {
+    font-weight: 400;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .vq-option .da-mini {
+    width: 3.625rem;
+  }
+  .vq-markers {
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  .vq-markers button {
+    font-variant-numeric: tabular-nums;
+    min-height: 1.8rem;
+  }
+  .vq-grades {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .vq-grades span {
+    display: flex;
+    flex-wrap: wrap;
+    flex-direction: column;
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-md);
+    font-size: var(--text-xs);
+    background: var(--color-sunken);
+  }
+  .vq-grades [data-value='clear'] b {
+    color: var(--color-success-fg);
+  }
+  .vq-grades [data-value='watch'] b {
+    color: var(--color-warning-fg);
+  }
+  .vq-grades [data-value='defect'] b {
+    color: var(--color-danger-fg);
+  }
+  .vq-findings p:last-child {
+    color: var(--color-fg-muted);
+  }
+  @container reviewSheet (width<43rem) {
+    .vq-images {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .vq-tile:first-child {
+      margin: 0;
+    }
+    .vq-label {
+      padding: var(--space-xs);
+    }
+    .vq-sheet > header {
+      min-height: unset;
+    }
+  }
+  @container reviewSheet (width<25rem) {
+    .vq-label small {
+      display: none;
+    }
+    .vq-contact {
+      gap: var(--space-sm);
+    }
+    .vq-sheet .da-scroll {
+      padding: var(--space-sm);
+    }
+  }
+}

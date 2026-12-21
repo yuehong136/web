@@ -179,6 +179,12 @@ export function useDirector() {
   }, [cache, id, status, kind, settled, owner, pid, revision.branch_id])
 
   const latch = useRef(false)
+  // Critiquing a draft does not discard the editor’s candidate selection.
+  const inspected = useRef<{
+    id: string
+    choices: Choices
+    focus: string
+  } | null>(null)
   const write = useMutation({
     mutationKey: [...base(owner, pid), 'action'],
     meta: { errorFeedback: MutationErrorFeedback.Local },
@@ -229,11 +235,14 @@ export function useDirector() {
         reveal: false,
       })
       void refresh()
+    } else if (inspected.current?.id === target) {
+      reveal(target, inspected.current.focus, {}, inspected.current.choices)
     } else reveal(target)
   }
   function compose() {
     if (latch.current) return
     write.reset()
+    inspected.current = null
     patch(initial(), true)
   }
   function changeScope(change: Partial<MissionScope>) {
@@ -364,6 +373,13 @@ export function useDirector() {
             const variant = state.captions[s.target_id]
             if (variant !== undefined)
               choices[s.shoot_id] = { variant, include: false }
+          }
+        }
+        if (r.kind === 'plan' && r.brief.scope.inspect_id) {
+          inspected.current = {
+            id: r.brief.scope.inspect_id,
+            choices: state.choices,
+            focus: state.focus,
           }
         }
         reveal(result.id, focused?.id, {}, choices)
