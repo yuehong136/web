@@ -40,10 +40,10 @@ import type { Director } from './use-director'
 import { useSkills } from './use-skills'
 
 type ModelPickerProps = {
-  label: Label
+  label: string
   value: string | null
   options: DirectorModel[]
-  empty: Label
+  empty: string
   change: (value: string | null) => void
 }
 function ModelPicker({
@@ -53,16 +53,15 @@ function ModelPicker({
   empty,
   change,
 }: ModelPickerProps) {
-  const tx = useText()
   return (
     <div className="da-picker">
-      <span>{tx(label)}</span>
+      <span>{label}</span>
       <Select
         value={value ?? 'none'}
         onValueChange={(s) => change(s === 'none' ? null : s)}
       >
-        <SelectTrigger aria-label={tx(label)}>
-          <SelectValue placeholder={tx(empty)} />
+        <SelectTrigger aria-label={label}>
+          <SelectValue placeholder={empty} />
         </SelectTrigger>
         <SelectContent>
           {options.map((m) => (
@@ -74,7 +73,7 @@ function ModelPicker({
               </span>
             </SelectItem>
           ))}
-          <SelectItem value="none">{tx(empty)}</SelectItem>
+          <SelectItem value="none">{empty}</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -169,19 +168,19 @@ function Options({ d }: { d: Director }) {
               <strong>{tx('daGeneration')}</strong>
               {image.length > 0 && (
                 <ModelPicker
-                  label="daImage"
+                  label={tx('daImage')}
                   value={s.image_id}
                   options={image}
-                  empty="daOff"
+                  empty={tx('daOff')}
                   change={(image_id) => changeScope({ image_id })}
                 />
               )}
               {video.length > 0 && (
                 <ModelPicker
-                  label="daVideo"
+                  label={tx('daVideo')}
                   value={s.video_id}
                   options={video}
-                  empty="daOff"
+                  empty={tx('daOff')}
                   change={(video_id) => changeScope({ video_id })}
                 />
               )}
@@ -226,7 +225,7 @@ function Inputs({ d }: { d: Director }) {
             <Button
               key={field}
               size="sm"
-              className="justify-start aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
+              className="da-choice justify-start"
               variant={included ? 'secondary' : 'outline'}
               aria-pressed={included}
               disabled={!available && !included}
@@ -400,10 +399,10 @@ export function DirectorBrief({
                     </Button>
                   </Problem>
                   <ModelPicker
-                    label="daModel"
+                    label={tx('daModel')}
                     value={model}
                     options={d.planners}
-                    empty="daLocal"
+                    empty={tx('daLocal')}
                     change={(value) => {
                       const frames = hasFrames(models, value)
                       patch({

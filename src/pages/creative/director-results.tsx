@@ -1,4 +1,5 @@
-import { useRef, useLayoutEffect, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useDirectorSelection } from './use-director-selection'
 import {
   ArrowRight,
   ArrowUpLeft,
@@ -54,17 +55,8 @@ function Result({
   const skill = shot?.scope.skill
   const current = shot?.items[variant]
   const asset = session.library.get(current?.asset_id ?? '')
-  const el = useRef<HTMLElement>(null)
+  const el = useDirectorSelection(selected)
   const error = shot?.items.find((i) => i.error)?.error
-  useLayoutEffect(() => {
-    if (!selected || !el.current) return
-    const parent = el.current.closest('.da-scroll')?.getBoundingClientRect()
-    const rect = el.current.getBoundingClientRect()
-    if (parent && (rect.top < parent.top || rect.bottom > parent.bottom))
-      el.current.scrollIntoView({
-        block: rect.height > parent.height ? 'start' : 'nearest',
-      })
-  }, [selected])
   function select(i: number, include: boolean) {
     if (!options.includes(i)) return
     d.patch((v) => ({
@@ -124,7 +116,7 @@ function Result({
               key={i}
               size="sm"
               variant="ghost"
-              className="aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
+              className="da-choice"
               aria-pressed={variant === i}
               disabled={d.write.isPending}
               onClick={() => select(i, picked?.include ?? false)}

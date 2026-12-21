@@ -26,7 +26,7 @@
   .da-workspace :where(p, small, strong, b) {
     overflow-wrap: anywhere;
   }
-  .da-workspace :where(small, .da-muted),
+  .da-workspace :where(small),
   .da-log small {
     color: var(--color-fg-muted);
     font-size: var(--text-xs);
@@ -36,7 +36,7 @@
     font-weight: 600;
   }
   .da-workspace :where(h2) {
-    font-size: var(--text-lg);
+    font-size: calc(var(--text-base) * 1.125);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.38;
@@ -68,7 +68,12 @@
   .da-steps li,
   .da-title,
   .da-line,
-  .da-meter,
+  .da-model,
+  .da-recent,
+  .da-history-item,
+  .da-check,
+  .da-suggestions,
+  .da-prior > div,
   .da-kicker {
     display: flex;
     align-items: center;
@@ -96,7 +101,8 @@
   .da-history-item :is(strong, small),
   .da-recent :is(small, strong),
   .da-title strong,
-  .da-ellipsis {
+  .da-model > span,
+  .da-model > small {
     display: block;
     overflow: hidden;
     white-space: nowrap;
@@ -150,7 +156,6 @@
   }
   .da-steps span {
     border-radius: 50%;
-    font-size: var(--text-xs);
     font-weight: 600;
     width: 1.4rem;
     height: 1.4rem;
@@ -223,8 +228,6 @@
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
     padding: var(--space-md) var(--da-pad);
     gap: var(--space-sm);
     border-top: 1px solid var(--color-line);
@@ -283,13 +286,9 @@
   }
   .da-recent,
   .da-history-item {
-    display: flex;
-    gap: var(--space-sm);
-    align-items: center;
     text-align: left;
     padding: var(--space-sm) var(--space-md);
     width: 100%;
-    min-width: 0;
     border-radius: var(--radius-lg);
     border: 1px solid var(--color-line);
     color: var(--color-fg);
@@ -339,9 +338,6 @@
     background: var(--da-tint);
   }
   .da-prior > div {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
     color: var(--color-accent-fg);
     width: 100%;
   }
@@ -379,15 +375,9 @@
     font-size: var(--text-sm);
     background: transparent;
   }
-  .da-suggestions,
-  .da-reads > div {
-    display: flex;
-    gap: var(--space-xs);
-    align-items: center;
-    flex-wrap: wrap;
-  }
   .da-suggestions {
-    justify-content: flex-start;
+    gap: var(--space-xs);
+    flex-wrap: wrap;
   }
   .da-suggestions small {
     margin-inline-start: auto;
@@ -415,31 +405,19 @@
     width: 100%;
   }
   .da-model {
-    display: flex;
     gap: var(--space-xs);
-    align-items: center;
-    min-width: 0;
     max-width: 100%;
   }
-  .da-model > span,
-  .da-model > small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .da-model > small {
-    color: var(--color-fg-muted);
-    font-size: var(--text-xs);
-  }
-  .da-reads {
+  .da-reads,
+  .da-reads > div {
     display: grid;
     gap: var(--space-sm);
   }
   .da-reads > div {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-sm);
+    align-items: center;
   }
+  .da-model > small,
   .da-reads p {
     font-size: var(--text-xs);
     color: var(--color-fg-muted);
@@ -452,11 +430,6 @@
     padding-inline: 0.58rem;
     gap: var(--space-xs);
   }
-  .da-workspace button[aria-pressed='true']:not(.da-picture-select) {
-    background: var(--color-accent-soft);
-    border-color: var(--color-accent-line);
-    color: var(--color-accent-fg);
-  }
   .da-options {
     border-block: 1px solid var(--color-line);
     padding-block: var(--space-sm);
@@ -466,22 +439,18 @@
   }
   .da-toggle {
     width: 100%;
-    justify-content: flex-start;
     color: var(--color-fg);
-    padding-inline: var(--space-sm);
   }
   .da-toggle svg:last-child,
   .da-first-cut svg:last-child {
     margin-inline-start: auto;
   }
+  .da-toggle,
   .da-first-cut {
     justify-content: flex-start;
     padding-inline: var(--space-sm);
   }
   .da-check {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
     cursor: pointer;
     font-size: var(--text-sm);
   }
@@ -574,5 +543,13 @@
     .da-prompt textarea {
       min-height: 4rem;
     }
+  }
+}
+@layer utilities {
+  .da-row-button[aria-pressed='true'],
+  .da-choice[aria-pressed='true'] {
+    color: var(--color-accent-fg);
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent-line);
   }
 }

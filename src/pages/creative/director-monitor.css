@@ -28,7 +28,6 @@
   .da-transport {
     flex: none;
     justify-content: space-between;
-    gap: var(--space-sm);
     min-height: 3.4rem;
     padding: var(--space-xs) var(--da-gap);
   }
@@ -42,10 +41,6 @@
   .da-title small {
     font-variant-numeric: tabular-nums;
     flex: none;
-  }
-  .da-role {
-    flex: none;
-    gap: var(--space-xs);
   }
   .da-role small {
     max-width: 13rem;
@@ -150,6 +145,7 @@
   }
   .da-controls,
   .da-pager,
+  .da-role,
   .da-preset {
     gap: var(--space-xs);
     flex: none;
@@ -163,7 +159,6 @@
   .da-transport:has(.da-controls:only-child) {
     justify-content: center;
   }
-  .da-transport code,
   .da-transport code span,
   .da-mute,
   .da-pager code {

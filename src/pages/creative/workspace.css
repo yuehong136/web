@@ -502,3 +502,9 @@
     }
   }
 }
+@layer utilities {
+  .cs-launch-agent:enabled:hover {
+    background: var(--color-accent-solid);
+    color: var(--color-accent-on-solid);
+  }
+}

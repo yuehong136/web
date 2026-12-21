@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useDirectorSelection } from './use-director-selection'
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -121,7 +121,7 @@ function Adjust({ d, m, row, beat, step }: EditorProps) {
             <Button
               size="sm"
               variant="outline"
-              className="aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
+              className="da-choice"
               aria-pressed={step.controls.mirror}
               onClick={() =>
                 update({
@@ -136,7 +136,7 @@ function Adjust({ d, m, row, beat, step }: EditorProps) {
             <Button
               size="sm"
               variant="outline"
-              className="aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
+              className="da-choice"
               aria-pressed={step.controls.reverse}
               onClick={() =>
                 update({
@@ -168,7 +168,7 @@ function Adjust({ d, m, row, beat, step }: EditorProps) {
               <Button
                 variant="ghost"
                 key={i}
-                className="aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
+                className="da-choice"
                 aria-pressed={pick === i}
                 onClick={() =>
                   d.patch((s) => ({
@@ -328,18 +328,7 @@ function Beat({ d, m, row, beat, step }: EditorProps) {
   )
   const canPick = beat.source || available?.id
   const prior = d.detail?.baseline?.find((b) => b.target_id === row.id)
-  const el = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    const host = el.current?.closest('.da-scroll')
-    if (!selected || !host || !el.current) return
-    const box = el.current.getBoundingClientRect()
-    const bounds = host.getBoundingClientRect()
-    // On a small screen a decision may be taller than the inspector. Expose its heading before its controls.
-    if (box.top < bounds.top || box.bottom > bounds.bottom)
-      el.current.scrollIntoView({
-        block: box.height > bounds.height ? 'start' : 'nearest',
-      })
-  }, [selected])
+  const el = useDirectorSelection(selected)
   return (
     <article
       ref={el}

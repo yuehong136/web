@@ -310,7 +310,7 @@ export function Header(layout: Layout) {
           <Button
             variant="secondary"
             size={small ? 'icon-sm' : 'sm'}
-            className="cs-launch-agent border-accent-line bg-accent-soft text-accent-fg hover:bg-accent-solid hover:text-accent-on-solid"
+            className="cs-launch-agent border-accent-line bg-accent-soft text-accent-fg"
             aria-label={tx('daName')}
             aria-keyshortcuts="A"
             title={tx('daLaunch') + ' · A'}

@@ -138,8 +138,8 @@ function Tile({ d, row, grid }: { d: Director; row: Row; grid: boolean }) {
       ? 'daKeep'
       : labels[role]
   useLayoutEffect(() => {
-    if (active && !grid)
-      el.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (!active || grid) return
+    el.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [active, grid])
   return (
     <div
@@ -268,7 +268,7 @@ export function Strip({ d, grid = false }: { d: Director; grid?: boolean }) {
           <Button
             variant="ghost"
             size="sm"
-            className="aria-pressed:bg-accent-soft aria-pressed:text-accent-fg"
+            className="da-choice"
             aria-pressed={only}
             onClick={() => {
               included(!only)

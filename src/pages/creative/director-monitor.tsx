@@ -423,7 +423,7 @@ export function DirectorMonitor({ d }: { d: Director }) {
           <Tool
             active={grid}
             label={tx(grid ? 'daViewer' : 'daSheet')}
-            onClick={() => d.patch({ grid: !grid })}
+            onClick={() => d.patch((s) => ({ grid: !s.grid }))}
           >
             {grid ? <GalleryHorizontalEnd /> : <LayoutGrid />}
           </Tool>
