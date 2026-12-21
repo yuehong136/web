@@ -220,13 +220,15 @@ function Fallback({ d, children }: { d: Director; children: ReactNode }) {
   )
 }
 export function DirectorWorkspace({
+  initialMission,
   leave,
   arrange,
 }: {
   leave: () => void
+  initialMission?: string
   arrange?: () => void
 }) {
-  const d = useDirector()
+  const d = useDirector(initialMission)
   const tx = useText()
   const { data, caps } = useSession()
   const { mission, state, patch, source, write } = d

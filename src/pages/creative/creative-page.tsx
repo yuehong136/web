@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { ROUTES } from '@/constants'
 import { useAuthStore } from '@/stores/auth'
 import { creative } from '@/api/creative'
-import type { StudioCapabilities } from '@/api/creative-document'
+import { studioId, type StudioCapabilities } from '@/api/creative-document'
 import { keyOf, Problem, useText } from './common'
 import type { Start } from './launch'
 import { ProjectLibrary } from './project-library'
@@ -27,12 +27,14 @@ function Project({
   owner,
   pid,
   bid,
+  initialMission,
   start,
   caps,
 }: {
   owner: string
   pid: string
   bid: string
+  initialMission?: string
   start?: Start
   caps: StudioCapabilities
 }) {
@@ -65,7 +67,7 @@ function Project({
       caps={caps}
       start={start}
     >
-      <Workspace />
+      <Workspace initialMission={initialMission} />
     </SessionProvider>
   )
 }
@@ -152,6 +154,11 @@ function Studio({ owner }: { owner: string }) {
       ) : pid && bid ? (
         <Project
           key={pid + ':' + bid}
+          initialMission={
+            caps.data.director && caps.data.media
+              ? studioId.safeParse(params.get('mission')).data
+              : undefined
+          }
           bid={bid}
           owner={owner}
           pid={pid}

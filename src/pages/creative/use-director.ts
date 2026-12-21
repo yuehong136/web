@@ -33,7 +33,7 @@ import {
   type Decisions,
 } from './director-model'
 
-export function useDirector() {
+export function useDirector(initialMission?: string) {
   const session = useSession()
   const { pid, owner, data, caps, library, assets, store } = session
   const revision = data.revision
@@ -63,14 +63,17 @@ export function useDirector() {
       reveal: false,
     }
   }
-  const [ui] = useState(() => createStore<View>()(() => initial()))
+  const [ui] = useState(() =>
+    createStore<View>()(() => ({ ...initial(), id: initialMission ?? null })),
+  )
   const state = useStore(ui)
   const patch = ui.setState
   const id = state.id
   const query = useQuery({
     enabled: !!id,
-    queryKey: [...base(owner, pid), 'detail', id],
-    queryFn: ({ signal }) => director.detail(pid, id!, signal),
+    queryKey: [...base(owner, pid), 'detail', revision.branch_id, id],
+    queryFn: ({ signal }) =>
+      director.detail(pid, id!, signal, revision.branch_id),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: 'always',

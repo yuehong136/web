@@ -119,8 +119,18 @@ function useWidth() {
   return { root, compact: width < 990, small: width < 775, tight: width < 1200 }
 }
 
-export function Workspace() {
+export function Workspace({
+  initialMission,
+}: { initialMission?: string } = {}) {
   const { store, caps, data, sharedBranch, team } = useSession()
+  const [entry] = useState(() => ({
+    mission: initialMission,
+    revision: data.revision.id,
+  }))
+  useLayoutEffect(() => {
+    if (entry.mission && caps.director && caps.media && !sharedBranch)
+      store.setState({ orchestrating: true, playing: false })
+  }, [entry, caps.director, caps.media, sharedBranch, store])
   const [people, manage] = useState(false)
   const feed = useShoots()
   const savedForTake = useRef<StudioTool | null>(null)
@@ -283,6 +293,9 @@ export function Workspace() {
         <Retain show={orchestrating}>
           <ProjectAgent
             key={data.revision.id}
+            initialMission={
+              entry.revision === data.revision.id ? entry.mission : undefined
+            }
             leave={closeTake}
             arrange={
               caps.planner

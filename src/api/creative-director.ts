@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { studioId } from '@/api/creative-document'
 import { matchesMethods } from '@/api/skill-use-contract'
 import isEqual from 'lodash/isEqual'
 import type { Cut } from '@/api/creative-document'
@@ -67,10 +69,31 @@ export const director = {
       ),
     )
   },
-  async detail(pid: string, id: string, signal?: AbortSignal) {
+  async receipt(
+    pid: string,
+    bid: string,
+    requestId: string,
+    signal?: AbortSignal,
+  ) {
+    const payload = {
+      branch_id: studioId.parse(bid),
+      request_id: studioId.parse(requestId),
+    }
+    return studioValue(
+      z.strictObject({ mission_id: studioId.nullable() }),
+      await apiClient.post<unknown>(path(pid) + '/receipt', payload, {
+        ...studioConfig,
+        signal,
+      }),
+    ).mission_id
+  },
+  async detail(pid: string, id: string, signal?: AbortSignal, bid?: string) {
     const value = studioValue(
       missionDetail,
-      await apiClient.get<unknown>(item(pid, id), { ...studioConfig, signal }),
+      await apiClient.get<unknown>(
+        item(pid, id) + (bid ? '?branch_id=' + studioPart(bid) : ''),
+        { ...studioConfig, signal },
+      ),
     )
     verify(value.mission.id === id)
     return value

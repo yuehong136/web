@@ -631,3 +631,20 @@ test('a pinned camera works locally, a document requires a model and every selec
   }
   await assert.rejects(director.quote(pid, local), APIError)
 })
+
+test('a lost response is looked up by its request id without resubmitting the plan', async (t) => {
+  const calls: { path: string; body: unknown }[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname
+    calls.push({ path, body: JSON.parse(String(init.body)) })
+    return reply({ mission_id: calls.length === 1 ? null : mid })
+  })
+  assert.equal(await director.receipt(pid, rid, key), null)
+  assert.equal(await director.receipt(pid, rid, key), mid)
+  await assert.rejects(director.receipt(pid, rid, 'wrong'))
+  assert.equal(calls.length, 2)
+  for (const c of calls) {
+    assert.ok(c.path.endsWith('/missions/receipt'))
+    assert.deepEqual(c.body, { branch_id: rid, request_id: key })
+  }
+})
