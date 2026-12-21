@@ -81,15 +81,8 @@
     display: flex;
     align-items: center;
   }
-  .sk-find > svg {
-    position: absolute;
-    inset-inline-start: 0.625rem;
-    z-index: 1;
-    pointer-events: none;
-    color: var(--color-fg-subtle);
-  }
-  .sk-find input {
-    padding-inline-start: 2rem;
+  .sk-find > div {
+    width: 100%;
     min-width: 0;
   }
   .sk-library > [role='radiogroup'] {
@@ -101,7 +94,7 @@
   .sk-library > [role='radiogroup'] [role='radio'] {
     padding-inline: var(--space-xs);
     white-space: nowrap;
-    flex: 1;
+    flex: 1 0 auto;
   }
   .sk-cards {
     overflow: auto;
@@ -229,10 +222,10 @@
     grid-column: -2;
     text-align: end;
   }
-  .sk-position {
+  .cs-direct button.sk-position:enabled {
     position: absolute;
     inset: 0;
-    cursor: crosshair !important;
+    cursor: crosshair;
     touch-action: none;
   }
   .sk-anchor {
@@ -267,7 +260,7 @@
       grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 34cqw, 21rem);
       grid-template-rows: minmax(0, 1fr) auto;
     }
-    .sk-desk:not([data-mode='use']) {
+    .sk-desk:not([data-mode='use']):not([data-focus='true']) {
       grid-template-areas: 'monitor panel';
       grid-template-rows: minmax(0, 1fr);
     }
@@ -391,7 +384,7 @@
       min-height: 14rem;
     }
     .sk-library {
-      min-height: min-content;
+      min-height: 0;
     }
     .sk-panel {
       min-height: 16rem;
@@ -402,11 +395,22 @@
       }
     }
     @container studio (width<43rem) {
+      .sk-desk:not([data-focus='true']) .sk-monitor,
+      .sk-desk > .sk-panel {
+        min-height: 0;
+      }
       .sk-desk[data-mode='use']:not([data-focus='true']) {
-        grid-template-rows: 15rem auto minmax(17rem, 1fr);
+        grid-template-rows: minmax(8.5rem, 44fr) max-content minmax(12rem, 56fr);
       }
       .sk-desk:not([data-mode='use']):not([data-focus='true']) {
-        grid-template-rows: 14rem minmax(17rem, 1fr);
+        grid-template-rows: minmax(9rem, 39fr) minmax(13rem, 61fr);
+      }
+      .sk-monitor.cs-direct-view .cs-take-band {
+        height: 1.125rem;
+        margin-block: 0.45rem;
+      }
+      .sk-library .sk-cards {
+        min-height: 2.75rem;
       }
     }
   }

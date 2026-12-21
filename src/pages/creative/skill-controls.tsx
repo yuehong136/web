@@ -499,7 +499,6 @@ export function Controls({
           </Button>
         )}
         <Button
-          className="w-full"
           size="sm"
           loading={busy}
           disabled={busy || invalid}

@@ -419,7 +419,6 @@ export function SkillEditor({
           </output>
         )}
         <Button
-          className="w-full"
           size="sm"
           disabled={blocked}
           loading={writes.isPending}
@@ -531,7 +530,6 @@ export function SkillHistory({
       </div>
       <footer className="sk-footer">
         <Button
-          className="w-full"
           size="sm"
           disabled={!rows.length}
           onClick={() => {

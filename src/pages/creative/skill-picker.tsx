@@ -148,8 +148,8 @@ export function SkillPicker({
           {tx('skLibrary')}
         </strong>
         <div className="sk-find">
-          <Search aria-hidden="true" />
           <Input
+            leftIcon={<Search aria-hidden="true" />}
             inputSize="sm"
             type="search"
             value={query}
@@ -171,7 +171,6 @@ export function SkillPicker({
         value={group}
         aria-label={tx('skAll')}
         size="sm"
-        fullWidth
         options={tabs.map((value) => ({ value, label: tx(value) }))}
         onValueChange={(v) => {
           search('')
