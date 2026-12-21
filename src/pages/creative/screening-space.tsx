@@ -56,6 +56,7 @@ type Pager = Omit<Discussion, 'roots' | 'replies'> & {
   name?: string
   track?: string
   onRead?: () => void
+  onMarkDifference?: () => void
   tabs?: ReactNode
   handoff?: ReactNode
   listing?: boolean
@@ -78,6 +79,7 @@ export function ScreeningSpace({
   pendingList,
   note,
   onRead,
+  onMarkDifference,
   name,
   ...features
 }: Pager) {
@@ -96,7 +98,7 @@ export function ScreeningSpace({
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [draft])
-  const notes = useRef<{ reset: () => void }>(null)
+  const notes = useRef<{ reset: () => void; focus: () => void }>(null)
   const reveal = () => {
     fold(false)
     onRead?.()
@@ -150,6 +152,11 @@ export function ScreeningSpace({
           track={track}
           store={store}
           edit={features.edit}
+          focusNote={() => {
+            fold(false)
+            onMarkDifference?.()
+            requestAnimationFrame(() => notes.current?.focus())
+          }}
         >
           {tools}
           <Tool

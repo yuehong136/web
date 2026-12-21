@@ -1,0 +1,90 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .rv-player[data-inspect='true'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .rv-player[data-inspect='true'] > .rv-player-tools {
+    grid-area: 1/1;
+  }
+  .rv-mark-change {
+    grid-area: 1/2;
+    padding-inline-end: var(--space-sm);
+    align-self: center;
+  }
+  .rv-player[data-inspect='true'] > .rv-projector {
+    grid-area: 2/1/3/-1;
+  }
+  .rv-player[data-inspect='true'] > .rv-readout {
+    grid-area: 3/1/4/-1;
+  }
+  .rv-count-short {
+    display: none;
+  }
+  @container reel (width < 24rem) {
+    .rv-count-long {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .rv-count-short {
+      display: inline;
+    }
+    .rv-mark-change button > span {
+      display: none;
+    }
+  }
+  .rv-inspect {
+    overflow: hidden;
+  }
+  .rv-inspect > div,
+  .rv-inspect canvas,
+  .rv-inspect i {
+    position: absolute;
+    pointer-events: none;
+  }
+  .rv-inspect canvas {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: var(--scale-warning-9);
+  }
+  .rv-inspect[data-mark='true'] img {
+    filter: grayscale(1) brightness(0.48);
+  }
+  .rv-inspect i {
+    min-width: 1px;
+    min-height: 1px;
+    border: 1px dashed var(--color-accent-on-solid);
+    outline: 1px solid var(--rv-matte);
+    outline-offset: 0;
+  }
+  .rv-readout output {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-fg);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .rv-readout output svg {
+    color: var(--color-success-fg);
+    width: var(--text-base);
+    height: var(--text-base);
+    flex: none;
+  }
+  .rv-readout .rv-row {
+    gap: var(--space-xs);
+  }
+  @container reel (width < 29rem) {
+    .rv-readout {
+      padding: var(--space-xs);
+      gap: var(--space-xs);
+    }
+  }
+}

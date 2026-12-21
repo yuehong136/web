@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ArrowRight, ChevronDown, LocateFixed } from 'lucide-react'
+import { ArrowRight, ChevronDown, CopyCheck, LocateFixed } from 'lucide-react'
 import { reviews, type Screening } from '@/api/creative-reviews'
 import { teamKeys, type Delta, type Scope } from '@/api/creative-team'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
@@ -33,10 +33,16 @@ export function DeltaList({
   const tx = useText()
   const [limit, show] = useState(40)
   const count = items.length
-  if (!count && !board && !format && !audio) return <p>{tx('rvDeltaNone')}</p>
   return (
     <div className="rv-deltas">
       <style>{styles}</style>
+      {delta.same_media && (
+        <p className="rv-row">
+          <CopyCheck />
+          {tx('rvIdenticalFile')}
+        </p>
+      )}
+      {!count && !board && !format && !audio && <p>{tx('rvDeltaNone')}</p>}
       {format && <p>{tx('rvFormat')}</p>}
       {board && <p>{tx('rvLayers', { n: layers })}</p>}
       {audio && <p>{tx('rvAudio')}</p>}

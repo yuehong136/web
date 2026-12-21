@@ -294,6 +294,7 @@ function Session({
           ) : undefined
         }
         onRead={() => show('rvNotes')}
+        onMarkDifference={() => compareTo(false)}
         add={(body, key) => reviews.add(scope, room.id, body, key)}
         resolve={
           room.role === 'reviewer'

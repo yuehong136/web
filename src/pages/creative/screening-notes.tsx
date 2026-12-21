@@ -239,7 +239,7 @@ export function NotesDock({
 }: {
   discussion: Discussion
   reveal: () => void
-  ref: React.Ref<{ reset: () => void }>
+  ref: React.Ref<{ reset: () => void; focus: () => void }>
 }) {
   const { store, screen, edit, roots, replies, resolve, sync } = discussion
   const tx = useText()
@@ -300,7 +300,10 @@ export function NotesDock({
     change('rvAll')
     find(null)
   }
-  useImperativeHandle(ref, () => ({ reset }))
+  useImperativeHandle(ref, () => ({
+    reset,
+    focus: () => input.current?.focus(),
+  }))
   const empty = !roots.length
   const board = screen.kind === 'board'
   return (

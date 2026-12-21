@@ -61,6 +61,7 @@ const teamInfo = z.object({
 const sharedSnapshot = snapshotSchema.extend({ capabilities: capabilitySchema })
 const count = z.number().int().nonnegative()
 export const deltaSchema = z.object({
+  same_media: z.boolean().optional(),
   format: z.boolean(),
   audio: z.boolean(),
   board: z.boolean(),

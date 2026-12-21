@@ -335,6 +335,9 @@
     }
   }
   @container reel (width < 29rem) {
+    .rv-modes [role='radio'] svg {
+      display: none;
+    }
     .rv-deck-controls {
       justify-content: center;
     }

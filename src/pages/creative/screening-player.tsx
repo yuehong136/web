@@ -12,6 +12,7 @@ import {
   Pause,
   Play,
   Repeat,
+  ScanSearch,
   SplitSquareHorizontal,
   Volume2,
   VolumeX,
@@ -22,7 +23,9 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Problem, Tool, useText } from './common'
 import { clamp, FPS, timecode } from './timeline'
 import { Brushes, Drawing } from './screening-drawing'
-import { stamp, type ScreenStore } from './screening-model'
+import { ScreeningDifference } from './screening-difference'
+import { brushCapacity, stamp, type ScreenStore } from './screening-model'
+import { draftDifference } from './board-difference'
 import { useScreeningClock } from './use-screening-clock'
 import styles from './screening-player.css?inline'
 
@@ -301,7 +304,9 @@ export function ScreeningPlayer({
   choose,
   children,
   track,
+  focusNote,
 }: {
+  focusNote: () => void
   reel: Reel
   other?: Reel & { screen: Screening }
   store: ScreenStore
@@ -318,14 +323,25 @@ export function ScreeningPlayer({
   )
   const [muted, mute] = useState(false)
   const [hidden, hide] = useState(false)
-  const [mode, setMode] = useState<'pair' | 'wipe'>('pair')
+  const [mode, setMode] = useState<'pair' | 'wipe' | 'diff'>('pair')
   const [ratio, wipeTo] = useState(50)
   const tx = useText()
   const screen = reel.screen
   const fits =
     other &&
     other.screen.width * screen.height === other.screen.height * screen.width
+  const match =
+    other &&
+    screen.kind === 'board' &&
+    other.screen.kind === 'board' &&
+    other.screen.width === screen.width &&
+    other.screen.height === screen.height
   const wipe = !!fits && mode === 'wipe'
+  const pixels = match && mode === 'diff'
+  const canMark = useStore(
+    store,
+    (s) => !s.reply && !s.posting && brushCapacity(s.marks) >= 4,
+  )
   const first = other && (
     <Picture reel={other} video={reference} muted fail={() => fail(true)}>
       <ReferenceEnd item={other.screen} store={store} />
@@ -340,7 +356,11 @@ export function ScreeningPlayer({
     />
   )
   return (
-    <section className="rv-player" aria-label={tx('rvScreen')}>
+    <section
+      className="rv-player"
+      data-inspect={!!pixels}
+      aria-label={tx('rvScreen')}
+    >
       <style>{styles}</style>
       <div className="rv-player-tools">
         {other && (
@@ -348,7 +368,8 @@ export function ScreeningPlayer({
             {fits ? (
               <SegmentedControl
                 size="sm"
-                value={mode}
+                className="rv-modes"
+                value={mode === 'diff' && !match ? 'pair' : mode}
                 onValueChange={setMode}
                 aria-label={tx('rvSwitch')}
                 options={[
@@ -358,84 +379,126 @@ export function ScreeningPlayer({
                     icon: <SplitSquareHorizontal />,
                     label: tx('rvWipe'),
                   },
+                  ...(match
+                    ? [
+                        {
+                          value: 'diff' as const,
+                          icon: <ScanSearch />,
+                          label: tx('rvDiff'),
+                        },
+                      ]
+                    : []),
                 ]}
               />
             ) : (
               <small>{tx('rvDifferentFormat')}</small>
             )}
             <small className="rv-sync">
-              {tx(screen.kind === 'board' ? 'rvSyncBoard' : 'rvSync')}
+              {tx(
+                pixels
+                  ? 'rvNoMarks'
+                  : screen.kind === 'board'
+                    ? 'rvSyncBoard'
+                    : 'rvSync',
+              )}
             </small>
           </div>
         )}
-        {controls}
+        {!pixels && controls}
       </div>
-      <div
-        className="rv-projector"
-        data-pair={!!other && !wipe}
-        data-wipe={wipe}
-        style={{ '--wipe': ratio + '%' } as CSSProperties}
-      >
-        {first}
-        <Picture
-          reel={{ ...reel, name: other ? reel.name : undefined }}
-          video={player}
-          track={track}
-          muted={muted}
-          fail={() => fail(true)}
-        >
-          <Drawing
-            store={store}
-            roots={roots}
-            ratio={screen.width / screen.height}
-            edit={edit && !wipe}
-            hidden={hidden}
-          />
-        </Picture>
-        {wipe && (
-          <div className="rv-pane rv-wipe-zone">
-            <div
-              className="rv-aperture"
-              style={
-                { '--ratio': screen.width / screen.height } as CSSProperties
-              }
-            >
-              <div className="rv-splitter" />
-              {/* eslint-disable-next-line no-restricted-syntax -- The entire image acts as a keyboard-accessible wipe surface. */}
-              <input
-                className="rv-wipe"
-                aria-label={tx('rvWipe')}
-                type="range"
-                min={0}
-                max={100}
-                value={ratio}
-                onChange={(e) => wipeTo(Number(e.currentTarget.value))}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-      {failure && (
-        <Problem reason="playback_failed" dismiss={() => fail(false)} />
-      )}
-      {screen.kind === 'review' ? (
-        <Transport
-          store={store}
-          roots={roots}
-          choose={choose}
-          muted={muted}
-          mute={() => mute(!muted)}
-          edit={edit}
+      {pixels ? (
+        <ScreeningDifference
+          key={other.source + '|' + reel.source}
+          a={other.source}
+          b={reel.source}
+          onMark={
+            edit && canMark
+              ? (area) => {
+                  if (
+                    !draftDifference(store, area, screen.width, screen.height)
+                  )
+                    return
+                  hide(false)
+                  setMode('pair')
+                  focusNote()
+                }
+              : undefined
+          }
+          width={screen.width}
+          height={screen.height}
         >
           {children}
-        </Transport>
+        </ScreeningDifference>
       ) : (
-        <div className="rv-still">
-          <code>
-            {screen.width} × {screen.height}
-          </code>
-          {children}
-        </div>
+        <>
+          <div
+            className="rv-projector"
+            data-pair={!!other && !wipe}
+            data-wipe={wipe}
+            style={{ '--wipe': ratio + '%' } as CSSProperties}
+          >
+            {first}
+            <Picture
+              reel={{ ...reel, name: other ? reel.name : undefined }}
+              video={player}
+              track={track}
+              muted={muted}
+              fail={() => fail(true)}
+            >
+              <Drawing
+                store={store}
+                roots={roots}
+                ratio={screen.width / screen.height}
+                edit={edit && !wipe}
+                hidden={hidden}
+              />
+            </Picture>
+            {wipe && (
+              <div className="rv-pane rv-wipe-zone">
+                <div
+                  className="rv-aperture"
+                  style={
+                    { '--ratio': screen.width / screen.height } as CSSProperties
+                  }
+                >
+                  <div className="rv-splitter" />
+                  {/* eslint-disable-next-line no-restricted-syntax -- The entire image acts as a keyboard-accessible wipe surface. */}
+                  <input
+                    className="rv-wipe"
+                    aria-label={tx('rvWipe')}
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={ratio}
+                    onChange={(e) => wipeTo(Number(e.currentTarget.value))}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+          {failure && (
+            <Problem reason="playback_failed" dismiss={() => fail(false)} />
+          )}
+          {screen.kind === 'review' ? (
+            <Transport
+              store={store}
+              roots={roots}
+              choose={choose}
+              muted={muted}
+              mute={() => mute(!muted)}
+              edit={edit}
+            >
+              {children}
+            </Transport>
+          ) : (
+            <div className="rv-still">
+              <code>
+                {screen.width} × {screen.height}
+              </code>
+              {children}
+            </div>
+          )}
+        </>
       )}
     </section>
   )
