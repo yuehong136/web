@@ -124,6 +124,15 @@
     top: auto;
     bottom: var(--space-sm);
   }
+  .rv-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+  .rv-label svg {
+    width: 1rem;
+    height: 1rem;
+  }
   .rv-projector[data-wipe='true'] > .rv-pane:first-child,
   .rv-projector .rv-wipe-zone {
     position: absolute;

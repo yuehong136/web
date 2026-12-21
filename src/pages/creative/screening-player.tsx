@@ -234,14 +234,14 @@ function Transport({
 function Picture({
   reel,
   video,
-  muted,
+  monitor,
   fail,
   children,
   track,
 }: {
   reel: Reel
   video: RefObject<HTMLVideoElement | null>
-  muted: boolean
+  monitor?: 'audible' | 'silent'
   fail: () => void
   children?: ReactNode
   track?: string
@@ -260,7 +260,7 @@ function Picture({
             src={source}
             preload="auto"
             playsInline
-            muted={muted}
+            muted
             onError={fail}
           >
             <track
@@ -280,20 +280,14 @@ function Picture({
         )}
         {children}
       </div>
-      {name && <span className="rv-label">{name}</span>}
+      {name && (
+        <span className="rv-label">
+          {monitor && (monitor === 'audible' ? <Volume2 /> : <VolumeX />)}
+          {name}
+        </span>
+      )}
     </div>
   )
-}
-function ReferenceEnd({
-  store,
-  item,
-}: {
-  store: ScreenStore
-  item: Screening
-}) {
-  const tx = useText()
-  const ended = useStore(store, (s) => s.frame >= item.frames)
-  return ended ? <span className="rv-end">{tx('rvPastEnd')}</span> : null
 }
 export function ScreeningPlayer({
   reel,
@@ -316,12 +310,23 @@ export function ScreeningPlayer({
   children?: ReactNode
   track?: string
 }) {
+  const muted = useStore(store, (s) => s.muted)
+  const [mix, selectMix] = useState<'a' | 'b'>('b')
+  const comparing =
+    other?.screen.kind === 'review' && reel.screen.kind === 'review'
+  const ended = useStore(
+    store,
+    (s) => !!other && s.frame >= other.screen.frames,
+  )
+  const listenA = comparing && mix === 'a'
+  const silent = muted || (listenA && ended)
+  const indicator = silent ? 'silent' : 'audible'
   const { player, reference, failure, fail } = useScreeningClock(
     store,
     reel.source,
+    silent ? 'off' : listenA ? 'a' : 'b',
     other?.source,
   )
-  const [muted, mute] = useState(false)
   const [hidden, hide] = useState(false)
   const [mode, setMode] = useState<'pair' | 'wipe' | 'diff'>('pair')
   const [ratio, wipeTo] = useState(50)
@@ -343,8 +348,17 @@ export function ScreeningPlayer({
     (s) => !s.reply && !s.posting && brushCapacity(s.marks) >= 4,
   )
   const first = other && (
-    <Picture reel={other} video={reference} muted fail={() => fail(true)}>
-      <ReferenceEnd item={other.screen} store={store} />
+    <Picture
+      reel={other}
+      video={reference}
+      monitor={listenA ? indicator : undefined}
+      fail={() => fail(true)}
+    >
+      {ended && (
+        <output className="rv-end">
+          {tx(listenA ? 'rvAudioEnded' : 'rvPastEnd')}
+        </output>
+      )}
     </Picture>
   )
   const controls = (
@@ -392,6 +406,19 @@ export function ScreeningPlayer({
               />
             ) : (
               <small>{tx('rvDifferentFormat')}</small>
+            )}
+            {comparing && (
+              <SegmentedControl
+                className="rv-mixes"
+                size="sm"
+                value={mix}
+                onValueChange={selectMix}
+                aria-label={tx('rvSoundSource')}
+                options={[
+                  { value: 'a', label: tx('rvSoundA') },
+                  { value: 'b', label: tx('rvSoundB') },
+                ]}
+              />
             )}
             <small className="rv-sync">
               {tx(
@@ -442,7 +469,7 @@ export function ScreeningPlayer({
               reel={{ ...reel, name: other ? reel.name : undefined }}
               video={player}
               track={track}
-              muted={muted}
+              monitor={comparing && !listenA ? indicator : undefined}
               fail={() => fail(true)}
             >
               <Drawing
@@ -485,7 +512,7 @@ export function ScreeningPlayer({
               roots={roots}
               choose={choose}
               muted={muted}
-              mute={() => mute(!muted)}
+              mute={() => store.setState({ muted: !muted })}
               edit={edit}
             >
               {children}

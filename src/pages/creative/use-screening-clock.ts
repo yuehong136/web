@@ -7,11 +7,25 @@ import { hasDraft, type ScreenStore } from './screening-model'
 export function useScreeningClock(
   store: ScreenStore,
   src: string,
+  sound: 'a' | 'b' | 'off',
   other?: string,
 ) {
   const player = useRef<HTMLVideoElement>(null)
   const reference = useRef<HTMLVideoElement>(null)
   const [failure, fail] = useState(false)
+  // Silence the outgoing feed first. Switching mixes must not restart either
+  // decoder or touch the shared transport, loop or B's annotation range.
+  useLayoutEffect(() => {
+    const a = reference.current
+    const b = player.current
+    if (sound === 'a' && a) {
+      if (b) b.muted = true
+      a.muted = false
+    } else {
+      if (a) a.muted = true
+      if (b) b.muted = sound !== 'b'
+    }
+  }, [src, other, sound])
   useLayoutEffect(() => {
     const main = player.current,
       second = reference.current

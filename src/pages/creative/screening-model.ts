@@ -114,6 +114,7 @@ export function createScreen(frames: number) {
     serial: 0,
     selected: '',
     playing: false,
+    muted: false,
     spot: null,
     color: 'amber',
     posting: false,
@@ -186,6 +187,7 @@ type ScreenState = Draft & {
   serial: number
   selected: string
   playing: boolean
+  muted: boolean
   spot: Span | null
   preview: (spot: Span) => void
   posting: boolean

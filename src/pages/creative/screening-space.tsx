@@ -137,6 +137,7 @@ export function ScreeningSpace({
         <output className="rv-loading">{tx('loadingMedia')}</output>
       ) : (
         <ScreeningPlayer
+          key={reference?.screen.id}
           reel={{ source: main.url!, screen, name: name && 'B · ' + name }}
           other={
             reference && second.url
