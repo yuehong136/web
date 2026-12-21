@@ -81,7 +81,13 @@ function PlanRead({
         <h2>{tx(inspecting ? 'vqApproval' : 'daReviewPlan')}</h2>
         <div className="da-kicker">
           <ShieldCheck />
-          {tx(d.write.isPending ? 'daSubmitting' : 'daNoSend')}
+          {tx(
+            d.write.isPending
+              ? inspecting
+                ? 'vqSubmitting'
+                : 'daSubmitting'
+              : 'daNoSend',
+          )}
         </div>
         <p>
           {tx(

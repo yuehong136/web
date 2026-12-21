@@ -248,4 +248,15 @@ export const sequenceLabels = {
   vqSeekHint: 'Open an image and use arrow keys to step through',
   vqProgress: '{{n}} of {{total}} selected',
   vqPast: 'Back to reviewed takes',
+  review_incomplete:
+    'No complete review came back. The takes are intact. Check usage before another review.',
+  review_shape:
+    'The review contained missing or invalid fields. No changes were applied.',
+  review_text:
+    'The review text could not be displayed safely. The original takes are intact.',
+  review_controls:
+    'The proposed camera move does not fit this shot. No reframe was submitted.',
+  review_citation:
+    'The citations do not match the reviewed takes. The report was discarded.',
+  vqSubmitting: 'Submitting your approved review…',
 } as const

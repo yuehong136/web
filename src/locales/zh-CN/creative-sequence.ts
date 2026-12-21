@@ -232,4 +232,11 @@ export const sequenceLabels = {
   vqSeekHint: '点选画面放大，方向键切换',
   vqProgress: '已选 {{n}} / {{total}}',
   vqPast: '返回原候选',
+  review_incomplete:
+    '没有收到完整的复核报告。候选已保留，核对用量后再决定是否送审。',
+  review_shape: '复核报告缺少必要字段或字段格式有误，未采纳任何操作。',
+  review_text: '报告中的文字不符合展示要求，原候选已保留。',
+  review_controls: '建议的运镜不适用于所选镜头，未提交返修。',
+  review_citation: '引用的图号与已确认的候选不符，报告未采纳。',
+  vqSubmitting: '正在提交已确认的复核请求…',
 } as const
