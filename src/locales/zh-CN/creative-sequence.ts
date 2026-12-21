@@ -283,4 +283,7 @@ export const sequenceLabels = {
   lanPosition: '位置',
   lanDimension: '尺寸',
   lanOrder: '层级',
+  vqNeedSource: '未引用本镜原图，无法核对主体。',
+  vqNeedPeer: '未引用其他镜头的候选帧，无法核对衔接。',
+  vqNeedBoth: '缺少原图和其他镜头的候选帧引用，仅能核对构图。',
 } as const

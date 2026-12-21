@@ -3,6 +3,7 @@ import type { Finding } from '@/api/creative-evidence'
 import type { Mission } from '@/api/creative-missions'
 import { Button } from '@/components/ui/button'
 import { useText, type Label } from './common'
+import type { pairedFinding } from './review-samples'
 import type { Director } from './use-director'
 
 const values: Record<Finding['verdict'], Label> = {
@@ -26,7 +27,7 @@ export function ReviewNotes({
   repair,
 }: {
   d: Director
-  f: Finding
+  f: ReturnType<typeof pairedFinding>
   repair: boolean
 }) {
   const tx = useText()
@@ -40,6 +41,11 @@ export function ReviewNotes({
           </span>
         ))}
       </div>
+      {(!f.peer || !f.source) && (
+        <small>
+          {tx(f.source ? 'vqNeedPeer' : f.peer ? 'vqNeedSource' : 'vqNeedBoth')}
+        </small>
+      )}
       <p>{f.observation}</p>
       <div className="vq-markers">
         <small>{tx('vqSupport')}</small>

@@ -312,4 +312,8 @@ export const sequenceLabels = {
   lanPosition: 'Position',
   lanDimension: 'Size',
   lanOrder: 'Stacking order',
+  vqNeedSource: 'No source frame cited for the subject comparison.',
+  vqNeedPeer: 'No candidate frame from another shot was cited for continuity.',
+  vqNeedBoth:
+    'Only framing can be checked. The source and other shots were not cited.',
 } as const

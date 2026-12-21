@@ -35,6 +35,7 @@ import {
 import { Miniature, useRowName } from './director-strip'
 import { letter, money } from './direction'
 import { stampedLabel } from './skill-model'
+import { pairedFinding } from './review-samples'
 import { ReviewNotes, ReviewActions, findingLabel } from './review-findings'
 import { SequenceProposal } from './sequence-proposal'
 import type { Director } from './use-director'
@@ -323,7 +324,9 @@ function Beat({ d, m, row, beat, step }: EditorProps) {
   const available = m.options.find(
     (o) => o.targets.includes(row.id) && o.recipe,
   )
-  const finding = m.proposal?.findings?.find((x) => x.target_id === row.id)
+  const findings = m.proposal?.findings ?? []
+  const entry = findings.find((x) => x.target_id === row.id)
+  const finding = entry ? pairedFinding(entry, findings) : undefined
   const canPick = beat.source || (!finding ? available?.id : undefined)
   const editable = !finding || !!beat.source
   const prior = d.detail?.baseline?.find((b) => b.target_id === row.id)

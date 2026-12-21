@@ -188,7 +188,7 @@
     object-position: 43% 44%;
   }
   .cs-practice[data-character='true']::before {
-    background: linear-gradient(0deg, var(--cs-shade), transparent 63%);
+    background: linear-gradient(0deg, var(--cs-shade), transparent 67%);
   }
   .cs-examples {
     display: flex;
@@ -229,7 +229,6 @@
   }
   .cs-practice-info h2 {
     color: inherit;
-    text-shadow: 0 1px 12px var(--color-scrim);
     font-family: ui-serif, Georgia, serif;
     font-weight: 500;
     font-size: clamp(2.4rem, 4.8cqw, 4.6rem);

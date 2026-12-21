@@ -1,4 +1,4 @@
-import { positions, type Checked } from '@/api/creative-evidence'
+import { positions, type Checked, type Finding } from '@/api/creative-evidence'
 import {
   working,
   type MissionDetail,
@@ -170,4 +170,26 @@ export function citationRows(rows: Row[], m: Mission): SampleRow[] {
       },
     ]
   })
+}
+
+// Older receipts can contain optimistic comparisons without a second cited frame.
+// Resolve evidence for display without mutating the saved assessment or its hashes.
+export function pairedFinding(f: Finding, findings: Finding[]) {
+  const source = f.evidence.includes(f.samples[0].image)
+  const peer = findings.some(
+    (other) =>
+      other.target_id !== f.target_id &&
+      other.samples.slice(1).some((s) => f.evidence.includes(s.image)),
+  )
+  const subject = source ? f.subject : 'unknown'
+  const continuity = peer ? f.continuity : 'unknown'
+  const grades = [subject, f.framing, continuity]
+  const verdict: Finding['verdict'] = grades.includes('defect')
+    ? 'defect'
+    : grades.includes('watch')
+      ? 'watch'
+      : grades.includes('unknown')
+        ? 'unknown'
+        : 'clear'
+  return { ...f, subject, continuity, verdict, source, peer } as const
 }

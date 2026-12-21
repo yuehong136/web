@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import type { Finding } from '@/api/creative-evidence'
 import type { MissionDetail, PlanOffer, Mission } from '@/api/creative-missions'
 import { subjects } from '../direction'
 import { decorate } from '../director-model'
 import {
   inspectedRows,
+  pairedFinding,
   localRows,
   reviewBrief,
   previewRows,
@@ -158,4 +160,40 @@ describe('candidate review', () => {
       sha256: 'digest5',
     })
   })
+})
+
+it('requires both sides of every visual comparison even on an older completed report', () => {
+  const original = {
+    target_id: a.id,
+    subject: 'clear',
+    framing: 'clear',
+    continuity: 'clear',
+    verdict: 'clear',
+    samples: [{ image: 1 }, { image: 2 }],
+    evidence: [2],
+  } as Finding
+  const other = {
+    ...original,
+    target_id: b.id,
+    samples: [{ image: 3 }, { image: 4 }],
+  } as Finding
+  const read = (...extra: number[]) =>
+    pairedFinding({ ...original, evidence: [2, ...extra] }, [original, other])
+  expect(read()).toMatchObject({
+    subject: 'unknown',
+    continuity: 'unknown',
+    framing: 'clear',
+    verdict: 'unknown',
+  })
+  expect(read(1, 3)).toMatchObject({
+    subject: 'clear',
+    continuity: 'unknown',
+    verdict: 'unknown',
+  })
+  expect(read(1, 4)).toMatchObject({
+    subject: 'clear',
+    continuity: 'clear',
+    verdict: 'clear',
+  })
+  expect(original.verdict).toBe('clear')
 })
