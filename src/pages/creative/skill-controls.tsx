@@ -375,7 +375,7 @@ export function Controls({
                     ? 'skTeam'
                     : 'skOnlyMe',
             )}
-            {card && ' · v' + card.number}
+            {card && ' · ' + tx('lookRevShort', { n: card.number })}
           </small>
           <h2>{title}</h2>
         </div>

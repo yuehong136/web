@@ -251,7 +251,7 @@ export function SkillPicker({
               {entry.card?.visibility === 'team' ? (
                 <Users aria-label={tx('skTeam')} />
               ) : entry.card ? (
-                <code>v{entry.card.number}</code>
+                <code>{tx('lookRevShort', { n: entry.card.number })}</code>
               ) : null}
             </button>
           )

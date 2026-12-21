@@ -46,7 +46,7 @@ function Identity({ row, live }: { row: Release; live?: boolean }) {
     <div className="sk-release">
       <div className="cs-line">
         <span>
-          <code>v{row.number}</code>
+          <code>{tx('lookRevShort', { n: row.number })}</code>
           {live && tx('skNow')}
         </span>
         <small className="cs-row">
@@ -280,17 +280,17 @@ export function SkillReview({
         </>
       ) : (
         <>
-          {changedGuide && (
+          {changedGuide && current && (
             <div className="sk-brief">
               <strong>
-                {tx('skBase')} · v{current?.number}
+                {tx('skRun', { name: tx('skBase'), version: current.number })}
               </strong>
               <p>{prior.guide || tx('skFixedEmpty')}</p>
             </div>
           )}
           <div className="sk-brief">
             <strong>
-              {tx('skFixed')} · v{version.number}
+              {tx('skRun', { name: tx('skFixed'), version: version.number })}
             </strong>
             <p>{recipe.guide || tx('skFixedEmpty')}</p>
           </div>

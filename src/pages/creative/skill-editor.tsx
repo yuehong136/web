@@ -452,7 +452,7 @@ export function SkillHistory({
               aria-pressed={row.id === selected.id}
               onClick={() => pick(row)}
             >
-              <code>v{row.number}</code>
+              <code>{tx('lookRevShort', { n: row.number })}</code>
               <span>
                 <strong>{row.package.title}</strong>
                 <small>
