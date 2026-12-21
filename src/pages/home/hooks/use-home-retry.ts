@@ -7,6 +7,7 @@ import type { HomeContextSelection, HomeTurnFile } from '../utils/home-context'
 export interface HomeSendOptions {
   /** Replace the last answer: the server swaps its stored history too. */
   regenerate?: boolean
+  methods?: ChatMessage['methods']
 }
 
 type Send = (
@@ -76,6 +77,10 @@ export function useHomeRetry({
         (message, index) => index < answer && message.role === 'user',
       )
       if (question < 0) return false
+      if (messages[question].methods?.length) {
+        toast.error(t('skills.use.again'))
+        return false
+      }
       const files = retryFiles(messages[question], attachmentScope)
       if (!files) {
         toast.error(t('home.attachments.retryScopeChanged'))

@@ -1,3 +1,4 @@
+import { useInRouterContext } from 'react-router-dom'
 import { useContext, useEffect, useRef, type RefObject } from 'react'
 import { Image as ImageIcon } from 'lucide-react'
 import { OpenImageComposer } from '@/pages/home/utils/chat-images'
@@ -13,6 +14,7 @@ import { findFirstEnabledModelByType } from '@/stores/model'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ChatInputBox } from './ChatInputBox'
 import { lazyPanel } from '@/components/ui/lazy-panel'
+import { HomeMethodsContext } from '../hooks/use-home-methods'
 import { useAtTrigger } from '../hooks/useAtTrigger'
 import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
@@ -31,6 +33,15 @@ import {
 } from './home-attachments'
 
 // Loading either tool must leave the composer, draft and popover anchor in place.
+const HomeTrialReturn = lazyPanel(async () => ({
+  default: (await import('./home-methods')).HomeTrialReturn,
+}))
+const MethodPill = lazyPanel(async () => ({
+  default: (await import('./home-methods')).MethodPill,
+}))
+const ChosenMethods = lazyPanel(async () => ({
+  default: (await import('./home-methods')).ChosenMethods,
+}))
 const SkillPanel = lazyPanel(async () => ({
   default: (await import('./SkillPanel')).SkillPanel,
 }))
@@ -64,6 +75,8 @@ export function HomeComposer({
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
   const openImage = useContext(OpenImageComposer)
+  const methods = useContext(HomeMethodsContext)
+  const routed = useInRouterContext()
   const ownInput = useRef<ChatComposerRef>(null)
   const sender = inputRef ?? ownInput
   const atButtonRef = useRef<HTMLButtonElement>(null)
@@ -207,6 +220,10 @@ export function HomeComposer({
       leadingAddons={
         <>
           {tray && <HomeAttachmentPill attachments={tray} disabled={locked} />}
+          {methods && !selectedApps.length && (
+            <MethodPill desk={methods} disabled={locked} />
+          )}
+
           <button
             type="button"
             disabled={!openImage || locked || sendBlocked}
@@ -224,7 +241,19 @@ export function HomeComposer({
         </>
       }
       attachments={
-        tray?.open ? <HomeAttachmentTray attachments={tray} /> : undefined
+        tray?.open ||
+        methods?.choices.length ||
+        (methods &&
+          routed &&
+          new URLSearchParams(window.location.search).has('trial')) ? (
+          <>
+            {methods && routed && <HomeTrialReturn />}
+            {tray?.open && <HomeAttachmentTray attachments={tray} />}
+            {methods && methods.choices.length > 0 && (
+              <ChosenMethods desk={methods} disabled={locked} />
+            )}
+          </>
+        ) : undefined
       }
       onPasteFile={tray ? tray.addPasted : undefined}
       hint={

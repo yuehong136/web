@@ -1,0 +1,181 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .mu-quick {
+    max-height: calc(100dvh - 2rem);
+    font-size: var(--text-sm);
+    overflow: hidden;
+  }
+  .mu-quick :where(ul, p, fieldset, figure) {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .mu-quick ul {
+    list-style: none;
+  }
+  .mu-quick :where(p, small, strong, bdi, summary, label, output) {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .mu-quick small,
+  .mu-stills figcaption {
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+  }
+  .mu-trial-stack,
+  .mu-project span,
+  .mu-shot > div,
+  .mu-slab,
+  .mu-consent,
+  .mu-quick .da-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+  .mu-trial-stack {
+    gap: var(--space-md);
+    line-height: 1.6;
+  }
+  .mu-project,
+  .mu-seat,
+  .mu-slab {
+    padding: var(--space-md);
+    background: var(--color-surface);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-line);
+  }
+  .mu-quick :where(summary, button:not(:disabled), label) {
+    cursor: pointer;
+  }
+  .mu-project,
+  .mu-shot,
+  .mu-seat,
+  .mu-range,
+  .mu-quote,
+  .mu-auto,
+  .mu-quick .da-check,
+  .mu-quick .da-model {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+  .mu-project {
+    text-align: start;
+    gap: var(--space-md);
+  }
+  .mu-project span,
+  .mu-shot > div {
+    gap: var(--space-xs);
+    flex: 1;
+  }
+  .mu-project:hover,
+  .mu-seat[data-state='edit'] {
+    border-color: var(--color-accent-line);
+    background: var(--color-accent-soft);
+  }
+  .mu-project:focus-visible,
+  .mu-quick summary:focus-visible {
+    outline: 2px solid var(--color-line-focus);
+  }
+  .mu-project > svg,
+  .mu-quote > svg,
+  .mu-slab > strong svg,
+  .mu-shot small svg {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    color: var(--color-accent-fg);
+    vertical-align: middle;
+    margin-inline-end: var(--space-xs);
+  }
+  .mu-range,
+  .mu-seat,
+  .mu-quote {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .mu-seat [role='radiogroup'] {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .mu-auto,
+  .mu-quick .da-check {
+    align-items: start;
+  }
+  .mu-auto [role='checkbox'],
+  .mu-quick .da-check [role='checkbox'] {
+    margin-top: var(--space-xs);
+  }
+  .mu-shot {
+    flex: 1 1 13rem;
+  }
+  .mu-cover {
+    flex: none;
+    width: clamp(3rem, 13vw, 5rem);
+    aspect-ratio: 16/9;
+  }
+  .mu-cover img,
+  .mu-stills img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+  }
+  .mu-quick .da-cost {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    flex: 1;
+  }
+  .mu-quick .da-cost b {
+    color: var(--color-accent-fg);
+  }
+  .mu-consent {
+    border-top: 1px solid var(--color-line);
+    padding: var(--space-md) var(--space-lg);
+    overflow: auto;
+    max-height: 27dvh;
+  }
+  .mu-quick .sq-extra {
+    padding: var(--space-sm);
+    border-block: 1px solid var(--color-line);
+  }
+  .mu-quick .sq-extra summary svg {
+    display: none;
+  }
+  .mu-quick .da-section,
+  .mu-quick .da-section small {
+    display: block;
+  }
+  .mu-stills {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+    gap: var(--space-sm);
+  }
+  .mu-stills figure > div {
+    aspect-ratio: 16/9;
+    background: var(--color-surface);
+    border-radius: var(--radius-md);
+  }
+  .mu-quick .cs-problem {
+    display: flex;
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    color: var(--color-danger-fg);
+    align-items: center;
+  }
+  @media (max-width: 27rem) {
+    .mu-quick .mu-seat {
+      padding: var(--space-sm);
+    }
+    .mu-quick .mu-seat [role='radiogroup'] {
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -116,6 +117,9 @@ function useCopy(text: string) {
   )
 }
 
+const MethodStamp = lazyPanel(async () => ({
+  default: (await import('./home-methods')).MethodStamp,
+}))
 function HomeQuestionRow({ message }: { message: ChatMessage }) {
   // Both messages keep the same immutable snapshot. Expose it once with
   // the answer's model attribution, even when generation is interrupted.
@@ -135,9 +139,26 @@ function HomeQuestionRow({ message }: { message: ChatMessage }) {
       ) : undefined,
     [content, copy],
   )
-  return <TranscriptRow id={id} from="user" body={content} actions={actions} />
+  return (
+    <TranscriptRow
+      id={id}
+      from="user"
+      body={mContent(message)}
+      actions={actions}
+    />
+  )
 }
 
+function mContent(message: ChatMessage) {
+  return message.methods?.length ? (
+    <>
+      {message.content}
+      <MethodStamp message={message} />
+    </>
+  ) : (
+    message.content
+  )
+}
 function HomeAnswerRow({
   message,
   active,

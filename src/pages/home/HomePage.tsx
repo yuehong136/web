@@ -23,6 +23,7 @@ import {
   type ComposerOrigin,
 } from './components/composer-entrance'
 import { useHomeChat } from './hooks'
+import { HomeMethodsContext, useHomeMethods } from './hooks/use-home-methods'
 import {
   HomeAttachmentsContext,
   useHomeAttachments,
@@ -39,6 +40,9 @@ const ChatSection = lazyPanel(async () => ({
   default: (await loadChatSection()).ChatSection,
 }))
 
+const HomeMethodPanel = lazyPanel(async () => ({
+  default: (await import('./components/home-methods')).HomeMethodPanel,
+}))
 const ImageComposer = lazyPanel(async () => ({
   default: (await import('./components/chat-image-composer')).ChatImageComposer,
 }))
@@ -146,17 +150,33 @@ export const HomePage = () => {
   const [dockFrom, setDockFrom] = useState<ComposerOrigin | null>(null)
 
   // 处理发送：只有被接纳的那份草稿才清空，被拒绝时保留输入
-  const handleSend = useCallback(() => {
+  const methods = useHomeMethods({
+    identity,
+    draftKey,
+    goal: inputValue,
+    model: selectedModelId,
+    blocked:
+      !!selectedApp ||
+      !!selectedMCPIds.length ||
+      !!attachments.files.length ||
+      isSendPending ||
+      isLoadingHistory,
+  })
+  const submit = () => {
     if (attachments.enabled && (attachments.uploading || attachments.hasError))
       return
     const origin = showWelcome
       ? readComposerOrigin(welcomeComposer.current)
       : null
-    const accepted = sendMessage(
-      inputValue,
-      attachments.enabled ? attachments.readyFiles() : [],
-    )
+    if (methods.choices.length && methods.blocked) return
+    const accepted = methods.choices.length
+      ? sendMessage(inputValue, [], { methods: methods.choices })
+      : sendMessage(
+          inputValue,
+          attachments.enabled ? attachments.readyFiles() : [],
+        )
     if (accepted === false) return
+    if (methods.choices.length) methods.clear()
     clearDraft(draftKey, inputValue)
     if (attachments.enabled) attachments.reset()
     if (!origin) return
@@ -166,57 +186,75 @@ export const HomePage = () => {
     void Promise.resolve(accepted).finally(() =>
       setDockFrom((current) => (current === origin ? null : current)),
     )
-  }, [attachments, clearDraft, draftKey, inputValue, sendMessage, showWelcome])
+  }
+  const handleSend = () => {
+    if (methods.choices.length) methods.review()
+    else submit()
+  }
 
   return (
     <HomeMotion>
       <OpenImageComposer.Provider
         value={isSendPending || isLoadingHistory ? null : setImageDraft}
       >
-        <HomeAttachmentsContext.Provider value={attachments}>
-          <div ref={setDropTarget} className="flex h-full flex-col bg-surface">
-            {attachments.dragging && <HomeDropOverlay />}
-            {showWelcome ? (
-              <WelcomeSection
-                composerRef={welcomeComposer}
-                inputValue={inputValue}
-                onInputChange={setInputValue}
-                onSend={handleSend}
-                isSendPending={isSendPending}
-                localThreads={selectedApp ? [] : localThreads}
-                onOpenLocalThread={openLocalThread}
-              />
-            ) : (
-              <ChatSection
-                currentConversationId={currentConversationId}
-                runSend={runSend}
-                updateMessages={updateMessages}
-                transcript={transcript}
-                inputValue={inputValue}
-                onInputChange={setInputValue}
-                onSend={handleSend}
-                onStop={stopStreaming}
-                isStreaming={isStreaming}
-                isLoadingHistory={isLoadingHistory}
-                isSendPending={isSendPending}
-                composerOrigin={dockFrom}
-                localThreads={selectedApp ? [] : localThreads}
-                onOpenLocalThread={openLocalThread}
-                onNewChat={selectedApp ? undefined : startNewChat}
-                onRetry={retryAnswer}
+        <HomeMethodsContext.Provider value={methods}>
+          <HomeAttachmentsContext.Provider value={attachments}>
+            <div
+              ref={setDropTarget}
+              className="flex h-full flex-col bg-surface"
+            >
+              {attachments.dragging && <HomeDropOverlay />}
+              {showWelcome ? (
+                <WelcomeSection
+                  composerRef={welcomeComposer}
+                  inputValue={inputValue}
+                  onInputChange={setInputValue}
+                  onSend={handleSend}
+                  isSendPending={isSendPending}
+                  localThreads={selectedApp ? [] : localThreads}
+                  onOpenLocalThread={openLocalThread}
+                />
+              ) : (
+                <ChatSection
+                  currentConversationId={currentConversationId}
+                  runSend={runSend}
+                  updateMessages={updateMessages}
+                  transcript={transcript}
+                  inputValue={inputValue}
+                  onInputChange={setInputValue}
+                  onSend={handleSend}
+                  onStop={stopStreaming}
+                  isStreaming={isStreaming}
+                  isLoadingHistory={isLoadingHistory}
+                  isSendPending={isSendPending}
+                  composerOrigin={dockFrom}
+                  localThreads={selectedApp ? [] : localThreads}
+                  onOpenLocalThread={openLocalThread}
+                  onNewChat={selectedApp ? undefined : startNewChat}
+                  onRetry={retryAnswer}
+                />
+              )}
+            </div>
+            {imageDraft && (
+              <ImageComposer
+                initialPrompt={inputValue}
+                draft={imageDraft}
+                sendImage={sendImage}
+                onClose={() => setImageDraft(null)}
+                onSent={(session) =>
+                  clearDraft(session ?? draftKey, inputValue)
+                }
               />
             )}
-          </div>
-          {imageDraft && (
-            <ImageComposer
-              initialPrompt={inputValue}
-              draft={imageDraft}
-              sendImage={sendImage}
-              onClose={() => setImageDraft(null)}
-              onSent={(session) => clearDraft(session ?? draftKey, inputValue)}
+          </HomeAttachmentsContext.Provider>
+          {methods.panel && (
+            <HomeMethodPanel
+              key={methods.scope}
+              desk={methods}
+              submit={submit}
             />
           )}
-        </HomeAttachmentsContext.Provider>
+        </HomeMethodsContext.Provider>
       </OpenImageComposer.Provider>
     </HomeMotion>
   )

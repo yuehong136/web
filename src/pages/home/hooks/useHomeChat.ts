@@ -29,7 +29,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from '@/lib/toast'
 import { useSubmitGate } from '@/hooks/use-submit-gate'
 import { answerStatusTone } from '@/lib/chat/answer-status'
-import type { MCPChatServiceRequest } from '@/api/mcp-chat-service'
 import type { AnswerStatusKind } from '@/pages/home/types'
 import {
   answerStatusMessageKey,
@@ -42,7 +41,7 @@ import {
   type AnswerVerdict,
 } from '../utils/answer-status'
 import { useHomeConversation } from './use-home-conversation'
-import { useHomeChatOptions } from './use-home-chat-options'
+import { homeRequest } from '../utils/home-request'
 import { useHomeLocalThreads } from './use-home-local-threads'
 import {
   useHomeScope,
@@ -339,7 +338,11 @@ export const useHomeChat = ({
 
   // 发送消息 - MCP 模式
   const sendMCPMessage = useCallback(
-    async (inputValue: string, files: readonly HomeTurnFile[]) => {
+    async (
+      inputValue: string,
+      files: readonly HomeTurnFile[],
+      methods?: HomeSendOptions['methods'],
+    ) => {
       const owner = claimRequest()
       const ownsRequest = () => requestRef.current === owner
 
@@ -357,37 +360,21 @@ export const useHomeChat = ({
       const assistantMessageId = assistantMessage.id
       owner.assistantMessageId = assistantMessageId
 
-      const historyMessages = messagesRef.current.map((msg) => ({
-        role: msg.role,
-        content: msg.content,
-      }))
+      const history = messagesRef.current
+      if (methods?.length) userMessage.methods = methods
 
       updateMessages((prev) => [...prev, userMessage, assistantMessage])
       setIsStreaming(true)
 
       try {
-        const allMessages = [
-          ...historyMessages,
-          {
-            role: 'user' as const,
-            content: userMessage.content,
-          },
-        ]
-
-        const { mcpTimeout, verboseToolUse } = useHomeChatOptions.getState()
-        const request: MCPChatServiceRequest = {
-          prompt: '',
-          messages: allMessages,
-          llm_name: selectedModelId,
-          stream: true,
-          gen_conf: {},
-          mcp_ids: [...selectedMCPIds],
-          mcp_timeout: mcpTimeout,
-          verbose_tool_use: verboseToolUse,
-          files: files.map((file) => file.id),
-          structured_output: selectedMCPIds.length > 0,
-          delta_stream: true,
-        }
+        const request = homeRequest({
+          selectedModelId,
+          selectedMCPIds,
+          history,
+          userMessage,
+          files,
+          choices: methods,
+        })
 
         // 只有发起模型对话才需要执行时间线。模块加载期间用户仍可停止或切换会话。
         const { streamMCPAgentChat } = await import('../utils/mcp-agent-stream')
@@ -395,6 +382,14 @@ export const useHomeChat = ({
         const end = await streamMCPAgentChat({
           request,
           signal: owner.controller.signal,
+          onMethods: (methodReceipt) => {
+            if (!ownsRequest()) return
+            updateMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === userMessage.id ? { ...msg, methodReceipt } : msg,
+              ),
+            )
+          },
           onState: (timelineState) => {
             // 归属已收回或回答已有结论（完成、错误事件）后，晚到的状态一律丢弃
             if (!ownsRequest() || owner.verdict) return
@@ -505,6 +500,11 @@ export const useHomeChat = ({
       options: HomeSendOptions = {},
     ): Promise<void> | false => {
       if (!inputValue.trim() || isLoadingHistoryRef.current) return false
+      if (
+        options.methods?.length &&
+        (isAppMode || files.length || selectedMCPIds.length)
+      )
+        return false
       if (!isAppMode && !selectedModelId) {
         toast.error(t('home.input.selectModelFirst'))
         return false
@@ -521,11 +521,12 @@ export const useHomeChat = ({
       return runSend(() =>
         isAppMode
           ? sendAppMessage(inputValue, options.regenerate)
-          : sendMCPMessage(inputValue, files),
+          : sendMCPMessage(inputValue, files, options.methods),
       )
     },
     [
       isAppMode,
+      selectedMCPIds,
       selectedModelId,
       selectedConversationId,
       isLoadingHistoryRef,

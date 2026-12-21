@@ -35,4 +35,6 @@ export interface ChatMessage {
   thinking?: string
   /** 本机本轮发送范围；不持久化，不推断历史消息或服务端实际使用。 */
   contextManifest?: ContextManifest
+  methods?: import('@/components/skill-use/model').Choice[]
+  methodReceipt?: string | null
 }

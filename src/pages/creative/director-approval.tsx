@@ -28,7 +28,7 @@ export function Cost({ budget: b }: { budget: ApprovalOffer['budget'] }) {
     </span>
   )
 }
-function Grant({
+export function Grant({
   offer,
   value,
   onChange,
@@ -370,7 +370,7 @@ function BatchRead({ d }: { d: Director }) {
   )
 }
 
-const blank: Consent = {
+export const blank: Consent = {
   accept_metered: false,
   accept_unknown: false,
   acknowledge_previous: false,

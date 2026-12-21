@@ -1,3 +1,4 @@
+import { verifiedMethodReceipt } from '@/api/method-receipt'
 import type { MCPChatServiceRequest } from '@/api/mcp-chat-service'
 import {
   assertSSEResponse,
@@ -12,6 +13,7 @@ import {
 interface StreamMCPAgentChatOptions {
   request: MCPChatServiceRequest
   signal: AbortSignal
+  onMethods?: (receipt: string | null) => void
   onState: (state: AgentTimelineState) => void
 }
 
@@ -26,6 +28,7 @@ export const streamMCPAgentChat = async ({
   request,
   signal,
   onState,
+  onMethods,
 }: StreamMCPAgentChatOptions): Promise<SSEStreamEnd> => {
   const authToken = localStorage.getItem('auth_token')
   const response = await fetch(
@@ -43,6 +46,13 @@ export const streamMCPAgentChat = async ({
   )
 
   await assertSSEResponse(response)
+  if (request.methods?.length && onMethods) {
+    const receipt = await verifiedMethodReceipt(
+      request.methods,
+      response.headers.get('X-Cairvo-Methods'),
+    ).catch(() => null)
+    if (!signal.aborted) onMethods(receipt)
+  }
 
   let timelineState = createInitialAgentTimelineState()
 
