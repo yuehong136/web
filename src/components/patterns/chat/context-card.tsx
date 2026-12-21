@@ -152,7 +152,9 @@ export function ContextCard({
         <div
           className={cn(
             'max-w-full min-w-0 text-xs text-fg-muted',
-            attribution && '@container/context',
+            // Inline-size containment contributes zero to a short fit-content reply.
+            attribution &&
+              '@container/context [contain-intrinsic-inline-size:26rem]',
             className,
           )}
         >
@@ -178,7 +180,7 @@ export function ContextCard({
               <Layers3 className="size-icon-sm" aria-hidden />
               <span
                 className={
-                  attribution ? 'sr-only @xs/context:not-sr-only' : undefined
+                  attribution ? 'sr-only @sm/context:not-sr-only' : undefined
                 }
               >
                 {label}
