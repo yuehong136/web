@@ -118,9 +118,12 @@ export const skillLabels = {
   skImportFile: '选择 JSON 文件',
   skImportHint:
     '只接收技能或交接包中的 exchange.json。读取后先核对，模型需重新选择。',
-  skImportInvalid: '文件格式、版本或参数不受支持。',
-  skTooLarge: '文件过大。技能和交接清单最多 8 MB。',
-  skNoCamera: '交接清单中没有可用的参考机位。',
+  skill_file_invalid:
+    '文件格式、版本或参数不受支持。请使用导出的技能或原始交接清单。',
+  skill_camera_mismatch:
+    '机位关键帧与交接清单中的版本不一致。请重新导出交接清单。',
+  skill_file_large: '文件过大。技能和交接清单最多 8 MB。',
+  skill_no_camera: '交接清单中没有可用的参考机位。',
   skCli: '下载离线工具',
   skCliHint: '在本机检查、翻转和迁移运镜，无需登录或模型密钥。',
   skJson: '粘贴技能 JSON',

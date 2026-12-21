@@ -123,9 +123,12 @@ export const skillLabels = {
   skImportFile: 'Choose JSON',
   skImportHint:
     'Open a skill or exchange.json from an editing kit. Review before saving and choose a model again.',
-  skImportInvalid: 'Unsupported file format, version or parameters.',
-  skTooLarge: 'Skill and exchange files must be 8 MB or less.',
-  skNoCamera: 'This exchange has no usable camera guides.',
+  skill_file_invalid:
+    'Unsupported format, version or parameters. Use an exported skill or the original exchange file.',
+  skill_camera_mismatch:
+    'The keyframes don’t match the camera version. Export the exchange file again.',
+  skill_file_large: 'Skill and exchange files must be 8 MB or less.',
+  skill_no_camera: 'This exchange has no usable camera guides.',
   skCli: 'Download offline CLI',
   skCliHint:
     'Inspect, mirror and migrate moves offline. No login or model key required.',

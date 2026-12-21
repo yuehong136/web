@@ -563,3 +563,25 @@ it('filters the shelf and returns focus on Escape without leaving the shot', asy
   expect(find('使用 缓推定焦')).toBeTruthy()
   expect(studioSkills.quote).not.toHaveBeenCalled()
 })
+
+it('shows a localized import error and clears it as soon as the artist corrects the file', async () => {
+  await mount()
+  await click('导入技能')
+  await settle(() => !!find('选择 JSON 文件'))
+  const field = document.querySelector<HTMLTextAreaElement>('dialog textarea')!
+  await fill(
+    field,
+    JSON.stringify({ ...move.package, model_id: 'other-tenant-id' }),
+  )
+  await click('检查文件')
+  await settle(() => !!document.querySelector('dialog [role=alert]'))
+  const alert = document.querySelector('dialog [role=alert]')!
+  expect(alert.textContent).toContain('文件格式、版本或参数不受支持')
+  expect(alert.textContent).not.toContain('other-tenant-id')
+  expect(find('载入')).toBeUndefined()
+  await fill(field, JSON.stringify(move.package))
+  expect(document.querySelector('dialog [role=alert]')).toBeNull()
+  await click('检查文件')
+  await settle(() => !!find('载入'))
+  expect(studioSkills.quote).not.toHaveBeenCalled()
+})

@@ -33,7 +33,7 @@ export async function readSkill(file: File | string): Promise<Choice[]> {
       ? new TextEncoder().encode(file).length > limit
       : file.size > limit
   )
-    throw new EditError('skTooLarge')
+    throw new EditError('skill_file_large')
   try {
     const text = typeof file === 'string' ? file : await file.text()
     const json: unknown = JSON.parse(text)
@@ -52,16 +52,18 @@ export async function readSkill(file: File | string): Promise<Choice[]> {
       const hash = Array.from(new Uint8Array(bytes), (b) =>
         b.toString(16).padStart(2, '0'),
       ).join('')
-      if (camera.version !== hash) throw new EditError('skImportInvalid')
+      if (camera.version !== hash) throw new EditError('skill_camera_mismatch')
       const seed = skillPackage.parse(
         pack(camera.title, { tool: 'camera/1', points: camera.keys }),
       )
       const id = JSON.stringify([seed.title, hash])
       if (!cameras.has(id)) cameras.set(id, { seed, clip: index + 1 })
     }
-    if (!cameras.size) throw new EditError('skNoCamera')
+    if (!cameras.size) throw new EditError('skill_no_camera')
     return Array.from(cameras.values())
   } catch (error) {
-    throw error instanceof EditError ? error : new EditError('skImportInvalid')
+    throw error instanceof EditError
+      ? error
+      : new EditError('skill_file_invalid')
   }
 }

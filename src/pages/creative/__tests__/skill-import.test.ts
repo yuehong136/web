@@ -32,7 +32,7 @@ it('rejects mismatches, instructions, duplicate timing, unexpected payloads and 
   for (const obj of [
     { ...pack, model_id: 'not portable' },
     { ...pack, recipe: { ...pack.recipe, script: 'do not execute' } },
-    { ...sheet, clips: [{ camera: stale }] },
+
     { ...sheet, fps: 25 },
     {
       ...pack,
@@ -40,13 +40,16 @@ it('rejects mismatches, instructions, duplicate timing, unexpected payloads and 
     },
   ]) {
     await expect(readSkill(JSON.stringify(obj))).rejects.toThrow(
-      'skImportInvalid',
+      'skill_file_invalid',
     )
   }
   await expect(
+    readSkill(JSON.stringify({ ...sheet, clips: [{ camera: stale }] })),
+  ).rejects.toThrow('skill_camera_mismatch')
+  await expect(
     readSkill(JSON.stringify({ ...sheet, clips: [{ camera: null }] })),
-  ).rejects.toThrow('skNoCamera')
+  ).rejects.toThrow('skill_no_camera')
   await expect(readSkill('x'.repeat(8 * 1024 * 1024 + 1))).rejects.toThrow(
-    'skTooLarge',
+    'skill_file_large',
   )
 })
