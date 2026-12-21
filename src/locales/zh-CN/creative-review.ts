@@ -240,4 +240,12 @@ export const reviewLabels = {
   rvDigest: 'SHA-256 · {{value}}',
   rvKeyIn: 'I',
   rvKeyOut: 'O',
+  rvSideA: 'A',
+  rvSideB: 'B',
+  rvCuts: '镜头切换差异',
+  rvPrevCut: '上一段切换差异',
+  rvNextCut: '下一段切换差异',
+  rvFindCut: '定位切换差异 · {{time}}',
+  rvStopCut: '停止切点预览',
+  rvPlayCut: '循环对照 · 前后各半秒',
 } as const

@@ -39,7 +39,7 @@ function Rail({
 }) {
   const tx = useText()
   const frame = useStore(store, (s) => s.frame)
-  const range = useStore(store, (s) => s.range)
+  const range = useStore(store, (s) => s.spot ?? s.range)
   const selected = useStore(store, (s) => s.selected)
   const [hover, peek] = useState<number>()
   const { frames, seek } = store.getState()
@@ -132,6 +132,7 @@ function Transport({
   const playing = useStore(store, (s) => s.playing)
   const range = useStore(store, (s) => s.range)
   const loop = useStore(store, (s) => s.loop)
+  const previewing = useStore(store, (s) => !!s.spot)
   const locked = useStore(store, (s) => !!s.reply || s.posting)
   const { seek, frames, toggle, mark } = store.getState()
   const marks = useStore(store, (s) => s.marks.length)
@@ -205,10 +206,13 @@ function Transport({
             </>
           )}
           <Tool
-            label={tx(canLoop ? 'rvLoop' : 'rvLoopOne')}
-            active={loop && canLoop}
-            disabled={!canLoop}
+            label={tx(
+              previewing ? 'rvStopCut' : canLoop ? 'rvLoop' : 'rvLoopOne',
+            )}
+            active={previewing || (loop && canLoop)}
+            disabled={!canLoop && !previewing}
             onClick={() => {
+              if (previewing) return seek(frame)
               store.setState({ loop: !loop })
               if (!loop && range) seek(range.start, true)
             }}

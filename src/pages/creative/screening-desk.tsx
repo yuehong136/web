@@ -270,7 +270,7 @@ function Session({
               reference={previous}
               options={eligible}
               pick={select}
-              seek={(n) => store.getState().seek(n)}
+              store={store}
             />
           ) : tab === 'rvDecision' ? (
             <DecisionPanel

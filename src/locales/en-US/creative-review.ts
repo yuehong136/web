@@ -243,4 +243,12 @@ export const reviewLabels = {
   rvDigest: 'SHA-256 · {{value}}',
   rvKeyIn: 'I',
   rvKeyOut: 'O',
+  rvSideA: 'A',
+  rvSideB: 'B',
+  rvCuts: 'Cut changes',
+  rvPrevCut: 'Previous changed span',
+  rvNextCut: 'Next changed span',
+  rvFindCut: 'Go to changed span · {{time}}',
+  rvStopCut: 'Stop cut preview',
+  rvPlayCut: 'Loop with ½ s on each side',
 } as const

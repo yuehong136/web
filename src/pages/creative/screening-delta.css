@@ -47,3 +47,100 @@
     color: var(--color-fg-muted);
   }
 }
+
+@layer components {
+  .rv-cuts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-line);
+    background: var(--color-fill-muted);
+    font-size: var(--text-sm);
+  }
+  .rv-cuts > .rv-row {
+    gap: var(--space-xs);
+  }
+  .rv-cuts > .rv-row strong {
+    margin-inline-end: auto;
+  }
+  .rv-cuts > .rv-row small {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .rv-cuts .rv-find-cut {
+    display: grid;
+    min-width: 0;
+    text-align: start;
+    padding-block: var(--space-xs);
+    gap: var(--space-sm);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .rv-cuts .rv-find-cut:focus-visible {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: 2px;
+  }
+  .rv-cuts .rv-find-cut > span:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    justify-content: space-between;
+    color: var(--color-accent-fg);
+  }
+  .rv-find-cut:hover code {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .rv-cut-map {
+    display: grid;
+    gap: var(--space-xs);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .rv-cut-map > span {
+    display: grid;
+    grid-template-columns: 1rem 1fr;
+    align-items: center;
+    line-height: 1.1;
+  }
+  .rv-cut-map > span > span {
+    position: relative;
+    height: 0.75rem;
+    border-radius: var(--radius-xs);
+    overflow: hidden;
+  }
+  .rv-cut-map :is(i, b, em) {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    min-width: 2px;
+    background: var(--color-fill-pressed);
+  }
+  .rv-cut-map b {
+    background: color-mix(
+      in srgb,
+      var(--color-accent-solid) 40%,
+      var(--color-surface)
+    );
+    border-inline-end: 1px solid var(--color-surface);
+  }
+  .rv-cut-map b[data-shade='1'] {
+    background: var(--color-accent-solid);
+  }
+  .rv-cut-map em {
+    border-inline: 1px solid var(--color-fg);
+    border-block-end: 3px solid var(--color-warning-solid);
+    background: transparent;
+  }
+  .rv-cut-map u {
+    position: absolute;
+    inset-block: 0;
+    width: 2px;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1px var(--color-fg);
+    transform: translateX(-50%);
+  }
+}

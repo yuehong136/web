@@ -52,7 +52,11 @@ export function useScreeningClock(
       const s = store.getState()
       if (!main || closed || !s.playing) return
       const frame = Math.floor(main.currentTime * FPS + 0.0001)
-      if (s.loop && s.range && frame >= s.range.end) {
+      if (s.spot && frame >= s.spot.end) {
+        s.preview(s.spot)
+        return
+      }
+      if (!s.spot && s.loop && s.range && frame >= s.range.end) {
         s.seek(s.range.start, true)
         return
       }
@@ -76,9 +80,11 @@ export function useScreeningClock(
       if (playing) tick = requestAnimationFrame(follow)
     }
     const finish = () => {
-      const { playing, seek, frames, range, loop } = store.getState()
+      const { playing, seek, frames, range, loop, spot, preview } =
+        store.getState()
       if (playing && main?.ended) {
-        if (loop && range) seek(range.start, true)
+        if (spot) preview(spot)
+        else if (loop && range) seek(range.start, true)
         else seek(frames - 1)
       }
     }
@@ -90,6 +96,7 @@ export function useScreeningClock(
     second?.addEventListener('loadedmetadata', sync)
     document.addEventListener('visibilitychange', stop)
     const off = store.subscribe((s, before) => {
+      if (!s.playing && s.spot) store.setState({ spot: null })
       if (s.serial !== before.serial || s.playing !== before.playing) sync()
     })
     sync()

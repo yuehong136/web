@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Problem, useText } from './common'
 import { timecode } from './timeline'
 
-import { screeningLabel } from './screening-model'
+import { screeningLabel, type ScreenStore } from './screening-model'
+import { CutCompare } from './cut-compare'
 import styles from './screening-delta.css?inline'
 const names = {
   start: 'rvShift',
@@ -91,14 +92,14 @@ export function ComparePanel({
   reference,
   options,
   pick,
-  seek,
+  store,
 }: {
   scope: Scope
   screen: Screening
   reference: Screening
   options: Screening[]
   pick: (id: string) => void
-  seek: (n: number) => void
+  store: ScreenStore
 }) {
   const tx = useText()
   const delta = useQuery({
@@ -131,7 +132,19 @@ export function ComparePanel({
       </div>
       <Problem reason={delta.error} />
       {delta.data ? (
-        <DeltaList key={reference.id} delta={delta.data} seek={seek} />
+        <>
+          <CutCompare
+            key={reference.id}
+            items={delta.data.items}
+            other={reference.frames}
+            store={store}
+          />
+          <DeltaList
+            key={'changes-' + reference.id}
+            delta={delta.data}
+            seek={store.getState().seek}
+          />
+        </>
       ) : (
         delta.isFetching && <output>{tx('loadingMedia')}</output>
       )}

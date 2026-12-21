@@ -108,16 +108,30 @@ export function createScreen(frames: number) {
     serial: 0,
     selected: '',
     playing: false,
+    spot: null,
     color: 'amber',
     posting: false,
     seek: (frame, play = false) =>
       set((s) => ({
         frame: clamp(Math.round(frame), 0, frames - 1),
         playing: play,
+        spot: null,
+        serial: s.serial + 1,
+      })),
+    // Previewing a cut must never silently retime a note or replace I/O marks.
+    preview: (spot) =>
+      set((s) => ({
+        frame: spot.start,
+        playing: true,
+        spot,
         serial: s.serial + 1,
       })),
     freeze: () =>
-      set((s) => ({ playing: false, range: s.range ?? atFrame(s.frame) })),
+      set((s) => ({
+        playing: false,
+        spot: null,
+        range: s.range ?? atFrame(s.frame),
+      })),
     toggle: () => {
       const { playing, range, loop, frame, seek } = get()
       if (playing) {
@@ -136,6 +150,7 @@ export function createScreen(frames: number) {
           ? {}
           : {
               range: boundary(s.range, s.frame, side),
+              spot: null,
               playing: false,
               loop: false,
             },
@@ -165,6 +180,8 @@ type ScreenState = Draft & {
   serial: number
   selected: string
   playing: boolean
+  spot: Span | null
+  preview: (spot: Span) => void
   posting: boolean
   color: Mark['color']
   seek: (frame: number, play?: boolean) => void
