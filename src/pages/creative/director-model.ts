@@ -222,6 +222,45 @@ export const completedVariants = (
     ) ?? []
   )
 }
+export function preferredVariant(options: number[], preferred?: number) {
+  return preferred !== undefined && options.includes(preferred)
+    ? preferred
+    : options.at(0)
+}
+
+export function differs(prior: Suggestion, current?: Decision) {
+  if (!current) return prior.source !== null
+  return (
+    prior.source !== current.source ||
+    prior.value !== current.value ||
+    prior.controls.strength !== current.controls.strength ||
+    prior.controls.reverse !== current.controls.reverse ||
+    prior.controls.mirror !== current.controls.mirror
+  )
+}
+
+// A previous paid request is visible for comparison only. It cannot be reintroduced as a local edit.
+export function restoreLocal(
+  prior: Suggestion,
+  row: Row,
+  m: Mission,
+): Decision | null | undefined {
+  if (row.id !== prior.target_id || !m.scope.targets.includes(row.id))
+    return undefined
+  if (!prior.source) return null
+  const tool = m.options.find(
+    (o) => o.id === prior.source && o.targets.includes(row.id),
+  )
+  if (!tool?.recipe || !['title/1', 'camera/1'].includes(tool.recipe.tool))
+    return undefined
+  const decision = {
+    target_id: row.id,
+    source: prior.source,
+    controls: prior.controls,
+    value: prior.value,
+  }
+  return projection(m, decision, row).problem ? undefined : decision
+}
 export function picked(detail: MissionDetail, choices: Choices) {
   return detail.mission.steps.flatMap((s) => {
     const choice = choices[s.shoot_id]

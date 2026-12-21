@@ -64,6 +64,7 @@ export function ReviewStops({ value }: { value: Preview }) {
 }
 
 interface Comparison {
+  startPaired?: boolean
   beforeLabel?: string
   afterLabel?: string
   tools?: ReactNode
@@ -74,6 +75,7 @@ interface Comparison {
 }
 
 export function FrameReview({
+  startPaired,
   tools,
   beforeLabel,
   afterLabel,
@@ -86,7 +88,9 @@ export function FrameReview({
   const aligned = previousRatio === ratio
   const narrowest = Math.min(previousRatio, ratio)
   const shape = narrowest >= 1.5 ? 'wide' : narrowest < 0.8 ? 'tall' : 'square'
-  const [chosen, choose] = useState<Mode>(aligned ? 'wipe' : 'pair')
+  const [chosen, choose] = useState<Mode>(
+    aligned && !startPaired ? 'wipe' : 'pair',
+  )
   const [edge, drag] = useState(50)
   const mode = !before
     ? 'after'

@@ -170,6 +170,16 @@ function BoardReview({ before, after }: { before: Artboard; after: Artboard }) {
     <div className="cs-monitor">
       <div className="cs-program">
         <FrameReview
+          startPaired={
+            before.layers.some(
+              (layer, i) =>
+                layer.kind === 'text' && layer.text !== after.layers[i]?.text,
+            ) ||
+            after.layers.some(
+              (layer, i) =>
+                layer.kind === 'text' && layer.text !== before.layers[i]?.text,
+            )
+          }
           previousRatio={ratio(before)}
           ratio={ratio(after)}
           before={<BoardProof board={before} zoom={zoom} />}

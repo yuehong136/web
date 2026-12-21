@@ -22,7 +22,12 @@ import { useSession } from './session'
 import { Poster } from './media'
 import { letter } from './direction'
 import { type Director } from './use-director'
-import { completedVariants, stateLabel, type Row } from './director-model'
+import {
+  completedVariants,
+  preferredVariant,
+  stateLabel,
+  type Row,
+} from './director-model'
 import { Miniature, useRowName } from './director-strip'
 import { PlanningUsage } from './director-proposal'
 import { stampedLabel } from './skill-model'
@@ -45,7 +50,7 @@ function Result({
   const options = completedVariants(d.detail, sid)
   const picked = d.state.choices[sid]
   const selected = d.focused?.id === row.id
-  const variant = picked?.variant ?? options[0]
+  const variant = preferredVariant(options, picked?.variant) ?? 0
   const skill = shot?.scope.skill
   const current = shot?.items[variant]
   const asset = session.library.get(current?.asset_id ?? '')
@@ -55,8 +60,10 @@ function Result({
     if (!selected || !el.current) return
     const parent = el.current.closest('.da-scroll')?.getBoundingClientRect()
     const rect = el.current.getBoundingClientRect()
-    if (parent && (rect.top < parent.top || rect.top > parent.bottom - 82))
-      el.current.scrollIntoView({ block: 'nearest' })
+    if (parent && (rect.top < parent.top || rect.bottom > parent.bottom))
+      el.current.scrollIntoView({
+        block: rect.height > parent.height ? 'start' : 'nearest',
+      })
   }, [selected])
   function select(i: number, include: boolean) {
     if (!options.includes(i)) return
@@ -168,7 +175,7 @@ function Interrupt({ d, m }: { d: Director; m: Mission }) {
   const busy = d.write.isPending
   return (
     <>
-      <small>{tx('daStopNote')}</small>
+      <small>{tx(m.kind === 'plan' ? 'daStopPlan' : 'daStopNote')}</small>
       <div className="da-buttons">
         {m.kind === 'batch' && (
           <Button
@@ -221,6 +228,12 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
     m.state === 'paused' &&
     !!timing &&
     now < timing * 1000 &&
+    m.steps.every(
+      (s) =>
+        s.state !== 'pending' ||
+        !s.cost.calls ||
+        m.remaining?.routes?.some((r) => r.shoot_id === s.shoot_id),
+    ) &&
     !m.steps.some((s) => s.state !== 'pending' && s.state !== 'complete')
   function pickAll() {
     const choices = Object.fromEntries(
@@ -229,8 +242,10 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
         {
           include: !all,
           variant:
-            d.state.choices[s.shoot_id]?.variant ??
-            completedVariants(d.detail, s.shoot_id)[0],
+            preferredVariant(
+              completedVariants(d.detail, s.shoot_id),
+              d.state.choices[s.shoot_id]?.variant,
+            ) ?? 0,
         },
       ]),
     )

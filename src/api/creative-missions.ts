@@ -260,7 +260,16 @@ export const projectMission = summary
     proposal: proposal.nullable(),
     steps: z.array(step).max(12),
     draft: projectDraft.nullable(),
-    remaining: offer.nullable(),
+    remaining: offer
+      .extend({
+        routes: z
+          .array(
+            model.omit({ id: true }).extend({ shoot_id: id, seconds: uint }),
+          )
+          .max(6)
+          .optional(),
+      })
+      .nullable(),
   })
   .refine((m) => {
     if (m.scope.revision_id !== m.revision_id) return false
@@ -301,10 +310,20 @@ export const projectMission = summary
 export const missionDetail = z
   .object({
     mission: projectMission,
+    baseline: z.array(beat).max(12).nullish(),
     shoots: z.array(shootReceipt).max(12),
     assets: z.array(assetSchema).max(48),
   })
-  .refine(({ mission: m, shoots, assets }) => {
+  .refine(({ mission: m, shoots, assets, baseline }) => {
+    if (
+      baseline &&
+      (!m.proposal ||
+        !m.parent_id ||
+        m.parent_id !== m.scope.previous_id ||
+        !unique(baseline.map((s) => s.target_id)) ||
+        baseline.some((s) => !m.scope.targets.includes(s.target_id)))
+    )
+      return false
     const known = new Set(assets.map((a) => a.id))
     return (
       unique(shoots.map((s) => s.id)) &&

@@ -6,6 +6,7 @@ import {
   projectBrief,
   projectDraft,
   projectMission,
+  missionDetail,
   type ProjectBrief,
 } from '@/api/creative-missions'
 
@@ -227,4 +228,25 @@ test('unexpected disclosures, different receipts and substituted scopes are reje
   )
   response = { mission: card, shoots: [], assets: [] }
   await assert.rejects(director.detail(pid, key), APIError)
+})
+
+test('prior comparisons cannot introduce undisclosed slots or a different lineage', () => {
+  const mission = {
+    ...card,
+    parent_id: key,
+    scope: { ...input.scope, previous_id: key },
+  }
+  const baseline = card.proposal.beats
+  const detail = { mission, baseline, shoots: [], assets: [] }
+  assert.equal(missionDetail.safeParse(detail).success, true)
+  for (const change of [
+    { mission: card },
+    { mission: { ...mission, parent_id: pid } },
+    { baseline: [...baseline, ...baseline] },
+    { baseline: [{ ...baseline[0], target_id: reference }] },
+  ])
+    assert.equal(
+      missionDetail.safeParse({ ...detail, ...change }).success,
+      false,
+    )
 })

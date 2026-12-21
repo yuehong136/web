@@ -467,7 +467,7 @@ export function DirectorBrief({
               <Button
                 variant="outline"
                 disabled={write.isPending}
-                onClick={() => d.show(state.back!)}
+                onClick={() => d.show(state.back!.id)}
               >
                 {tx('daBack')}
               </Button>

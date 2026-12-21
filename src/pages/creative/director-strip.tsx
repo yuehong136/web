@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Layers2,
   LockKeyhole,
+  Minus,
   Pencil,
   Plus,
   Search,
@@ -98,7 +99,9 @@ export function Miniature({ row }: { row: Row }) {
       {row.asset ? (
         visible && <Poster space={session} asset={row.asset} />
       ) : row.layer?.kind === 'text' ? (
-        <span className="da-title-sample">{row.name}</span>
+        <span className="da-title-sample" aria-hidden="true">
+          <span>{row.name}</span>
+        </span>
       ) : (
         <ImageIcon />
       )}
@@ -145,6 +148,7 @@ function Tile({ d, row, grid }: { d: Director; row: Row; grid: boolean }) {
       data-active={active}
       data-role={role}
       data-used={used}
+      data-kept={status === 'daKeep'}
     >
       <button
         type="button"
@@ -191,6 +195,8 @@ function Tile({ d, row, grid }: { d: Director; row: Row; grid: boolean }) {
             <Eye />
           ) : step ? (
             <span data-progress={step.state} />
+          ) : status === 'daKeep' ? (
+            <Minus />
           ) : changed ? (
             <Pencil />
           ) : (

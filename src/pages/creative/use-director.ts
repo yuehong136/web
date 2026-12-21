@@ -66,12 +66,20 @@ type View = {
   history: boolean
   large: boolean
   captions: Record<string, number>
-  back: string | null
+  parked: Decisions
+  back: {
+    id: string
+    focus: string
+    edits: Decisions
+    parked: Decisions
+    captions: Record<string, number>
+  } | null
   reveal: boolean
 }
 const empty = {
   review: null,
   edits: {},
+  parked: {},
   choices: {},
   captions: {},
   history: false,
@@ -257,12 +265,19 @@ export function useDirector() {
     latch.current = true
     write.mutate(action)
   }
-  function reveal(target: string, focus = '', edits: Decisions = {}) {
+  function reveal(
+    target: string,
+    focus = '',
+    edits: Decisions = {},
+    choices: Choices = {},
+  ) {
     patch({
       ...empty,
       id: target,
+      goal: '',
       focus,
       edits,
+      choices,
       grid: false,
       compare: 'after',
       reveal: false,
@@ -273,7 +288,17 @@ export function useDirector() {
     if (latch.current) return
     write.reset()
     if (target === id) patch({ history: false })
-    else reveal(target)
+    else if (state.back?.id === target) {
+      patch({
+        ...empty,
+        ...state.back,
+        goal: '',
+        compare: 'after',
+        grid: false,
+        reveal: false,
+      })
+      void refresh()
+    } else reveal(target)
   }
   function compose() {
     if (latch.current) return
@@ -293,7 +318,13 @@ export function useDirector() {
       model: mission.model?.id ?? null,
       goal: '',
       focus: focused?.id ?? '',
-      back: mission.id,
+      back: {
+        id: mission.id,
+        focus: focused?.id ?? '',
+        edits: state.edits,
+        parked: state.parked,
+        captions: state.captions,
+      },
       reveal: false,
     })
   }
@@ -319,6 +350,29 @@ export function useDirector() {
           newId(),
         )
         reveal(result.id, focused?.id)
+      }
+    })
+  }
+  function decide(target: string, value: Decision | null | undefined) {
+    if (mission?.kind !== 'plan' || !mission.proposal || latch.current || stale)
+      return
+    const previous = steps.find((v) => v.target_id === target)
+    patch((s) => {
+      const edits = { ...s.edits },
+        parked = { ...s.parked }
+      if (value === undefined) delete edits[target]
+      else edits[target] = value
+      if (value === null && previous) parked[target] = previous
+      else delete parked[target]
+      const reset =
+        value === undefined || (!!value && value !== s.parked[target])
+      return {
+        edits,
+        parked,
+        focus: target,
+        captions: reset ? { ...s.captions, [target]: 0 } : s.captions,
+        compare: 'after',
+        grid: false,
       }
     })
   }
@@ -364,7 +418,18 @@ export function useDirector() {
       if (r.kind === 'resume') {
         patch({ review: null })
         await refresh()
-      } else reveal(result.id, focused?.id)
+      } else {
+        // Keep the title variant previewed during planning, without opting it into the final assembly.
+        const choices: Choices = {}
+        if (r.kind === 'batch') {
+          for (const s of result.steps) {
+            const variant = state.captions[s.target_id]
+            if (variant !== undefined)
+              choices[s.shoot_id] = { variant, include: false }
+          }
+        }
+        reveal(result.id, focused?.id, {}, choices)
+      }
       if (r.kind !== 'plan') refreshOutputs()
     })
   }
@@ -481,6 +546,7 @@ export function useDirector() {
     compose,
     follow,
     changeScope,
+    decide,
     inspect,
     preview,
     submit,

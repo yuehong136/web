@@ -280,7 +280,13 @@
     white-space: nowrap;
     text-align: center;
     display: grid;
-    place-content: center;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    padding-inline: var(--space-xs);
+  }
+  .da-title-sample > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .da-tile .da-mini {
     outline: 1px solid var(--da-border);
@@ -363,6 +369,7 @@
     background: var(--color-accent-solid);
     color: var(--color-accent-on-solid);
   }
+  .da-tile[data-kept='true'] .da-role-mark,
   .da-tile[data-role='reference'] .da-role-mark {
     background: var(--color-surface);
     color: var(--color-fg);

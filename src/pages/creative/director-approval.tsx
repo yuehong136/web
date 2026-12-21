@@ -80,7 +80,7 @@ function PlanRead({
         <h2>{tx('daReviewPlan')}</h2>
         <div className="da-kicker">
           <ShieldCheck />
-          {tx('daNoSend')}
+          {tx(d.write.isPending ? 'daSubmitting' : 'daNoSend')}
         </div>
         <p>{tx('daPlanNote')}</p>
       </div>
@@ -189,6 +189,7 @@ function BatchRead({ d }: { d: Director }) {
           .filter((s) => s.state === 'pending')
           .map((s) => {
             const row = d.rows.find((x) => x.id === s.target_id)
+            const route = r.offer.routes?.find((v) => v.shoot_id === s.shoot_id)
             const step = r.mission.draft?.steps.find(
               (x) => x.target_id === s.target_id,
             )
@@ -198,6 +199,19 @@ function BatchRead({ d }: { d: Director }) {
                   <strong>
                     {name(row)} · {row.name}
                   </strong>
+                  {route && (
+                    <>
+                      <strong>
+                        {route.name} · {route.instance}
+                      </strong>
+                      <small>
+                        {route.provider} ·{' '}
+                        {tx(row.layer ? 'daLayerOriginal' : 'daFirstFrame')}
+                        {step?.source === 'animate' &&
+                          ' · ' + tx('seconds', { n: route.seconds })}
+                      </small>
+                    </>
+                  )}
                   {!!step?.value && <p className="da-copy">{step.value}</p>}
                   <small>
                     {s.cost.calls

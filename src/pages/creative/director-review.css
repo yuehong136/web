@@ -92,7 +92,7 @@
   .da-row-button > .da-mini img {
     width: 100%;
   }
-  .da-row-button > .da-title-sample {
+  .da-row-button .da-title-sample {
     font-size: var(--text-xs);
   }
   .da-row-button > span:last-child {
@@ -191,6 +191,39 @@
   .da-footer .da-check {
     font-size: var(--text-xs);
     gap: var(--space-sm);
+  }
+  .da-changes {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    border: 1px solid var(--color-accent-line);
+    background: var(--color-accent-soft);
+    padding: var(--space-sm);
+    border-radius: var(--radius-lg);
+    font-size: var(--text-xs);
+    color: var(--color-accent-fg);
+  }
+  .da-changes span {
+    display: grid;
+    gap: var(--space-xs);
+    flex: 1;
+  }
+  .da-prior-step {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    color: var(--color-accent-fg);
+    font-size: var(--text-xs);
+  }
+  .da-prior-step > span {
+    padding: 0.12rem var(--space-sm);
+    border-radius: var(--radius-md);
+    background: var(--color-accent-soft);
+  }
+  .da-prior-step p {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
   }
   .da-progress {
     display: flex;

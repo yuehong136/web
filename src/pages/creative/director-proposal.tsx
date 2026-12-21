@@ -5,6 +5,8 @@ import {
   ChevronRight,
   CircleCheck,
   CircleDashed,
+  GitCompareArrows,
+  Crosshair,
   Info,
   MessagesSquare,
   RotateCcw,
@@ -24,6 +26,8 @@ import type { Decision, Mission, Suggestion } from '@/api/creative-missions'
 import { useText, Tool } from './common'
 import {
   decisionProblem,
+  differs,
+  restoreLocal,
   projection,
   replaceDecision,
   type Row,
@@ -65,20 +69,8 @@ function Adjust({ d, m, row, beat, step }: EditorProps) {
   const option = options.find((o) => o.id === step?.source)
   const { titles, problem } = projection(m, step, row)
   const pick = d.state.captions[row.id] ?? 0
-  const update = (v: Decision | null) => {
-    d.patch((s) => ({
-      edits: { ...s.edits, [row.id]: v },
-      captions: { ...s.captions, [row.id]: 0 },
-      compare: 'after',
-    }))
-  }
-  function reset() {
-    d.patch((s) => {
-      const edits = { ...s.edits }
-      delete edits[row.id]
-      return { edits, captions: { ...s.captions, [row.id]: 0 } }
-    })
-  }
+  const update = (v: Decision | null) => d.decide(row.id, v)
+  const reset = () => d.decide(row.id, undefined)
   const edited = Object.hasOwn(d.state.edits, row.id)
   return (
     <fieldset className="da-adjust" disabled={d.stale || d.write.isPending}>
@@ -210,6 +202,122 @@ function Adjust({ d, m, row, beat, step }: EditorProps) {
   )
 }
 
+function Changes({
+  d,
+  proposal,
+}: {
+  d: Director
+  proposal: NonNullable<Mission['proposal']>
+}) {
+  const tx = useText()
+  const baseline = d.detail?.baseline
+  if (!baseline) return null
+  const changed = proposal.beats.filter((beat) => {
+    const old = baseline.find((b) => b.target_id === beat.target_id)
+    return (
+      !old ||
+      differs(
+        old,
+        d.steps.find((s) => s.target_id === beat.target_id),
+      )
+    )
+  })
+  const at = changed.findIndex((b) => b.target_id === d.focused?.id)
+  return (
+    <div className="da-changes">
+      <GitCompareArrows aria-hidden="true" />
+      <span>
+        <strong>{tx('daVsPrior')}</strong>
+        <small aria-live="polite">
+          {changed.length
+            ? tx('daChanges', {
+                changed: changed.length,
+                same: proposal.beats.length - changed.length,
+              })
+            : tx('daNoDiff')}
+        </small>
+      </span>
+      {!!changed.length && (
+        <Tool
+          label={tx('daNextDelta')}
+          onClick={() =>
+            d.patch({
+              focus: changed[(at + 1) % changed.length].target_id,
+              grid: false,
+            })
+          }
+        >
+          <Crosshair />
+        </Tool>
+      )}
+    </div>
+  )
+}
+function Previous({
+  d,
+  m,
+  row,
+  step,
+  prior,
+  selected,
+}: Omit<EditorProps, 'beat'> & { prior: Suggestion; selected: boolean }) {
+  const tx = useText()
+  const prev = m.options.find((o) => o.id === prior.source)
+  const value = restoreLocal(prior, row, m)
+  const text = !prior.source
+    ? tx('daKeep')
+    : prev
+      ? (prev.title ?? tx(stampedLabel(prev)))
+      : tx('daLastUnavailable')
+  const settings = prior.controls
+  const details =
+    prev?.tool === 'camera/1'
+      ? [
+          settings.strength + '%',
+          settings.reverse && tx('daReverse'),
+          settings.mirror && tx('daMirror'),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : prior.value
+  const delta = !prior.source
+    ? 'daDiffAdd'
+    : !step
+      ? 'daDiffRemove'
+      : prior.source !== step.source
+        ? 'daDiffReplace'
+        : prior.value !== step.value
+          ? 'daDiffText'
+          : 'daDiffSetting'
+  return (
+    <div className="da-prior-step">
+      <span>{tx(delta)}</span>
+      {selected && (
+        <>
+          <p>
+            {tx('daWas')} · {text}
+            {details && ' · ' + details}
+          </p>
+          {value !== undefined && !d.stale && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={d.write.isPending}
+              onClick={() => d.decide(row.id, value)}
+            >
+              <Undo2 />
+              {tx('daReinstate')}
+            </Button>
+          )}
+          {value === undefined &&
+            (prior.source === 'animate' || prior.source === 'relight') && (
+              <small>{tx('daPaidAgain')}</small>
+            )}
+        </>
+      )}
+    </div>
+  )
+}
 function Beat({ d, m, row, beat, step }: EditorProps) {
   const tx = useText()
   const name = useRowName()(row)
@@ -219,14 +327,18 @@ function Beat({ d, m, row, beat, step }: EditorProps) {
     (o) => o.targets.includes(row.id) && o.recipe,
   )
   const canPick = beat.source || available?.id
+  const prior = d.detail?.baseline?.find((b) => b.target_id === row.id)
   const el = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const host = el.current?.closest('.da-scroll')
     if (!selected || !host || !el.current) return
     const box = el.current.getBoundingClientRect()
     const bounds = host.getBoundingClientRect()
-    if (box.top < bounds.top || box.top > bounds.bottom - 85)
-      el.current.scrollIntoView({ block: 'nearest' })
+    // On a small screen a decision may be taller than the inspector. Expose its heading before its controls.
+    if (box.top < bounds.top || box.bottom > bounds.bottom)
+      el.current.scrollIntoView({
+        block: box.height > bounds.height ? 'start' : 'nearest',
+      })
   }, [selected])
   return (
     <article
@@ -258,16 +370,19 @@ function Beat({ d, m, row, beat, step }: EditorProps) {
           label={tx(step ? 'daSkip' : 'daInclude') + ' · ' + name}
           disabled={d.write.isPending || d.stale || (!step && !canPick)}
           onClick={() => {
-            const v = step ? null : replaceDecision(beat, canPick!, row, m)
-            d.patch((s) => ({
-              focus: row.id,
-              edits: { ...s.edits, [row.id]: v },
-            }))
+            const v = step
+              ? null
+              : (d.state.parked[row.id] ??
+                replaceDecision(beat, canPick!, row, m))
+            d.decide(row.id, v)
           }}
         >
           {step ? <CircleCheck /> : <CircleDashed />}
         </Tool>
       </div>
+      {prior && differs(prior, step) && (
+        <Previous {...{ d, m, row, step, prior, selected }} />
+      )}
       {beat.reason && <p>{beat.reason}</p>}
       {selected && <Adjust {...{ d, m, row, beat, step }} />}
     </article>
@@ -290,6 +405,7 @@ export function DirectorProposal({ d, m }: { d: Director; m: Mission }) {
             <h2>{proposal.title || tx('daTreatment')}</h2>
             <p>{proposal.overview || tx('daSingle')}</p>
             <PlanningUsage mission={m} />
+            <Changes d={d} proposal={proposal} />
             {proposal.attention.length > 0 && (
               <details className="da-disclosure">
                 <summary>

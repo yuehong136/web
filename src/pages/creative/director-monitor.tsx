@@ -29,7 +29,12 @@ import { useText, Tool } from './common'
 import { Picture } from './preview-picture'
 import { useSession } from './session'
 import { type Director } from './use-director'
-import { projection, type Row, completedVariants } from './director-model'
+import {
+  projection,
+  type Row,
+  completedVariants,
+  preferredVariant,
+} from './director-model'
 import { RolePicker, Strip, useRowName } from './director-strip'
 import { aimAt } from './take-window'
 import { FPS, timecode } from './timeline'
@@ -149,11 +154,15 @@ function Inspection({
   row,
   frame,
   jpeg,
+  ordinal,
+  total,
 }: {
   d: Director
   row: Row
   frame: number
   jpeg: string
+  ordinal: number
+  total: number
 }) {
   const tx = useText()
   const index = d.shown.indexOf(row)
@@ -176,7 +185,7 @@ function Inspection({
         </Tool>
         <span className="da-line">
           <ScanEye />
-          {tx('daFrameRead')} · {index + 1} / {d.shown.length}
+          {tx('daFrameRead')} · {ordinal} / {total}
         </span>
         <code>{timecode(frame).slice(3)}</code>
         <Tool
@@ -198,7 +207,10 @@ function Projection({ d, row }: { d: Director; row: Row }) {
   const step = mission?.steps.find((s) => s.target_id === row.id)
   const shot = detail?.shoots.find((s) => s.id === step?.shoot_id)
   const variant = shot
-    ? (state.choices[shot.id]?.variant ?? completedVariants(detail, shot.id)[0])
+    ? preferredVariant(
+        completedVariants(detail, shot.id),
+        state.choices[shot.id]?.variant,
+      )
     : undefined
   const assetKey =
     variant !== undefined ? shot?.items[variant]?.asset_id : undefined
@@ -427,12 +439,14 @@ export function DirectorMonitor({ d }: { d: Director }) {
         <Strip d={d} grid />
       ) : (
         <>
-          {jpeg && slot?.sampled_frame !== undefined ? (
+          {jpeg && offer && slot?.image && slot.sampled_frame !== undefined ? (
             <Inspection
               d={d}
               row={row}
               frame={slot.sampled_frame}
               jpeg={jpeg}
+              ordinal={slot.image}
+              total={offer.stills.length}
             />
           ) : (
             <Projection d={d} row={row} />
