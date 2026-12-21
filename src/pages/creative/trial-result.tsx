@@ -179,7 +179,7 @@ export function TrialResult({
                 <Frames owner={owner} pid={pid} detail={detail} />
               )}
               <Problem reason={m.error || control.error} />
-              <MissionMethods m={m} />
+              <MissionMethods m={plan} />
             </>
           )}
         </div>

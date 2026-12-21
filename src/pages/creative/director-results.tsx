@@ -308,7 +308,7 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
     <>
       <div className="da-scroll">
         <div className="da-stack">
-          <MissionMethods m={m} />
+          <MissionMethods m={m} shoots={d.detail?.shoots} />
           <section className="da-section">
             <h2>{m.title || tx('daTreatment')}</h2>
             <div className="da-kv" aria-live="polite">

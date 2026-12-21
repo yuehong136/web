@@ -105,6 +105,7 @@ export const listedProjectSchema = projectSchema.extend({
   branches: z
     .array(
       branchSchema.extend({
+        head_label: z.string().optional(),
         cover_id: id.nullable(),
         clips: z.number().int().nonnegative(),
         layers: z.number().int().nonnegative(),

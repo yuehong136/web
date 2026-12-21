@@ -100,6 +100,7 @@ test('Studio library lists compact named branches and keeps creation pinned to M
   const main = {
     id: bid,
     head: 2,
+    head_label: 'Star · 80%',
     title: 'Main',
     updated_at: 'now',
     frames: 72,

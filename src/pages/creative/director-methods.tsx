@@ -13,7 +13,7 @@ import {
 import { MethodFrame } from './method-frame'
 import { useText } from './common'
 import type { Director } from './use-director'
-import type { Mission } from '@/api/creative-missions'
+import type { Mission, MissionDetail } from '@/api/creative-missions'
 
 export function DirectorMethods({
   d,
@@ -131,7 +131,13 @@ export function DirectorMethods({
   )
 }
 
-export function MissionMethods({ m }: { m: Mission }) {
+export function MissionMethods({
+  m,
+  shoots,
+}: {
+  m: Mission
+  shoots?: MissionDetail['shoots']
+}) {
   const tx = useSkillText()
   const methods = m.scope.methods
   if (!methods) return null
@@ -144,7 +150,10 @@ export function MissionMethods({ m }: { m: Mission }) {
       {methods.uses.map(({ pin, files }) => (
         <div key={methodKey(pin)} className="da-section">
           <strong>
-            {m.options.find((o) => o.id === pin.skill_id)?.title ||
+            {(pin.provider === 'studio' &&
+              (m.options.find((o) => o.id === pin.skill_id)?.title ||
+                shoots?.find((s) => s.scope.skill?.id === pin.skill_id)?.scope
+                  .skill?.title)) ||
               tx(pin.provider)}{' '}
             · v{pin.version}
           </strong>

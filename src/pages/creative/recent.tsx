@@ -94,6 +94,9 @@ export function Recent({
   const branch =
     project.branches.find((b) => b.id === bid) ?? project.branches[0]
   const { id, head, frames, cover_id, clips, layers } = branch
+  const label = branch.head_label?.trim()
+  const note =
+    label && label !== project.title && label !== branch.title ? label : null
   const subhead = [
     clips ? tx('shots', { n: clips }) : '',
     layers ? tx('layerCount', { n: layers }) : '',
@@ -110,7 +113,8 @@ export function Recent({
           ' · ' +
           branch.title +
           ' · ' +
-          tx('vLabel', { n: head })
+          tx('vLabel', { n: head }) +
+          (note ? ' · ' + note : '')
         }
       >
         <div className="cs-cover" data-still={!clips && !!layers}>
@@ -128,6 +132,11 @@ export function Recent({
           {subhead && <span>{subhead}</span>}
         </div>
         <strong title={project.title}>{project.title}</strong>
+        {note && (
+          <small className="truncate text-fg-muted" dir="auto" title={note}>
+            {note}
+          </small>
+        )}
       </Link>
       {project.branches.length > 1 && (
         <Select value={id} onValueChange={select}>

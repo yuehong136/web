@@ -16,7 +16,7 @@ import {
 import { useSkillText, type Choice } from '@/components/skill-use/model'
 import { ChoiceRow } from '@/components/skill-use/choice-row'
 import { useProjectIndex } from './recent'
-import { Problem } from './common'
+import { dateTime, Problem } from './common'
 import { TrialDraft } from './trial-draft'
 import { TrialResult } from './trial-result'
 import type { Origin } from './trial-model'
@@ -66,9 +66,17 @@ function Projects({
               <Film aria-hidden />
               <span>
                 <strong dir="auto">{p.title}</strong>
+                {b.head_label &&
+                  b.head_label !== p.title &&
+                  b.head_label !== b.title && (
+                    <bdi className="line-clamp-2" title={b.head_label}>
+                      {b.head_label}
+                    </bdi>
+                  )}
                 <small>
                   <bdi>{b.title}</bdi> · {tx('revision', { n: b.head })} ·{' '}
-                  {tx('clipCount', { n: b.clips })}
+                  {tx('clipCount', { n: b.clips })} ·{' '}
+                  <time dateTime={b.updated_at}>{dateTime(b.updated_at)}</time>
                 </small>
               </span>
               <ChevronRight aria-hidden />
