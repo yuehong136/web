@@ -84,6 +84,7 @@ export function ScreeningSpace({
   ...features
 }: Pager) {
   const tx = useText()
+  const target = reference && name ? tx('rvSideB') + ' · ' + name : undefined
   const { roots, replies } = useMemo(
     () => groupNotes(screen.notes),
     [screen.notes],
@@ -119,7 +120,11 @@ export function ScreeningSpace({
   const err = main.query.error ?? second.query.error
   const ready = !!main.url && (!reference || !!second.url)
   return (
-    <div className="rv-layout" data-folded={folded}>
+    <div
+      className="rv-layout"
+      data-folded={folded}
+      data-threads={!panel && !listing && roots.length > 0}
+    >
       {err ? (
         <div className="rv-loading">
           <Problem reason={err}>
@@ -138,13 +143,16 @@ export function ScreeningSpace({
       ) : (
         <ScreeningPlayer
           key={reference?.screen.id}
-          reel={{ source: main.url!, screen, name: name && 'B · ' + name }}
+          reel={{ source: main.url!, screen, name: target }}
           other={
             reference && second.url
               ? {
                   source: second.url,
                   screen: reference.screen,
-                  name: 'A · ' + tx('vLabel', { n: reference.screen.number }),
+                  name:
+                    tx('rvSideA') +
+                    ' · ' +
+                    tx('vLabel', { n: reference.screen.number }),
                 }
               : undefined
           }
@@ -181,7 +189,7 @@ export function ScreeningSpace({
           <NotesDock
             ref={notes}
             reveal={reveal}
-            discussion={{ ...features, screen, store, roots, replies }}
+            discussion={{ ...features, screen, store, roots, replies, target }}
           />
         </div>
         {panel}

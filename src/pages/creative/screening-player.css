@@ -342,6 +342,22 @@
     .rv-deck-controls .rv-row {
       gap: 0;
     }
+    .rv-projector[data-pair='true'] {
+      container: review-pair / size;
+      display: grid;
+      grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+    }
+    .rv-projector[data-pair='true'] > .rv-pane {
+      grid-row: span 2;
+    }
+  }
+  /* A collapsed panel or a second row of controls changes the space left
+     for the films even when the viewport and device orientation stay put. */
+  @container review-pair (aspect-ratio < 16 / 9) {
+    .rv-projector[data-wide='true'] > .rv-pane {
+      grid-column: span 2;
+      grid-row: span 1;
+    }
   }
   @container reel (width < 29rem) {
     .rv-modes [role='radio'] svg {
@@ -357,8 +373,10 @@
     .rv-player-tools {
       padding-block: var(--space-xs);
     }
-    .rv-projector[data-pair='true'] {
-      flex-direction: column;
+    .rv-label,
+    .rv-end {
+      left: var(--space-xs);
+      padding: var(--space-2xs) var(--space-xs);
     }
   }
 }

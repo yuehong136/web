@@ -281,6 +281,17 @@
       flex: none;
       height: clamp(14.75rem, 46cqh, 33rem);
     }
+    .rv-layout:not([data-folded='true']):not([data-threads='true'])
+      > .rv-player:has(.rv-mixes) {
+      height: clamp(17.5rem, min(100cqh - 17rem, 62cqh), 36rem);
+    }
+    .rv-player:has(.rv-mixes)
+      + .rv-side:has(
+        .rv-deltas,
+        .rv-notes-host:not([hidden]) .rv-note-empty p
+      ) {
+      min-height: 11rem;
+    }
     .rv-side {
       width: 100%;
       flex: 1;

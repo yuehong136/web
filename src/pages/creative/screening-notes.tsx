@@ -39,6 +39,7 @@ import styles from './screening-notes.css?inline'
 
 export type Discussion = {
   store: ScreenStore
+  target?: string
   screen: ScreenInfo
   guest: boolean
   edit: boolean
@@ -152,6 +153,7 @@ function Composer({
         </div>
       )}
       <div className="rv-tag">
+        {discussion.target && <strong>{discussion.target}</strong>}
         <Anchor store={store} board={screen.kind === 'board'} />
         {!!marks && <span>{tx('rvMarks', { n: marks })}</span>}
         {dirty && (

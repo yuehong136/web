@@ -461,6 +461,11 @@ export function ScreeningPlayer({
           <div
             className="rv-projector"
             data-pair={!!other && !wipe}
+            data-wide={
+              !!other &&
+              screen.width > screen.height &&
+              other.screen.width > other.screen.height
+            }
             data-wipe={wipe}
             style={{ '--wipe': ratio + '%' } as CSSProperties}
           >

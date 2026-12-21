@@ -6,7 +6,7 @@
     flex: 1;
     min-height: 0;
     min-width: 0;
-    container: inline-size;
+    container: review-notes / size;
     overflow: auto;
   }
   .rv-filter,
@@ -220,7 +220,36 @@
     max-width: 55%;
     display: block;
   }
-  @container (width < 19rem) {
+  @container review-notes (height < 16rem) {
+    .rv-note-empty:has(p) {
+      min-height: 0;
+      padding: var(--space-xs) var(--space-sm);
+      gap: var(--space-xs);
+    }
+    .rv-note-empty:has(p) svg {
+      display: none;
+    }
+  }
+  @container review-notes (height < 14rem) {
+    .rv-note-empty p {
+      display: none;
+    }
+    .rv-compose {
+      padding-block: var(--space-xs);
+    }
+    .rv-compose textarea {
+      min-height: 2.5rem;
+    }
+  }
+  @container review-notes (height < 11rem) {
+    .rv-note-empty:has(p) {
+      display: none;
+    }
+    .rv-compose {
+      margin-block: var(--space-xs);
+    }
+  }
+  @container review-notes (width < 19rem) {
     .rv-compose,
     .rv-thread {
       padding-inline: var(--space-sm);
