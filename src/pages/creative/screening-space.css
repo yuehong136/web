@@ -213,6 +213,18 @@
   .rv-select {
     min-width: 0;
     width: clamp(11rem, 27cqw, 27rem);
+    container: review-title / inline-size;
+  }
+  .rv-short-id {
+    display: none;
+  }
+  @container review-title (width < 10rem) {
+    .rv-select .rv-full-name {
+      display: none;
+    }
+    .rv-select .rv-short-id {
+      display: inline;
+    }
   }
   .rv-tabs {
     padding: var(--space-sm);
@@ -230,12 +242,12 @@
   .rv-tabs {
     container-type: inline-size;
   }
-  @container (width < 21rem) {
+  @container (width < 24rem) {
     .rv-tabs [role='radio'] > span[aria-hidden] {
       display: none;
     }
-    .rv-tabs [role='radio'] {
-      padding-inline: var(--space-xs);
+    .rv-tabs [role='radio'] > span {
+      font-size: var(--text-xs);
     }
   }
   @container screening (width >= 46rem) and (height >=29rem) {
@@ -260,7 +272,7 @@
       width: clamp(7rem, 36cqw, 22rem);
     }
   }
-  @container screening (width < 46rem) and (height > 29rem) {
+  @container screening (width < 46rem) and ((height >= 29rem) or (width < 37rem)) {
     .rv-layout {
       flex-direction: column;
       overflow: auto;
@@ -302,14 +314,16 @@
       display: none;
     }
   }
+  @container screening (width >= 37rem) and (height < 29rem) {
+    .rv-side {
+      width: min(19rem, 42cqw);
+      overflow: auto;
+    }
+  }
   @container screening (height < 29rem) {
     .rv-head {
       min-height: 2.75rem;
       padding-block: var(--space-xs);
-    }
-    .rv-side {
-      width: min(19rem, 42cqw);
-      overflow: auto;
     }
     .rv-notes-host {
       min-height: 12rem;

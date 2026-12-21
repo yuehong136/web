@@ -50,13 +50,13 @@
   .tm-risk {
     color: var(--color-warning-fg);
   }
-  .tm-grid {
+  .tm-merge-grid {
     display: grid;
     grid-template-columns: minmax(0, 0.95fr) repeat(3, minmax(0, 1fr));
     font-size: var(--text-xs);
     isolation: isolate;
   }
-  .tm-grid > * {
+  .tm-merge-grid > * {
     align-self: stretch;
     min-width: 0;
   }
@@ -65,7 +65,7 @@
     align-items: center;
     padding: var(--space-xs);
   }
-  .tm-grid > button {
+  .tm-merge-grid > button {
     margin: var(--space-xs);
     font-size: var(--text-xs);
     padding-inline: var(--space-xs);
@@ -99,18 +99,18 @@
     margin-inline-end: var(--space-xs);
   }
   @container merge (width < 32rem) {
-    .tm-grid {
+    .tm-merge-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .tm-grid > div:first-child,
-    .tm-grid > button svg {
+    .tm-merge-grid > div:first-child,
+    .tm-merge-grid > button svg {
       display: none;
     }
     .tm-line > .tm-field {
       grid-column: 1/-1;
       background: var(--color-sunken);
     }
-    .tm-grid > button {
+    .tm-merge-grid > button {
       margin: var(--space-xs) 1px;
       white-space: normal;
       line-height: 1.2;

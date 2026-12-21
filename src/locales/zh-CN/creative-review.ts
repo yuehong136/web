@@ -248,4 +248,5 @@ export const reviewLabels = {
   rvStopCut: '停止切点预览',
   rvPlayCut: '循环对照 · 前后各半秒',
   review_approval_required: '请先通过评审。',
+  rvShortNumber: 'V{{n}}',
 } as const

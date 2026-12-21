@@ -144,13 +144,23 @@ function Session({
         <div className="rv-select">
           <SelectWithSearch
             ariaLabel={tx('rvVersion')}
+            triggerClassName="px-space-sm"
             value={room.id}
             onChange={(id) => {
               if (id && id !== room.id) take(() => ctx.choose(id))
             }}
             options={items.map((r) => ({
               value: r.id,
-              label: screeningLabel(tx('vLabel', { n: r.number }), r.title),
+              label: (
+                <>
+                  <span className="rv-full-name">
+                    {screeningLabel(tx('vLabel', { n: r.number }), r.title)}
+                  </span>
+                  <span className="rv-short-id" title={r.title}>
+                    {tx('rvShortNumber', { n: r.number })}
+                  </span>
+                </>
+              ),
             }))}
           />
         </div>
@@ -228,6 +238,7 @@ function Session({
           <div className="rv-tabs">
             <SegmentedControl
               size="sm"
+              className="[&>button]:min-h-[var(--control-height-sm)] [&>button]:px-space-xs"
               aria-label={tx('rvView')}
               value={tab}
               onValueChange={(value) => {

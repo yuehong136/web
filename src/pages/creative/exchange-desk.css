@@ -3,7 +3,7 @@
   .ex-desk {
     container: exchange / inline-size;
     --ex-dark: oklch(from var(--color-scrim) min(l, 0.18) c h / 1);
-    --ex-ink: var(--scale-gray-1, var(--color-accent-on-solid));
+    --ex-ink: oklch(from var(--ex-dark) 0.99 c h);
   }
   .ex-body,
   .ex-rail,

@@ -8,7 +8,6 @@
     flex-direction: column;
     container: reel / inline-size;
     --rv-matte: oklch(from var(--color-scrim) min(l, 0.18) c h / 1);
-    --rv-light: var(--scale-gray-1, var(--color-accent-on-solid));
     background: var(--color-sunken);
   }
   .rv-player-tools,

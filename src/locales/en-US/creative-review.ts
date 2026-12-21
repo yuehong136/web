@@ -33,7 +33,7 @@ export const reviewLabels = {
   rvLoopOne: 'Mark a range to loop it',
   rvSetTime: 'Go to frame',
   rvFits: 'Full frame',
-  rvNotes: 'Comments',
+  rvNotes: 'Notes',
   rvFilter: 'Filter comments',
   rvTodo: 'Open',
   rvAll: 'All',
@@ -251,4 +251,5 @@ export const reviewLabels = {
   rvStopCut: 'Stop cut preview',
   rvPlayCut: 'Loop with ½ s on each side',
   review_approval_required: 'Approval is required.',
+  rvShortNumber: 'V{{n}}',
 } as const

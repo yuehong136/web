@@ -63,7 +63,7 @@ function Decision({
   const rows = changedFields(conflict, names, tx, limit)
   return (
     <div>
-      <fieldset className="tm-grid" aria-label={tx('tmDecide')}>
+      <fieldset className="tm-merge-grid" aria-label={tx('tmDecide')}>
         <div className="tm-head">{tx('tmProperty')}</div>
         <div className="tm-head">{tx('tmBasis')}</div>
         {sides.map((side) => (
