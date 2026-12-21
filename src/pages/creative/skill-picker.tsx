@@ -202,7 +202,7 @@ export function SkillPicker({
         </div>
       </div>
       <SegmentedControl<ShelfGroup>
-        className="[&>button]:px-space-xs [&>button]:text-xs"
+        itemClassName="px-space-xs text-xs"
         value={group}
         aria-label={tx('skAll')}
         size="sm"

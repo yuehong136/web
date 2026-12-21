@@ -147,6 +147,7 @@ test('a text SegmentedControl takes form-field attributes and fills its row', as
       aria-labelledby="mode-label"
       aria-describedby="mode-help"
       fullWidth
+      itemClassName="px-space-xs"
       value="token"
       onValueChange={onChange}
       options={[
@@ -165,6 +166,9 @@ test('a text SegmentedControl takes form-field attributes and fills its row', as
   expect(token.textContent).toBe('Token size')
   expect(token.hasAttribute('aria-label')).toBe(false)
   expect(token.className).toContain('flex-1')
+  expect(group.classList.contains('px-space-xs')).toBe(false)
+  expect(token.classList.contains('px-space-xs')).toBe(true)
+  expect(delimiter.classList.contains('px-space-xs')).toBe(true)
   expect((delimiter as HTMLButtonElement).disabled).toBe(true)
   await act(async () => delimiter.click())
   expect(onChange).not.toHaveBeenCalled()

@@ -166,7 +166,7 @@ export function FrameReview({
         {before ? (
           <SegmentedControl<Mode>
             aria-label={tx('compareVisual')}
-            className="[&>button]:shrink"
+            itemClassName="shrink"
             size="sm"
             value={mode}
             onValueChange={choose}

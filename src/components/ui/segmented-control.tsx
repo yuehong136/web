@@ -30,6 +30,8 @@ export interface SegmentedControlProps<T extends string = string> extends Omit<
   size?: 'sm' | 'md'
   /** Stretch across the container with equal-width items, e.g. in forms. */
   fullWidth?: boolean
+  /** Per-option sizing for constrained toolbars. Does not style the group. */
+  itemClassName?: string
   disabled?: boolean
 }
 
@@ -48,6 +50,7 @@ export function SegmentedControl<T extends string = string>({
   iconOnly = false,
   size = 'md',
   fullWidth = false,
+  itemClassName,
   disabled = false,
   className,
   onKeyDown,
@@ -113,6 +116,7 @@ export function SegmentedControl<T extends string = string>({
             className={cn(
               segmentedItemVariants({ size, iconOnly }),
               fullWidth && 'flex-1 shrink',
+              itemClassName,
             )}
           >
             {option.icon ? (
