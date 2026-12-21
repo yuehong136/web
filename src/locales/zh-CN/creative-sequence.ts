@@ -67,7 +67,7 @@ export const sequenceLabels = {
   sqSail: '朱红三角帆',
   sqSailNote: '保持帆布的暖红色。景别和光照可以变化。',
   continuity_stale: '有设定待核对，先更新或注明保留原因。',
-  arc_too_many: '场次超过 18 场，请缩小本轮范围。',
+  arc_scene_limit: '场次超过 18 场，请缩小本轮范围。',
   evidence_changed: '候选或画面依据已变化，请重新检查。',
   sqFocus: '定位到{{title}}',
   sqFind: '筛选镜头',

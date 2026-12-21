@@ -71,7 +71,7 @@ export const sequenceLabels = {
   sqSailNote:
     'Keep a warm red sailcloth tone across changes in scale and light.',
   continuity_stale: 'Check the look version or explain why it should stay.',
-  arc_too_many: 'Narrow this pass to 18 scenes.',
+  arc_scene_limit: 'Narrow this pass to 18 scenes.',
   evidence_changed: 'The take or sample changed. Check it again.',
   sqFocus: 'Go to {{title}}',
   sqFind: 'Filter shots',

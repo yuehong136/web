@@ -124,7 +124,7 @@ export function SequenceBrief({ d, map }: { d: Director; map: Atlas }) {
   )?.issue
   const problem =
     issue ??
-    (scenes > 18 ? 'arc_too_many' : briefProblem(d.brief, models, d.rows))
+    (scenes > 18 ? 'arc_scene_limit' : briefProblem(d.brief, models, d.rows))
   const canRead = hasFrames(models, model)
   function change(value: string | null) {
     const next = hasFrames(models, value) ? s : withSamples(s, [])
