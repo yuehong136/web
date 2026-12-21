@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { APIError } from '@/api/client'
+import { type Cut } from '@/api/creative-document'
+import { checked, findings } from '@/api/creative-evidence'
+import { continuityIndex } from '@/api/creative-continuity'
 import { director } from '@/api/creative-director'
 import {
   projectBrief,
@@ -393,4 +396,186 @@ test('paused trials reconcile currencies, missing prices and model routes agains
     { state: 'complete' },
   ])
     assert.equal(projectMission.safeParse({ ...batch, ...bad }).success, false)
+})
+
+test('an arc pins the exact selected midpoint, a review commits to consecutive candidate evidence', async (t) => {
+  const document = {
+    clips: [
+      { id: target, frames: 9 },
+      { id: reference, frames: 72 },
+    ],
+  } as Cut
+  const arc = { pace: 'rise' as const, auto_trial: true, samples: [reference] }
+  const brief: ProjectBrief = {
+    ...input,
+    goal: 'Direction',
+    model_id: mid,
+    scope: { ...input.scope, arc, fields: ['frames'] },
+  }
+  const frame = '/9j/AAAA'
+  const [first, last] = offer.context.slots
+  const one = { ...first, frames: 9, start: 0 }
+  const two = { ...last, frames: 72, start: 9, image: 1, sampled_frame: 35 }
+  const sequence = {
+    pace: 'rise',
+    groups: [
+      { scene: 1, gap: 0, editable: true, slots: [1] },
+      { scene: 2, gap: 3, editable: false, slots: [2] },
+    ],
+  }
+  const proposal = {
+    ...offer,
+    model: { id: mid, name: 'Director', provider: 'P', instance: 'I' },
+    budget: { ...budget, calls: 1, metered: true, unpriced: 1, unknown: true },
+    cost: { ...offer.cost, calls: 1, basis: 'metered' },
+    context: { ...offer.context, sequence, slots: [one, two] },
+    stills: [frame],
+  }
+  let response: unknown = proposal
+  t.mock.method(globalThis, 'fetch', async () => reply(response))
+  assert.equal((await director.quote(pid, brief, document)).stills.length, 1)
+  for (const slots of [
+    [
+      { ...one, image: 1, sampled_frame: 4 },
+      { ...last, frames: 72 },
+    ],
+    [{ ...one, evidence: [{ image: 1, frame: 0 }] }, two],
+    [one, { ...two, frames: 73, sampled_frame: 36 }],
+  ]) {
+    response = { ...proposal, context: { ...proposal.context, slots } }
+    await assert.rejects(director.quote(pid, brief, document), APIError)
+  }
+  for (const change of [
+    { image_id: mid },
+    { video_id: mid },
+    { arc: { ...arc, samples: [key] } },
+    { fields: [] },
+    { inspect_id: key },
+  ]) {
+    assert.equal(
+      projectBrief.safeParse({ ...brief, scope: { ...brief.scope, ...change } })
+        .success,
+      false,
+    )
+  }
+  const review: ProjectBrief = {
+    ...brief,
+    scope: {
+      ...input.scope,
+      fields: ['frames'],
+      inspect_id: key,
+      references: [],
+    },
+  }
+  const source = { ...one, image: 1, sampled_frame: 4 }
+  for (const evidence of [
+    [
+      { image: 2, frame: 0 },
+      { image: 3, frame: 4 },
+      { image: 4, frame: 8 },
+    ],
+    [
+      { image: 2, frame: 0 },
+      { image: 3, frame: 3 },
+      { image: 4, frame: 8 },
+    ],
+    [
+      { image: 2, frame: 0 },
+      { image: 3, frame: 4 },
+      { image: 5, frame: 8 },
+    ],
+  ]) {
+    response = {
+      ...proposal,
+      stills: Array(4).fill(frame),
+      context: {
+        ...offer.context,
+        sequence: { pace: 'check', groups: sequence.groups.slice(0, 1) },
+        slots: [{ ...source, evidence }],
+      },
+    }
+    const call = director.quote(pid, review, document)
+    if (evidence[1].frame === 4 && evidence[2].image === 4)
+      assert.equal((await call).stills.length, 4)
+    else await assert.rejects(call, APIError)
+  }
+})
+
+test('a visual finding must cite its own take and an inspection cannot flag frames outside the clip', () => {
+  const sha256 = 'a'.repeat(64)
+  const stamp = {
+    asset_id: mid,
+    shoot_id: key,
+    target_id: target,
+    variant: 0,
+    digest: sha256,
+    proxy_digest: sha256,
+  }
+  const report = {
+    ...stamp,
+    status: 'checked',
+    frames: 2,
+    expected: 2,
+    flags: [{ kind: 'flash', at: 1, end: 2 }],
+    curve: [35, 240],
+  }
+  assert.ok(checked.parse(report))
+  assert.equal(
+    checked.safeParse({ ...report, flags: [{ kind: 'black', at: 1, end: 3 }] })
+      .success,
+    false,
+  )
+  const finding = {
+    ...stamp,
+    samples: [
+      { image: 1, frame: 12, sha256 },
+      { image: 2, frame: 0, sha256 },
+    ],
+    subject: 'clear',
+    framing: 'unknown',
+    continuity: 'watch',
+    verdict: 'watch',
+    observation: 'Horizon',
+    recommendation: 'Compare',
+    evidence: [1, 2],
+  }
+  assert.ok(findings.parse([finding]))
+  for (const change of [
+    { evidence: [1] },
+    { evidence: [2, 3] },
+    { verdict: 'clear' },
+  ]) {
+    assert.equal(findings.safeParse([{ ...finding, ...change }]).success, false)
+  }
+})
+
+test('the long-cut index cannot skip a placement or attribute a pin to the wrong scene', () => {
+  const map = {
+    revision_id: rid,
+    blocks: ['locked', null],
+    groups: [
+      { id: key, scripted: true, index: 0, stop: 1, start: 0, end: 23 },
+      { id: mid, scripted: true, index: 1, stop: 2, start: 23, end: 30 },
+    ],
+  }
+  const part = {
+    index: 0,
+    scene: 0,
+    gap: 0,
+    status: 'current',
+    version: pid,
+    change: false,
+  }
+  const value = { ...map, threads: [{ role_id: target, uses: [part] }] }
+  assert.ok(continuityIndex.parse(value))
+  for (const options of [
+    { blocks: [null] },
+    { groups: map.groups.slice(1) },
+    { threads: [{ role_id: target, uses: [{ ...part, scene: 1 }] }] },
+  ]) {
+    assert.equal(
+      continuityIndex.safeParse({ ...value, ...options }).success,
+      false,
+    )
+  }
 })

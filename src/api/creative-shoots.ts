@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { inspection } from '@/api/creative-evidence'
 import { apiClient } from '@/api/client'
 import {
   cameraRecipe,
@@ -114,6 +115,7 @@ const scope = z.object({
   previous_unknown: z.boolean(),
 })
 const result = z.object({
+  inspection: inspection.optional(),
   state: z.enum([
     'waiting',
     'sending',
@@ -168,7 +170,16 @@ export const shootReceipt = z
     items: z.array(result).min(1).max(4),
   })
   .refine(
-    ({ scope: s, items }) =>
+    ({ id, scope: s, items }) =>
+      items.every(
+        ({ inspection: r, asset_id, state }, i) =>
+          !r ||
+          (state === 'complete' &&
+            r.shoot_id === id &&
+            r.target_id === s.direction.target_id &&
+            r.variant === i &&
+            r.asset_id === asset_id),
+      ) &&
       s.direction.action === s.action &&
       s.direction.variants.length === items.length &&
       s.direction.start <= s.direction.frame &&

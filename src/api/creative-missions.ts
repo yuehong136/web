@@ -1,5 +1,12 @@
 import { z } from 'zod'
 import {
+  arc,
+  citedImage,
+  findings,
+  sequence,
+  transitions,
+} from '@/api/creative-evidence'
+import {
   assetSchema,
   cutSchema,
   previewSchema,
@@ -22,6 +29,7 @@ const uint = z.number().int().nonnegative()
 const proof = z.string().regex(/^[0-9a-f]{64}$/)
 const at = z.string().datetime({ offset: true })
 const unique = (values: string[]) => new Set(values).size === values.length
+const targets = z.array(id).max(36).refine(unique)
 const ids = z.array(id).max(12).refine(unique)
 const tool = z.union([
   id,
@@ -32,7 +40,9 @@ const scope = z
   .strictObject({
     revision_id: id,
     language: z.enum(['zh', 'en']),
-    targets: ids,
+    targets,
+    arc: arc.optional(),
+    inspect_id: id.optional(),
     references: ids,
     fields: z.array(field).max(4).refine(unique),
     skills: z.array(id).max(6).refine(unique),
@@ -43,9 +53,36 @@ const scope = z
   .refine(
     (v) => v.targets.length > 0 && unique([...v.targets, ...v.references]),
   )
+  .refine((s) => {
+    if (s.inspect_id)
+      return (
+        s.targets.length <= 3 &&
+        !s.arc &&
+        !s.previous_id &&
+        !s.references.length &&
+        !s.skills.length &&
+        !s.image_id &&
+        !s.video_id &&
+        s.fields.includes('frames') &&
+        s.fields.every((f) => ['frames', 'looks'].includes(f))
+      )
+    if (!s.arc) return s.targets.length <= 12
+    const { samples, auto_trial } = s.arc
+    return (
+      unique(samples) &&
+      samples.every((x) => s.targets.includes(x) || s.references.includes(x)) &&
+      !!samples.length === s.fields.includes('frames') &&
+      (!auto_trial || (!s.image_id && !s.video_id))
+    )
+  })
 const model = shootAdapter.omit({ routes: true })
 export const directorModels = z.object({
-  items: z.array(shootAdapter.extend({ vision: z.boolean() })),
+  items: z.array(
+    shootAdapter.extend({
+      vision: z.boolean(),
+      review: z.boolean().optional(),
+    }),
+  ),
 })
 export const projectBrief = z
   .strictObject({
@@ -134,17 +171,19 @@ const proposal = z.object({
   title: z.string().max(128),
   overview: z.string().max(640),
   attention: z.array(z.string().max(360)).max(4),
-  beats: z.array(beat).min(1).max(12),
+  beats: z.array(beat).min(1).max(36),
+  links: transitions.optional(),
+  findings: findings.optional(),
 })
 const option = skillStamp
-  .extend({ targets: ids, recipe: skillPackage.shape.recipe.nullable() })
+  .extend({ targets, recipe: skillPackage.shape.recipe.nullable() })
   .refine((s) =>
     s.recipe
       ? s.recipe.tool === s.tool
       : s.tool === 'look/1' || s.tool === 'animate/1',
   )
 export const projectDraft = z
-  .strictObject({ steps: z.array(decision).min(1).max(12) })
+  .strictObject({ steps: z.array(decision).min(1).max(36) })
   .refine((d) => unique(d.steps.map((s) => s.target_id)))
 const slot = z.strictObject({
   slot: uint,
@@ -170,6 +209,9 @@ const slot = z.strictObject({
         name: z.string(),
         note: z.string(),
         exception: z.string(),
+        thread: uint.positive().optional(),
+        version: uint.positive().optional(),
+        previous_slot: uint.positive().nullable().optional(),
       }),
     )
     .optional(),
@@ -183,11 +225,13 @@ const slot = z.strictObject({
     .optional(),
   image: uint.optional(),
   sampled_frame: uint.optional(),
+  evidence: z.array(citedImage).min(1).max(3).optional(),
 })
 const context = z.strictObject({
   fps: z.literal(24),
   language: z.enum(['zh', 'en']),
-  slots: z.array(slot).min(1).max(24),
+  slots: z.array(slot).min(1).max(48),
+  sequence: sequence.optional(),
   options: z
     .array(
       z.strictObject({
@@ -215,7 +259,7 @@ export const planOffer = offer
           .max(524288)
           .regex(/^\/9j\/[a-zA-Z0-9+/]+=*$/),
       )
-      .max(8),
+      .max(12),
   })
   .refine(
     (v) =>
@@ -224,7 +268,7 @@ export const planOffer = offer
       ]) && (v.model ? v.cost.calls === 1 : !v.stills.length && !v.cost.calls),
   )
 export const batchOffer = offer
-  .extend({ entries: z.array(skillQuote).min(1).max(12) })
+  .extend({ entries: z.array(skillQuote).min(1).max(36) })
   .refine(
     ({ entries, budget }) =>
       unique(entries.map((e) => e.offer.id)) &&
@@ -284,20 +328,28 @@ const summary = z.object({
 })
 export const projectHistory = z.object({
   items: z
-    .array(summary.extend({ number: uint, count: uint, completed: uint }))
+    .array(
+      summary.extend({
+        mode: z.enum(['edit', 'sequence', 'review']).optional(),
+        number: uint,
+        count: uint,
+        completed: uint,
+      }),
+    )
     .max(24),
   next: id.nullable(),
 })
 export const projectMission = summary
   .extend({
     updated_at: at,
+    trial_id: id.nullish(),
     epoch: uint,
     scope,
     options: z.array(option).max(12),
     sent: z.boolean(),
     budget,
     proposal: proposal.nullable(),
-    steps: z.array(step).max(12),
+    steps: z.array(step).max(36),
     draft: projectDraft.nullable(),
     remaining: offer
       .extend({
@@ -313,6 +365,11 @@ export const projectMission = summary
   .refine((m) => {
     if (m.scope.revision_id !== m.revision_id) return false
     const targets = new Set(m.scope.targets)
+    if (
+      m.trial_id &&
+      (m.kind !== 'plan' || !m.scope.arc?.auto_trial || m.trial_id === m.id)
+    )
+      return false
     if (m.kind === 'batch') {
       if (!matchesBudget(m.budget, m.steps)) return false
       if (m.remaining) {
@@ -358,6 +415,26 @@ export const projectMission = summary
     )
       return false
     const beats = m.proposal?.beats
+    if (m.proposal) {
+      const { findings, links } = m.proposal
+      if (!!m.scope.inspect_id !== !!findings || !!m.scope.arc !== !!links)
+        return false
+      if (
+        findings &&
+        (m.parent_id !== m.scope.inspect_id ||
+          findings.length !== beats?.length ||
+          !findings.every(
+            (f, i) =>
+              f.target_id === beats[i].target_id &&
+              (!beats[i].source ||
+                (['watch', 'defect'].includes(f.framing) &&
+                  m.options.some(
+                    (o) => o.id === beats[i].source && o.tool === 'camera/1',
+                  ))),
+          ))
+      )
+        return false
+    }
     return (
       !beats ||
       (beats.length === targets.size &&
@@ -375,8 +452,8 @@ export const projectMission = summary
 export const missionDetail = z
   .object({
     mission: projectMission,
-    baseline: z.array(beat).max(12).nullish(),
-    shoots: z.array(shootReceipt).max(12),
+    baseline: z.array(beat).max(36).nullish(),
+    shoots: z.array(shootReceipt).max(36),
     assets: z.array(assetSchema).max(48),
   })
   .refine(({ mission: m, shoots, assets, baseline }) => {
@@ -415,7 +492,7 @@ export const assembly = previewSchema
 export const picks = z
   .array(z.strictObject({ shoot_id: id, variant: uint.max(3) }))
   .min(1)
-  .max(12)
+  .max(36)
   .refine((a) => unique(a.map((s) => s.shoot_id)))
 
 export type DirectorModel = z.infer<typeof directorModels>['items'][number]

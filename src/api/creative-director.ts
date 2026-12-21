@@ -1,4 +1,6 @@
 import isEqual from 'lodash/isEqual'
+import type { Cut } from '@/api/creative-document'
+import { positions } from '@/api/creative-evidence'
 import { APIError, apiClient } from '@/api/client'
 import {
   editHeaders,
@@ -72,7 +74,7 @@ export const director = {
     verify(value.mission.id === id)
     return value
   },
-  async quote(pid: string, input: ProjectBrief) {
+  async quote(pid: string, input: ProjectBrief, document?: Cut) {
     const brief = studioValue(projectBrief, input)
     const result = studioValue(
       planOffer,
@@ -89,18 +91,61 @@ export const director = {
         slots.length === s.targets.length + s.references.length &&
         slots.filter((slot) => slot.editable).length === s.targets.length,
     )
+    const sequence = result.context.sequence
+    verify(!!sequence === !!(s.arc || s.inspect_id))
+    const included = new Set([...s.targets, ...s.references])
+    const order = document?.clips.filter((c) => included.has(c.id)) ?? []
+    if (sequence) {
+      const { groups } = sequence
+      verify(
+        sequence.pace === (s.arc?.pace ?? 'check') &&
+          order.length === slots.length &&
+          slots.every(
+            (slot, i) =>
+              slot.kind === 'clip' &&
+              slot.frames === order[i].frames &&
+              slot.editable === s.targets.includes(order[i].id),
+          ) &&
+          isEqual(
+            groups.flatMap((g) => g.slots),
+            slots.map((c) => c.slot),
+          ) &&
+          groups.every(
+            (g, i) =>
+              g.scene === i + 1 &&
+              g.editable === g.slots.some((n) => slots[n - 1]?.editable),
+          ),
+      )
+    }
     const frames = slots.filter(
-      (c) => c.kind === 'clip' && s.fields.includes('frames'),
+      (c, i) =>
+        c.kind === 'clip' &&
+        s.fields.includes('frames') &&
+        (!s.arc || s.arc.samples.includes(order[i].id)),
     )
+    let cursor = 0
+    for (const c of slots) {
+      verify(!!c.evidence === !!s.inspect_id)
+      if (!frames.includes(c)) continue
+      verify(
+        c.image === ++cursor &&
+          !!c.frames &&
+          c.sampled_frame === Math.floor((c.frames - 1) / 2),
+      )
+      if (c.evidence) {
+        const points = positions(c.evidence[c.evidence.length - 1].frame + 1)
+        verify(
+          points.length === c.evidence.length &&
+            c.evidence.every(
+              (e, i) => e.image === ++cursor && e.frame === points[i],
+            ),
+        )
+      }
+    }
     verify(
-      result.stills.length === frames.length &&
+      cursor === result.stills.length &&
         (!s.fields.includes('frames') || frames.length > 0) &&
-        frames.every(
-          (c, i) =>
-            c.image === i + 1 &&
-            !!c.frames &&
-            c.sampled_frame === Math.floor((c.frames - 1) / 2),
-        ),
+        (!!s.inspect_id || cursor <= 8),
     )
     verify(
       slots.every(
