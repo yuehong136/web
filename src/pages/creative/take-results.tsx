@@ -25,7 +25,13 @@ import { auditionDesign, auditionRange } from './take-window'
 import { letter } from './direction'
 import { RecentUsage, Usage } from './take-usage'
 import { tc } from './take-strip'
-import { makeEdition, pack, recordMove, toolLabels } from './skill-model'
+import {
+  makeEdition,
+  pack,
+  recordMove,
+  toolLabels,
+  stampedLabel,
+} from './skill-model'
 import type { ShootActions } from './use-shoots'
 
 function Ideas({ ideas }: { ideas: NonNullable<ShootItem['ideas']> }) {
@@ -189,7 +195,7 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
       {scope.skill && (
         <small>
           {tx('skRun', {
-            name: scope.skill.title ?? tx(toolLabels[scope.skill.tool]),
+            name: scope.skill.title ?? tx(stampedLabel(scope.skill)),
             version: scope.skill.number,
           })}
         </small>

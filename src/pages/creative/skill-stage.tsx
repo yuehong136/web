@@ -1,16 +1,18 @@
 import {
   lazy,
+  useMemo,
   Suspense,
   useState,
   type CSSProperties,
   type PointerEvent,
 } from 'react'
-import { Diamond, Crosshair } from 'lucide-react'
+import { Diamond, Crosshair, Scan } from 'lucide-react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useSession } from './session'
 import { useTake, useSetup } from './shoot-store'
 import { useText } from './common'
 import { aimAt, type Aim } from './take-window'
+import { positionAt } from './skill-timing'
 import { Picture } from './take-viewer'
 import { TakeStrip, tc } from './take-strip'
 import type { motionPreview } from './skill-model'
@@ -31,16 +33,23 @@ export function ZoomGraph({
   const tx = useText()
   const draft = useTake()
   const frame = useSetup((s) => s.range.frame)
-  if (keys.length < 2) return null
-  const first = keys[0].at,
-    last = keys[keys.length - 1].at
+  const first = keys[0]?.at ?? 0,
+    last = keys[keys.length - 1]?.at ?? 0
   const top = Math.max(120, ...keys.map((k) => k.zoom))
   const y = (zoom: number) => 100 - ((zoom - 100) / (top - 100)) * 100
   const x = (frame: number) => (100 * (frame - first)) / (last - first)
-  const line = Array.from({ length: last - first + 1 }, (_, i) => {
-    const t = first + i
-    return x(t) + ',' + y(aimAt(keys, t).zoom)
-  }).join(' ')
+  const line = useMemo(() => {
+    if (keys.length < 2) return ''
+    return Array.from({ length: last - first + 1 }, (_, i) => {
+      const scaled = aimAt(keys, first + i).zoom
+      return (
+        (100 * i) / (last - first) +
+        ',' +
+        (100 - ((scaled - 100) / (top - 100)) * 100)
+      )
+    }).join(' ')
+  }, [first, keys, last, top])
+  if (keys.length < 2) return null
   return (
     <div className="sk-zoom">
       <div className="cs-line">
@@ -165,7 +174,11 @@ export function SkillStage({
   recipe: SkillRecipe
   busy: boolean
   focus: boolean
-  editing?: { point: Aim; onPoint: (p: Aim) => void }
+  editing?: {
+    point: Aim
+    onPoint: (p: Aim) => void
+    select: (index: number) => void
+  }
 }) {
   const tx = useText()
   const { data, caps } = useSession()
@@ -173,6 +186,9 @@ export function SkillStage({
   const source = useSetup((s) => s.source)
   const frame = useSetup((s) => s.range.frame)
   const playing = useSetup((s) => s.playing)
+  const pointAt = useSetup(
+    (s) => editing && positionAt(editing.point.at, s.range),
+  )
   const [original, show] = useState(false)
   const title = recipe.tool === 'title/1' && plan.fits
   const still = title || !source.asset
@@ -242,15 +258,40 @@ export function SkillStage({
                 transform={transform}
               />
             )}
-            {editing && !busy && aim && !playing ? (
+            {before && aim && !playing && (
+              <span
+                aria-hidden="true"
+                className="sk-window"
+                style={{
+                  left: ((1 - 100 / aim.zoom) * aim.x) / 10 + '%',
+                  top: ((1 - 100 / aim.zoom) * aim.y) / 10 + '%',
+                  width: 10000 / aim.zoom + '%',
+                  height: 10000 / aim.zoom + '%',
+                }}
+              />
+            )}
+            {editing && pointAt === frame && !busy && aim && !playing ? (
               <MovePoint {...editing} />
             ) : (
               aim && before && !playing && <Overlay aim={aim} />
             )}
           </div>
+          {compare && (
+            <button
+              type="button"
+              className="sk-toggle"
+              aria-pressed={before}
+              onClick={() => show(!before)}
+            >
+              <Scan aria-hidden />
+              {tx(before ? 'skOriginal' : 'skPreview')}
+            </button>
+          )}
         </div>
       </div>
-      {!!source.clip && <TakeStrip busy={busy} markers={plan.keys} />}
+      {!!source.clip && (
+        <TakeStrip busy={busy} markers={plan.keys} onMarker={editing?.select} />
+      )}
     </main>
   )
 }

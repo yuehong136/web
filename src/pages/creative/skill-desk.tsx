@@ -89,7 +89,8 @@ export function SkillDesk({
   const tx = useText(),
     draft = useTake()
   const source = useSetup((s) => s.source)
-  const range = useSetup((s) => s.range)
+  const start = useSetup((s) => s.range.start)
+  const end = useSetup((s) => s.range.end)
   const choice = useSetup((s) => s.skillChoice)
   const inputs = useSetup((s) => s.skillInputs)
   const editing = useSetup((s) => s.skillEdit)
@@ -123,11 +124,21 @@ export function SkillDesk({
       )
   const seed = editing?.seed ?? history?.selected.package ?? entry?.package
   const recipe = seed?.recipe
-  const base = recipe && initialKnobs(source, recipe)
+  const base = useMemo(
+    () => recipe && initialKnobs(source, recipe),
+    [source, recipe],
+  )
   const custom = entry && inputs?.[entry.id]
-  const knobs =
-    base && (editing || history ? { ...base, variant } : (custom ?? base))
-  const plan = recipe && knobs && motionPreview(recipe, knobs, source, range)
+  const knobEdit = !!editing || !!history
+  const knobs = useMemo(
+    () => base && (knobEdit ? { ...base, variant } : (custom ?? base)),
+    [base, custom, knobEdit, variant],
+  )
+  const plan = useMemo(
+    () =>
+      recipe && knobs && motionPreview(recipe, knobs, source, { start, end }),
+    [recipe, knobs, source, start, end],
+  )
   const options = recipe ? supporting(models, recipe) : []
   const preferred = entry?.card
     ? entry.card.binding?.id
@@ -137,8 +148,6 @@ export function SkillDesk({
   const index = camera ? Math.min(point, camera.points.length - 1) : 0
   const rig = camera?.points[index]
   const seek = useSetup((s) => s.seek)
-  const start = range.start,
-    end = range.end
   const studio = useDesk((s) => s.directing)
   useLayoutEffect(() => {
     if (studio && rig)
@@ -244,7 +253,7 @@ export function SkillDesk({
       )}
       {plan && recipe ? (
         <SkillStage
-          key={editing ? 'editing' : entry?.id}
+          key={editing ? 'editing' : 'stage:' + (entry?.id ?? 'default')}
           plan={plan}
           recipe={recipe}
           busy={busy}
@@ -253,6 +262,7 @@ export function SkillDesk({
             editing && camera && rig
               ? {
                   point: rig,
+                  select,
                   onPoint: (p) => {
                     draft.setState({
                       skillEdit: {

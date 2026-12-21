@@ -124,7 +124,11 @@ function ContactSheet() {
   return <canvas ref={canvas} width={1728} height={96} />
 }
 
-function Trim({ markers }: { markers?: { at: number }[] }) {
+type StripKeys = {
+  markers?: { at: number }[]
+  onMarker?: (index: number) => void
+}
+function Trim({ markers, onMarker }: StripKeys) {
   const tx = useText(),
     draft = useTake()
   const { start, end, frame } = useSetup((s) => s.range)
@@ -200,7 +204,7 @@ function Trim({ markers }: { markers?: { at: number }[] }) {
           </Range.Track>
         </Range.Control>
       </Range.Root>
-      {keys?.map((k) => (
+      {keys?.map((k, index) => (
         <button
           key={k.at}
           type="button"
@@ -208,7 +212,10 @@ function Trim({ markers }: { markers?: { at: number }[] }) {
           style={{ left: portion(k.at + 0.5) }}
           aria-label={tx('takeKeyAt', { time: tc(k.at) })}
           aria-pressed={k.at === frame}
-          onClick={() => seek(k.at)}
+          onClick={() => {
+            onMarker?.(index)
+            seek(k.at)
+          }}
         >
           <Diamond />
         </button>
@@ -285,10 +292,10 @@ export function TakeStrip({
   grab,
   busy,
   markers,
-}: {
+  onMarker,
+}: StripKeys & {
   grab?: () => void
   busy: boolean
-  markers?: { at: number }[]
 }) {
   const tx = useText(),
     draft = useTake()
@@ -359,7 +366,7 @@ export function TakeStrip({
           </Button>
         )}
       </div>
-      <Trim markers={markers} />
+      <Trim markers={markers} onMarker={onMarker} />
       <div className="cs-take-times">
         <code>{tc(start)}</code>
         <span>

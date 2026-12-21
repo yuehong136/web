@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { SkillCamera } from '@/api/creative-recipes'
 import {
   projectMove,
+  stampedLabel,
   recordMove,
   controls,
   fillTitles,
@@ -13,6 +14,7 @@ import {
   pack,
   supporting,
 } from '../skill-model'
+import { frameSlot, insertPoint } from '../skill-timing'
 import { createShoot } from '../shoot-store'
 import type { Subject } from '../direction'
 
@@ -85,8 +87,7 @@ describe('reusable Studio actions', () => {
     const draft = initialKnobs(layer, recipe)
     expect(draft.value).toBe('Private wording')
     expect(
-      motionPreview(recipe, draft, layer, { start: 0, end: 1, frame: 0 })
-        .titles[0],
+      motionPreview(recipe, draft, layer, { start: 0, end: 1 }).titles[0],
     ).toBe('X Private wording Y')
     expect(JSON.stringify(makeEdition(pack('Cover', recipe)))).not.toContain(
       draft.value,
@@ -124,5 +125,47 @@ describe('reusable Studio actions', () => {
     expect(
       motionPreview(guide, initialKnobs(source, guide), source, range).error,
     ).toBe('skill_value')
+  })
+})
+
+describe('visible frame timing', () => {
+  it('matches every frame of a four second shot and retains other imported fractions', () => {
+    const range = { start: 15, end: 111 }
+    const handle = frameSlot(move.points, 1, range)!
+    expect(handle.position(15 + 84)).toBe(8842)
+    for (let i = 0; i < 96; i++) {
+      const points = move.points.map((p, n) =>
+        n === 1 ? { ...p, at: handle.position(15 + i) } : p,
+      )
+      const projected = projectMove({ ...move, points }, controls(), range)
+      expect(projected.keys[1].at).toBe(15 + Math.min(94, Math.max(1, i)))
+    }
+    expect(frameSlot(move.points, 0, range)?.position(70)).toBe(0)
+    expect(frameSlot(move.points, 2, range)?.position(70)).toBe(10000)
+    expect(frameSlot(move.points, 1, { start: 0, end: 2 })?.locked).toBe(true)
+  })
+  it('uses the playhead to add a key, or bisects a free interval', () => {
+    const w = { start: 10, end: 106, frame: 65 }
+    const added = insertPoint(move.points, w)!
+    expect(added.index).toBe(2)
+    expect(
+      projectMove({ ...move, points: added.points }, controls(), w).keys.map(
+        (p) => p.at,
+      ),
+    ).toEqual([10, 58, 65, 105])
+    const split = insertPoint(move.points, { ...w, frame: w.start })!
+    expect(
+      projectMove({ ...move, points: split.points }, controls(), w).keys.map(
+        (p) => p.at,
+      ),
+    ).toEqual([10, 34, 58, 105])
+    expect(
+      insertPoint(move.points, { start: 22, end: 25, frame: 23 }),
+    ).toBeUndefined()
+    expect(move.points.length).toEqual(3)
+  })
+  it('shows the actual starter name in an approval or receipt', () => {
+    expect(stampedLabel({ id: 'choreo', tool: 'choreo/1' })).toBe('skChoreo')
+    expect(stampedLabel({ id: 'd'.repeat(32), tool: 'look/1' })).toBe('skLook')
   })
 })

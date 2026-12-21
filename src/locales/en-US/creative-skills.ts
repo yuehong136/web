@@ -220,4 +220,6 @@ export const skillLabels = {
   skWhy: 'Why is this unavailable?',
   skCamPrompt: 'Plan a camera move from text',
   skSeconds: '{{seconds}} s',
+  skPosition: 'Frame',
+  skShiftTime: 'Keyframe position',
 } as const

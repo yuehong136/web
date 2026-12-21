@@ -210,4 +210,6 @@ export const skillLabels = {
   skWhy: '为什么不可用',
   skCamPrompt: '根据文字编排镜头',
   skSeconds: '{{seconds}} 秒',
+  skPosition: '帧号',
+  skShiftTime: '关键帧位置',
 } as const

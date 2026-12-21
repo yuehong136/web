@@ -209,6 +209,41 @@
   .sk-monitor .cs-working-picture {
     border-radius: var(--radius-md);
   }
+  .sk-toggle {
+    display: none;
+  }
+  .sk-window {
+    position: absolute;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 1.5px var(--cs-image-text),
+      0 0 0 100vmax color-mix(in srgb, var(--cs-shade) 74%, transparent);
+  }
+  .sk-timing {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--space-sm);
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+  .sk-timing label {
+    display: flex;
+    font-size: inherit;
+    gap: var(--space-sm);
+    align-items: center;
+    color: inherit;
+    white-space: nowrap;
+  }
+  .sk-timing input {
+    width: 4.5rem;
+    text-align: end;
+    color: var(--color-fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .sk-timing > :last-child:not(code) {
+    grid-column: 1/-1;
+  }
   .sk-canopy {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -357,7 +392,30 @@
       display: none;
     }
     .sk-monitor .cs-screen {
+      position: relative;
       cursor: default;
+    }
+    .cs-direct button.sk-toggle {
+      display: inline-flex;
+      position: absolute;
+      inset-block-start: var(--space-2xs);
+      inset-inline-start: var(--space-2xs);
+      align-items: center;
+      gap: var(--space-xs);
+      padding-inline: var(--space-sm);
+      min-height: 2rem;
+      font-size: var(--text-xs);
+      color: var(--cs-image-text);
+      background: var(--cs-shade);
+      border: 1px solid var(--cs-image-text);
+      border-radius: var(--radius-md);
+    }
+    .sk-toggle svg {
+      width: 1rem;
+      height: 1rem;
+    }
+    .sk-timing label {
+      gap: var(--space-xs);
     }
     .sk-art {
       width: 2.875rem;

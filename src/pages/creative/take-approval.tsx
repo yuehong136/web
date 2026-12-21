@@ -23,7 +23,7 @@ import { Poster } from './media'
 import { useSession } from './session'
 import { Still } from './take-sources'
 
-import { toolLabels } from './skill-model'
+import { toolLabels, stampedLabel } from './skill-model'
 
 export const operationLabel = {
   frame: 'takeLocalFrame',
@@ -219,7 +219,7 @@ export function TakeApproval({
                 <dt>{tx('skSkills')}</dt>
                 <dd>
                   {tx('skRun', {
-                    name: scope.skill.title ?? tx(toolLabels[scope.skill.tool]),
+                    name: scope.skill.title ?? tx(stampedLabel(scope.skill)),
                     version: scope.skill.number,
                   })}
                 </dd>

@@ -31,6 +31,11 @@ export const toolLabels: Record<SkillRecipe['tool'], Label> = {
   'look/1': 'skLook',
   'animate/1': 'skVideo',
 }
+export function stampedLabel(skill: { id: string; tool: SkillRecipe['tool'] }) {
+  return Object.hasOwn(starterLabels, skill.id)
+    ? starterLabels[skill.id as SkillBuiltin]
+    : toolLabels[skill.tool]
+}
 export const tools = Object.keys(toolLabels) as SkillRecipe['tool'][]
 export type Entry = {
   id: string
@@ -153,7 +158,7 @@ export function motionPreview(
   recipe: SkillRecipe,
   knobs: Knobs,
   source: Subject,
-  range: Window,
+  range: Pick<Window, 'start' | 'end'>,
 ) {
   const fits = compatible(recipe, source)
   const { keys, problem } =

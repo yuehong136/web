@@ -2,8 +2,11 @@ import { DiamondPlus, DiamondMinus, Crosshair } from 'lucide-react'
 import { Slider } from '@/components/ui/slider'
 import type { SkillCamera } from '@/api/creative-recipes'
 import { Tool, useText } from './common'
-import { useTake } from './shoot-store'
-import { aimAt, type Aim } from './take-window'
+import { useSetup, useTake } from './shoot-store'
+import type { Aim } from './take-window'
+import { Numeric } from './inspector'
+import { tc } from './take-strip'
+import { frameSlot, insertPoint } from './skill-timing'
 import { ZoomGraph } from './skill-stage'
 
 type EditPoint = {
@@ -33,22 +36,29 @@ export function KeyFrameEditor({
       .getState()
       .seek(start + Math.round((points[to].at * (end - start - 1)) / 10000))
   }
-  function add() {
-    const gaps = points.slice(1).map((p, n) => p.at - points[n].at)
-    const gap = Math.max(...gaps)
-    if (points.length >= 8 || gap < 2) return
-    const prior = gaps.indexOf(gap)
-    const at = points[prior].at + Math.round(gap / 2)
-    const { x, y, zoom } = aimAt(points, at)
-    const next = [...points]
-    next.splice(prior + 1, 0, {
-      at,
-      x: Math.round(x),
-      y: Math.round(y),
-      zoom: Math.round(zoom),
+  const start = useSetup((s) => s.range.start)
+  const end = useSetup((s) => s.range.end)
+  const clip = useSetup((s) => !!s.source.clip)
+  const slot = clip ? frameSlot(points, i, { start, end }) : undefined
+  const fixed =
+    !inner ||
+    !slot ||
+    slot.locked ||
+    (slot.min === slot.max && slot.at === slot.min)
+  function setField(field: keyof Aim, value: number) {
+    update({
+      ...camera,
+      points: points.map((p, j) => (j === i ? { ...p, [field]: value } : p)),
     })
-    update({ ...camera, points: next })
-    select(prior + 1)
+  }
+  function move(n: number) {
+    if (slot && !fixed) setField('at', slot.position(n))
+  }
+  function add() {
+    const result = insertPoint(points, draft.getState().range)
+    if (!result) return
+    update({ ...camera, points: result.points })
+    select(result.index)
   }
   function remove() {
     if (!inner) return
@@ -56,13 +66,6 @@ export function KeyFrameEditor({
     select(i - 1)
   }
   const sliders = [
-    [
-      'at',
-      'skTime',
-      inner ? points[i - 1].at + 1 : 0,
-      inner ? points[i + 1].at - 1 : 10000,
-      100,
-    ],
     ['zoom', 'skScale', 100, 250, 1],
     ['x', 'takeX', 0, 1000, 10],
     ['y', 'takeY', 0, 1000, 10],
@@ -75,7 +78,9 @@ export function KeyFrameEditor({
           <Tool
             label={tx('takeAddKey')}
             onClick={add}
-            disabled={points.length >= 8}
+            disabled={
+              !keys.length || points.length >= 8 || end - start <= points.length
+            }
           >
             <DiamondPlus />
           </Tool>
@@ -98,25 +103,43 @@ export function KeyFrameEditor({
         ))}
       </div>
       <ZoomGraph keys={keys} select={select} />
+      {slot && (
+        <div className="sk-timing">
+          <Numeric
+            key={i}
+            value={slot.at}
+            label={tx('skPosition')}
+            min={fixed ? slot.at : slot.min}
+            max={fixed ? slot.at : slot.max}
+            disabled={fixed}
+            change={move}
+          />
+          <code title={tx('skTime')}>
+            {tc(slot.at)} · {Math.round(point.at / 10) / 10}%
+          </code>
+          {!fixed && slot.min < slot.max && (
+            <Slider
+              aria-label={tx('skShiftTime')}
+              aria-valuetext={tc(slot.at)}
+              min={slot.min}
+              max={slot.max}
+              step={1}
+              value={[Math.max(slot.min, Math.min(slot.at, slot.max))]}
+              onValueChange={([n]) => move(n)}
+            />
+          )}
+        </div>
+      )}
       {sliders.map(([field, label, min, max, unit]) => (
         <div className="cs-take-slider" key={field}>
           <span>{tx(label)}</span>
           <Slider
             aria-label={tx(label)}
             min={min}
-            max={Math.max(max, min + 1)}
+            max={max}
             step={1}
-            disabled={min >= max || (field === 'at' && !inner)}
             value={[point[field]]}
-            onValueChange={([n]) => {
-              if (field === 'at' && !inner) return
-              update({
-                ...camera,
-                points: points.map((p, j) =>
-                  j === i ? { ...p, [field]: n } : p,
-                ),
-              })
-            }}
+            onValueChange={([n]) => setField(field, n)}
           />
           <code>{point[field] / unit}%</code>
         </div>
