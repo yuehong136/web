@@ -1,0 +1,192 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .cs-board {
+    container: board / inline-size;
+  }
+  .cs-pose-bar {
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+  .cs-pose-row,
+  .cs-poses,
+  .cs-poses button,
+  .cs-pose-tip,
+  .cs-parts-view button span,
+  .cs-pivot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+  }
+  .cs-pose-row {
+    justify-content: space-between;
+  }
+  .cs-poses {
+    gap: var(--space-xs);
+    min-width: 0;
+  }
+  .cs-poses button {
+    cursor: pointer;
+    min-width: 0;
+    min-height: 2.35rem;
+    overflow: hidden;
+    background: var(--color-fill-muted);
+    border: 1px solid transparent;
+    padding: var(--space-2xs) var(--space-md) var(--space-2xs) var(--space-2xs);
+    border-radius: var(--radius-md);
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+    white-space: nowrap;
+  }
+  .cs-poses button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .cs-poses img {
+    width: clamp(2.6rem, 8cqw, 4.5rem);
+    aspect-ratio: 16/9;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+  }
+  .cs-poses button[aria-pressed='true'],
+  .cs-parts-view button[aria-pressed='true'] {
+    color: var(--color-accent-fg);
+    border-color: var(--color-accent-solid);
+    background: var(--color-accent-soft);
+  }
+  .cs-pose-tip {
+    margin-top: var(--space-xs);
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+    justify-content: flex-start;
+  }
+  .cs-pose-tip svg,
+  .cs-parts-view svg {
+    flex: none;
+    width: 1em;
+    height: 1em;
+  }
+  .cs-pose-tip strong {
+    flex: none;
+    color: var(--color-fg);
+  }
+  .cs-parts-view {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(9rem, 1fr);
+    padding: clamp(0.75rem, 2.8cqw, 2rem);
+    gap: clamp(0.625rem, 1.6cqw, 1rem);
+    background: var(--cs-tint);
+  }
+  .cs-parts-view button {
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    font-size: var(--text-xs);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .cs-poses button:enabled:hover,
+  .cs-parts-view button:hover {
+    border-color: var(--color-line-focus);
+  }
+  .cs-poses button:focus-visible,
+  .cs-parts-view button:focus-visible {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: 2px;
+  }
+  .cs-parts-view button span {
+    min-width: 0;
+    padding: var(--space-md);
+    justify-content: flex-start;
+  }
+  .cs-parts-view small {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-fg-muted);
+  }
+  .cs-texture,
+  .cs-part-icon {
+    background: repeating-conic-gradient(
+        var(--color-fill-muted) 0 25%,
+        transparent 25% 50%
+      )
+      0 0/18px 18px;
+    overflow: hidden;
+  }
+  .cs-texture {
+    padding: var(--space-sm);
+  }
+  .cs-texture img,
+  .cs-part-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .cs-part-icon {
+    border-radius: var(--radius-sm);
+    width: 2rem;
+    height: 1.5rem;
+    flex: none;
+  }
+  .cs-pivot {
+    justify-content: space-between;
+  }
+  .cs-pivot strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .cs-rotation {
+    display: grid;
+    gap: var(--space-xs);
+    font-size: var(--text-xs);
+    padding: var(--space-sm) var(--space-md);
+    background: var(--cs-tint);
+    border-radius: var(--radius-md);
+  }
+  .cs-rotation[data-inline='true'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-lg);
+    margin-top: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm) var(--space-sm);
+  }
+  .cs-rotation[data-inline='true'] > :nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+    margin-block: var(--space-xs);
+  }
+  .cs-joint summary {
+    font-size: var(--text-xs);
+    cursor: pointer;
+    color: var(--color-fg-muted);
+  }
+  .cs-joint .cs-fields {
+    margin-block: var(--space-xs);
+  }
+  @container board (width < 40rem) {
+    .cs-parts-view {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cs-poses button {
+      flex-direction: column;
+      padding: var(--space-2xs);
+      gap: var(--space-2xs);
+    }
+    .cs-poses img {
+      width: clamp(2.1rem, 16cqw, 4.8rem);
+    }
+    .cs-pose-bar {
+      padding: var(--space-sm);
+    }
+  }
+  @container board (width < 21rem) {
+    .cs-pose-row > button span {
+      display: none;
+    }
+  }
+}

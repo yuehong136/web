@@ -25,7 +25,11 @@ interface CanvasState {
   caption?: { layer: Layer; input: HTMLTextAreaElement }
 }
 interface Options {
-  change: (id: string, patch: Partial<Layer>) => void
+  change: (id: string, patch: Partial<Layer>) => boolean
+  linked: (
+    id: string,
+    patch: Partial<Layer>,
+  ) => { id: string; x: number; y: number; locked: boolean }[]
   select: (id: string) => void
   stroke: (layer: Layer) => void
   activate: (layer: Layer) => void
@@ -124,7 +128,7 @@ export function createDrawing(
   function updatePin() {
     const node = resize.nodes()[0]
     const show =
-      !!node && !!(node.offsetX() || node.offsetY() || node.rotation())
+      !!node && !!state?.board.layers.find((l) => l.id === state?.active)?.pivot
     pin.visible(show)
     if (show) pin.position(node.getAbsolutePosition())
   }
@@ -287,10 +291,43 @@ export function createDrawing(
       nodes.set(l.id, group)
       group.on('pointerdown', () => controls.select(l.id))
       group.on('dblclick dbltap', () => controls.activate(l))
-      group.on('transform', updatePin)
+      const geometry = () =>
+        resizeImage(
+          l,
+          [width, height],
+          group.x(),
+          group.y(),
+          group.scaleX(),
+          group.scaleY(),
+        )
+      let companions = new Set<string>()
+      const preview = () => {
+        updatePin()
+        const linked = controls.linked(l.id, geometry())
+        const next = new Set<string>()
+        for (const { id, x, y, locked } of linked) {
+          const child = nodes.get(id)
+          if (child && !locked) {
+            child.position({
+              x: (x * width) / 1000 + child.offsetX(),
+              y: (y * height) / 1000 + child.offsetY(),
+            })
+            next.add(id)
+          }
+        }
+        // Returning to the initial point may remove all deltas.
+        for (const id of companions)
+          if (!next.has(id)) {
+            const before = s.board.layers.find((item) => item.id === id)
+            if (before)
+              nodes.get(id)?.position(placeImage(before, [width, height]))
+          }
+        companions = next
+      }
+      group.on('transform', preview)
       group.on('dragmove', () => {
         if (place.rotation) {
-          updatePin()
+          preview()
           return
         }
         const x = group.x() - place.offsetX,
@@ -303,20 +340,10 @@ export function createDrawing(
           x: snap(x, width, w) + place.offsetX,
           y: snap(y, height, h) + place.offsetY,
         })
-        updatePin()
+        preview()
       })
       group.on('dragend transformend', () => {
-        controls.change(
-          l.id,
-          resizeImage(
-            l,
-            [width, height],
-            group.x(),
-            group.y(),
-            group.scaleX(),
-            group.scaleY(),
-          ),
-        )
+        if (!controls.change(l.id, geometry()) && state) draw(state)
       })
     }
     selection(s)

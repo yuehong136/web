@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -24,7 +25,10 @@ import { ASSET_DRAG, useActions } from './actions'
 import { Tool, useText } from './common'
 import { FrameReview } from './frame-review'
 import { createDrawing, type Drawing, type Instrument } from './drawing-scene'
-import { addLayer, newLayer, patchLayer } from './edit-policy'
+import { addLayer, newLayer } from './edit-policy'
+import { rig } from './character'
+import { dependents, poseChange } from './character-motion'
+import { PoseBar, PartsSheet } from './pose-bar'
 import { useMedia } from './media'
 import { useDesk, useSession } from './session'
 import { InlineCaption } from './inline-caption'
@@ -191,7 +195,7 @@ function BoardReview({ before, after }: { before: Artboard; after: Artboard }) {
   )
 }
 
-export function Board() {
+export function Board({ compact = false }: { compact?: boolean }) {
   const { caps, store, library } = useSession()
   const tx = useText()
   const host = useRef<HTMLDivElement>(null)
@@ -199,6 +203,9 @@ export function Board() {
   const active = useDesk((s) => s.layer)
   const trial = useDesk((s) => s.trial)
   const board = useDesk((s) => s.doc.board)
+  const skeleton = caps.pivots ? rig(board, library) : undefined
+  const [expanded, setExpanded] = useState(false)
+  const sheet = !!skeleton && expanded && !trial
   const [editing, setEditing] = useState<Layer>()
   const field = useRef<HTMLTextAreaElement>(null)
   const [zoom, scale] = useState(1)
@@ -207,6 +214,26 @@ export function Board() {
     color: '#f5663e',
     size: 9,
   })
+  const apply = useEffectEvent((id: string, patch: Partial<Layer>) =>
+    poseChange(
+      store.getState(),
+      library,
+      caps.formats[board.format],
+      id,
+      patch,
+    ),
+  )
+  const linked = useEffectEvent((id: string, patch: Partial<Layer>) =>
+    skeleton && store.getState().linkParts
+      ? dependents(
+          store.getState().doc,
+          library,
+          id,
+          patch,
+          caps.formats[board.format],
+        )
+      : [],
+  )
   const caption = board.layers.find(
     (l) => l.id === active && l.kind === 'text' && l.visible && !l.locked,
   )
@@ -218,10 +245,8 @@ export function Board() {
         if (layer.kind === 'text') setEditing(layer)
         else store.getState().inspect('layers', true)
       },
-      change: (id, patch) =>
-        store
-          .getState()
-          .edit((doc) => ({ document: patchLayer(doc, id, patch), focus: id })),
+      change: (id, patch) => apply(id, patch),
+      linked: (id, patch) => linked(id, patch),
       stroke: (layer) => store.getState().edit((doc) => addLayer(doc, layer)),
     })
     scene.current = drawing
@@ -277,8 +302,19 @@ export function Board() {
       {trial && (
         <BoardReview before={board} after={trial.edit.document.board} />
       )}
+      {skeleton && !trial && (
+        <PoseBar
+          skeleton={skeleton}
+          handset={compact}
+          sheet={sheet}
+          setSheet={setExpanded}
+        />
+      )}
+      {skeleton && sheet && (
+        <PartsSheet skeleton={skeleton} close={() => setExpanded(false)} />
+      )}
       <div
-        hidden={!!trial}
+        hidden={!!trial || sheet}
         className="cs-board-viewport"
         onPointerDownCapture={(event) => {
           if (field.current && event.target !== field.current)
@@ -300,7 +336,7 @@ export function Board() {
         )}
       </div>
       <BoardImages board={board} drawing={scene} />
-      {!trial && (
+      {!trial && !sheet && (
         <div className="cs-board-dock">
           <div className="cs-tools">
             {buttons.map(([id, Icon]) => (

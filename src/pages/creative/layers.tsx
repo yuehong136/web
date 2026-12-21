@@ -27,7 +27,12 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select'
+import { LayerRotation } from './layer-rotation'
 import { useActions } from './actions'
+import { centre } from './board-geometry'
+import { rig } from './character'
+import { poseChange } from './character-motion'
+import { Poster } from './media'
 import { Aspect, Tool, useText } from './common'
 import { addLayer, patchLayer } from './edit-policy'
 import { Numeric } from './inspector'
@@ -35,17 +40,27 @@ import { useDesk, useSession } from './session'
 import { clamp, reorder } from './timeline'
 
 function LayerDetails({ layer }: { layer: Layer }) {
-  const { caps, store } = useSession()
+  const { caps, store, library } = useSession()
   const tx = useText()
   const id = useId()
   const [content, setContent] = useState<string>()
-  const set = (patch: Partial<Layer>, group?: string) =>
-    store
-      .getState()
-      .edit(
-        (doc) => ({ document: patchLayer(doc, layer.id, patch) }),
-        group ? layer.id + group : undefined,
+  const set = (patch: Partial<Layer>, group?: string) => {
+    const state = store.getState()
+    const name = group ? layer.id + group : undefined
+    if (layer.kind === 'image')
+      return poseChange(
+        state,
+        library,
+        caps.formats[state.doc.board.format],
+        layer.id,
+        patch,
+        name,
       )
+    return state.edit(
+      (doc) => ({ document: patchLayer(doc, layer.id, patch) }),
+      name,
+    )
+  }
   return (
     <fieldset className="cs-form" disabled={layer.locked}>
       {layer.kind === 'text' && (
@@ -147,13 +162,33 @@ function LayerDetails({ layer }: { layer: Layer }) {
           )
         })}
       </div>
+      {layer.kind === 'image' && caps.pivots && (
+        <details className="cs-joint">
+          <summary>{tx('lanPivot')}</summary>
+          <div className="cs-fields">
+            {(['x', 'y'] as const).map((key) => (
+              <Numeric
+                key={key}
+                label={tx(key === 'x' ? 'lanPivotX' : 'lanPivotY') + ' ‰'}
+                max={1000}
+                value={(layer.pivot ?? centre)[key]}
+                change={(v) =>
+                  set({ pivot: { ...(layer.pivot ?? centre), [key]: v } })
+                }
+              />
+            ))}
+          </div>
+          <span className="cs-muted">{tx('lanJointHint')}</span>
+        </details>
+      )}
     </fieldset>
   )
 }
 
 export function LayersPanel() {
   const tx = useText()
-  const { store, library, sharedBranch } = useSession()
+  const space = useSession()
+  const { store, library, sharedBranch } = space
   const { remove, lock } = useActions()
   const board = useDesk((s) => s.doc.board)
   const focus = useDesk((s) => s.layer)
@@ -208,10 +243,14 @@ export function LayersPanel() {
           }}
         />
       </div>
+      {layer?.kind === 'image' && space.caps.pivots && (
+        <LayerRotation layer={layer} linked={!!rig(board, library)} />
+      )}
       {!board.layers.length && <p>{tx('noLayers')}</p>}
       <div className="cs-layer-list">
         {board.layers.toReversed().map((l) => {
           const Icon = icons[l.kind]
+          const image = l.asset_id && library.get(l.asset_id)
           const title =
             l.kind === 'text'
               ? l.text
@@ -226,7 +265,13 @@ export function LayersPanel() {
                 aria-pressed={l.id === focus}
                 onClick={() => store.setState({ layer: l.id, group: null })}
               >
-                <Icon />
+                {image ? (
+                  <span className="cs-part-icon">
+                    <Poster space={space} asset={image} />
+                  </span>
+                ) : (
+                  <Icon />
+                )}
                 <span className="truncate">{title}</span>
               </button>
               <Tool

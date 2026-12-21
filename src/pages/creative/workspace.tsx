@@ -395,7 +395,7 @@ export function Workspace() {
                 <Suspense
                   fallback={<output className="m-auto">{tx('loading')}</output>}
                 >
-                  <Board />
+                  <Board compact={compact} />
                 </Suspense>
               )}
             </div>
