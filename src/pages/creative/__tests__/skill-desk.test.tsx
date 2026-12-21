@@ -9,6 +9,7 @@ import { jobs } from '@/api/creative-jobs'
 import { shoots, type ShootModel } from '@/api/creative-shoots'
 import type { SkillCard } from '@/api/creative-recipes'
 import { studioSkills } from '@/api/creative-skills'
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { keyOf } from '../common'
 import { SessionProvider } from '../session'
@@ -578,6 +579,11 @@ it('shows a localized import error and clears it as soon as the artist corrects 
   const alert = document.querySelector('dialog [role=alert]')!
   expect(alert.textContent).toContain('文件格式、版本或参数不受支持')
   expect(alert.textContent).not.toContain('other-tenant-id')
+  const check = cache
+    .getMutationCache()
+    .getAll()
+    .find((m) => m.state.status === 'error')
+  expect(check?.meta?.errorFeedback).toBe(MutationErrorFeedback.Local)
   expect(find('载入')).toBeUndefined()
   await fill(field, JSON.stringify(move.package))
   expect(document.querySelector('dialog [role=alert]')).toBeNull()

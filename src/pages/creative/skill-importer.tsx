@@ -15,6 +15,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { Problem, useText } from './common'
 import { download } from './download'
 import { toolLabels } from './skill-model'
@@ -32,12 +33,14 @@ export function SkillImporter({
   const picker = useRef<HTMLInputElement>(null)
   const [text, paste] = useState('')
   const read = useMutation({
+    meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: readSkill,
     retry: false,
     networkMode: 'always',
     gcTime: 0,
   })
   const cli = useMutation({
+    meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: studioSkills.cli,
     onSuccess: (v) => download(v, 'cairvo_skill.py'),
     retry: false,

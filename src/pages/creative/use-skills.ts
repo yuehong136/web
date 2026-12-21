@@ -8,6 +8,7 @@ import {
 import { newId } from '@/api/creative'
 import type { SkillCard, SkillEdition } from '@/api/creative-recipes'
 import { studioSkills } from '@/api/creative-skills'
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useSession } from './session'
 
 export const skillKeys = {
@@ -55,6 +56,7 @@ export function useSkillWrites(onSave: (card: SkillCard) => void) {
   const cache = useQueryClient()
   const latch = useRef(false)
   const result = useMutation({
+    meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationKey: skillKeys.write(owner),
     mutationFn: (op: Write) =>
       'retire' in op
