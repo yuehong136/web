@@ -174,8 +174,16 @@ function KitDownload({ job }: { job: Receipt }) {
         {tx('exDownload')}
       </Button>
       <small>
-        {tx('sizeMb', { n: ((job.bytes ?? 0) / 1024 ** 2).toFixed(2) })} ·
-        SHA-256 <code title={job.sha256 ?? ''}>{job.sha256?.slice(0, 12)}</code>
+        {tx('sizeMb', { n: ((job.bytes ?? 0) / 1024 ** 2).toFixed(2) })}
+        {job.sha256 && (
+          <>
+            {' '}
+            ·{' '}
+            <code title={job.sha256}>
+              {tx('rvDigest', { value: job.sha256.slice(0, 12) })}
+            </code>
+          </>
+        )}
       </small>
       <Problem reason={file.error} />
     </>

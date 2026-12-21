@@ -237,4 +237,7 @@ export const reviewLabels = {
   rvPublishCheck: '将第 {{n}} 版发布到项目？',
   rvFinalize: '确认发布此版',
   rvStableTime: '时长不变 · {{time}}',
+  rvDigest: 'SHA-256 · {{value}}',
+  rvKeyIn: 'I',
+  rvKeyOut: 'O',
 } as const

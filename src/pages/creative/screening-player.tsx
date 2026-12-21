@@ -181,7 +181,7 @@ function Transport({
                 active={frame === range?.start}
                 onClick={() => mark('in')}
               >
-                <b>I</b>
+                <b>{tx('rvKeyIn')}</b>
               </Tool>
               <Tool
                 disabled={locked}
@@ -191,7 +191,7 @@ function Transport({
                 active={frame + 1 === range?.end}
                 onClick={() => mark('out')}
               >
-                <b>O</b>
+                <b>{tx('rvKeyOut')}</b>
               </Tool>
               {range && !locked && (
                 <Tool

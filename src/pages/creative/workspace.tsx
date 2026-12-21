@@ -214,7 +214,9 @@ export function Workspace() {
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
-          if (!trial && !directing && !reviewing) files.setOver(true)
+          // File drags from a portalled dialog also bubble through React.
+          if (!trial && !directing && !reviewing)
+            files.setOver(e.currentTarget.contains(e.target as Node))
         }
       }}
       onDragLeave={(e) => {
@@ -224,7 +226,13 @@ export function Workspace() {
       onDrop={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
-          if (!trial && !directing && !reviewing)
+          files.setOver(false)
+          if (
+            !trial &&
+            !directing &&
+            !reviewing &&
+            e.currentTarget.contains(e.target as Node)
+          )
             files.add(e.dataTransfer.files)
         }
       }}

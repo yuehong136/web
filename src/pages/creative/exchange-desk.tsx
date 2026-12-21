@@ -317,7 +317,7 @@ function Sources() {
               {tx('sizeMb', { n: (asset.size / 1024 ** 2).toFixed(2) })}
             </small>
             <code title={asset.digest}>
-              SHA-256 · {asset.digest.slice(0, 12)}
+              {tx('rvDigest', { value: asset.digest.slice(0, 12) })}
             </code>
           </div>
           <Button

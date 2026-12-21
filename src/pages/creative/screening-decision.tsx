@@ -53,7 +53,9 @@ function Snapshot({
         {manifest.width} × {manifest.height} · {tx('rvApprovedBy')}{' '}
         {dateTime(manifest.approved)}
       </small>
-      <code title={tx('rvHash')}>SHA-256 · {manifest.sha256}</code>
+      <code title={tx('rvHash')}>
+        {tx('rvDigest', { value: manifest.sha256 })}
+      </code>
       {download && (
         <Button
           size="sm"

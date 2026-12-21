@@ -240,4 +240,7 @@ export const reviewLabels = {
   rvPublishCheck: 'Publish v{{n}} to this project?',
   rvFinalize: 'Confirm release',
   rvStableTime: 'Duration unchanged · {{time}}',
+  rvDigest: 'SHA-256 · {{value}}',
+  rvKeyIn: 'I',
+  rvKeyOut: 'O',
 } as const
