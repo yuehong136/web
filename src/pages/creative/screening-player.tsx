@@ -363,7 +363,9 @@ export function ScreeningPlayer({
             ) : (
               <small>{tx('rvDifferentFormat')}</small>
             )}
-            <small className="rv-sync">{tx('rvSync')}</small>
+            <small className="rv-sync">
+              {tx(screen.kind === 'board' ? 'rvSyncBoard' : 'rvSync')}
+            </small>
           </div>
         )}
         {controls}

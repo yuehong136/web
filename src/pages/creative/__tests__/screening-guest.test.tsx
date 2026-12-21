@@ -1,4 +1,5 @@
 import { act } from 'react'
+import { t } from 'i18next'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -116,7 +117,9 @@ it('never probes a room or uses session authentication for an incomplete link', 
 it('reveals drawing and text only for a writable room', async () => {
   vi.spyOn(guestReview, 'room').mockResolvedValue({ ...item, feedback: true })
   await show(secret)
-  expect(host.querySelector('textarea')).not.toBeNull()
+  const input = host.querySelector('textarea')!
+  expect(input.placeholder).toBe(t('creative.rvWriteBoard'))
+  expect(input.getAttribute('aria-label')).toBe(input.placeholder)
   expect(host.querySelector('[role=radiogroup]')).not.toBeNull()
   expect(host.querySelector('.rv-compose [aria-pressed]')).toBeNull()
 })
@@ -132,6 +135,9 @@ it('allows range shortcuts from the scrubber without hijacking cursor keys or ty
     feedback: true,
   })
   await show(secret)
+  expect(host.querySelector('textarea')?.placeholder).toBe(
+    t('creative.rvWrite'),
+  )
   const slider = host.querySelector<HTMLInputElement>('input[type=range]')!
   const press = (el: HTMLElement, key: string) =>
     el.dispatchEvent(
@@ -157,6 +163,7 @@ it('allows range shortcuts from the scrubber without hijacking cursor keys or ty
     expect(press(slider, 'ArrowRight')).toBe(true)
   })
   const input = host.querySelector('textarea')!
+  expect(input.placeholder).toBe(t('creative.rvWriteSpan'))
   act(() => {
     expect(press(input, 'i')).toBe(true)
   })

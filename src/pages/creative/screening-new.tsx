@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useEffectEvent,
   useId,
@@ -30,6 +32,10 @@ import { isDirty } from './desk'
 import { useDesk, useJobs, useSession } from './session'
 import { useSceneVersion } from './use-scene-version'
 import { duration, indexCut, timecode } from './timeline'
+
+const Proof = lazy(() =>
+  import('./board').then((m) => ({ default: m.BoardProof })),
+)
 
 export type ReviewSeed = { revision_id: string; media_id: string }
 type Props = {
@@ -155,14 +161,7 @@ export function NewScreening({ scope, items, seed, open, save }: Props) {
   const ok =
     !!existing ||
     (!!available && !!title && (!!media || caps.media) && !query.isLoading)
-  const display = board
-    ? [
-        still ??
-          library.get(
-            doc?.board.layers.find((l) => l.asset_id)?.asset_id ?? '',
-          ),
-      ]
-    : shots.slice(0, 3).map((s) => s.asset)
+  const display = board ? [still] : shots.slice(0, 3).map((s) => s.asset)
   const history = data.history.filter((v) => v.branch_id === scope.bid)
   if (revision && !history.some((v) => v.id === revision.id))
     history.unshift(revision)
@@ -184,7 +183,11 @@ export function NewScreening({ scope, items, seed, open, save }: Props) {
             display.map((asset, i) => (
               <div key={i}>
                 {asset ? (
-                  <Poster space={ctx} asset={asset} />
+                  <Poster space={ctx} asset={asset} detail={i === 0} />
+                ) : board && doc && available ? (
+                  <Suspense fallback={<Frame />}>
+                    <Proof board={doc.board} zoom={1} />
+                  </Suspense>
                 ) : board ? (
                   <Frame />
                 ) : (
@@ -202,7 +205,14 @@ export function NewScreening({ scope, items, seed, open, save }: Props) {
             <code>
               {caps.formats[board ? doc.board.format : doc.format].join(' × ')}
             </code>
-            {!board && (
+            {board ? (
+              <>
+                <span>{tx('layerCount', { n: doc.board.layers.length })}</span>
+                {!!available && (
+                  <span>{tx(still ? 'rvBoardReady' : 'rvBoardProof')}</span>
+                )}
+              </>
+            ) : (
               <>
                 <span>{tx('rvShots', { n: doc.clips.length })}</span>
                 <code>{timecode(duration(doc))}</code>
@@ -214,7 +224,7 @@ export function NewScreening({ scope, items, seed, open, save }: Props) {
       <div className="rv-form">
         <div className="rv-field">
           <h2>{tx('rvCreate')}</h2>
-          <p>{tx('rvNotice')}</p>
+          <p>{tx(board ? 'rvNoticeBoard' : 'rvNotice')}</p>
         </div>
         {dirty && (
           <div className="rv-field">
@@ -277,11 +287,7 @@ export function NewScreening({ scope, items, seed, open, save }: Props) {
             />
           </Label>
         )}
-        {existing && (
-          <p>
-            {existing.title} · {tx('rvExact')}
-          </p>
-        )}
+        {existing && <p>{existing.title}</p>}
         {!existing && doc && (
           <p>
             {tx(
@@ -321,7 +327,7 @@ export function NewScreening({ scope, items, seed, open, save }: Props) {
         </Button>
         <div className="rv-row rv-snapshot-tip">
           <ShieldCheck />
-          <small>{tx('rvExact')}</small>
+          <small>{tx(board ? 'rvExactBoard' : 'rvExact')}</small>
         </div>
       </div>
     </div>

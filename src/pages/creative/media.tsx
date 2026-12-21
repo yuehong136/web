@@ -128,12 +128,15 @@ export function useVisible<T extends HTMLElement>(margin = '120px') {
 export function Poster({
   space,
   asset,
+  detail = false,
   ...props
-}: { space: Space; asset: Asset } & Omit<
+}: { space: Space; asset: Asset; detail?: boolean } & Omit<
   ComponentProps<'img'>,
   'alt' | 'src'
 >) {
-  const { url, isError } = useMedia(space, asset, 'poster')
+  const large =
+    detail && asset.kind === 'image' && asset.variants.includes('proxy')
+  const { url, isError } = useMedia(space, asset, large ? 'proxy' : 'poster')
   const tx = useText()
   if (asset.kind === 'audio') return <Waveform asset={asset} />
   return isError ? (

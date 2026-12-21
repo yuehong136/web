@@ -89,6 +89,10 @@ function Composer({
   const reply = useStore(store, (s) => s.reply)
   const marks = useStore(store, (s) => s.marks.length)
   const required = useStore(store, (s) => s.blocking)
+  const span = useStore(
+    store,
+    (s) => !!s.range && s.range.end - s.range.start > 1,
+  )
   const closed = reply && !roots.some((n) => n.id === reply.id && !n.resolved)
   const prior = useRef<{ payload: string; key: string } | null>(null)
   const post = useMutation({
@@ -124,6 +128,15 @@ function Composer({
         {tx(frozen ? 'rvClosed' : 'rvRead')}
       </small>
     )
+  const hint = tx(
+    reply
+      ? 'rvWriteReply'
+      : screen.kind === 'board'
+        ? 'rvWriteBoard'
+        : span
+          ? 'rvWriteSpan'
+          : 'rvWrite',
+  )
   const audience = reply?.shared ? 'rvPublic' : 'rvInternal'
   return (
     <div className="rv-compose">
@@ -161,8 +174,8 @@ function Composer({
         maxLength={2000}
         value={body}
         readOnly={pending || !edit}
-        aria-label={tx(reply ? 'rvWriteReply' : 'rvWrite')}
-        placeholder={tx(reply ? 'rvWriteReply' : 'rvWrite')}
+        aria-label={hint}
+        placeholder={hint}
         onFocus={() => store.getState().freeze()}
         onChange={(e) => {
           store.getState().freeze()
