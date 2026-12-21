@@ -1,8 +1,10 @@
+import { reviewLabels } from './creative-review'
 import { sceneLabels } from './creative-scenes'
 import { shootLabels } from './creative-shoot'
 
 export default {
   creative: {
+    ...reviewLabels,
     ...sceneLabels,
     ...shootLabels,
     brand: 'Cairvo Studio',

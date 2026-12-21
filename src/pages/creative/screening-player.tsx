@@ -1,0 +1,429 @@
+import {
+  useState,
+  type ReactNode,
+  type CSSProperties,
+  type RefObject,
+} from 'react'
+import { useStore } from 'zustand'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  Pause,
+  Play,
+  Repeat,
+  SplitSquareHorizontal,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react'
+import type { Feedback, ScreenInfo, Screening } from '@/api/creative-reviews'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Problem, Tool, useText } from './common'
+import { clamp, FPS, timecode } from './timeline'
+import { Brushes, Drawing } from './screening-drawing'
+import { stamp, type ScreenStore } from './screening-model'
+import { useScreeningClock } from './use-screening-clock'
+import styles from './screening-player.css?inline'
+
+type Reel = { source: string; screen: ScreenInfo; name?: string }
+type PickNote = (n: Feedback) => void
+function Rail({
+  store,
+  roots,
+  choose,
+}: {
+  store: ScreenStore
+  roots: Feedback[]
+  choose: PickNote
+}) {
+  const tx = useText()
+  const frame = useStore(store, (s) => s.frame)
+  const range = useStore(store, (s) => s.range)
+  const selected = useStore(store, (s) => s.selected)
+  const [hover, peek] = useState<number>()
+  const { frames, seek } = store.getState()
+  const last = frames - 1
+  const pct = (n: number) => (100 * n) / Math.max(1, last) + '%'
+  const from = range?.start ?? 0
+  const seconds = Math.max(1, Math.ceil(frames / FPS / 7))
+  return (
+    <div
+      className="rv-rail"
+      style={
+        {
+          '--cursor': pct(frame),
+          '--step': pct(seconds * FPS),
+        } as CSSProperties
+      }
+    >
+      <fieldset className="rv-marks" aria-label={tx('rvMarkers')}>
+        {roots.map((n) => (
+          <button
+            key={n.id}
+            type="button"
+            aria-pressed={n.id === selected}
+            title={stamp(n) + ' · ' + n.body}
+            aria-label={stamp(n) + ' · ' + n.body}
+            data-resolved={n.resolved}
+            data-blocking={n.blocking}
+            style={{ left: pct(n.start) }}
+            onClick={() => choose(n)}
+          />
+        ))}
+      </fieldset>
+      <div className="rv-rail-bar">
+        {range && (
+          <b style={{ left: pct(from), width: pct(range.end - 1 - from) }} />
+        )}
+        {/* eslint-disable-next-line no-restricted-syntax -- The time ruler carries frame ticks, a selection and markers outside the shared slider track. */}
+        <input
+          type="range"
+          aria-label={tx('rvRuler')}
+          aria-valuetext={timecode(frame)}
+          min={0}
+          max={last}
+          step={1}
+          value={frame}
+          onChange={(e) => seek(e.currentTarget.valueAsNumber)}
+          onPointerMove={(e) => {
+            const box = e.currentTarget.getBoundingClientRect()
+            peek(
+              clamp(
+                Math.round(((e.clientX - box.left) * last) / box.width),
+                0,
+                last,
+              ),
+            )
+          }}
+          onPointerLeave={() => peek(undefined)}
+          onPointerCancel={() => peek(undefined)}
+        />
+        {hover !== undefined && (
+          <code
+            style={{ left: 'clamp(3rem, ' + pct(hover) + ', 100% - 3rem)' }}
+          >
+            {timecode(hover)}
+          </code>
+        )}
+      </div>
+    </div>
+  )
+}
+function Transport({
+  store,
+  roots,
+  choose,
+  muted,
+  mute,
+  edit,
+  children,
+}: {
+  store: ScreenStore
+  roots: Feedback[]
+  choose: PickNote
+  muted: boolean
+  mute: () => void
+  edit: boolean
+  children?: ReactNode
+}) {
+  const tx = useText()
+  const frame = useStore(store, (s) => s.frame)
+  const playing = useStore(store, (s) => s.playing)
+  const range = useStore(store, (s) => s.range)
+  const loop = useStore(store, (s) => s.loop)
+  const locked = useStore(store, (s) => !!s.reply || s.posting)
+  const { seek, frames, toggle, mark } = store.getState()
+  const marks = useStore(store, (s) => s.marks.length)
+  const canLoop = !!range && range.end - range.start > 1
+  return (
+    <div className="rv-deck">
+      <Rail store={store} roots={roots} choose={choose} />
+      <div className="rv-deck-controls">
+        <div className="rv-row">
+          <Tool
+            label={tx(playing ? 'playing' : 'play')}
+            shortcut="Space"
+            className="rv-play"
+            onClick={toggle}
+          >
+            {playing ? <Pause /> : <Play />}
+          </Tool>
+          <Tool
+            label={tx('prevFrame')}
+            shortcut="←"
+            disabled={frame === 0}
+            onClick={() => seek(frame - 1)}
+          >
+            <ChevronLeft />
+          </Tool>
+          <Tool
+            label={tx('nextFrame')}
+            shortcut="→"
+            disabled={frame === frames - 1}
+            onClick={() => seek(frame + 1)}
+          >
+            <ChevronRight />
+          </Tool>
+          <code title={tx('rvFullTime', { time: timecode(frames) })}>
+            {timecode(frame)}
+            <span> / {timecode(frames)}</span>
+          </code>
+        </div>
+        <div className="rv-row">
+          {edit && (
+            <>
+              <Tool
+                disabled={locked}
+                label={tx('markIn')}
+                shortcut="I"
+                aria-keyshortcuts="I"
+                active={frame === range?.start}
+                onClick={() => mark('in')}
+              >
+                <b>I</b>
+              </Tool>
+              <Tool
+                disabled={locked}
+                label={tx('markOut')}
+                shortcut="O"
+                aria-keyshortcuts="O"
+                active={frame + 1 === range?.end}
+                onClick={() => mark('out')}
+              >
+                <b>O</b>
+              </Tool>
+              {range && !locked && (
+                <Tool
+                  label={tx('rvClear')}
+                  disabled={!!marks}
+                  onClick={() => store.setState({ range: null, loop: false })}
+                >
+                  <X />
+                </Tool>
+              )}
+            </>
+          )}
+          <Tool
+            label={tx(canLoop ? 'rvLoop' : 'rvLoopOne')}
+            active={loop && canLoop}
+            disabled={!canLoop}
+            onClick={() => {
+              store.setState({ loop: !loop })
+              if (!loop && range) seek(range.start, true)
+            }}
+          >
+            <Repeat />
+          </Tool>
+          <Tool label={tx(muted ? 'unmute' : 'mute')} onClick={mute}>
+            {muted ? <VolumeX /> : <Volume2 />}
+          </Tool>
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+function Picture({
+  reel,
+  video,
+  muted,
+  fail,
+  children,
+  track,
+}: {
+  reel: Reel
+  video: RefObject<HTMLVideoElement | null>
+  muted: boolean
+  fail: () => void
+  children?: ReactNode
+  track?: string
+}) {
+  const { screen, name, source } = reel
+  return (
+    <div className="rv-pane">
+      <div
+        className="rv-aperture"
+        style={{ '--ratio': screen.width / screen.height } as CSSProperties}
+      >
+        {screen.kind === 'review' ? (
+          <video
+            aria-label={screen.title}
+            ref={video}
+            src={source}
+            preload="auto"
+            playsInline
+            muted={muted}
+            onError={fail}
+          >
+            <track
+              kind="captions"
+              srcLang="und"
+              src={track}
+              default={!!track}
+            />
+          </video>
+        ) : (
+          <img
+            src={source}
+            draggable={false}
+            alt={screen.title}
+            onError={fail}
+          />
+        )}
+        {children}
+      </div>
+      {name && <span className="rv-label">{name}</span>}
+    </div>
+  )
+}
+function ReferenceEnd({
+  store,
+  item,
+}: {
+  store: ScreenStore
+  item: Screening
+}) {
+  const tx = useText()
+  const ended = useStore(store, (s) => s.frame >= item.frames)
+  return ended ? <span className="rv-end">{tx('rvPastEnd')}</span> : null
+}
+export function ScreeningPlayer({
+  reel,
+  other,
+  store,
+  roots,
+  edit,
+  choose,
+  children,
+  track,
+}: {
+  reel: Reel
+  other?: Reel & { screen: Screening }
+  store: ScreenStore
+  roots: Feedback[]
+  edit: boolean
+  choose: PickNote
+  children?: ReactNode
+  track?: string
+}) {
+  const { player, reference, failure, fail } = useScreeningClock(
+    store,
+    reel.source,
+    other?.source,
+  )
+  const [muted, mute] = useState(false)
+  const [hidden, hide] = useState(false)
+  const [mode, setMode] = useState<'pair' | 'wipe'>('pair')
+  const [ratio, wipeTo] = useState(50)
+  const tx = useText()
+  const screen = reel.screen
+  const fits =
+    other &&
+    other.screen.width * screen.height === other.screen.height * screen.width
+  const wipe = !!fits && mode === 'wipe'
+  const first = other && (
+    <Picture reel={other} video={reference} muted fail={() => fail(true)}>
+      <ReferenceEnd item={other.screen} store={store} />
+    </Picture>
+  )
+  const controls = (
+    <Brushes
+      store={store}
+      hidden={hidden}
+      toggle={() => hide(!hidden)}
+      edit={edit && !wipe}
+    />
+  )
+  return (
+    <section className="rv-player" aria-label={tx('rvScreen')}>
+      <style>{styles}</style>
+      <div className="rv-player-tools">
+        {other && (
+          <div className="rv-row">
+            {fits ? (
+              <SegmentedControl
+                size="sm"
+                value={mode}
+                onValueChange={setMode}
+                aria-label={tx('rvSwitch')}
+                options={[
+                  { value: 'pair', icon: <Columns2 />, label: tx('rvPair') },
+                  {
+                    value: 'wipe',
+                    icon: <SplitSquareHorizontal />,
+                    label: tx('rvWipe'),
+                  },
+                ]}
+              />
+            ) : (
+              <small>{tx('rvDifferentFormat')}</small>
+            )}
+            <small className="rv-sync">{tx('rvSync')}</small>
+          </div>
+        )}
+        {controls}
+      </div>
+      <div
+        className="rv-projector"
+        data-pair={!!other && !wipe}
+        data-wipe={wipe}
+        style={{ '--wipe': ratio + '%' } as CSSProperties}
+      >
+        {first}
+        <Picture
+          reel={{ ...reel, name: other ? reel.name : undefined }}
+          video={player}
+          track={track}
+          muted={muted}
+          fail={() => fail(true)}
+        >
+          <Drawing
+            store={store}
+            roots={roots}
+            ratio={screen.width / screen.height}
+            edit={edit && !wipe}
+            hidden={hidden}
+          />
+        </Picture>
+        {wipe && (
+          <>
+            <div className="rv-splitter" />
+            {/* eslint-disable-next-line no-restricted-syntax -- The entire image acts as a keyboard-accessible wipe surface. */}
+            <input
+              className="rv-wipe"
+              aria-label={tx('rvWipe')}
+              type="range"
+              min={0}
+              max={100}
+              value={ratio}
+              onChange={(e) => wipeTo(Number(e.currentTarget.value))}
+            />
+          </>
+        )}
+      </div>
+      {failure && (
+        <Problem reason="playback_failed" dismiss={() => fail(false)} />
+      )}
+      {screen.kind === 'review' ? (
+        <Transport
+          store={store}
+          roots={roots}
+          choose={choose}
+          muted={muted}
+          mute={() => mute(!muted)}
+          edit={edit}
+        >
+          {children}
+        </Transport>
+      ) : (
+        <div className="rv-still">
+          <code>
+            {screen.width} × {screen.height}
+          </code>
+          {children}
+        </div>
+      )}
+    </section>
+  )
+}
