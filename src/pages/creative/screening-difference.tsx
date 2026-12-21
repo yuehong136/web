@@ -164,7 +164,7 @@ export function ScreeningDifference({
                 {tx('rvPixels', { pixels: measured })}
               </span>
               <span aria-hidden="true" className="rv-count-short">
-                Δ {measured} px
+                {tx('rvPixelsShort', { pixels: measured })}
               </span>
             </>
           )}
@@ -181,7 +181,7 @@ export function ScreeningDifference({
                   value: 'a',
                   label: (
                     <>
-                      <span aria-hidden="true">A</span>
+                      <span aria-hidden="true">{tx('rvSideA')}</span>
                       <span className="sr-only">{labels.a}</span>
                     </>
                   ),
@@ -191,7 +191,7 @@ export function ScreeningDifference({
                   value: 'b',
                   label: (
                     <>
-                      <span aria-hidden="true">B</span>
+                      <span aria-hidden="true">{tx('rvSideB')}</span>
                       <span className="sr-only">{labels.b}</span>
                     </>
                   ),

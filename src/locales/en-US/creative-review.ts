@@ -29,6 +29,7 @@ export const reviewLabels = {
   rvScanning: 'Comparing pixels…',
   rvScanFailed: 'Pixels unavailable. Try Side by side or Wipe.',
   rvNoPixelChange: 'All pixels match',
+  rvPixelsShort: 'Δ {{pixels}} px',
   rvPixels: 'Changed pixels · {{pixels}}',
   rvHighlight: 'Highlight',
   rvInspect: 'Inspect changes',

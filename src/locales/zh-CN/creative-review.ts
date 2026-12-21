@@ -29,6 +29,7 @@ export const reviewLabels = {
   rvScanning: '正在逐像素对照…',
   rvScanFailed: '无法读取像素，请切换到并排或划像。',
   rvNoPixelChange: '两版画板像素一致',
+  rvPixelsShort: 'Δ {{pixels}} px',
   rvPixels: '{{pixels}} 个像素不同',
   rvHighlight: '高亮',
   rvInspect: '查看差异区域',
