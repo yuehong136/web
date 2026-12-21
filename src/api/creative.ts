@@ -57,14 +57,30 @@ export function editHeaders(revision: string, key?: string) {
   }
 }
 
+export function teamPath(pid: string, bid: string) {
+  return root + '/team/' + studioPart(pid) + '/' + studioPart(bid)
+}
+export function reviewHeaders(secret: string) {
+  if (!/^[a-f0-9]{64}$/.test(secret))
+    throw new APIError(404, 'INVALID_REVIEW', 'studio_not_found')
+  return {
+    skipAuth: true,
+    credentials: 'omit' as const,
+    redirect: 'error' as const,
+    referrerPolicy: 'no-referrer' as const,
+    headers: { 'X-Studio-Review': secret },
+  }
+}
 export function studioBlob(
   endpoint: string,
   types: string[],
   limit: number,
   signal?: AbortSignal,
+  guestKey?: string,
 ) {
   return apiClient.get<Blob>(endpoint, {
     ...studioConfig,
+    ...(guestKey ? reviewHeaders(guestKey) : {}),
     signal,
     timeout: 240000,
     readResponse: async (response, combined) => {
@@ -170,15 +186,20 @@ export const creative = {
     base: string,
     edit: Edit,
     signal?: AbortSignal,
+    shared = false,
   ) {
     if (!cutSchema.safeParse(edit.document).success)
       throw new APIError(422, 'INVALID_STUDIO_DOCUMENT', 'invalid_document')
     const result = studioValue(
       previewSchema,
-      await apiClient.post<unknown>(branchPath(pid, bid) + '/preview', edit, {
-        ...editHeaders(base),
-        signal,
-      }),
+      await apiClient.post<unknown>(
+        (shared ? teamPath : branchPath)(pid, bid) + '/preview',
+        edit,
+        {
+          ...editHeaders(base),
+          signal,
+        },
+      ),
     )
     if (result.base !== base)
       throw new APIError(412, 'STALE_PREVIEW', 'revision_changed')
@@ -191,13 +212,22 @@ export const creative = {
     edit: Edit,
     proof: string,
     key: string,
+    checkout?: string,
+    shared = false,
   ) {
+    const config = editHeaders(base, key)
     const result = studioValue(
       revisionSchema,
       await apiClient.post<unknown>(
-        branchPath(pid, bid) + '/commits',
+        (shared ? teamPath : branchPath)(pid, bid) + '/commits',
         { ...edit, proof },
-        editHeaders(base, key),
+        checkout
+          ? {
+              ...config,
+              redirect: 'error',
+              headers: { ...config.headers, 'X-Studio-Checkout': checkout },
+            }
+          : config,
       ),
     )
     if (result.parent_id !== base || result.branch_id !== bid)
@@ -274,6 +304,7 @@ export const creative = {
     asset: string,
     variant: 'poster' | 'proxy' | 'original',
     signal?: AbortSignal,
+    sharedBranch?: string,
   ) {
     const types = {
       poster: ['image/webp'],
@@ -281,7 +312,17 @@ export const creative = {
       original: ['image/png', 'video/mp4', 'application/octet-stream'],
     }
     return studioBlob(
-      projectPath(pid) + '/assets/' + studioPart(asset) + '/content/' + variant,
+      sharedBranch
+        ? teamPath(pid, sharedBranch) +
+            '/media/' +
+            studioPart(asset) +
+            '/' +
+            variant
+        : projectPath(pid) +
+            '/assets/' +
+            studioPart(asset) +
+            '/content/' +
+            variant,
       types[variant],
       192 * 1024 ** 2,
       signal,
