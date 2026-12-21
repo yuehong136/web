@@ -110,4 +110,8 @@ export const methodLabels = {
   storyOnly: '自动试剪需要可用的分镜和运镜技能。',
   clipCount: '{{n}} 个镜头',
   dismiss: '收起试剪入口',
+  timing: '镜头进度与缩放',
+  timed: '进度 {{at}}%，缩放 {{zoom}}%',
+  holdStart: '开头静止 {{n}} 帧，按实际镜长分配余下动作',
+  holdEnd: '结尾静止 {{n}} 帧，按实际镜长分配前段动作',
 }

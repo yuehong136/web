@@ -122,4 +122,8 @@ export const methodLabels = {
     '자동 시험 편집에는 호환되는 장면과 카메라 스킬이 필요합니다.',
   'skills.use.clipCount': '장면 {{n}}개',
   'skills.use.dismiss': '시험 편집 바로가기 닫기',
+  'skills.use.timing': '장면 진행률 및 확대 비율',
+  'skills.use.timed': '진행률 {{at}}%, 확대 비율 {{zoom}}%',
+  'skills.use.holdStart': '처음 {{n}}프레임을 유지하고 남은 길이에 맞춰 이동',
+  'skills.use.holdEnd': '마지막 {{n}}프레임을 유지하고 나머지 길이에 맞춰 이동',
 }

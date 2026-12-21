@@ -54,8 +54,27 @@ export function Flight({ operation }: { operation: Camera }) {
           />
         ))}
       </svg>
+      <div className="mu-key-strip">
+        <ol aria-label={tx('timing')}>
+          {boxes.map(({ at, zoom }) => (
+            <li key={at} aria-label={tx('timed', { at: at / 100, zoom })}>
+              <span>{at / 100}%</span>
+              <strong>{zoom}%</strong>
+            </li>
+          ))}
+        </ol>
+        {operation.hold && (
+          <p>
+            {tx(operation.hold.edge === 'start' ? 'holdStart' : 'holdEnd', {
+              n: operation.hold.frames,
+            })}
+          </p>
+        )}
+      </div>
       <figcaption>
-        <span>{tx('frames', { n: boxes.length })}</span>
+        <span>
+          {tx('timing')} · {tx('frames', { n: boxes.length })}
+        </span>
         <b>
           {first.zoom}% <ArrowRight aria-hidden /> {last.zoom}%
         </b>

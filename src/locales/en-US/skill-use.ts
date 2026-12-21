@@ -115,4 +115,10 @@ export const methodLabels = {
   storyOnly: 'Automatic trials require compatible shots and camera skills.',
   clipCount: '{{n}} shots',
   dismiss: 'Dismiss trial shortcut',
+  timing: 'Shot progress and zoom',
+  timed: '{{at}}% progress, {{zoom}}% zoom',
+  holdStart:
+    'Hold the first {{n}} frames and fit the move to the rest of the shot',
+  holdEnd:
+    'Hold the last {{n}} frames and fit the move to the rest of the shot',
 }

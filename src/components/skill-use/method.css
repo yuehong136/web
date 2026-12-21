@@ -286,8 +286,28 @@
     height: auto;
     max-height: 14rem;
   }
+  .mu-key-strip ol {
+    padding: 0;
+    margin: var(--space-md) 0 0;
+    list-style: none;
+    display: grid;
+    gap: var(--space-xs);
+    grid-template-columns: repeat(auto-fit, minmax(min(4rem, 100%), 1fr));
+  }
+  .mu-key-strip li {
+    border-inline-start: 2px solid var(--color-accent-line);
+    display: grid;
+    padding-inline-start: var(--space-sm);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  .mu-key-strip :where(li span, p) {
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
   .mu-flight figcaption {
-    margin-top: var(--space-md);
+    flex-wrap: wrap;
+    margin-top: var(--space-sm);
     font-size: var(--text-xs);
   }
   .mu-flight b {

@@ -8,6 +8,7 @@ import { APIError } from '@/api/client'
 import { skillUse } from '@/api/skill-use'
 import type { MethodRequest } from '@/api/skill-use-contract'
 import type { UserInfo } from '@/types/api'
+import { Flight } from '../method-readable'
 import { MethodPicker } from '../method-picker'
 
 let host: HTMLDivElement,
@@ -169,4 +170,33 @@ it('a withdrawn version cannot be attached from the previous preview', async () 
   expect(get('.mu-read')).toBeNull()
   expect(get('.mu-action button')?.hasAttribute('disabled')).toBe(true)
   expect(get('[role=alert]')!.textContent).not.toContain('internal')
+})
+
+it('shows normalized progress and zoom for every key, without inventing a duration', async () => {
+  await act(async () =>
+    root.render(
+      <Flight
+        operation={{
+          tool: 'camera/1',
+          points: [
+            { at: 0, x: 500, y: 500, zoom: 100 },
+            { at: 2254, x: 500, y: 500, zoom: 102 },
+            { at: 8028, x: 500, y: 500, zoom: 114 },
+            { at: 10000, x: 500, y: 500, zoom: 116 },
+          ],
+        }}
+      />,
+    ),
+  )
+  expect(
+    [...host.querySelectorAll('ol li')].map((li) => [
+      li.querySelector('span')?.textContent,
+      li.querySelector('strong')?.textContent,
+    ]),
+  ).toEqual([
+    ['0%', '100%'],
+    ['22.54%', '102%'],
+    ['80.28%', '114%'],
+    ['100%', '116%'],
+  ])
 })
