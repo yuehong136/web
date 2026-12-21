@@ -1,5 +1,6 @@
 import { apiClient, APIError } from '@/api/client'
 import {
+  studioBlob,
   studioConfig,
   studioPart,
   studioValue,
@@ -22,6 +23,9 @@ const root = '/v1/creative/skills'
 const editions = (series: string) =>
   root + '/' + studioPart(series) + '/editions'
 export const studioSkills = {
+  cli() {
+    return studioBlob(root + '/cli', ['application/octet-stream'], 128 * 1024)
+  },
   async list(before: string | null, signal?: AbortSignal) {
     return studioValue(
       skillShelf,

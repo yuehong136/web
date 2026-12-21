@@ -1,0 +1,418 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .sk-desk {
+    display: grid;
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 0;
+    grid-template-columns: clamp(15.75rem, 20cqw, 21rem) minmax(0, 1fr) clamp(
+        19.5rem,
+        24cqw,
+        24rem
+      );
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'library monitor panel';
+    font-size: var(--text-sm);
+    --sk-pad: clamp(0.75rem, 1.12cqw, 1.25rem);
+  }
+  .sk-desk[data-focus='true'] {
+    grid-template-areas: 'monitor';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .sk-loading,
+  .sk-missing {
+    min-width: 0;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    flex-direction: column;
+    padding: var(--space-md);
+    color: var(--color-fg-muted);
+    text-align: center;
+  }
+  .sk-desk > .sk-loading {
+    grid-area: monitor;
+  }
+  .sk-library,
+  .sk-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-surface);
+  }
+  .sk-library {
+    grid-area: library;
+    border-inline-end: 1px solid var(--color-line);
+    padding: var(--sk-pad) var(--space-sm) 0;
+    gap: var(--space-sm);
+  }
+  .sk-library-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+  .sk-library-head strong,
+  .sk-cli strong {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding-inline-start: var(--space-xs);
+  }
+  .sk-library-head svg,
+  .sk-card > svg,
+  .sk-cli svg,
+  .sk-hint svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+  .sk-library-head .cs-row {
+    gap: var(--space-2xs);
+  }
+  .sk-find {
+    grid-column: 1/-1;
+    grid-row: 2;
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .sk-find > svg {
+    position: absolute;
+    inset-inline-start: 0.625rem;
+    z-index: 1;
+    pointer-events: none;
+    color: var(--color-fg-subtle);
+  }
+  .sk-find input {
+    padding-inline-start: 2rem;
+    min-width: 0;
+  }
+  .sk-library > [role='radiogroup'] {
+    min-width: 0;
+    overflow-x: auto;
+    flex-shrink: 0;
+    scrollbar-width: none;
+  }
+  .sk-library > [role='radiogroup'] [role='radio'] {
+    padding-inline: var(--space-xs);
+    white-space: nowrap;
+    flex: 1;
+  }
+  .sk-cards {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    padding: var(--space-2xs) var(--space-2xs) var(--space-md);
+  }
+  .sk-card {
+    background: transparent;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    min-width: 0;
+    text-align: start;
+    color: var(--color-fg);
+    transition:
+      background-color 0.14s,
+      border-color 0.14s;
+  }
+  .sk-card:enabled:hover {
+    background: var(--color-fill-hover);
+  }
+  .sk-card[aria-pressed='true'],
+  .sk-card[aria-pressed='true']:hover {
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent-line);
+  }
+  .sk-card:disabled:not([aria-pressed='true']) {
+    opacity: 0.55;
+  }
+  .sk-card > svg,
+  .sk-card > code {
+    color: var(--color-fg-muted);
+    flex: none;
+  }
+  .sk-card > span:nth-child(2) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-2xs);
+    flex: 1;
+  }
+  .sk-card :is(strong, small),
+  .sk-canopy > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sk-card strong {
+    font-weight: var(--font-weight-medium, 500);
+  }
+  .sk-card[aria-pressed='true'] strong {
+    color: var(--color-accent-fg);
+  }
+  .sk-art {
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    width: clamp(3.5rem, 4.9cqw, 5.5rem);
+    aspect-ratio: 1.42;
+    flex: none;
+    border-radius: var(--radius-md);
+    background: var(--color-fill-muted);
+    color: var(--color-fg-muted);
+  }
+  .sk-art[data-kind='choreo/1'],
+  .sk-art[data-kind='look/1'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-fg);
+  }
+  .sk-art[data-kind='title/1'] {
+    background: var(--color-warning-soft);
+    color: var(--color-warning-fg);
+  }
+  .sk-art > svg:only-child {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .sk-art :is(img, video, canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .sk-art > svg:not(:only-child) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: var(--cs-image-text);
+    background: color-mix(in srgb, var(--cs-shade) 50%, transparent);
+  }
+  .sk-monitor.cs-direct-view {
+    grid-area: monitor;
+    align-self: stretch;
+    height: auto;
+    min-height: 0;
+  }
+  .sk-monitor .cs-direct-stage {
+    padding: var(--sk-pad);
+    gap: var(--sk-pad);
+  }
+  .sk-monitor .cs-working-picture {
+    border-radius: var(--radius-md);
+  }
+  .sk-canopy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--space-sm);
+    align-items: center;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    min-width: 0;
+  }
+  .sk-canopy > code {
+    grid-column: -2;
+    text-align: end;
+  }
+  .sk-position {
+    position: absolute;
+    inset: 0;
+    cursor: crosshair !important;
+    touch-action: none;
+  }
+  .sk-anchor {
+    display: grid;
+    place-items: center;
+    width: 1.875rem;
+    height: 1.875rem;
+    border-radius: 50%;
+    position: absolute;
+    transform: translate(-50%, -50%);
+    background: var(--cs-shade);
+    color: var(--cs-image-text);
+    pointer-events: none;
+  }
+  .sk-anchor svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  @container viewer (width<26rem) {
+    .sk-canopy {
+      display: flex;
+      justify-content: center;
+    }
+    .sk-canopy > span:first-child,
+    .sk-canopy > code {
+      display: none;
+    }
+  }
+  @container studio (width<68rem) {
+    .sk-desk {
+      grid-template-areas: 'monitor panel' 'library panel';
+      grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 34cqw, 21rem);
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .sk-desk:not([data-mode='use']) {
+      grid-template-areas: 'monitor panel';
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .sk-desk:not([data-mode='use']) .sk-library {
+      display: none;
+    }
+    .sk-library {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      gap: var(--space-sm);
+      border-inline-end: none;
+      border-top: 1px solid var(--color-line);
+      padding: var(--space-sm);
+    }
+    .sk-library-head {
+      display: flex;
+      grid-column: 2;
+      grid-row: 1;
+      justify-content: end;
+      gap: var(--space-xs);
+    }
+    .sk-library-head strong {
+      display: none;
+    }
+    .sk-find {
+      width: clamp(5rem, 11cqw, 10rem);
+    }
+    .sk-library > [role='radiogroup'] {
+      width: max-content;
+      max-width: 100%;
+      align-self: center;
+    }
+    .sk-cards {
+      grid-column: 1/-1;
+      flex-direction: row;
+      max-width: 100%;
+      padding: var(--space-2xs);
+      scroll-snap-type: x proximity;
+    }
+    .sk-card {
+      width: 10.375rem;
+      scroll-snap-align: start;
+      padding: var(--space-xs);
+    }
+    .sk-card > svg,
+    .sk-card > code {
+      display: none;
+    }
+    .sk-missing {
+      flex-direction: row;
+      white-space: nowrap;
+      padding: 0;
+      min-height: 2.75rem;
+    }
+    .sk-monitor .cs-take-strip {
+      padding-block: var(--space-xs);
+    }
+    .sk-monitor .cs-take-band {
+      height: 2.75rem;
+    }
+  }
+  @container studio (width < 50rem) {
+    .sk-library-head .sk-find {
+      display: none;
+    }
+  }
+  @container studio (width < 43rem) {
+    .sk-desk {
+      grid-template-areas: 'monitor' 'library' 'panel';
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 41fr) auto minmax(0, 59fr);
+    }
+    .sk-desk:not([data-mode='use']):not([data-focus='true']) {
+      grid-template-areas: 'monitor' 'panel';
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 38fr) minmax(0, 62fr);
+    }
+    .sk-library {
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-sm);
+    }
+    .sk-monitor .cs-direct-stage {
+      padding: var(--space-xs) var(--space-sm);
+      gap: var(--space-xs);
+    }
+    .sk-monitor .cs-take-times {
+      display: none;
+    }
+    .sk-monitor .cs-take-bar {
+      margin-inline: 0;
+    }
+    .sk-canopy {
+      display: none;
+    }
+    .sk-monitor .cs-screen {
+      cursor: default;
+    }
+    .sk-art {
+      width: 2.875rem;
+    }
+    .sk-card {
+      width: 8.75rem;
+      font-size: var(--text-xs);
+    }
+    .sk-card small {
+      display: none;
+    }
+    .sk-card > span:nth-child(2) {
+      display: block;
+    }
+    .sk-card strong {
+      display: block;
+    }
+  }
+  @media (max-height: 640px) {
+    .sk-desk:not([data-focus='true']) {
+      overflow: auto;
+    }
+    .sk-desk:not([data-focus='true']) .sk-monitor {
+      min-height: 14rem;
+    }
+    .sk-library {
+      min-height: min-content;
+    }
+    .sk-panel {
+      min-height: 16rem;
+    }
+    @container studio (width<68rem) {
+      .sk-desk[data-mode='use']:not([data-focus='true']) {
+        grid-template-rows: minmax(15rem, 1fr) auto;
+      }
+    }
+    @container studio (width<43rem) {
+      .sk-desk[data-mode='use']:not([data-focus='true']) {
+        grid-template-rows: 15rem auto minmax(17rem, 1fr);
+      }
+      .sk-desk:not([data-mode='use']):not([data-focus='true']) {
+        grid-template-rows: 14rem minmax(17rem, 1fr);
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sk-card {
+      transition: none;
+    }
+  }
+}

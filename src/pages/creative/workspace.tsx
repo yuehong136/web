@@ -117,7 +117,8 @@ export function Workspace() {
   const { store, caps, data, sharedBranch, team } = useSession()
   const [people, manage] = useState(false)
   const feed = useShoots()
-  const savedForTake = useRef(false)
+  const savedForTake = useRef<'manual' | 'skill' | null>(null)
+  const launcher = useRef('.cs-launch-take')
   const reviewing = useDesk((s) => !!s.reviewing)
   const directing = useDesk((s) => s.directing && !s.trial)
   const tx = useText()
@@ -153,34 +154,35 @@ export function Workspace() {
     showLeft && !scenes
       ? store.setState({ mobile: null })
       : store.getState().inspect(null)
-  const openTake = () =>
+  const openTake = (target: 'manual' | 'skill') => {
+    launcher.current =
+      target === 'skill' ? '.cs-launch-skills' : '.cs-launch-take'
     store.setState({
       directing: true,
+      crafting: target === 'skill',
       playing: false,
       mobile: null,
       failure: null,
     })
-  const direct =
-    caps.shoots && caps.media
-      ? () => {
-          if (isDirty(store.getState())) {
-            savedForTake.current = true
-            save()
-          } else openTake()
-        }
-      : undefined
+  }
+  const begin = (target: 'manual' | 'skill') => {
+    if (isDirty(store.getState())) {
+      savedForTake.current = target
+      save()
+    } else openTake(target)
+  }
+  const direct = caps.shoots && caps.media ? () => begin('manual') : undefined
   const closeTake = () => {
     store.setState({ directing: false, playing: false })
     requestAnimationFrame(() =>
-      root.current
-        ?.querySelector<HTMLButtonElement>('.cs-launch-take')
-        ?.focus(),
+      root.current?.querySelector<HTMLButtonElement>(launcher.current)?.focus(),
     )
   }
   const closeSave = () => {
     showSave(false)
-    if (savedForTake.current && !isDirty(store.getState())) openTake()
-    savedForTake.current = false
+    if (savedForTake.current && !isDirty(store.getState()))
+      openTake(savedForTake.current)
+    savedForTake.current = null
   }
   const layout = {
     people: () => {
@@ -193,6 +195,10 @@ export function Workspace() {
     focusMode,
     save,
     direct,
+    skills:
+      caps.shoots && caps.media && caps.skills
+        ? () => begin('skill')
+        : undefined,
     screen: caps.collaboration
       ? () => {
           store.setState({

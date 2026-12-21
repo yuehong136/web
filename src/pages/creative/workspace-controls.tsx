@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import {
   ArrowUpFromLine,
+  Blocks,
   Clapperboard,
   Aperture,
   Columns3,
@@ -46,6 +47,7 @@ export type Layout = {
   screen?: () => void
   people?: () => void
   direct?: () => void
+  skills?: () => void
   shooting?: boolean
   compact: boolean
   small: boolean
@@ -70,6 +72,7 @@ function Keys({ close }: { close: () => void }) {
     ['escapePanel', 'Esc'],
   ]
   if (caps.shoots) keys.push(['direct', 'D'])
+  if (caps.shoots && caps.media && caps.skills) keys.push(['skSkills', 'K'])
   return (
     <Dialog
       open
@@ -93,7 +96,7 @@ function Keys({ close }: { close: () => void }) {
     </Dialog>
   )
 }
-function useShortcuts({ direct, save, focus, focusMode }: Layout) {
+function useShortcuts({ direct, skills, save, focus, focusMode }: Layout) {
   const { store, library } = useSession()
   const toggle = useClock()
   const actions = useActions()
@@ -135,6 +138,11 @@ function useShortcuts({ direct, save, focus, focusMode }: Layout) {
       else if (focus) focusMode(false)
       else if (s.mobile === 'left') store.setState({ mobile: null })
       else s.inspect(null)
+      return
+    }
+    if (key === 'k' && !s.trial && !e.repeat && skills) {
+      e.preventDefault()
+      skills()
       return
     }
     if (key === 'd' && !s.trial && !e.repeat && direct) {
@@ -282,6 +290,20 @@ export function Header(layout: Layout) {
         onValueChange={store.getState().setView}
       />
       <div className="cs-header-actions">
+        {!!layout.skills && !trial && !focus && (
+          <Button
+            variant="secondary"
+            size={compact ? 'icon-sm' : 'sm'}
+            className="cs-launch-skills"
+            aria-label={tx('skSkills')}
+            aria-keyshortcuts="K"
+            title={tx('skDesk') + ' · K'}
+            onClick={layout.skills}
+          >
+            <Blocks />
+            {!compact && tx('skSkills')}
+          </Button>
+        )}
         {!!layout.direct && !trial && !focus && (
           <Button
             variant="outline"

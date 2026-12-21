@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
+  Blocks,
+  Aperture,
   ArrowRight,
   Check,
   CircleDashed,
@@ -23,11 +25,13 @@ import { auditionDesign, auditionRange } from './take-window'
 import { letter } from './direction'
 import { RecentUsage, Usage } from './take-usage'
 import { tc } from './take-strip'
+import { makeEdition, pack, recordMove, toolLabels } from './skill-model'
 import type { ShootActions } from './use-shoots'
 
 function Ideas({ ideas }: { ideas: NonNullable<ShootItem['ideas']> }) {
   const tx = useText(),
     draft = useTake()
+  const { store } = useSession()
   const count = useSetup((s) => s.samples.length)
   const operation = useSetup((s) => s.operation)
   const locked = useSetup((s) => s.source.locked)
@@ -39,6 +43,7 @@ function Ideas({ ideas }: { ideas: NonNullable<ShootItem['ideas']> }) {
     const index = add ? samples.length : sample
     applied.splice(index, add ? 0 : 1, ...next)
     if (applied.length > 4) return
+    store.setState({ crafting: false })
     draft.setState({
       samples: applied,
       sample: index,
@@ -142,6 +147,10 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
   const error = r.items.find((i) => i.error)?.error
   const { direction: d, track, action } = scope
   const ideas = r.items[0].ideas
+  const editing = useSetup((s) => s.skillEdit)
+  const move = r.items[0].move
+  const reusable =
+    session.caps.skills && (move || (action === 'camera' && d.keys.length >= 2))
   const active = shooting(r)
   const stale = d.revision_id !== session.data.revision.id
   const preview = useSetup((s) => (s.preview?.id === r.id ? s.preview : null))
@@ -161,7 +170,10 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
     <article className="cs-take-receipt" data-selected={!!preview}>
       <header className="cs-line">
         <strong>
-          {tx(operationLabel[action])} · {tx('vLabel', { n: scope.number })}
+          {tx(
+            scope.skill ? toolLabels[scope.skill.tool] : operationLabel[action],
+          )}{' '}
+          · {tx('vLabel', { n: scope.number })}
         </strong>
         <output data-live={active}>
           {active && <Clock3 />}
@@ -174,14 +186,45 @@ function RecordRow({ r, actions }: { r: Shoot; actions: ShootActions }) {
           : tc(scope.start) + ' – ' + tc(scope.start + d.end - d.start - 1)}
         {subject && ' · ' + subject.title}
       </small>
+      {scope.skill && (
+        <small>
+          {tx('skRun', {
+            name: scope.skill.title ?? tx(toolLabels[scope.skill.tool]),
+            version: scope.skill.number,
+          })}
+        </small>
+      )}
+      {move && <strong>{move.label}</strong>}
       {ideas ? (
         <Ideas ideas={ideas} />
-      ) : (
+      ) : move ? null : (
         <div className="cs-take-results">
           {r.items.map((item, i) => (
             <Tile key={i} r={r} item={item} index={i} />
           ))}
         </div>
+      )}
+      {reusable && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const seed = pack(
+              move?.label ?? scope.skill?.title ?? tx('skCamera'),
+              move?.recipe ?? recordMove(d.keys),
+            )
+            draft.setState({
+              skillEdit: editing ?? makeEdition(seed),
+              history: false,
+              preview: null,
+              playing: false,
+            })
+            session.store.setState({ crafting: true })
+          }}
+        >
+          {move ? <Aperture /> : <Blocks />}
+          {tx(editing ? 'skUnsaved' : move ? 'skOpenMove' : 'skSaveAs')}
+        </Button>
       )}
       {error && <Problem reason={error} />}
       {state === 'recoverable' && (

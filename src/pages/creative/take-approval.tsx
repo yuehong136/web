@@ -23,6 +23,8 @@ import { Poster } from './media'
 import { useSession } from './session'
 import { Still } from './take-sources'
 
+import { toolLabels } from './skill-model'
+
 export const operationLabel = {
   frame: 'takeLocalFrame',
   camera: 'takeMove',
@@ -172,14 +174,27 @@ export function TakeApproval({
     >
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>{tx(ideas ? 'takeQuoteIdea' : 'takeQuote')}</DialogTitle>
+          <DialogTitle>
+            {tx(
+              scope.skill?.tool === 'choreo/1'
+                ? 'skPath'
+                : ideas
+                  ? 'takeQuoteIdea'
+                  : 'takeQuote',
+            )}
+          </DialogTitle>
         </DialogHeader>
         <DialogBody className="cs-form cs-take-approval">
           <section className="cs-consent-summary" data-many={many}>
             {!ideas && <Inputs d={d} />}
             <div>
               <strong>
-                {tx(operationLabel[action])} · {target.name}
+                {tx(
+                  scope.skill
+                    ? toolLabels[scope.skill.tool]
+                    : operationLabel[action],
+                )}{' '}
+                · {target.name}
               </strong>
               <p>
                 {tx('vLabel', { n: scope.number })} ·{' '}
@@ -199,6 +214,17 @@ export function TakeApproval({
             </div>
           </section>
           <dl>
+            {scope.skill && (
+              <>
+                <dt>{tx('skSkills')}</dt>
+                <dd>
+                  {tx('skRun', {
+                    name: scope.skill.title ?? tx(toolLabels[scope.skill.tool]),
+                    version: scope.skill.number,
+                  })}
+                </dd>
+              </>
+            )}
             <dt>{tx('model')}</dt>
             <dd>
               {provider && <ProviderLogo provider={provider} size="xs" />}{' '}

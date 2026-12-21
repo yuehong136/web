@@ -32,7 +32,7 @@ import { TakeNext } from './take-next'
 const Proof = lazy(() =>
   import('./board').then((m) => ({ default: m.BoardProof })),
 )
-function Picture({
+export function Picture({
   asset,
   frame,
   fit = 'contain',

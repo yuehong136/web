@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -9,6 +11,7 @@ import {
 import {
   ArrowLeft,
   Brush,
+  Blocks,
   Camera,
   Clapperboard,
   Frame,
@@ -50,6 +53,9 @@ import './take-strip.css'
 import './take-results.css'
 
 type Feed = ReturnType<typeof useShoots>
+const SkillDesk = lazy(() =>
+  import('./skill-desk').then((m) => ({ default: m.SkillDesk })),
+)
 const icons = {
   layout: PanelsTopLeft,
   edit: Brush,
@@ -57,7 +63,7 @@ const icons = {
   motion: Video,
 }
 
-function useKeys(leave: () => void, busy: boolean) {
+function useKeys(leave: () => void, busy: boolean, crafting: boolean) {
   const draft = useTake()
   const press = useEffectEvent((e: KeyboardEvent) => {
     const element = e.target
@@ -79,7 +85,13 @@ function useKeys(leave: () => void, busy: boolean) {
     const { frame } = s.range
     const key = e.key.toLowerCase()
     if (e.metaKey || e.ctrlKey) {
-      if (key === 'z' && activeRegion(s) && !s.history && !s.source.locked) {
+      if (
+        key === 'z' &&
+        !crafting &&
+        activeRegion(s) &&
+        !s.history &&
+        !s.source.locked
+      ) {
         e.preventDefault()
         s.undoInk(e.shiftKey)
       }
@@ -103,7 +115,7 @@ function useKeys(leave: () => void, busy: boolean) {
       s.seek(frame + (key === 'arrowleft' ? -1 : 1) * (e.shiftKey ? FPS : 1))
     } else if (key === edgeKeys.start.toLowerCase()) s.edge('start', frame)
     else if (key === edgeKeys.end.toLowerCase()) s.edge('end', frame + 1)
-    else if (key === 'k' && s.operation === 'camera')
+    else if (!crafting && key === 'k' && s.operation === 'camera')
       s.aim(aimAt(s.keys, frame))
     else return
     e.preventDefault()
@@ -115,6 +127,19 @@ function useKeys(leave: () => void, busy: boolean) {
   }, [])
 }
 
+function moveTo(store: ReturnType<typeof useSession>['store'], next: Subject) {
+  const id = next.id
+  store.setState(
+    next.clip
+      ? {
+          focus: id,
+          frame: next.start,
+          view: store.getState().view === 'scenes' ? 'scenes' : 'cut',
+          loop: null,
+        }
+      : { layer: id, view: 'board', loop: null },
+  )
+}
 function Menu({
   items,
   models,
@@ -130,19 +155,21 @@ function Menu({
   wide: boolean
   focus: boolean
 }) {
-  const { store } = useSession()
+  const { store, caps } = useSession()
+  const crafting = useDesk((s) => !!s.crafting) && caps.skills
   const tx = useText(),
     draft = useTake()
   const source = useSetup((s) => s.source)
   const operation = useSetup((s) => s.operation)
   const history = useSetup((s) => s.history)
-  const actions: Operation[] = []
+  const actions: (Operation | 'skills')[] = []
   if (source.asset && forAction('edit', models).length) actions.push('edit')
   if (source.clip) {
     if (source.size[0] !== source.size[1] && forAction('motion', models).length)
       actions.push('motion')
     actions.push('camera')
   } else actions.push('layout')
+  if (caps.skills) actions.push('skills')
   const choices = useMemo(
     () =>
       items.map((item) => ({
@@ -159,16 +186,7 @@ function Menu({
     const next = items.find((i) => i.id === id)
     if (!next || source.id === id) return
     draft.setState({ playing: false })
-    store.setState(
-      next.clip
-        ? {
-            focus: id,
-            frame: next.start,
-            view: store.getState().view === 'scenes' ? 'scenes' : 'cut',
-            loop: null,
-          }
-        : { layer: id, view: 'board', loop: null },
-    )
+    moveTo(store, next)
   }
   return (
     <>
@@ -185,23 +203,26 @@ function Menu({
         {source.locked && <Lock aria-label={tx('locked')} />}
       </div>
       {!focus && (
-        <SegmentedControl<Operation>
+        <SegmentedControl<Operation | 'skills'>
           size="sm"
           aria-label={tx('takeMethod')}
-          value={operation}
+          value={crafting ? 'skills' : operation}
           disabled={disabled}
           options={actions.map((value) => {
+            if (value === 'skills')
+              return { value, label: tx('skSkills'), icon: <Blocks /> }
             const Icon = icons[value]
             return { value, label: tx(operationLabel[value]), icon: <Icon /> }
           })}
-          onValueChange={(operation) =>
+          onValueChange={(value) => {
+            store.setState({ crafting: value === 'skills' })
             draft.setState({
-              operation,
+              operation: value === 'skills' ? operation : value,
               playing: false,
               history: false,
               preview: null,
             })
-          }
+          }}
         />
       )}
       <div className="cs-row cs-direct-actions">
@@ -233,12 +254,14 @@ function Menu({
 }
 
 function Room({
+  jump,
   items,
   models,
   feed,
   leave,
   wide,
 }: {
+  jump: (next: Subject, id: string) => void
   items: Subject[]
   models: ShootModel[]
   feed: Feed
@@ -247,7 +270,8 @@ function Room({
 }) {
   const tx = useText(),
     draft = useTake()
-  const { data, store } = useSession()
+  const { data, store, caps } = useSession()
+  const crafting = useDesk((s) => !!s.crafting) && !!caps.skills
   const actions = useShootActions()
   const selected = useSetup((s) => s.preview)
   const history = useSetup((s) => s.history)
@@ -264,13 +288,16 @@ function Room({
   useKeys(
     () => (focus ? enlarge(false) : close()),
     actions.busy || !!actions.intent,
+    crafting,
   )
   useLayoutEffect(() => {
+    if (store.getState().crafting)
+      draft.setState({ history: false, preview: null })
     root.current?.focus({ preventScroll: true })
     return () => {
       draft.setState({ playing: false })
     }
-  }, [draft])
+  }, [draft, store])
   const active = rows.find(shooting)
   const playback = useDesk((s) => s.failure)
   return (
@@ -305,63 +332,78 @@ function Room({
         reason={playback}
         dismiss={() => store.setState({ failure: null })}
       />
-      <div className="cs-direct-body" data-review={!!review}>
-        <div className="cs-direct-view">
-          {review && selected ? (
-            <TakeReview
-              key={review.id}
-              r={review}
-              index={selected.index}
-              models={models}
-              reveal={() => enlarge(false)}
-            />
-          ) : (
-            <TakeViewer
-              busy={!!active || actions.busy}
-              grab={() => {
-                const s = draft.getState()
-                actions.quote(
-                  submission(s, source, data.revision, models, 'en', 'frame'),
-                )
-              }}
-            />
-          )}
-        </div>
-        <aside
-          hidden={focus}
-          className="cs-direct-panel"
-          aria-label={tx(history ? 'takeDrafts' : 'takeDirection')}
+      {crafting && !history ? (
+        <Suspense
+          fallback={<output className="m-auto">{tx('loading')}</output>}
         >
-          {history ? (
-            <TakeResults
-              items={rows}
-              actions={actions}
-              refresh={() => void feed.refetch()}
-              error={feed.error}
-            />
-          ) : (
-            <>
-              {!!active && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    draft.setState({ history: true, playing: false })
-                  }
-                >
-                  <LoaderCircle className="animate-spin" />
-                  {tx('takeFollow')}
-                </Button>
-              )}
-              <TakeComposer
-                actions={actions}
+          <SkillDesk
+            models={models}
+            actions={actions}
+            active={!!active}
+            focus={focus}
+            items={items}
+            jump={jump}
+          />
+        </Suspense>
+      ) : (
+        <div className="cs-direct-body" data-review={!!review}>
+          <div className="cs-direct-view">
+            {review && selected ? (
+              <TakeReview
+                key={review.id}
+                r={review}
+                index={selected.index}
                 models={models}
-                busy={!!active || actions.busy}
+                reveal={() => enlarge(false)}
               />
-            </>
-          )}
-        </aside>
-      </div>
+            ) : (
+              <TakeViewer
+                busy={!!active || actions.busy}
+                grab={() => {
+                  const s = draft.getState()
+                  actions.quote(
+                    submission(s, source, data.revision, models, 'en', 'frame'),
+                  )
+                }}
+              />
+            )}
+          </div>
+          <aside
+            hidden={focus}
+            className="cs-direct-panel"
+            aria-label={tx(history ? 'takeDrafts' : 'takeDirection')}
+          >
+            {history ? (
+              <TakeResults
+                items={rows}
+                actions={actions}
+                refresh={() => void feed.refetch()}
+                error={feed.error}
+              />
+            ) : (
+              <>
+                {!!active && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      draft.setState({ history: true, playing: false })
+                    }
+                  >
+                    <LoaderCircle className="animate-spin" />
+                    {tx('takeFollow')}
+                  </Button>
+                )}
+                <TakeComposer
+                  actions={actions}
+                  models={models}
+                  busy={!!active || actions.busy}
+                />
+              </>
+            )}
+          </aside>
+        </div>
+      )}
       {actions.intent && (
         <TakeApproval
           intent={actions.intent}
@@ -385,6 +427,7 @@ function Drafts({
   leave: () => void
   wide: boolean
 }) {
+  const { store } = useSession()
   const frame = useDesk((s) => s.frame)
   // A session belongs to one saved revision and is held only while that
   // project stays open. Switching shots never moves prompts between targets.
@@ -396,9 +439,21 @@ function Drafts({
     keep(new Map(sessions).set(source.id, createShoot(source, frame, models)))
     return null
   }
+  function jump(next: Subject, id: string) {
+    const target =
+      sessions.get(next.id) ?? createShoot(next, next.start, models)
+    target.setState({
+      skillChoice: id,
+      history: false,
+      preview: null,
+      playing: false,
+    })
+    if (!sessions.has(next.id)) keep(new Map(sessions).set(next.id, target))
+    moveTo(store, next)
+  }
   return (
     <TakeSession store={local}>
-      <Room key={source.id} models={models} {...props} />
+      <Room key={source.id} models={models} jump={jump} {...props} />
     </TakeSession>
   )
 }

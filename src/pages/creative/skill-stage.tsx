@@ -1,0 +1,256 @@
+import {
+  lazy,
+  Suspense,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react'
+import { Diamond, Crosshair } from 'lucide-react'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { useSession } from './session'
+import { useTake, useSetup } from './shoot-store'
+import { useText } from './common'
+import { aimAt, type Aim } from './take-window'
+import { Picture } from './take-viewer'
+import { TakeStrip, tc } from './take-strip'
+import type { motionPreview } from './skill-model'
+import type { SkillRecipe } from '@/api/creative-recipes'
+
+const Board = lazy(() =>
+  import('./board').then((m) => ({ default: m.BoardProof })),
+)
+type Plan = ReturnType<typeof motionPreview>
+
+export function ZoomGraph({
+  keys,
+  select,
+}: {
+  keys: Aim[]
+  select?: (index: number) => void
+}) {
+  const tx = useText()
+  const draft = useTake()
+  const frame = useSetup((s) => s.range.frame)
+  if (keys.length < 2) return null
+  const first = keys[0].at,
+    last = keys[keys.length - 1].at
+  const top = Math.max(120, ...keys.map((k) => k.zoom))
+  const y = (zoom: number) => 100 - ((zoom - 100) / (top - 100)) * 100
+  const x = (frame: number) => (100 * (frame - first)) / (last - first)
+  const line = Array.from({ length: last - first + 1 }, (_, i) => {
+    const t = first + i
+    return x(t) + ',' + y(aimAt(keys, t).zoom)
+  }).join(' ')
+  return (
+    <div className="sk-zoom">
+      <div className="cs-line">
+        <span>{tx('skCurve')}</span>
+        <code>
+          {tc(frame)} · {Math.round(aimAt(keys, frame).zoom)}%
+        </code>
+      </div>
+      <div className="sk-graph">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0 0 H100 M0 50 H100 M0 100 H100"
+            stroke="var(--color-line)"
+            strokeDasharray="3 4"
+            vectorEffect="non-scaling-stroke"
+            fill="none"
+          />
+          <polygon
+            points={'0,100 ' + line + ' 100,100'}
+            fill="currentColor"
+            opacity=".09"
+          />
+          <polyline
+            points={line}
+            vectorEffect="non-scaling-stroke"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <line
+            x1={x(frame)}
+            y1={-15}
+            x2={x(frame)}
+            y2={115}
+            stroke="var(--color-fg-subtle)"
+            vectorEffect="non-scaling-stroke"
+            strokeWidth="1.5"
+          />
+        </svg>
+        {keys.map((k, i) => (
+          <button
+            key={k.at}
+            type="button"
+            aria-pressed={frame === k.at}
+            aria-label={tx('skKeyInfo', { frame: k.at, zoom: k.zoom })}
+            style={{ left: x(k.at) + '%', top: y(k.zoom) + '%' }}
+            onClick={() => {
+              select?.(i)
+              draft.getState().seek(k.at)
+            }}
+          >
+            <Diamond />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+function Overlay({ aim }: { aim: Aim }) {
+  return (
+    <span
+      className="sk-anchor"
+      aria-hidden="true"
+      style={{ left: aim.x / 10 + '%', top: aim.y / 10 + '%' }}
+    >
+      <Crosshair />
+    </span>
+  )
+}
+function MovePoint({
+  point,
+  onPoint,
+}: {
+  point: Aim
+  onPoint: (p: Aim) => void
+}) {
+  const tx = useText()
+  const move = (e: PointerEvent<HTMLButtonElement>) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    if (!box.width || !box.height) return
+    const measure = (p: number) =>
+      Math.min(1000, Math.max(0, Math.round(p * 1000)))
+    onPoint({
+      ...point,
+      x: measure((e.clientX - box.left) / box.width),
+      y: measure((e.clientY - box.top) / box.height),
+    })
+  }
+  return (
+    <button
+      className="sk-position"
+      type="button"
+      aria-label={tx('skMoveOne')}
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        move(e)
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e)
+      }}
+      onClick={(e) => {
+        if (!e.detail) onPoint({ ...point, x: 500, y: 500 })
+      }}
+    >
+      <Overlay aim={point} />
+    </button>
+  )
+}
+export function SkillStage({
+  plan,
+  recipe,
+  busy,
+  focus,
+  editing,
+}: {
+  plan: Plan
+  recipe: SkillRecipe
+  busy: boolean
+  focus: boolean
+  editing?: { point: Aim; onPoint: (p: Aim) => void }
+}) {
+  const tx = useText()
+  const { data, caps } = useSession()
+  const board = data.revision.document.board
+  const source = useSetup((s) => s.source)
+  const frame = useSetup((s) => s.range.frame)
+  const playing = useSetup((s) => s.playing)
+  const [original, show] = useState(false)
+  const title = recipe.tool === 'title/1' && plan.fits
+  const still = title || !source.asset
+  const [w, h] = still ? caps.formats[board.format] : source.size
+  const aim = plan.keys.length ? aimAt(plan.keys, frame) : null
+  const compare = !!(aim || title)
+  const before = original && compare
+  const transform =
+    aim && !before
+      ? {
+          transform: 'scale(' + aim.zoom / 100 + ')',
+          transformOrigin: aim.x / 10 + '% ' + aim.y / 10 + '%',
+        }
+      : undefined
+  return (
+    <main className="cs-direct-view sk-monitor" data-focus={focus}>
+      <div className="cs-direct-stage">
+        <div className="sk-canopy">
+          <span>{source.name}</span>
+          {compare ? (
+            <SegmentedControl<'source' | 'preview'>
+              size="sm"
+              aria-label={tx('skPreview')}
+              value={before ? 'source' : 'preview'}
+              onValueChange={(v) => show(v === 'source')}
+              options={[
+                { value: 'source', label: tx('skOriginal') },
+                { value: 'preview', label: tx('skPreview') },
+              ]}
+            />
+          ) : (
+            <span>{tx('skOriginal')}</span>
+          )}
+          <code>
+            {w} × {h}
+          </code>
+        </div>
+        <div className="cs-screen">
+          <div
+            className="cs-picture cs-working-picture"
+            style={{ '--frame-ratio': w / h } as CSSProperties}
+          >
+            {still ? (
+              <Suspense fallback={<output>{tx('loading')}</output>}>
+                <Board
+                  board={
+                    title && !before && plan.caption && !plan.error
+                      ? {
+                          ...board,
+                          layers: board.layers.map((l) =>
+                            l.id === source.id
+                              ? { ...l, text: plan.caption ?? l.text }
+                              : l,
+                          ),
+                        }
+                      : board
+                  }
+                  zoom={1}
+                />
+              </Suspense>
+            ) : (
+              <Picture
+                asset={source.asset}
+                frame={frame + (source.clip?.in_frame ?? 0)}
+                fit={source.clip?.fit}
+                playing={playing}
+                transform={transform}
+              />
+            )}
+            {editing && !busy && aim && !playing ? (
+              <MovePoint {...editing} />
+            ) : (
+              aim && before && !playing && <Overlay aim={aim} />
+            )}
+          </div>
+        </div>
+      </div>
+      {!!source.clip && <TakeStrip busy={busy} markers={plan.keys} />}
+    </main>
+  )
+}

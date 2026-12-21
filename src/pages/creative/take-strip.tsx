@@ -124,12 +124,13 @@ function ContactSheet() {
   return <canvas ref={canvas} width={1728} height={96} />
 }
 
-function Trim() {
+function Trim({ markers }: { markers?: { at: number }[] }) {
   const tx = useText(),
     draft = useTake()
   const { start, end, frame } = useSetup((s) => s.range)
   const length = useSetup((s) => s.source.length)
-  const keys = useSetup((s) => (s.operation === 'camera' ? s.keys : null))
+  const manual = useSetup((s) => (s.operation === 'camera' ? s.keys : null))
+  const keys = markers ?? manual
   const edge = draft.getState().edge
   const seek = draft.getState().seek
   const portion = (n: number) => (100 * n) / length + '%'
@@ -280,7 +281,15 @@ function Precise() {
   )
 }
 
-export function TakeStrip({ grab, busy }: { grab: () => void; busy: boolean }) {
+export function TakeStrip({
+  grab,
+  busy,
+  markers,
+}: {
+  grab?: () => void
+  busy: boolean
+  markers?: { at: number }[]
+}) {
   const tx = useText(),
     draft = useTake()
   const { frame, start, end } = useSetup((s) => s.range)
@@ -337,18 +346,20 @@ export function TakeStrip({ grab, busy }: { grab: () => void; busy: boolean }) {
             <RotateCcw />
           </Tool>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label={tx('takeFrame')}
-          disabled={busy || source.locked}
-          onClick={grab}
-        >
-          <Frame />
-          <span>{tx('takeFrame')}</span>
-        </Button>
+        {grab && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={tx('takeFrame')}
+            disabled={busy || source.locked}
+            onClick={grab}
+          >
+            <Frame />
+            <span>{tx('takeFrame')}</span>
+          </Button>
+        )}
       </div>
-      <Trim />
+      <Trim markers={markers} />
       <div className="cs-take-times">
         <code>{tc(start)}</code>
         <span>

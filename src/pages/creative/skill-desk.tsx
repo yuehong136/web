@@ -1,0 +1,353 @@
+import { lazy, Suspense, useLayoutEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Blocks, RefreshCw } from 'lucide-react'
+import { getCurrentLanguage } from '@/locales/i18n'
+import type { SkillCard, SkillPackage } from '@/api/creative-recipes'
+import type { ShootModel } from '@/api/creative-shoots'
+import { Button } from '@/components/ui/button'
+import { useDesk, useSession } from './session'
+import { useTake, useSetup } from './shoot-store'
+import { Problem, useText } from './common'
+import { type ShootActions } from './use-shoots'
+import { type Subject } from './direction'
+import { useSkills, useSkillWrites, type Shelf } from './use-skills'
+import {
+  type Entry,
+  type Knobs,
+  type EditSkill,
+  compatible,
+  pack,
+  starterLabels,
+  initialKnobs,
+  makeEdition,
+  motionPreview,
+  supporting,
+  demoRecipe,
+} from './skill-model'
+import { SkillStage } from './skill-stage'
+import { type ShelfGroup, SkillPicker } from './skill-picker'
+import { Controls } from './skill-controls'
+import { SkillEditor, SkillHistory } from './skill-editor'
+import './skill-desk.css'
+import './skill-controls.css'
+
+const Importer = lazy(() =>
+  import('./skill-importer').then((m) => ({ default: m.SkillImporter })),
+)
+function useEntries(shelf: Shelf, models: ShootModel[]) {
+  const { t } = useTranslation()
+  const pages = shelf.data?.pages
+  const entries = useMemo(() => {
+    const result = new Map<string, Entry>()
+    const head = pages?.[0]
+    if (!head) return []
+    for (const key of Object.keys(
+      starterLabels,
+    ) as (keyof typeof starterLabels)[]) {
+      const recipe = head.builtins[key]
+      if (!recipe || ('guide' in recipe && !supporting(models, recipe).length))
+        continue
+      result.set(key, {
+        id: key,
+        package: pack(t('creative.' + starterLabels[key]), recipe),
+        evidence: head.evidence[key],
+      })
+    }
+    for (const page of pages ?? []) {
+      for (const card of page.items) {
+        if (result.has(card.id)) continue
+        result.set(card.id, {
+          id: card.id,
+          card,
+          package: card.package,
+          needsBinding: page.needs_binding.includes(card.id),
+          evidence: page.evidence[card.id],
+        })
+      }
+    }
+    return Array.from(result.values())
+  }, [pages, models, t])
+  return entries
+}
+type Props = {
+  models: ShootModel[]
+  actions: ShootActions
+  focus: boolean
+  active: boolean
+  items: Subject[]
+  jump: (next: Subject, id: string) => void
+}
+export function SkillDesk({
+  models,
+  actions,
+  active,
+  focus,
+  items,
+  jump,
+}: Props) {
+  const { data } = useSession()
+  const tx = useText(),
+    draft = useTake()
+  const source = useSetup((s) => s.source)
+  const range = useSetup((s) => s.range)
+  const choice = useSetup((s) => s.skillChoice)
+  const inputs = useSetup((s) => s.skillInputs)
+  const editing = useSetup((s) => s.skillEdit)
+  const shelf = useSkills()
+  const entries = useEntries(shelf, models)
+  const [group, filter] = useState<ShelfGroup>('skCurrent')
+  const [importing, toggle] = useState(false)
+  const [point, select] = useState(0)
+  const [variant, chooseVariant] = useState(0)
+  const [history, inspect] = useState<{
+    latest: SkillCard
+    selected: SkillCard
+  }>()
+  const writes = useSkillWrites((card) => {
+    draft.setState({
+      skillChoice: card.id,
+      skillEdit: undefined,
+      playing: false,
+    })
+    filter(card.visibility === 'retired' ? 'skRetired' : 'skMine')
+    inspect(undefined)
+  })
+  const busy = actions.busy || writes.isPending
+  const allowed = shelf.data?.pages[0]?.can_share ?? false
+  const entry = choice
+    ? entries.find((e) => e.id === choice)
+    : entries.find(
+        (e) =>
+          e.card?.visibility !== 'retired' &&
+          compatible(e.package.recipe, source),
+      )
+  const seed = editing?.seed ?? history?.selected.package ?? entry?.package
+  const recipe = seed?.recipe
+  const base = recipe && initialKnobs(source, recipe)
+  const custom = entry && inputs?.[entry.id]
+  const knobs =
+    base && (editing || history ? { ...base, variant } : (custom ?? base))
+  const plan = recipe && knobs && motionPreview(recipe, knobs, source, range)
+  const options = recipe ? supporting(models, recipe) : []
+  const preferred = entry?.card
+    ? entry.card.binding?.id
+    : (knobs?.model ?? options[0]?.id)
+  const model = options.find((m) => m.id === preferred)
+  const camera = editing && recipe?.tool === 'camera/1' ? recipe : undefined
+  const index = camera ? Math.min(point, camera.points.length - 1) : 0
+  const rig = camera?.points[index]
+  const seek = useSetup((s) => s.seek)
+  const start = range.start,
+    end = range.end
+  const studio = useDesk((s) => s.directing)
+  useLayoutEffect(() => {
+    if (studio && rig)
+      seek(start + Math.round((rig.at * (end - start - 1)) / 10000))
+  }, [rig, start, end, seek, studio])
+  function reset() {
+    writes.reset()
+    if (actions.error) actions.close()
+    inspect(undefined)
+    chooseVariant(0)
+    select(0)
+  }
+  function edit(v?: EditSkill) {
+    reset()
+    draft.setState({ skillEdit: v, playing: false })
+  }
+  function choose(e: Entry) {
+    reset()
+    draft.setState({ skillChoice: e.id, playing: false })
+  }
+  function create() {
+    const tool = source.clip
+      ? 'camera/1'
+      : source.layer?.kind === 'text'
+        ? 'title/1'
+        : 'look/1'
+    const fresh = demoRecipe(tool, { tool: 'ideas/1', guide: '' })
+    edit(makeEdition(pack('', fresh)))
+  }
+  function saveKnobs(patch: Partial<Knobs>) {
+    if (!entry || !knobs) return
+    draft.setState({
+      skillInputs: { ...inputs, [entry.id]: { ...knobs, ...patch } },
+      playing: false,
+    })
+  }
+  function run() {
+    if (
+      !entry ||
+      !knobs ||
+      !recipe ||
+      !plan ||
+      plan.error ||
+      active ||
+      busy ||
+      editing ||
+      history ||
+      entry.needsBinding ||
+      entry.card?.visibility === 'retired'
+    )
+      return
+    const { strength, reverse, mirror, value } = knobs
+    actions.skill({
+      revision_id: data.revision.id,
+      target_id: source.id,
+      model_id: model?.id ?? null,
+      language: getCurrentLanguage().startsWith('zh') ? 'zh' : 'en',
+      ...draft.getState().range,
+      skill: {
+        source: entry.id,
+        value,
+        controls: { strength, reverse, mirror },
+      },
+    })
+  }
+  function load(seed: SkillPackage) {
+    toggle(false)
+    edit(makeEdition(seed))
+  }
+  const failure = (
+    <Problem reason={shelf.error}>
+      <Button variant="outline" size="sm" onClick={() => void shelf.refetch()}>
+        {tx('retry')}
+      </Button>
+    </Problem>
+  )
+  if (!shelf.data && !editing)
+    return (
+      <div className="sk-loading">
+        {shelf.isPending ? <output>{tx('loading')}</output> : failure}
+      </div>
+    )
+  return (
+    <div
+      className="sk-desk"
+      data-focus={focus}
+      data-mode={editing ? 'edit' : history ? 'history' : 'use'}
+    >
+      {!focus && (
+        <SkillPicker
+          selected={entry?.id}
+          group={group}
+          setGroup={filter}
+          shelf={shelf}
+          entries={entries}
+          choose={choose}
+          busy={busy || !!editing || !!history}
+          create={create}
+          importFile={() => toggle(true)}
+        />
+      )}
+      {plan && recipe ? (
+        <SkillStage
+          key={editing ? 'editing' : entry?.id}
+          plan={plan}
+          recipe={recipe}
+          busy={busy}
+          focus={focus}
+          editing={
+            editing && camera && rig
+              ? {
+                  point: rig,
+                  onPoint: (p) => {
+                    draft.setState({
+                      skillEdit: {
+                        ...editing,
+                        seed: {
+                          ...editing.seed,
+                          recipe: {
+                            ...camera,
+                            points: camera.points.map((pt, i) =>
+                              i === index ? p : pt,
+                            ),
+                          },
+                        },
+                      },
+                      playing: false,
+                    })
+                  },
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <div className="sk-loading">
+          <Blocks />
+          {tx('skBrowse')}
+        </div>
+      )}
+      {!focus && (
+        <aside
+          className="sk-panel"
+          key={editing ? 'editor' : history ? 'history' : (choice ?? 'default')}
+          aria-label={tx('skDesk')}
+        >
+          {!!shelf.error && failure}
+          {editing && plan ? (
+            <SkillEditor
+              edit={editing}
+              change={(skillEdit) =>
+                draft.setState({ skillEdit, playing: false })
+              }
+              models={models}
+              plan={plan}
+              point={index}
+              select={select}
+              close={() => edit()}
+              writes={writes}
+              share={allowed}
+              variant={variant}
+              choose={chooseVariant}
+            />
+          ) : history ? (
+            <SkillHistory
+              {...history}
+              pick={(selected) => inspect({ ...history, selected })}
+              close={() => inspect(undefined)}
+              edit={edit}
+            />
+          ) : entry && knobs && plan ? (
+            <Controls
+              entry={entry}
+              plan={plan}
+              knobs={knobs}
+              change={saveKnobs}
+              models={models}
+              model={model}
+              actions={actions}
+              active={active}
+              writes={writes}
+              edit={edit}
+              history={(card) => inspect({ latest: card, selected: card })}
+              run={run}
+              items={items}
+              jump={(s) => jump(s, entry.id)}
+            />
+          ) : (
+            <div className="sk-missing">
+              <p>{tx(choice ? 'skill_changed' : 'skNone')}</p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  draft.setState({ skillChoice: undefined })
+                  filter('skCurrent')
+                  void shelf.refetch()
+                }}
+              >
+                <RefreshCw />
+                {tx('skReload')}
+              </Button>
+            </div>
+          )}
+        </aside>
+      )}
+      {importing && (
+        <Suspense fallback={<output>{tx('loading')}</output>}>
+          <Importer open={load} close={() => toggle(false)} />
+        </Suspense>
+      )}
+    </div>
+  )
+}

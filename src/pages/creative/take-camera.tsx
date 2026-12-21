@@ -1,5 +1,7 @@
 import { type PointerEvent } from 'react'
 import {
+  Blocks,
+  Undo2,
   Crosshair,
   Diamond,
   DiamondMinus,
@@ -13,6 +15,8 @@ import { Button } from '@/components/ui/button'
 import { Tool, useText } from './common'
 import { useSetup, useTake } from './shoot-store'
 import { aimAt } from './take-window'
+import { useSession } from './session'
+import { makeEdition, pack, recordMove } from './skill-model'
 import { ProjectCameras } from './project-cameras'
 import { tc } from './take-strip'
 
@@ -76,6 +80,9 @@ export function CameraFields() {
   const tx = useText(),
     draft = useTake()
   const { keys, current, aim, full } = useAim()
+  const { caps, store } = useSession()
+  const undo = useSetup((s) => s.skillUndo)
+  const editing = useSetup((s) => s.skillEdit)
   const { start, end } = useSetup((s) => s.range)
   const preset = [
     ['takePush', ZoomIn, 100, 124, 500, 500],
@@ -84,6 +91,22 @@ export function CameraFields() {
   ] as const
   return (
     <>
+      {!!caps.skills && undo && keys === undo.applied && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            draft.setState({
+              keys: undo.before,
+              skillUndo: undefined,
+              playing: false,
+            })
+          }
+        >
+          <Undo2 />
+          {tx('skBackManual')}
+        </Button>
+      )}
       <div className="cs-line">
         <strong>{tx('takePresets')}</strong>
         <small>{tx('takeEase')}</small>
@@ -151,6 +174,24 @@ export function CameraFields() {
           </button>
         ))}
       </div>
+      {caps.skills && (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={keys.length < 2}
+          onClick={() => {
+            if (!editing)
+              draft.setState({
+                playing: false,
+                skillEdit: makeEdition(pack(tx('skCamera'), recordMove(keys))),
+              })
+            store.setState({ crafting: true })
+          }}
+        >
+          <Blocks />
+          {tx(editing ? 'skUnsaved' : 'skFromClip')}
+        </Button>
+      )}
       <p className="cs-muted">{tx(full ? 'takeKeyLimit' : 'takeAimHint')}</p>
       {(
         [
