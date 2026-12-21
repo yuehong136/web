@@ -63,6 +63,9 @@ it('compares a real 16-frame proposal with a 12-frame local edit and restores th
       expect(button?.disabled, name).toBe(false)
       await act(async () => button?.click())
     }
+    expect(
+      host.querySelectorAll('fieldset[aria-label="运镜停稳"] button'),
+    ).toHaveLength(3)
     await click('0.5 秒')
     expect(select).toHaveBeenLastCalledWith(1)
     expect(host.querySelector('button[aria-pressed=true]')?.textContent).toBe(

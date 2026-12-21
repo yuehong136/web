@@ -50,7 +50,7 @@ export function SkillCalibration({
         </Tool>
       </div>
       {choices.length > 0 && (
-        <div className="sk-lengths" role="group" aria-label={tx('skHold')}>
+        <fieldset className="sk-lengths" aria-label={tx('skHold')}>
           <span>{tx('skHold')}</span>
           {choices.map(({ frames, next }) => (
             <Button
@@ -68,7 +68,7 @@ export function SkillCalibration({
               {tx('skSeconds', { seconds: seconds(frames) })}
             </Button>
           ))}
-        </div>
+        </fieldset>
       )}
       {changed < 0 ? (
         <div className="sk-aligned">
