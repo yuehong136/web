@@ -39,7 +39,7 @@ export const roleName = {
   approver: 'tmApprover',
   reviewer: 'tmReviewer',
 } as const
-const help = {
+export const roleHelp = {
   editor: 'tmEditorHint',
   approver: 'tmApproverHint',
   reviewer: 'tmReviewerHint',
@@ -112,7 +112,7 @@ function Members({ info }: { info: TeamInfo }) {
             (value) => ({ value, label: tx(roleName[value]) }),
           )}
         />
-        <p>{tx(help[role])}</p>
+        <p>{tx(roleHelp[role])}</p>
         <Input
           type="search"
           inputSize="sm"
@@ -160,7 +160,7 @@ function Members({ info }: { info: TeamInfo }) {
           name: action?.name ?? '',
           role: tx(roleName[role]),
         })}
-        description={tx(action?.remove ? 'tmRemoveHint' : help[role])}
+        description={tx(action?.remove ? 'tmRemoveHint' : roleHelp[role])}
         variant={action?.remove ? 'destructive' : 'default'}
         onConfirm={() => {
           if (action) change.mutate(action)
@@ -284,7 +284,7 @@ export function TeamPanel({ close }: { close: () => void }) {
               {info.role === 'owner' ? (
                 <Members info={info} />
               ) : (
-                <p>{tx(help.editor)}</p>
+                <p>{tx(roleHelp[info.role])}</p>
               )}
             </>
           )}

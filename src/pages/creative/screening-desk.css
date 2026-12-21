@@ -93,7 +93,7 @@
     bottom: var(--space-sm);
     left: var(--space-sm);
     background: oklch(from var(--color-scrim) l c h / 0.85);
-    color: oklch(from var(--color-scrim) 0.99 c h);
+    color: oklch(from var(--color-scrim) 0.99 c h / 1);
     font-size: var(--text-xs);
     border-radius: var(--radius-sm);
     padding: 0.2em 0.45em;

@@ -8,6 +8,7 @@ import {
   teamPath,
   editHeaders,
   newId,
+  studioBlob,
 } from '@/api/creative'
 import {
   projectSchema,
@@ -30,6 +31,18 @@ const inbox = z.object({
       branch: branchSchema,
       role,
       author: z.string(),
+      screening: z
+        .object({
+          id,
+          kind: z.enum(['review', 'board']),
+          number: z.number().int().positive(),
+          frames: z.number().int().positive().max(43200),
+          state: z.enum(['open', 'changes', 'approved', 'published']),
+          title: z.string(),
+          open: z.number().int().nonnegative(),
+          poster: z.boolean(),
+        })
+        .nullable(),
     }),
   ),
 })
@@ -92,6 +105,7 @@ const mergeSchema = z.object({
     }),
   ),
 })
+export type SharedItem = z.infer<typeof inbox>['items'][number]
 export type TeamInfo = z.infer<typeof teamInfo>
 export type TeamRole = z.infer<typeof role>
 export type Delta = z.infer<typeof deltaSchema>
@@ -130,6 +144,14 @@ export const teams = {
         signal,
       }),
     ).items
+  },
+  poster(s: Scope, id: string, signal?: AbortSignal) {
+    return studioBlob(
+      teamRoot(s) + '/reviews/' + studioPart(id) + '/poster',
+      ['image/webp'],
+      512 * 1024,
+      signal,
+    )
   },
   async info(s: Scope, signal?: AbortSignal) {
     return studioValue(

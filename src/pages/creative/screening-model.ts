@@ -2,6 +2,12 @@ import { createStore } from 'zustand/vanilla'
 import type { Feedback, Mark, PostNote } from '@/api/creative-reviews'
 import { clamp, timecode } from './timeline'
 
+export const reviewStatus = {
+  open: 'rvOpen',
+  changes: 'rvChanges',
+  approved: 'rvApproved',
+  published: 'rvPublished',
+} as const
 export type Span = { start: number; end: number }
 export const screeningLabel = (version: string, title: string) =>
   title.split(' · ').includes(version) ? title : version + ' · ' + title

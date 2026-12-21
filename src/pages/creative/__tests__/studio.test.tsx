@@ -485,7 +485,9 @@ it('only fetches shared branches when advertised, independently of personal coll
   const branch = data.branches[0]
   const list = vi
     .spyOn(teams, 'inbox')
-    .mockResolvedValue([{ project, branch, role: 'editor', author: 'A' }])
+    .mockResolvedValue([
+      { project, branch, role: 'editor', author: 'A', screening: null },
+    ])
   const library = (shared_inbox?: boolean) => (
     <ProjectLibrary
       owner="me"

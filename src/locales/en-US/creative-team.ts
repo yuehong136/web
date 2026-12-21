@@ -1,5 +1,8 @@
 export const teamLabels = {
   tmTeam: 'Collaborate',
+  tmBranchVersion: 'Branch at v{{n}}',
+  tmViewScreen: 'Open review',
+  tmEnterEdit: 'Edit branch',
   tmShared: 'Shared with me',
   tmBranch: 'Branch access',
   tmBranchHint:

@@ -124,8 +124,9 @@ function Studio({ owner }: { owner: string }) {
       </WorkbenchHeaderSlot>
       {pid && bid && params.get('team') === '1' ? (
         <SharedBranch
-          key={'team:' + pid + ':' + bid}
+          key={'team:' + pid + ':' + bid + ':' + (params.get('review') ?? '')}
           scope={{ owner, pid, bid }}
+          review={params.get('review') ?? undefined}
           leave={() => void navigate(ROUTES.CREATIVE)}
         />
       ) : caps.isError ? (

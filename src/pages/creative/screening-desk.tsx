@@ -42,6 +42,7 @@ type Props = {
   head?: number
   save?: () => void
   seed?: ReviewSeed
+  initialReview?: string
   current?: Revision
   edit?: (screen: Screening, n: number) => void
   dirty?: (value: boolean) => void
@@ -385,7 +386,7 @@ export function ScreeningDesk(props: Props) {
     refetchInterval: 15000,
     refetchOnWindowFocus: 'always',
   })
-  const [id, choose] = useState<string>()
+  const [id, choose] = useState(props.initialReview)
   const [creating, make] = useState(false)
   const items = list.data ?? []
   const suggested = seed

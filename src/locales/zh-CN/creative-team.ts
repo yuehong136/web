@@ -1,5 +1,8 @@
 export const teamLabels = {
   tmTeam: '团队协作',
+  tmBranchVersion: '分支当前第 {{n}} 版',
+  tmViewScreen: '查看审片',
+  tmEnterEdit: '进入编辑',
   tmShared: '与我共享',
   tmBranch: '分支协作',
   tmBranchHint: '成员仅可访问此分支。其他分支与源文件保持私有。',

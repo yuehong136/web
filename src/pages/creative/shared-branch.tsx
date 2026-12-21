@@ -1,15 +1,14 @@
 import { lazy, Suspense } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
-import { ArrowRight, GitBranch, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
+import { studioId } from '@/api/creative-document'
 import { teams, teamKeys, type Scope } from '@/api/creative-team'
 import { APIError } from '@/api/client'
-import { ROUTES } from '@/constants'
 import { Button } from '@/components/ui/button'
 import { useText, Problem } from './common'
 import { SessionProvider } from './session'
 import { Workspace } from './workspace'
-import { roleName } from './team-panel'
+import { SharedCard } from './shared-card'
 import { statusOptions } from './use-team'
 import styles from './team-panel.css?inline'
 
@@ -59,35 +58,18 @@ export function BranchInbox({
       empty
     )
   return (
-    <section className="tm-inbox">
+    <section
+      className="tm-inbox"
+      data-solo={standalone && inbox.data.length === 1}
+    >
       <style>{styles}</style>
       <h2>
         <Users />
         {tx('tmShared')}
       </h2>
       <div className="tm-grid">
-        {inbox.data.map(({ project, branch, author, role }) => (
-          <Link
-            key={branch.id}
-            to={
-              ROUTES.CREATIVE +
-              '/' +
-              project.id +
-              '?branch=' +
-              branch.id +
-              '&team=1'
-            }
-          >
-            <strong>{project.title}</strong>
-            <span>
-              <GitBranch />
-              <b>{branch.title}</b> · {tx('vLabel', { n: branch.head })}
-            </span>
-            <span>
-              {tx(roleName[role])} · {tx('tmOwner', { name: author })}
-              <ArrowRight />
-            </span>
-          </Link>
+        {inbox.data.map((entry) => (
+          <SharedCard key={entry.branch.id} owner={owner} entry={entry} />
         ))}
       </div>
     </section>
@@ -131,8 +113,10 @@ function SharedEditor({ scope }: { scope: Scope }) {
 export function SharedBranch({
   scope,
   leave,
+  review,
 }: {
   scope: Scope
+  review?: string
   leave: () => void
 }) {
   const tx = useText()
@@ -141,7 +125,12 @@ export function SharedBranch({
   const denied =
     state.error instanceof APIError &&
     [401, 403, 404].includes(state.error.status)
-  if (denied || (!info && state.error) || info?.role === 'owner')
+  if (
+    denied ||
+    (!info && state.error) ||
+    info?.role === 'owner' ||
+    (review !== undefined && !studioId.safeParse(review).success)
+  )
     return (
       <div className="cs-form m-auto">
         <p>{tx('tmUnavailable')}</p>
@@ -156,11 +145,12 @@ export function SharedBranch({
       </div>
     )
   if (!info) return <output className="m-auto">{tx('loading')}</output>
-  if (info.role === 'editor') return <SharedEditor scope={scope} />
+  if (info.role === 'editor' && !review) return <SharedEditor scope={scope} />
   return (
     <Suspense fallback={<output className="m-auto">{tx('rvWaiting')}</output>}>
       <Room
         scope={scope}
+        initialReview={review}
         project={info.project}
         branch={info.branch}
         head={info.head}

@@ -13,21 +13,15 @@ import { useQuery } from '@tanstack/react-query'
 import { Problem, Tool, useText } from './common'
 import { useObjectUrl } from './media'
 import { NotesDock, type Discussion } from './screening-notes'
-import { groupNotes, hasDraft } from './screening-model'
+import { groupNotes, hasDraft, reviewStatus } from './screening-model'
 import { ScreeningPlayer } from './screening-player'
 import styles from './screening-space.css?inline'
 
-const statuses = {
-  open: 'rvOpen',
-  changes: 'rvChanges',
-  approved: 'rvApproved',
-  published: 'rvPublished',
-} as const
 export function ReviewState({ state }: { state: ScreenInfo['state'] }) {
   const tx = useText()
   return (
     <span className="rv-state" data-state={state}>
-      {tx(statuses[state])}
+      {tx(reviewStatus[state])}
     </span>
   )
 }
