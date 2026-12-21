@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { visualizer } from 'rollup-plugin-visualizer'
+import { katexFonts } from './scripts/vite/katex-fonts.mjs'
 import { grammarLiterals } from './scripts/vite/grammar-literals.mjs'
 import { createRendererNetworkPolicyReceipt } from './desktop/build/network-policy.mjs'
 import {
@@ -158,6 +159,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       rendererNetworkPolicyReceiptPlugin(env, mode),
+      katexFonts(),
       react(),
       tailwindcss(),
       monacoStaticAssetsPlugin(),
