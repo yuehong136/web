@@ -28,8 +28,8 @@ import { SkillStage } from './skill-stage'
 import { type ShelfGroup, SkillPicker } from './skill-picker'
 import { Controls } from './skill-controls'
 import { SkillEditor, SkillHistory } from './skill-editor'
-import './skill-desk.css'
-import './skill-controls.css'
+import deskStyles from './skill-desk.css?inline'
+import controlsStyles from './skill-controls.css?inline'
 
 const Importer = lazy(() =>
   import('./skill-importer').then((m) => ({ default: m.SkillImporter })),
@@ -227,6 +227,8 @@ export function SkillDesk({
       data-focus={focus}
       data-mode={editing ? 'edit' : history ? 'history' : 'use'}
     >
+      <style>{deskStyles}</style>
+      <style>{controlsStyles}</style>
       {!focus && (
         <SkillPicker
           selected={entry?.id}
