@@ -1,3 +1,4 @@
+import { MissionMethods } from './director-methods'
 import { useDirectorSelection } from './use-director-selection'
 import {
   ArrowRight,
@@ -405,6 +406,7 @@ export function DirectorProposal({ d, m }: { d: Director; m: Mission }) {
     <>
       <div className="da-scroll">
         <div className="da-stack">
+          <MissionMethods m={m} />
           <section className="da-section">
             <h2>{proposal.title || tx('daTreatment')}</h2>
             <p>{proposal.overview || tx('daSingle')}</p>

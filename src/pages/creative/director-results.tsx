@@ -1,3 +1,4 @@
+import { MissionMethods } from './director-methods'
 import { useEffect, useState } from 'react'
 import { useDirectorSelection } from './use-director-selection'
 import {
@@ -307,6 +308,7 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
     <>
       <div className="da-scroll">
         <div className="da-stack">
+          <MissionMethods m={m} />
           <section className="da-section">
             <h2>{m.title || tx('daTreatment')}</h2>
             <div className="da-kv" aria-live="polite">

@@ -1,0 +1,336 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .mu-dialog {
+    height: min(41rem, calc(100dvh - 2rem));
+    overflow: hidden;
+    font-size: var(--text-sm);
+  }
+  .mu-dialog header,
+  .mu-dialog h2 {
+    padding-inline-end: var(--space-lg);
+  }
+  .mu-dialog :where(button, select):focus-visible,
+  .mu-disclosure summary:focus-visible,
+  .mu-dialog summary:focus-visible {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: -2px;
+  }
+  :where(.mu-dialog, .mu-disclosure)
+    :where(h3, p, pre, small, strong, bdi, span, code),
+  .mu-dialog label {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  :where(.mu-dialog, .mu-disclosure) small,
+  .mu-byline,
+  .mu-sub {
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+  }
+  .mu-headline,
+  .mu-filter,
+  .mu-search,
+  .mu-security,
+  .mu-byline,
+  .mu-action,
+  .mu-file,
+  .mu-flight figcaption,
+  .mu-flight b {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+  .mu-headline svg,
+  .mu-hit svg,
+  .mu-security svg,
+  .mu-disclosure summary svg,
+  .mu-flight b svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+  .mu-headline svg,
+  .mu-security,
+  .mu-filter,
+  .mu-disclosure summary svg {
+    color: var(--color-accent-fg);
+  }
+  .mu-panes {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(16rem, 36%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    border-top: 1px solid var(--color-line);
+  }
+  .mu-find,
+  .mu-detail {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .mu-find {
+    background: var(--color-surface);
+    border-inline-end: 1px solid var(--color-line);
+  }
+  .mu-inputs,
+  .mu-note,
+  .mu-list,
+  .mu-read,
+  .mu-refs,
+  .mu-disclosure {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+  .mu-inputs,
+  .mu-note {
+    padding: var(--space-md);
+  }
+  .mu-search > div,
+  .mu-search input {
+    flex: 1;
+    min-width: 0;
+  }
+  .mu-filter,
+  .mu-flight figcaption {
+    justify-content: space-between;
+  }
+  .mu-filter > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mu-list,
+  .mu-description {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    flex: 1;
+  }
+  .mu-list {
+    padding: 0 var(--space-sm) var(--space-sm);
+    gap: var(--space-xs);
+  }
+  .mu-hit {
+    display: grid;
+    align-items: start;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-sm);
+    text-align: start;
+    padding: var(--space-md) var(--space-sm);
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    color: var(--color-fg);
+  }
+  .mu-hit > svg {
+    align-self: center;
+    color: var(--color-fg-muted);
+  }
+  .mu-hit :where(strong, small) {
+    display: block;
+  }
+  .mu-sub {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .mu-hit:hover {
+    background: var(--color-fill-hover);
+  }
+  .mu-hit[aria-current] {
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent-line);
+  }
+  .mu-badge,
+  .mu-cue {
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-md);
+  }
+  .mu-badge {
+    width: 2rem;
+    height: 2rem;
+    color: var(--color-accent-fg);
+    background: var(--color-accent-soft);
+  }
+  .mu-hit[aria-current] .mu-badge {
+    background: var(--color-overlay);
+  }
+  .mu-cue {
+    align-content: center;
+    gap: var(--space-sm);
+    text-align: center;
+    padding: var(--space-lg);
+  }
+  .mu-cue p {
+    margin: 0;
+    color: var(--color-fg-muted);
+  }
+  .mu-cue svg {
+    width: 3rem;
+    height: 3rem;
+    color: var(--color-accent-fg);
+    stroke-width: 1.4;
+    margin-bottom: var(--space-sm);
+  }
+  .mu-description {
+    padding: clamp(0.875rem, 2vw, 1.65rem);
+    outline: none;
+  }
+  .mu-description h3 {
+    margin: var(--space-sm) 0;
+    font-size: var(--text-xl);
+    line-height: 1.4;
+  }
+  .mu-description p {
+    margin: 0;
+  }
+  .mu-byline,
+  .mu-action,
+  .mu-flight figcaption {
+    flex-wrap: wrap;
+  }
+  .mu-byline > span:first-child {
+    color: var(--color-accent-fg);
+  }
+  .mu-security {
+    font-size: var(--text-xs);
+    margin-block: var(--space-md);
+  }
+  .mu-refs {
+    margin-bottom: var(--space-md);
+  }
+  .mu-file {
+    font-weight: 400;
+    cursor: pointer;
+  }
+  .mu-file bdi {
+    flex: 1;
+  }
+  .mu-action {
+    justify-content: flex-end;
+    padding: var(--space-md);
+    border-top: 1px solid var(--color-line);
+  }
+  .mu-action output {
+    flex: 1 1 9rem;
+  }
+  .mu-read pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    font-size: var(--text-xs);
+    line-height: 1.7;
+    user-select: text;
+    background: var(--color-surface);
+    padding: var(--space-md);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    margin: var(--space-sm) 0;
+  }
+  .mu-disclosure details {
+    min-width: 0;
+  }
+  .mu-disclosure > details {
+    border-radius: var(--radius-md);
+    background: var(--color-overlay);
+    border: 1px solid var(--color-line);
+    padding: var(--space-sm);
+  }
+  .mu-disclosure summary,
+  .mu-read summary {
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    user-select: none;
+  }
+  .mu-disclosure summary svg {
+    display: inline;
+    margin-inline-end: var(--space-sm);
+    vertical-align: middle;
+  }
+  .mu-disclosure small {
+    display: block;
+    margin-bottom: var(--space-sm);
+  }
+  .mu-read summary {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+  .mu-flight,
+  .mu-title-tiles {
+    background: linear-gradient(
+      132deg,
+      var(--color-accent-soft),
+      var(--color-surface)
+    );
+    color: var(--color-accent-fg);
+    padding: var(--space-md);
+    margin: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+  }
+  .mu-title-tiles {
+    display: grid;
+    place-items: center;
+    gap: var(--space-lg);
+  }
+  .mu-flight > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 14rem;
+  }
+  .mu-flight figcaption {
+    margin-top: var(--space-md);
+    font-size: var(--text-xs);
+  }
+  .mu-flight b {
+    font-variant-numeric: tabular-nums;
+  }
+  .mu-dialog .mu-back {
+    display: none;
+  }
+  @media (max-width: 42rem) {
+    .mu-panes {
+      display: flex;
+    }
+    .mu-find,
+    .mu-detail {
+      flex: 1;
+      border: none;
+    }
+    .mu-cue,
+    .mu-panes[data-focus='detail'] .mu-find {
+      display: none;
+    }
+    .mu-dialog .mu-back {
+      display: inline-flex;
+      margin-bottom: var(--space-sm);
+    }
+    .mu-action {
+      padding: var(--space-sm);
+    }
+    .mu-action button {
+      flex: auto;
+      min-height: var(--control-height);
+    }
+  }
+  @media (max-height: 30rem) {
+    .mu-dialog > div:first-of-type p {
+      display: none;
+    }
+    .mu-find {
+      overflow: auto;
+    }
+    .mu-list {
+      flex: none;
+      overflow: visible;
+    }
+  }
+}

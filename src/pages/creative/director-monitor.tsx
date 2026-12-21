@@ -126,7 +126,7 @@ function useTransport(d: Director, row: Row) {
     if (
       !(e.target instanceof HTMLElement) ||
       e.target.closest(
-        'button,input,textarea,select,[role=radio],[role=slider],[role=combobox],[role=dialog],[contenteditable=true]',
+        'button,input,textarea,select,[role=radio],[role=slider],[role=combobox],dialog,[role=dialog],[contenteditable=true]',
       )
     )
       return

@@ -7,7 +7,6 @@ import {
   ScanLine,
   Check,
   AudioLines,
-  ChevronDown,
 } from 'lucide-react'
 import { continuity } from '@/api/creative-continuity'
 import type { MissionScope } from '@/api/creative-missions'
@@ -16,6 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useText, Problem } from './common'
+import { DirectorMethods } from './director-methods'
 import { useSession } from './session'
 import { ModelPicker, Prompt, Inputs, SkillShelf } from './director-brief'
 import { briefProblem, hasFrames, restricted } from './director-model'
@@ -81,6 +81,7 @@ export function SequenceSwitch({ d }: { d: Director }) {
       video_id: null,
       arc: { pace: 'rise', samples: [], auto_trial: false },
     }
+    delete next.methods
     d.dismiss()
     const draft =
       state.alternate ??
@@ -219,16 +220,9 @@ export function SequenceBrief({ d, map }: { d: Director; map: Atlas }) {
                   </div>
                 </div>
               )}
-              <details className="sq-extra">
-                <summary>
-                  <ChevronDown />
-                  {tx('daSkills')}
-                  {s.skills.length > 0 && <b> · {s.skills.length}</b>}
-                </summary>
-                <SkillShelf d={d} />
-              </details>
             </>
           )}
+          <DirectorMethods d={d} legacy={<SkillShelf d={d} />} />
           <small>{tx('sqMax')}</small>
         </fieldset>
       </div>

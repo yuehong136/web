@@ -1,5 +1,7 @@
+import { methodLabels } from './skill-use'
 export const skillsResource = {
   skills: {
+    use: methodLabels,
     readOnly: '此技能库可阅读和下载，当前服务不允许修改。',
     advanced: '高级设置',
     import: '导入技能',

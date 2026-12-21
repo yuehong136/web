@@ -1,4 +1,8 @@
 export const directorLabels = {
+  method_model: 'Select a planner to use text guidance.',
+  method_unavailable:
+    'A skill changed or is unavailable. Go back and select it again.',
+  method_limit: 'Too much skill content. Choose fewer skills or references.',
   daName: 'Project Agent',
   daAgent: 'Agent',
   daLaunch: 'Direct shots and artboards with Project Agent',

@@ -1,6 +1,11 @@
 import english from '../en-US/creative'
 import { withEnglishFallback } from './fallback'
 export const resource = withEnglishFallback(english, {
+  'creative.method_model': '텍스트 지침을 사용하려면 기획 모델을 선택하세요.',
+  'creative.method_unavailable':
+    '스킬이 변경되었거나 이용할 수 없습니다. 돌아가서 다시 선택하세요.',
+  'creative.method_limit':
+    '스킬 내용이 너무 깁니다. 스킬이나 참고 파일을 줄이세요.',
   'creative.projects': '내 프로젝트',
   'creative.recent': '최근 프로젝트',
   'creative.board': '캔버스',

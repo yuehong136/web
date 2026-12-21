@@ -37,6 +37,7 @@ import {
 import { type Label, Problem, Tool, useText, dateTime } from './common'
 import { allowed, briefProblem, hasFrames, stateLabel } from './director-model'
 import type { Director } from './use-director'
+import { DirectorMethods } from './director-methods'
 import { useSkills } from './use-skills'
 
 type ModelPickerProps = {
@@ -147,7 +148,7 @@ function Options({ d }: { d: Director }) {
   const tx = useText()
   const image = allowed(models, 'whole')
   const video = allowed(models, 'first')
-  const count = s.skills.length + Number(!!s.image_id) + Number(!!s.video_id)
+  const count = Number(!!s.image_id) + Number(!!s.video_id)
   return (
     <section className="da-options">
       <Button
@@ -189,7 +190,6 @@ function Options({ d }: { d: Director }) {
               <small>{tx('daGenerationInfo')}</small>
             </div>
           )}
-          <SkillShelf d={d} />
         </div>
       )}
     </section>
@@ -435,7 +435,8 @@ export function DirectorBrief({
                       <p>{tx('daLocalDetail')}</p>
                     </div>
                   )}
-                  <Options d={d} />
+                  <DirectorMethods d={d} legacy={<SkillShelf d={d} />} />
+                  {!s.methods && <Options d={d} />}
                   {arrange && (
                     <Button
                       size="sm"

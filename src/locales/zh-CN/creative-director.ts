@@ -1,4 +1,7 @@
 export const directorLabels = {
+  method_model: '使用文字规则时，请选择规划模型。',
+  method_unavailable: '技能已更新或无法访问。请返回重新选择。',
+  method_limit: '技能内容过长，请减少技能或附加文件。',
   daName: '项目 Agent',
   daAgent: '创作 Agent',
   daLaunch: '用项目 Agent 编排多镜头与画板',

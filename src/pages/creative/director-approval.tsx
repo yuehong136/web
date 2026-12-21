@@ -1,3 +1,4 @@
+import { MethodSet } from '@/components/skill-use/method-readable'
 import { useState, useEffect, useId } from 'react'
 import { ArrowLeft, Check, Clock3, Info, Send, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -98,6 +99,9 @@ function PlanRead({
                 : 'daPlanNote',
           )}
         </p>
+        {c.methods && d.scope.methods && (
+          <MethodSet values={c.methods} uses={d.scope.methods.uses} />
+        )}
         {d.scope.arc && c.sequence && (
           <strong>
             {tx('sqHandOff', {

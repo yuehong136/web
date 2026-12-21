@@ -108,6 +108,8 @@ export function briefProblem(
   if (!s.targets.length) return 'daChoose'
   if (model && !allowed(models, 'ideas').some((m) => m.id === model))
     return 'model_unavailable'
+  if (!model && s.methods?.uses.some((u) => u.pin.provider !== 'studio'))
+    return 'method_model'
   if (model && !goal.trim()) return 'daNeedGoal'
   if (s.image_id && !allowed(models, 'whole').some((m) => m.id === s.image_id))
     return 'route_unavailable'

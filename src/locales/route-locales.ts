@@ -39,7 +39,7 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
     if (/^\/settings\/api\/docs(\/|$)/.test(pathname))
       domains.push('environment')
   } else if (/^\/creative(\/|$)/.test(pathname)) {
-    domains.push('creative', 'studio')
+    domains.push('creative', 'studio', 'skills')
   } else if (/^\/videos(\/|$)/.test(pathname)) {
     domains.push('studio')
   } else if (/^\/images(\/|$)/.test(pathname)) {
@@ -62,7 +62,7 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
   else if (/^\/(ai-tools|tools|mcp(?:-[a-z]+)?)(\/|$)/.test(pathname)) {
     domains.push('mcp', 'chat')
     if (/^\/(ai-tools|tools)(\/|$)/.test(pathname)) domains.push('ai-tools')
-  } else domains.push('home', 'chat')
+  } else domains.push('home', 'chat', 'skills')
   if (
     domains.some((domain) =>
       [
