@@ -85,7 +85,7 @@ const placement = z.object({
   skill: skillRef.optional(),
 })
 const currency = z.enum(['USD', 'CNY']).nullable()
-const cost = z.object({
+export const trialCost = z.object({
   calls: unsigned.max(4),
   currency,
   amount_micros: unsigned.nullable(),
@@ -109,7 +109,7 @@ const scope = z.object({
   model: z.string().nullable(),
   size: z.tuple([unsigned.positive(), unsigned.positive()]),
   seconds: unsigned,
-  cost,
+  cost: trialCost,
   selected_pixels: unsigned.nullable(),
   previous_unknown: z.boolean(),
 })

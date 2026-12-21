@@ -38,6 +38,7 @@ import { useSetup, useTake } from './shoot-store'
 import { useSession } from './session'
 import { downloadJson } from './download'
 import { letter, type Subject } from './direction'
+import { SkillEstimate } from './skill-estimate'
 import { ZoomGraph } from './skill-stage'
 import {
   disclosure,
@@ -444,6 +445,9 @@ export function Controls({
             <small>
               {tx(disclosure(recipe))} · {tx('skCalls')}
             </small>
+            {model && !remedy && !retired && (
+              <SkillEstimate recipe={recipe} model={model} />
+            )}
           </div>
         )}
         <Details entry={entry} />

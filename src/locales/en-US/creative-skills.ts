@@ -219,4 +219,5 @@ export const skillLabels = {
   skKeepPrivate: 'Only you can use this skill.',
   skWhy: 'Why is this unavailable?',
   skCamPrompt: 'Plan a camera move from text',
+  skSeconds: '{{seconds}} s',
 } as const

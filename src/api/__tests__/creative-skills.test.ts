@@ -125,3 +125,62 @@ test('edit the exact edition and keep the series stable when retiring', async (t
     APIError,
   )
 })
+
+const probe = {
+  revision_id: id,
+  model_id: key,
+  target_id: series,
+  tool: 'choreo/1' as const,
+  start: 5,
+  end: 64,
+}
+const estimate = {
+  ...probe,
+  route: 'ideas',
+  provider: 'OpenAI',
+  instance: 'QA',
+  model: 'test',
+  size: [1280, 720],
+  seconds: 0,
+  cost: {
+    calls: 1,
+    basis: 'metered',
+    currency: 'USD',
+    source: 'litellm',
+    amount_micros: null,
+  },
+}
+
+test('check the placement and recipient before a trial without transferring instructions or spending authority', async (t) => {
+  const paths: string[] = []
+  const spy = t.mock.method(
+    globalThis,
+    'fetch',
+    async (url: string, init: RequestInit) => {
+      paths.push(new URL(url).pathname)
+      assert.deepEqual(JSON.parse(String(init.body)), probe)
+      assert.equal(new Headers(init.headers).get('If-Match'), '"' + id + '"')
+      assert.equal(init.cache, 'no-store')
+      return reply(estimate)
+    },
+  )
+  assert.deepEqual(await studioSkills.inspect(id, probe), estimate)
+  assert.equal(paths[0].endsWith('/projects/' + id + '/skill-check'), true)
+  const extra = { ...probe, guide: 'fixed' }
+  await assert.rejects(studioSkills.inspect(id, extra), APIError)
+  assert.equal(spy.mock.callCount(), 1)
+})
+test('reject model estimates with unexpected routes, charges or bindings', async (t) => {
+  let response: unknown
+  t.mock.method(globalThis, 'fetch', async () => reply(response))
+  for (const invalid of [
+    { route: 'whole' },
+    { model_id: series },
+    { target_id: id },
+    { cost: { ...estimate.cost, calls: 0 } },
+    { cost: { ...estimate.cost, basis: 'local' } },
+  ]) {
+    response = { ...estimate, ...invalid }
+    await assert.rejects(studioSkills.inspect(id, probe), APIError)
+  }
+})

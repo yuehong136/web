@@ -209,4 +209,5 @@ export const skillLabels = {
   skKeepPrivate: '仅自己可用，不向任何人共享。',
   skWhy: '为什么不可用',
   skCamPrompt: '根据文字编排镜头',
+  skSeconds: '{{seconds}} 秒',
 } as const

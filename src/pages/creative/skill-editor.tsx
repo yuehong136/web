@@ -31,6 +31,7 @@ import { dateTime, Problem, Tool, useText } from './common'
 import { letter } from './direction'
 import { useDesk } from './session'
 import { SkillModel, HandOff } from './skill-controls'
+import { SkillEstimate } from './skill-estimate'
 import { KeyFrameEditor } from './skill-keyframes'
 import { toolIcons } from './skill-picker'
 import {
@@ -124,7 +125,7 @@ function RecipeDiff({ edit, model }: { edit: EditSkill; model?: ShootModel }) {
   const { base, seed, visibility } = edit
   const describe = (
     recipe: SkillRecipe,
-    binding?: Pick<ShootModel, 'name' | 'instance'> | null,
+    binding?: Pick<ShootModel, 'id' | 'name' | 'instance'> | null,
   ) => (
     <div>
       <strong>{tx(toolLabels[recipe.tool])}</strong>
@@ -137,6 +138,7 @@ function RecipeDiff({ edit, model }: { edit: EditSkill; model?: ShootModel }) {
               : tx('skNeedsModel')}
           </small>
           <small>{tx('skOneCharge')}</small>
+          {binding && <SkillEstimate recipe={recipe} model={binding} />}
         </>
       ) : (
         <small>
@@ -246,7 +248,7 @@ export function SkillEditor({
             {base
               ? tx('skVersionLine', {
                   version: base.number + 1,
-                  name: base.package.title,
+                  name: seed.title.trim() || base.package.title,
                 })
               : tx('skUnsaved')}
           </h2>

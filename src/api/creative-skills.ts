@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { studioId } from '@/api/creative-document'
 import { apiClient, APIError } from '@/api/client'
 import {
   studioBlob,
@@ -9,6 +11,7 @@ import {
   editHeaders,
 } from '@/api/creative'
 import {
+  guidedTool,
   type SkillCard,
   type SkillEdition,
   type SkillRequest,
@@ -17,12 +20,59 @@ import {
   skillHistory,
   skillCard,
 } from '@/api/creative-recipes'
-import { skillQuote } from '@/api/creative-shoots'
+import { skillQuote, trialCost } from '@/api/creative-shoots'
 
 const root = '/v1/creative/skills'
 const editions = (series: string) =>
   root + '/' + studioPart(series) + '/editions'
+const toolCheck = z
+  .object({
+    revision_id: studioId,
+    target_id: studioId,
+    tool: guidedTool,
+    model_id: studioId,
+    start: z.number().int().min(0).max(43200),
+    end: z.number().int().positive().max(43200),
+  })
+  .strict()
+export type ToolCheck = z.infer<typeof toolCheck>
+const estimate = toolCheck.extend({
+  provider: z.string(),
+  model: z.string(),
+  instance: z.string(),
+  route: z.enum(['ideas', 'whole', 'first']),
+  size: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+  seconds: z.number().int().min(0).max(12),
+  cost: trialCost.refine((v) => v.calls === 1 && v.basis !== 'local'),
+})
 export const studioSkills = {
+  async inspect(pid: string, input: ToolCheck, signal?: AbortSignal) {
+    const request = studioValue(toolCheck, input)
+    const result = studioValue(
+      estimate,
+      await apiClient.post<unknown>(
+        projectPath(pid) + '/skill-check',
+        request,
+        { ...editHeaders(input.revision_id), signal },
+      ),
+    )
+    if (
+      Object.keys(request).some(
+        (k) => result[k as keyof ToolCheck] !== request[k as keyof ToolCheck],
+      ) ||
+      result.route !==
+        (
+          {
+            'ideas/1': 'ideas',
+            'choreo/1': 'ideas',
+            'look/1': 'whole',
+            'animate/1': 'first',
+          } as const
+        )[request.tool]
+    )
+      throw new APIError(502, 'INVALID_STUDIO_RESPONSE', 'skill_changed')
+    return result
+  },
   cli() {
     return studioBlob(root + '/cli', ['application/octet-stream'], 128 * 1024)
   },
