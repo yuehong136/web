@@ -16,24 +16,40 @@ const color = z.string().regex(/^#[a-f0-9]{6}$/i)
 const coord = z.number().int().min(-1000).max(1000)
 const extent = z.number().int().min(1).max(2000)
 const point = coord.min(0)
-const layer = z.strictObject({
-  id,
-  kind: z.enum(['rect', 'image', 'text', 'ink']),
-  asset_id: id.nullable(),
-  text: z.string().max(280),
-  color,
-  font: z.string().max(64),
-  size: z.number().int().min(1).max(300),
+const pivot = z.strictObject({
+  x: point,
+  y: point,
+  angle: z.number().int().min(-180).max(180),
+})
+const mount = z.strictObject({
+  id: z.string().min(1).max(64),
   x: coord,
   y: coord,
   width: extent,
   height: extent,
-  fit,
-  visible: z.boolean(),
-  opacity: z.number().int().min(0).max(100),
-  locked: z.boolean(),
-  points: z.array(z.tuple([point, point])).max(800),
+  pivot,
 })
+const layer = z
+  .strictObject({
+    id,
+    kind: z.enum(['rect', 'image', 'text', 'ink']),
+    asset_id: id.nullable(),
+    text: z.string().max(280),
+    color,
+    font: z.string().max(64),
+    size: z.number().int().min(1).max(300),
+    x: coord,
+    y: coord,
+    width: extent,
+    height: extent,
+    fit,
+    visible: z.boolean(),
+    opacity: z.number().int().min(0).max(100),
+    locked: z.boolean(),
+    pivot: pivot.optional(),
+    points: z.array(z.tuple([point, point])).max(800),
+  })
+  .refine((l) => l.kind === 'image' || !l.pivot)
 const shot = z.strictObject({
   id,
   title: z.string().min(1).max(120),
@@ -166,6 +182,10 @@ export const assetSchema = z.object({
     ]),
     action: z.enum(['frame', 'camera', 'layout', 'motion', 'edit']).optional(),
     index: z.number().int().min(0).max(3).optional(),
+    kit: z.string().max(64).optional(),
+    piece: z.string().max(64).optional(),
+    pose: z.array(mount).max(48).optional(),
+    socket: z.tuple([point, point]).optional(),
     raw: z.boolean().optional(),
     revision_id: id.optional(),
     source_id: id.optional(),
@@ -205,6 +225,8 @@ export const capabilitySchema = z.discriminatedUnion('enabled', [
     collaboration: z.boolean().optional(),
     shared_inbox: z.boolean().optional(),
     windward: z.boolean().optional(),
+    lan: z.boolean().optional(),
+    pivots: z.boolean().optional(),
     media: z.boolean(),
     fonts: z.array(z.object({ key: z.string(), family: z.string() })),
     formats: z.object({

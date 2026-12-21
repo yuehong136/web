@@ -1,10 +1,12 @@
 import Konva from 'konva/lib/Core'
+import { Circle } from 'konva/lib/shapes/Circle'
 import { Rect } from 'konva/lib/shapes/Rect'
 import { Line } from 'konva/lib/shapes/Line'
 import { Text } from 'konva/lib/shapes/Text'
 import { Image as Picture } from 'konva/lib/shapes/Image'
 import { Transformer } from 'konva/lib/shapes/Transformer'
 import type { Cut, Layer, StudioCapabilities } from '@/api/creative-document'
+import { imageHit, placeImage, resizeImage } from './board-geometry'
 import { newLayer } from './edit-policy'
 import { clamp } from './timeline'
 
@@ -107,17 +109,31 @@ export function createDrawing(
   const nodes = new Map<string, Konva.Group>()
   stage.add(surface, overlay)
   surface.add(canvas)
-  overlay.add(resize)
+  const pin = new Circle({
+    radius: 5,
+    strokeWidth: 2,
+    listening: false,
+    visible: false,
+  })
+  overlay.add(resize, pin)
   let state: CanvasState | undefined
   let scale = 1
   let line: Line | undefined
   let stroke: Stroke = []
   let pan = { x: 0, y: 0 }
+  function updatePin() {
+    const node = resize.nodes()[0]
+    const show =
+      !!node && !!(node.offsetX() || node.offsetY() || node.rotation())
+    pin.visible(show)
+    if (show) pin.position(node.getAbsolutePosition())
+  }
   function selection(s: CanvasState) {
     const node = nodes.get(s.active)
     resize.nodes(
       !s.locked && s.brush.tool === 'select' && node?.draggable() ? [node] : [],
     )
+    updatePin()
     overlay.batchDraw()
   }
   function layout() {
@@ -183,6 +199,7 @@ export function createDrawing(
           ? 'grab'
           : 'default'
     resize.forceUpdate()
+    updatePin()
     stage.batchDraw()
   }
 
@@ -196,9 +213,9 @@ export function createDrawing(
       const w = (l.width * width) / 1000,
         h = (l.height * height) / 1000
       const movable = !s.locked && !l.locked && s.brush.tool === 'select'
+      const place = placeImage(l, [width, height])
       const group = new Konva.Group({
-        x: (l.x * width) / 1000,
-        y: (l.y * height) / 1000,
+        ...place,
         width: w,
         height: h,
         draggable: movable,
@@ -210,13 +227,13 @@ export function createDrawing(
         listening: !s.locked && s.brush.tool === 'select' && !l.locked,
       })
       // A bounded hit target also keeps whitespace in the editable text frame selectable.
-      group.add(
-        new Rect({
-          width: w,
-          height: h,
-          fill: l.kind === 'rect' ? l.color : 'transparent',
-        }),
-      )
+      const hit = new Rect({
+        width: w,
+        height: h,
+        fill: l.kind === 'rect' ? l.color : 'transparent',
+        listening: l.kind !== 'image' || l.opacity > 0,
+      })
+      group.add(hit)
       if (l.kind === 'text') {
         const family =
           options.caps.fonts.find((f) => f.key === l.font)?.family ??
@@ -238,19 +255,18 @@ export function createDrawing(
       } else if (l.kind === 'image' && l.asset_id) {
         const image = images.get(l.asset_id)
         if (image) {
-          group.add(
-            new Picture({
-              image,
-              ...frameImage(
-                l.fit,
-                image.naturalWidth,
-                image.naturalHeight,
-                w,
-                h,
-              ),
-              listening: false,
-            }),
+          const frame = frameImage(
+            l.fit,
+            image.naturalWidth,
+            image.naturalHeight,
+            w,
+            h,
           )
+          if (movable) {
+            const mask = imageHit(image, frame)
+            if (mask) hit.hitFunc(mask)
+          }
+          group.add(new Picture({ image, ...frame, listening: false }))
         }
       } else if (l.kind === 'ink') {
         group.add(
@@ -271,21 +287,36 @@ export function createDrawing(
       nodes.set(l.id, group)
       group.on('pointerdown', () => controls.select(l.id))
       group.on('dblclick dbltap', () => controls.activate(l))
+      group.on('transform', updatePin)
       group.on('dragmove', () => {
-        const x = group.x(),
-          y = group.y()
+        if (place.rotation) {
+          updatePin()
+          return
+        }
+        const x = group.x() - place.offsetX,
+          y = group.y() - place.offsetY
         const snap = (n: number, total: number, len: number) =>
           [0, (total - len) / 2, total - len].find(
             (v) => Math.abs(n - v) * scale <= 4,
           ) ?? n
-        group.position({ x: snap(x, width, w), y: snap(y, height, h) })
+        group.position({
+          x: snap(x, width, w) + place.offsetX,
+          y: snap(y, height, h) + place.offsetY,
+        })
+        updatePin()
       })
       group.on('dragend transformend', () => {
-        const x = clamp(Math.round((group.x() * 1000) / width), -1000, 1000)
-        const y = clamp(Math.round((group.y() * 1000) / height), -1000, 1000)
-        const nextW = clamp(Math.round(l.width * group.scaleX()), 1, 2000)
-        const nextH = clamp(Math.round(l.height * group.scaleY()), 1, 2000)
-        controls.change(l.id, { x, y, width: nextW, height: nextH })
+        controls.change(
+          l.id,
+          resizeImage(
+            l,
+            [width, height],
+            group.x(),
+            group.y(),
+            group.scaleX(),
+            group.scaleY(),
+          ),
+        )
       })
     }
     selection(s)
@@ -368,6 +399,8 @@ export function createDrawing(
       const color = getComputedStyle(host).getPropertyValue(
         '--color-accent-solid',
       )
+      pin.fill(color)
+      pin.stroke(getComputedStyle(host).getPropertyValue('--color-surface'))
       resize.borderStroke(color)
       resize.anchorStroke(color)
       if (
