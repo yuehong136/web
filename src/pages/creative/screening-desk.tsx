@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   BadgeCheck,
   Columns2,
+  ClipboardList,
   Film,
   Link2,
   LocateFixed,
@@ -50,7 +51,10 @@ type Context = Props & {
   choose: (id: string) => void
   start: () => void
 }
-type Tab = 'rvNotes' | 'rvDetails' | 'rvDecision'
+const Brief = lazy(() =>
+  import('./screening-brief').then((m) => ({ default: m.ScreeningBrief })),
+)
+type Tab = 'rvNotes' | 'rvDetails' | 'rvDecision' | 'bfTab'
 function Session({
   ctx,
   room,
@@ -71,7 +75,10 @@ function Session({
   const [compare, pair] = useState(false)
   const [links, share] = useState(false)
   const [next, guard] = useState<(() => void) | null>(null)
-  const draft = useStore(store, hasDraft)
+  const [enabled, visit] = useState(false)
+  const [listDirty, markList] = useState(false)
+  const [listBusy, setBusy] = useState(false)
+  const draft = useStore(store, hasDraft) || listDirty
   const posting = useStore(store, (s) => s.posting)
   const canEdit = current?.id === room.revision_id && !!edit
   const track = useCaptionFile(
@@ -93,8 +100,8 @@ function Session({
   const locked = room.state === 'approved' || room.state === 'published'
   const take = (fn: () => void) => {
     store.setState({ playing: false })
-    if (posting) return
-    if (hasDraft(store.getState())) guard(() => fn)
+    if (posting || listBusy) return
+    if (hasDraft(store.getState()) || listDirty) guard(() => fn)
     else fn()
   }
   const compareTo = (on: boolean) => {
@@ -110,6 +117,15 @@ function Session({
             value: 'rvDetails' as const,
             label: tx('rvDetails'),
             icon: <Columns2 />,
+          },
+        ]
+      : []),
+    ...(owner
+      ? [
+          {
+            value: 'bfTab' as const,
+            label: tx('bfTab'),
+            icon: <ClipboardList />,
           },
         ]
       : []),
@@ -214,11 +230,37 @@ function Session({
               size="sm"
               aria-label={tx('rvView')}
               value={tab}
-              onValueChange={show}
-              options={tabs}
+              onValueChange={(value) => {
+                if (value === 'bfTab') visit(true)
+                show(value)
+              }}
+              options={
+                tabs.length > 3
+                  ? tabs.map((t) => ({ ...t, icon: undefined }))
+                  : tabs
+              }
               fullWidth
             />
           </div>
+        }
+        listing={tab === 'bfTab' && owner}
+        pendingList={listDirty}
+        handoff={
+          owner &&
+          enabled && (
+            <Suspense
+              fallback={<output className="rv-loading">{tx('loading')}</output>}
+            >
+              <Brief
+                scope={scope}
+                room={room}
+                jump={(n) => store.getState().jump(n)}
+                dirty={markList}
+                busy={setBusy}
+                visible={tab === 'bfTab'}
+              />
+            </Suspense>
+          )
         }
         panel={
           tab === 'rvDetails' && previous ? (
@@ -236,7 +278,7 @@ function Session({
               room={room}
               sync={sync}
               head={ctx.head}
-              dirty={draft || posting}
+              dirty={draft || posting || listBusy}
             />
           ) : undefined
         }
@@ -267,8 +309,8 @@ function Session({
           guard(null)
           next?.()
         }}
-        title={tx('rvDiscardAsk')}
-        description={tx('rvDiscardTip')}
+        title={tx(listDirty ? 'bfChanged' : 'rvDiscardAsk')}
+        description={tx(listDirty ? 'bfChangedTip' : 'rvDiscardTip')}
         confirmLabel={tx('rvDiscard')}
         cancelLabel={tx('rvResume')}
         variant="destructive"

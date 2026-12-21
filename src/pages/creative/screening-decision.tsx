@@ -19,6 +19,7 @@ import {
 } from '@/api/creative-reviews'
 import { teamKeys, type Scope } from '@/api/creative-team'
 import { Button } from '@/components/ui/button'
+import { screeningLabel } from './screening-model'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -272,7 +273,7 @@ export function DecisionPanel(props: Props) {
               )}
             </strong>
             <small>
-              {tx('vLabel', { n: room.number })} · {room.title}
+              {screeningLabel(tx('vLabel', { n: room.number }), room.title)}
             </small>
           </div>
           {room.role === 'approver' || room.role === 'owner' ? (

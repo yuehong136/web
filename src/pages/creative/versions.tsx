@@ -184,8 +184,8 @@ export function LeaveGuard() {
         if (!v) blocker.reset?.()
       }}
       onConfirm={() => blocker.proceed?.()}
-      title={tx(draft ? 'rvDiscardAsk' : 'confirmLeave')}
-      description={tx(draft ? 'rvDiscardTip' : 'leaveNote')}
+      title={tx(draft ? 'bfChanged' : 'confirmLeave')}
+      description={tx(draft ? 'bfChangedTip' : 'leaveNote')}
       confirmLabel={tx('leave')}
       cancelLabel={tx('stay')}
       variant="destructive"

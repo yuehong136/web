@@ -11,6 +11,7 @@ import { newId } from '@/api/creative'
 import { newSecret, type Scope } from '@/api/creative-team'
 import { ROUTES } from '@/constants'
 import { Button } from '@/components/ui/button'
+import { screeningLabel } from './screening-model'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   Dialog,
@@ -178,7 +179,7 @@ export function ScreeningLinks({ scope, room, sync, close }: Props) {
         <DialogBody className="rv-form">
           <div className="rv-field">
             <strong>
-              {tx('vLabel', { n: room.number })} · {room.title}
+              {screeningLabel(tx('vLabel', { n: room.number }), room.title)}
             </strong>
             <p>{tx('rvGateCopy')}</p>
           </div>

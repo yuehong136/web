@@ -63,6 +63,9 @@ type Pager = Omit<Discussion, 'roots' | 'replies'> & {
   track?: string
   onRead?: () => void
   tabs?: ReactNode
+  handoff?: ReactNode
+  listing?: boolean
+  pendingList?: boolean
   panel?: ReactNode
   note?: ReactNode
   tools?: ReactNode
@@ -76,6 +79,9 @@ export function ScreeningSpace({
   tabs,
   tools,
   panel,
+  handoff,
+  listing,
+  pendingList,
   note,
   onRead,
   name,
@@ -89,7 +95,7 @@ export function ScreeningSpace({
   const main = useFilm(primary),
     second = useFilm(reference)
   const [folded, fold] = useState(false)
-  const draft = useStore(store, hasDraft)
+  const draft = useStore(store, hasDraft) || !!pendingList
   useEffect(() => {
     if (!draft) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
@@ -163,12 +169,13 @@ export function ScreeningSpace({
       )}
       <aside
         className="rv-side"
+        data-list={!!listing}
         hidden={folded}
         aria-label={tx('rvScreenDesk')}
       >
         {tabs ?? <h2 className="rv-side-title">{tx('rvNotes')}</h2>}
         {note}
-        <div className="rv-notes-host" hidden={!!panel}>
+        <div className="rv-notes-host" hidden={!!panel || listing}>
           <NotesDock
             ref={notes}
             reveal={reveal}
@@ -176,6 +183,11 @@ export function ScreeningSpace({
           />
         </div>
         {panel}
+        {handoff && (
+          <div className="rv-notes-host" hidden={!listing}>
+            {handoff}
+          </div>
+        )}
       </aside>
     </div>
   )

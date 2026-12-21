@@ -227,6 +227,22 @@
   .rv-head .rv-narrow {
     display: none;
   }
+  .rv-tabs {
+    container-type: inline-size;
+  }
+  @container (width < 21rem) {
+    .rv-tabs [role='radio'] > span[aria-hidden] {
+      display: none;
+    }
+    .rv-tabs [role='radio'] {
+      padding-inline: var(--space-xs);
+    }
+  }
+  @container screening (width >= 46rem) and (height >=29rem) {
+    .rv-side[data-list='true'] {
+      width: clamp(21rem, 35cqw, 31rem);
+    }
+  }
   @container screening (width < 55rem) {
     .rv-head .rv-wide,
     .rv-brand > span,
