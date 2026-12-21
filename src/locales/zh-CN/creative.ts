@@ -1,3 +1,4 @@
+import { directorLabels } from './creative-director'
 import { skillLabels } from './creative-skills'
 import { reviewLabels } from './creative-review'
 import { teamLabels } from './creative-team'
@@ -8,6 +9,7 @@ import { shootLabels } from './creative-shoot'
 
 export default {
   creative: {
+    ...directorLabels,
     ...skillLabels,
     ...reviewLabels,
     ...teamLabels,
