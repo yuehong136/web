@@ -259,9 +259,11 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
             )}
             <h2>
               {tx(
-                live && m.state === 'sending'
-                  ? 'daPlannerWaiting'
-                  : stateLabel(m.state),
+                live && m.state === 'running' && m.scope.arc?.auto_trial
+                  ? 'sqAutoRun'
+                  : live && m.state === 'sending'
+                    ? 'daPlannerWaiting'
+                    : stateLabel(m.state),
               )}
             </h2>
             {live ? <p>{tx('daNavigate')}</p> : <PlanningUsage mission={m} />}

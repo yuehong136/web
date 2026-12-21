@@ -386,3 +386,42 @@
     }
   }
 }
+
+@layer components {
+  .sq-trial {
+    padding: var(--space-md);
+    border-radius: var(--radius-lg);
+    background: var(--da-tint);
+    border: 1px solid var(--color-accent-line);
+  }
+  .sq-links {
+    display: grid;
+    gap: var(--space-xs);
+    min-width: 0;
+  }
+  .sq-links button {
+    text-align: start;
+    padding: var(--space-sm) var(--space-md);
+    display: grid;
+    gap: var(--space-xs);
+    border-inline-start: 2px solid var(--color-line);
+    font-size: var(--text-xs);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  }
+  .sq-links button:hover {
+    background: var(--color-fill-muted);
+  }
+  .sq-links button[aria-current='true'] {
+    border-color: var(--color-accent-solid);
+    background: var(--da-tint);
+  }
+  .sq-links span {
+    display: grid;
+    grid-template-columns: 3.1em 1fr;
+    overflow-wrap: anywhere;
+  }
+  .sq-links span i {
+    font-style: normal;
+    color: var(--color-fg-muted);
+  }
+}

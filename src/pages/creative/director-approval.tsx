@@ -82,7 +82,21 @@ function PlanRead({
           <ShieldCheck />
           {tx(d.write.isPending ? 'daSubmitting' : 'daNoSend')}
         </div>
-        <p>{tx('daPlanNote')}</p>
+        <p>{tx(d.scope.arc?.auto_trial ? 'sqAutoConfirm' : 'daPlanNote')}</p>
+        {d.scope.arc && c.sequence && (
+          <strong>
+            {tx('sqHandOff', {
+              scenes: c.sequence.groups.length,
+              pace: tx(
+                d.scope.arc.pace === 'rise'
+                  ? 'sqRise'
+                  : d.scope.arc.pace === 'steady'
+                    ? 'sqSteady'
+                    : 'sqRelease',
+              ),
+            })}
+          </strong>
+        )}
       </div>
       <div className="da-box">
         <strong>
@@ -98,7 +112,13 @@ function PlanRead({
         </small>
         {c.slots.map((slot, i) => {
           const row = d.selected[i]
+          const group = c.sequence?.groups.find((g) =>
+            g.slots.includes(slot.slot),
+          )
           const notes = [
+            group && group.slots[0] === slot.slot && group.gap > 0
+              ? tx('sqGap', { n: group.gap })
+              : '',
             slot.group,
             slot.episode,
             slot.scene,
@@ -386,7 +406,9 @@ export function DirectorApproval({ d }: { d: Director }) {
             {planning ? <Send /> : <Check />}
             {tx(
               planning
-                ? 'daAcceptPlan'
+                ? d.scope.arc?.auto_trial
+                  ? 'sqAutoAsk'
+                  : 'daAcceptPlan'
                 : r.kind === 'batch'
                   ? 'daAcceptRun'
                   : 'daResume',

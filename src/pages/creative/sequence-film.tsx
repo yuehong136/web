@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useRef, useLayoutEffect } from 'react'
+import { useState, useCallback, useMemo, useRef, useLayoutEffect } from 'react'
 import {
   Check,
+  GalleryHorizontal,
   ChevronLeft,
   ChevronRight,
   CircleDot,
@@ -21,6 +22,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useText, Tool } from './common'
 import { numberTag } from './direction'
 import { timecode } from './timeline'
+import { SequencePair } from './sequence-pair'
 import { Miniature } from './director-strip'
 import { hasFrames, roleOf, type Role } from './director-model'
 import {
@@ -181,7 +183,7 @@ function ShotTile({
   const ref = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     if (active && d.state.selectionRequest)
-      ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      ref.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [active, d.state.selectionRequest])
   function put(next: Role) {
     const scope = choose(s, map, [item], next)
@@ -329,6 +331,12 @@ export function SequenceFilm({
   const tx = useText()
   const { scope: s } = d
   const { filter, query, track } = browse
+  const [pair, viewPair] = useState(
+    () =>
+      window.matchMedia?.('(min-width: 1040px) and (min-height: 760px)')
+        ?.matches && map.items.length <= 4,
+  )
+  const viewing = !!(pair && map.items.length >= 2)
   const results = useMemo(
     () => filterSeats(map, filter, s, query, track ? cast : undefined),
     [map, filter, s, query, track, cast],
@@ -364,6 +372,15 @@ export function SequenceFilm({
             </small>
           </div>
           <div>
+            {map.items.length > 1 && (
+              <Tool
+                label={tx('sqPair')}
+                active={viewing}
+                onClick={() => viewPair(!viewing)}
+              >
+                <GalleryHorizontal />
+              </Tool>
+            )}
             <Tool
               label={tx('sqClear')}
               disabled={!d.selected.length}
@@ -428,7 +445,15 @@ export function SequenceFilm({
           </Button>
         )}
       </section>
-      <div className="sq-cards" ref={grid}>
+      <div
+        className="sq-cards"
+        ref={grid}
+        data-pair={viewing}
+        data-count={visible.length}
+      >
+        {viewing && (
+          <SequencePair seat={seat} map={map} cast={cast} jump={jump} />
+        )}
         {visible.map((item) => (
           <ShotTile
             key={item.clip.id}

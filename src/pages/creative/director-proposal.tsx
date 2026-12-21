@@ -35,6 +35,7 @@ import {
 import { Miniature, useRowName } from './director-strip'
 import { letter, money } from './direction'
 import { stampedLabel } from './skill-model'
+import { SequenceProposal } from './sequence-proposal'
 import type { Director } from './use-director'
 export function PlanningUsage({ mission: m }: { mission: Mission }) {
   const tx = useText()
@@ -381,6 +382,7 @@ export function DirectorProposal({ d, m }: { d: Director; m: Mission }) {
   const tx = useText()
   const proposal = m.proposal!
   const problem = decisionProblem(m, d.steps, d.rows)
+  const tried = !!m.trial_id && !Object.keys(d.state.edits).length
   const busy = d.write.isPending
   const paid = d.steps.filter(
     (s) => s.source === 'relight' || s.source === 'animate',
@@ -393,6 +395,7 @@ export function DirectorProposal({ d, m }: { d: Director; m: Mission }) {
             <h2>{proposal.title || tx('daTreatment')}</h2>
             <p>{proposal.overview || tx('daSingle')}</p>
             <PlanningUsage mission={m} />
+            {m.scope.arc && <SequenceProposal d={d} m={m} />}
             <Changes d={d} proposal={proposal} />
             {proposal.attention.length > 0 && (
               <details className="da-disclosure">
@@ -444,10 +447,12 @@ export function DirectorProposal({ d, m }: { d: Director; m: Mission }) {
             </Button>
             <Button
               loading={busy}
-              disabled={busy || !!problem}
-              onClick={d.preview}
+              disabled={busy || (!tried && !!problem)}
+              onClick={tried ? () => d.show(m.trial_id!) : d.preview}
             >
-              {tx('daEstimate', { countItems: d.steps.length })}
+              {tried
+                ? tx('sqTry')
+                : tx('daEstimate', { countItems: d.steps.length })}
               <ArrowRight />
             </Button>
           </div>

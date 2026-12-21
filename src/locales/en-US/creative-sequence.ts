@@ -119,4 +119,21 @@ export const sequenceLabels = {
   sqNextIssue: 'Next change',
   sqMapHint:
     'Drag along the timeline. Each shot is shown in proportion to its duration.',
+  sqPair: 'Compare cut',
+  sqCompareLooks: 'Match appearances',
+  sqHead: 'First',
+  sqTail: 'Last',
+  sqAhead: 'Next cut',
+  sqBehind: 'Previous cut',
+  sqAutoConfirm:
+    'One planning call. Camera trials run locally as soon as the proposal is ready. You decide what to keep and save.',
+  sqHandOff: '{{pace}} pace across {{scenes}} scenes.',
+  sqTrialPlanned: 'Local trial approved',
+  sqContinueInfo:
+    'The last shot is included as a reference. Edit the scope and handoff before sending.',
+  sqMiddle: 'Middle',
+  sqHandoff: 'Handoff',
+  sqContinue: 'Continue at shot {{n}}',
+  sqCutHint: 'Original edit. Sharing images requires separate confirmation.',
+  sqAutoRun: 'Preparing local camera takes',
 } as const
