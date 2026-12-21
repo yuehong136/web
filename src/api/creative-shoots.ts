@@ -29,7 +29,7 @@ const route = z.enum([
   'references',
   'ideas',
 ])
-const adapter = z.object({
+export const shootAdapter = z.object({
   id,
   name: z.string(),
   provider: z.string(),
@@ -37,7 +37,7 @@ const adapter = z.object({
   routes: z.array(route),
 })
 const catalog = z.object({
-  items: z.array(adapter),
+  items: z.array(shootAdapter),
   max_variants: z.literal(4),
   max_frames: z.literal(288),
 })
@@ -145,7 +145,7 @@ const result = z.object({
     .object({ label: z.string().min(1).max(60), recipe: cameraRecipe })
     .optional(),
 })
-const receipt = z
+export const shootReceipt = z
   .object({
     id,
     state: z.enum([
@@ -178,13 +178,13 @@ const receipt = z
       (s.cost.basis === 'local') === !s.direction.model_id,
   )
 const recent = z.object({
-  items: z.array(receipt),
+  items: z.array(shootReceipt),
   assets: z.array(assetSchema),
 })
-export type Shoot = z.infer<typeof receipt>
+export type Shoot = z.infer<typeof shootReceipt>
 export type ShootItem = z.infer<typeof result>
 export type ShootAction = z.infer<typeof action>
-export type ShootModel = z.infer<typeof adapter>
+export type ShootModel = z.infer<typeof shootAdapter>
 export type ShootRoute = z.infer<typeof route>
 export type Direction = Omit<
   z.infer<typeof placement>,
@@ -203,7 +203,7 @@ const generated = placement.extend({
     .max(4),
 })
 export const skillQuote = z
-  .object({ offer: receipt, direction: generated })
+  .object({ offer: shootReceipt, direction: generated })
   .refine(({ offer, direction: d }) => {
     const s = offer.scope
     return (
@@ -275,7 +275,7 @@ export const shoots = {
   },
   async quote(pid: string, direction: Direction, key: string) {
     return studioValue(
-      receipt,
+      shootReceipt,
       await apiClient.post<unknown>(path(pid), direction, {
         ...editHeaders(direction.revision_id, key),
         timeout: 120000,
@@ -291,7 +291,7 @@ export const shoots = {
   ) {
     const { calls, currency, amount_micros } = offer.scope.cost
     return studioValue(
-      receipt,
+      shootReceipt,
       await apiClient.post<unknown>(
         path(pid) + '/' + studioPart(offer.id) + '/approve',
         {
@@ -308,7 +308,7 @@ export const shoots = {
   },
   async change(pid: string, sid: string, action: 'stop' | 'collect') {
     return studioValue(
-      receipt,
+      shootReceipt,
       await apiClient.post<unknown>(
         path(pid) + '/' + studioPart(sid) + '/' + action,
         {},
