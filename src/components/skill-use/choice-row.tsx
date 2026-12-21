@@ -30,7 +30,7 @@ export function ChoiceRow({
         const content = (
           <>
             <BookOpen className="size-icon-sm shrink-0" aria-hidden />
-            <bdi className="max-w-[13rem] min-w-0 truncate">{name}</bdi>
+            <bdi className="max-w-56 min-w-0 truncate">{name}</bdi>
             <span className="max-w-24 truncate">v{p.version}</span>
           </>
         )
@@ -59,7 +59,7 @@ export function ChoiceRow({
             {remove && (
               <button
                 type="button"
-                className="inline-flex min-h-[var(--control-height-sm)] min-w-[var(--control-height-sm)] shrink-0 items-center justify-center rounded-radius-md hover:bg-accent-soft-hover focus-visible:ring-2 focus-visible:ring-line-focus"
+                className="inline-flex min-h-[var(--control-height-sm)] min-w-[var(--control-height-sm)] shrink-0 items-center justify-center rounded-radius-md hover:bg-fill-hover focus-visible:ring-2 focus-visible:ring-line-focus"
                 aria-label={tx('remove', { name })}
                 disabled={disabled}
                 onClick={() => remove(i)}

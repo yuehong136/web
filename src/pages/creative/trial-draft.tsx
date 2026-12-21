@@ -251,7 +251,7 @@ function Draft({
       </DialogBody>
       {send.error && <Problem reason={send.error} />}
       <DialogFooter className="flex-wrap">
-        {problem && <small className="me-auto">{text(problem)}</small>}
+        {problem && <small className="flex-1">{text(problem)}</small>}
         <Button
           type="button"
           size="sm"

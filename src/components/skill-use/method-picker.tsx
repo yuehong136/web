@@ -152,16 +152,12 @@ function Detail({
   return (
     <div className="mu-detail">
       <div className="mu-description" tabIndex={-1} ref={head}>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="mu-back min-[42.01rem]:hidden"
-          onClick={back}
-        >
-          <ArrowLeft />
-          {tx('back')}
-        </Button>
+        <div className="mu-back">
+          <Button type="button" size="sm" variant="ghost" onClick={back}>
+            <ArrowLeft />
+            {tx('back')}
+          </Button>
+        </div>
         {q.isPending && <output>{tx('busy')}</output>}
         {q.isError && (
           <div role="alert" className="mu-note">
@@ -266,7 +262,7 @@ export function MethodPicker(props: Props) {
         if (!v) onClose()
       }}
     >
-      <DialogContent modal size="3xl" className="mu-dialog max-w-[59rem]">
+      <DialogContent modal size="xl" className="mu-dialog">
         <DialogHeader>
           <DialogTitle>
             <span className="mu-headline">

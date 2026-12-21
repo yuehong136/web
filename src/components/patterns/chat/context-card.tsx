@@ -150,13 +150,16 @@ export function ContextCard({
         }}
       >
         <div
-          className={cn(
-            'max-w-full min-w-0 text-xs text-fg-muted',
-            // Inline-size containment contributes zero to a short fit-content reply.
-            attribution &&
-              '@container/context [contain-intrinsic-inline-size:26rem]',
-            className,
-          )}
+          className={cn('max-w-full min-w-0 text-xs text-fg-muted', className)}
+          // Without a contribution to fit-content, a short reply clips the model.
+          style={
+            attribution
+              ? {
+                  container: 'context / inline-size',
+                  containIntrinsicInlineSize: '26rem',
+                }
+              : undefined
+          }
         >
           <PopoverTrigger
             id={triggerId}
@@ -179,9 +182,7 @@ export function ContextCard({
             <span className="inline-flex shrink-0 items-center gap-space-xs">
               <Layers3 className="size-icon-sm" aria-hidden />
               <span
-                className={
-                  attribution ? 'sr-only @sm/context:not-sr-only' : undefined
-                }
+                className={attribution ? '@max-sm/context:sr-only' : undefined}
               >
                 {label}
               </span>

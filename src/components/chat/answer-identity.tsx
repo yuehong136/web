@@ -76,7 +76,7 @@ export function AnswerIdentity({
         <span className="min-w-0 truncate">{label}</span>
       </span>
       {time && (
-        <span className="shrink-0 font-mono @max-[20rem]/context:sr-only">
+        <span className="shrink-0 font-mono @max-sm/context:sr-only">
           {time}
         </span>
       )}

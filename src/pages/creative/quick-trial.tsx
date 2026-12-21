@@ -126,8 +126,8 @@ export function QuickTrial({ close, choices, goal, initial, remember }: Props) {
     >
       <DialogContent
         modal
-        size="xl"
-        className="mu-quick max-w-[42rem]"
+        size="lg"
+        className="mu-quick"
         showCloseButton={!busy}
         closeOnOverlayClick={!busy}
       >
