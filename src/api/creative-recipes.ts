@@ -144,6 +144,28 @@ export const edition = z
   })
   .strict()
   .refine((v) => 'guide' in v.package.recipe === !!v.model_id)
+export const skillSource = z
+  .object({
+    latest: skillCard,
+    selected: skillCard,
+    evidence: skillStats,
+  })
+  .refine(
+    ({ latest, selected, evidence }) =>
+      latest.series_id === selected.series_id &&
+      latest.mine === selected.mine &&
+      latest.number >= selected.number &&
+      (latest.id === selected.id) === (latest.number === selected.number) &&
+      (latest.mine ||
+        (latest.id === selected.id &&
+          latest.visibility === 'team' &&
+          selected.visibility === 'team' &&
+          !latest.binding &&
+          !selected.binding)) &&
+      Object.keys(evidence).every((id) => id === selected.id),
+  )
+export type SkillStamp = z.infer<typeof skillStamp>
+export type SkillSource = z.infer<typeof skillSource>
 export type SkillPackage = z.infer<typeof skillPackage>
 export type SkillRecipe = SkillPackage['recipe']
 export type SkillCamera = z.infer<typeof cameraRecipe>

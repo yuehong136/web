@@ -11,6 +11,7 @@ import {
 import {
   edition,
   type SkillCard,
+  type SkillSource,
   type SkillRecipe,
 } from '@/api/creative-recipes'
 import type { ShootModel } from '@/api/creative-shoots'
@@ -405,6 +406,7 @@ export function SkillEditor({
 export function SkillHistory({
   latest,
   selected,
+  evidence,
   pick,
   close,
   edit,
@@ -412,9 +414,7 @@ export function SkillHistory({
   select,
   variant,
   choose,
-}: {
-  latest: SkillCard
-  selected: SkillCard
+}: SkillSource & {
   pick: (row: SkillCard) => void
   point: number
   select: (i: number) => void
@@ -428,6 +428,9 @@ export function SkillHistory({
   const rows = history.data?.pages.flatMap((page) => page.items) ?? []
   const head = rows[0] ?? latest
   const prior = selected.id !== head.id
+  const choices = rows.some((r) => r.id === selected.id)
+    ? rows
+    : [...rows, selected]
   return (
     <>
       <header className="sk-panel-head">
@@ -442,7 +445,7 @@ export function SkillHistory({
       <div className="sk-fields">
         <p className="sk-hint">{tx('skRestoreHelp')}</p>
         <div className="sk-versions">
-          {rows.map((row) => (
+          {choices.map((row) => (
             <button
               key={row.id}
               type="button"
@@ -494,7 +497,7 @@ export function SkillHistory({
           evidence={
             history.data?.pages.find((p) => p.evidence[selected.id])?.evidence[
               selected.id
-            ]
+            ] ?? evidence[selected.id]
           }
           point={point}
           select={select}

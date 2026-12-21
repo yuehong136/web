@@ -15,6 +15,8 @@ import {
   type SkillCard,
   type SkillEdition,
   type SkillRequest,
+  type SkillStamp,
+  skillSource,
   edition,
   skillShelf,
   skillHistory,
@@ -94,6 +96,27 @@ export const studioSkills = {
         { ...studioConfig, signal },
       ),
     )
+  },
+  async source(stamp: SkillStamp, signal?: AbortSignal) {
+    if (!stamp.series_id)
+      throw new APIError(409, 'INVALID_SKILL_REFERENCE', 'skill_changed')
+    const result = studioValue(
+      skillSource,
+      await apiClient.get<unknown>(
+        editions(stamp.series_id) + '/' + studioPart(stamp.id),
+        { ...studioConfig, signal },
+      ),
+    )
+    const { selected } = result
+    if (
+      selected.id !== stamp.id ||
+      selected.series_id !== stamp.series_id ||
+      selected.package.recipe.tool !== stamp.tool ||
+      selected.package.title !== stamp.title ||
+      selected.number !== stamp.number
+    )
+      throw new APIError(502, 'INVALID_STUDIO_RESPONSE', 'skill_changed')
+    return result
   },
   async put(data: SkillEdition, key: string, base?: SkillCard) {
     const input = studioValue(edition, data)

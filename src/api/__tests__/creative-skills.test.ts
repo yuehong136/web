@@ -184,3 +184,47 @@ test('reject model estimates with unexpected routes, charges or bindings', async
     await assert.rejects(studioSkills.inspect(id, probe), APIError)
   }
 })
+
+test('source readback binds project receipts to the original skill and rejects private team data', async (t) => {
+  let response: unknown
+  const paths: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    paths.push(new URL(url).pathname.split('/creative/')[1])
+    return reply(response)
+  })
+  const stamp = {
+    id,
+    series_id: series,
+    number: 2,
+    tool: 'camera/1' as const,
+    title: card.package.title,
+  }
+  const latest = { ...card, id: key, number: 3, visibility: 'retired' }
+  response = { selected: card, latest, evidence: page.evidence }
+  assert.equal((await studioSkills.source(stamp)).latest.number, 3)
+  assert.deepEqual(paths, ['skills/' + series + '/editions/' + id])
+  for (const change of [
+    { id: key },
+    { series_id: key },
+    { title: 'Other' },
+    { number: 3 },
+    { tool: 'title/1' as const },
+  ]) {
+    await assert.rejects(studioSkills.source({ ...stamp, ...change }), APIError)
+  }
+  const shared = { ...card, mine: false, visibility: 'team' }
+  response = { latest: shared, selected: shared, evidence: {} }
+  assert.equal((await studioSkills.source(stamp)).selected.mine, false)
+  for (const change of [
+    { visibility: 'private' },
+    { binding: { id, name: 'hidden', provider: 'test', instance: 'test' } },
+    { id: key, number: 3 },
+  ]) {
+    response = {
+      latest: { ...shared, ...change },
+      selected: shared,
+      evidence: {},
+    }
+    await assert.rejects(studioSkills.source(stamp), APIError)
+  }
+})

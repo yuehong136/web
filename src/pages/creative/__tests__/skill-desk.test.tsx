@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { APIError } from '@/api/client'
 import { creative, newId } from '@/api/creative'
 import { jobs } from '@/api/creative-jobs'
 import { shoots, type ShootModel } from '@/api/creative-shoots'
@@ -403,4 +404,132 @@ it('requires separate metered consent even on a saved text-only route', async ()
   expect(
     host.querySelector<HTMLTextAreaElement>('.sk-panel textarea')!.value,
   ).toBe('A short pan')
+})
+
+// Use the same history panel reached from the skill tab. No private input is
+// available in the receipt, even if the action used a model on another shot.
+function withReceipt() {
+  const direction = {
+    revision_id: rev.id,
+    target_id: rev.document.clips[0].id,
+    start: 0,
+    end: 72,
+    frame: 0,
+    action: 'camera' as const,
+    model_id: null,
+    mode: 'whole' as const,
+    feather: 0,
+    text_id: null,
+    reference_ids: [],
+    first_id: null,
+    last_id: null,
+    use_last: false,
+    marks: [],
+    keys: [],
+    resolution: '720p' as const,
+    language: 'zh' as const,
+    variants: [{ caption: null, picture_id: null }],
+    skill: {
+      source: id,
+      controls: { strength: 100, mirror: false, reverse: false },
+    },
+  }
+  vi.mocked(shoots.recent).mockResolvedValue({
+    assets: [],
+    items: [
+      {
+        id: newId(),
+        state: 'complete',
+        proof: 'a'.repeat(64),
+        created_at: rev.created_at,
+        expires_at: rev.created_at,
+        stopping: false,
+        scope: {
+          adapter: 'studio-shoot/1',
+          action: 'camera',
+          route: 'camera',
+          track: 'v1',
+          source_id: null,
+          start: 0,
+          branch_id: rev.branch_id,
+          number: 1,
+          direction,
+          skill: {
+            id,
+            series_id: id,
+            number: 1,
+            title: move.package.title,
+            tool: 'camera/1',
+          },
+          model: null,
+          instance: null,
+          provider: null,
+          size: [1280, 720],
+          seconds: 0,
+          selected_pixels: null,
+          previous_unknown: false,
+          cost: {
+            basis: 'local',
+            calls: 0,
+            amount_micros: null,
+            source: null,
+            currency: null,
+          },
+        },
+        items: [{ state: 'complete' }],
+      },
+    ],
+  })
+}
+const link = '查看技能来源 红帆 · v1'
+
+it('opens the original private edition even outside the first page, with its own usage and a retired head', async () => {
+  const latest: SkillCard = {
+    ...move,
+    id: newId(),
+    number: 35,
+    visibility: 'retired',
+  }
+  const lookup = vi.spyOn(studioSkills, 'source').mockResolvedValue({
+    latest,
+    selected: move,
+    evidence: {
+      [move.id]: { completed: 4, projects: 3, last: rev.created_at },
+    },
+  })
+  vi.mocked(studioSkills.list).mockResolvedValue({ ...shelf, items: [latest] })
+  vi.spyOn(studioSkills, 'history').mockResolvedValue({
+    items: [latest],
+    next: 6,
+    evidence: {},
+  })
+  withReceipt()
+  await mount()
+  await click('试拍记录')
+  expect(lookup).not.toHaveBeenCalled()
+  await click(link)
+  await settle(() => !!find('从 v1 恢复') && !find('从 v1 恢复').disabled)
+  expect(lookup).toHaveBeenCalledTimes(1)
+  expect(
+    host.querySelector('.sk-versions [aria-pressed=true]')?.textContent,
+  ).toContain('v1红帆')
+  expect(host.querySelector('.sk-context')?.textContent).toContain(
+    '4 次完成 · 3 个项目',
+  )
+  expect(studioSkills.quote).not.toHaveBeenCalled()
+  expect(shoots.approve).not.toHaveBeenCalled()
+})
+
+it('leaves the take readable and does not fall forward if team access has ended', async () => {
+  vi.spyOn(studioSkills, 'source').mockRejectedValue(
+    new APIError(404, 'not_found', 'studio_not_found'),
+  )
+  withReceipt()
+  await mount()
+  await click('试拍记录')
+  await click(link)
+  await settle(() => host.textContent?.includes('这一版已停止共享') === true)
+  expect(find(link)).toBeDefined()
+  expect(host.querySelector('.sk-desk')).toBeNull()
+  expect(studioSkills.quote).not.toHaveBeenCalled()
 })

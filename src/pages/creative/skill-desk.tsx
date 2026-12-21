@@ -2,7 +2,7 @@ import { lazy, Suspense, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Blocks, RefreshCw } from 'lucide-react'
 import { getCurrentLanguage } from '@/locales/i18n'
-import type { SkillCard, SkillPackage } from '@/api/creative-recipes'
+import type { SkillSource, SkillPackage } from '@/api/creative-recipes'
 import type { ShootModel } from '@/api/creative-shoots'
 import { Button } from '@/components/ui/button'
 import { useDesk, useSession } from './session'
@@ -101,10 +101,8 @@ export function SkillDesk({
   const [importing, toggle] = useState(false)
   const [point, select] = useState(0)
   const [variant, chooseVariant] = useState(0)
-  const [history, inspect] = useState<{
-    latest: SkillCard
-    selected: SkillCard
-  }>()
+  const history = useSetup((s) => s.skillTrace)
+  const inspect = (skillTrace?: SkillSource) => draft.setState({ skillTrace })
   const writes = useSkillWrites((card) => {
     draft.setState({
       skillChoice: card.id,
@@ -369,7 +367,7 @@ export function SkillDesk({
                 reset()
                 const s = draft.getState()
                 s.seek(s.range.start)
-                inspect({ latest: card, selected: card })
+                inspect({ latest: card, selected: card, evidence: {} })
               }}
               run={run}
               items={items}
