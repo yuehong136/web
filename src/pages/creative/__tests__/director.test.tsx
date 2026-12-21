@@ -329,6 +329,17 @@ it('compares changed actions, restores just that shot and keeps manual settings 
   expect(host.textContent).toContain('1 项有变化 · 1 项沿用')
   await click('定位下一处变化')
   expect(host.textContent).toContain('上版建议 · 缓推定焦 · 85%')
+  const list = host.querySelector<HTMLElement>('.da-panel .da-scroll')!
+  const selected = list.querySelector<HTMLElement>(
+    '.da-beat[data-selected="true"]',
+  )!
+  const rect = (top: number, height: number) =>
+    ({ top, height, bottom: top + height }) as DOMRect
+  vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(rect(120, 220))
+  vi.spyOn(selected, 'getBoundingClientRect').mockReturnValue(rect(400, 250))
+  // Re-selecting the only changed row should return to its heading, even if it is already active.
+  await click('定位下一处变化')
+  expect(list.scrollTop).toBe(280)
   await click('恢复上版建议')
   expect(host.textContent).toContain('与上一版的执行内容相同')
   await click('反向运镜')

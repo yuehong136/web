@@ -58,6 +58,7 @@ type View = {
   goal: string
   id: string | null
   focus: string
+  selectionRequest: number
   grid: boolean
   compare: 'before' | 'after' | 'split'
   review: Review | null
@@ -127,6 +128,7 @@ export function useDirector() {
       ...empty,
       scope,
       focus,
+      selectionRequest: 0,
       goal: '',
       model: undefined,
       id: null,
@@ -327,6 +329,13 @@ export function useDirector() {
       },
       reveal: false,
     })
+  }
+  function locate(target: string) {
+    patch((s) => ({
+      grid: false,
+      focus: target,
+      selectionRequest: s.selectionRequest + 1,
+    }))
   }
   function inspect() {
     once(async () => {
@@ -546,6 +555,7 @@ export function useDirector() {
     compose,
     follow,
     changeScope,
+    locate,
     decide,
     inspect,
     preview,

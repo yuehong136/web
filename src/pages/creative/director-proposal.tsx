@@ -240,12 +240,7 @@ function Changes({
       {!!changed.length && (
         <Tool
           label={tx('daNextDelta')}
-          onClick={() =>
-            d.patch({
-              focus: changed[(at + 1) % changed.length].target_id,
-              grid: false,
-            })
-          }
+          onClick={() => d.locate(changed[(at + 1) % changed.length].target_id)}
         >
           <Crosshair />
         </Tool>
@@ -328,7 +323,11 @@ function Beat({ d, m, row, beat, step }: EditorProps) {
   )
   const canPick = beat.source || available?.id
   const prior = d.detail?.baseline?.find((b) => b.target_id === row.id)
-  const el = useDirectorSelection(selected)
+  const el = useDirectorSelection(
+    selected,
+    d.state.selectionRequest,
+    d.state.large,
+  )
   return (
     <article
       ref={el}

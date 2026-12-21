@@ -55,7 +55,11 @@ function Result({
   const skill = shot?.scope.skill
   const current = shot?.items[variant]
   const asset = session.library.get(current?.asset_id ?? '')
-  const el = useDirectorSelection(selected)
+  const el = useDirectorSelection(
+    selected,
+    d.state.selectionRequest,
+    d.state.large,
+  )
   const error = shot?.items.find((i) => i.error)?.error
   function select(i: number, include: boolean) {
     if (!options.includes(i)) return

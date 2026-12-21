@@ -1,14 +1,21 @@
 import { useLayoutEffect, useRef } from 'react'
 
 /** Keep the summary in view when a proposal opens. Follow subsequent selections from the filmstrip or playback. */
-export function useDirectorSelection(selected: boolean) {
+export function useDirectorSelection(
+  selected: boolean,
+  request: number,
+  expanded: boolean,
+) {
   const el = useRef<HTMLElement>(null)
-  const previous = useRef(selected)
+  const previous = useRef({ selected, request, expanded })
   useLayoutEffect(() => {
-    const changed = previous.current !== selected
-    previous.current = selected
+    const before = previous.current
+    previous.current = { selected, request, expanded }
     const item = el.current
-    if (!changed || !selected || !item) return
+    if (!selected || expanded || !item) return
+    // A repeated click may target the only change after the user has scrolled back up.
+    if (before.selected && !before.expanded && before.request === request)
+      return
     const host = item.closest('.da-scroll')
     if (!host) return
     const bounds = host.getBoundingClientRect()
@@ -19,6 +26,6 @@ export function useDirectorSelection(selected: boolean) {
     if (top < 0 || (bottom > 0 && box.height > bounds.height))
       host.scrollTop += top
     else if (bottom > 0) host.scrollTop += bottom
-  }, [selected])
+  }, [selected, request, expanded])
   return el
 }

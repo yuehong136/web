@@ -156,7 +156,7 @@ function Tile({ d, row, grid }: { d: Director; row: Row; grid: boolean }) {
         aria-label={name + ' · ' + row.name + ' · ' + tx(status)}
         title={row.name}
         className="da-picture-select"
-        onClick={() => d.patch({ focus: row.id, grid: false })}
+        onClick={() => d.locate(row.id)}
       >
         <Miniature row={row} />
         <span className="da-image-label">
