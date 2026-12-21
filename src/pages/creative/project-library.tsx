@@ -1,8 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowRight,
-  ArrowUpRight,
-  Clapperboard,
   FileImage,
   FolderOpen,
   Import,
@@ -21,58 +19,10 @@ import { Aspect, mediaAccept, Problem, useText } from './common'
 import { launch, type Launch, type Start, type StartMode } from './launch'
 import { Recent, useProjectIndex } from './recent'
 import { BranchInbox } from './shared-branch'
-import { shotTitles, stills } from './windward'
-import { timecode } from './timeline'
+import { shotTitles } from './windward'
+import type { Pose } from './character'
+import { SamplePreview } from './sample-preview'
 import './library.css'
-
-function Practice({ start, busy }: { start: () => void; busy: boolean }) {
-  const [n, set] = useState(0)
-  const tx = useText()
-  return (
-    <section className="cs-practice" aria-label={tx('sample')}>
-      <img
-        className="cs-hero"
-        src={stills[n]}
-        alt={tx(shotTitles[n])}
-        key={n}
-      />
-      <div className="cs-practice-label">
-        <span>
-          <Clapperboard />
-          {tx('sample')}
-        </span>
-        <code>{timecode([0, 72, 144][n])}</code>
-      </div>
-      <div className="cs-practice-info">
-        <h2>{tx('sampleTitle')}</h2>
-        <div>{tx('demoInfo')}</div>
-      </div>
-      <div className="cs-practice-bottom">
-        <div className="cs-stills">
-          {stills.map((url, i) => (
-            <button
-              type="button"
-              aria-label={tx('chooseFrame', { n: i + 1 })}
-              title={tx(shotTitles[i])}
-              aria-pressed={n === i}
-              key={url}
-              onClick={() => set(i)}
-              onPointerEnter={(e) => {
-                if (e.pointerType === 'mouse') set(i)
-              }}
-            >
-              <img alt="" src={url} loading="lazy" />
-            </button>
-          ))}
-        </div>
-        <Button size="sm" variant="outline" disabled={busy} onClick={start}>
-          {tx('trySample')}
-          <ArrowUpRight />
-        </Button>
-      </div>
-    </section>
-  )
-}
 
 export function ProjectLibrary({
   caps,
@@ -102,13 +52,13 @@ export function ProjectLibrary({
     },
   })
   const busy = creation.isPending
-  const start = (mode: StartMode) => {
+  const start = (mode: StartMode, pose?: Pose) => {
     if (busy) return
-    const demo = mode === 'sample'
+    const demo = mode === 'sample' || mode === 'character'
     const fallback =
       goal.trim().split('\n')[0] || files[0]?.name || tx('emptyTitle')
     const name = demo
-      ? tx('sampleTitle')
+      ? tx(pose ? 'lanTitle' : 'sampleTitle')
       : (title.trim() || fallback).replace(/\s+/g, ' ').slice(0, 120)
     creation.mutate({
       title: name,
@@ -119,7 +69,8 @@ export function ProjectLibrary({
       names: shotTitles.map((t) => tx(t)),
       motif: { name: tx('sqSail'), note: tx('sqSailNote') },
       audio: tx('breakers'),
-      label: demo ? tx('sampleTitle') : tx('import'),
+      label: demo ? name : tx('import'),
+      character: pose ? { pose, tx } : undefined,
       key: newId(),
     })
   }
@@ -268,9 +219,11 @@ export function ProjectLibrary({
             </p>
             <Problem reason={creation.error} />
           </section>
-          <Practice
-            busy={busy || !caps.media || !caps.windward}
-            start={() => start('sample')}
+          <SamplePreview
+            caps={caps}
+            owner={owner}
+            busy={busy}
+            start={(pose) => start(pose ? 'character' : 'sample', pose)}
           />
         </div>
         {caps.shared_inbox && <BranchInbox owner={owner} />}

@@ -41,6 +41,7 @@ interface Desk {
   view: View
   focus: string
   layer: string
+  linkParts: boolean
   source: string
   frame: number
   playing: boolean
@@ -141,6 +142,7 @@ export function createDesk(
       view: initialView,
       focus: doc.clips[0]?.id ?? doc.audio[0]?.id ?? '',
       layer: doc.board.layers.at(-1)?.id ?? '',
+      linkParts: true,
       source: '',
       frame: 0,
       playing: false,

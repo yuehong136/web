@@ -28,6 +28,7 @@ import {
 import type { Start } from './launch'
 import type { Space } from './media'
 import { StudioAudio } from './studio-audio'
+import { piece } from './character'
 import { indexCut, type Library } from './timeline'
 
 type Context = Space & {
@@ -96,7 +97,17 @@ export function SessionProvider({
     const key = sharedBranch
       ? teamKeys.memberCut({ owner, pid, bid: sharedBranch })
       : keyOf(owner, pid, bid)
-    const mode = start?.mode
+    const images = libraryOf(data.assets)
+    const forearm = data.revision.document.board.layers.find(
+      (l) => l.asset_id && piece(images.get(l.asset_id)) === 'hand',
+    )
+    const character =
+      start?.mode === 'character' ||
+      (!start &&
+        !sharedBranch &&
+        forearm &&
+        data.revision.document.board.layers.length === 8)
+    const mode = character ? 'board' : start?.mode
     const view =
       mode === 'board' || mode === 'story' || mode === 'cut'
         ? mode
@@ -110,6 +121,8 @@ export function SessionProvider({
       () => libraryOf(cache.getQueryData<Snapshot>(key)?.assets ?? data.assets),
       view,
     )
+    if (character && forearm)
+      store.setState({ layer: forearm.id, left: false, right: 'layers' })
     if (mode === 'agent' || mode === 'recipe')
       store.getState().inspect(mode, true)
     if (start?.partial) store.setState({ failure: 'partialImport' })

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { apiClient, APIError } from '@/api/client'
+import { readStudioMedia } from '@/api/creative-media-queue'
 import { API_BASE_URL } from '@/constants'
 import {
   assetSchema,
@@ -260,6 +261,37 @@ export const creative = {
       ),
     )
   },
+  characterPoster(pose: 'summon' | 'signal' | 'return', signal?: AbortSignal) {
+    if (!['summon', 'signal', 'return'].includes(pose))
+      throw new APIError(422, 'INVALID_ASSET', 'invalid_media')
+    return studioBlob(
+      root + '/samples/lan/' + pose + '/poster',
+      ['image/webp'],
+      512 * 1024,
+      signal,
+    )
+  },
+  async character(pid: string, language: 'zh' | 'en', key: string) {
+    const { items } = studioValue(
+      z.object({ items: z.array(assetSchema).length(12) }),
+      await apiClient.post<unknown>(
+        projectPath(pid) + '/samples/lan',
+        { language },
+        studioWrite(key, 120000),
+      ),
+    )
+    if (
+      items.some(
+        (a) =>
+          a.kind !== 'image' ||
+          a.origin.kind !== 'sample' ||
+          a.origin.kit !== 'lan/1',
+      ) ||
+      new Set(items.map((a) => a.id)).size !== items.length
+    )
+      throw new APIError(502, 'INVALID_ASSET', 'invalid_media')
+    return items
+  },
   async practice(pid: string, index: number, name: string, key = newId()) {
     if (!Number.isInteger(index) || index < 0 || index > 2)
       throw new APIError(422, 'INVALID_ASSET', 'invalid_media')
@@ -311,21 +343,23 @@ export const creative = {
       proxy: ['image/png', 'audio/mp4', 'video/mp4'],
       original: ['image/png', 'video/mp4', 'application/octet-stream'],
     }
-    return studioBlob(
-      sharedBranch
-        ? teamPath(pid, sharedBranch) +
-            '/media/' +
-            studioPart(asset) +
-            '/' +
-            variant
-        : projectPath(pid) +
-            '/assets/' +
-            studioPart(asset) +
-            '/content/' +
-            variant,
-      types[variant],
-      192 * 1024 ** 2,
-      signal,
-    )
+    const read = () =>
+      studioBlob(
+        sharedBranch
+          ? teamPath(pid, sharedBranch) +
+              '/media/' +
+              studioPart(asset) +
+              '/' +
+              variant
+          : projectPath(pid) +
+              '/assets/' +
+              studioPart(asset) +
+              '/content/' +
+              variant,
+        types[variant],
+        192 * 1024 ** 2,
+        signal,
+      )
+    return variant === 'original' ? read() : readStudioMedia(signal, read)
   },
 }

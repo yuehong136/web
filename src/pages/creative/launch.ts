@@ -1,11 +1,13 @@
 import { creative, newId } from '@/api/creative'
 import type { Format, StudioCapabilities, Asset } from '@/api/creative-document'
+import { openCharacter, type Pose } from './character'
+import type { Label } from './common'
 import type { View } from './desk'
 import { addLayer, newLayer } from './edit-policy'
 import { appendShots, placeAudio } from './timeline'
 import { practice } from './windward'
 
-export type StartMode = View | 'agent' | 'recipe' | 'sample'
+export type StartMode = View | 'agent' | 'recipe' | 'sample' | 'character'
 export type Start = {
   mode: StartMode
   goal: string
@@ -20,6 +22,7 @@ export type Launch = {
   goal: string
   files: File[]
   names: string[]
+  character?: { pose: Pose; tx: (key: Label) => string }
   motif?: { name: string; note: string }
   audio: string
   label: string
@@ -38,7 +41,16 @@ export async function launch(
   )
   const start = { pid, branch, mode, goal }
   try {
-    if (mode === 'sample')
+    if (mode === 'character' && request.character) {
+      await openCharacter(
+        pid,
+        branch,
+        request.character.tx,
+        request.character.pose,
+        !!caps.sequence,
+        request.key,
+      )
+    } else if (mode === 'sample')
       await practice(
         pid,
         caps,

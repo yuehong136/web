@@ -184,6 +184,31 @@
       linear-gradient(0deg, var(--cs-shade), transparent 60%),
       linear-gradient(155deg, var(--color-scrim), transparent 32%);
   }
+  .cs-practice[data-character='true'] .cs-hero {
+    object-position: 43% 44%;
+  }
+  .cs-practice[data-character='true']::before {
+    background: linear-gradient(0deg, var(--cs-shade), transparent 63%);
+  }
+  .cs-examples {
+    display: flex;
+    gap: var(--space-2xs);
+    padding: var(--space-2xs);
+    background: var(--color-scrim);
+    backdrop-filter: blur(14px);
+    border-radius: var(--radius-full);
+  }
+  .cs-examples button {
+    padding: var(--space-xs) var(--space-md);
+    min-height: 1.9rem;
+    cursor: pointer;
+    border-radius: inherit;
+  }
+  .cs-examples [aria-pressed='true'] {
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-weight: 500;
+  }
   .cs-practice-label {
     font-size: var(--text-xs);
     letter-spacing: 0.045em;
@@ -203,6 +228,8 @@
     font-size: var(--text-xs);
   }
   .cs-practice-info h2 {
+    color: inherit;
+    text-shadow: 0 1px 12px var(--color-scrim);
     font-family: ui-serif, Georgia, serif;
     font-weight: 500;
     font-size: clamp(2.4rem, 4.8cqw, 4.6rem);

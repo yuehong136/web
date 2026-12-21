@@ -259,4 +259,54 @@ export const sequenceLabels = {
   review_citation:
     'The citations do not match the reviewed takes. The report was discarded.',
   vqSubmitting: 'Submitting your approved review…',
+  lanTitle: 'Lan · Star Keeper',
+  lanName: 'Lan',
+  lanSummon: 'Summon',
+  lanSignal: 'Raise',
+  lanReturn: 'Turn',
+  lanSummonNote:
+    'Lan extends her forearm. Light gathers into an astrolabe as her ribbons trail left.',
+  lanSignalNote:
+    'Lan raises her arm and follows the teal light. The astrolabe hovers over her palm.',
+  lanReturnNote:
+    'Lan turns toward camera, the astrolabe still hovering over her raised palm.',
+  lanIdentity:
+    'Lan is an adult sky courier with a silver-black ponytail, vermilion ribbons and jade armour.',
+  lanBeacon:
+    'Two brass rings around a luminous teal crystal suspended above the palm.',
+  lanTerrace:
+    'A twilight observatory above a sea of teal clouds with warm light from the right.',
+  lanDemo: '8 layers · 3 key poses',
+  lanOpen: 'Edit character',
+  lanStoryboard: 'Character',
+  lanOcean: 'Windward',
+  lanShowPose: 'View pose · {{pose}}',
+  lanHeroAlt:
+    'Lan in jade armour, an astrolabe suspended above her palm at dusk',
+  lanPose: 'Key pose',
+  lanApply: 'Apply pose · {{pose}}',
+  lanLock: 'Unlock the affected parts before changing pose',
+  lanSheet: 'View parts',
+  lanCompose: 'Back to composite',
+  lanPick: 'Select part · {{name}}',
+  lanStack: 'Layer breakdown',
+  lanCustom: 'Custom pose',
+  lanDifferent: 'Poses change the board. Timeline shots stay as saved.',
+  lanFollow: 'Link parts',
+  lanFollowOn:
+    'The astrolabe and glow follow the palm. The ponytail follows the head.',
+  lanFollowOff: 'Each part moves independently.',
+  lanPivot: 'Rotation pivot',
+  lanPivotX: 'Pivot X',
+  lanPivotY: 'Pivot Y',
+  lanRotate: 'Rotate',
+  lanReset: 'Reset',
+  lanBoard: 'Composite',
+  lanParts: 'Parts',
+  lanLayer: 'Part · {{name}}',
+  lan_bounds:
+    'A linked part would exceed the coordinate range. Reduce the movement or unlink parts.',
+  lanPartsHint: 'Select a part to position or rotate it on the board',
+  lanHidden: 'Hidden',
+  lanJointHint: 'Rotation uses a pivot in thousandths of the layer size.',
 } as const
