@@ -94,7 +94,13 @@ export const director = {
     )
     verify(
       result.stills.length === frames.length &&
-        frames.every((c, i) => c.image === i + 1),
+        (!s.fields.includes('frames') || frames.length > 0) &&
+        frames.every(
+          (c, i) =>
+            c.image === i + 1 &&
+            !!c.frames &&
+            c.sampled_frame === Math.floor((c.frames - 1) / 2),
+        ),
     )
     verify(
       slots.every(
@@ -111,7 +117,8 @@ export const director = {
           (s.fields.includes('lines') || !slot.lines) &&
           (s.fields.includes('looks') || !slot.continuity) &&
           (s.previous_id || !slot.previous) &&
-          (!slot.image || frames.includes(slot)),
+          (frames.includes(slot) ||
+            (slot.image === undefined && slot.sampled_frame === undefined)),
       ),
     )
     return result
@@ -148,10 +155,9 @@ export const director = {
         timeout: 180000,
       }),
     )
-    const { entries, budget } = result
+    const { entries } = result
     verify(entries.length === input.steps.length)
-    const sum = { usd_micros: 0, cny_micros: 0, unpriced: 0 }
-    for (const { offer, direction: d } of entries) {
+    for (const { direction: d } of entries) {
       const proposed = input.steps.find((b) => b.target_id === d.target_id)
       const selected =
         d.skill.source === 'relight'
@@ -170,27 +176,7 @@ export const director = {
           d.skill.value === proposed.value &&
           isEqual(d.skill.controls, proposed.controls),
       )
-      const cost = offer.scope.cost
-      if (!cost.calls) continue
-      if (!cost.currency || cost.amount_micros === null)
-        sum.unpriced += cost.calls
-      else
-        sum[cost.currency === 'USD' ? 'usd_micros' : 'cny_micros'] +=
-          cost.amount_micros
     }
-    verify(
-      sum.usd_micros === budget.usd_micros &&
-        sum.cny_micros === budget.cny_micros &&
-        sum.unpriced === budget.unpriced &&
-        budget.previous ===
-          entries.some((e) => e.offer.scope.previous_unknown) &&
-        budget.unknown ===
-          entries.some((e) => e.offer.scope.cost.basis === 'unknown') &&
-        budget.metered ===
-          entries.some((e) =>
-            ['estimate', 'metered'].includes(e.offer.scope.cost.basis),
-          ),
-    )
     return result
   },
   async batch(

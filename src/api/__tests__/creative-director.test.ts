@@ -250,3 +250,147 @@ test('prior comparisons cannot introduce undisclosed slots or a different lineag
       false,
     )
 })
+
+test('planner accepts only the exact midframe sequence and both warnings for unpriced metering', async (t) => {
+  const request: ProjectBrief = {
+    goal: 'Compare the framing',
+    model_id: mid,
+    scope: { ...input.scope, fields: ['frames'] },
+  }
+  const sample = {
+    ...offer,
+    budget: { ...budget, calls: 1, metered: true, unpriced: 1, unknown: true },
+    cost: { ...offer.cost, calls: 1, basis: 'metered', currency: 'USD' },
+    model: {
+      id: mid,
+      name: 'Planner',
+      instance: 'Editor',
+      provider: 'Example',
+    },
+    context: {
+      ...offer.context,
+      slots: offer.context.slots.map((s, i) => ({
+        ...s,
+        frames: 72 + i,
+        image: i + 1,
+        sampled_frame: 35 + i,
+      })),
+    },
+    stills: ['/9j/AAAA', '/9j/BBBB'],
+  }
+  let response: unknown = sample
+  t.mock.method(globalThis, 'fetch', async () => reply(response))
+  assert.deepEqual((await director.quote(pid, request)).stills, sample.stills)
+  for (const bad of [
+    { sampled_frame: 36 },
+    { sampled_frame: undefined },
+    { image: 2 },
+    { frames: 0 },
+  ]) {
+    const [first, second] = sample.context.slots
+    response = {
+      ...sample,
+      context: { ...sample.context, slots: [{ ...first, ...bad }, second] },
+    }
+    await assert.rejects(director.quote(pid, request), APIError)
+  }
+  for (const bad of [
+    { metered: false },
+    { unknown: false },
+    { usd_micros: 5 },
+    { unpriced: 0 },
+  ]) {
+    response = { ...sample, budget: { ...sample.budget, ...bad } }
+    await assert.rejects(director.quote(pid, request), APIError)
+  }
+  response = {
+    ...offer,
+    context: {
+      ...offer.context,
+      slots: offer.context.slots.map((s) => ({ ...s, sampled_frame: 0 })),
+    },
+  }
+  await assert.rejects(director.quote(pid, input), APIError)
+})
+
+test('paused trials reconcile currencies, missing prices and model routes against pending steps only', () => {
+  const targets = [target, reference, key]
+  const steps = targets.map((target_id, i) => ({
+    target_id,
+    source: 'relight',
+    state: i === 0 ? 'complete' : 'pending',
+    shoot_id: id(String(7 + i)),
+    previous: i === 0,
+    cost: {
+      calls: 1,
+      currency: i === 1 ? 'CNY' : 'USD',
+      amount_micros: [2700, 1100, null][i],
+      basis: i === 2 ? 'metered' : 'estimate',
+      source: null,
+    },
+  }))
+  const total = {
+    usd_micros: 2700,
+    cny_micros: 1100,
+    calls: 3,
+    unpriced: 1,
+    previous: true,
+    unknown: true,
+    metered: true,
+  }
+  const routes = steps.slice(1).map(({ shoot_id }) => ({
+    shoot_id,
+    name: 'Look',
+    instance: 'Editor',
+    provider: 'Example',
+    seconds: 0,
+  }))
+  const remaining = {
+    proof: auth.proof,
+    expires: offer.expires,
+    routes,
+    budget: { ...total, calls: 2, usd_micros: 0, previous: false },
+  }
+  const batch = {
+    ...card,
+    kind: 'batch',
+    state: 'paused',
+    parent_id: id('a'),
+    scope: { ...input.scope, image_id: id('b'), targets, references: [] },
+    budget: total,
+    options: [],
+    proposal: null,
+    steps,
+    remaining,
+    draft: {
+      steps: steps.map(({ target_id, source }) => ({
+        ...decision,
+        target_id,
+        source,
+        value: 'Dawn',
+        controls: { ...decision.controls, strength: 100 },
+      })),
+    },
+  }
+  assert.ok(projectMission.parse(batch))
+  for (const bad of [
+    { budget: { ...total, unknown: false } },
+    { budget: { ...total, usd_micros: 1100, cny_micros: 2700 } },
+    { remaining: { ...remaining, budget: total } },
+    { remaining: { ...remaining, routes: [routes[0], routes[0]] } },
+    {
+      remaining: {
+        ...remaining,
+        routes: [{ ...routes[0], shoot_id: steps[0].shoot_id }, routes[1]],
+      },
+    },
+    {
+      remaining: {
+        ...remaining,
+        budget: { ...remaining.budget, previous: true },
+      },
+    },
+    { state: 'complete' },
+  ])
+    assert.equal(projectMission.safeParse({ ...batch, ...bad }).success, false)
+})

@@ -78,6 +78,39 @@ const budget = allowance.extend({
   unknown: z.boolean(),
   previous: z.boolean(),
 })
+/** Reconcile every approval surface with the same line items, including pauses.
+ * A metered call with no amount needs both the metering and missing price warnings. */
+function matchesBudget(
+  b: z.infer<typeof budget>,
+  lines: ReadonlyArray<{ cost: z.infer<typeof trialCost>; previous: boolean }>,
+) {
+  let calls = 0
+  let unpriced = 0
+  let usd = 0
+  let cny = 0
+  let metered = false
+  let unknown = false
+  for (const { cost } of lines) {
+    if (!cost.calls) continue
+    if (cost.basis === 'local') return false
+    calls += cost.calls
+    if (cost.basis === 'estimate' || cost.basis === 'metered') metered = true
+    if (cost.basis === 'unknown') unknown = true
+    if (cost.currency === null || cost.amount_micros === null)
+      unpriced += cost.calls
+    else if (cost.currency === 'USD') usd += cost.amount_micros
+    else cny += cost.amount_micros
+  }
+  return (
+    calls === b.calls &&
+    unpriced === b.unpriced &&
+    usd === b.usd_micros &&
+    cny === b.cny_micros &&
+    metered === b.metered &&
+    (unknown || unpriced > 0) === b.unknown &&
+    lines.some((line) => line.previous) === b.previous
+  )
+}
 const offer = z.object({ proof, budget, expires: uint })
 export const permission = allowance
   .extend({
@@ -184,10 +217,11 @@ export const planOffer = offer
       )
       .max(8),
   })
-  .refine((v) =>
-    v.model
-      ? v.budget.calls === 1 && v.cost.calls === 1
-      : !v.stills.length && !v.budget.calls && !v.cost.calls,
+  .refine(
+    (v) =>
+      matchesBudget(v.budget, [
+        { cost: v.cost, previous: !!v.model && v.budget.previous },
+      ]) && (v.model ? v.cost.calls === 1 : !v.stills.length && !v.cost.calls),
   )
 export const batchOffer = offer
   .extend({ entries: z.array(skillQuote).min(1).max(12) })
@@ -195,8 +229,13 @@ export const batchOffer = offer
     ({ entries, budget }) =>
       unique(entries.map((e) => e.offer.id)) &&
       unique(entries.map((e) => e.direction.target_id)) &&
-      entries.reduce((n, e) => n + e.offer.scope.cost.calls, 0) ===
-        budget.calls,
+      matchesBudget(
+        budget,
+        entries.map(({ offer: { scope } }) => ({
+          cost: scope.cost,
+          previous: scope.previous_unknown,
+        })),
+      ),
   )
 const step = z.object({
   target_id: id,
@@ -274,7 +313,27 @@ export const projectMission = summary
   .refine((m) => {
     if (m.scope.revision_id !== m.revision_id) return false
     const targets = new Set(m.scope.targets)
-    if (m.kind === 'batch')
+    if (m.kind === 'batch') {
+      if (!matchesBudget(m.budget, m.steps)) return false
+      if (m.remaining) {
+        const rest = m.steps.filter((s) => s.state === 'pending')
+        if (
+          m.state !== 'paused' ||
+          !rest.length ||
+          !matchesBudget(m.remaining.budget, rest)
+        )
+          return false
+        const routes = m.remaining.routes
+        if (routes) {
+          const paid = rest.filter((s) => s.cost.calls)
+          if (
+            routes.length !== paid.length ||
+            !unique(routes.map((r) => r.shoot_id)) ||
+            !routes.every((r) => paid.some((s) => s.shoot_id === r.shoot_id))
+          )
+            return false
+        }
+      }
       return (
         !!m.parent_id &&
         !!m.draft &&
@@ -290,7 +349,13 @@ export const projectMission = summary
             ),
         )
       )
-    if (m.steps.length || m.draft || (m.state === 'ready') !== !!m.proposal)
+    }
+    if (
+      m.remaining ||
+      m.steps.length ||
+      m.draft ||
+      (m.state === 'ready') !== !!m.proposal
+    )
       return false
     const beats = m.proposal?.beats
     return (
