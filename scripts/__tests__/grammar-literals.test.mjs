@@ -41,3 +41,28 @@ test('every optimized grammar, including its imports and escape sequences, match
   }
   t.diagnostic(`Verified ${changed.length} compiled grammar modules`)
 })
+
+test('long repeated values share text without aliasing independent grammar rules', async () => {
+  const text = String.raw`(?i)^(?:a{3}|\\|\$&|"|[\s\S]|\u007f)$`.repeat(32)
+  const body = {
+    patterns: Array.from({ length: 70 }, () => ({
+      match: text,
+      tags: [text, true, null, 7],
+    })),
+    [text]: 's0',
+  }
+  const code =
+    'const lang = Object.freeze(JSON.parse(' +
+    JSON.stringify(JSON.stringify(body)) +
+    '))\nexport default lang'
+  const output = handler(code)
+  assert.ok(output.code.length < code.length / 4)
+  const module = await import(
+    'data:text/javascript;base64,' + Buffer.from(output.code).toString('base64')
+  )
+  assert.deepEqual(module.default, body)
+  const [first, second] = module.default.patterns
+  assert.notEqual(first, second)
+  assert.notEqual(first.tags, second.tags)
+  assert.ok(Object.isFrozen(module.default))
+})
