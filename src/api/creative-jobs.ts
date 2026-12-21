@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { EditorPackage } from '@/api/creative-exchange'
 import { apiClient } from '@/api/client'
 import {
   projectPath,
@@ -33,6 +34,7 @@ const receipt = z
     id,
     revision_id: id,
     kind: z.enum(['plan', 'review', 'package']),
+    exchange: z.boolean().optional(),
     state: z.enum([
       'queued',
       'running',
@@ -98,7 +100,7 @@ export const jobs = {
   async request(
     pid: string,
     kind: 'plan' | 'review' | 'package',
-    body: Plan | { revision_id: string },
+    body: Plan | EditorPackage,
     key: string,
   ) {
     const planning = kind === 'plan'
@@ -106,7 +108,15 @@ export const jobs = {
       receipt,
       await apiClient.post<unknown>(
         projectPath(pid) + (planning ? '/plans' : '/exports'),
-        planning ? body : { kind, revision_id: body.revision_id },
+        planning
+          ? body
+          : {
+              kind,
+              revision_id: body.revision_id,
+              ...(kind === 'package' && 'exchange' in body && body.exchange
+                ? { exchange: body.exchange }
+                : {}),
+            },
         studioWrite(key),
       ),
     )

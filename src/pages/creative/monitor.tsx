@@ -21,7 +21,7 @@ import { FPS, indexCut, timecode, type Segment } from './timeline'
 import { SyncedVideo, Transport } from './transport'
 import './monitor.css'
 
-function Picture({
+export function Picture({
   item,
   frame,
   playing,

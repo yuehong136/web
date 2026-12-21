@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Loader, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import type { EditorPackage } from '@/api/creative-exchange'
 import { jobs, pending, type Plan, type Receipt } from '@/api/creative-jobs'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -10,7 +11,7 @@ import { dateTime, Problem, Tool, useText } from './common'
 
 type Request =
   | { kind: 'plan'; body: Plan; key: string }
-  | { kind: 'review' | 'package'; body: { revision_id: string }; key: string }
+  | { kind: 'review' | 'package'; body: EditorPackage; key: string }
   | { job: Receipt; action: 'cancel' | 'resume' }
 
 export function useRequest() {
@@ -93,7 +94,7 @@ function Result({ job, children }: { job: Receipt; children: ReactNode }) {
   return (
     <section className="cs-receipt">
       <div className="cs-line">
-        <strong>{tx(job.kind)}</strong>
+        <strong>{tx(job.exchange ? 'exKit' : job.kind)}</strong>
         <span
           className="inline-flex items-center gap-space-xs"
           aria-live="polite"
@@ -159,7 +160,9 @@ function Result({ job, children }: { job: Receipt; children: ReactNode }) {
         <ConfirmDialog
           open
           onOpenChange={confirm}
-          title={tx('stopCurrentExport', { name: tx(job.kind) })}
+          title={tx('stopCurrentExport', {
+            name: tx(job.exchange ? 'exKit' : job.kind),
+          })}
           description={tx('stopExportHint')}
           cancelLabel={tx('keepExport')}
           confirmLabel={tx('stopExport')}

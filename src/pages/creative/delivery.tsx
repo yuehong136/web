@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
+  ArrowRightLeft,
   Clapperboard,
   Download,
   FileArchive,
@@ -22,6 +23,10 @@ import { Poster, useObjectUrl } from './media'
 import { Activity, SaveFirst, useRequest } from './receipts'
 import { ReviewRoom } from './review-room'
 import { indexCut, timecode } from './timeline'
+
+const ExchangeDesk = lazy(() =>
+  import('./exchange-desk').then((m) => ({ default: m.ExchangeDesk })),
+)
 
 function Rendered({ job }: { job: Receipt }) {
   const { owner, pid, library, store, caps } = useSession()
@@ -52,7 +57,7 @@ function Rendered({ job }: { job: Receipt }) {
       const blob = file.data ?? (await jobs.content(pid, job))
       download(
         blob,
-        'Cairvo-' +
+        (job.exchange ? 'Cairvo-Edit-' : 'Cairvo-') +
           job.id.slice(0, 8) +
           (job.kind === 'package' ? '.zip' : '.mp4'),
       )
@@ -212,7 +217,8 @@ function Snapshot({ direct = false }: { direct?: boolean }) {
 }
 function RenderOptions() {
   const tx = useText()
-  const { caps } = useSession()
+  const { caps, store, sharedBranch } = useSession()
+  const [external, open] = useState(false)
   const { length } = useTimeline()
   const dirty = useDesk(isDirty)
   const base = useDesk((s) => s.base)
@@ -227,6 +233,30 @@ function RenderOptions() {
       <strong>
         {tx('newDelivery')} · {timecode(length)}
       </strong>
+      {caps.collaboration && !sharedBranch && !!base.document.clips.length && (
+        <>
+          <Button
+            variant="outline"
+            className="cs-choice items-start justify-start p-space-md text-left whitespace-normal"
+            disabled={dirty}
+            onClick={() => {
+              store.setState({ playing: false, failure: null })
+              open(true)
+            }}
+          >
+            <ArrowRightLeft />
+            <span>
+              {tx('exTitle')}
+              <span className="cs-muted">{tx('exHelp')}</span>
+            </span>
+          </Button>
+          {external && (
+            <Suspense fallback={<output>{tx('loading')}</output>}>
+              <ExchangeDesk key={base.id} close={() => open(false)} />
+            </Suspense>
+          )}
+        </>
+      )}
       {(['review', 'package'] as const).map((kind) => {
         const Icon = kind === 'review' ? Clapperboard : FileArchive
         return (

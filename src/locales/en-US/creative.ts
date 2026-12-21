@@ -1,6 +1,7 @@
 import { reviewLabels } from './creative-review'
 import { teamLabels } from './creative-team'
 import { briefLabels } from './creative-brief'
+import { exchangeLabels } from './creative-exchange'
 import { sceneLabels } from './creative-scenes'
 import { shootLabels } from './creative-shoot'
 
@@ -9,6 +10,7 @@ export default {
     ...reviewLabels,
     ...teamLabels,
     ...briefLabels,
+    ...exchangeLabels,
     ...sceneLabels,
     ...shootLabels,
     brand: 'Cairvo Studio',
