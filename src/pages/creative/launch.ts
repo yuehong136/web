@@ -20,6 +20,7 @@ export type Launch = {
   goal: string
   files: File[]
   names: string[]
+  motif?: { name: string; note: string }
   audio: string
   label: string
   key: string
@@ -38,7 +39,14 @@ export async function launch(
   const start = { pid, branch, mode, goal }
   try {
     if (mode === 'sample')
-      await practice(pid, caps, request.names, request.audio, request.label)
+      await practice(
+        pid,
+        caps,
+        request.names,
+        request.audio,
+        request.label,
+        request.motif,
+      )
     else if (request.files.length) {
       let partial = false
       const assets: Asset[] = []

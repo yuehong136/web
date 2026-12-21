@@ -117,6 +117,7 @@ export function ProjectLibrary({
       format: demo ? 'wide' : format,
       files: demo ? [] : files,
       names: shotTitles.map((t) => tx(t)),
+      motif: { name: tx('sqSail'), note: tx('sqSailNote') },
       audio: tx('breakers'),
       label: demo ? tx('sampleTitle') : tx('import'),
       key: newId(),

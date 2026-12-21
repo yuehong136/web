@@ -117,7 +117,7 @@ export function briefProblem(
   if (input.length !== s.targets.length + s.references.length)
     return 'mission_unavailable'
   if (s.fields.includes('frames')) {
-    const frames = input.filter((s) => s.clip).length
+    const frames = s.arc?.samples.length ?? input.filter((s) => s.clip).length
     if (!hasFrames(models, model) || frames < 1 || frames > maxStills)
       return 'mission_frames'
   }

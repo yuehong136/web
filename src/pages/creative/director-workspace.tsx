@@ -26,6 +26,8 @@ import { DirectorMonitor } from './director-monitor'
 import { DirectorBrief } from './director-brief'
 import { DirectorResults } from './director-results'
 import { DirectorProposal } from './director-proposal'
+import { SequenceSwitch } from './sequence-scope'
+import { SequenceDesk } from './sequence-desk'
 import { DirectorApproval } from './director-approval'
 import './director.css'
 import './director-review.css'
@@ -70,6 +72,11 @@ function Log({ d }: { d: Director }) {
                     {item.title || item.model?.name || tx('daTreatment')}
                   </strong>
                   <small>
+                    {item.mode === 'review'
+                      ? tx('sqReview') + ' · '
+                      : item.mode === 'sequence'
+                        ? tx('sqMode') + ' · '
+                        : ''}
                     {tx(item.kind === 'plan' ? 'daPlan' : 'daBatch')} ·{' '}
                     {tx('vLabel', { n: item.number })} ·{' '}
                     {dateTime(item.created_at)}
@@ -148,6 +155,7 @@ function useNavigation(d: Director, leave: () => void) {
       return
     }
     if (el.closest('[role=radio],[role=tab],[role=slider]')) return
+    if (d.scope.arc && !d.state.id && !d.state.review) return
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (step && d.focused) {
       const next = d.shown[d.shown.indexOf(d.focused) + step]
@@ -196,7 +204,7 @@ export function DirectorWorkspace({
 }) {
   const d = useDirector()
   const tx = useText()
-  const { data } = useSession()
+  const { data, caps } = useSession()
   const { mission, state, patch, source, write } = d
   const fail = useDesk((s) => s.failure)
   const back = useRef<HTMLButtonElement>(null)
@@ -204,6 +212,12 @@ export function DirectorWorkspace({
   useEffect(() => {
     back.current?.focus({ preventScroll: true })
   }, [])
+  const drafting =
+    caps.sequence &&
+    data.revision.document.clips.length > 0 &&
+    !state.id &&
+    !state.review &&
+    !state.large
   const history = !!d.latest && working(d.latest)
   return (
     <section
@@ -235,7 +249,7 @@ export function DirectorWorkspace({
             </small>
           </div>
         </div>
-        <Steps d={d} />
+        {drafting ? <SequenceSwitch d={d} /> : <Steps d={d} />}
         <div className="da-actions">
           <Button
             variant="ghost"
@@ -266,31 +280,35 @@ export function DirectorWorkspace({
       {state.history && <Log d={d} />}
       <Fallback d={d}>
         {d.stale && <output className="da-old">{tx('daPast')}</output>}
-        <div className="da-desk">
-          <DirectorMonitor d={d} />
-          <aside
-            className="da-panel"
-            hidden={state.large}
-            aria-busy={write.isPending}
-          >
-            <Problem
-              reason={write.error ?? fail ?? d.query.error}
-              dismiss={d.dismiss}
-            />
-            {state.review ? (
-              <DirectorApproval key={state.review.request} d={d} />
-            ) : mission ? (
-              mission.kind === 'plan' && mission.proposal ? (
-                <DirectorProposal d={d} m={mission} />
-              ) : (
-                <DirectorResults d={d} m={mission} />
-              )
-            ) : null}
-            {!state.id && !state.review && (
-              <DirectorBrief d={d} arrange={arrange} leave={leave} />
-            )}
-          </aside>
-        </div>
+        {drafting && state.scope.arc ? (
+          <SequenceDesk d={d} />
+        ) : (
+          <div className="da-desk">
+            <DirectorMonitor d={d} />
+            <aside
+              className="da-panel"
+              hidden={state.large}
+              aria-busy={write.isPending}
+            >
+              <Problem
+                reason={write.error ?? fail ?? d.query.error}
+                dismiss={d.dismiss}
+              />
+              {state.review ? (
+                <DirectorApproval key={state.review.request} d={d} />
+              ) : mission ? (
+                mission.kind === 'plan' && mission.proposal ? (
+                  <DirectorProposal d={d} m={mission} />
+                ) : (
+                  <DirectorResults d={d} m={mission} />
+                )
+              ) : null}
+              {!state.id && !state.review && (
+                <DirectorBrief d={d} arrange={arrange} leave={leave} />
+              )}
+            </aside>
+          </div>
+        )}
       </Fallback>
     </section>
   )

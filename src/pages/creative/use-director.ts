@@ -1,12 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
-import {
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-  useMutation,
-} from '@tanstack/react-query'
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { creative, newId } from '@/api/creative'
@@ -14,13 +9,14 @@ import { director, type Command } from '@/api/creative-director'
 import {
   working,
   type ProjectBrief,
-  type PlanOffer,
-  type BatchOffer,
-  type Mission,
+  type Assembly,
   type MissionScope,
   type Decision,
 } from '@/api/creative-missions'
 import { shoots, shooting, type Consent } from '@/api/creative-shoots'
+import type { Cut } from '@/api/creative-document'
+import { continuity, type Correction } from '@/api/creative-continuity'
+import { empty, log, base, useMissionHistory, type View } from './director-view'
 import { useSession } from './session'
 import { subjects } from './direction'
 import { isDirty } from './desk'
@@ -37,76 +33,6 @@ import {
   type Decisions,
 } from './director-model'
 
-type Review =
-  | { kind: 'plan'; offer: PlanOffer; brief: ProjectBrief; request: string }
-  | {
-      kind: 'batch'
-      offer: BatchOffer
-      steps: Decision[]
-      plan: Mission
-      request: string
-    }
-  | {
-      kind: 'resume'
-      offer: NonNullable<Mission['remaining']>
-      mission: Mission
-      request: string
-    }
-type View = {
-  scope: MissionScope
-  model?: string | null
-  goal: string
-  id: string | null
-  focus: string
-  selectionRequest: number
-  grid: boolean
-  compare: 'before' | 'after' | 'split'
-  review: Review | null
-  edits: Decisions
-  choices: Choices
-  history: boolean
-  large: boolean
-  captions: Record<string, number>
-  parked: Decisions
-  back: {
-    id: string
-    focus: string
-    edits: Decisions
-    parked: Decisions
-    captions: Record<string, number>
-  } | null
-  reveal: boolean
-}
-const empty = {
-  review: null,
-  edits: {},
-  parked: {},
-  choices: {},
-  captions: {},
-  history: false,
-  large: false,
-  back: null,
-}
-const base = (owner: string, pid: string) =>
-  ['creative', owner, 'missions', pid] as const
-const log = (owner: string, pid: string, bid: string) =>
-  [...base(owner, pid), 'history', bid] as const
-export function useMissionHistory() {
-  const { owner, pid, data } = useSession()
-  const bid = data.revision.branch_id
-  return useInfiniteQuery({
-    queryKey: log(owner, pid, bid),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) =>
-      director.history(pid, bid, pageParam, signal),
-    getNextPageParam: (page) => page.next,
-    retry: false,
-    gcTime: 0,
-    refetchInterval: (q) =>
-      q.state.data?.pages[0]?.items.some(working) ? 3500 : false,
-    refetchOnWindowFocus: 'always',
-  })
-}
 export function useDirector() {
   const session = useSession()
   const { pid, owner, data, caps, library, assets, store } = session
@@ -196,7 +122,10 @@ export function useDirector() {
   const planners = allowed(models, 'ideas')
   const model =
     state.model === undefined ? (planners[0]?.id ?? null) : state.model
-  const scope = mission?.scope ?? state.scope
+  const scope =
+    state.review?.kind === 'plan'
+      ? state.review.brief.scope
+      : (mission?.scope ?? state.scope)
   const brief: ProjectBrief = {
     model_id: model,
     goal: model ? state.goal.trim() : '',
@@ -337,9 +266,9 @@ export function useDirector() {
       selectionRequest: s.selectionRequest + 1,
     }))
   }
-  function inspect() {
+  function ask(brief: ProjectBrief) {
     once(async () => {
-      const offer = await director.quote(pid, brief)
+      const offer = await director.quote(pid, brief, revision.document)
       if (brief.model_id) {
         patch({
           review: { kind: 'plan', offer, brief, request: newId() },
@@ -490,33 +419,49 @@ export function useDirector() {
   }
   function audition() {
     if (!mission || stale || !picks.length) return
+    once(async () => tryEdit(await director.assemble(pid, mission, picks)))
+  }
+  function previewLook(doc: Cut, target: string) {
     once(async () => {
-      const value = await director.assemble(pid, mission, picks)
-      const editor = store.getState()
-      if (
-        isDirty(editor) ||
-        editor.base.id !== value.base ||
-        !editor.orchestrating
+      const edit = { document: doc, label: 'Studio' }
+      const reply = await creative.preview(
+        pid,
+        revision.branch_id,
+        revision.id,
+        edit,
       )
-        return
-      const changed = new Set(value.impact.placements.map((p) => p.id))
-      const first =
-        rows.find((r) => !!r.clip && changed.has(r.id)) ??
-        rows.find((r) => changed.has(r.id))
-      if (!first) {
-        store.setState({ failure: 'daNothing' })
-        return
-      }
-      if (
-        !editor.audition('revision', () => ({
-          document: value.document,
-          focus: first.id,
-          frame: first.start,
-        }))
-      )
-        return
-      store.setState({ view: first.clip ? 'cut' : 'board' })
+      tryEdit({ ...reply, document: doc }, target)
     })
+  }
+  function tryEdit(value: Assembly, target?: string) {
+    const editor = store.getState()
+    if (
+      isDirty(editor) ||
+      editor.base.id !== value.base ||
+      !editor.orchestrating
+    )
+      return
+    const changed = new Set(value.impact.placements.map((p) => p.id))
+    const first =
+      rows.find((r) => r.id === target) ??
+      rows.find((r) => !!r.clip && changed.has(r.id)) ??
+      rows.find((r) => changed.has(r.id))
+    const clip = target
+      ? revision.document.clips.find((c) => c.id === target)
+      : undefined
+    if (!first && !clip) {
+      store.setState({ failure: 'daNothing' })
+      return
+    }
+    if (
+      !editor.audition('revision', () => ({
+        document: value.document,
+        focus: target ?? first?.id,
+        frame: first?.start ?? 0,
+      }))
+    )
+      return
+    store.setState({ view: first?.clip || clip ? 'cut' : 'board' })
   }
   function dismiss() {
     write.reset()
@@ -557,7 +502,16 @@ export function useDirector() {
     changeScope,
     locate,
     decide,
-    inspect,
+    inspect: () => ask(brief),
+    ask,
+    previewLook,
+    correct: (cmd: Correction) =>
+      once(async () =>
+        tryEdit(
+          await continuity.preview(pid, revision.document, cmd),
+          cmd.targets[0],
+        ),
+      ),
     preview,
     submit,
     control,

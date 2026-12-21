@@ -62,6 +62,7 @@ export async function practice(
   names: string[],
   audioName: string,
   label: string,
+  motif?: { name: string; note: string },
 ) {
   const media: Asset[] = []
   // Previews are for the library only. Each copy uses the packaged full-size source.
@@ -82,6 +83,29 @@ export async function practice(
     })),
   )
   document.audio.push(placeAudio([], audio, 0))
+  if (caps.sequence && motif) {
+    const scenes = names.map((title) => ({ id: newId(), title, note: '' }))
+    const role_id = newId(),
+      version_id = newId()
+    document.book = {
+      episodes: [{ id: newId(), title: label, scenes }],
+      roles: [
+        {
+          id: role_id,
+          kind: 'prop',
+          versions: [{ id: version_id, ...motif, asset_id: media[0].id }],
+        },
+      ],
+      cameras: [],
+    }
+    document.clips.forEach((clip, i) => {
+      clip.script = {
+        scene_id: scenes[i].id,
+        lines: [],
+        pins: [{ role_id, version_id, exception: '' }],
+      }
+    })
+  }
   const layers: Layer[] = [
     newLayer('image', { asset_id: media[0].id }),
     newLayer('rect', { color: '#111926', opacity: 25 }),

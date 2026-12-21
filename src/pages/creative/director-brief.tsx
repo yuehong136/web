@@ -46,7 +46,7 @@ type ModelPickerProps = {
   empty: string
   change: (value: string | null) => void
 }
-function ModelPicker({
+export function ModelPicker({
   label,
   value,
   options,
@@ -79,7 +79,7 @@ function ModelPicker({
     </div>
   )
 }
-function SkillShelf({ d }: { d: Director }) {
+export function SkillShelf({ d }: { d: Director }) {
   const shelf = useSkills()
   const tx = useText()
   const skills = d.scope.skills
@@ -88,7 +88,9 @@ function SkillShelf({ d }: { d: Director }) {
       .flatMap((p) => p.items)
       .filter(
         (c) =>
-          ['camera/1', 'title/1'].includes(c.package.recipe.tool) &&
+          (d.scope.arc
+            ? c.package.recipe.tool === 'camera/1'
+            : ['camera/1', 'title/1'].includes(c.package.recipe.tool)) &&
           c.visibility !== 'retired',
       ) ?? []
   return (
@@ -193,7 +195,7 @@ function Options({ d }: { d: Director }) {
     </section>
   )
 }
-function Inputs({ d }: { d: Director }) {
+export function Inputs({ d }: { d: Director }) {
   const { scope: s, models, model, changeScope } = d
   const tx = useText()
   const frames = d.selected.filter((r) => r.clip).length
@@ -220,6 +222,7 @@ function Inputs({ d }: { d: Director }) {
       <p>{tx('daNames')}</p>
       <div>
         {choices.map(([field, label, icon, available]) => {
+          if (field === 'frames' && s.arc) return null
           const included = s.fields.includes(field)
           return (
             <Button
@@ -254,12 +257,16 @@ function Inputs({ d }: { d: Director }) {
   )
 }
 
+const sequencePrompts = [
+  ['sqPrompt1', 'sqExample1'],
+  ['sqPrompt2', 'sqExample2'],
+] as const
 const prompts = [
   ['daPrompt1', 'daExample1'],
   ['daPrompt2', 'daExample2'],
   ['daPrompt3', 'daExample3'],
 ] as const
-function Prompt({ d }: { d: Director }) {
+export function Prompt({ d, blocked }: { d: Director; blocked?: boolean }) {
   const { state, patch, scope, write } = d
   const ref = useRef<HTMLTextAreaElement>(null)
   const tx = useText()
@@ -290,7 +297,7 @@ function Prompt({ d }: { d: Director }) {
           value={state.goal}
           maxLength={1200}
           aria-label={tx(input)}
-          placeholder={tx('daInput')}
+          placeholder={tx(scope.arc ? 'sqArcPrompt' : 'daInput')}
           onChange={(e) => patch({ goal: e.target.value })}
           onKeyDown={(e) => {
             if (
@@ -298,6 +305,7 @@ function Prompt({ d }: { d: Director }) {
               (e.metaKey || e.ctrlKey) &&
               !e.nativeEvent.isComposing &&
               !write.isPending &&
+              !blocked &&
               !briefProblem(d.brief, d.models, d.rows)
             ) {
               e.preventDefault()
@@ -309,7 +317,7 @@ function Prompt({ d }: { d: Director }) {
           {state.goal.trim() ? (
             <small>{state.goal.length} / 1200</small>
           ) : (
-            prompts.map(([label, example]) => (
+            (scope.arc ? sequencePrompts : prompts).map(([label, example]) => (
               <button
                 key={label}
                 type="button"

@@ -1,0 +1,388 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .sq-desk {
+    background: var(--color-sunken);
+  }
+  .sq-desk .da-panel {
+    background: var(--color-surface);
+  }
+  .sq-tabs {
+    padding: var(--space-md) var(--da-pad) 0;
+  }
+  .sq-desk .da-scroll {
+    scrollbar-gutter: stable;
+  }
+  .sq-setting,
+  .sq-auto,
+  .sq-extra > summary,
+  .sq-setting strong,
+  .sq-overline,
+  .sq-overline > div,
+  .sq-tools,
+  .sq-tick,
+  .sq-page,
+  .sq-version,
+  .sq-appearances button {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: var(--space-sm);
+  }
+  .sq-setting,
+  .sq-overline,
+  .sq-page,
+  .sq-tools {
+    justify-content: space-between;
+  }
+  .sq-setting {
+    flex-wrap: wrap;
+  }
+  .sq-setting > [role='radiogroup'] {
+    flex: 1 0 auto;
+    width: auto;
+  }
+  .sq-auto,
+  .sq-repair {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    padding: var(--space-md);
+    background: var(--color-surface);
+  }
+  .sq-auto {
+    align-items: flex-start;
+    cursor: pointer;
+    line-height: 1.55;
+  }
+  .sq-auto:has([aria-checked='true']) {
+    border-color: var(--color-accent-line);
+    background: var(--da-tint);
+  }
+  .sq-auto small,
+  .sq-version strong,
+  .sq-appearances :is(small, strong) {
+    display: block;
+  }
+  .sq-auto small {
+    font-weight: 400;
+    margin-top: var(--space-xs);
+  }
+  .sq-auto [role='checkbox'] {
+    margin-top: 0.18em;
+  }
+  .sq-extra > summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .sq-extra[open] > summary svg {
+    transform: rotate(180deg);
+  }
+  .sq-film {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+  }
+  .sq-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--da-pad);
+    gap: var(--space-md);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+  .sq-tick,
+  .sq-page,
+  .sq-overline small {
+    font-variant-numeric: tabular-nums;
+  }
+  .sq-tick {
+    font-size: var(--text-xs);
+  }
+  .sq-tick > b,
+  .sq-tick > small {
+    font-family: var(--font-mono, monospace);
+  }
+  .sq-tick > b {
+    color: var(--color-accent-fg);
+  }
+  .sq-tick > span,
+  .sq-page > span,
+  .sq-appearances strong {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sq-tick > span {
+    padding: 0 var(--space-sm);
+    text-align: center;
+    color: var(--color-fg-muted);
+  }
+  .sq-rail {
+    position: relative;
+    height: 38px;
+    margin-inline: 3px;
+    direction: ltr;
+  }
+  .sq-rail:focus-within {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: 3px;
+    border-radius: var(--radius-md);
+  }
+  .sq-film .sq-rail > svg {
+    width: 100%;
+    height: 38px;
+    overflow: visible;
+    display: block;
+  }
+  .sq-rail rect {
+    fill: var(--color-line-strong);
+    stroke: var(--color-surface);
+    stroke-width: 1.5;
+  }
+  .sq-rail rect[data-role='edit'] {
+    fill: var(--color-accent-solid);
+  }
+  .sq-rail rect[data-role='reference'] {
+    fill: var(--color-success-solid);
+  }
+  .sq-rail rect.sq-present {
+    fill: var(--color-accent-fg);
+    stroke-width: 0.5;
+  }
+  .sq-rail circle {
+    fill: var(--color-fg);
+  }
+  .sq-rail g > circle {
+    fill: var(--color-surface);
+    stroke: var(--color-line-strong);
+  }
+  .sq-rail circle[data-check='true'] {
+    fill: var(--color-warning-solid);
+    stroke: var(--color-surface);
+  }
+  .sq-rail line {
+    stroke: var(--color-fg);
+    stroke-width: 2;
+  }
+  .sq-rail > div {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .sq-rail input[type='range'] {
+    cursor: ew-resize;
+    width: 100%;
+    height: 38px;
+  }
+  .sq-search {
+    min-width: 6rem;
+    flex: 1;
+    max-width: 26rem;
+  }
+  .sq-tools [role='radiogroup'] {
+    flex-shrink: 0;
+  }
+  .sq-page {
+    border-top: 1px solid var(--color-line);
+    padding: var(--space-xs) var(--da-pad);
+    background: var(--color-surface);
+    min-height: 2.85rem;
+    font-size: var(--text-xs);
+  }
+  .sq-version {
+    align-items: flex-start;
+  }
+  .sq-version .cs-look-image {
+    width: 4.4rem;
+    height: 4.4rem;
+  }
+  .sq-version p {
+    font-size: var(--text-xs);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .sq-repair {
+    gap: var(--space-md);
+  }
+  .sq-repair .da-line {
+    justify-content: space-between;
+  }
+  .sq-repair .da-line small {
+    white-space: nowrap;
+  }
+  .sq-appearances button {
+    width: 100%;
+    padding: var(--space-sm);
+    border-radius: var(--radius-md);
+    text-align: start;
+    border: 1px solid transparent;
+  }
+  .sq-appearances button[aria-current='true'] {
+    background: var(--da-tint);
+    border-color: var(--color-accent-line);
+  }
+  .sq-appearances button:hover {
+    background: var(--color-fill-hover);
+  }
+  .sq-appearances button > :nth-child(2) {
+    flex: 1;
+    min-width: 0;
+  }
+  .sq-appearances button > :last-child {
+    text-align: end;
+    font-size: var(--text-xs);
+  }
+  .sq-appearances button .da-mini {
+    width: 3.9rem;
+  }
+  .sq-appearances button [data-state='stale'] small {
+    color: var(--color-warning-fg);
+  }
+  @container studio (width < 62rem) {
+    .sq-search {
+      max-width: 100%;
+    }
+    .sq-overline {
+      gap: var(--space-xs);
+    }
+    .sq-controls {
+      gap: var(--space-xs);
+      padding: var(--space-sm);
+    }
+    .sq-mode > button svg {
+      display: none;
+    }
+    .sq-tools {
+      gap: var(--space-xs);
+    }
+  }
+  @container studio (width < 52rem) {
+    .sq-mode svg,
+    .sq-mode [data-slot='icon'] {
+      display: none;
+    }
+    .sq-overline h2 {
+      font-size: var(--text-sm);
+    }
+    .sq-overline > div:first-child small {
+      font-size: var(--text-xs);
+    }
+    .sq-appearances button .da-mini {
+      width: 3.1rem;
+    }
+    .sq-desk .da-scroll {
+      padding: var(--space-md);
+    }
+  }
+  @container studio (width < 46rem) {
+    .da-workspace:not([data-large='true']) .sq-desk {
+      grid-template-rows: minmax(0, 40%) minmax(0, 1fr);
+    }
+    .sq-desk .da-panel {
+      border-top: 1px solid var(--color-line);
+      border-inline-start: 0;
+    }
+    .sq-tabs {
+      padding: var(--space-sm) var(--space-md) 0;
+    }
+    .sq-overline h2,
+    .sq-page > span,
+    .sq-tick {
+      display: none;
+    }
+    .sq-controls {
+      padding-block: var(--space-xs);
+      gap: var(--space-xs);
+    }
+    .sq-page {
+      min-height: 0;
+      border: 0;
+      padding: 0 var(--space-sm);
+      justify-content: flex-end;
+    }
+    .sq-page:not(:has(button)) {
+      display: none;
+    }
+    .sq-controls {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sq-tools {
+      display: flex;
+    }
+    .sq-overline > div {
+      gap: 0;
+    }
+    .sq-rail {
+      height: 1.1rem;
+    }
+    .sq-film .sq-rail > svg {
+      transform: translateY(-9px);
+    }
+    .sq-rail > div {
+      top: -0.65rem;
+    }
+    .sq-tools [role='radiogroup'] {
+      flex-shrink: 1;
+      min-width: max-content;
+    }
+    .sq-search {
+      min-width: 3.25rem;
+    }
+    .sq-ruler {
+      position: relative;
+    }
+    .sq-controls:has(> button) .sq-ruler {
+      display: none;
+    }
+  }
+  @container studio (width < 33rem) {
+    .da-header:has(.sq-mode) .da-heading > div {
+      display: none;
+    }
+    .da-header:has(.sq-mode) .da-heading {
+      flex: none;
+    }
+    .da-header:has(.sq-mode) .sq-mode {
+      min-width: 0;
+    }
+    .sq-mode [role='radio'] {
+      padding-inline: var(--space-sm);
+    }
+  }
+  @media (max-height: 42rem) {
+    .sq-controls {
+      padding-block: var(--space-xs);
+    }
+    .sq-tick,
+    .sq-page:has(:only-child) {
+      display: none;
+    }
+    .sq-tabs {
+      padding-top: var(--space-xs);
+    }
+    .sq-controls {
+      gap: var(--space-xs);
+    }
+    .sq-desk .da-panel {
+      overflow: auto;
+    }
+  }
+  @media (max-height: 34rem) {
+    .sq-film {
+      overflow: auto;
+    }
+    .sq-film .sq-cards {
+      flex: none;
+    }
+    .sq-desk .da-panel .da-scroll {
+      flex: none;
+      overflow: visible;
+    }
+    .sq-desk .da-panel .da-footer {
+      flex: none;
+      max-height: none;
+    }
+  }
+}
