@@ -1,5 +1,5 @@
 /**
- * Where provider logos come from: our own SVGs under assets/svg/llm and, for
+ * Where provider logos come from: our own files under assets/ and, for
  * providers we have no file for, @lobehub/icons-static-svg marks. Every file
  * is imported as its own URL (`no-inline`), so the logo table costs a few
  * strings in the first-load bundle and each logo loads when it is shown.
@@ -7,6 +7,7 @@
  * The RAGFlow iconfont sprite that used to draw most of IconMap is gone; its
  * names map onto these sources in SPRITE_SUCCESSORS.
  */
+import localAiLogo from '@/assets/images/local-ai.jpg?url&no-inline'
 import openDataLoaderLogoUrl from '@/assets/images/opendataloader.webp?url&no-inline'
 // Feishu (Lark) has no @lobehub mark; the channel artwork doubles as its logo.
 import feishuLogo from '@/assets/svg/chat-channel/feishu.svg?url&no-inline'
@@ -92,17 +93,20 @@ export interface LogoFile {
   url: string
   /** Single-colour: drawn as a mask in the current text colour. */
   mono?: true
+  /** Reproduce the original clip on bitmap marks without a base64 SVG wrapper. */
+  radius?: string
 }
 
 /** Our own logo files, by IconMap icon name (with -bright/-dark variants). */
 const LOCAL_LOGOS = import.meta.glob<string>(
-  '/src/assets/svg/llm/{local-ai,gemini,stepfun,wenxin,yi,youdao,baai,nomic-ai,sentence-transformers,aimlapi,astraflow,fastembed,funasr,futurmix,greenpt,grok,huaweicloud,mws,new-api,orcarouter,qiniu,somark,tokenhub,xiaomi,mineru-bright,mineru-dark,paddleocr,n1n,jiekouai-bright,jiekouai-dark,avian,ragcon,perplexity-bright,perplexity-dark,openai-api,perfx-cloud,gpustack,deerapi,tokenpony,builtin}.svg',
+  '/src/assets/svg/llm/{gemini,stepfun,wenxin,yi,youdao,baai,nomic-ai,sentence-transformers,aimlapi,astraflow,fastembed,funasr,futurmix,greenpt,grok,huaweicloud,mws,new-api,orcarouter,qiniu,somark,tokenhub,xiaomi,mineru-bright,mineru-dark,paddleocr,n1n,jiekouai-bright,jiekouai-dark,avian,ragcon,perplexity-bright,perplexity-dark,openai-api,perfx-cloud,gpustack,deerapi,tokenpony,builtin}.svg',
   { eager: true, query: '?url&no-inline', import: 'default' },
 )
 /** Local files that are a single colour (no fill of their own). */
 const MONO_LOCAL = new Set(['builtin'])
 
 export function localProviderLogo(iconName: string): LogoFile | undefined {
+  if (iconName === 'local-ai') return { url: localAiLogo, radius: '16.666667%' }
   if (iconName === 'opendataloader') return { url: openDataLoaderLogoUrl }
   const url = LOCAL_LOGOS[`/src/assets/svg/llm/${iconName}.svg`]
   if (!url) return undefined

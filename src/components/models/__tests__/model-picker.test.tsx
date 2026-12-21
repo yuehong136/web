@@ -79,7 +79,7 @@ it('renders bundled provider logos as images', async () => {
   expect(container.querySelector('use')).toBeNull()
 })
 it('resolves every mapped provider to an existing logo file in both themes', () => {
-  // The iconfont sprite is gone: each IconMap entry must reach our own SVG or
+  // The iconfont sprite is gone: each IconMap entry must reach our own artwork or
   // an @lobehub mark, never the generic fallback.
   expect(existsSync(path.resolve('public/iconfont.js'))).toBe(false)
   for (const provider of Object.keys(IconMap)) {
@@ -88,6 +88,12 @@ it('resolves every mapped provider to an existing logo file in both themes', () 
       const source = resolveProviderLogo(provider, dark)
       expect(source, label).not.toBeNull()
       expect(['image', 'mask'], label).toContain(source!.kind)
+      if (provider === 'LocalAI') {
+        const file = readFileSync('src/assets/images/local-ai.jpg')
+        expect(file.subarray(0, 3).toString('hex')).toBe('ffd8ff')
+        expect(file.subarray(-2).toString('hex')).toBe('ffd9')
+        continue
+      }
       if (provider === 'OpenDataLoader') {
         const file = readFileSync('src/assets/images/opendataloader.webp')
         expect(file.subarray(0, 4).toString()).toBe('RIFF')

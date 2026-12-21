@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState, type FC, type ReactNode } from 'react'
 import { Boxes } from 'lucide-react'
 import { LLMFactory, IconMap } from '@/stores/model'
 import { useIsDarkTheme } from '@/themes'
@@ -15,7 +15,7 @@ import {
  * 需要根据主题切换图标的厂商（有 -dark/-bright 版本的图标）
  * 参考 ragflow 的实现
  */
-const THEME_AWARE_FACTORIES = [
+const THEME_AWARE_FACTORIES: readonly string[] = [
   LLMFactory.FishAudio,
   LLMFactory.TogetherAI,
   LLMFactory.Meituan,
@@ -38,12 +38,14 @@ export function getLobeProviderIconKey(provider: string): string | null {
 }
 
 export type ProviderLogoSource =
-  { kind: 'image'; url: string } | { kind: 'mask'; url: string }
+  | { kind: 'image'; url: string; radius?: string }
+  | { kind: 'mask'; url: string }
 
 /** How a logo file is drawn: in its own colours, or as a mask in the text colour. */
 export const logoSource = (logo: LogoFile): ProviderLogoSource => ({
   kind: logo.mono ? 'mask' : 'image',
   url: logo.url,
+  ...(logo.radius && { radius: logo.radius }),
 })
 
 /** The file that draws an IconMap icon name: ours, else its @lobehub successor. */
@@ -55,7 +57,7 @@ function iconNameLogo(name: string): LogoFile | undefined {
 }
 
 /**
- * Where a provider's logo comes from. Known providers keep our own SVG (or the
+ * Where a provider's logo comes from. Known providers keep our own logo (or the
  * @lobehub mark that replaced their sprite symbol); other names try an exact
  * @lobehub alias before the loose substring match, so "Vertex AI" is not
  * drawn as xAI and "SiliconCloud" or "Kimi" get their brand marks.
@@ -112,6 +114,7 @@ function ProviderLogoMask({
 }
 
 function ProviderLogoImage({
+  radius,
   url,
   provider,
   className,
@@ -121,6 +124,7 @@ function ProviderLogoImage({
   provider: string
   className: string
   size?: number
+  radius?: string
 }) {
   const [failed, setFailed] = useState(false)
   return (
@@ -136,6 +140,7 @@ function ProviderLogoImage({
       ) : (
         <img
           src={url}
+          style={radius ? { borderRadius: radius } : undefined}
           alt={provider}
           className="h-full w-full object-contain"
           onError={() => setFailed(true)}
@@ -162,6 +167,7 @@ export function BrandMark({
 }) {
   return source.kind === 'image' ? (
     <ProviderLogoImage
+      radius={source.radius}
       key={source.url}
       url={source.url}
       provider={label}
@@ -182,7 +188,7 @@ export function BrandMark({
  * LLM 供应商图标组件：自有 SVG 优先，其余用 @lobehub/icons 的品牌标识
  * （见 resolveProviderLogo）；单色标识按文字颜色绘制，找不到时显示通用图标。
  */
-export const ProviderIcon: React.FC<ProviderIconProps> = ({
+export const ProviderIcon: FC<ProviderIconProps> = ({
   provider,
   className = 'w-6 h-6',
   size = 24,
@@ -229,7 +235,7 @@ export const getProviderIconName = (
         const icon = IconMap[factoryName]
         if (icon) {
           // 检查是否需要主题切换
-          if (THEME_AWARE_FACTORIES.includes(factoryName as any)) {
+          if (THEME_AWARE_FACTORIES.includes(factoryName)) {
             return isDark ? `${icon}-dark` : `${icon}-bright`
           }
           return icon
@@ -240,7 +246,7 @@ export const getProviderIconName = (
   }
 
   // 检查是否需要根据主题切换图标
-  if (THEME_AWARE_FACTORIES.includes(provider as any)) {
+  if (THEME_AWARE_FACTORIES.includes(provider)) {
     return isDark ? `${baseIcon}-dark` : `${baseIcon}-bright`
   }
 
@@ -287,11 +293,12 @@ export const needsInvertFilter = (
  * 获取厂商图标的 React 节点
  * 用于在非组件上下文中获取图标（如消息列表等）
  */
-export const getProviderIcon = (modelName: string | null): React.ReactNode => {
+export const getProviderIcon = (modelName: string | null): ReactNode => {
   const source = modelName ? resolveProviderLogo(modelName, false) : null
   if (modelName && source?.kind === 'image')
     return (
       <ProviderLogoImage
+        radius={source.radius}
         key={source.url}
         url={source.url}
         provider={modelName}

@@ -6,6 +6,7 @@ import {
   getLobeProviderIconKey,
   resolveProviderLogo,
 } from '@/components/ui/provider-icon'
+import localAiLogo from '@/assets/images/local-ai.jpg?url&no-inline'
 import deepSeekLogo from '@lobehub/icons-static-svg/icons/deepseek-color.svg?url&no-inline'
 import kimiLogo from '@lobehub/icons-static-svg/icons/kimi.svg?url&no-inline'
 import moonshotLogo from '@lobehub/icons-static-svg/icons/moonshot.svg?url&no-inline'
@@ -69,6 +70,20 @@ it('keeps our own logos first and falls back to @lobehub marks', () => {
     url: deepSeekLogo,
   })
   expect(resolveProviderLogo('Unknown Corp')).toBeNull()
+})
+
+it('loads the original LocalAI bitmap directly with its 4/24 corner radius', async () => {
+  await act(async () =>
+    root.render(<ProviderIcon provider="LocalAI" size={16} />),
+  )
+  const logo = container.querySelector('img')!
+  expect(logo.getAttribute('src')).toBe(localAiLogo)
+  expect(logo.getAttribute('alt')).toBe('LocalAI')
+  expect(Number.parseFloat(logo.style.borderRadius)).toBeCloseTo(100 / 6, 3)
+  await act(async () =>
+    root.render(<ProviderIcon provider="Claude" size={16} />),
+  )
+  expect(container.querySelector('img')?.style.borderRadius).toBe('')
 })
 
 it('renders single-color marks as a labelled mask in the text color', async () => {
