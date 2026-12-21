@@ -18,8 +18,7 @@ import { Problem, Tool, useText } from './common'
 import { activeRegion, letter } from './direction'
 import { useTake, useSetup } from './shoot-store'
 import { useSession } from './session'
-import { Missing, useMedia } from './media'
-import { SyncedVideo } from './transport'
+import { Picture } from './preview-picture'
 import { FPS } from './timeline'
 import { aimAt } from './take-window'
 import { FrameReview } from './frame-review'
@@ -32,45 +31,6 @@ import { TakeNext } from './take-next'
 const Proof = lazy(() =>
   import('./board').then((m) => ({ default: m.BoardProof })),
 )
-export function Picture({
-  asset,
-  frame,
-  fit = 'contain',
-  playing = false,
-  transform,
-}: {
-  asset?: Asset
-  frame: number
-  fit?: 'cover' | 'contain'
-  playing?: boolean
-  transform?: CSSProperties
-}) {
-  const session = useSession(),
-    tx = useText()
-  const { url, isError } = useMedia(session, asset)
-  if (!asset || isError) return <Missing />
-  if (!url) return <output>{tx('busy')}</output>
-  return (
-    <div className="cs-take-base" style={transform}>
-      {asset.kind === 'video' ? (
-        <SyncedVideo
-          key={asset.id}
-          frame={frame}
-          url={url}
-          fit={fit}
-          playing={playing}
-        />
-      ) : (
-        <img
-          draggable={false}
-          style={{ objectFit: fit }}
-          src={url}
-          alt={asset.name}
-        />
-      )}
-    </div>
-  )
-}
 function CanvasProof() {
   const { data } = useSession()
   const { board } = data.revision.document

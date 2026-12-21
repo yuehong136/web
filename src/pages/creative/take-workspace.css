@@ -108,16 +108,6 @@
     aspect-ratio: var(--frame-ratio);
     border-radius: var(--radius-sm);
   }
-  .cs-take-base {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    user-select: none;
-  }
-  .cs-take-base :is(img, video) {
-    height: 100%;
-    width: 100%;
-  }
   .cs-mark-hint {
     text-align: center;
   }
