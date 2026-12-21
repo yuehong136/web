@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from 'react'
-import { Diamond, Crosshair, Scan } from 'lucide-react'
+import { ArrowLeftRight, Diamond, Crosshair } from 'lucide-react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useSession } from './session'
 import { useTake, useSetup } from './shoot-store'
@@ -310,7 +310,7 @@ export function SkillStage({
               })}
               onClick={() => show(next.value)}
             >
-              <Scan aria-hidden />
+              <ArrowLeftRight aria-hidden />
               {options[current].label}
             </button>
           )}

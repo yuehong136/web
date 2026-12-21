@@ -211,7 +211,8 @@
   .sk-monitor .cs-working-picture {
     border-radius: var(--radius-md);
   }
-  .sk-toggle {
+  .sk-toggle,
+  .sk-find-action {
     display: none;
   }
   .sk-window {
@@ -361,8 +362,22 @@
     }
   }
   @container studio (width < 50rem) {
-    .sk-library-head .sk-find {
+    .sk-find-action {
+      display: flex;
+    }
+    .sk-library[data-searching='false'] .sk-find {
       display: none;
+    }
+    .sk-library[data-searching='true'] > [role='radiogroup'] {
+      grid-area: 1/1;
+      visibility: hidden;
+    }
+    .sk-library[data-searching='true'] .sk-library-head {
+      grid-column: 1/-1;
+    }
+    .sk-library-head .sk-find {
+      flex: 1;
+      min-width: 0;
     }
   }
   @container studio (width < 43rem) {
@@ -393,23 +408,27 @@
     .sk-canopy {
       display: none;
     }
-    .sk-monitor .cs-screen {
-      position: relative;
-      cursor: default;
+    .sk-monitor .cs-screen:has(.sk-toggle) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-sm);
+    }
+    .sk-monitor .cs-working-picture {
+      width: min(100%, calc(100cqh * var(--frame-ratio)));
     }
     .cs-direct button.sk-toggle {
       display: inline-flex;
-      position: absolute;
-      inset-block-start: var(--space-2xs);
-      inset-inline-start: var(--space-2xs);
+      flex-direction: column;
       align-items: center;
+      justify-content: center;
       gap: var(--space-xs);
-      padding-inline: var(--space-sm);
-      min-height: 2rem;
+      padding: var(--space-sm) var(--space-xs);
+      width: 4.5rem;
+      min-height: 3.5rem;
+      overflow-wrap: anywhere;
       font-size: var(--text-xs);
-      color: var(--cs-image-text);
-      background: var(--cs-shade);
-      border: 1px solid var(--cs-image-text);
+      color: var(--color-fg);
+      background: var(--color-surface);
+      border: 1px solid var(--color-line);
       border-radius: var(--radius-md);
     }
     .sk-toggle svg {

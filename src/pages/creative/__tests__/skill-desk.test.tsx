@@ -533,3 +533,33 @@ it('leaves the take readable and does not fall forward if team access has ended'
   expect(host.querySelector('.sk-desk')).toBeNull()
   expect(studioSkills.quote).not.toHaveBeenCalled()
 })
+
+it('filters the shelf and returns focus on Escape without leaving the shot', async () => {
+  await mount()
+  const trigger = find('搜索技能')
+  await click('搜索技能')
+  const field = host.querySelector<HTMLInputElement>('input[type=search]')!
+  expect(document.activeElement).toBe(field)
+  await fill(field, '红帆')
+  expect(find('使用 缓推定焦')).toBeUndefined()
+  expect(find('使用 红帆')).toBeTruthy()
+  const escape = (isComposing: boolean) =>
+    act(async () => {
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+          isComposing,
+        }),
+      )
+    })
+  await escape(true)
+  expect(field.value).toBe('红帆')
+  await escape(false)
+  expect(field.value).toBe('')
+  expect(document.activeElement).toBe(trigger)
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(find('使用 缓推定焦')).toBeTruthy()
+  expect(studioSkills.quote).not.toHaveBeenCalled()
+})

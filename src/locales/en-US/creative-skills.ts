@@ -37,7 +37,7 @@ export const skillLabels = {
   skill_unchanged: 'No changes from the current edition.',
   skill_fit: 'This input does not fit. Try a shorter version.',
   skDifferentTarget: 'Select a matching shot or layer.',
-  skCurrent: 'For this',
+  skCurrent: 'Matching',
   skMine: 'Mine',
   skTeam: 'Team',
   skRetired: 'Retired',

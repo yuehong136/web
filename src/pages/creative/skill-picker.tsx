@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   Aperture,
   ArrowDownToLine,
@@ -12,6 +12,7 @@ import {
   Type,
   Users,
   WandSparkles,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -124,6 +125,18 @@ export function SkillPicker({
 }) {
   const tx = useText()
   const [query, search] = useState('')
+  const [expanded, expand] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const searching = expanded || !!query
+  useLayoutEffect(() => {
+    if (expanded) field.current?.focus()
+  }, [expanded])
+  function resetSearch() {
+    search('')
+    expand(false)
+    trigger.current?.focus()
+  }
   const source = useSetup((s) => s.source)
   const term = query.trim().toLocaleLowerCase()
   const filtered = entries.filter(({ card, package: p }) => {
@@ -141,7 +154,11 @@ export function SkillPicker({
   })
   const tabs: ShelfGroup[] = ['skCurrent', 'skMine', 'skTeam', 'skRetired']
   return (
-    <aside className="sk-library" aria-label={tx('skLibrary')}>
+    <aside
+      className="sk-library"
+      aria-label={tx('skLibrary')}
+      data-searching={searching}
+    >
       <div className="sk-library-head">
         <strong>
           <Library />
@@ -150,7 +167,14 @@ export function SkillPicker({
         <div className="sk-find">
           <Input
             leftIcon={<Search aria-hidden="true" />}
+            ref={field}
             inputSize="sm"
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+              e.stopPropagation()
+              e.preventDefault()
+              resetSearch()
+            }}
             type="search"
             value={query}
             onChange={(e) => search(e.target.value)}
@@ -159,6 +183,16 @@ export function SkillPicker({
           />
         </div>
         <div className="cs-row">
+          <span className="sk-find-action">
+            <Tool
+              ref={trigger}
+              label={tx(searching ? 'close' : 'skFind')}
+              aria-expanded={searching}
+              onClick={() => (searching ? resetSearch() : expand(true))}
+            >
+              {searching ? <X /> : <Search />}
+            </Tool>
+          </span>
           <Tool label={tx('skImport')} disabled={busy} onClick={importFile}>
             <ArrowDownToLine />
           </Tool>
@@ -168,12 +202,14 @@ export function SkillPicker({
         </div>
       </div>
       <SegmentedControl<ShelfGroup>
+        className="[&>button]:px-space-xs [&>button]:text-xs"
         value={group}
         aria-label={tx('skAll')}
         size="sm"
         options={tabs.map((value) => ({ value, label: tx(value) }))}
         onValueChange={(v) => {
           search('')
+          expand(false)
           setGroup(v)
         }}
       />
@@ -228,7 +264,7 @@ export function SkillPicker({
               size="sm"
               variant="ghost"
               onClick={() => {
-                search('')
+                resetSearch()
                 setGroup('skCurrent')
               }}
             >
