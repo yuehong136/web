@@ -12,6 +12,7 @@ import {
   Keyboard,
   Layers,
   Maximize,
+  MessagesSquare,
   Minimize,
   PanelLeft,
   Redo2,
@@ -40,6 +41,7 @@ import { patchLayer } from './edit-policy'
 import { clamp, FPS, indexCut } from './timeline'
 
 export type Layout = {
+  screen?: () => void
   direct?: () => void
   shooting?: boolean
   compact: boolean
@@ -315,6 +317,19 @@ export function Header(layout: Layout) {
         </Tool>
         {!focus && !trial && (
           <>
+            {layout.screen && (
+              <Button
+                size={compact ? 'icon-sm' : 'sm'}
+                variant="ghost"
+                className="cs-open-screen"
+                aria-label={tx('rvScreenDesk')}
+                title={tx('rvScreenDesk')}
+                onClick={layout.screen}
+              >
+                <MessagesSquare />
+                {!compact && tx('rvScreen')}
+              </Button>
+            )}
             {!compact && (
               <Tool label={tx('guideKeys')} onClick={() => showKeys(true)}>
                 <Keyboard />

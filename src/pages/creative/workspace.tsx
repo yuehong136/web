@@ -29,6 +29,9 @@ import { Header, Rail } from './workspace-controls'
 import './workspace.css'
 import './panels.css'
 
+const Screenings = lazy(() =>
+  import('./screening-desk').then((m) => ({ default: m.ProjectScreenings })),
+)
 const Scenes = lazy(() =>
   import('./scene-studio').then((m) => ({ default: m.SceneStudio })),
 )
@@ -113,6 +116,7 @@ export function Workspace() {
   const { store, caps, data } = useSession()
   const feed = useShoots()
   const savedForTake = useRef(false)
+  const reviewing = useDesk((s) => !!s.reviewing)
   const directing = useDesk((s) => s.directing && !s.trial)
   const tx = useText()
   const [saving, showSave] = useState(false)
@@ -179,6 +183,16 @@ export function Workspace() {
     focusMode,
     save,
     direct,
+    screen: caps.collaboration
+      ? () => {
+          store.setState({
+            reviewing: {},
+            playing: false,
+            mobile: null,
+            failure: null,
+          })
+        }
+      : undefined,
     shooting: feed.data?.items.some(shooting),
   }
   return (
@@ -190,7 +204,7 @@ export function Workspace() {
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
-          if (!trial && !directing) files.setOver(true)
+          if (!trial && !directing && !reviewing) files.setOver(true)
         }
       }}
       onDragLeave={(e) => {
@@ -200,7 +214,8 @@ export function Workspace() {
       onDrop={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
-          if (!trial && !directing) files.add(e.dataTransfer.files)
+          if (!trial && !directing && !reviewing)
+            files.add(e.dataTransfer.files)
         }
       }}
     >
@@ -227,7 +242,28 @@ export function Workspace() {
           />
         </Retain>
       </Suspense>
-      <Activity mode={directing ? 'hidden' : 'visible'}>
+      {reviewing && (
+        <Suspense
+          fallback={<output className="m-auto">{tx('rvWaiting')}</output>}
+        >
+          <Screenings
+            save={save}
+            leave={() => {
+              store.setState({
+                reviewing: null,
+                playing: false,
+                reviewDraft: false,
+              })
+              requestAnimationFrame(() =>
+                root.current
+                  ?.querySelector<HTMLButtonElement>('.cs-open-screen')
+                  ?.focus(),
+              )
+            }}
+          />
+        </Suspense>
+      )}
+      <Activity mode={directing || reviewing ? 'hidden' : 'visible'}>
         <Header {...layout} />
         {files.over && <div className="cs-drop">{tx('dropHint')}</div>}
         {files.transfer.isPending && (

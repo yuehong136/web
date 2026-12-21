@@ -1,0 +1,197 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .rv-creation {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    grid-template-columns: minmax(0, 1fr) minmax(18.75rem, 31cqw);
+    background: var(--color-sunken);
+  }
+  .rv-creation > .rv-form {
+    min-width: 0;
+    padding: clamp(1rem, 2.4cqw, 3rem);
+    border-inline-start: 1px solid var(--color-line);
+    background: var(--color-surface);
+    justify-content: safe center;
+    overflow: auto;
+  }
+  .rv-creation h2 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .rv-cover {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    padding: clamp(1rem, 4cqw, 5rem);
+    justify-content: safe center;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+  .rv-cover-title,
+  .rv-cover-info {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: baseline;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+  }
+  .rv-cover-title strong {
+    color: var(--color-fg);
+    font-size: var(--text-lg);
+  }
+  .rv-cover-info code:last-child {
+    margin-inline-start: auto;
+  }
+  .rv-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    gap: var(--space-xs);
+    aspect-ratio: 16/9;
+    max-height: 58cqh;
+    min-height: 8rem;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--color-fill-muted);
+  }
+  .rv-sheet[data-count='3'] {
+    grid-template-columns: 1.8fr 1fr;
+  }
+  .rv-sheet[data-count='3'] > div:first-child {
+    grid-row: span 2;
+  }
+  .rv-sheet[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rv-sheet > div {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+  }
+  .rv-sheet svg {
+    margin: auto;
+    color: var(--color-fg-subtle);
+  }
+  .rv-sheet img {
+    object-fit: cover;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+  }
+  .rv-sheet[data-count='1'] img {
+    object-fit: contain;
+  }
+  .rv-sheet code {
+    position: absolute;
+    bottom: var(--space-sm);
+    left: var(--space-sm);
+    background: oklch(from var(--color-scrim) l c h / 0.85);
+    color: oklch(from var(--color-scrim) 0.99 c h);
+    font-size: var(--text-xs);
+    border-radius: var(--radius-sm);
+    padding: 0.2em 0.45em;
+  }
+  .rv-form .rv-row svg,
+  .rv-log svg,
+  .rv-root .rv-row > svg {
+    flex: none;
+    height: 1.1em;
+    width: 1.1em;
+  }
+  .rv-proof,
+  .rv-gate-status,
+  .rv-log li,
+  .rv-deltas,
+  .rv-deltas > button,
+  .rv-deltas > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: var(--space-xs);
+    text-align: start;
+  }
+  .rv-proof,
+  .rv-gate-status {
+    padding: var(--space-sm);
+    border-radius: var(--radius-md);
+    background: var(--color-sunken);
+  }
+  .rv-gate-status[data-blocked='true'] {
+    color: var(--color-danger-fg);
+    background: var(--color-danger-soft);
+  }
+  .rv-proof code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--color-fg-muted);
+  }
+  .rv-log li,
+  .rv-pass,
+  .rv-deltas > button,
+  .rv-deltas > div {
+    padding-block: var(--space-sm);
+    border-top: 1px solid var(--color-line);
+  }
+  .rv-log strong,
+  .rv-pass {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+  .rv-deltas > button {
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    align-items: flex-start;
+  }
+  .rv-deltas > button:focus-visible {
+    outline: 2px solid var(--color-line-focus);
+  }
+  .rv-deltas > button:hover {
+    background: var(--color-fill-hover);
+  }
+  .rv-deltas code,
+  .rv-log strong svg {
+    color: var(--color-accent-fg);
+  }
+  .rv-pass {
+    justify-content: space-between;
+  }
+  .rv-pass > div {
+    min-width: 0;
+  }
+  .rv-form summary {
+    font-size: var(--text-xs);
+    color: var(--color-fg-muted);
+    cursor: pointer;
+  }
+  @container screening (width < 44rem) {
+    .rv-creation {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: max-content 1fr;
+    }
+    .rv-creation > .rv-form,
+    .rv-cover {
+      overflow: visible;
+    }
+    .rv-cover {
+      gap: var(--space-xs);
+    }
+    .rv-sheet {
+      max-height: 24cqh;
+      min-height: 6rem;
+    }
+    .rv-sheet > div:not(:first-child) code {
+      display: none;
+    }
+    .rv-tabs [role='radio'] {
+      gap: var(--space-xs);
+    }
+  }
+}

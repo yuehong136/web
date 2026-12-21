@@ -162,11 +162,13 @@ export function TrialBar({ document }: { document: Cut }) {
 
 export function LeaveGuard() {
   const { store } = useSession()
+  const draft = useDesk((s) => s.reviewDraft)
   const dirty = useDesk(isDirty)
   const tx = useText()
   const blocker = useBlocker(
     ({ nextLocation }) =>
-      nextLocation.pathname !== ROUTES.LOGIN && isDirty(store.getState()),
+      nextLocation.pathname !== ROUTES.LOGIN &&
+      (isDirty(store.getState()) || store.getState().reviewDraft),
   )
   useEffect(() => {
     if (!dirty) return
@@ -181,8 +183,8 @@ export function LeaveGuard() {
         if (!v) blocker.reset?.()
       }}
       onConfirm={() => blocker.proceed?.()}
-      title={tx('confirmLeave')}
-      description={tx('leaveNote')}
+      title={tx(draft ? 'rvDiscardAsk' : 'confirmLeave')}
+      description={tx(draft ? 'rvDiscardTip' : 'leaveNote')}
       confirmLabel={tx('leave')}
       cancelLabel={tx('stay')}
       variant="destructive"

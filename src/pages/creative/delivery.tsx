@@ -6,8 +6,10 @@ import {
   FileArchive,
   FileImage,
   Play,
+  MessagesSquare,
   Plus,
 } from 'lucide-react'
+import { download } from './download'
 import { useSceneVersion } from './use-scene-version'
 import { creative, newId } from '@/api/creative'
 import { jobs, pending, type Receipt } from '@/api/creative-jobs'
@@ -21,15 +23,8 @@ import { Activity, SaveFirst, useRequest } from './receipts'
 import { ReviewRoom } from './review-room'
 import { indexCut, timecode } from './timeline'
 
-function download(blob: Blob, name: string) {
-  const link = document.createElement('a')
-  link.download = name
-  link.href = URL.createObjectURL(blob)
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 15000)
-}
 function Rendered({ job }: { job: Receipt }) {
-  const { owner, pid, library, store } = useSession()
+  const { owner, pid, library, store, caps } = useSession()
   const tx = useText()
   const [playing, set] = useState(false)
   const file = useQuery({
@@ -98,6 +93,24 @@ function Rendered({ job }: { job: Receipt }) {
           >
             <Play />
             {tx('openReview')}
+          </Button>
+        )}
+        {job.kind === 'review' && caps.collaboration && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              store.setState({
+                playing: false,
+                mobile: null,
+                reviewing: {
+                  seed: { revision_id: job.revision_id, media_id: job.id },
+                },
+              })
+            }
+          >
+            <MessagesSquare />
+            {tx('rvScreenDesk')}
           </Button>
         )}
         <Button

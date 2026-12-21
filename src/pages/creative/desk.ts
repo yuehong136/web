@@ -54,6 +54,8 @@ interface Desk {
     request?: string
   } | null
   loop: { start: number; end: number; cue?: string } | null
+  reviewing: { seed?: { revision_id: string; media_id: string } } | null
+  reviewDraft: boolean
   directing: boolean
   trial: Trial | null
   left: boolean
@@ -140,6 +142,8 @@ export function createDesk(
       source: '',
       frame: 0,
       playing: false,
+      reviewing: null,
+      reviewDraft: false,
       directing: false,
       scenePane: 'sceneShots',
       sceneLine: null,
