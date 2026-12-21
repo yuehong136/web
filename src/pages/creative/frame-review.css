@@ -9,38 +9,76 @@
     justify-content: center;
     gap: var(--space-xs);
   }
-  .cs-comparison .cs-picture {
+  /* Keep titles, captions and corner detail visible across all comparisons. */
+  .cs-comparison figure {
     --frame-ratio: var(--cs-ratio);
-    aspect-ratio: var(--frame-ratio);
-    width: min(100cqw, calc(100cqh * var(--frame-ratio)));
+    --label-height: 1.5rem;
+    --frame-width: 100cqw;
+    --frame-height: 100cqh;
+    min-width: 0;
+    margin: 0;
+    width: min(
+      var(--frame-width),
+      calc((var(--frame-height) - var(--label-height)) * var(--frame-ratio))
+    );
   }
   .cs-comparison .cs-reference {
     --frame-ratio: var(--cs-previous);
   }
-  .cs-comparison[data-mode='pair'] .cs-picture {
-    width: min(
-      calc(50cqw - var(--space-xs)),
-      calc(100cqh * var(--frame-ratio))
-    );
+  .cs-comparison .cs-picture {
+    width: 100%;
+    aspect-ratio: var(--frame-ratio);
   }
-  @container review-frame (aspect-ratio<1/1) {
-    .cs-comparison[data-mode='pair'] {
-      flex-direction: column;
+  .cs-comparison figcaption {
+    display: flex;
+    justify-content: center;
+    height: var(--label-height);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--color-fg-muted);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .cs-comparison[data-mode='wipe'] figcaption {
+    justify-content: space-between;
+  }
+  .cs-comparison:is([data-mode='before'], [data-mode='after']) figure {
+    --label-height: 0px;
+  }
+  .cs-comparison[data-mode='pair'] {
+    flex-direction: var(--pair-direction, row);
+    gap: var(--space-sm);
+  }
+  .cs-comparison[data-mode='pair'] figure {
+    --frame-width: var(--pair-width, calc(50cqw - var(--space-xs)));
+    --frame-height: var(--pair-height, 100cqh);
+  }
+  /* Stack landscape films sooner. Tall films still fit side by side. */
+  @container review-frame (aspect-ratio < 3/2) {
+    .cs-comparison[data-shape='wide'] {
+      --pair-direction: column;
+      --pair-width: 100cqw;
+      --pair-height: calc(50cqh - var(--space-xs));
     }
-    .cs-comparison[data-mode='pair'] .cs-picture {
-      width: min(100cqw, calc((50cqh - var(--space-xs)) * var(--frame-ratio)));
+  }
+  @container review-frame (aspect-ratio < 4/5) {
+    .cs-comparison[data-shape='square'] {
+      --pair-direction: column;
+      --pair-width: 100cqw;
+      --pair-height: calc(50cqh - var(--space-xs));
     }
   }
-  .cs-before,
-  .cs-after {
-    top: var(--space-sm);
-    pointer-events: none;
+  @container review-frame (aspect-ratio < 1/2) {
+    .cs-comparison[data-shape='tall'] {
+      --pair-direction: column;
+      --pair-width: 100cqw;
+      --pair-height: calc(50cqh - var(--space-xs));
+    }
   }
-  .cs-before {
-    left: var(--space-sm);
-  }
-  .cs-after {
-    right: var(--space-sm);
+  @container review-frame (height < 8rem) {
+    .cs-comparison figure {
+      --label-height: 0px;
+    }
   }
   .cs-wipe,
   .cs-wipe-slider {
@@ -105,11 +143,8 @@
     flex-wrap: wrap;
   }
   @container viewer (width<22rem) {
-    .cs-review-modes button svg {
+    .cs-review-modes [role='radio'] svg {
       display: none;
-    }
-    .cs-review-modes button {
-      padding-inline: var(--space-xs);
     }
   }
 }

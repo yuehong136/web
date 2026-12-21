@@ -247,7 +247,7 @@ export const shootLabels = {
   takeCosts: 'Costs',
   takeKnownCost: 'Known est. {{amount}}',
   takeUnpriced: '{{n}} unpriced',
-  takeCostCount: 'Current branch · {{n}} takes shown · {{m}} calls submitted',
+  takeCostCount: 'Current branch · Takes shown {{n}} · Calls submitted {{m}}',
   takeCostNote:
     'Estimates exclude unpriced calls. Each currency is shown separately. Final charges are set by the provider.',
 } as const

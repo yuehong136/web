@@ -131,8 +131,10 @@ function Tile({
         draft.setState({ preview: { id: r.id, index }, playing: false })
       }
     >
-      {visible && <Poster space={space} asset={asset} />}
-      <span>
+      <span className="cs-result-art">
+        {visible && <Poster space={space} asset={asset} />}
+      </span>
+      <span className="cs-result-label">
         {asset.kind === 'video' && <Film />}
         {letter(index)}
       </span>

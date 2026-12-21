@@ -372,11 +372,19 @@ it('compares frames in place without changing the cut or making paid requests', 
   expect(
     host.querySelector('input[type="range"]')?.getAttribute('aria-label'),
   ).toBe('拖动对照')
+  const captions = () =>
+    [...host.querySelectorAll('.cs-comparison figcaption')].map(
+      (caption) => caption.textContent,
+    )
+  expect(captions()).toEqual(['原版试放'])
   await click('并排')
+  expect(captions()).toEqual(['原版', '试放'])
+  expect(host.querySelector('.cs-picture .cs-badge')).toBeNull()
   expect(host.textContent).toContain('New frame')
   expect(host.textContent).toContain('Source frame')
   expect(host.querySelector('input[type="range"]')).toBeNull()
   await click('原版')
+  expect(captions()).toHaveLength(0)
   expect(host.textContent).not.toContain('New frame')
   await click('试放')
   expect(host.textContent).not.toContain('Source frame')

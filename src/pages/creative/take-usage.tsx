@@ -115,7 +115,7 @@ export function RecentUsage({ items }: { items: Shoot[] }) {
           size="sm"
           variant="ghost"
           aria-label={title}
-          className="cs-recent-cost"
+          className="cs-recent-cost h-auto min-h-[var(--control-height-sm)] min-w-0 shrink gap-space-xs px-space-xs text-xs whitespace-normal"
         >
           <ReceiptText />
           <span>

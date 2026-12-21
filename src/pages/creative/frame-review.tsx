@@ -84,9 +84,17 @@ export function FrameReview({
 }: Comparison) {
   const tx = useText()
   const aligned = previousRatio === ratio
+  const narrowest = Math.min(previousRatio, ratio)
+  const shape = narrowest >= 1.5 ? 'wide' : narrowest < 0.8 ? 'tall' : 'square'
   const [chosen, choose] = useState<Mode>(aligned ? 'wipe' : 'pair')
   const [edge, drag] = useState(50)
-  const mode = before ? chosen : 'after'
+  const mode = !before
+    ? 'after'
+    : chosen === 'wipe' && !aligned
+      ? 'pair'
+      : chosen
+  const left = beforeLabel ?? tx('before')
+  const right = afterLabel ?? tx('after')
   const sizes = {
     '--cs-ratio': ratio,
     '--cs-previous': previousRatio,
@@ -94,64 +102,61 @@ export function FrameReview({
   return (
     <>
       <div className="cs-screen">
-        <div className="cs-comparison" data-mode={mode} style={sizes}>
+        <div
+          className="cs-comparison"
+          data-mode={mode}
+          data-shape={shape}
+          style={sizes}
+        >
           {mode === 'wipe' ? (
-            <div className="cs-picture">
-              {after}
-              <div
-                className="cs-wipe"
-                style={{ clipPath: 'inset(0 ' + (100 - edge) + '% 0 0)' }}
-              >
-                {before}
+            <figure>
+              <figcaption>
+                <span>{edge > 0 && left}</span>
+                <span>{edge < 100 && right}</span>
+              </figcaption>
+              <div className="cs-picture">
+                {after}
+                <div
+                  className="cs-wipe"
+                  style={{ clipPath: 'inset(0 ' + (100 - edge) + '% 0 0)' }}
+                >
+                  {before}
+                </div>
+                <Range.Root<number>
+                  className="cs-wipe-slider"
+                  value={edge}
+                  min={0}
+                  max={100}
+                  thumbAlignment="center"
+                  onValueChange={drag}
+                >
+                  <Range.Control className="cs-wipe-surface">
+                    <Range.Track className="cs-wipe-track">
+                      <Range.Thumb
+                        className="cs-seam"
+                        aria-label={tx('wipe')}
+                        aria-valuetext={tx('wipePercent', { n: edge })}
+                      >
+                        <ChevronsLeftRight aria-hidden="true" />
+                      </Range.Thumb>
+                    </Range.Track>
+                  </Range.Control>
+                </Range.Root>
               </div>
-              {edge > 10 && (
-                <span className="cs-badge cs-before">
-                  {beforeLabel ?? tx('before')}
-                </span>
-              )}
-              {edge < 90 && (
-                <span className="cs-badge cs-after">
-                  {afterLabel ?? tx('after')}
-                </span>
-              )}
-              <Range.Root<number>
-                className="cs-wipe-slider"
-                value={edge}
-                min={0}
-                max={100}
-                thumbAlignment="center"
-                onValueChange={drag}
-              >
-                <Range.Control className="cs-wipe-surface">
-                  <Range.Track className="cs-wipe-track">
-                    <Range.Thumb
-                      className="cs-seam"
-                      aria-label={tx('wipe')}
-                      aria-valuetext={tx('wipePercent', { n: edge })}
-                    >
-                      <ChevronsLeftRight aria-hidden="true" />
-                    </Range.Thumb>
-                  </Range.Track>
-                </Range.Control>
-              </Range.Root>
-            </div>
+            </figure>
           ) : (
             <>
               {(mode === 'pair' || mode === 'before') && (
-                <div className="cs-picture cs-reference">
-                  {before}
-                  <span className="cs-badge cs-before">
-                    {beforeLabel ?? tx('before')}
-                  </span>
-                </div>
+                <figure className="cs-reference">
+                  {mode === 'pair' && <figcaption>{left}</figcaption>}
+                  <div className="cs-picture">{before}</div>
+                </figure>
               )}
               {(mode === 'pair' || mode === 'after') && (
-                <div className="cs-picture">
-                  {after}
-                  <span className="cs-badge cs-after">
-                    {afterLabel ?? tx('after')}
-                  </span>
-                </div>
+                <figure>
+                  {mode === 'pair' && <figcaption>{right}</figcaption>}
+                  <div className="cs-picture">{after}</div>
+                </figure>
               )}
             </>
           )}
@@ -161,11 +166,12 @@ export function FrameReview({
         {before ? (
           <SegmentedControl<Mode>
             aria-label={tx('compareVisual')}
+            className="[&>button]:shrink"
             size="sm"
             value={mode}
             onValueChange={choose}
             options={[
-              { value: 'before', label: beforeLabel ?? tx('before') },
+              { value: 'before', label: left },
               {
                 value: 'wipe',
                 label: tx('wipeMode'),
@@ -173,7 +179,7 @@ export function FrameReview({
                 disabled: !aligned,
               },
               { value: 'pair', label: tx('pairMode'), icon: <Columns2 /> },
-              { value: 'after', label: afterLabel ?? tx('after') },
+              { value: 'after', label: right },
             ]}
           />
         ) : (

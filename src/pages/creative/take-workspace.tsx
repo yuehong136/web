@@ -248,9 +248,10 @@ function Menu({
               })
             }
             aria-label={tx('takeDrafts')}
+            title={tx(history ? 'takeReturn' : 'takeDrafts')}
           >
             <History />
-            {wide && tx(history ? 'takeReturn' : 'takeDrafts')}
+            {wide && tx('takeDrafts')}
           </Button>
         )}
       </div>
