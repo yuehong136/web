@@ -31,7 +31,7 @@ import { dateTime, Problem, Tool, useText } from './common'
 import { letter } from './direction'
 import { useDesk } from './session'
 import { SkillModel, HandOff } from './skill-controls'
-import { SkillEstimate } from './skill-estimate'
+import { SkillReview } from './skill-review'
 import { KeyFrameEditor } from './skill-keyframes'
 import { toolIcons } from './skill-picker'
 import {
@@ -39,7 +39,6 @@ import {
   toolLabels,
   supporting,
   demoRecipe,
-  disclosure,
   pack,
   makeEdition,
   type EditSkill,
@@ -120,66 +119,6 @@ function TitleFields({
     </>
   )
 }
-function RecipeDiff({ edit, model }: { edit: EditSkill; model?: ShootModel }) {
-  const tx = useText()
-  const { base, seed, visibility } = edit
-  const describe = (
-    recipe: SkillRecipe,
-    binding?: Pick<ShootModel, 'id' | 'name' | 'instance'> | null,
-  ) => (
-    <div>
-      <strong>{tx(toolLabels[recipe.tool])}</strong>
-      <span>{tx(disclosure(recipe))}</span>
-      {'guide' in recipe ? (
-        <>
-          <small>
-            {binding
-              ? binding.name + ' · ' + binding.instance
-              : tx('skNeedsModel')}
-          </small>
-          <small>{tx('skOneCharge')}</small>
-          {binding && <SkillEstimate recipe={recipe} model={binding} />}
-        </>
-      ) : (
-        <small>
-          {recipe.tool === 'camera/1'
-            ? tx('skFrames', { amount: recipe.points.length })
-            : tx('skApplyInput', { n: recipe.patterns.length })}
-        </small>
-      )}
-    </div>
-  )
-  const changed =
-    base && JSON.stringify(base.package.recipe) !== JSON.stringify(seed.recipe)
-  return (
-    <div className="sk-diff">
-      <strong>{tx('skChanges')}</strong>
-      <div>
-        {base && (
-          <>
-            <small>
-              {tx('skBase')} · v{base.number}
-            </small>
-            {describe(base.package.recipe, base.binding)}
-            <ArrowRight />
-          </>
-        )}
-        <small>
-          {tx(base ? 'skNext' : 'skChooseTool')} · v{(base?.number ?? 0) + 1}
-        </small>
-        {describe(seed.recipe, model)}
-      </div>
-      {changed && (
-        <small>
-          {tx('guide' in seed.recipe ? 'skGuideChanged' : 'skSettingsChanged')}
-        </small>
-      )}
-      <small>
-        {tx('skAudience')} · {tx(visibility === 'team' ? 'skTeam' : 'skOnlyMe')}
-      </small>
-    </div>
-  )
-}
 export function SkillEditor({
   edit,
   change,
@@ -255,6 +194,7 @@ export function SkillEditor({
         </div>
         {base && (
           <Tool
+            disabled={writes.isPending}
             label={tx('skCreatePersonal')}
             onClick={() =>
               change({
@@ -267,7 +207,7 @@ export function SkillEditor({
           </Tool>
         )}
       </header>
-      <div className="sk-fields">
+      <div className="sk-fields" inert={writes.isPending}>
         <div className="sk-field">
           <Label htmlFor={uid}>{tx('skRename')}</Label>
           <Input
@@ -411,7 +351,20 @@ export function SkillEditor({
             </small>
           </div>
         )}
-        <RecipeDiff edit={edit} model={model} />
+        <SkillReview
+          editing
+          version={{
+            package: seed,
+            number: (base?.number ?? 0) + 1,
+            binding: model ?? null,
+            visibility: edit.visibility,
+          }}
+          current={base}
+          point={point}
+          select={select}
+          variant={variant}
+          choose={choose}
+        />
         <Problem reason={writes.error} dismiss={writes.reset} />
       </div>
       <footer className="sk-footer">
@@ -429,7 +382,11 @@ export function SkillEditor({
           <Check />
           {tx(base ? 'skSaveNew' : 'skKeep')}
         </Button>
-        <small>{tx('skPersonalOnly')}</small>
+        <small>
+          {edit.visibility === 'team'
+            ? tx('skVisibleTeam')
+            : tx('skSavePrivate')}
+        </small>
       </footer>
       <ConfirmDialog
         open={discard}
@@ -451,10 +408,18 @@ export function SkillHistory({
   pick,
   close,
   edit,
+  point,
+  select,
+  variant,
+  choose,
 }: {
   latest: SkillCard
   selected: SkillCard
   pick: (row: SkillCard) => void
+  point: number
+  select: (i: number) => void
+  variant: number
+  choose: (i: number) => void
   close: () => void
   edit: (draft: EditSkill) => void
 }) {
@@ -523,12 +488,19 @@ export function SkillHistory({
             {tx('skLoadOlder')}
           </Button>
         )}
-        {'guide' in selected.package.recipe && (
-          <div className="sk-brief">
-            <strong>{tx('skFixed')}</strong>
-            <p>{selected.package.recipe.guide || tx('skFixedEmpty')}</p>
-          </div>
-        )}
+        <SkillReview
+          version={selected}
+          current={prior ? head : undefined}
+          evidence={
+            history.data?.pages.find((p) => p.evidence[selected.id])?.evidence[
+              selected.id
+            ]
+          }
+          point={point}
+          select={select}
+          variant={variant}
+          choose={choose}
+        />
       </div>
       <footer className="sk-footer">
         <Button

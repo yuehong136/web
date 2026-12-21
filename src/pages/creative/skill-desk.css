@@ -5,7 +5,9 @@
     flex: 1;
     min-inline-size: 0;
     min-block-size: 0;
-    grid-template-columns: clamp(15.75rem, 20cqw, 21rem) minmax(0, 1fr) clamp(
+    --sk-rail: clamp(15.75rem, 20cqw, 21rem);
+    position: relative;
+    grid-template-columns: var(--sk-rail) minmax(0, 1fr) clamp(
         19.5rem,
         24cqw,
         24rem

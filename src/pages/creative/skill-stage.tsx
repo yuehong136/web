@@ -163,14 +163,17 @@ function MovePoint({
     </button>
   )
 }
+type Display = 'source' | 'reference' | 'preview'
 export function SkillStage({
-  plan,
+  plan: adjustment,
+  reference,
   recipe,
   busy,
   focus,
   editing,
 }: {
   plan: Plan
+  reference?: { number: number; plan: Plan }
   recipe: SkillRecipe
   busy: boolean
   focus: boolean
@@ -189,13 +192,32 @@ export function SkillStage({
   const pointAt = useSetup(
     (s) => editing && positionAt(editing.point.at, s.range),
   )
-  const [original, show] = useState(false)
+  const [screen, choose] = useState<{ mode: Display; recipe?: SkillRecipe }>({
+    mode: 'preview',
+  })
+  const comparing =
+    screen.mode === 'reference' && screen.recipe === recipe && !!reference
+  const plan = comparing ? reference.plan : adjustment
+  const options: { value: Display; label: string }[] = [
+    { value: 'source', label: tx('skOriginal') },
+  ]
+  if (reference)
+    options.push({
+      value: 'reference',
+      label: tx('skLiveVersion', { n: reference.number }),
+    })
+  options.push({ value: 'preview', label: tx('skPreview') })
+  const mode =
+    screen.mode === 'source' ? 'source' : comparing ? 'reference' : 'preview'
+  const current = options.findIndex((o) => o.value === mode)
+  const next = options[(current + 1) % options.length]
+  const show = (mode: Display) => choose({ mode, recipe })
   const title = recipe.tool === 'title/1' && plan.fits
   const still = title || !source.asset
   const [w, h] = still ? caps.formats[board.format] : source.size
   const aim = plan.keys.length ? aimAt(plan.keys, frame) : null
   const compare = !!(aim || title)
-  const before = original && compare
+  const before = mode === 'source' && compare
   const transform =
     aim && !before
       ? {
@@ -209,15 +231,12 @@ export function SkillStage({
         <div className="sk-canopy">
           <span>{source.name}</span>
           {compare ? (
-            <SegmentedControl<'source' | 'preview'>
+            <SegmentedControl<Display>
               size="sm"
               aria-label={tx('skPreview')}
-              value={before ? 'source' : 'preview'}
-              onValueChange={(v) => show(v === 'source')}
-              options={[
-                { value: 'source', label: tx('skOriginal') },
-                { value: 'preview', label: tx('skPreview') },
-              ]}
+              value={mode}
+              onValueChange={show}
+              options={options}
             />
           ) : (
             <span>{tx('skOriginal')}</span>
@@ -270,7 +289,12 @@ export function SkillStage({
                 }}
               />
             )}
-            {editing && pointAt === frame && !busy && aim && !playing ? (
+            {!comparing &&
+            editing &&
+            pointAt === frame &&
+            !busy &&
+            aim &&
+            !playing ? (
               <MovePoint {...editing} />
             ) : (
               aim && before && !playing && <Overlay aim={aim} />
@@ -280,17 +304,24 @@ export function SkillStage({
             <button
               type="button"
               className="sk-toggle"
-              aria-pressed={before}
-              onClick={() => show(!before)}
+              aria-label={tx('skToggleView', {
+                shown: options[current].label,
+                next: next.label,
+              })}
+              onClick={() => show(next.value)}
             >
               <Scan aria-hidden />
-              {tx(before ? 'skOriginal' : 'skPreview')}
+              {options[current].label}
             </button>
           )}
         </div>
       </div>
       {!!source.clip && (
-        <TakeStrip busy={busy} markers={plan.keys} onMarker={editing?.select} />
+        <TakeStrip
+          busy={busy}
+          markers={plan.keys}
+          onMarker={comparing ? undefined : editing?.select}
+        />
       )}
     </main>
   )

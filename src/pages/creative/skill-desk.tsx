@@ -30,6 +30,7 @@ import { Controls } from './skill-controls'
 import { SkillEditor, SkillHistory } from './skill-editor'
 import deskStyles from './skill-desk.css?inline'
 import controlsStyles from './skill-controls.css?inline'
+import reviewStyles from './skill-review.css?inline'
 
 const Importer = lazy(() =>
   import('./skill-importer').then((m) => ({ default: m.SkillImporter })),
@@ -139,6 +140,26 @@ export function SkillDesk({
       recipe && knobs && motionPreview(recipe, knobs, source, { start, end }),
     [recipe, knobs, source, start, end],
   )
+  const prior = editing?.base ?? history?.latest
+  const reference = useMemo(() => {
+    const prev = prior?.package.recipe
+    if (
+      !prior ||
+      !prev ||
+      prev.tool !== recipe?.tool ||
+      'guide' in prev ||
+      JSON.stringify(prev) === JSON.stringify(recipe)
+    )
+      return
+    const old = motionPreview(
+      prev,
+      { ...initialKnobs(source, prev), variant },
+      source,
+      { start, end },
+    )
+    if (old.error) return
+    return { number: prior.number, plan: old }
+  }, [prior, recipe, source, variant, start, end])
   const options = recipe ? supporting(models, recipe) : []
   const preferred = entry?.card
     ? entry.card.binding?.id
@@ -238,7 +259,8 @@ export function SkillDesk({
     >
       <style>{deskStyles}</style>
       <style>{controlsStyles}</style>
-      {!focus && (
+      {(editing || history) && <style>{reviewStyles}</style>}
+      {!focus && !editing && !history && (
         <SkillPicker
           selected={entry?.id}
           group={group}
@@ -246,7 +268,7 @@ export function SkillDesk({
           shelf={shelf}
           entries={entries}
           choose={choose}
-          busy={busy || !!editing || !!history}
+          busy={busy}
           create={create}
           importFile={() => toggle(true)}
         />
@@ -255,6 +277,7 @@ export function SkillDesk({
         <SkillStage
           key={editing ? 'editing' : 'stage:' + (entry?.id ?? 'default')}
           plan={plan}
+          reference={reference}
           recipe={recipe}
           busy={busy}
           focus={focus}
@@ -316,8 +339,18 @@ export function SkillDesk({
           ) : history ? (
             <SkillHistory
               {...history}
-              pick={(selected) => inspect({ ...history, selected })}
-              close={() => inspect(undefined)}
+              point={point}
+              select={select}
+              variant={variant}
+              choose={chooseVariant}
+              pick={(selected) => {
+                inspect({ ...history, selected })
+                select(0)
+                chooseVariant(0)
+                const s = draft.getState()
+                s.seek(s.range.start)
+              }}
+              close={reset}
               edit={edit}
             />
           ) : entry && knobs && plan ? (
@@ -332,7 +365,12 @@ export function SkillDesk({
               active={active}
               writes={writes}
               edit={edit}
-              history={(card) => inspect({ latest: card, selected: card })}
+              history={(card) => {
+                reset()
+                const s = draft.getState()
+                s.seek(s.range.start)
+                inspect({ latest: card, selected: card })
+              }}
               run={run}
               items={items}
               jump={(s) => jump(s, entry.id)}

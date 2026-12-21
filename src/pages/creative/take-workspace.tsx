@@ -46,6 +46,7 @@ import { TakeComposer } from './take-composer'
 import { TakeResults } from './take-results'
 import { edgeKeys, useRehearsal } from './take-strip'
 import { useCatalog, useShootActions, type useShoots } from './use-shoots'
+import { useWritingSkill } from './use-skills'
 import { aimAt } from './take-window'
 import { FPS } from './timeline'
 import './take-workspace.css'
@@ -226,7 +227,11 @@ function Menu({
         />
       )}
       <div className="cs-row cs-direct-actions">
-        <Tool label={tx(focus ? 'exitFocus' : 'focus')} onClick={toggle}>
+        <Tool
+          label={tx(focus ? 'exitFocus' : 'focus')}
+          disabled={disabled}
+          onClick={toggle}
+        >
           {focus ? <Minimize /> : <Maximize />}
         </Tool>
         {!focus && (
@@ -273,6 +278,8 @@ function Room({
   const { data, store, caps } = useSession()
   const crafting = useDesk((s) => !!s.crafting) && !!caps.skills
   const actions = useShootActions()
+  const writingSkill = useWritingSkill()
+  const switchingBlocked = actions.busy || writingSkill
   const selected = useSetup((s) => s.preview)
   const history = useSetup((s) => s.history)
   const source = useSetup((s) => s.source)
@@ -287,7 +294,7 @@ function Room({
   }
   useKeys(
     () => (focus ? enlarge(false) : close()),
-    actions.busy || !!actions.intent,
+    switchingBlocked || !!actions.intent,
     crafting,
   )
   useLayoutEffect(() => {
@@ -314,7 +321,7 @@ function Room({
           variant="ghost"
           size="sm"
           onClick={close}
-          disabled={actions.busy}
+          disabled={switchingBlocked}
         >
           <ArrowLeft />
           {wide && tx('direct')}
@@ -322,7 +329,7 @@ function Room({
         <Menu
           items={items}
           models={models}
-          disabled={actions.busy}
+          disabled={switchingBlocked}
           wide={wide}
           focus={focus}
           toggle={() => enlarge(!focus)}

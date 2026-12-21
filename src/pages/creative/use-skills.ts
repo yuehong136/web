@@ -1,5 +1,7 @@
+import { useRef } from 'react'
 import {
   useInfiniteQuery,
+  useIsMutating,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
@@ -10,6 +12,7 @@ import { useSession } from './session'
 
 export const skillKeys = {
   root: (owner: string) => ['creative', owner, 'skills'] as const,
+  write: (owner: string) => [...skillKeys.root(owner), 'write'] as const,
   shelf: (owner: string) => [...skillKeys.root(owner), 'shelf'] as const,
   editions: (owner: string, id?: string) =>
     [...skillKeys.root(owner), 'editions', id] as const,
@@ -43,10 +46,16 @@ export function useEditions(series?: string) {
     retry: false,
   })
 }
+export function useWritingSkill() {
+  const { owner } = useSession()
+  return useIsMutating({ mutationKey: skillKeys.write(owner) }) > 0
+}
 export function useSkillWrites(onSave: (card: SkillCard) => void) {
   const { owner } = useSession()
   const cache = useQueryClient()
+  const latch = useRef(false)
   const result = useMutation({
+    mutationKey: skillKeys.write(owner),
     mutationFn: (op: Write) =>
       'retire' in op
         ? studioSkills.retire(op.retire, op.request)
@@ -56,18 +65,36 @@ export function useSkillWrites(onSave: (card: SkillCard) => void) {
       await cache.invalidateQueries({ queryKey: skillKeys.root(owner) })
       onSave(card)
     },
+    onSettled: () => {
+      latch.current = false
+    },
     onError: () =>
       void cache.invalidateQueries({ queryKey: skillKeys.root(owner) }),
     retry: false,
     gcTime: 0,
     networkMode: 'always',
   })
+  function send(
+    op: { edit: SkillEdition; base?: SkillCard } | { retire: SkillCard },
+  ) {
+    if (latch.current) return
+    latch.current = true
+    // Retry an identical failed request with the same key. The first response
+    // may have been lost after commit, especially when creating a new series.
+    const last = result.isError ? result.variables : undefined
+    const same =
+      last &&
+      ('retire' in op
+        ? 'retire' in last && last.retire.id === op.retire.id
+        : 'edit' in last &&
+          last.base?.id === op.base?.id &&
+          JSON.stringify(last.edit) === JSON.stringify(op.edit))
+    result.mutate({ ...op, request: same && last ? last.request : newId() })
+  }
   return {
     ...result,
-    save: (edit: SkillEdition, base?: SkillCard) =>
-      result.mutate({ edit, base, request: newId() }),
-    retire: (card: SkillCard) =>
-      result.mutate({ retire: card, request: newId() }),
+    save: (edit: SkillEdition, base?: SkillCard) => send({ edit, base }),
+    retire: (retire: SkillCard) => send({ retire }),
   }
 }
 export type Shelf = ReturnType<typeof useSkills>

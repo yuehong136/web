@@ -222,4 +222,13 @@ export const skillLabels = {
   skSeconds: '{{seconds}} s',
   skPosition: 'Frame',
   skShiftTime: 'Keyframe position',
+  skHold: 'End hold',
+  skRetime: 'Frame {{from}} → {{to}}',
+  skCountChanged: '{{before}} → {{after}} keyframes',
+  skWasFocus: 'Was {{x}}% · {{y}}%',
+  skVisibleTeam:
+    'Your team can view and export settings. Media and one-off inputs stay in the project.',
+  skSavePrivate: 'Private · Media and one-off input excluded',
+  skLiveVersion: 'Current v{{n}}',
+  skToggleView: 'Showing {{shown}}. Switch to {{next}}',
 } as const

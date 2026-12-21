@@ -212,4 +212,12 @@ export const skillLabels = {
   skSeconds: '{{seconds}} 秒',
   skPosition: '帧号',
   skShiftTime: '关键帧位置',
+  skHold: '运镜停稳',
+  skRetime: '第 {{from}} → {{to}} 帧',
+  skCountChanged: '关键帧从 {{before}} 个改为 {{after}} 个',
+  skWasFocus: '原焦点 {{x}}% · {{y}}%',
+  skVisibleTeam: '团队可查看和导出参数。素材和本次输入保留在项目内。',
+  skSavePrivate: '仅自己可见 · 不保存素材与本次输入',
+  skLiveVersion: '现用 v{{n}}',
+  skToggleView: '正在看{{shown}}，切换到{{next}}',
 } as const
