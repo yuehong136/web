@@ -22,8 +22,15 @@ export const sceneKeys = {
         asset?.origin.motion,
       ]),
     ] as const,
-  film: (owner: string, pid: string, job: Receipt) =>
-    ['creative', owner, pid, 'film', job.id, job.scenes?.movie_sha256] as const,
+  film: (owner: string, pid: string, job?: Receipt) =>
+    [
+      'creative',
+      owner,
+      pid,
+      'film',
+      job?.id,
+      job?.scenes?.movie_sha256,
+    ] as const,
 }
 
 export async function verifyShot({ asset, clip }: Segment) {

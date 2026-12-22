@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { Loader, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { Bake } from '@/api/creative-stage'
@@ -28,6 +29,7 @@ export function useRequest() {
           : jobs.request(pid, r.kind, r.body, r.key),
     retry: false,
     gcTime: 0,
+    meta: { errorFeedback: MutationErrorFeedback.Local },
     onSuccess: async (item) => {
       await cache.cancelQueries({ queryKey: jobKey })
       cache.setQueryData<Receipt[]>(jobKey, (prev) =>
@@ -101,7 +103,9 @@ function Result({ job, children }: { job: Receipt; children: ReactNode }) {
   return (
     <section className="cs-receipt">
       <div className="cs-line">
-        <strong>{tx(job.exchange ? 'exKit' : job.kind)}</strong>
+        <strong>
+          {tx(job.scenes ? 'pgPackName' : job.exchange ? 'exKit' : job.kind)}
+        </strong>
         <span
           className="inline-flex items-center gap-space-xs"
           aria-live="polite"
@@ -160,7 +164,15 @@ function Result({ job, children }: { job: Receipt; children: ReactNode }) {
               })
           }}
         >
-          {tx(exporting ? 'stopExport' : cancellable ? 'cancel' : 'resume')}
+          {tx(
+            exporting
+              ? 'stopExport'
+              : cancellable
+                ? 'cancel'
+                : job.scenes
+                  ? 'pgPackResume'
+                  : 'resume',
+          )}
         </Button>
       )}
       {exporting && stopping && (
@@ -168,7 +180,9 @@ function Result({ job, children }: { job: Receipt; children: ReactNode }) {
           open
           onOpenChange={confirm}
           title={tx('stopCurrentExport', {
-            name: tx(job.exchange ? 'exKit' : job.kind),
+            name: tx(
+              job.scenes ? 'pgPackName' : job.exchange ? 'exKit' : job.kind,
+            ),
           })}
           description={tx('stopExportHint')}
           cancelLabel={tx('keepExport')}

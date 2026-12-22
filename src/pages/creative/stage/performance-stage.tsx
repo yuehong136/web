@@ -30,6 +30,7 @@ import {
 } from '@/pages/creative/timeline'
 import { Poster } from '@/pages/creative/media'
 import { labels } from '@/pages/creative/stage/job-progress'
+import { SceneDelivery } from '@/pages/creative/stage/scene-delivery'
 import { StageScreen } from '@/pages/creative/stage/stage-screen'
 import {
   useStage,
@@ -181,6 +182,7 @@ function Top({ s }: { s: Stage }) {
         <Save />
         <span>{tx(dirty ? 'save' : 'saved')}</span>
       </Button>
+      {s.config?.interchange && <SceneDelivery key={data.revision.id} s={s} />}
       <Button
         aria-label={tx('pgOutput')}
         onClick={() => {

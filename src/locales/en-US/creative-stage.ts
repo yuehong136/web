@@ -441,7 +441,6 @@ export const stageLabels = {
   pgPackCreditText: 'Ability description',
   pgPackInput: 'Enter the name and ability.',
   pgPackCreditView: 'Title layout preview',
-  pgPackFocus: 'Choose a shot below to preview the adopted take.',
   pgPackEdit: 'Edit delivery settings',
   pgPackFiles: 'Package contents',
   pgPackMovies: 'Film and shots',
@@ -470,4 +469,5 @@ export const stageLabels = {
   scene_range: 'Use 1–8 shots up to 48 seconds in total.',
   invalid_scene_bundle: 'Scene verification failed. Restore the affected take.',
   title_too_long: 'Shorten the end title to fit the safe area.',
+  pgPackReview: 'Accept or close the preview before exporting this version.',
 }

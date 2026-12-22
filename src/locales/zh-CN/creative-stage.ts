@@ -406,7 +406,6 @@ export const stageLabels = {
   pgPackCreditText: '技能介绍',
   pgPackInput: '请填写角色名和技能介绍。',
   pgPackCreditView: '片尾排版预览',
-  pgPackFocus: '选择下方镜头预览采纳画面。',
   pgPackEdit: '调整交付设置',
   pgPackFiles: '工程内容',
   pgPackMovies: '成片与分镜',
@@ -435,4 +434,5 @@ export const stageLabels = {
   scene_range: '一次支持 1 至 8 镜，总时长不超过 48 秒。',
   invalid_scene_bundle: '工程校验未通过。请重新获取相应镜头。',
   title_too_long: '片尾文字超出安全区域，请缩短。',
+  pgPackReview: '正在预演候选。先采纳或退出预演，再交付当前版本。',
 }

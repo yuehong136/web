@@ -34,7 +34,10 @@ function Rendered({ job }: { job: Receipt }) {
   const [playing, set] = useState(false)
   const file = useQuery({
     queryKey: ['creative', owner, 'download', pid, job.id],
-    queryFn: ({ signal }) => jobs.content(pid, job, signal),
+    queryFn: ({ signal }) =>
+      job.scenes
+        ? jobs.movie(pid, job, signal)
+        : jobs.content(pid, job, signal),
     enabled: playing,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -54,10 +57,16 @@ function Rendered({ job }: { job: Receipt }) {
     retry: false,
     gcTime: 0,
     mutationFn: async () => {
-      const blob = file.data ?? (await jobs.content(pid, job))
+      const blob = job.scenes
+        ? await jobs.content(pid, job)
+        : (file.data ?? (await jobs.content(pid, job)))
       download(
         blob,
-        (job.exchange ? 'Cairvo-Edit-' : 'Cairvo-') +
+        (job.scenes
+          ? 'Cairvo-Studio-'
+          : job.exchange
+            ? 'Cairvo-Edit-'
+            : 'Cairvo-') +
           job.id.slice(0, 8) +
           (job.kind === 'package' ? '.zip' : '.mp4'),
       )
@@ -67,7 +76,7 @@ function Rendered({ job }: { job: Receipt }) {
     <>
       {playing && (
         <ReviewRoom
-          name={tx('review')}
+          name={tx(job.scenes ? 'pgPackMovie' : 'review')}
           revision={job.revision_id}
           items={items}
           note={
@@ -86,7 +95,7 @@ function Rendered({ job }: { job: Receipt }) {
       )}
       <Problem reason={save.error} />
       <div className="cs-row">
-        {job.kind === 'review' && (
+        {(job.kind === 'review' || job.scenes) && (
           <Button
             variant="outline"
             size="sm"

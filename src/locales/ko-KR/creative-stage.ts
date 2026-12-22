@@ -449,7 +449,6 @@ export const stageLabels = {
   'creative.pgPackCreditText': '스킬 설명',
   'creative.pgPackInput': '이름과 스킬 설명을 입력하세요.',
   'creative.pgPackCreditView': '타이틀 배치 미리보기',
-  'creative.pgPackFocus': '아래에서 샷을 선택해 채택된 테이크를 확인하세요.',
   'creative.pgPackEdit': '전달 설정 변경',
   'creative.pgPackFiles': '프로젝트 구성',
   'creative.pgPackMovies': '영상 및 샷',
@@ -481,4 +480,6 @@ export const stageLabels = {
   'creative.scene_range': '1~8개 샷, 총 48초까지 지원합니다.',
   'creative.invalid_scene_bundle': '장면 검증 실패. 해당 테이크를 복구하세요.',
   'creative.title_too_long': '안전 영역에 맞게 타이틀을 줄이세요.',
+  'creative.pgPackReview':
+    '이 버전을 내보내려면 먼저 후보를 채택하거나 미리보기를 닫으세요.',
 }
