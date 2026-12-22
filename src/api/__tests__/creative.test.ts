@@ -107,6 +107,7 @@ test('Studio library lists compact named branches and keeps creation pinned to M
     clips: 1,
     layers: 2,
     cover_id: key,
+    board_preview: { revision_id: base, frozen_id: null },
   }
   const item = {
     ...project,
@@ -153,5 +154,33 @@ test('Windward copies an authenticated, indexed original and rejects any substit
   assert.deepEqual(
     requests,
     Array(2).fill('/api/v1/creative/projects/' + pid + '/samples/windward'),
+  )
+})
+
+test('board posters use a revision, must be bounded private WebP, and honor cancellation', async (t) => {
+  const requests: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    requests.push(new URL(url).pathname)
+    return new Response('data', {
+      headers: {
+        'Content-Type': requests.length === 1 ? 'image/png' : 'image/webp',
+        'Content-Length': requests.length === 2 ? '2097152' : '4',
+      },
+    })
+  })
+  await assert.rejects(creative.boardPoster(pid, '../'), APIError)
+  await assert.rejects(creative.boardPoster(pid, base, AbortSignal.abort()))
+  await assert.rejects(creative.boardPoster(pid, base), APIError)
+  await assert.rejects(creative.boardPoster(pid, base), APIError)
+  assert.equal((await creative.boardPoster(pid, base)).size, 4)
+  assert.deepEqual(
+    requests,
+    Array(3).fill(
+      '/api/v1/creative/projects/' +
+        pid +
+        '/revisions/' +
+        base +
+        '/board-poster',
+    ),
   )
 })

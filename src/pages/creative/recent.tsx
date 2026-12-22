@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/select'
 import { ROUTES } from '@/constants'
 import { dateTime, Problem, useText } from './common'
-import { useMedia, useVisible, type Space } from './media'
+import { useMedia, useObjectUrl, useVisible, type Space } from './media'
 import { timecode } from './timeline'
 
 export const projectLink = (id: string, branch?: string) =>
@@ -56,19 +56,36 @@ export function ResolveProject({ owner, pid }: Space) {
 
 export function ProjectCover({
   space,
-  asset,
-  still,
+  branch,
+  board,
+  still = false,
 }: {
   space: Space
-  asset: string
-  still: boolean
+  branch: ListedProject['branches'][number]
+  board: boolean
+  still?: boolean
 }) {
   const tx = useText()
-  const { url, isError } = useMedia(
+  const proof = board ? branch.board_preview : undefined
+  const asset = proof ? proof.frozen_id : branch.cover_id
+  const revision = asset ? undefined : proof?.revision_id
+  const existing = useMedia(
     space,
-    { id: asset, variants: ['poster'] },
+    asset ? { id: asset, variants: ['poster'] } : undefined,
     'poster',
   )
+  const composed = useQuery({
+    queryKey: ['creative', space.owner, 'board-poster', space.pid, revision],
+    queryFn: ({ signal }) => creative.boardPoster(space.pid, revision!, signal),
+    enabled: !!revision,
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: Infinity,
+    gcTime: 90000,
+  })
+  const poster = useObjectUrl(composed.data)
+  const url = revision ? poster : existing.url
+  const isError = revision ? composed.isError : existing.isError
   return url ? (
     <>
       {still && (
@@ -125,11 +142,11 @@ export function Recent({
         }
       >
         <div className="cs-cover" data-still={!clips && !!layers}>
-          {visible && cover_id ? (
+          {visible && (cover_id || (!clips && branch.board_preview)) ? (
             <ProjectCover
-              key={cover_id}
               space={{ owner, pid: project.id }}
-              asset={cover_id}
+              branch={branch}
+              board={!clips}
               still={!clips && !!layers}
             />
           ) : (

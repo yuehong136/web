@@ -28,6 +28,12 @@ function Row({ item, owner, scope, select }: Options & { item: Entry }) {
   const studio = useText()
   const board = scope === 'board'
   const Icon = board ? Layers : Film
+  const label = b.head_label?.trim()
+  const note =
+    label && label !== p.title && label !== b.title ? label : undefined
+  const compare = p.branches.length > 1
+  const title = compare ? (note ?? b.title) : p.title
+  const detail = compare ? p.title : note
   return (
     <button
       ref={ref}
@@ -36,32 +42,27 @@ function Row({ item, owner, scope, select }: Options & { item: Entry }) {
       onClick={() => select({ pid: p.id, bid: b.id })}
     >
       <span className="mu-project-cover">
-        {visible && b.cover_id ? (
-          <ProjectCover
-            key={b.cover_id}
-            space={{ owner, pid: p.id }}
-            asset={b.cover_id}
-            still={false}
-          />
+        {visible && (b.cover_id || (board && b.board_preview)) ? (
+          <ProjectCover space={{ owner, pid: p.id }} branch={b} board={board} />
         ) : (
           <Icon aria-hidden />
         )}
       </span>
       <span>
-        <strong dir="auto">{p.title}</strong>
-        {b.head_label &&
-          b.head_label !== p.title &&
-          b.head_label !== b.title && (
-            <bdi className="line-clamp-2" title={b.head_label}>
-              {b.head_label}
-            </bdi>
-          )}
+        <strong dir="auto" className="line-clamp-2" title={title}>
+          {title}
+        </strong>
+        <bdi className="line-clamp-2" title={detail}>
+          {detail && <bdi>{detail}</bdi>}
+          {(!compare || note) && detail && ' · '}
+          {(!compare || note) && <bdi>{b.title}</bdi>}
+        </bdi>
         <small>
-          <bdi>{b.title}</bdi> · {tx('revision', { n: b.head })} ·{' '}
+          {tx('revision', { n: b.head })} ·{' '}
           {board
             ? studio('layerCount', { n: b.layers })
             : tx('clipCount', { n: b.clips })}{' '}
-          · <time dateTime={b.updated_at}>{dateTime(b.updated_at)}</time>
+          <time dateTime={b.updated_at}>· {dateTime(b.updated_at)}</time>
         </small>
       </span>
       <ChevronRight aria-hidden />

@@ -331,6 +331,19 @@ export const creative = {
       ),
     )
   },
+  boardPoster(pid: string, revision: string, signal?: AbortSignal) {
+    return readStudioMedia(signal, () =>
+      studioBlob(
+        projectPath(pid) +
+          '/revisions/' +
+          studioPart(revision) +
+          '/board-poster',
+        ['image/webp'],
+        1024 ** 2,
+        signal,
+      ),
+    )
+  },
   content(
     pid: string,
     asset: string,

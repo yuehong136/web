@@ -108,6 +108,9 @@ export const listedProjectSchema = projectSchema.extend({
       branchSchema.extend({
         head_label: z.string().optional(),
         cover_id: id.nullable(),
+        board_preview: z
+          .strictObject({ revision_id: id, frozen_id: id.nullable() })
+          .optional(),
         clips: z.number().int().nonnegative(),
         layers: z.number().int().nonnegative(),
         frames: frame,
