@@ -307,7 +307,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
   const canSend =
     eligible &&
     ids.length === video.length &&
-    (!pin || (!!pin.name && !!pin.caption && !composing && !proof.error)) &&
+    (!pin || (!!proof.url && !proof.error)) &&
     !occupied &&
     !history.isPending &&
     !history.isError &&
@@ -440,6 +440,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
                   />
                 )}
                 {proof.busy && <output>{tx('pgProofPending')}</output>}
+                <Problem reason={proof.error} />
                 <Included titled={credit} />
                 {occupied && <p>{tx('pgPackBusy')}</p>}
               </>
@@ -451,7 +452,6 @@ export function SceneDelivery({ s }: { s: Stage }) {
                 audit.error ??
                 submit.error ??
                 detail.error ??
-                proof.error ??
                 movie.error ??
                 archive.error
               }
@@ -459,7 +459,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
             {(audit.isError ||
               history.isError ||
               movie.isError ||
-              proof.error ||
+              proof.canRetry ||
               detail.isError) && (
               <Button
                 variant="outline"
@@ -468,7 +468,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
                   if (history.isError) void history.refetch()
                   if (audit.isError) void audit.refetch()
                   if (detail.isError) void detail.refetch()
-                  if (proof.error) void proof.retry()
+                  if (proof.canRetry) void proof.retry()
                   if (movie.isError) void movie.refetch()
                 }}
               >

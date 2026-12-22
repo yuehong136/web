@@ -515,6 +515,9 @@ export const stageLabels = {
   scene_outdated: 'A selected take no longer matches. Check it before export.',
   scene_range: 'Use 1–8 shots up to 48 seconds in total.',
   invalid_scene_bundle: 'Scene verification failed. Restore the affected take.',
+  title_glyph_missing:
+    'Some characters cannot be drawn in the title. Replace unsupported characters or emoji.',
+  title_proof_failed: 'Could not load the title preview. Try again.',
   title_too_long: 'Shorten the end title to fit the safe area.',
   pgPackReview: 'Accept or close the preview before exporting this version.',
 }

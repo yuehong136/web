@@ -72,7 +72,11 @@ export function reviewHeaders(secret: string) {
     headers: { 'X-Studio-Review': secret },
   }
 }
-export function studioMediaReader(types: string[], limit: number) {
+export function studioMediaReader(
+  types: string[],
+  limit: number,
+  failure = 'media_offline',
+) {
   return async (response: Response, combined: AbortSignal) => {
     const type = response.headers
       .get('content-type')
@@ -80,8 +84,7 @@ export function studioMediaReader(types: string[], limit: number) {
       .trim()
       .toLowerCase()
     const bytes = Number(response.headers.get('content-length'))
-    const invalid = () =>
-      new APIError(502, 'INVALID_STUDIO_MEDIA', 'media_offline')
+    const invalid = () => new APIError(502, 'INVALID_STUDIO_MEDIA', failure)
     if (
       response.status !== 200 ||
       !type ||

@@ -528,6 +528,10 @@ export const stageLabels = {
     '선택한 테이크가 동작과 다릅니다. 내보내기 전에 확인하세요.',
   'creative.scene_range': '1~8개 샷, 총 48초까지 지원합니다.',
   'creative.invalid_scene_bundle': '장면 검증 실패. 해당 테이크를 복구하세요.',
+  'creative.title_glyph_missing':
+    '타이틀 글꼴에서 지원하지 않는 문자나 이모지를 바꾸세요.',
+  'creative.title_proof_failed':
+    '타이틀 미리보기를 불러올 수 없습니다. 다시 시도하세요.',
   'creative.title_too_long': '안전 영역에 맞게 타이틀을 줄이세요.',
   'creative.pgPackReview':
     '이 버전을 내보내려면 먼저 후보를 채택하거나 미리보기를 닫으세요.',

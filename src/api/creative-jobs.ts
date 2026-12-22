@@ -9,7 +9,7 @@ import {
   type Dolly,
   type PerformanceTake,
 } from '@/api/creative-performance'
-import { apiClient } from '@/api/client'
+import { apiClient, APIError } from '@/api/client'
 import {
   projectPath,
   studioBlob,
@@ -23,6 +23,48 @@ import { assetSchema, studioId as id } from '@/api/creative-document'
 import { bakeSchema, directiveSchema, type Bake } from '@/api/creative-stage'
 import { matchesChecksum } from '@/api/creative-checksum'
 import type { MethodUse } from '@/api/skill-use-contract'
+
+const previewImage = studioMediaReader(
+  ['image/png'],
+  4 * 1024 ** 2,
+  'title_proof_failed',
+)
+const previewIssue = z.object({
+  detail: z.enum([
+    'font_unavailable',
+    'title_too_long',
+    'invalid_studio_request',
+  ]),
+})
+async function readTitleProof(response: Response, signal: AbortSignal) {
+  if (response.ok) return previewImage(response, signal)
+  const length = Number(response.headers.get('content-length'))
+  if (
+    response.status === 422 &&
+    length > 0 &&
+    length <= 4096 &&
+    response.headers.get('content-type')?.split(';')[0].trim() ===
+      'application/json'
+  ) {
+    const issue = previewIssue.safeParse(
+      await response.json().catch(() => null),
+    )
+    signal.throwIfAborted()
+    if (issue.success) {
+      const code = issue.data.detail
+      throw new APIError(
+        422,
+        'INVALID_STUDIO_TITLE',
+        code === 'font_unavailable' ? 'title_glyph_missing' : code,
+      )
+    }
+  }
+  throw new APIError(
+    response.status,
+    'STUDIO_TITLE_PREVIEW',
+    'title_proof_failed',
+  )
+}
 
 const planners = z.object({
   items: z.array(
@@ -225,7 +267,7 @@ export const jobs = {
       {
         ...studioConfig,
         signal,
-        readResponse: studioMediaReader(['image/png'], 4 * 1024 ** 2),
+        readResponse: readTitleProof,
       },
     )
   },

@@ -474,6 +474,8 @@ export const stageLabels = {
   scene_outdated: '采纳的镜头与当前动作不一致，请核对后再交付。',
   scene_range: '一次支持 1 至 8 镜，总时长不超过 48 秒。',
   invalid_scene_bundle: '工程校验未通过。请重新获取相应镜头。',
+  title_glyph_missing: '片尾字体缺少部分字符，请替换生僻字或表情符号。',
+  title_proof_failed: '片尾校样加载失败，请重试。',
   title_too_long: '片尾文字超出安全区域，请缩短。',
   pgPackReview: '正在预演候选。先采纳或退出预演，再交付当前版本。',
 }

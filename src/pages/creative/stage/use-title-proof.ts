@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { APIError } from '@/api/client'
 import { newId } from '@/api/creative'
 import type { Scenes } from '@/api/creative-exchange'
 import { jobs } from '@/api/creative-jobs'
@@ -47,6 +48,12 @@ export function useTitleProof(
   return {
     url,
     error: proof.error,
+    canRetry:
+      !!proof.error &&
+      !(
+        proof.error instanceof APIError &&
+        proof.error.code === 'INVALID_STUDIO_TITLE'
+      ),
     retry: proof.refetch,
     busy: !!name && !!caption && !url && !proof.isError,
   }

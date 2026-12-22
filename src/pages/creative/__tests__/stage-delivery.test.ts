@@ -177,6 +177,23 @@ it('previews a title via a scoped POST with a bounded PNG response', async () =>
       ),
     ).rejects.toMatchObject({ status: 502 })
   }
+  for (const [detail, message] of [
+    ['font_unavailable', 'title_glyph_missing'],
+    ['title_too_long', 'title_too_long'],
+    ['private-user-value', 'title_proof_failed'],
+  ]) {
+    const json = JSON.stringify({ detail })
+    const response = new Response(json, {
+      status: 422,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'content-length': String(json.length),
+      },
+    })
+    await expect(config!.readResponse!(response, signal)).rejects.toMatchObject(
+      { message },
+    )
+  }
   const body = await config!.readResponse!(
     new Response('image', {
       headers: { 'content-type': 'image/png', 'content-length': '5' },
