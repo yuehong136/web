@@ -1,4 +1,10 @@
 export const renderLabels = {
+  pgPrior: 'Reference version',
+  pgDefaultView: 'Clear version comparison',
+  pgReading: 'Reading saved motion…',
+  pgIncompatibleTake:
+    'The saved performance is missing or the shot, rig, in point or duration differs.',
+  pgPeakTrack: 'Largest change in {{lane}} at local frame {{frame}}',
   xrInactive:
     'This version is inactive. Activating it will not automatically grant rendering access.',
   xrReadOnly: 'View only. This version is not approved for local test renders.',

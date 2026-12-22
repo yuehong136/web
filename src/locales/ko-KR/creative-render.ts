@@ -1,4 +1,10 @@
 export const renderLabels = {
+  'creative.pgPrior': '비교 버전',
+  'creative.pgDefaultView': '버전 비교 해제',
+  'creative.pgReading': '저장된 동작을 읽는 중…',
+  'creative.pgIncompatibleTake':
+    '대응하는 연기가 없거나 샷, 리그, 시작점 또는 길이가 다릅니다.',
+  'creative.pgPeakTrack': '{{lane}} 차이가 가장 큰 샷 내부 프레임 {{frame}}',
   'creative.xrInactive':
     '비활성 버전입니다. 활성화 후에도 렌더링 권한을 확인해야 합니다.',
   'creative.xrReadOnly':

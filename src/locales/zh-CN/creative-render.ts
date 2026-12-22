@@ -1,4 +1,9 @@
 export const renderLabels = {
+  pgPrior: '参考版本',
+  pgDefaultView: '取消版本对照',
+  pgReading: '正在读取参考动作…',
+  pgIncompatibleTake: '这版缺少对应表演，或镜头、角色、入点、时长不一致。',
+  pgPeakTrack: '{{lane}}差异最大 · 镜内第 {{frame}} 帧',
   xrInactive: '此版本尚未启用。启用后仍需核对试渲染权限。',
   xrReadOnly: '此版本可查看。它不在本机获准试渲染的版本中。',
   xrUnknown: '暂时无法核对此版本的渲染权限。',

@@ -1,0 +1,58 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  .pg-reference {
+    flex: none;
+  }
+  .pg-reference button {
+    gap: var(--space-xs);
+    height: 2rem;
+    min-height: 0;
+    width: auto;
+    padding-inline: var(--space-sm);
+    font-size: var(--pg-small);
+  }
+  .pg-reference button[data-linked='true'] {
+    background: var(--cs-tint);
+    color: var(--color-accent-fg);
+  }
+  .pg-history-menu {
+    max-width: min(24rem, 85vw);
+  }
+  .pg-version-label {
+    overflow-wrap: anywhere;
+    color: var(--color-fg-subtle);
+  }
+  .pg-screen-message.pg-reading {
+    z-index: 3;
+    align-content: center;
+    overflow-y: auto;
+    background: var(--pg-card);
+    color: var(--color-fg);
+    flex-wrap: wrap;
+  }
+  .pg-reading > svg {
+    width: var(--spacing-icon-sm);
+    height: var(--spacing-icon-sm);
+  }
+  .pg-tools .pg-reference-peak {
+    height: 2rem;
+    padding-inline: var(--space-sm);
+    font-size: var(--pg-small);
+    gap: var(--space-xs);
+  }
+  @container (height < 16rem) {
+    .pg-frame:has(.pg-gauge) :is(.pg-before, .pg-after) {
+      display: flex;
+      max-width: 46%;
+      white-space: nowrap;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: 2px var(--space-xs);
+    }
+  }
+  @container pg-screen (width < 42rem) {
+    .pg-reference button:not([data-linked='true']) > span:first-of-type {
+      display: none;
+    }
+  }
+}

@@ -10,8 +10,14 @@ import {
 } from '@/api/creative-performance'
 import { useDesk, useSession, useTimeline } from '@/pages/creative/session'
 import { initialBrief, type Brief } from '@/pages/creative/stage/direction'
+import { stageOverlayOpen } from '@/pages/creative/stage/shortcuts'
 import { useStageLayout } from '@/pages/creative/stage/use-stage-layout'
 import type { FrameScan } from '@/pages/creative/stage/composition'
+import { useSceneVersion } from '@/pages/creative/use-scene-version'
+import {
+  priorPerformances,
+  savedPerformance,
+} from '@/pages/creative/stage/reference'
 import { useClock } from '@/pages/creative/transport'
 import { isDirty } from '@/pages/creative/desk'
 import {
@@ -76,7 +82,7 @@ export function useStage({
   save,
   subject,
 }: { subject: Segment } & Commands) {
-  const { caps, pid, owner, store, data, library } = useSession()
+  const { caps, pid, owner, store, data, library, sharedBranch } = useSession()
   const timeline = useTimeline()
   const layout = useStageLayout()
   const transport = useClock(true)
@@ -124,18 +130,54 @@ export function useStage({
       ? offer
       : null
   const take = active?.draft ?? current
-  const reference = useMemo(
-    () =>
-      inspection?.clip === id && inspection.offer === active?.job.id && !rest
-        ? active
-          ? current
-          : underlying(current, inspection.span)
-        : undefined,
-    [active, current, id, inspection, rest],
+  const aligned =
+    inspection?.clip === id && inspection.offer === active?.job.id && !rest
+      ? inspection
+      : undefined
+  const versions = useMemo(
+    () => priorPerformances(data, !!sharedBranch),
+    [data, sharedBranch],
   )
+  const savedId =
+    aligned?.saved?.base === data.revision.id ? aligned.saved.id : undefined
+  const version = versions.find((r) => r.id === savedId)
+  const { revision, past } = useSceneVersion(
+    version?.id ?? data.revision.id,
+    !!version,
+  )
+  const reference = useMemo(() => {
+    if (!aligned) return
+    if (aligned.saved)
+      return version
+        ? savedPerformance(version, revision, clip, library, take)
+        : undefined
+    return active ? current : underlying(current, aligned.span)
+  }, [aligned, version, revision, clip, library, take, active, current])
+  function compareVersion(target: string) {
+    pause()
+    if (!target) {
+      inspectPair(
+        aligned && (aligned.span || active)
+          ? { ...aligned, saved: undefined }
+          : null,
+      )
+      return
+    }
+    if (!versions.some((r) => r.id === target)) return
+    if (!aligned) view('shot')
+    bind(false)
+    guide('none')
+    inspectPair({
+      ...aligned,
+      clip: id,
+      offer: active?.job.id,
+      full: aligned?.full ?? true,
+      saved: { base: data.revision.id, id: target },
+    })
+  }
   const compare = !!reference
   const detail = reference && inspection?.detail
-  const canCompare = !rest && (!!active || !!current.pickups?.length)
+  const canCompare = !rest && (compare || !!active || !!current.pickups?.length)
   const full = compare && eye === 'shot' && !!inspection?.full
   function pair(mode: boolean | 'detail' | 'wipe' | 'full') {
     if (!mode) {
@@ -150,7 +192,7 @@ export function useStage({
           lane,
         )
       : undefined
-    if (!active && !stored) return
+    if (!active && !stored && !version) return
     const tracks = active?.job.motion?.patch?.tracks
     const keys = tracks ? keyed(tracks) : (stored?.keys ?? [])
     bind(false)
@@ -168,8 +210,11 @@ export function useStage({
       clip: id,
       offer: active?.job.id,
       span: stored?.span,
+      saved: version ? aligned?.saved : undefined,
       detail:
-        mode === 'detail' ? { joint: follow(keys, joint), zoom: 1 } : undefined,
+        mode === 'detail'
+          ? { joint: follow(keys.length ? keys : [lane], joint), zoom: 1 }
+          : undefined,
     })
   }
   function magnify(detail: NonNullable<Pair['detail']>) {
@@ -178,7 +223,7 @@ export function useStage({
   const playing = useDesk((s) => s.playing)
   const committing = useDesk((s) => s.committing)
   const locked = clip.locked || committing
-  const editable = !locked && !active
+  const editable = !locked && !active && (!version || compare)
   const selected =
     region?.id === id && region.end <= frames
       ? { start: region.start, end: region.end }
@@ -330,14 +375,7 @@ export function useStage({
     }
   }
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (
-      e.defaultPrevented ||
-      e.isComposing ||
-      e.altKey ||
-      document.querySelector(
-        '[role="dialog"],[role="alertdialog"],dialog[open],[role="listbox"],[role="menu"]',
-      )
-    )
+    if (e.defaultPrevented || e.isComposing || e.altKey || stageOverlayOpen())
       return
     const el = e.target
     if (
@@ -368,7 +406,7 @@ export function useStage({
       else if (key === 'escape') {
         if (immersive) expand(false)
         else if (layout.editor && panel) layout.closeEditor()
-        else if (compare) pair(false)
+        else if (compare || version) pair(false)
         else if (active) preview(null)
         else list(false)
       }
@@ -406,6 +444,12 @@ export function useStage({
     compare,
     reference,
     canCompare,
+    versions,
+    version,
+    compareVersion,
+    reading: !!version && past.isPending,
+    readError: !!version && past.isError,
+    retryReference: past.refetch,
     full,
     detail,
     magnify,

@@ -29,6 +29,7 @@ export function propHidden(d: Inspection) {
 export type Pair = {
   clip: string
   offer?: string
+  saved?: { base: string; id: string }
   span?: MotionWindow
   detail?: Inspection
   full?: boolean

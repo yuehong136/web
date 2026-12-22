@@ -35,6 +35,11 @@ import {
   InspectionBar,
 } from '@/pages/creative/stage/inspection-bar'
 import { SeamCheck } from '@/pages/creative/stage/seam-check'
+import {
+  VersionPicker,
+  VersionStatus,
+  JumpToChange,
+} from '@/pages/creative/stage/version-picker'
 import { FramingPanel } from '@/pages/creative/stage/framing-panel'
 import { readActor, weightScale } from '@/pages/creative/stage/skin'
 import { display as channelValue, laneName } from '@/pages/creative/stage/axes'
@@ -211,6 +216,8 @@ export function StageScreen({
             {tx('pgOrbit')}
           </button>
         </div>
+        <VersionPicker s={s} />
+        {(detail || full) && s.version && <JumpToChange s={s} />}
         <FrameLayers
           s={s}
           capture={(size) => viewport.current?.layers(size)}
@@ -393,7 +400,9 @@ export function StageScreen({
                 </>
               )}
               <span className="pg-before">
-                {tx(s.active ? 'pgBefore' : 'pgReference')}
+                {s.version
+                  ? tx('vLabel', { n: s.version.number })
+                  : tx(s.active ? 'pgBefore' : 'pgReference')}
                 {(detail || full) && s.reference && (
                   <span className="pg-readval">
                     {tx(laneName(s.lane))}{' '}
@@ -425,6 +434,7 @@ export function StageScreen({
             </div>
           )}
         </div>
+        <VersionStatus s={s} />
         {(failure || !ready || snap) && (
           <div className="pg-screen-message">
             {failure ? (
