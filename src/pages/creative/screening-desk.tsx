@@ -32,7 +32,7 @@ import { NewScreening, type ReviewSeed } from './screening-new'
 import { ScreeningLinks } from './screening-links'
 import { ComparePanel } from './screening-delta'
 import { DecisionPanel } from './screening-decision'
-import styles from './screening-desk.css?inline'
+import './screening-desk.css'
 
 type Props = {
   scope: Scope
@@ -413,7 +413,6 @@ export function ScreeningDesk(props: Props) {
   }
   return (
     <ScreeningShell>
-      <style>{styles}</style>
       {active ? (
         <Active
           key={active}

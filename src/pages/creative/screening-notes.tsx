@@ -35,7 +35,7 @@ import {
   type ScreenStore,
 } from './screening-model'
 import { StudioList } from './studio-list'
-import styles from './screening-notes.css?inline'
+import './screening-notes.css'
 
 export type Discussion = {
   store: ScreenStore
@@ -310,7 +310,6 @@ export function NotesDock({
   const board = screen.kind === 'board'
   return (
     <div className="rv-notes">
-      <style>{styles}</style>
       {!!roots.length && (
         <>
           <div className="rv-filter">

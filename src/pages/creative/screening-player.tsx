@@ -27,7 +27,7 @@ import { ScreeningDifference } from './screening-difference'
 import { brushCapacity, stamp, type ScreenStore } from './screening-model'
 import { draftDifference } from './board-difference'
 import { useScreeningClock } from './use-screening-clock'
-import styles from './screening-player.css?inline'
+import './screening-player.css'
 
 type Reel = { source: string; screen: ScreenInfo; name?: string }
 type PickNote = (n: Feedback) => void
@@ -375,7 +375,6 @@ export function ScreeningPlayer({
       data-inspect={!!pixels}
       aria-label={tx('rvScreen')}
     >
-      <style>{styles}</style>
       <div className="rv-player-tools">
         {other && (
           <div className="rv-row">

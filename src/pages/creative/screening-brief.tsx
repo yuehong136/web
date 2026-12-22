@@ -27,7 +27,7 @@ import { TaskList, Meter } from './brief-tasks'
 import { QuoteView } from './brief-quote'
 import { StudioList } from './studio-list'
 import { stamp, groupNotes } from './screening-model'
-import styles from './screening-brief.css?inline'
+import './screening-brief.css'
 
 function active(item: BriefReceipt) {
   return item.state === 'queued' || item.state === 'running'
@@ -162,7 +162,6 @@ export function ScreeningBrief({
   const all = selected.length === roots.length && !!roots.length
   return (
     <section className="bf-panel" aria-label={tx('bfHandoff')}>
-      <style>{styles}</style>
       <div className="bf-top">
         {view !== 'pick' && (
           <Tool label={tx('bfBack')} disabled={blocked} onClick={leave}>

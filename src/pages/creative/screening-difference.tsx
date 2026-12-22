@@ -16,7 +16,7 @@ import {
   type PixelRect,
 } from './board-difference'
 import { Tool, useText } from './common'
-import styles from './screening-difference.css?inline'
+import './screening-difference.css'
 
 type Plates = { a: string; b: string; width: number; height: number }
 type Display = 'a' | 'mask' | 'b'
@@ -114,7 +114,6 @@ export function ScreeningDifference({
   const labels = { a: tx('rvPeekA'), mask: tx('rvHighlight'), b: tx('rvPeekB') }
   return (
     <>
-      <style>{styles}</style>
       {box && onMark && (
         <div className="rv-mark-change">
           <Button

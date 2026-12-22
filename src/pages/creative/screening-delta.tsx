@@ -10,7 +10,7 @@ import { timecode } from './timeline'
 
 import { screeningLabel, type ScreenStore } from './screening-model'
 import { CutCompare } from './cut-compare'
-import styles from './screening-delta.css?inline'
+import './screening-delta.css'
 const names = {
   start: 'rvShift',
   frames: 'rvLength',
@@ -35,7 +35,6 @@ export function DeltaList({
   const count = items.length
   return (
     <div className="rv-deltas">
-      <style>{styles}</style>
       {delta.same_media && (
         <p className="rv-row">
           <CopyCheck />

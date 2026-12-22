@@ -15,7 +15,7 @@ import { useObjectUrl } from './media'
 import { NotesDock, type Discussion } from './screening-notes'
 import { groupNotes, hasDraft, reviewStatus } from './screening-model'
 import { ScreeningPlayer } from './screening-player'
-import styles from './screening-space.css?inline'
+import './screening-space.css'
 
 export function ReviewState({ state }: { state: ScreenInfo['state'] }) {
   const tx = useText()
@@ -26,12 +26,7 @@ export function ReviewState({ state }: { state: ScreenInfo['state'] }) {
   )
 }
 export function ScreeningShell({ children }: { children: ReactNode }) {
-  return (
-    <div className="rv-root">
-      <style>{styles}</style>
-      {children}
-    </div>
-  )
+  return <div className="rv-root">{children}</div>
 }
 type Content = {
   key: readonly string[]
