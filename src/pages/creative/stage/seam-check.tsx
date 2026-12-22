@@ -3,6 +3,7 @@ import { BetweenHorizontalStart, LockKeyhole } from 'lucide-react'
 import type { Channel } from '@/api/creative-performance'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import {
   Popover,
   PopoverContent,
@@ -112,15 +113,12 @@ function SeamPart({
         const row = 'flex min-h-7 items-center gap-2'
         return blocked ? (
           <div key={key} className={row}>
-            <LockKeyhole
-              role="img"
-              aria-label={tx('pgSeamSkip')}
-              className="size-4"
-            />
+            <LockKeyhole aria-hidden className="size-4" />
+            <span className="sr-only">{tx('pgSeamSkip')}</span>
             {content}
           </div>
         ) : (
-          <label key={key} htmlFor={id} className={row}>
+          <Label key={key} htmlFor={id} className={row}>
             <Checkbox
               id={id}
               checked={!ignored.includes(key)}
@@ -133,7 +131,7 @@ function SeamPart({
               }
             />
             {content}
-          </label>
+          </Label>
         )
       })}
       {!!part.available.length && (

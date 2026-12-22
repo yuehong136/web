@@ -308,7 +308,7 @@
   .pg-endcard span {
     top: 77%;
     text-wrap: balance;
-    text-shadow: 0 1px 2px #061b24;
+    filter: drop-shadow(0 1px 2px #061b24);
     font-size: calc(0.036 * var(--pk-size));
     line-height: 1.4;
     display: -webkit-box;

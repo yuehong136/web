@@ -19,9 +19,7 @@ export function DollyCard({ s, check }: { s: Stage; check: GateResult }) {
   if (blocked || !guide || !original)
     return (
       <div className="flex flex-col gap-2">
-        <p className="pg-help" role="status">
-          {tx(blocked ?? 'pgNoCheck')}
-        </p>
+        <output className="pg-help">{tx(blocked ?? 'pgNoCheck')}</output>
         {suggest && (
           <Button
             size="sm"
