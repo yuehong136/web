@@ -32,7 +32,7 @@ import {
 } from './review-samples'
 import './review-sheet.css'
 
-function SampleImage({
+export function SampleImage({
   item: s,
   caption,
 }: {
@@ -94,7 +94,7 @@ function SampleImage({
     return img.isError ? (
       <output>{tx('media_offline')}</output>
     ) : (
-      <span>{tx('loading')}</span>
+      <span>{tx('loadingMedia')}</span>
     )
   return <img src={src} alt={caption} draggable={false} />
 }

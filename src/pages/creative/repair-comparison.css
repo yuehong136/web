@@ -1,0 +1,195 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .rc-dialog {
+    container: compareDialog / inline-size;
+  }
+  .rc-quick {
+    display: none;
+  }
+  .rc-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 24%);
+    align-items: start;
+    gap: var(--space-lg);
+  }
+  .rc-viewer,
+  .rc-options,
+  .rc-choice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+    min-width: 0;
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .rc-viewer {
+    container: viewer / inline-size;
+  }
+  .rc-nav,
+  .rc-notes,
+  .rc-status,
+  .rc-choice label,
+  .rc-choice span {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+  .rc-nav,
+  .rc-status {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    font-size: var(--text-xs);
+  }
+  .rc-nav output,
+  .rc-notes figcaption,
+  .rc-signal,
+  .rc-footer span,
+  .rc-options > b {
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .rc-viewer .cs-screen {
+    height: clamp(13rem, min(50cqw, 38dvh), 24rem);
+    background: var(--color-sunken);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    padding: var(--space-sm);
+  }
+  .rc-viewer .cs-picture :is(output, span) {
+    background: var(--color-surface);
+    color: var(--color-fg);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-md);
+  }
+  .rc-notes {
+    gap: var(--space-md);
+    align-items: flex-start;
+    border-top: 1px solid var(--color-line);
+    padding-top: var(--space-md);
+  }
+  .rc-notes p {
+    margin-top: var(--space-xs);
+  }
+  .rc-notes figure {
+    text-align: center;
+    width: clamp(5rem, 24%, 9rem);
+    flex: none;
+  }
+  .rc-notes figure div {
+    display: grid;
+    place-items: center;
+    background: var(--color-sunken);
+    border-radius: var(--radius-md);
+    aspect-ratio: 16/9;
+    overflow: hidden;
+  }
+  .rc-notes img {
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+    min-height: 0;
+  }
+  .rc-status {
+    justify-content: flex-start;
+    padding: var(--space-sm) var(--space-md);
+    background: var(--color-sunken);
+    border-radius: var(--radius-md);
+  }
+  .rc-signal[data-warn='true'] {
+    color: var(--color-warning-fg);
+  }
+  .rc-choice {
+    padding: var(--space-md);
+    gap: var(--space-xs);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+  }
+  .rc-choice[data-active='true'] {
+    border-color: var(--color-accent-line);
+    background: var(--color-accent-soft);
+  }
+  .rc-choice[data-active='true'] > button {
+    color: var(--color-accent-fg);
+  }
+  .rc-choice > button {
+    padding-inline: 0;
+    justify-self: start;
+    white-space: normal;
+    text-align: start;
+    height: auto;
+  }
+  .rc-choice span,
+  .rc-choice label {
+    font-size: var(--text-xs);
+  }
+  .rc-choice label {
+    padding-block: var(--space-sm);
+    cursor: pointer;
+  }
+  .rc-choice span > svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+  .rc-footer {
+    flex-wrap: wrap;
+  }
+  .rc-footer span {
+    margin-inline-end: auto;
+  }
+  @container compareDialog (width<48rem) {
+    .rc-quick {
+      display: block;
+    }
+    .rc-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .rc-options {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+      gap: var(--space-sm);
+    }
+    .rc-options > b {
+      grid-column: 1/-1;
+    }
+    .rc-viewer .cs-screen {
+      height: clamp(14rem, 41dvh, 23rem);
+    }
+    .rc-viewer
+      .cs-screen:has(
+        .cs-comparison[data-shape='wide']:not([data-mode='pair'])
+      ) {
+      height: clamp(10rem, calc(56cqw + 2.6rem), 40dvh);
+    }
+    .rc-footer span {
+      width: 100%;
+    }
+  }
+  @container viewer (width<23rem) {
+    .rc-nav {
+      justify-content: center;
+    }
+  }
+}
+
+/* Keep long translated mode names visible within the narrow dialog. */
+@layer utilities {
+  @container viewer (width < 23rem) {
+    .rc-viewer .cs-review-modes [role='radiogroup'] {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+    }
+    .rc-viewer :is(.cs-review-modes, .rc-nav) [role='radio'] {
+      line-height: 1.3;
+      height: auto;
+      min-height: var(--control-height-sm);
+      padding-inline: var(--space-xs);
+    }
+    .rc-viewer :is(.cs-review-modes, .rc-nav) [role='radio'] .truncate {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+}

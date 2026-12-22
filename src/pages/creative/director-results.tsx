@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { type Mission, working } from '@/api/creative-missions'
+import { CompareRepair } from './repair-comparison'
 import { InspectBatch } from './review-desk'
 import { TakeInspection } from './take-inspection'
 import { useText, Problem, Tool } from './common'
@@ -357,6 +358,13 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
             {!live && !restarting && !ready && (
               <small>{tx('daNoResults')}</small>
             )}
+            {ready &&
+              m.scope.inspect_id &&
+              !live &&
+              d.detail &&
+              completed.length === m.steps.length && (
+                <CompareRepair d={d} detail={d.detail} key={m.id} />
+              )}
             {ready && <InspectBatch d={d} />}
             {ready && !d.stale && <small>{tx('daReviewNote')}</small>}
             <div className="da-kv">

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { creative, newId } from '@/api/creative'
+import type { Comparison } from '@/api/creative-comparison'
 import { director, type Command } from '@/api/creative-director'
 import {
   working,
@@ -448,6 +449,29 @@ export function useDirector(initialMission?: string) {
     if (!mission || stale || !picks.length) return
     once(async () => tryEdit(await director.assemble(pid, mission, picks)))
   }
+  function comparePreview(view: Comparison, targets: string[], focus: string) {
+    if (
+      !mission ||
+      stale ||
+      view.mission_id !== mission.id ||
+      view.branch_id !== revision.branch_id
+    )
+      return
+    const chosen = view.after
+      .filter((r) => targets.includes(r.target_id))
+      .map(({ shoot_id, variant }) => ({ shoot_id, variant }))
+    if (!chosen.length) return
+    const keep = view.retainable.filter((id) => targets.includes(id))
+    once(async () => {
+      const edit = await director.assemble(pid, mission, chosen, {
+        comparison: view.proof,
+        keep,
+      })
+      const extra = view.assets.filter((a) => !library.has(a.id))
+      if (extra.length) assets(extra)
+      tryEdit(edit, targets.includes(focus) ? focus : undefined)
+    })
+  }
   function previewLook(doc: Cut, target: string) {
     once(async () => {
       const edit = { document: doc, label: 'Studio' }
@@ -545,6 +569,7 @@ export function useDirector(initialMission?: string) {
     collect,
     redo,
     audition,
+    comparePreview,
     dismiss,
     cancel,
   }

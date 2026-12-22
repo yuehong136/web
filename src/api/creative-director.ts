@@ -3,6 +3,7 @@ import { studioId } from '@/api/creative-document'
 import { matchesMethods } from '@/api/skill-use-contract'
 import isEqual from 'lodash/isEqual'
 import type { Cut } from '@/api/creative-document'
+import { selection, type Selection } from '@/api/creative-comparison'
 import { positions } from '@/api/creative-evidence'
 import { APIError, apiClient } from '@/api/client'
 import {
@@ -310,19 +311,35 @@ export const director = {
     )
     return result
   },
-  async assemble(pid: string, mission: Mission, chosen: PickList) {
+  async assemble(
+    pid: string,
+    mission: Mission,
+    chosen: PickList,
+    view?: Selection,
+  ) {
     const selected = studioValue(picks, chosen)
+    const binding = view && studioValue(selection, view)
+    if (binding)
+      verify(
+        !!mission.scope.inspect_id &&
+          binding.keep.every(
+            (id) =>
+              mission.scope.targets.includes(id) &&
+              !mission.steps.some((s) => s.target_id === id),
+          ),
+      )
     const result = studioValue(
       assembly,
       await apiClient.post<unknown>(
         item(pid, mission.id) + '/assembly',
-        { picks: selected },
+        { picks: selected, ...binding },
         editHeaders(mission.revision_id),
       ),
     )
     const ids = selected.map(
       (p) => mission.steps.find((s) => s.shoot_id === p.shoot_id)?.target_id,
     )
+    if (binding) ids.push(...binding.keep)
     verify(
       result.base === mission.revision_id &&
         ids.every(Boolean) &&

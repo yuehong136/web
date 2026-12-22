@@ -1,6 +1,35 @@
 import english from '../en-US/creative'
 import { withEnglishFallback } from './fallback'
 export const resource = withEnglishFallback(english, {
+  'creative.rcRail': '테이크 선택',
+  'creative.rcUnchanged':
+    '재촬영하지 않은 샷입니다. 원본 중간 프레임을 기준으로 합니다.',
+  'creative.rcFirst': '처음',
+  'creative.rcMiddle': '중간',
+  'creative.rcLast': '끝',
+  'creative.rcCitedLabel': '{{label}} · 인용',
+  'creative.rcOnly': '선택한 샷 미리보기',
+  'creative.rcPending': '비교 화면 불러오는 중…',
+  'creative.rcCompare': '재촬영 전후 비교',
+  'creative.rcAuto': '사전 승인 촬영',
+  'creative.rcManual': '수동 촬영',
+  'creative.rcBefore': '검토한 테이크',
+  'creative.rcAfter': '새 테이크',
+  'creative.rcOldNote': '기존 검토 의견',
+  'creative.rcJudge':
+    '새 테이크는 로컬 신호만 검사했습니다. 구도를 직접 비교하세요.',
+  'creative.rcSame': '두 테이크의 영상 파일이 같습니다.',
+  'creative.rcInclude': '미리보기에 포함',
+  'creative.rcKeep': '기존 테이크 유지',
+  'creative.rcException': '수동 예외 유지',
+  'creative.rcUnresolved': '확인 필요',
+  'creative.rcPreview': '{{n}}개 샷 미리보기',
+  'creative.rcOne': '샷 미리보기',
+  'creative.rcHint': '선택한 샷만 다시 생성하지 않고 미리 봅니다.',
+  'creative.rcUnpaired': '프레임 수가 다릅니다. 따로 확인하세요.',
+  'creative.rcTarget': '{{name}} 비교',
+  'creative.rcAt': '{{label}} · {{n}} 프레임',
+  'creative.rcFocus': '새 테이크를 먼저 선택하세요.',
   'creative.rfPermitNote':
     '기본값은 검토만 합니다. 선택하면 비교 프레임에서 구도 결함이 명확할 때만 원본으로 카메라를 한 번 다시 적용합니다.',
   'creative.rfPermit': '구도 오류 시 한 번 재촬영',

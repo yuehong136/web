@@ -65,6 +65,7 @@ export function ReviewStops({ value }: { value: Preview }) {
 
 interface Comparison {
   startPaired?: boolean
+  canWipe?: boolean
   beforeLabel?: string
   afterLabel?: string
   tools?: ReactNode
@@ -76,6 +77,7 @@ interface Comparison {
 
 export function FrameReview({
   startPaired,
+  canWipe = true,
   tools,
   beforeLabel,
   afterLabel,
@@ -85,7 +87,7 @@ export function FrameReview({
   ratio,
 }: Comparison) {
   const tx = useText()
-  const aligned = previousRatio === ratio
+  const aligned = canWipe && previousRatio === ratio
   const narrowest = Math.min(previousRatio, ratio)
   const shape = narrowest >= 1.5 ? 'wide' : narrowest < 0.8 ? 'tall' : 'square'
   const [chosen, choose] = useState<Mode>(
