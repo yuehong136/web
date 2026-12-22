@@ -365,3 +365,81 @@ it.each(['draft', 'session'])(
     expect(retry.steps.every((step) => step.status === 'success')).toBe(true)
   },
 )
+
+it.each(['draft', 'session'])(
+  'keeps completed predecessors when a nested %s assignment is rejected and displays a literal on retry',
+  (surface) => {
+    const draft = surface === 'draft'
+    const node = (component_id: string) =>
+      ['node_started', 'node_finished'].map((event) => ({
+        event,
+        message_id: 'answer',
+        data: { component_id },
+      }))
+    const prefix = [...node('begin'), ...node('VariableAssigner:a')]
+    const failure = draft ? undefined : 'Run failed'
+    const { message } = run(
+      [
+        ...prefix,
+        {
+          event: 'error',
+          code: draft ? 500 : 100,
+          message: dependencyError,
+          data: draft ? false : { error: dependencyError },
+        },
+      ],
+      failure,
+    )
+    expect(message.error).toBe(failure ?? dependencyError)
+    expect(message.isStreaming).toBe(false)
+    expect(message.answerCompleted).not.toBe(true)
+    const timeline = buildRuntimeThoughtChainNodes(message.logEvents)
+    expect(
+      timeline
+        .filter((step) => step.status === 'success')
+        .map((step) => step.componentId),
+    ).toEqual(['begin', 'VariableAssigner:a'])
+    expect(
+      timeline.some(
+        (step) =>
+          step.status === 'loading' ||
+          step.componentId === 'VariableAssigner:b',
+      ),
+    ).toBe(false)
+
+    const literal = 'copy:{Message:draft@content}'
+    const [start, finish] = node('Message:answer')
+    const retry = run(
+      [
+        ...prefix,
+        ...node('VariableAssigner:b'),
+        start,
+        { event: 'message', data: { content: 'dest=' } },
+        { event: 'message', data: { content: literal } },
+        finish,
+        { event: 'message_end', data: {} },
+        {
+          event: 'workflow_finished',
+          data: { outputs: { content: 'dest=' + literal } },
+        },
+      ],
+      failure,
+    )
+    expect(retry.message).toMatchObject({
+      content: 'dest=' + literal,
+      isStreaming: false,
+      answerCompleted: true,
+    })
+    expect(retry.message.error).toBeUndefined()
+    expect(
+      buildRuntimeThoughtChainNodes(retry.message.logEvents).map(
+        (step) => step.componentId,
+      ),
+    ).toEqual([
+      'begin',
+      'VariableAssigner:a',
+      'VariableAssigner:b',
+      'Message:answer',
+    ])
+  },
+)
