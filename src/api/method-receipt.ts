@@ -1,3 +1,4 @@
+import { SKILL_DIGEST, SKILL_ENTRY } from '@/api/skill-identifiers'
 import type { MethodUse } from '@/api/skill-use-contract'
 
 /** Match the approved resources against the server's admission receipt.
@@ -11,7 +12,7 @@ export async function verifiedMethodReceipt(
   // api.skills.usage.checksum uses sorted keys and compact UTF-8 JSON.
   const receipts = uses.map(({ files, implicit, pin }) => ({
     files:
-      pin.provider === 'studio' ? ['cairvo-skill/1'] : ['SKILL.md', ...files],
+      pin.provider === 'studio' ? ['cairvo-skill/1'] : [SKILL_ENTRY, ...files],
     implicit,
     pin: {
       digest: pin.digest,
@@ -23,7 +24,7 @@ export async function verifiedMethodReceipt(
     },
   }))
   const bytes = new TextEncoder().encode(JSON.stringify({ receipts }))
-  const computed = await crypto.subtle.digest('SHA-256', bytes)
+  const computed = await crypto.subtle.digest(SKILL_DIGEST, bytes)
   const digest = Array.from(new Uint8Array(computed), (n) =>
     n.toString(16).padStart(2, '0'),
   ).join('')

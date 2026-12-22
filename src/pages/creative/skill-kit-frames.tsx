@@ -1,10 +1,11 @@
 import { useId } from 'react'
 import { sameFraming, type SkillCamera } from '@/api/creative-recipes'
-import { mappedFrames } from '@/api/creative-offsets'
+import { cameraOffsets, mappedFrames } from '@/api/creative-offsets'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
+import { getCurrentLanguage } from '@/locales/i18n'
 import { useText } from './common'
 import { ZoomPlot } from './skill-zoom'
 import './skill-kit-frames.css'
@@ -54,6 +55,9 @@ export function FramePreview({
   const point = coords?.[index]
   const tail = coords && fixedTail(coords)
   const suggestion = !frames && ok ? closestDuration(recipe, n) : undefined
+  const overlaps = suggestion
+    ? cameraOffsets(recipe, n - 1)?.filter((at, i, keys) => at === keys[i - 1])
+    : undefined
   const { hold } = recipe
   const label = tx('xpTrySpan')
   const duration = tx('skDuration', {
@@ -83,7 +87,7 @@ export function FramePreview({
           {ok
             ? tx('skSeconds', { seconds: Number((n / 24).toFixed(2)) }) + ' · '
             : ''}
-          24 fps
+          {tx('fpsValue', { n: 24 })}
         </span>
       </div>
       <Slider
@@ -134,15 +138,19 @@ export function FramePreview({
       ) : (
         <div className="xp-map-issue">
           <output>
-            {tx(
-              !ok
-                ? 'xpRejected'
-                : !suggestion
-                  ? 'xpNoFits'
-                  : hold && n <= hold.frames
-                    ? 'skill_hold_fit'
-                    : 'skill_collision',
-            )}
+            {!ok
+              ? tx('xpRejected')
+              : !suggestion
+                ? tx('xpNoFits')
+                : hold && n <= hold.frames
+                  ? tx('skill_hold_fit')
+                  : overlaps?.length
+                    ? tx('xpOverlaps', {
+                        frames: new Intl.ListFormat(getCurrentLanguage(), {
+                          style: 'short',
+                        }).format([...new Set(overlaps)].map(String)),
+                      })
+                    : tx('skill_collision')}
           </output>
           {suggestion && (
             <Button

@@ -148,6 +148,7 @@ export function MethodStamp({ message: m }: { message: ChatMessage }) {
         <Proof
           key={owner + active.use.pin.digest}
           choice={active}
+          message={m.content}
           confirmed={!!m.methodReceipt}
           close={() => inspect(undefined)}
         />

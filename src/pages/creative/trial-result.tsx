@@ -156,7 +156,8 @@ export function TrialResult({
                 )}
                 {plan.usage && (
                   <small>
-                    {plan.model?.name} · {plan.usage.tokens ?? '—'} tokens{' '}
+                    {plan.model?.name} ·{' '}
+                    {text('usage', { n: plan.usage.tokens ?? '—' })}{' '}
                     {plan.usage.cost_usd != null
                       ? ' · $' + plan.usage.cost_usd
                       : ''}

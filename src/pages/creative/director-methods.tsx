@@ -1,3 +1,5 @@
+import { SKILL_ENTRY } from '@/api/skill-identifiers'
+import { versionTag } from '@/components/skill-use/format'
 import { useState, type ReactNode } from 'react'
 import { BookOpen, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -155,12 +157,12 @@ export function MissionMethods({
                 shoots?.find((s) => s.scope.skill?.id === pin.skill_id)?.scope
                   .skill?.title)) ||
               tx(pin.provider)}{' '}
-            · v{pin.version}
+            · {versionTag(pin.version)}
           </strong>
           <small>
             {pin.digest.slice(0, 16)} ·{' '}
             {[
-              pin.provider === 'studio' ? 'cairvo-skill/1' : 'SKILL.md',
+              pin.provider === 'studio' ? 'cairvo-skill/1' : SKILL_ENTRY,
               ...files,
             ].join(' · ')}
           </small>

@@ -1,3 +1,5 @@
+import { SKILL_ENTRY } from '@/api/skill-identifiers'
+import { versionTag, exactBytes } from './format'
 import type { ReactNode } from 'react'
 import type { SkillCamera } from '@/api/creative-recipes'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -80,7 +82,7 @@ function References({
     id = useId()
   const all = preview.resources.filter((r) => r.readable)
   const other = preview.resources.filter(
-    (r) => !r.readable && r.path !== 'SKILL.md',
+    (r) => !r.readable && r.path !== SKILL_ENTRY,
   ).length
   return (
     <div className="mu-refs">
@@ -98,7 +100,7 @@ function References({
               }
             />
             <bdi>{path}</bdi>
-            <small>{size} B</small>
+            <small>{exactBytes(size)}</small>
           </Label>
         )
       })}
@@ -210,7 +212,7 @@ function Detail({
           <>
             <div className="mu-byline">
               <span>{tx(p.pin.provider)}</span>
-              <span>v{p.pin.version}</span>
+              <span>{versionTag(p.pin.version)}</span>
               <code title={p.pin.digest}>#{p.pin.digest.slice(0, 10)}</code>
             </div>
             <h3 dir="auto">{skillName(tx, p.pin, p.name)}</h3>

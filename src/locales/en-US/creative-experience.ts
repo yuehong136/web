@@ -1,4 +1,7 @@
 export const experienceLabels = {
+  xpOverlaps: 'Keyframes overlap at {{frames}}. Try a longer shot.',
+  xpFromMessage: 'In your message',
+  xpTrialExample: 'Example length · editable',
   xpVerify: 'Check this turn’s skill',
   xpReceived:
     'The request matched its version receipt. Check the answer against the skill below.',

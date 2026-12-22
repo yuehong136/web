@@ -1,4 +1,8 @@
 export const experienceLabels = {
+  'creative.xpOverlaps':
+    '{{frames}} 위치에서 키프레임이 겹칩니다. 장면을 늘려 보세요.',
+  'creative.xpFromMessage': '메시지에 언급된 길이',
+  'creative.xpTrialExample': '예시 길이 · 변경 가능',
   'creative.xpVerify': '이 대화의 스킬 확인',
   'creative.xpReceived':
     '요청과 버전 확인 기록이 일치합니다. 아래 스킬과 답변을 비교해 보세요.',

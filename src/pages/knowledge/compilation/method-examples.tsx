@@ -1,3 +1,4 @@
+import { versionTag } from '@/components/skill-use/format'
 import { Check, FileCheck2, FlaskConical, Minus, X } from 'lucide-react'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -171,7 +172,9 @@ export function MethodReview({
         {active && active.proof !== item.proof && (
           <details>
             <summary>
-              {tx('previous')} · v{active.version}
+              {tx('previous')}
+              {active.version !== null &&
+                ' · ' + versionTag(String(active.version))}
             </summary>
             <pre>{active.instructions}</pre>
           </details>

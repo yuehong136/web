@@ -1,3 +1,5 @@
+import { SKILL_ENTRY } from '@/api/skill-identifiers'
+import { versionTag } from './format'
 import type { ReactNode } from 'react'
 import { ArrowRight, FileText, Focus, Type } from 'lucide-react'
 import type { MethodContext, MethodUse } from '@/api/skill-use-contract'
@@ -125,7 +127,7 @@ export function MethodReadable({
   }
   return (
     <div className="mu-read">
-      <strong>SKILL.md</strong>
+      <strong>{SKILL_ENTRY}</strong>
       <pre dir="auto">{value.instructions}</pre>
       {value.references.map((r) => (
         <div key={r.path}>
@@ -163,7 +165,8 @@ export function MethodSet({
           <details key={pin.digest + i} open={expanded || undefined}>
             <summary>
               <Icon aria-hidden />
-              <bdi>{skillName(tx, pin, m.name)}</bdi> · v{pin.version}
+              <bdi>{skillName(tx, pin, m.name)}</bdi> ·{' '}
+              {versionTag(pin.version)}
             </summary>
             <small>
               {tx(pin.provider)} · {pin.digest.slice(0, 12)}

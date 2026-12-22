@@ -1,3 +1,5 @@
+import { SKILL_DIGEST } from '@/api/skill-identifiers'
+import { exactBytes } from '@/components/skill-use/format'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -267,7 +269,7 @@ export function ImportDetails({ data: d }: { data: SkillReview }) {
         {d.files.map((f) => (
           <div className="si-file" key={f.path}>
             <bdi>{f.path}</bdi>
-            <small title={f.sha256}>{f.size.toLocaleString()} B</small>
+            <small title={f.sha256}>{exactBytes(f.size)}</small>
           </div>
         ))}
       </details>
@@ -317,7 +319,7 @@ function RecordPane({ space, version, digest }: Installed) {
         <p>{tx('noRecord')}</p>
       )}
       <dl>
-        <dt>SHA-256</dt>
+        <dt>{SKILL_DIGEST}</dt>
         <dd>
           <code>{digest}</code>
         </dd>

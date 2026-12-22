@@ -1,3 +1,4 @@
+import { versionTag } from '@/components/skill-use/format'
 import { useState } from 'react'
 import { matchesPackage } from '@/api/creative-checksum'
 import type { SkillCamera } from '@/api/creative-recipes'
@@ -42,12 +43,60 @@ async function verify({ context, pin }: MethodPreview) {
   }
 }
 
-function Trial({ recipe }: { recipe: SkillCamera }) {
-  const [value, change] = useState('72')
+// A local shortcut only. Never feed inferred timing into an operation or request.
+// Ignore indices, frame rates and ranges. Keep the entered order for comparisons.
+export function frameMentions(message: string) {
+  const body = message.slice(0, 8192).normalize('NFKC')
+  const values = new Set<number>()
+  const pattern = /[1-9]\d{0,2}\s*(?:帧|幀|프레임|-?frames?\b)/gi
+  for (const match of body.matchAll(pattern)) {
+    const start = match.index
+    const left = body.slice(Math.max(0, start - 16), start).trimEnd()
+    const end = start + match[0].length
+    const right = body.slice(end, end + 20).trimStart()
+    if (
+      /[\d.第到至~–—+-]$/.test(left) ||
+      /[a-z]$/i.test(body[start - 1] ?? '') ||
+      /^(?:率|\/|每秒|per\s+sec|째|번)/i.test(right)
+    )
+      continue
+    const n = parseInt(match[0], 10)
+    if (n >= 2 && n <= 288) values.add(n)
+    if (values.size === 4) break
+  }
+  return [...values]
+}
+
+function Trial({ recipe, message }: { recipe: SkillCamera; message: string }) {
+  const [mentions] = useState(() => frameMentions(message))
+  const [value, change] = useState(String(mentions[0] ?? 72))
   const [selected, select] = useState<number>()
   const tx = useText()
   return (
     <div className="xp-map-panel">
+      <div className="xp-map-row">
+        {mentions.length ? (
+          <>
+            <span>{tx('xpFromMessage')}</span>
+            <div className="xp-map-row">
+              {mentions.map((n) => (
+                <Button
+                  key={n}
+                  type="button"
+                  size="sm"
+                  variant={Number(value) === n ? 'outline' : 'ghost'}
+                  aria-pressed={Number(value) === n}
+                  onClick={() => change(String(n))}
+                >
+                  {tx('xpSpan', { n })}
+                </Button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <span>{tx('xpTrialExample')}</span>
+        )}
+      </div>
       <FramePreview {...{ recipe, value, change, selected, select }} />
       <small>{tx('xpFrameTrial')}</small>
     </div>
@@ -56,15 +105,17 @@ function Trial({ recipe }: { recipe: SkillCamera }) {
 
 export function SkillProof({
   choice,
+  message,
   confirmed,
   close,
 }: {
   choice: Choice
+  message: string
   confirmed: boolean
   close: () => void
 }) {
   const tx = useText()
-  const t = useSkillText()
+  const skillText = useSkillText()
   const words = useTrialLocale()
   const { use, name } = choice
   const { pin } = use
@@ -80,18 +131,19 @@ export function SkillProof({
       <DialogContent modal size="lg">
         <DialogHeader>
           <DialogTitle className="[overflow-wrap:anywhere]">
-            <bdi>{skillName(t, pin, name)}</bdi> · v{pin.version}
+            <bdi>{skillName(skillText, pin, name)}</bdi> ·{' '}
+            {versionTag(pin.version)}
           </DialogTitle>
           <DialogDescription>
             {words.data
               ? tx(confirmed ? 'xpReceived' : 'xpSelection')
-              : t(words.error ? 'failed' : 'busy')}
+              : skillText(words.error ? 'failed' : 'busy')}
           </DialogDescription>
         </DialogHeader>
         {words.data && (
           <DialogBody className="mu-disclosure min-h-0 overflow-auto text-sm">
             <div className="mu-byline">
-              {tx('xpVerify')} · {t(pin.provider)} ·{' '}
+              {tx('xpVerify')} · {skillText(pin.provider)} ·{' '}
               <code>{pin.digest.slice(0, 12)}</code>
             </div>
             {q.error ? (
@@ -99,7 +151,7 @@ export function SkillProof({
                 <p>
                   {q.error instanceof VersionMismatch
                     ? tx('xpPinMismatch')
-                    : t(methodIssue(q.error))}
+                    : skillText(methodIssue(q.error))}
                 </p>
                 <Button
                   type="button"
@@ -108,22 +160,27 @@ export function SkillProof({
                   variant="outline"
                   onClick={() => void q.refetch()}
                 >
-                  {t('retry')}
+                  {skillText('retry')}
                 </Button>
               </div>
             ) : item ? (
               <MethodReadable
                 value={item.context}
-                frame={(recipe) => <Trial recipe={recipe} />}
+                frame={(recipe) => <Trial recipe={recipe} message={message} />}
               />
             ) : (
-              <output>{t('busy')}</output>
+              <output>{skillText('busy')}</output>
             )}
           </DialogBody>
         )}
         <DialogFooter>
           {words.data && (
-            <span className="text-xs text-fg-muted">{tx('xpProofOnly')}</span>
+            <span
+              className="text-xs text-fg-muted"
+              style={{ textWrap: 'balance' }}
+            >
+              {tx('xpProofOnly')}
+            </span>
           )}
           {words.error && (
             <Button
@@ -132,11 +189,11 @@ export function SkillProof({
               disabled={words.isFetching}
               onClick={() => void words.refetch()}
             >
-              {t('retry')}
+              {skillText('retry')}
             </Button>
           )}
           <Button type="button" variant="outline" onClick={close}>
-            {t('close')}
+            {skillText('close')}
           </Button>
         </DialogFooter>
       </DialogContent>

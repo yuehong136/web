@@ -1,3 +1,5 @@
+import { SKILL_DIGEST } from '@/api/skill-identifiers'
+import { exactBytes } from '@/components/skill-use/format'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { ArrowDownToLine, Check, FileArchive, ShieldCheck } from 'lucide-react'
@@ -95,7 +97,7 @@ function Contents({
       </p>
       <details className="xp-digest">
         <summary>
-          {tx('xpKitHash')} · SHA-256 · {data.bytes} B
+          {tx('xpKitHash')} · {SKILL_DIGEST} · {exactBytes(data.bytes)}
         </summary>
         <code dir="ltr">{data.sha256}</code>
       </details>

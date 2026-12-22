@@ -1,3 +1,4 @@
+import { versionTag } from './format'
 import { BookOpen, X } from 'lucide-react'
 import { methodKey, type MethodUse } from '@/api/skill-use-contract'
 import { skillName, useSkillText, type Choice } from './model'
@@ -31,7 +32,7 @@ export function ChoiceRow({
           <>
             <BookOpen className="size-icon-sm shrink-0" aria-hidden />
             <bdi className="max-w-56 min-w-0 truncate">{name}</bdi>
-            <span className="max-w-24 truncate">v{p.version}</span>
+            <span className="max-w-24 truncate">{versionTag(p.version)}</span>
           </>
         )
         const style =

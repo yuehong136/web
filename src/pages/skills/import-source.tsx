@@ -1,3 +1,4 @@
+import { exactBytes } from '@/components/skill-use/format'
 import { useState, type RefObject } from 'react'
 import {
   Archive,
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useImports, type Fields } from './import-model'
 
+const sampleRepository = 'anthropics/skills'
 const modes = [
   ['github', GitBranch],
   ['zip', Archive],
@@ -63,7 +65,7 @@ export function SourceFields({
               onChange={(e) =>
                 change({ ...fields, locator: e.target.value, commit: '' })
               }
-              placeholder="owner/repository"
+              placeholder={sampleRepository}
             />
             <p>{tx('repoHelp')}</p>
             <Button
@@ -74,7 +76,9 @@ export function SourceFields({
                 change({
                   ...fields,
                   locator:
-                    'https://github.com/anthropics/skills/tree/main/skills/brand-guidelines',
+                    'https://github.com/' +
+                    sampleRepository +
+                    '/tree/main/skills/brand-guidelines',
                   commit: 'c82f95bc9d46711013adb11f692bcd915f559ce0',
                 })
                 requestAnimationFrame(() => focus.current?.focus())
@@ -179,7 +183,7 @@ export function Choices({
           <span>
             <bdi>{c.path}</bdi>
             <small>
-              {tx('fileCount', { n: c.files })} · {c.bytes.toLocaleString()} B
+              {tx('fileCount', { n: c.files })} · {exactBytes(c.bytes)}
             </small>
           </span>
           {preview.selected === c.path ? (

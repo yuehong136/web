@@ -1,8 +1,11 @@
 export const experienceLabels = {
+  xpOverlaps: '第 {{frames}} 帧有关键帧重叠。请延长镜头。',
+  xpFromMessage: '消息中提到',
+  xpTrialExample: '示例镜长，可修改',
   xpVerify: '核对本轮技能',
-  xpReceived: '本轮请求已匹配版本回执。回执只确认所选版本，回答内容仍需核对。',
+  xpReceived: '本轮已匹配版本回执。可以对照下方内容核实回答。',
   xpSelection: '这里只能核对选中的版本，无法确认本轮请求是否包含它。',
-  xpProofOnly: '仅查看 · 不调用模型，不修改项目',
+  xpProofOnly: '只读 · 不调用模型',
   xpFrameTrial:
     '从第 0 帧试算。仅显示配方里的取景参数，无法判断成片中人物是否停下。',
   xpTailChanges: '末段取景参数仍有变化',

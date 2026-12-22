@@ -11,7 +11,7 @@ import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/types/api'
 import { fixedTail } from '../skill-kit-frames'
-import { SkillProof } from '../skill-proof'
+import { frameMentions, SkillProof } from '../skill-proof'
 
 const name = '岚'
 const pin = {
@@ -46,11 +46,16 @@ const item: MethodPreview = {
 
 let dialog: ReturnType<typeof stubNativeDialog>
 let host: HTMLDivElement, root: Root, client: QueryClient
-const render = (confirmed = true) =>
+const render = (confirmed = true, message = '') =>
   act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <SkillProof choice={choice} confirmed={confirmed} close={vi.fn()} />
+        <SkillProof
+          message={message}
+          choice={choice}
+          confirmed={confirmed}
+          close={vi.fn()}
+        />
       </QueryClientProvider>,
     ),
   )
@@ -172,4 +177,47 @@ it('counts a full constant tail, including both edges, without conflating a pan 
     last: 71,
     n: 72,
   })
+})
+
+it('uses explicit lengths in the current message without mistaking indices or rates for them', () => {
+  expect(
+    frameMentions(
+      '以第 0 帧开始的 ９６ 帧镜头，测试第 21 帧到第 76 帧，24 帧/秒',
+    ),
+  ).toEqual([96])
+  expect(
+    frameMentions('96-frame shot, 48 frames or 72프레임, repeat 48 frames'),
+  ).toEqual([96, 48, 72])
+  expect(
+    frameMentions(
+      '第 60 帧，0–40 帧，24 frames per second，23.5 帧，3000 帧或 299 帧',
+    ),
+  ).toEqual([])
+  expect(frameMentions('10 帧、20 帧、30 帧、40 帧、50 帧')).toEqual([
+    10, 20, 30, 40,
+  ])
+})
+
+it('can compare lengths locally and leaves the version and request unchanged', async () => {
+  await render(true, '试 96 帧、48 帧和 3 帧')
+  await until('消息中提到')
+  const input = document.querySelector<HTMLInputElement>(
+    'dialog input[type=number]',
+  )!
+  expect(input.value).toBe('96')
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>('dialog button'),
+  ].find((b) => b.textContent?.trim() === '48 帧')!
+  await act(async () => button.click())
+  expect(input.value).toBe('48')
+  expect(button.getAttribute('aria-pressed')).toBe('true')
+  const short = [
+    ...document.querySelectorAll<HTMLButtonElement>('dialog button'),
+  ].find((b) => b.textContent?.trim() === '3 帧')!
+  await act(async () => short.click())
+  expect(
+    document.querySelector('dialog output')?.textContent?.match(/\d+/g),
+  ).toEqual(['0', '2'])
+  expect(document.querySelector('dialog .sk-graph')).toBeNull()
+  expect(skillUse.preview).toHaveBeenCalledTimes(1)
 })

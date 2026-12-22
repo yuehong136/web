@@ -1,3 +1,4 @@
+import { SKILL_DIGEST } from '@/api/skill-identifiers'
 import {
   Check,
   Film,
@@ -6,7 +7,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import type { RenderTool, RenderJob, RenderPlan } from '@/api/creative-renders'
-import { type Label, useText } from './common'
+import { useText } from './common'
 
 export function toolLabel(t: RenderTool, tx: ReturnType<typeof useText>) {
   if (t.name === 'lan-orrery') return tx('xrOrrery')
@@ -92,11 +93,10 @@ export function Palette({
   )
 }
 
-function Pair({ label, value }: { label: Label; value: string }) {
-  const tx = useText()
+function Pair({ label, value }: { label: string; value: string }) {
   return (
     <>
-      <dt>{tx(label)}</dt>
+      <dt>{label}</dt>
       <dd>
         <code>{value}</code>
       </dd>
@@ -132,13 +132,13 @@ export function Details({
           </bdi>
           <code>{tool.pin.digest}</code>
         </dd>
-        <Pair label="xrBasis" value={data.case.input_digest} />
+        <Pair label={tx('xrBasis')} value={data.case.input_digest} />
         {plan && (
           <dd>
             <pre dir="ltr">{JSON.stringify(plan.input, null, 2)}</pre>
           </dd>
         )}
-        <Pair label="xrContainer" value={environment.image} />
+        <Pair label={tx('xrContainer')} value={environment.image} />
         <dt>{tx('xrToolchain')}</dt>
         <dd>
           <code>
@@ -161,7 +161,7 @@ export function Details({
             </dd>
             {job.artifact && (
               <>
-                <dt>SHA-256</dt>
+                <dt>{SKILL_DIGEST}</dt>
                 <dd>
                   <code>{job.artifact.sha256}</code>
                 </dd>
