@@ -21,7 +21,13 @@ type Options = {
   scope: 'story' | 'board'
   select: (target: Destination) => void
 }
-function Row({ item, owner, scope, select }: Options & { item: Entry }) {
+function Row({
+  item,
+  owner,
+  scope,
+  select,
+  repeated,
+}: Options & { item: Entry; repeated: boolean }) {
   const { project: p, branch: b } = item
   const { ref, visible } = useVisible<HTMLButtonElement>()
   const tx = useSkillText()
@@ -31,7 +37,7 @@ function Row({ item, owner, scope, select }: Options & { item: Entry }) {
   const label = b.head_label?.trim()
   const note =
     label && label !== p.title && label !== b.title ? label : undefined
-  const compare = p.branches.length > 1
+  const compare = p.branches.length > 1 || (repeated && !!note)
   const title = compare ? (note ?? b.title) : p.title
   const detail = compare ? p.title : note
   return (
@@ -84,6 +90,9 @@ export function ProjectChoices({
         .filter((b) => options.scope !== 'board' || b.layers > 0)
         .map((branch) => ({ project, branch })),
     ) ?? []
+  const titles = new Map<string, number>()
+  for (const { project } of items)
+    titles.set(project.title, (titles.get(project.title) ?? 0) + 1)
   const query = items.length > 4 ? search.trim().toLocaleLowerCase() : ''
   const results = query
     ? items.filter(({ project: p, branch: b }) =>
@@ -123,7 +132,12 @@ export function ProjectChoices({
             )}
             {!results.length && <output>{studio('xrNoProject')}</output>}
             {results.map((item) => (
-              <Row key={item.branch.id} item={item} {...options} />
+              <Row
+                key={item.branch.id}
+                item={item}
+                repeated={(titles.get(item.project.title) ?? 0) > 1}
+                {...options}
+              />
             ))}
           </>
         )}

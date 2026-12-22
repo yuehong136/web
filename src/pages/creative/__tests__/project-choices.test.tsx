@@ -102,3 +102,15 @@ it('keeps timeline posters and includes branches with no board when choosing sho
     project.branches.map((b) => b.cover_id),
   )
 })
+
+it('leads with the saved pose when two independent projects have the same title', async () => {
+  vi.mocked(creative.projects).mockResolvedValueOnce([
+    { ...project, branches: [project.branches[0]] },
+    { ...project, id: newId(), branches: [project.branches[1]] },
+  ])
+  await show('board', 2)
+  expect(read().map((b) => b.querySelector('strong')?.textContent)).toEqual([
+    'Pose 0',
+    'Pose 1',
+  ])
+})
