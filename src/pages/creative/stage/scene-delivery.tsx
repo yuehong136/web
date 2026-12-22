@@ -365,10 +365,9 @@ export function SceneDelivery({ s }: { s: Stage }) {
             <X />
           </ModalClose>
         </header>
-        <div className="pg-delivery-main">
+        <div className="pg-delivery-main" key={ready ? job.id : 'preflight'}>
           {eligible && selected ? (
             <DeliveryPreview
-              key={ready ? job.id : 'preflight'}
               shots={shown}
               selected={at}
               select={select}

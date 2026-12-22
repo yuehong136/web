@@ -54,7 +54,12 @@ export function SceneBinding({ v, index }: { v: Check; index: number }) {
           )}
         </p>
       )}
-      <details>
+      <details
+        onToggle={({ currentTarget }) => {
+          if (currentTarget.open)
+            currentTarget.scrollIntoView({ block: 'nearest' })
+        }}
+      >
         <summary>{tx('pgBindingWeights')}</summary>
         <p>{tx('pgBindingMax', { n: v.max_influences })}</p>
         <p>

@@ -245,7 +245,12 @@ export function DeliveryPreview({
                 </span>
                 <span>
                   {film ? (
-                    timecode(shot.start)
+                    <time
+                      title={timecode(shot.start)}
+                      dateTime={'PT' + shot.start / FPS + 'S'}
+                    >
+                      {timecode(shot.start).slice(3)}
+                    </time>
                   ) : (
                     <>
                       <Icon aria-hidden="true" className="size-icon-xs" />
