@@ -244,7 +244,7 @@ export function ProjectLibrary({
                 <Box />
                 {tx('pgLab')}
               </span>
-              <strong>{tx('pgTitle')}</strong>
+              <strong className="text-lg">{tx('pgTitle')}</strong>
               <span>{tx('pgIntro')}</span>
             </span>
             <span className="cs-line">

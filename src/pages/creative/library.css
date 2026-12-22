@@ -444,7 +444,6 @@
     font-weight: 500;
   }
   .cs-stage-card strong {
-    font-size: var(--text-lg);
     color: var(--color-fg);
   }
   @container studio (width < 42rem) {

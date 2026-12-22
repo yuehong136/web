@@ -171,7 +171,7 @@
   .pg-thumb code {
     position: absolute;
     padding: 1px var(--space-xs);
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-sm);
     background: var(--cs-shade);
     color: var(--cs-image-text);
   }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { BetweenHorizontalStart, LockKeyhole } from 'lucide-react'
 import type { Channel } from '@/api/creative-performance'
 import { Button } from '@/components/ui/button'
@@ -49,9 +49,9 @@ export function SeamCheck({ s }: { s: Stage }) {
         </button>
       </PopoverTrigger>
       <PopoverContent side="top" className="w-80 max-w-[calc(100vw-2rem)]">
-        <div className="flex max-h-[min(30rem,65dvh)] flex-col gap-3 overflow-auto text-sm">
+        <div className="pg-seam-list flex flex-col gap-3 overflow-auto text-sm">
           <strong>{tx('pgSeams')}</strong>
-          <p className="text-xs text-(--color-fg-muted)">
+          <p className="text-xs text-fg-muted">
             {tx(n ? 'pgMatchHelp' : 'pgMatchOK')}
           </p>
           {sides.map((part) => (
@@ -63,9 +63,7 @@ export function SeamCheck({ s }: { s: Stage }) {
             />
           ))}
           {n > 0 && (
-            <p className="text-xs text-(--color-fg-muted)">
-              {tx('pgSeamScope')}
-            </p>
+            <p className="text-xs text-fg-muted">{tx('pgSeamScope')}</p>
           )}
         </div>
       </PopoverContent>
@@ -82,6 +80,7 @@ function SeamPart({
   close: () => void
 }) {
   const tx = useText()
+  const listId = useId()
   const [ignored, skip] = useState<Channel[]>([])
   const keys = part.available
     .map((v) => v.key)
@@ -100,12 +99,30 @@ function SeamPart({
             : tx('pgSeamOK')}
         </code>
       </div>
-      {part.differences.map(({ key, from, to, blocked }) => (
-        <label key={key} className="flex min-h-7 items-center gap-2">
-          {blocked ? (
-            <LockKeyhole aria-label={tx('pgSeamSkip')} className="size-4" />
-          ) : (
+      {part.differences.map(({ key, from, to, blocked }) => {
+        const id = listId + key
+        const content = (
+          <>
+            <span className="flex-1">{tx(laneName(key))}</span>
+            <code>
+              {display(key, from)} → {display(key, to)}
+            </code>
+          </>
+        )
+        const row = 'flex min-h-7 items-center gap-2'
+        return blocked ? (
+          <div key={key} className={row}>
+            <LockKeyhole
+              role="img"
+              aria-label={tx('pgSeamSkip')}
+              className="size-4"
+            />
+            {content}
+          </div>
+        ) : (
+          <label key={key} htmlFor={id} className={row}>
             <Checkbox
+              id={id}
               checked={!ignored.includes(key)}
               disabled={!editable}
               aria-label={tx(laneName(key))}
@@ -115,13 +132,10 @@ function SeamPart({
                 )
               }
             />
-          )}
-          <span className="flex-1">{tx(laneName(key))}</span>
-          <code>
-            {display(key, from)} → {display(key, to)}
-          </code>
-        </label>
-      ))}
+            {content}
+          </label>
+        )
+      })}
       {!!part.available.length && (
         <Button
           size="sm"

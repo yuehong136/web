@@ -349,7 +349,9 @@ export function SceneDelivery({ s }: { s: Stage }) {
       <ModalContent className="pg-delivery">
         <header>
           <div>
-            <ModalTitle>{tx('pgPackTitle')}</ModalTitle>
+            <ModalTitle className="text-lg font-semibold">
+              {tx('pgPackTitle')}
+            </ModalTitle>
             <ModalDescription>
               {tx('vLabel', { n: revision.number })} ·{' '}
               {tx('pgPackClock', { n: video.length, time: timecode(length) })}

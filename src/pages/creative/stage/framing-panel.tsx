@@ -98,7 +98,7 @@ export function FramingPanel({
       <PopoverContent
         side="top"
         aria-label={tx('pgFrameCheck')}
-        className="max-h-[min(80dvh,var(--available-height))] w-[22rem] max-w-[calc(100vw-2rem)] overflow-y-auto"
+        className="pg-frame-list w-[22rem] max-w-[calc(100vw-2rem)] overflow-y-auto"
       >
         <div className="flex flex-col gap-2 text-sm">
           <strong>{tx('pgFrameCheck')}</strong>
@@ -132,7 +132,7 @@ export function FramingPanel({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="min-w-0 flex-1 flex-col items-stretch gap-1 px-2 py-2 text-left whitespace-normal data-[here=true]:border-accent-fg data-[here=true]:bg-accent-soft"
+                      className="pg-frame-risk min-w-0 flex-1 flex-col items-stretch gap-1 px-2 py-2 text-left whitespace-normal"
                       data-here={here}
                       aria-description={here ? tx('pgPlayheadHere') : undefined}
                       onClick={() => go(r, false)}
@@ -147,7 +147,7 @@ export function FramingPanel({
                           {tx(issue)}
                         </span>
                       </span>
-                      <span className="flex flex-wrap items-center justify-between gap-x-1 text-xs tabular-nums">
+                      <span className="flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">
                         <code>{stamp}</code>
                         <span className="text-fg-muted">
                           {tx('pgLocalFrames', range)}
@@ -160,8 +160,8 @@ export function FramingPanel({
                         <span
                           className={
                             r.outside
-                              ? 'absolute inset-y-0 min-w-px bg-fg-muted'
-                              : 'absolute inset-y-0 min-w-px bg-warning-solid'
+                              ? 'pg-frame-mark absolute inset-y-0 bg-fg-muted'
+                              : 'pg-frame-mark absolute inset-y-0 bg-warning-solid'
                           }
                           style={{
                             left: (100 * r.start) / take.frames + '%',
@@ -191,9 +191,7 @@ export function FramingPanel({
               })}
             </div>
           )}
-          <p className="text-xs text-(--color-fg-muted)">
-            {tx('pgFramingNote')}
-          </p>
+          <p className="text-xs text-fg-muted">{tx('pgFramingNote')}</p>
           {!!risks?.length && s.source && s.editable && (
             <Button
               size="sm"

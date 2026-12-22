@@ -81,7 +81,7 @@ function Tuner({
         />
       </div>
       <Slider
-        className="[&>div>div]:h-1 [&>div>div>span]:size-3.5 [&>div>div>span]:border-[1.5px]"
+        className="pg-tuning-slider"
         min={min}
         max={max}
         value={[n]}

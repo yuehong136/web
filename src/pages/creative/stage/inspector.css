@@ -1,4 +1,29 @@
 @import '../../../styles/layer-order.css';
+/* These controls override the shared slider and popover utilities only
+   when the editor's own stylesheet has been requested. */
+@layer utilities {
+  .pg-tuning-slider > div > div {
+    height: 0.25rem;
+  }
+  .pg-tuning-slider > div > div > span {
+    width: 0.875rem;
+    height: 0.875rem;
+    border-width: 1.5px;
+  }
+  .pg-seam-list {
+    max-height: min(30rem, 65dvh);
+  }
+  .pg-frame-list {
+    max-height: min(80dvh, var(--available-height));
+  }
+  .pg-frame-risk[data-here='true'] {
+    border-color: var(--color-accent-fg);
+    background-color: var(--color-accent-soft);
+  }
+  .pg-frame-mark {
+    min-width: 1px;
+  }
+}
 @layer components {
   .pg-inspector {
     display: flex;

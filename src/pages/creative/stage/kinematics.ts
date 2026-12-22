@@ -19,7 +19,7 @@ const rotation = (axis: Vector3, degrees: number) =>
   new Quaternion().setFromAxisAngle(axis, degrees * rad)
 const half = (s: Side) => (s === 'L' ? 'Left' : 'Right')
 export const handle = (s: Side) => (s === 'L' ? 'LeftHand' : 'RightHand')
-const invert = (q: Quaternion) => q.clone().invert()
+const inverseOf = (q: Quaternion) => q.clone().invert()
 // Normalize the flexion axis from the A pose. Local -Y follows the limb, +Z is forward flexion.
 function axes(upper: Vector3, fore: Vector3): Arm {
   const x = fore.clone().cross(upper).normalize()
@@ -81,13 +81,13 @@ export class Kinematics {
       .quaternion.copy(rotation(X, -p[`lift${s}`]))
       .multiply(rotation(Z, dir * p[`open${s}`]))
       .multiply(rotation(Y, dir * p[`swivel${s}`]))
-      .multiply(invert(upper))
+      .multiply(inverseOf(upper))
     this.skin
       .get(name + 'ForeArm')
       .quaternion.copy(upper)
       .multiply(rotation(X, -p[`bend${s}`]))
       .multiply(rotation(Y, dir * p[`roll${s}`]))
-      .multiply(invert(fore))
+      .multiply(inverseOf(fore))
     if (!hand) return
     const wrist = handle(s)
     const apply = (bone: string, axis: Vector3, amount: number) => {
@@ -95,7 +95,7 @@ export class Kinematics {
         .get(bone)
         .quaternion.copy(fore)
         .multiply(rotation(axis, amount))
-        .multiply(invert(fore))
+        .multiply(inverseOf(fore))
     }
     apply(wrist, Z, -dir * p[`wrist${s}`])
     const grip = p[`grip${s}`]
