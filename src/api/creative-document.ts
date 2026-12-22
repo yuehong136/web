@@ -244,6 +244,10 @@ export const capabilitySchema = z.discriminatedUnion('enabled', [
     blender: z.boolean().optional(),
     performance: z.literal('performance/1').optional(),
     frame_layers: z.literal('stage-frame/1').optional(),
+    board_exports: z
+      .array(z.enum(['psd', 'ora']))
+      .max(2)
+      .optional(),
     shoots: z.boolean().optional(),
     skills: z.boolean().optional(),
     skill_render: z.boolean().optional(),

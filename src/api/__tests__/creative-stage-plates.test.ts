@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { newId } from '@/api/creative'
+import { creative, newId } from '@/api/creative'
 import {
   stageAPI,
   type FrameUpload,
@@ -8,6 +8,46 @@ import {
 } from '@/api/creative-stage'
 
 const pid = newId()
+test('layered files read only a saved version and omit hidden pixels unless opted in', async (t) => {
+  const revision = newId()
+  const urls: string[] = []
+  let mime = 'image/vnd.adobe.photoshop',
+    length = 4
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (url: string, config: RequestInit) => {
+      urls.push(String(url))
+      assert.ok(!config.body)
+      return new Response('8BPS', {
+        headers: { 'content-type': mime, 'content-length': String(length) },
+      })
+    },
+  )
+  const psd = await creative.boardFile(pid, revision, 'psd')
+  assert.equal(psd.type, mime)
+  const base =
+    '/creative/projects/' + pid + '/revisions/' + revision + '/board.'
+  assert.ok(urls[0].endsWith(base + 'psd'))
+  await assert.rejects(
+    creative.boardFile(pid, revision, 'ora'),
+    /media_offline/,
+  )
+  mime = 'image/openraster'
+  const ora = await creative.boardFile(pid, revision, 'ora', true)
+  assert.equal(ora.type, mime)
+  assert.ok(urls.at(-1)?.endsWith(base + 'ora?include_hidden=yes'))
+  length = 268435457
+  await assert.rejects(
+    creative.boardFile(pid, revision, 'ora'),
+    /media_offline/,
+  )
+  assert.throws(
+    () => creative.boardFile(pid, '../other', 'psd'),
+    /studio_not_found/,
+  )
+  assert.equal(urls.length, 4)
+})
 const png = new Blob(['fixture'], { type: 'image/png' })
 const input: FrameUpload = {
   key: newId(),

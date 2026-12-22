@@ -123,6 +123,13 @@ export function SessionProvider({
     )
     if (character && forearm)
       store.setState({ layer: forearm.id, left: false, right: 'layers' })
+    if (mode === 'board' && !character && !sharedBranch && !start?.transfer) {
+      const figure = data.revision.document.board.layers.findLast((l) => {
+        const origin = l.asset_id ? images.get(l.asset_id)?.origin : undefined
+        return origin?.kit === 'stage-frame/1' && origin.piece === 'figure'
+      })
+      if (figure) store.setState({ layer: figure.id, right: 'layers' })
+    }
     if (mode === 'agent' || mode === 'recipe')
       store.getState().inspect(mode, true)
     const transfer = start?.transfer

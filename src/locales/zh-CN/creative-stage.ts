@@ -1,4 +1,10 @@
 export const stageLabels = {
+  pgLayerFiles: '分层文件',
+  pgRasterHelp:
+    '保留位置和透明度，文字与旋转按当前画面栅格化。可在 Photoshop 或 Krita 继续编辑。',
+  pgPlaneCount: '{{n}} 层 + 底色',
+  pgKeepHidden: '包含 {{n}} 个隐藏或全透明图层',
+  pgFileDownload: '下载 {{format}} 分层文件',
   pgLayerFrame: '定格拆层到画板',
   pgLift: '拆层',
   pgChooseParts: '选择要保留的分件',

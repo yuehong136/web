@@ -1,4 +1,10 @@
 export const stageLabels = {
+  pgLayerFiles: 'Layered files',
+  pgRasterHelp:
+    'Positions and opacity stay editable. Text and rotations are rasterized. Use PSD in Photoshop or ORA in Krita.',
+  pgPlaneCount: '{{n}} + base',
+  pgKeepHidden: 'Include hidden and transparent layers ({{n}})',
+  pgFileDownload: 'Download layered {{format}}',
   pgLayerFrame: 'Send frame to board as layers',
   pgLift: 'Layers',
   pgChooseParts: 'Choose parts to keep',

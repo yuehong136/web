@@ -59,13 +59,71 @@ export function compositeMatte(
   }
 }
 
+export type PreviewPlate = Plate & { thumbnail?: Blob }
+
+// Tight thumbnails make a small prop legible without moving or scaling the
+// full-size pixels used in the preview and private upload.
+export function partBounds(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+) {
+  let x = width,
+    y = height,
+    right = -1,
+    bottom = -1
+  for (let row = 0; row < height; row++) {
+    for (let i = 4 * row * width + 3, col = 0; col < width; col++, i += 4) {
+      if (pixels[i] < 24) continue
+      x = Math.min(x, col)
+      y = Math.min(y, row)
+      right = Math.max(right, col)
+      bottom = row
+    }
+  }
+  if (right < 0) return
+  return { x, y, width: right - x + 1, height: bottom - y + 1 }
+}
+
+async function thumbnail(
+  src: HTMLCanvasElement,
+  rect: ReturnType<typeof partBounds>,
+) {
+  if (!rect) return
+  const scale = Math.min(168 / rect.width, 96 / rect.height, 1)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(rect.width * scale))
+  canvas.height = Math.max(1, Math.round(rect.height * scale))
+  try {
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(
+      src,
+      rect.x,
+      rect.y,
+      rect.width,
+      rect.height,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    )
+    return await encode(canvas)
+  } catch {
+    return
+  } finally {
+    canvas.width = 0
+  }
+}
+
 export function renderPlates(
   renderer: WebGLRenderer,
   camera: PerspectiveCamera,
   art: Scenery,
   skin: ActorSkin,
   size: readonly [number, number],
-): Promise<Plate[]> {
+): Promise<PreviewPlate[]> {
   const scene = art.world
   const [width, height] = size
   if (
@@ -96,7 +154,11 @@ export function renderPlates(
   const shadows = renderer.shadowMap.autoUpdate
   const alpha = renderer.getClearAlpha()
   const included = new Set<PlateName>()
-  const raw: { piece: PlateName; canvas: HTMLCanvasElement }[] = []
+  const raw: {
+    piece: PlateName
+    canvas: HTMLCanvasElement
+    rect: ReturnType<typeof partBounds>
+  }[] = []
   try {
     // Point sprites are specified in CSS pixels. Preserve the current display
     // scale even though the frozen frame has a fixed physical resolution.
@@ -137,6 +199,8 @@ export function renderPlates(
       let i = 3
       while (i < pixels.length && !pixels[i]) i += 4
       if (i >= pixels.length) continue
+      const rect =
+        piece === 'set' ? undefined : partBounds(pixels, width, height)
       if (previous) compositeMatte(previous.data, full.data, pixels)
       previous = full
       const canvas = document.createElement('canvas')
@@ -145,7 +209,7 @@ export function renderPlates(
       const target = canvas.getContext('2d')
       if (!target) throw new Error('no_preview')
       target.putImageData(visible, 0, 0)
-      raw.push({ piece, canvas })
+      raw.push({ piece, canvas, rect })
     }
     if (!raw.length) throw new Error('no_preview')
   } finally {
@@ -156,9 +220,13 @@ export function renderPlates(
     copy.width = 0
   }
   return Promise.all(
-    raw.map(async ({ piece, canvas }) => {
+    raw.map(async ({ piece, canvas, rect }) => {
       try {
-        return { piece, png: await encode(canvas) }
+        const [png, icon] = await Promise.all([
+          encode(canvas),
+          thumbnail(canvas, rect),
+        ])
+        return { piece, png, thumbnail: icon }
       } finally {
         canvas.width = 0
       }

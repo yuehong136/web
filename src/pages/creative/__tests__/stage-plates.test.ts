@@ -5,7 +5,11 @@ import type { Asset, Cut } from '@/api/creative-document'
 import { createDesk, libraryOf } from '@/pages/creative/desk'
 import { newLayer } from '@/pages/creative/edit-policy'
 import { insertPlates } from '@/pages/creative/stage/plate-board'
-import { wardrobePlate, compositeMatte } from '@/pages/creative/stage/plates'
+import {
+  wardrobePlate,
+  compositeMatte,
+  partBounds,
+} from '@/pages/creative/stage/plates'
 import { rev, picture, blank, library } from './studio-fixtures'
 
 beforeEach(() => vi.stubGlobal('crypto', webcrypto))
@@ -27,6 +31,14 @@ it('separates hair, armour, cloth and the remaining figure without requiring a c
   expect(
     ['Hair', 'Strand', 'JadePlate', 'BackBanner', 'Skin'].map(wardrobePlate),
   ).toEqual(['hair', 'hair', 'plate', 'banner', 'figure'])
+})
+it('fits the icon to actual visible geometry, excluding near-transparent shadow noise', () => {
+  const pixels = new Uint8ClampedArray(5 * 3 * 4)
+  expect(partBounds(pixels, 5, 3)).toBeUndefined()
+  pixels[3] = 1
+  pixels[(1 * 5 + 2) * 4 + 3] = 255
+  pixels[(2 * 5 + 4) * 4 + 3] = 128
+  expect(partBounds(pixels, 5, 3)).toEqual({ x: 2, y: 1, width: 3, height: 2 })
 })
 it('restores partial edge coverage and cast shadows while leaving transparent pixels empty', () => {
   const under = new Uint8ClampedArray([

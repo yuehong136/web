@@ -1,4 +1,10 @@
 export const stageLabels = {
+  'creative.pgLayerFiles': '레이어 파일',
+  'creative.pgRasterHelp':
+    '위치와 불투명도를 유지합니다. 텍스트와 회전은 래스터화됩니다. PSD는 Photoshop에서, ORA는 Krita에서 편집할 수 있습니다.',
+  'creative.pgPlaneCount': '레이어 {{n}}개 + 바탕색',
+  'creative.pgKeepHidden': '숨김 또는 완전 투명 레이어 {{n}}개 포함',
+  'creative.pgFileDownload': '레이어 {{format}} 다운로드',
   'creative.pgLayerFrame': '현재 프레임을 레이어로 보드에 추가',
   'creative.pgLift': '레이어',
   'creative.pgChooseParts': '저장할 파트 선택',

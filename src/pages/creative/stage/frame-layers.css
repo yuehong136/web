@@ -115,6 +115,15 @@
     height: 2rem;
     border-radius: var(--radius-sm);
     background-size: 10px 10px;
+    --pg-tile: color-mix(in srgb, var(--color-fg) 10%, transparent);
+    background-color: color-mix(
+      in srgb,
+      var(--color-fg-muted) 32%,
+      var(--color-canvas)
+    );
+  }
+  .pg-plate-list img {
+    padding: 2px;
   }
   .pg-plate-list button[aria-pressed='false'] img {
     opacity: 0.38;
@@ -139,16 +148,10 @@
     margin-inline: var(--space-lg);
     margin-block-end: var(--space-md);
   }
-  @container plate (width < 40rem) {
-    .pg-plate-main {
-      display: flex;
-      flex-direction: column;
-      padding: var(--space-sm);
-      gap: var(--space-sm);
-    }
-    .pg-plate-matte {
-      min-height: clamp(8rem, 27dvh, 16rem);
-    }
+  .pg-plate-main aside {
+    container: parts / inline-size;
+  }
+  @container parts (width >= 15rem) {
     .pg-plate-list {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       margin-block: var(--space-xs);
@@ -159,6 +162,44 @@
     }
     .pg-plate-list button > span {
       width: min(24%, 2.5rem);
+    }
+  }
+  @media (height < 39rem) {
+    @container plate (width >= 40rem) {
+      .pg-plates header,
+      .pg-plates footer {
+        padding: var(--space-sm) var(--space-md);
+      }
+      .pg-plate-main {
+        height: min(26rem, calc(100dvh - 9rem));
+        gap: var(--space-sm);
+        padding: var(--space-sm);
+        grid-template-columns: minmax(0, 1fr) max(39%, 16rem);
+        grid-template-rows: minmax(0, 1fr);
+        overflow: hidden;
+      }
+      .pg-plate-matte {
+        height: 100%;
+        min-height: 0;
+      }
+      .pg-plates aside {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: var(--space-xs);
+      }
+    }
+  }
+  @container plate (width < 40rem) {
+    .pg-plate-main {
+      display: flex;
+      flex-direction: column;
+      padding: var(--space-sm);
+      gap: var(--space-sm);
+    }
+    .pg-plate-matte {
+      flex: none;
+      height: clamp(8rem, 27dvh, 16rem);
+      min-height: 0;
     }
     .pg-plates header,
     .pg-plates footer {

@@ -338,6 +338,28 @@ export const creative = {
       ),
     )
   },
+  boardFile(
+    pid: string,
+    revision: string,
+    kind: 'psd' | 'ora',
+    hidden = false,
+    signal?: AbortSignal,
+  ) {
+    const mime =
+      kind === 'psd' ? 'image/vnd.adobe.photoshop' : 'image/openraster'
+    const file = kind === 'psd' ? 'board.psd' : 'board.ora'
+    return studioBlob(
+      projectPath(pid) +
+        '/revisions/' +
+        studioPart(revision) +
+        '/' +
+        file +
+        (hidden ? '?include_hidden=yes' : ''),
+      [mime],
+      256 * 1024 ** 2,
+      signal,
+    )
+  },
   boardPoster(pid: string, revision: string, signal?: AbortSignal) {
     return readStudioMedia(signal, () =>
       studioBlob(

@@ -5,7 +5,6 @@ import { newId } from '@/api/creative'
 import type { Cut } from '@/api/creative-document'
 import {
   stageAPI,
-  type Plate,
   type PlateName,
   type FrameUpload,
 } from '@/api/creative-stage'
@@ -25,6 +24,7 @@ import { useObjectUrl } from '@/pages/creative/media'
 import { useDesk, useSession } from '@/pages/creative/session'
 import { timecode } from '@/pages/creative/timeline'
 import { insertPlates } from '@/pages/creative/stage/plate-board'
+import type { PreviewPlate } from '@/pages/creative/stage/plates'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import './frame-layers.css'
 
@@ -42,7 +42,7 @@ type Frozen = {
   view: Label
   draft: boolean
   language: FrameUpload['language']
-  planes?: Plate[]
+  planes?: PreviewPlate[]
   failed?: boolean
   keys: Map<string, string>
 }
@@ -57,7 +57,7 @@ export function FrameLayers({
   disabled,
 }: {
   s: Stage
-  capture: (size: [number, number]) => Promise<Plate[]> | undefined
+  capture: (size: [number, number]) => Promise<PreviewPlate[]> | undefined
   disabled: boolean
 }) {
   const { assets, pid, caps, store } = useSession()
@@ -132,7 +132,7 @@ export function FrameLayers({
         format: doc.format,
         language: frozen.language,
         frame: frozen.time,
-        planes: chosen,
+        planes: chosen.map(({ piece, png }) => ({ piece, png })),
       },
       {
         onSuccess(items) {
@@ -256,31 +256,37 @@ export function FrameLayers({
                 <aside>
                   <h3>{tx('pgChooseParts')}</h3>
                   <div className="pg-plate-list">
-                    {[...frozen.planes].reverse().map(({ piece, png }) => {
-                      const show = !hidden.includes(piece)
-                      return (
-                        <button
-                          type="button"
-                          key={piece}
-                          aria-pressed={show}
-                          disabled={busy || !!issue}
-                          onClick={() => {
-                            upload.reset()
-                            setHidden((prev) =>
-                              prev.includes(piece)
-                                ? prev.filter((k) => k !== piece)
-                                : [...prev, piece],
-                            )
-                          }}
-                        >
-                          <span>
-                            <Picture png={png} />
-                          </span>
-                          {tx(names[piece])}
-                          {show ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
-                        </button>
-                      )
-                    })}
+                    {[...frozen.planes]
+                      .reverse()
+                      .map(({ piece, png, thumbnail }) => {
+                        const show = !hidden.includes(piece)
+                        return (
+                          <button
+                            type="button"
+                            key={piece}
+                            aria-pressed={show}
+                            disabled={busy || !!issue}
+                            onClick={() => {
+                              upload.reset()
+                              setHidden((prev) =>
+                                prev.includes(piece)
+                                  ? prev.filter((k) => k !== piece)
+                                  : [...prev, piece],
+                              )
+                            }}
+                          >
+                            <span>
+                              <Picture png={thumbnail ?? png} />
+                            </span>
+                            {tx(names[piece])}
+                            {show ? (
+                              <Eye aria-hidden />
+                            ) : (
+                              <EyeOff aria-hidden />
+                            )}
+                          </button>
+                        )
+                      })}
                   </div>
                   <p>{tx('pgPlateNote')}</p>
                 </aside>

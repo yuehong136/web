@@ -193,7 +193,10 @@ function Studio({ owner }: { owner: string }) {
           pid={pid}
           caps={caps.data}
           start={
-            version
+            version ||
+            (params.get('view') === 'board' &&
+              !params.has('mission') &&
+              !params.has('stage'))
               ? { mode: 'board', pid, branch: bid, goal: '' }
               : initial?.pid === pid && initial.branch === bid
                 ? initial

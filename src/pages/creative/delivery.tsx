@@ -11,6 +11,7 @@ import {
   Plus,
 } from 'lucide-react'
 import { download } from './download'
+import { BoardFiles } from '@/pages/creative/board-files'
 import { useSceneVersion } from './use-scene-version'
 import { creative, newId } from '@/api/creative'
 import { jobs, pending, type Receipt } from '@/api/creative-jobs'
@@ -221,6 +222,15 @@ function Snapshot({ direct = false }: { direct?: boolean }) {
         </Button>
       )}
       <Problem reason={original.error ?? transfer.error} />
+      {!session.sharedBranch &&
+        !!caps.board_exports?.length &&
+        !!base.document.board.layers.length && (
+          <BoardFiles
+            key={base.id}
+            base={base}
+            disabled={dirty || transfer.isPending || original.isPending}
+          />
+        )}
     </section>
   )
 }
