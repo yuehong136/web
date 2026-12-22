@@ -2,7 +2,6 @@ export const importLabels = {
   'skills.imports.sameFiles': '파일 목록과 내용이 일치합니다.',
   'skills.imports.purpose': '용도와 적용 범위 보기',
   'skills.imports.clawhub': 'ClawHub',
-  'skills.imports.clawPlaceholder': '@mustbesimo/cinematic-scroll',
   'skills.imports.clawAddress': 'ClawHub 링크 또는 @게시자/스킬',
   'skills.imports.clawHelp':
     '같은 이름의 스킬이 있을 수 있으니 게시자와 버전을 확인하세요.',
@@ -11,7 +10,7 @@ export const importLabels = {
   'skills.imports.clawLatest': '비워 두면 미리볼 때의 최신 버전으로 고정',
   'skills.imports.badRelease': '3.1.1처럼 정확한 버전을 입력하세요.',
   'skills.imports.badClawAddress':
-    '공개 링크와 게시자, 버전을 확인하세요. 예시는 @mustbesimo/cinematic-scroll입니다.',
+    '공개 링크와 게시자, 버전을 확인하세요. 예시를 선택하면 주소 형식을 확인할 수 있습니다.',
   'skills.imports.limited': '요청이 많습니다. 잠시 후 다시 시도하세요.',
   'skills.imports.clawUnavailable':
     '지금은 ClawHub 버전을 확인할 수 없습니다. 잠시 후 다시 시도하세요.',

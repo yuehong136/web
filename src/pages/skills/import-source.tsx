@@ -16,6 +16,11 @@ import { Input } from '@/components/ui/input'
 import { useImports, type Fields } from './import-model'
 
 const sampleRepository = 'anthropics/skills'
+const sampleRelease = {
+  publisher: 'mustbesimo',
+  slug: 'cinematic-scroll',
+  version: '3.1.1',
+} as const
 const modes = [
   ['github', GitBranch],
   ['clawhub', PackageSearch],
@@ -75,7 +80,7 @@ export function SourceFields({
               onChange={(e) =>
                 change({ ...fields, locator: e.target.value, release: '' })
               }
-              placeholder={tx('clawPlaceholder')}
+              placeholder={`@${sampleRelease.publisher}/${sampleRelease.slug}`}
             />
             <p>{tx('clawHelp')}</p>
             <Button
@@ -85,9 +90,8 @@ export function SourceFields({
               onClick={() => {
                 change({
                   ...fields,
-                  locator:
-                    'https://clawhub.ai/mustbesimo/skills/cinematic-scroll',
-                  release: '3.1.1',
+                  locator: `https://clawhub.ai/${sampleRelease.publisher}/skills/${sampleRelease.slug}`,
+                  release: sampleRelease.version,
                 })
                 requestAnimationFrame(() => focus.current?.focus())
               }}

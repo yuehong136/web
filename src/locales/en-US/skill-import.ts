@@ -2,7 +2,6 @@ export const importLabels = {
   sameFiles: 'File list and contents match.',
   purpose: 'What this skill is for',
   clawhub: 'ClawHub',
-  clawPlaceholder: '@mustbesimo/cinematic-scroll',
   clawAddress: 'ClawHub URL or @publisher/skill',
   clawHelp:
     'Different publishers can use the same name. Check the publisher and release.',
@@ -11,7 +10,7 @@ export const importLabels = {
   clawLatest: 'Optional. Leave blank to pin the latest at preview.',
   badRelease: 'Enter an exact release such as 3.1.1.',
   badClawAddress:
-    'Check the public URL, publisher and release. Try @mustbesimo/cinematic-scroll.',
+    'Check the public URL, publisher and release. Choose the example to see the address format.',
   limited: 'Too many requests. Try again later.',
   clawUnavailable:
     'Cannot verify this ClawHub release right now. Try again later.',
