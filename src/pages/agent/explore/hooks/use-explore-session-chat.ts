@@ -264,6 +264,10 @@ export function useExploreSessionChat({
       void queryClient.invalidateQueries({
         queryKey: agentQueryKeys.session(id, activeSessionId),
       })
+      // Session cards derive their outcome from the list's own saved snapshot.
+      void queryClient.invalidateQueries({
+        queryKey: agentQueryKeys.sessionsByCanvas(id),
+      })
     },
     [queryClient],
   )

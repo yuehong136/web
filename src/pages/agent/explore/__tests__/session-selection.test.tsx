@@ -22,6 +22,50 @@ afterEach(async () => {
 })
 
 describe('Explore selected session and creation ownership', () => {
+  it.each(['error', 'workflow_finished'])(
+    'refreshes only this canvas session lists after an owned %s terminal',
+    async (event) => {
+      harness = await mountChat({ id: 'B' })
+      const lists = [
+        agentKeys.sessions('canvas'),
+        agentKeys.sessions('canvas', { page: 2, keywords: 'run' }),
+      ]
+      const unrelated = [
+        agentKeys.sessions('other'),
+        agentKeys.session('canvas', 'A'),
+      ]
+      const cache = harness.queryClient
+      for (const key of [...lists, ...unrelated]) cache.setQueryData(key, {})
+      const body = stream()
+      api.runAgentSession.mockResolvedValueOnce(body.response)
+      const { pending } = await harness.start('run')
+      for (const key of lists)
+        expect(cache.getQueryState(key)?.isInvalidated).toBe(false)
+      await act(async () => {
+        body.emit({
+          event,
+          session_id: 'B',
+          data:
+            event === 'error'
+              ? { error: 'failed' }
+              : { outputs: { content: 'done' } },
+        })
+        body.done()
+        await pending
+      })
+      expect(harness.chat.status).toBe(
+        event === 'error'
+          ? AgentRuntimeStatus.ERROR
+          : AgentRuntimeStatus.SUCCESS,
+      )
+      for (const key of lists)
+        expect(cache.getQueryState(key)?.isInvalidated).toBe(true)
+      for (const key of unrelated)
+        expect(cache.getQueryState(key)?.isInvalidated).toBe(false)
+      expect(api.runAgentSession).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('reopens the persisted recovery once and keeps the preceding step failure out of the answer', async () => {
     const source = 'VariableAssigner:source'
     const target = 'Message:recovery'
