@@ -263,8 +263,12 @@ export function RenderSetup({
             </>
           ) : stale ? (
             <>
-              <Problem reason={reload.error ?? failure} />
-              {hasHistory && <small>{tx('tmNonrecover')}</small>}
+              {reload.error ? (
+                <Problem reason={reload.error} />
+              ) : (
+                <output>{tx('xrNewBoard')}</output>
+              )}
+              {hasHistory && <small>{tx('xrUndoLoss')}</small>}
               <Button disabled={disabled} onClick={() => reload.mutate()}>
                 <RefreshCw />
                 {tx('reopen')}

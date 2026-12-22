@@ -17,6 +17,7 @@ import {
 import { keyOf } from '../common'
 import type { DeskStore } from '../desk'
 import { newLayer } from '../edit-policy'
+import { outside } from '../render-source'
 import { RenderPanel } from '../render-panel'
 import { SessionProvider, useSession } from '../session'
 import { data, caps, space, picture, alternate, rev } from './studio-fixtures'
@@ -317,4 +318,23 @@ it('requires reloading before a changed board can be approved and never retries 
   expect(vi.mocked(renders.preview).mock.lastCall?.[0].revision).toBe(next.id)
   expect(renders.start).toHaveBeenCalledTimes(1)
   expect(renders.read).not.toHaveBeenCalled()
+})
+
+it('locates off-frame pivots using both axes without moving points exactly on the edge', () => {
+  const source = newLayer('image', {
+    x: 620,
+    y: 981,
+    width: 372,
+    height: 231,
+    pivot: { x: 128, y: 509, angle: -47 },
+  })
+  expect(outside(source)).toMatchObject([{ label: 'xrBelow', value: 9.9 }])
+  expect(outside({ ...source, x: -100, y: -120 })).toMatchObject([
+    { label: 'xrToLeft', value: 5.2 },
+    { label: 'xrAbove', value: 0.2 },
+  ])
+  expect(outside(newLayer('image', { x: 500, y: 500 }))).toEqual([])
+  expect(outside(newLayer('image', { x: 501, y: 500 }))).toMatchObject([
+    { label: 'xrToRight', value: 0.1 },
+  ])
 })

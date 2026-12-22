@@ -125,6 +125,7 @@
       var(--color-fill-muted);
   }
   .csr-sheet {
+    container-type: inline-size;
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -166,6 +167,50 @@
   .csr-pivot svg {
     width: 1.1rem;
     height: 1.1rem;
+  }
+  .csr-edge {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100% - var(--space-sm));
+    width: max-content;
+    min-height: 2rem;
+    gap: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 1px 5px var(--color-scrim);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-size: var(--text-xs);
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .csr-edge:hover {
+    background: var(--color-fg);
+    color: var(--color-surface);
+  }
+  .csr-edge bdi {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .csr-edge svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  @container (width < 18rem) {
+    .csr-edge span {
+      display: none;
+    }
+    .csr-edge {
+      padding: 2px;
+      min-height: 1.75rem;
+    }
   }
   .csr-strip {
     justify-content: center;

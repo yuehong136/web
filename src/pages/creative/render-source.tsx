@@ -1,5 +1,13 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Crosshair } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Crosshair,
+} from 'lucide-react'
 import type { Asset, Layer } from '@/api/creative-document'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { centre, placeImage } from './board-geometry'
@@ -33,15 +41,51 @@ export function useStripFocus(value: string) {
   return selected
 }
 
+export function outside(layer: Layer) {
+  // Integer board units avoid false positives on the exact right and bottom edges.
+  const pin = layer.pivot ?? centre
+  const axes = [
+    {
+      n: layer.x * 1000 + pin.x * layer.width,
+      lo: 'xrToLeft',
+      hi: 'xrToRight',
+      before: ArrowLeft,
+      after: ArrowRight,
+    },
+    {
+      n: layer.y * 1000 + pin.y * layer.height,
+      lo: 'xrAbove',
+      hi: 'xrBelow',
+      before: ArrowUp,
+      after: ArrowDown,
+    },
+  ] as const
+  return axes.flatMap(({ n, lo, hi, before, after }) => {
+    const delta = Math.max(-n, n - 1e6, 0)
+    if (!delta) return []
+    const value = Math.round(delta / 1000) / 10
+    return [
+      {
+        label: n < 0 ? lo : hi,
+        Icon: n < 0 ? before : after,
+        value: value || '<0.1',
+      },
+    ]
+  })
+}
+
 export function SelectionGuide({
   item,
   dimensions,
   solo,
+  isolate,
 }: {
   item: RenderPart
   dimensions: [number, number]
   solo: boolean
+  isolate: () => void
 }) {
+  const tx = useText()
   const { layer, asset } = item
   const pivot = layer.pivot ?? centre
   const [w, h] = solo
@@ -53,6 +97,14 @@ export function SelectionGuide({
   const x = (layer.x * w) / 1000
   const y = (layer.y * h) / 1000
   const angle = solo ? 0 : pivot.angle
+  const offsets = solo ? [] : outside(layer)
+  const explanation = offsets.length
+    ? [
+        tx('xrBeyond'),
+        ...offsets.map((d) => tx(d.label, { value: d.value })),
+        tx('xrSolo'),
+      ].join(' · ')
+    : ''
   return (
     <>
       {!solo && (
@@ -68,13 +120,38 @@ export function SelectionGuide({
           </g>
         </svg>
       )}
-      <span
-        className="csr-pivot"
-        style={{ left: (cx / w) * 100 + '%', top: (cy / h) * 100 + '%' }}
-        aria-hidden
-      >
-        <Crosshair />
-      </span>
+      {offsets.length > 0 ? (
+        <button
+          type="button"
+          className="csr-edge"
+          aria-label={explanation}
+          title={explanation}
+          onClick={isolate}
+          style={{
+            left:
+              'clamp(min(50%,6rem),' +
+              (100 * cx) / w +
+              '%,max(50%,100% - 6rem))',
+            top: 'clamp(1.5rem,' + (100 * cy) / h + '%,100% - 1.5rem)',
+          }}
+        >
+          <span>{tx('xrBeyond')}</span>
+          {offsets.map(({ label, value, Icon }) => (
+            <bdi key={label}>
+              <Icon aria-hidden />
+              {value}%
+            </bdi>
+          ))}
+        </button>
+      ) : (
+        <span
+          className="csr-pivot"
+          style={{ left: (cx / w) * 100 + '%', top: (cy / h) * 100 + '%' }}
+          aria-hidden
+        >
+          <Crosshair />
+        </span>
+      )}
     </>
   )
 }
@@ -105,13 +182,14 @@ export function RenderSource({
     : size[0] / size[1]
   const pivot = layer.pivot ?? centre
   const focused = useStripFocus(layer.id)
+  const toolbar = useRef<HTMLElement>(null)
   const move = (delta: number) => {
     const next = parts[(current + delta + parts.length) % parts.length]
     if (next && !disabled) pick(next.layer.id)
   }
   return (
     <section className="csr-stage">
-      <header className="csr-toolbar">
+      <header className="csr-toolbar" ref={toolbar}>
         <strong title={asset.name}>
           <bdi>{asset.name}</bdi>
         </strong>
@@ -139,7 +217,19 @@ export function RenderSource({
           ) : (
             proof
           )}
-          <SelectionGuide item={item} dimensions={size} solo={solo} />
+          <SelectionGuide
+            item={item}
+            dimensions={size}
+            solo={solo}
+            isolate={() => {
+              toolbar.current
+                ?.querySelector<HTMLButtonElement>(
+                  'button[role="radio"][value="solo"]',
+                )
+                ?.focus({ preventScroll: true })
+              setView('solo')
+            }}
+          />
         </div>
       </div>
       <div className="csr-metrics">

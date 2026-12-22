@@ -21,8 +21,15 @@ export const renderLabels = {
   'creative.xrTool': '렌더링 스킬',
   'creative.xrRegistration': '회전축 확인표',
   'creative.xrOrrery': '혼천의 턴테이블',
-  'creative.xrPlate': '평면 확인표',
-  'creative.xrFilm': '3초 턴테이블',
+  'creative.xrBeyond': '프레임 밖 회전축',
+  'creative.xrBelow': '아래 {{value}}%',
+  'creative.xrAbove': '위 {{value}}%',
+  'creative.xrToLeft': '왼쪽 {{value}}%',
+  'creative.xrToRight': '오른쪽 {{value}}%',
+  'creative.xrNewBoard':
+    '보드가 변경되었습니다. 최신 버전을 불러온 후 포즈와 회전축을 다시 확인하세요.',
+  'creative.xrUndoLoss':
+    '불러오면 현재 탭의 실행 취소 및 다시 실행 기록이 지워집니다.',
   'creative.xrImage': 'PNG · {{width}} × {{height}} 픽셀',
   'creative.xrMovie': 'MP4 · 3초 · 초당 24프레임',
   'creative.xrColor': '색상',
