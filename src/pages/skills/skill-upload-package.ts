@@ -1,5 +1,18 @@
+import { z } from 'zod'
 import { APIError } from '@/api/client'
 import type { SkillManifest } from '@/api/skill-types'
+
+export const uploadFields = z.object({
+  name: z
+    .string()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .max(64),
+  version: z
+    .string()
+    .regex(
+      /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/,
+    ),
+})
 
 const rejectPackage = () =>
   new APIError(422, 'INVALID_PACKAGE', 'Invalid skill package')

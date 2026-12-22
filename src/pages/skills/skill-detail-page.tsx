@@ -1,5 +1,5 @@
 import { SkillDocument } from './skill-document'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { SkillFileTree } from './skill-file-tree'
@@ -23,6 +23,10 @@ import {
   saveSkillBlob,
   useSkillOperationRoute,
 } from './skill-shared'
+
+const ImportRecord = lazy(() =>
+  import('./import-record').then((m) => ({ default: m.ImportRecord })),
+)
 
 function FilePreview({
   space,
@@ -224,6 +228,18 @@ export function SkillDetailPage() {
                   })}
                 </p>
               )}
+              {version?.state === 'installed' &&
+                capabilities.data?.reviewed_imports && (
+                  <Suspense fallback={<output>{t('skills.loading')}</output>}>
+                    <ImportRecord
+                      key={version.id}
+                      name={skill.name + ' · ' + version.version}
+                      space={spaceId}
+                      version={version.id}
+                      digest={version.content_digest}
+                    />
+                  </Suspense>
+                )}
               <SkillError error={files.error} />
               <div className="flex gap-space-sm md:hidden">
                 <Button

@@ -3,7 +3,6 @@ import { Label } from '@/components/ui/label'
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { skillsAPI } from '@/api/skills'
 import { APIError } from '@/api/client'
@@ -20,19 +19,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { prepareSkillDirectory } from './skill-upload-package'
+import { prepareSkillDirectory, uploadFields } from './skill-upload-package'
 import { SkillError } from './skill-shared'
-const schema = z.object({
-  name: z
-    .string()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-    .max(64),
-  version: z
-    .string()
-    .regex(
-      /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/,
-    ),
-})
 export function SkillUploadDialog({
   space,
   onClose,
@@ -50,7 +38,7 @@ export function SkillUploadDialog({
   const [requestKey, setRequestKey] = useState(() => uuidv4())
   const action = useSkillAction(onAccepted)
   const form = useForm({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(uploadFields),
     defaultValues: { name: '', version: '1.0.0' },
   })
   const changed = () => {

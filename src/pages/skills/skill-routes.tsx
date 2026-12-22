@@ -1,9 +1,7 @@
 import type { ComponentType } from 'react'
 import { useParams, type RouteObject } from 'react-router-dom'
-import { SKILL_PROTOCOL } from '@/api/skill-protocol'
+import { CORE_SKILLS as core } from '@/api/skill-protocol'
 import { routeMeta } from '@/components/layout/route-meta'
-
-const core = SKILL_PROTOCOL === 'ragflow-skills-v1'
 
 /** A skill page starts over when the space or the skill in the address changes. */
 function keyedBySkill(Page: ComponentType): ComponentType {

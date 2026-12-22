@@ -8,6 +8,7 @@ export function parseSkillProtocol(value: unknown): SkillProtocol {
   throw new Error('Unsupported VITE_SKILLS_API_PROTOCOL')
 }
 
-export const SKILL_PROTOCOL = parseSkillProtocol(
-  import.meta.env?.VITE_SKILLS_API_PROTOCOL,
-)
+// Vite replaces this flag at build time. Reject unsupported deployments before rendering routes.
+parseSkillProtocol(import.meta.env?.VITE_SKILLS_API_PROTOCOL)
+export const CORE_SKILLS =
+  import.meta.env?.VITE_SKILLS_API_PROTOCOL === 'ragflow-skills-v1'

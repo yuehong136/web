@@ -97,6 +97,7 @@ export const skillCapabilitiesSchema = z.object({
   writable: z.boolean(),
   schema_version: z.literal(1),
   sources: z.array(z.literal('local')),
+  reviewed_imports: z.boolean().optional(),
   search_modes: z.array(z.enum(['keyword', 'vector', 'hybrid'])),
   search_available: z.boolean(),
   storage_available: z.boolean(),

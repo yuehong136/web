@@ -56,7 +56,7 @@ const compilation = {
   methodMax_lines: '최대 줄 수',
   methodInclude: '필수 포함',
   methodExcludeText: '포함 금지',
-  methodNumeric: '1~480',
+  methodNumeric: '1~480 사이',
   methodPhrase: '키워드',
   methodAdd: '규칙 추가',
   methodRemove: '규칙 {{n}} 삭제',

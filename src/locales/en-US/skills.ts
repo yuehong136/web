@@ -1,7 +1,9 @@
+import { importLabels } from './skill-import'
 import { methodLabels } from './skill-use'
 export const skillsResource = {
   skills: {
     use: methodLabels,
+    imports: importLabels,
     readOnly:
       'This library is available for reading and download. Changes are disabled on this service.',
     advanced: 'Advanced settings',

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PackagePlus, Search, Settings2, Trash2, Upload } from 'lucide-react'
@@ -38,6 +38,9 @@ import {
   useSkillOperationRoute,
 } from './skill-shared'
 
+const SkillImport = lazy(() =>
+  import('./skill-import').then((m) => ({ default: m.SkillImport })),
+)
 const PAGE_SIZE = 20
 type Mode = 'browse' | 'retrieve'
 
@@ -126,6 +129,7 @@ export function SkillSpacePage() {
       : !items.length
         ? 'empty'
         : 'content'
+  const reviewed = capabilities.data?.reviewed_imports === true
   const canUpload = writable && Boolean(capabilities.data?.storage_available)
 
   return (
@@ -149,7 +153,7 @@ export function SkillSpacePage() {
             {state === 'empty' && !retrieving && !keywords ? null : (
               <Button disabled={!canUpload} onClick={() => setDialog('upload')}>
                 <Upload className="size-icon-sm" aria-hidden="true" />
-                {t('skills.upload')}
+                {t(reviewed ? 'skills.imports.title' : 'skills.upload')}
               </Button>
             )}
           </>
@@ -302,7 +306,7 @@ export function SkillSpacePage() {
                   onClick={() => setDialog('upload')}
                 >
                   <Upload className="size-icon-sm" aria-hidden="true" />
-                  {t('skills.upload')}
+                  {t(reviewed ? 'skills.imports.title' : 'skills.upload')}
                 </Button>
               }
             />
@@ -363,7 +367,17 @@ export function SkillSpacePage() {
           }
         />
       </CollectionTemplate>
-      {dialog === 'upload' && (
+      {dialog === 'upload' && reviewed && (
+        <Suspense fallback={<output>{t('skills.loading')}</output>}>
+          <SkillImport
+            space={spaceId}
+            spaceName={space.data?.name ?? t('skills.title')}
+            onClose={() => setDialog(null)}
+            onAccepted={tracker.accepted}
+          />
+        </Suspense>
+      )}
+      {dialog === 'upload' && !reviewed && (
         <SkillUploadDialog
           space={spaceId}
           onClose={() => setDialog(null)}

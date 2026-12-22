@@ -106,6 +106,8 @@ export function useSkillAction(
   const keys = useRef(new Map<string, string>())
   const mutation = useMutation({
     mutationFn: (request: () => Promise<unknown>) => request(),
+    // Import requests capture the selected files. Drop them when the dialog closes.
+    gcTime: 0,
     meta: { errorFeedback: MutationErrorFeedback.Local },
     retry: false,
     onError: () => {
