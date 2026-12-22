@@ -22,6 +22,7 @@ import { Representation } from './representation'
 import { Feedback, Pager } from './common'
 
 import { Markdown } from './markdown'
+import { CreateMethod } from './method-author'
 import { History } from './history'
 import { DownloadMarkdown, Sources } from './article-tools'
 export function Article({ id, page }: { id: string; page: ArtifactItem }) {
@@ -290,12 +291,18 @@ function Wiki({ id }: { id: string }) {
     </>
   )
 }
+const skillChecks = {
+  staleTime: 0,
+  gcTime: 0,
+  refetchOnWindowFocus: 'always',
+} as const
 function Skill({ id, node }: { id: string; node: SkillNode }) {
   const { t } = useTranslation()
   const [enabled, toggle] = useState(false)
   const skill = useQuery({
     queryKey: compilationKeys.result(id, 'skill', node.skill_kwd),
     queryFn: () => compilationAPI.skill(id, node.skill_kwd),
+    ...skillChecks,
     enabled,
     retry: false,
   })
@@ -309,8 +316,9 @@ function Skill({ id, node }: { id: string; node: SkillNode }) {
         <div className="grid min-w-0 gap-space-sm border-l border-line pl-space-sm">
           <Feedback error={skill.error} retry={() => void skill.refetch()} />
           {skill.isPending && t('knowledge.common.loading')}
-          {skill.data ? (
+          {skill.data && !skill.isError ? (
             <>
+              <CreateMethod dataset={id} node={skill.data.id} />
               <Markdown text={skill.data.md_with_weight} />
               <DownloadMarkdown
                 title={node.skill_kwd}
@@ -334,6 +342,7 @@ function Skills({ id }: { id: string }) {
   const tree = useQuery({
     queryKey: compilationKeys.result(id, 'skills'),
     queryFn: () => compilationAPI.skills(id),
+    ...skillChecks,
     retry: false,
   })
   if (tree.isError)

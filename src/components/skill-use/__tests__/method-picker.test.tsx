@@ -200,3 +200,55 @@ it('shows normalized progress and zoom for every key, without inventing a durati
     ['100%', '116%'],
   ])
 })
+
+it('rechecks a knowledge release on attach and clears a revoked preview without applying it', async () => {
+  const source = { ...address, provider: 'knowledge' as const }
+  const edition = { ...pin, ...source }
+  vi.mocked(skillUse.discover).mockResolvedValue({
+    items: [{ ...item, address: source }],
+    next: null,
+  })
+  vi.mocked(skillUse.preview).mockImplementation(async (req) => ({
+    ...shown(req),
+    pin: edition,
+    automatic: false,
+    compiled_node: 'b'.repeat(16),
+    resources: [{ path: 'SKILL.md', size: 20, readable: false }],
+  }))
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MethodPicker
+          host="agent"
+          goal=""
+          options={{
+            ...options,
+            knowledge: true,
+            spaces: [
+              { id: address.space_id, name: item.space, provider: 'knowledge' },
+            ],
+          }}
+          uses={[]}
+          onApply={apply}
+          onClose={() => {}}
+        />
+      </QueryClientProvider>,
+    ),
+  )
+  await until(() => !!get('.mu-hit'))
+  await act(async () => get('.mu-hit')!.click())
+  await until(() => !!get('.mu-description a'))
+  expect(get('.mu-description a')!.getAttribute('href')).toContain(
+    '&version=' + pin.version_id,
+  )
+  vi.mocked(skillUse.preview).mockRejectedValue(
+    new APIError(404, 'revoked', 'hidden'),
+  )
+  await act(async () => get('.mu-action button')!.click())
+  await until(() => !!get('.mu-description [role=alert]'))
+  expect(vi.mocked(skillUse.preview).mock.calls.at(-1)?.[0].expected).toEqual(
+    edition,
+  )
+  expect(get('.mu-read')).toBeNull()
+  expect(apply).not.toHaveBeenCalled()
+})

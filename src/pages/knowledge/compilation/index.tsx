@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { KnowledgeSectionTemplate } from '@/pages/knowledge/components/knowledge-section-template'
 import { DocumentOutline } from './document-outline'
 import { Results } from './results'
+import { LinkedMethod } from './method-author'
 import { CompilationSearch } from './search'
 import { Templates } from './templates'
 
@@ -16,6 +17,7 @@ export function KnowledgeCompilationPage() {
         className="mx-auto max-w-6xl space-y-space-lg p-space-md text-sm text-fg"
       >
         <p className="text-fg-muted">{t('knowledge.compilation.subtitle')}</p>
+        <LinkedMethod dataset={id} />
         <CompilationSearch id={id} />
         <DocumentOutline id={id} />
         <div className="grid gap-space-xl lg:grid-cols-2">

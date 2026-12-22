@@ -34,6 +34,7 @@ import {
 import {
   methodIssue,
   selection,
+  sourceChecks,
   skillName,
   useMethodOwner,
   useSkillText,
@@ -131,15 +132,24 @@ function Detail({
     implicit: initial?.implicit ?? !!target.implicit,
     expected: initial?.pin,
   }))
+  const knowledge = address.provider === 'knowledge'
+  const pinned = useRef(request.expected)
   const q = useQuery({
     enabled: !!owner,
     queryKey: ['method-use', owner, id, request],
-    queryFn: ({ signal }) => skillUse.preview(request, signal),
+    queryFn: async ({ signal }) => {
+      const preview = await skillUse.preview(
+        knowledge ? { ...request, expected: pinned.current } : request,
+        signal,
+      )
+      if (knowledge && !signal.aborted) pinned.current ??= preview.pin
+      return preview
+    },
     gcTime: 0,
     retry: false,
-    refetchOnWindowFocus: false,
+    ...sourceChecks(knowledge),
   })
-  const p = q.data
+  const p = q.isError ? undefined : q.data
   const active = uses.some((u) => methodKey(u.pin) === methodKey(address))
   const blocked = !options.activation
     ? 'blocked'
@@ -149,6 +159,20 @@ function Detail({
         ? reason?.(p)
         : undefined
   const selected = p ? selection(p, request.implicit) : null
+  async function confirm(apply: (choice: Choice) => void) {
+    if (!selected || blocked || q.isFetching) return
+    if (knowledge) {
+      const check = await q.refetch({ cancelRefetch: false })
+      if (
+        !head.current?.isConnected ||
+        !check.isSuccess ||
+        check.data.pin.version_id !== selected.use.pin.version_id ||
+        check.data.pin.digest !== selected.use.pin.digest
+      )
+        return
+    }
+    apply(selected)
+  }
   return (
     <div className="mu-detail">
       <div className="mu-description" tabIndex={-1} ref={head}>
@@ -190,6 +214,19 @@ function Detail({
               <code title={p.pin.digest}>#{p.pin.digest.slice(0, 10)}</code>
             </div>
             <h3 dir="auto">{skillName(tx, p.pin, p.name)}</h3>
+            {p.compiled_node && (
+              <Button asChild variant="link" size="sm">
+                <a
+                  href={`/knowledge/${p.pin.space_id}/compilation?method=${p.compiled_node}&version=${p.pin.version_id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <BookOpen />
+                  {tx('evidence')}
+                  <ArrowUpRight />
+                </a>
+              </Button>
+            )}
             {p.description && !p.can_render && (
               <p dir="auto">{p.description}</p>
             )}
@@ -224,7 +261,7 @@ function Detail({
             size="sm"
             variant="outline"
             disabled={!selected || !!blocked || q.isFetching}
-            onClick={() => selected && onProject(selected)}
+            onClick={() => void confirm(onProject)}
           >
             <Layers />
             {tx('project')}
@@ -234,7 +271,7 @@ function Detail({
           type="button"
           size="sm"
           disabled={!selected || !!blocked || q.isFetching}
-          onClick={() => selected && onApply(selected)}
+          onClick={() => void confirm(onApply)}
         >
           {active ? <Check /> : <ArrowUpRight />}
           {tx(active ? 'apply' : 'attach')}

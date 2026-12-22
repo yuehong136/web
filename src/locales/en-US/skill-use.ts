@@ -4,6 +4,8 @@ export const methodLabels = {
   title: 'Choose skills for this task',
   subtitle: 'Preview before applying. Choose up to four.',
   scope: 'Search in',
+  knowledge: 'Knowledge',
+  evidence: 'Review sources and examples',
   studio: 'Camera & titles',
   assets: 'Releases',
   core: 'Directory',

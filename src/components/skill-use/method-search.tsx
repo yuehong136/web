@@ -27,7 +27,13 @@ import {
   type MethodSearch,
   type MethodUse,
 } from '@/api/skill-use-contract'
-import { methodIssue, skillName, useMethodOwner, useSkillText } from './model'
+import {
+  methodIssue,
+  skillName,
+  sourceChecks,
+  useMethodOwner,
+  useSkillText,
+} from './model'
 
 type Source = Pick<MethodSearch, 'provider' | 'space_id'> & { label: string }
 function useSources(o: MethodOptions) {
@@ -155,14 +161,16 @@ export function MethodSearchList({
       ),
     getNextPageParam: (p) => p.next,
     retry: false,
-    refetchOnWindowFocus: false,
+    ...sourceChecks(source?.provider === 'knowledge'),
     gcTime: 0,
   })
   if (!source) return <p>{tx('noSource')}</p>
   const hits = new Map(
-    q.data?.pages.flatMap((p) =>
-      p.items.map((item) => [methodKey(item.address), item] as const),
-    ),
+    !q.isError
+      ? q.data?.pages.flatMap((p) =>
+          p.items.map((item) => [methodKey(item.address), item] as const),
+        )
+      : undefined,
   )
   const clear = () => {
     search('')
@@ -175,7 +183,7 @@ export function MethodSearchList({
           value={String(index)}
           onValueChange={(v) => {
             setIndex(Number(v))
-            choose(null, false)
+            search('')
           }}
         >
           <SelectTrigger aria-label={tx('scope')}>
@@ -183,7 +191,10 @@ export function MethodSearchList({
           </SelectTrigger>
           <SelectContent>
             {sources.map((s, i) => (
-              <SelectItem key={s.space_id ?? s.provider} value={String(i)}>
+              <SelectItem
+                key={s.provider + '/' + (s.space_id ?? '')}
+                value={String(i)}
+              >
                 <span className="block min-w-0 truncate" title={s.label}>
                   {s.label}
                 </span>
@@ -237,6 +248,7 @@ export function MethodSearchList({
           </div>
         ) : (
           options.suggest &&
+          source.provider !== 'knowledge' &&
           !!goal.trim() && (
             <Button
               type="button"

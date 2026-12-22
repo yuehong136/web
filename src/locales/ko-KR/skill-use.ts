@@ -4,6 +4,8 @@ export const methodLabels = {
   'skills.use.title': '이번 작업에 쓸 스킬 선택',
   'skills.use.subtitle': '내용을 확인하고 최대 네 개까지 선택하세요.',
   'skills.use.scope': '검색 범위',
+  'skills.use.knowledge': '지식 베이스',
+  'skills.use.evidence': '출처 및 예시 확인',
   'skills.use.studio': '카메라와 자막',
   'skills.use.assets': '게시된 버전',
   'skills.use.core': '디렉터리',

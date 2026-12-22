@@ -3,7 +3,7 @@ import { cameraRecipe, skillPackage } from '@/api/creative-recipes'
 
 const id = z.string().regex(/^[0-9a-f]{32}$/)
 const studio = z.enum(['push', 'drift', 'reveal', 'cover'])
-const provider = z.enum(['core', 'assets', 'studio'])
+const provider = z.enum(['core', 'assets', 'studio', 'knowledge'])
 const host = z.enum(['agent', 'chat', 'studio'])
 const address = {
   provider,
@@ -21,7 +21,8 @@ function validAddress(a: {
 }
 export const methodAddress = z.strictObject(address).refine(validAddress)
 const version = z.string().min(1).max(128)
-const pin = z
+export const compiledNode = z.string().regex(/^[0-9a-f]{16}(?:[0-9a-f]{16})?$/)
+export const pin = z
   .strictObject({
     ...address,
     version_id: z.union([id, studio]),
@@ -52,7 +53,11 @@ const files = z
   .refine((xs) => xs.length === new Set(xs).size)
 export const methodUse = z
   .strictObject({ pin, files, implicit: z.boolean() })
-  .refine((x) => x.pin.provider !== 'studio' || !x.files.length)
+  .refine((x) =>
+    x.pin.provider === 'knowledge'
+      ? !x.files.length && !x.implicit
+      : x.pin.provider !== 'studio' || !x.files.length,
+  )
 export const uses = z
   .array(methodUse)
   .min(1)
@@ -79,8 +84,13 @@ export const methodOptions = z.strictObject({
   activation: z.boolean(),
   suggest: z.boolean(),
   studio: z.boolean(),
+  knowledge: z.boolean().optional(),
   spaces: z.array(
-    z.strictObject({ id, name, provider: z.enum(['assets', 'core']) }),
+    z.strictObject({
+      id,
+      name,
+      provider: z.enum(['assets', 'core', 'knowledge']),
+    }),
   ),
 })
 export const methodSearch = z
@@ -96,6 +106,7 @@ export const methodSearch = z
     (s) =>
       (!s.implicit || !!s.query.trim()) &&
       (s.provider !== 'core' || !!s.space_id) &&
+      (s.provider !== 'knowledge' || (!!s.space_id && !s.implicit)) &&
       (s.provider !== 'studio' || !s.space_id),
   )
 export const methodHits = z.strictObject({
@@ -111,13 +122,18 @@ export const methodHits = z.strictObject({
   ),
   next: z.number().int().positive().max(10000).nullable(),
 })
-export const methodRequest = z.strictObject({
-  host,
-  address: methodAddress,
-  expected: pin.optional(),
-  files,
-  implicit: z.boolean(),
-})
+export const methodRequest = z
+  .strictObject({
+    host,
+    address: methodAddress,
+    expected: pin.optional(),
+    files,
+    implicit: z.boolean(),
+  })
+  .refine(
+    (s) =>
+      s.address.provider !== 'knowledge' || (!s.files.length && !s.implicit),
+  )
 export const methodPreview = z
   .strictObject({
     host,
@@ -125,6 +141,7 @@ export const methodPreview = z
     name,
     description: z.string(),
     automatic: z.boolean(),
+    compiled_node: compiledNode.optional(),
     can_render: z.boolean(),
     context: methodContext,
     resources: z.array(
@@ -138,6 +155,15 @@ export const methodPreview = z
   .refine(
     (p) =>
       p.context.name === p.name &&
+      (p.pin.provider === 'knowledge'
+        ? !!p.compiled_node &&
+          !p.automatic &&
+          p.resources.length === 1 &&
+          p.resources[0].path === 'SKILL.md' &&
+          !p.resources[0].readable &&
+          'instructions' in p.context &&
+          p.context.references.length === 0
+        : !p.compiled_node) &&
       p.can_render === (p.pin.provider === 'studio'),
   )
 export type MethodAddress = z.infer<typeof methodAddress>

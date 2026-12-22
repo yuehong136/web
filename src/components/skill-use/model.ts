@@ -66,10 +66,19 @@ export function selection(p: MethodPreview, implicit: boolean): Choice {
     tool: 'operation' in p.context ? p.context.operation.tool : undefined,
   }
 }
+// Scope rechecks to open views of knowledge-derived skills. A preview can
+// lose access independently of the authenticated session or the query cache.
+export function sourceChecks(live: boolean) {
+  return {
+    staleTime: 0,
+    refetchOnWindowFocus: live ? ('always' as const) : false,
+    refetchInterval: live ? 15_000 : (false as const),
+  }
+}
 export function useDisclosure(host: MethodHost, picks: MethodUse[]) {
   const owner = useMethodOwner()
   const instance = useId()
-  return useQuery({
+  const result = useQuery({
     enabled: !!owner && !!picks.length,
     queryKey: ['method-use', owner, instance, host, picks],
     queryFn: ({ signal }) =>
@@ -87,9 +96,13 @@ export function useDisclosure(host: MethodHost, picks: MethodUse[]) {
           ),
         ),
       ),
-    staleTime: 0,
     gcTime: 0,
     retry: false,
-    refetchOnWindowFocus: false,
+    ...sourceChecks(picks.some((p) => p.pin.provider === 'knowledge')),
   })
+  return {
+    data: result.isError ? undefined : result.data,
+    error: result.error,
+    isFetching: result.isFetching,
+  }
 }

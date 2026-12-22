@@ -4,6 +4,8 @@ export const methodLabels = {
   title: '为这次创作选择技能',
   subtitle: '先看内容，再决定用在哪一步。每次最多选 4 项。',
   scope: '查找范围',
+  knowledge: '知识库',
+  evidence: '核对来源与试用记录',
   studio: '运镜与字幕',
   assets: '发布版',
   core: '目录',
