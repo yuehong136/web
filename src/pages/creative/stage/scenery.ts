@@ -59,15 +59,23 @@ function ring(
   r: number,
   d: number,
   h: number,
+  gallery = false,
 ) {
   const mesh = place(
     parent,
-    new TorusGeometry(r, d, 8, r > 0.3 ? 128 : 64),
+    new TorusGeometry(
+      r,
+      d,
+      8,
+      r > 0.3 ? 128 : 64,
+      gallery ? 1.4 * Math.PI : full,
+    ),
     mat,
     0,
     h,
   )
   mesh.rotateX(-Math.PI / 2)
+  if (gallery) mesh.rotateZ(-0.2 * Math.PI)
   return mesh
 }
 function constellation(parent: Group) {
@@ -98,22 +106,23 @@ function hills(parent: Group, rand: () => number, warm: boolean) {
   for (const [i, tint] of palette.entries()) {
     const positions: number[] = [],
       faces: number[] = []
-    const count = 384
+    const count = 768
     for (let j = 0; j < count; j++) {
       const a = (full * j) / count
-      const radius = 9.4 - 2 * i + 0.3 * cos(4 * a + i)
+      const radius = 21.6 - 3 * i + 0.3 * cos(4 * a + i)
       const h = Math.max(
-        0.43,
-        2.26 -
-          0.52 * i +
-          0.52 * cos(8 * a + i) +
-          0.15 * cos(21 * a) +
+        -0.32,
+        3.25 -
+          1.14 * i +
+          0.96 * cos(8 * a + i) +
+          0.34 * cos(21 * a) +
+          0.25 * sin(46 * a) +
           0.23 * rand(),
       )
       for (const [r, y] of [
         [radius, h],
-        [radius - 0.67, 0.31 * h],
-        [radius - 1.15, -2.2],
+        [radius - 0.67, 0.31 * h - 0.45],
+        [radius - 1.15, -6],
       ]) {
         positions.push(r * sin(a), y, -r * cos(a))
       }
@@ -139,28 +148,29 @@ function terrace(parent: Group, night: boolean) {
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const gold = metal(0xce995d),
     moon = unlit(night ? 0xffaf56 : 0xffe6bc, 2.7)
-  place(parent, new SphereGeometry(1.29, 64, 32), moon, 5.4, 4.1, -12)
+  place(parent, new SphereGeometry(1.42, 64, 32), moon, 7.42, 4.61, -27)
   if (night)
     place(
       parent,
-      new SphereGeometry(1.12, 64, 32),
+      new SphereGeometry(1.27, 64, 32),
       unlit(0x180f26),
-      5.08,
-      3.84,
-      -10.84,
+      7.14,
+      4.42,
+      -25.1,
     )
-  for (const r of [1.53, 1.61])
-    place(parent, new TorusGeometry(r, 0.008, 6, 128), moon, 5.4, 4.1, -12)
+  for (const r of [1.74, 1.84])
+    place(parent, new TorusGeometry(r, 0.012, 6, 128), moon, 7.42, 4.61, -27)
   hills(parent, rand, night)
   const dots: number[] = []
   for (let i = 0; i < 330; i++) {
     const a = full * rand(),
-      r = i < 250 ? 15 : 4.36
+      r = i < 250 ? 31 : 12.7
     dots.push(
       sin(a) * r,
-      i < 250 ? 2.6 + rand() * 10 : 0.15 + 0.7 * rand(),
+      i < 250 ? 3.2 + rand() * 12 : -0.25 + 1.13 * rand(),
       -cos(a) * r,
     )
+    rand() // The offline renderer uses this sample to size the stars.
   }
   const points = new BufferGeometry()
   points.setAttribute('position', new Float32BufferAttribute(dots, 3))
@@ -177,7 +187,7 @@ function terrace(parent: Group, night: boolean) {
     ),
   )
   for (const z of [0.12, 0.39, 0.42])
-    ring(parent, gold, 2.91, z === 0.39 ? 0.006 : 0.018, z)
+    ring(parent, gold, 2.91, z === 0.39 ? 0.006 : 0.018, z, true)
   for (const r of [0.633, 0.69, 1.34, 1.38, 2.88])
     ring(parent, gold, r, 0.004, 0.001)
   const stakes = new BufferGeometry(),
@@ -205,18 +215,24 @@ function terrace(parent: Group, night: boolean) {
     unlit(0xffcc8c, 4),
     8,
   )
+  columns.count = 0
+  beacons.count = 0
   for (let i = 0; i < 40; i++) {
+    if (i > 14 && i < 26) continue
     const main = i % 5 === 0,
       a = (i * full) / 40,
       x = sin(a) * 2.91,
       z = -cos(a) * 2.91
     const r = main ? 0.027 : 0.011
     columns.setMatrixAt(
-      i,
+      columns.count++,
       new Matrix4().makeScale(r, main ? 0.57 : 0.43, r).setPosition(x, 0, z),
     )
     if (main)
-      beacons.setMatrixAt(i / 5, new Matrix4().makeTranslation(x, 0.62, z))
+      beacons.setMatrixAt(
+        beacons.count++,
+        new Matrix4().makeTranslation(x, 0.62, z),
+      )
   }
   parent.add(columns, beacons)
   const marks = new InstancedMesh(stakes, gold, 112)
@@ -256,7 +272,7 @@ function environment(kind: PerformanceTake['set']) {
     depthWrite: false,
     uniforms: {
       sky: {
-        value: new Color(neutral ? 0x728498 : night ? 0x281937 : 0x12364d),
+        value: new Color(neutral ? 0x728498 : night ? 0x261739 : 0x14294e),
       },
       horizon: {
         value: new Color(neutral ? 0xc6cbd3 : night ? 0xdf876c : 0x6491a3),
@@ -266,7 +282,7 @@ function environment(kind: PerformanceTake['set']) {
       'varying float altitude;void main(){altitude=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: [
       'varying float altitude;uniform vec3 sky;uniform vec3 horizon;void main(){',
-      'gl_FragColor=vec4(mix(horizon,sky,smoothstep(0.,0.49,altitude)),1.);',
+      'gl_FragColor=vec4(mix(horizon,sky,smoothstep(0.035,0.32,altitude)),1.);',
       '#include <tonemapping_fragment>',
       '#include <colorspace_fragment>',
       '}',

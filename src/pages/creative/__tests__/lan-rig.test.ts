@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { expect, it, beforeAll, afterAll } from 'vitest'
-import { frameCamera } from '@/pages/creative/stage/scenery'
+import { frameCamera, Scenery } from '@/pages/creative/stage/scenery'
 import { lanSequence } from '@/pages/creative/stage/lan-scene'
 import { performanceSchema } from '@/api/creative-performance'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ActorSkin } from '@/pages/creative/stage/skin'
 import { Kinematics } from '@/pages/creative/stage/kinematics'
@@ -130,5 +130,37 @@ it('keeps the face in view across 480 camera frames, with the armillary in the s
     expect(face, 'face, shot ' + (index + 1)).toBeLessThan(0.94)
     if (index === 1 || index === 2)
       expect(star, 'star, shot ' + (index + 1)).toBeLessThan(0.93)
+  }
+})
+
+it('leaves a clear dolly path through the actual set to the face and feet', () => {
+  const art = new Scenery()
+  const camera = new PerspectiveCamera()
+  const sight = new Raycaster()
+  try {
+    for (const [index, take] of lanSequence().entries()) {
+      for (const frame of [0, 12, 36, 60, 84, 108, 119]) {
+        const pose = rig.pose(take, frame)
+        frameCamera(camera, pose, 16 / 9)
+        art.update(take, pose, rig.orbitPoint(take, pose), false)
+        art.world.updateMatrixWorld(true)
+        const set = art.world.children.filter(
+          (item) => item.visible && item !== art.star,
+        )
+        for (const key of ['Head', 'Hips', 'LeftFoot', 'RightFoot'] as const) {
+          const point = skin.point(key)
+          if (Math.abs(point.clone().project(camera).y) > 1) continue
+          const ray = point.sub(camera.position)
+          sight.far = ray.length() - 0.05
+          sight.set(camera.position, ray.normalize())
+          expect(
+            sight.intersectObjects(set, true).length,
+            [index, frame, key].join('/'),
+          ).toBe(0)
+        }
+      }
+    }
+  } finally {
+    art.dispose()
   }
 })
