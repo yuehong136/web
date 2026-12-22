@@ -378,6 +378,32 @@ export const stageLabels = {
   'creative.pgPropOut': '혼천의 화면 이탈',
   'creative.pgTakeRange': '이 숏의 {{a}}–{{b}}프레임 선택',
   'creative.pgMarkEdge': '구간 선택',
+  'creative.pgDolly': '피사체 유지 · 거리만',
+  'creative.pgDollyOpen': '연출 도우미로 카메라 거리 설계',
+  'creative.pgDollyExample':
+    '잠시 멈췄다가 천천히 뒤로 이동하고 마지막 0.5초는 고정하세요.',
+  'creative.pgDollyWaiting':
+    '촬영 뷰에서 일시 정지하고 측정이 끝날 때까지 기다리세요.',
+  'creative.pgDollyRange': '최소 3프레임을 선택하세요.',
+  'creative.pgDollyFar':
+    '거리 한도를 넘었습니다. 초점 거리를 줄이거나 조준점을 옮겨 주세요.',
+  'creative.pgDollyExtend': '{{a}}–{{b}}프레임으로 확장',
+  'creative.pgDollyOriginal': '현재 거리',
+  'creative.pgDollyLimit': '최소 거리',
+  'creative.pgDollyPeak': '{{time}} 이동 · 최소 {{cm}}cm 필요',
+  'creative.pgDollyAt': '최소 {{cm}}cm',
+  'creative.pgDollyGuide':
+    '거리만 변경합니다. 머리 표본점과 표시된 혼천의에 여백 2.5%를 둡니다. 가림은 따로 확인하세요.',
+  'creative.pgDollyConsent':
+    '{{n}}프레임의 최소 거리를 6프레임씩 요약해 전송합니다. Studio가 매 프레임을 검사하고 필요시 미리보기 전에 카메라를 뒤로 이동합니다.',
+  'creative.pgDollyAdjusted':
+    '{{n}}프레임 중 {{k}}프레임의 거리가 부족해 후보를 최대 {{cm}}cm 뒤로 조정했습니다.',
+  'creative.pgDollyExact':
+    '{{n}}프레임 모두 최소 거리를 충족해 제안 곡선을 유지했습니다.',
+  'creative.framing_infeasible':
+    '구간 경계에서 원본 카메라가 너무 가깝습니다. 구간을 확장하거나 해제하세요.',
+  'creative.framing_too_complex':
+    '여백을 유지하려면 더 많은 키가 필요합니다. 구간을 줄여 보세요.',
   'creative.pgPlayheadHere': '현재 프레임이 이 구간에 있습니다',
   'creative.pgLocalFrames': '{{a}}–{{b}}프레임',
   'creative.pgFramingNote':

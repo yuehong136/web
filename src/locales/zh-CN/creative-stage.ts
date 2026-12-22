@@ -344,6 +344,26 @@ export const stageLabels = {
   pgPropOut: '星仪完全出画',
   pgTakeRange: '选取本镜第 {{a}}–{{b}} 帧',
   pgMarkEdge: '设为选区',
+  pgDolly: '保主体 · 只改机距',
+  pgDollyOpen: '让导演助手规划机距',
+  pgDollyExample: '例如，先停一拍，缓慢拉远，最后半秒定住。',
+  pgDollyWaiting: '请暂停并切回取景，等测量完成。',
+  pgDollyRange: '请选择至少 3 帧。',
+  pgDollyFar: '已超出机距上限。请先缩短焦距或调整瞄准点。',
+  pgDollyExtend: '扩大选区至第 {{a}}–{{b}} 帧',
+  pgDollyOriginal: '当前机距',
+  pgDollyLimit: '最小机距',
+  pgDollyPeak: '跳至 {{time}} · 最少需要 {{cm}} 厘米',
+  pgDollyAt: '至少 {{cm}} cm',
+  pgDollyGuide:
+    '只允许推拉。给头部采样点和已启用的星仪留 2.5% 边距，遮挡需另查。',
+  pgDollyConsent:
+    '将发送 {{n}} 帧的最小机距摘要，每 6 帧一组。服务端会逐帧检查，必要时将机位向后移，再交给你预演。',
+  pgDollyAdjusted:
+    '核对 {{n}} 帧，助手有 {{k}} 帧机距不足。已在候选中最多后移 {{cm}} 厘米。',
+  pgDollyExact: '{{n}} 帧均满足最小机距，保留助手原曲线。',
+  framing_infeasible: '选区接缝处的原机位太近。请扩大或清除选区后重试。',
+  framing_too_complex: '这段运镜无法在关键帧上限内保留边距。请缩短范围。',
   pgPlayheadHere: '当前帧在这个区间内',
   pgLocalFrames: '第 {{a}}–{{b}} 帧',
   pgFramingNote:

@@ -6,6 +6,7 @@ import {
   type MotionWindow,
   type Channel,
   type MotionScope,
+  type Dolly,
   type PerformanceTake,
 } from '@/api/creative-performance'
 import { apiClient } from '@/api/client'
@@ -152,6 +153,7 @@ export type Plan = {
   clip_id: string | null
   motion?: {
     scope: MotionScope
+    dolly?: Dolly
     source: PerformanceTake
     window?: MotionWindow
     channels?: Channel[]

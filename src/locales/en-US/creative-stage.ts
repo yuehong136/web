@@ -373,6 +373,31 @@ export const stageLabels = {
   pgPropOut: 'Armillary off screen',
   pgTakeRange: 'Select shot frames {{a}}–{{b}}',
   pgMarkEdge: 'Select range',
+  pgDolly: 'Keep in frame · distance only',
+  pgDollyOpen: 'Plan a camera move with the director',
+  pgDollyExample:
+    'Hold for a beat, pull back slowly and settle for the last half-second.',
+  pgDollyWaiting: 'Pause in the shot view to finish measuring.',
+  pgDollyRange: 'Select at least three frames.',
+  pgDollyFar:
+    'The distance limit is too low. Shorten the lens or change the aim first.',
+  pgDollyExtend: 'Extend to frames {{a}}–{{b}}',
+  pgDollyOriginal: 'Current distance',
+  pgDollyLimit: 'Minimum distance',
+  pgDollyPeak: 'Go to {{time}} · At least {{cm}} cm needed',
+  pgDollyAt: 'Min. {{cm}} cm',
+  pgDollyGuide:
+    'Dolly only. Leaves 2.5% around sampled head points and the active prop. Check occlusion separately.',
+  pgDollyConsent:
+    'Sends minimum distances for {{n}} frames in groups of six. Studio checks every frame and can move the camera back before preview.',
+  pgDollyAdjusted:
+    'Checked {{n}} frames. The initial move was too close in {{k}}. Adjusted the preview by up to {{cm}} cm.',
+  pgDollyExact:
+    'All {{n}} frames met the minimum. The proposed curve is unchanged.',
+  framing_infeasible:
+    'The original camera is too close at the cut. Extend or clear the range.',
+  framing_too_complex:
+    'This move needs more keys to maintain the margin. Try a shorter range.',
   pgPlayheadHere: 'The playhead is in this range',
   pgLocalFrames: 'Frames {{a}}–{{b}}',
   pgFramingNote:

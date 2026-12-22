@@ -56,6 +56,15 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
           </div>
         )}
         <p>{patch.note}</p>
+        {patch.fit && (
+          <p className="pg-help">
+            {tx(patch.fit.under ? 'pgDollyAdjusted' : 'pgDollyExact', {
+              n: patch.fit.frames,
+              k: patch.fit.under,
+              cm: patch.fit.lift_cm,
+            })}
+          </p>
+        )}
       </div>
       {!active ? (
         allowed ? (

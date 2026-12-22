@@ -1,7 +1,5 @@
-import { useState } from 'react'
 import { Director } from '@/pages/creative/stage/director'
 import { Tasks } from '@/pages/creative/stage/activity'
-import { initialBrief, type Brief } from '@/pages/creative/stage/direction'
 import { useSubmission } from '@/pages/creative/stage/use-submission'
 import { ReturnToDecision } from '@/pages/creative/stage/decision'
 import {
@@ -32,13 +30,6 @@ export function Inspector({ s }: { s: Stage }) {
   const tx = useText()
   const region = s.selected
   const submit = useSubmission(s)
-  const [drafts, edit] = useState<Record<string, Brief>>({})
-  const brief = drafts[s.id] ?? initialBrief
-  const revise = (patch: Partial<Brief>) =>
-    edit((old) => ({
-      ...old,
-      [s.id]: { ...(old[s.id] ?? initialBrief), ...patch },
-    }))
   const work = s.page === 'pgWork'
   const whole = s.page === 'pgWardrobe' || s.page === 'pgRig'
   return (
@@ -91,7 +82,7 @@ export function Inspector({ s }: { s: Stage }) {
           <Tasks s={s} submit={submit} />
         ) : s.page === 'pgAgent' ? (
           s.active ? null : (
-            <Director s={s} brief={brief} revise={revise} submit={submit} />
+            <Director s={s} brief={s.brief} revise={s.revise} submit={submit} />
           )
         ) : s.page === 'pgRig' ? (
           <Rig s={s} />

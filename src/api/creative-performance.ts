@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Format } from '@/api/creative-document'
 
 // Keep these physical controls in sync with api/media/studio_blocking.py.
 // [minimum, maximum, rest]. Angles in degrees, translations in cm, lens in mm.
@@ -199,6 +200,15 @@ export const performanceSchema = z
   })
 
 export type PerformanceTake = z.infer<typeof performanceSchema>
+export type Dolly = { format: Format; minimum_cm: number[] }
+const fitSchema = z
+  .strictObject({
+    frames: z.number().int().min(3).max(144),
+    under: z.number().int().min(0).max(144),
+    lift_cm: z.number().int().min(0).max(935),
+    peak_cm: z.number().int().min(45).max(980),
+  })
+  .refine((f) => f.under <= f.frames)
 export const motionSchema = z
   .strictObject({
     scope,
@@ -210,6 +220,7 @@ export const motionSchema = z
         scope,
         note: z.string().min(1).max(360),
         window: windowSchema.optional(),
+        fit: fitSchema.optional(),
         tracks,
       })
       .nullable(),
@@ -218,6 +229,11 @@ export const motionSchema = z
     ({ scope, patch, window, channels }) =>
       !patch ||
       (patch.scope === scope &&
+        (!patch.fit ||
+          (scope === 'camera' &&
+            channels?.length === 1 &&
+            channels[0] === 'distance' &&
+            (!window || window.end - window.start === patch.fit.frames))) &&
         patch.window?.start === window?.start &&
         patch.window?.end === window?.end &&
         (!window ||

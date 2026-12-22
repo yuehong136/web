@@ -1,14 +1,13 @@
 import {
-  Frustum,
   Matrix4,
   Mesh,
   Object3D,
   PerspectiveCamera,
   Vector3,
+  Vector4,
   type Group,
 } from 'three'
 import type { PerformanceTake } from '@/api/creative-performance'
-import type { Pose } from '@/pages/creative/stage/curves'
 import type { Kinematics } from '@/pages/creative/stage/kinematics'
 import { frameCamera, placeStar } from '@/pages/creative/stage/scenery'
 
@@ -71,46 +70,68 @@ function silhouette(rig: Kinematics) {
   return [...new Set(probes.flatMap((q) => (q.sample ? [q.sample] : [])))]
 }
 
-// An object is fully outside only when one plane excludes all of its
-// samples. Disjoint silhouettes near a corner can remain a crop warning.
-// Keep the fast path for a completely safe or a fully rejected sphere.
-function checkStar(star: Group) {
+// Use homogeneous clip coordinates. Moving the camera backwards along
+// its own axis adds metres to w without changing x or y. A 95% gate
+// leaves 2.5% clearance on each side, at any aspect and focal length.
+function cameraGate() {
+  const clip = new Vector4()
+  let extra = -Infinity,
+    clipped = false,
+    shared = 63
+  return {
+    reset() {
+      clipped = false
+      shared = 63
+      extra = -Infinity
+    },
+    probe(point: Vector3, transform: Matrix4) {
+      const { x, y, z, w } = clip
+        .set(point.x, point.y, point.z, 1)
+        .applyMatrix4(transform)
+      const outside =
+        (x < -w ? 1 : 0) |
+        (x > w ? 2 : 0) |
+        (y < -w ? 4 : 0) |
+        (y > w ? 8 : 0) |
+        (z < -w ? 16 : 0) |
+        (z > w ? 32 : 0)
+      if (outside) clipped = true
+      // A full exit needs all points beyond one common plane. Leave
+      // corner cases as crop warnings when visibility is ambiguous.
+      shared &= outside
+      extra = Math.max(
+        extra,
+        Math.max(Math.abs(x), Math.abs(y)) / 0.95 - w,
+        0.012 - w,
+      )
+    },
+    result() {
+      return { clipped, outside: shared !== 0, extra }
+    },
+  }
+}
+
+function propVertices(star: Group) {
   const points: Vector3[] = []
-  let radius = 0
   for (const mesh of star.children) {
     if (!(mesh instanceof Mesh) || !mesh.visible) continue
     const pos = mesh.geometry.getAttribute('position')
     mesh.updateMatrix()
-    for (let i = 0; i < pos.count; i++) {
-      const point = new Vector3()
-        .fromBufferAttribute(pos, i)
-        .applyMatrix4(mesh.matrix)
-      radius = Math.max(radius, point.length())
-      points.push(point)
-    }
+    for (let i = 0; i < pos.count; i++)
+      points.push(
+        new Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrix),
+      )
   }
   if (!points.length) throw new Error('missing_prop')
-  const local = new Frustum()
-  const vp = new Matrix4()
-  const pose = new Object3D()
-  return (frame: Matrix4, center: Vector3, p: Pose) => {
-    placeStar(pose, center, p)
-    pose.updateMatrix()
-    local.setFromProjectionMatrix(vp.multiplyMatrices(frame, pose.matrix))
-    let clipped = false
-    for (const plane of local.planes) {
-      if (plane.constant >= radius) continue
-      if (plane.constant < -radius) return 'outside'
-      let inside = false
-      for (const point of points) {
-        if (plane.distanceToPoint(point) < 0) clipped = true
-        else inside = true
-        if (inside && clipped) break
-      }
-      if (!inside) return 'outside'
-    }
-    return clipped ? 'crop' : null
-  }
+  return points
+}
+
+export type FrameScan = {
+  take: PerformanceTake
+  aspect: number
+  asset?: string
+  risks: FramingRisk[] | null
+  minimum: number[]
 }
 
 // Every interval uses the same zero-based, end-exclusive clock as local retakes.
@@ -123,7 +144,10 @@ export function framing(
 ) {
   const camera = new PerspectiveCamera(42, aspect, 0.012, 120)
   const vp = new Matrix4(),
-    frustum = new Frustum()
+    transform = new Matrix4()
+  const gate = cameraGate(),
+    prop = new Object3D()
+  const minimum: number[] = []
   const p = new Vector3()
   const findings: FramingRisk[] = []
   const open: Partial<Record<Focus, FramingRisk>> = {}
@@ -140,30 +164,32 @@ export function framing(
   rig.pose(take, 0)
   const samples = silhouette(rig)
   if (!samples.length) throw new Error('invalid_rig')
-  const testProp = take.prop === 'off' ? null : checkStar(star)
+  const vertices = take.prop === 'off' ? null : propVertices(star)
   let f = 0
   return {
+    minimum,
     advance(steps: number) {
       const stop = Math.min(take.frames, f + steps)
       for (; f < stop; f++) {
         const pose = rig.pose(take, f)
         frameCamera(camera, pose, aspect)
-        frustum.setFromProjectionMatrix(
-          vp.multiplyMatrices(
-            camera.projectionMatrix,
-            camera.matrixWorldInverse,
-          ),
-        )
-        if (samples.some((read) => !frustum.containsPoint(read(p)))) {
-          const outside = frustum.planes.some((plane) =>
-            samples.every((read) => plane.distanceToPoint(read(p)) < 0),
-          )
-          record('head', f, outside)
+        vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        gate.reset()
+        for (const read of samples) gate.probe(read(p), vp)
+        const head = gate.result()
+        if (head.clipped) record('head', f, head.outside)
+        let extra = head.extra
+        if (vertices) {
+          gate.reset()
+          placeStar(prop, rig.orbitPoint(take, pose), pose)
+          prop.updateMatrix()
+          transform.multiplyMatrices(vp, prop.matrix)
+          for (const point of vertices) gate.probe(point, transform)
+          const star = gate.result()
+          if (star.clipped) record('prop', f, star.outside)
+          extra = Math.max(extra, star.extra)
         }
-        if (testProp) {
-          const crop = testProp(vp, rig.orbitPoint(take, pose), pose)
-          if (crop) record('prop', f, crop === 'outside')
-        }
+        minimum.push(Math.max(45, Math.ceil(pose.distance + 100 * extra)))
       }
       return f === take.frames ? findings : null
     },

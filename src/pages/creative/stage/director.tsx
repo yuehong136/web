@@ -16,6 +16,8 @@ import { useSession, useJobs, useDesk } from '@/pages/creative/session'
 import { isDirty } from '@/pages/creative/desk'
 import { jointsAtCut } from '@/pages/creative/stage/junctions'
 import { FPS } from '@/pages/creative/timeline'
+import { DollyCard } from '@/pages/creative/stage/dolly-card'
+import { dollyPlan } from '@/pages/creative/stage/dolly'
 import { Menu } from '@/pages/creative/stage/fields'
 import { laneName } from '@/pages/creative/stage/axes'
 import type { Stage } from '@/pages/creative/stage/use-stage'
@@ -126,6 +128,11 @@ export function Director({
   }))
   const disclosure = useDisclosure('studio', intent?.blender ? selected : [])
   const allowed = bounds(s.current, b.target, s.lane, s.selected)
+  const format = useDesk((v) => v.doc.format)
+  const dolly =
+    b.target === 'pgDolly'
+      ? dollyPlan(s.current, s.selected, format, s.source?.asset, s.scan)
+      : undefined
   const span = tx('pgSpan', {
     start: s.selected?.start ?? 0,
     end: (s.selected?.end ?? s.frames) - 1,
@@ -140,6 +147,7 @@ export function Director({
   const tooLong = s.config && s.frames > s.config.max_frames
   const missing = !!s.config && !s.source
   const blocked =
+    !!dolly?.blocked ||
     !s.saved ||
     dirty ||
     !s.editable ||
@@ -164,6 +172,7 @@ export function Director({
           s.selected,
           allowed,
           s.source ? { skills, asset: s.source.asset } : undefined,
+          dolly?.guide,
         )
       : null
   const identical = body && JSON.stringify(intent) === JSON.stringify(body)
@@ -202,7 +211,7 @@ export function Director({
           value={b.text}
           maxLength={1800}
           rows={3}
-          placeholder={tx('pgPrompt')}
+          placeholder={tx(dolly ? 'pgDollyExample' : 'pgPrompt')}
           onChange={(e) => revise({ text: e.target.value })}
         />
         <Menu
@@ -219,7 +228,11 @@ export function Director({
       <div className="pg-setting">
         <span>{tx('pgTarget')}</span>
         <Menu
-          items={targets}
+          items={
+            (s.source && s.frames <= 144) || dolly
+              ? targets
+              : targets.filter((t) => t !== 'pgDolly')
+          }
           label={tx('pgTarget')}
           value={b.target}
           format={(v) =>
@@ -244,6 +257,7 @@ export function Director({
           )}
         </details>
       )}
+      {!!allowed.length && dolly && <DollyCard check={dolly} s={s} />}
       <Problem reason={s.catalog.error ?? recent.error ?? submit.error} />
       <SaveFirst save={s.save} />
       {busy && <output>{tx('newPlanHint')}</output>}
@@ -299,6 +313,13 @@ export function Director({
             </strong>
             {!!jointsAtCut(s.selected, s.frames).length && (
               <p>{tx('pgJoinHint')}</p>
+            )}
+            {intent.motion?.dolly && (
+              <p>
+                {tx('pgDollyConsent', {
+                  n: intent.motion.dolly.minimum_cm.length,
+                })}
+              </p>
             )}
             <blockquote>{intent.goal}</blockquote>
             {intent.blender && (

@@ -4,6 +4,7 @@ import {
   ranges,
   type MotionWindow,
   type Channel,
+  type Dolly,
   type PerformanceTake,
 } from '@/api/creative-performance'
 import type { StageChoice, StageOptions } from '@/api/creative-stage'
@@ -18,6 +19,7 @@ export const limits = {
   pgLeft: ['rollL', 'wristL', 'gripL'],
   pgRight: ['rollR', 'wristR', 'gripR'],
   pgCamera: ranges.camera,
+  pgDolly: ['distance'],
   pgLight: ranges.light,
   pgOnly: [],
 } satisfies Record<string, readonly Channel[]>
@@ -65,6 +67,7 @@ export function makePlan(
   window: MotionWindow | null,
   allowed: Channel[],
   signed?: { skills: StageChoice[]; asset: string },
+  dolly?: Dolly,
 ): Plan | null {
   const goal = input.goal.trim()
   const [first, ...extra] = signed?.skills ?? []
@@ -74,6 +77,12 @@ export function makePlan(
     !input.model_id ||
     !input.clip_id ||
     !allowed.length ||
+    (dolly &&
+      (!signed ||
+        allowed.length !== 1 ||
+        allowed[0] !== 'distance' ||
+        dolly.minimum_cm.length !==
+          (window ? window.end - window.start : source.frames))) ||
     (signed && (!first || !signed.asset || extra.length > 3)) ||
     writable(source, allowed, window).length !== allowed.length
   )
@@ -85,6 +94,7 @@ export function makePlan(
     motion: {
       scope: scopeFor(allowed),
       source,
+      ...(dolly ? { dolly } : {}),
       channels: allowed,
       ...(window ? { window } : {}),
     },

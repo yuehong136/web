@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
 import type { Receipt } from '@/api/creative-jobs'
-import type { PerformanceTake } from '@/api/creative-performance'
+import { motionSchema, type PerformanceTake } from '@/api/creative-performance'
 import type { StageChoice, StageOptions } from '@/api/creative-stage'
 import { lanSequence } from '@/pages/creative/stage/lan-scene'
 import {
@@ -15,6 +15,7 @@ import {
 } from '@/pages/creative/stage/direction'
 import { pin, overlay, at } from '@/pages/creative/stage/curves'
 import { jointsAtCut, pickupReport } from '@/pages/creative/stage/junctions'
+import { dollyPlan } from '@/pages/creative/stage/dolly'
 import { writePose } from '@/pages/creative/stage/pickup'
 
 const shot = lanSequence()[1]
@@ -51,6 +52,88 @@ const config: StageOptions = {
   choices: skills,
   cast: [{ asset, label: 'Actor', rig: shot.rig }],
 }
+
+it('binds sampled minimums to the current rig, actual aspect and exact selection', () => {
+  const measured = {
+    take: shot,
+    asset,
+    aspect: 16 / 9,
+    risks: [],
+    minimum: Array.from({ length: shot.frames }, (_, i) => 110 + i),
+  }
+  const gate = dollyPlan(shot, span, 'wide', asset, measured)
+  expect(gate.guide?.minimum_cm).toEqual(measured.minimum.slice(24, 48))
+  expect(
+    dollyPlan({ ...shot }, span, 'wide', asset, measured).guide,
+  ).toBeUndefined()
+  expect(dollyPlan(shot, span, 'tall', asset, measured).guide).toBeUndefined()
+  expect(
+    dollyPlan(shot, span, 'wide', 'c'.repeat(64), measured).guide,
+  ).toBeUndefined()
+  const distance = bounds(shot, 'pgDolly', 'wristL', span)
+  expect(distance).toEqual(['distance'])
+  expect(
+    makePlan(metadata, shot, span, distance, { skills, asset }, gate.guide)
+      ?.motion?.dolly,
+  ).toEqual(gate.guide)
+  expect(
+    makePlan(metadata, shot, span, ['lens'], { skills, asset }, gate.guide),
+  ).toBeNull()
+  expect(
+    makePlan(metadata, shot, null, distance, { skills, asset }, gate.guide),
+  ).toBeNull()
+  expect(
+    makePlan(metadata, shot, span, distance, undefined, gate.guide),
+  ).toBeNull()
+  const locked = pin(shot, 'distance')
+  expect(
+    dollyPlan(locked, span, 'wide', asset, { ...measured, take: locked })
+      .blocked,
+  ).toBe('pgNoTracks')
+})
+
+it('offers handles only when they clear both matched ends without widening access', () => {
+  const minimum: number[] = Array.from({ length: shot.frames }, (_, i) =>
+    i >= 24 && i < 48 ? 600 : 80,
+  )
+  const report = { take: shot, asset, aspect: 1, risks: [], minimum }
+  const result = dollyPlan(shot, span, 'square', asset, report)
+  expect(result.blocked).toBe('framing_infeasible')
+  expect(result.guide).toBeUndefined()
+  expect(result.suggest).toEqual({ start: 11, end: 61 })
+  expect(
+    dollyPlan(shot, result.suggest!, 'square', asset, report).guide?.minimum_cm,
+  ).toHaveLength(50)
+  minimum[24] = 1100
+  expect(dollyPlan(shot, span, 'square', asset, report)).toEqual({
+    blocked: 'pgDollyFar',
+  })
+  expect(
+    dollyPlan(shot, { start: 4, end: 6 }, 'square', asset, report).blocked,
+  ).toBe('pgDollyRange')
+})
+
+it('only accepts clearance receipts on a distance-only camera move of the measured duration', () => {
+  const tracks = { distance: [{ frame: 30, value: 230, ease: 'smooth' }] }
+  const fit = { frames: 24, under: 7, lift_cm: 9, peak_cm: 230 }
+  const move = {
+    scope: 'camera',
+    base: asset,
+    channels: ['distance'],
+    window: span,
+    patch: { window: span, scope: 'camera', note: 'Reframe', tracks, fit },
+  }
+  expect(motionSchema.safeParse(move).success).toBe(true)
+  expect(
+    motionSchema.safeParse({ ...move, channels: ['distance', 'pan'] }).success,
+  ).toBe(false)
+  expect(
+    motionSchema.safeParse({
+      ...move,
+      patch: { ...move.patch, fit: { ...fit, frames: 25 } },
+    }).success,
+  ).toBe(false)
+})
 
 it('sends only writable left-hand controls, omitting pinned channels and overlapping pickups', () => {
   const p = pin(shot, 'rollL')

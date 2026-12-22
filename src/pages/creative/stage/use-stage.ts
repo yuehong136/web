@@ -9,6 +9,8 @@ import {
   type PerformanceTake,
 } from '@/api/creative-performance'
 import { useDesk, useSession, useTimeline } from '@/pages/creative/session'
+import { initialBrief, type Brief } from '@/pages/creative/stage/direction'
+import type { FrameScan } from '@/pages/creative/stage/composition'
 import { useClock } from '@/pages/creative/transport'
 import { isDirty } from '@/pages/creative/desk'
 import {
@@ -74,6 +76,7 @@ export function useStage({
   const { caps, pid, owner, store, data, library } = useSession()
   const timeline = useTimeline()
   const transport = useClock(true)
+  const [scan, reportScan] = useState<FrameScan>()
   const [page, setPage] = useState<Page>(caps.planner ? 'pgAgent' : 'pgAct')
   const [joint, focus] = useState<Joint>('LeftHand')
   const [lane, track] = useState<Channel>('bendL')
@@ -97,6 +100,14 @@ export function useStage({
   const [notice, say] = useState<string | null>(null)
   const { clip } = subject
   const { frames, id } = clip
+  const [drafts, editBrief] = useState<Record<string, Brief>>({})
+  const brief = drafts[id] ?? initialBrief
+  function revise(patch: Partial<Brief>) {
+    editBrief((old) => ({
+      ...old,
+      [id]: { ...(old[id] ?? initialBrief), ...patch },
+    }))
+  }
   const frame = bound(useDesk((s) => s.frame) - subject.start, 0, frames - 1)
   const current = useMemo(
     () => clipTake(clip, subject.asset) ?? emptyTake(frames),
@@ -354,6 +365,10 @@ export function useStage({
   }, [])
   return {
     page,
+    scan,
+    reportScan,
+    brief,
+    revise,
     visit,
     joint,
     select,

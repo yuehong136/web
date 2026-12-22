@@ -1,5 +1,12 @@
 import { useEffect, useState, type RefObject } from 'react'
-import { Crop, Frame, ScanLine, TriangleAlert, EyeOff } from 'lucide-react'
+import {
+  Crop,
+  Frame,
+  ScanLine,
+  TriangleAlert,
+  EyeOff,
+  Aperture,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -12,12 +19,6 @@ import type { FramingRisk } from '@/pages/creative/stage/composition'
 import type { Viewport } from '@/pages/creative/stage/viewport'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 
-type Report = {
-  take: Stage['take']
-  aspect: number
-  risks: FramingRisk[] | null
-}
-
 export function FramingPanel({
   s,
   view,
@@ -28,11 +29,13 @@ export function FramingPanel({
   aspect: number
 }) {
   const tx = useText(),
-    [open, toggle] = useState(false),
-    [result, keep] = useState<Report>()
-  const { take, playing } = s
+    [open, toggle] = useState(false)
+  const { take, playing, scan: result, reportScan: keep } = s
+  const asset = s.source?.asset
   const report =
-    result?.take === take && result?.aspect === aspect ? result : undefined
+    result?.take === take && result?.aspect === aspect && result.asset === asset
+      ? result
+      : undefined
   useEffect(() => {
     if (playing || report || take.frames > 144) return
     const check = view.current?.check(take, aspect)
@@ -40,11 +43,11 @@ export function FramingPanel({
     let request = 0
     const run = () => {
       try {
-        const risks = check()
-        if (risks === null) request = requestAnimationFrame(run)
-        else if (risks) keep({ take, aspect, risks })
+        const checked = check()
+        if (checked === null) request = requestAnimationFrame(run)
+        else if (checked) keep({ take, aspect, asset, ...checked })
       } catch {
-        keep({ take, aspect, risks: null })
+        keep({ take, aspect, asset, risks: null, minimum: [] })
       }
     }
     const timer = window.setTimeout(() => {
@@ -54,7 +57,7 @@ export function FramingPanel({
       window.clearTimeout(timer)
       cancelAnimationFrame(request)
     }
-  }, [report, take, aspect, playing, view])
+  }, [report, take, aspect, playing, view, asset, keep])
   if (take.frames > 144) return null
   const risks = report?.risks
   const label = risks?.length
@@ -191,6 +194,24 @@ export function FramingPanel({
           <p className="text-xs text-(--color-fg-muted)">
             {tx('pgFramingNote')}
           </p>
+          {!!risks?.length && s.source && s.editable && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="whitespace-normal"
+              onClick={() => {
+                s.pause()
+                s.revise({ target: 'pgDolly' })
+                s.track('distance')
+                s.expand(false)
+                s.visit('pgAgent')
+                toggle(false)
+              }}
+            >
+              <Aperture />
+              {tx('pgDollyOpen')}
+            </Button>
+          )}
         </div>
       </PopoverContent>
     </Popover>

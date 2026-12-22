@@ -185,6 +185,16 @@ it('tracks the two star edge transitions in the calibrated 24 fps close-up', () 
   expect(work.advance(42)).toBeNull()
   expect(work.advance(21)).toBeNull()
   const report = work.advance(57)!
+  expect(work.minimum).toHaveLength(120)
+  expect(Math.max(...work.minimum)).toBe(197)
+  const safe = {
+    ...shot,
+    tracks: {
+      ...shot.tracks,
+      distance: [{ frame: 0, value: 197, ease: 'hold' as const }],
+    },
+  }
+  expect(framing(rig, safe, 16 / 9, set.star).advance(120)).toEqual([])
   expect(report.filter((row) => row.target === 'prop')).toEqual([
     { target: 'prop', outside: false, start: 41, end: 63 },
     { target: 'prop', outside: true, start: 63, end: 120 },
