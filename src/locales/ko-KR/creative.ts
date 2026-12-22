@@ -1,6 +1,28 @@
 import english from '../en-US/creative'
 import { withEnglishFallback } from './fallback'
 export const resource = withEnglishFallback(english, {
+  'creative.rfPermitNote':
+    '기본값은 검토만 합니다. 선택하면 비교 프레임에서 구도 결함이 명확할 때만 원본으로 카메라를 한 번 다시 적용합니다.',
+  'creative.rfPermit': '구도 오류 시 한 번 재촬영',
+  'creative.rfGrant': '{{name}} 구도 수정 한 번 허용',
+  'creative.rfProtected': '검토만 하고 기존 후보 유지',
+  'creative.rfCount': '선택한 {{n}}개 샷마다 로컬 카메라 한 번',
+  'creative.rfCharge':
+    '유료 검토 한 번. 표시한 샷의 구도 결함이 명확할 때만 원본으로 로컬 후보를 한 번 만듭니다. 모델 추가 호출이나 자동 적용은 없습니다.',
+  'creative.rfSend': '검토 후 필요시 재촬영',
+  'creative.rfPending':
+    '로컬 시험 촬영이 예약되었습니다. 기존 후보도 볼 수 있습니다.',
+  'creative.rfHeld':
+    '자동 촬영을 하지 않았습니다. 허용한 샷과 명확한 비교 근거가 필요합니다.',
+  'creative.rfOpen': '수정 후보 보기',
+  'creative.repair_disabled':
+    '자동 재촬영이 꺼져 있습니다. 검토 의견은 볼 수 있습니다.',
+  'creative.repair_spent':
+    '이 후보는 자동 재촬영할 수 없습니다. 선택을 해제하고 검토하세요.',
+  'creative.repair_protected':
+    '잠금, 수동 예외 또는 이전 설정이 있는 샷입니다. 검토만 가능합니다.',
+  'creative.repair_unchanged':
+    '추천 카메라 동작이 같아서 다시 생성하지 않았습니다.',
   'creative.daTrailQueued': '대기열에 추가됨',
   'creative.daTrailStart': '처리 시작',
   'creative.daTrailPause': '일시 중지 요청됨',

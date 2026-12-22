@@ -322,7 +322,8 @@ export function ReviewMonitor({
         items={citationRows(d.rows, m)}
         heading={tx('vqEvidence')}
         extra={
-          repair && (
+          repair &&
+          !m.trial_id && (
             <Button
               variant="outline"
               size="sm"

@@ -95,6 +95,42 @@ describe('candidate review', () => {
       expect(reviewBrief(d.mission, { ...exam, ...change }, choices)).toBeNull()
     }
   })
+  it('keeps per-shot permission independent from frame selection and blocks chained or protected takes', () => {
+    const d = setup()
+    const pair = inspectedRows(d, rows)
+    for (const r of pair) {
+      r.report.expected = r.report.frames
+      r.report.flags = []
+    }
+    const exam = {
+      goal: 'check',
+      model: 'review',
+      looks: false,
+      targets: selected,
+      reframe: [a.id],
+    }
+    expect(reviewBrief(d.mission, exam, pair)?.scope.reframe).toEqual([a.id])
+    for (const change of [
+      { reframe: [b.id] },
+      { reframe: [a.id, a.id] },
+      { targets: [b.id] },
+      { reframe: ['third'] },
+    ]) {
+      expect(reviewBrief(d.mission, { ...exam, ...change }, pair)).toBeNull()
+    }
+    const prior = {
+      ...d.mission,
+      scope: { ...d.mission.scope, inspect_id: 'origin' },
+    }
+    expect(reviewBrief(prior, exam, pair)).toBeNull()
+    const pending = pair[0].report
+    pending.flags = [{ kind: 'black', at: 0, end: 1 }]
+    expect(reviewBrief(d.mission, exam, pair)).toBeNull()
+    expect(
+      reviewBrief(d.mission, { ...exam, reframe: [] }, pair)?.scope.reframe,
+    ).toBeUndefined()
+  })
+
   it('only sends inspected, full-length single takes on the same placement and revision', () => {
     const staged = setup()
     staged.mission.state = 'running'

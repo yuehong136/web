@@ -125,10 +125,17 @@ export function useDirector(initialMission?: string) {
   const planners = allowed(models, 'ideas')
   const model =
     state.model === undefined ? (planners[0]?.id ?? null) : state.model
-  const scope =
-    state.review?.kind === 'plan'
-      ? state.review.brief.scope
-      : (mission?.scope ?? state.scope)
+  // Only corrected placements belong to the return strip. The report keeps
+  // the full review scope for evidence and comparison.
+  const scope = useMemo(
+    () =>
+      state.review?.kind === 'plan'
+        ? state.review.brief.scope
+        : mission?.kind === 'batch' && mission.scope.inspect_id
+          ? { ...mission.scope, targets: mission.steps.map((s) => s.target_id) }
+          : (mission?.scope ?? state.scope),
+    [state.review, mission, state.scope],
+  )
   const brief: ProjectBrief = {
     model_id: model,
     goal: model ? state.goal.trim() : '',

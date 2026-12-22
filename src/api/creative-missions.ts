@@ -46,6 +46,7 @@ const scope = z
     targets,
     arc: arc.optional(),
     inspect_id: id.optional(),
+    reframe: z.array(id).min(1).max(3).refine(unique).optional(),
     references: ids,
     fields: z.array(field).max(4).refine(unique),
     skills: z.array(id).max(6).refine(unique),
@@ -74,6 +75,11 @@ const scope = z
       )
         return false
     }
+    if (
+      s.reframe &&
+      (!s.inspect_id || s.reframe.some((t) => !s.targets.includes(t)))
+    )
+      return false
     if (s.inspect_id)
       return (
         s.targets.length <= 3 &&
@@ -101,6 +107,7 @@ export const directorModels = z.object({
     shootAdapter.extend({
       vision: z.boolean(),
       review: z.boolean().optional(),
+      repair: z.boolean().optional(),
     }),
   ),
 })
@@ -276,6 +283,8 @@ export const planOffer = offer
   .extend({
     model: model.nullable(),
     cost: trialCost,
+    reframe: scope.shape.reframe,
+    repair_rule: z.literal('framing/1').optional(),
     context,
     stills: z
       .array(
@@ -395,7 +404,9 @@ export const projectMission = summary
     const targets = new Set(m.scope.targets)
     if (
       m.trial_id &&
-      (m.kind !== 'plan' || !m.scope.arc?.auto_trial || m.trial_id === m.id)
+      (m.kind !== 'plan' ||
+        (!m.scope.arc?.auto_trial && !m.scope.reframe) ||
+        m.trial_id === m.id)
     )
       return false
     if (m.kind === 'batch') {

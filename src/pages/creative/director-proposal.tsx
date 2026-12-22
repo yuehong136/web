@@ -330,7 +330,7 @@ function Beat({ d, m, row, beat, step }: EditorProps) {
   const entry = findings.find((x) => x.target_id === row.id)
   const finding = entry ? pairedFinding(entry, findings) : undefined
   const canPick = beat.source || (!finding ? available?.id : undefined)
-  const editable = !finding || !!beat.source
+  const editable = !finding || (!!beat.source && !m.trial_id)
   const prior = d.detail?.baseline?.find((b) => b.target_id === row.id)
   const el = useDirectorSelection(
     selected,
@@ -385,7 +385,7 @@ function Beat({ d, m, row, beat, step }: EditorProps) {
         <Previous {...{ d, m, row, step, prior, selected }} />
       )}
       {finding ? (
-        <ReviewNotes f={finding} d={d} repair={!!beat.source} />
+        <ReviewNotes f={finding} d={d} repair={!!beat.source && !m.trial_id} />
       ) : (
         beat.reason && <p>{beat.reason}</p>
       )}

@@ -1,4 +1,20 @@
 export const directorLabels = {
+  rfPermitNote:
+    '默认只复核。勾选后，只有对照帧能支持明确的构图缺陷，才从原片试一次新运镜。',
+  rfPermit: '构图有误时试拍一次',
+  rfGrant: '允许{{name}} 在构图有误时试拍一次',
+  rfProtected: '只复核，保留此候选',
+  rfCount: '本地试拍上限 · {{n}} 镜，每镜 1 次',
+  rfCharge:
+    '付费复核一次。仅对下方标记的镜头，明确发现构图缺陷时，从原片生成一个本地候选。无需再调用模型，也不会自动采用。',
+  rfSend: '复核并按需试拍',
+  rfPending: '已安排本地试拍。原候选仍可查看。',
+  rfHeld: '未自动试拍。仅处理有充分对照证据且获授权的构图缺陷。',
+  rfOpen: '查看定向试拍',
+  repair_disabled: '自动试拍已关闭，复核意见仍可查阅。',
+  repair_spent: '此候选不能再次自动试拍。取消该镜的试拍勾选可继续复核。',
+  repair_protected: '此镜头有锁定、人工例外或待核对的设定。请只复核。',
+  repair_unchanged: '建议与原运镜一致，未重复生成。',
   daTrailQueued: '已加入队列',
   daTrailStart: '开始处理',
   daTrailPause: '已请求暂停',

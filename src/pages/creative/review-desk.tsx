@@ -12,7 +12,12 @@ import { Miniature, useRowName } from './director-strip'
 import { TakeInspection } from './take-inspection'
 import type { Director } from './use-director'
 import type { Examination } from './director-view'
-import { inspectedRows, localRows, reviewBrief } from './review-samples'
+import {
+  inspectedRows,
+  localRows,
+  reviewBrief,
+  repairable,
+} from './review-samples'
 import { ReviewSheet } from './review-sheet'
 
 export function InspectBatch({ d }: { d: Director }) {
@@ -94,10 +99,21 @@ export function ReviewDesk({
   const request = reviewBrief(m, { ...exam, model }, data)
   const max = Math.min(data.length, 3)
   const blocked = d.write.isPending || d.stale
-  const valid = !!request && options.some((p) => p.id === model) && !blocked
+  const repairs = exam.reframe ?? []
+  const mayRepair =
+    options.some((p) => p.id === model && p.repair) && !m.scope.inspect_id
+  const valid =
+    !!request &&
+    options.some((p) => p.id === model) &&
+    !blocked &&
+    (!repairs.length || mayRepair)
   function edit(change: Partial<Examination>, focus?: string) {
     if (blocked) return
-    d.patch({ exam: { ...exam, ...change }, ...(focus ? { focus } : {}) })
+    const next = { ...exam, ...change }
+    if (change.model !== undefined) next.reframe = []
+    if (change.targets)
+      next.reframe = repairs.filter((id) => next.targets.includes(id))
+    d.patch({ exam: next, ...(focus ? { focus } : {}) })
   }
   function toggle(key: string) {
     const targets = exam.targets.includes(key)
@@ -148,8 +164,10 @@ export function ReviewDesk({
                   )}
                 </Button>
               </div>
+              {mayRepair && <small>{tx('rfPermitNote')}</small>}
               <div className="vq-list">
-                {data.map(({ row, take }) => {
+                {data.map((item) => {
+                  const { row, take } = item
                   const active = selected.some((x) => x.row.id === row.id)
                   const box = id + row.id
                   return (
@@ -175,6 +193,32 @@ export function ReviewDesk({
                         </span>
                       </Label>
                       <TakeInspection r={take} index={0} name={name(row)} />
+                      {mayRepair &&
+                        active &&
+                        (repairable(m, item) ? (
+                          <Label className="da-check" htmlFor={box + '-repair'}>
+                            <Checkbox
+                              id={box + '-repair'}
+                              disabled={blocked}
+                              checked={repairs.includes(row.id)}
+                              aria-label={tx('rfGrant', { name: name(row) })}
+                              onCheckedChange={(on) =>
+                                edit(
+                                  {
+                                    reframe:
+                                      on === true
+                                        ? [...repairs, row.id]
+                                        : repairs.filter((x) => x !== row.id),
+                                  },
+                                  row.id,
+                                )
+                              }
+                            />
+                            <span>{tx('rfPermit')}</span>
+                          </Label>
+                        ) : (
+                          <small>{tx('rfProtected')}</small>
+                        ))}
                     </div>
                   )
                 })}
@@ -222,7 +266,11 @@ export function ReviewDesk({
           <strong aria-live="polite">
             {tx('vqSelected', { n: selected.length })}
           </strong>
-          <small>{tx('vqPrivate')}</small>
+          <small>
+            {repairs.length
+              ? tx('rfCount', { n: repairs.length })
+              : tx('vqPrivate')}
+          </small>
           <div className="da-buttons">
             <Button
               variant="outline"

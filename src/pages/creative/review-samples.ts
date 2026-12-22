@@ -54,6 +54,20 @@ export function inspectedRows(
   })
 }
 
+export function repairable(m: Mission, { row, take, report }: Reviewed) {
+  return (
+    !m.scope.inspect_id &&
+    take.scope.action === 'camera' &&
+    !row.clip?.locked &&
+    !row.clip?.script?.pins.some((p) => p.exception.trim()) &&
+    report.frames === report.expected &&
+    report.frames > 1 &&
+    !report.flags.some((f) =>
+      ['black', 'white', 'flat', 'flash', 'length'].includes(f.kind),
+    )
+  )
+}
+
 export function reviewBrief(
   m: Mission,
   exam: Examination,
@@ -62,7 +76,14 @@ export function reviewBrief(
   const targets = rows
     .filter((x) => exam.targets.includes(x.row.id))
     .map((x) => x.row.id)
+  const reframe = exam.reframe ?? []
   if (
+    new Set(reframe).size !== reframe.length ||
+    reframe.some(
+      (id) =>
+        !targets.includes(id) ||
+        !rows.some((r) => r.row.id === id && repairable(m, r)),
+    ) ||
     !exam.goal.trim() ||
     !exam.model ||
     !targets.length ||
@@ -76,6 +97,9 @@ export function reviewBrief(
     scope: {
       revision_id: m.revision_id,
       inspect_id: m.id,
+      ...(reframe.length
+        ? { reframe: targets.filter((id) => reframe.includes(id)) }
+        : {}),
       language: m.scope.language,
       targets,
       fields: exam.looks ? ['frames', 'looks'] : ['frames'],

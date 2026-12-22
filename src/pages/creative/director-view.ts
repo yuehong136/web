@@ -28,6 +28,7 @@ type Review =
       request: string
     }
 export type Examination = {
+  reframe?: string[]
   targets: string[]
   goal: string
   model: string | null | undefined

@@ -1,4 +1,24 @@
 export const directorLabels = {
+  rfPermitNote:
+    'Review only by default. Opt in to one new camera take from the source when the frames show a clear framing defect.',
+  rfPermit: 'Try one take for framing defects',
+  rfGrant: 'Allow one framing fix for {{name}}',
+  rfProtected: 'Review only · keep this take',
+  rfCount: 'One local camera take per selected shot ({{n}})',
+  rfCharge:
+    'One paid review. Only marked shots with verified framing issues can receive one local alternative from the source. No further model calls or automatic adoption.',
+  rfSend: 'Review and try fixes',
+  rfPending: 'Local trial scheduled. Original takes are still available.',
+  rfHeld:
+    'No automatic trial. It requires an approved shot and clear comparative evidence.',
+  rfOpen: 'View targeted takes',
+  repair_disabled: 'Automatic repair is off. The review is still available.',
+  repair_spent:
+    'Automatic trial unavailable for this take. Uncheck it to continue the review.',
+  repair_protected:
+    'Review only. This shot is locked or has a continuity exception or an outdated reference.',
+  repair_unchanged:
+    'The suggested camera move is unchanged. No new take was created.',
   daTrailQueued: 'Queued',
   daTrailStart: 'Started',
   daTrailPause: 'Pause requested',

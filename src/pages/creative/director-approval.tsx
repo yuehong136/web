@@ -93,12 +93,17 @@ function PlanRead({
         <p>
           {tx(
             inspecting
-              ? 'vqCharge'
+              ? d.scope.reframe
+                ? 'rfCharge'
+                : 'vqCharge'
               : d.scope.arc?.auto_trial
                 ? 'sqAutoConfirm'
                 : 'daPlanNote',
           )}
         </p>
+        {d.scope.reframe && (
+          <strong>{tx('rfCount', { n: d.scope.reframe.length })}</strong>
+        )}
         {c.methods && d.scope.methods && (
           <MethodSet values={c.methods} uses={d.scope.methods.uses} />
         )}
@@ -182,7 +187,9 @@ function PlanRead({
                     {name(row)} ·{' '}
                     {tx(
                       inspecting
-                        ? 'vqStarting'
+                        ? d.scope.reframe?.includes(row.id)
+                          ? 'rfPermit'
+                          : 'vqStarting'
                         : slot.editable
                           ? 'daEdit'
                           : 'daRef',
@@ -471,7 +478,9 @@ export function DirectorApproval({ d }: { d: Director }) {
               : tx(
                   planning
                     ? d.scope.inspect_id
-                      ? 'vqSend'
+                      ? d.scope.reframe
+                        ? 'rfSend'
+                        : 'vqSend'
                       : d.scope.arc?.auto_trial
                         ? 'sqAutoAsk'
                         : 'daAcceptPlan'

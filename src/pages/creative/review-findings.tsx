@@ -2,7 +2,7 @@ import { Aperture, ArrowLeft, ArrowRight, Images } from 'lucide-react'
 import type { Finding } from '@/api/creative-evidence'
 import type { Mission } from '@/api/creative-missions'
 import { Button } from '@/components/ui/button'
-import { useText, type Label } from './common'
+import { useText, Problem, type Label } from './common'
 import type { pairedFinding } from './review-samples'
 import type { Director } from './use-director'
 
@@ -96,6 +96,7 @@ export function ReviewActions({
         </Button>
       ) : (
         enabled &&
+        !m.trial_id &&
         repair && (
           <Button
             size="sm"
@@ -114,7 +115,18 @@ export function ReviewActions({
           </Button>
         )
       )}
-      <small>{tx(!enabled ? 'vqNoCorrection' : (problem ?? 'vqOmits'))}</small>
+      {m.error && <Problem reason={m.error} />}
+      <small>
+        {tx(
+          m.trial_id
+            ? 'rfPending'
+            : m.scope.reframe && !m.error
+              ? 'rfHeld'
+              : !enabled
+                ? 'vqNoCorrection'
+                : (problem ?? 'vqOmits'),
+        )}
+      </small>
       <div className="da-buttons">
         <Button
           variant="outline"
@@ -124,15 +136,23 @@ export function ReviewActions({
           <ArrowLeft />
           {tx('vqPast')}
         </Button>
-        {enabled && !d.stale && (
-          <Button
-            loading={busy}
-            disabled={busy || !!problem}
-            onClick={d.preview}
-          >
-            {tx('vqReshoot', { n: d.steps.length })}
+        {m.trial_id ? (
+          <Button disabled={busy} onClick={() => d.show(m.trial_id!)}>
+            {tx('rfOpen')}
             <ArrowRight />
           </Button>
+        ) : (
+          enabled &&
+          !d.stale && (
+            <Button
+              loading={busy}
+              disabled={busy || !!problem}
+              onClick={d.preview}
+            >
+              {tx('vqReshoot', { n: d.steps.length })}
+              <ArrowRight />
+            </Button>
+          )
         )}
       </div>
     </footer>

@@ -111,6 +111,10 @@ export const director = {
     const { slots } = result.context
     verify(matchesMethods(s.methods?.uses, result.context.methods))
     verify(
+      isEqual(s.reframe, result.reframe) &&
+        !!s.reframe === !!result.repair_rule,
+    )
+    verify(
       modelMatches(result.model, brief.model_id) &&
         result.context.language === s.language &&
         slots.length === s.targets.length + s.references.length &&
@@ -219,7 +223,7 @@ export const director = {
   async preflight(pid: string, plan: Mission, steps: Decision[], key: string) {
     const input = studioValue(projectDraft, {
       steps,
-      ...(plan.trial_id ? { reuse_from: plan.trial_id } : {}),
+      ...(plan.trial_id && plan.scope.arc ? { reuse_from: plan.trial_id } : {}),
     })
     const result = studioValue(
       batchOffer,
@@ -265,9 +269,11 @@ export const director = {
     const body = {
       draft: studioValue(projectDraft, {
         steps,
-        ...(plan.trial_id ? { reuse_from: plan.trial_id } : {}),
+        ...(plan.trial_id && plan.scope.arc
+          ? { reuse_from: plan.trial_id }
+          : {}),
       }),
-      ...(plan.trial_id ? { expires } : {}),
+      ...(plan.trial_id && plan.scope.arc ? { expires } : {}),
       shoots: shoots.map(studioPart),
       consent: studioValue(permission, auth),
     }
