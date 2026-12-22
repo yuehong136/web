@@ -1,3 +1,4 @@
+import { ExecutionTrail } from './director-activity'
 import { MissionMethods } from './director-methods'
 import { useDirectorSelection } from './use-director-selection'
 import {
@@ -411,6 +412,7 @@ export function DirectorProposal({ d, m }: { d: Director; m: Mission }) {
             <h2>{proposal.title || tx('daTreatment')}</h2>
             <p>{proposal.overview || tx('daSingle')}</p>
             <PlanningUsage mission={m} />
+            <ExecutionTrail m={m} d={d} />
             {m.scope.arc && <SequenceProposal d={d} m={m} />}
             <Changes d={d} proposal={proposal} />
             {proposal.attention.length > 0 && (

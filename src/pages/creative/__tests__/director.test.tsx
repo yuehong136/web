@@ -6,6 +6,7 @@ import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { creative, newId } from '@/api/creative'
 import { jobs } from '@/api/creative-jobs'
 import { director } from '@/api/creative-director'
+import * as activity from '@/api/creative-activity'
 import { shoots } from '@/api/creative-shoots'
 import {
   type Mission,
@@ -283,6 +284,57 @@ it('restores a linked proposal without resubmitting and removes only its receipt
   await settle(() =>
     router!.state.location.search.endsWith('mission=' + ongoing.id),
   )
+  expect(director.plan).not.toHaveBeenCalled()
+  expect(director.batch).not.toHaveBeenCalled()
+})
+
+it('reads milestones only on demand and never submits work when reading a receipt', async () => {
+  vi.mocked(director.detail).mockResolvedValue({
+    mission: { ...ongoing, event_seq: 2 },
+    assets: [],
+    shoots: [],
+  })
+  const request = vi.spyOn(activity, 'missionActivity').mockResolvedValue({
+    branch_id: rev.branch_id,
+    mission_id: ongoing.id,
+    revision_id: rev.id,
+    cursor: 2,
+    truncated: false,
+    events: [
+      {
+        seq: 1,
+        state: 'sending',
+        action: null,
+        at: rev.created_at,
+        completed: 0,
+        pending: 0,
+        target_id: null,
+      },
+      {
+        seq: 2,
+        state: 'ready',
+        action: null,
+        at: rev.created_at,
+        completed: 0,
+        pending: 0,
+        target_id: null,
+      },
+    ],
+  })
+  await mount(true, ongoing.id)
+  await settle(() => !!find('补充要求'))
+  const control = [...host.querySelectorAll('summary')].find(
+    (s) => s.textContent === '执行记录 · 2',
+  )
+  expect(control).toBeDefined()
+  expect(request).not.toHaveBeenCalled()
+  await act(async () => control!.click())
+  await settle(() => !!host.querySelector('.da-trail'))
+  expect(
+    [...host.querySelectorAll('.da-trail li span')].map((n) => n.textContent),
+  ).toEqual(['提案就绪', '开始请求规划模型'])
+  expect(request).toHaveBeenCalledOnce()
+  expect(request.mock.calls[0]?.slice(0, 2)).toEqual([space.pid, rev.branch_id])
   expect(director.plan).not.toHaveBeenCalled()
   expect(director.batch).not.toHaveBeenCalled()
 })

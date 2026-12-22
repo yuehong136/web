@@ -258,6 +258,7 @@ function BatchRead({ d }: { d: Director }) {
                   <strong>
                     {name(row)} · {row.name}
                   </strong>
+                  {s.restart_local && <small>{tx('daLocalItem')}</small>}
                   {route && (
                     <>
                       <strong>

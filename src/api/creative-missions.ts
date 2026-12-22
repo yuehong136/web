@@ -307,6 +307,7 @@ export const batchOffer = offer
       ),
   )
 const step = z.object({
+  restart_local: z.literal(true).optional(),
   reused: retainedStamp.optional(),
   target_id: id,
   shoot_id: id,
@@ -370,6 +371,7 @@ export const projectMission = summary
     updated_at: at,
     trial_id: id.nullish(),
     epoch: uint,
+    event_seq: z.number().int().positive().optional(),
     scope,
     options: z.array(option).max(12),
     sent: z.boolean(),
@@ -398,6 +400,14 @@ export const projectMission = summary
       return false
     if (m.kind === 'batch') {
       if (!matchesBudget(m.budget, m.steps)) return false
+      if (
+        m.steps.some(
+          (s) =>
+            s.restart_local &&
+            (s.reused || s.previous || s.cost.calls || m.budget.calls),
+        )
+      )
+        return false
       if (m.remaining) {
         const rest = m.steps.filter((s) => s.state === 'pending')
         if (

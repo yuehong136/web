@@ -1,4 +1,19 @@
 export const directorLabels = {
+  daTrailQueued: 'Queued',
+  daTrailStart: 'Started',
+  daTrailPause: 'Pause requested',
+  daTrailStop: 'Stop requested',
+  daTrail: 'Activity',
+  daTrailLatest: 'Only recent activity is shown.',
+  daTrailLoad: 'Loading activity…',
+  daTrailResume: 'Resume approved',
+  daLocalAgain: 'Resuming local render',
+  daLocalReady:
+    'Local rendering stopped. Confirm to finish the remaining work. Saved takes stay intact and no model will be called.',
+  daLocalItem: 'Render locally under the original approval',
+  daLocalAwait: 'Awaiting local render',
+  daTrailSent: 'Model request started',
+  daTrailAuto: 'Scheduling local trials',
   method_model: 'Select a planner to use text guidance.',
   method_unavailable:
     'A skill changed or is unavailable. Go back and select it again.',

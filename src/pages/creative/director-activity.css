@@ -1,0 +1,60 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .da-trail {
+    margin-block-start: var(--space-sm);
+    display: grid;
+    list-style: none;
+    padding: 0;
+    max-block-size: min(18rem, 36dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .da-trail li {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-md);
+    align-items: baseline;
+  }
+  .da-trail li > div {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-sm);
+    border-inline-start: 1px solid var(--color-line);
+    padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .da-trail li > div::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: calc(var(--space-xs) + 0.8em);
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    transform: translate(-55%, -50%);
+    border-radius: 50%;
+    background: var(--color-line-strong);
+  }
+  .da-trail li:first-child > div::before {
+    background: var(--color-accent-fg);
+  }
+  .da-trail li:first-child time {
+    color: var(--color-accent-fg);
+  }
+  .da-trail time {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-fg-muted);
+  }
+  .da-trail li button[aria-current='true'] {
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .da-trail li button {
+    padding: 0;
+    height: auto;
+    min-height: 1.5rem;
+  }
+}

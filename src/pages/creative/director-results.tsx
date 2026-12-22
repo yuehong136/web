@@ -1,3 +1,4 @@
+import { ExecutionTrail } from './director-activity'
 import { MissionMethods } from './director-methods'
 import { useEffect, useState } from 'react'
 import { useDirectorSelection } from './use-director-selection'
@@ -100,7 +101,11 @@ function Result({
               {skill && ' · ' + (skill.title || tx(stampedLabel(skill)))}
             </strong>
             <small>
-              {s.reused ? tx('daKeptLabel') : tx(stateLabel(s.state))}
+              {s.reused
+                ? tx('daKeptLabel')
+                : s.restart_local && s.state === 'pending'
+                  ? tx('daLocalAwait')
+                  : tx(stateLabel(s.state))}
               {options.length > 1 && ' · ' + letter(variant)}
             </small>
           </span>
@@ -235,6 +240,10 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
         m.remaining?.routes?.some((r) => r.shoot_id === s.shoot_id),
     ) &&
     !m.steps.some((s) => s.state !== 'pending' && s.state !== 'complete')
+  const restarting =
+    canResume &&
+    !d.stale &&
+    m.steps.some((s) => s.state === 'pending' && s.restart_local)
   function pickAll() {
     const choices = Object.fromEntries(
       valid.map((s) => [
@@ -279,6 +288,7 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
               <Problem reason={m.error} />
             )}
           </div>
+          <ExecutionTrail m={m} d={d} />
         </div>
         <footer className="da-footer">
           {live ? (
@@ -337,11 +347,16 @@ export function DirectorResults({ d, m }: { d: Director; m: Mission }) {
                 <TriangleAlert />
                 {tx('daSuspended')}
               </p>
+            ) : restarting ? (
+              <p className="da-info">{tx('daLocalReady')}</p>
             ) : (
               <Problem reason={m.error} />
             )}
+            <ExecutionTrail m={m} d={d} />
             {live && <small>{tx('daNavigate')}</small>}
-            {!live && !ready && <small>{tx('daNoResults')}</small>}
+            {!live && !restarting && !ready && (
+              <small>{tx('daNoResults')}</small>
+            )}
             {ready && <InspectBatch d={d} />}
             {ready && !d.stale && <small>{tx('daReviewNote')}</small>}
             <div className="da-kv">

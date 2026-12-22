@@ -1,6 +1,21 @@
 import english from '../en-US/creative'
 import { withEnglishFallback } from './fallback'
 export const resource = withEnglishFallback(english, {
+  'creative.daTrailQueued': '대기열에 추가됨',
+  'creative.daTrailStart': '처리 시작',
+  'creative.daTrailPause': '일시 중지 요청됨',
+  'creative.daTrailStop': '중지 요청됨',
+  'creative.daTrail': '실행 기록',
+  'creative.daTrailLatest': '최근 기록만 표시됩니다.',
+  'creative.daTrailLoad': '실행 기록을 불러오는 중…',
+  'creative.daTrailResume': '계속 진행 승인됨',
+  'creative.daLocalAgain': '기존 승인으로 다시 렌더링',
+  'creative.daLocalReady':
+    '로컬 렌더링이 중단되었습니다. 확인하면 완료된 후보를 유지하고 모델 호출 없이 나머지 작업을 계속합니다.',
+  'creative.daLocalItem': '기존 승인으로 로컬에서 다시 렌더링',
+  'creative.daLocalAwait': '다시 렌더링 대기',
+  'creative.daTrailSent': '기획 모델 요청 시작',
+  'creative.daTrailAuto': '로컬 시험 촬영 준비',
   'creative.daKept': '기존 후보 유지',
   'creative.daKeptLabel': '다시 사용함',
   'creative.daKeepSummary':
