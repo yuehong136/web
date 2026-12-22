@@ -59,5 +59,5 @@ export function useHomeScope({
     resetConversation,
     loadHistory,
   ])
-  return scopeKey
+  return { scopeKey, authEpoch }
 }

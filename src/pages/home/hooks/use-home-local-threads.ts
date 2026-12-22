@@ -50,6 +50,8 @@ export function useHomeLocalThreads({
   show,
 }: ShownThread) {
   const [state, setState] = useState({ identity, threads: NONE })
+  // Drop this visit, including its tool results, even on A → B → A.
+  if (state.identity !== identity) setState({ identity, threads: NONE })
   const threads = state.identity === identity ? state.threads : NONE
 
   const setAside = useCallback(() => {

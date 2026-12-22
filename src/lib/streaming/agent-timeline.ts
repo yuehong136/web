@@ -65,6 +65,22 @@ const compactText = (value: unknown, maxLength = 96): string | undefined => {
   return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text
 }
 
+// A visit may also receive frames from an older host. Do not retain private
+// tool payloads in descriptions or local history, even behind a disclosure.
+const privateDetail =
+  /credential|cookie|headers?|request[_-]?state|_meta|\(meta:|server[ _-]?logs?|authorization|password|passwd|secret|api[_-]?key|token|\b(?:basic|bearer)\s+|\bsk-[\w-]{12}|:\/\/[^/"\s]+@/i
+
+export function toolDetail<T>(value: T): T | undefined {
+  if (value === undefined) return undefined
+  try {
+    const json = JSON.stringify(value)
+    if (json && json.length <= 2048 && !privateDetail.test(json)) return value
+  } catch {
+    // Non-JSON detail cannot invalidate an observed tool outcome.
+  }
+  return undefined
+}
+
 const mergeText = (previous: string, incoming: string): string => {
   if (!incoming) return previous
   if (previous && incoming.startsWith(previous)) {
@@ -105,6 +121,8 @@ const findToolNodeIndex = (
     )
   }
 
+  // A legacy result without an ID can only resolve an unambiguous start.
+  let pending = -1
   if (toolName) {
     for (let index = nodes.length - 1; index >= 0; index -= 1) {
       const node = nodes[index]
@@ -113,12 +131,13 @@ const findToolNodeIndex = (
         node.metadata?.toolName === toolName &&
         node.status === 'loading'
       ) {
-        return index
+        if (pending !== -1) return undefined
+        pending = index
       }
     }
   }
 
-  return -1
+  return pending
 }
 
 const detachTrailingReasoning = (
@@ -261,17 +280,7 @@ const applyToolStart = (
   content?: string,
 ): AgentTimelineState => {
   const existing = state.nodes.find((node) => node.id === 'tool-analysis')
-  if (existing) {
-    return updateNode(
-      { ...state, isToolAnalyzing: true },
-      'tool-analysis',
-      (node) => ({
-        ...node,
-        status: 'loading',
-        description: content || node.description,
-      }),
-    )
-  }
+  if (existing) return state
 
   return {
     ...state,
@@ -302,18 +311,17 @@ const applyToolCall = (
   const { state: baseState, reasoning } = detachTrailingReasoning(closedState)
   const sequence = nextSequence(baseState)
   const callId = event.callId || `tool-${sequence}`
+  const args = toolDetail(event.arguments) ?? {}
   const node: AgentTimelineNode = {
     id: callId,
     kind: 'tool',
     title: event.toolName || '工具调用',
     description:
-      compactText(reasoning) ||
-      compactText(JSON.stringify(event.arguments)) ||
-      '准备执行',
+      compactText(reasoning) || compactText(JSON.stringify(args)) || '准备执行',
     status: 'loading',
     content: {
       reasoning,
-      arguments: event.arguments,
+      arguments: args,
       result: undefined,
     },
     metadata: {
@@ -338,7 +346,14 @@ const applyToolResult = (
   const status: AgentTimelineStatus =
     event.success === false || event.error ? 'error' : 'success'
   const index = findToolNodeIndex(state.nodes, event.callId, event.toolName)
-  if (index >= 0 && state.nodes[index].status !== 'loading') return state
+  if (
+    index === undefined ||
+    (index >= 0 && state.nodes[index].status !== 'loading')
+  )
+    return state
+  // A failure may carry server diagnostics in either field. Only its status
+  // is public. Never infer success or failure from the value's truthiness.
+  const result = status === 'success' ? toolDetail(event.result) : undefined
 
   if (index < 0) {
     const sequence = nextSequence(state)
@@ -352,13 +367,9 @@ const applyToolResult = (
           id: callId,
           kind: 'tool',
           title: event.toolName || '工具调用',
-          description: compactText(event.result) || event.error || '执行完成',
+          description: compactText(result),
           status,
-          content: {
-            arguments: {},
-            result: event.result,
-            error: event.error,
-          },
+          content: { arguments: {}, result },
           metadata: {
             toolName: event.toolName,
             callId,
@@ -375,12 +386,10 @@ const applyToolResult = (
         ? {
             ...node,
             status,
-            description:
-              compactText(event.result) || event.error || '工具执行完成',
+            description: compactText(result),
             content: {
               ...(isRecord(node.content) ? node.content : {}),
-              result: event.result,
-              error: event.error,
+              result,
             },
           }
         : node,
@@ -392,6 +401,7 @@ const applyToolEnd = (
   state: AgentTimelineState,
   event: Extract<AgentStreamEvent, { kind: 'tool_end' }>,
 ): AgentTimelineState => {
+  if (!state.isToolAnalyzing) return state
   const next = { ...state, isToolAnalyzing: false }
   const analysisNode = next.nodes.find((node) => node.id === 'tool-analysis')
   if (!analysisNode) return next
@@ -400,7 +410,7 @@ const applyToolEnd = (
     ...node,
     status: 'success',
     description:
-      event.summary ||
+      toolDetail(event.summary) ||
       (typeof event.totalCalls === 'number'
         ? `完成 ${event.totalCalls} 次工具调用`
         : '工具分析完成'),
@@ -464,7 +474,7 @@ export const consumeAgentTimelineEvent = (
     case 'think_end':
       return endReasoning(state)
     case 'tool_start':
-      return applyToolStart(state, event.content)
+      return applyToolStart(state, toolDetail(event.content))
     case 'tool_call':
       return applyToolCall(state, event)
     case 'tool_result':

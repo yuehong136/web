@@ -521,3 +521,75 @@ it('MCP: stop marks the answer stopped and closes the running steps', async () =
   expect(answer()?.status).toEqual({ kind: 'stopped', partial: true })
   expect(toast.error).not.toHaveBeenCalled()
 })
+
+it('MCP: preserves observed results through failure and this visit’s history, then cleanly retries', async () => {
+  const badCall = mcpToolCall('first')
+  badCall.data.content.arguments.q = 'Bearer upstream-private'
+  const { fetchMock, pending } = await sendMCP(
+    sse(
+      mcpToolStart,
+      badCall,
+      mcpToolCall('second'),
+      {
+        data: {
+          type: 'tool_result',
+          content: {
+            tool_name: 'search',
+            call_id: 'second',
+            result: false,
+            success: true,
+          },
+        },
+      },
+      {
+        data: {
+          type: 'tool_result',
+          content: {
+            tool_name: 'search',
+            call_id: 'first',
+            result: 'upstream-private',
+            success: false,
+            error: 'upstream-private',
+          },
+        },
+      },
+      mcpToolResult('first'),
+      { retcode: 500, retmsg: 'upstream-private' },
+      mcpComplete,
+    ),
+  )
+  await act(async () => pending)
+  expect(answer()?.status?.kind).toBe('business')
+  expect(answer()?.timelineNodes?.map((n) => [n.id, n.status])).toEqual([
+    ['tool-analysis', 'abort'],
+    ['first', 'error'],
+    ['second', 'success'],
+  ])
+  expect(answer()?.timelineNodes?.[2].content).toMatchObject({ result: false })
+  expect(shown()).not.toContain('upstream-private')
+  const previous = answer()
+  await act(async () => chat.startNewChat())
+  expect(JSON.stringify(chat.localThreads)).not.toContain('upstream-private')
+  const saved = chat.localThreads[0]
+  await act(async () => chat.openLocalThread(saved.id))
+  expect(answer()).toEqual(previous)
+  expect(fetchMock).toHaveBeenCalledOnce()
+  fetchMock.mockResolvedValueOnce(
+    sse(
+      mcpToolCall('retry'),
+      mcpToolResult('retry'),
+      mcpText('OK'),
+      mcpComplete,
+    ),
+  )
+  await act(async () => {
+    expect(chat.retryAnswer(previous!.id)).toBe(true)
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    await flush()
+  })
+  expect(answer()?.completionConfirmed).toBe(true)
+  expect(answer()?.timelineNodes?.map((n) => n.id)).toEqual(['retry'])
+  expect(answer()?.content).toBe('OK')
+  expect(answer()?.status).toBeUndefined()
+  expect(chat.isStreaming).toBe(false)
+})
