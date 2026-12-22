@@ -11,6 +11,9 @@ import {
   preview,
   review,
   blocked,
+  clawPreview,
+  clawReview,
+  refused,
   operation,
   revision,
   root as folder,
@@ -42,7 +45,7 @@ async function click(label: string) {
   expect(b, label).toBeDefined()
   await act(async () => b?.click())
 }
-async function start() {
+async function start(mode?: 'clawhub') {
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
@@ -55,7 +58,8 @@ async function start() {
       </QueryClientProvider>,
     ),
   )
-  await click('填入品牌指南示例')
+  if (mode === 'clawhub') await click('ClawHub')
+  await click(mode === 'clawhub' ? '填入网页动效示例' : '填入品牌指南示例')
   await click('预览来源')
 }
 beforeEach(async () => {
@@ -223,3 +227,95 @@ it.each([
     expect(btn('仅安装此版本')?.disabled).toBe(true)
   },
 )
+
+it('explains conflicting registry evidence without downloading or offering an install, then rechecks the exact pin', async () => {
+  vi.mocked(skillImports.preview)
+    .mockResolvedValueOnce(refused)
+    .mockResolvedValueOnce(clawPreview)
+  await start('clawhub')
+  await wait(() => !!btn('重新核对'))
+  expect(check()).toBeNull()
+  expect(btn('仅安装此版本')).toBeUndefined()
+  expect(el('[role=alert]')?.textContent).toContain('扫描结论不一致')
+  expect(el('.si-proof-checks')?.textContent).toContain('SkillSpector可疑')
+  expect(el('.si-proof-top a')?.getAttribute('href')).toBe(
+    'https://clawhub.ai/mustbesimo/skills/cinematic-scroll',
+  )
+  expect(el('form')?.hidden).toBe(true)
+  await click('重新核对')
+  await wait(() => !!check())
+  expect(vi.mocked(skillImports.preview).mock.calls[1][1].spec.release).toBe(
+    '3.1.1',
+  )
+  expect(btn('仅安装此版本')?.disabled).toBe(true)
+  expect(el('.si-proof-warning')?.textContent).toContain('安装方式与引用文件')
+  expect(el('.si-proof-top')?.textContent).toContain('3.1.1')
+  expect(el('.si-names')?.textContent).toContain('本地版号 1.0.0')
+  expect(el('.si-warnings')).toBeNull()
+  await click('更换来源')
+  await click('公开仓库')
+  expect(
+    Array.from(
+      document.querySelectorAll<HTMLInputElement>('dialog input'),
+    ).some((i) => i.value.includes('mustbesimo')),
+  ).toBe(false)
+  expect(skillImports.install).not.toHaveBeenCalled()
+})
+
+it('shows the review before long descriptions and never silently selects a publisher', async () => {
+  const description = 'An animation for Lan. '.repeat(42)
+  vi.mocked(skillImports.preview).mockResolvedValueOnce({
+    ...clawPreview,
+    review: {
+      ...clawReview,
+      description,
+      difference: {
+        ...clawReview.difference,
+        added: [],
+        previous: {
+          version: '1.0.0',
+          id,
+          digest: clawReview.digest,
+          reviewed: true,
+          active: false,
+        },
+      },
+    },
+  })
+  await start('clawhub')
+  await wait(() => !!check())
+  const details = el('.si-summary')?.closest('details')
+  expect(details?.open).toBe(false)
+  expect(el('.si-changes details')).toBeNull()
+  expect(el('.si-changes')?.textContent).toContain('文件清单与内容一致')
+  expect(el('.si-summary')?.textContent).toBe(description)
+  if (!details) throw Error('missing description')
+  expect(
+    (el('.si-proof')?.compareDocumentPosition(details) ?? 0) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  const fields = { ...defaults, kind: 'clawhub' as const }
+  for (const locator of [
+    'camera',
+    'studio/camera',
+    'https://clawhub.ai/skills/camera',
+    '@x/abc?ownerHandle=y',
+    'https://clawhub.ai.invalid/x/skills/a',
+  ]) {
+    expect(() => prepare({ ...fields, locator })).toThrow(APIError)
+  }
+  expect(() =>
+    prepare({ ...fields, locator: '@x/abc', release: 'latest' }),
+  ).toThrow(APIError)
+  expect(
+    prepare({ ...fields, locator: '@x/abc', release: '1.1.0-beta+test' }),
+  ).toMatchObject({
+    spec: {
+      kind: 'clawhub',
+      locator: '@x/abc',
+      release: '1.1.0-beta+test',
+      version: '1.0.0',
+    },
+    files: [],
+  })
+})

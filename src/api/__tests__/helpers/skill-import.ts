@@ -80,3 +80,61 @@ export const blocked: ImportPreview = {
     },
   },
 }
+
+const publisher = {
+  provider: 'clawhub' as const,
+  repository: 'mustbesimo/cinematic-scroll',
+  revision: null,
+}
+export const clawInput: ImportInput = {
+  spec: {
+    kind: 'clawhub',
+    locator: '@mustbesimo/cinematic-scroll',
+    version: '1.0.0',
+  },
+  files: [],
+}
+export const registry = {
+  release: '3.1.1',
+  published_at: 1797134498242,
+  license: 'MIT-0',
+  verified: true,
+  clawscan: 'clean' as const,
+  status: 'clean' as const,
+  skillspector: 'clean' as const,
+  warnings: ['install_mechanism' as const],
+  checked_at: 1797134666735,
+  reason: null,
+  archive_sha256: 'e'.repeat(64),
+  publisher_sha256: '7'.repeat(64),
+  reported_sha256: '1'.repeat(64),
+}
+export const clawReview: SkillReview = {
+  ...review,
+  inspection: {
+    ...review.inspection,
+    ...publisher,
+    registry,
+    root: '.',
+    decision: 'review',
+    findings: [{ code: 'registry_warning', file: 'SKILL.md', level: 'review' }],
+  },
+}
+export const clawPreview: ImportPreview = {
+  ...publisher,
+  review: clawReview,
+  choices: [{ path: '.', files: 1, bytes: 4 }],
+  selected: '.',
+}
+export const refused: ImportPreview = {
+  ...publisher,
+  review: null,
+  selected: null,
+  choices: [],
+  rejected: {
+    ...registry,
+    reason: 'conflict',
+    skillspector: 'suspicious',
+    archive_sha256: null,
+  },
+}

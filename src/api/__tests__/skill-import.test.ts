@@ -4,6 +4,11 @@ import { apiClient, APIError } from '../client'
 import { importPreview, choosePackage, skillImports } from '../skill-import'
 import {
   blocked,
+  clawInput,
+  clawPreview,
+  clawReview,
+  refused,
+  registry,
   digest,
   id,
   input,
@@ -175,4 +180,112 @@ test('a version detail never shows a different archived inspection', async (t) =
   assert.deepEqual(await skillImports.record(id, id, digest), read)
   await assert.rejects(skillImports.record(id, id, 'a'.repeat(64)), invalid)
   await assert.rejects(skillImports.record(id, 'b'.repeat(32), digest), invalid)
+})
+
+test('ClawHub previews bind one publisher, release and checked archive to the local version', async (t) => {
+  const saved = globalThis.fetch
+  t.after(() => {
+    globalThis.fetch = saved
+  })
+  const seen: unknown[] = []
+  globalThis.fetch = async (_url, options) => {
+    assert.ok(options?.body instanceof FormData)
+    seen.push(JSON.parse(String(options.body.get('source'))))
+    assert.deepEqual(options.body.getAll('file'), [])
+    return response(operation, 202)
+  }
+  for (const value of [clawPreview, refused])
+    assert.deepEqual(importPreview.parse(value), value)
+  for (const input of [
+    clawInput,
+    {
+      ...clawInput,
+      spec: {
+        ...clawInput.spec,
+        locator: 'https://clawhub.ai/MustBeSimo/skills/cinematic-scroll/',
+        release: '3.1.1',
+      },
+    },
+  ]) {
+    const pin = choosePackage(input, clawPreview, '.')
+    assert.deepEqual(pin.spec, {
+      ...input.spec,
+      revision: undefined,
+      release: registry.release,
+      root: '.',
+    })
+    assert.throws(
+      () => skillImports.install(id, input, refused, 'blocked'),
+      APIError,
+    )
+  }
+  for (const invalidSpec of [
+    { locator: 'cinematic-scroll' },
+    { locator: '@another/cinematic-scroll' },
+    { release: '3.1.2' },
+    { revision },
+    { root: 'hidden' },
+    { paths: ['SKILL.md'] },
+  ]) {
+    assert.throws(
+      () =>
+        skillImports.install(
+          id,
+          { ...clawInput, spec: { ...clawInput.spec, ...invalidSpec } },
+          clawPreview,
+          'bad',
+        ),
+      invalid,
+    )
+  }
+  for (const value of [
+    { ...clawPreview, choices: preview.choices },
+    { ...clawPreview, revision },
+    { ...clawPreview, review: null },
+    { ...clawPreview, rejected: refused.rejected },
+    { ...refused, rejected: registry },
+    { ...refused, selected: '.' },
+    { ...refused, choices: preview.choices },
+    { ...refused, provider: 'zip', repository: null },
+    {
+      ...preview,
+      review: { ...review, inspection: { ...review.inspection, registry } },
+    },
+    {
+      ...clawPreview,
+      review: {
+        ...clawReview,
+        inspection: {
+          ...clawReview.inspection,
+          findings: [],
+          decision: 'text',
+        },
+      },
+    },
+    ...[
+      undefined,
+      { ...registry, skillspector: 'suspicious' },
+      { ...registry, archive_sha256: null },
+      { ...registry, verified: false },
+      { ...registry, checked_at: null },
+      { ...registry, release: 'latest' },
+      { ...registry, warningText: 'untrusted' },
+    ].map((registry) => ({
+      ...clawPreview,
+      review: {
+        ...clawReview,
+        inspection: { ...clawReview.inspection, registry },
+      },
+    })),
+  ])
+    assert.equal(importPreview.safeParse(value).success, false)
+  await skillImports.install(id, clawInput, clawPreview, 'ok')
+  assert.deepEqual(seen, [
+    {
+      ...clawInput.spec,
+      root: '.',
+      release: registry.release,
+      expected: receipt,
+    },
+  ])
 })

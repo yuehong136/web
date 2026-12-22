@@ -30,6 +30,7 @@ import {
   type Fields,
   type Receipt,
 } from './import-model'
+import { RegistryReceipt } from './import-registry'
 import { ImportDetails } from './import-record'
 import './skill-import.css'
 
@@ -77,13 +78,21 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
     },
     onSuccess: ({ input, result }, { controller }) => {
       if (controller.signal.aborted || active.current !== controller) return
+      const pin = (result.review?.inspection.registry ?? result.rejected)
+        ?.release
       setFields((prev) => ({
         ...prev,
         locator: input.spec.locator ?? prev.locator,
         commit: result.revision ?? prev.commit,
+        release: pin ?? prev.release,
       }))
       setRetryRoot(undefined)
-      setReceipt({ input, result })
+      setReceipt({
+        input: pin
+          ? { ...input, spec: { ...input.spec, release: pin } }
+          : input,
+        result,
+      })
       setOnlyList(!result.review)
       requestAnimationFrame(() => {
         if (scroll.current) {
@@ -97,7 +106,7 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
   const review = !onlyList ? result?.review : null
   const busy = action.isPending || lookup.isPending
   const problem = action.error || lookup.error
-  const reason = issue(problem)
+  const reason = issue(problem, fields.kind)
   const canInstall =
     review && review.inspection.decision !== 'blocked' && !review.conflict
   const close = () => {
@@ -115,6 +124,7 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
     if (
       value.kind !== fields.kind ||
       value.commit !== fields.commit ||
+      value.release !== fields.release ||
       value.locator !== fields.locator ||
       value.files !== fields.files
     )
@@ -168,11 +178,21 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
               ) : (
                 <PackageOpen aria-hidden />
               )}
-              {tx(review ? 'reviewTitle' : 'title')}
+              {tx(
+                result?.rejected
+                  ? 'clawStopped'
+                  : review
+                    ? 'reviewTitle'
+                    : 'title',
+              )}
             </span>
           </DialogTitle>
           <DialogDescription>
-            {review ? tx('library', { name: spaceName }) : tx('guide')}
+            {result?.rejected
+              ? tx('clawNotRead')
+              : review
+                ? tx('library', { name: spaceName })
+                : tx('guide')}
           </DialogDescription>
         </DialogHeader>
         <div ref={scroll} tabIndex={-1} className="si-scroll" aria-busy={busy}>
@@ -193,7 +213,14 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
               />
             </fieldset>
           </form>
-          {!result ? null : review ? (
+          {!result ? null : result.rejected && result.repository ? (
+            <div className="si-report">
+              <RegistryReceipt
+                evidence={result.rejected}
+                repository={result.repository}
+              />
+            </div>
+          ) : review ? (
             <ImportDetails data={review} />
           ) : (
             <fieldset disabled={busy}>
@@ -266,7 +293,7 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
                 loading={lookup.isPending}
                 disabled={
                   busy ||
-                  !(fields.kind === 'github'
+                  !(fields.kind === 'github' || fields.kind === 'clawhub'
                     ? fields.locator.trim()
                     : fields.files.length)
                 }
@@ -285,7 +312,7 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
               >
                 {tx('editVersion')}
               </Button>
-            ) : action.error ? (
+            ) : action.error || result?.rejected ? (
               <Button
                 type="button"
                 disabled={busy}

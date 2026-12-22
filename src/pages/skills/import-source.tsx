@@ -8,6 +8,7 @@ import {
   FileText,
   Folder,
   GitBranch,
+  PackageSearch,
 } from 'lucide-react'
 import type { ImportPreview } from '@/api/skill-import'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import { useImports, type Fields } from './import-model'
 const sampleRepository = 'anthropics/skills'
 const modes = [
   ['github', GitBranch],
+  ['clawhub', PackageSearch],
   ['zip', Archive],
   ['directory', Folder],
   ['markdown', FileText],
@@ -44,7 +46,15 @@ export function SourceFields({
             type="button"
             aria-pressed={value === kind}
             onClick={() => {
-              if (kind !== value) change({ ...fields, kind: value, files: [] })
+              if (kind !== value)
+                change({
+                  ...fields,
+                  kind: value,
+                  files: [],
+                  ...(kind === 'clawhub' || value === 'clawhub'
+                    ? { locator: '', commit: '', release: '' }
+                    : {}),
+                })
             }}
           >
             <Icon aria-hidden />
@@ -52,7 +62,55 @@ export function SourceFields({
           </button>
         ))}
       </fieldset>
-      {kind === 'github' ? (
+      {kind === 'clawhub' ? (
+        <>
+          <div className="si-item">
+            <Input
+              label={tx('clawAddress')}
+              value={locator}
+              autoComplete="off"
+              dir="ltr"
+              maxLength={768}
+              spellCheck={false}
+              onChange={(e) =>
+                change({ ...fields, locator: e.target.value, release: '' })
+              }
+              placeholder="@mustbesimo/cinematic-scroll"
+            />
+            <p>{tx('clawHelp')}</p>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              onClick={() => {
+                change({
+                  ...fields,
+                  locator:
+                    'https://clawhub.ai/mustbesimo/skills/cinematic-scroll',
+                  release: '3.1.1',
+                })
+                requestAnimationFrame(() => focus.current?.focus())
+              }}
+            >
+              <BookOpen aria-hidden />
+              {tx('clawExample')}
+            </Button>
+          </div>
+          <div className="si-item">
+            <Input
+              ref={focus}
+              label={tx('release')}
+              value={fields.release}
+              autoComplete="off"
+              dir="ltr"
+              spellCheck={false}
+              maxLength={128}
+              placeholder={tx('clawLatest')}
+              onChange={(e) => change({ ...fields, release: e.target.value })}
+            />
+          </div>
+        </>
+      ) : kind === 'github' ? (
         <>
           <div className="si-item">
             <Input

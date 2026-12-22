@@ -11,7 +11,7 @@ export const skillsResource = {
     confirmUninstall: 'Uninstall all versions of “{{name}}”?',
     confirmVersion: 'Delete version {{version}} of “{{name}}”?',
     importIntoSpace:
-      'Import from a public repository, ZIP, folder, or SKILL.md. Review and save the files, then choose a version to activate.',
+      'Import from a public repository, ClawHub or local files. Review and save the files, then choose a version to activate.',
     personal: 'Only me',
     sessionOnly: 'Limit access to my signed-in sessions',
     sessionAccess:

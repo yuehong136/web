@@ -6,7 +6,7 @@ export const translations = {
   'skills.confirmUninstall': '“{{name}}”의 모든 버전을 제거할까요?',
   'skills.confirmVersion': '“{{name}}”의 {{version}} 버전을 삭제할까요?',
   'skills.importIntoSpace':
-    '공개 저장소, ZIP, 폴더 또는 SKILL.md를 가져올 수 있어요. 파일을 검토하고 저장한 후 사용할 버전을 선택하세요.',
+    '공개 저장소, ClawHub 또는 로컬 파일을 가져올 수 있어요. 파일을 검토하고 저장한 후 사용할 버전을 선택하세요.',
   'skills.personal': '나만',
   'skills.sessionOnly': '내 웹 로그인 세션에서만 사용',
   'skills.sessionAccess':

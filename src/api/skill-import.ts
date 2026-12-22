@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { APIError, apiClient } from '@/api/client'
 import { API_BASE_URL } from '@/constants'
+import {
+  acceptedRelease,
+  rejectedRelease,
+  clawAddress,
+  clawRepository,
+} from '@/api/skill-registry'
 import { skillResponse } from '@/api/skill-response'
 import {
   acceptedSkillOperationSchema,
@@ -25,11 +31,15 @@ const bytes = z
   .max(50 * 1024 * 1024)
 const optional = z.string().max(360).nullable()
 const origin = {
-  provider: z.enum(['github', 'skills.sh', 'markdown', 'zip', 'directory']),
-  repository: z
-    .string()
-    .regex(/^[a-zA-Z0-9-]{1,39}\/[a-zA-Z0-9_.-]{1,100}$/)
-    .nullable(),
+  provider: z.enum([
+    'github',
+    'skills.sh',
+    'clawhub',
+    'markdown',
+    'zip',
+    'directory',
+  ]),
+  repository: z.string().max(193).nullable(),
   revision: z
     .string()
     .regex(/^[a-f0-9]{40}$/)
@@ -40,11 +50,14 @@ const sourceValid = (x: {
   repository: string | null
   revision: string | null
 }) =>
-  x.provider === 'github' || x.provider === 'skills.sh'
-    ? !!x.repository &&
-      !!x.revision &&
-      !['.', '..'].includes(x.repository.split('/')[1])
-    : !x.repository && !x.revision
+  x.provider === 'clawhub'
+    ? !x.revision && clawRepository.safeParse(x.repository).success
+    : x.provider === 'github' || x.provider === 'skills.sh'
+      ? !!x.repository &&
+        /^[a-zA-Z0-9-]{1,39}\/[a-zA-Z0-9_.-]{1,100}$/.test(x.repository) &&
+        !!x.revision &&
+        !['.', '..'].includes(x.repository.split('/')[1])
+      : !x.repository && !x.revision
 const finding = z.strictObject({
   code: z.string().regex(/^[a-z_]+$/),
   file: path,
@@ -62,6 +75,7 @@ const inspection = z
     format: z.literal(1),
     ...origin,
     root: rootPath,
+    registry: acceptedRelease.optional(),
     author: optional,
     license: optional,
     license_file: path.nullable(),
@@ -75,6 +89,11 @@ const inspection = z
   .refine(sourceValid)
   .refine(
     (d) =>
+      (d.provider === 'clawhub'
+        ? !!d.registry && d.root === '.'
+        : !d.registry) &&
+      !!d.registry?.warnings.length ===
+        d.findings.some((f) => f.code === 'registry_warning') &&
       (d.decision === 'blocked') ===
         d.findings.some((f) => f.level === 'block') &&
       (d.decision === 'text') === !d.findings.length &&
@@ -162,8 +181,8 @@ export const importPreview = z
           files: z.int().min(1).max(1000),
         }),
       )
-      .min(1)
       .max(100),
+    rejected: rejectedRelease.optional(),
     selected: path.nullable(),
     review: review.nullable(),
   })
@@ -172,6 +191,13 @@ export const importPreview = z
     if (new Set(p.choices.map((c) => c.path)).size !== p.choices.length)
       return false
     const r = p.review
+    if (p.rejected)
+      return p.provider === 'clawhub' && !r && !p.selected && !p.choices.length
+    if (
+      p.provider === 'clawhub' &&
+      (!r || p.selected !== '.' || p.choices.length !== 1)
+    )
+      return false
     if (!r) return !p.selected && p.choices.length > 1
     const c = p.choices.find((c) => c.path === p.selected)
     return (
@@ -194,9 +220,10 @@ export type Inspection = z.infer<typeof inspection>
 export type SkillReview = z.infer<typeof review>
 export type ImportPreview = z.infer<typeof importPreview>
 export type ImportSource = {
-  kind: 'github' | 'zip' | 'markdown' | 'directory'
+  kind: 'github' | 'clawhub' | 'zip' | 'markdown' | 'directory'
   locator?: string
   revision?: string
+  release?: string
   paths?: string[]
   root?: string
   version: string
@@ -225,11 +252,32 @@ export function choosePackage(
       : input.spec.locator
   return {
     ...input,
-    spec: { ...input.spec, locator, revision: p.revision ?? undefined, root },
+    spec: {
+      ...input.spec,
+      locator,
+      revision: p.revision ?? undefined,
+      ...(p.review?.inspection.registry && {
+        release: p.review.inspection.registry.release,
+      }),
+      root,
+    },
   }
 }
 function verifyPreview(input: ImportInput, p: ImportPreview) {
   const spec = input.spec
+  if (spec.kind === 'clawhub') {
+    const pin = p.review?.inspection.registry ?? p.rejected
+    verify(
+      !input.files.length &&
+        !spec.paths &&
+        !!pin &&
+        !spec.revision &&
+        !!p.repository &&
+        clawAddress(spec.locator ?? '') === p.repository &&
+        (!spec.release || pin?.release === spec.release) &&
+        (!spec.root || spec.root === '.'),
+    )
+  } else verify(!spec.release)
   if (spec.kind === 'github') {
     const ref = spec.locator ?? ''
     const catalog = ref.startsWith('https://skills.sh/')
@@ -264,7 +312,7 @@ function verifyPreview(input: ImportInput, p: ImportPreview) {
   verify(
     (p.provider === 'skills.sh' ? 'github' : p.provider) === spec.kind &&
       (!spec.revision || p.revision === spec.revision) &&
-      (!spec.root || p.selected === spec.root) &&
+      (!spec.root || p.selected === spec.root || !!p.rejected) &&
       (!p.review || p.review.version === spec.version),
   )
 }

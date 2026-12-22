@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { APIError } from '@/api/client'
+import { skillVersion } from '@/api/skill-version'
 import type { SkillManifest } from '@/api/skill-types'
 
 export const uploadFields = z.object({
@@ -7,11 +8,7 @@ export const uploadFields = z.object({
     .string()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     .max(64),
-  version: z
-    .string()
-    .regex(
-      /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/,
-    ),
+  version: skillVersion,
 })
 
 const rejectPackage = () =>

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { clawAddress } from '@/api/skill-registry'
 import { APIError } from '@/api/client'
 import type {
   ImportInput,
@@ -22,6 +23,7 @@ export type Fields = {
   kind: ImportSource['kind']
   locator: string
   commit: string
+  release: string
   version: string
   files: File[]
 }
@@ -29,6 +31,7 @@ export const defaults: Fields = {
   kind: 'github',
   locator: '',
   commit: '',
+  release: '',
   version: '1.0.0',
   files: [],
 }
@@ -38,6 +41,22 @@ export function prepare(input: Fields): ImportInput {
   if (!uploadFields.shape.version.safeParse(version).success)
     throw new APIError(422, 'INVALID_VERSION', 'Invalid version')
   const spec: ImportSource = { kind, version }
+  if (kind === 'clawhub') {
+    const locator = input.locator.trim()
+    const release = input.release.trim()
+    if (!clawAddress(locator))
+      throw new APIError(
+        422,
+        'INVALID_CLAWHUB_SOURCE',
+        'Invalid publisher or skill',
+      )
+    if (release && !uploadFields.shape.version.safeParse(release).success)
+      throw new APIError(422, 'INVALID_RELEASE', 'Invalid release')
+    return {
+      spec: { ...spec, locator, release: release || undefined },
+      files: [],
+    }
+  }
   if (kind === 'github') {
     const locator = input.locator.trim()
     const revision = input.commit.trim().toLowerCase()
@@ -91,9 +110,18 @@ export function prepare(input: Fields): ImportInput {
   return { spec, files }
 }
 export type Receipt = { result: ImportPreview; input: ImportInput }
-export function issue(error: unknown): LabelKey | undefined {
+export function issue(
+  error: unknown,
+  kind?: Fields['kind'],
+): LabelKey | undefined {
   if (!(error instanceof APIError)) return
   switch (error.code) {
+    case 'INVALID_RELEASE':
+      return 'badRelease'
+    case 'INVALID_CLAWHUB_SOURCE':
+      return 'badClawAddress'
+    case 'IMPORT_BUSY':
+      return 'limited'
     case 'INVALID_VERSION':
       return 'badVersion'
     case 'INVALID_COMMIT':
@@ -101,14 +129,14 @@ export function issue(error: unknown): LabelKey | undefined {
     case 'INVALID_IMPORT_SOURCE':
     case 'IMPORT_NOT_FOUND':
     case 'IMPORT_PATH_MISSING':
-      return 'badSource'
+      return kind === 'clawhub' ? 'badClawAddress' : 'badSource'
     case 'IMPORT_SOURCE_UNAVAILABLE':
-      return 'unavailable'
+      return kind === 'clawhub' ? 'clawUnavailable' : 'unavailable'
     case 'IMPORT_BLOCKED':
       return 'blocked'
     case 'IMPORT_REVISION_CHANGED':
     case 'IMPORT_CHANGED':
-      return 'stale'
+      return kind === 'clawhub' ? 'releaseChanged' : 'stale'
     case 'VERSION_CONFLICT':
       return 'conflict'
     case 'IMPORT_PRIVATE_FILE':

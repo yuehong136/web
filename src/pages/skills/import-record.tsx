@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogDescription,
 } from '@/components/ui/dialog'
+import { RegistryReceipt } from './import-registry'
 import { SkillError } from './skill-shared'
 import { useImports, type LabelKey } from './import-model'
 import './skill-import.css'
@@ -42,9 +43,10 @@ function useFinding() {
 function Warnings({ data }: { data: Inspection }) {
   const tx = useImports()
   const label = useFinding()
-  if (!data.findings.length) return null
+  const local = data.findings.filter((f) => f.code !== 'registry_warning')
+  if (!local.length) return null
   const warnings = new Map<string, Inspection['findings']>()
-  for (const item of data.findings) {
+  for (const item of local) {
     const group = warnings.get(item.code)
     if (group) group.push(item)
     else warnings.set(item.code, [item])
@@ -54,7 +56,7 @@ function Warnings({ data }: { data: Inspection }) {
       <h3>
         <ShieldAlert aria-hidden />
         {tx('findings')}
-        <span>{data.findings.length}</span>
+        <span>{local.length}</span>
       </h3>
       {Array.from(warnings, ([code, items]) => (
         <details
@@ -76,6 +78,9 @@ function Changes({ changes: d }: { changes: SkillReview['difference'] }) {
   const tx = useImports()
   const label = useFinding()
   if (!d.previous) return null
+  const groups = (['added', 'changed', 'removed'] as const).filter(
+    (k) => d[k].length > 0,
+  )
   return (
     <section className="si-changes">
       <h3>
@@ -85,7 +90,8 @@ function Changes({ changes: d }: { changes: SkillReview['difference'] }) {
         })}
       </h3>
       {d.source_changed && <p>{tx('newOrigin')}</p>}
-      {(['added', 'changed', 'removed'] as const).map((k) => (
+      {!groups.length && <p>{tx('sameFiles')}</p>}
+      {groups.map((k) => (
         <details key={k}>
           <summary>
             {tx(k)} · {d[k].length}
@@ -121,8 +127,13 @@ function Changes({ changes: d }: { changes: SkillReview['difference'] }) {
   )
 }
 
-type ReviewMeta = { data: Inspection; links: SkillReview['related'] }
-function Evidence({ data, links }: ReviewMeta) {
+type ReviewMeta = {
+  data: Inspection
+  links: SkillReview['related']
+  archived?: boolean
+  description?: string
+}
+function Evidence({ data, links, archived, description }: ReviewMeta) {
   const tx = useImports()
   const repo = data.repository
   const github =
@@ -148,6 +159,26 @@ function Evidence({ data, links }: ReviewMeta) {
           </>
         )}
       </div>
+      {data.registry && data.repository && (
+        <RegistryReceipt
+          repository={data.repository}
+          evidence={data.registry}
+          archived={archived}
+        />
+      )}
+      {description &&
+        (description.length > 160 ? (
+          <details>
+            <summary>{tx('purpose')}</summary>
+            <p className="si-summary" dir="auto">
+              {description}
+            </p>
+          </details>
+        ) : (
+          <p className="si-summary" dir="auto">
+            {description}
+          </p>
+        ))}
       <dl className="si-meta">
         <div>
           <dt>{tx('source')}</dt>
@@ -188,7 +219,9 @@ function Evidence({ data, links }: ReviewMeta) {
                   ? 'own'
                   : key === 'license'
                     ? 'license'
-                    : 'upstream',
+                    : data.registry
+                      ? 'clawDeclared'
+                      : 'upstream',
               )}
             </dt>
             <dd>
@@ -253,15 +286,17 @@ export function ImportDetails({ data: d }: { data: SkillReview }) {
           <bdi>{d.name}</bdi>
         </h3>
         <span>
+          {d.inspection.registry && tx('version') + ' '}
           {d.version} · {tx('fileCount', { n: d.files.length })} ·{' '}
           <code title={d.digest}>#{d.digest.slice(0, 10)}</code>
         </span>
       </div>
-      <p className="si-summary" dir="auto">
-        {d.description}
-      </p>
       <Changes changes={d.difference} />
-      <Evidence data={d.inspection} links={d.related} />
+      <Evidence
+        data={d.inspection}
+        links={d.related}
+        description={d.description}
+      />
       <details>
         <summary>
           {tx('files')} · {d.files.length}
@@ -314,7 +349,7 @@ function RecordPane({ space, version, digest }: Installed) {
   return (
     <div className="si-report">
       {q.data.inspection ? (
-        <Evidence data={q.data.inspection} links={q.data.related} />
+        <Evidence data={q.data.inspection} links={q.data.related} archived />
       ) : (
         <p>{tx('noRecord')}</p>
       )}

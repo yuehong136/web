@@ -10,7 +10,7 @@ export const skillsResource = {
     confirmUninstall: '卸载「{{name}}」的所有版本？',
     confirmVersion: '删除「{{name}}」的 {{version}} 版本？',
     importIntoSpace:
-      '从公开仓库、ZIP、文件夹或 SKILL.md 导入。核对内容并保存后，再选择要启用的版本。',
+      '从公开仓库、ClawHub 或本地文件导入。核对内容并保存后，再选择要启用的版本。',
     personal: '仅本人',
     sessionOnly: '仅限本人网页登录',
     sessionAccess: 'API Key 和 MCP 无法访问。创建后不能更改这个权限。',
