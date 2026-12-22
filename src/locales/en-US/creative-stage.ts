@@ -359,4 +359,21 @@ export const stageLabels = {
   pgPassDetails:
     'Pass {{i}} · {{n}} rendered · {{end}} / {{all}} frames complete',
   pgCpuTime: 'CPU seconds',
+  pgFramingRisk: '{{n}} ranges at risk',
+  pgInFrame: 'Within bounds',
+  pgNoCheck: 'Check unavailable',
+  pgCheckPause: 'Pause to check',
+  pgChecking: 'Checking framing',
+  pgScanFound:
+    'Checked {{n}} frames. Select a range to inspect the first frame at risk.',
+  pgScanSafe: 'All sample points were in frame across {{n}} frames.',
+  pgHairEdge: 'Head outline',
+  pgPropEdge: 'Armillary',
+  pgLocalFrames: 'Frames {{a}}–{{b}}',
+  pgFramingNote:
+    'Checks sampled head contours and the active prop envelope. Review occlusion and intentional crops yourself.',
+  pgEngineChanged:
+    'The render engine changed. Apply and save the motion first, then render with the current engine.',
+  pgRecheck: 'Checking engine, character and skill versions…',
+  pgFrameCheck: 'Framing check',
 }

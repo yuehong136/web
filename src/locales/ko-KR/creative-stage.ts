@@ -364,4 +364,21 @@ export const stageLabels = {
   'creative.pgPassDetails':
     '{{i}}차 · {{n}}프레임 렌더링 · {{end}} / {{all}}프레임 완료',
   'creative.pgCpuTime': '누적 CPU 초',
+  'creative.pgFramingRisk': '경계 주의 {{n}}구간',
+  'creative.pgInFrame': '경계 내',
+  'creative.pgNoCheck': '확인 불가',
+  'creative.pgCheckPause': '일시 정지 후 확인',
+  'creative.pgChecking': '구도 확인 중',
+  'creative.pgScanFound':
+    '{{n}}프레임을 확인했습니다. 구간을 누르면 화면을 벗어날 수 있는 첫 프레임으로 이동합니다.',
+  'creative.pgScanSafe': '{{n}}프레임에서 모든 표본점이 화면 안에 있습니다.',
+  'creative.pgHairEdge': '머리 윤곽',
+  'creative.pgPropEdge': '혼천의',
+  'creative.pgLocalFrames': '{{a}}–{{b}}프레임',
+  'creative.pgFramingNote':
+    '머리 윤곽 표본점과 활성 소품의 범위만 확인합니다. 가림과 의도된 잘림은 직접 검토하세요.',
+  'creative.pgEngineChanged':
+    '렌더링 엔진이 바뀌었습니다. 동작을 적용하고 저장한 다음 현재 엔진에서 렌더링하세요.',
+  'creative.pgRecheck': '엔진, 캐릭터, 스킬 버전 확인 중…',
+  'creative.pgFrameCheck': '구도 확인',
 }

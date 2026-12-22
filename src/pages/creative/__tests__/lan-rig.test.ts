@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { expect, it, beforeAll, afterAll } from 'vitest'
+import { framing } from '@/pages/creative/stage/composition'
 import { frameCamera, Scenery } from '@/pages/creative/stage/scenery'
 import { lanSequence } from '@/pages/creative/stage/lan-scene'
 import { performanceSchema } from '@/api/creative-performance'
@@ -133,6 +134,39 @@ it('keeps the face in view across 480 camera frames, with the armillary in the s
   }
 })
 
+it('detects clipped hair and raised props, groups adjacent frames and never counts disabled props', () => {
+  const shot = lanSequence()[1]
+  const read = (t: typeof shot) => framing(rig, t, 16 / 9).advance(t.frames)!
+  const clipped = setKeys(shot, { target: 126, distance: 246 }, 119)
+  const hour = setKeys(shot, { float: 12, liftL: 58, bendL: 82 }, 119)
+  expect(read(clipped)).toContainEqual(
+    expect.objectContaining({ target: 'head', end: 120 }),
+  )
+  expect(read(hour)).toContainEqual(
+    expect.objectContaining({ target: 'prop', end: 120 }),
+  )
+  expect(read({ ...hour, prop: 'off' }).some((r) => r.target === 'prop')).toBe(
+    false,
+  )
+  const safe = setKeys(
+    shot,
+    { distance: 258, target: 145, float: 1, liftL: 34 },
+    119,
+  )
+  const work = framing(rig, safe, 16 / 9)
+  expect(work.advance(12)).toBeNull()
+  expect(work.advance(108)).toEqual([])
+  const events = read(hour)
+  expect(
+    events.every(
+      (r, i) =>
+        r.end > r.start &&
+        events
+          .slice(i + 1)
+          .every((l) => l.target !== r.target || l.start > r.end),
+    ),
+  ).toBe(true)
+})
 it('leaves a clear dolly path through the actual set to the face and feet', () => {
   const art = new Scenery()
   const camera = new PerspectiveCamera()

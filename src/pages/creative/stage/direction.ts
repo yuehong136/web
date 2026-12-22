@@ -99,6 +99,16 @@ export function makePlan(
   }
 }
 
+export function conflict(job: Receipt, config: StageOptions, rig: string) {
+  const d = job.directive
+  if (!d) return 'performance_skill_changed'
+  if (config.engine !== d.engine || config.build !== d.build)
+    return 'pgEngineChanged'
+  if (!config.cast.some((c) => c.rig === rig && c.asset === d.asset))
+    return 'performance_asset_changed'
+  return chosen(job, config, rig) ? null : 'performance_skill_changed'
+}
+
 export function chosen(
   job: Receipt,
   config: StageOptions | undefined,

@@ -12,6 +12,7 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { framing } from '@/pages/creative/stage/composition'
 import type { Joint, PerformanceTake } from '@/api/creative-performance'
 import { joints } from '@/api/creative-performance'
 import { type Pose } from '@/pages/creative/stage/curves'
@@ -393,6 +394,27 @@ export class Viewport {
     } finally {
       r.setViewport(0, 0, this.width, this.height)
       this.draw()
+    }
+  }
+  check(take: PerformanceTake, aspect: number) {
+    if (this.disposed) return
+    const { rig } = this
+    let work: ReturnType<typeof framing> | undefined
+    return () => {
+      if (this.disposed) return
+      if (this.drag) return null
+      const { ui } = this
+      try {
+        work ??= framing(rig, take, aspect)
+        return work.advance(12)
+      } finally {
+        rig.pose(
+          ui.take,
+          ui.frame,
+          ui.overlay === 'weight' ? ui.joint : null,
+          ui.rest,
+        )
+      }
     }
   }
   capture() {

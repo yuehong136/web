@@ -379,6 +379,34 @@
     gap: var(--space-sm);
     border-top: 1px solid var(--color-line);
   }
+  .pg-framing {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    border-radius: var(--radius-sm);
+    padding-inline: var(--space-xs);
+    min-height: 1.5rem;
+    cursor: pointer;
+    color: var(--color-fg);
+  }
+  .pg-framing[data-warn='true'] {
+    background: var(--color-warning-soft);
+    color: var(--color-warning-fg);
+  }
+  .pg-framing:is(:hover, :focus-visible) {
+    background: var(--color-fill-hover);
+  }
+  @container pg-screen (width < 36rem) {
+    .pg-framing span {
+      display: none;
+    }
+  }
+  @container pg-screen (width < 24rem) {
+    .pg-readout > code:not(:last-child),
+    .pg-readout > svg:not(:first-child) {
+      display: none;
+    }
+  }
   .pg-readout svg {
     width: 0.8125rem;
     height: 0.8125rem;

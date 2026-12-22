@@ -27,6 +27,7 @@ import { Problem, Tool, useText } from '@/pages/creative/common'
 import { download } from '@/pages/creative/download'
 import { timecode } from '@/pages/creative/timeline'
 import { Viewport, type Display } from '@/pages/creative/stage/viewport'
+import { FramingPanel } from '@/pages/creative/stage/framing-panel'
 import { readActor, weightScale } from '@/pages/creative/stage/skin'
 import { at } from '@/pages/creative/stage/curves'
 import type { Stage } from '@/pages/creative/stage/use-stage'
@@ -367,7 +368,7 @@ export function StageScreen({
           </div>
         )}
       </div>
-      <div className="pg-readout" aria-hidden="true">
+      <div className="pg-readout">
         {s.rest ? <Bone /> : orbit ? <ScanEye /> : <Aperture />}
         <span>
           {tx(
@@ -385,6 +386,9 @@ export function StageScreen({
           <code>{Math.round(at(s.take, 'distance', s.frame))} cm</code>
         )}
         <span className="pg-push" />
+        {ready && !waiting && !failure && !orbit && !s.rest && (
+          <FramingPanel key={key} s={s} aspect={aspect} view={viewport} />
+        )}
         <Expand />
         <code>
           {format === 'wide' ? '16∶9' : format === 'tall' ? '9∶16' : '1∶1'}

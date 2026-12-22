@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Clapperboard, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -8,7 +8,7 @@ import { useDesk, useSession, useJobs } from '@/pages/creative/session'
 import { SaveFirst } from '@/pages/creative/receipts'
 import { Problem, useText } from '@/pages/creative/common'
 import { isDirty } from '@/pages/creative/desk'
-import { chosen, outputSize } from '@/pages/creative/stage/direction'
+import { chosen, conflict, outputSize } from '@/pages/creative/stage/direction'
 import type { Submit } from '@/pages/creative/stage/use-submission'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import { Menu } from '@/pages/creative/stage/fields'
@@ -23,6 +23,18 @@ export function RenderForm({ s, submit }: { s: Stage; submit: Submit }) {
   const [quality, rate] = useState<Bake['quality']>('review')
   const [method, assign] = useState('')
   const engine = s.config
+  const plan = s.active?.job
+  const pinned = plan?.directive?.tool === 'stage_performance' ? plan : null
+  const mismatch =
+    pinned && engine ? conflict(pinned, engine, s.take.rig) : null
+  const retryKey = mismatch ? pinned?.id : undefined
+  const attempted = useRef<string | null>(null)
+  const { refetch } = s.catalog
+  useEffect(() => {
+    if (!retryKey || attempted.current === retryKey) return
+    attempted.current = retryKey
+    void refetch({ cancelRefetch: false })
+  }, [refetch, retryKey])
   const reload = (
     <Button
       variant="outline"
@@ -48,8 +60,6 @@ export function RenderForm({ s, submit }: { s: Stage; submit: Submit }) {
   }
   const actor = s.source
   const methods = engine.choices.filter((c) => c.rigs.includes(s.take.rig))
-  const plan = s.active?.job
-  const pinned = plan?.directive?.tool === 'stage_performance' ? plan : null
   const skill = pinned
     ? chosen(pinned, engine, s.take.rig)
     : method
@@ -120,8 +130,18 @@ export function RenderForm({ s, submit }: { s: Stage; submit: Submit }) {
         </div>
       ) : (
         <>
-          <Problem reason="performance_skill_changed" />
-          {reload}
+          {s.catalog.isFetching ? (
+            <output>{tx('pgRecheck')}</output>
+          ) : (
+            <>
+              {mismatch === 'pgEngineChanged' ? (
+                <p className="pg-help">{tx(mismatch)}</p>
+              ) : (
+                <Problem reason={mismatch ?? 'performance_skill_changed'} />
+              )}
+              {reload}
+            </>
+          )}
         </>
       )}
       <SaveFirst save={s.save} />

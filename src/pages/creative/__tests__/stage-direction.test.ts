@@ -8,6 +8,7 @@ import { lanSequence } from '@/pages/creative/stage/lan-scene'
 import {
   bounds,
   chosen,
+  conflict,
   makePlan,
   possible,
   verifyDirection,
@@ -148,6 +149,16 @@ it('honors the chosen P8 version, allowed names, engine build and rig content', 
   expect(possible(skills, ['revoked'])).toEqual([])
   expect(possible([focus, { ...perform, name: focus.name }])).toEqual([])
   expect(chosen(job, config, shot.rig)).toEqual(perform)
+  expect(conflict(job, config, shot.rig)).toBeNull()
+  expect(conflict(job, { ...config, build: asset }, shot.rig)).toBe(
+    'pgEngineChanged',
+  )
+  expect(conflict(job, { ...config, cast: [] }, shot.rig)).toBe(
+    'performance_asset_changed',
+  )
+  expect(conflict(job, { ...config, choices: [focus] }, shot.rig)).toBe(
+    'performance_skill_changed',
+  )
   expect(chosen(job, { ...config, build: asset }, shot.rig)).toBeUndefined()
   expect(
     chosen(
