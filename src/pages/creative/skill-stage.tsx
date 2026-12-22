@@ -15,6 +15,7 @@ import { aimAt, type Aim } from './take-window'
 import { positionAt } from './skill-timing'
 import { Picture } from './preview-picture'
 import { TakeStrip, tc } from './take-strip'
+import type { Comparison } from './skill-comparison'
 import type { motionPreview } from './skill-model'
 import type { SkillCamera, SkillRecipe } from '@/api/creative-recipes'
 
@@ -179,7 +180,8 @@ type Display = 'source' | 'reference' | 'preview'
 export function SkillStage({
   plan: adjustment,
   crop,
-  reference,
+  reference: base,
+  proof,
   recipe,
   busy,
   focus,
@@ -187,6 +189,7 @@ export function SkillStage({
 }: {
   plan: Plan
   crop?: number
+  proof?: Comparison['screen']
   reference?: { number: number | undefined; plan: Plan }
   recipe: SkillRecipe
   busy: boolean
@@ -209,11 +212,15 @@ export function SkillStage({
   const [screen, choose] = useState<{ mode: Display; recipe?: SkillRecipe }>({
     mode: 'preview',
   })
+  const reference = proof?.reference ?? base
+  const selected = proof?.mode ?? screen.mode
   const comparing =
-    screen.mode === 'reference' && screen.recipe === recipe && !!reference
+    selected === 'reference' &&
+    (!!proof || screen.recipe === recipe) &&
+    !!reference
   const plan = comparing ? reference.plan : adjustment
   const options: { value: Display; label: string }[] = [
-    { value: 'source', label: tx('skOriginal') },
+    { value: 'source', label: tx(proof ? 'xpOff' : 'skOriginal') },
   ]
   if (reference)
     options.push({
@@ -221,14 +228,18 @@ export function SkillStage({
       label:
         reference.number === undefined
           ? tx('skProposal')
-          : tx('skLiveVersion', { n: reference.number }),
+          : tx(proof ? 'xpPrevious' : 'skLiveVersion', { n: reference.number }),
     })
-  options.push({ value: 'preview', label: tx('skPreview') })
+  options.push({
+    value: 'preview',
+    label: proof ? tx('xpCurrent', { n: proof.current }) : tx('skPreview'),
+  })
   const mode =
-    screen.mode === 'source' ? 'source' : comparing ? 'reference' : 'preview'
+    selected === 'source' ? 'source' : comparing ? 'reference' : 'preview'
   const current = options.findIndex((o) => o.value === mode)
   const next = options[(current + 1) % options.length]
-  const show = (mode: Display) => choose({ mode, recipe })
+  const show = (mode: Display) =>
+    proof ? proof.change(mode) : choose({ mode, recipe })
   const title = recipe.tool === 'title/1' && plan.fits
   const still = title || !source.asset
   const [w, h] = still ? caps.formats[board.format] : source.size
@@ -295,7 +306,7 @@ export function SkillStage({
                 crop={before ? undefined : crop}
               />
             )}
-            {before && aim && !playing && (
+            {before && !proof && aim && !playing && (
               <span
                 aria-hidden="true"
                 className="sk-window"
@@ -315,7 +326,7 @@ export function SkillStage({
             !playing ? (
               <MovePoint {...editing} />
             ) : (
-              aim && before && !playing && <Overlay aim={aim} />
+              aim && before && !proof && !playing && <Overlay aim={aim} />
             )}
           </div>
           {compare && (
@@ -337,7 +348,7 @@ export function SkillStage({
       {!!source.clip && (
         <TakeStrip
           busy={busy}
-          markers={plan.keys}
+          markers={before && proof ? [] : plan.keys}
           onMarker={comparing ? undefined : editing?.select}
         />
       )}

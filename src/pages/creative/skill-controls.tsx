@@ -319,6 +319,8 @@ function Details({ entry }: { entry: Entry }) {
 }
 export function Controls({
   capture,
+  tools,
+  returnToPreview,
   entry,
   plan,
   knobs,
@@ -335,6 +337,8 @@ export function Controls({
   jump,
 }: {
   capture?: ReactNode
+  tools?: ReactNode
+  returnToPreview?: boolean
   entry: Entry
   plan: Plan
   knobs: Knobs
@@ -417,116 +421,123 @@ export function Controls({
           </small>
           <h2>{title}</h2>
         </div>
-        <div className="cs-row">
-          {own && (
+        {!returnToPreview && (
+          <div className="cs-row">
+            {own && (
+              <Tool
+                label={tx('skHistory')}
+                disabled={busy}
+                onClick={() => history(card)}
+              >
+                <History />
+              </Tool>
+            )}
             <Tool
-              label={tx('skHistory')}
-              disabled={busy}
-              onClick={() => history(card)}
-            >
-              <History />
-            </Tool>
-          )}
-          <Tool
-            label={tx('skExport')}
-            onClick={() =>
-              downloadJson(
-                seed,
-                'cairvo-skill-v' + (card?.number ?? 1) + '.json',
-              )
-            }
-          >
-            <Download />
-          </Tool>
-        </div>
-      </header>
-      <div className="sk-fields">
-        {capture}
-        {retired && <p className="sk-alert">{tx('skArchived')}</p>}
-        {plan.fits && (
-          <InputField
-            recipe={recipe}
-            knobs={knobs}
-            change={change}
-            plan={plan}
-          />
-        )}
-        {issue && <output className="sk-alert">{tx(issue)}</output>}
-        {target && (
-          <Button size="sm" variant="outline" onClick={() => jump(target)}>
-            <Telescope />
-            {tx('skPickTarget', { name: target.name })}
-          </Button>
-        )}
-        {paid && (
-          <div className="sk-field">
-            {card ? (
-              remedy ? (
-                <p className="sk-alert">
-                  {tx(own ? 'skill_rebind' : 'skLockedEdit')}
-                </p>
-              ) : (
-                model && (
-                  <span className="cs-take-model">
-                    <ProviderLogo provider={model.provider} size="xs" />
-                    <span>{model.name}</span>
-                    <small>{model.instance}</small>
-                  </span>
+              label={tx('skExport')}
+              onClick={() =>
+                downloadJson(
+                  seed,
+                  'cairvo-skill-v' + (card?.number ?? 1) + '.json',
                 )
-              )
-            ) : (
-              <SkillModel
-                models={options}
-                value={model?.id}
-                pick={(model) => change({ model })}
-              />
-            )}
-            <small>
-              {tx(disclosure(recipe))} · {tx('skCalls')}
-            </small>
-            {model && !remedy && !retired && (
-              <SkillEstimate recipe={recipe} model={model} />
-            )}
+              }
+            >
+              <Download />
+            </Tool>
           </div>
         )}
-        <Details entry={entry} />
-        <div className="sk-options">
-          {!retired && own && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => begin()}
-            >
-              <PencilLine />
-              {tx('skEdit')}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={() => begin(true)}
-          >
-            <CopyPlus />
-            {tx(
-              altered
-                ? 'skUseInputs'
-                : card && !own
-                  ? 'skDuplicate'
-                  : 'skSaveAs',
+      </header>
+      <div className="sk-fields">
+        {tools}
+        {!returnToPreview && (
+          <>
+            {capture}
+            {retired && <p className="sk-alert">{tx('skArchived')}</p>}
+            {plan.fits && (
+              <InputField
+                recipe={recipe}
+                knobs={knobs}
+                change={change}
+                plan={plan}
+              />
             )}
-          </Button>
-          {own && !retired && (
-            <Tool
-              label={tx('skRetire')}
-              disabled={busy}
-              onClick={() => ask(true)}
-            >
-              <Archive />
-            </Tool>
-          )}
-        </div>
+            {issue && <output className="sk-alert">{tx(issue)}</output>}
+            {target && (
+              <Button size="sm" variant="outline" onClick={() => jump(target)}>
+                <Telescope />
+                {tx('skPickTarget', { name: target.name })}
+              </Button>
+            )}
+            {paid && (
+              <div className="sk-field">
+                {card ? (
+                  remedy ? (
+                    <p className="sk-alert">
+                      {tx(own ? 'skill_rebind' : 'skLockedEdit')}
+                    </p>
+                  ) : (
+                    model && (
+                      <span className="cs-take-model">
+                        <ProviderLogo provider={model.provider} size="xs" />
+                        <span>{model.name}</span>
+                        <small>{model.instance}</small>
+                      </span>
+                    )
+                  )
+                ) : (
+                  <SkillModel
+                    models={options}
+                    value={model?.id}
+                    pick={(model) => change({ model })}
+                  />
+                )}
+                <small>
+                  {tx(disclosure(recipe))} · {tx('skCalls')}
+                </small>
+                {model && !remedy && !retired && (
+                  <SkillEstimate recipe={recipe} model={model} />
+                )}
+              </div>
+            )}
+            <Details entry={entry} />
+            <div className="sk-options">
+              {!retired && own && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => begin()}
+                >
+                  <PencilLine />
+                  {tx('skEdit')}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => begin(true)}
+              >
+                <CopyPlus />
+                {tx(
+                  altered
+                    ? 'skUseInputs'
+                    : card && !own
+                      ? 'skDuplicate'
+                      : 'skSaveAs',
+                )}
+              </Button>
+              {own && !retired && (
+                <Tool
+                  label={tx('skRetire')}
+                  disabled={busy}
+                  onClick={() => ask(true)}
+                >
+                  <Archive />
+                </Tool>
+              )}
+            </div>
+          </>
+        )}
         <Problem reason={writes.error} dismiss={writes.reset} />
         <Problem reason={actions.error} dismiss={actions.close} />
       </div>
@@ -547,7 +558,7 @@ export function Controls({
           disabled={busy || invalid}
           onClick={() => (retired || remedy ? begin() : run())}
         >
-          {tx(verb)}
+          {tx(returnToPreview ? 'xpReturn' : verb)}
           <ArrowRight />
         </Button>
         <small>

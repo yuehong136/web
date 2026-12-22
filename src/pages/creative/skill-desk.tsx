@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import { Blocks, RefreshCw, Spline } from 'lucide-react'
 import { getCurrentLanguage } from '@/locales/i18n'
-import type { SkillSource, SkillPackage } from '@/api/creative-recipes'
+import type {
+  SkillSource,
+  SkillPackage,
+  SkillRequest,
+} from '@/api/creative-recipes'
 import type { ShootModel } from '@/api/creative-shoots'
 import { Button } from '@/components/ui/button'
 import { useDesk, useSession } from './session'
@@ -33,6 +37,7 @@ import { SkillEditor, SkillHistory } from './skill-editor'
 import deskStyles from './skill-desk.css?inline'
 import controlsStyles from './skill-controls.css?inline'
 import experienceStyles from './skill-experience.css?inline'
+import { CompareTools, useComparison } from './skill-comparison'
 import { CaptureDialog } from './skill-capture'
 import reviewStyles from './skill-review.css?inline'
 
@@ -171,6 +176,40 @@ export function SkillDesk({
     ? entry.card.binding?.id
     : (knobs?.model ?? options[0]?.id)
   const model = options.find((m) => m.id === preferred)
+  const portable =
+    !knobEdit &&
+    entry?.card?.mine &&
+    !entry.card.binding &&
+    entry.card.visibility !== 'retired' &&
+    !('guide' in entry.card.package.recipe) &&
+    !sharedBranch
+      ? entry.card
+      : undefined
+  function request(frame: number): SkillRequest | undefined {
+    if (!entry || !knobs || editing || history) return
+    const { strength, reverse, mirror, value, crop } = knobs
+    return {
+      revision_id: data.revision.id,
+      target_id: source.id,
+      model_id: model?.id ?? null,
+      language: getCurrentLanguage().startsWith('zh') ? 'zh' : 'en',
+      start,
+      end,
+      frame,
+      ...(crop !== undefined && crop !== 500 ? { crop } : {}),
+      skill: {
+        source: entry.id,
+        value,
+        controls: { strength, reverse, mirror },
+      },
+    }
+  }
+  const check = useComparison(
+    portable,
+    portable ? request(start) : undefined,
+    plan,
+    knobs?.variant ?? 0,
+  )
   const camera = editing && recipe?.tool === 'camera/1' ? recipe : undefined
   const index = camera ? Math.min(point, camera.points.length - 1) : 0
   const rig = useMemo(
@@ -184,6 +223,7 @@ export function SkillDesk({
       seek(start + Math.round((rig.at * (end - start - 1)) / 10000))
   }, [rig, start, end, seek, studio])
   function reset() {
+    check.close()
     writes.reset()
     if (actions.error) actions.close()
     inspect(undefined)
@@ -230,22 +270,12 @@ export function SkillDesk({
       entry.card?.visibility === 'retired'
     )
       return
-    const { strength, reverse, mirror, value } = knobs
-    actions.skill({
-      revision_id: data.revision.id,
-      target_id: source.id,
-      model_id: model?.id ?? null,
-      language: getCurrentLanguage().startsWith('zh') ? 'zh' : 'en',
-      ...draft.getState().range,
-      ...(knobs.crop !== undefined && knobs.crop !== 500
-        ? { crop: knobs.crop }
-        : {}),
-      skill: {
-        source: entry.id,
-        value,
-        controls: { strength, reverse, mirror },
-      },
-    })
+    if (check.screen?.readOnly) {
+      check.screen.change('preview')
+      return
+    }
+    const input = request(draft.getState().range.frame)
+    if (input) actions.skill(input)
   }
   function load(seed: SkillPackage) {
     toggle(false)
@@ -319,6 +349,7 @@ export function SkillDesk({
           key={editing ? 'editing' : 'stage:' + (entry?.id ?? 'default')}
           plan={plan}
           reference={reference}
+          proof={check.screen}
           crop={editing?.recovered?.result.plate.crop ?? knobs?.crop}
           recipe={recipe}
           busy={busy}
@@ -392,6 +423,12 @@ export function SkillDesk({
             />
           ) : entry && knobs && plan ? (
             <Controls
+              tools={
+                portable && (
+                  <CompareTools key={portable.id} check={check} busy={busy} />
+                )
+              }
+              returnToPreview={check.screen?.readOnly}
               capture={
                 capture && (
                   <div className="xp-proofs">
