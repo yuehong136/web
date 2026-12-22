@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { matchesChecksum } from '@/api/creative-checksum'
 import isEqual from 'lodash/isEqual'
 import { APIError, apiClient } from '@/api/client'
 import {
@@ -243,15 +244,7 @@ export const continuity = {
       512 * 1024,
       signal,
     )
-    const bytes = await crypto.subtle.digest(
-      'SHA-256',
-      await blob.arrayBuffer(),
-    )
-    verify(
-      Array.from(new Uint8Array(bytes), (v) =>
-        v.toString(16).padStart(2, '0'),
-      ).join('') === proof,
-    )
+    verify(await matchesChecksum(blob, proof))
     return blob
   },
   frame(pid: string, r: FrameStamp, at: number, signal?: AbortSignal) {

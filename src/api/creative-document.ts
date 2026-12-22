@@ -29,6 +29,7 @@ const mount = z.strictObject({
   height: extent,
   pivot,
 })
+export const studioTile = mount.omit({ id: true })
 const layer = z
   .strictObject({
     id,
@@ -180,6 +181,7 @@ export const assetSchema = z.object({
       'shoot',
       'voice',
       'sample',
+      'render',
     ]),
     action: z.enum(['frame', 'camera', 'layout', 'motion', 'edit']).optional(),
     index: z.number().int().min(0).max(3).optional(),
@@ -220,6 +222,7 @@ export const capabilitySchema = z.discriminatedUnion('enabled', [
     planner: z.boolean(),
     shoots: z.boolean().optional(),
     skills: z.boolean().optional(),
+    skill_render: z.boolean().optional(),
     director: z.boolean().optional(),
     sequence: z.boolean().optional(),
     production: z.boolean().optional(),
