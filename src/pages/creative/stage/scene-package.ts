@@ -22,6 +22,15 @@ export const sceneKeys = {
         asset?.origin.motion,
       ]),
     ] as const,
+  title: (owner: string, pid: string, job?: Receipt) =>
+    [
+      'creative',
+      owner,
+      pid,
+      'package-title',
+      job?.revision_id,
+      job?.id,
+    ] as const,
   film: (owner: string, pid: string, job?: Receipt) =>
     [
       'creative',

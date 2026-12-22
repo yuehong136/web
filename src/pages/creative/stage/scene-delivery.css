@@ -154,6 +154,7 @@
     object-fit: contain;
   }
   .pg-delivery-strip {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-xs);
@@ -288,10 +289,12 @@
       display: flex;
       overflow-x: auto;
       scroll-snap-type: x proximity;
+      scrollbar-width: thin;
     }
     .pg-delivery-strip li {
       scroll-snap-align: start;
-      min-width: clamp(5.25rem, 22cqw, 8rem);
+      flex: 1 0 clamp(5.25rem, 22cqw, 8rem);
+      max-width: 8rem;
     }
     .pg-delivery footer > div {
       flex: 1 0 100%;

@@ -94,6 +94,12 @@ const receipt = z
     directive: directiveSchema.optional(),
     bake: bakeSchema.optional(),
     scenes: scenes.optional(),
+    scene_title: z
+      .strictObject({
+        name: z.string().min(1).max(16),
+        caption: z.string().min(1).max(40),
+      })
+      .nullish(),
     source: performanceSchema.optional(),
     items: z.array(shot).max(8),
     clip_id: id.nullable(),
@@ -106,6 +112,11 @@ const receipt = z
     cost_usd: z.number().nonnegative().nullable(),
     price_source: z.string().nullable(),
   })
+  .refine(
+    (r) =>
+      r.scene_title === undefined ||
+      (!!r.scenes && r.scenes.titled === !!r.scene_title),
+  )
   .refine(
     (r) =>
       !r.scenes ||

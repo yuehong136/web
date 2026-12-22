@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { CircleAlert, CircleCheck, Clapperboard, Loader } from 'lucide-react'
 import type { Scenes } from '@/api/creative-exchange'
 import { Poster, useMedia } from '@/pages/creative/media'
+import { useCaptionFile } from '@/pages/creative/scene-captions'
 import { useSession } from '@/pages/creative/session'
 import { useText } from '@/pages/creative/common'
 import { FPS, timecode, type Segment } from '@/pages/creative/timeline'
@@ -71,10 +72,44 @@ export function DeliveryPreview({
   const space = useSession()
   const part = shots[selected] ?? shots[0]
   const [clock, setClock] = useState(0)
+  const strip = useRef<HTMLOListElement>(null)
+  const vtt = useCaptionFile(
+    film ? space.data.revision.document.clips : undefined,
+    true,
+  )
+  useEffect(() => {
+    const node = player.current
+    if (!file || !node || typeof node.requestVideoFrameCallback !== 'function')
+      return
+    let ticket: number
+    const draw: VideoFrameRequestCallback = (_now, { mediaTime }) => {
+      setClock(Math.round(mediaTime * FPS))
+      ticket = node.requestVideoFrameCallback(draw)
+    }
+    ticket = node.requestVideoFrameCallback(draw)
+    return () => node.cancelVideoFrameCallback(ticket)
+  }, [file, player])
   const frame = Math.min(clock, (shots.at(-1)?.end ?? 1) - 1)
   const active = film
     ? shots.findIndex((piece) => piece.start <= frame && frame < piece.end)
     : selected
+  useLayoutEffect(() => {
+    const row = strip.current
+    const item = row?.children.item(active)
+    if (!row || !(item instanceof HTMLElement)) return
+    const reveal = () => {
+      // Never scroll the enclosing dialog away from its inputs on mobile.
+      const left = item.offsetLeft,
+        right = left + item.offsetWidth
+      if (left < row.scrollLeft) row.scrollLeft = Math.max(0, left - 2)
+      if (right > row.scrollLeft + row.clientWidth)
+        row.scrollLeft = right - row.clientWidth + 2
+    }
+    reveal()
+    const resize = new ResizeObserver(reveal)
+    resize.observe(row)
+    return () => resize.disconnect()
+  }, [active])
   if (!part) return null
   return (
     <div className="pg-delivery-screen">
@@ -84,21 +119,35 @@ export function DeliveryPreview({
       >
         {film ? (
           file ? (
+            // eslint-disable-next-line jsx-a11y/media-has-caption -- The saved cut supplies the optional WebVTT track below.
             <video
               ref={player}
               src={file}
               aria-label={tx('pgPackMovie')}
-              muted
+              onPlay={() => space.audio.claim()}
               playsInline
               controls
               preload="auto"
-              onTimeUpdate={({ currentTarget }) =>
-                setClock(Math.floor(currentTarget.currentTime * FPS))
-              }
+              onTimeUpdate={({ currentTarget }) => {
+                if (
+                  typeof currentTarget.requestVideoFrameCallback !== 'function'
+                )
+                  setClock(Math.floor(currentTarget.currentTime * FPS))
+              }}
               onSeeked={({ currentTarget }) =>
                 setClock(Math.floor(currentTarget.currentTime * FPS))
               }
-            />
+            >
+              {vtt && (
+                <track
+                  kind="captions"
+                  default
+                  srcLang="und"
+                  label={tx('sceneLines')}
+                  src={vtt}
+                />
+              )}
+            </video>
           ) : (
             <output>{tx('pgMovieVerify')}</output>
           )
@@ -128,7 +177,11 @@ export function DeliveryPreview({
           )}
         </span>
       </div>
-      <ol className="pg-delivery-strip" aria-label={tx('pgPackClips')}>
+      <ol
+        ref={strip}
+        className="pg-delivery-strip"
+        aria-label={tx('pgPackClips')}
+      >
         {shots.map((shot, i) => {
           const outcome = verified?.[i]
           const label = tx(film ? 'pgPackJump' : 'pgPackSelect', {
@@ -146,6 +199,7 @@ export function DeliveryPreview({
             <li key={shot.clip.id}>
               <button
                 type="button"
+                disabled={film && !file}
                 aria-current={active === i ? 'true' : undefined}
                 data-invalid={!!outcome?.issue}
                 aria-label={film ? label : label + ' · ' + tx(status)}

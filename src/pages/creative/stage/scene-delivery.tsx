@@ -213,6 +213,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
   const [credit, title] = useState(false)
   const [fields, update] = useState({ name: '', caption: '' })
   const [draft, edit] = useState(false)
+  const [editingFrom, remount] = useState<string>()
   const history = useJobs()
   const submit = useSubmission(s, () => edit(false))
   const recent = history.data?.filter(
@@ -237,6 +238,20 @@ export function SceneDelivery({ s }: { s: Stage }) {
     queryKey: sceneKeys.film(owner, pid, job),
     queryFn: ({ signal }) => jobs.movie(pid, job!, signal),
     enabled: open && ready,
+    retry: false,
+    gcTime: 0,
+    staleTime: Infinity,
+  })
+  const restoreTitle = useQuery({
+    queryKey: sceneKeys.title(owner, pid, job),
+    queryFn: async ({ signal }) => {
+      const item = await jobs.get(pid, job!.id, signal)
+      if (item.revision_id !== revision.id || !item.scene_title)
+        throw new Error('invalid_document')
+      return item.scene_title
+    },
+    enabled:
+      open && !!job?.scenes?.titled && !pending(job) && editingFrom !== job.id,
     retry: false,
     gcTime: 0,
     staleTime: Infinity,
@@ -322,6 +337,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
         <div className="pg-delivery-main">
           {eligible && selected ? (
             <DeliveryPreview
+              key={ready ? job.id : 'preflight'}
               shots={shown}
               selected={at}
               select={select}
@@ -396,17 +412,22 @@ export function SceneDelivery({ s }: { s: Stage }) {
                 history.error ??
                 audit.error ??
                 submit.error ??
+                restoreTitle.error ??
                 movie.error ??
                 archive.error
               }
             />
-            {(audit.isError || history.isError || movie.isError) && (
+            {(audit.isError ||
+              history.isError ||
+              movie.isError ||
+              restoreTitle.isError) && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => {
                   if (history.isError) void history.refetch()
                   if (audit.isError) void audit.refetch()
+                  if (restoreTitle.isError) void restoreTitle.refetch()
                   if (movie.isError) void movie.refetch()
                 }}
               >
@@ -420,7 +441,21 @@ export function SceneDelivery({ s }: { s: Stage }) {
             <Button
               variant="ghost"
               size="sm"
+              loading={restoreTitle.isFetching}
+              disabled={
+                !!job.scenes?.titled &&
+                editingFrom !== job.id &&
+                !restoreTitle.data
+              }
               onClick={() => {
+                if (editingFrom !== job.id) {
+                  remount(job.id)
+                  title(!!job.scenes?.titled)
+                  if (restoreTitle.data) {
+                    update(restoreTitle.data)
+                    select(video.length - 1)
+                  }
+                }
                 edit(true)
                 archive.reset()
               }}
