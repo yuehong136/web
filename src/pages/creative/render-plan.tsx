@@ -94,7 +94,14 @@ export function RenderSetup({
   const space = useSession()
   const base = useDesk((s) => s.base)
   const locked = useDesk((s) => isDirty(s) || s.committing)
-  const layer = parts.find((p) => p.layer.id === choice.layer) ?? parts[0]
+  const requested = tools.find((t) => t.pin.version_id === choice.tool)
+  const suggestedPart = requested?.profile === 'remotion' ? 'astrolabe' : 'hand'
+  const layer =
+    parts.find((p) => p.layer.id === choice.layer) ??
+    (!choice.layer && requested
+      ? parts.find((p) => piece(p.asset) === suggestedPart)
+      : undefined) ??
+    parts[0]
   const suggest = (p: RenderPart) => {
     const profile = piece(p.asset) === 'astrolabe' ? 'remotion' : 'python'
     return tools.find((t) => t.profile === profile) ?? tools[0]

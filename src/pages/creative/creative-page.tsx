@@ -18,7 +18,7 @@ import { studioId, type StudioCapabilities } from '@/api/creative-document'
 import { keyOf, Problem, useText } from './common'
 import type { Start } from './launch'
 import { ProjectLibrary } from './project-library'
-import { projectLink, ResolveProject } from './recent'
+import { projectLink, requestedRender, ResolveProject } from './recent'
 import { SessionProvider } from './session'
 import { Workspace } from './workspace'
 import { SharedBranch, BranchInbox } from './shared-branch'
@@ -76,6 +76,7 @@ function Studio({ owner }: { owner: string }) {
   const { projectId: pid } = useParams()
   const [params] = useSearchParams()
   const bid = params.get('branch')
+  const version = requestedRender(params)
   // A project has its own media, sequence and inspector rails. Keep tools
   // in the shell flyout without changing the user's global sidebar preference.
   const tools = useDefaultSecondaryNavigation().tools
@@ -151,6 +152,15 @@ function Studio({ owner }: { owner: string }) {
         </div>
       ) : pid && !bid ? (
         <ResolveProject owner={owner} pid={pid} />
+      ) : pid &&
+        bid &&
+        version &&
+        !(caps.data.skill_render && caps.data.media) ? (
+        <Problem reason="skill_render_disabled">
+          <Link replace to={projectLink(pid, bid)}>
+            {tx('xrBoard')}
+          </Link>
+        </Problem>
       ) : pid && bid ? (
         <Project
           key={pid + ':' + bid}
@@ -164,7 +174,11 @@ function Studio({ owner }: { owner: string }) {
           pid={pid}
           caps={caps.data}
           start={
-            initial?.pid === pid && initial.branch === bid ? initial : undefined
+            version
+              ? { mode: 'board', pid, branch: bid, goal: '' }
+              : initial?.pid === pid && initial.branch === bid
+                ? initial
+                : undefined
           }
         />
       ) : (

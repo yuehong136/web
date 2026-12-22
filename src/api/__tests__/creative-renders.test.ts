@@ -220,3 +220,40 @@ test('check bytes again before play or download, including same-size substitutio
     APIError,
   )
 })
+
+test('skill availability cannot substitute another version, add launch data or expose an unapproved tool', async (t) => {
+  let response: unknown
+  const posts: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    posts.push(new URL(url).pathname)
+    assert.equal(init.method, 'POST')
+    assert.deepEqual(JSON.parse(String(init.body)), pin)
+    return reply(response)
+  })
+  const tool = list.choices[0]
+  for (const state of ['off', 'offline', 'unavailable', 'available']) {
+    response = state === 'available' ? { state, tool } : { state }
+    assert.deepEqual(await renders.availability(pin), response)
+  }
+  for (response of [
+    {
+      state: 'available',
+      tool: { ...tool, pin: { ...pin, version_id: id('a') } },
+    },
+    {
+      state: 'available',
+      tool: { ...tool, pin: { ...pin, digest: hash('e') } },
+    },
+    { state: 'available', tool, approve: true },
+    { state: 'offline', tool },
+  ])
+    await assert.rejects(renders.availability(pin), APIError)
+  await assert.rejects(
+    renders.availability({ ...pin, provider: 'core' }),
+    APIError,
+  )
+  assert.deepEqual(
+    posts,
+    Array(8).fill('/api/v1/creative/skill-renders/availability'),
+  )
+})

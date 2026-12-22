@@ -1,4 +1,18 @@
 export const renderLabels = {
+  'creative.xrInactive':
+    '비활성 버전입니다. 활성화 후에도 렌더링 권한을 확인해야 합니다.',
+  'creative.xrReadOnly':
+    '읽기 전용입니다. 로컬 시험 렌더링이 승인되지 않은 버전입니다.',
+  'creative.xrUnknown': '이 버전의 렌더링 권한을 확인할 수 없습니다.',
+  'creative.xrChooseBoard': '캔버스 선택',
+  'creative.xrChooseHint':
+    '레이어가 있는 브랜치만 표시합니다. 캔버스에서 부품을 선택하고 확인하면 렌더링이 시작됩니다.',
+  'creative.xrNoBoard':
+    '레이어가 있는 캔버스가 없습니다. Studio에서 원화를 만드세요.',
+  'creative.xrFindProject': '프로젝트, 브랜치 또는 버전 이름 검색',
+  'creative.xrNoProject':
+    '일치하는 브랜치가 없습니다. 다른 이름으로 검색해 보세요.',
+  'creative.xrDifferent': '다른 스킬 선택',
   'creative.xrOpen': '시험 렌더링',
   'creative.xrTitle': '레이어 렌더링',
   'creative.xrMode': '렌더링 보기',

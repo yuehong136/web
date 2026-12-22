@@ -102,6 +102,11 @@ const entry = z
   })
   .refine((s) => matches(s.profile, s.output))
 
+const availability = z.union([
+  z.strictObject({ state: z.enum(['off', 'offline', 'unavailable']) }),
+  z.strictObject({ state: z.literal('available'), tool: entry }),
+])
+
 const events = {
   'run.accepted': 'accepted',
   'run.queued': 'queued',
@@ -234,6 +239,19 @@ function job(raw: unknown, rid: string) {
   return item
 }
 export const renders = {
+  async availability(requested: RenderTool['pin'], signal?: AbortSignal) {
+    const boundPin = studioValue(target, requested)
+    const result = studioValue(
+      availability,
+      await apiClient.post<unknown>(
+        '/v1/creative/skill-renders/availability',
+        boundPin,
+        { ...studioConfig, signal },
+      ),
+    )
+    if (result.state === 'available') verify(isEqual(result.tool.pin, boundPin))
+    return result
+  },
   async catalog(s: RenderPath, signal?: AbortSignal) {
     return studioValue(
       renderCatalog,

@@ -1,0 +1,132 @@
+import { useState, type ReactNode } from 'react'
+import { ChevronRight, Film, Layers } from 'lucide-react'
+import type { ListedProject } from '@/api/creative-document'
+import { ROUTES } from '@/constants'
+import { DialogBody } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { useSkillText } from '@/components/skill-use/model'
+import { ProjectCover, useProjectIndex } from './recent'
+import { useVisible } from './media'
+import { dateTime, Problem, useText } from './common'
+import './quick-trial.css'
+
+type Destination = { pid: string; bid: string }
+type Entry = {
+  project: ListedProject
+  branch: ListedProject['branches'][number]
+}
+type Options = {
+  owner: string
+  scope: 'story' | 'board'
+  select: (target: Destination) => void
+}
+function Row({ item, owner, scope, select }: Options & { item: Entry }) {
+  const { project: p, branch: b } = item
+  const { ref, visible } = useVisible<HTMLButtonElement>()
+  const tx = useSkillText()
+  const studio = useText()
+  const board = scope === 'board'
+  const Icon = board ? Layers : Film
+  return (
+    <button
+      ref={ref}
+      className="mu-project"
+      type="button"
+      onClick={() => select({ pid: p.id, bid: b.id })}
+    >
+      <span className="mu-project-cover">
+        {visible && b.cover_id ? (
+          <ProjectCover
+            key={b.cover_id}
+            space={{ owner, pid: p.id }}
+            asset={b.cover_id}
+            still={false}
+          />
+        ) : (
+          <Icon aria-hidden />
+        )}
+      </span>
+      <span>
+        <strong dir="auto">{p.title}</strong>
+        {b.head_label &&
+          b.head_label !== p.title &&
+          b.head_label !== b.title && (
+            <bdi className="line-clamp-2" title={b.head_label}>
+              {b.head_label}
+            </bdi>
+          )}
+        <small>
+          <bdi>{b.title}</bdi> · {tx('revision', { n: b.head })} ·{' '}
+          {board
+            ? studio('layerCount', { n: b.layers })
+            : tx('clipCount', { n: b.clips })}{' '}
+          · <time dateTime={b.updated_at}>{dateTime(b.updated_at)}</time>
+        </small>
+      </span>
+      <ChevronRight aria-hidden />
+    </button>
+  )
+}
+
+export function ProjectChoices({
+  children,
+  ...options
+}: Options & { children?: ReactNode }) {
+  const projects = useProjectIndex(options.owner)
+  const tx = useSkillText()
+  const studio = useText()
+  const [search, setSearch] = useState('')
+  const items =
+    projects.data?.flatMap((project) =>
+      project.branches
+        .filter((b) => options.scope !== 'board' || b.layers > 0)
+        .map((branch) => ({ project, branch })),
+    ) ?? []
+  const query = items.length > 4 ? search.trim().toLocaleLowerCase() : ''
+  const results = query
+    ? items.filter(({ project: p, branch: b }) =>
+        [p.title, b.title, b.head_label].some((s) =>
+          s?.toLocaleLowerCase().includes(query),
+        ),
+      )
+    : items
+  return (
+    <DialogBody>
+      <div className="mu-trial-stack">
+        {children}
+        {projects.isError ? (
+          <Problem reason={projects.error}>
+            <Button variant="outline" onClick={() => void projects.refetch()}>
+              {studio('retry')}
+            </Button>
+          </Problem>
+        ) : !projects.isFetchedAfterMount ? (
+          <output>{tx('busy')}</output>
+        ) : !items.length ? (
+          <a href={ROUTES.CREATIVE} className="text-accent-fg underline">
+            {options.scope === 'board'
+              ? studio('xrNoBoard')
+              : tx('emptyProjects')}
+          </a>
+        ) : (
+          <>
+            {items.length > 4 && (
+              <Input
+                type="search"
+                aria-label={studio('xrFindProject')}
+                placeholder={studio('xrFindProject')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            )}
+            {!results.length && <output>{studio('xrNoProject')}</output>}
+            {results.map((item) => (
+              <Row key={item.branch.id} item={item} {...options} />
+            ))}
+          </>
+        )}
+      </div>
+    </DialogBody>
+  )
+}

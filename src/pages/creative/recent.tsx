@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { GitBranch, Layers, ImageOff } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import { creative } from '@/api/creative'
-import type { ListedProject } from '@/api/creative-document'
+import { studioId, type ListedProject } from '@/api/creative-document'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -19,6 +19,13 @@ import { timecode } from './timeline'
 
 export const projectLink = (id: string, branch?: string) =>
   ROUTES.CREATIVE + '/' + id + (branch ? '?branch=' + branch : '')
+
+export const requestedRender = (params: URLSearchParams) =>
+  params.getAll('render').length === 1 &&
+  !params.has('mission') &&
+  !params.has('team')
+    ? studioId.safeParse(params.get('render')).data
+    : undefined
 
 export function useProjectIndex(owner: string) {
   return useQuery({
@@ -47,7 +54,7 @@ export function ResolveProject({ owner, pid }: Space) {
   return <Navigate replace to={projectLink(pid, current.id)} />
 }
 
-function Cover({
+export function ProjectCover({
   space,
   asset,
   still,
@@ -119,7 +126,7 @@ export function Recent({
       >
         <div className="cs-cover" data-still={!clips && !!layers}>
           {visible && cover_id ? (
-            <Cover
+            <ProjectCover
               key={cover_id}
               space={{ owner, pid: project.id }}
               asset={cover_id}

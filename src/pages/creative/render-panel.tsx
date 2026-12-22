@@ -26,8 +26,10 @@ import './render-panel.css'
 
 export function RenderPanel({
   close,
+  version,
   proof,
 }: {
+  version?: string
   close: () => void
   proof: ReactNode
 }) {
@@ -39,9 +41,15 @@ export function RenderPanel({
   const board = useDesk((s) => s.doc.board)
   const path = { pid: space.pid, bid: base.branch_id }
   const key = ['creative', space.owner, 'render', path] as const
-  const [mode, view] = useState<'new' | 'results'>()
+  const [mode, view] = useState<'new' | 'results' | undefined>(
+    version ? 'new' : undefined,
+  )
   const [lookup, select] = useState<string>()
-  const [choice, update] = useState<RenderPick>({ layer, color: 'brass' })
+  const [choice, update] = useState<RenderPick>({
+    tool: version,
+    layer: version ? undefined : layer,
+    color: 'brass',
+  })
   const selected = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => renders.catalog(path, signal),
@@ -180,6 +188,21 @@ export function RenderPanel({
               </Button>
             </div>
           )
+        ) : version &&
+          choice.tool === version &&
+          !book.choices.some((t) => t.pin.version_id === version) ? (
+          <div className="csr-empty">
+            <strong role="alert">{tx('render_skill_changed')}</strong>
+            <Button onClick={refresh}>{tx('xrAgain')}</Button>
+            {book.choices.length > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => update({ layer, color: 'brass' })}
+              >
+                {tx('xrDifferent')}
+              </Button>
+            )}
+          </div>
         ) : !book.choices.length ? (
           <div className="csr-empty">
             <strong>{tx('xrEmpty')}</strong>

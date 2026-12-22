@@ -24,6 +24,9 @@ import {
   useSkillOperationRoute,
 } from './skill-shared'
 
+const RenderEntry = lazy(() =>
+  import('./render-entry').then((m) => ({ default: m.RenderEntry })),
+)
 const ImportRecord = lazy(() =>
   import('./import-record').then((m) => ({ default: m.ImportRecord })),
 )
@@ -332,6 +335,33 @@ export function SkillDetailPage() {
                       space={spaceId}
                       version={version.id}
                       digest={version.content_digest}
+                    />
+                  </Suspense>
+                )}
+              {version?.state === 'installed' &&
+                capabilities.data?.reviewed_imports &&
+                !capabilities.error &&
+                space.data?.backend_owner === capabilities.data.backend &&
+                !files.error &&
+                files.data?.files.some((f) =>
+                  f.path.startsWith('scripts/'),
+                ) && (
+                  <Suspense fallback={<output>{t('skills.loading')}</output>}>
+                    <RenderEntry
+                      key={version.id}
+                      active={
+                        skill.active_version_id === version.id &&
+                        skill.state === 'active' &&
+                        space.data?.state === 'active'
+                      }
+                      pin={{
+                        provider: 'assets',
+                        skill_id: skillId,
+                        space_id: spaceId,
+                        version_id: version.id,
+                        version: version.version,
+                        digest: version.content_digest,
+                      }}
                     />
                   </Suspense>
                 )}

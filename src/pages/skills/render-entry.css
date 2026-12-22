@@ -1,0 +1,36 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .si-render {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .si-render[data-ready] {
+    border: 1px solid var(--color-accent-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-accent-soft);
+    padding: var(--space-md);
+    gap: var(--space-md);
+  }
+  .si-render > svg {
+    color: var(--color-accent-fg);
+    width: 1.375rem;
+    flex: none;
+  }
+  .si-render > div {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+  .si-render strong {
+    color: var(--color-fg);
+  }
+  .si-render p {
+    margin: 0;
+    font-size: var(--text-xs);
+  }
+}

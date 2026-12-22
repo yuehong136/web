@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Clapperboard, Film } from 'lucide-react'
+import { Clapperboard } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
 import { creative } from '@/api/creative'
-import { ROUTES } from '@/constants'
 import { getCurrentLanguage, ensureLocaleLoaded } from '@/locales/i18n'
 import {
   Dialog,
@@ -15,8 +14,8 @@ import {
 } from '@/components/ui/dialog'
 import { useSkillText, type Choice } from '@/components/skill-use/model'
 import { ChoiceRow } from '@/components/skill-use/choice-row'
-import { useProjectIndex } from './recent'
-import { dateTime, Problem } from './common'
+import { ProjectChoices } from './project-choices'
+import { Problem } from './common'
 import { TrialDraft } from './trial-draft'
 import { TrialResult } from './trial-result'
 import type { Origin } from './trial-model'
@@ -30,64 +29,6 @@ type Props = {
   initial?: Origin
   remember?: (origin: Origin) => () => void
 }
-function Projects({
-  owner,
-  select,
-  choices,
-}: {
-  owner: string
-  select: (b: Branch) => void
-  choices: Choice[]
-}) {
-  const projects = useProjectIndex(owner)
-  const tx = useSkillText()
-  return (
-    <DialogBody>
-      <div className="mu-trial-stack">
-        <ChoiceRow
-          uses={choices.map((c) => c.use)}
-          names={choices.map((c) => c.name)}
-        />
-        <Problem reason={projects.error} />
-        {projects.isPending && <output>{tx('busy')}</output>}
-        {projects.data?.length === 0 && (
-          <a href={ROUTES.CREATIVE} className="text-accent-fg underline">
-            {tx('emptyProjects')}
-          </a>
-        )}
-        {projects.data?.flatMap((p) =>
-          p.branches.map((b) => (
-            <button
-              className="mu-project"
-              type="button"
-              key={b.id}
-              onClick={() => select({ pid: p.id, bid: b.id })}
-            >
-              <Film aria-hidden />
-              <span>
-                <strong dir="auto">{p.title}</strong>
-                {b.head_label &&
-                  b.head_label !== p.title &&
-                  b.head_label !== b.title && (
-                    <bdi className="line-clamp-2" title={b.head_label}>
-                      {b.head_label}
-                    </bdi>
-                  )}
-                <small>
-                  <bdi>{b.title}</bdi> · {tx('revision', { n: b.head })} ·{' '}
-                  {tx('clipCount', { n: b.clips })} ·{' '}
-                  <time dateTime={b.updated_at}>{dateTime(b.updated_at)}</time>
-                </small>
-              </span>
-              <ChevronRight aria-hidden />
-            </button>
-          )),
-        )}
-      </div>
-    </DialogBody>
-  )
-}
-
 export function QuickTrial({ close, choices, goal, initial, remember }: Props) {
   const tx = useSkillText()
   const [origin, set] = useState(initial)
@@ -170,7 +111,12 @@ export function QuickTrial({ close, choices, goal, initial, remember }: Props) {
             remember={remember}
           />
         ) : (
-          <Projects owner={owner} choices={choices} select={select} />
+          <ProjectChoices owner={owner} select={select} scope="story">
+            <ChoiceRow
+              uses={choices.map((c) => c.use)}
+              names={choices.map((c) => c.name)}
+            />
+          </ProjectChoices>
         )}
       </DialogContent>
     </Dialog>

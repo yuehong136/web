@@ -1,4 +1,13 @@
 export const renderLabels = {
+  xrInactive: '此版本尚未启用。启用后仍需核对试渲染权限。',
+  xrReadOnly: '此版本可查看。它不在本机获准试渲染的版本中。',
+  xrUnknown: '暂时无法核对此版本的渲染权限。',
+  xrChooseBoard: '选择画板试用',
+  xrChooseHint: '只列出已有图层的分支。打开后选择部件，确认前不会渲染。',
+  xrNoBoard: '还没有带图层的画板。打开 Studio 创建原画',
+  xrFindProject: '搜索项目、分支或版本名',
+  xrNoProject: '没有匹配的分支，换个名字试试。',
+  xrDifferent: '改选其他技能',
   xrOpen: '试渲染',
   xrTitle: '部件试渲染',
   xrMode: '渲染视图',

@@ -18,6 +18,7 @@ import { keyOf } from '../common'
 import type { DeskStore } from '../desk'
 import { newLayer } from '../edit-policy'
 import { outside } from '../render-source'
+import { requestedRender } from '../recent'
 import { RenderPanel } from '../render-panel'
 import { SessionProvider, useSession } from '../session'
 import { data, caps, space, picture, alternate, rev } from './studio-fixtures'
@@ -163,21 +164,23 @@ const settle = async (probe: () => boolean) =>
     },
     { interval: 10, timeout: 2300 },
   )
-function Child() {
+function Child({ version }: { version?: string }) {
   const { store: desk } = useSession()
   useLayoutEffect(() => {
     store = desk
   }, [desk])
-  return <RenderPanel proof={<div>Proof</div>} close={() => {}} />
+  return (
+    <RenderPanel version={version} proof={<div>Proof</div>} close={() => {}} />
+  )
 }
-async function mount() {
+async function mount(version?: string) {
   cache.setQueryData(keyOf(space.owner, space.pid), snapshot)
   await act(async () =>
     root.render(
       <QueryClientProvider client={cache}>
         <MemoryRouter>
           <SessionProvider caps={caps} data={snapshot} space={space}>
-            <Child />
+            <Child version={version} />
           </SessionProvider>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -337,4 +340,44 @@ it('locates off-frame pivots using both axes without moving points exactly on th
   expect(outside(newLayer('image', { x: 501, y: 500 }))).toMatchObject([
     { label: 'xrToRight', value: 0.1 },
   ])
+})
+
+it('opens the pinned profile from a skill without starting the run', async () => {
+  const version = packageB.pin.version_id
+  expect(requestedRender(new URLSearchParams({ render: version }))).toBe(
+    version,
+  )
+  for (const query of [
+    'render=not-an-id',
+    'render=' + version + '&render=' + version,
+    'render=' + version + '&mission=' + newId(),
+    'render=' + version + '&team=1',
+  ])
+    expect(requestedRender(new URLSearchParams(query))).toBeUndefined()
+  await mount(version)
+  await settle(() => on('渲染 3 秒短片'))
+  expect(vi.mocked(renders.preview).mock.lastCall?.[0].choice.pin).toEqual(
+    packageB.pin,
+  )
+  await refresh({ ...base, choices: [packageA] })
+  await settle(() => on('改选其他技能'))
+  expect(on('生成校对图')).toBe(false)
+  expect(
+    vi
+      .mocked(renders.preview)
+      .mock.calls.every(
+        ([d]) =>
+          d.choice.pin === packageB.pin || d.choice.pin.version_id === version,
+      ),
+  ).toBe(true)
+  expect(renders.start).not.toHaveBeenCalled()
+})
+
+it('requires an explicit change if the version was removed before the board opened', async () => {
+  await mount(newId())
+  await settle(() => on('改选其他技能'))
+  expect(renders.preview).not.toHaveBeenCalled()
+  await act(async () => buttons('改选其他技能')[0].click())
+  await settle(() => on('生成校对图'))
+  expect(renders.start).not.toHaveBeenCalled()
 })

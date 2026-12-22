@@ -21,6 +21,8 @@ import {
   useState,
   type RefObject,
 } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { requestedRender } from './recent'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
@@ -205,6 +207,8 @@ const RenderPanel = lazy(() =>
 
 export function Board({ compact = false }: { compact?: boolean }) {
   const { caps, store, library, sharedBranch } = useSession()
+  const [params, setParams] = useSearchParams()
+  const version = requestedRender(params)
   const [rendering, showRendering] = useState(false)
   const canRender = caps.skill_render && caps.media && !sharedBranch
   const tx = useText()
@@ -346,10 +350,18 @@ export function Board({ compact = false }: { compact?: boolean }) {
         )}
       </div>
       <BoardImages board={board} drawing={scene} />
-      {canRender && rendering && !trial && (
+      {canRender && (rendering || version) && !trial && (
         <Suspense fallback={<output>{tx('xrReview')}</output>}>
           <RenderPanel
-            close={() => showRendering(false)}
+            version={version}
+            close={() => {
+              showRendering(false)
+              if (version) {
+                const rest = new URLSearchParams(params)
+                rest.delete('render')
+                setParams(rest, { replace: true })
+              }
+            }}
             proof={<BoardProof board={board} zoom={1} />}
           />
         </Suspense>

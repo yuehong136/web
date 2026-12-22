@@ -1,4 +1,15 @@
 export const renderLabels = {
+  xrInactive:
+    'This version is inactive. Activating it will not automatically grant rendering access.',
+  xrReadOnly: 'View only. This version is not approved for local test renders.',
+  xrUnknown: 'Could not check rendering access for this version.',
+  xrChooseBoard: 'Choose a board',
+  xrChooseHint:
+    'Only branches with layers are shown. Choose a part on the board. Rendering waits for your confirmation.',
+  xrNoBoard: 'No boards with layers yet. Open Studio to create one.',
+  xrFindProject: 'Search projects, branches or version names',
+  xrNoProject: 'No matching branches. Try another name.',
+  xrDifferent: 'Choose another skill',
   xrOpen: 'Test render',
   xrTitle: 'Layer render',
   xrMode: 'Render view',
