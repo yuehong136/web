@@ -61,6 +61,7 @@ export const importLabels = {
   'skills.imports.files': '설치할 파일',
   'skills.imports.contents': 'SKILL.md 읽기',
   'skills.imports.excerpt': '일부 내용만 표시됩니다.',
+  'skills.imports.compareInstalled': '최근 설치한 {{version}}와 비교 (비활성)',
   'skills.imports.compare': '활성 {{version}}와 비교',
   'skills.imports.removed': '제거',
   'skills.imports.added': '추가',
@@ -86,7 +87,7 @@ export const importLabels = {
   'skills.imports.unavailable':
     '공개 스냅샷을 읽을 수 없습니다. 다운로드한 ZIP을 선택할 수 있습니다.',
   'skills.imports.stale':
-    '파일, 활성 버전 또는 의존성이 변경되었습니다. 다시 검토하세요.',
+    '파일, 비교 버전 또는 의존성이 변경되었습니다. 다시 검토하세요.',
   'skills.imports.sensitive': '인증 정보 또는 개인 파일을 발견해 중단했습니다.',
   'skills.imports.large':
     '파일, 스킬 또는 검사 항목이 너무 많습니다. 더 작은 패키지를 선택하세요.',

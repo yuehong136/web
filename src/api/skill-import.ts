@@ -103,7 +103,13 @@ const related = z
 const paths = z.array(path).max(1000)
 const difference = z.strictObject({
   previous: z
-    .strictObject({ version: z.string(), id, digest, reviewed: z.boolean() })
+    .strictObject({
+      version: z.string(),
+      id,
+      digest,
+      reviewed: z.boolean(),
+      active: z.boolean().optional(),
+    })
     .nullable(),
   added: paths,
   removed: paths,

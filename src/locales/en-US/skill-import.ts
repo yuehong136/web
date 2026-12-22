@@ -61,6 +61,7 @@ export const importLabels = {
   files: 'Files to install',
   contents: 'Read SKILL.md',
   excerpt: 'Only the beginning is shown.',
+  compareInstalled: 'Changes from last installed {{version}} (inactive)',
   compare: 'Changes from active {{version}}',
   removed: 'Removed',
   added: 'Added',
@@ -82,7 +83,7 @@ export const importLabels = {
   badSource: 'Check the public repository, folder and commit.',
   unavailable:
     'Cannot read the public snapshot right now. You can select a downloaded ZIP.',
-  stale: 'Files, active version or dependencies changed. Review again.',
+  stale: 'Files, comparison version or dependencies changed. Review again.',
   sensitive: 'Potential credentials or private files found. Import stopped.',
   large: 'Too many files, skills or checks. Select a smaller package.',
   script: 'Script or executable',

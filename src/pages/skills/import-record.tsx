@@ -78,7 +78,9 @@ function Changes({ changes: d }: { changes: SkillReview['difference'] }) {
     <section className="si-changes">
       <h3>
         <GitBranch aria-hidden />
-        {tx('compare', { version: d.previous.version })}
+        {tx(d.previous.active === false ? 'compareInstalled' : 'compare', {
+          version: d.previous.version,
+        })}
       </h3>
       {d.source_changed && <p>{tx('newOrigin')}</p>}
       {(['added', 'changed', 'removed'] as const).map((k) => (

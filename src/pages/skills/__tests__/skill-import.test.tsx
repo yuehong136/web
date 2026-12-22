@@ -191,3 +191,35 @@ it('keeps folder paths relative and rejects mixed roots, untrusted links and amb
     }),
   ).toThrow()
 })
+
+it.each([
+  [false, '与最近安装的 0.9.0 对比（未启用）'],
+  [undefined, '与已启用的 0.9.0 对比'],
+] as const)(
+  'labels the exact baseline before approval (active %s)',
+  async (active, caption) => {
+    vi.mocked(skillImports.preview).mockResolvedValueOnce({
+      ...preview,
+      review: {
+        ...review,
+        difference: {
+          ...review.difference,
+          added: [],
+          changed: ['SKILL.md'],
+          previous: {
+            id,
+            version: '0.9.0',
+            digest: review.digest,
+            reviewed: true,
+            active,
+          },
+        },
+      },
+    })
+    await start()
+    await wait(() => !!check())
+    expect(el('.si-changes h3')?.textContent).toBe(caption)
+    expect(el('.si-changes')?.textContent).toContain('SKILL.md')
+    expect(btn('仅安装此版本')?.disabled).toBe(true)
+  },
+)
