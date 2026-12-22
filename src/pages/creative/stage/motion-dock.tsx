@@ -12,6 +12,7 @@ import {
   Play,
   Repeat1,
   Scissors,
+  Spline,
   SkipBack,
   Undo2,
   X,
@@ -148,13 +149,14 @@ function RangeTools({ s }: { s: Stage }) {
         size="sm"
         variant={w ? 'secondary' : 'ghost'}
         title={tx('pgLocal')}
+        aria-label={tx(w ? 'pgRegion' : 'pgLocal')}
         onClick={() => {
           s.pause()
           s.mark({ id: s.id, ...secondAt(s.frame, s.frames, s.subject.start) })
         }}
       >
         <Scissors />
-        {tx(w ? 'pgRegion' : 'pgLocal')}
+        <span>{tx(w ? 'pgRegion' : 'pgLocal')}</span>
       </Button>
       {w && (
         <>
@@ -184,12 +186,24 @@ function RangeTools({ s }: { s: Stage }) {
   )
 }
 
+export function Curves({ s }: { s: Stage }) {
+  return (
+    <div className="pg-curves">
+      <GraphTools s={s} />
+      <MotionGraph s={s} />
+    </div>
+  )
+}
 export function MotionDock({ s }: { s: Stage }) {
   const tx = useText()
   const { frame, frames, subject, take, lane } = s
+  const { toggle: toggleRef } = s.layout
   const stamp = timecode(subject.start + frame)
   return (
-    <section className="pg-dock" aria-label={tx('pgCurve')}>
+    <section
+      className="pg-dock"
+      aria-label={tx(s.layout.compact ? 'timeline' : 'pgCurve')}
+    >
       <div className="pg-shuttle">
         <div className="pg-row">
           <Tool
@@ -252,6 +266,22 @@ export function MotionDock({ s }: { s: Stage }) {
           <span>{tx(laneName(lane))}</span>
           <code>{display(lane, at(take, lane, frame))}</code>
         </div>
+        {s.layout.compact && !s.immersive && (
+          <Tool
+            ref={toggleRef}
+            label={tx('pgCurve')}
+            aria-expanded={s.layout.editor && s.panel}
+            active={s.layout.editor && s.panel}
+            onClick={() => {
+              s.pause()
+              s.layout.setEditor(!s.layout.editor || !s.panel)
+              s.inspect(true)
+              s.list(false)
+            }}
+          >
+            <Spline />
+          </Tool>
+        )}
         <RangeTools s={s} />
       </div>
       <nav className="pg-reel" aria-label={tx('pgSwitch')}>
@@ -275,10 +305,7 @@ export function MotionDock({ s }: { s: Stage }) {
           </button>
         ))}
       </nav>
-      <div className="pg-curves">
-        <GraphTools s={s} />
-        <MotionGraph s={s} />
-      </div>
+      {!s.layout.compact && <Curves s={s} />}
     </section>
   )
 }

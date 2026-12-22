@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Box,
   MoveHorizontal,
@@ -134,6 +134,8 @@ export function PropCheck({
   const tx = useText()
   const { caps } = useSession()
   const [open, toggle] = useState(false)
+  const anchor = useRef<HTMLButtonElement>(null)
+  const [beside, place] = useState(false)
   const checked = useClearance(probe)
   const count = checked?.risk.length ?? 0
   const done = checked !== undefined && checked !== null
@@ -165,12 +167,18 @@ export function PropCheck({
     <Popover
       open={open}
       onOpenChange={(on) => {
-        if (on) s.pause()
+        if (on) {
+          s.pause()
+          const right =
+            anchor.current?.getBoundingClientRect().right ?? Infinity
+          place(window.innerWidth - right > 374)
+        }
         toggle(on)
       }}
     >
       <PopoverTrigger asChild>
         <button
+          ref={anchor}
           type="button"
           className="pg-framing pg-prop"
           data-warn={!!count}
@@ -183,7 +191,8 @@ export function PropCheck({
       </PopoverTrigger>
       <PopoverContent
         aria-label={tx('pgClearance')}
-        side="top"
+        side={beside ? 'right' : 'top'}
+        align={beside ? 'end' : 'center'}
         className="pg-frame-list w-[22rem] max-w-[calc(100vw-2rem)] overflow-y-auto"
       >
         <div className="flex flex-col gap-2 text-sm">

@@ -40,6 +40,7 @@ import {
 import { emptyTake, setKeys } from '@/pages/creative/stage/curves'
 import { useRef, useLayoutEffect, type RefObject } from 'react'
 import './stage.css'
+import './compact.css'
 import { Inspector } from '@/pages/creative/stage/inspector'
 import { MotionDock } from '@/pages/creative/stage/motion-dock'
 
@@ -175,7 +176,7 @@ function Top({ s }: { s: Stage }) {
       <Button
         aria-label={tx(dirty ? 'save' : 'saved')}
         size="sm"
-        variant="outline"
+        variant={dirty ? 'default' : 'outline'}
         disabled={!dirty}
         onClick={s.save}
       >
@@ -267,10 +268,17 @@ function StageEditor(props: Commands & { subject: Segment }) {
   const tx = useText()
   const { store } = useSession()
   const s = useStage(props)
+  const { root: rootRef } = s.layout
   const cards = useRef<HTMLDivElement>(null)
   const failure = useDesk((v) => v.failure)
   return (
-    <div className="pg-studio" data-focus={s.immersive} data-panel={s.panel}>
+    <div
+      ref={rootRef}
+      className="pg-studio"
+      data-compact={s.layout.compact}
+      data-focus={s.immersive}
+      data-panel={s.panel}
+    >
       <Top s={s} />
       <Problem
         reason={failure}

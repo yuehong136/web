@@ -1,3 +1,4 @@
+import { compactStage } from '@/pages/creative/stage/use-stage-layout'
 import { deferRefresh } from '@/pages/creative/refresh-guard'
 import { expect, it } from 'vitest'
 import { channels, performanceSchema } from '@/api/creative-performance'
@@ -25,6 +26,14 @@ import {
 } from '@/pages/creative/stage/pickup'
 import { stageChanged, switchStage } from '@/pages/creative/stage/address'
 
+it('moves curves into the inspector when application chrome leaves little vertical space', () => {
+  expect(compactStage(0, 0)).toBe(false)
+  expect(compactStage(780, 324)).toBe(true)
+  expect(compactStage(1440, 442)).toBe(true)
+  expect(compactStage(320, 493)).toBe(true)
+  expect(compactStage(390, 738)).toBe(false)
+  expect(compactStage(1219, 656)).toBe(false)
+})
 const base = lanSequence()[1]
 const w = secondAt(36, base.frames, 120)
 it('keeps a local elbow pickup entirely within second seven and preserves the source curves', () => {

@@ -1,3 +1,4 @@
+import { Curves } from '@/pages/creative/stage/motion-dock'
 import { Director } from '@/pages/creative/stage/director'
 import { Tasks } from '@/pages/creative/stage/activity'
 import { useSubmission } from '@/pages/creative/stage/use-submission'
@@ -29,11 +30,28 @@ const tabs = [
 export function Inspector({ s }: { s: Stage }) {
   const tx = useText()
   const region = s.selected
+  const { dismiss: dismissRef } = s.layout
   const submit = useSubmission(s)
   const work = s.page === 'pgWork'
   const whole = s.page === 'pgWardrobe' || s.page === 'pgRig'
   return (
     <aside className="pg-inspector" aria-label={tx('pgControls')}>
+      {s.layout.editor && (
+        <section className="pg-sheet" aria-label={tx('pgCurve')}>
+          <div className="pg-row">
+            <strong>{tx('pgCurve')}</strong>
+            <div className="pg-push" />
+            <Tool
+              ref={dismissRef}
+              label={tx('close')}
+              onClick={s.layout.closeEditor}
+            >
+              <X />
+            </Tool>
+          </div>
+          <Curves s={s} />
+        </section>
+      )}
       <fieldset className="pg-pages" aria-label={tx('pgControls')}>
         {tabs.map(([id, Icon]) => (
           <button

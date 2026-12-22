@@ -10,6 +10,7 @@ import {
 } from '@/api/creative-performance'
 import { useDesk, useSession, useTimeline } from '@/pages/creative/session'
 import { initialBrief, type Brief } from '@/pages/creative/stage/direction'
+import { useStageLayout } from '@/pages/creative/stage/use-stage-layout'
 import type { FrameScan } from '@/pages/creative/stage/composition'
 import { useClock } from '@/pages/creative/transport'
 import { isDirty } from '@/pages/creative/desk'
@@ -77,6 +78,7 @@ export function useStage({
 }: { subject: Segment } & Commands) {
   const { caps, pid, owner, store, data, library } = useSession()
   const timeline = useTimeline()
+  const layout = useStageLayout()
   const transport = useClock(true)
   const [scan, reportScan] = useState<FrameScan>()
   const [page, setPage] = useState<Page>(caps.planner ? 'pgAgent' : 'pgAct')
@@ -291,11 +293,13 @@ export function useStage({
     pause()
     focus(key)
     track(articulation[key])
+    layout.setEditor(false)
     setPage(page === 'pgRig' ? 'pgRig' : 'pgAct')
     inspect(true)
   }
   function visit(next: Page) {
     if (next === 'pgRig') pair(false)
+    layout.setEditor(false)
     setPage(next)
     inspect(true)
     list(false)
@@ -363,6 +367,7 @@ export function useStage({
       else if (key === 'f' && !e.repeat) expand(!immersive)
       else if (key === 'escape') {
         if (immersive) expand(false)
+        else if (layout.editor && panel) layout.closeEditor()
         else if (compare) pair(false)
         else if (active) preview(null)
         else list(false)
@@ -375,6 +380,7 @@ export function useStage({
     return () => window.removeEventListener('keydown', handler)
   }, [])
   return {
+    layout,
     page,
     scan,
     reportScan,

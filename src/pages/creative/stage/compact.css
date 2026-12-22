@@ -1,0 +1,105 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  /* Reuse the inspector's space so the actor stays visible during a pose edit. */
+  .pg-sheet {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: var(--space-xs) var(--space-sm) var(--space-sm);
+    gap: var(--space-xs);
+  }
+  .pg-sheet ~ :is(.pg-pages, .pg-pane) {
+    display: none;
+  }
+  .pg-sheet .pg-curves {
+    flex-direction: column;
+    padding: 0;
+    gap: var(--space-sm);
+    flex: 1 0 auto;
+  }
+  .pg-sheet .pg-track {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    flex: none;
+  }
+  .pg-sheet .pg-graph-wrap {
+    flex: 1 0 4.75rem;
+  }
+  .pg-sheet > .pg-row {
+    margin-block: -2px;
+  }
+  .pg-studio[data-compact='true'] .pg-top {
+    min-height: 2.4rem;
+    padding-block: var(--space-xs);
+  }
+  .pg-studio[data-compact='true'] .pg-project div {
+    display: none;
+  }
+  .pg-studio[data-compact='true'] .pg-tools {
+    min-height: 2.25rem;
+    padding-block: 2px;
+    scrollbar-width: none;
+  }
+  .pg-readout .pg-framing {
+    min-width: 1.75rem;
+    flex: none;
+    justify-content: center;
+  }
+  @container studio (width < 22rem) {
+    .pg-project {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  @container studio (width < 40rem) {
+    .pg-top {
+      min-height: 2.5rem;
+    }
+    .pg-studio[data-compact='true'] .pg-inspector {
+      height: 44%;
+    }
+  }
+  @container studio (36rem <= width < 40rem) {
+    .pg-studio[data-compact='true'] .pg-body {
+      flex-direction: row;
+    }
+    .pg-studio[data-compact='true'] .pg-inspector {
+      width: 16rem;
+      height: auto;
+      border-top: none;
+      border-inline-start: 1px solid var(--color-line);
+    }
+  }
+  @container pg-screen (width < 34rem) {
+    .pg-tools {
+      gap: 0;
+      padding-inline: var(--space-xs);
+    }
+  }
+  @container pg-screen (width < 27rem) {
+    .pg-tools .pg-lift {
+      padding-inline: var(--space-sm);
+    }
+    .pg-tools .pg-lift span {
+      display: none;
+    }
+  }
+  @container pg-screen (width < 30rem) {
+    .pg-readout > code:not(:last-child),
+    .pg-readout > svg:not(:first-child) {
+      display: none;
+    }
+  }
+  @container motion (width < 30rem) {
+    .pg-studio[data-compact='true'] .pg-range > button:first-child span {
+      display: none;
+    }
+  }
+}
