@@ -160,6 +160,8 @@ export type Bake = {
   quality: BakeReceipt['quality']
   approve: true
 }
+const previewRig =
+  '85d32a80cdf3f35c09e657d19e76a9ea401c34b8bf18ff30e8775915b2dbfeef'
 export const stageAPI = {
   async catalog(pid: string, signal?: AbortSignal) {
     return studioValue(
@@ -170,14 +172,19 @@ export const stageAPI = {
       }),
     )
   },
-  async model(pid: string, asset: string, signal?: AbortSignal) {
+  async model(pid: string, asset: string | undefined, signal?: AbortSignal) {
+    // A registered rig must succeed by its own digest, even if the sample is available.
+    const sample = asset === undefined
+    const path = sample
+      ? '/samples/lan/1/model'
+      : '/performance/rigs/' + hash.parse(asset)
     const glb = await studioBlob(
-      projectPath(pid) + '/performance/rigs/' + hash.parse(asset),
+      projectPath(pid) + path,
       ['model/gltf-binary'],
-      64 * 1024 ** 2,
+      sample ? 4_239_092 : 64 * 1024 ** 2,
       signal,
     )
-    if (!(await matchesChecksum(glb, asset)))
+    if (!(await matchesChecksum(glb, asset ?? previewRig)))
       throw new Error('performance_asset_changed')
     return glb.arrayBuffer()
   },

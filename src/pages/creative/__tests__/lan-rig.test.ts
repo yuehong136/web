@@ -1,15 +1,52 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
-import { expect, it, beforeAll, afterAll } from 'vitest'
+import { expect, it, beforeAll, afterAll, vi } from 'vitest'
+import { apiClient } from '@/api/client'
 import { framing } from '@/pages/creative/stage/composition'
 import { frameCamera, Scenery } from '@/pages/creative/stage/scenery'
 import { lanSequence } from '@/pages/creative/stage/lan-scene'
 import { performanceSchema } from '@/api/creative-performance'
 import { PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { ActorSkin } from '@/pages/creative/stage/skin'
+import { ActorSkin, readActor } from '@/pages/creative/stage/skin'
 import { Kinematics } from '@/pages/creative/stage/kinematics'
 import { emptyTake, pin, setKeys } from '@/pages/creative/stage/curves'
+
+it('checks the exercise rig by digest and never falls back from a failed private rig', async () => {
+  const pid = '1'.repeat(32)
+  const signal = new AbortController().signal
+  const data = readFileSync('src/assets/creative/lan-1.glb')
+  const api = vi
+    .spyOn(apiClient, 'get')
+    .mockResolvedValueOnce(new Blob([Uint8Array.from(data)]))
+    .mockResolvedValueOnce(new Blob(['different']))
+    .mockRejectedValueOnce(new Error('expired_grant'))
+  try {
+    const preview = await readActor(pid, 'lan/1', undefined, signal)
+    expect(preview.bones.size).toBe(56)
+    preview.destroy()
+    const root = '/v1/creative/projects/' + pid
+    expect(api).toHaveBeenNthCalledWith(
+      1,
+      root + '/samples/lan/1/model',
+      expect.objectContaining({ signal }),
+    )
+    await expect(readActor(pid, 'lan/1')).rejects.toThrow(
+      'performance_asset_changed',
+    )
+    const privateRig = { rig: 'lan/1', label: 'Custom', asset: '2'.repeat(64) }
+    await expect(readActor(pid, 'lan/1', privateRig)).rejects.toThrow(
+      'expired_grant',
+    )
+    expect(api.mock.calls[2]?.[0]).toBe(
+      root + '/performance/rigs/' + privateRig.asset,
+    )
+    await expect(readActor(pid, 'other/1')).rejects.toThrow('invalid_rig')
+    expect(api).toHaveBeenCalledTimes(3)
+  } finally {
+    api.mockRestore()
+  }
+})
 
 let skin: ActorSkin
 let rig: Kinematics

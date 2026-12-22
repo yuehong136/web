@@ -16,6 +16,8 @@ The closing frame of an original short film "Windward". Perfectly vertical top-d
 
 ## [岚 · 巡星使 3D](./lan-1.glb)
 
+Web 仓的 GLB 用于离线回归测试，不随 Web 构建分发。未配置生产角色时，片场从 MultiRAG 的项目接口 `GET /api/v1/creative/projects/{project_id}/samples/lan/1/model` 获取相同版本的练习模型。登记过的角色走独立授权接口，两者均在加载前核对摘要。
+
 `lan/1` 是 Studio 角色表演用的成年原创角色。以米为单位，Y 轴向上，正面朝 +Z，左右按角色自身确定。52 根人形与手指关节外加两段马尾和两段披帛，局部旋转以放松的 A 姿为基准。21 组蒙皮网格共享一套逆绑定矩阵。名称以 Plate 和 Banner 结尾的网格分别组成整套外甲和披帛。离线造型包括衣甲、腰封、发束、眼部、珠饰、星纹和靴甲。无外链纹理、脚本或预录视频。
 
 身体底网、体型目标及基础人形权重采用 [MakeHuman Community / MPFB2 的 CC0 数据](https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.md#c-the-license-for-the-bundled-assets)。没有打包或运行插件代码。资源包含 69,240 个顶点和 134,132 个三角形，Khronos glTF Validator 零错误和零警告。内容标识 `85d32a80cdf3f35c09e657d19e76a9ea401c34b8bf18ff30e8775915b2dbfeef`。角色拓扑或关节静置位置发生不兼容变更时应保留旧资产并升版，避免既有镜头静默改变。

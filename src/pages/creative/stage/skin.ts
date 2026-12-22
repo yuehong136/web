@@ -14,7 +14,6 @@ import {
   type BufferGeometry,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import lan from '@/assets/creative/lan-1.glb?url'
 import {
   joints,
   type Joint,
@@ -88,12 +87,9 @@ export async function readActor(
   manager.setURLModifier(() => {
     throw new Error('external_resource')
   })
-  const file = source
-    ? await new GLTFLoader(manager).parseAsync(
-        await stageAPI.model(pid, source.asset, signal),
-        '',
-      )
-    : await new GLTFLoader().loadAsync(lan)
+  const bytes = await stageAPI.model(pid, source?.asset, signal)
+  signal?.throwIfAborted()
+  const file = await new GLTFLoader(manager).parseAsync(bytes, '')
   return new ActorSkin(file.scene, rig)
 }
 export class ActorSkin {
