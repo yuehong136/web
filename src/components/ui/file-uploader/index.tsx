@@ -180,9 +180,7 @@ export const FileUploader = memo(function FileUploader(
                 className="hidden"
                 multiple
                 onChange={handleFolderSelect}
-                // @ts-expect-error webkitdirectory is non-standard but widely supported
                 webkitdirectory=""
-                directory=""
               />
             </TabsContent>
           </Tabs>
