@@ -14,6 +14,7 @@ import { skillCoreAPI } from '@/api/skill-core'
 import { skillCoreKeys } from '@/hooks/use-skill-core-request'
 import { CoreConfigDialog } from '../core/core-config-dialog'
 import { CoreSpacePage } from '../core/core-space-page'
+import { SkillDetailPage } from '../skill-detail-page'
 import { CoreDeletion } from '../core/core-deletion'
 
 const id = 'a'.repeat(32)
@@ -321,4 +322,177 @@ it('an omitted upstream rerank preference does not dirty an untouched configurat
       (button) => button.textContent === 'Rebuild index',
     )?.disabled,
   ).toBe(false)
+})
+
+const skillID = 'c'.repeat(32)
+const otherVersion = 'd'.repeat(32)
+const versionPage = `/skills/${id}/skills/${skillID}?version=${item}`
+const buttonByName = (name: string) =>
+  [...document.querySelectorAll('button')].find(
+    (button) => button.textContent === name,
+  )
+
+async function flushChanges(update: () => void) {
+  await act(async () => {
+    update()
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+}
+
+it('only opens the exact live version identified by all parts of a successful install receipt', async () => {
+  const receipt: SkillOperation = {
+    ...operation,
+    kind: 'install',
+    state: 'succeeded',
+    phase: 'done',
+    resource_id: item,
+    result: { items: [], skill_id: skillID, version_id: item },
+    installation: {
+      space_id: id,
+      skill_id: skillID,
+      version: '1.0.0',
+      version_id: item,
+      name: 'hero',
+      index_state: 'unindexed',
+      active: false,
+    },
+    error: null,
+  }
+  vi.spyOn(skillsAPI, 'operation').mockResolvedValue(receipt)
+  client.setQueryData(skillKeys.operation(id), receipt)
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/skills?operation=${id}`]}>
+          <Harness />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  )
+  const link = () =>
+    [...container.querySelectorAll('a')].find(
+      (anchor) => anchor.textContent === 'View this version',
+    )
+  expect(link()?.getAttribute('href')).toBe(versionPage)
+  expect(container.textContent).toContain('hero 1.0.0')
+  expect(container.textContent).toContain('Inactive')
+  for (const changed of [
+    { ...receipt, result: { ...receipt.result, version_id: otherVersion } },
+    { ...receipt, resource_id: otherVersion },
+    { ...receipt, installation: undefined },
+  ]) {
+    await flushChanges(() =>
+      client.setQueryData(skillKeys.operation(id), changed),
+    )
+    expect(link()).toBeUndefined()
+    expect(container.textContent).not.toContain('hero')
+  }
+})
+
+async function openVersion() {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  const common = { create_time: 1, update_time: 2 }
+  const base = {
+    ...common,
+    state: 'active' as const,
+    description: '',
+    revision: 1,
+  }
+  const space = {
+    ...base,
+    id,
+    name: 'Personal',
+    backend_owner: 'python' as const,
+    root_folder_id: id,
+    active_generation_id: null,
+  }
+  const skill = {
+    ...base,
+    id: skillID,
+    space_id: id,
+    name: 'hero',
+    active_version_id: otherVersion,
+    tags: [],
+  }
+  const target = {
+    ...common,
+    id: item,
+    skill_id: skillID,
+    version: '1.0.0',
+    content_digest: 'a'.repeat(64),
+    state: 'installed' as const,
+    index_state: 'unindexed' as const,
+    file_count: 0,
+    total_size: 0,
+  }
+  const active = { ...target, id: otherVersion, version: '2.0.0' }
+  const detail = { skill, versions: [active, target] }
+  vi.spyOn(skillsAPI, 'space').mockResolvedValue(space)
+  vi.spyOn(skillsAPI, 'skill').mockResolvedValue(detail)
+  const files = vi.spyOn(skillsAPI, 'files').mockResolvedValue({ files: [] })
+  const remove = vi
+    .spyOn(skillsAPI, 'deleteVersion')
+    .mockRejectedValue(new APIError(409, 'ACTIVE_VERSION', ''))
+  const uninstall = vi.spyOn(skillsAPI, 'uninstall')
+  client.setQueryData(skillKeys.space(id), space)
+  client.setQueryData(skillKeys.skill(id, skillID), detail)
+  client.setQueryData(skillKeys.files(id, item), { files: [] })
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[versionPage]}>
+          <Routes>
+            <Route
+              path="/skills/:spaceId/skills/:skillId"
+              element={<SkillDetailPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  )
+  expect(buttonByName('Clear active version')?.disabled).toBe(true)
+  await act(async () => buttonByName('Delete version')!.click())
+  expect(document.body.textContent).toContain('Delete version 1.0.0 of “hero”?')
+  return {
+    files,
+    remove,
+    uninstall,
+    confirm: buttonByName('Delete')!,
+    remaining: { skill: { ...skill, revision: 2 }, versions: [active] },
+  }
+}
+
+it('invalidates an open confirmation on removal and never falls back to the active version or uninstall', async () => {
+  const { files, remove, uninstall, confirm, remaining } = await openVersion()
+  expect(confirm.isConnected).toBe(true)
+  await flushChanges(() =>
+    client.setQueryData(skillKeys.skill(id, skillID), remaining),
+  )
+  expect(confirm.isConnected).toBe(false)
+  await act(async () => confirm.click())
+  expect(container.textContent).toContain('The linked version is unavailable')
+  expect(buttonByName('Delete version')).toBeUndefined()
+  expect(buttonByName('Uninstall skill')?.disabled).toBe(true)
+  expect(files).not.toHaveBeenCalledWith(
+    id,
+    otherVersion,
+    expect.any(AbortSignal),
+  )
+  expect(remove).not.toHaveBeenCalled()
+  expect(uninstall).not.toHaveBeenCalled()
+})
+
+it('submits only the explicitly confirmed inactive version', async () => {
+  const { confirm, remove, uninstall } = await openVersion()
+  await act(async () => confirm.click())
+  expect(remove).toHaveBeenCalledWith(id, item, expect.any(String))
+  expect(uninstall).not.toHaveBeenCalled()
 })

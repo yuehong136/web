@@ -4,6 +4,12 @@ export const skillsResource = {
   skills: {
     use: methodLabels,
     imports: importLabels,
+    openVersion: 'View this version',
+    inactiveVersion: 'Inactive',
+    missingVersion:
+      'The linked version is unavailable. Choose another version.',
+    confirmUninstall: 'Uninstall all versions of “{{name}}”?',
+    confirmVersion: 'Delete version {{version}} of “{{name}}”?',
     importIntoSpace:
       'Import from a public repository, ZIP, folder, or SKILL.md. Review and save the files, then choose a version to activate.',
     personal: 'Only me',

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { APIError } from '@/api/client'
 import type { AcceptedSkillOperation } from '@/api/skill-types'
 import { skillsAPI } from '@/api/skills'
@@ -36,11 +36,13 @@ export function SkillError({ error }: { error: unknown }) {
 /** Destructive confirmation shared by both skill protocols. */
 export function SkillDeleteDialog({
   open,
+  title,
   onClose,
   onConfirm,
   pending,
 }: {
   open: boolean
+  title?: string
   onClose: () => void
   onConfirm: () => void
   pending: boolean
@@ -54,7 +56,7 @@ export function SkillDeleteDialog({
       }}
       variant="destructive"
       pending={pending}
-      title={t('skills.deleteConfirm')}
+      title={title ?? t('skills.deleteConfirm')}
       description={t('skills.deleteDescription')}
       cancelLabel={t('skills.cancel')}
       confirmLabel={t('skills.delete')}
@@ -109,18 +111,50 @@ function SkillOperationCard({
   const query = useSkillOperation(id)
   const action = useSkillAction(onAccepted)
   const capabilities = useSkillCapabilities()
-  const operation = query.data
+  const operation = query.error ? undefined : query.data
+  const installed = operation?.installation
+  const completed = operation?.state === 'succeeded'
+  const link =
+    completed &&
+    operation.kind === 'install' &&
+    installed &&
+    installed.version_id === operation.resource_id &&
+    installed.version_id === operation.result.version_id &&
+    installed.skill_id === operation.result.skill_id
+      ? `/skills/${installed.space_id}/skills/${installed.skill_id}?version=${installed.version_id}`
+      : undefined
   return (
     <section
       className="rounded-radius-lg border border-line bg-sunken p-space-base"
       aria-live="polite"
     >
       <div className="flex flex-wrap items-center justify-between gap-space-sm">
-        <strong>
-          {operation
-            ? t(`skills.operations.${operation.kind}`)
-            : t('skills.operation')}
-        </strong>
+        <div className="w-full min-w-0 text-sm wrap-anywhere sm:w-auto sm:flex-1">
+          <strong>
+            {link && installed ? (
+              <>
+                {t('skills.states.installed')} · {installed.name}{' '}
+                {installed.version}
+              </>
+            ) : operation ? (
+              t(`skills.operations.${operation.kind}`)
+            ) : (
+              t('skills.operation')
+            )}
+          </strong>
+          {link && installed && (
+            <p className="mt-space-xs text-xs text-fg-muted">
+              {t(installed.active ? 'skills.active' : 'skills.inactiveVersion')}
+              {' · '}
+              {t(`skills.states.${installed.index_state}`)}
+            </p>
+          )}
+        </div>
+        {link && (
+          <Button variant="outline" size="sm" asChild>
+            <Link to={link}>{t('skills.openVersion')}</Link>
+          </Button>
+        )}
         <Button variant="ghost" size="sm" onClick={onDismiss}>
           {t('skills.dismiss')}
         </Button>
@@ -128,21 +162,28 @@ function SkillOperationCard({
       <SkillError error={query.error || action.error} />
       {operation ? (
         <>
-          <p>
-            {t(`skills.states.${operation.state}`)} ·{' '}
-            {t(`skills.phases.${operation.phase}`)}
-          </p>
-          {operation.kind === 'install' &&
+          {!link && (
+            <p>
+              {t(`skills.states.${operation.state}`)}
+              {operation.phase !== 'done' && (
+                <> · {t(`skills.phases.${operation.phase}`)}</>
+              )}
+            </p>
+          )}
+          {!link &&
+            operation.kind === 'install' &&
             (['sealed', 'indexing'].includes(operation.phase) ||
               (operation.phase === 'done' &&
                 operation.state === 'succeeded')) && (
               <p className="text-sm text-fg-muted">{t('skills.filesStored')}</p>
             )}
-          <p className="text-sm text-fg-muted">
-            {t('skills.progress', operation.progress)}
-          </p>
+          {!completed && (
+            <p className="text-sm text-fg-muted">
+              {t('skills.progress', operation.progress)}
+            </p>
+          )}
           {operation.error && <SkillError error={operation.error.error_code} />}
-          {operation.result.index_state && (
+          {!link && operation.result.index_state && (
             <p>{t(`skills.states.${operation.result.index_state}`)}</p>
           )}
           {!!operation.result.skipped_binary_count && (

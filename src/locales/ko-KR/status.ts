@@ -88,7 +88,7 @@ export const koreanTranslationStatus = {
     englishFallback: 179,
   },
   skills: {
-    translated: 254,
+    translated: 259,
     englishFallback: 142,
   },
   appearance: {

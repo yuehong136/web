@@ -125,6 +125,17 @@ export const skillOperationSchema = z.object({
   phase: z.enum(['staging', 'sealed', 'indexing', 'cleaning', 'done']),
   attempts: integer,
   resource_id: id.nullable(),
+  installation: z
+    .object({
+      space_id: id,
+      skill_id: id,
+      version_id: id,
+      name: z.string(),
+      version: z.string(),
+      active: z.boolean(),
+      index_state: indexStateSchema,
+    })
+    .optional(),
   progress: z.object({ completed: integer, total: integer }),
   result: z.object({
     items: z.array(

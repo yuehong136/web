@@ -1,4 +1,10 @@
 export const translations = {
+  'skills.openVersion': '이 버전 보기',
+  'skills.inactiveVersion': '비활성',
+  'skills.missingVersion':
+    '링크의 버전을 사용할 수 없어요. 다른 버전을 선택하세요.',
+  'skills.confirmUninstall': '“{{name}}”의 모든 버전을 제거할까요?',
+  'skills.confirmVersion': '“{{name}}”의 {{version}} 버전을 삭제할까요?',
   'skills.importIntoSpace':
     '공개 저장소, ZIP, 폴더 또는 SKILL.md를 가져올 수 있어요. 파일을 검토하고 저장한 후 사용할 버전을 선택하세요.',
   'skills.personal': '나만',

@@ -4,6 +4,11 @@ export const skillsResource = {
   skills: {
     use: methodLabels,
     imports: importLabels,
+    openVersion: '查看此版本',
+    inactiveVersion: '未启用',
+    missingVersion: '链接中的版本已不可用。请选择其他版本。',
+    confirmUninstall: '卸载「{{name}}」的所有版本？',
+    confirmVersion: '删除「{{name}}」的 {{version}} 版本？',
     importIntoSpace:
       '从公开仓库、ZIP、文件夹或 SKILL.md 导入。核对内容并保存后，再选择要启用的版本。',
     personal: '仅本人',

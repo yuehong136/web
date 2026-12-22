@@ -41,34 +41,78 @@ function FilePreview({
   return <SkillDocument path={path} blob={query.data} error={query.error} />
 }
 
+// A changed target or access check unmounts the confirmation. A version button
+// has no uninstall callback, even when a background refetch removes the version.
+function RemoveButton({
+  label,
+  title,
+  disabled,
+  destructive,
+  pending,
+  remove,
+}: {
+  label: string
+  title: string
+  disabled: boolean
+  destructive?: boolean
+  pending: boolean
+  remove: (done: () => void) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  return (
+    <>
+      <Button
+        variant={destructive ? 'destructive' : 'ghost'}
+        disabled={disabled || pending}
+        onClick={() => setOpen(true)}
+      >
+        {label}
+      </Button>
+      <SkillDeleteDialog
+        open={open && !disabled}
+        title={title}
+        pending={pending}
+        onClose={close}
+        onConfirm={() => {
+          if (open && !disabled && !pending) remove(close)
+        }}
+      />
+    </>
+  )
+}
+
 export function SkillDetailPage() {
   const { spaceId = '', skillId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const { t } = useTranslation()
-  const [deleting, setDeleting] = useState<'skill' | 'version' | null>(null)
   const [mobilePane, setMobilePane] = useState<'files' | 'preview'>('preview')
   const tracker = useSkillOperationRoute()
   const action = useSkillAction(tracker.accepted)
   const detail = useSkillDetail(spaceId, skillId)
   const space = useSkillSpace(spaceId)
   const capabilities = useSkillCapabilities()
-  const skill = detail.data?.skill
-  const versions = detail.data?.versions || []
+  const skill = detail.error || space.error ? undefined : detail.data?.skill
+  const versions = (skill && detail.data?.versions) || []
   const requestedVersion = params.get('version')
-  const chosenVersion = versions.some((item) => item.id === requestedVersion)
-    ? requestedVersion!
-    : skill?.active_version_id || versions[0]?.id || ''
+  const chosenVersion =
+    requestedVersion ?? skill?.active_version_id ?? versions[0]?.id ?? ''
   const version = versions.find((item) => item.id === chosenVersion)
+  const missing = requestedVersion !== null && !version
   const files = useSkillFiles(spaceId, version?.id || '')
   const file =
     params.get('file') ||
     files.data?.files.find((item) => item.path === 'SKILL.md')?.path ||
     files.data?.files[0]?.path ||
     ''
-  const writable =
+  const writable = Boolean(
+    !missing &&
+    !capabilities.error &&
     capabilities.data?.writable &&
     space.data?.backend_owner === capabilities.data?.backend &&
-    space.data?.state === 'active'
+    space.data?.state === 'active' &&
+    skill?.state === 'active',
+  )
   const setSelection = (key: string, value: string) =>
     setParams(
       (previous) => {
@@ -93,13 +137,25 @@ export function SkillDetailPage() {
                   {t('skills.back')}
                 </Link>
               </Button>
-              <Button
-                variant="destructive"
-                disabled={!writable || !skill || action.isPending}
-                onClick={() => setDeleting('skill')}
-              >
-                {t('skills.uninstall')}
-              </Button>
+              {skill && (
+                <RemoveButton
+                  key={`${skill.id}-${skill.revision}-${writable}`}
+                  label={t('skills.uninstall')}
+                  title={t('skills.confirmUninstall', { name: skill.name })}
+                  destructive
+                  disabled={!writable}
+                  pending={action.isPending}
+                  remove={(done) => {
+                    const key = action.requestKey(
+                      `uninstall/${skill.id}/${skill.revision}`,
+                    )
+                    action.mutate(
+                      () => skillsAPI.uninstall(spaceId, [skill.id], key),
+                      { onSuccess: done },
+                    )
+                  }}
+                />
+              )}
             </>
           }
         />
@@ -115,7 +171,32 @@ export function SkillDetailPage() {
         {detail.isLoading ? (
           <PageLoadingState title={t('skills.loading')} description="" />
         ) : (
-          skill && (
+          skill &&
+          (missing ? (
+            <div className="flex flex-col items-start gap-space-sm">
+              <p role="alert" className="text-sm text-warning-fg">
+                {t('skills.missingVersion')}
+              </p>
+              {versions.length > 0 && (
+                <SkillSelect
+                  label={t('skills.version')}
+                  value="missing"
+                  options={[
+                    {
+                      value: 'missing',
+                      label: t('skills.unavailable'),
+                      disabled: true,
+                    },
+                    ...versions.map((item) => ({
+                      value: item.id,
+                      label: item.version,
+                    })),
+                  ]}
+                  onChange={(id) => setSelection('version', id)}
+                />
+              )}
+            </div>
+          ) : (
             <>
               <p className="text-sm text-fg-muted">{t('skills.immutable')}</p>
               {!writable && capabilities.data && (
@@ -167,7 +248,10 @@ export function SkillDetailPage() {
                 <Button
                   variant="outline"
                   disabled={
-                    !writable || action.isPending || !skill.active_version_id
+                    !writable ||
+                    action.isPending ||
+                    !skill.active_version_id ||
+                    version?.id !== skill.active_version_id
                   }
                   onClick={() => {
                     const key = action.requestKey(
@@ -205,18 +289,29 @@ export function SkillDetailPage() {
                 >
                   {t('skills.download')}
                 </Button>
-                <Button
-                  variant="ghost"
-                  disabled={
-                    !writable ||
-                    !version ||
-                    action.isPending ||
-                    version.id === skill.active_version_id
-                  }
-                  onClick={() => setDeleting('version')}
-                >
-                  {t('skills.deleteVersion')}
-                </Button>
+                {version && (
+                  <RemoveButton
+                    key={`${skill.id}-${skill.revision}-${version.id}-${version.state}-${writable}`}
+                    label={t('skills.deleteVersion')}
+                    title={t('skills.confirmVersion', {
+                      name: skill.name,
+                      version: version.version,
+                    })}
+                    disabled={
+                      !writable || version.id === skill.active_version_id
+                    }
+                    pending={action.isPending}
+                    remove={(done) => {
+                      const key = action.requestKey(
+                        `version/${skill.id}/${version.id}/${skill.revision}`,
+                      )
+                      action.mutate(
+                        () => skillsAPI.deleteVersion(spaceId, version.id, key),
+                        { onSuccess: done },
+                      )
+                    }}
+                  />
+                )}
               </div>
               {version && (
                 <p className="text-sm">
@@ -288,26 +383,9 @@ export function SkillDetailPage() {
                 </section>
               </div>
             </>
-          )
+          ))
         )}
       </div>
-      <SkillDeleteDialog
-        open={!!deleting}
-        pending={action.isPending}
-        onClose={() => setDeleting(null)}
-        onConfirm={() => {
-          const key = action.requestKey(
-            `delete/${skillId}/${deleting}/${version?.id || ''}`,
-          )
-          action.mutate(
-            () =>
-              deleting === 'version' && version
-                ? skillsAPI.deleteVersion(spaceId, version.id, key)
-                : skillsAPI.uninstall(spaceId, [skillId], key),
-            { onSuccess: () => setDeleting(null) },
-          )
-        }}
-      />
     </ConsolePageTemplate>
   )
 }
