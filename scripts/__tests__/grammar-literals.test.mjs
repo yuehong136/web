@@ -42,6 +42,33 @@ test('every optimized grammar, including its imports and escape sequences, match
   t.diagnostic(`Verified ${changed.length} compiled grammar modules`)
 })
 
+test('repeated rule shapes preserve field order, escaped keys and mutable children', async () => {
+  const patterns = Array.from({ length: 720 }, (_, i) => {
+    const capture = { 1: { name: 'token' + i } }
+    return i % 2
+      ? { 'capture"$&': capture, match: i, tags: [] }
+      : { tags: [], match: i, 'capture"$&': capture }
+  })
+  const json = JSON.stringify({ patterns })
+  const code =
+    'const lang = Object.freeze(JSON.parse(' +
+    JSON.stringify(json) +
+    '))\nexport default lang'
+  const { code: compiled } = handler(code)
+  assert.ok(compiled.length < json.length)
+  const { default: result } = await import(
+    'data:text/javascript;base64,' + Buffer.from(compiled).toString('base64')
+  )
+  assert.deepEqual(result.patterns, patterns)
+  assert.deepEqual(result.patterns.map(Object.keys), patterns.map(Object.keys))
+  result.patterns[0].tags.push('edited')
+  assert.deepEqual(result.patterns[2].tags, [])
+  assert.notEqual(
+    result.patterns[0]['capture"$&'],
+    result.patterns[2]['capture"$&'],
+  )
+})
+
 test('long repeated values share text without aliasing independent grammar rules', async () => {
   const text = String.raw`(?i)^(?:a{3}|\\|\$&|"|[\s\S]|\u007f)$`.repeat(32)
   const body = {

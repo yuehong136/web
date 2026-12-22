@@ -5,12 +5,20 @@ const declaration = /^const lang = Object\.freeze\(JSON\.parse\((".+")\)\)$/m
 // Languages often reuse a long TextMate regexp or scope in many rules.
 // Only share immutable string values. Rule objects and arrays keep distinct
 // identities for grammar consumers. Local bindings cannot shadow imports.
-function poolStrings(json) {
-  if (json.length < 65_536) return json
+function poolRules(json) {
+  if (json.length < 16_384) return json
+  const shapes = new Map()
   const counts = new Map()
   const value = JSON.parse(json, (_, item) => {
     if (typeof item === 'string' && item.length >= 14)
       counts.set(item, (counts.get(item) ?? 0) + 1)
+    if (item && typeof item === 'object' && !Array.isArray(item)) {
+      const keys = Object.keys(item)
+      if (keys.length && keys.length <= 12) {
+        const signature = JSON.stringify(keys)
+        shapes.set(signature, (shapes.get(signature) ?? 0) + 1)
+      }
+    }
     return item
   })
   const bindings = new Map()
@@ -21,10 +29,28 @@ function poolStrings(json) {
     bindings.set(text, name)
     declarations.push(name + '=' + JSON.stringify(text))
   }
-  if (!bindings.size) return json
+  // A factory for recurring record shapes shares key names, never an
+  // object. Field order is significant. Keep calls small and monomorphic.
+  const rules = new Map()
+  for (const [signature, count] of shapes) {
+    const keys = JSON.parse(signature)
+    const savings = keys.reduce((n, k) => n + k.length + 1, -4)
+    if (count < 4 || savings * (count - 2) < 64) continue
+    const name = 'r' + rules.size
+    const args = keys.map((_, i) => 'v' + i)
+    const pairs = keys.map((k, i) => JSON.stringify(k) + ':' + args[i])
+    rules.set(signature, name)
+    declarations.push(
+      name + '=(' + args.join(',') + ')=>({' + pairs.join(',') + '})',
+    )
+  }
+  if (!declarations.length) return json
   function emit(item) {
     if (Array.isArray(item)) return '[' + item.map(emit).join(',') + ']'
-    if (item && typeof item === 'object')
+    if (item && typeof item === 'object') {
+      const rule = rules.get(JSON.stringify(Object.keys(item)))
+      if (rule)
+        return rule + '(' + Object.values(item).map(emit).join(',') + ')'
       return (
         '{' +
         Object.entries(item)
@@ -32,6 +58,7 @@ function poolStrings(json) {
           .join(',') +
         '}'
       )
+    }
     return bindings.get(item) ?? JSON.stringify(item)
   }
   return (
@@ -53,7 +80,7 @@ export function grammarLiterals() {
           json = JSON.stringify(JSON.parse(JSON.parse(match[1])))
           // A literal would change the meaning of a __proto__ field.
           if (!json.startsWith('{') || json.includes('"__proto__":')) return
-          json = poolStrings(json)
+          json = poolRules(json)
         } catch {
           // A different upstream representation can run as published.
           return
