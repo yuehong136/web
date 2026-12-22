@@ -2,6 +2,7 @@ import {
   Hand,
   Minus,
   MousePointer2,
+  Orbit,
   PenTool,
   Plus,
   Scan,
@@ -11,6 +12,8 @@ import {
   TextCursorInput,
 } from 'lucide-react'
 import {
+  lazy,
+  Suspense,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -18,6 +21,7 @@ import {
   useState,
   type RefObject,
 } from 'react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import type { Cut, Layer } from '@/api/creative-document'
@@ -195,8 +199,14 @@ function BoardReview({ before, after }: { before: Artboard; after: Artboard }) {
   )
 }
 
+const RenderPanel = lazy(() =>
+  import('./render-panel').then((m) => ({ default: m.RenderPanel })),
+)
+
 export function Board({ compact = false }: { compact?: boolean }) {
-  const { caps, store, library } = useSession()
+  const { caps, store, library, sharedBranch } = useSession()
+  const [rendering, showRendering] = useState(false)
+  const canRender = caps.skill_render && caps.media && !sharedBranch
   const tx = useText()
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<Drawing | undefined>(undefined)
@@ -336,6 +346,14 @@ export function Board({ compact = false }: { compact?: boolean }) {
         )}
       </div>
       <BoardImages board={board} drawing={scene} />
+      {canRender && rendering && !trial && (
+        <Suspense fallback={<output>{tx('xrReview')}</output>}>
+          <RenderPanel
+            close={() => showRendering(false)}
+            proof={<BoardProof board={board} zoom={1} />}
+          />
+        </Suspense>
+      )}
       {!trial && !sheet && (
         <div className="cs-board-dock">
           <div className="cs-tools">
@@ -416,6 +434,17 @@ export function Board({ compact = false }: { compact?: boolean }) {
                 onValueChange={([size]) => tool({ ...brush, size })}
               />
             </div>
+          )}
+          {canRender && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => showRendering(true)}
+            >
+              <Orbit aria-hidden />
+              {tx('xrOpen')}
+            </Button>
           )}
           <BoardZoom
             zoom={zoom}

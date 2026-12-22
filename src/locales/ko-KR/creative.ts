@@ -1,6 +1,8 @@
+import { renderLabels } from './creative-render'
 import english from '../en-US/creative'
 import { withEnglishFallback } from './fallback'
 export const resource = withEnglishFallback(english, {
+  ...renderLabels,
   'creative.vqAbsent': '{{n}}장면 근거 부족',
   'creative.vqAssess': '{{n}}장면 확인 필요',
   'creative.vqGrounded': '샘플 검토 · {{n}}장면',
