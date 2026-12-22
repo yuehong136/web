@@ -102,7 +102,7 @@ function constellation(parent: Group) {
 function hills(parent: Group, rand: () => number, warm: boolean) {
   const palette = warm
     ? [0x826775, 0x594050, 0x362b42]
-    : [0x617f91, 0x315773, 0x1a3749]
+    : [0x50768e, 0x2b5875, 0x173c53]
   for (const [i, tint] of palette.entries()) {
     const positions: number[] = [],
       faces: number[] = []
@@ -136,9 +136,7 @@ function hills(parent: Group, rand: () => number, warm: boolean) {
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
     geometry.setIndex(faces)
     geometry.computeVertexNormals()
-    const m = metal(tint, 0, 0.97)
-    m.emissive.setHex(tint).multiplyScalar(0.28)
-    m.side = DoubleSide
+    const m = unlit(tint, 0.94)
     place(parent, geometry, m)
   }
 }
@@ -263,6 +261,7 @@ function environment(kind: PerformanceTake['set']) {
     0.25,
     0.4,
   )
+  ground.envMapIntensity = 0.2
   const floor = place(set, new CircleGeometry(neutral ? 75 : 3.15, 128), ground)
   floor.rotateX(-Math.PI / 2)
   floor.receiveShadow = true
@@ -321,7 +320,7 @@ export class Scenery {
   private environments = new Map<string, Group>()
   constructor() {
     constellation(this.star)
-    const bounce = new DirectionalLight(0xacdaff, 0.95)
+    const bounce = new DirectionalLight(0xacdaff, 0.62)
     bounce.position.set(-1.36, 0.67, 1.75)
     const edge = new DirectionalLight(0x89c5ff, 2.15)
     edge.position.set(1.35, 1, -1.1)
@@ -347,7 +346,7 @@ export class Scenery {
       this.rim,
       bounce,
       edge,
-      new HemisphereLight(0xdceeff, 0x53484a, 1.04),
+      new HemisphereLight(0xdceeff, 0x53484a, 0.67),
       new AmbientLight(0xfceada, 0.16),
     )
   }

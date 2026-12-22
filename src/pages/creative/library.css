@@ -401,3 +401,66 @@
     }
   }
 }
+
+@layer components {
+  .cs-stage-card {
+    margin-top: var(--space-lg);
+    display: flex;
+    width: 100%;
+    padding: var(--space-xs) var(--space-lg) var(--space-xs) var(--space-xs);
+    gap: clamp(var(--space-md), 2.1cqw, var(--space-xl));
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--color-line);
+    background: linear-gradient(105deg, var(--cs-tint), var(--color-surface));
+    align-items: center;
+    text-align: start;
+    cursor: pointer;
+  }
+  .cs-stage-card:enabled:hover {
+    border-color: var(--color-line-focus);
+    box-shadow: var(--elevation-low);
+  }
+  .cs-stage-card img {
+    border-radius: var(--radius-lg);
+    width: clamp(9rem, 23cqw, 15rem);
+    aspect-ratio: 16/9;
+    object-fit: cover;
+  }
+  .cs-stage-card svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .cs-stage-card > span:first-of-type {
+    display: grid;
+    flex: 1;
+    gap: var(--space-xs);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+  .cs-stage-card .cs-line {
+    justify-content: flex-start;
+    gap: var(--space-xs);
+    color: var(--color-accent-fg);
+    font-weight: 500;
+  }
+  .cs-stage-card strong {
+    font-size: var(--text-lg);
+    color: var(--color-fg);
+  }
+  @container studio (width < 42rem) {
+    .cs-stage-card > span:last-child {
+      display: none;
+    }
+  }
+  @container studio (width < 30rem) {
+    .cs-stage-card {
+      display: grid;
+      grid-template-columns: 32% 1fr;
+      padding: var(--space-sm);
+    }
+    .cs-stage-card img {
+      width: 100%;
+      height: 100%;
+    }
+  }
+}

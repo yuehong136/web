@@ -1,0 +1,396 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
+import {
+  Aperture,
+  ArrowDownToLine,
+  Bone,
+  Camera,
+  Expand,
+  Fingerprint,
+  Grid3X3,
+  Hand,
+  Maximize2,
+  Minimize2,
+  Orbit,
+  RefreshCcw,
+  ScanEye,
+  SplitSquareHorizontal,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useSession, useDesk } from '@/pages/creative/session'
+import { Problem, Tool, useText } from '@/pages/creative/common'
+import { download } from '@/pages/creative/download'
+import { timecode } from '@/pages/creative/timeline'
+import { Viewport, type Display } from '@/pages/creative/stage/viewport'
+import { readActor, weightScale } from '@/pages/creative/stage/skin'
+import { at } from '@/pages/creative/stage/curves'
+import type { Stage } from '@/pages/creative/stage/use-stage'
+
+export function StageScreen({
+  s,
+  cards,
+}: {
+  s: Stage
+  cards: RefObject<HTMLDivElement | null>
+}) {
+  const { pid } = useSession()
+  const tx = useText()
+  const format = useDesk((v) => v.doc.format)
+  const aspect = format === 'wide' ? 16 / 9 : format === 'tall' ? 9 / 16 : 1
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const ink = useRef<HTMLCanvasElement>(null)
+  const viewport = useRef<Viewport | null>(null)
+  const [attempt, retry] = useState(0)
+  const [loaded, mounted] = useState('')
+  const [failure, fail] = useState('')
+  const compare = !!s.active && s.compare
+  const display: Display = {
+    take: s.take,
+    frame: s.frame,
+    before: compare ? s.current : undefined,
+    split: s.split,
+    eye: s.eye,
+    overlay: s.guides,
+    rest: s.rest,
+    joint: s.joint,
+    writable: s.armed && !s.playing,
+    select: s.select,
+    reach: (patch, id) => s.pose(patch, 'reach-' + id),
+  }
+  const latest = useRef(display)
+  useLayoutEffect(() => {
+    latest.current = display
+    viewport.current?.apply(display)
+  })
+  const rig = s.take.rig,
+    source = s.source
+  const key = [pid, rig, source?.asset, attempt].join('.')
+  const ready = loaded === key
+  const waiting = s.catalog.isLoading
+  useEffect(() => {
+    const node = canvas.current
+    const mask = ink.current
+    if (!node || !mask || waiting) return
+    const abort = new AbortController()
+    const lost = () => {
+      if (!abort.signal.aborted) fail('pgWebGL')
+    }
+    void readActor(pid, rig, source, abort.signal).then(
+      (skin) => {
+        if (abort.signal.aborted) {
+          skin.destroy()
+          return
+        }
+        try {
+          viewport.current = new Viewport(
+            node,
+            mask,
+            skin,
+            latest.current,
+            lost,
+          )
+          mounted(key)
+          fail('')
+        } catch {
+          skin.destroy()
+          lost()
+        }
+      },
+      () => {
+        if (!abort.signal.aborted) fail('performance_asset_changed')
+      },
+    )
+    return () => {
+      abort.abort()
+      viewport.current?.destroy()
+      viewport.current = null
+    }
+  }, [pid, key, rig, source, waiting])
+  const painted = useRef(new WeakMap<HTMLCanvasElement, string>())
+  const video = s.timeline.video
+  useEffect(() => {
+    const list = cards.current
+    const v = viewport.current
+    if (
+      !list ||
+      !v ||
+      !ready ||
+      waiting ||
+      s.playing ||
+      failure ||
+      !window.IntersectionObserver
+    )
+      return
+    const queue = new Set<HTMLCanvasElement>()
+    const sources = new Map(
+      video.map((piece) => [piece.clip.id, piece.clip.performance]),
+    )
+    let work = 0
+    const paint = () => {
+      work = 0
+      for (const canvas of queue) {
+        queue.delete(canvas)
+        const take = sources.get(canvas.dataset.clip ?? '')
+        if (!take || take.rig !== rig || !canvas.offsetWidth) continue
+        const tag = JSON.stringify([take, aspect, key])
+        if (painted.current.get(canvas) === tag) continue
+        if (v.thumbnail(take, canvas, aspect)) painted.current.set(canvas, tag)
+        break
+      }
+      if (queue.size) work = requestAnimationFrame(paint)
+    }
+    const observer = new IntersectionObserver((entries) => {
+      for (const item of entries) {
+        if (!(item.target instanceof HTMLCanvasElement)) continue
+        if (item.isIntersecting) queue.add(item.target)
+        else queue.delete(item.target)
+      }
+      if (!work && queue.size) work = requestAnimationFrame(paint)
+    })
+    const delay = window.setTimeout(
+      () =>
+        list
+          .querySelectorAll('canvas[data-clip]')
+          .forEach((el) => observer.observe(el)),
+      165,
+    )
+    return () => {
+      window.clearTimeout(delay)
+      observer.disconnect()
+      cancelAnimationFrame(work)
+    }
+  }, [video, cards, key, aspect, rig, ready, waiting, s.playing, failure])
+  const orbit = s.eye === 'orbit'
+  const [snap, snapError] = useState(false)
+  return (
+    <section className="pg-screen" aria-label={tx('pgPreview')}>
+      <div className="pg-tools">
+        <div className="pg-switch">
+          <button
+            type="button"
+            aria-pressed={!orbit}
+            onClick={() => s.view('shot')}
+          >
+            <Camera />
+            {tx('pgShot')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={orbit}
+            onClick={() => {
+              s.pause()
+              s.view('orbit')
+            }}
+          >
+            <Orbit />
+            {tx('pgOrbit')}
+          </button>
+        </div>
+        {orbit && (
+          <>
+            <Tool
+              label={tx('pgFit')}
+              onClick={() => viewport.current?.resetView()}
+            >
+              <RefreshCcw />
+            </Tool>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={
+                !ready ||
+                !s.armed ||
+                s.playing ||
+                s.rest ||
+                ['orbit', 'elevation', 'distance', 'bank'].some((c) =>
+                  s.take.pins.some((k) => c === k),
+                )
+              }
+              onClick={() => {
+                const pose = viewport.current?.cameraKeys()
+                if (pose && s.pose(pose)) s.view('shot')
+              }}
+            >
+              {tx('pgKeyCamera')}
+            </Button>
+          </>
+        )}
+        <span className="pg-push" />
+        {!!s.active && (
+          <Tool
+            active={compare}
+            label={tx('pgCompare')}
+            onClick={() => s.pair(!compare)}
+          >
+            <SplitSquareHorizontal />
+          </Tool>
+        )}
+        <Tool
+          active={s.grid}
+          label={tx('pgGuide')}
+          onClick={() => s.lines(!s.grid)}
+        >
+          <Grid3X3 />
+        </Tool>
+        <Tool
+          active={s.guides === 'hands'}
+          label={tx('pgHandles')}
+          disabled={compare}
+          onClick={() => s.guide(s.guides === 'hands' ? 'none' : 'hands')}
+        >
+          <Hand />
+        </Tool>
+        <Tool
+          active={s.guides === 'skeleton'}
+          label={tx('pgBones')}
+          disabled={compare}
+          onClick={() => s.guide(s.guides === 'skeleton' ? 'none' : 'skeleton')}
+        >
+          <Bone />
+        </Tool>
+        <Tool
+          active={s.guides === 'weight'}
+          label={tx('pgWeight')}
+          disabled={compare}
+          onClick={() => s.guide(s.guides === 'weight' ? 'none' : 'weight')}
+        >
+          <Fingerprint />
+        </Tool>
+        <Tool
+          label={tx('pgGrab')}
+          disabled={!ready || !!failure || compare || s.playing}
+          onClick={async () => {
+            try {
+              const picture = await viewport.current?.capture()
+              if (picture)
+                download(
+                  picture,
+                  'Studio-' + (s.subject.index + 1) + '-' + s.frame + '.png',
+                )
+            } catch {
+              snapError(true)
+            }
+          }}
+        >
+          <ArrowDownToLine />
+        </Tool>
+        <Tool
+          label={tx(s.immersive ? 'pgExitFocus' : 'pgFocus')}
+          shortcut="F"
+          active={s.immersive}
+          onClick={() => s.expand(!s.immersive)}
+        >
+          {s.immersive ? <Minimize2 /> : <Maximize2 />}
+        </Tool>
+      </div>
+      <div className="pg-matte">
+        <div
+          className="pg-frame"
+          style={{
+            width: orbit ? '100%' : 'min(100cqw, ' + 100 * aspect + 'cqh)',
+            height: orbit ? '100%' : 'min(100cqh, ' + 100 / aspect + 'cqw)',
+          }}
+        >
+          <canvas
+            className="pg-scene"
+            tabIndex={0}
+            aria-label={tx('pgPreview')}
+            ref={canvas}
+          />
+          <div aria-hidden="true">
+            <canvas className="pg-marks" ref={ink} />
+          </div>
+          {s.grid && <div className="pg-gridlines" />}
+          {compare && (
+            <>
+              <div className="pg-split-line" style={{ left: s.split + '%' }}>
+                <SplitSquareHorizontal />
+              </div>
+              {/* eslint-disable-next-line no-restricted-syntax -- This transparent full-frame A/B wipe is a range, not a text field. */}
+              <input
+                type="range"
+                className="pg-compare"
+                aria-label={tx('pgWipe')}
+                min={0}
+                max={100}
+                value={s.split}
+                onChange={(e) => s.wipe(e.currentTarget.valueAsNumber)}
+              />
+              <span className="pg-before">{tx('pgBefore')}</span>
+              <span className="pg-after">{tx('pgAfter')}</span>
+            </>
+          )}
+          {s.guides === 'weight' && !compare && (
+            <div className="pg-heat">
+              <span>0</span>
+              <b style={{ background: weightScale }} />
+              <span>1</span>
+            </div>
+          )}
+        </div>
+        {(failure || !ready || snap) && (
+          <div className="pg-screen-message">
+            {failure ? (
+              <>
+                <span>
+                  {tx(
+                    failure === 'pgWebGL'
+                      ? 'pgWebGL'
+                      : 'performance_asset_changed',
+                  )}
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    fail('')
+                    retry((n) => n + 1)
+                    void s.catalog.refetch()
+                  }}
+                >
+                  {tx('retry')}
+                </Button>
+              </>
+            ) : snap ? (
+              <Problem
+                reason="media_offline"
+                dismiss={() => snapError(false)}
+              />
+            ) : (
+              <output>{tx('loading')}</output>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="pg-readout" aria-hidden="true">
+        {s.rest ? <Bone /> : orbit ? <ScanEye /> : <Aperture />}
+        <span>
+          {tx(
+            s.rest
+              ? 'pgRest'
+              : orbit
+                ? 'pgOrbit'
+                : s.active
+                  ? 'pgAfter'
+                  : 'pgPreview',
+          )}
+        </span>
+        <code>{Math.round(at(s.take, 'lens', s.frame))} mm</code>
+        {!orbit && (
+          <code>{Math.round(at(s.take, 'distance', s.frame))} cm</code>
+        )}
+        <span className="pg-push" />
+        <Expand />
+        <code>
+          {format === 'wide' ? '16∶9' : format === 'tall' ? '9∶16' : '1∶1'}
+        </code>
+        <code>{timecode(s.subject.start + s.frame)}</code>
+      </div>
+    </section>
+  )
+}

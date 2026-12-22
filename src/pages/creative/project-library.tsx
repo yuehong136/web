@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowRight,
+  Box,
   FileImage,
   FolderOpen,
   Import,
@@ -10,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
+import poster from '@/assets/creative/lan-stage.jpg'
 import { newId } from '@/api/creative'
 import type { Format, StudioCapabilities } from '@/api/creative-document'
 import { Button } from '@/components/ui/button'
@@ -54,11 +56,11 @@ export function ProjectLibrary({
   const busy = creation.isPending
   const start = (mode: StartMode, pose?: Pose) => {
     if (busy) return
-    const demo = mode === 'sample' || mode === 'character'
+    const demo = mode === 'sample' || mode === 'character' || mode === 'stage'
     const fallback =
       goal.trim().split('\n')[0] || files[0]?.name || tx('emptyTitle')
     const name = demo
-      ? tx(pose ? 'lanTitle' : 'sampleTitle')
+      ? tx(mode === 'stage' ? 'pgTitle' : pose ? 'lanTitle' : 'sampleTitle')
       : (title.trim() || fallback).replace(/\s+/g, ' ').slice(0, 120)
     creation.mutate({
       title: name,
@@ -66,7 +68,10 @@ export function ProjectLibrary({
       mode,
       format: demo ? 'wide' : format,
       files: demo ? [] : files,
-      names: shotTitles.map((t) => tx(t)),
+      names:
+        mode === 'stage'
+          ? [tx('pgShot1'), tx('pgShot2'), tx('pgShot3'), tx('pgShot4')]
+          : shotTitles.map((t) => tx(t)),
       motif: { name: tx('sqSail'), note: tx('sqSailNote') },
       audio: tx('breakers'),
       label: demo ? name : tx('import'),
@@ -226,6 +231,28 @@ export function ProjectLibrary({
             start={(pose) => start(pose ? 'character' : 'sample', pose)}
           />
         </div>
+        {caps.performance && (
+          <button
+            className="cs-stage-card"
+            type="button"
+            disabled={busy}
+            onClick={() => start('stage')}
+          >
+            <img src={poster} width={216} height={122} alt="" />
+            <span>
+              <span className="cs-line">
+                <Box />
+                {tx('pgLab')}
+              </span>
+              <strong>{tx('pgTitle')}</strong>
+              <span>{tx('pgIntro')}</span>
+            </span>
+            <span className="cs-line">
+              {tx('pgOpen')}
+              <ArrowRight />
+            </span>
+          </button>
+        )}
         {caps.shared_inbox && <BranchInbox owner={owner} />}
         {!caps.media && <p className="cs-muted">{tx('unavailable')}</p>}
         <h2 className="cs-recent-header">

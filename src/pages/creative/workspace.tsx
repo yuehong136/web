@@ -7,6 +7,8 @@ import {
   useLayoutEffect,
   type ReactNode,
 } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { switchStage } from './stage/address'
 import { X, Images } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useFiles } from './actions'
@@ -30,6 +32,11 @@ import { Header, Rail } from './workspace-controls'
 import './workspace.css'
 import './panels.css'
 
+const PerformanceStage = lazy(() =>
+  import('./stage/performance-stage').then((m) => ({
+    default: m.PerformanceStage,
+  })),
+)
 const ProjectAgent = lazy(() =>
   import('./director-workspace').then((m) => ({
     default: m.DirectorWorkspace,
@@ -223,7 +230,42 @@ export function Workspace({
       openTake(savedForTake.current)
     savedForTake.current = null
   }
+  const navigate = useNavigate()
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  const stageAllowed =
+    !!caps.performance &&
+    !sharedBranch &&
+    !params.has('render') &&
+    !params.has('mission') &&
+    !start?.transfer
+  const performing =
+    stageAllowed &&
+    params.get('stage') === '3d' &&
+    !trial &&
+    !reviewing &&
+    !directing &&
+    !orchestrating
+  const viewStage = (open: boolean) => {
+    store.getState().setView('cut')
+    store.getState().inspect(null)
+    void navigate(
+      {
+        pathname: location.pathname,
+        search: switchStage(location.search, open),
+        hash: location.hash,
+      },
+      { replace: true, state: location.state, preventScrollReset: true },
+    )
+    if (!open)
+      requestAnimationFrame(() =>
+        root.current
+          ?.querySelector<HTMLButtonElement>('.cs-launch-stage')
+          ?.focus(),
+      )
+  }
   const layout = {
+    stage: stageAllowed ? () => viewStage(true) : undefined,
     people: () => {
       store.setState({ playing: false })
       manage(true)
@@ -265,7 +307,13 @@ export function Workspace({
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
           // File drags from a portalled dialog also bubble through React.
-          if (!trial && !directing && !reviewing && !orchestrating)
+          if (
+            !performing &&
+            !trial &&
+            !directing &&
+            !reviewing &&
+            !orchestrating
+          )
             files.setOver(e.currentTarget.contains(e.target as Node))
         }
       }}
@@ -278,6 +326,7 @@ export function Workspace({
           e.preventDefault()
           files.setOver(false)
           if (
+            !performing &&
             !trial &&
             !directing &&
             !orchestrating &&
@@ -349,8 +398,19 @@ export function Workspace({
           />
         </Suspense>
       )}
+      {performing && (
+        <Suspense
+          fallback={<output className="m-auto">{tx('loading')}</output>}
+        >
+          <PerformanceStage save={save} back={() => viewStage(false)} />
+        </Suspense>
+      )}
       <Activity
-        mode={directing || orchestrating || reviewing ? 'hidden' : 'visible'}
+        mode={
+          performing || directing || orchestrating || reviewing
+            ? 'hidden'
+            : 'visible'
+        }
       >
         <Header {...layout} />
         {team.active && !trial && <TeamNotice manage={layout.people} />}

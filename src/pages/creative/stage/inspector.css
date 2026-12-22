@@ -1,0 +1,164 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  .pg-inspector {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: var(--pg-panel);
+    min-height: 0;
+    overflow: hidden;
+    border-inline-start: 1px solid var(--color-line);
+    background: var(--pg-card);
+    font-size: var(--pg-small);
+    line-height: 1.5;
+    container: pg-edit / inline-size;
+  }
+  .pg-pages {
+    min-width: 0;
+    padding: var(--space-sm) var(--space-sm) 0;
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    gap: 2px;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .pg-pages > button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: var(--space-xs) 0 var(--space-sm);
+    font-weight: 500;
+    color: var(--color-fg-muted);
+    border-bottom: 2px solid transparent;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  }
+  .pg-pages > button:hover {
+    color: var(--color-fg);
+    background: var(--cs-tint);
+  }
+  .pg-pages > button[aria-pressed='true'] {
+    color: var(--color-accent-fg);
+    border-color: var(--pg-active);
+  }
+  .pg-pages > button span {
+    max-width: 100%;
+  }
+  .pg-pages > button svg {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+  .pg-inspector code {
+    color: var(--color-fg-muted);
+    font-size: inherit;
+  }
+  .pg-pane,
+  .pg-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    min-width: 0;
+  }
+  .pg-pane {
+    padding: var(--space-md);
+    overflow: auto;
+    overscroll-behavior: contain;
+    flex: 1;
+  }
+  .pg-pane > *,
+  .pg-stack > * {
+    flex: none;
+    min-width: 0;
+  }
+  .pg-pane h4 {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .pg-help {
+    color: var(--color-fg-muted);
+    overflow-wrap: anywhere;
+  }
+  .pg-flag {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: center;
+    font-weight: 500;
+    background: var(--cs-tint);
+    padding: var(--space-sm);
+    border-radius: var(--radius-md);
+  }
+  .pg-tuner {
+    display: grid;
+    gap: var(--space-xs);
+  }
+  .pg-tuner .pg-row > button:first-child {
+    font-weight: 500;
+    text-align: left;
+  }
+  .pg-tuner[data-tracked='true'] .pg-row > button:first-child,
+  .pg-tuner .pg-row > button:first-child:hover {
+    color: var(--color-accent-fg);
+  }
+  .pg-tuner button svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .pg-tuner .pg-number {
+    min-width: 4.75rem;
+    margin-inline-start: var(--space-xs);
+  }
+  .pg-tuner > div:last-child {
+    min-height: 1rem;
+  }
+  .pg-tuner + .pg-tuner {
+    margin-top: calc(-1 * var(--space-sm));
+  }
+  .pg-setting {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-sm) var(--space-md);
+  }
+  .pg-setting .pg-menu {
+    width: 100%;
+  }
+  .pg-rig-pose button {
+    flex: 1;
+  }
+  .pg-track-tabs .pg-menu {
+    width: auto;
+    flex: 1;
+  }
+  @container studio (width < 49rem) {
+    .pg-inspector {
+      width: 17rem;
+    }
+  }
+  @container studio (width < 40rem) {
+    .pg-inspector {
+      width: 100%;
+      height: 46%;
+      border-inline-start: none;
+      border-top: 1px solid var(--color-line);
+    }
+    .pg-pages {
+      padding-top: var(--space-xs);
+    }
+    .pg-pages > button {
+      padding-bottom: var(--space-xs);
+      flex-direction: row;
+    }
+    .pg-pages > button:not([aria-pressed='true']) svg {
+      display: none;
+    }
+    .pg-pages > button[aria-pressed='true'] {
+      flex: 1.6;
+    }
+    .pg-pane {
+      padding: var(--space-sm) var(--space-md);
+    }
+  }
+}

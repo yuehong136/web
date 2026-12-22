@@ -46,6 +46,10 @@ const colors = [0x172334, 0x2858ab, 0x26ceb6, 0xffdc6b, 0xf2483d].map(
   (c) => new Color(c),
 )
 
+export const weightScale =
+  'linear-gradient(to right, ' +
+  colors.map((c) => '#' + c.getHexString()).join(',') +
+  ')'
 export function colorWeight(value: number, into: Color) {
   const t = bound(value * 4, 0, 4),
     k = Math.min(3, Math.floor(t))

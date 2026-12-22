@@ -206,7 +206,10 @@ function Studio({ owner }: { owner: string }) {
           caps={caps.data}
           enter={(s) => {
             setInitial(s)
-            void navigate(projectLink(s.pid, s.branch))
+            void navigate(
+              projectLink(s.pid, s.branch) +
+                (s.mode === 'stage' && s.branch ? '&stage=3d' : ''),
+            )
           }}
         />
       )}

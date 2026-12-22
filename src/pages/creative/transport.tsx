@@ -18,11 +18,11 @@ import { useMedia } from './media'
 import { useDesk, useSession, useTimeline } from './session'
 import { clamp, duration, FPS, timecode } from './timeline'
 
-export function useClock() {
+export function useClock(stage = false) {
   const { store, audio } = useSession()
   const playing = useDesk((s) => s.playing)
   const timeline = useTimeline()
-  const loop = useDesk((s) => (s.view === 'scenes' ? s.loop : null))
+  const loop = useDesk((s) => (stage || s.view === 'scenes' ? s.loop : null))
   useEffect(() => {
     if (!playing) return
     const start = performance.now()

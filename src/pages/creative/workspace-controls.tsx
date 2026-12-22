@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import {
   ArrowUpFromLine,
   Blocks,
+  Box,
   Clapperboard,
   Aperture,
   Columns3,
@@ -44,6 +45,7 @@ import { patchLayer } from './edit-policy'
 import { clamp, FPS, indexCut } from './timeline'
 
 export type Layout = {
+  stage?: () => void
   screen?: () => void
   people?: () => void
   direct?: () => void
@@ -306,6 +308,19 @@ export function Header(layout: Layout) {
         onValueChange={store.getState().setView}
       />
       <div className="cs-header-actions">
+        {layout.stage && !trial && !focus && (
+          <Button
+            variant="outline"
+            size={concise ? 'icon-sm' : 'sm'}
+            className="cs-launch-stage"
+            aria-label={tx('pgLab')}
+            title={tx('pgLab')}
+            onClick={layout.stage}
+          >
+            <Box />
+            {!concise && tx('pgShort')}
+          </Button>
+        )}
         {!!layout.agent && !trial && !focus && (
           <Button
             variant="secondary"

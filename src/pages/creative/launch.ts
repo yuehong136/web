@@ -8,7 +8,8 @@ import { addLayer, newLayer } from './edit-policy'
 import { appendShots, placeAudio } from './timeline'
 import { practice } from './windward'
 
-export type StartMode = View | 'agent' | 'recipe' | 'sample' | 'character'
+export type StartMode =
+  View | 'agent' | 'recipe' | 'sample' | 'character' | 'stage'
 export type Start = {
   mode: StartMode
   goal: string
@@ -43,7 +44,10 @@ export async function launch(
   )
   const start = { pid, branch, mode, goal }
   try {
-    if (mode === 'character' && request.character) {
+    if (mode === 'stage') {
+      const { launchStage } = await import('./stage/lan-scene')
+      await launchStage(pid, branch, request.names, request.label)
+    } else if (mode === 'character' && request.character) {
       await openCharacter(
         pid,
         branch,

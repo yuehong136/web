@@ -1,5 +1,5 @@
 import {
-  AgXToneMapping,
+  NeutralToneMapping,
   PCFShadowMap,
   PMREMGenerator,
   PerspectiveCamera,
@@ -106,15 +106,15 @@ export class Viewport {
       alpha: false,
       powerPreference: 'high-performance',
     }))
-    r.toneMapping = AgXToneMapping
-    r.toneMappingExposure = 1.35
+    r.toneMapping = NeutralToneMapping
+    r.toneMappingExposure = 0.92
     r.shadowMap.enabled = true
     r.shadowMap.type = PCFShadowMap
     const pmrem = new PMREMGenerator(r)
     const room = new RoomEnvironment()
     this.env = pmrem.fromScene(room, 0.04)
     this.art.world.environment = this.env.texture
-    this.art.world.environmentIntensity = 0.55
+    this.art.world.environmentIntensity = 0.21
     pmrem.dispose()
     room.dispose()
     this.art.world.add(skin.root)
@@ -261,19 +261,20 @@ export class Viewport {
     }
     for (const { key, x, y } of this.hits) {
       const selected = key === ui.joint
-      const radius = wrist(key) ? 6 : selected ? 5 : 3.3
-      g.fillStyle = selected || wrist(key) ? accent : '#f5fbff'
+      const handle = wrist(key) && ui.overlay === 'hands'
+      const radius = selected ? 6 : handle ? 5 : 3.3
+      g.fillStyle = selected ? accent : '#f5fbff'
       g.beginPath()
       g.arc(x, y, radius, 0, 2 * Math.PI)
       g.lineWidth = 2
       g.strokeStyle = '#142f3d'
       g.stroke()
       g.fill()
-      if (selected || wrist(key)) {
+      if (selected || handle) {
         g.beginPath()
         g.arc(x, y, radius + 4, 0, 2 * Math.PI)
-        g.lineWidth = 1.25
-        g.strokeStyle = g.fillStyle
+        g.lineWidth = selected ? 2 : 1.25
+        g.strokeStyle = selected ? '#f5fbff' : accent
         g.stroke()
       }
     }
@@ -364,6 +365,35 @@ export class Viewport {
     if (drag && this.canvas.hasPointerCapture(drag.id))
       this.canvas.releasePointerCapture(drag.id)
     this.controls.enabled = this.ui.eye === 'orbit'
+  }
+  // Reuse this context for visible storyboard cards. A throwaway camera keeps orbit
+  // and shot transforms intact. Copy pixels before repainting the main view.
+  thumbnail(take: PerformanceTake, card: HTMLCanvasElement, aspect: number) {
+    if (this.disposed || this.drag || !this.width || !this.height) return false
+    const ctx = card.getContext('2d')
+    if (!ctx) return false
+    const { renderer: r, rig, art } = this
+    const w = Math.min(
+      320,
+      this.width * this.ratio,
+      this.height * this.ratio * aspect,
+    )
+    const h = w / aspect
+    const camera = new PerspectiveCamera(42, aspect, 0.012, 120)
+    const p = rig.pose(take, Math.round((take.frames - 1) * 0.63))
+    try {
+      frameCamera(camera, p, aspect)
+      art.update(take, p, rig.orbitPoint(take, p), false)
+      r.setViewport(0, 0, w / this.ratio, h / this.ratio)
+      r.render(art.world, camera)
+      card.width = Math.round(w)
+      card.height = Math.round(h)
+      ctx.drawImage(this.canvas, 0, this.canvas.height - h, w, h, 0, 0, w, h)
+      return true
+    } finally {
+      r.setViewport(0, 0, this.width, this.height)
+      this.draw()
+    }
   }
   capture() {
     this.draw()
