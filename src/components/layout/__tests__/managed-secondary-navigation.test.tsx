@@ -46,12 +46,13 @@ function Topics({ label, onPick }: { label: string; onPick: () => void }) {
 }
 
 /** `inline` builds the panel in the page, as the Explore sidebar does. */
-function Page({ inline = false }: { inline?: boolean }) {
+function Page({ inline = false, topic }: { inline?: boolean; topic?: string }) {
   const [renders, renderAgain] = React.useReducer(
     (count: number) => count + 1,
     0,
   )
-  const [label, setLabel] = React.useState('First topic')
+  const [selected, setLabel] = React.useState('First topic')
+  const label = topic ?? selected
   const [title, setTitle] = React.useState('Explore')
   const [picked, setPicked] = React.useState('nothing')
   const pick = React.useCallback(() => setPicked('the panel'), [])
@@ -187,8 +188,15 @@ it('keeps the panel current in the rail preview while the secondary panel is col
     '[role="dialog"][data-navigation-flyout]',
   )!
   expect(topics(preview)?.textContent).toBe('First topic')
-  await click(pageButton('Change the topic'))
+  // Refresh the page data while the same preview stays open. A click on a
+  // page button is an outside press, even when dispatched by a screen reader.
+  await render(<Page inline topic="Second topic" />)
+  expect(link.getAttribute('aria-expanded')).toBe('true')
+  expect(preview.isConnected).toBe(true)
   expect(topics(preview)?.textContent).toBe('Second topic')
+  await click(pageButton('Change the title'))
+  expect(link.getAttribute('aria-expanded')).toBe('false')
+  expect(registeredTitle).toBe('Discover')
 })
 
 it('keeps the panel current in the mobile drawer', async () => {
