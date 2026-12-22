@@ -396,7 +396,7 @@ export default defineConfig(({ mode }) => {
           // the entry). Check `npm run profile:routes` and
           // `npm run check:chunk-cycles` before adding a group.
           //
-          // The second group holds the icons that six or more pages use.
+          // The general group holds the icons that six or more pages use.
           // Left alone, every shared icon becomes a file of about 0.2 KB: a
           // page asked for 27 to 77 of them, and files that small compress
           // badly (108 of them: 24.5 KB one by one, 7.1 KB together). With
@@ -419,6 +419,24 @@ export default defineConfig(({ mode }) => {
                 name: 'icons',
                 test: ICON_PACKAGE,
                 minShareCount: 6,
+              },
+              // Reuse of individual controls across lazy Studio panels can split
+              // one toolbar into a dozen tiny shared chunks. Claim the three
+              // sets used together before applying the general sharing threshold.
+              {
+                name: 'shell-icons',
+                test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:menu|square-pen|monitor|panel-left-open|panel-left-close|sun|moon|sun-moon)\.mjs$/,
+                priority: 1,
+              },
+              {
+                name: 'composer-icons',
+                test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lightbulb|notebook-pen|git-compare-arrows|scan-search|corner-down-right|minimize|arrow-up-left|share-2)\.mjs$/,
+                priority: 1,
+              },
+              {
+                name: 'canvas-icons',
+                test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:code|database-zap|languages|library-big|locate-fixed|text-cursor-input|pencil-line|chevrons-up-down|code-xml|flag|text-align-start|toggle-left|gallery-vertical-end|file-up)\.mjs$/,
+                priority: 1,
               },
               // Rolldown groups include their dependencies. Render must claim
               // its helpers first, otherwise the login page also downloads the
