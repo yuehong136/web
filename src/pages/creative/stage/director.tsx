@@ -14,6 +14,7 @@ import { Problem, Tool, useText } from '@/pages/creative/common'
 import { SaveFirst } from '@/pages/creative/receipts'
 import { useSession, useJobs, useDesk } from '@/pages/creative/session'
 import { isDirty } from '@/pages/creative/desk'
+import { jointsAtCut } from '@/pages/creative/stage/junctions'
 import { FPS } from '@/pages/creative/timeline'
 import { Menu } from '@/pages/creative/stage/fields'
 import { laneName } from '@/pages/creative/stage/axes'
@@ -296,6 +297,9 @@ export function Director({
             <strong>
               {span} · {tx('pgExact', { n: allowed.length })}
             </strong>
+            {!!jointsAtCut(s.selected, s.frames).length && (
+              <p>{tx('pgJoinHint')}</p>
+            )}
             <blockquote>{intent.goal}</blockquote>
             {intent.blender && (
               <>

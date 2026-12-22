@@ -376,4 +376,14 @@ export const stageLabels = {
     'The render engine changed. Apply and save the motion first, then render with the current engine.',
   pgRecheck: 'Checking engine, character and skill versions…',
   pgFrameCheck: 'Framing check',
+  pgJoinHint:
+    'Where the selection meets the original motion, the pose is kept to the nearest control unit.',
+  pgJoinSafe: 'Joins matched',
+  pgStill: 'No pose changes',
+  pgJoinDrift: 'Check joins',
+  pgJoinFree: 'Local edit',
+  pgTouched: '{{n}} frames changed',
+  pgFirstCut: 'In',
+  pgLastCut: 'Out',
+  pgJumpDelta: 'Peak',
 }

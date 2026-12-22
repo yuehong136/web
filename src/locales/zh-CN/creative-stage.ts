@@ -346,4 +346,13 @@ export const stageLabels = {
   pgEngineChanged: '渲染引擎已更新。可以先采纳动作并保存，再按当前环境渲染。',
   pgRecheck: '正在核对引擎、角色和技能版本…',
   pgFrameCheck: '取景检查',
+  pgJoinHint: '选区与原动作相接的帧会保留原姿态，按轨道精度取整。',
+  pgJoinSafe: '接缝已对齐',
+  pgStill: '姿态未变',
+  pgJoinDrift: '检查接缝',
+  pgJoinFree: '局部对比',
+  pgTouched: '变化 {{n}} 帧',
+  pgFirstCut: '起点',
+  pgLastCut: '终点',
+  pgJumpDelta: '峰值',
 }

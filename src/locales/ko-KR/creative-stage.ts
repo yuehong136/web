@@ -381,4 +381,14 @@ export const stageLabels = {
     '렌더링 엔진이 바뀌었습니다. 동작을 적용하고 저장한 다음 현재 엔진에서 렌더링하세요.',
   'creative.pgRecheck': '엔진, 캐릭터, 스킬 버전 확인 중…',
   'creative.pgFrameCheck': '구도 확인',
+  'creative.pgJoinHint':
+    '기존 동작과 연결되는 프레임에는 원래 자세를 제어 단위로 반올림해 유지합니다.',
+  'creative.pgJoinSafe': '연결 일치',
+  'creative.pgStill': '자세 변경 없음',
+  'creative.pgJoinDrift': '연결 확인',
+  'creative.pgJoinFree': '구간 비교',
+  'creative.pgTouched': '{{n}}프레임 변경',
+  'creative.pgFirstCut': '시작',
+  'creative.pgLastCut': '끝',
+  'creative.pgJumpDelta': '정점',
 }

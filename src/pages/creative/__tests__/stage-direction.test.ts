@@ -14,6 +14,7 @@ import {
   verifyDirection,
 } from '@/pages/creative/stage/direction'
 import { pin, overlay, at } from '@/pages/creative/stage/curves'
+import { jointsAtCut, pickupReport } from '@/pages/creative/stage/junctions'
 import { writePose } from '@/pages/creative/stage/pickup'
 
 const shot = lanSequence()[1]
@@ -81,6 +82,23 @@ it('sends only writable left-hand controls, omitting pinned channels and overlap
   expect(bounds(hand, 'pgOnly', 'distance', span)).toEqual(['distance'])
 })
 
+it('measures a local retake against its unrounded source and exposes any old unprotected join', () => {
+  const edit = writePose(shot, span, { rollL: 67 }, 36)
+  const result = pickupReport(shot, edit, span, ['rollL'])
+  expect(result.cuts).toEqual([24, 47])
+  expect(result.peak).toBe(36)
+  expect(result.mismatches).toEqual([])
+  expect(result.count).toBeGreaterThan(0)
+  expect(result.count).toBeLessThanOrEqual(24)
+  expect(
+    pickupReport(shot, writePose(edit, span, { rollL: 33 }, 47), span, [
+      'rollL',
+    ]).mismatches,
+  ).toEqual([47])
+  expect(jointsAtCut({ start: 0, end: 120 }, 120)).toEqual([])
+  expect(jointsAtCut({ start: 5, end: 7 }, 120)).toEqual([])
+  expect(jointsAtCut({ start: 2, end: 120 }, 120)).toEqual([2])
+})
 function digest(t: PerformanceTake) {
   return createHash('sha256')
     .update(

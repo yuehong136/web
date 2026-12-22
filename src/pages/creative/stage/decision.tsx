@@ -13,6 +13,7 @@ import { useText } from '@/pages/creative/common'
 import { keyed, at } from '@/pages/creative/stage/curves'
 import { display, laneName } from '@/pages/creative/stage/axes'
 import type { Stage } from '@/pages/creative/stage/use-stage'
+import { PickupReview } from '@/pages/creative/stage/pickup-review'
 import { verifyDirection } from '@/pages/creative/stage/direction'
 
 export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
@@ -84,6 +85,7 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
               {tx('pgDiscard')}
             </Button>
           </div>
+          {w && <PickupReview s={s} span={w} tracks={patch.tracks} />}
           <div className="pg-stack">
             {d?.tool === 'stage_performance' && (
               <Button size="sm" onClick={() => s.choose(null)}>
