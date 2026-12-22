@@ -59,6 +59,8 @@ export const stageLabels = {
   pgRendered: '已采纳',
   pgDraft: '动作草稿',
   pgCompare: '分屏对比',
+  pgCompareFrames: '完整画幅对比',
+  pgCompareWipe: '滑动对比',
   pgHero: '角色',
   pgEditHero: '编辑角色',
   pgUndoTip: '可以撤销这次采纳',

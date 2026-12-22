@@ -250,6 +250,47 @@
     overflow: hidden;
     touch-action: none;
   }
+  /* Each camera keeps its own gate. The fitted pair is always wider than
+     tall for a row and taller than wide for a stack, including 9:16. */
+  .pg-frame[data-pair] {
+    --pg-span: 2;
+    container-type: size;
+  }
+  @container (aspect-ratio < 16/9) {
+    .pg-frame[data-pair='wide'] {
+      --pg-span: 0.5;
+    }
+  }
+  @container (aspect-ratio < 1/1) {
+    .pg-frame[data-pair='square'] {
+      --pg-span: 0.5;
+    }
+  }
+  @container (aspect-ratio < 9/16) {
+    .pg-frame[data-pair='tall'] {
+      --pg-span: 0.5;
+    }
+  }
+  @container (aspect-ratio >= 1/1) {
+    .pg-frame[data-pair] .pg-gridlines {
+      width: 50%;
+    }
+    .pg-frame[data-pair] .pg-candidate-grid {
+      left: 50%;
+    }
+    .pg-frame[data-pair] .pg-after {
+      right: auto;
+      left: calc(50% + var(--space-sm));
+    }
+  }
+  @container (aspect-ratio < 1/1) {
+    .pg-frame[data-pair] .pg-gridlines {
+      height: 50%;
+    }
+    .pg-frame[data-pair] .pg-candidate-grid {
+      top: 50%;
+    }
+  }
   .pg-marks,
   .pg-scene,
   .pg-gridlines,

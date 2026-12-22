@@ -60,6 +60,8 @@ export const stageLabels = {
   pgRendered: 'In edit',
   pgDraft: 'Motion draft',
   pgCompare: 'Compare',
+  pgCompareFrames: 'Compare full frames',
+  pgCompareWipe: 'Compare with a wipe',
   pgHero: 'Character',
   pgEditHero: 'Edit actor',
   pgUndoTip: 'Undo is available',

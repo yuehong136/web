@@ -32,6 +32,8 @@ export type Display = {
   frame: number
   before?: PerformanceTake
   detail?: Inspection
+  // Preserve the camera gate when presenting two independent views.
+  pairAspect?: number
   split: number
   eye: Eye
   overlay: Overlay
@@ -201,7 +203,7 @@ export class Viewport {
       ui.overlay === 'weight' ? ui.joint : null,
       ui.rest,
     )
-    const aspect = this.width / this.height
+    const aspect = ui.pairAspect ?? this.width / this.height
     if (ui.eye === 'shot' || this.reset) {
       const point = frameCamera(camera, p, aspect)
       if (ui.eye === 'orbit') {
@@ -237,11 +239,12 @@ export class Viewport {
     this.request = 0
     if (this.disposed) return
     const r = this.renderer
-    const { before, take, split, detail } = this.ui
+    const { before, take, split, detail, pairAspect } = this.ui
+    const separate = !!(detail || pairAspect)
     try {
       if (before) {
         const x = Math.round((this.width * split) / 100)
-        const bounds: { before: Region; after: Region } = detail
+        const bounds: { before: Region; after: Region } = separate
           ? inspectionRegions(this.width, this.height)
           : ({
               before: [0, 0, x, this.height],
@@ -249,14 +252,14 @@ export class Viewport {
             } as const)
         r.setScissorTest(true)
         r.setScissor(...bounds.before)
-        if (detail) r.setViewport(...bounds.before)
+        if (separate) r.setViewport(...bounds.before)
         this.render(before, false)
         r.setScissor(...bounds.after)
-        if (detail) r.setViewport(...bounds.after)
+        if (separate) r.setViewport(...bounds.after)
       }
       this.render(take, true)
     } finally {
-      if (detail) r.setViewport(0, 0, this.width, this.height)
+      if (separate) r.setViewport(0, 0, this.width, this.height)
       r.setScissorTest(false)
     }
     this.markers()

@@ -15,6 +15,17 @@ export type Pair = {
   offer?: string
   span?: MotionWindow
   detail?: Inspection
+  full?: boolean
+}
+
+export function comparisonLayout(
+  keys: Channel[],
+  request: true | 'detail' | 'wipe' | 'full',
+) {
+  return (
+    request === 'full' ||
+    (request === true && keys.some((k) => groupOf(k) === 'pgFraming'))
+  )
 }
 
 // WebGL viewport coordinates start at the bottom left.

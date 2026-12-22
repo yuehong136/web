@@ -3,6 +3,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { at, emptyTake } from '@/pages/creative/stage/curves'
 import {
+  comparisonLayout,
   follow,
   inspectCamera,
   inspectionRegions,
@@ -21,6 +22,27 @@ it('covers odd portrait and landscape viewports without a gap, with the original
     after: [382, 0, 381, 520],
   })
 })
+it('opens a complete gate for camera changes and leaves aligned performances on a wipe', () => {
+  expect(comparisonLayout(['distance'], true)).toBe(true)
+  expect(comparisonLayout(['gripL', 'lens'], true)).toBe(true)
+  expect(comparisonLayout(['gripL', 'edge'], true)).toBe(false)
+  expect(comparisonLayout(['bank'], 'detail')).toBe(false)
+  expect(comparisonLayout(['distance'], 'wipe')).toBe(false)
+  expect(comparisonLayout(['gripL'], 'full')).toBe(true)
+})
+it.each([16 / 9, 1, 9 / 16])(
+  'keeps each %s gate when stacking or tiling both shots',
+  (aspect) => {
+    for (const stacked of [true, false]) {
+      const width = Math.round(720 * aspect * (stacked ? 1 : 2))
+      const height = stacked ? 1440 : 720
+      const { before, after } = inspectionRegions(width, height)
+      for (const [, , w, h] of [before, after])
+        expect(w / h).toBeCloseTo(aspect, 3)
+      expect(before[1] > 0).toBe(stacked)
+    }
+  },
+)
 const seventh = { start: 24, end: 48 }
 const base = emptyTake(120)
 const first = writePose(base, seventh, { rollL: 62, wristL: 4 }, 36)

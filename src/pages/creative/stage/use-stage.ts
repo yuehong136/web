@@ -29,6 +29,7 @@ import {
 } from '@/pages/creative/stage/curves'
 import {
   follow,
+  comparisonLayout,
   underlying,
   pickupAt,
   type Pair,
@@ -132,13 +133,19 @@ export function useStage({
   const compare = !!reference
   const detail = reference && inspection?.detail
   const canCompare = !rest && (!!active || !!current.pickups?.length)
-  function pair(mode: boolean | 'detail') {
+  const full = compare && eye === 'shot' && !!inspection?.full
+  function pair(mode: boolean | 'detail' | 'wipe' | 'full') {
     if (!mode) {
       inspectPair(null)
       return
     }
     const stored = !active
-      ? pickupAt(current, frame, selected, lane)
+      ? pickupAt(
+          current,
+          frame,
+          (compare && inspection?.span) || selected,
+          lane,
+        )
       : undefined
     if (!active && !stored) return
     const tracks = active?.job.motion?.patch?.tracks
@@ -151,7 +158,10 @@ export function useStage({
       track(keys[0])
       mark({ ...stored.span, id })
     }
+    const whole = comparisonLayout(keys, mode)
+    if (whole) view('shot')
     inspectPair({
+      full: whole,
       clip: id,
       offer: active?.job.id,
       span: stored?.span,
@@ -389,6 +399,7 @@ export function useStage({
     compare,
     reference,
     canCompare,
+    full,
     detail,
     magnify,
     pair,

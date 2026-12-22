@@ -10,6 +10,7 @@ import {
   ArrowDownToLine,
   Bone,
   Camera,
+  Columns2,
   Expand,
   Fingerprint,
   Grid3X3,
@@ -53,11 +54,12 @@ export function StageScreen({
   const [attempt, retry] = useState(0)
   const [loaded, mounted] = useState('')
   const [failure, fail] = useState('')
-  const { compare, detail } = s
+  const { compare, detail, full } = s
   const display: Display = {
     take: s.take,
     frame: s.frame,
     before: s.reference,
+    pairAspect: full ? aspect : undefined,
     detail,
     split: s.split,
     eye: s.eye,
@@ -238,9 +240,18 @@ export function StageScreen({
               <ScanSearch />
             </Tool>
             <Tool
-              active={compare && !detail}
-              label={tx('pgCompare')}
-              onClick={() => s.pair(!!detail || !compare)}
+              active={full}
+              label={tx('pgCompareFrames')}
+              onClick={() => s.pair(full ? false : 'full')}
+            >
+              <Columns2 />
+            </Tool>
+            <Tool
+              active={compare && !detail && !full}
+              label={tx('pgCompareWipe')}
+              onClick={() =>
+                s.pair(compare && !detail && !full ? false : 'wipe')
+              }
             >
               <SplitSquareHorizontal />
             </Tool>
@@ -308,11 +319,16 @@ export function StageScreen({
       <div className="pg-matte">
         <div
           className="pg-frame"
+          data-pair={full ? format : undefined}
           style={{
             width:
-              orbit || detail ? '100%' : 'min(100cqw, ' + 100 * aspect + 'cqh)',
+              orbit || detail
+                ? '100%'
+                : 'min(100cqw, ' + 100 * aspect + 'cqh * var(--pg-span, 1))',
             height:
-              orbit || detail ? '100%' : 'min(100cqh, ' + 100 / aspect + 'cqw)',
+              orbit || detail
+                ? '100%'
+                : 'min(100cqh, ' + 100 / aspect + 'cqw / var(--pg-span, 1))',
           }}
         >
           <canvas
@@ -325,9 +341,10 @@ export function StageScreen({
             <canvas className="pg-marks" ref={ink} />
           </div>
           {s.grid && !detail && <div className="pg-gridlines" />}
+          {s.grid && full && <div className="pg-gridlines pg-candidate-grid" />}
           {compare && (
             <>
-              {detail ? (
+              {detail || full ? (
                 <div className="pg-split-line pg-divide" />
               ) : (
                 <>
@@ -351,7 +368,7 @@ export function StageScreen({
               )}
               <span className="pg-before">
                 {tx(s.active ? 'pgBefore' : 'pgReference')}
-                {detail && s.reference && (
+                {(detail || full) && s.reference && (
                   <span className="pg-readval">
                     {tx(laneName(s.lane))}{' '}
                     <b>
@@ -362,7 +379,7 @@ export function StageScreen({
               </span>
               <span className="pg-after">
                 {tx(s.active ? 'pgAfter' : 'pgSelected')}
-                {detail && (
+                {(detail || full) && (
                   <span className="pg-readval">
                     {tx(laneName(s.lane))}{' '}
                     <b>{channelValue(s.lane, at(s.take, s.lane, s.frame))}</b>

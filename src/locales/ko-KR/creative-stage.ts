@@ -60,6 +60,8 @@ export const stageLabels = {
   'creative.pgRendered': '편집 반영됨',
   'creative.pgDraft': '동작 초안',
   'creative.pgCompare': '비교',
+  'creative.pgCompareFrames': '전체 화면 나란히 비교',
+  'creative.pgCompareWipe': '밀어서 비교',
   'creative.pgHero': '캐릭터',
   'creative.pgEditHero': '캐릭터 편집',
   'creative.pgUndoTip': '적용을 취소할 수 있어요',
