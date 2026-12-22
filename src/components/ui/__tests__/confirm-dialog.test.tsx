@@ -166,3 +166,27 @@ test('a pending action locks the buttons and Escape', async () => {
   })
   expect(onOpenChange).not.toHaveBeenCalled()
 })
+
+test('a review gate blocks button and typed submission without trapping the user', async () => {
+  const onConfirm = vi.fn()
+  const review = (waiting: boolean) => (
+    <Harness
+      onConfirm={onConfirm}
+      confirmationText="Ready"
+      confirmDisabled={waiting}
+    />
+  )
+  await render(review(true))
+  const input = dialog()!.querySelector('input')!
+  await act(async () => typeInto(input, 'Ready'))
+  expect(button('Delete')?.disabled).toBe(true)
+  expect(button('Cancel')?.disabled).toBe(false)
+  await act(async () => input.form?.requestSubmit())
+  expect(onConfirm).not.toHaveBeenCalled()
+  await render(review(false))
+  await act(async () => button('Delete')?.click())
+  expect(onConfirm).toHaveBeenCalledOnce()
+  await render(review(true))
+  await act(async () => button('Cancel')?.click())
+  expect(dialog()).toBeNull()
+})

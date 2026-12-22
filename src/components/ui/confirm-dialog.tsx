@@ -28,6 +28,8 @@ export interface ConfirmDialogProps {
   variant?: 'default' | 'destructive'
   /** While true the buttons and Escape are locked and confirm shows a spinner. */
   pending?: boolean
+  /** Keep Cancel available while preconditions such as a source review are checked. */
+  confirmDisabled?: boolean
   /** Blocks confirming until this exact text (usually the name) is typed. */
   confirmationText?: string
   /** A leading icon beside the title. */
@@ -117,6 +119,7 @@ const ConfirmDialogBody = ({
   onConfirm,
   variant = 'default',
   pending = false,
+  confirmDisabled = false,
   confirmationText,
   icon,
   cancelRef,
@@ -131,7 +134,7 @@ const ConfirmDialogBody = ({
   const needsTyping = Boolean(confirmationText)
   const matches = !needsTyping || typed === confirmationText
   const confirm = () => {
-    if (!matches || pending) return
+    if (!matches || pending || confirmDisabled) return
     onConfirm()
   }
 
@@ -211,7 +214,7 @@ const ConfirmDialogBody = ({
           type="button"
           variant={variant === 'destructive' ? 'destructive' : 'default'}
           loading={pending}
-          disabled={!matches}
+          disabled={!matches || confirmDisabled}
           onClick={confirm}
         >
           {confirmLabel ?? t('common.confirm')}
