@@ -16,7 +16,15 @@ import {
   inspectCamera,
   type Inspection,
   inspectionRegions,
+  isHand,
+  propHidden,
 } from '@/pages/creative/stage/inspection'
+import {
+  alignedHands,
+  handPoints,
+  drawHandGauge,
+  type HandGauge,
+} from '@/pages/creative/stage/hand-gauge'
 import { renderPlates } from '@/pages/creative/stage/plates'
 import { framing } from '@/pages/creative/stage/composition'
 import type { Joint, PerformanceTake } from '@/api/creative-performance'
@@ -33,6 +41,7 @@ export type Display = {
   frame: number
   before?: PerformanceTake
   detail?: Inspection
+  onMeasure?: (mm: number) => void
   // Preserve the camera gate when presenting two independent views.
   pairAspect?: number
   split: number
@@ -67,7 +76,6 @@ const links: [Joint, Joint][] = [
   ['RightUpLeg', 'RightLeg'],
   ['RightLeg', 'RightFoot'],
 ]
-const wrist = (key: Joint) => key === 'LeftHand' || key === 'RightHand'
 const degree = 180 / Math.PI
 let dragSequence = 0
 type Drag = {
@@ -196,14 +204,20 @@ export class Viewport {
       bank: 0,
     }
   }
-  private render(take: PerformanceTake, active: boolean) {
+  private render(take: PerformanceTake, active: boolean, pair?: HandGauge) {
     const { camera, art, ui, rig } = this
-    const p = rig.pose(
-      take,
-      ui.frame,
-      ui.overlay === 'weight' ? ui.joint : null,
-      ui.rest,
-    )
+    const { detail } = ui
+    const heat = ui.overlay === 'weight' ? ui.joint : null
+    // The actor is shared by both windows. Sample the edited hand once
+    // before posing the reference, then render both through a single lens.
+    const hand =
+      detail?.gauge && isHand(detail.joint) ? detail.joint : undefined
+    let edited
+    if (!active && hand) {
+      rig.pose(ui.take, ui.frame, heat, ui.rest)
+      edited = handPoints(rig.skin, hand)
+    }
+    const p = rig.pose(take, ui.frame, heat, ui.rest)
     const aspect = ui.pairAspect ?? this.width / this.height
     if (ui.eye === 'shot' || this.reset) {
       const point = frameCamera(camera, p, aspect)
@@ -216,14 +230,36 @@ export class Viewport {
       camera.fov = 2 * Math.atan(18 / (p.lens * aspect)) * degree
       camera.updateProjectionMatrix()
     }
-    art.update(take, p, rig.orbitPoint(take, p), ui.rest)
-    if (ui.detail && ui.before) {
-      if (ui.detail.hideProp) art.star.visible = false
-      const { joint, zoom } = ui.detail
+    art.update(take, p, rig.orbitPoint(take, p), ui.rest, !!hand && !!ui.before)
+    if (detail && ui.before) {
+      if (propHidden(detail)) art.star.visible = false
+      const { joint, zoom, gauge } = detail
+      const measured =
+        edited && hand && gauge
+          ? alignedHands(
+              handPoints(rig.skin, hand),
+              edited,
+              hand,
+              gauge.finger,
+              this.width,
+              this.height,
+              zoom,
+              ui.eye === 'orbit'
+                ? camera.getWorldDirection(new Vector3()).negate()
+                : undefined,
+            )
+          : pair
+      if (measured) {
+        this.renderer.render(
+          art.world,
+          measured.lens(active ? 'after' : 'before'),
+        )
+        if (active) this.reset = false
+        return measured
+      }
       const center = rig.skin.point(joint)
       if (joint === 'Head') center.y += 0.09
-      if (joint === 'LeftHand' || joint === 'RightHand')
-        center.lerp(rig.skin.point(joint + 'Middle1'), 0.72)
+      if (isHand(joint)) center.lerp(rig.skin.point(joint + 'Middle1'), 0.72)
       inspectCamera(
         this.loupe,
         active ? this.loupe.quaternion : camera.quaternion,
@@ -234,6 +270,7 @@ export class Viewport {
       this.renderer.render(art.world, this.loupe)
     } else this.renderer.render(art.world, camera)
     if (active) this.reset = false
+    return undefined
   }
   private draw() {
     cancelAnimationFrame(this.request)
@@ -242,6 +279,7 @@ export class Viewport {
     const r = this.renderer
     const { before, take, split, detail, pairAspect } = this.ui
     const separate = !!(detail || pairAspect)
+    let gauge: HandGauge | undefined
     try {
       if (before) {
         const x = Math.round((this.width * split) / 100)
@@ -254,16 +292,21 @@ export class Viewport {
         r.setScissorTest(true)
         r.setScissor(...bounds.before)
         if (separate) r.setViewport(...bounds.before)
-        this.render(before, false)
+        gauge = this.render(before, false)
         r.setScissor(...bounds.after)
         if (separate) r.setViewport(...bounds.after)
       }
-      this.render(take, true)
+      this.render(take, true, gauge)
     } finally {
       if (separate) r.setViewport(0, 0, this.width, this.height)
       r.setScissorTest(false)
     }
     this.markers()
+    if (gauge) {
+      if (detail?.gauge?.bones)
+        drawHandGauge(this.paint, gauge, getComputedStyle(this.canvas))
+      this.ui.onMeasure?.(gauge.mm)
+    }
   }
   private markers() {
     const { paint: g, width: w, height: h, ui } = this
@@ -275,7 +318,7 @@ export class Viewport {
       .trim()
     const pts = new Map<Joint, Hit>()
     for (const key of joints) {
-      if (ui.overlay === 'hands' && !wrist(key)) continue
+      if (ui.overlay === 'hands' && !isHand(key)) continue
       const v = this.rig.skin.point(key).project(this.camera)
       if (v.z < -1 || v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1)
         continue
@@ -301,7 +344,7 @@ export class Viewport {
     }
     for (const { key, x, y } of this.hits) {
       const selected = key === ui.joint
-      const handle = wrist(key) && ui.overlay === 'hands'
+      const handle = isHand(key) && ui.overlay === 'hands'
       const radius = selected ? 6 : handle ? 5 : 3.3
       g.fillStyle = selected ? accent : '#f5fbff'
       g.beginPath()
@@ -354,7 +397,7 @@ export class Viewport {
     const { ui } = this
     ui.select(hit.key)
     this.canvas.focus({ preventScroll: true })
-    if (ui.rest || !wrist(hit.key) || !ui.writable) return
+    if (ui.rest || !isHand(hit.key) || !ui.writable) return
     const anchor = this.rig.skin.point(hit.key)
     const plane = new Plane().setFromNormalAndCoplanarPoint(
       this.camera.getWorldDirection(new Vector3()),

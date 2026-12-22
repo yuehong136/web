@@ -30,7 +30,10 @@ import { download } from '@/pages/creative/download'
 import { timecode } from '@/pages/creative/timeline'
 import { Viewport, type Display } from '@/pages/creative/stage/viewport'
 import { FrameLayers } from '@/pages/creative/stage/frame-layers'
-import { InspectionBar } from '@/pages/creative/stage/inspection-bar'
+import {
+  FingerReadout,
+  InspectionBar,
+} from '@/pages/creative/stage/inspection-bar'
 import { SeamCheck } from '@/pages/creative/stage/seam-check'
 import { FramingPanel } from '@/pages/creative/stage/framing-panel'
 import { readActor, weightScale } from '@/pages/creative/stage/skin'
@@ -51,6 +54,7 @@ export function StageScreen({
   const aspect = format === 'wide' ? 16 / 9 : format === 'tall' ? 9 / 16 : 1
   const canvas = useRef<HTMLCanvasElement>(null)
   const ink = useRef<HTMLCanvasElement>(null)
+  const meter = useRef<HTMLSpanElement>(null)
   const viewport = useRef<Viewport | null>(null)
   const [attempt, retry] = useState(0)
   const [loaded, mounted] = useState('')
@@ -62,6 +66,13 @@ export function StageScreen({
     before: s.reference,
     pairAspect: full ? aspect : undefined,
     detail,
+    onMeasure: (mm) => {
+      if (meter.current) {
+        const label = tx('pgGaugeReading', { value: mm.toFixed(2) })
+        if (meter.current.textContent !== label)
+          meter.current.textContent = label
+      }
+    },
     split: s.split,
     eye: s.eye,
     overlay: s.guides,
@@ -282,10 +293,17 @@ export function StageScreen({
           <Hand />
         </Tool>
         <Tool
-          active={s.guides === 'skeleton'}
+          active={detail?.gauge?.bones ?? s.guides === 'skeleton'}
           label={tx('pgBones')}
-          disabled={compare}
-          onClick={() => s.guide(s.guides === 'skeleton' ? 'none' : 'skeleton')}
+          disabled={compare && !detail?.gauge}
+          onClick={() =>
+            detail?.gauge
+              ? s.magnify({
+                  ...detail,
+                  gauge: { ...detail.gauge, bones: !detail.gauge.bones },
+                })
+              : s.guide(s.guides === 'skeleton' ? 'none' : 'skeleton')
+          }
         >
           <Bone />
         </Tool>
@@ -395,6 +413,9 @@ export function StageScreen({
                 )}
               </span>
             </>
+          )}
+          {ready && !failure && detail?.gauge && (
+            <FingerReadout s={s} meter={meter} />
           )}
           {s.guides === 'weight' && !compare && (
             <div className="pg-heat">

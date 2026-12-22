@@ -325,6 +325,7 @@ export class Scenery {
   readonly key = new DirectionalLight(0xfff1df, 2)
   private rim = new DirectionalLight(0xffc380, 2)
   private environments = new Map<string, Group>()
+  private slate = new Color(0x293440)
   constructor() {
     constellation(this.star)
     const bounce = new DirectionalLight(0xacdaff, 0.62)
@@ -357,13 +358,21 @@ export class Scenery {
       new AmbientLight(0xfceada, 0.16),
     )
   }
-  update(take: PerformanceTake, p: Pose, spot: Vector3, rest: boolean) {
+  update(
+    take: PerformanceTake,
+    p: Pose,
+    spot: Vector3,
+    rest: boolean,
+    isolated = false,
+  ) {
     if (!this.environments.has(take.set)) {
       const art = environment(take.set)
       this.environments.set(take.set, art)
       this.world.add(art)
     }
-    for (const [name, art] of this.environments) art.visible = name === take.set
+    this.world.background = isolated ? this.slate : null
+    for (const [name, art] of this.environments)
+      art.visible = !isolated && name === take.set
     this.star.visible = take.prop !== 'off' && !rest
     placeStar(this.star, spot, p)
     this.key.position.set(2.5 * sin(p.sun * rad), 3.25, 2.5 * cos(p.sun * rad))

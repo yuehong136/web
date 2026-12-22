@@ -1,0 +1,42 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  .pg-studio {
+    --pg-bone-joint: color-mix(
+      in oklch,
+      var(--color-success-solid) 55%,
+      var(--cs-image-text)
+    );
+    --pg-bone-selected: color-mix(
+      in oklch,
+      var(--color-warning-solid) 76%,
+      var(--cs-image-text)
+    );
+    --pg-bone-edge: var(--cs-shade);
+  }
+  .pg-gauge {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: var(--space-sm);
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding-right: var(--space-sm);
+    background: var(--cs-shade);
+    color: var(--cs-image-text);
+    border-radius: var(--radius-md);
+    font-size: var(--pg-small);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .pg-gauge .pg-menu {
+    width: auto;
+    min-width: 0;
+    color: var(--color-fg);
+    background: var(--pg-card);
+  }
+  .pg-gauge > span {
+    color: var(--pg-bone-selected);
+  }
+}

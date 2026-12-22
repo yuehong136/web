@@ -9,7 +9,23 @@ import { groupOf } from '@/pages/creative/stage/axes'
 import { keyed } from '@/pages/creative/stage/curves'
 import { pickupReport } from '@/pages/creative/stage/junctions'
 
-export type Inspection = { joint: Joint; zoom: number; hideProp?: boolean }
+export const digits = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const
+export type Digit = (typeof digits)[number]
+export type Hand = 'LeftHand' | 'RightHand'
+export function isHand(joint: Joint): joint is Hand {
+  return joint === 'LeftHand' || joint === 'RightHand'
+}
+export type Inspection = {
+  joint: Joint
+  zoom: number
+  hideProp?: boolean
+  gauge?: { finger: Digit; showProp: boolean; bones: boolean }
+}
+
+export function propHidden(d: Inspection) {
+  return d.gauge ? !d.gauge.showProp : !!d.hideProp
+}
+
 export type Pair = {
   clip: string
   offer?: string
