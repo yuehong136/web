@@ -14,7 +14,7 @@ import { useText, Tool } from './common'
 import { ordinal, ScenePoster } from './scene-index'
 import { timecode, type Segment } from './timeline'
 import { CueStrip } from './cue-strip'
-import lineStyles from './scene-lines.css?inline'
+import './scene-lines.css'
 import { Monitor } from './monitor'
 import { OverviewButton } from './scene-overview'
 import type { SceneRun } from '@/api/creative-runs'
@@ -173,7 +173,6 @@ export function SceneViewer({
         </Tool>
       </div>
       <Monitor />
-      {lines && <style>{lineStyles}</style>}
       {!focus &&
         (lines ? (
           <CueStrip item={item} />

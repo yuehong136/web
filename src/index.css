@@ -6,6 +6,8 @@
 @source not './assets/svg/llm';
 /* The exported report is a standalone HTML document with its own CSS. */
 @source not './pages/agent/form/html-report/renderer';
+/* The Studio comparison hook listens for window blur. It has no utility classes. */
+@source not './pages/creative/use-skill-peek.ts';
 @source '../index.html';
 /* 测试、开发脚本和文档里的类名不是界面，不为它们生成样式。 */
 @source not './**/__tests__';

@@ -24,7 +24,7 @@ import { bind, pinsAtCapacity } from './scene-edits'
 import { ApplyLook } from './scene-scope'
 import type { SceneFocus } from './scene-viewer'
 import { useSession } from './session'
-import styles from './scene-looks.css?inline'
+import './scene-looks.css'
 
 function VersionCard({
   role,
@@ -234,7 +234,6 @@ export function SceneLooks(props: SceneFocus) {
   }
   return (
     <div className="cs-seq-form">
-      <style>{styles}</style>
       <section className="cs-seq-setup">
         {!roles.length && (
           <>

@@ -41,7 +41,7 @@ import {
   type AnswerVerdict,
 } from '../utils/answer-status'
 import { useHomeConversation } from './use-home-conversation'
-import { homeRequest } from '../utils/home-request'
+import { useHomeChatOptions } from './use-home-chat-options'
 import { useHomeLocalThreads } from './use-home-local-threads'
 import {
   useHomeScope,
@@ -367,18 +367,22 @@ export const useHomeChat = ({
       setIsStreaming(true)
 
       try {
-        const request = homeRequest({
-          selectedModelId,
-          selectedMCPIds,
-          history,
-          userMessage,
-          files,
-          choices: methods,
-        })
-
-        // 只有发起模型对话才需要执行时间线。模块加载期间用户仍可停止或切换会话。
-        const { streamMCPAgentChat } = await import('../utils/mcp-agent-stream')
+        // Freeze preferences before loading the skill-aware request builder and stream together.
+        const settings = useHomeChatOptions.getState()
+        const { homeRequest, streamMCPAgentChat } =
+          await import('../utils/home-request')
         if (!ownsRequest() || owner.controller.signal.aborted) return
+        const request = homeRequest(
+          {
+            selectedModelId,
+            selectedMCPIds,
+            history,
+            userMessage,
+            files,
+            choices: methods,
+          },
+          settings,
+        )
         const end = await streamMCPAgentChat({
           request,
           signal: owner.controller.signal,

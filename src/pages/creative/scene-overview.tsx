@@ -57,7 +57,7 @@ import {
   visibleScenes,
   type SceneCard,
 } from './scene-overview-index'
-import styles from './scene-overview.css?inline'
+import './scene-overview.css'
 
 type Props = { tree: Tree; block: Block; runs?: SceneRun[] }
 type Jump = (
@@ -318,7 +318,6 @@ function Overview({ tree, block, runs, close }: Props & { close: () => void }) {
             : 'cs-overview-modal'
         }
       >
-        <style>{styles}</style>
         <DialogHeader className="cs-overview-head">
           <DialogTitle>{tx('overview')}</DialogTitle>
           {tree.chapters.length > 1 && (

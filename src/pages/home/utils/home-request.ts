@@ -4,14 +4,19 @@ import { useHomeChatOptions } from '../hooks/use-home-chat-options'
 import type { HomeTurnFile } from './home-context'
 import type { ChatMessage } from '../types'
 
-export function homeRequest(input: {
-  selectedModelId: string
-  selectedMCPIds: readonly string[]
-  history: ChatMessage[]
-  userMessage: ChatMessage
-  files: readonly HomeTurnFile[]
-  choices?: Choice[]
-}): MCPChatServiceRequest {
+export { streamMCPAgentChat } from './mcp-agent-stream'
+
+export function homeRequest(
+  input: {
+    selectedModelId: string
+    selectedMCPIds: readonly string[]
+    history: ChatMessage[]
+    userMessage: ChatMessage
+    files: readonly HomeTurnFile[]
+    choices?: Choice[]
+  },
+  settings = useHomeChatOptions.getState(),
+): MCPChatServiceRequest {
   const {
     selectedModelId,
     selectedMCPIds,
@@ -20,7 +25,7 @@ export function homeRequest(input: {
     files,
     choices,
   } = input
-  const { mcpTimeout, verboseToolUse } = useHomeChatOptions.getState()
+  const { mcpTimeout, verboseToolUse } = settings
   // A skill turn is a separate text-only disclosure. No implicit history, attachments or tools.
   const methods = choices?.map((c) => c.use)
   if (methods?.length && (files.length || selectedMCPIds.length))

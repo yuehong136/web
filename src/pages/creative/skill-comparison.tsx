@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { Problem, useText } from './common'
 import { useSession, useDesk } from './session'
+import { useSkillPeek } from './use-skill-peek'
 import { ZoomGraph } from './skill-stage'
 import type { motionPreview } from './skill-model'
 
@@ -50,51 +51,6 @@ export function proofReference(data: SkillComparison, variant: number) {
       caption: earlier.captions[variant],
     },
   }
-}
-
-function usePeek(enabled: boolean, stamp?: SkillComparison) {
-  const [held, press] = useState<SkillComparison>()
-  const peeking = enabled && !!stamp && held === stamp
-  useEffect(() => {
-    if (!enabled || !stamp) return
-    function start(e: KeyboardEvent) {
-      if (
-        e.isComposing ||
-        e.key !== '\\' ||
-        e.repeat ||
-        e.altKey ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.defaultPrevented ||
-        !(e.target instanceof Element) ||
-        e.target.closest(
-          'input,textarea,select,[contenteditable=true],[role=slider],[role=combobox],[role=listbox],[role=menu]',
-        ) ||
-        document.querySelector(
-          '[role=dialog],[role=alertdialog],dialog[open],[role=listbox],[data-popup-open]',
-        )
-      )
-        return
-      e.preventDefault()
-      press(stamp)
-    }
-    const release = () => press(undefined)
-    const up = (e: KeyboardEvent) => {
-      if (e.key === '\\' || e.code === 'Backslash') release()
-    }
-    window.addEventListener('keydown', start)
-    window.addEventListener('keyup', up)
-    window.addEventListener('blur', release)
-    document.addEventListener('visibilitychange', release)
-    return () => {
-      window.removeEventListener('keydown', start)
-      window.removeEventListener('keyup', up)
-      window.removeEventListener('blur', release)
-      document.removeEventListener('visibilitychange', release)
-      release()
-    }
-  }, [enabled, stamp])
-  return { peeking, press: (yes: boolean) => press(yes ? stamp : undefined) }
 }
 
 export function useComparison(
@@ -138,7 +94,7 @@ export function useComparison(
   const result = visible ? mutation.data : undefined
   const reference = result && proofReference(result, variant)
   const mode = choice === 'reference' && !reference ? 'preview' : choice
-  const { peeking, press } = usePeek(!!result && active, result)
+  const { peeking, press } = useSkillPeek(!!result && active, result)
   const alt: ComparisonMode =
     mode === 'preview' ? (reference ? 'reference' : 'source') : 'preview'
   const screen = result && {

@@ -15,7 +15,7 @@ import { SceneRequest } from './scene-request'
 import { SceneReceipt } from './scene-receipt'
 import { SceneHistory, type ArchiveScope } from './scene-history'
 import type { SceneFocus } from './scene-viewer'
-import styles from './scene-runs.css?inline'
+import './scene-runs.css'
 
 type Props = SceneFocus & { feed: RunFeed; save: () => void }
 export function SceneRuns({ feed, save, ...focus }: Props) {
@@ -85,7 +85,6 @@ export function SceneRuns({ feed, save, ...focus }: Props) {
   }
   return (
     <>
-      <style>{styles}</style>
       {feed.error && (
         <Problem reason={feed.error}>
           <Button variant="ghost" size="sm" onClick={refresh}>

@@ -19,7 +19,7 @@ import { isActive } from '@/api/creative-runs'
 import { SceneLooks } from './scene-looks'
 import { SceneShots } from './scene-shots'
 import { useDesk, useSession, useTimeline } from './session'
-import styles from './scene-studio.css?inline'
+import './scene-studio.css'
 
 type Surface = {
   showIndex: boolean
@@ -58,7 +58,6 @@ export function SceneStudio({
   const drawer = showIndex && compact && !!item
   return (
     <>
-      <style>{styles}</style>
       {drawer && (
         <button
           type="button"

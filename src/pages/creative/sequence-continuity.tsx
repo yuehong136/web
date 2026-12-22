@@ -31,7 +31,7 @@ import { useTimeline } from './session'
 import { timecode } from './timeline'
 import type { Atlas, Cast, Seat } from './sequence-model'
 import type { Director } from './use-director'
-import styles from './scene-looks.css?inline'
+import './scene-looks.css'
 
 type Props = { map: Atlas; seat: Seat; cast: Cast; d: Director }
 function Version({
@@ -288,7 +288,6 @@ export function ContinuityPanel({
   const next = changes.find((c) => c.index > seat.index) ?? changes[0]
   return (
     <>
-      <style>{styles}</style>
       <div className="da-scroll">
         <fieldset disabled={d.write.isPending} className="da-stack">
           <div className="da-title">

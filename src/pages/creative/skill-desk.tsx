@@ -37,13 +37,13 @@ import { SkillStage } from './skill-stage'
 import { type ShelfGroup, SkillPicker } from './skill-picker'
 import { Controls } from './skill-controls'
 import { SkillEditor, SkillHistory } from './skill-editor'
-import deskStyles from './skill-desk.css?inline'
-import controlsStyles from './skill-controls.css?inline'
-import experienceStyles from './skill-experience.css?inline'
+import './skill-desk.css'
+import './skill-controls.css'
+import './skill-experience.css'
 import { CompareTools, useComparison } from './skill-comparison'
 import { GuideButton } from './skill-kit'
 import { CaptureDialog } from './skill-capture'
-import reviewStyles from './skill-review.css?inline'
+import './skill-review.css'
 
 const TransferPicker = lazy(() =>
   import('./skill-transfer-picker').then((m) => ({
@@ -363,9 +363,6 @@ export function SkillDesk({
       data-focus={focus}
       data-mode={editing ? 'edit' : history ? 'history' : 'use'}
     >
-      <style>{deskStyles}</style>
-      <style>{controlsStyles}</style>
-      <style>{experienceStyles}</style>
       {portable && transferring === portable.id && (
         <Suspense fallback={<output>{tx('loading')}</output>}>
           <TransferPicker card={portable} close={() => transfer(undefined)} />
@@ -380,7 +377,6 @@ export function SkillDesk({
         />
       )}
 
-      {(editing || history) && <style>{reviewStyles}</style>}
       {!focus && !editing && !history && (
         <SkillPicker
           selected={entry?.id}
