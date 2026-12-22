@@ -125,6 +125,24 @@ export function SessionProvider({
       store.setState({ layer: forearm.id, left: false, right: 'layers' })
     if (mode === 'agent' || mode === 'recipe')
       store.getState().inspect(mode, true)
+    const transfer = start?.transfer
+    if (
+      transfer &&
+      transfer.base === data.revision.id &&
+      !sharedBranch &&
+      caps.skills &&
+      caps.shoots &&
+      caps.media
+    ) {
+      store.setState({
+        directing: true,
+        crafting: true,
+        playing: false,
+        ...(mode === 'board'
+          ? { layer: transfer.target }
+          : { focus: transfer.target, frame: transfer.frame }),
+      })
+    }
     if (start?.partial) store.setState({ failure: 'partialImport' })
     const update = (fn: (s: Snapshot) => Snapshot) => {
       cache.setQueryData<Snapshot>(key, (old) => (old ? fn(old) : old))

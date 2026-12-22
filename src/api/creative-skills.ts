@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import isEqual from 'lodash/isEqual'
 import { studioId } from '@/api/creative-document'
 import { apiClient, APIError } from '@/api/client'
 import {
@@ -11,6 +12,7 @@ import {
   editHeaders,
 } from '@/api/creative'
 import {
+  isPortableRecipe,
   guidedTool,
   type SkillCard,
   type SkillEdition,
@@ -47,7 +49,30 @@ const estimate = toolCheck.extend({
   seconds: z.number().int().min(0).max(12),
   cost: trialCost.refine((v) => v.calls === 1 && v.basis !== 'local'),
 })
+async function readEdition(series: string, id: string, signal?: AbortSignal) {
+  const result = studioValue(
+    skillSource,
+    await apiClient.get<unknown>(editions(series) + '/' + studioPart(id), {
+      ...studioConfig,
+      signal,
+    }),
+  )
+  if (result.selected.id !== id || result.selected.series_id !== series)
+    throw new APIError(502, 'INVALID_STUDIO_RESPONSE', 'skill_changed')
+  return result
+}
+
 export const studioSkills = {
+  async transferable(series: string, id: string, signal?: AbortSignal) {
+    const { latest, selected } = await readEdition(series, id, signal)
+    if (latest.visibility === 'retired')
+      throw new APIError(409, 'INVALID_SKILL_REFERENCE', 'transfer_retired')
+    if (latest.id !== id)
+      throw new APIError(409, 'INVALID_SKILL_REFERENCE', 'skill_changed')
+    if (!isPortableRecipe(latest) || !isEqual(selected, latest))
+      throw new APIError(409, 'INVALID_SKILL_REFERENCE', 'transfer_invalid')
+    return latest
+  },
   async inspect(pid: string, input: ToolCheck, signal?: AbortSignal) {
     const request = studioValue(toolCheck, input)
     const result = studioValue(
@@ -100,17 +125,9 @@ export const studioSkills = {
   async source(stamp: SkillStamp, signal?: AbortSignal) {
     if (!stamp.series_id)
       throw new APIError(409, 'INVALID_SKILL_REFERENCE', 'skill_changed')
-    const result = studioValue(
-      skillSource,
-      await apiClient.get<unknown>(
-        editions(stamp.series_id) + '/' + studioPart(stamp.id),
-        { ...studioConfig, signal },
-      ),
-    )
+    const result = await readEdition(stamp.series_id, stamp.id, signal)
     const { selected } = result
     if (
-      selected.id !== stamp.id ||
-      selected.series_id !== stamp.series_id ||
       selected.package.recipe.tool !== stamp.tool ||
       selected.package.title !== stamp.title ||
       selected.number !== stamp.number

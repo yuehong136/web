@@ -202,3 +202,14 @@ export type SkillRequest = {
   frame: number
   skill: SkillInvocation
 }
+
+// These saved recipes run on the destination's own content, without a provider.
+export function isPortableRecipe(card: SkillCard) {
+  const { tool } = card.package.recipe
+  return (
+    card.mine &&
+    !card.binding &&
+    card.visibility !== 'retired' &&
+    (tool === 'camera/1' || tool === 'title/1')
+  )
+}

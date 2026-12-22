@@ -2,6 +2,7 @@ import { creative, newId } from '@/api/creative'
 import type { Format, StudioCapabilities, Asset } from '@/api/creative-document'
 import { openCharacter, type Pose } from './character'
 import type { Label } from './common'
+import type { Incoming } from './use-transfer-address'
 import type { View } from './desk'
 import { addLayer, newLayer } from './edit-policy'
 import { appendShots, placeAudio } from './timeline'
@@ -14,6 +15,7 @@ export type Start = {
   pid: string
   branch?: string
   partial?: boolean
+  transfer?: Incoming
 }
 export type Launch = {
   mode: StartMode

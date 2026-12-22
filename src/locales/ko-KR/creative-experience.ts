@@ -1,4 +1,28 @@
 export const experienceLabels = {
+  'creative.transfer_retired':
+    '이 스킬은 비활성화됐습니다. 프로젝트로 돌아가 편집본을 확인하세요.',
+  'creative.transfer_invalid':
+    '이 미리보기 링크를 사용할 수 없습니다. 이전 탭에서 스킬과 대상을 다시 선택하세요.',
+  'creative.transfer_outdated':
+    '대상 편집본이 업데이트됐습니다. 최신 버전을 열거나 이전 탭에서 샷 또는 레이어를 다시 선택하세요.',
+  'creative.xpSearchTargets': '이름 또는 번호 검색',
+  'creative.xpNoTarget': '일치하는 대상이 없습니다.',
+  'creative.xpTransfer': '다른 프로젝트에서 테스트',
+  'creative.xpChoose': '프로젝트 또는 브랜치 선택',
+  'creative.xpTargetShot': '대상 샷 선택',
+  'creative.xpTargetTitle': '제목 레이어 선택',
+  'creative.xpInNew': '새 탭에서 미리보기',
+  'creative.xpSend':
+    '저장된 v{{n}} 레시피와 새 프로젝트의 소재 및 문구를 사용합니다. 미리보기를 열어도 렌더링하거나 저장하지 않습니다.',
+  'creative.xpEmptyBranch': '다른 브랜치에 선택할 샷이나 보드가 없습니다.',
+  'creative.xpFirstRange':
+    '먼저 {{n}}프레임을 미리봅니다. 대상 프로젝트에서 범위를 변경할 수 있습니다.',
+  'creative.xpDestination': '{{name}} · 버전 {{n}}',
+  'creative.xpRevisit': '프로젝트 다시 선택',
+  'creative.xpPick': '새 탭에서 {{name}} 미리보기',
+  'creative.xpExtraMotion': '기존 카메라 움직임 위에 추가됩니다.',
+  'creative.transfer_unavailable':
+    '버전 또는 대상을 사용할 수 없습니다. 샷 길이와 레이어 표시 및 잠금 상태를 확인하세요.',
   'creative.xpTimes': '프레임',
   'creative.xpTrySpan': '테스트 길이(프레임)',
   'creative.xpExact': '0프레임부터 · 편집본 유지',

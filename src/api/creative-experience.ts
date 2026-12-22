@@ -13,6 +13,7 @@ import { cameraFrameMap } from '@/api/creative-offsets'
 import { matchesChecksum } from '@/api/creative-checksum'
 import { studioId as id, type Asset, type Clip } from '@/api/creative-document'
 import {
+  isPortableRecipe,
   cameraPoint,
   cameraRecipe,
   invocation,
@@ -106,12 +107,7 @@ function verify(condition: unknown): asserts condition {
 }
 
 function portable(card: SkillCard) {
-  verify(
-    card.mine &&
-      !card.binding &&
-      card.visibility !== 'retired' &&
-      !('guide' in card.package.recipe),
-  )
+  verify(isPortableRecipe(card))
 }
 
 // Native identities use compact, sorted UTF-8 JSON. Recipe keys are ASCII and numbers are integers.

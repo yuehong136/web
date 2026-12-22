@@ -228,3 +228,50 @@ test('source readback binds project receipts to the original skill and rejects p
     await assert.rejects(studioSkills.source(stamp), APIError)
   }
 })
+
+test('transfer requires one identical active, owner-controlled and model-free edition', async (t) => {
+  let response: unknown
+  const paths: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(init.method, 'GET')
+    paths.push(new URL(url).pathname.split('/creative/')[1])
+    return reply(response)
+  })
+  const read = () => studioSkills.transferable(series, id)
+  response = { selected: card, latest: card, evidence: {} }
+  const result = await read()
+  assert.equal(result.id, id)
+  assert.deepEqual(result.package, body.package)
+  assert.deepEqual(paths, ['skills/' + series + '/editions/' + id])
+  for (const change of [
+    { id: key },
+    { series_id: key },
+    { visibility: 'retired' },
+    { visibility: 'team', mine: false },
+    { binding: { id, provider: 'Test', name: 'Text', instance: 'Own' } },
+    {
+      package: {
+        ...card.package,
+        recipe: { tool: 'ideas/1', guide: 'Draft ideas' },
+      },
+    },
+  ]) {
+    const invalid = { ...card, ...change }
+    response = { selected: invalid, latest: invalid, evidence: {} }
+    await assert.rejects(read, APIError)
+  }
+  for (const delta of [
+    { id: key, number: 3 },
+    { package: { ...body.package, title: 'Other' } },
+    {
+      package: {
+        ...body.package,
+        recipe: { tool: 'title/1', patterns: ['「{text}」'] },
+      },
+    },
+    { visibility: 'retired' },
+  ]) {
+    response = { selected: card, latest: { ...card, ...delta }, evidence: {} }
+    await assert.rejects(read, APIError)
+  }
+})

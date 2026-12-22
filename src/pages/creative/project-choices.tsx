@@ -78,8 +78,14 @@ function Row({
 
 export function ProjectChoices({
   children,
+  include,
+  empty,
   ...options
-}: Options & { children?: ReactNode }) {
+}: Options & {
+  children?: ReactNode
+  include?: (entry: Entry) => boolean
+  empty?: ReactNode
+}) {
   const projects = useProjectIndex(options.owner)
   const tx = useSkillText()
   const studio = useText()
@@ -88,7 +94,8 @@ export function ProjectChoices({
     projects.data?.flatMap((project) =>
       project.branches
         .filter((b) => options.scope !== 'board' || b.layers > 0)
-        .map((branch) => ({ project, branch })),
+        .map((branch) => ({ project, branch }))
+        .filter((entry) => !include || include(entry)),
     ) ?? []
   const titles = new Map<string, number>()
   for (const { project } of items)
@@ -114,11 +121,13 @@ export function ProjectChoices({
         ) : !projects.isFetchedAfterMount ? (
           <output>{tx('busy')}</output>
         ) : !items.length ? (
-          <a href={ROUTES.CREATIVE} className="text-accent-fg underline">
-            {options.scope === 'board'
-              ? studio('xrNoBoard')
-              : tx('emptyProjects')}
-          </a>
+          (empty ?? (
+            <a href={ROUTES.CREATIVE} className="text-accent-fg underline">
+              {options.scope === 'board'
+                ? studio('xrNoBoard')
+                : tx('emptyProjects')}
+            </a>
+          ))
         ) : (
           <>
             {items.length > 4 && (

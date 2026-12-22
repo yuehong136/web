@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { ROUTES } from '@/constants'
 import { dateTime, message, Problem, Tool, useText } from './common'
+import { useTransferAddress, removedTransfer } from './use-transfer-address'
 import { removedMission, useMissionAddress } from './use-mission-address'
 import { isDirty } from './desk'
 import { ReviewStops } from './frame-review'
@@ -168,7 +169,8 @@ export function TrialBar({ document }: { document: Cut }) {
 
 export function LeaveGuard() {
   useMissionAddress()
-  const { store } = useSession()
+  useTransferAddress()
+  const { store, start } = useSession()
   const draft = useDesk((s) => s.reviewDraft)
   const dirty = useDesk(isDirty)
   const tx = useText()
@@ -177,7 +179,8 @@ export function LeaveGuard() {
       nextLocation.pathname !== ROUTES.LOGIN &&
       !(
         historyAction === 'REPLACE' &&
-        removedMission(currentLocation, nextLocation)
+        (removedMission(currentLocation, nextLocation) ||
+          removedTransfer(currentLocation, nextLocation, start?.transfer))
       ) &&
       (isDirty(store.getState()) || store.getState().reviewDraft),
   )

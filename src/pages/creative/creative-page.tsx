@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import {
   useDefaultSecondaryNavigation,
   useRegisterSecondaryNavigation,
@@ -23,6 +23,12 @@ import { SessionProvider } from './session'
 import { Workspace } from './workspace'
 import { SharedBranch, BranchInbox } from './shared-branch'
 
+const TransferLanding = lazy(() =>
+  import('./skill-transfer-landing').then((m) => ({
+    default: m.TransferLanding,
+  })),
+)
+
 function Project({
   owner,
   pid,
@@ -39,6 +45,8 @@ function Project({
   caps: StudioCapabilities
 }) {
   const tx = useText()
+  const [params] = useSearchParams()
+  const [incoming, accept] = useState<Start>()
   const data = useQuery({
     queryKey: keyOf(owner, pid, bid),
     queryFn: ({ signal }) => creative.open(pid, bid, signal),
@@ -58,6 +66,17 @@ function Project({
     )
   if (!data.isFetchedAfterMount || !data.data)
     return <output className="m-auto">{tx('loading')}</output>
+  if (params.has('transfer') && !incoming)
+    return (
+      <Suspense fallback={<output className="m-auto">{tx('loading')}</output>}>
+        <TransferLanding
+          owner={owner}
+          data={data.data}
+          caps={caps}
+          accept={accept}
+        />
+      </Suspense>
+    )
   return (
     <SessionProvider
       key={data.data.revision.branch_id}
@@ -65,7 +84,7 @@ function Project({
       bid={bid}
       data={data.data}
       caps={caps}
-      start={start}
+      start={incoming ?? start}
     >
       <Workspace initialMission={initialMission} />
     </SessionProvider>

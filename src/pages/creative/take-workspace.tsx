@@ -46,6 +46,7 @@ import { TakeComposer } from './take-composer'
 import { TakeResults } from './take-results'
 import { edgeKeys, useRehearsal } from './take-strip'
 import { useCatalog, useShootActions, type useShoots } from './use-shoots'
+import { incomingChoice } from './skill-transfer'
 import { useWritingSkill } from './use-skills'
 import { aimAt } from './take-window'
 import { FPS } from './timeline'
@@ -460,13 +461,20 @@ function Drafts({
   leave: () => void
   wide: boolean
 }) {
-  const { store } = useSession()
+  const { store, start, data } = useSession()
   const frame = useDesk((s) => s.frame)
   // A session belongs to one saved revision and is held only while that
   // project stays open. Switching shots never moves prompts between targets.
-  const [sessions, keep] = useState(
-    () => new Map([[source.id, createShoot(source, frame, models)]]),
-  )
+  const [sessions, keep] = useState(() => {
+    const initial = createShoot(source, frame, models)
+    const skillChoice = incomingChoice(
+      start?.transfer,
+      data.revision.id,
+      source,
+    )
+    if (skillChoice) initial.setState({ skillChoice })
+    return new Map([[source.id, initial]])
+  })
   const local = sessions.get(source.id)
   if (!local) {
     keep(new Map(sessions).set(source.id, createShoot(source, frame, models)))

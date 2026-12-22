@@ -1,12 +1,15 @@
 import { lazy, Suspense, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
-import { Blocks, RefreshCw, Spline } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { studioSkills } from '@/api/creative-skills'
+import { Blocks, RefreshCw, Spline, ArrowUpRight } from 'lucide-react'
 import { getCurrentLanguage } from '@/locales/i18n'
-import type {
-  SkillSource,
-  SkillPackage,
-  SkillRequest,
+import {
+  isPortableRecipe,
+  type SkillSource,
+  type SkillPackage,
+  type SkillRequest,
 } from '@/api/creative-recipes'
 import type { ShootModel } from '@/api/creative-shoots'
 import { Button } from '@/components/ui/button'
@@ -15,7 +18,7 @@ import { useTake, useSetup } from './shoot-store'
 import { Problem, useText } from './common'
 import { type ShootActions } from './use-shoots'
 import { type Subject } from './direction'
-import { useSkills, useSkillWrites, type Shelf } from './use-skills'
+import { skillKeys, useSkills, useSkillWrites, type Shelf } from './use-skills'
 import {
   type Entry,
   type Knobs,
@@ -42,12 +45,49 @@ import { GuideButton } from './skill-kit'
 import { CaptureDialog } from './skill-capture'
 import reviewStyles from './skill-review.css?inline'
 
+const TransferPicker = lazy(() =>
+  import('./skill-transfer-picker').then((m) => ({
+    default: m.TransferPicker,
+  })),
+)
 const Importer = lazy(() =>
   import('./skill-importer').then((m) => ({ default: m.SkillImporter })),
 )
-function useEntries(shelf: Shelf, models: ShootModel[]) {
+function useEntries(shelf: Shelf, models: ShootModel[], choice?: string) {
   const { t } = useTranslation()
+  const { owner, start, data } = useSession()
   const pages = shelf.data?.pages
+  const link = start?.transfer
+  // A directly opened edition can be older than the first page of *other* skills.
+  // Never bring back an old pin when a fetched page already lists its replacement.
+  const indirect =
+    link &&
+    choice === link.edition &&
+    data.revision.id === link.base &&
+    shelf.hasNextPage &&
+    !shelf.error &&
+    !pages?.some((page) => page.items.some((c) => c.series_id === link.series))
+      ? link
+      : undefined
+  const exact = useQuery({
+    queryKey: [
+      ...skillKeys.root(owner),
+      'transfer',
+      indirect?.series,
+      indirect?.edition,
+    ],
+    queryFn: ({ signal }) =>
+      studioSkills.transferable(indirect!.series, indirect!.edition, signal),
+    enabled: !!indirect,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 30000,
+  })
+  const pinned =
+    indirect && !exact.error && exact.isFetchedAfterMount
+      ? exact.data
+      : undefined
   const entries = useMemo(() => {
     const result = new Map<string, Entry>()
     const head = pages?.[0]
@@ -64,6 +104,13 @@ function useEntries(shelf: Shelf, models: ShootModel[]) {
         evidence: head.evidence[key],
       })
     }
+    if (pinned)
+      result.set(pinned.id, {
+        id: pinned.id,
+        card: pinned,
+        package: pinned.package,
+        needsBinding: false,
+      })
     for (const page of pages ?? []) {
       for (const card of page.items) {
         if (result.has(card.id)) continue
@@ -77,8 +124,8 @@ function useEntries(shelf: Shelf, models: ShootModel[]) {
       }
     }
     return Array.from(result.values())
-  }, [pages, models, t])
-  return entries
+  }, [pages, models, t, pinned])
+  return { entries, resolving: !!indirect && exact.isPending }
 }
 type Props = {
   original: ReturnType<typeof useTake>
@@ -110,7 +157,8 @@ export function SkillDesk({
   const inputs = useSetup((s) => s.skillInputs)
   const editing = useStore(draft, (s) => s.skillEdit)
   const shelf = useSkills()
-  const entries = useEntries(shelf, models)
+  const { entries, resolving } = useEntries(shelf, models, choice)
+  const [transferring, transfer] = useState<string>()
   const [group, filter] = useState<ShelfGroup>('skCurrent')
   const [importing, toggle] = useState(false)
   const [point, select] = useState(0)
@@ -178,12 +226,7 @@ export function SkillDesk({
     : (knobs?.model ?? options[0]?.id)
   const model = options.find((m) => m.id === preferred)
   const portable =
-    !knobEdit &&
-    entry?.card?.mine &&
-    !entry.card.binding &&
-    entry.card.visibility !== 'retired' &&
-    !('guide' in entry.card.package.recipe) &&
-    !sharedBranch
+    !knobEdit && entry?.card && isPortableRecipe(entry.card) && !sharedBranch
       ? entry.card
       : undefined
   function request(frame: number): SkillRequest | undefined {
@@ -307,6 +350,7 @@ export function SkillDesk({
       </Button>
     </Problem>
   )
+  if (resolving) return <output className="sk-loading">{tx('loading')}</output>
   if (!shelf.data && !editing)
     return (
       <div className="sk-loading">
@@ -322,6 +366,11 @@ export function SkillDesk({
       <style>{deskStyles}</style>
       <style>{controlsStyles}</style>
       <style>{experienceStyles}</style>
+      {portable && transferring === portable.id && (
+        <Suspense fallback={<output>{tx('loading')}</output>}>
+          <TransferPicker card={portable} close={() => transfer(undefined)} />
+        </Suspense>
+      )}
       {capturing && !sharedBranch && studio && (
         <CaptureDialog
           close={closeCapture}
@@ -432,6 +481,20 @@ export function SkillDesk({
                       initial={end - start}
                       disabled={busy || !!check.screen?.readOnly}
                     />
+                    <Button
+                      size="sm"
+                      className="xp-transfer"
+                      variant="outline"
+                      aria-haspopup="dialog"
+                      disabled={busy || !!check.screen?.readOnly}
+                      onClick={() => {
+                        draft.setState({ playing: false })
+                        transfer(portable.id)
+                      }}
+                    >
+                      <ArrowUpRight />
+                      {tx('xpTransfer')}
+                    </Button>
                   </CompareTools>
                 )
               }

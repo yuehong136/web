@@ -130,7 +130,7 @@ function useWidth() {
 export function Workspace({
   initialMission,
 }: { initialMission?: string } = {}) {
-  const { store, caps, data, sharedBranch, team } = useSession()
+  const { store, caps, data, sharedBranch, team, start } = useSession()
   const [entry] = useState(() => ({
     mission: initialMission,
     revision: data.revision.id,
@@ -142,7 +142,9 @@ export function Workspace({
   const [people, manage] = useState(false)
   const feed = useShoots()
   const savedForTake = useRef<StudioTool | null>(null)
-  const launcher = useRef('.cs-launch-take')
+  const launcher = useRef(
+    start?.transfer ? '.cs-launch-skills' : '.cs-launch-take',
+  )
   const reviewing = useDesk((s) => !!s.reviewing)
   const orchestrating = useDesk((s) => s.orchestrating && !s.trial)
   const directing = useDesk((s) => s.directing && !s.trial)

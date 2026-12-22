@@ -1,4 +1,25 @@
 export const experienceLabels = {
+  transfer_retired: '这项技能已停用。返回项目可查看原剪辑。',
+  transfer_invalid: '此试用链接不可用。请在原窗口重新选择技能和目标。',
+  transfer_outdated:
+    '目标剪辑已更新。可以打开项目查看最新版，或回到原窗口重新选择镜头或图层。',
+  xpSearchTargets: '搜索名称或序号',
+  xpNoTarget: '没有匹配的目标。',
+  xpTransfer: '换项目试用',
+  xpChoose: '选择项目或分支',
+  xpTargetShot: '选择目标镜头',
+  xpTargetTitle: '选择标题图层',
+  xpInNew: '在新标签页预演',
+  xpSend:
+    '只带已保存的 v{{n}} 配方，使用新项目的素材和文字。打开后不会自动渲染或保存。',
+  xpEmptyBranch: '其他分支没有可选的镜头或画板。',
+  xpFirstRange: '仅预演开头 {{n}} 帧，可在目标项目调整区间。',
+  xpDestination: '{{name}} · 第 {{n}} 版',
+  xpRevisit: '重新选择项目',
+  xpPick: '在新标签页预演 {{name}}',
+  xpExtraMotion: '会叠加在已有运镜上。',
+  transfer_unavailable:
+    '此版本或目标不可用。请检查镜头时长、图层可见性和锁定状态。',
   xpTimes: '帧表',
   xpTrySpan: '试算镜长（帧）',
   xpExact: '从第 0 帧起 · 不改动剪辑',

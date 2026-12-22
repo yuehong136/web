@@ -1,4 +1,28 @@
 export const experienceLabels = {
+  transfer_retired:
+    'This skill has been disabled. Return to the project to view your cut.',
+  transfer_invalid:
+    'This preview link is unavailable. Select the skill and destination again in the original tab.',
+  transfer_outdated:
+    'The destination changed. Open the latest cut or reselect a shot or layer in the original tab.',
+  xpSearchTargets: 'Search name or number',
+  xpNoTarget: 'No matching targets.',
+  xpTransfer: 'Try in another project',
+  xpChoose: 'Choose a project or branch',
+  xpTargetShot: 'Choose a shot',
+  xpTargetTitle: 'Choose a title layer',
+  xpInNew: 'Preview in a new tab',
+  xpSend:
+    'Use the saved v{{n}} recipe with the new project’s media and text. Opening the preview never renders or saves a take.',
+  xpEmptyBranch: 'No other branches have shots or boards to try.',
+  xpFirstRange:
+    'Preview the first {{n}} frames. Adjust the range in the destination.',
+  xpDestination: '{{name}} · Revision {{n}}',
+  xpRevisit: 'Change project',
+  xpPick: 'Preview {{name}} in a new tab',
+  xpExtraMotion: 'Adds another move to a camera take.',
+  transfer_unavailable:
+    'Version or target unavailable. Check shot length, layer visibility and locks.',
   xpTimes: 'Frames',
   xpTrySpan: 'Test length in frames',
   xpExact: 'From frame zero · Cut unchanged',
