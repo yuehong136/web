@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { MethodSet } from '@/components/skill-use/method-readable'
 import { useDisclosure } from '@/components/skill-use/model'
 import { getCurrentLanguage } from '@/locales/i18n'
-import { Problem, Tool, useText } from '@/pages/creative/common'
+import { message, Problem, Tool, useText } from '@/pages/creative/common'
 import { SaveFirst } from '@/pages/creative/receipts'
 import { useSession, useJobs, useDesk } from '@/pages/creative/session'
 import { isDirty } from '@/pages/creative/desk'
@@ -262,7 +262,7 @@ export function Director({
       <div className="pg-submit">
         <Button
           size="sm"
-          disabled={!body}
+          disabled={!body || submit.pending}
           loading={submit.pending}
           onClick={() => {
             s.pause()
@@ -311,10 +311,28 @@ export function Director({
                     uses={selected}
                     values={disclosure.data.map((c) => c.context)}
                   />
-                ) : disclosure.error ? (
-                  <Problem reason={disclosure.error} />
+                ) : identical && disclosure.error && !disclosure.isFetching ? (
+                  <>
+                    {message(disclosure.error) === 'timeout' ? (
+                      <p role="alert">{tx('pgSkillWait')}</p>
+                    ) : (
+                      <Problem reason={disclosure.error} />
+                    )}
+                    <p>{tx('pgNoCall')}</p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void disclosure.refetch({ cancelRefetch: false })
+                      }
+                    >
+                      <RefreshCw />
+                      {tx('pgReadAgain')}
+                    </Button>
+                  </>
                 ) : identical ? (
-                  <output>{tx('loading')}</output>
+                  <output>{tx('pgReadSkills')}</output>
                 ) : null}
               </>
             )}

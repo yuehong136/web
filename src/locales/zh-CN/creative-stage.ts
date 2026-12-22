@@ -355,4 +355,11 @@ export const stageLabels = {
   pgFirstCut: '起点',
   pgLastCut: '终点',
   pgJumpDelta: '峰值',
+  pgReconciling:
+    '正在查找原任务，最多等待 5 分钟。可继续编辑，系统不会重复提交。',
+  pgSkillWait: '技能读取超时，请重试。',
+  pgNoCall: '尚未调用模型。重读技能不会提交任务。',
+  pgReadAgain: '重新读取技能',
+  pgReadSkills: '正在读取选中的技能…',
+  performance_skill_busy: '暂时无法读取技能，请稍后重试。',
 }

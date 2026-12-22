@@ -386,4 +386,12 @@ export const stageLabels = {
   pgFirstCut: 'In',
   pgLastCut: 'Out',
   pgJumpDelta: 'Peak',
+  pgReconciling:
+    'Looking for the original receipt for up to 5 minutes. Keep editing. We won’t submit again.',
+  pgSkillWait: 'Reading the skills timed out. Try again.',
+  pgNoCall: 'No model call yet. Reading the skills again won’t submit a job.',
+  pgReadAgain: 'Read skills again',
+  pgReadSkills: 'Reading selected skills…',
+  performance_skill_busy:
+    'Skills are temporarily unavailable. Try again shortly.',
 }

@@ -391,4 +391,13 @@ export const stageLabels = {
   'creative.pgFirstCut': '시작',
   'creative.pgLastCut': '끝',
   'creative.pgJumpDelta': '정점',
+  'creative.pgReconciling':
+    '최대 5분간 원래 작업을 찾습니다. 편집은 계속할 수 있으며 다시 제출하지 않습니다.',
+  'creative.pgSkillWait': '스킬을 읽는 시간이 초과되었습니다. 다시 시도하세요.',
+  'creative.pgNoCall':
+    '아직 모델을 호출하지 않았습니다. 스킬을 다시 읽어도 작업은 제출되지 않습니다.',
+  'creative.pgReadAgain': '스킬 다시 읽기',
+  'creative.pgReadSkills': '선택한 스킬 읽는 중…',
+  'creative.performance_skill_busy':
+    '지금은 스킬을 읽을 수 없습니다. 잠시 후 다시 시도하세요.',
 }

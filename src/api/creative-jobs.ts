@@ -43,6 +43,10 @@ const shot = z.object({
 const receipt = z
   .object({
     id,
+    attempt: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     revision_id: id,
     kind: z.enum(['plan', 'review', 'package']),
     exchange: z.boolean().optional(),

@@ -6,7 +6,7 @@ import type { Bake } from '@/api/creative-stage'
 import { pending } from '@/api/creative-jobs'
 import { useDesk, useSession, useJobs } from '@/pages/creative/session'
 import { SaveFirst } from '@/pages/creative/receipts'
-import { Problem, useText } from '@/pages/creative/common'
+import { Problem, Tool, useText } from '@/pages/creative/common'
 import { isDirty } from '@/pages/creative/desk'
 import { chosen, conflict, outputSize } from '@/pages/creative/stage/direction'
 import type { Submit } from '@/pages/creative/stage/use-submission'
@@ -20,7 +20,7 @@ export function RenderForm({ s, submit }: { s: Stage; submit: Submit }) {
   const recent = useJobs()
   const dirty = useDesk(isDirty)
   const [intent, confirm] = useState<Bake | null>(null)
-  const [quality, rate] = useState<Bake['quality']>('review')
+  const { quality, rate } = submit
   const [method, assign] = useState('')
   const engine = s.config
   const plan = s.active?.job
@@ -98,6 +98,13 @@ export function RenderForm({ s, submit }: { s: Stage; submit: Submit }) {
         <h4>{tx('pgRenderTitle')}</h4>
         <div className="pg-push" />
         <code>{tx('pgFrames', { n: s.frames })}</code>
+        <Tool
+          label={tx('checkActivity')}
+          onClick={() => void recent.refetch({ cancelRefetch: false })}
+          disabled={recent.isFetching}
+        >
+          <RefreshCw />
+        </Tool>
       </div>
       <div className="pg-setting">
         <span>{tx('pgQuality')}</span>
@@ -155,7 +162,7 @@ export function RenderForm({ s, submit }: { s: Stage; submit: Submit }) {
           s.pause()
           confirm(body)
         }}
-        disabled={!body}
+        disabled={!body || submit.pending}
         loading={submit.pending}
       >
         <Clapperboard />

@@ -7,12 +7,20 @@ export async function matchesChecksum(blob: Blob, expected: string) {
 }
 
 async function matchesBytes(input: ArrayBuffer, expected: string) {
-  if (!globalThis.crypto?.subtle) return false
+  return (await hexDigest(input)) === expected
+}
+
+async function hexDigest(input: ArrayBuffer) {
+  if (!globalThis.crypto?.subtle) return undefined
   const bytes = await crypto.subtle.digest(SKILL_DIGEST, input)
-  return (
-    Array.from(new Uint8Array(bytes), (v) =>
-      v.toString(16).padStart(2, '0'),
-    ).join('') === expected
+  return Array.from(new Uint8Array(bytes), (v) =>
+    v.toString(16).padStart(2, '0'),
+  ).join('')
+}
+
+export function attemptReference(key: string) {
+  return hexDigest(
+    new TextEncoder().encode(JSON.stringify(['studio-attempt/1', key])).buffer,
   )
 }
 

@@ -64,6 +64,9 @@ export function Inspector({ s }: { s: Stage }) {
         className="pg-pane"
         key={JSON.stringify([s.page, s.id, work ? s.deck : null])}
       >
+        {submit.recovering && (
+          <output className="pg-flag">{tx('pgReconciling')}</output>
+        )}
         {s.locked ? (
           <p className="pg-flag">{tx('pgReadOnly')}</p>
         ) : s.active ? (
