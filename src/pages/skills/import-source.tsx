@@ -75,7 +75,7 @@ export function SourceFields({
               onChange={(e) =>
                 change({ ...fields, locator: e.target.value, release: '' })
               }
-              placeholder="@mustbesimo/cinematic-scroll"
+              placeholder={tx('clawPlaceholder')}
             />
             <p>{tx('clawHelp')}</p>
             <Button

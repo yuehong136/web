@@ -2,6 +2,7 @@ export const importLabels = {
   'skills.imports.sameFiles': '파일 목록과 내용이 일치합니다.',
   'skills.imports.purpose': '용도와 적용 범위 보기',
   'skills.imports.clawhub': 'ClawHub',
+  'skills.imports.clawPlaceholder': '@mustbesimo/cinematic-scroll',
   'skills.imports.clawAddress': 'ClawHub 링크 또는 @게시자/스킬',
   'skills.imports.clawHelp':
     '같은 이름의 스킬이 있을 수 있으니 게시자와 버전을 확인하세요.',
@@ -37,13 +38,13 @@ export const importLabels = {
   'skills.imports.scan_unknown': '결과 없음',
   'skills.imports.registry_warning': '플랫폼 검사 알림',
   'skills.imports.clawWarnings': '확인 필요 · {{items}}',
-  'skills.imports.clawWarn_purpose_capability': '목적 및 기능',
-  'skills.imports.clawWarn_instruction_scope': '지침 범위',
-  'skills.imports.clawWarn_install_mechanism': '설치 방식 및 참조 파일',
-  'skills.imports.clawWarn_environment_proportionality':
+  'skills.imports.clawWarn_purpose_capability_label': '목적 및 기능',
+  'skills.imports.clawWarn_instruction_scope_label': '지침 범위',
+  'skills.imports.clawWarn_install_mechanism_label': '설치 방식 및 참조 파일',
+  'skills.imports.clawWarn_environment_proportionality_label':
     '환경 및 권한 요구 사항',
-  'skills.imports.clawWarn_persistence_privilege': '지속성 및 권한 상승',
-  'skills.imports.clawWarn_other': '기타 검사 결과',
+  'skills.imports.clawWarn_persistence_privilege_label': '지속성 및 권한 상승',
+  'skills.imports.clawWarn_other_label': '기타 검사 결과',
   'skills.imports.clawMatched': '다운로드한 파일과 버전 목록이 일치합니다',
   'skills.imports.clawAtImport': '설치 당시 검사 기록',
   'skills.imports.clawEvidence': '버전, 검사 시간 및 해시 보기',

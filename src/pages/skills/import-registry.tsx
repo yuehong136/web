@@ -63,7 +63,7 @@ export function RegistryReceipt({ repository, evidence: r, archived }: Props) {
       {!!r.warnings.length && (
         <p className="si-proof-warning">
           {tx('clawWarnings', {
-            items: r.warnings.map((w) => tx(`clawWarn_${w}`)).join(' · '),
+            items: r.warnings.map((w) => tx(`clawWarn_${w}_label`)).join(' · '),
           })}
         </p>
       )}
