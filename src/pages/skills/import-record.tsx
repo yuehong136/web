@@ -171,7 +171,7 @@ function Evidence({ data, links }: ReviewMeta) {
           </div>
         )}
         {data.revision && (
-          <div>
+          <div className="si-revision">
             <dt>{tx('commit')}</dt>
             <dd>
               <code>{data.revision}</code>
@@ -316,7 +316,12 @@ function RecordPane({ space, version, digest }: Installed) {
       ) : (
         <p>{tx('noRecord')}</p>
       )}
-      <code>{digest}</code>
+      <dl>
+        <dt>SHA-256</dt>
+        <dd>
+          <code>{digest}</code>
+        </dd>
+      </dl>
     </div>
   )
 }

@@ -141,7 +141,9 @@ export function SkillSpacePage() {
       <CollectionTemplate
         title={
           space.data?.session_only ? (
-            <span title={t('skills.sessionOnly')}>
+            <span
+              title={[space.data.name, t('skills.sessionOnly')].join(' · ')}
+            >
               <LockKeyhole
                 className="inline-block size-icon-sm"
                 aria-hidden="true"

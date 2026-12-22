@@ -138,9 +138,14 @@ export function PageTitleBar({
         {subline ? (
           <div
             data-slot="page-title-subline"
+            title={
+              workbench && typeof subline === 'string' ? subline : undefined
+            }
             className={cn(
               'min-w-0',
-              workbench && 'hidden shrink-2 truncate md:block',
+              workbench && 'hidden truncate md:block',
+              workbench &&
+                (typeof subline === 'string' ? 'flex-1' : 'shrink-2'),
             )}
           >
             {subline}

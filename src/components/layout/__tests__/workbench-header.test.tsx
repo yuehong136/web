@@ -94,6 +94,18 @@ async function render(path: string) {
         ),
         children: [
           { path: 'knowledge', element: <Knowledge /> },
+          {
+            path: 'skills',
+            element: (
+              <CollectionTemplate
+                title="Character registration"
+                description="Only available when signed in. Compare this version with the reference kit."
+                crumbs={[{ label: 'Skills', to: '/skills' }]}
+              >
+                Guide
+              </CollectionTemplate>
+            ),
+          },
           { path: 'knowledge/docs', element: <Documents /> },
           { path: 'agents', element: <p>Agents page</p> },
           { path: 'settings/models', element: <RouteHeader /> },
@@ -198,6 +210,18 @@ it('renders a template inside a dialog with its own title row', async () => {
     document.querySelector('dialog [data-slot="page-title-bar"] h1')
       ?.textContent,
   ).toBe('Picker')
+})
+
+it('keeps the name and breadcrumb ahead of a long plain description in the shared header', async () => {
+  await render('/skills')
+  const bar = header()
+  expect(bar.querySelector('h1')?.textContent).toBe('Character registration')
+  expect(bar.querySelector('nav a')?.textContent).toBe('Skills')
+  const detail = bar.querySelector<HTMLElement>(
+    '[data-slot="page-title-subline"]',
+  )!
+  expect(detail.classList.contains('flex-1')).toBe(true)
+  expect(detail.title).toContain('reference kit')
 })
 
 it('shows the menu button and the page title in the mobile header', async () => {
