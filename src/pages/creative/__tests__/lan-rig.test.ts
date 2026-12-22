@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { expect, it, beforeAll, afterAll } from 'vitest'
-import { Vector3 } from 'three'
+import { frameCamera } from '@/pages/creative/stage/scenery'
+import { lanSequence } from '@/pages/creative/stage/lan-scene'
+import { performanceSchema } from '@/api/creative-performance'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ActorSkin } from '@/pages/creative/stage/skin'
 import { Kinematics } from '@/pages/creative/stage/kinematics'
@@ -103,4 +106,29 @@ it('reshapes from immutable rest coordinates and toggles complete costume parts'
   rig.pose(original, 0, null, true)
   expect(skin.point('RightHand').distanceTo(hand)).toBeLessThan(1e-8)
   expect(skin.layers.every((l) => l.mesh.visible)).toBe(true)
+})
+
+it('keeps the face in view across 480 camera frames, with the armillary in the second and third shots', () => {
+  const clips = lanSequence()
+  expect(clips.reduce((n, c) => n + c.frames, 0)).toBe(480)
+  const camera = new PerspectiveCamera()
+  for (const [index, take] of clips.entries()) {
+    expect(performanceSchema.safeParse(take).success).toBe(true)
+    let face = 0,
+      star = 0
+    for (let f = 0; f < take.frames; f++) {
+      const pose = rig.pose(take, f)
+      frameCamera(camera, pose, 16 / 9)
+      const actor = skin
+        .point('Head')
+        .add(new Vector3(0, 0.072, 0.045))
+        .project(camera)
+      const object = rig.orbitPoint(take, pose).project(camera)
+      face = Math.max(face, Math.abs(actor.x), Math.abs(actor.y))
+      star = Math.max(star, Math.abs(object.x), Math.abs(object.y))
+    }
+    expect(face, 'face, shot ' + (index + 1)).toBeLessThan(0.94)
+    if (index === 1 || index === 2)
+      expect(star, 'star, shot ' + (index + 1)).toBeLessThan(0.93)
+  }
 })

@@ -1,0 +1,390 @@
+import {
+  AgXToneMapping,
+  PCFShadowMap,
+  PMREMGenerator,
+  PerspectiveCamera,
+  Plane,
+  Raycaster,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  type WebGLRenderTarget,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import type { Joint, PerformanceTake } from '@/api/creative-performance'
+import { joints } from '@/api/creative-performance'
+import { type Pose } from '@/pages/creative/stage/curves'
+import { Kinematics } from '@/pages/creative/stage/kinematics'
+import { Scenery, frameCamera } from '@/pages/creative/stage/scenery'
+import type { ActorSkin } from '@/pages/creative/stage/skin'
+
+export type Eye = 'shot' | 'orbit'
+export type Overlay = 'none' | 'hands' | 'skeleton' | 'weight'
+export type Display = {
+  take: PerformanceTake
+  frame: number
+  before?: PerformanceTake
+  split: number
+  eye: Eye
+  overlay: Overlay
+  rest: boolean
+  joint: Joint
+  writable: boolean
+  select: (key: Joint) => void
+  reach: (values: Partial<Pose>, id: number) => void
+}
+type Hit = { key: Joint; x: number; y: number }
+const links: [Joint, Joint][] = [
+  ['Hips', 'Spine2'],
+  ['Spine2', 'Neck'],
+  ['Neck', 'Head'],
+  ['Head', 'Pony'],
+  ['LeftShoulder', 'Scarf'],
+  ['Spine2', 'LeftShoulder'],
+  ['LeftShoulder', 'LeftArm'],
+  ['LeftArm', 'LeftForeArm'],
+  ['LeftForeArm', 'LeftHand'],
+  ['Spine2', 'RightShoulder'],
+  ['RightShoulder', 'RightArm'],
+  ['RightArm', 'RightForeArm'],
+  ['RightForeArm', 'RightHand'],
+  ['Hips', 'LeftUpLeg'],
+  ['LeftUpLeg', 'LeftLeg'],
+  ['LeftLeg', 'LeftFoot'],
+  ['Hips', 'RightUpLeg'],
+  ['RightUpLeg', 'RightLeg'],
+  ['RightLeg', 'RightFoot'],
+]
+const wrist = (key: Joint) => key === 'LeftHand' || key === 'RightHand'
+const degree = 180 / Math.PI
+let dragSequence = 0
+type Drag = {
+  id: number
+  seq: number
+  at: number
+  eye: Eye
+  side: 'L' | 'R'
+  plane: Plane
+  offset: Vector3
+}
+
+export class Viewport {
+  private renderer: WebGLRenderer
+  private art = new Scenery()
+  private camera = new PerspectiveCamera(42, 1, 0.012, 120)
+  private rig: Kinematics
+  private controls: OrbitControls
+  private env: WebGLRenderTarget
+  private paint: CanvasRenderingContext2D
+  private observer: ResizeObserver
+  private request = 0
+  private ratio = 1
+  private width = 1
+  private height = 1
+  private hits: Hit[] = []
+  private drag?: Drag
+  private reset = true
+  private ui: Display
+  private disposed = false
+  private remote = new AbortController()
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    readonly mask: HTMLCanvasElement,
+    skin: ActorSkin,
+    initial: Display,
+    lost: () => void,
+  ) {
+    this.ui = initial
+    const paint = mask.getContext('2d')
+    if (!paint) throw new Error('no_preview')
+    this.paint = paint
+    this.rig = new Kinematics(skin)
+    const r = (this.renderer = new WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    }))
+    r.toneMapping = AgXToneMapping
+    r.toneMappingExposure = 1.35
+    r.shadowMap.enabled = true
+    r.shadowMap.type = PCFShadowMap
+    const pmrem = new PMREMGenerator(r)
+    const room = new RoomEnvironment()
+    this.env = pmrem.fromScene(room, 0.04)
+    this.art.world.environment = this.env.texture
+    this.art.world.environmentIntensity = 0.55
+    pmrem.dispose()
+    room.dispose()
+    this.art.world.add(skin.root)
+    const { signal } = this.remote
+    canvas.addEventListener('webglcontextlost', lost, { signal })
+    canvas.addEventListener('pointerdown', this.down, { capture: true, signal })
+    canvas.addEventListener('pointermove', this.move, { signal })
+    canvas.addEventListener('pointerup', this.end, { signal })
+    canvas.addEventListener('pointercancel', this.end, { signal })
+    canvas.addEventListener('lostpointercapture', this.end, { signal })
+    this.controls = new OrbitControls(this.camera, canvas)
+    this.controls.enablePan = false
+    this.controls.minDistance = 0.45
+    this.controls.maxDistance = 9.8
+    this.controls.minPolarAngle = Math.PI / 12
+    this.controls.maxPolarAngle = (Math.PI * 125) / 180
+    this.controls.enabled = initial.eye === 'orbit'
+    this.controls.addEventListener('change', this.schedule)
+    this.observer = new ResizeObserver(this.resize)
+    this.observer.observe(canvas)
+    this.resize()
+  }
+  private resize = () => {
+    if (this.disposed) return
+    this.width = Math.max(1, this.canvas.clientWidth)
+    this.height = Math.max(1, this.canvas.clientHeight)
+    this.ratio = Math.min(
+      window.devicePixelRatio || 1,
+      2,
+      2304 / this.width,
+      1800 / this.height,
+    )
+    this.renderer.setDrawingBufferSize(this.width, this.height, this.ratio)
+    this.mask.width = this.canvas.width
+    this.mask.height = this.canvas.height
+    this.paint.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
+    this.schedule()
+  }
+  private schedule = () => {
+    if (!this.request && !this.disposed)
+      this.request = requestAnimationFrame(() => this.draw())
+  }
+  apply(ui: Display) {
+    if (ui.eye !== this.ui.eye || ui.rest !== this.ui.rest) this.reset = true
+    if (
+      this.drag &&
+      (!ui.writable ||
+        ui.eye !== this.drag.eye ||
+        ui.frame !== this.drag.at ||
+        ui.rest ||
+        ui.overlay === 'none')
+    )
+      this.release()
+    this.ui = ui
+    this.controls.enabled = ui.eye === 'orbit' && !this.drag
+    this.schedule()
+  }
+  resetView() {
+    this.reset = true
+    this.schedule()
+  }
+  cameraKeys() {
+    return {
+      distance: Math.round(this.controls.getDistance() * 100),
+      orbit: Math.round(this.controls.getAzimuthalAngle() * degree),
+      elevation: Math.round(90 - this.controls.getPolarAngle() * degree),
+      bank: 0,
+    }
+  }
+  private render(take: PerformanceTake, active: boolean) {
+    const { camera, art, ui, rig } = this
+    const p = rig.pose(
+      take,
+      ui.frame,
+      ui.overlay === 'weight' ? ui.joint : null,
+      ui.rest,
+    )
+    const aspect = this.width / this.height
+    if (ui.eye === 'shot' || this.reset) {
+      const point = frameCamera(camera, p, aspect)
+      if (ui.eye === 'orbit') {
+        this.controls.target.copy(point)
+        this.controls.update()
+      }
+    } else {
+      camera.aspect = aspect
+      camera.fov = 2 * Math.atan(18 / (p.lens * aspect)) * degree
+      camera.updateProjectionMatrix()
+    }
+    art.update(take, p, rig.orbitPoint(take, p), ui.rest)
+    this.renderer.render(art.world, camera)
+    if (active) this.reset = false
+  }
+  private draw() {
+    cancelAnimationFrame(this.request)
+    this.request = 0
+    if (this.disposed) return
+    const r = this.renderer
+    const { before, take, split } = this.ui
+    if (before) {
+      const x = Math.round((this.width * split) / 100)
+      r.setScissorTest(true)
+      r.setScissor(0, 0, x, this.height)
+      this.render(before, false)
+      r.setScissor(x, 0, this.width - x, this.height)
+    }
+    this.render(take, true)
+    r.setScissorTest(false)
+    this.markers()
+  }
+  private markers() {
+    const { paint: g, width: w, height: h, ui } = this
+    g.clearRect(0, 0, w, h)
+    this.hits = []
+    if (ui.overlay === 'none' || ui.before) return
+    const accent = getComputedStyle(this.canvas)
+      .getPropertyValue('--stage-handle')
+      .trim()
+    const pts = new Map<Joint, Hit>()
+    for (const key of joints) {
+      if (ui.overlay === 'hands' && !wrist(key)) continue
+      const v = this.rig.skin.point(key).project(this.camera)
+      if (v.z < -1 || v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1)
+        continue
+      const hit = { key, x: ((v.x + 1) * w) / 2, y: ((1 - v.y) * h) / 2 }
+      this.hits.push(hit)
+      pts.set(key, hit)
+    }
+    g.lineCap = 'round'
+    for (const [a, b] of links) {
+      const p = pts.get(a),
+        q = pts.get(b)
+      if (!p || !q) continue
+      g.beginPath()
+      g.moveTo(p.x, p.y)
+      g.lineTo(q.x, q.y)
+      g.lineWidth = 4
+      g.strokeStyle = 'rgba(4,16,30,0.46)'
+      g.stroke()
+      g.lineWidth = 1.7
+      g.strokeStyle =
+        ui.joint === a || ui.joint === b ? accent : 'rgba(232,248,255,0.89)'
+      g.stroke()
+    }
+    for (const { key, x, y } of this.hits) {
+      const selected = key === ui.joint
+      const radius = wrist(key) ? 6 : selected ? 5 : 3.3
+      g.fillStyle = selected || wrist(key) ? accent : '#f5fbff'
+      g.beginPath()
+      g.arc(x, y, radius, 0, 2 * Math.PI)
+      g.lineWidth = 2
+      g.strokeStyle = '#142f3d'
+      g.stroke()
+      g.fill()
+      if (selected || wrist(key)) {
+        g.beginPath()
+        g.arc(x, y, radius + 4, 0, 2 * Math.PI)
+        g.lineWidth = 1.25
+        g.strokeStyle = g.fillStyle
+        g.stroke()
+      }
+    }
+  }
+  private pointer(e: PointerEvent) {
+    const rect = this.canvas.getBoundingClientRect()
+    return new Vector2(e.clientX - rect.left, e.clientY - rect.top)
+  }
+  private hit(e: PointerEvent) {
+    const v = this.pointer(e)
+    let best = e.pointerType === 'touch' ? 23 : 14
+    let point: Hit | undefined
+    for (const hit of this.hits) {
+      const distance = Math.hypot(hit.x - v.x, hit.y - v.y)
+      if (distance < best) {
+        point = hit
+        best = distance
+      }
+    }
+    return point
+  }
+  private onPlane(e: PointerEvent, plane: Plane) {
+    const v = this.pointer(e)
+    const ray = new Raycaster()
+    ray.setFromCamera(
+      new Vector2((2 * v.x) / this.width - 1, 1 - (2 * v.y) / this.height),
+      this.camera,
+    )
+    return ray.ray.intersectPlane(plane, new Vector3())
+  }
+  private down = (event: PointerEvent) => {
+    if (event.button !== 0 || !event.isPrimary) return
+    const hit = this.hit(event)
+    if (!hit) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    const { ui } = this
+    ui.select(hit.key)
+    this.canvas.focus({ preventScroll: true })
+    if (ui.rest || !wrist(hit.key) || !ui.writable) return
+    const anchor = this.rig.skin.point(hit.key)
+    const plane = new Plane().setFromNormalAndCoplanarPoint(
+      this.camera.getWorldDirection(new Vector3()),
+      anchor,
+    )
+    const point = this.onPlane(event, plane)
+    if (!point) return
+    this.drag = {
+      id: event.pointerId,
+      seq: ++dragSequence,
+      eye: ui.eye,
+      at: ui.frame,
+      side: hit.key === 'LeftHand' ? 'L' : 'R',
+      plane,
+      offset: anchor.sub(point),
+    }
+    this.controls.enabled = false
+    this.canvas.setPointerCapture(event.pointerId)
+  }
+  private move = (event: PointerEvent) => {
+    const d = this.drag
+    if (!d || d.id !== event.pointerId) {
+      this.canvas.style.cursor = this.hit(event)
+        ? 'pointer'
+        : this.controls.enabled
+          ? 'grab'
+          : 'default'
+      return
+    }
+    const dest = this.onPlane(event, d.plane)
+    if (!dest) return
+    this.canvas.style.cursor = 'grabbing'
+    const controls = this.rig.reach(
+      this.ui.take,
+      d.at,
+      d.side,
+      dest.add(d.offset),
+    )
+    if (Object.keys(controls).length) this.ui.reach(controls, d.seq)
+    this.schedule()
+  }
+  private end = (e: PointerEvent) => {
+    if (this.drag?.id === e.pointerId) this.release()
+  }
+  private release() {
+    const drag = this.drag
+    this.drag = undefined
+    if (drag && this.canvas.hasPointerCapture(drag.id))
+      this.canvas.releasePointerCapture(drag.id)
+    this.controls.enabled = this.ui.eye === 'orbit'
+  }
+  capture() {
+    this.draw()
+    return new Promise<Blob>((resolve, reject) =>
+      this.canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('no_preview'))),
+        'image/png',
+      ),
+    )
+  }
+  destroy() {
+    this.disposed = true
+    this.remote.abort()
+    this.release()
+    this.controls.removeEventListener('change', this.schedule)
+    this.controls.dispose()
+    this.observer.disconnect()
+    cancelAnimationFrame(this.request)
+    this.rig.skin.destroy()
+    this.art.dispose()
+    this.env.dispose()
+    this.renderer.dispose()
+  }
+}
