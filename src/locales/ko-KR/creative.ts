@@ -1,6 +1,15 @@
 import english from '../en-US/creative'
 import { withEnglishFallback } from './fallback'
 export const resource = withEnglishFallback(english, {
+  'creative.vqAbsent': '{{n}}장면 근거 부족',
+  'creative.vqAssess': '{{n}}장면 확인 필요',
+  'creative.vqGrounded': '샘플 검토 · {{n}}장면',
+  'creative.vqComplete': '{{n}} / {{total}} 확인',
+  'creative.vqModelWords': '모델 의견',
+  'creative.vqMine': '이 장면',
+  'creative.vqBase': '원본',
+  'creative.vqPeer': '다른 장면',
+  'creative.vqOpinion': '미확인 내용이 있는 관찰',
   'creative.rcRail': '테이크 선택',
   'creative.rcUnchanged':
     '재촬영하지 않은 샷입니다. 원본 중간 프레임을 기준으로 합니다.',

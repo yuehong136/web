@@ -6,6 +6,7 @@ import { decorate } from '../director-model'
 import {
   inspectedRows,
   pairedFinding,
+  reviewCounts,
   localRows,
   reviewBrief,
   previewRows,
@@ -231,5 +232,15 @@ it('requires both sides of every visual comparison even on an older completed re
     continuity: 'clear',
     verdict: 'clear',
   })
+  const c = reviewCounts([
+    original,
+    { ...other, evidence: [4, 1, 2], framing: 'watch' },
+  ])
+  expect(c).toMatchObject({ total: 2, issues: 1, missing: 3 })
+  expect(c.columns.map((col) => [col.key, col.clear, col.grade])).toEqual([
+    ['subject', 0, 'unknown'],
+    ['framing', 1, 'watch'],
+    ['continuity', 1, 'unknown'],
+  ])
   expect(original.verdict).toBe('clear')
 })

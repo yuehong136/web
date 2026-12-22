@@ -38,7 +38,12 @@ import { Miniature, useRowName } from './director-strip'
 import { letter, money } from './direction'
 import { stampedLabel } from './skill-model'
 import { pairedFinding } from './review-samples'
-import { ReviewNotes, ReviewActions, findingLabel } from './review-findings'
+import {
+  ReviewSummary,
+  ReviewNotes,
+  ReviewActions,
+  findingLabel,
+} from './review-findings'
 import { SequenceProposal } from './sequence-proposal'
 import type { Director } from './use-director'
 export function PlanningUsage({ mission: m }: { mission: Mission }) {
@@ -409,8 +414,14 @@ export function DirectorProposal({ d, m }: { d: Director; m: Mission }) {
         <div className="da-stack">
           <MissionMethods m={m} />
           <section className="da-section">
-            <h2>{proposal.title || tx('daTreatment')}</h2>
-            <p>{proposal.overview || tx('daSingle')}</p>
+            {proposal.findings?.length ? (
+              <ReviewSummary proposal={proposal} />
+            ) : (
+              <>
+                <h2>{proposal.title || tx('daTreatment')}</h2>
+                <p>{proposal.overview || tx('daSingle')}</p>
+              </>
+            )}
             <PlanningUsage mission={m} />
             <ExecutionTrail m={m} d={d} />
             {m.scope.arc && <SequenceProposal d={d} m={m} />}

@@ -217,3 +217,26 @@ export function pairedFinding(f: Finding, findings: Finding[]) {
         : 'clear'
   return { ...f, subject, continuity, verdict, source, peer } as const
 }
+
+export function reviewCounts(findings: Finding[]) {
+  const rows = findings.map((f) => pairedFinding(f, findings))
+  const columns = (['subject', 'framing', 'continuity'] as const).map((key) => {
+    const clear = rows.filter((r) => r[key] === 'clear').length
+    const missing = rows.filter((r) => r[key] === 'unknown').length
+    const data = rows.map((r) => r[key])
+    const grade: Finding['verdict'] = data.includes('defect')
+      ? 'defect'
+      : data.includes('watch')
+        ? 'watch'
+        : missing
+          ? 'unknown'
+          : 'clear'
+    return { key, clear, missing, issues: rows.length - clear - missing, grade }
+  })
+  return {
+    total: rows.length,
+    columns,
+    issues: columns.reduce((n, c) => n + c.issues, 0),
+    missing: columns.reduce((n, c) => n + c.missing, 0),
+  }
+}

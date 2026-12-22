@@ -3,7 +3,7 @@ import type { Finding } from '@/api/creative-evidence'
 import type { Mission } from '@/api/creative-missions'
 import { Button } from '@/components/ui/button'
 import { useText, Problem, type Label } from './common'
-import type { pairedFinding } from './review-samples'
+import { reviewCounts, type pairedFinding } from './review-samples'
 import type { Director } from './use-director'
 
 const values: Record<Finding['verdict'], Label> = {
@@ -21,6 +21,35 @@ export function findingLabel(f: Finding) {
   return values[f.verdict]
 }
 
+export function ReviewSummary({
+  proposal,
+}: {
+  proposal: NonNullable<Mission['proposal']>
+}) {
+  const tx = useText()
+  const { columns, total } = reviewCounts(proposal.findings ?? [])
+  return (
+    <>
+      <h2>{tx('vqGrounded', { n: total })}</h2>
+      <div className="vq-grades">
+        {columns.map(({ key, clear, grade, missing, issues }) => (
+          <span key={key} data-value={grade}>
+            <small>{tx(labels[key])}</small>
+            {clear > 0 && <b>{tx('vqComplete', { n: clear, total })}</b>}
+            {issues > 0 && <b>{tx('vqAssess', { n: issues })}</b>}
+            {missing > 0 && <small>{tx('vqAbsent', { n: missing })}</small>}
+          </span>
+        ))}
+      </div>
+      <details className="da-disclosure">
+        <summary>{tx('vqModelWords')}</summary>
+        <b dir="auto">{proposal.title}</b>
+        <p dir="auto">{proposal.overview}</p>
+      </details>
+    </>
+  )
+}
+
 export function ReviewNotes({
   d,
   f,
@@ -31,6 +60,10 @@ export function ReviewNotes({
   repair: boolean
 }) {
   const tx = useText()
+  const partial =
+    !f.peer ||
+    !f.source ||
+    [f.subject, f.framing, f.continuity].includes('unknown')
   return (
     <div className="vq-findings">
       <div className="vq-grades">
@@ -46,7 +79,15 @@ export function ReviewNotes({
           {tx(f.source ? 'vqNeedPeer' : f.peer ? 'vqNeedSource' : 'vqNeedBoth')}
         </small>
       )}
-      <p>{f.observation}</p>
+      {partial ? (
+        <details className="da-disclosure">
+          <summary>{tx('vqOpinion')}</summary>
+          <p dir="auto">{f.observation}</p>
+          <p dir="auto">{f.recommendation}</p>
+        </details>
+      ) : (
+        <p dir="auto">{f.observation}</p>
+      )}
       <div className="vq-markers">
         <small>{tx('vqSupport')}</small>
         {f.evidence.map((n) => (
@@ -60,11 +101,18 @@ export function ReviewNotes({
               d.patch({ cited: n, remix: false, large: false, grid: false })
             }}
           >
-            {tx('vqIndex', { n })}
+            {tx('vqIndex', { n })} ·{' '}
+            {tx(
+              f.samples[0].image === n
+                ? 'vqBase'
+                : f.samples.some((s) => s.image === n)
+                  ? 'vqMine'
+                  : 'vqPeer',
+            )}
           </Button>
         ))}
       </div>
-      <p>{f.recommendation}</p>
+      {!partial && <p dir="auto">{f.recommendation}</p>}
       {repair && <small>{tx('vqReframeHint')}</small>}
     </div>
   )

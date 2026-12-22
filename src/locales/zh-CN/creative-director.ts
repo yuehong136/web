@@ -1,4 +1,13 @@
 export const directorLabels = {
+  vqAbsent: '{{n}} 镜依据不足',
+  vqAssess: '{{n}} 镜需检查',
+  vqGrounded: '采样核对 · {{n}} 镜',
+  vqComplete: '{{n}} / {{total}} 符合',
+  vqModelWords: '模型原始意见',
+  vqMine: '本镜',
+  vqBase: '原图',
+  vqPeer: '他镜',
+  vqOpinion: '模型观察，含未核实内容',
   rcRail: '预演选片',
   rcUnchanged: '该镜未重拍。参考画面固定在原镜中帧。',
   rcFirst: '首帧',

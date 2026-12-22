@@ -1,4 +1,13 @@
 export const directorLabels = {
+  vqAbsent: '{{n}} inconclusive',
+  vqAssess: '{{n}} to review',
+  vqGrounded: 'Sample checks · {{n}} shots',
+  vqComplete: '{{n}} / {{total}} clear',
+  vqModelWords: 'Model comments',
+  vqMine: 'Take',
+  vqBase: 'Source',
+  vqPeer: 'Other',
+  vqOpinion: 'Observation with unverified claims',
   rcRail: 'Select takes',
   rcUnchanged: 'No retake here. The reference is the original mid-frame.',
   rcFirst: 'First',
