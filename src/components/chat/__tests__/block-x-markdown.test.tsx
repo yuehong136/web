@@ -343,3 +343,52 @@ it('takes the caret away at once when the stream ends and redoes the finished bl
   )
   expect(markup(host)).toBe(markup(hosts[library]))
 })
+
+it('keeps CJK-adjacent punctuation inside emphasis as a shot note streams', async () => {
+  const phrase = '**最后是否停住：**未设置停留，持续微推至第 71 帧。'
+  for (const chunk of [
+    '**最后',
+    '**最后是否停住：**',
+    phrase,
+    phrase + '\n\n下一镜',
+  ]) {
+    await render(chunk, STREAMING)
+    expect(markup(hosts[blocks])).toBe(markup(hosts[library]))
+    if (chunk.includes('未设置'))
+      expect(hosts[blocks].querySelector('strong')?.textContent).toBe(
+        '最后是否停住：',
+      )
+  }
+  await render(phrase, STATIC)
+  expect(hosts[blocks].querySelector('strong')?.textContent).toBe(
+    '最后是否停住：',
+  )
+  expect(hosts[blocks].textContent?.trimEnd()).toBe(phrase.replaceAll('**', ''))
+})
+
+it('preserves code and links while formatting multilingual cues and leaves ordinary Markdown alone', () => {
+  const parser = new Parser({ markedConfig: markdownConfig })
+  const baseline = new Parser()
+  const md = [
+    '镜头**「星仪」**缓推',
+    '次の**「正面」**です',
+    '다음은**“정면”**입니다',
+    '参见**[分镜](https://example.test/a_b)**预演',
+    '`**原文：**保持`',
+  ].join('\n\n')
+  const html = parser.parse(md)
+  for (const cue of ['「星仪」', '「正面」', '“정면”'])
+    expect(html).toContain('<strong>' + cue + '</strong>')
+  expect(html).toContain('<strong><a href="https://example.test/a_b"')
+  expect(html).toContain('**原文：**保持')
+  for (const sample of [
+    '**cut.**end',
+    '3*4*5',
+    'an_id_for_a_shot',
+    '__a__ & **b**',
+    '~~test~~',
+    'https://example.test/a_1',
+  ]) {
+    expect(parser.parse(sample)).toBe(baseline.parse(sample))
+  }
+})

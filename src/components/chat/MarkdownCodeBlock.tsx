@@ -1,7 +1,8 @@
-import React, { memo } from 'react'
+import * as React from 'react'
 import { MermaidDiagram } from './mermaid-diagram'
 import type { ComponentProps, XMarkdownProps } from '@ant-design/x-markdown'
 import type { MarkedExtension } from 'marked'
+import markedCjkFriendly from 'marked-cjk-friendly'
 import { createChatLatexExtensions } from './latex-extension'
 import {
   MemoizedMarkdownArtifactImage,
@@ -283,8 +284,8 @@ const IncompleteMarkdownToken: React.FC<ComponentProps> = ({ domNode }) => {
  * ```
  */
 export const markdownCodeComponents: MarkdownComponents = {
-  pre: memo(MarkdownPre),
-  code: memo(MarkdownCode),
+  pre: React.memo(MarkdownPre),
+  code: React.memo(MarkdownCode),
   a: MemoizedMarkdownArtifactLink,
   img: MemoizedMarkdownArtifactImage,
   table: MarkdownTable,
@@ -297,9 +298,9 @@ export const markdownCodeComponents: MarkdownComponents = {
  */
 export const markdownStreamingComponents: MarkdownComponents = {
   ...markdownCodeComponents,
-  'incomplete-image': memo(IncompleteMarkdownToken),
-  'incomplete-html': memo(IncompleteMarkdownToken),
-  'incomplete-table': memo(IncompleteMarkdownToken),
+  'incomplete-image': React.memo(IncompleteMarkdownToken),
+  'incomplete-html': React.memo(IncompleteMarkdownToken),
+  'incomplete-table': React.memo(IncompleteMarkdownToken),
 }
 
 export function mergeMarkdownComponents(
@@ -366,6 +367,9 @@ export function getMarkdownStreamingOptions(
  * ```
  */
 export const markdownConfig: MarkedExtension = {
+  // Published XMarkdown 2.10.0 lacks the upstream CJK tokenizer. Keep code,
+  // links, and TeX in the parser instead of rewriting streamed text.
+  ...markedCjkFriendly(),
   breaks: true,
   extensions: createChatLatexExtensions(),
 }
