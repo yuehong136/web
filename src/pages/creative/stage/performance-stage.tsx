@@ -29,6 +29,7 @@ import {
   type Segment,
 } from '@/pages/creative/timeline'
 import { Poster } from '@/pages/creative/media'
+import { labels } from '@/pages/creative/stage/job-progress'
 import { StageScreen } from '@/pages/creative/stage/stage-screen'
 import {
   useStage,
@@ -104,7 +105,9 @@ function LastRun({ s }: { s: Stage }) {
       <span className="pg-ellip">{part.shot.title}</span>
       <span>
         {busy && job.bake
-          ? tx('pgFramesDone', { done: job.bake.done, n: job.bake.frames })
+          ? job.bake.stage === 'render_frames'
+            ? tx('pgFramesDone', { done: job.bake.done, n: job.bake.frames })
+            : tx(labels[job.bake.stage])
           : tx(job.state)}
       </span>
     </Button>

@@ -21,19 +21,7 @@ import type { Submit } from '@/pages/creative/stage/use-submission'
 import { RenderForm } from '@/pages/creative/stage/render-form'
 import { RenderOutput } from '@/pages/creative/stage/render-output'
 
-const labels = {
-  build_character: 'pgBuild',
-  animate_scene: 'pgAnimation',
-  render_frames: 'pgRendering',
-  export_scene: 'pgDelivery',
-  assemble: 'pgMux',
-  queued: 'queued',
-  running: 'running',
-  interrupted: 'interrupted',
-  complete: 'pgFinish',
-  failed: 'failed',
-  cancelled: 'cancelled',
-} as const
+import { labels, frameProgress } from '@/pages/creative/stage/job-progress'
 
 function Trace({ job }: { job: Receipt }) {
   const tx = useText(),
@@ -170,11 +158,13 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
       {b && job.state !== 'complete' && (
         <div className="pg-progress">
           <progress
-            value={b.done}
+            value={frameProgress(b)}
             max={b.frames}
             aria-label={tx('pgRendering')}
           />
-          <code>{tx('pgFramesDone', { n: b.frames, done: b.done })}</code>
+          <code>
+            {tx('pgFramesDone', { n: b.frames, done: frameProgress(b) })}
+          </code>
           {steps.map((k) => (
             <span className="pg-row" data-complete={!!b.steps[k]} key={k}>
               {b.steps[k] ? (
