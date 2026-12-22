@@ -19,6 +19,8 @@ import { Input } from '@/components/ui/input'
 import { ROUTES } from '@/constants'
 import { dateTime, message, Problem, Tool, useText } from './common'
 import { useTransferAddress, removedTransfer } from './use-transfer-address'
+import { deferRefresh } from '@/pages/creative/refresh-guard'
+import { stageChanged } from './stage/address'
 import { removedMission, useMissionAddress } from './use-mission-address'
 import { isDirty } from './desk'
 import { ReviewStops } from './frame-review'
@@ -179,17 +181,27 @@ export function LeaveGuard() {
       nextLocation.pathname !== ROUTES.LOGIN &&
       !(
         historyAction === 'REPLACE' &&
-        (removedMission(currentLocation, nextLocation) ||
+        (stageChanged(currentLocation, nextLocation) ||
+          removedMission(currentLocation, nextLocation) ||
           removedTransfer(currentLocation, nextLocation, start?.transfer))
       ) &&
       (isDirty(store.getState()) || store.getState().reviewDraft),
   )
   useEffect(() => {
-    if (!dirty) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    if (!dirty && !draft) return
+    const release = import.meta.env.DEV
+      ? deferRefresh(import.meta.hot)
+      : undefined
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
     window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      release?.()
+    }
+  }, [dirty, draft])
   return (
     <ConfirmDialog
       open={blocker.state === 'blocked'}
