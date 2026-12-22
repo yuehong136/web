@@ -6,6 +6,7 @@ import { skillsAPI } from '@/api/skills'
 import {
   useSkillAction,
   useSkillOperation,
+  useSkillUpdates,
   useSkillCapabilities,
 } from '@/hooks/use-skill-request'
 import { Button } from '@/components/ui/button'
@@ -68,6 +69,7 @@ export function SkillDeleteDialog({
 /** URL is the durable locator; task progress itself always comes from the server. */
 export function useSkillOperationRoute() {
   const [params, setParams] = useSearchParams()
+  const notify = useSkillUpdates()
   const ids = params
     .getAll('operation')
     .filter((id) => /^[a-f0-9]{32}$/.test(id))
@@ -95,20 +97,22 @@ export function useSkillOperationRoute() {
     for (const id of ids) query.append('operation', id)
     return `${path}${query.size ? `?${query}` : ''}`
   }
-  return { ids, accepted, dismiss, href }
+  return { ids, accepted, dismiss, href, notify }
 }
 
 function SkillOperationCard({
   id,
   onDismiss,
   onAccepted,
+  notify,
 }: {
+  notify: () => void
   id: string
   onDismiss: () => void
   onAccepted: (operation: AcceptedSkillOperation) => void
 }) {
   const { t } = useTranslation()
-  const query = useSkillOperation(id)
+  const query = useSkillOperation(id, notify)
   const action = useSkillAction(onAccepted)
   const capabilities = useSkillCapabilities()
   const operation = query.error ? undefined : query.data
@@ -245,6 +249,7 @@ export function SkillOperations({
           id={id}
           onDismiss={() => tracker.dismiss(id)}
           onAccepted={tracker.accepted}
+          notify={tracker.notify}
         />
       ))}
     </div>

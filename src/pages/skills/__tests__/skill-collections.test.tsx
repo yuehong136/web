@@ -32,6 +32,7 @@ vi.mock('@/hooks/use-skill-request', () => ({
     mutate: mock.mutate,
     requestKey: (key: string) => key,
   }),
+  useSkillUpdates: () => () => undefined,
   useSkillOperation: () => ({ data: undefined }),
 }))
 vi.mock('@/hooks/use-skill-core-request', () => ({

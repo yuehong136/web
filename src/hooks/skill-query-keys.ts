@@ -20,7 +20,8 @@ export const skillKeys = {
   config: (space: string) => [...skillKeys.space(space), 'config'] as const,
   search: (space: string, query: string, mode: SkillSearchMode, page: number) =>
     [...skillKeys.space(space), 'search', query, mode, page] as const,
-  operation: (id: string) => ['skill-operation', id] as const,
+  operations: () => ['skill-operation'] as const,
+  operation: (id: string) => [...skillKeys.operations(), id] as const,
 }
 
 export const skillCoreKeys = {

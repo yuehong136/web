@@ -496,3 +496,51 @@ it('submits only the explicitly confirmed inactive version', async () => {
   expect(remove).toHaveBeenCalledWith(id, item, expect.any(String))
   expect(uninstall).not.toHaveBeenCalled()
 })
+
+it('rechecks the visible installation on a tab signal, ignoring untrusted contents and sending no asset ids', async () => {
+  let message: ((data: { data: unknown }) => void) | null = null
+  const send = vi.fn()
+  const close = vi.fn()
+  vi.stubGlobal(
+    'BroadcastChannel',
+    class {
+      postMessage = send
+      close = close
+      set onmessage(fn: typeof message) {
+        message = fn
+      }
+    },
+  )
+  client.setDefaultOptions({
+    queries: { staleTime: 300000, refetchOnWindowFocus: false, retry: false },
+  })
+  const { confirm, remaining, remove, uninstall } = await openVersion()
+  vi.mocked(skillsAPI.skill).mockResolvedValue(remaining)
+  await flushChanges(() => message?.({ data: remaining }))
+  expect(confirm.isConnected).toBe(true)
+  await flushChanges(() => message?.({ data: 'changed' }))
+  expect(skillsAPI.skill).toHaveBeenCalledWith(
+    id,
+    skillID,
+    expect.any(AbortSignal),
+  )
+  expect(confirm.isConnected).toBe(false)
+  expect(remove).not.toHaveBeenCalled()
+  expect(uninstall).not.toHaveBeenCalled()
+  expect(send).not.toHaveBeenCalled()
+  vi.spyOn(skillsAPI, 'operation').mockResolvedValue(operation)
+  await flushChanges(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter
+          key="completion"
+          initialEntries={[`/skills?operation=${id}`]}
+        >
+          <Harness />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  )
+  expect(close).toHaveBeenCalled()
+  await vi.waitFor(() => expect(send.mock.calls).toEqual([['changed']]))
+})

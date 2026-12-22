@@ -1,6 +1,11 @@
 import { v4 as uuidv4 } from 'uuid'
-import { useEffect, useRef } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef } from 'react'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 import { skillsAPI } from '@/api/skills'
 import type {
   AcceptedSkillOperation,
@@ -11,6 +16,46 @@ import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { skillKeys } from './skill-query-keys'
 
 export { skillKeys }
+
+const live = { staleTime: 0, refetchOnWindowFocus: true }
+
+function refreshAssets(client: QueryClient, except?: string) {
+  void client.invalidateQueries({ queryKey: skillKeys.all })
+  // Installation links and active status are live, even after a job is complete.
+  void client.invalidateQueries({
+    queryKey: skillKeys.operations(),
+    predicate: ({ queryKey, state: { data } }) =>
+      queryKey[1] !== except &&
+      !!data &&
+      typeof data === 'object' &&
+      'installation' in data,
+  })
+}
+
+// No content or identity crosses tabs. Each tab refreshes in its own session.
+export function useSkillUpdates() {
+  const client = useQueryClient()
+  const channel = useRef<BroadcastChannel | null>(null)
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    let bus: BroadcastChannel
+    try {
+      bus = new BroadcastChannel('cairvo:skill-assets')
+    } catch {
+      // Some embedded contexts only allow a refresh on focus.
+      return
+    }
+    channel.current = bus
+    bus.onmessage = ({ data }) => {
+      if (data === 'changed') refreshAssets(client)
+    }
+    return () => {
+      channel.current = null
+      bus.close()
+    }
+  }, [client])
+  return useCallback(() => channel.current?.postMessage('changed'), [])
+}
 
 export const useSkillCapabilities = () =>
   useQuery({
@@ -24,23 +69,27 @@ export const useSkillModels = () =>
   })
 export const useSkillSpaces = (params: SkillListParams) =>
   useQuery({
+    ...live,
     queryKey: skillKeys.spaces(params),
     queryFn: ({ signal }) => skillsAPI.spaces(params, signal),
   })
 export const useSkillSpace = (id: string) =>
   useQuery({
+    ...live,
     queryKey: skillKeys.space(id),
     queryFn: ({ signal }) => skillsAPI.space(id, signal),
     enabled: !!id,
   })
 export const useSkills = (space: string, params: SkillListParams) =>
   useQuery({
+    ...live,
     queryKey: skillKeys.skills(space, params),
     queryFn: ({ signal }) => skillsAPI.skills(space, params, signal),
     enabled: !!space,
   })
 export const useSkillDetail = (space: string, skill: string) =>
   useQuery({
+    ...live,
     queryKey: skillKeys.skill(space, skill),
     queryFn: ({ signal }) => skillsAPI.skill(space, skill, signal),
     enabled: !!space && !!skill,
@@ -79,9 +128,10 @@ export const useSkillSearch = (
 export const isSkillOperationTerminal = (state: string) =>
   ['succeeded', 'partial', 'failed'].includes(state)
 
-export function useSkillOperation(id: string) {
+export function useSkillOperation(id: string, notify: () => void) {
   const client = useQueryClient()
   const query = useQuery({
+    ...live,
     queryKey: skillKeys.operation(id),
     queryFn: ({ signal }) => skillsAPI.operation(id, signal),
     enabled: !!id,
@@ -93,9 +143,10 @@ export function useSkillOperation(id: string) {
   })
   const state = query.data?.state
   useEffect(() => {
-    if (state && isSkillOperationTerminal(state))
-      void client.invalidateQueries({ queryKey: skillKeys.all })
-  }, [client, id, state])
+    if (!state || !isSkillOperationTerminal(state)) return
+    refreshAssets(client, id)
+    notify()
+  }, [client, id, state, notify])
   return query
 }
 
