@@ -10,7 +10,7 @@ import {
   studioValue,
 } from '@/api/creative'
 import { cameraFrameMap } from '@/api/creative-offsets'
-import { matchesChecksum } from '@/api/creative-checksum'
+import { matchesChecksum, matchesPackage } from '@/api/creative-checksum'
 import { studioId as id, type Asset, type Clip } from '@/api/creative-document'
 import {
   isPortableRecipe,
@@ -110,17 +110,6 @@ function portable(card: SkillCard) {
   verify(isPortableRecipe(card))
 }
 
-// Native identities use compact, sorted UTF-8 JSON. Recipe keys are ASCII and numbers are integers.
-async function checkDigest(card: SkillCard, expected: string) {
-  const serialized = JSON.stringify(card.package, (_key, v: unknown) => {
-    if (!v || typeof v !== 'object' || Array.isArray(v)) return v
-    return Object.fromEntries(
-      Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-    )
-  })
-  verify(await matchesChecksum(new Blob([serialized]), expected))
-}
-
 function path(card: SkillCard) {
   portable(card)
   return (
@@ -153,7 +142,7 @@ async function checkedGuide(card: SkillCard, metadata: unknown) {
     meta.frame_map ===
       (recipe.tool === 'camera/1' ? cameraFrameMap(recipe) : null),
   )
-  await checkDigest(card, meta.digest)
+  verify(await matchesPackage(card.package, meta.digest))
   return meta
 }
 
@@ -255,7 +244,7 @@ export const experience = {
         (key === current.id || key === previous?.id) &&
           (o.on_cut !== null) === camera,
       )
-    await checkDigest(card, current.digest)
+    verify(await matchesPackage(card.package, current.digest))
     return data
   },
   async guide(card: SkillCard, language: GuideLanguage, signal?: AbortSignal) {

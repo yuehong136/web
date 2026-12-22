@@ -1,4 +1,13 @@
 export const experienceLabels = {
+  xpVerify: '核对本轮技能',
+  xpReceived: '本轮请求已匹配版本回执。回执只确认所选版本，回答内容仍需核对。',
+  xpSelection: '这里只能核对选中的版本，无法确认本轮请求是否包含它。',
+  xpProofOnly: '仅查看 · 不调用模型，不修改项目',
+  xpFrameTrial:
+    '从第 0 帧试算。仅显示配方里的取景参数，无法判断成片中人物是否停下。',
+  xpTailChanges: '末段取景参数仍有变化',
+  xpTailFixed: '第 {{first}}–{{last}} 帧取景参数不变，共 {{n}} 帧',
+  xpPinMismatch: '无法校验技能内容。请重新检查版本。',
   transfer_retired: '这项技能已停用。返回项目可查看原剪辑。',
   transfer_invalid: '此试用链接不可用。请在原窗口重新选择技能和目标。',
   transfer_outdated:

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Clapperboard } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
 import { creative } from '@/api/creative'
-import { getCurrentLanguage, ensureLocaleLoaded } from '@/locales/i18n'
+import { useTrialLocale } from './use-trial-locale'
 import {
   Dialog,
   DialogHeader,
@@ -37,15 +37,7 @@ export function QuickTrial({ close, choices, goal, initial, remember }: Props) {
   const owner = useAuthStore((s) =>
     [s.tenant?.id ?? s.user?.tenant_id, s.user?.id].join('/'),
   )
-  const locale = getCurrentLanguage()
-  const words = useQuery({
-    queryKey: ['trial-locale', locale],
-    queryFn: async () => {
-      await ensureLocaleLoaded(locale, ['creative'])
-      return true
-    },
-    staleTime: Infinity,
-  })
+  const words = useTrialLocale()
   const caps = useQuery({
     enabled: !origin,
     queryKey: ['creative', owner, 'capabilities'],

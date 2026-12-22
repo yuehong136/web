@@ -1,4 +1,17 @@
 export const experienceLabels = {
+  'creative.xpVerify': '이 대화의 스킬 확인',
+  'creative.xpReceived':
+    '요청과 버전 확인 기록이 일치합니다. 아래 스킬과 답변을 비교해 보세요.',
+  'creative.xpSelection':
+    '선택한 버전을 확인할 수 있습니다. 이 요청에 포함됐는지는 확인되지 않았습니다.',
+  'creative.xpProofOnly': '보기 전용 · 모델 호출이나 프로젝트 변경 없음',
+  'creative.xpFrameTrial':
+    '0프레임부터 구도 설정을 계산합니다. 실제 영상에서 인물이 멈추는지는 알 수 없습니다.',
+  'creative.xpTailChanges': '마지막 구간에서 구도 설정이 바뀝니다',
+  'creative.xpTailFixed':
+    '{{first}}~{{last}}프레임 동안 구도가 일정합니다 (총 {{n}}프레임)',
+  'creative.xpPinMismatch':
+    '스킬 내용을 확인할 수 없습니다. 버전을 다시 확인하세요.',
   'creative.transfer_retired':
     '이 스킬은 비활성화됐습니다. 프로젝트로 돌아가 편집본을 확인하세요.',
   'creative.transfer_invalid':

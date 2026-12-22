@@ -36,8 +36,9 @@ export function methodIssue(e: unknown): UseLabel {
   return 'failed'
 }
 export function useMethodOwner() {
-  const user = useAuthStore((s) => s.user)
-  return user?.id ? `${user.id}:${user.tenant_id ?? ''}` : ''
+  return useAuthStore(({ user, tenant }) =>
+    user?.id ? `${user.id}:${tenant?.id ?? user.tenant_id ?? ''}` : '',
+  )
 }
 export function useMethodOptions() {
   const owner = useMethodOwner()
@@ -66,8 +67,7 @@ export function selection(p: MethodPreview, implicit: boolean): Choice {
     tool: 'operation' in p.context ? p.context.operation.tool : undefined,
   }
 }
-// Scope rechecks to open views of knowledge-derived skills. A preview can
-// lose access independently of the authenticated session or the query cache.
+// A preview can lose access independently of session or query cache.
 export function sourceChecks(live: boolean) {
   return {
     staleTime: 0,
@@ -75,7 +75,11 @@ export function sourceChecks(live: boolean) {
     refetchInterval: live ? 15_000 : (false as const),
   }
 }
-export function useDisclosure(host: MethodHost, picks: MethodUse[]) {
+export function useDisclosure(
+  host: MethodHost,
+  picks: MethodUse[],
+  verify?: (item: MethodPreview) => Promise<void>,
+) {
   const owner = useMethodOwner()
   const instance = useId()
   const result = useQuery({
@@ -83,8 +87,8 @@ export function useDisclosure(host: MethodHost, picks: MethodUse[]) {
     queryKey: ['method-use', owner, instance, host, picks],
     queryFn: ({ signal }) =>
       Promise.all(
-        picks.map(({ pin, files, implicit }) =>
-          skillUse.preview(
+        picks.map(async ({ pin, files, implicit }) => {
+          const item = await skillUse.preview(
             {
               host,
               address: addressOf(pin),
@@ -93,16 +97,21 @@ export function useDisclosure(host: MethodHost, picks: MethodUse[]) {
               implicit,
             },
             signal,
-          ),
-        ),
+          )
+          await verify?.(item)
+          return item
+        }),
       ),
     gcTime: 0,
     retry: false,
-    ...sourceChecks(picks.some((p) => p.pin.provider === 'knowledge')),
+    ...sourceChecks(
+      !!verify || picks.some((p) => p.pin.provider === 'knowledge'),
+    ),
   })
   return {
     data: result.isError ? undefined : result.data,
     error: result.error,
     isFetching: result.isFetching,
+    refetch: result.refetch,
   }
 }

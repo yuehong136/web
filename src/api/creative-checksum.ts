@@ -1,8 +1,26 @@
+import type { SkillPackage } from '@/api/creative-recipes'
+
 export async function matchesChecksum(blob: Blob, expected: string) {
-  const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+  return matchesBytes(await blob.arrayBuffer(), expected)
+}
+
+async function matchesBytes(input: ArrayBuffer, expected: string) {
+  if (!globalThis.crypto?.subtle) return false
+  const bytes = await crypto.subtle.digest('SHA-256', input)
   return (
     Array.from(new Uint8Array(bytes), (v) =>
       v.toString(16).padStart(2, '0'),
     ).join('') === expected
   )
+}
+
+// Native identities use compact, sorted UTF-8 JSON. Recipe keys are ASCII and numbers are integers.
+export function matchesPackage(pack: SkillPackage, expected: string) {
+  const serialized = JSON.stringify(pack, (_key, v: unknown) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v
+    return Object.fromEntries(
+      Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    )
+  })
+  return matchesBytes(new TextEncoder().encode(serialized).buffer, expected)
 }

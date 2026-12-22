@@ -1,12 +1,24 @@
 import { useId } from 'react'
-import type { SkillCamera } from '@/api/creative-recipes'
+import { sameFraming, type SkillCamera } from '@/api/creative-recipes'
 import { mappedFrames } from '@/api/creative-offsets'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { useText } from './common'
-import { ZoomPlot } from './skill-stage'
+import { ZoomPlot } from './skill-zoom'
+import './skill-kit-frames.css'
+
+// The length of a constant ending can exceed the explicit hold reservation.
+// Look at the authored poses, never infer motion from zoom alone.
+export function fixedTail(keys: SkillCamera['points']) {
+  const end = keys.length - 1
+  let first = end
+  while (first > 0 && sameFraming(keys[first - 1], keys[end])) first--
+  if (first === end) return
+  const last = keys[end].at
+  return { first: keys[first].at, last, n: last - keys[first].at + 1 }
+}
 
 export function closestDuration(recipe: SkillCamera, frames: number) {
   for (let i = 0; i <= 286; i++) {
@@ -40,6 +52,7 @@ export function FramePreview({
   const coords =
     frames && recipe.points.map((p, i) => ({ ...p, at: frames[i] }))
   const point = coords?.[index]
+  const tail = coords && fixedTail(coords)
   const suggestion = !frames && ok ? closestDuration(recipe, n) : undefined
   const { hold } = recipe
   const label = tx('xpTrySpan')
@@ -114,6 +127,9 @@ export function FramePreview({
               </span>
             )}
           </div>
+          <output className="xp-tail">
+            {tail ? tx('xpTailFixed', tail) : tx('xpTailChanges')}
+          </output>
         </>
       ) : (
         <div className="xp-map-issue">

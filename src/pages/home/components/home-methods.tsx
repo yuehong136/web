@@ -25,6 +25,8 @@ import { MethodSet } from '@/components/skill-use/method-readable'
 import {
   methodIssue,
   useMethodOptions,
+  useMethodOwner,
+  type Choice,
   useDisclosure,
   useSkillText,
 } from '@/components/skill-use/model'
@@ -34,6 +36,10 @@ import {
   HomeMethodsContext,
   type MethodSession,
 } from '../hooks/use-home-methods'
+
+const Proof = lazyPanel(async () => ({
+  default: (await import('@/pages/creative/skill-proof')).SkillProof,
+}))
 
 const QuickTrial = lazyPanel(async () => ({
   default: (await import('@/pages/creative/quick-trial')).QuickTrial,
@@ -159,12 +165,25 @@ export function MethodStamp({ message: m }: { message: ChatMessage }) {
   const tx = useSkillText()
   const { data } = useMethodOptions()
   const choices = m.methods ?? []
+  const owner = useMethodOwner()
+  const [opened, inspect] = useState<Choice['use']>()
+  const active =
+    owner && data?.enabled && choices.find((item) => item.use === opened)
   return (
     <div className="mt-space-xs flex max-w-full flex-wrap items-center gap-space-xs text-xs">
       <ChoiceRow
         uses={choices.map((c) => c.use)}
         names={choices.map((c) => c.name)}
+        edit={data?.enabled ? inspect : undefined}
       />
+      {active && (
+        <Proof
+          key={owner + active.use.pin.digest}
+          choice={active}
+          confirmed={!!m.methodReceipt}
+          close={() => inspect(undefined)}
+        />
+      )}
       <span
         className="inline-flex items-center gap-space-xs"
         title={m.methodReceipt ?? undefined}

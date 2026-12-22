@@ -1,4 +1,16 @@
 export const experienceLabels = {
+  xpVerify: 'Check this turn’s skill',
+  xpReceived:
+    'The request matched its version receipt. Check the answer against the skill below.',
+  xpSelection:
+    'You can inspect the selected version. There is no receipt confirming it was included in this request.',
+  xpProofOnly: 'Read only · No model calls or project changes',
+  xpFrameTrial:
+    'Frame numbers start at 0. This checks the camera recipe, not whether the subject stops in the footage.',
+  xpTailChanges: 'Framing changes in the final interval',
+  xpTailFixed: 'Framing stays fixed for {{n}} frames ({{first}}–{{last}})',
+  xpPinMismatch:
+    'Could not verify the skill contents. Check the version again.',
   transfer_retired:
     'This skill has been disabled. Return to the project to view your cut.',
   transfer_invalid:

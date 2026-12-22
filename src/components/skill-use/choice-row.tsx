@@ -46,6 +46,7 @@ export function ChoiceRow({
                 type="button"
                 disabled={disabled}
                 className={style}
+                aria-haspopup="dialog"
                 title={tx('preview') + ' · ' + name}
                 onClick={() => edit(use)}
               >
