@@ -17,6 +17,7 @@ import {
   type Inspection,
   inspectionRegions,
 } from '@/pages/creative/stage/inspection'
+import { renderPlates } from '@/pages/creative/stage/plates'
 import { framing } from '@/pages/creative/stage/composition'
 import type { Joint, PerformanceTake } from '@/api/creative-performance'
 import { joints } from '@/api/creative-performance'
@@ -454,6 +455,28 @@ export class Viewport {
           ui.rest,
         )
       }
+    }
+  }
+  layers(size: readonly [number, number]) {
+    const { ui, rig, art, renderer } = this
+    if (this.disposed || this.drag || ui.before || ui.rest)
+      throw new Error('no_preview')
+    this.draw()
+    const camera = this.camera.clone()
+    const aspect = size[0] / size[1]
+    try {
+      const p = rig.pose(ui.take, ui.frame)
+      if (ui.eye === 'shot') frameCamera(camera, p, aspect)
+      else {
+        camera.aspect = aspect
+        camera.fov = 2 * Math.atan(18 / (p.lens * aspect)) * degree
+        camera.updateProjectionMatrix()
+      }
+      art.update(ui.take, p, rig.orbitPoint(ui.take, p), false)
+      return renderPlates(renderer, camera, art, rig.skin, size)
+    } finally {
+      renderer.setDrawingBufferSize(this.width, this.height, this.ratio)
+      this.draw()
     }
   }
   capture() {

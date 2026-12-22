@@ -1,13 +1,14 @@
 import { z } from 'zod'
-import { apiClient } from '@/api/client'
+import { apiClient, APIError } from '@/api/client'
 import {
   projectPath,
   studioBlob,
   studioConfig,
   studioValue,
+  studioWrite,
 } from '@/api/creative'
 import { matchesChecksum } from '@/api/creative-checksum'
-import { studioId } from '@/api/creative-document'
+import { assetSchema, studioId, type Format } from '@/api/creative-document'
 import type { PerformanceTake } from '@/api/creative-performance'
 import { pin, type MethodUse } from '@/api/skill-use-contract'
 
@@ -162,7 +163,91 @@ export type Bake = {
 }
 const previewRig =
   '85d32a80cdf3f35c09e657d19e76a9ea401c34b8bf18ff30e8775915b2dbfeef'
+export const plateOrder = [
+  'set',
+  'figure',
+  'hair',
+  'plate',
+  'banner',
+  'prop',
+] as const
+export type PlateName = (typeof plateOrder)[number]
+export type Plate = { piece: PlateName; png: Blob }
+export type FrameUpload = {
+  format: Format
+  frame: number
+  language: 'en' | 'zh'
+  planes: Plate[]
+  key: string
+}
 export const stageAPI = {
+  async layers(pid: string, input: FrameUpload) {
+    const { format, frame, language, planes, key } = input
+    const bounds = (
+      { wide: [1280, 720], tall: [720, 1280], square: [1080, 1080] } as const
+    )[format]
+    const parts = plateOrder.filter((p) =>
+      planes.some(({ piece }) => p === piece),
+    )
+    if (
+      !bounds ||
+      !['zh', 'en'].includes(language) ||
+      !Number.isInteger(frame) ||
+      frame < 0 ||
+      frame >= 43200 ||
+      !parts.length ||
+      planes.length !== parts.length ||
+      planes.some(
+        ({ piece, png }, i) =>
+          piece !== parts[i] ||
+          png.type !== 'image/png' ||
+          !png.size ||
+          png.size > 5 * 1024 * 1024,
+      )
+    )
+      throw new APIError(422, 'INVALID_ASSET', 'invalid_media')
+    const files = planes.map(
+      ({ piece, png }) =>
+        new File([png], piece + '.png', { type: 'image/png' }),
+    )
+    const query = new URLSearchParams({
+      gate: format,
+      frame: String(frame),
+      language,
+    })
+    const { items } = studioValue(
+      z.object({ items: z.array(assetSchema).length(planes.length) }),
+      await apiClient.uploadRepeated<unknown>(
+        projectPath(pid) + '/stage-frames/uploads?' + query,
+        'file',
+        files,
+        undefined,
+        studioWrite(key, 120000),
+      ),
+    )
+    if (
+      new Set(items.map((a) => a.id)).size !== items.length ||
+      items.some(({ origin, kind, properties }, i) => {
+        const r = origin.plate
+        return (
+          kind !== 'image' ||
+          origin.kind !== 'upload' ||
+          origin.kit !== 'stage-frame/1' ||
+          origin.piece !== parts[i] ||
+          !r ||
+          r.frame !== frame ||
+          r.format !== format ||
+          r.x + r.width > 1000 ||
+          r.y + r.height > 1000 ||
+          [r.x, r.y, r.width, r.height].some((v) => v % 25 !== 0) ||
+          properties.width !== (bounds[0] * r.width) / 1000 ||
+          properties.height !== (bounds[1] * r.height) / 1000
+        )
+      })
+    )
+      throw new APIError(502, 'INVALID_ASSET', 'invalid_media')
+    return items
+  },
   async catalog(pid: string, signal?: AbortSignal) {
     return studioValue(
       options,

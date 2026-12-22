@@ -193,6 +193,16 @@ export const assetSchema = z.object({
     index: z.number().int().min(0).max(3).optional(),
     kit: z.string().max(64).optional(),
     piece: z.string().max(64).optional(),
+    plate: z
+      .object({
+        format: orientation,
+        frame,
+        x: point,
+        y: point,
+        width: extent.max(1000),
+        height: extent.max(1000),
+      })
+      .optional(),
     pose: z.array(mount).max(48).optional(),
     socket: z.tuple([point, point]).optional(),
     raw: z.boolean().optional(),
@@ -233,6 +243,7 @@ export const capabilitySchema = z.discriminatedUnion('enabled', [
     planner: z.boolean(),
     blender: z.boolean().optional(),
     performance: z.literal('performance/1').optional(),
+    frame_layers: z.literal('stage-frame/1').optional(),
     shoots: z.boolean().optional(),
     skills: z.boolean().optional(),
     skill_render: z.boolean().optional(),

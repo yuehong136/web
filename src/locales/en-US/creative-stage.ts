@@ -1,4 +1,25 @@
 export const stageLabels = {
+  pgLayerFrame: 'Send frame to board as layers',
+  pgLift: 'Layers',
+  pgChooseParts: 'Choose parts to keep',
+  pgPlatePreview: 'Layer preview',
+  pgPlateSet: 'Set',
+  pgPlateBody: 'Figure',
+  pgPlateHair: 'Hair',
+  pgPlateArmour: 'Armour',
+  pgPlateSilk: 'Ribbons',
+  pgPlateProp: 'Prop',
+  pgSeparating: 'Separating parts by depth',
+  pgPlateNote:
+    'Toggle each part to preview it. Only visible layers are added. Occlusion follows this view.',
+  pgPlateLocal: 'Local preview · No model call or change to the shot',
+  pgPlateLimit: 'Room for {{n}} more on the board. Select fewer layers.',
+  pgAddPlates: 'Add to board ({{n}})',
+  plates_unavailable:
+    'Could not separate this frame. Check the 3D preview and retry.',
+  plates_in_library:
+    'Images saved to the library. The board changed. Add them from the library.',
+  frame_too_large: 'Each layer must be at most 5 MB.',
   pgTitle: 'Lan · The first orbit',
   pgLab: '3D stage',
   pgShort: '3D',

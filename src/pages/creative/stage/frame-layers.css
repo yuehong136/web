@@ -1,0 +1,175 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  .pg-lift {
+    gap: var(--space-xs);
+    padding-inline: var(--space-sm);
+  }
+  .pg-plates {
+    font-size: var(--text-sm);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    container: plate / inline-size;
+  }
+  .pg-plates header,
+  .pg-plates footer,
+  .pg-plate-loading,
+  .pg-plate-loading output {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+  }
+  .pg-plates header,
+  .pg-plates footer {
+    padding: var(--space-md) var(--space-lg);
+    justify-content: space-between;
+    flex: none;
+  }
+  .pg-plates header {
+    border-bottom: 1px solid var(--color-line);
+  }
+  .pg-plates footer {
+    border-top: 1px solid var(--color-line);
+  }
+  .pg-plate-loading {
+    justify-content: center;
+    padding: var(--space-lg);
+    min-height: min(42dvh, 19rem);
+  }
+  .pg-plate-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 27%);
+    gap: var(--space-lg);
+    padding: var(--space-lg);
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+  }
+  .pg-plate-matte {
+    min-height: min(48dvh, 20rem);
+    display: grid;
+    place-items: center;
+    container-type: size;
+    background: var(--color-canvas);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+  .pg-plate-stack,
+  .pg-plate-list button > span {
+    position: relative;
+    overflow: hidden;
+    --pg-tile: color-mix(in srgb, var(--color-fg-muted) 16%, transparent);
+    background: repeating-conic-gradient(
+        var(--pg-tile) 0% 25%,
+        transparent 0% 50%
+      )
+      0 0 / 20px 20px var(--color-overlay);
+  }
+  .pg-plate-stack img,
+  .pg-plate-list img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .pg-plate-stack img[hidden] {
+    display: none;
+  }
+  .pg-plates h3 {
+    font-weight: 600;
+  }
+  .pg-plate-list {
+    display: grid;
+    gap: var(--space-xs);
+    margin-block: var(--space-sm);
+  }
+  .pg-plate-list button {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-xs);
+    font-size: var(--text-sm);
+    text-align: start;
+    color: var(--color-fg-muted);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+  .pg-plate-list button:disabled {
+    cursor: default;
+  }
+  .pg-plate-list button[aria-pressed='true'] {
+    color: var(--color-fg);
+  }
+  .pg-plate-list button:not(:disabled):hover {
+    background: var(--color-accent-soft);
+  }
+  .pg-plate-list button:focus-visible {
+    outline: 2px solid var(--color-accent-solid);
+    outline-offset: 1px;
+  }
+  .pg-plate-list button > span {
+    width: 3.5rem;
+    height: 2rem;
+    border-radius: var(--radius-sm);
+    background-size: 10px 10px;
+  }
+  .pg-plate-list button[aria-pressed='false'] img {
+    opacity: 0.38;
+  }
+  .pg-plate-list button svg {
+    margin-inline-start: auto;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .pg-plate-list button[aria-pressed='true'] svg {
+    color: var(--color-accent-fg);
+  }
+  .pg-plates header p,
+  .pg-plates aside p,
+  .pg-plates footer output {
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+  }
+  .pg-plates .cs-problem {
+    margin-inline: var(--space-lg);
+    margin-block-end: var(--space-md);
+  }
+  @container plate (width < 40rem) {
+    .pg-plate-main {
+      display: flex;
+      flex-direction: column;
+      padding: var(--space-sm);
+      gap: var(--space-sm);
+    }
+    .pg-plate-matte {
+      min-height: clamp(8rem, 27dvh, 16rem);
+    }
+    .pg-plate-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-block: var(--space-xs);
+    }
+    .pg-plate-list button {
+      font-size: var(--text-xs);
+      gap: var(--space-xs);
+    }
+    .pg-plate-list button > span {
+      width: min(24%, 2.5rem);
+    }
+    .pg-plates header,
+    .pg-plates footer {
+      padding: var(--space-sm);
+      gap: var(--space-xs);
+    }
+    .pg-plates footer {
+      flex-wrap: wrap;
+    }
+    .pg-plates footer button {
+      width: 100%;
+    }
+  }
+}

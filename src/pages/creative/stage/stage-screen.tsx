@@ -29,6 +29,7 @@ import { Problem, Tool, useText } from '@/pages/creative/common'
 import { download } from '@/pages/creative/download'
 import { timecode } from '@/pages/creative/timeline'
 import { Viewport, type Display } from '@/pages/creative/stage/viewport'
+import { FrameLayers } from '@/pages/creative/stage/frame-layers'
 import { InspectionBar } from '@/pages/creative/stage/inspection-bar'
 import { SeamCheck } from '@/pages/creative/stage/seam-check'
 import { FramingPanel } from '@/pages/creative/stage/framing-panel'
@@ -199,6 +200,13 @@ export function StageScreen({
             {tx('pgOrbit')}
           </button>
         </div>
+        <FrameLayers
+          s={s}
+          capture={(size) => viewport.current?.layers(size)}
+          disabled={
+            !ready || !!failure || waiting || compare || s.playing || s.rest
+          }
+        />
         {orbit && (
           <>
             <Tool

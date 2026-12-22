@@ -1,4 +1,26 @@
 export const stageLabels = {
+  'creative.pgLayerFrame': '현재 프레임을 레이어로 보드에 추가',
+  'creative.pgLift': '레이어',
+  'creative.pgChooseParts': '저장할 파트 선택',
+  'creative.pgPlatePreview': '레이어 미리 보기',
+  'creative.pgPlateSet': '무대',
+  'creative.pgPlateBody': '인물',
+  'creative.pgPlateHair': '머리카락',
+  'creative.pgPlateArmour': '갑옷',
+  'creative.pgPlateSilk': '리본',
+  'creative.pgPlateProp': '소품',
+  'creative.pgSeparating': '깊이에 따라 파트 분리 중',
+  'creative.pgPlateNote':
+    '파트를 눌러 표시 여부를 전환하세요. 현재 시점에서 보이는 레이어만 추가됩니다.',
+  'creative.pgPlateLocal': '로컬 미리 보기 · 모델 호출이나 원본 샷 변경 없음',
+  'creative.pgPlateLimit':
+    '보드에 {{n}}개 더 추가할 수 있습니다. 선택을 줄이세요.',
+  'creative.pgAddPlates': '보드에 {{n}}개 추가',
+  'creative.plates_unavailable':
+    '프레임을 분리할 수 없습니다. 3D 미리 보기를 확인한 후 다시 시도하세요.',
+  'creative.plates_in_library':
+    '보드가 변경되었습니다. 프로젝트에 저장된 이미지를 소재 목록에서 추가하세요.',
+  'creative.frame_too_large': '각 레이어의 최대 크기는 5MB입니다.',
   'creative.pgTitle': '란 · 별의 각성',
   'creative.pgLab': '3D 촬영장',
   'creative.pgShort': '3D',

@@ -46,7 +46,7 @@ export type Decision = {
   basis: PerformanceTake
   draft: PerformanceTake
 }
-export type Commands = { save: () => void; back: () => void }
+export type Commands = { save: () => void; back: () => void; board: () => void }
 export const articulation: Record<Joint, Channel> = {
   LeftHand: 'wristL',
   LeftForeArm: 'bendL',
@@ -71,6 +71,7 @@ export const articulation: Record<Joint, Channel> = {
 }
 export function useStage({
   back,
+  board,
   save,
   subject,
 }: { subject: Segment } & Commands) {
@@ -442,6 +443,7 @@ export function useStage({
     timeline,
     save,
     back,
+    board,
   }
 }
 export type Stage = ReturnType<typeof useStage>

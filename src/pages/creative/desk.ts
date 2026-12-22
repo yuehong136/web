@@ -104,7 +104,8 @@ function focusEdit(s: Desk, edit: SceneEdit) {
     edit.document.audio.some((a) => a.id === key)
   return {
     frame: bounded(edit.document, edit.frame ?? s.frame),
-    focus: clip ? key : s.view === 'board' ? s.focus : '',
+    // Moving a posed frame to the board keeps the originating shot selected.
+    focus: clip ? key : s.view === 'board' || layer ? s.focus : '',
     layer: layer ? key : s.view !== 'board' ? s.layer : '',
     playing: false,
     loop: null,

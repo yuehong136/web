@@ -246,9 +246,9 @@ export function Workspace({
     !reviewing &&
     !directing &&
     !orchestrating
-  const viewStage = (open: boolean) => {
-    store.getState().setView('cut')
-    store.getState().inspect(null)
+  const viewStage = (open: boolean, board = false) => {
+    store.getState().setView(board ? 'board' : 'cut')
+    store.getState().inspect(board ? 'layers' : null)
     void navigate(
       {
         pathname: location.pathname,
@@ -260,7 +260,13 @@ export function Workspace({
     if (!open)
       requestAnimationFrame(() =>
         root.current
-          ?.querySelector<HTMLButtonElement>('.cs-launch-stage')
+          ?.querySelector<HTMLButtonElement>(
+            board
+              ? compact
+                ? '.cs-board-dock button:not(:disabled)'
+                : '.cs-layer-name[aria-pressed="true"]'
+              : '.cs-launch-stage',
+          )
           ?.focus(),
       )
   }
@@ -402,7 +408,11 @@ export function Workspace({
         <Suspense
           fallback={<output className="m-auto">{tx('loading')}</output>}
         >
-          <PerformanceStage save={save} back={() => viewStage(false)} />
+          <PerformanceStage
+            save={save}
+            back={() => viewStage(false)}
+            board={() => viewStage(false, true)}
+          />
         </Suspense>
       )}
       <Activity
