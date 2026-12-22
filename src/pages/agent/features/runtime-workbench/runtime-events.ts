@@ -131,9 +131,12 @@ export function createRuntimeEventReducer(): RuntimeEventReducer {
         }))
 
       if (failure) {
+        // A successful sibling's preview is not the answer to a failed run.
+        // Only keep text actually streamed by Message before the error.
+        const content = answers[assistantId]?.content || failure
         changes.push((message) => ({
           ...message,
-          content: message.content || failure,
+          content,
           error: failure,
           // A reader who is not shown the backend's text still gets a failed step.
           ...(failureText

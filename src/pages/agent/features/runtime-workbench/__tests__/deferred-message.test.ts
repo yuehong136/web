@@ -12,9 +12,9 @@ const start = (component_id: string) => ({
   event: 'node_started',
   data: { component_id },
 })
-const finish = (component_id: string, error?: string) => ({
+const finish = (component_id: string, error?: string, content?: string) => ({
   event: 'node_finished',
-  data: { component_id, error },
+  data: { component_id, error, outputs: { content } },
 })
 const tool = {
   component_id: agent,
@@ -209,3 +209,100 @@ it.each([false, true])(
     if (reader) expect(JSON.stringify(row)).not.toContain(message)
   },
 )
+
+const second = 'Agent:second'
+const modelError = 'Model execution failed.'
+const streamError = 'Model stream failed.'
+const unopened = 'Stream was not consumed.'
+
+for (const reversed of [true, false]) {
+  const models = reversed ? [second, agent] : [agent, second]
+  it.each([agent, second, 'both'])(
+    'preserves parallel model results for failure of %s with ' +
+      models[0] +
+      ' first',
+    async (failed) => {
+      const failedStep = (id: string) => id === failed || failed === 'both'
+      const { status, row, steps } = await consume(
+        [
+          ...models.map(start),
+          ...call,
+          ...models.map((id) =>
+            failedStep(id)
+              ? finish(id, modelError)
+              : finish(id, undefined, 'sibling preview'),
+          ),
+          { event: 'error', message: modelError, code: 500, data: false },
+        ],
+        false,
+      )
+      expect(status).toBe(AgentRuntimeStatus.ERROR)
+      expect(row.isStreaming).toBe(false)
+      expect(row.answerCompleted).not.toBe(true)
+      expect(row.content).toBe(modelError)
+      expect(steps.map((s) => [s.componentId, s.status])).toEqual(
+        models.map((id) => [id, failedStep(id) ? 'error' : 'success']),
+      )
+      expect(steps.flatMap((s) => s.tools)).toHaveLength(1)
+    },
+  )
+  it.each([true, false])(
+    'settles the other template before retry with ' +
+      models[0] +
+      ' first (reader %s)',
+    async (reader) => {
+      const templates = reversed ? [first, last] : [last, first]
+      const opening = [
+        ...models.map(start),
+        finish(agent),
+        ...templates.map(start),
+      ]
+      const earlier = [delta('Calpha-beta'), finish(last)]
+      const failed = await consume(
+        [
+          ...opening,
+          ...(reversed ? [] : earlier),
+          delta('Aalpha-beta, Balpha'),
+          finish(second, streamError),
+          finish(first, streamError),
+          ...(reversed ? [finish(last, unopened)] : []),
+          { event: 'error', message: streamError, code: 500, data: false },
+        ],
+        reader,
+      )
+      expect(failed.status).toBe(AgentRuntimeStatus.ERROR)
+      expect(failed.row.isStreaming).toBe(false)
+      expect(failed.row.answerCompleted).not.toBe(true)
+      expect(failed.row.content).toBe(
+        (reversed ? '' : 'Calpha-beta') + 'Aalpha-beta, Balpha',
+      )
+      expect(failed.steps.find((s) => s.componentId === last)?.status).toBe(
+        reversed ? 'error' : 'success',
+      )
+      expect(
+        failed.steps
+          .filter((s) => [first, second].includes(s.componentId))
+          .map((s) => s.status),
+      ).toEqual(['error', 'error'])
+      expect(failed.steps.some((s) => s.status === 'abort')).toBe(false)
+      if (reader) expect(JSON.stringify(failed.row)).not.toContain(unopened)
+      const retry = await consume(
+        [
+          ...opening,
+          ...(reversed ? [] : earlier),
+          delta('Aalpha-beta, Balpha-two'),
+          finish(second),
+          finish(first),
+          ...(reversed ? earlier : []),
+          ...success,
+        ],
+        reader,
+      )
+      expect(retry.status).toBe(AgentRuntimeStatus.SUCCESS)
+      expect(retry.row.error).toBeFalsy()
+      expect(retry.row.isStreaming).toBe(false)
+      expect(retry.row.answerCompleted).toBe(true)
+      expect(retry.steps.map((s) => s.status)).toEqual(Array(4).fill('success'))
+    },
+  )
+}
