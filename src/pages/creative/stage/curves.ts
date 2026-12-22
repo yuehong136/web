@@ -3,12 +3,13 @@ import {
   type Channel,
   type Keyframe,
   type MotionReceipt,
+  type MotionWindow,
+  type Pickup,
   type PerformanceTake,
   type Tracks,
   channels,
   controls,
   performanceSchema,
-  validTracks,
 } from '@/api/creative-performance'
 
 export const bound = (v: number, min: number, max: number) =>
@@ -50,8 +51,70 @@ export function sample(keys: Keyframe[] | undefined, f: number, fallback = 0) {
   }
   return keys[keys.length - 1].value
 }
+export function activePickup(source: PerformanceTake, key: Channel, f: number) {
+  return source.pickups?.find((p) => p.start <= f && f < p.end && p.tracks[key])
+}
+export function rowAt(source: PerformanceTake, key: Channel, f: number) {
+  return (activePickup(source, key, f) ?? source).tracks[key]
+}
+export function effectiveKeys(source: PerformanceTake, key: Channel) {
+  const base = source.tracks[key] ?? []
+  if (!source.pickups) return base
+  return [
+    ...base.filter((k) => !activePickup(source, key, k.frame)),
+    ...source.pickups.flatMap((p) => p.tracks[key] ?? []),
+  ].sort((a, b) => a.frame - b.frame)
+}
+export function used(source: PerformanceTake) {
+  return channels.filter(
+    (k) => source.tracks[k] || source.pickups?.some((p) => p.tracks[k]),
+  )
+}
+function consolidate(
+  source: PerformanceTake,
+  pickups: Pickup[],
+): PerformanceTake {
+  const take = { ...source }
+  if (pickups.length) take.pickups = pickups
+  else delete take.pickups
+  return take
+}
+function writeRow(
+  source: PerformanceTake,
+  key: Channel,
+  frame: number,
+  keys: Keyframe[],
+) {
+  const part = activePickup(source, key, frame)
+  const tracks = { ...(part ?? source).tracks }
+  if (keys.length) tracks[key] = keys
+  else delete tracks[key]
+  if (!part) return { ...source, tracks }
+  return consolidate(
+    source,
+    (source.pickups ?? []).flatMap((p) =>
+      p !== part ? [p] : Object.keys(tracks).length ? [{ ...p, tracks }] : [],
+    ),
+  )
+}
+export function omitPickup(
+  source: PerformanceTake,
+  area: MotionWindow,
+  key?: Channel,
+) {
+  return consolidate(
+    source,
+    (source.pickups ?? []).flatMap((p) => {
+      if (area.start !== p.start || area.end !== p.end) return [p]
+      const tracks = { ...p.tracks }
+      for (const k of keyed(tracks))
+        if ((!key || key === k) && !source.pins.includes(k)) delete tracks[k]
+      return Object.keys(tracks).length ? [{ ...p, tracks }] : []
+    }),
+  )
+}
 export function at(source: PerformanceTake, key: Channel, f: number) {
-  return sample(source.tracks[key], f, controls[key][2])
+  return sample(rowAt(source, key, f), f, controls[key][2])
 }
 export type Pose = Record<Channel, number>
 export function evaluate(source: PerformanceTake, f: number): Pose {
@@ -68,33 +131,50 @@ export function setKeys(
   frame: number,
   ease?: Keyframe['ease'],
 ) {
-  const tracks = { ...source.tracks }
+  let take = source
   for (const channel of channels) {
     const v = changes[channel]
     if (v === undefined || source.pins.includes(channel)) continue
     const [min, max] = controls[channel]
-    const keys = tracks[channel] ?? []
+    const keys = rowAt(take, channel, frame) ?? []
     const k = keys.find((x) => x.frame === frame)
     const value = bound(Math.round(v), min, max)
-    tracks[channel] = [
+    const next: Keyframe[] = [
       ...keys.filter((x) => x !== k),
       { frame, value, ease: ease ?? k?.ease ?? 'smooth' },
-    ].sort((a, b) => a.frame - b.frame)
+    ]
+    take = writeRow(
+      take,
+      channel,
+      frame,
+      next.sort((a, b) => a.frame - b.frame),
+    )
   }
-  return { ...source, tracks }
+  return take
 }
 export function removeKeys(
   source: PerformanceTake,
   channel: Channel,
   frame?: number,
 ) {
-  const keys = source.tracks[channel]
-  if (!keys || source.pins.includes(channel)) return source
-  const tracks = { ...source.tracks }
-  const rest = frame === undefined ? [] : keys.filter((k) => k.frame !== frame)
-  if (rest.length) tracks[channel] = rest
-  else delete tracks[channel]
-  return { ...source, tracks }
+  if (source.pins.includes(channel)) return source
+  if (frame === undefined) {
+    const tracks = { ...source.tracks }
+    delete tracks[channel]
+    let take = { ...source, tracks }
+    for (const part of source.pickups ?? [])
+      take = omitPickup(take, part, channel)
+    return take
+  }
+  const row = rowAt(source, channel, frame)
+  return row
+    ? writeRow(
+        source,
+        channel,
+        frame,
+        row.filter((k) => k.frame !== frame),
+      )
+    : source
 }
 export function moveKey(
   source: PerformanceTake,
@@ -102,10 +182,11 @@ export function moveKey(
   from: number,
   to: number,
 ) {
-  const keys = source.tracks[key]
+  const keys = rowAt(source, key, from)
   if (
     source.pins.includes(key) ||
     !keys ||
+    activePickup(source, key, from) !== activePickup(source, key, to) ||
     from === to ||
     !keys.some((k) => k.frame === from) ||
     keys.some((k) => k.frame === to) ||
@@ -116,7 +197,7 @@ export function moveKey(
   const next = keys
     .map((k) => (k.frame === from ? { ...k, frame: to } : k))
     .sort((a, b) => a.frame - b.frame)
-  return { ...source, tracks: { ...source.tracks, [key]: next } }
+  return writeRow(source, key, from, next)
 }
 export function pin(source: PerformanceTake, key: Channel) {
   return {
@@ -131,8 +212,75 @@ export function overlay(
   patch: MotionReceipt['patch'],
 ): PerformanceTake | null {
   if (!patch || source.pins.some((k) => patch.tracks[k])) return null
-  const draft = { ...source, tracks: { ...source.tracks, ...patch.tracks } }
+  const { window, tracks } = patch
+  const parts = source.pickups ?? []
+  let draft = source
+  if (window) {
+    const part = parts.find(
+      (p) => p.start === window.start && p.end === window.end,
+    )
+    draft = consolidate(
+      source,
+      part
+        ? parts.map((p) =>
+            p !== part ? p : { ...p, tracks: { ...p.tracks, ...tracks } },
+          )
+        : [...parts, { ...window, tracks }],
+    )
+  } else {
+    for (const k of keyed(tracks)) draft = removeKeys(draft, k)
+    draft = { ...draft, tracks: { ...draft.tracks, ...tracks } }
+  }
   return performanceSchema.safeParse(draft).success ? draft : null
+}
+
+function mapPickups(
+  source: PerformanceTake,
+  frames: number,
+  project: (at: number) => number,
+): Pickup[] {
+  const parts: Pickup[] = []
+  for (const pick of source.pickups ?? []) {
+    const start = bound(project(pick.start), 0, frames),
+      end = bound(project(pick.end), 0, frames)
+    if (start >= end) continue
+    const part = parts.find((p) => p.start === start && p.end === end) ?? {
+      start,
+      end,
+      tracks: {} as Tracks,
+    }
+    if (!parts.includes(part)) parts.push(part)
+    for (const k of keyed(pick.tracks)) {
+      const keys = pick.tracks[k]!
+      const dest = new Map<number, Keyframe>()
+      for (const key of keys) {
+        const frame = bound(project(key.frame), start, end - 1)
+        dest.set(frame, { ...key, frame })
+      }
+      // Sample the retained side of a split inside a pickup.
+      for (const frame of [start, end - 1]) {
+        const original = keys.findLast((v) => project(v.frame) <= frame)
+        const next = keys.find((v) => project(v.frame) >= frame)
+        if (
+          original &&
+          next &&
+          project(original.frame) < frame &&
+          project(next.frame) > frame
+        ) {
+          const ordered = keys.map((x) => ({ ...x, frame: project(x.frame) }))
+          dest.set(frame, {
+            ...original,
+            frame,
+            value: Math.round(sample(ordered, frame)),
+          })
+        }
+      }
+      part.tracks[k] = Array.from(dest.values()).sort(
+        (a, b) => a.frame - b.frame,
+      )
+    }
+  }
+  return parts
 }
 // Retime only when a different duration arrives through an exchange. Last value wins on a collapsed frame.
 export function fitTake(source: PerformanceTake, frames: number) {
@@ -148,7 +296,10 @@ export function fitTake(source: PerformanceTake, frames: number) {
     }
     tracks[key] = Array.from(map.values())
   }
-  return { ...source, frames, tracks }
+  return consolidate(
+    { ...source, frames, tracks },
+    mapPickups(source, frames, (n) => Math.round((n * frames) / source.frames)),
+  )
 }
 // A cut keeps the original frame values at both boundaries. Extending an end holds its last pose.
 // Clipped smooth segments get two internal samples where space permits to keep timing close.
@@ -197,7 +348,11 @@ export function windowTake(
       .map((k) => ({ ...k, frame: k.frame - from }))
       .sort((a, b) => a.frame - b.frame)
   }
-  let budget = 512 - Object.values(tracks).reduce((n, v) => n + v.length, 0)
+  const parts = mapPickups(source, to - from, (n) => n - from)
+  let budget =
+    512 -
+    parts.reduce((n, p) => n + points(p.tracks), 0) -
+    Object.values(tracks).reduce((n, v) => n + v.length, 0)
   for (const [channel, key] of extra) {
     const row = tracks[channel]!
     if (
@@ -210,10 +365,16 @@ export function windowTake(
       budget--
     }
   }
-  return { performance: { ...source, tracks, frames: to - from } }
+  return {
+    performance: consolidate({ ...source, tracks, frames: to - from }, parts),
+  }
+}
+function points(tracks: Tracks) {
+  return Object.values(tracks).reduce((n, v) => n + v.length, 0)
 }
 export function keyCount(take: PerformanceTake) {
-  return validTracks(take.tracks, take.frames)
-    ? Object.values(take.tracks).reduce((n, v) => n + v.length, 0)
+  return performanceSchema.safeParse(take).success
+    ? points(take.tracks) +
+        (take.pickups ?? []).reduce((n, p) => n + points(p.tracks), 0)
     : Infinity
 }

@@ -138,10 +138,24 @@ export function validTracks(m: Tracks, frames: number, limit = 512) {
   }
   return true
 }
+const windowFields = { start: n(0, 43199), end: n(1, 43200) }
+const windowSchema = z.strictObject(windowFields).refine((w) => w.start < w.end)
+export type MotionWindow = z.infer<typeof windowSchema>
+const pickupSchema = z
+  .strictObject({ ...windowFields, tracks })
+  .refine(
+    (p) =>
+      p.start < p.end &&
+      Object.keys(p.tracks).length > 0 &&
+      validTracks(p.tracks, p.end) &&
+      Object.values(p.tracks).every((keys) => keys[0].frame >= p.start),
+  )
+export type Pickup = z.infer<typeof pickupSchema>
+
 export const performanceSchema = z
   .strictObject({
     version: z.literal('performance/1'),
-    rig: z.literal('lan/1'),
+    rig: z.string().regex(/^[a-z][a-z0-9-]{0,47}\/[1-9][0-9]{0,5}$/),
     frames: n(1, 43200),
     look: z.strictObject({
       palette: z.enum(['jade', 'ivory', 'plum']),
@@ -160,26 +174,60 @@ export const performanceSchema = z
       .max(channels.length)
       .refine((v) => new Set(v).size === v.length),
     tracks,
+    pickups: z.array(pickupSchema).min(1).max(24).optional(),
   })
-  .refine((v) => validTracks(v.tracks, v.frames))
+  .refine((v) => {
+    let left = 512
+    const list = v.pickups ?? []
+    for (const [i, p] of list.entries()) {
+      if (
+        p.end > v.frames ||
+        list
+          .slice(0, i)
+          .some(
+            (prev) =>
+              (p.start === prev.start && p.end === prev.end) ||
+              (p.start < prev.end &&
+                prev.start < p.end &&
+                channels.some((k) => prev.tracks[k] && p.tracks[k])),
+          )
+      )
+        return false
+      left -= Object.values(p.tracks).reduce((n, v) => n + v.length, 0)
+    }
+    return left >= 0 && validTracks(v.tracks, v.frames, left)
+  })
 
 export type PerformanceTake = z.infer<typeof performanceSchema>
 export const motionSchema = z
   .strictObject({
     scope,
+    window: windowSchema.optional(),
+    channels: z.array(channel).min(1).max(channels.length).optional(),
     base: z.string().regex(/^[0-9a-f]{64}$/),
     patch: z
       .strictObject({
         scope,
         note: z.string().min(1).max(360),
+        window: windowSchema.optional(),
         tracks,
       })
       .nullable(),
   })
   .refine(
-    ({ scope, patch }) =>
+    ({ scope, patch, window, channels }) =>
       !patch ||
       (patch.scope === scope &&
+        patch.window?.start === window?.start &&
+        patch.window?.end === window?.end &&
+        (!window ||
+          Object.values(patch.tracks).every((keys) =>
+            keys.every((k) => k.frame >= window.start && k.frame < window.end),
+          )) &&
+        (!channels ||
+          Object.keys(patch.tracks).every((k) =>
+            channels.some((c) => k === c),
+          )) &&
         Object.keys(patch.tracks).length > 0 &&
         Object.keys(patch.tracks).every((key) =>
           ranges[scope].some((c) => c === key),

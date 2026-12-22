@@ -14,6 +14,9 @@ import {
   evaluate,
   fitTake,
   moveKey,
+  omitPickup,
+  effectiveKeys,
+  windowTake,
   overlay,
   pin,
   removeKeys,
@@ -51,8 +54,10 @@ const doc: Cut = {
 it('round trips strict per-placement curves and rejects unaddressable channels', () => {
   expect(cutSchema.parse(doc)).toEqual(doc)
   expect(channels.length).toBe(48)
+  expect(performanceSchema.parse({ ...take, rig: 'nova/2' }).rig).toBe('nova/2')
   for (const patch of [
-    { rig: 'lan/2' },
+    { rig: '../lan/2' },
+    { rig: 'lan/0' },
     { pins: ['turn', 'turn'] },
     { pins: ['run'] },
     { bind: { Hips: { x: 31, y: 0, z: 0, influence: 0 } } },
@@ -123,4 +128,54 @@ it('windows both sides of splits, extends end holds, and locks the entire bindin
       new Map(),
     ),
   ).toThrow()
+})
+
+it('overlays only the selected lanes and frames without resampling the underlying motion', () => {
+  const window = { start: 24, end: 48 }
+  const patch = {
+    scope: 'action' as const,
+    note: 'cue',
+    window,
+    tracks: { bendL: [{ frame: 36, value: 101, ease: 'smooth' as const }] },
+  }
+  const draft = overlay(take, patch)!
+  expect(draft.tracks).toEqual(take.tracks)
+  for (let f = 0; f < 72; f++) {
+    expect(at(draft, 'turn', f)).toBe(at(take, 'turn', f))
+    expect(at(draft, 'bendL', f)).toBe(
+      f >= 24 && f < 48 ? 101 : at(take, 'bendL', f),
+    )
+  }
+  expect(effectiveKeys(draft, 'bendL').map((k) => k.frame)).toEqual([0, 36, 69])
+  expect(moveKey(draft, 'bendL', 36, 11)).toBe(draft)
+  const edited = setKeys(moveKey(draft, 'bendL', 36, 31), { bendL: 89 }, 35)
+  expect(edited.pickups?.[0].tracks.bendL?.map((k) => k.frame)).toEqual([
+    31, 35,
+  ])
+  expect(edited.tracks).toEqual(take.tracks)
+  expect(omitPickup(edited, window)).toEqual(take)
+  expect(removeKeys(draft, 'bendL', 36)).toEqual(take)
+  expect(
+    overlay(draft, { ...patch, window: { start: 23, end: 37 } }),
+  ).toBeNull()
+  expect(
+    overlay(draft, { ...patch, window: { start: 20, end: 35 } }),
+  ).toBeNull()
+  const part = windowTake(
+    { ...doc.clips[0], performance: draft },
+    32,
+    72,
+  ).performance!
+  expect(part.pickups?.[0]).toMatchObject({ start: 0, end: 16 })
+  expect(at(part, 'bendL', 0)).toBe(101)
+  expect(performanceSchema.safeParse(fitTake(draft, 36)).success).toBe(true)
+  expect(
+    motionSchema.safeParse({
+      scope: 'action',
+      base: 'a'.repeat(64),
+      window,
+      channels: ['bendR'],
+      patch,
+    }).success,
+  ).toBe(false)
 })

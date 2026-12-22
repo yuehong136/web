@@ -187,6 +187,7 @@ export const assetSchema = z.object({
       'voice',
       'sample',
       'render',
+      'performance',
     ]),
     action: z.enum(['frame', 'camera', 'layout', 'motion', 'edit']).optional(),
     index: z.number().int().min(0).max(3).optional(),
@@ -198,6 +199,11 @@ export const assetSchema = z.object({
     revision_id: id.optional(),
     source_id: id.optional(),
     file_id: id.optional(),
+    clip_id: id.optional(),
+    motion: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
   }),
 })
 export const snapshotSchema = z.object({
@@ -225,6 +231,7 @@ export const capabilitySchema = z.discriminatedUnion('enabled', [
     enabled: z.literal(true),
     fps: z.literal(24),
     planner: z.boolean(),
+    blender: z.boolean().optional(),
     performance: z.literal('performance/1').optional(),
     shoots: z.boolean().optional(),
     skills: z.boolean().optional(),

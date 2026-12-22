@@ -4,6 +4,7 @@ import {
   Color,
   Float32BufferAttribute,
   Group,
+  LoadingManager,
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -19,6 +20,7 @@ import {
   type Joint,
   type PerformanceTake,
 } from '@/api/creative-performance'
+import { stageAPI, type StageRig } from '@/api/creative-stage'
 import { bound } from '@/pages/creative/stage/curves'
 
 type Outfit = PerformanceTake['look']
@@ -69,10 +71,28 @@ function shape(p: Vector3, look: Outfit) {
 }
 
 const adjustable = new Set<string>(joints)
-export async function readActor() {
-  return new LanSkin((await new GLTFLoader().loadAsync(lan)).scene)
+export async function readActor(
+  pid: string,
+  rig: string,
+  source?: StageRig,
+  signal?: AbortSignal,
+) {
+  if ((source && source.rig !== rig) || (!source && rig !== 'lan/1'))
+    throw new Error('invalid_rig')
+  const manager = new LoadingManager()
+  // Registered humanoids are self-contained GLBs. No texture, buffer or extension may fetch a URL.
+  manager.setURLModifier(() => {
+    throw new Error('external_resource')
+  })
+  const file = source
+    ? await new GLTFLoader(manager).parseAsync(
+        await stageAPI.model(pid, source.asset, signal),
+        '',
+      )
+    : await new GLTFLoader().loadAsync(lan)
+  return new ActorSkin(file.scene, rig)
 }
-export class LanSkin {
+export class ActorSkin {
   readonly bones = new Map<string, Bone>()
   readonly base = new Map<string, Vector3>()
   readonly layers: Layer[] = []
@@ -89,8 +109,11 @@ export class LanSkin {
   private weightKey = ''
   private focus: Joint | null = null
 
-  constructor(readonly root: Group) {
-    root.name = 'Lan'
+  constructor(
+    readonly root: Group,
+    rig = 'humanoid',
+  ) {
+    root.name = rig
     root.updateMatrixWorld(true)
     const meshes: Part[] = []
     root.traverse((obj) => {

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Loader, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import type { Bake } from '@/api/creative-stage'
 import type { EditorPackage } from '@/api/creative-exchange'
 import { jobs, pending, type Plan, type Receipt } from '@/api/creative-jobs'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { isDirty } from './desk'
 import { dateTime, Problem, Tool, useText } from './common'
 
 type Request =
+  | { kind: 'bake'; body: Bake; key: string }
   | { kind: 'plan'; body: Plan; key: string }
   | { kind: 'review' | 'package'; body: EditorPackage; key: string }
   | { job: Receipt; action: 'cancel' | 'resume' }
@@ -21,7 +23,9 @@ export function useRequest() {
     mutationFn: (r: Request) =>
       'job' in r
         ? jobs.change(pid, r.job, r.action)
-        : jobs.request(pid, r.kind, r.body, r.key),
+        : r.kind === 'bake'
+          ? jobs.bake(pid, r.body, r.key)
+          : jobs.request(pid, r.kind, r.body, r.key),
     retry: false,
     gcTime: 0,
     onSuccess: async (item) => {
@@ -58,7 +62,9 @@ export function Activity({
   const tx = useText()
   const recent = useJobs()
   const list =
-    recent.data?.filter((j) => !j.motion && (j.kind === 'plan') === plans) ?? []
+    recent.data?.filter(
+      (j) => !j.motion && !j.bake && (j.kind === 'plan') === plans,
+    ) ?? []
   if (recent.isLoading) return <output>{tx('loading')}</output>
   if (!list.length && !recent.isError) return null
   return (

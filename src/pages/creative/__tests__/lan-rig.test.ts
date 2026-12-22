@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs'
 import { expect, it, beforeAll, afterAll } from 'vitest'
 import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { LanSkin } from '@/pages/creative/stage/skin'
+import { ActorSkin } from '@/pages/creative/stage/skin'
 import { Kinematics } from '@/pages/creative/stage/kinematics'
 import { emptyTake, pin, setKeys } from '@/pages/creative/stage/curves'
 
-let skin: LanSkin
+let skin: ActorSkin
 let rig: Kinematics
 const original = emptyTake(72)
 beforeAll(async () => {
@@ -16,7 +16,7 @@ beforeAll(async () => {
     Uint8Array.from(data).buffer,
     '',
   )
-  skin = new LanSkin(file.scene)
+  skin = new ActorSkin(file.scene)
   rig = new Kinematics(skin)
 })
 afterAll(() => skin?.destroy())

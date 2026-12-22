@@ -6,7 +6,7 @@ import {
   type PerformanceTake,
 } from '@/api/creative-performance'
 import { type Pose, bound, evaluate } from '@/pages/creative/stage/curves'
-import type { LanSkin } from '@/pages/creative/stage/skin'
+import type { ActorSkin } from '@/pages/creative/stage/skin'
 
 const rad = Math.PI / 180
 type Side = 'L' | 'R'
@@ -38,7 +38,7 @@ export class Kinematics {
   private ground = new Map<string, Vector3[]>()
   private last: PerformanceTake | null = null
   private heat: Joint | null = null
-  constructor(readonly skin: LanSkin) {}
+  constructor(readonly skin: ActorSkin) {}
   private prepare(source: PerformanceTake, heat: Joint | null) {
     if (source === this.last && heat === this.heat) return
     this.last = source

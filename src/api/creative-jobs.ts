@@ -2,6 +2,9 @@ import { z } from 'zod'
 import type { EditorPackage } from '@/api/creative-exchange'
 import {
   motionSchema,
+  performanceSchema,
+  type MotionWindow,
+  type Channel,
   type MotionScope,
   type PerformanceTake,
 } from '@/api/creative-performance'
@@ -14,7 +17,10 @@ import {
   studioValue,
   studioWrite,
 } from '@/api/creative'
-import { studioId as id } from '@/api/creative-document'
+import { assetSchema, studioId as id } from '@/api/creative-document'
+import { bakeSchema, directiveSchema, type Bake } from '@/api/creative-stage'
+import { matchesChecksum } from '@/api/creative-checksum'
+import type { MethodUse } from '@/api/skill-use-contract'
 
 const planners = z.object({
   items: z.array(
@@ -52,6 +58,9 @@ const receipt = z
     created_at: z.string(),
     model: z.string().nullable(),
     motion: motionSchema.optional(),
+    directive: directiveSchema.optional(),
+    bake: bakeSchema.optional(),
+    source: performanceSchema.optional(),
     items: z.array(shot).max(8),
     clip_id: id.nullable(),
     bytes: z.number().positive().nullable(),
@@ -82,7 +91,15 @@ export type Plan = {
   language: 'zh' | 'en'
   assets: string[]
   clip_id: string | null
-  motion?: { scope: MotionScope; source: PerformanceTake }
+  motion?: {
+    scope: MotionScope
+    source: PerformanceTake
+    window?: MotionWindow
+    channels?: Channel[]
+  }
+  asset?: string
+  blender?: MethodUse['pin']
+  alternatives?: MethodUse['pin'][]
   confirm_one_call: true
 }
 const jobPath = (pid: string, jid: string) =>
@@ -107,6 +124,61 @@ export const jobs = {
         { ...studioConfig, signal },
       ),
     ).items
+  },
+  async get(pid: string, jid: string, signal?: AbortSignal) {
+    const result = studioValue(
+      receipt,
+      await apiClient.get<unknown>(jobPath(pid, jid), {
+        ...studioConfig,
+        signal,
+      }),
+    )
+    if (result.id !== jid) throw new Error('invalid_document')
+    return result
+  },
+  async bake(pid: string, body: Bake, key: string) {
+    return studioValue(
+      receipt,
+      await apiClient.post<unknown>(
+        projectPath(pid) + '/performances',
+        body,
+        studioWrite(key),
+      ),
+    )
+  },
+  async movie(pid: string, job: Receipt, signal?: AbortSignal) {
+    const digest = job.bake?.movie_sha256
+    if (job.state !== 'complete' || !digest) throw new Error('delivery_missing')
+    const blob = await studioBlob(
+      jobPath(pid, job.id) + '/movie',
+      ['video/mp4'],
+      256 * 1024 ** 2,
+      signal,
+    )
+    if (!(await matchesChecksum(blob, digest))) throw new Error('media_offline')
+    return blob
+  },
+  async keep(pid: string, job: Receipt, title: string) {
+    const sha256 = job.bake?.movie_sha256
+    if (job.state !== 'complete' || !sha256) throw new Error('delivery_missing')
+    const item = studioValue(
+      assetSchema,
+      await apiClient.post<unknown>(
+        jobPath(pid, job.id) + '/keep',
+        { title, sha256 },
+        { ...studioConfig, timeout: 90000 },
+      ),
+    )
+    if (
+      item.origin.kind !== 'performance' ||
+      item.origin.source_id !== job.id ||
+      item.origin.motion !== job.bake?.source ||
+      item.origin.clip_id !== job.clip_id ||
+      item.kind !== 'video' ||
+      item.properties.frames !== job.bake?.frames
+    )
+      throw new Error('performance_changed')
+    return item
   },
   async request(
     pid: string,
