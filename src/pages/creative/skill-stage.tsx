@@ -33,9 +33,33 @@ export function ZoomGraph({
   select?: (index: number) => void
   hold?: SkillCamera['hold']
 }) {
-  const tx = useText()
   const draft = useTake()
   const frame = useSetup((s) => s.range.frame)
+  return (
+    <ZoomPlot
+      keys={keys}
+      frame={frame}
+      hold={hold}
+      select={(i) => {
+        select?.(i)
+        draft.getState().seek(keys[i].at)
+      }}
+    />
+  )
+}
+
+export function ZoomPlot({
+  keys,
+  frame,
+  hold,
+  select,
+}: {
+  keys: Aim[]
+  frame: number
+  hold?: SkillCamera['hold']
+  select: (index: number) => void
+}) {
+  const tx = useText()
   const first = keys[0]?.at ?? 0,
     last = keys[keys.length - 1]?.at ?? 0
   const top = Math.max(120, ...keys.map((k) => k.zoom))
@@ -113,10 +137,7 @@ export function ZoomGraph({
             aria-pressed={frame === k.at}
             aria-label={tx('skKeyInfo', { frame: k.at, zoom: k.zoom })}
             style={{ left: x(k.at) + '%', top: y(k.zoom) + '%' }}
-            onClick={() => {
-              select?.(i)
-              draft.getState().seek(k.at)
-            }}
+            onClick={() => select(i)}
           >
             <Diamond />
           </button>

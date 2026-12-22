@@ -1,3 +1,4 @@
+import { cameraOffsets } from '@/api/creative-offsets'
 import { sameFraming, type SkillCamera } from '@/api/creative-recipes'
 import { aimAt, type Aim, type Window } from './take-window'
 
@@ -66,25 +67,6 @@ export function insertPoint(
     zoom: Math.round(zoom),
   })
   return { points: next, index: i }
-}
-
-// A fixed hold describes two identical poses. Count both boundary frames.
-// Distribute the remaining frames over the authored motion without intermediate rounding.
-// See frame_offsets() in the standalone Studio adapter shared by the API.
-export function cameraOffsets({ points, hold }: SkillCamera, span: number) {
-  if (!hold) return points.map((p) => Math.round((p.at * span) / 10000))
-  if (hold.frames > span) return
-  const lead = hold.edge === 'start'
-  const anchor = points[lead ? 1 : points.length - 2].at
-  const reserved = hold.frames - 1
-  const travel = span - reserved
-  return points.map(({ at }, i) => {
-    if (!i) return 0
-    if (i === points.length - 1) return span
-    return lead
-      ? reserved + Math.round(((at - anchor) * travel) / (10000 - anchor))
-      : Math.round((at * travel) / anchor)
-  })
 }
 
 // Canonical display times are local to this cut. Focusing, reframing or changing the

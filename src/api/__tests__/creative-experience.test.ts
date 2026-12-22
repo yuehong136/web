@@ -213,7 +213,15 @@ test('only download the bytes offered for the inspected package', async (t) => {
     name: 'cairvo-camera-abcde12345678901',
     digest,
     reference: JSON.stringify(card.package),
+    frame_map:
+      '{\n' +
+      Array.from(
+        { length: 287 },
+        (_, i) => '"' + (i + 2) + '":[0,' + (i + 1) + ']',
+      ).join(',\n') +
+      '\n}\n',
     instructions: '# Test',
+    host_policy: 'policy:\n  allow_implicit_invocation: false\n',
     bytes: data.length,
     sha256: sha(data),
   }
@@ -247,6 +255,11 @@ test('only download the bytes offered for the inspected package', async (t) => {
     { number: 1 },
     { name: '../bad' },
     { reference: '?' },
+    { host_policy: undefined },
+    { frame_map: null },
+    { frame_map: meta.frame_map.replace('"244":[0,243]', '"244":[0,242]') },
+    { frame_map: meta.frame_map.replace('{', '{"24":null,') },
+    { host_policy: 'policy:\n  allow_implicit_invocation: true\n' },
     { digest: sha('other') },
     { reference: JSON.stringify({ ...card.package, title: 'other' }) },
   ]) {

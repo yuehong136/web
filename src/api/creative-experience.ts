@@ -9,6 +9,7 @@ import {
   studioPart,
   studioValue,
 } from '@/api/creative'
+import { cameraFrameMap } from '@/api/creative-offsets'
 import { matchesChecksum } from '@/api/creative-checksum'
 import { studioId as id, type Asset, type Clip } from '@/api/creative-document'
 import {
@@ -88,6 +89,8 @@ const guide = z.strictObject({
   name: z.string().regex(/^cairvo-(?:camera|title)-[a-f0-9]{16}$/),
   instructions: z.string().min(1).max(8192),
   reference: z.string().min(1).max(8192),
+  frame_map: z.string().max(16384).nullable(),
+  host_policy: z.literal('policy:\n  allow_implicit_invocation: false\n'),
   bytes: count.positive().max(65536),
   sha256: digest,
 })
@@ -149,6 +152,11 @@ async function checkedGuide(card: SkillCard, metadata: unknown) {
     verify(false)
   }
   verify(isEqual(studioValue(skillPackage, value), card.package))
+  const recipe = card.package.recipe
+  verify(
+    meta.frame_map ===
+      (recipe.tool === 'camera/1' ? cameraFrameMap(recipe) : null),
+  )
   await checkDigest(card, meta.digest)
   return meta
 }

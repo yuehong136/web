@@ -251,7 +251,11 @@ export function CompareTools({
         <div className="xp-results">
           <div className="cs-line">
             <strong>{tx('xpLocal')}</strong>
-            <code>{tx('xpSpan', { n: result.end - result.start })}</code>
+            <code>
+              {result.current.keys.length
+                ? tx('xpSpan', { n: result.end - result.start })
+                : tx('xpLayouts', { n: result.current.captions.length })}
+            </code>
           </div>
           <Button
             size="sm"

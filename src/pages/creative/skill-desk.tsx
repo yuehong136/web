@@ -38,6 +38,7 @@ import deskStyles from './skill-desk.css?inline'
 import controlsStyles from './skill-controls.css?inline'
 import experienceStyles from './skill-experience.css?inline'
 import { CompareTools, useComparison } from './skill-comparison'
+import { GuideButton } from './skill-kit'
 import { CaptureDialog } from './skill-capture'
 import reviewStyles from './skill-review.css?inline'
 
@@ -425,7 +426,13 @@ export function SkillDesk({
             <Controls
               tools={
                 portable && (
-                  <CompareTools key={portable.id} check={check} busy={busy} />
+                  <CompareTools key={portable.id} check={check} busy={busy}>
+                    <GuideButton
+                      card={portable}
+                      initial={end - start}
+                      disabled={busy || !!check.screen?.readOnly}
+                    />
+                  </CompareTools>
                 )
               }
               returnToPreview={check.screen?.readOnly}

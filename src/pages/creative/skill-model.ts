@@ -13,7 +13,7 @@ import type { CapturedMove } from '@/api/creative-experience'
 import type { Subject } from './direction'
 import type { Aim, Window } from './take-window'
 import type { Label } from './common'
-import { cameraOffsets } from './skill-timing'
+import { cameraOffsets } from '@/api/creative-offsets'
 
 export const starterLabels: Record<SkillBuiltin, Label> = {
   push: 'skPush',

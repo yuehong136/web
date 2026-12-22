@@ -1,4 +1,28 @@
 export const experienceLabels = {
+  xpTimes: 'Frames',
+  xpTrySpan: 'Test length in frames',
+  xpExact: 'From frame zero · Cut unchanged',
+  xpFitAt: 'Try {{n}} frames',
+  xpRejected: 'Enter 2–288 frames.',
+  xpMapRows: 'Full map · 2–288 frames',
+  xpPtFocus: 'Anchor {{x}}% · {{y}}%',
+  xpNoFits:
+    'All lengths from 2 to 288 frames have collisions. Edit the recipe.',
+  xpKit: 'Export kit',
+  xpBundle: 'Skill kit · v{{n}}',
+  xpSafety:
+    'Review the name and text in the saved recipe. Media, account details and trial adjustments stay in Studio.',
+  xpManual:
+    'Requests manual use in Codex and Claude Code. Other hosts may ignore these settings. No scripts included.',
+  xpKitLanguage: 'Guide language',
+  xpKitFiles: 'Included files',
+  xpGuide: 'Guide',
+  xpRecipe: 'Recipe',
+  xpPolicy: 'Policy',
+  xpKitGet: 'Download ZIP',
+  xpKitHash: 'Verify files',
+  xpKitOk: 'Download verified',
+  xpLayouts: 'Layouts · {{n}}',
   xpReadOnly: 'Viewing v{{n}} · Read only',
   xpBypass: 'Source · Skill bypassed',
   xpOff: 'Off',

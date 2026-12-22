@@ -1,4 +1,28 @@
 export const experienceLabels = {
+  'creative.xpTimes': '프레임',
+  'creative.xpTrySpan': '테스트 길이(프레임)',
+  'creative.xpExact': '0프레임부터 · 편집본 유지',
+  'creative.xpFitAt': '{{n}}프레임으로 보기',
+  'creative.xpRejected': '2–288프레임을 입력하세요.',
+  'creative.xpMapRows': '전체 표 · 2–288프레임',
+  'creative.xpPtFocus': '초점 {{x}}% · {{y}}%',
+  'creative.xpNoFits':
+    '2–288프레임 모두 키프레임이 겹칩니다. 레시피를 수정하세요.',
+  'creative.xpKit': '스킬 팩 내보내기',
+  'creative.xpBundle': '스킬 팩 · v{{n}}',
+  'creative.xpSafety':
+    '스킬 이름과 저장된 레시피의 문구를 확인하세요. 프로젝트 미디어, 계정 정보와 이번 테스트 설정은 내보내지 않습니다.',
+  'creative.xpManual':
+    'Codex와 Claude Code에 수동 호출만 요청합니다. 다른 도구에서는 무시될 수 있습니다. 실행 스크립트는 없습니다.',
+  'creative.xpKitLanguage': '설명 언어',
+  'creative.xpKitFiles': '포함된 파일',
+  'creative.xpGuide': '설명',
+  'creative.xpRecipe': '레시피',
+  'creative.xpPolicy': '정책',
+  'creative.xpKitGet': 'ZIP 다운로드',
+  'creative.xpKitHash': '파일 확인',
+  'creative.xpKitOk': '다운로드 검증 완료',
+  'creative.xpLayouts': '레이아웃 {{n}}개',
   'creative.xpReadOnly': 'v{{n}} 보기 · 읽기 전용',
   'creative.xpBypass': '원본 · 스킬 미적용',
   'creative.xpOff': '원본',

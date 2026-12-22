@@ -1,0 +1,144 @@
+import { useId } from 'react'
+import type { SkillCamera } from '@/api/creative-recipes'
+import { mappedFrames } from '@/api/creative-offsets'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
+import { Slider } from '@/components/ui/slider'
+import { useText } from './common'
+import { ZoomPlot } from './skill-stage'
+
+export function closestDuration(recipe: SkillCamera, frames: number) {
+  for (let i = 0; i <= 286; i++) {
+    if (frames + i <= 288 && mappedFrames(recipe, frames + i)) return frames + i
+    if (frames - i >= 2 && mappedFrames(recipe, frames - i)) return frames - i
+  }
+  return undefined
+}
+
+export interface PreviewValues {
+  value: string
+  change: (n: string) => void
+  selected?: number
+  select: (idx: number) => void
+}
+
+export function FramePreview({
+  recipe,
+  value,
+  change,
+  selected,
+  select,
+}: PreviewValues & { recipe: SkillCamera }) {
+  const tx = useText()
+  const inputId = useId()
+  const index =
+    selected ?? (recipe.hold?.edge === 'start' ? 1 : recipe.points.length - 2)
+  const n = Number(value)
+  const ok = Number.isInteger(n) && n >= 2 && n <= 288
+  const frames = ok ? mappedFrames(recipe, n) : null
+  const coords =
+    frames && recipe.points.map((p, i) => ({ ...p, at: frames[i] }))
+  const point = coords?.[index]
+  const suggestion = !frames && ok ? closestDuration(recipe, n) : undefined
+  const { hold } = recipe
+  const label = tx('xpTrySpan')
+  const duration = tx('skDuration', {
+    frames: n,
+    secs: Number((n / 24).toFixed(2)),
+  })
+  return (
+    <div className="xp-map">
+      <div className="xp-map-top">
+        <Label htmlFor={inputId}>
+          {label}
+          <Input
+            id={inputId}
+            inputSize="sm"
+            type="number"
+            inputMode="numeric"
+            min={2}
+            max={288}
+            step={1}
+            value={value}
+            aria-label={label}
+            aria-invalid={!ok}
+            onChange={(e) => change(e.target.value)}
+          />
+        </Label>
+        <span>
+          {ok
+            ? tx('skSeconds', { seconds: Number((n / 24).toFixed(2)) }) + ' · '
+            : ''}
+          24 fps
+        </span>
+      </div>
+      <Slider
+        aria-label={label}
+        aria-valuetext={ok ? duration : tx('xpRejected')}
+        min={2}
+        max={288}
+        step={1}
+        value={[ok ? n : n > 288 ? 288 : 2]}
+        onValueChange={([v]) => change(String(v))}
+      />
+      {coords && point ? (
+        <>
+          <ZoomPlot
+            keys={coords}
+            frame={point.at}
+            hold={hold}
+            select={select}
+          />
+          <div className="xp-map-row">
+            <span>{tx('skPosition')}</span>
+            {coords.map((pt, i) => (
+              <Button
+                variant={i === index ? 'default' : 'outline'}
+                type="button"
+                size="sm"
+                key={i}
+                aria-pressed={i === index}
+                onClick={() => select(i)}
+              >
+                {pt.at}
+              </Button>
+            ))}
+          </div>
+          <div className="xp-map-foot">
+            <span>{tx('xpPtFocus', { x: point.x / 10, y: point.y / 10 })}</span>
+            {hold && (
+              <span>
+                {tx(hold.edge === 'start' ? 'skLockedIn' : 'skLockedOut')} ·{' '}
+                {tx('xpSpan', { n: hold.frames })}
+              </span>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="xp-map-issue">
+          <output>
+            {tx(
+              !ok
+                ? 'xpRejected'
+                : !suggestion
+                  ? 'xpNoFits'
+                  : hold && n <= hold.frames
+                    ? 'skill_hold_fit'
+                    : 'skill_collision',
+            )}
+          </output>
+          {suggestion && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => change(String(suggestion))}
+            >
+              {tx('xpFitAt', { n: suggestion })}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
