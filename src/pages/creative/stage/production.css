@@ -1,0 +1,188 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  .pg-submit {
+    position: sticky;
+    bottom: calc(0px - var(--space-md));
+    background: var(--pg-card);
+    padding-block: var(--space-sm);
+    margin-block: 0 calc(0px - var(--space-sm));
+    z-index: 1;
+  }
+  .pg-submit > button {
+    width: 100%;
+  }
+  .pg-brief {
+    border: 1px solid var(--color-line);
+    background: var(--cs-tint);
+    border-radius: var(--radius-lg);
+    padding: var(--space-sm);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+  }
+  .pg-brief:focus-within {
+    border-color: var(--color-line-focus);
+  }
+  .pg-brief textarea {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    line-height: 1.6;
+    min-height: 4.5rem;
+    padding: var(--space-xs);
+    font-size: var(--text-sm);
+    max-height: 12rem;
+  }
+  .pg-brief .pg-menu {
+    max-width: 100%;
+    box-shadow: none;
+    justify-self: start;
+    background: var(--pg-card);
+    border-color: var(--color-line);
+  }
+  .pg-pane summary {
+    cursor: pointer;
+  }
+  .pg-limit {
+    color: var(--color-fg-muted);
+    font-size: var(--pg-small);
+    margin-top: calc(-1 * var(--space-xs));
+  }
+  .pg-limit p,
+  .pg-method p {
+    margin-top: var(--space-xs);
+  }
+  .pg-pane .pg-stack {
+    gap: var(--space-sm);
+  }
+  .pg-methods {
+    max-height: 11rem;
+    overflow-y: auto;
+    display: grid;
+    gap: var(--space-sm);
+  }
+  .pg-method {
+    display: flex;
+    padding: 1px;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    line-height: 1.5;
+  }
+  .pg-method details {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pg-method summary::marker {
+    color: var(--color-fg-muted);
+  }
+  .pg-method p {
+    color: var(--color-fg-muted);
+  }
+  .pg-terms {
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    margin-top: var(--space-md);
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+    overflow-wrap: anywhere;
+    max-height: min(47dvh, 28rem);
+    overscroll-behavior: contain;
+  }
+  .pg-terms blockquote,
+  .pg-synopsis {
+    padding: var(--space-sm) var(--space-md);
+    border-left: 2px solid var(--color-accent-solid);
+    background: var(--color-fill-hover);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .pg-offer {
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  .pg-offer button {
+    flex: auto;
+    min-width: 0;
+  }
+  .pg-film {
+    width: 100%;
+    max-height: 40dvh;
+    border-radius: var(--radius-md);
+    background: var(--cs-tint);
+  }
+  .pg-details {
+    color: var(--color-fg-muted);
+    overflow-wrap: anywhere;
+  }
+  .pg-details summary {
+    font-weight: 500;
+    color: var(--color-fg);
+    margin-bottom: var(--space-xs);
+  }
+  .pg-progress {
+    display: grid;
+    gap: var(--space-sm);
+  }
+  .pg-progress > span > *,
+  .pg-log svg {
+    width: 0.92rem;
+    height: 0.92rem;
+    flex: none;
+  }
+  .pg-progress > span[data-complete='true'] svg {
+    color: var(--color-success-fg);
+  }
+  .pg-progress progress {
+    width: 100%;
+    height: 0.375rem;
+    accent-color: var(--pg-active);
+  }
+  .pg-log,
+  .pg-proof,
+  .pg-deltas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .pg-proof > div,
+  .pg-log button,
+  .pg-deltas > * {
+    padding: var(--space-sm);
+    border-radius: var(--radius-sm);
+    color: var(--color-fg-muted);
+  }
+  .pg-log button svg:first-child {
+    margin-right: var(--space-xs);
+  }
+  .pg-proof > div {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-xs);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .pg-proof dd {
+    color: var(--color-fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .pg-log button[aria-current='true'],
+  .pg-log button:hover,
+  .pg-deltas button[aria-pressed='true'],
+  .pg-deltas button:hover {
+    color: var(--color-accent-fg);
+    background: var(--cs-tint);
+  }
+  .pg-synopsis p {
+    margin-top: var(--space-xs);
+    line-height: 1.7;
+  }
+  @container pg-edit (width < 18rem) {
+    .pg-pages > button {
+      font-size: var(--pg-small);
+    }
+    .pg-pane .pg-setting {
+      gap: var(--space-sm);
+    }
+  }
+}

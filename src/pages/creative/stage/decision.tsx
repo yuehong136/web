@@ -1,0 +1,177 @@
+import { useState } from 'react'
+import {
+  Check,
+  Clapperboard,
+  Play,
+  SplitSquareHorizontal,
+  Undo2,
+} from 'lucide-react'
+import type { Receipt } from '@/api/creative-jobs'
+import { Button } from '@/components/ui/button'
+import { useSession } from '@/pages/creative/session'
+import { useText } from '@/pages/creative/common'
+import { keyed, at } from '@/pages/creative/stage/curves'
+import { display, laneName } from '@/pages/creative/stage/axes'
+import type { Stage } from '@/pages/creative/stage/use-stage'
+import { verifyDirection } from '@/pages/creative/stage/direction'
+
+export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
+  const tx = useText(),
+    { data } = useSession()
+  const [changed, reject] = useState(false)
+  const [checking, wait] = useState(false)
+  const m = job.motion,
+    d = job.directive,
+    patch = m?.patch
+  if (!patch) return null
+  const allowed = data.revision.id === job.revision_id && !s.locked
+  const active = s.active?.job.id === job.id ? s.active : null
+  const keys = keyed(patch.tracks)
+  const w = patch.window
+  const check = async () => {
+    wait(true)
+    try {
+      const draft = await verifyDirection(
+        job,
+        s.current,
+        s.id,
+        data.revision.id,
+      )
+      reject(!draft)
+      if (!draft) return
+      s.preview({ id: s.id, job, basis: s.current, draft })
+      s.track(keys[0])
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <>
+      <div className="pg-synopsis">
+        {d && (
+          <div>
+            {tx('pgAgentStep')} · <strong>{d.skill}</strong> v{d.version}
+          </div>
+        )}
+        <p>{patch.note}</p>
+      </div>
+      {!active ? (
+        allowed ? (
+          <Button
+            size="sm"
+            disabled={!!s.active}
+            loading={checking}
+            onClick={() => void check()}
+          >
+            <Play />
+            {tx('pgEnter')}
+          </Button>
+        ) : null
+      ) : (
+        <>
+          <div className="pg-row pg-offer">
+            <Button
+              size="sm"
+              variant={s.compare ? 'secondary' : 'outline'}
+              aria-pressed={s.compare}
+              onClick={() => s.pair(!s.compare)}
+            >
+              <SplitSquareHorizontal />
+              {tx('pgCompare')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => s.preview(null)}>
+              <Undo2 />
+              {tx('pgDiscard')}
+            </Button>
+          </div>
+          <div className="pg-stack">
+            {d?.tool === 'stage_performance' && (
+              <Button size="sm" onClick={() => s.choose(null)}>
+                <Clapperboard />
+                {tx('pgDoRender')}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              disabled={s.locked}
+              variant={d?.tool === 'stage_performance' ? 'outline' : 'default'}
+              onClick={() => s.apply(active.draft)}
+            >
+              <Check />
+              {tx('pgApply')}
+            </Button>
+          </div>
+        </>
+      )}
+      {(!allowed || changed) && (
+        <output className="pg-help">{tx('pgChanged')}</output>
+      )}
+      <details className="pg-details" open={!!active}>
+        <summary>
+          {tx('pgControlsTouched', { n: keys.length })} ·{' '}
+          {w ? tx('pgSpan', { start: w.start, end: w.end - 1 }) : tx('pgWhole')}
+        </summary>
+        <div className="pg-deltas">
+          {keys.map((c) => {
+            const list = patch.tracks[c]!
+            if (!active)
+              return (
+                <div className="pg-row" key={c}>
+                  {tx(laneName(c))}
+                  <span className="pg-push" />
+                  <code>◆ {list.length}</code>
+                </div>
+              )
+            const now = s.frame
+            return (
+              <button
+                key={c}
+                className="pg-row"
+                type="button"
+                aria-pressed={s.lane === c}
+                onClick={() => {
+                  s.track(c)
+                  s.seek(
+                    list.find((k) => k.frame > now)?.frame ?? list[0].frame,
+                  )
+                }}
+              >
+                <span>{tx(laneName(c))}</span>
+                <span className="pg-push" />
+                <code>
+                  {display(c, at(s.current, c, now))} →{' '}
+                  {display(c, at(active.draft, c, now))}
+                </code>
+              </button>
+            )
+          })}
+        </div>
+      </details>
+      {active && <p className="pg-help">{tx('pgDecide')}</p>}
+    </>
+  )
+}
+
+export function ReturnToDecision({ s }: { s: Stage }) {
+  const tx = useText()
+  if (!s.active) return null
+  const job = s.active.job
+  return (
+    <div className="pg-row pg-offer">
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          s.choose(job.id)
+          s.visit('pgWork')
+        }}
+      >
+        {tx('pgProposal')}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => s.preview(null)}>
+        <Undo2 />
+        {tx('pgDiscard')}
+      </Button>
+    </div>
+  )
+}

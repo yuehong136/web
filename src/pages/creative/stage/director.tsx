@@ -1,0 +1,328 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import { jobs, pending, type Plan } from '@/api/creative-jobs'
+import type { StageChoice } from '@/api/creative-stage'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Textarea } from '@/components/ui/textarea'
+import { MethodSet } from '@/components/skill-use/method-readable'
+import { useDisclosure } from '@/components/skill-use/model'
+import { getCurrentLanguage } from '@/locales/i18n'
+import { Problem, Tool, useText } from '@/pages/creative/common'
+import { SaveFirst } from '@/pages/creative/receipts'
+import { useSession, useJobs, useDesk } from '@/pages/creative/session'
+import { isDirty } from '@/pages/creative/desk'
+import { FPS } from '@/pages/creative/timeline'
+import { Menu } from '@/pages/creative/stage/fields'
+import { laneName } from '@/pages/creative/stage/axes'
+import type { Stage } from '@/pages/creative/stage/use-stage'
+import type { Submit } from '@/pages/creative/stage/use-submission'
+import {
+  type Brief,
+  bounds,
+  targets,
+  possible,
+  makePlan,
+} from '@/pages/creative/stage/direction'
+
+function GuideSelection({
+  s,
+  options,
+  skills,
+  selected,
+  change,
+}: {
+  s: Stage
+  options: StageChoice[]
+  skills: StageChoice[]
+  selected?: string[]
+  change: (ids?: string[]) => void
+}) {
+  const tx = useText()
+  const ids = selected ?? skills.map((c) => c.pin.version_id)
+  return (
+    <div className="pg-stack">
+      <div className="pg-row">
+        <strong>{tx('pgAssigned')}</strong>
+        <span className="pg-push" />
+        <span>{skills.length > 1 ? tx('pgDiscover') : null}</span>
+        <Tool
+          label={tx('pgLoadSkills')}
+          disabled={s.catalog.isFetching}
+          onClick={() => {
+            change(undefined)
+            void s.catalog.refetch()
+          }}
+        >
+          <RefreshCw />
+        </Tool>
+      </div>
+      <div className="pg-methods">
+        {options.map((c) => {
+          const key = c.pin.version_id
+          const picked = ids.includes(key)
+          return (
+            <div className="pg-method" key={key}>
+              <Checkbox
+                checked={picked}
+                aria-label={c.name}
+                disabled={!picked && ids.length >= 4}
+                onCheckedChange={(v) =>
+                  change(v ? [...ids, key] : ids.filter((id) => id !== key))
+                }
+              />
+              <details>
+                <summary>
+                  <span>{c.name}</span> <code>v{c.pin.version}</code>
+                </summary>
+                <p>{c.description}</p>
+                <code>{c.pin.digest.slice(0, 12)}</code>
+              </details>
+            </div>
+          )
+        })}
+      </div>
+      {!skills.length && <p className="pg-help">{tx('pgCheckPin')}</p>}
+    </div>
+  )
+}
+
+export function Director({
+  s,
+  brief: b,
+  revise,
+  submit,
+}: {
+  s: Stage
+  brief: Brief
+  revise: (patch: Partial<Brief>) => void
+  submit: Submit
+}) {
+  const tx = useText()
+  const { owner, caps, data } = useSession()
+  const recent = useJobs()
+  const dirty = useDesk(isDirty)
+  const [intent, confirm] = useState<Plan | null>(null)
+  const planners = useQuery({
+    queryKey: ['creative', owner, 'planners'],
+    queryFn: ({ signal }) => jobs.planners(signal),
+    enabled: caps.planner,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const models = planners.data?.items ?? []
+  const match =
+    models.find((m) => m.id === b.model) ?? (!b.model ? models[0] : undefined)
+  const methods =
+    s.config?.choices.filter((m) => m.rigs.includes(s.current.rig)) ?? []
+  const skills = possible(methods, b.methods)
+  const selected = skills.map((c) => ({
+    pin: c.pin,
+    files: [],
+    implicit: false,
+  }))
+  const disclosure = useDisclosure('studio', intent?.blender ? selected : [])
+  const allowed = bounds(s.current, b.target, s.lane, s.selected)
+  const span = tx('pgSpan', {
+    start: s.selected?.start ?? 0,
+    end: (s.selected?.end ?? s.frames) - 1,
+  })
+  const second =
+    s.selected &&
+    s.selected.end - s.selected.start === FPS &&
+    (s.subject.start + s.selected.start) % FPS === 0
+      ? tx('pgSelection', { n: (s.subject.start + s.selected.start) / FPS + 1 })
+      : ''
+  const busy = recent.data?.some((j) => j.kind === 'plan' && pending(j))
+  const tooLong = s.config && s.frames > s.config.max_frames
+  const missing = !!s.config && !s.source
+  const blocked =
+    !s.saved ||
+    dirty ||
+    !s.editable ||
+    recent.isPending ||
+    recent.isError ||
+    busy ||
+    s.catalog.isLoading ||
+    s.catalog.isError ||
+    missing ||
+    tooLong
+  const body =
+    !blocked && match
+      ? makePlan(
+          {
+            revision_id: data.revision.id,
+            model_id: match.id,
+            goal: b.text,
+            clip_id: s.id,
+            language: getCurrentLanguage().startsWith('zh') ? 'zh' : 'en',
+          },
+          s.current,
+          s.selected,
+          allowed,
+          s.source ? { skills, asset: s.source.asset } : undefined,
+        )
+      : null
+  const identical = body && JSON.stringify(intent) === JSON.stringify(body)
+  const consent =
+    !!identical &&
+    (!intent?.blender || !!(disclosure.data && !disclosure.isFetching))
+  const retry = body && submit.same({ kind: 'plan', body })
+  if (planners.isLoading || s.catalog.isLoading)
+    return <output>{tx('loading')}</output>
+  if (!models.length || !caps.planner)
+    return (
+      <>
+        <p>{tx('noPlanner')}</p>
+        <Problem reason={planners.error} />
+        {caps.planner && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void planners.refetch()}
+          >
+            {tx('retry')}
+          </Button>
+        )}
+      </>
+    )
+  return (
+    <>
+      <div className="pg-row">
+        <h4 className="pg-ellip">{s.subject.shot.title || tx('pgAgent')}</h4>
+        <div className="pg-push" />
+        <code>{second || tx('pgFrames', { n: s.frames })}</code>
+      </div>
+      <div className="pg-brief">
+        <Textarea
+          aria-label={tx('pgAim')}
+          value={b.text}
+          maxLength={1800}
+          rows={3}
+          placeholder={tx('pgPrompt')}
+          onChange={(e) => revise({ text: e.target.value })}
+        />
+        <Menu
+          items={models.map((m) => m.id)}
+          label={tx('model')}
+          value={match?.id ?? ''}
+          format={(id) => {
+            const m = models.find((m) => m.id === id)!
+            return m.name + ' · ' + m.instance
+          }}
+          onChange={(model) => revise({ model })}
+        />
+      </div>
+      <div className="pg-setting">
+        <span>{tx('pgTarget')}</span>
+        <Menu
+          items={targets}
+          label={tx('pgTarget')}
+          value={b.target}
+          format={(v) =>
+            v === 'pgOnly' ? tx(v) + ' · ' + tx(laneName(s.lane)) : tx(v)
+          }
+          onChange={(target) => revise({ target })}
+        />
+      </div>
+      {!allowed.length ? (
+        <p className="pg-flag">{tx('pgNoTracks')}</p>
+      ) : (
+        <details className="pg-limit">
+          <summary>
+            {span} · {tx('pgExact', { n: allowed.length })}
+          </summary>
+          <p>{allowed.map((k) => tx(laneName(k))).join(' · ')}</p>
+          {!!s.current.pins.length && (
+            <p>
+              {tx('pgPinTitle')} ·{' '}
+              {s.current.pins.map((k) => tx(laneName(k))).join(' · ')}
+            </p>
+          )}
+        </details>
+      )}
+      <Problem reason={s.catalog.error ?? recent.error ?? submit.error} />
+      <SaveFirst save={s.save} />
+      {busy && <output>{tx('newPlanHint')}</output>}
+      {tooLong && <p>{tx('pgTooMany', { n: s.config!.max_frames })}</p>}
+      {methods.length ? (
+        <GuideSelection
+          s={s}
+          options={methods}
+          skills={skills}
+          selected={b.methods}
+          change={(v) => revise({ methods: v })}
+        />
+      ) : (
+        <p className="pg-help">{tx(s.config ? 'pgNoSkill' : 'pgNoEngine')}</p>
+      )}
+      <div className="pg-submit">
+        <Button
+          size="sm"
+          disabled={!body}
+          loading={submit.pending}
+          onClick={() => {
+            s.pause()
+            confirm(body)
+          }}
+        >
+          <Sparkles />
+          {tx(retry ? 'pgRetrySame' : s.config ? 'pgGenerate' : 'pgStandIn')}
+        </Button>
+      </div>
+      {intent && (
+        <ConfirmDialog
+          open
+          title={tx('pgReviewPlan')}
+          description={tx('pgCall', {
+            model: (match?.name ?? '') + ' · ' + (match?.instance ?? ''),
+          })}
+          onOpenChange={(open) => {
+            if (!open) confirm(null)
+          }}
+          pending={submit.pending}
+          confirmDisabled={!consent}
+          confirmLabel={tx(retry ? 'pgRetrySame' : 'sendOnce')}
+          onConfirm={() => {
+            if (consent && !submit.pending) {
+              submit.send({ kind: 'plan', body: intent })
+              confirm(null)
+            }
+          }}
+        >
+          <div className="pg-terms">
+            <strong>
+              {span} · {tx('pgExact', { n: allowed.length })}
+            </strong>
+            <blockquote>{intent.goal}</blockquote>
+            {intent.blender && (
+              <>
+                <p>
+                  {tx('pgCallSkill')} {tx('pgMethodHint')}
+                </p>
+                {identical && disclosure.data ? (
+                  <MethodSet
+                    uses={selected}
+                    values={disclosure.data.map((c) => c.context)}
+                  />
+                ) : disclosure.error ? (
+                  <Problem reason={disclosure.error} />
+                ) : identical ? (
+                  <output>{tx('loading')}</output>
+                ) : null}
+              </>
+            )}
+            {!identical && <p role="alert">{tx('pgBreak')}</p>}
+            <p>{tx('planCharge', { n: planners.data!.max_output })}</p>
+            <div className="pg-row">
+              <ShieldCheck className="size-icon-sm" />
+              <span>{tx('pgPrivate')}</span>
+            </div>
+          </div>
+        </ConfirmDialog>
+      )}
+    </>
+  )
+}

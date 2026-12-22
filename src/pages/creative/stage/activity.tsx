@@ -1,0 +1,296 @@
+import { useState } from 'react'
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  Clapperboard,
+  Loader,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { pending, type Receipt } from '@/api/creative-jobs'
+import { steps } from '@/api/creative-stage'
+import { useJobs, useSession } from '@/pages/creative/session'
+import { useRequest } from '@/pages/creative/receipts'
+import { dateTime, Problem, Tool, useText } from '@/pages/creative/common'
+import { Candidate } from '@/pages/creative/stage/decision'
+import type { Stage } from '@/pages/creative/stage/use-stage'
+import type { Submit } from '@/pages/creative/stage/use-submission'
+import { RenderForm } from '@/pages/creative/stage/render-form'
+import { RenderOutput } from '@/pages/creative/stage/render-output'
+
+const labels = {
+  build_character: 'pgBuild',
+  animate_scene: 'pgAnimation',
+  render_frames: 'pgRendering',
+  export_scene: 'pgDelivery',
+  assemble: 'pgMux',
+  queued: 'queued',
+  running: 'running',
+  interrupted: 'interrupted',
+  complete: 'pgFinish',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const
+
+function Trace({ job }: { job: Receipt }) {
+  const tx = useText(),
+    bake = job.bake
+  const d = bake?.mcp ?? job.directive
+  if (!d && !bake) return null
+  const stats = bake?.steps.build_character?.receipt
+  const glb = bake?.steps.export_scene?.receipt
+  const art = bake?.steps.render_frames?.receipt
+  const rows = [
+    ['pgSkinBones', stats?.bones],
+    ['pgVertices', stats?.vertices],
+    ['pgElbow', bake?.steps.animate_scene?.receipt.elbow_vertices],
+    ['pgErrors', stats?.weight_error?.toExponential(2)],
+    ['pgSkinned', glb?.joints],
+    ['pgAnimationTracks', glb?.channels],
+    ['pgShotsOut', glb?.cameras],
+    ['pgCached', art?.cached],
+  ] as const
+  return (
+    <details className="pg-details">
+      <summary>{tx('pgReceipt')}</summary>
+      <div className="pg-stack">
+        <code>{job.id}</code>
+        {d && (
+          <>
+            <div>
+              Blender {d.engine} · MCP {d.protocol}
+            </div>
+            <div>
+              {d.skill} v{d.version} · <code>{d.digest.slice(0, 12)}</code>
+            </div>
+            {d.considered.length > 1 && (
+              <span>
+                {tx('pgAssigned')} · {d.considered.join(' / ')}
+              </span>
+            )}
+            <code>{d.calls.join(' → ')}</code>
+          </>
+        )}
+        {bake && (
+          <>
+            <dl className="pg-proof">
+              {rows.map(([k, v]) =>
+                v == null ? null : (
+                  <div key={k}>
+                    <dt>{tx(k)}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ),
+              )}
+            </dl>
+            {steps.map((k) => {
+              const lab = bake.steps[k]?.lab
+              if (!lab) return null
+              return (
+                <div key={k}>
+                  <strong>{tx(labels[k])}</strong>
+                  <div>
+                    Blender Lab · {lab.ref.slice(0, 8)} · {lab.protocol}
+                  </div>
+                  <code>{lab.calls.join(' → ')}</code>
+                </div>
+              )
+            })}
+            <p>
+              SHA-256 · MP4
+              <br />
+              <code>{bake.movie_sha256}</code>
+            </p>
+            <p>
+              SHA-256 · ZIP
+              <br />
+              <code>{job.sha256}</code>
+            </p>
+          </>
+        )}
+      </div>
+    </details>
+  )
+}
+
+function Report({ s, job }: { s: Stage; job: Receipt }) {
+  const tx = useText(),
+    req = useRequest(),
+    b = job.bake
+  const [ask, open] = useState(false)
+  const { data } = useSession()
+  const version = data.history.find((r) => r.id === job.revision_id)
+  const active = pending(job)
+  const stop = () => req.mutate({ job, action: 'cancel' })
+  const interrupted = job.state === 'interrupted'
+  return (
+    <>
+      <div>
+        <div className="pg-row">
+          <strong>{tx(b ? 'pgOutput' : 'pgProposal')}</strong>
+          <div className="pg-push" />
+          <output className="pg-row">
+            {active && <Loader className="size-icon-xs animate-spin" />}
+            {tx(b && active ? labels[b.stage] : job.state)}
+          </output>
+        </div>
+        <p className="pg-help">
+          {dateTime(job.created_at)} ·{' '}
+          {version
+            ? tx('vLabel', { n: version.number })
+            : job.revision_id.slice(0, 8)}
+        </p>
+      </div>
+      {b && job.state !== 'complete' && (
+        <div className="pg-progress">
+          <progress
+            value={b.done}
+            max={b.frames}
+            aria-label={tx('pgRendering')}
+          />
+          <code>{tx('pgFramesDone', { n: b.frames, done: b.done })}</code>
+          {steps.map((k) => (
+            <span className="pg-row" data-complete={!!b.steps[k]} key={k}>
+              {b.steps[k] ? (
+                <Check />
+              ) : b.stage === k && active ? (
+                <Loader className="animate-spin" />
+              ) : (
+                <span />
+              )}
+              {tx(labels[k])}
+            </span>
+          ))}
+        </div>
+      )}
+      <Problem
+        reason={
+          req.error ??
+          job.error ??
+          (interrupted && !b ? 'dispatch_unknown' : null)
+        }
+      />
+      {job.state === 'complete' &&
+        (b ? <RenderOutput s={s} job={job} /> : <Candidate s={s} job={job} />)}
+      {active && (job.state === 'queued' || !!b) && (
+        <Button
+          size="sm"
+          variant="outline"
+          loading={req.isPending}
+          onClick={() => (b ? open(true) : stop())}
+        >
+          {tx(b ? 'pgStopNow' : 'cancel')}
+        </Button>
+      )}
+      {ask && active && (
+        <ConfirmDialog
+          open
+          onOpenChange={open}
+          title={tx('pgStop')}
+          description={tx('pgStopHelp')}
+          confirmLabel={tx('pgStopNow')}
+          onConfirm={() => {
+            stop()
+            open(false)
+          }}
+        />
+      )}
+      {interrupted && b && (
+        <Button
+          size="sm"
+          disabled={job.revision_id !== data.revision.id}
+          loading={req.isPending}
+          onClick={() => req.mutate({ job, action: 'resume' })}
+        >
+          <RefreshCw />
+          {tx('pgResume')}
+        </Button>
+      )}
+      {job.model && (
+        <div className="pg-help">
+          {[
+            job.model,
+            job.tokens === null ? null : tx('usage', { n: job.tokens }),
+            active
+              ? null
+              : job.cost_usd === null
+                ? tx('costNotSet')
+                : tx('costValue', { n: job.cost_usd.toFixed(6) }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+      )}
+      <Trace job={job} />
+    </>
+  )
+}
+
+export function Tasks({ s, submit }: { s: Stage; submit: Submit }) {
+  const tx = useText()
+  const recent = useJobs()
+  const items =
+    recent.data?.filter((j) => j.clip_id === s.id && (j.motion || j.bake)) ?? []
+  const current = items.find((j) => j.id === s.deck)
+  return (
+    <>
+      <Problem reason={recent.error} />
+      {current ? (
+        <>
+          <div className="pg-row">
+            <Button size="sm" variant="ghost" onClick={() => s.choose(null)}>
+              <ArrowLeft />
+              {tx('pgNewWork')}
+            </Button>
+            <span className="pg-push" />
+            <Tool
+              label={tx('checkActivity')}
+              onClick={() => void recent.refetch()}
+              disabled={recent.isFetching}
+            >
+              <RefreshCw />
+            </Tool>
+          </div>
+          <Report s={s} key={current.id} job={current} />
+        </>
+      ) : (
+        <RenderForm s={s} submit={submit} />
+      )}
+      {!!items.length && (
+        <>
+          <div className="pg-row">
+            <strong>{tx('pgHistory')}</strong>
+            <div className="pg-push" />
+            <code>{items.length}</code>
+          </div>
+          <div className="pg-log">
+            {items.map((j) => {
+              const Icon = j.bake ? Clapperboard : Sparkles
+              return (
+                <button
+                  className="pg-row"
+                  type="button"
+                  key={j.id}
+                  onClick={() => s.choose(j.id)}
+                  aria-current={j.id === s.deck}
+                >
+                  <Icon />
+                  <span className="pg-ellip">
+                    {tx(j.bake ? 'pgOutput' : 'pgProposal')} ·{' '}
+                    {dateTime(j.created_at)}
+                  </span>
+                  <div className="pg-push" />
+                  <span>{tx(j.state)}</span>
+                  <ChevronRight />
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </>
+  )
+}

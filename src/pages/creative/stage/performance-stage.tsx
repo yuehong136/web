@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Clapperboard,
   Layers3,
   ListVideo,
   PanelRight,
@@ -128,6 +129,17 @@ function Top({ s }: { s: Stage }) {
       >
         <Save />
         <span>{tx(dirty ? 'save' : 'saved')}</span>
+      </Button>
+      <Button
+        aria-label={tx('pgOutput')}
+        onClick={() => {
+          s.choose(null)
+          s.visit('pgWork')
+        }}
+        size="sm"
+      >
+        <Clapperboard />
+        <span>{tx('pgOutput')}</span>
       </Button>
     </header>
   )

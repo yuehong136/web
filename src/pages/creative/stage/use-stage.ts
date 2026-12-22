@@ -67,7 +67,7 @@ export function useStage({
   const { caps, pid, owner, store, data, library } = useSession()
   const timeline = useTimeline()
   const transport = useClock(true)
-  const [page, setPage] = useState<Page>('pgAct')
+  const [page, setPage] = useState<Page>(caps.planner ? 'pgAgent' : 'pgAct')
   const [joint, focus] = useState<Joint>('LeftHand')
   const [lane, track] = useState<Channel>('bendL')
   const [eye, view] = useState<Eye>('shot')

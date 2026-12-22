@@ -1,0 +1,189 @@
+// @vitest-environment node
+import { createHash } from 'node:crypto'
+import { expect, it } from 'vitest'
+import type { Receipt } from '@/api/creative-jobs'
+import type { PerformanceTake } from '@/api/creative-performance'
+import type { StageChoice, StageOptions } from '@/api/creative-stage'
+import { lanSequence } from '@/pages/creative/stage/lan-scene'
+import {
+  bounds,
+  chosen,
+  makePlan,
+  possible,
+  verifyDirection,
+} from '@/pages/creative/stage/direction'
+import { pin, overlay, at } from '@/pages/creative/stage/curves'
+import { writePose } from '@/pages/creative/stage/pickup'
+
+const shot = lanSequence()[1]
+const span = { start: 24, end: 48 }
+const metadata = {
+  goal: '  Open left hand   ',
+  language: 'en' as const,
+  revision_id: 'a'.repeat(32),
+  clip_id: 'b'.repeat(32),
+  model_id: 'c'.repeat(32),
+}
+const asset = 'b'.repeat(64)
+const choice = (name: string, id: string): StageChoice => ({
+  name,
+  description: name,
+  rigs: [shot.rig],
+  pin: {
+    provider: 'assets',
+    skill_id: id.repeat(32),
+    space_id: 'f'.repeat(32),
+    version_id: id.repeat(32),
+    digest: id.repeat(64),
+    version: '1.0.0',
+  },
+})
+const focus = choice('arc', 'd')
+const perform = choice('actor', 'e')
+const skills = [focus, perform]
+const config: StageOptions = {
+  available: true,
+  engine: '5.3.1',
+  max_frames: 144,
+  build: 'a'.repeat(64),
+  choices: skills,
+  cast: [{ asset, label: 'Actor', rig: shot.rig }],
+}
+
+it('sends only writable left-hand controls, omitting pinned channels and overlapping pickups', () => {
+  const p = pin(shot, 'rollL')
+  const hand = writePose(p, { start: 44, end: 49 }, { wristL: 9 }, 46)
+  const selected = bounds(hand, 'pgLeft', 'bendR', span)
+  expect(selected).toEqual(['gripL'])
+  const body = makePlan(metadata, hand, span, selected, { skills, asset })
+  expect(body).toEqual({
+    ...metadata,
+    goal: 'Open left hand',
+    assets: [],
+    confirm_one_call: true,
+    asset,
+    blender: focus.pin,
+    alternatives: [perform.pin],
+    motion: {
+      scope: 'action',
+      window: span,
+      source: hand,
+      channels: ['gripL'],
+    },
+  })
+  expect(makePlan(metadata, hand, span, [])).toBeNull()
+  expect(makePlan(metadata, hand, span, ['rollL'])).toBeNull()
+  expect(
+    makePlan(metadata, hand, span, ['gripL'], { skills: [], asset }),
+  ).toBeNull()
+  expect(makePlan(metadata, hand, span, ['wristL'])).toBeNull()
+  expect(bounds(hand, 'pgOnly', 'distance', span)).toEqual(['distance'])
+})
+
+function digest(t: PerformanceTake) {
+  return createHash('sha256')
+    .update(
+      JSON.stringify(t, (_k, v: unknown) => {
+        if (!v || typeof v !== 'object' || Array.isArray(v)) return v
+        return Object.fromEntries(
+          Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      }),
+    )
+    .digest('hex')
+}
+const patch = {
+  scope: 'action' as const,
+  note: 'open',
+  window: span,
+  tracks: { gripL: [{ frame: 36, value: 19, ease: 'smooth' as const }] },
+}
+const output = overlay(shot, patch)!
+const job: Receipt = {
+  id: '1'.repeat(32),
+  state: 'complete',
+  kind: 'plan',
+  clip_id: metadata.clip_id,
+  revision_id: metadata.revision_id,
+  created_at: '2026-12-22',
+  model: 'example',
+  items: [],
+  error: null,
+  sha256: null,
+  bytes: null,
+  tokens: 100,
+  cost_usd: null,
+  price_source: null,
+  motion: {
+    scope: 'action',
+    channels: ['gripL'],
+    window: span,
+    base: digest(shot),
+    patch,
+  },
+  directive: {
+    asset,
+    build: config.build,
+    engine: config.engine,
+    skill: perform.name,
+    digest: perform.pin.digest,
+    version: perform.pin.version,
+    considered: ['arc', 'actor'],
+    protocol: '2026-07-28',
+    tool: 'stage_performance',
+    approval: digest(output),
+    steps: [
+      'build_character',
+      'animate_scene',
+      'render_frames',
+      'export_scene',
+    ],
+    calls: ['inspect_scene', 'stage_performance'],
+  },
+}
+it('honors the chosen P8 version, allowed names, engine build and rig content', () => {
+  expect(possible(skills)).toEqual(skills)
+  expect(possible(skills, [])).toEqual([])
+  expect(possible(skills, [perform.pin.version_id])).toEqual([perform])
+  expect(possible(skills, ['revoked'])).toEqual([])
+  expect(possible([focus, { ...perform, name: focus.name }])).toEqual([])
+  expect(chosen(job, config, shot.rig)).toEqual(perform)
+  expect(chosen(job, { ...config, build: asset }, shot.rig)).toBeUndefined()
+  expect(
+    chosen(
+      job,
+      { ...config, cast: [{ ...config.cast[0], asset: 'd'.repeat(64) }] },
+      shot.rig,
+    ),
+  ).toBeUndefined()
+  expect(
+    chosen(
+      job,
+      { ...config, choices: [focus, choice('actor', 'c')] },
+      shot.rig,
+    ),
+  ).toBeUndefined()
+})
+
+it('validates both take hashes, placement, permitted lanes and version before preview', async () => {
+  const read = (r: Receipt, t = shot, id = metadata.clip_id) =>
+    verifyDirection(r, t, id, metadata.revision_id)
+  expect(await read(job)).toEqual(output)
+  for (let f = 0; f < shot.frames; f++) {
+    expect(at(output, 'distance', f)).toBe(at(shot, 'distance', f))
+    if (f < 24 || f >= 48)
+      expect(at(output, 'gripL', f)).toBe(at(shot, 'gripL', f))
+  }
+  expect(await read({ ...job, revision_id: 'stale' })).toBeNull()
+  expect(await read(job, shot, 'other')).toBeNull()
+  expect(await read(job, pin(shot, 'wristR'))).toBeNull()
+  expect(
+    await read({ ...job, motion: { ...job.motion!, channels: ['wristL'] } }),
+  ).toBeNull()
+  expect(
+    await read({
+      ...job,
+      directive: { ...job.directive!, approval: digest(shot) },
+    }),
+  ).toBeNull()
+})
