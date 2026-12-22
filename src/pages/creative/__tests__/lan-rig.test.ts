@@ -1,0 +1,106 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs'
+import { expect, it, beforeAll, afterAll } from 'vitest'
+import { Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { LanSkin } from '@/pages/creative/stage/skin'
+import { Kinematics } from '@/pages/creative/stage/kinematics'
+import { emptyTake, pin, setKeys } from '@/pages/creative/stage/curves'
+
+let skin: LanSkin
+let rig: Kinematics
+const original = emptyTake(72)
+beforeAll(async () => {
+  const data = readFileSync('src/assets/creative/lan-1.glb')
+  const file = await new GLTFLoader().parseAsync(
+    Uint8Array.from(data).buffer,
+    '',
+  )
+  skin = new LanSkin(file.scene)
+  rig = new Kinematics(skin)
+})
+afterAll(() => skin?.destroy())
+it('loads the authored GLB, rebinds one elbow without drifting its children or changing rest skin', () => {
+  rig.pose(original, 0, null, true)
+  expect(skin.skeleton.bones[0].name).toBe('Hips')
+  expect(skin.bones.size).toBe(56)
+  const elbow = skin.point('LeftForeArm'),
+    start = skin.point('LeftHand')
+  const suit = skin.layers.find((l) => l.fabric.name === 'Suit')!
+  const g = suit.mesh.geometry
+  const rebind = {
+    ...original,
+    bind: { LeftForeArm: { x: 10, y: 0, z: 0, influence: 70 } },
+  }
+  rig.pose(rebind, 0, 'LeftForeArm', true)
+  expect(skin.point('LeftHand').distanceTo(start)).toBeLessThan(1e-7)
+  expect(skin.point('LeftForeArm').x - elbow.x).toBeCloseTo(0.01)
+  let changed = 0,
+    max = 0,
+    drift = 0
+  const weights = g.getAttribute('skinWeight')
+  for (let i = 0; i < weights.count; i++) {
+    let sum = 0
+    for (let j = 0; j < 4; j++) {
+      const w = weights.getComponent(i, j)
+      sum += w
+      if (Math.abs(w - suit.weights[4 * i + j]) > 1e-4) changed++
+    }
+    max = Math.max(max, Math.abs(sum - 1))
+    const p = new Vector3().fromBufferAttribute(g.getAttribute('position'), i)
+    drift = Math.max(
+      drift,
+      suit.mesh.applyBoneTransform(i, p.clone()).distanceTo(p),
+    )
+  }
+  expect(changed).toBeGreaterThan(12)
+  expect(max).toBeLessThan(1e-6)
+  expect(drift).toBeLessThan(1e-6)
+  expect(suit.mesh.material).not.toBe(suit.fabric)
+  rig.pose(original, 0)
+  expect(suit.mesh.material).toBe(suit.fabric)
+  expect(g.getAttribute('skinWeight').array).toEqual(suit.weights)
+  expect(skin.point('LeftHand').y).toBeLessThan(skin.point('LeftForeArm').y)
+})
+it('keeps IK attached to the wrist, respects pins and animates the prop and fingers', () => {
+  const take = pin(
+    setKeys(original, { openL: 34, liftL: 10, bendL: 55 }, 0),
+    'openL',
+  )
+  rig.pose(take, 0)
+  const target = skin.point('LeftHand').add(new Vector3(-0.04, 0.133, 0.03))
+  const patch = rig.reach(take, 0, 'L', target)
+  expect(patch.openL).toBeUndefined()
+  const changed = setKeys(take, patch, 0)
+  rig.pose(changed, 0)
+  expect(skin.point('LeftHand').distanceTo(target)).toBeLessThan(0.03)
+  const finger = skin.point('LeftHandIndex3')
+  const closed = setKeys(changed, { gripL: 88, bendL: 120 }, 0)
+  const p = rig.pose(closed, 0)
+  expect(skin.point('LeftHandIndex3').distanceTo(finger)).toBeGreaterThan(0.05)
+  expect(rig.orbitPoint(closed, p).y).toBeGreaterThan(
+    skin.point('LeftHandMiddle1').y,
+  )
+})
+it('reshapes from immutable rest coordinates and toggles complete costume parts', () => {
+  rig.pose(original, 0, null, true)
+  const hand = skin.point('RightHand')
+  const styled = {
+    ...original,
+    look: {
+      ...original.look,
+      height: 108,
+      shoulders: 114,
+      hair: 85,
+      scarf: false,
+      armor: false,
+    },
+  }
+  rig.pose(styled, 0, null, true)
+  expect(skin.point('RightHand').x).toBeLessThan(hand.x)
+  expect(skin.point('RightHand').y).toBeCloseTo(hand.y * 1.08)
+  expect(skin.layers.filter((l) => !l.mesh.visible).length).toBeGreaterThan(3)
+  rig.pose(original, 0, null, true)
+  expect(skin.point('RightHand').distanceTo(hand)).toBeLessThan(1e-8)
+  expect(skin.layers.every((l) => l.mesh.visible)).toBe(true)
+})

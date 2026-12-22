@@ -1,0 +1,304 @@
+import {
+  Bone,
+  BufferAttribute,
+  Color,
+  Float32BufferAttribute,
+  Group,
+  Matrix4,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Skeleton,
+  SkinnedMesh,
+  Vector3,
+  type BufferGeometry,
+} from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import lan from '@/assets/creative/lan-1.glb?url'
+import {
+  joints,
+  type Joint,
+  type PerformanceTake,
+} from '@/api/creative-performance'
+import { bound } from '@/pages/creative/stage/curves'
+
+type Outfit = PerformanceTake['look']
+type Part = SkinnedMesh<
+  BufferGeometry,
+  MeshStandardMaterial | MeshBasicMaterial
+>
+interface Layer {
+  mesh: Part
+  fabric: MeshStandardMaterial
+  tint: Color
+  rest: Float32Array
+  weights: Float32Array
+  paint: BufferAttribute | undefined
+  heat?: BufferAttribute
+}
+const tint = {
+  jade: [0xffffff, 0xffffff, 0xffffff],
+  plum: [0xae506b, 0x71384c, 0xffbd88],
+  ivory: [0xe8ddc1, 0xebe0cf, 0x9e7045],
+} as const
+const colors = [0x172334, 0x2858ab, 0x26ceb6, 0xffdc6b, 0xf2483d].map(
+  (c) => new Color(c),
+)
+
+export function colorWeight(value: number, into: Color) {
+  const t = bound(value * 4, 0, 4),
+    k = Math.min(3, Math.floor(t))
+  return into.copy(colors[k]).lerp(colors[k + 1], t - k)
+}
+
+// Mesh and bind anchors share one spatial map. Never derive a new rest shape from an animated pose.
+function shape(p: Vector3, look: Outfit) {
+  const { x, y, z } = p
+  const face = bound((y - 1.54) / 0.07, 0, 1) * bound((z + 0.105) / 0.083, 0, 1)
+  const arm = bound((y - 0.94) / 0.205, 0, 1) * bound((1.52 - y) / 0.115, 0, 1)
+  const pony = bound((-z - 0.03) / 0.15, 0, 1) * bound((y - 1.35) / 0.14, 0, 1)
+  const length = pony * (look.hair / 100 - 1)
+  p.x +=
+    Math.sign(x) *
+    bound(Math.abs(x) - 0.036, 0, 0.158) *
+    arm *
+    (look.shoulders / 100 - 1)
+  p.x += x * (face * (look.face / 100 - 1) + length * 0.58)
+  p.z += (z + 0.024) * length
+  p.y = ((y + (y - 1.756) * length) * look.height) / 100
+  return p
+}
+
+const adjustable = new Set<string>(joints)
+export async function readActor() {
+  return new LanSkin((await new GLTFLoader().loadAsync(lan)).scene)
+}
+export class LanSkin {
+  readonly bones = new Map<string, Bone>()
+  readonly base = new Map<string, Vector3>()
+  readonly layers: Layer[] = []
+  readonly skeleton: Skeleton
+  private readonly heatMaterial = new MeshBasicMaterial({
+    vertexColors: true,
+    toneMapped: false,
+    side: 2,
+  })
+  private readonly original = new Map<string, Vector3>()
+  private shapeKey = ''
+  private morphKey = ''
+  private styleKey = ''
+  private weightKey = ''
+  private focus: Joint | null = null
+
+  constructor(readonly root: Group) {
+    root.name = 'Lan'
+    root.updateMatrixWorld(true)
+    const meshes: Part[] = []
+    root.traverse((obj) => {
+      if (obj instanceof Bone) {
+        this.bones.set(obj.name, obj)
+        this.original.set(obj.name, obj.getWorldPosition(new Vector3()))
+      }
+      if (
+        obj instanceof SkinnedMesh &&
+        obj.material instanceof MeshStandardMaterial
+      )
+        meshes.push(obj)
+    })
+    if (!meshes.length || joints.some((k) => !this.bones.has(k)))
+      throw new Error('invalid_rig')
+    // GLTFExporter takes bones[0] as the skin's common root. Files may order joints differently.
+    const order = [
+      this.get('Hips'),
+      ...Array.from(this.bones.values()).filter((v) => v.name !== 'Hips'),
+    ]
+    this.skeleton = new Skeleton(order)
+    const oldSkins = new Set<Skeleton>()
+    for (const mesh of meshes) {
+      oldSkins.add(mesh.skeleton)
+      const indices = mesh.geometry.getAttribute('skinIndex')
+      const remap = mesh.skeleton.bones.map((bone) => order.indexOf(bone))
+      if (remap.includes(-1)) throw new Error('invalid_rig')
+      for (let i = 0; i < indices.count; i++)
+        for (let j = 0; j < 4; j++)
+          indices.setComponent(i, j, remap[indices.getComponent(i, j)])
+      indices.needsUpdate = true
+      const geom = mesh.geometry
+      const fabric = mesh.material as MeshStandardMaterial
+      this.layers.push({
+        mesh,
+        fabric,
+        tint: fabric.color.clone(),
+        rest: new Float32Array(geom.getAttribute('position').array),
+        weights: new Float32Array(geom.getAttribute('skinWeight').array),
+        paint: geom.getAttribute('color') as BufferAttribute,
+      })
+      mesh.frustumCulled = false
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      mesh.bind(this.skeleton, new Matrix4())
+    }
+    for (const skin of oldSkins) skin.dispose()
+  }
+  get(key: string) {
+    const bone = this.bones.get(key)
+    if (!bone) throw new Error('invalid_rig')
+    return bone
+  }
+  point(key: string) {
+    return this.get(key).getWorldPosition(new Vector3())
+  }
+  reset() {
+    for (const [key, bone] of this.bones) {
+      bone.position.copy(this.base.get(key)!)
+      bone.quaternion.identity()
+      bone.scale.setScalar(1)
+    }
+  }
+  private refit(take: PerformanceTake, shapeChanged: boolean) {
+    const { look, bind } = take
+    const absolute = new Map<string, Vector3>()
+    for (const [key, point] of this.original) {
+      const anchor = shape(point.clone(), look)
+      const v = adjustable.has(key) ? bind[key as Joint] : null
+      if (v) anchor.addScaledVector(new Vector3(v.x, v.y, v.z), 0.001)
+      absolute.set(key, anchor)
+    }
+    // Counter-translate descendants. Changing an elbow pivot must not drift the wrist.
+    for (const [key, bone] of this.bones) {
+      const local = absolute.get(key)!.clone()
+      if (bone.parent instanceof Bone)
+        local.sub(absolute.get(bone.parent.name)!)
+      this.base.set(key, local)
+    }
+    this.reset()
+    this.root.updateMatrixWorld(true)
+    this.skeleton.calculateInverses()
+    if (!shapeChanged) return
+    const v = new Vector3()
+    for (const { mesh, rest } of this.layers) {
+      const g = mesh.geometry,
+        position = g.getAttribute('position')
+      for (let i = 0; i < position.count; i++) {
+        shape(v.fromArray(rest, i * 3), look)
+        position.setXYZ(i, v.x, v.y, v.z)
+      }
+      position.needsUpdate = true
+      g.computeVertexNormals()
+      g.computeBoundingSphere()
+    }
+  }
+  private reweight(take: PerformanceTake) {
+    // Bias shared influences only. A vertex never acquires a non-local joint by accident.
+    const gain = this.skeleton.bones.map((b) =>
+      Math.pow(2, (take.bind[b.name as Joint]?.influence ?? 0) / 30),
+    )
+    for (const { mesh, weights } of this.layers) {
+      const w = mesh.geometry.getAttribute('skinWeight')
+      if (gain.every((v) => v === 1)) {
+        w.array.set(weights)
+        w.needsUpdate = true
+        continue
+      }
+      const j = mesh.geometry.getAttribute('skinIndex')
+      for (let i = 0; i < w.count; i++) {
+        const k = i * 4
+        const a = weights[k] * gain[j.getX(i)],
+          b = weights[k + 1] * gain[j.getY(i)],
+          c = weights[k + 2] * gain[j.getZ(i)],
+          d = weights[k + 3] * gain[j.getW(i)]
+        const total = a + b + c + d || 1
+        w.setXYZW(i, a / total, b / total, c / total, d / total)
+      }
+      w.needsUpdate = true
+    }
+  }
+  private visualize(joint: Joint | null) {
+    const idx = joint ? this.skeleton.bones.indexOf(this.get(joint)) : -1
+    const c = new Color()
+    for (const layer of this.layers) {
+      const { mesh, paint, fabric } = layer
+      const g = mesh.geometry
+      if (idx === -1) {
+        mesh.material = fabric
+        if (paint) g.setAttribute('color', paint)
+        else g.deleteAttribute('color')
+        continue
+      }
+      const w = g.getAttribute('skinWeight'),
+        j = g.getAttribute('skinIndex')
+      const heat = (layer.heat ??= new Float32BufferAttribute(
+        new Float32Array(w.count * 3),
+        3,
+      ))
+      for (let i = 0; i < w.count; i++) {
+        let strength = 0
+        for (let k = 0; k < 4; k++)
+          if (j.getComponent(i, k) === idx) strength += w.getComponent(i, k)
+        colorWeight(strength, c)
+        heat.setXYZ(i, c.r, c.g, c.b)
+      }
+      heat.needsUpdate = true
+      g.setAttribute('color', heat)
+      mesh.material = this.heatMaterial
+    }
+    this.focus = joint
+  }
+  configure(take: PerformanceTake, heat: Joint | null) {
+    const look = take.look
+    const style = JSON.stringify([look.palette, look.armor, look.scarf])
+    if (style !== this.styleKey) {
+      this.styleKey = style
+      for (const { mesh, fabric, tint: original } of this.layers) {
+        const name = fabric.name
+        mesh.visible =
+          (!name.endsWith('Banner') || look.scarf) &&
+          (!name.endsWith('Plate') || look.armor)
+        const idx = ['Jade', 'Armor', 'Gold'].findIndex((k) =>
+          name.startsWith(k),
+        )
+        fabric.color.copy(original)
+        if (idx >= 0 && look.palette !== 'jade') {
+          fabric.color.setHex(tint[look.palette][idx])
+          if (fabric.vertexColors)
+            fabric.color.multiplyScalar(idx === 0 ? 6 : 2.9)
+        }
+      }
+    }
+    const shapeID = JSON.stringify([
+      look.height,
+      look.shoulders,
+      look.face,
+      look.hair,
+    ])
+    const signature = JSON.stringify([
+      shapeID,
+      ...joints.map((k) => {
+        const b = take.bind[k]
+        return b && [b.x, b.y, b.z]
+      }),
+    ])
+    const gain = JSON.stringify(joints.map((k) => take.bind[k]?.influence ?? 0))
+    const reshape = this.shapeKey !== signature
+    const weight = gain !== this.weightKey
+    if (reshape) {
+      this.refit(take, shapeID !== this.morphKey)
+      this.morphKey = shapeID
+      this.shapeKey = signature
+    }
+    if (weight) {
+      this.reweight(take)
+      this.weightKey = gain
+    }
+    if (heat !== this.focus || (weight && heat)) this.visualize(heat)
+    return reshape
+  }
+  destroy() {
+    for (const { mesh, fabric } of this.layers) {
+      mesh.geometry.dispose()
+      fabric.dispose()
+    }
+    this.heatMaterial.dispose()
+    this.skeleton.dispose()
+    this.root.removeFromParent()
+  }
+}
