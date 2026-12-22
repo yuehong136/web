@@ -112,7 +112,7 @@ export function Planner({ save }: { save: () => void }) {
   const [intent, confirm] = useState<Intent>()
   const submit = useRequest()
   const recent = useJobs()
-  const active = recent.data?.find((j) => j.kind === 'plan')
+  const active = recent.data?.find((j) => j.kind === 'plan' && !j.motion)
   const isBusy = recent.data?.some((j) => j.kind === 'plan' && pending(j))
   const planners = useQuery({
     queryKey: ['creative', owner, 'planners'],

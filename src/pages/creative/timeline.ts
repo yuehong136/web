@@ -1,5 +1,6 @@
 import type { Asset, Clip, Cut, Shot, Sound } from '@/api/creative-document'
 import { newId } from '@/api/creative'
+import { windowTake } from '@/pages/creative/stage/curves'
 import { scriptWindow } from './dialogue-clock'
 
 export const FPS = 24
@@ -240,6 +241,7 @@ export function split(
     const right = {
       ...clip,
       ...scriptWindow(clip, index, clip.frames),
+      ...windowTake(clip, index, clip.frames),
       id,
       frames: clip.frames - index,
       in_frame: asset?.kind === 'video' ? clip.in_frame + index : 0,
@@ -248,7 +250,12 @@ export function split(
     clips.splice(
       item.index,
       1,
-      { ...clip, ...scriptWindow(clip, 0, index), frames: index },
+      {
+        ...clip,
+        ...scriptWindow(clip, 0, index),
+        ...windowTake(clip, 0, index),
+        frames: index,
+      },
       right,
     )
     return { document: { ...doc, clips }, focus: id, frame }
@@ -303,7 +310,11 @@ export function trim(
     )
     return {
       ...doc,
-      clips: patchById(doc.clips, source.id, { ...patch, ...partial }),
+      clips: patchById(doc.clips, source.id, {
+        ...patch,
+        ...partial,
+        ...windowTake(item.clip, left, source.frames + right),
+      }),
     }
   }
   return {

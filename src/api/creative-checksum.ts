@@ -1,4 +1,5 @@
 import { SKILL_DIGEST } from '@/api/skill-identifiers'
+import type { PerformanceTake } from '@/api/creative-performance'
 import type { SkillPackage } from '@/api/creative-recipes'
 
 export async function matchesChecksum(blob: Blob, expected: string) {
@@ -17,6 +18,16 @@ async function matchesBytes(input: ArrayBuffer, expected: string) {
 
 // Native identities use compact, sorted UTF-8 JSON. Recipe keys are ASCII and numbers are integers.
 export function matchesPackage(pack: SkillPackage, expected: string) {
+  return matchesPayload(pack, expected)
+}
+
+export function matchesPerformance(take: PerformanceTake, expected: string) {
+  return matchesPayload(take, expected)
+}
+function matchesPayload(
+  pack: SkillPackage | PerformanceTake,
+  expected: string,
+) {
   const serialized = JSON.stringify(pack, (_key, v: unknown) => {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return v
     return Object.fromEntries(

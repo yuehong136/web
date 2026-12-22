@@ -1,4 +1,5 @@
 import type { Cut, Layer } from '@/api/creative-document'
+import { keyCount } from '@/pages/creative/stage/curves'
 import { newId } from '@/api/creative'
 import { validateScript } from './script-policy'
 import {
@@ -85,7 +86,12 @@ export function validateEdit(previous: Cut, doc: Cut, assets: Library) {
   validateScript(previous, doc, assets)
   const timeline = indexCut(doc, assets)
   check(timeline.length <= MAX_FRAMES, 'sequence_limit')
+  let keys = 0
   for (const { asset, clip } of timeline.video) {
+    if (clip.performance) {
+      keys += keyCount(clip.performance)
+      check(keys <= 16000, 'object_limit')
+    }
     check(!clip.take_id || (asset && asset.kind !== 'audio'), 'source_missing')
     check(
       Number.isInteger(clip.frames) && clip.frames > 0 && clip.in_frame >= 0,

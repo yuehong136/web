@@ -1,0 +1,189 @@
+import { z } from 'zod'
+
+// Keep these physical controls in sync with api/media/studio_blocking.py.
+// [minimum, maximum, rest]. Angles in degrees, translations in cm, lens in mm.
+export const controls = {
+  turn: [-180, 180, 0],
+  shift: [-180, 180, 0],
+  depth: [-180, 180, 0],
+  rise: [-40, 60, 0],
+  bow: [-38, 50, 0],
+  lean: [-36, 36, 0],
+  twist: [-65, 65, 0],
+  look: [-75, 75, 0],
+  nod: [-44, 46, 0],
+  tilt: [-34, 34, 0],
+  pony: [-48, 48, 0],
+  silk: [-50, 50, 0],
+  orb: [-360, 360, 0],
+  float: [-6, 36, 0],
+  clavicleL: [-12, 18, 0],
+  liftL: [-42, 163, 0],
+  openL: [-8, 142, 9],
+  swivelL: [-85, 90, 0],
+  bendL: [0, 145, 10],
+  rollL: [-100, 100, 0],
+  wristL: [-70, 70, 0],
+  gripL: [0, 100, 24],
+  strideL: [-38, 103, 0],
+  stanceL: [-14, 62, 4],
+  kneeL: [0, 132, 4],
+  heelL: [-38, 45, 0],
+  clavicleR: [-12, 18, 0],
+  liftR: [-42, 163, 0],
+  openR: [-8, 142, 9],
+  swivelR: [-85, 90, 0],
+  bendR: [0, 145, 10],
+  rollR: [-100, 100, 0],
+  wristR: [-70, 70, 0],
+  gripR: [0, 100, 24],
+  strideR: [-38, 103, 0],
+  stanceR: [-14, 62, 4],
+  kneeR: [0, 132, 4],
+  heelR: [-38, 45, 0],
+  orbit: [-180, 180, 12],
+  elevation: [-35, 75, 5],
+  distance: [45, 980, 310],
+  target: [15, 245, 106],
+  pan: [-180, 180, 0],
+  lens: [18, 105, 48],
+  bank: [-35, 35, 0],
+  sun: [-180, 180, 37],
+  power: [10, 250, 100],
+  edge: [0, 240, 100],
+} as const
+export const joints = [
+  'Hips',
+  'Spine2',
+  'Neck',
+  'Head',
+  'LeftShoulder',
+  'LeftArm',
+  'LeftForeArm',
+  'LeftHand',
+  'LeftUpLeg',
+  'LeftLeg',
+  'LeftFoot',
+  'RightShoulder',
+  'RightArm',
+  'RightForeArm',
+  'RightHand',
+  'RightUpLeg',
+  'RightLeg',
+  'RightFoot',
+  'Pony',
+  'Scarf',
+] as const
+
+export type Joint = (typeof joints)[number]
+export type Channel = keyof typeof controls
+export const channels = Object.keys(controls) as Channel[]
+export const views = [
+  'orbit',
+  'elevation',
+  'distance',
+  'target',
+  'pan',
+  'lens',
+  'bank',
+] as const
+export const lights = ['sun', 'power', 'edge'] as const
+export const action = channels.filter(
+  (c) => ![...views, ...lights].some((l) => l === c),
+)
+export const ranges = {
+  action,
+  camera: views,
+  light: lights,
+  scene: channels,
+} as const
+export type MotionScope = keyof typeof ranges
+const channel = z.enum(channels)
+const scope = z.enum(['action', 'camera', 'light', 'scene'])
+const n = (lo: number, hi: number) => z.int().min(lo).max(hi)
+const bind = z.strictObject({
+  x: n(-30, 30),
+  y: n(-30, 30),
+  z: n(-30, 30),
+  influence: n(-80, 80),
+})
+const cue = z.strictObject({
+  frame: n(0, 43199),
+  value: z.int(),
+  ease: z.enum(['smooth', 'linear', 'hold']),
+})
+const tracks = z.partialRecord(channel, z.array(cue).min(1).max(120))
+export type Tracks = z.infer<typeof tracks>
+export type Keyframe = z.infer<typeof cue>
+export type Binding = z.infer<typeof bind>
+export function validTracks(m: Tracks, frames: number, limit = 512) {
+  let count = 0
+  for (const control of channels) {
+    const keys = m[control]
+    if (!keys) continue
+    count += keys.length
+    if (count > limit || keys.length > 120 || !keys.length) return false
+    const [lo, hi] = controls[control]
+    let last = -1
+    for (const key of keys) {
+      if (
+        key.frame <= last ||
+        key.frame >= frames ||
+        key.value < lo ||
+        key.value > hi
+      )
+        return false
+      last = key.frame
+    }
+  }
+  return true
+}
+export const performanceSchema = z
+  .strictObject({
+    version: z.literal('performance/1'),
+    rig: z.literal('lan/1'),
+    frames: n(1, 43200),
+    look: z.strictObject({
+      palette: z.enum(['jade', 'ivory', 'plum']),
+      scarf: z.boolean(),
+      armor: z.boolean(),
+      height: n(90, 112),
+      shoulders: n(84, 116),
+      face: n(88, 112),
+      hair: n(60, 130),
+    }),
+    set: z.enum(['terrace', 'cyclorama', 'eclipse']),
+    prop: z.enum(['left', 'right', 'free', 'off']),
+    bind: z.partialRecord(z.enum(joints), bind),
+    pins: z
+      .array(channel)
+      .max(channels.length)
+      .refine((v) => new Set(v).size === v.length),
+    tracks,
+  })
+  .refine((v) => validTracks(v.tracks, v.frames))
+
+export type PerformanceTake = z.infer<typeof performanceSchema>
+export const motionSchema = z
+  .strictObject({
+    scope,
+    base: z.string().regex(/^[0-9a-f]{64}$/),
+    patch: z
+      .strictObject({
+        scope,
+        note: z.string().min(1).max(360),
+        tracks,
+      })
+      .nullable(),
+  })
+  .refine(
+    ({ scope, patch }) =>
+      !patch ||
+      (patch.scope === scope &&
+        Object.keys(patch.tracks).length > 0 &&
+        Object.keys(patch.tracks).every((key) =>
+          ranges[scope].some((c) => c === key),
+        ) &&
+        validTracks(patch.tracks, 43200, 32)),
+  )
+export type MotionReceipt = z.infer<typeof motionSchema>

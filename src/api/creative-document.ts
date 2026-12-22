@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { performanceSchema } from '@/api/creative-performance'
 
 import {
   bookSchema,
@@ -62,6 +63,7 @@ const placement = { id, in_frame: frame, frames: span, locked: z.boolean() }
 const clip = z.strictObject({
   ...placement,
   script: scriptSchema.optional(),
+  performance: performanceSchema.optional(),
   shot_id: id,
   take_id: id.nullable(),
   fit,
@@ -223,6 +225,7 @@ export const capabilitySchema = z.discriminatedUnion('enabled', [
     enabled: z.literal(true),
     fps: z.literal(24),
     planner: z.boolean(),
+    performance: z.literal('performance/1').optional(),
     shoots: z.boolean().optional(),
     skills: z.boolean().optional(),
     skill_render: z.boolean().optional(),

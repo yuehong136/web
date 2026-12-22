@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import type { EditorPackage } from '@/api/creative-exchange'
+import {
+  motionSchema,
+  type MotionScope,
+  type PerformanceTake,
+} from '@/api/creative-performance'
 import { apiClient } from '@/api/client'
 import {
   projectPath,
@@ -46,6 +51,7 @@ const receipt = z
     error: z.string().nullable(),
     created_at: z.string(),
     model: z.string().nullable(),
+    motion: motionSchema.optional(),
     items: z.array(shot).max(8),
     clip_id: id.nullable(),
     bytes: z.number().positive().nullable(),
@@ -57,10 +63,14 @@ const receipt = z
     cost_usd: z.number().nonnegative().nullable(),
     price_source: z.string().nullable(),
   })
-  .refine(
-    (r) =>
-      r.state !== 'complete' ||
-      (r.kind === 'plan' ? r.items.length > 0 : !!r.bytes && !!r.sha256),
+  .refine((r) =>
+    r.motion
+      ? r.kind === 'plan' &&
+        !!r.clip_id &&
+        !r.items.length &&
+        (r.state === 'complete') === !!r.motion.patch
+      : r.state !== 'complete' ||
+        (r.kind === 'plan' ? r.items.length > 0 : !!r.bytes && !!r.sha256),
   )
 const receipts = z.object({ items: z.array(receipt) })
 export type Receipt = z.infer<typeof receipt>
@@ -72,6 +82,7 @@ export type Plan = {
   language: 'zh' | 'en'
   assets: string[]
   clip_id: string | null
+  motion?: { scope: MotionScope; source: PerformanceTake }
   confirm_one_call: true
 }
 const jobPath = (pid: string, jid: string) =>

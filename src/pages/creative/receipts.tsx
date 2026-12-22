@@ -57,7 +57,8 @@ export function Activity({
 }) {
   const tx = useText()
   const recent = useJobs()
-  const list = recent.data?.filter((j) => (j.kind === 'plan') === plans) ?? []
+  const list =
+    recent.data?.filter((j) => !j.motion && (j.kind === 'plan') === plans) ?? []
   if (recent.isLoading) return <output>{tx('loading')}</output>
   if (!list.length && !recent.isError) return null
   return (
