@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { EditorPackage } from '@/api/creative-exchange'
+import type { EditorPackage, Scenes } from '@/api/creative-exchange'
 import {
   motionSchema,
   performanceSchema,
@@ -14,6 +14,7 @@ import {
   projectPath,
   studioBlob,
   studioConfig,
+  studioMediaReader,
   studioPart,
   studioValue,
   studioWrite,
@@ -70,6 +71,19 @@ const scenes = z
     height: z.number().int().positive().optional(),
   })
   .refine((v) => v.done <= v.total)
+const binding = z
+  .strictObject({
+    clip: id,
+    bones: z.number().int().min(1).max(1024),
+    parts: z.number().int().positive(),
+    vertices: z.number().int().positive(),
+    scanned: z.number().int().positive(),
+    max_influences: z.number().int().min(1).max(4),
+    weight_error: z.number().min(0).lt(1e-4),
+    source_frames: z.number().int().min(1).max(144),
+    picture: z.enum(['copy', 'title', 'conform']).optional(),
+  })
+  .refine((v) => v.scanned <= v.vertices && v.max_influences <= v.bones)
 const receipt = z
   .object({
     id,
@@ -95,6 +109,7 @@ const receipt = z
     directive: directiveSchema.optional(),
     bake: bakeSchema.optional(),
     scenes: scenes.optional(),
+    scene_checks: z.array(binding).min(1).max(8).optional(),
     scene_title: z
       .strictObject({
         name: z.string().min(1).max(16),
@@ -112,6 +127,24 @@ const receipt = z
     tokens: z.number().nonnegative().nullable(),
     cost_usd: z.number().nonnegative().nullable(),
     price_source: z.string().nullable(),
+  })
+  .refine(({ scene_checks: checks, scenes, state }) => {
+    if (!checks) return true
+    if (
+      state !== 'complete' ||
+      scenes?.total !== checks.length ||
+      new Set(checks.map((v) => v.clip)).size !== checks.length
+    )
+      return false
+    if (checks[0].picture === undefined)
+      return checks.every((c) => c.picture === undefined)
+    if (checks[0].picture === 'conform')
+      return checks.every((c) => c.picture === 'conform')
+    return checks.every(
+      (v, i) =>
+        v.picture ===
+        (scenes.titled && i === checks.length - 1 ? 'title' : 'copy'),
+    )
   })
   .refine(
     (r) =>
@@ -175,6 +208,25 @@ export const jobs = {
         ...studioConfig,
         signal,
       }),
+    )
+  },
+  async titlePreview(
+    pid: string,
+    revision: string,
+    body: NonNullable<Scenes['title']>,
+    signal?: AbortSignal,
+  ) {
+    return apiClient.post<Blob>(
+      projectPath(pid) +
+        '/revisions/' +
+        studioPart(revision) +
+        '/title-preview',
+      body,
+      {
+        ...studioConfig,
+        signal,
+        readResponse: studioMediaReader(['image/png'], 4 * 1024 ** 2),
+      },
     )
   },
   async list(pid: string, bid: string, signal?: AbortSignal) {

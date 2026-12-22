@@ -35,8 +35,11 @@ import { download } from '@/pages/creative/download'
 import { useObjectUrl } from '@/pages/creative/media'
 import { useRequest } from '@/pages/creative/receipts'
 import { useDesk, useJobs, useSession } from '@/pages/creative/session'
+import { SceneBinding } from '@/pages/creative/stage/scene-binding'
+import { useTitleProof } from '@/pages/creative/stage/use-title-proof'
 import { DeliveryPreview } from '@/pages/creative/stage/delivery-preview'
 import {
+  checkedDelivery,
   packProgress,
   sceneKeys,
   verifyShot,
@@ -75,10 +78,12 @@ function TitleForm({
   toggle,
   fields,
   change,
+  compose,
 }: {
   on: boolean
   toggle: (b: boolean) => void
   fields: NonNullable<Scenes['title']>
+  compose: (on: boolean) => void
   change: (value: NonNullable<Scenes['title']>) => void
 }) {
   const tx = useText()
@@ -96,6 +101,8 @@ function TitleForm({
       {on && (
         <>
           <Input
+            onCompositionStart={() => compose(true)}
+            onCompositionEnd={() => compose(false)}
             autoComplete="off"
             label={tx('pgPackActor')}
             maxLength={16}
@@ -103,6 +110,8 @@ function TitleForm({
             onChange={(e) => change({ ...fields, name: e.currentTarget.value })}
           />
           <Input
+            onCompositionStart={() => compose(true)}
+            onCompositionEnd={() => compose(false)}
             autoComplete="off"
             label={tx('pgPackCreditText')}
             maxLength={40}
@@ -124,7 +133,13 @@ function TitleForm({
   )
 }
 
-function Run({ job }: { job: Receipt }) {
+function Run({
+  job,
+  inspect,
+}: {
+  job: Receipt
+  inspect: (index: number) => void
+}) {
   const tx = useText(),
     mutate = useRequest()
   const [confirm, ask] = useState(false)
@@ -164,6 +179,12 @@ function Run({ job }: { job: Receipt }) {
         </>
       )}
       <Problem reason={job.error ?? mutate.error} />
+      {job.error === 'scene_binding_failed' && v.done < v.total && (
+        <Button variant="outline" size="sm" onClick={() => inspect(v.done)}>
+          {tx('pgBindingFix', { n: v.done + 1 })}
+          <ChevronRight />
+        </Button>
+      )}
       {job.state === 'interrupted' && (
         <Button
           size="sm"
@@ -211,6 +232,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
   const [open, toggle] = useState(false)
   const [at, select] = useState(s.subject.index)
   const [credit, title] = useState(false)
+  const [composing, compose] = useState(false)
   const [fields, update] = useState({ name: '', caption: '' })
   const [draft, edit] = useState(false)
   const [editingFrom, remount] = useState<string>()
@@ -242,16 +264,15 @@ export function SceneDelivery({ s }: { s: Stage }) {
     gcTime: 0,
     staleTime: Infinity,
   })
-  const restoreTitle = useQuery({
-    queryKey: sceneKeys.title(owner, pid, job),
-    queryFn: async ({ signal }) => {
-      const item = await jobs.get(pid, job!.id, signal)
-      if (item.revision_id !== revision.id || !item.scene_title)
-        throw new Error('invalid_document')
-      return item.scene_title
-    },
+  const detail = useQuery({
+    queryKey: sceneKeys.detail(owner, pid, job),
+    queryFn: async ({ signal }) =>
+      checkedDelivery(job!, await jobs.get(pid, job!.id, signal), shown),
     enabled:
-      open && !!job?.scenes?.titled && !pending(job) && editingFrom !== job.id,
+      open &&
+      !!job &&
+      !pending(job) &&
+      (ready || (!!job.scenes?.titled && editingFrom !== job.id)),
     retry: false,
     gcTime: 0,
     staleTime: Infinity,
@@ -271,6 +292,13 @@ export function SceneDelivery({ s }: { s: Stage }) {
   const pin = credit
     ? { name: fields.name.trim(), caption: fields.caption.trim() }
     : null
+  const proof = useTitleProof(
+    owner,
+    pid,
+    revision.id,
+    open && !job && !composing && eligible ? pin : null,
+  )
+  const binding = detail.data?.checks?.[at]
   const input = {
     kind: 'package' as const,
     body: { revision_id: revision.id, scenes: { jobs: ids, title: pin } },
@@ -279,18 +307,18 @@ export function SceneDelivery({ s }: { s: Stage }) {
   const canSend =
     eligible &&
     ids.length === video.length &&
-    (!pin || (!!pin.name && !!pin.caption)) &&
+    (!pin || (!!pin.name && !!pin.caption && !composing && !proof.error)) &&
     !occupied &&
     !history.isPending &&
     !history.isError &&
     !s.active &&
     !dirty
   const name = tx('pgPack')
-  function visit(index: number) {
+  function visit(index: number, page: 'pgWork' | 'pgRig' = 'pgWork') {
     toggle(false)
     s.pick(video[index])
     s.choose(null)
-    s.visit('pgWork')
+    s.visit(page)
   }
   const status = missing >= 0 ? (audit.data?.[at]?.issue ? at : missing) : -1
   return (
@@ -301,6 +329,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
           s.pause()
           if (running) edit(false)
         }
+        if (!v) compose(false)
         toggle(v)
       }}
     >
@@ -344,6 +373,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
               verified={audit.data}
               file={file}
               title={!job && at === video.length - 1 ? pin : null}
+              proof={proof.url}
               film={ready}
               player={player}
             />
@@ -353,7 +383,12 @@ export function SceneDelivery({ s }: { s: Stage }) {
           <aside>
             {job ? (
               <>
-                {ready ? <Stamp job={job} /> : <Run job={job} />}
+                {ready ? (
+                  <Stamp job={job} />
+                ) : (
+                  <Run job={job} inspect={(index) => visit(index, 'pgRig')} />
+                )}
+                {ready && binding && <SceneBinding v={binding} index={at} />}
                 <Included titled={!!job.scenes?.titled} />
               </>
             ) : (
@@ -392,9 +427,11 @@ export function SceneDelivery({ s }: { s: Stage }) {
                   <TitleForm
                     on={credit}
                     toggle={(v) => {
+                      compose(false)
                       title(v)
                       if (v) select(video.length - 1)
                     }}
+                    compose={compose}
                     fields={fields}
                     change={(v) => {
                       update(v)
@@ -402,6 +439,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
                     }}
                   />
                 )}
+                {proof.busy && <output>{tx('pgProofPending')}</output>}
                 <Included titled={credit} />
                 {occupied && <p>{tx('pgPackBusy')}</p>}
               </>
@@ -412,7 +450,8 @@ export function SceneDelivery({ s }: { s: Stage }) {
                 history.error ??
                 audit.error ??
                 submit.error ??
-                restoreTitle.error ??
+                detail.error ??
+                proof.error ??
                 movie.error ??
                 archive.error
               }
@@ -420,14 +459,16 @@ export function SceneDelivery({ s }: { s: Stage }) {
             {(audit.isError ||
               history.isError ||
               movie.isError ||
-              restoreTitle.isError) && (
+              proof.error ||
+              detail.isError) && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => {
                   if (history.isError) void history.refetch()
                   if (audit.isError) void audit.refetch()
-                  if (restoreTitle.isError) void restoreTitle.refetch()
+                  if (detail.isError) void detail.refetch()
+                  if (proof.error) void proof.retry()
                   if (movie.isError) void movie.refetch()
                 }}
               >
@@ -441,18 +482,18 @@ export function SceneDelivery({ s }: { s: Stage }) {
             <Button
               variant="ghost"
               size="sm"
-              loading={restoreTitle.isFetching}
+              loading={detail.isFetching && !!job.scenes?.titled}
               disabled={
                 !!job.scenes?.titled &&
                 editingFrom !== job.id &&
-                !restoreTitle.data
+                !detail.data?.title
               }
               onClick={() => {
                 if (editingFrom !== job.id) {
                   remount(job.id)
                   title(!!job.scenes?.titled)
-                  if (restoreTitle.data) {
-                    update(restoreTitle.data)
+                  if (detail.data?.title) {
+                    update(detail.data.title)
                     select(video.length - 1)
                   }
                 }

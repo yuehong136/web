@@ -22,14 +22,15 @@ export const sceneKeys = {
         asset?.origin.motion,
       ]),
     ] as const,
-  title: (owner: string, pid: string, job?: Receipt) =>
+  detail: (owner: string, pid: string, job?: Receipt) =>
     [
       'creative',
       owner,
       pid,
-      'package-title',
+      'package-detail',
       job?.revision_id,
       job?.id,
+      job?.sha256,
     ] as const,
   film: (owner: string, pid: string, job?: Receipt) =>
     [
@@ -40,6 +41,36 @@ export const sceneKeys = {
       job?.id,
       job?.scenes?.movie_sha256,
     ] as const,
+}
+
+export function checkedDelivery(
+  job: Receipt,
+  detail: Receipt,
+  segments: Segment[],
+) {
+  const clips = detail.scene_checks
+  if (
+    job.id !== detail.id ||
+    job.revision_id !== detail.revision_id ||
+    job.sha256 !== detail.sha256 ||
+    !detail.scenes ||
+    job.scenes?.movie_sha256 !== detail.scenes.movie_sha256 ||
+    !!job.scenes?.titled !== !!detail.scene_title ||
+    (clips &&
+      (clips.length !== segments.length ||
+        clips.some((item, index) => {
+          const { clip } = segments[index]
+          return (
+            item.clip !== clip.id ||
+            item.source_frames !== clip.performance?.frames ||
+            (!!item.picture &&
+              item.picture !== 'conform' &&
+              (clip.in_frame !== 0 || item.source_frames !== clip.frames))
+          )
+        })))
+  )
+    throw new Error('invalid_document')
+  return { title: detail.scene_title, checks: clips }
 }
 
 export async function verifyShot({ asset, clip }: Segment) {

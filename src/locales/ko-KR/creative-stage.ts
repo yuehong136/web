@@ -489,6 +489,22 @@ export const stageLabels = {
   'creative.pgPackClockFile': '장면 및 편집',
   'creative.pgPackMovie': '최종 영상',
   'creative.pgPackInfo': '다시 열기 검증 완료',
+  'creative.pgProofReady': '타이틀 원본 미리보기',
+  'creative.pgProofPending': '글꼴과 줄바꿈 확인 중…',
+  'creative.pgBindingAt': '샷 {{shot}} · 스키닝',
+  'creative.pgBindingSource': '원본 {{n}}프레임',
+  'creative.pgBindingFull': 'Blender와 USD에서 모든 버텍스 확인',
+  'creative.pgBindingPartial':
+    'Blender에서 버텍스 {{counted}}/{{total}}개 표본 확인. USD에서 전체 확인.',
+  'creative.pgBindingWeights': '가중치 세부 정보',
+  'creative.pgBindingMax': '버텍스당 본 최대 {{n}}개',
+  'creative.pgBindingDelta': '가중치 합 최대 오차 {{value}}',
+  'creative.pgPictureCopy': '모든 프레임이 원본과 일치',
+  'creative.pgPictureTitle': '모든 프레임이 타이틀 합성본과 일치',
+  'creative.pgPictureConform': '편집 규격에 맞춰 다시 인코딩',
+  'creative.scene_binding_failed':
+    '본 또는 스키닝 검사에서 문제가 발견되어 내보내기를 중단했습니다.',
+  'creative.pgBindingFix': '샷 {{n}}의 본 검사',
   'creative.pgPackReport': '파일 체크섬 보기',
   'creative.pgPackPrevious': '최근 전달 보기',
   'creative.pgPackRun':

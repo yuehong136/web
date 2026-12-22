@@ -13,6 +13,7 @@ import {
   useSubmission,
   type Submit,
 } from '@/pages/creative/stage/use-submission'
+import { useTitleProof } from '@/pages/creative/stage/use-title-proof'
 import { SessionProvider } from '@/pages/creative/session'
 import { caps, data, space, receipt } from './studio-fixtures'
 
@@ -146,4 +147,57 @@ it('resolves a lost response from a late receipt without sending the paid reques
   expect(submit.quality).toBe('fine')
   expect(submit.recovering).toBe(false)
   expect(submit.error).toBeNull()
+})
+
+it('never shows an obsolete title after a fast edit and keeps unpublished text out of query keys', async () => {
+  const signals: (AbortSignal | undefined)[] = []
+  const render = async (caption: string) =>
+    act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <Preview caption={caption} />
+        </QueryClientProvider>,
+      )
+    })
+  function Preview({ caption }: { caption: string }) {
+    const { url } = useTitleProof(
+      space.owner,
+      space.pid,
+      data.revision.id,
+      caption ? { name: 'Pilot', caption } : null,
+    )
+    return <output>{url ?? 'local'}</output>
+  }
+  const preview = vi
+    .spyOn(jobs, 'titlePreview')
+    .mockImplementation((_p, _r, _t, signal) => {
+      signals.push(signal)
+      return new Promise<Blob>(() => {})
+    })
+  vi.useFakeTimers()
+  try {
+    await render('Secret credit A')
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    await render('Secret credit B')
+    await act(() => vi.advanceTimersByTimeAsync(399))
+    expect(preview).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(2))
+    expect(preview).toHaveBeenCalledOnce()
+    expect(preview.mock.calls[0][2].caption).toBe('Secret credit B')
+    expect(
+      JSON.stringify(
+        client
+          .getQueryCache()
+          .getAll()
+          .map((q) => q.queryKey),
+      ),
+    ).not.toContain('Secret credit')
+    await render('Secret credit C')
+    expect(signals[0]?.aborted).toBe(true)
+    await render('')
+    await act(() => vi.advanceTimersByTimeAsync(600))
+    expect(preview).toHaveBeenCalledOnce()
+  } finally {
+    vi.useRealTimers()
+  }
 })

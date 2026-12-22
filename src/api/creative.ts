@@ -72,6 +72,32 @@ export function reviewHeaders(secret: string) {
     headers: { 'X-Studio-Review': secret },
   }
 }
+export function studioMediaReader(types: string[], limit: number) {
+  return async (response: Response, combined: AbortSignal) => {
+    const type = response.headers
+      .get('content-type')
+      ?.split(';')[0]
+      .trim()
+      .toLowerCase()
+    const bytes = Number(response.headers.get('content-length'))
+    const invalid = () =>
+      new APIError(502, 'INVALID_STUDIO_MEDIA', 'media_offline')
+    if (
+      response.status !== 200 ||
+      !type ||
+      !types.includes(type) ||
+      !Number.isSafeInteger(bytes) ||
+      bytes <= 0 ||
+      bytes > limit
+    )
+      throw invalid()
+    const result = await response.blob()
+    combined.throwIfAborted()
+    if (result.size !== bytes) throw invalid()
+    return result
+  }
+}
+
 export function studioBlob(
   endpoint: string,
   types: string[],
@@ -84,29 +110,7 @@ export function studioBlob(
     ...(guestKey ? reviewHeaders(guestKey) : {}),
     signal,
     timeout: 240000,
-    readResponse: async (response, combined) => {
-      const type = response.headers
-        .get('content-type')
-        ?.split(';')[0]
-        .trim()
-        .toLowerCase()
-      const bytes = Number(response.headers.get('content-length'))
-      const invalid = () =>
-        new APIError(502, 'INVALID_STUDIO_MEDIA', 'media_offline')
-      if (
-        response.status !== 200 ||
-        !type ||
-        !types.includes(type) ||
-        !Number.isSafeInteger(bytes) ||
-        bytes <= 0 ||
-        bytes > limit
-      )
-        throw invalid()
-      const result = await response.blob()
-      combined.throwIfAborted()
-      if (result.size !== bytes) throw invalid()
-      return result
-    },
+    readResponse: studioMediaReader(types, limit),
   })
 }
 

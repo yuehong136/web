@@ -9,7 +9,15 @@ import { useText } from '@/pages/creative/common'
 import { FPS, timecode, type Segment } from '@/pages/creative/timeline'
 import type { Eligibility } from '@/pages/creative/stage/scene-package'
 
-function Still({ part, title }: { part: Segment; title?: Scenes['title'] }) {
+function Still({
+  part,
+  title,
+  proof,
+}: {
+  part: Segment
+  title?: Scenes['title']
+  proof?: string
+}) {
   const tx = useText()
   const space = useSession()
   const { asset, clip } = part
@@ -36,7 +44,14 @@ function Still({ part, title }: { part: Segment; title?: Scenes['title'] }) {
       ) : (
         <Clapperboard aria-label={tx('pgPackMissing')} />
       )}
-      {title && (title.name || title.caption) && (
+      {title && proof && (
+        <img
+          className="pg-proof"
+          src={proof}
+          alt={title.name + ' · ' + title.caption}
+        />
+      )}
+      {title && !proof && (title.name || title.caption) && (
         <div className="pg-endcard" aria-label={tx('pgPackCreditView')}>
           <b>{title.name}</b>
           <i />
@@ -53,6 +68,7 @@ type Props = {
   select: (index: number) => void
   verified?: Eligibility[]
   title?: Scenes['title']
+  proof?: string
   file?: string
   film?: boolean
   player: RefObject<HTMLVideoElement | null>
@@ -64,6 +80,7 @@ export function DeliveryPreview({
   select,
   verified,
   title,
+  proof,
   file,
   film,
   player,
@@ -93,6 +110,9 @@ export function DeliveryPreview({
   const active = film
     ? shots.findIndex((piece) => piece.start <= frame && frame < piece.end)
     : selected
+  useEffect(() => {
+    if (film && active >= 0) select(active)
+  }, [film, active, select])
   useLayoutEffect(() => {
     const row = strip.current
     const item = row?.children.item(active)
@@ -156,6 +176,7 @@ export function DeliveryPreview({
             key={part.clip.id + (title ? 'title' : 'still')}
             part={part}
             title={title}
+            proof={proof}
           />
         )}
       </div>
@@ -164,7 +185,7 @@ export function DeliveryPreview({
           {film
             ? (shots[active]?.shot.title ?? tx('pgPackMovie'))
             : title
-              ? tx('pgPackCreditView')
+              ? tx(proof ? 'pgProofReady' : 'pgPackCreditView')
               : part.shot.title}
         </span>
         <span className="tabular-nums">
