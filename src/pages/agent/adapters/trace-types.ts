@@ -91,6 +91,8 @@ export interface TraceRuntimeEvent {
 }
 
 export interface BuildTraceRunViewModelInput {
+  /** The enclosing workflow completed despite an explicitly handled step failure. */
+  recovered?: boolean
   runId?: string
   canvasId?: string
   sessionId?: string

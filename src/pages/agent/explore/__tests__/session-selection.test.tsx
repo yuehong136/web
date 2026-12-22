@@ -22,6 +22,43 @@ afterEach(async () => {
 })
 
 describe('Explore selected session and creation ownership', () => {
+  it('reopens the persisted recovery once and keeps the preceding step failure out of the answer', async () => {
+    const source = 'VariableAssigner:source'
+    const target = 'Message:recovery'
+    const params = {
+      exception_method: 'goto',
+      exception_goto: [target],
+      outputs: { _ERROR: { value: 'failed step' } },
+    }
+    api.fetchSession.mockResolvedValueOnce({
+      ...session('B'),
+      errors: '',
+      messages: [
+        { id: 'turn', role: 'user', content: 'run' },
+        { id: 'turn', role: 'assistant', content: 'recovered' },
+      ],
+      dsl: {
+        path: [source, target],
+        components: {
+          [source]: { obj: { component_name: 'VariableAssigner', params } },
+          [target]: { obj: { component_name: 'Message', params: {} } },
+        },
+      },
+    })
+    harness = await mountChat({ id: 'B', cached: [] })
+    await waitForState(() =>
+      expect(harness.chat.rows.getMessages().length).toBeGreaterThan(1),
+    )
+    expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual([
+      'run',
+      'recovered',
+    ])
+    expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
+    expect(harness.chat.lastError).toBeUndefined()
+    expect(api.runAgentSession).not.toHaveBeenCalled()
+    expect(api.createSession).not.toHaveBeenCalled()
+  })
+
   it('restores a cancelled session without a fabricated failed answer or the raw server message', async () => {
     const errors = 'Task has been canceled'
     api.fetchSession.mockResolvedValueOnce({ ...session('B'), errors })

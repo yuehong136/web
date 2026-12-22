@@ -51,7 +51,7 @@ import { useExploreRuntimeEvents } from './use-explore-runtime-events'
 import { useExploreRequestOwner } from './use-explore-request-owner'
 import { useExploreRunRequest } from './use-explore-run-request'
 import { toast } from '@/lib/toast'
-import { extractSessionStatus } from '../../adapters/session'
+import { sessionOutcome } from '../../adapters/session'
 import type { AgentRunMode } from '@/types/agent'
 import { useExploreRunSource } from './use-explore-run-source'
 import { agentRunErrorKey } from '../../runtime-errors'
@@ -124,9 +124,11 @@ export function useExploreSessionChat({
   const { transcript } = visible
   useEffect(() => () => transcript.dispose(), [transcript])
   const hasHistory = !isNew && sessionQuery.data?.id === sessionId
-  const historyStatus = hasHistory
-    ? extractSessionStatus(sessionQuery.data)
-    : undefined
+  const outcome = useMemo(
+    () => (hasHistory ? sessionOutcome(sessionQuery.data) : undefined),
+    [hasHistory, sessionQuery.data],
+  )
+  const historyStatus = outcome?.status
   const historyFailure =
     historyStatus === 'error' ? t('agent.runtime.runFailed') : undefined
   const needsHistory = Boolean(!isNew && sessionId && !visible.hasLocalMessages)
@@ -445,6 +447,8 @@ export function useExploreSessionChat({
       lastError = t('agent.runtime.stopped')
     } else if (history.at(-1)?.awaitingInputs?.length) {
       status = AgentRuntimeStatus.WAITING_INPUT
+    } else if (outcome?.recovered) {
+      status = AgentRuntimeStatus.SUCCESS
     }
   }
 

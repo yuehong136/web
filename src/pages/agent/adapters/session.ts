@@ -416,36 +416,98 @@ export function extractSessionTitle(
     : fallback
 }
 
+// A persisted step error also appears on the exception path that handled it.
+// Require both the committed turn and evidence of the handler in this run.
+// A prologue, a previous answer or a configured but unvisited edge cannot do so.
+function recoveredTurn(
+  session: AgentSession | undefined,
+  events: TraceRuntimeEvent[],
+) {
+  const user = session?.messages?.at(-2)
+  const answer = session?.messages?.at(-1)
+  if (
+    session?.errors !== '' ||
+    // Some older sources also supply a run status. Never override a
+    // conflicting or unknown explicit outcome with the saved path.
+    [session.status, session.runtime_status, session.state].some(
+      (value) =>
+        value != null &&
+        !/^(success|succeeded|done|completed|ok)$/i.test(String(value).trim()),
+    ) ||
+    user?.role !== 'user' ||
+    answer?.role !== 'assistant' ||
+    answer.runtime_pause ||
+    typeof answer.id !== 'string' ||
+    !answer.id.trim() ||
+    answer.id !== user.id ||
+    SYNTHETIC_MESSAGE_ID_PATTERN.test(answer.id)
+  )
+    return false
+
+  const later = new Set<string>()
+  let recovered = false
+  for (let i = events.length - 1; i >= 0; i--) {
+    const event = events[i]
+    if (!event) return false
+    const { data, raw } = event
+    if (data?.error) {
+      if (isAgentTaskCancellation(data.error)) return false
+      const params = isRecord(raw) && isRecord(raw.obj) && raw.obj.params
+      if (!isRecord(params)) return false
+      const routed =
+        params.exception_method === 'goto' &&
+        Array.isArray(params.exception_goto) &&
+        params.exception_goto.some((id) => later.has(id))
+      const fallback =
+        params.exception_method === 'comment' &&
+        typeof params.exception_default_value === 'string' &&
+        !!params.exception_default_value
+      if (!routed && !fallback) return false
+      recovered = true
+    }
+    if (typeof data?.component_id === 'string') later.add(data.component_id)
+  }
+  return recovered
+}
+
+export function sessionOutcome(
+  session: AgentSession | undefined,
+  fallbackTrace?: AgentTraceItem[],
+) {
+  const runtimeEvents = extractSessionRuntimeEvents(session)
+  const stopped = isAgentTaskCancellation(session?.errors)
+  const failure =
+    typeof session?.errors === 'string' && session.errors.trim()
+      ? session.errors
+      : undefined
+  const messageError = session?.messages?.some(
+    (message) => isRecord(message) && message.error,
+  )
+  const stepError = runtimeEvents.some((event) => event.data?.error)
+  const recovered =
+    stepError && !messageError && recoveredTurn(session, runtimeEvents)
+  let status: AgentSessionRuntimeStatus = session?.messages?.length
+    ? 'success'
+    : 'unknown'
+  if (stopped) status = 'stopped'
+  else if (failure || messageError || (stepError && !recovered))
+    status = 'error'
+  const errorMessage =
+    stopped || recovered
+      ? undefined
+      : failure || extractTraceErrorMessage(fallbackTrace)
+  return { status, runtimeEvents, recovered, errorMessage }
+}
+
 export function extractSessionStatus(
   session: AgentSession | undefined,
 ): AgentSessionRuntimeStatus {
-  if (isAgentTaskCancellation(session?.errors)) return 'stopped'
-  if (typeof session?.errors === 'string' && session.errors.trim()) {
-    return 'error'
-  }
-
-  if (
-    session?.messages?.some((message) => isRecord(message) && message.error) ||
-    extractSessionRuntimeEvents(session).some((event) => event.data?.error)
-  ) {
-    return 'error'
-  }
-
-  if ((session?.messages || []).length > 0) {
-    return 'success'
-  }
-
-  return 'unknown'
+  return sessionOutcome(session).status
 }
 
 export function buildSessionErrorSummary(
   session: AgentSession | undefined,
   fallbackTrace?: AgentTraceItem[],
 ): string | undefined {
-  if (isAgentTaskCancellation(session?.errors)) return undefined
-  if (typeof session?.errors === 'string' && session.errors.trim()) {
-    return session.errors
-  }
-
-  return extractTraceErrorMessage(fallbackTrace)
+  return sessionOutcome(session, fallbackTrace).errorMessage
 }

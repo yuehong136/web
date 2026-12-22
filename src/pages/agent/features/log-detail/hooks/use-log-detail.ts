@@ -4,14 +4,14 @@ import {
   useFetchMessageTrace,
 } from '@/hooks/use-agent-request'
 import {
-  buildSessionErrorSummary,
+  sessionOutcome,
+  isAgentTaskCancellation,
   extractLatestSessionOutput,
-  extractSessionRuntimeEvents,
   extractSessionLatestMessageId,
-  extractSessionStatus,
 } from '@/pages/agent/adapters/session'
 import { buildTraceRunViewModel } from '@/pages/agent/adapters/trace'
 import { useTranscript } from '@/lib/chat/transcript-store'
+import { runtimeStepError } from '../../runtime-workbench/thought-chain-utils'
 import { createRuntimeRows } from '../../runtime-workbench/runtime-transcript'
 import {
   AgentRuntimeStatus,
@@ -163,6 +163,23 @@ export function buildLiveLogDetailViewModel(params: {
   const latestAssistant = latestAssistantMessage(params.messages)
   const status = mapRuntimeStatus(params.controllerStatus)
   const terminal = isTerminalStatus(status)
+  const events = params.runtimeEvents || []
+  const last = events.at(-1)
+  const recovered =
+    status === 'success' &&
+    !params.lastError &&
+    !latestAssistant?.error &&
+    last?.event === 'workflow_finished' &&
+    !!last.data?.outputs &&
+    typeof last.data.outputs === 'object' &&
+    !runtimeStepError(last.data) &&
+    !events.some(
+      (e, index) =>
+        e.event === 'error' ||
+        (e.event === 'workflow_finished' && index !== events.length - 1) ||
+        isAgentTaskCancellation(runtimeStepError(e.data)),
+    ) &&
+    events.some((e) => e.event === 'node_finished' && runtimeStepError(e.data))
   const messageId = params.currentMessageId || latestAssistant?.messageId
 
   return {
@@ -179,6 +196,7 @@ export function buildLiveLogDetailViewModel(params: {
     transcript: params.messages.map(mapRuntimeMessage),
     traceItems: terminal ? params.traceItems : [],
     traceRun: buildTraceRunViewModel({
+      recovered,
       canvasId: params.controllerCanvasId,
       sessionId: params.controllerSessionId,
       messageId,
@@ -212,17 +230,18 @@ export function buildSessionLogDetailViewModel(params: {
   traceError?: unknown
 }): LogDetailViewModel {
   const session = params.session
-  const status = session ? extractSessionStatus(session) : 'unknown'
+  const { status, recovered, runtimeEvents, errorMessage } = sessionOutcome(
+    session,
+    params.traceItems,
+  )
   const source =
     typeof session?.source === 'string' && session.source.trim()
       ? session.source
       : undefined
   const latestOutput = extractLatestSessionOutput(session)
-  const errorMessage = buildSessionErrorSummary(session, params.traceItems)
   const inputs = toBeginInputs(
     (session as Record<string, unknown> | undefined)?.inputs,
   )
-  const runtimeEvents = extractSessionRuntimeEvents(session)
 
   return {
     sessionId: session?.id,
@@ -236,6 +255,7 @@ export function buildSessionLogDetailViewModel(params: {
     transcript: session?.messages || [],
     traceItems: params.traceItems,
     traceRun: buildTraceRunViewModel({
+      recovered,
       canvasId: params.canvasId,
       sessionId: session?.id,
       messageId: params.latestMessageId,
