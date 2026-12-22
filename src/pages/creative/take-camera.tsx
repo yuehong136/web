@@ -17,6 +17,7 @@ import { useSetup, useTake } from './shoot-store'
 import { aimAt } from './take-window'
 import { useSession } from './session'
 import { makeEdition, pack, recordMove } from './skill-model'
+import { TakeFraming } from './take-framing'
 import { ProjectCameras } from './project-cameras'
 import { tc } from './take-strip'
 
@@ -81,6 +82,7 @@ export function CameraFields() {
     draft = useTake()
   const { keys, current, aim, full } = useAim()
   const { caps, store } = useSession()
+  const crop = useSetup((s) => s.crop)
   const undo = useSetup((s) => s.skillUndo)
   const editing = useSetup((s) => s.skillEdit)
   const { start, end } = useSetup((s) => s.range)
@@ -98,6 +100,7 @@ export function CameraFields() {
           onClick={() =>
             draft.setState({
               keys: undo.before,
+              crop: undo.crop,
               skillUndo: undefined,
               playing: false,
             })
@@ -107,6 +110,11 @@ export function CameraFields() {
           {tx('skBackManual')}
         </Button>
       )}
+      <TakeFraming
+        crop={crop}
+        keys={keys}
+        change={(v) => draft.setState({ crop: v, playing: false })}
+      />
       <div className="cs-line">
         <strong>{tx('takePresets')}</strong>
         <small>{tx('takeEase')}</small>

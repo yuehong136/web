@@ -83,6 +83,7 @@ const placement = z.object({
   use_last: z.boolean(),
   resolution: z.enum(['480p', '720p']),
   keys: z.array(key).max(8),
+  crop: coord.optional(),
   language: z.enum(['en', 'zh']),
   skill: skillRef.optional(),
 })
@@ -228,6 +229,10 @@ const skillEntry = z
       s.direction.start === d.start &&
       s.direction.end === d.end &&
       s.direction.frame === d.frame &&
+      s.direction.crop === d.crop &&
+      (d.crop === undefined || d.action === 'camera') &&
+      isEqual(d.keys, s.direction.keys) &&
+      isEqual(d.skill.controls, s.direction.skill?.controls) &&
       d.variants.length === s.direction.variants.length &&
       d.reference_ids.length === 0 &&
       !d.first_id &&
@@ -260,6 +265,7 @@ export function keptTake(r: z.infer<typeof retainedStamp>, offer: Shoot) {
 }
 export const batchEntry = skillEntry
   .safeExtend({ reused: retainedStamp.optional() })
+  .refine(({ direction }) => direction.crop === undefined)
   .refine(({ offer, reused, direction }) =>
     reused
       ? keptTake(reused, offer) &&

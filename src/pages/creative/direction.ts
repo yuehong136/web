@@ -28,6 +28,7 @@ export type Subject = {
   asset?: Asset
   layer?: Layer
   clip?: Clip
+  crop?: number
   start: number
   length: number
   size: [number, number]
@@ -98,6 +99,7 @@ export const blankInk = (): Ink => ({
 export interface Setup {
   range: Window
   keys: Aim[]
+  crop?: number
   operation: Operation
   modelIds: Partial<Record<'edit' | 'motion' | 'ideas', string>>
   editMode: Direction['mode']
@@ -252,6 +254,9 @@ export function submission(
     use_last: pair && s.useEnd,
     resolution: motion ? s.resolution : '480p',
     keys: action === 'camera' ? s.keys : [],
+    ...(action === 'camera' && s.crop !== undefined && s.crop !== 500
+      ? { crop: s.crop }
+      : {}),
   }
 }
 export function issue(

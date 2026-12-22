@@ -178,6 +178,7 @@ function MovePoint({
 type Display = 'source' | 'reference' | 'preview'
 export function SkillStage({
   plan: adjustment,
+  crop,
   reference,
   recipe,
   busy,
@@ -185,6 +186,7 @@ export function SkillStage({
   editing,
 }: {
   plan: Plan
+  crop?: number
   reference?: { number: number | undefined; plan: Plan }
   recipe: SkillRecipe
   busy: boolean
@@ -290,6 +292,7 @@ export function SkillStage({
                 fit={source.clip?.fit}
                 playing={playing}
                 transform={transform}
+                crop={before ? undefined : crop}
               />
             )}
             {before && aim && !playing && (

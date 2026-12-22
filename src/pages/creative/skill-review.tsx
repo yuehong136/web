@@ -150,6 +150,11 @@ function Positions({
                     space={space}
                     asset={source.asset}
                     style={{
+                      objectPosition:
+                        (source.crop ?? 500) / 10 +
+                        '% ' +
+                        (source.crop ?? 500) / 10 +
+                        '%',
                       transform: 'scale(' + row.zoom / 100 + ')',
                       transformOrigin: row.x / 10 + '% ' + row.y / 10 + '%',
                     }}

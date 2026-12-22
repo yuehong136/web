@@ -158,6 +158,7 @@ export const studioSkills = {
       d.start !== request.start ||
       d.end !== request.end ||
       d.frame !== request.frame ||
+      (d.crop ?? 500) !== (request.crop ?? 500) ||
       d.language !== request.language ||
       d.skill.controls.mirror !== request.skill.controls.mirror ||
       d.skill.controls.reverse !== request.skill.controls.reverse ||

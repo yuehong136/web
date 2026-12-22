@@ -130,11 +130,13 @@ export function SyncedVideo({
   frame,
   playing,
   fit,
+  crop = 500,
 }: {
   url: string
   frame: number
   playing: boolean
   fit: 'contain' | 'cover'
+  crop?: number
 }) {
   const ref = useFollow(playing, frame, url)
   return (
@@ -146,7 +148,10 @@ export function SyncedVideo({
       muted
       playsInline
       preload="auto"
-      style={{ objectFit: fit }}
+      style={{
+        objectFit: fit,
+        objectPosition: crop / 10 + '% ' + crop / 10 + '%',
+      }}
     />
   )
 }

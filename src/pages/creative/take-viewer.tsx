@@ -114,6 +114,7 @@ export function TakeViewer({
                   fit={source.clip?.fit}
                   playing={playing}
                   transform={style}
+                  crop={camera ? s.crop : undefined}
                 />
                 {camera && !s.history && <Cross />}
                 {region && <InkOverlay />}

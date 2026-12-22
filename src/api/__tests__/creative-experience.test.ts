@@ -92,12 +92,19 @@ test('derive from the exact cut, returned asset and used source range only', asy
     used: 60,
     frames: 72,
     offset: 10,
-    adjusted: false,
+    controls: null,
     asset_id: target,
     shoot_id: series,
     asset_digest: digest,
     camera,
-    plate: { asset_id: id, digest, fit: 'cover', format: 'tall', in_frame: 0 },
+    plate: {
+      asset_id: id,
+      digest,
+      fit: 'cover',
+      crop: 500,
+      format: 'tall',
+      in_frame: 0,
+    },
   }
   let data: unknown = captured
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
@@ -153,6 +160,7 @@ test('match the head, previous edition, approval counts and exact key interval',
     end: 72,
     format: 'wide',
     dispatches: 0,
+    crop: 500,
     current,
     previous: earlier,
     outcomes: { [id]: stats },
@@ -189,6 +197,7 @@ test('match the head, previous edition, approval counts and exact key interval',
     { outcomes: { [target]: stats } },
     { dispatches: 1 },
     { start: 3 },
+    { crop: 745 },
     { revision_id: id },
   ]) {
     response = { ...result, ...invalid }

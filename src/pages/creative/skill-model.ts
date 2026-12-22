@@ -56,6 +56,7 @@ export type EditSkill = {
   fresh: boolean
 }
 export type Knobs = SkillControls & {
+  crop?: number
   value: string
   model?: string
   variant: number

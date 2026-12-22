@@ -237,6 +237,9 @@ export function SkillDesk({
       model_id: model?.id ?? null,
       language: getCurrentLanguage().startsWith('zh') ? 'zh' : 'en',
       ...draft.getState().range,
+      ...(knobs.crop !== undefined && knobs.crop !== 500
+        ? { crop: knobs.crop }
+        : {}),
       skill: {
         source: entry.id,
         value,
@@ -316,6 +319,7 @@ export function SkillDesk({
           key={editing ? 'editing' : 'stage:' + (entry?.id ?? 'default')}
           plan={plan}
           reference={reference}
+          crop={editing?.recovered?.result.plate.crop ?? knobs?.crop}
           recipe={recipe}
           busy={busy}
           focus={focus}
@@ -388,7 +392,16 @@ export function SkillDesk({
             />
           ) : entry && knobs && plan ? (
             <Controls
-              capture={capture}
+              capture={
+                capture && (
+                  <div className="xp-proofs">
+                    {capture}
+                    {recipe?.tool === 'camera/1' && (
+                      <small>{tx('xpDouble')}</small>
+                    )}
+                  </div>
+                )
+              }
               entry={entry}
               plan={plan}
               knobs={knobs}

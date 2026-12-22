@@ -12,12 +12,14 @@ export function Picture({
   fit = 'contain',
   playing = false,
   transform,
+  crop = 500,
 }: {
   asset?: Asset
   frame: number
   fit?: 'cover' | 'contain'
   playing?: boolean
   transform?: CSSProperties
+  crop?: number
 }) {
   const session = useSession(),
     tx = useText()
@@ -32,12 +34,16 @@ export function Picture({
           frame={frame}
           url={url}
           fit={fit}
+          crop={crop}
           playing={playing}
         />
       ) : (
         <img
           draggable={false}
-          style={{ objectFit: fit }}
+          style={{
+            objectFit: fit,
+            objectPosition: crop / 10 + '% ' + crop / 10 + '%',
+          }}
           src={url}
           alt={asset.name}
         />

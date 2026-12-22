@@ -1,0 +1,60 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  .xp-crop {
+    display: grid;
+    gap: var(--space-xs);
+    font-size: var(--text-xs);
+    color: var(--color-fg);
+  }
+  .xp-crop > .cs-line > code {
+    margin-inline-start: auto;
+  }
+  .xp-crop small {
+    font-size: inherit;
+    color: var(--color-fg-muted);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .xp-locator {
+    user-select: none;
+    touch-action: none;
+    position: relative;
+    margin-inline: auto;
+    overflow: hidden;
+    background: var(--cs-shade);
+    cursor: ew-resize;
+    border-radius: var(--radius-md);
+  }
+  .xp-locator > input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    cursor: inherit;
+    margin: 0;
+    opacity: 0;
+    touch-action: none;
+  }
+  .xp-locator:has([aria-orientation='vertical']) {
+    cursor: ns-resize;
+  }
+  .xp-locator:has(input:focus-visible) {
+    outline: 2px solid var(--color-accent-solid);
+    outline-offset: 2px;
+  }
+  .xp-locator > div {
+    pointer-events: none;
+  }
+  .xp-locator > div > span,
+  .xp-locator > div > i {
+    position: absolute;
+    border: 1px dashed var(--cs-image-text);
+    box-shadow: 0 0 0 100vmax
+      color-mix(in srgb, var(--cs-shade) 60%, transparent);
+  }
+  .xp-locator > div > i {
+    border: 2px solid var(--cs-image-text);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--cs-shade) 65%, transparent);
+  }
+}

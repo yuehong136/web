@@ -229,9 +229,11 @@ export function SkillEditor({
             {edit.recovered.result.used !== edit.recovered.result.frames && (
               <p>
                 {tx('xpTrimmed', {
-                  first: edit.recovered.result.offset + 1,
+                  first: edit.recovered.result.offset,
                   last:
-                    edit.recovered.result.offset + edit.recovered.result.used,
+                    edit.recovered.result.offset +
+                    edit.recovered.result.used -
+                    1,
                 })}
               </p>
             )}

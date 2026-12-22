@@ -29,7 +29,7 @@ export type StudioDraft = Setup & {
   skillTrace?: SkillSource
   skillInputs?: Record<string, Knobs>
   skillEdit?: EditSkill
-  skillUndo?: { before: Aim[]; applied: Aim[] }
+  skillUndo?: { before: Aim[]; applied: Aim[]; crop?: number }
   playing: boolean
   history: boolean
   suggestionUndo?: { prior: Sample[]; applied: Sample[]; index: number }

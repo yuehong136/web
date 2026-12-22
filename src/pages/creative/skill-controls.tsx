@@ -36,6 +36,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { dateTime, Problem, Tool, useText, type Label as Key } from './common'
 import { useSetup, useTake } from './shoot-store'
 import { useSession } from './session'
+import { TakeFraming } from './take-framing'
 import { downloadJson } from './download'
 import { letter, type Subject } from './direction'
 import { SkillEstimate } from './skill-estimate'
@@ -93,7 +94,7 @@ export function SkillModel({
   )
 }
 
-export function HandOff({ keys }: { keys: Aim[] }) {
+export function HandOff({ keys, crop }: { keys: Aim[]; crop?: number }) {
   const { store } = useSession()
   const draft = useTake(),
     tx = useText()
@@ -107,7 +108,8 @@ export function HandOff({ keys }: { keys: Aim[] }) {
         draft.setState({
           operation: 'camera',
           keys,
-          skillUndo: { applied: keys, before: s.keys },
+          crop,
+          skillUndo: { applied: keys, before: s.keys, crop: s.crop },
           playing: false,
         })
         store.setState({ crafting: false })
@@ -144,12 +146,22 @@ function AdjustMove({
         </small>
         <Tool
           label={tx('skRevert')}
-          disabled={knobs.strength === 100 && !knobs.mirror && !knobs.reverse}
+          disabled={
+            knobs.strength === 100 &&
+            !knobs.mirror &&
+            !knobs.reverse &&
+            (knobs.crop ?? 500) === 500
+          }
           onClick={() => change(initialKnobs(source, recipe))}
         >
           <RotateCcw />
         </Tool>
       </div>
+      <TakeFraming
+        crop={knobs.crop}
+        keys={plan.keys}
+        change={(crop) => change({ crop })}
+      />
       <ZoomGraph keys={plan.keys} hold={hold} />
       {hold && (
         <div className="cs-line sk-protected">
@@ -196,7 +208,7 @@ function AdjustMove({
           {tx('skMirror')}
         </Button>
       </div>
-      {!plan.error && <HandOff keys={plan.keys} />}
+      {!plan.error && <HandOff keys={plan.keys} crop={knobs.crop} />}
     </>
   )
 }

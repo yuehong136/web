@@ -39,6 +39,7 @@ export function inputPlate(
     return
   return {
     ...source,
+    crop: plate.crop,
     clip: {
       ...source.clip,
       frames,
@@ -135,7 +136,7 @@ function Recovery({
           />
         </div>
         {used !== frames && (
-          <p>{tx('xpTrimmed', { first: offset + 1, last: offset + used })}</p>
+          <p>{tx('xpTrimmed', { first: offset, last: offset + used - 1 })}</p>
         )}
       </div>
       <div className="xp-proofs">
@@ -155,10 +156,22 @@ function Recovery({
             })}
           </p>
         )}
-        {result.adjusted && (
+        {result.controls && (
           <p>
             <Check />
-            {tx('xpAdjusted')}
+            {[
+              tx('xpAdjusted', { strength: result.controls.strength }),
+              result.controls.reverse && tx('skReverse'),
+              result.controls.mirror && tx('skMirror'),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
+        {result.plate.crop !== 500 && (
+          <p>
+            <Check />
+            {tx('xpSourceCrop', { value: result.plate.crop / 10 })}
           </p>
         )}
       </div>

@@ -192,6 +192,7 @@ export type SkillBuiltin = z.infer<typeof builtin>
 export type SkillStats = z.infer<typeof skillStats>[string]
 export type SkillInvocation = z.infer<typeof invocation>
 export type SkillRequest = {
+  crop?: number
   revision_id: string
   target_id: string
   model_id: string | null

@@ -16,6 +16,7 @@ import {
   cameraRecipe,
   invocation,
   skillPackage,
+  skillControls,
   type SkillCard,
   type SkillRequest,
 } from '@/api/creative-recipes'
@@ -35,16 +36,18 @@ const capture = placement.extend({
     asset_id: id,
     digest,
     in_frame: count.max(43200),
+    crop: count.max(1000),
     fit: z.enum(['contain', 'cover']),
     format: z.enum(['wide', 'tall', 'square']),
   }),
-  adjusted: z.boolean(),
+  controls: skillControls.nullable(),
   dispatches: z.literal(0),
 })
 const trial = placement.extend({
   start: count.max(43200),
   end: count.positive().max(43200),
   frame: count.max(43200),
+  crop: count.max(1000).optional(),
   language: z.enum(['en', 'zh']),
   model_id: z.null(),
   skill: invocation.extend({ source: id }),
@@ -67,6 +70,7 @@ const outcomes = z
       (v.on_cut ?? 0) <= v.completed,
   )
 const comparison = placement.extend({
+  crop: count.max(1000),
   start: count,
   end: count.positive(),
   dispatches: z.literal(0),
@@ -221,6 +225,7 @@ export const experience = {
         data.target_id === body.target_id &&
         data.start === body.start &&
         data.end === body.end &&
+        data.crop === (body.crop ?? 500) &&
         current.id === card.id &&
         current.number === card.number &&
         (!previous ||
