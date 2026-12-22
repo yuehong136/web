@@ -13,3 +13,9 @@ An original film frame for "Windward". Extreme close detail at the bow of a tiny
 ## [俯拍](./windward-3.avif)
 
 The closing frame of an original short film "Windward". Perfectly vertical top-down aerial photograph high above the sea. One small black sailboat moving diagonally toward upper right with a single rich vermilion triangular red sail, a clean long white V wake. Center of frame. Its length 15 percent of image. It is navigating a narrow gap between two nearly black, jagged basalt reefs at opposite edges. Jade, deep petrol teal, vivid translucent aquamarine water, white lace sea foam swirling on the rocks, emerging into open ocean. Exquisite sunlight on ripples. Pure graphic composition, play of scale. Precise natural maritime aerial photography with filmic depth, understated cinematic 35mm analog grain, feels like the ending shot of an arthouse adventure film. Landscape widescreen 16:9, full bleed to edges, no sky, no people, no type, watermark, text, graphics, symbols or bars.
+
+## [岚 · 巡星使 3D](./lan-1.glb)
+
+`lan/1` 是 Studio 角色表演用的成年原创角色。以米为单位，Y 轴向上，正面朝 +Z，左右按角色自身确定。52 根人形与手指关节外加两段马尾和两段披帛，局部旋转以放松的 A 姿为基准。21 组蒙皮网格共享一套逆绑定矩阵。名称以 Plate 和 Banner 结尾的网格分别组成整套外甲和披帛。离线造型包括衣甲、腰封、发束、眼部、珠饰、星纹和靴甲。无外链纹理、脚本或预录视频。
+
+身体底网、体型目标及基础人形权重采用 [MakeHuman Community / MPFB2 的 CC0 数据](https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.md#c-the-license-for-the-bundled-assets)。没有打包或运行插件代码。资源包含 69,240 个顶点和 134,132 个三角形，Khronos glTF Validator 零错误和零警告。内容标识 `85d32a80cdf3f35c09e657d19e76a9ea401c34b8bf18ff30e8775915b2dbfeef`。角色拓扑或关节静置位置发生不兼容变更时应保留旧资产并升版，避免既有镜头静默改变。
