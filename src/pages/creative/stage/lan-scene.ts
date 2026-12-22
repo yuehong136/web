@@ -13,6 +13,7 @@ const beats: [number, Partial<Pose>][] = [
       turn: -57,
       look: -17,
       nod: 11,
+      tilt: 0,
       bow: 4,
       twist: -8,
       openL: 13,
@@ -153,13 +154,12 @@ const cameras: [Partial<Pose>, Partial<Pose>][] = [
 export function lanSequence(): PerformanceTake[] {
   const timeline = [...beats]
   for (let f = 0; f < 480; f += 15) {
-    timeline.push([
-      f,
-      {
-        pony: Math.round(12 + 12 * Math.sin(f / 28)),
-        silk: Math.round(-14 + 12 * Math.cos(f / 15)),
-      },
-    ])
+    const wind = {
+      pony: Math.round(12 + 12 * Math.sin(f / 28)),
+      silk: Math.round(-14 + 12 * Math.cos(f / 15)),
+    }
+    if (f > 0 && f % 120 === 0) timeline.push([f - 1, wind])
+    timeline.push([f, wind])
   }
   return cameras.map(([from, to], index) => {
     const start = index * 120

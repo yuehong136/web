@@ -409,4 +409,20 @@ export const stageLabels = {
   'creative.pgSynchronized': '동기화된 클로즈업',
   'creative.pgIsolate': '양쪽 클로즈업에서 소품 숨기기',
   'creative.pgRevealProp': '양쪽 클로즈업에서 소품 보기',
+  'creative.pgSeams': '컷 경계 동작',
+  'creative.pgSeamCount': '동작 차이 {{n}}개',
+  'creative.pgSeamOK': '동작 일치',
+  'creative.pgMatchOK':
+    '컷에서 같은 리그의 동작 값이 일치합니다. 조명과 카메라는 별도입니다.',
+  'creative.pgMatchHelp':
+    '현재 컷에서 옆 컷으로의 값을 표시합니다. 연결할 동작을 선택하세요.',
+  'creative.pgFollowPrev': '이전 컷에 연결',
+  'creative.pgLeadNext': '다음 컷에 연결',
+  'creative.pgSeamScope':
+    '표시한 프레임만 바뀝니다. 잠금, 이전 부분 편집 및 소품 충돌은 건너뜁니다. 카메라는 유지됩니다. 영상은 다시 렌더링하세요.',
+  'creative.pgSeamSkip': '보호된 동작 건너뛰기',
+  'creative.pgMatchIn': '시작 맞추기 · {{n}}개',
+  'creative.pgMatchOut': '끝 맞추기 · {{n}}개',
+  'creative.pgSeamApplied':
+    '동작을 맞췄습니다. 비교하거나 취소한 후 저장하고 다시 렌더링하세요.',
 }

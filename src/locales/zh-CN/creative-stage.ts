@@ -371,4 +371,17 @@ export const stageLabels = {
   pgSynchronized: '同步特写',
   pgIsolate: '特写中暂时隐藏道具',
   pgRevealProp: '特写中显示道具',
+  pgSeams: '相邻镜头的动作',
+  pgSeamCount: '{{n}} 个动作差异',
+  pgSeamOK: '动作衔接',
+  pgMatchOK: '同一骨架在剪切点的动作读数一致。灯光与摄影机独立。',
+  pgMatchHelp: '数值从本镜指向相邻镜头。需要连续表演时，勾选要对齐的动作。',
+  pgFollowPrev: '接上镜',
+  pgLeadNext: '接下镜',
+  pgSeamScope:
+    '只改本镜标明的帧。锁定、已有局部动作和道具绑定冲突会跳过。保留机位，成片需重新渲染。',
+  pgSeamSkip: '已保护，跳过此项',
+  pgMatchIn: '对齐本镜开头 · {{n}} 项',
+  pgMatchOut: '对齐本镜结尾 · {{n}} 项',
+  pgSeamApplied: '已对齐。可双屏对比或撤销，保存后重新渲染。',
 }

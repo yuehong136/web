@@ -29,6 +29,7 @@ import { download } from '@/pages/creative/download'
 import { timecode } from '@/pages/creative/timeline'
 import { Viewport, type Display } from '@/pages/creative/stage/viewport'
 import { InspectionBar } from '@/pages/creative/stage/inspection-bar'
+import { SeamCheck } from '@/pages/creative/stage/seam-check'
 import { FramingPanel } from '@/pages/creative/stage/framing-panel'
 import { readActor, weightScale } from '@/pages/creative/stage/skin'
 import { display as channelValue, laneName } from '@/pages/creative/stage/axes'
@@ -437,6 +438,7 @@ export function StageScreen({
               <code>{Math.round(at(s.take, 'distance', s.frame))} cm</code>
             )}
             <span className="pg-push" />
+            {ready && !s.rest && <SeamCheck s={s} />}
             {ready && !waiting && !failure && !orbit && !s.rest && (
               <FramingPanel key={key} s={s} aspect={aspect} view={viewport} />
             )}

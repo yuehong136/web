@@ -403,4 +403,19 @@ export const stageLabels = {
   pgSynchronized: 'Linked close-ups',
   pgIsolate: 'Hide prop in both close-ups',
   pgRevealProp: 'Show prop in both close-ups',
+  pgSeams: 'Motion at cuts',
+  pgSeamCount: '{{n}} pose differences',
+  pgSeamOK: 'Matched pose',
+  pgMatchOK:
+    'Motion controls on the same rig match at the cut. Lighting and cameras stay independent.',
+  pgMatchHelp:
+    'Values run from this shot to its neighbor. Select the controls you want to match for continuous action.',
+  pgFollowPrev: 'From previous',
+  pgLeadNext: 'Into next',
+  pgSeamScope:
+    'Only the frames shown change. Locks, prior local edits and prop conflicts are protected. The camera stays put. Render again to update the movie.',
+  pgSeamSkip: 'Protected control skipped',
+  pgMatchIn: 'Match opening · {{n}}',
+  pgMatchOut: 'Match ending · {{n}}',
+  pgSeamApplied: 'Matched. Compare or undo, then save and render again.',
 }
