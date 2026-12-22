@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { createRuntimeEventReducer } from '../runtime-events'
-import type { RuntimeMessage } from '../types'
+import { consumeRuntimeRun } from '../runtime-stream'
+import { buildRuntimeThoughtChainNodes } from '../thought-chain-utils'
+import { AgentRuntimeStatus, type RuntimeMessage } from '../types'
 import { normalizeRuntimeEvent } from '../utils'
 
 const answer: RuntimeMessage = {
@@ -253,5 +255,113 @@ it.each(['error', 'workflow_finished', 'node_finished'])(
     expect(steps.at(-1)?.failure).toBe(
       event === 'node_finished' ? undefined : 'Run failed',
     )
+  },
+)
+
+const dependencyError = 'Workflow input dependency has not completed'
+
+it.each(['draft', 'session'])(
+  'ends a rejected %s batch without phantom steps and accepts a corrected run',
+  async (surface) => {
+    const draft = surface === 'draft'
+    const reducer = createRuntimeEventReducer()
+    const begin = [
+      { event: 'node_started', data: { component_id: 'begin' } },
+      { event: 'node_finished', data: { component_id: 'begin' } },
+    ]
+    async function read(frames: { event: string; [key: string]: unknown }[]) {
+      let row = answer
+      const body = frames
+        .map(
+          (frame) =>
+            'data:' +
+            JSON.stringify(
+              frame.event === 'error' ? frame : { message_id: 'msg', ...frame },
+            ) +
+            '\n\n',
+        )
+        .join('')
+      const status = await consumeRuntimeRun(
+        new Response(body, {
+          headers: { 'Content-Type': 'text/event-stream' },
+        }),
+        {
+          isActive: () => true,
+          onEvent(event) {
+            const step = reducer.reduce(
+              row.id,
+              event,
+              draft ? undefined : 'Run failed',
+            )
+            if (step.change) row = step.change(row)
+            return Boolean(step.failure)
+          },
+        },
+      )
+      return {
+        row,
+        status,
+        steps: buildRuntimeThoughtChainNodes(row.logEvents, row.isStreaming),
+      }
+    }
+    const rejected = await read([
+      ...begin,
+      {
+        event: 'error',
+        code: draft ? 500 : 100,
+        message: dependencyError,
+        data: draft ? false : { error: dependencyError },
+      },
+      // Even a stale terminal frame cannot turn this failure into an answer.
+      {
+        event: 'workflow_finished',
+        data: { outputs: { content: 'inactive-preview' } },
+      },
+    ])
+    expect(rejected.status).toBe(AgentRuntimeStatus.ERROR)
+    const error = draft ? dependencyError : 'Run failed'
+    expect(rejected.row).toMatchObject({
+      content: error,
+      error,
+      isStreaming: false,
+    })
+    expect(rejected.row.answerCompleted).not.toBe(true)
+    expect(rejected.steps.map((step) => [step.eventName, step.status])).toEqual(
+      draft
+        ? [['node_started', 'success']]
+        : [
+            ['node_started', 'success'],
+            ['error', 'error'],
+          ],
+    )
+    if (!draft) expect(JSON.stringify(rejected)).not.toContain(dependencyError)
+
+    reducer.reset()
+    const retry = await read([
+      ...begin,
+      ...['x', 'join'].flatMap((content) => {
+        const data = { component_id: 'Message:' + content }
+        return [
+          { event: 'node_started', data },
+          { event: 'message', data: { content } },
+          { event: 'node_finished', data },
+          { event: 'message_end', data: {} },
+        ]
+      }),
+      { event: 'workflow_finished', data: { outputs: { content: 'join' } } },
+    ])
+    expect(retry.status).toBe(AgentRuntimeStatus.SUCCESS)
+    expect(retry.row).toMatchObject({
+      content: 'xjoin',
+      isStreaming: false,
+      answerCompleted: true,
+    })
+    expect(retry.row.error).toBeUndefined()
+    expect(
+      retry.steps
+        .filter((step) => step.eventName === 'node_started')
+        .map((step) => step.componentId),
+    ).toEqual(['begin', 'Message:x', 'Message:join'])
+    expect(retry.steps.every((step) => step.status === 'success')).toBe(true)
   },
 )
