@@ -130,7 +130,8 @@ function Trace({ job }: { job: Receipt }) {
 function Report({ s, job }: { s: Stage; job: Receipt }) {
   const tx = useText(),
     req = useRequest(),
-    b = job.bake
+    b = job.bake,
+    contacts = b?.steps.animate_scene?.receipt.prop_check
   const [ask, open] = useState(false)
   const { data } = useSession()
   const version = data.history.find((r) => r.id === job.revision_id)
@@ -186,6 +187,20 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
           (interrupted && !b ? 'dispatch_unknown' : null)
         }
       />
+      {!!contacts?.frames && (
+        <p
+          className={
+            contacts.hits.length ? 'text-xs text-warning-fg' : 'pg-help'
+          }
+        >
+          {contacts.hits.length
+            ? tx('pgSurfaceHits', {
+                n: contacts.hits.length,
+                f: contacts.hits[0],
+              })
+            : tx('pgSurfaceClear', { n: contacts.frames })}
+        </p>
+      )}
       {job.state === 'complete' &&
         (b ? <RenderOutput s={s} job={job} /> : <Candidate s={s} job={job} />)}
       {active && (job.state === 'queued' || !!b) && (

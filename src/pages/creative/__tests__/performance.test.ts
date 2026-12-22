@@ -53,7 +53,8 @@ const doc: Cut = {
 }
 it('round trips strict per-placement curves and rejects unaddressable channels', () => {
   expect(cutSchema.parse(doc)).toEqual(doc)
-  expect(channels.length).toBe(48)
+  expect(channels.length).toBe(50)
+  expect(channels).toEqual(expect.arrayContaining(['orbX', 'orbZ']))
   expect(performanceSchema.parse({ ...take, rig: 'nova/2' }).rig).toBe('nova/2')
   for (const patch of [
     { rig: '../lan/2' },
@@ -62,6 +63,7 @@ it('round trips strict per-placement curves and rejects unaddressable channels',
     { pins: ['run'] },
     { bind: { Hips: { x: 31, y: 0, z: 0, influence: 0 } } },
     { tracks: { run: take.tracks.turn } },
+    { tracks: { orbZ: [{ frame: 0, value: 46, ease: 'hold' }] } },
     { frames: 69 },
     { tracks: { turn: [...take.tracks.turn!, ...take.tracks.turn!] } },
     { tracks: { turn: [{ frame: 0, value: -181, ease: 'hold' }] } },

@@ -16,6 +16,7 @@ import { overlay } from '@/pages/creative/stage/curves'
 export const limits = {
   pgEntire: channels,
   pgAct: ranges.action,
+  pgPropOnly: ['orb', 'float', 'orbX', 'orbZ'],
   pgLeft: ['rollL', 'wristL', 'gripL'],
   pgRight: ['rollR', 'wristR', 'gripR'],
   pgCamera: ranges.camera,

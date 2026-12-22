@@ -220,12 +220,14 @@ export class Kinematics {
     return out
   }
   orbitPoint(take: PerformanceTake, p: Pose) {
+    const x = p.orbX / 100,
+      z = p.orbZ / 100
     if (take.prop === 'free' || take.prop === 'off')
-      return new Vector3(0.43, 1.39 + p.float / 100, 0.19)
+      return new Vector3(0.43 + x, 1.39 + p.float / 100, 0.19 + z)
     const bone = take.prop === 'left' ? 'LeftHand' : 'RightHand'
     return this.skin
       .point(bone + 'Index1')
       .lerp(this.skin.point(bone + 'Pinky1'), 0.42)
-      .add(new Vector3(0, 0.146 + p.float / 100, 0))
+      .add(new Vector3(x, 0.146 + p.float / 100, z))
   }
 }

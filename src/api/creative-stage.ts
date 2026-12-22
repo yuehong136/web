@@ -96,29 +96,42 @@ const proof = z.object({
       materials: count,
     }),
   }),
-  receipt: z.object({
-    bones: count.optional(),
-    vertices: count.optional(),
-    triangles: count.optional(),
-    weight_error: z.number().nonnegative().optional(),
-    elbow_vertices: count.optional(),
-    elbow_radius: z.number().nonnegative().optional(),
-    frames: frames.optional(),
-    cached: count.optional(),
-    completed: frames.optional(),
-    produced: count.optional(),
-    cpu_ms: count.optional(),
-    passes: z
-      .array(z.object({ done: frames, produced: count.max(32), cpu_ms: count }))
-      .min(1)
-      .max(8)
-      .optional(),
-    width: count.optional(),
-    height: count.optional(),
-    joints: count.optional(),
-    channels: count.optional(),
-    cameras: count.optional(),
-  }),
+  receipt: z
+    .object({
+      bones: count.optional(),
+      vertices: count.optional(),
+      triangles: count.optional(),
+      weight_error: z.number().nonnegative().optional(),
+      elbow_vertices: count.optional(),
+      elbow_radius: z.number().nonnegative().optional(),
+      prop_check: z
+        .object({
+          frames: count.max(144),
+          hits: z.array(count).max(144),
+        })
+        .refine(({ frames, hits }) =>
+          hits.every((f, i) => f < frames && (i === 0 || f > hits[i - 1])),
+        )
+        .optional(),
+      frames: frames.optional(),
+      cached: count.optional(),
+      completed: frames.optional(),
+      produced: count.optional(),
+      cpu_ms: count.optional(),
+      passes: z
+        .array(
+          z.object({ done: frames, produced: count.max(32), cpu_ms: count }),
+        )
+        .min(1)
+        .max(8)
+        .optional(),
+      width: count.optional(),
+      height: count.optional(),
+      joints: count.optional(),
+      channels: count.optional(),
+      cameras: count.optional(),
+    })
+    .refine((r) => !r.prop_check?.frames || r.frames === r.prop_check.frames),
 })
 export const bakeSchema = z
   .object({

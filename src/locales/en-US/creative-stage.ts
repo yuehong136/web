@@ -1,4 +1,24 @@
 export const stageLabels = {
+  pgSweepBusy: 'Checking clearance',
+  pgCorbX: 'Orb X offset',
+  pgCorbZ: 'Orb Z offset',
+  pgPropOnly: 'Prop only',
+  pgSurfaceHits:
+    'Blender found mesh intersections in {{n}} frames, starting at local frame {{f}}.',
+  pgSurfaceClear:
+    'Blender found no intersections between the prop and character across {{n}} frames.',
+  pgClearance: 'Prop clearance',
+  pgPropNear: 'Close in {{n}} frames',
+  pgPropRoom: 'Prop clear',
+  pgPropRatio: 'Close in {{n}} of {{frames}} frames',
+  pgSweepHint:
+    'The check allows for a full rotation. The Blender render receipt lists frames with actual mesh intersections.',
+  pgRouteHint:
+    'Choose a path for this shot. Only an empty track changes. Hand and camera keys stay intact. You can undo.',
+  pgRouteWrite: 'Apply {{lane}}',
+  pgRoutePeak: '{{n}} keys · peak {{d}} cm',
+  pgRouteKeep: 'No suitable empty track. Adjust the prop in Performance.',
+  pgPropTalk: 'Ask the director to adjust only the prop',
   pgLayerFiles: 'Layered files',
   pgRasterHelp:
     'Positions and opacity stay editable. Text and rotations are rasterized. Use PSD in Photoshop or ORA in Krita.',

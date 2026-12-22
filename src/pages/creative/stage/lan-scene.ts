@@ -27,10 +27,12 @@ const beats: [number, Partial<Pose>][] = [
       bendR: 14,
       orb: -180,
       float: -4,
+      orbX: 18,
     },
   ],
   [50, { look: -8, nod: 6, twist: -6 }],
   [84, { turn: -48, look: 18, twist: 6, bow: 2, openR: 16, gripL: 52 }],
+  [96, { orbX: 16 }],
   [
     119,
     {
@@ -42,6 +44,7 @@ const beats: [number, Partial<Pose>][] = [
       openL: 15,
       bendL: 23,
       rollL: 10,
+      orbX: 13,
     },
   ],
   [
@@ -56,6 +59,7 @@ const beats: [number, Partial<Pose>][] = [
       bendL: 38,
       rollL: 33,
       wristL: -13,
+      orbX: 11,
       gripL: 43,
     },
   ],
@@ -74,6 +78,7 @@ const beats: [number, Partial<Pose>][] = [
       gripL: 20,
     },
   ],
+  [211, { orbX: 12 }],
   [
     215,
     {
@@ -93,7 +98,19 @@ const beats: [number, Partial<Pose>][] = [
       bendR: 22,
     },
   ],
-  [239, { openL: 38, liftL: 34, bendL: 78, wristL: 0, orb: -122, float: 1 }],
+  [
+    239,
+    {
+      openL: 38,
+      liftL: 34,
+      bendL: 78,
+      wristL: 0,
+      orb: -122,
+      float: 1,
+      orbX: 10,
+    },
+  ],
+  [267, { orbX: 0 }],
   [
     275,
     { look: 22, nod: 1, tilt: 1, gripL: 3, bendL: 76, float: 12, orb: -41 },
@@ -140,15 +157,15 @@ const cameras: [Partial<Pose>, Partial<Pose>][] = [
   ],
   [
     { distance: 514, target: 96, orbit: 2, elevation: 2, lens: 47, pan: 0 },
-    { distance: 246, target: 140, orbit: 14, elevation: 1, lens: 47, pan: 15 },
+    { distance: 258, target: 145, orbit: 14, elevation: 1, lens: 47, pan: 15 },
   ],
   [
-    { distance: 209, target: 141, orbit: 24, elevation: 2, lens: 47, pan: 23 },
+    { distance: 224, target: 141, orbit: 24, elevation: 2, lens: 47, pan: 23 },
     { distance: 195, target: 155, orbit: 10, elevation: 0, lens: 47, pan: 25 },
   ],
   [
-    { distance: 177, target: 156, orbit: 10, elevation: 0, lens: 48, pan: 15 },
-    { distance: 102, target: 164, orbit: 0, elevation: 0, lens: 54, pan: 0 },
+    { distance: 186, target: 156, orbit: 10, elevation: 0, lens: 48, pan: 15 },
+    { distance: 161, target: 164, orbit: 0, elevation: 0, lens: 54, pan: 16 },
   ],
 ]
 export function lanSequence(): PerformanceTake[] {

@@ -9,6 +9,8 @@ import {
 } from 'three'
 import type { PerformanceTake } from '@/api/creative-performance'
 import type { Kinematics } from '@/pages/creative/stage/kinematics'
+import { capturePose, captureProp } from '@/pages/creative/stage/prop-probes'
+import type { SweepInput } from '@/pages/creative/stage/prop-sweep'
 import { frameCamera, placeStar } from '@/pages/creative/stage/scenery'
 
 type Focus = 'head' | 'prop'
@@ -132,6 +134,7 @@ export type FrameScan = {
   asset?: string
   risks: FramingRisk[] | null
   minimum: number[]
+  probe?: SweepInput
 }
 
 // Every interval uses the same zero-based, end-exclusive clock as local retakes.
@@ -165,8 +168,13 @@ export function framing(
   const samples = silhouette(rig)
   if (!samples.length) throw new Error('invalid_rig')
   const vertices = take.prop === 'off' ? null : propVertices(star)
+  const probe =
+    vertices && take.frames <= 144
+      ? captureProp(rig, take, vertices)
+      : undefined
   let f = 0
   return {
+    probe,
     minimum,
     advance(steps: number) {
       const stop = Math.min(take.frames, f + steps)
@@ -182,6 +190,7 @@ export function framing(
         if (vertices) {
           gate.reset()
           placeStar(prop, rig.orbitPoint(take, pose), pose)
+          capturePose(probe, rig, prop.position)
           prop.updateMatrix()
           transform.multiplyMatrices(vp, prop.matrix)
           for (const point of vertices) gate.probe(point, transform)

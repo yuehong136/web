@@ -478,6 +478,11 @@
   .pg-framing:is(:hover, :focus-visible) {
     background: var(--color-fill-hover);
   }
+  @container pg-screen (width < 44rem) {
+    .pg-prop span {
+      display: none;
+    }
+  }
   @container pg-screen (width < 36rem) {
     .pg-framing span {
       display: none;

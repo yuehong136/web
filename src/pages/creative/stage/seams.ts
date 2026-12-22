@@ -31,7 +31,8 @@ export function boundary(
     const blocked =
       length < 3 ||
       active.pins.includes(key) ||
-      (['float', 'orb'].includes(key) && active.prop !== other.prop) ||
+      (['float', 'orb', 'orbX', 'orbZ'].includes(key) &&
+        active.prop !== other.prop) ||
       active.pickups?.some(
         (p) => p.start < span.end && span.start < p.end && !!p.tracks[key],
       )

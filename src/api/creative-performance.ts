@@ -18,6 +18,8 @@ export const controls = {
   silk: [-50, 50, 0],
   orb: [-360, 360, 0],
   float: [-6, 36, 0],
+  orbX: [-45, 45, 0],
+  orbZ: [-45, 45, 0],
   clavicleL: [-12, 18, 0],
   liftL: [-42, 163, 0],
   openL: [-8, 142, 9],

@@ -446,7 +446,9 @@ export class Viewport {
       try {
         work ??= framing(rig, take, aspect, this.art.star)
         const risks = work.advance(12)
-        return risks ? { risks, minimum: work.minimum } : null
+        return risks
+          ? { risks, minimum: work.minimum, probe: work.probe }
+          : null
       } finally {
         rig.pose(
           ui.take,

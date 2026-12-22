@@ -135,6 +135,13 @@ it('only accepts clearance receipts on a distance-only camera move of the measur
   ).toBe(false)
 })
 
+it('limits the director to prop keys, excluding locked height, hand and camera', () => {
+  const selected = bounds(pin(shot, 'float'), 'pgPropOnly', 'distance', null)
+  expect(selected).toEqual(['orb', 'orbX', 'orbZ'])
+  const result = makePlan(metadata, shot, null, selected, { skills, asset })
+  expect(result?.motion).toMatchObject({ scope: 'action', channels: selected })
+})
+
 it('sends only writable left-hand controls, omitting pinned channels and overlapping pickups', () => {
   const p = pin(shot, 'rollL')
   const hand = writePose(p, { start: 44, end: 49 }, { wristL: 9 }, 46)

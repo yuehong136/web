@@ -1,4 +1,25 @@
 export const stageLabels = {
+  'creative.pgSweepBusy': '간격 확인 중',
+  'creative.pgCorbX': '천구 가로 이동',
+  'creative.pgCorbZ': '천구 앞뒤 이동',
+  'creative.pgPropOnly': '천구만',
+  'creative.pgSurfaceHits':
+    'Blender에서 소품이 겹치는 프레임을 {{n}}개 찾았습니다. 샷 내 첫 프레임은 {{f}}입니다.',
+  'creative.pgSurfaceClear':
+    'Blender에서 {{n}}프레임을 확인했습니다. 소품과 캐릭터 메시가 겹치지 않습니다.',
+  'creative.pgClearance': '소품 간격',
+  'creative.pgPropNear': '소품 근접 · {{n}}프레임',
+  'creative.pgPropRoom': '소품 간격 양호',
+  'creative.pgPropRatio': '{{frames}}프레임 중 {{n}}프레임 근접',
+  'creative.pgSweepHint':
+    '천구의 전체 회전 범위를 기준으로 경고합니다. 실제 메시가 겹치는 프레임은 Blender 렌더링 기록에서 확인하세요.',
+  'creative.pgRouteHint':
+    '샷 전체에 적용할 경로를 고르세요. 빈 트랙만 변경되며 손동작과 카메라는 유지됩니다. 실행 취소할 수 있습니다.',
+  'creative.pgRouteWrite': '{{lane}} 적용',
+  'creative.pgRoutePeak': '키 {{n}}개 · 최대 {{d}} cm',
+  'creative.pgRouteKeep':
+    '적합한 빈 트랙이 없습니다. 동작 패널에서 소품을 직접 조정하세요.',
+  'creative.pgPropTalk': '감독에게 천구만 조정 요청',
   'creative.pgLayerFiles': '레이어 파일',
   'creative.pgRasterHelp':
     '위치와 불투명도를 유지합니다. 텍스트와 회전은 래스터화됩니다. PSD는 Photoshop에서, ORA는 Krita에서 편집할 수 있습니다.',

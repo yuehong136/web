@@ -28,7 +28,7 @@ export const groups = {
   pgArmR: arm('R'),
   pgLegL: leg('L'),
   pgLegR: leg('R'),
-  pgDetail: ['pony', 'silk', 'orb', 'float'],
+  pgDetail: ['pony', 'silk', 'orb', 'float', 'orbX', 'orbZ'],
   pgFraming: views,
   pgLight: lights,
 } satisfies Record<string, readonly Channel[]>
@@ -46,9 +46,17 @@ export const jointName = (j: Joint) => `pgJ${j}` as const
 export const unit = (key: Channel) =>
   key === 'lens'
     ? 'mm'
-    : ['shift', 'depth', 'rise', 'pan', 'distance', 'target', 'float'].includes(
-          key,
-        )
+    : [
+          'shift',
+          'depth',
+          'rise',
+          'pan',
+          'distance',
+          'target',
+          'float',
+          'orbX',
+          'orbZ',
+        ].includes(key)
       ? 'cm'
       : ['power', 'edge', 'gripR', 'gripL'].includes(key)
         ? '%'

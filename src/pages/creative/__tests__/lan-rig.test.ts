@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, beforeAll, afterAll, vi } from 'vitest'
 import { apiClient } from '@/api/client'
+import { sweep } from '@/pages/creative/stage/prop-sweep'
+import { offsetTake, routes } from '@/pages/creative/stage/prop-offset'
 import { framing } from '@/pages/creative/stage/composition'
 import { frameCamera, Scenery } from '@/pages/creative/stage/scenery'
 import { lanSequence } from '@/pages/creative/stage/lan-scene'
@@ -176,7 +178,11 @@ it('keeps the face in view across 480 camera frames, with the armillary in the s
 })
 
 it('detects clipped hair and raised props, groups adjacent frames and never counts disabled props', () => {
-  const shot = lanSequence()[1]
+  const shot = setKeys(
+    lanSequence()[1],
+    { distance: 246, target: 140, orbX: 0 },
+    119,
+  )
   const read = (t: typeof shot) =>
     framing(rig, t, 16 / 9, set.star).advance(t.frames)!
   const clipped = setKeys(shot, { target: 126, distance: 246 }, 119)
@@ -216,7 +222,12 @@ it('detects clipped hair and raised props, groups adjacent frames and never coun
 })
 it('tracks the two star edge transitions in the calibrated 24 fps close-up', () => {
   // Checked on the tilted brass outer arc in Blender and on the exported GLB.
-  const shot = lanSequence()[3]
+  // Keep the original tight shot as a clipping fixture.
+  const shot = setKeys(
+    setKeys(lanSequence()[3], { distance: 177 }, 0),
+    { distance: 102, pan: 0 },
+    93,
+  )
   const before = set.star.matrixWorld.clone()
   const work = framing(rig, shot, 16 / 9, set.star)
   expect(work.advance(42)).toBeNull()
@@ -238,6 +249,81 @@ it('tracks the two star edge transitions in the calibrated 24 fps close-up', () 
   ])
   expect(set.star.matrixWorld.equals(before)).toBe(true)
 })
+it('protects all four shots and can separate a prop from the old pose without changing the arm or camera', () => {
+  const measure = (t: typeof original) => {
+    const scan = framing(rig, t, 16 / 9, set.star)
+    expect(scan.advance(144)).toEqual([])
+    expect(scan.probe?.samples).toHaveLength(t.frames)
+    return sweep(scan.probe!)
+  }
+  for (const t of lanSequence()) expect(measure(t).risk).toEqual([])
+  const t = lanSequence()[1]
+  const before = { ...t, tracks: { ...t.tracks } }
+  delete before.tracks.orbX
+  const report = measure(before)
+  expect(report.risk).toHaveLength(120)
+  const options = routes(before, report)
+  expect(options.map((r) => r.lane)).toEqual(['orbX', 'orbZ'])
+  for (const route of options) {
+    const after = offsetTake(before, route)!
+    expect(after.tracks.rollL).toBe(before.tracks.rollL)
+    expect(after.tracks.distance).toBe(before.tracks.distance)
+    expect(route.keys.length).toBeLessThan(8)
+    expect(measure(after).risk).toEqual([])
+    expect(offsetTake(after, route)).toBeUndefined()
+    expect(offsetTake(pin(before, route.lane), route)).toBeUndefined()
+    expect(offsetTake({ ...before, prop: 'off' }, route)).toBeUndefined()
+  }
+  expect(
+    framing(rig, { ...before, prop: 'off' }, 16 / 9, set.star).probe,
+  ).toBeUndefined()
+  expect(before.tracks.orbX).toBeUndefined()
+  const origin = rig.orbitPoint(before, rig.pose(before, 37))
+  const next = setKeys(before, { orbX: -14, orbZ: 32 }, 37)
+  const dx = rig.orbitPoint(next, rig.pose(next, 37)).sub(origin)
+  expect(dx.distanceTo(new Vector3(-0.14, 0, 0.32))).toBeLessThan(0.000001)
+})
+
+it('detects a face spanning the prop even if all vertices lie outside the rotation envelope', () => {
+  const check = sweep({
+    radius: 0.0965,
+    side: -1,
+    samples: [
+      {
+        anchor: [0, 0, 0],
+        matrices: new Float32Array([
+          1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+        ]),
+      },
+    ],
+    parts: [
+      {
+        rest: new Float32Array([-0.23, -0.18, 0, 0.23, -0.18, 0, 0, 0.2, 0]),
+        bones: new Uint16Array(12),
+        weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+        triangles: new Uint32Array([0, 1, 2]),
+      },
+    ],
+  })
+  expect(check.risk).toEqual([0])
+  const take = { ...emptyTake(1), prop: 'right' as const }
+  const plans = routes(take, check)
+  expect(plans[0].peak).toBeLessThan(-23)
+  expect(plans[1].peak).toBeGreaterThan(9)
+  expect(routes(take, { ...check, side: [0.46], front: [Infinity] })).toEqual(
+    [],
+  )
+  expect(
+    routes(
+      {
+        ...take,
+        pickups: [{ start: 0, end: 1, tracks: { orbX: plans[0].keys } }],
+      },
+      check,
+    ).map((x) => x.lane),
+  ).toEqual(['orbZ'])
+})
+
 it('leaves a clear dolly path through the actual set to the face and feet', () => {
   const art = new Scenery()
   const camera = new PerspectiveCamera()
