@@ -12,6 +12,11 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import {
+  inspectCamera,
+  type Inspection,
+  inspectionRegions,
+} from '@/pages/creative/stage/inspection'
 import { framing } from '@/pages/creative/stage/composition'
 import type { Joint, PerformanceTake } from '@/api/creative-performance'
 import { joints } from '@/api/creative-performance'
@@ -26,6 +31,7 @@ export type Display = {
   take: PerformanceTake
   frame: number
   before?: PerformanceTake
+  detail?: Inspection
   split: number
   eye: Eye
   overlay: Overlay
@@ -35,6 +41,7 @@ export type Display = {
   select: (key: Joint) => void
   reach: (values: Partial<Pose>, id: number) => void
 }
+type Region = readonly [x: number, y: number, width: number, height: number]
 type Hit = { key: Joint; x: number; y: number }
 const links: [Joint, Joint][] = [
   ['Hips', 'Spine2'],
@@ -74,6 +81,7 @@ export class Viewport {
   private renderer: WebGLRenderer
   private art = new Scenery()
   private camera = new PerspectiveCamera(42, 1, 0.012, 120)
+  private loupe = new PerspectiveCamera(30, 1, 0.008, 120)
   private rig: Kinematics
   private controls: OrbitControls
   private env: WebGLRenderTarget
@@ -206,7 +214,22 @@ export class Viewport {
       camera.updateProjectionMatrix()
     }
     art.update(take, p, rig.orbitPoint(take, p), ui.rest)
-    this.renderer.render(art.world, camera)
+    if (ui.detail && ui.before) {
+      if (ui.detail.hideProp) art.star.visible = false
+      const { joint, zoom } = ui.detail
+      const center = rig.skin.point(joint)
+      if (joint === 'Head') center.y += 0.09
+      if (joint === 'LeftHand' || joint === 'RightHand')
+        center.lerp(rig.skin.point(joint + 'Middle1'), 0.72)
+      inspectCamera(
+        this.loupe,
+        active ? this.loupe.quaternion : camera.quaternion,
+        center,
+        aspect < 1 ? aspect * 2 : aspect / 2,
+        zoom,
+      )
+      this.renderer.render(art.world, this.loupe)
+    } else this.renderer.render(art.world, camera)
     if (active) this.reset = false
   }
   private draw() {
@@ -214,16 +237,28 @@ export class Viewport {
     this.request = 0
     if (this.disposed) return
     const r = this.renderer
-    const { before, take, split } = this.ui
-    if (before) {
-      const x = Math.round((this.width * split) / 100)
-      r.setScissorTest(true)
-      r.setScissor(0, 0, x, this.height)
-      this.render(before, false)
-      r.setScissor(x, 0, this.width - x, this.height)
+    const { before, take, split, detail } = this.ui
+    try {
+      if (before) {
+        const x = Math.round((this.width * split) / 100)
+        const bounds: { before: Region; after: Region } = detail
+          ? inspectionRegions(this.width, this.height)
+          : ({
+              before: [0, 0, x, this.height],
+              after: [x, 0, this.width - x, this.height],
+            } as const)
+        r.setScissorTest(true)
+        r.setScissor(...bounds.before)
+        if (detail) r.setViewport(...bounds.before)
+        this.render(before, false)
+        r.setScissor(...bounds.after)
+        if (detail) r.setViewport(...bounds.after)
+      }
+      this.render(take, true)
+    } finally {
+      if (detail) r.setViewport(0, 0, this.width, this.height)
+      r.setScissorTest(false)
     }
-    this.render(take, true)
-    r.setScissorTest(false)
     this.markers()
   }
   private markers() {

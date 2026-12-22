@@ -22,8 +22,15 @@ import {
   bound,
   emptyTake,
   fitTake,
+  keyed,
   type Pose,
 } from '@/pages/creative/stage/curves'
+import {
+  follow,
+  underlying,
+  pickupAt,
+  type Pair,
+} from '@/pages/creative/stage/inspection'
 import { optics, groupOf } from '@/pages/creative/stage/axes'
 import { togglePoint, writePose, inside } from '@/pages/creative/stage/pickup'
 import type { Overlay, Eye } from '@/pages/creative/stage/viewport'
@@ -76,7 +83,7 @@ export function useStage({
   const [grid, lines] = useState(false)
   const [loop, repeat] = useState(false)
   const [split, wipe] = useState(50)
-  const [compare, pair] = useState(false)
+  const [inspection, inspectPair] = useState<Pair | null>(null)
   const [immersive, expand] = useState(false)
   const [offer, show] = useState<Decision | null>(null)
   const [deck, choose] = useState<string | null>(null)
@@ -103,6 +110,48 @@ export function useStage({
       ? offer
       : null
   const take = active?.draft ?? current
+  const reference = useMemo(
+    () =>
+      inspection?.clip === id && inspection.offer === active?.job.id && !rest
+        ? active
+          ? current
+          : underlying(current, inspection.span)
+        : undefined,
+    [active, current, id, inspection, rest],
+  )
+  const compare = !!reference
+  const detail = reference && inspection?.detail
+  const canCompare = !rest && (!!active || !!current.pickups?.length)
+  function pair(mode: boolean | 'detail') {
+    if (!mode) {
+      inspectPair(null)
+      return
+    }
+    const stored = !active
+      ? pickupAt(current, frame, selected, lane)
+      : undefined
+    if (!active && !stored) return
+    const tracks = active?.job.motion?.patch?.tracks
+    const keys = tracks ? keyed(tracks) : (stored?.keys ?? [])
+    bind(false)
+    guide('none')
+    if (stored && !compare) {
+      pause()
+      seek(stored.peak)
+      track(keys[0])
+      mark({ ...stored.span, id })
+    }
+    inspectPair({
+      clip: id,
+      offer: active?.job.id,
+      span: stored?.span,
+      detail:
+        mode === 'detail' ? { joint: follow(keys, joint), zoom: 1 } : undefined,
+    })
+  }
+  function magnify(detail: NonNullable<Pair['detail']>) {
+    inspectPair((w) => (w ? { ...w, detail } : null))
+  }
   const playing = useDesk((s) => s.playing)
   const committing = useDesk((s) => s.committing)
   const locked = clip.locked || committing
@@ -227,6 +276,7 @@ export function useStage({
     inspect(true)
   }
   function visit(next: Page) {
+    if (next === 'pgRig') pair(false)
     setPage(next)
     inspect(true)
     list(false)
@@ -294,6 +344,7 @@ export function useStage({
       else if (key === 'f' && !e.repeat) expand(!immersive)
       else if (key === 'escape') {
         if (immersive) expand(false)
+        else if (compare) pair(false)
         else if (active) preview(null)
         else list(false)
       }
@@ -324,6 +375,10 @@ export function useStage({
     split,
     wipe,
     compare,
+    reference,
+    canCompare,
+    detail,
+    magnify,
     pair,
     immersive,
     expand,

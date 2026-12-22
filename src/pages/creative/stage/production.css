@@ -21,6 +21,13 @@
     margin-block: 0 calc(0px - var(--space-sm));
     z-index: 1;
   }
+  @container studio (width < 40rem) {
+    .pg-submit {
+      position: static;
+      margin: 0;
+      padding: 0;
+    }
+  }
   .pg-submit > button {
     width: 100%;
   }

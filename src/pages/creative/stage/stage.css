@@ -300,6 +300,21 @@
     display: grid;
     place-content: center;
   }
+  .pg-divide {
+    left: 50%;
+  }
+  @container (aspect-ratio < 1/1) {
+    .pg-divide {
+      inset: 50% 0 auto;
+      width: auto;
+      height: 1.5px;
+    }
+    .pg-divide ~ .pg-after {
+      right: auto;
+      left: var(--space-sm);
+      top: calc(50% + var(--space-sm));
+    }
+  }
   .pg-split-line svg {
     width: 2rem;
     height: 2rem;
@@ -335,6 +350,14 @@
   }
   .pg-after {
     right: var(--space-sm);
+  }
+  .pg-readval {
+    display: block;
+    overflow: hidden;
+    max-width: 39cqw;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
   .pg-heat {
     display: flex;
@@ -378,6 +401,24 @@
     white-space: nowrap;
     gap: var(--space-sm);
     border-top: 1px solid var(--color-line);
+  }
+  .pg-readout .pg-menu {
+    width: auto;
+    max-width: 10rem;
+    margin-block: var(--space-xs);
+  }
+  .pg-readout:has(.pg-linked) {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .pg-readout:has(.pg-linked) > button {
+    flex: none;
+  }
+  @container pg-screen (width < 34rem) {
+    .pg-linked,
+    .pg-readout:has(.pg-linked) > svg {
+      display: none;
+    }
   }
   .pg-framing {
     display: flex;

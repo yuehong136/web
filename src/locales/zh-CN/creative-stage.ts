@@ -362,4 +362,13 @@ export const stageLabels = {
   pgReadAgain: '重新读取技能',
   pgReadSkills: '正在读取选中的技能…',
   performance_skill_busy: '暂时无法读取技能，请稍后重试。',
+  pgLoupe: '双屏跟随关节',
+  pgJointView: '跟随关节',
+  pgReference: '原轨道',
+  pgCloser: '放大两侧细节',
+  pgWider: '缩小两侧细节',
+  pgLeaveLoupe: '退出同步特写',
+  pgSynchronized: '同步特写',
+  pgIsolate: '特写中暂时隐藏道具',
+  pgRevealProp: '特写中显示道具',
 }

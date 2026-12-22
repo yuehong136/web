@@ -19,6 +19,7 @@ import {
   Orbit,
   RefreshCcw,
   ScanEye,
+  ScanSearch,
   SplitSquareHorizontal,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -27,8 +28,10 @@ import { Problem, Tool, useText } from '@/pages/creative/common'
 import { download } from '@/pages/creative/download'
 import { timecode } from '@/pages/creative/timeline'
 import { Viewport, type Display } from '@/pages/creative/stage/viewport'
+import { InspectionBar } from '@/pages/creative/stage/inspection-bar'
 import { FramingPanel } from '@/pages/creative/stage/framing-panel'
 import { readActor, weightScale } from '@/pages/creative/stage/skin'
+import { display as channelValue, laneName } from '@/pages/creative/stage/axes'
 import { at } from '@/pages/creative/stage/curves'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 
@@ -49,17 +52,18 @@ export function StageScreen({
   const [attempt, retry] = useState(0)
   const [loaded, mounted] = useState('')
   const [failure, fail] = useState('')
-  const compare = !!s.active && s.compare
+  const { compare, detail } = s
   const display: Display = {
     take: s.take,
     frame: s.frame,
-    before: compare ? s.current : undefined,
+    before: s.reference,
+    detail,
     split: s.split,
     eye: s.eye,
     overlay: s.guides,
     rest: s.rest,
     joint: s.joint,
-    writable: s.armed && !s.playing,
+    writable: s.armed && !s.playing && !compare,
     select: s.select,
     reach: (patch, id) => s.pose(patch, 'reach-' + id),
   }
@@ -206,6 +210,7 @@ export function StageScreen({
               disabled={
                 !ready ||
                 !s.armed ||
+                !!detail ||
                 s.playing ||
                 s.rest ||
                 ['orbit', 'elevation', 'distance', 'bank'].some((c) =>
@@ -222,17 +227,27 @@ export function StageScreen({
           </>
         )}
         <span className="pg-push" />
-        {!!s.active && (
-          <Tool
-            active={compare}
-            label={tx('pgCompare')}
-            onClick={() => s.pair(!compare)}
-          >
-            <SplitSquareHorizontal />
-          </Tool>
+        {s.canCompare && (
+          <>
+            <Tool
+              active={!!detail}
+              label={tx('pgLoupe')}
+              onClick={() => s.pair(detail ? false : 'detail')}
+            >
+              <ScanSearch />
+            </Tool>
+            <Tool
+              active={compare && !detail}
+              label={tx('pgCompare')}
+              onClick={() => s.pair(!!detail || !compare)}
+            >
+              <SplitSquareHorizontal />
+            </Tool>
+          </>
         )}
         <Tool
-          active={s.grid}
+          active={s.grid && !detail}
+          disabled={!!detail}
           label={tx('pgGuide')}
           onClick={() => s.lines(!s.grid)}
         >
@@ -293,8 +308,10 @@ export function StageScreen({
         <div
           className="pg-frame"
           style={{
-            width: orbit ? '100%' : 'min(100cqw, ' + 100 * aspect + 'cqh)',
-            height: orbit ? '100%' : 'min(100cqh, ' + 100 / aspect + 'cqw)',
+            width:
+              orbit || detail ? '100%' : 'min(100cqw, ' + 100 * aspect + 'cqh)',
+            height:
+              orbit || detail ? '100%' : 'min(100cqh, ' + 100 / aspect + 'cqw)',
           }}
         >
           <canvas
@@ -306,24 +323,51 @@ export function StageScreen({
           <div aria-hidden="true">
             <canvas className="pg-marks" ref={ink} />
           </div>
-          {s.grid && <div className="pg-gridlines" />}
+          {s.grid && !detail && <div className="pg-gridlines" />}
           {compare && (
             <>
-              <div className="pg-split-line" style={{ left: s.split + '%' }}>
-                <SplitSquareHorizontal />
-              </div>
-              {/* eslint-disable-next-line no-restricted-syntax -- This transparent full-frame A/B wipe is a range, not a text field. */}
-              <input
-                type="range"
-                className="pg-compare"
-                aria-label={tx('pgWipe')}
-                min={0}
-                max={100}
-                value={s.split}
-                onChange={(e) => s.wipe(e.currentTarget.valueAsNumber)}
-              />
-              <span className="pg-before">{tx('pgBefore')}</span>
-              <span className="pg-after">{tx('pgAfter')}</span>
+              {detail ? (
+                <div className="pg-split-line pg-divide" />
+              ) : (
+                <>
+                  <div
+                    className="pg-split-line"
+                    style={{ left: s.split + '%' }}
+                  >
+                    <SplitSquareHorizontal />
+                  </div>
+                  {/* eslint-disable-next-line no-restricted-syntax -- This transparent full-frame A/B wipe is a range, not a text field. */}
+                  <input
+                    type="range"
+                    className="pg-compare"
+                    aria-label={tx('pgWipe')}
+                    min={0}
+                    max={100}
+                    value={s.split}
+                    onChange={(e) => s.wipe(e.currentTarget.valueAsNumber)}
+                  />
+                </>
+              )}
+              <span className="pg-before">
+                {tx(s.active ? 'pgBefore' : 'pgReference')}
+                {detail && s.reference && (
+                  <span className="pg-readval">
+                    {tx(laneName(s.lane))}{' '}
+                    <b>
+                      {channelValue(s.lane, at(s.reference, s.lane, s.frame))}
+                    </b>
+                  </span>
+                )}
+              </span>
+              <span className="pg-after">
+                {tx(s.active ? 'pgAfter' : 'pgSelected')}
+                {detail && (
+                  <span className="pg-readval">
+                    {tx(laneName(s.lane))}{' '}
+                    <b>{channelValue(s.lane, at(s.take, s.lane, s.frame))}</b>
+                  </span>
+                )}
+              </span>
             </>
           )}
           {s.guides === 'weight' && !compare && (
@@ -369,30 +413,39 @@ export function StageScreen({
         )}
       </div>
       <div className="pg-readout">
-        {s.rest ? <Bone /> : orbit ? <ScanEye /> : <Aperture />}
-        <span>
-          {tx(
-            s.rest
-              ? 'pgRest'
-              : orbit
-                ? 'pgOrbit'
-                : s.active
-                  ? 'pgAfter'
-                  : 'pgPreview',
-          )}
-        </span>
-        <code>{Math.round(at(s.take, 'lens', s.frame))} mm</code>
-        {!orbit && (
-          <code>{Math.round(at(s.take, 'distance', s.frame))} cm</code>
+        {detail ? (
+          <>
+            <InspectionBar s={s} />
+            <span className="pg-push" />
+          </>
+        ) : (
+          <>
+            {s.rest ? <Bone /> : orbit ? <ScanEye /> : <Aperture />}
+            <span>
+              {tx(
+                s.rest
+                  ? 'pgRest'
+                  : orbit
+                    ? 'pgOrbit'
+                    : s.active
+                      ? 'pgAfter'
+                      : 'pgPreview',
+              )}
+            </span>
+            <code>{Math.round(at(s.take, 'lens', s.frame))} mm</code>
+            {!orbit && (
+              <code>{Math.round(at(s.take, 'distance', s.frame))} cm</code>
+            )}
+            <span className="pg-push" />
+            {ready && !waiting && !failure && !orbit && !s.rest && (
+              <FramingPanel key={key} s={s} aspect={aspect} view={viewport} />
+            )}
+            <Expand />
+            <code>
+              {format === 'wide' ? '16∶9' : format === 'tall' ? '9∶16' : '1∶1'}
+            </code>
+          </>
         )}
-        <span className="pg-push" />
-        {ready && !waiting && !failure && !orbit && !s.rest && (
-          <FramingPanel key={key} s={s} aspect={aspect} view={viewport} />
-        )}
-        <Expand />
-        <code>
-          {format === 'wide' ? '16∶9' : format === 'tall' ? '9∶16' : '1∶1'}
-        </code>
         <code>{timecode(s.subject.start + s.frame)}</code>
       </div>
     </section>

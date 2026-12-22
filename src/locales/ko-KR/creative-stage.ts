@@ -400,4 +400,13 @@ export const stageLabels = {
   'creative.pgReadSkills': '선택한 스킬 읽는 중…',
   'creative.performance_skill_busy':
     '지금은 스킬을 읽을 수 없습니다. 잠시 후 다시 시도하세요.',
+  'creative.pgLoupe': '관절 따라 나란히 보기',
+  'creative.pgJointView': '추적 관절',
+  'creative.pgReference': '기본 트랙',
+  'creative.pgCloser': '양쪽 화면 확대',
+  'creative.pgWider': '양쪽 화면 축소',
+  'creative.pgLeaveLoupe': '동기화된 클로즈업 종료',
+  'creative.pgSynchronized': '동기화된 클로즈업',
+  'creative.pgIsolate': '양쪽 클로즈업에서 소품 숨기기',
+  'creative.pgRevealProp': '양쪽 클로즈업에서 소품 보기',
 }

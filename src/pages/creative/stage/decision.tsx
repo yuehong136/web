@@ -4,6 +4,7 @@ import {
   Clapperboard,
   Play,
   SplitSquareHorizontal,
+  ScanSearch,
   Undo2,
 } from 'lucide-react'
 import type { Receipt } from '@/api/creative-jobs'
@@ -73,9 +74,9 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
           <div className="pg-row pg-offer">
             <Button
               size="sm"
-              variant={s.compare ? 'secondary' : 'outline'}
-              aria-pressed={s.compare}
-              onClick={() => s.pair(!s.compare)}
+              variant={s.compare && !s.detail ? 'secondary' : 'outline'}
+              aria-pressed={s.compare && !s.detail}
+              onClick={() => s.pair(!!s.detail || !s.compare)}
             >
               <SplitSquareHorizontal />
               {tx('pgCompare')}
@@ -85,6 +86,17 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
               {tx('pgDiscard')}
             </Button>
           </div>
+          {patch.scope === 'action' && (
+            <Button
+              size="sm"
+              variant={s.detail ? 'secondary' : 'outline'}
+              aria-pressed={!!s.detail}
+              onClick={() => s.pair(s.detail ? false : 'detail')}
+            >
+              <ScanSearch />
+              {tx('pgLoupe')}
+            </Button>
+          )}
           {w && <PickupReview s={s} span={w} tracks={patch.tracks} />}
           <div className="pg-stack">
             {d?.tool === 'stage_performance' && (

@@ -394,4 +394,13 @@ export const stageLabels = {
   pgReadSkills: 'Reading selected skills…',
   performance_skill_busy:
     'Skills are temporarily unavailable. Try again shortly.',
+  pgLoupe: 'Track joint side by side',
+  pgJointView: 'Tracked joint',
+  pgReference: 'Base tracks',
+  pgCloser: 'Zoom in on both views',
+  pgWider: 'Zoom out on both views',
+  pgLeaveLoupe: 'Exit linked close-ups',
+  pgSynchronized: 'Linked close-ups',
+  pgIsolate: 'Hide prop in both close-ups',
+  pgRevealProp: 'Show prop in both close-ups',
 }
