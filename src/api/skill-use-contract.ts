@@ -79,20 +79,6 @@ export const methodContext = z.union([
     references: z.array(z.strictObject({ path, text })).max(3),
   }),
 ])
-export const methodOptions = z.strictObject({
-  enabled: z.boolean(),
-  activation: z.boolean(),
-  suggest: z.boolean(),
-  studio: z.boolean(),
-  knowledge: z.boolean().optional(),
-  spaces: z.array(
-    z.strictObject({
-      id,
-      name,
-      provider: z.enum(['assets', 'core', 'knowledge']),
-    }),
-  ),
-})
 export const methodSearch = z
   .strictObject({
     host,
@@ -170,7 +156,7 @@ export type MethodAddress = z.infer<typeof methodAddress>
 export type MethodHost = z.infer<typeof host>
 export type MethodUse = z.infer<typeof methodUse>
 export type MethodContext = z.infer<typeof methodContext>
-export type MethodOptions = z.infer<typeof methodOptions>
+export type { MethodOptions } from '@/api/skill-options'
 export type MethodHit = z.infer<typeof methodHits>['items'][number]
 export type MethodSearch = z.infer<typeof methodSearch>
 export type MethodRequest = z.infer<typeof methodRequest>

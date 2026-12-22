@@ -1,7 +1,5 @@
 import { useId } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { useAuthStore } from '@/stores/auth'
 import { APIError } from '@/api/client'
 import { skillUse } from '@/api/skill-use'
 import {
@@ -11,14 +9,18 @@ import {
   type MethodUse,
   type MethodPreview,
 } from '@/api/skill-use-contract'
-import type { methodLabels } from '@/locales/en-US/skill-use'
+import {
+  useMethodOwner,
+  type UseLabel,
+  type useSkillText,
+} from './use-method-options'
+export {
+  useMethodOptions,
+  useMethodOwner,
+  useSkillText,
+  type UseLabel,
+} from './use-method-options'
 
-export type UseLabel = keyof typeof methodLabels
-export function useSkillText() {
-  const { t } = useTranslation()
-  return (key: UseLabel, values?: Record<string, number | string>) =>
-    t('skills.use.' + key, values ?? {})
-}
 type Translate = ReturnType<typeof useSkillText>
 export function skillName(tx: Translate, address: MethodAddress, name: string) {
   const key = address.skill_id
@@ -35,23 +37,6 @@ export function methodIssue(e: unknown): UseLabel {
   }
   return 'failed'
 }
-export function useMethodOwner() {
-  return useAuthStore(({ user, tenant }) =>
-    user?.id ? `${user.id}:${tenant?.id ?? user.tenant_id ?? ''}` : '',
-  )
-}
-export function useMethodOptions() {
-  const owner = useMethodOwner()
-  return useQuery({
-    enabled: !!owner,
-    queryKey: ['method-use', owner, 'options'],
-    queryFn: ({ signal }) => skillUse.options(signal),
-    staleTime: 30000,
-    gcTime: 30000,
-    retry: false,
-  })
-}
-
 export type Choice = { use: MethodUse; name: string; tool?: string }
 export function selection(p: MethodPreview, implicit: boolean): Choice {
   return {

@@ -37,7 +37,7 @@ const HomeTrialReturn = lazyPanel(async () => ({
   default: (await import('./home-methods')).HomeTrialReturn,
 }))
 const MethodPill = lazyPanel(async () => ({
-  default: (await import('./home-methods')).MethodPill,
+  default: (await import('./home-method-pill')).MethodPill,
 }))
 const ChosenMethods = lazyPanel(async () => ({
   default: (await import('./home-methods')).ChosenMethods,

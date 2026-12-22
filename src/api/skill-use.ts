@@ -5,7 +5,6 @@ import { API_BASE_URL } from '@/constants'
 import { skillResponse } from '@/api/skill-response'
 import {
   methodKey,
-  methodOptions,
   methodHits,
   methodSearch,
   methodRequest,
@@ -31,11 +30,6 @@ function check(valid: boolean) {
 }
 
 export const skillUse = {
-  options: (signal?: AbortSignal) =>
-    apiClient.get<z.infer<typeof methodOptions>>(
-      root + '/options',
-      config(methodOptions, signal),
-    ),
   async discover(input: MethodSearch, signal?: AbortSignal) {
     const s = methodSearch.parse(input)
     const page = await apiClient.post<z.infer<typeof methodHits>>(

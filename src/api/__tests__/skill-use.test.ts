@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { skillUse } from '@/api/skill-use'
+import { getMethodOptions } from '@/api/skill-options'
 import { APIError } from '@/api/client'
 import { methodUse, uses, type MethodRequest } from '@/api/skill-use-contract'
 
@@ -113,4 +114,31 @@ test('discovery cannot mix an unauthorized space or replay the current page', as
     skillUse.discover({ ...search, space_id: id('e') }),
     APIError,
   )
+})
+
+test('the composer reads only available skills and rejects malformed options', async (t) => {
+  const options = {
+    enabled: true,
+    activation: false,
+    suggest: false,
+    studio: true,
+    spaces: [{ id: address.space_id, name: 'Lan', provider: address.provider }],
+  }
+  let response: unknown = options
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(new URL(url).pathname, '/api/v1/skill-use/options')
+    assert.equal(init.method, 'GET')
+    assert.equal(init.body, undefined)
+    return reply(response)
+  })
+  assert.deepEqual(await getMethodOptions(), options)
+  for (const patch of [
+    { activation: 'true' },
+    { spaces: [{ ...options.spaces[0], id: 'unscoped' }] },
+    { spaces: [{ ...options.spaces[0], provider: 'studio' }] },
+    { instructions: 'unexpected' },
+  ]) {
+    response = { ...options, ...patch }
+    await assert.rejects(getMethodOptions(), APIError)
+  }
 })
