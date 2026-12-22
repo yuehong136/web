@@ -29,6 +29,7 @@ export const importLabels = {
   approve: 'Save only these files. I’ll activate the version separately.',
   install: 'Install this version',
   installing: 'Submitting…',
+  oneFile: '1 file',
   fileCount: '{{n}} files',
   source: 'Source',
   folder: 'Folder',

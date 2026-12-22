@@ -29,6 +29,7 @@ export const importLabels = {
   'skills.imports.approve': '이 파일만 저장하고 나중에 직접 활성화합니다.',
   'skills.imports.install': '이 버전만 설치',
   'skills.imports.installing': '제출 중…',
+  'skills.imports.oneFile': '파일 1개',
   'skills.imports.fileCount': '파일 {{n}}개',
   'skills.imports.source': '출처',
   'skills.imports.folder': '폴더',

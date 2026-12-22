@@ -12,7 +12,11 @@ export type LabelKey = keyof typeof importLabels
 export function useImports() {
   const { t } = useTranslation()
   return (key: LabelKey, opts?: Record<string, number | string>) =>
-    t('skills.imports.' + key, opts ?? {})
+    t(
+      'skills.imports.' +
+        (key === 'fileCount' && opts?.n === 1 ? 'oneFile' : key),
+      opts ?? {},
+    )
 }
 export type Fields = {
   kind: ImportSource['kind']

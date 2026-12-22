@@ -28,6 +28,7 @@ export const importLabels = {
   approve: '只将这份文件清单存入空间，稍后手动启用。',
   install: '仅安装此版本',
   installing: '正在提交…',
+  oneFile: '1 个文件',
   fileCount: '{{n}} 个文件',
   source: '来源',
   folder: '所在目录',

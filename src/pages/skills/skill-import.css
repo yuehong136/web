@@ -153,6 +153,9 @@
   .si-names {
     justify-content: space-between;
   }
+  .si-actions {
+    flex-wrap: wrap;
+  }
   .si-file {
     padding-block: var(--space-xs);
     border-bottom: 1px solid var(--color-line);
@@ -301,6 +304,13 @@
     .si-head > p {
       max-height: 3em;
       overflow: auto;
+    }
+  }
+  @container skill-import (width < 21rem) {
+    .si-modal .si-actions {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-xs);
     }
   }
   @media (max-height: 28rem) {
