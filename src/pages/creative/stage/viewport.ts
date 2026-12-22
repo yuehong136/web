@@ -440,7 +440,7 @@ export class Viewport {
       if (this.drag) return null
       const { ui } = this
       try {
-        work ??= framing(rig, take, aspect)
+        work ??= framing(rig, take, aspect, this.art.star)
         return work.advance(12)
       } finally {
         rig.pose(

@@ -13,6 +13,7 @@ import { emptyTake, pin, setKeys } from '@/pages/creative/stage/curves'
 
 let skin: ActorSkin
 let rig: Kinematics
+const set = new Scenery()
 const original = emptyTake(72)
 beforeAll(async () => {
   const data = readFileSync('src/assets/creative/lan-1.glb')
@@ -23,7 +24,10 @@ beforeAll(async () => {
   skin = new ActorSkin(file.scene)
   rig = new Kinematics(skin)
 })
-afterAll(() => skin?.destroy())
+afterAll(() => {
+  skin?.destroy()
+  set.dispose()
+})
 it('loads the authored GLB, rebinds one elbow without drifting its children or changing rest skin', () => {
   rig.pose(original, 0, null, true)
   expect(skin.skeleton.bones[0].name).toBe('Hips')
@@ -136,7 +140,8 @@ it('keeps the face in view across 480 camera frames, with the armillary in the s
 
 it('detects clipped hair and raised props, groups adjacent frames and never counts disabled props', () => {
   const shot = lanSequence()[1]
-  const read = (t: typeof shot) => framing(rig, t, 16 / 9).advance(t.frames)!
+  const read = (t: typeof shot) =>
+    framing(rig, t, 16 / 9, set.star).advance(t.frames)!
   const clipped = setKeys(shot, { target: 126, distance: 246 }, 119)
   const hour = setKeys(shot, { float: 12, liftL: 58, bendL: 82 }, 119)
   expect(read(clipped)).toContainEqual(
@@ -153,7 +158,7 @@ it('detects clipped hair and raised props, groups adjacent frames and never coun
     { distance: 258, target: 145, float: 1, liftL: 34 },
     119,
   )
-  const work = framing(rig, safe, 16 / 9)
+  const work = framing(rig, safe, 16 / 9, set.star)
   expect(work.advance(12)).toBeNull()
   expect(work.advance(108)).toEqual([])
   const events = read(hour)
@@ -163,9 +168,28 @@ it('detects clipped hair and raised props, groups adjacent frames and never coun
         r.end > r.start &&
         events
           .slice(i + 1)
-          .every((l) => l.target !== r.target || l.start > r.end),
+          .every(
+            (l) =>
+              l.target !== r.target ||
+              l.start > r.end ||
+              (r.end === l.start && r.outside !== l.outside),
+          ),
     ),
   ).toBe(true)
+})
+it('tracks the two star edge transitions in the calibrated 24 fps close-up', () => {
+  // Checked on the tilted brass outer arc in Blender and on the exported GLB.
+  const shot = lanSequence()[3]
+  const before = set.star.matrixWorld.clone()
+  const work = framing(rig, shot, 16 / 9, set.star)
+  expect(work.advance(42)).toBeNull()
+  expect(work.advance(21)).toBeNull()
+  const report = work.advance(57)!
+  expect(report.filter((row) => row.target === 'prop')).toEqual([
+    { target: 'prop', outside: false, start: 41, end: 63 },
+    { target: 'prop', outside: true, start: 63, end: 120 },
+  ])
+  expect(set.star.matrixWorld.equals(before)).toBe(true)
 })
 it('leaves a clear dolly path through the actual set to the face and feet', () => {
   const art = new Scenery()

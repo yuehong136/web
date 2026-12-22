@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react'
-import { Frame, ScanLine, TriangleAlert } from 'lucide-react'
+import { Crop, Frame, ScanLine, TriangleAlert, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -7,6 +7,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useText } from '@/pages/creative/common'
+import { timecode } from '@/pages/creative/timeline'
 import type { FramingRisk } from '@/pages/creative/stage/composition'
 import type { Viewport } from '@/pages/creative/stage/viewport'
 import type { Stage } from '@/pages/creative/stage/use-stage'
@@ -67,6 +68,16 @@ export function FramingPanel({
               ? 'pgCheckPause'
               : 'pgChecking',
       )
+  const go = (r: FramingRisk, select: boolean) => {
+    s.pause()
+    s.pair(false)
+    s.view('shot')
+    s.guide('none')
+    s.bind(false)
+    if (select && s.editable) s.mark({ id: s.id, start: r.start, end: r.end })
+    s.seek(r.start)
+    toggle(false)
+  }
   return (
     <Popover open={open} onOpenChange={toggle}>
       <PopoverTrigger asChild>
@@ -81,7 +92,11 @@ export function FramingPanel({
           <span>{label}</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent side="top" className="w-72 max-w-[calc(100vw-2rem)]">
+      <PopoverContent
+        side="top"
+        aria-label={tx('pgFrameCheck')}
+        className="max-h-[min(80dvh,var(--available-height))] w-[22rem] max-w-[calc(100vw-2rem)] overflow-y-auto"
+      >
         <div className="flex flex-col gap-2 text-sm">
           <strong>{tx('pgFrameCheck')}</strong>
           <p>
@@ -92,29 +107,85 @@ export function FramingPanel({
                 : label}
           </p>
           {!!risks?.length && (
-            <div className="flex max-h-44 flex-col gap-1 overflow-auto">
-              {risks.map((r) => (
-                <Button
-                  key={r.start + r.target}
-                  size="sm"
-                  variant="outline"
-                  className="justify-between"
-                  onClick={() => {
-                    s.pause()
-                    s.pair(false)
-                    s.view('shot')
-                    s.guide('none')
-                    s.bind(false)
-                    s.seek(r.start)
-                    toggle(false)
-                  }}
-                >
-                  {tx(r.target === 'head' ? 'pgHairEdge' : 'pgPropEdge')}
-                  <code>
-                    {tx('pgLocalFrames', { a: r.start, b: r.end - 1 })}
-                  </code>
-                </Button>
-              ))}
+            <div className="flex max-h-64 flex-col gap-2 overflow-y-auto p-0.5">
+              {risks.map((r) => {
+                const here = r.start <= s.frame && s.frame < r.end
+                const issue =
+                  r.target === 'head'
+                    ? r.outside
+                      ? 'pgHeadOut'
+                      : 'pgHairEdge'
+                    : r.outside
+                      ? 'pgPropOut'
+                      : 'pgPropEdge'
+                const stamp = timecode(s.subject.start + r.start)
+                const range = { a: r.start, b: r.end - 1 }
+                const Icon = r.outside ? EyeOff : Crop
+                return (
+                  <div
+                    key={r.start + r.target}
+                    className="flex shrink-0 items-stretch gap-1.5"
+                  >
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="min-w-0 flex-1 flex-col items-stretch gap-1 px-2 py-2 text-left whitespace-normal data-[here=true]:border-accent-fg data-[here=true]:bg-accent-soft"
+                      data-here={here}
+                      aria-description={here ? tx('pgPlayheadHere') : undefined}
+                      onClick={() => go(r, false)}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Icon
+                          className={
+                            r.outside ? 'text-fg-muted' : 'text-warning-fg'
+                          }
+                        />
+                        <span className="text-sm leading-tight">
+                          {tx(issue)}
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap items-center justify-between gap-x-1 text-xs tabular-nums">
+                        <code>{stamp}</code>
+                        <span className="text-fg-muted">
+                          {tx('pgLocalFrames', range)}
+                        </span>
+                      </span>
+                      <span
+                        aria-hidden
+                        className="relative mt-0.5 block h-1 overflow-hidden rounded-full bg-line"
+                      >
+                        <span
+                          className={
+                            r.outside
+                              ? 'absolute inset-y-0 min-w-px bg-fg-muted'
+                              : 'absolute inset-y-0 min-w-px bg-warning-solid'
+                          }
+                          style={{
+                            left: (100 * r.start) / take.frames + '%',
+                            width:
+                              (100 * (r.end - r.start)) / take.frames + '%',
+                          }}
+                        />
+                        <span
+                          className="absolute inset-y-0 w-0.5 bg-fg"
+                          style={{ left: (100 * s.frame) / take.frames + '%' }}
+                        />
+                      </span>
+                    </Button>
+                    {s.editable && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="max-w-20 px-2 text-xs whitespace-normal"
+                        aria-label={tx('pgTakeRange', range)}
+                        onClick={() => go(r, true)}
+                      >
+                        {tx('pgMarkEdge')}
+                      </Button>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
           <p className="text-xs text-(--color-fg-muted)">

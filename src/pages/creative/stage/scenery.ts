@@ -89,16 +89,23 @@ function constellation(parent: Group) {
     [0.088, 0.0018, 0.1, -0.21, brass],
   ] as const) {
     const halo = ring(parent, m, r, d, 0)
-    halo.rotateZ(y)
-    halo.rotateX(x)
+    // Blender rotates each torus by Ry(y) Rx(x) in the local Z-up frame.
+    // Map +Y to -Z before the rig's own animation, keeping the pole pins
+    // aligned with the outer arc during the shot and the offline review.
+    halo.rotation.set(x - Math.PI / 2, 0, -y, 'ZXY')
   }
   const center = metal(0x55ffe1, 0.25, 0.22)
   center.emissive.setHex(0x6affdf).multiplyScalar(2.4)
-  place(parent, new IcosahedronGeometry(0.037, 2), center)
+  place(parent, new IcosahedronGeometry(0.037, 3), center)
   for (const sign of [-1, 1])
-    place(parent, new IcosahedronGeometry(0.0095, 1), gilt, 0, 0.087 * sign)
+    place(parent, new IcosahedronGeometry(0.0095, 3), gilt, 0, 0.087 * sign)
   parent.add(new PointLight(0x70ffe4, 0.08, 1.45))
 }
+export function placeStar(target: Object3D, spot: Vector3, p: Pose) {
+  target.position.copy(spot)
+  target.rotation.set(19 * rad, p.orb * rad, -p.orb * 0.4 * rad, 'YXZ')
+}
+
 function hills(parent: Group, rand: () => number, warm: boolean) {
   const palette = warm
     ? [0x826775, 0x594050, 0x362b42]
@@ -358,8 +365,7 @@ export class Scenery {
     }
     for (const [name, art] of this.environments) art.visible = name === take.set
     this.star.visible = take.prop !== 'off' && !rest
-    this.star.position.copy(spot)
-    this.star.rotation.set(19 * rad, p.orb * rad, -p.orb * 0.4 * rad, 'YXZ')
+    placeStar(this.star, spot, p)
     this.key.position.set(2.5 * sin(p.sun * rad), 3.25, 2.5 * cos(p.sun * rad))
     this.key.intensity = (2.85 * p.power) / 100
     this.rim.color.setHex(take.set === 'eclipse' ? 0xff925b : 0xffc380)
