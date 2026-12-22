@@ -144,7 +144,7 @@ export function LibraryDialog({
                       key={item.id}
                       disabled={busy}
                       onClick={() => go([...path, item])}
-                      className="hover:bg-surface-hover flex w-full items-center gap-space-sm rounded-radius-sm py-space-xs text-left focus-ring"
+                      className="flex w-full items-center gap-space-sm rounded-radius-sm py-space-xs text-left focus-ring hover:bg-fill-hover"
                     >
                       <Folder className="size-icon-sm shrink-0" aria-hidden />
                       <span className="min-w-0 break-words">{title(item)}</span>
