@@ -1,6 +1,10 @@
 import type { Asset, Clip, Cut, Shot, Sound } from '@/api/creative-document'
 import { newId } from '@/api/creative'
-import { windowTake } from '@/pages/creative/stage/curves'
+import {
+  clipTake,
+  hasSourceRange,
+  windowTake,
+} from '@/pages/creative/stage/curves'
 import { scriptWindow } from './dialogue-clock'
 
 export const FPS = 24
@@ -224,6 +228,9 @@ export function substitute(
   const clips = patchById(doc.clips, clip.id, {
     take_id: take.id,
     in_frame: from,
+    ...(hasSourceRange(clip, target.asset) && asset.id !== target.asset?.id
+      ? { performance: clipTake(clip, target.asset) }
+      : {}),
   })
   return { document: { ...doc, shots, clips }, focus: clip.id, frame: start }
 }
@@ -238,10 +245,15 @@ export function split(
   if ('clip' in item) {
     const { clip, asset } = item
     check(index > 0 && index < clip.frames, 'split_inside')
+    const source = hasSourceRange(clip, asset)
     const right = {
       ...clip,
       ...scriptWindow(clip, index, clip.frames),
-      ...windowTake(clip, index, clip.frames),
+      ...windowTake(
+        source ? { ...clip, performance: clipTake(clip, asset) } : clip,
+        index,
+        clip.frames,
+      ),
       id,
       frames: clip.frames - index,
       in_frame: asset?.kind === 'video' ? clip.in_frame + index : 0,
@@ -253,7 +265,7 @@ export function split(
       {
         ...clip,
         ...scriptWindow(clip, 0, index),
-        ...windowTake(clip, 0, index),
+        ...(source ? {} : windowTake(clip, 0, index)),
         frames: index,
       },
       right,
@@ -313,7 +325,9 @@ export function trim(
       clips: patchById(doc.clips, source.id, {
         ...patch,
         ...partial,
-        ...windowTake(item.clip, left, source.frames + right),
+        ...(hasSourceRange(item.clip, asset)
+          ? {}
+          : windowTake(item.clip, left, source.frames + right)),
       }),
     }
   }

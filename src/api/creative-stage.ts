@@ -34,6 +34,7 @@ const options = z.discriminatedUnion('available', [
   z.object({ available: z.literal(false), reason: z.string().optional() }),
   z.object({
     available: z.literal(true),
+    interchange: z.boolean().optional(),
     engine: z.string(),
     build: hash,
     max_frames: frames,

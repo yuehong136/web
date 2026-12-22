@@ -33,9 +33,14 @@ const proposal = z.object({
   shifted_lines: z.number().int().min(0).max(10000),
 })
 export type ReturnPlan = z.infer<typeof proposal>
+export type Scenes = {
+  jobs: string[]
+  title: { name: string; caption: string } | null
+}
 export type EditorPackage = {
   revision_id: string
   exchange?: { cameras: Record<string, string> }
+  scenes?: Scenes
 }
 
 const invalid = () => new APIError(422, 'INVALID_EDITOR_CUT', 'exchange_file')

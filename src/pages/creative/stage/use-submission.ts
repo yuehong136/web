@@ -8,16 +8,23 @@ import {
 import { newId } from '@/api/creative'
 import type { Plan, Receipt } from '@/api/creative-jobs'
 import type { Bake } from '@/api/creative-stage'
+import type { Scenes } from '@/api/creative-exchange'
 import { useRequest } from '@/pages/creative/receipts'
 import { useJobs, useSession } from '@/pages/creative/session'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 
-type Submission = { kind: 'plan'; body: Plan } | { kind: 'bake'; body: Bake }
+type Submission =
+  | { kind: 'plan'; body: Plan }
+  | { kind: 'bake'; body: Bake }
+  | { kind: 'package'; body: { revision_id: string; scenes: Scenes } }
 export type Submit = ReturnType<typeof useSubmission>
 type Destination = Pick<Stage, 'page' | 'id' | 'visit' | 'choose'> & {
   subject: Pick<Stage['subject'], 'start' | 'end'>
 }
-export function useSubmission(s: Destination) {
+export function useSubmission(
+  s: Destination,
+  viewPack?: (job: Receipt) => void,
+) {
   const { store } = useSession()
   const request = useRequest()
   const [quality, rate] = useState<Bake['quality']>('review')
@@ -32,6 +39,10 @@ export function useSubmission(s: Destination) {
     !pending && last.current?.data === JSON.stringify(input)
   function show(item: Receipt) {
     const state = store.getState()
+    if (item.scenes) {
+      if (state.base.id === item.revision_id) viewPack?.(item)
+      return
+    }
     if (
       item.clip_id === s.id &&
       state.base.id === item.revision_id &&
@@ -98,6 +109,7 @@ export function useSubmission(s: Destination) {
     )
       return
     const key = same(input) ? last.current!.key : newId()
+    const clip = input.kind === 'package' ? null : input.body.clip_id
     sending.current = true
     last.current = { data: JSON.stringify(input), key }
     request.mutate(
@@ -106,7 +118,7 @@ export function useSubmission(s: Destination) {
         onSuccess: (item: Receipt) => {
           last.current = null
           if (
-            item.clip_id === input.body.clip_id &&
+            item.clip_id === clip &&
             item.revision_id === input.body.revision_id
           )
             show(item)
@@ -119,7 +131,7 @@ export function useSubmission(s: Destination) {
                 reconcile({
                   kind: input.kind,
                   revision: input.body.revision_id,
-                  clip: input.body.clip_id,
+                  clip,
                   digest,
                 })
             })

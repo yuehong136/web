@@ -21,7 +21,7 @@ import {
 import {
   bound,
   emptyTake,
-  fitTake,
+  clipTake,
   keyed,
   type Pose,
 } from '@/pages/creative/stage/curves'
@@ -99,9 +99,8 @@ export function useStage({
   const { frames, id } = clip
   const frame = bound(useDesk((s) => s.frame) - subject.start, 0, frames - 1)
   const current = useMemo(
-    () =>
-      clip.performance ? fitTake(clip.performance, frames) : emptyTake(frames),
-    [clip.performance, frames],
+    () => clipTake(clip, subject.asset) ?? emptyTake(frames),
+    [clip, subject.asset, frames],
   )
   const active =
     offer?.id === id &&
@@ -209,9 +208,7 @@ export function useStage({
         const item = doc.clips.find((v) => v.id === id)
         if (!item || item.locked || item.frames !== frames)
           throw new EditError('performance_changed')
-        const take = item.performance
-          ? fitTake(item.performance, item.frames)
-          : current
+        const take = clipTake(item, subject.asset) ?? current
         const next = fn(take)
         if (next === take) return { document: doc }
         return {

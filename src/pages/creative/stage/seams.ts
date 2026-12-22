@@ -3,7 +3,7 @@ import {
   type Channel,
   type PerformanceTake,
 } from '@/api/creative-performance'
-import { at, fitTake } from '@/pages/creative/stage/curves'
+import { at, clipTake } from '@/pages/creative/stage/curves'
 import { writePose } from '@/pages/creative/stage/pickup'
 import type { Segment } from '@/pages/creative/timeline'
 
@@ -14,9 +14,9 @@ export function boundary(
   adjacent: Segment | undefined,
   edge: CutEnd,
 ) {
-  const source = adjacent?.clip.performance
-  if (!source || source.rig !== active.rig) return
-  const other = fitTake(source, adjacent.clip.frames)
+  if (!adjacent) return
+  const other = clipTake(adjacent.clip, adjacent.asset)
+  if (!other || other.rig !== active.rig) return
   const length = Math.min(12, Math.floor(active.frames / 2))
   const left = edge === 'in'
   const span = left

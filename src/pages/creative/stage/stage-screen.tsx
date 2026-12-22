@@ -33,7 +33,7 @@ import { SeamCheck } from '@/pages/creative/stage/seam-check'
 import { FramingPanel } from '@/pages/creative/stage/framing-panel'
 import { readActor, weightScale } from '@/pages/creative/stage/skin'
 import { display as channelValue, laneName } from '@/pages/creative/stage/axes'
-import { at } from '@/pages/creative/stage/curves'
+import { at, clipTake } from '@/pages/creative/stage/curves'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 
 export function StageScreen({
@@ -134,7 +134,7 @@ export function StageScreen({
       return
     const queue = new Set<HTMLCanvasElement>()
     const sources = new Map(
-      video.map((piece) => [piece.clip.id, piece.clip.performance]),
+      video.map((piece) => [piece.clip.id, clipTake(piece.clip, piece.asset)]),
     )
     let work = 0
     const paint = () => {

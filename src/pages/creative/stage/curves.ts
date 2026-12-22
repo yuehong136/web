@@ -1,4 +1,4 @@
-import type { Clip } from '@/api/creative-document'
+import type { Asset, Clip } from '@/api/creative-document'
 import {
   type Channel,
   type Keyframe,
@@ -301,6 +301,30 @@ export function fitTake(source: PerformanceTake, frames: number) {
     mapPickups(source, frames, (n) => Math.round((n * frames) / source.frames)),
   )
 }
+// Adopted renders have an immutable source clock. Keep it intact while
+// trimming, and derive a local motion window for editing or a new take.
+export function hasSourceRange(clip: Clip, asset?: Asset) {
+  return !!(
+    asset?.origin.kind === 'performance' &&
+    asset.origin.clip_id === clip.id &&
+    clip.performance &&
+    clip.performance.frames === asset.properties.frames &&
+    clip.in_frame + clip.frames <= asset.properties.frames
+  )
+}
+
+export function clipTake(clip: Clip, asset?: Asset) {
+  const source = clip.performance
+  if (!source) return
+  if (source.frames === clip.frames) return source
+  if (!hasSourceRange(clip, asset)) return fitTake(source, clip.frames)
+  return windowTake(
+    { ...clip, frames: source.frames },
+    clip.in_frame,
+    clip.in_frame + clip.frames,
+  ).performance
+}
+
 // A cut keeps the original frame values at both boundaries. Extending an end holds its last pose.
 // Clipped smooth segments get two internal samples where space permits to keep timing close.
 export function windowTake(

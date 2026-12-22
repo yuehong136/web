@@ -40,6 +40,35 @@ const shot = z.object({
   asset_id: id.nullable(),
   frames: z.number().int().min(1).max(43200),
 })
+const scenes = z
+  .strictObject({
+    stage: z.enum([
+      'queued',
+      'running',
+      'interrupted',
+      'cancelled',
+      'failed',
+      'extract',
+      'compose',
+      'restore',
+      'verify',
+      'assemble',
+      'reopen',
+      'publish',
+      'complete',
+    ]),
+    done: z.number().int().min(0).max(8),
+    total: z.number().int().min(1).max(8),
+    frames: z.number().int().min(1).max(1152),
+    titled: z.boolean(),
+    movie_sha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    width: z.number().int().positive().optional(),
+    height: z.number().int().positive().optional(),
+  })
+  .refine((v) => v.done <= v.total)
 const receipt = z
   .object({
     id,
@@ -64,6 +93,7 @@ const receipt = z
     motion: motionSchema.optional(),
     directive: directiveSchema.optional(),
     bake: bakeSchema.optional(),
+    scenes: scenes.optional(),
     source: performanceSchema.optional(),
     items: z.array(shot).max(8),
     clip_id: id.nullable(),
@@ -76,6 +106,20 @@ const receipt = z
     cost_usd: z.number().nonnegative().nullable(),
     price_source: z.string().nullable(),
   })
+  .refine(
+    (r) =>
+      !r.scenes ||
+      (r.kind === 'package' &&
+        !r.exchange &&
+        !r.bake &&
+        !r.clip_id &&
+        (r.state !== 'complete' ||
+          (r.scenes.stage === 'complete' &&
+            r.scenes.done === r.scenes.total &&
+            !!r.scenes.movie_sha256 &&
+            !!r.scenes.width &&
+            !!r.scenes.height))),
+  )
   .refine((r) =>
     r.motion
       ? r.kind === 'plan' &&
@@ -151,12 +195,12 @@ export const jobs = {
     )
   },
   async movie(pid: string, job: Receipt, signal?: AbortSignal) {
-    const digest = job.bake?.movie_sha256
+    const digest = job.bake?.movie_sha256 ?? job.scenes?.movie_sha256
     if (job.state !== 'complete' || !digest) throw new Error('delivery_missing')
     const blob = await studioBlob(
       jobPath(pid, job.id) + '/movie',
       ['video/mp4'],
-      256 * 1024 ** 2,
+      (job.scenes ? 512 : 256) * 1024 ** 2,
       signal,
     )
     if (!(await matchesChecksum(blob, digest))) throw new Error('media_offline')
@@ -200,6 +244,9 @@ export const jobs = {
           : {
               kind,
               revision_id: body.revision_id,
+              ...(kind === 'package' && 'scenes' in body && body.scenes
+                ? { scenes: body.scenes }
+                : {}),
               ...(kind === 'package' && 'exchange' in body && body.exchange
                 ? { exchange: body.exchange }
                 : {}),
@@ -232,7 +279,12 @@ export const jobs = {
       512 * 1024 ** 2,
       signal,
     )
-    if (blob.size !== job.bytes) throw new Error('media_offline')
+    if (
+      blob.size !== job.bytes ||
+      (job.scenes &&
+        (!job.sha256 || !(await matchesChecksum(blob, job.sha256))))
+    )
+      throw new Error('media_offline')
     return blob
   },
 }
