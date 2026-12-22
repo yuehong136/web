@@ -349,4 +349,14 @@ export const stageLabels = {
   invalid_proposal_value:
     'A value exceeded its track limits. The take was rejected.',
   invalid_proposal_skill: 'The model did not choose an authorized skill.',
+  pgRestore: 'Restore preview',
+  pgInspect: 'Open {{kind}} for {{shot}}',
+  pgLinked:
+    'The original proposal matches. Restore its preview to apply the render.',
+  pgDrift:
+    'The original shot or character changed. Viewing and downloads remain available.',
+  pgPassCount: 'Render passes',
+  pgPassDetails:
+    'Pass {{i}} · {{n}} rendered · {{end}} / {{all}} frames complete',
+  pgCpuTime: 'CPU seconds',
 }

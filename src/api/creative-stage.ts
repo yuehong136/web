@@ -103,6 +103,14 @@ const proof = z.object({
     elbow_radius: z.number().nonnegative().optional(),
     frames: frames.optional(),
     cached: count.optional(),
+    completed: frames.optional(),
+    produced: count.optional(),
+    cpu_ms: count.optional(),
+    passes: z
+      .array(z.object({ done: frames, produced: count.max(32), cpu_ms: count }))
+      .min(1)
+      .max(8)
+      .optional(),
     width: count.optional(),
     height: count.optional(),
     joints: count.optional(),

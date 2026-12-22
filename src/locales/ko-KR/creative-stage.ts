@@ -354,4 +354,14 @@ export const stageLabels = {
     '허용 범위를 벗어난 값이 있어 후보를 거부했습니다.',
   'creative.invalid_proposal_skill':
     '모델이 허용된 스킬을 선택하지 않았습니다.',
+  'creative.pgRestore': '후보 미리보기 복원',
+  'creative.pgInspect': '{{shot}}의 {{kind}} 열기',
+  'creative.pgLinked':
+    '원래 제안이 일치합니다. 미리보기 복원 후 렌더를 적용하세요.',
+  'creative.pgDrift':
+    '원래 샷 또는 캐릭터가 변경되었습니다. 재생 및 다운로드는 가능합니다.',
+  'creative.pgPassCount': '분할 렌더링',
+  'creative.pgPassDetails':
+    '{{i}}차 · {{n}}프레임 렌더링 · {{end}} / {{all}}프레임 완료',
+  'creative.pgCpuTime': '누적 CPU 초',
 }

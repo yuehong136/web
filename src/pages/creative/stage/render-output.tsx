@@ -1,3 +1,4 @@
+import { verifyDirection } from '@/pages/creative/stage/direction'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Check, Download, FileBox } from 'lucide-react'
 import { jobs, type Receipt } from '@/api/creative-jobs'
@@ -11,7 +12,7 @@ import { EditError } from '@/pages/creative/timeline'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 
 export function RenderOutput({ s, job }: { s: Stage; job: Receipt }) {
-  const { pid, owner, assets } = useSession()
+  const { pid, owner, assets, data } = useSession()
   const tx = useText()
   const bake = job.bake!
   const key = ['creative', owner, pid, 'production', job.id, bake.movie_sha256]
@@ -46,6 +47,43 @@ export function RenderOutput({ s, job }: { s: Stage; job: Receipt }) {
   const compatible = useQuery({
     queryKey: [...key, 'matches', bake.source, s.take],
     queryFn: () => matchesPerformance(s.take, bake.source),
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+  const restore = useQuery({
+    queryKey: [
+      ...key,
+      'restore',
+      s.current,
+      data.revision.id,
+      bake.plan_id,
+      s.source?.asset,
+    ],
+    enabled: !!(
+      bake.plan_id &&
+      !s.active &&
+      compatible.data === false &&
+      job.revision_id === data.revision.id &&
+      detail.data
+    ),
+    queryFn: async ({ signal }) => {
+      const original = await jobs.get(pid, bake.plan_id!, signal)
+      if (
+        original.directive?.tool !== 'stage_performance' ||
+        original.directive.approval !== bake.source ||
+        original.directive.asset !== s.source?.asset ||
+        original.directive.digest !== bake.mcp?.digest
+      )
+        return null
+      const draft = await verifyDirection(
+        original,
+        s.current,
+        s.id,
+        data.revision.id,
+      )
+      return draft ? { id: s.id, job: original, basis: s.current, draft } : null
+    },
+    retry: false,
     staleTime: Infinity,
     gcTime: 0,
   })
@@ -138,16 +176,25 @@ export function RenderOutput({ s, job }: { s: Stage; job: Receipt }) {
       )}
       {!current && compatible.data === false && (
         <>
-          <p className="pg-help">{tx('pgChanged')}</p>
-          {bake.plan_id && !s.active && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => s.choose(bake.plan_id)}
-            >
-              {tx('pgProposal')}
-            </Button>
+          {restore.data && !s.active && !s.locked ? (
+            <>
+              <p className="pg-help">{tx('pgLinked')}</p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  if (restore.data) s.preview(restore.data)
+                }}
+              >
+                {tx('pgRestore')}
+              </Button>
+            </>
+          ) : (
+            <p className="pg-help">
+              {tx(restore.isLoading ? 'loading' : 'pgDrift')}
+            </p>
           )}
+          <Problem reason={restore.error} />
         </>
       )}
       <div className="pg-row pg-offer">

@@ -1,6 +1,8 @@
 import {
   ArrowLeft,
   Clapperboard,
+  History,
+  Loader,
   Layers3,
   ListVideo,
   PanelRight,
@@ -13,7 +15,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { Problem, Tool, useText, type Label } from '@/pages/creative/common'
 import { isDirty } from '@/pages/creative/desk'
-import { useSession, useDesk, useTimeline } from '@/pages/creative/session'
+import { pending } from '@/api/creative-jobs'
+import {
+  useSession,
+  useDesk,
+  useTimeline,
+  useJobs,
+} from '@/pages/creative/session'
 import {
   appendShots,
   patchById,
@@ -63,6 +71,45 @@ function AddShot({ compact = false }: { compact?: boolean }) {
     </Button>
   )
 }
+function LastRun({ s }: { s: Stage }) {
+  const tx = useText(),
+    { data } = useJobs()
+  const relevant = data?.filter(
+    (j) =>
+      j.clip_id && s.timeline.positions.has(j.clip_id) && (j.motion || j.bake),
+  )
+  const job = relevant?.find(pending) ?? relevant?.[0]
+  if (!job?.clip_id) return null
+  const part = s.timeline.positions.get(job.clip_id)!
+  const busy = pending(job)
+  const label = tx('pgInspect', {
+    shot: part.shot.title,
+    kind: tx(job.bake ? 'pgOutput' : 'pgProposal'),
+  })
+  return (
+    <Button
+      className="pg-prev-job"
+      title={label}
+      aria-label={label}
+      size="sm"
+      variant={busy ? 'secondary' : 'ghost'}
+      onClick={() => {
+        if (s.id !== job.clip_id) s.pick(part)
+        s.pause()
+        s.choose(job.id)
+        s.visit('pgWork')
+      }}
+    >
+      {busy ? <Loader className="animate-spin" /> : <History />}
+      <span className="pg-ellip">{part.shot.title}</span>
+      <span>
+        {busy && job.bake
+          ? tx('pgFramesDone', { done: job.bake.done, n: job.bake.frames })
+          : tx(job.state)}
+      </span>
+    </Button>
+  )
+}
 function Top({ s }: { s: Stage }) {
   const tx = useText()
   const { data, store } = useSession()
@@ -91,6 +138,7 @@ function Top({ s }: { s: Stage }) {
         </Tool>
       </div>
       <span className="pg-push" />
+      <LastRun s={s} />
       <Tool
         label={tx('undo')}
         shortcut="⌘ Z"

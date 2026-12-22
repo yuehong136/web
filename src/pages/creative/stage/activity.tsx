@@ -52,6 +52,8 @@ function Trace({ job }: { job: Receipt }) {
     ['pgAnimationTracks', glb?.channels],
     ['pgShotsOut', glb?.cameras],
     ['pgCached', art?.cached],
+    ['pgPassCount', art?.passes?.length],
+    ['pgCpuTime', art?.cpu_ms == null ? null : (art.cpu_ms / 1000).toFixed(1)],
   ] as const
   return (
     <details className="pg-details">
@@ -95,7 +97,28 @@ function Trace({ job }: { job: Receipt }) {
                   <div>
                     Blender Lab · {lab.ref.slice(0, 8)} · {lab.protocol}
                   </div>
-                  <code>{lab.calls.join(' → ')}</code>
+                  {k === 'render_frames' &&
+                    art?.passes?.map((p, i) => (
+                      <div key={p.done}>
+                        {tx('pgPassDetails', {
+                          i: i + 1,
+                          n: p.produced,
+                          end: p.done,
+                          all: bake.frames,
+                        })}
+                      </div>
+                    ))}
+                  <code>
+                    {(k === 'render_frames' && art?.passes
+                      ? lab.calls.slice(0, 3)
+                      : lab.calls
+                    ).join(' → ')}
+                    {k === 'render_frames' &&
+                    art?.passes &&
+                    art.passes.length > 1
+                      ? ' × ' + art.passes.length
+                      : ''}
+                  </code>
                 </div>
               )
             })}

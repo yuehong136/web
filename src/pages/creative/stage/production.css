@@ -1,5 +1,18 @@
 @import '../../../styles/layer-order.css';
 @layer components {
+  .pg-prev-job {
+    font-size: var(--pg-small);
+    max-width: 30cqw;
+  }
+  .pg-prev-job span:last-child {
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+  @container studio (width < 48rem) {
+    .pg-prev-job span.pg-ellip {
+      display: none;
+    }
+  }
   .pg-submit {
     position: sticky;
     bottom: calc(0px - var(--space-md));

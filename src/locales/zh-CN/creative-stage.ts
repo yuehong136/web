@@ -324,4 +324,11 @@ export const stageLabels = {
   invalid_proposal_frame: '同一轨道存在重复、倒序或越界帧，已拒绝整份候选。',
   invalid_proposal_value: '动作超出轨道范围，已拒绝整份候选。',
   invalid_proposal_skill: '模型没有选择已授权的技能。',
+  pgRestore: '恢复这个候选',
+  pgInspect: '打开{{shot}}的{{kind}}',
+  pgLinked: '已核对本次渲染的原提案，可先恢复预演再采纳。',
+  pgDrift: '原提案对应的角色或镜头已更改，仍可回看与下载。',
+  pgPassCount: '分段渲染',
+  pgPassDetails: '第 {{i}} 段 · 新渲染 {{n}} 帧 · 完成 {{end}} / {{all}} 帧',
+  pgCpuTime: '累计 CPU 秒',
 }
