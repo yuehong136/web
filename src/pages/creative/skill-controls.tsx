@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import {
   Archive,
   ArrowRight,
@@ -306,6 +306,7 @@ function Details({ entry }: { entry: Entry }) {
   )
 }
 export function Controls({
+  capture,
   entry,
   plan,
   knobs,
@@ -321,6 +322,7 @@ export function Controls({
   items,
   jump,
 }: {
+  capture?: ReactNode
   entry: Entry
   plan: Plan
   knobs: Knobs
@@ -427,6 +429,7 @@ export function Controls({
         </div>
       </header>
       <div className="sk-fields">
+        {capture}
         {retired && <p className="sk-alert">{tx('skArchived')}</p>}
         {plan.fits && (
           <InputField

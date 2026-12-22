@@ -31,6 +31,13 @@ const capture = placement.extend({
   used: count.positive().max(288),
   frames: count.min(2).max(288),
   camera: cameraRecipe,
+  plate: z.strictObject({
+    asset_id: id,
+    digest,
+    in_frame: count.max(43200),
+    fit: z.enum(['contain', 'cover']),
+    format: z.enum(['wide', 'tall', 'square']),
+  }),
   adjusted: z.boolean(),
   dispatches: z.literal(0),
 })
@@ -179,7 +186,8 @@ export const experience = {
         data.frames === asset.properties.frames &&
         data.offset === clip.in_frame &&
         data.used === clip.frames &&
-        data.offset + data.used <= data.frames,
+        data.offset + data.used <= data.frames &&
+        data.plate.asset_id !== asset.id,
     )
     return data
   },

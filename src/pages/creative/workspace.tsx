@@ -35,7 +35,7 @@ const ProjectAgent = lazy(() =>
     default: m.DirectorWorkspace,
   })),
 )
-type StudioTool = 'manual' | 'skill' | 'project'
+type StudioTool = 'manual' | 'skill' | 'project' | 'capture'
 const Screenings = lazy(() =>
   import('./screening-desk').then((m) => ({ default: m.ProjectScreenings })),
 )
@@ -58,7 +58,15 @@ function Retain({ show, children }: { show: boolean; children: ReactNode }) {
   if (!mounted) return null
   return <Activity mode={show ? 'visible' : 'hidden'}>{children}</Activity>
 }
-function Right({ save, active }: { save: () => void; active: boolean }) {
+function Right({
+  save,
+  active,
+  capture,
+}: {
+  save: () => void
+  active: boolean
+  capture?: () => void
+}) {
   const { store, library } = useSession()
   const tx = useText()
   const right = useDesk((s) => s.right)
@@ -94,7 +102,7 @@ function Right({ save, active }: { save: () => void; active: boolean }) {
         </Suspense>
         {name === 'history' && <Versions />}
         {name === 'export' && <Deliver save={save} />}
-        {name === 'properties' && <Inspector />}
+        {name === 'properties' && <Inspector capture={capture} />}
         {name === 'layers' && <LayersPanel />}
         {name === 'source' && source && (
           <Source key={source.id} asset={source} />
@@ -175,13 +183,14 @@ export function Workspace({
     launcher.current =
       target === 'project'
         ? '.cs-launch-agent'
-        : target === 'skill'
+        : target === 'skill' || target === 'capture'
           ? '.cs-launch-skills'
           : '.cs-launch-take'
     store.setState({
       directing: target !== 'project',
       orchestrating: target === 'project',
-      crafting: target === 'skill',
+      crafting: target === 'skill' || target === 'capture',
+      captureFrom: target === 'capture' ? store.getState().focus : undefined,
       playing: false,
       mobile: null,
       failure: null,
@@ -197,6 +206,7 @@ export function Workspace({
   const closeTake = () => {
     store.setState({
       directing: false,
+      captureFrom: undefined,
       orchestrating: false,
       playing: false,
       failure: null,
@@ -413,7 +423,15 @@ export function Workspace({
               )}
             </div>
           )}
-          <Right active={showRight} save={save} />
+          <Right
+            active={showRight}
+            save={save}
+            capture={
+              caps.shoots && caps.media && caps.skills && !sharedBranch
+                ? () => begin('capture')
+                : undefined
+            }
+          />
           {!scenes && !focus && !trial && <Rail compact={compact} />}
         </div>
       </Activity>

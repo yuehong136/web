@@ -64,8 +64,12 @@ const icons = {
   motion: Video,
 }
 
-function useKeys(leave: () => void, busy: boolean, crafting: boolean) {
-  const draft = useTake()
+function useKeys(
+  draft: ReturnType<typeof useTake>,
+  leave: () => void,
+  busy: boolean,
+  crafting: boolean,
+) {
   const press = useEffectEvent((e: KeyboardEvent) => {
     const element = e.target
     if (
@@ -259,6 +263,11 @@ function Menu({
   )
 }
 
+function Playback() {
+  useRehearsal()
+  return null
+}
+
 function Room({
   jump,
   items,
@@ -288,12 +297,22 @@ function Room({
   const review = selected && rows.find((r) => r.id === selected.id)
   const [focus, enlarge] = useState(false)
   const root = useRef<HTMLElement>(null)
-  useRehearsal()
+  // Keep the pre-render plate out of the live shot store. No prompts, hand edits or dispatch target move to it.
+  const plate = useSetup((s) => s.skillEdit?.recovered?.plate)
+  const replay = useMemo(() => plate && createShoot(plate, 0, []), [plate])
+  const transport = crafting && !history && replay ? replay : draft
+  useLayoutEffect(
+    () => () => {
+      transport.setState({ playing: false })
+    },
+    [transport],
+  )
   function close() {
-    draft.setState({ playing: false })
+    transport.setState({ playing: false })
     leave()
   }
   useKeys(
+    transport,
     () => (focus ? enlarge(false) : close()),
     switchingBlocked || !!actions.intent,
     crafting,
@@ -316,6 +335,9 @@ function Room({
       aria-label={tx('direct')}
       data-focus={focus}
     >
+      <TakeSession store={transport}>
+        <Playback />
+      </TakeSession>
       <header className="cs-direct-header">
         <Button
           aria-label={tx('returnCut')}
@@ -344,14 +366,17 @@ function Room({
         <Suspense
           fallback={<output className="m-auto">{tx('loading')}</output>}
         >
-          <SkillDesk
-            models={models}
-            actions={actions}
-            active={!!active}
-            focus={focus}
-            items={items}
-            jump={jump}
-          />
+          <TakeSession store={transport}>
+            <SkillDesk
+              original={draft}
+              models={models}
+              actions={actions}
+              active={!!active}
+              focus={focus}
+              items={items}
+              jump={jump}
+            />
+          </TakeSession>
         </Suspense>
       ) : (
         <div className="cs-direct-body" data-review={!!review}>

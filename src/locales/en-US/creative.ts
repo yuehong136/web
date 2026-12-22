@@ -1,3 +1,4 @@
+import { experienceLabels } from './creative-experience'
 import { renderLabels } from './creative-render'
 import { sequenceLabels } from './creative-sequence'
 import { directorLabels } from './creative-director'
@@ -11,6 +12,7 @@ import { shootLabels } from './creative-shoot'
 
 export default {
   creative: {
+    ...experienceLabels,
     ...renderLabels,
     ...sequenceLabels,
     ...directorLabels,

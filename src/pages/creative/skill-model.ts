@@ -9,6 +9,7 @@ import type {
   SkillStats,
 } from '@/api/creative-recipes'
 import type { ShootModel, ShootRoute } from '@/api/creative-shoots'
+import type { CapturedMove } from '@/api/creative-experience'
 import type { Subject } from './direction'
 import type { Aim, Window } from './take-window'
 import type { Label } from './common'
@@ -49,6 +50,7 @@ export type EditSkill = {
   seed: SkillPackage
   base?: SkillCard
   proposal?: SkillCamera
+  recovered?: { result: CapturedMove; plate: Subject }
   model: string | null
   visibility: SkillEdition['visibility']
   fresh: boolean

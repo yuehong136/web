@@ -1,6 +1,7 @@
 import { lazy, Suspense, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Blocks, RefreshCw } from 'lucide-react'
+import { useStore } from 'zustand'
+import { Blocks, RefreshCw, Spline } from 'lucide-react'
 import { getCurrentLanguage } from '@/locales/i18n'
 import type { SkillSource, SkillPackage } from '@/api/creative-recipes'
 import type { ShootModel } from '@/api/creative-shoots'
@@ -31,6 +32,8 @@ import { Controls } from './skill-controls'
 import { SkillEditor, SkillHistory } from './skill-editor'
 import deskStyles from './skill-desk.css?inline'
 import controlsStyles from './skill-controls.css?inline'
+import experienceStyles from './skill-experience.css?inline'
+import { CaptureDialog } from './skill-capture'
 import reviewStyles from './skill-review.css?inline'
 
 const Importer = lazy(() =>
@@ -72,6 +75,7 @@ function useEntries(shelf: Shelf, models: ShootModel[]) {
   return entries
 }
 type Props = {
+  original: ReturnType<typeof useTake>
   models: ShootModel[]
   actions: ShootActions
   focus: boolean
@@ -80,6 +84,7 @@ type Props = {
   jump: (next: Subject, id: string) => void
 }
 export function SkillDesk({
+  original: draft,
   models,
   actions,
   active,
@@ -87,15 +92,17 @@ export function SkillDesk({
   items,
   jump,
 }: Props) {
-  const { data } = useSession()
-  const tx = useText(),
-    draft = useTake()
+  const { data, store, sharedBranch } = useSession()
+  const tx = useText()
+  const target = useStore(draft, (s) => s.source)
+  const capturing = useDesk((s) => s.captureFrom === target.id)
+  const closeCapture = () => store.setState({ captureFrom: undefined })
   const source = useSetup((s) => s.source)
   const start = useSetup((s) => s.range.start)
   const end = useSetup((s) => s.range.end)
   const choice = useSetup((s) => s.skillChoice)
   const inputs = useSetup((s) => s.skillInputs)
-  const editing = useSetup((s) => s.skillEdit)
+  const editing = useStore(draft, (s) => s.skillEdit)
   const shelf = useSkills()
   const entries = useEntries(shelf, models)
   const [group, filter] = useState<ShelfGroup>('skCurrent')
@@ -185,6 +192,7 @@ export function SkillDesk({
   }
   function edit(v?: EditSkill) {
     reset()
+    closeCapture()
     draft.setState({ skillEdit: v, playing: false })
   }
   function choose(e: Entry) {
@@ -240,6 +248,24 @@ export function SkillDesk({
     toggle(false)
     edit(makeEdition(seed))
   }
+  const capture = !sharedBranch &&
+    target.clip &&
+    target.asset?.origin.action === 'camera' &&
+    target.asset.origin.kind === 'shoot' &&
+    target.asset.origin.raw === false && (
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        onClick={() => {
+          draft.setState({ playing: false })
+          store.setState({ captureFrom: target.id })
+        }}
+      >
+        <Spline />
+        {tx('xpCapture')}
+      </Button>
+    )
   const failure = (
     <Problem reason={shelf.error}>
       <Button variant="outline" size="sm" onClick={() => void shelf.refetch()}>
@@ -261,6 +287,16 @@ export function SkillDesk({
     >
       <style>{deskStyles}</style>
       <style>{controlsStyles}</style>
+      <style>{experienceStyles}</style>
+      {capturing && !sharedBranch && studio && (
+        <CaptureDialog
+          close={closeCapture}
+          blocked={!!editing || !!history}
+          busy={busy}
+          accept={edit}
+        />
+      )}
+
       {(editing || history) && <style>{reviewStyles}</style>}
       {!focus && !editing && !history && (
         <SkillPicker
@@ -352,6 +388,7 @@ export function SkillDesk({
             />
           ) : entry && knobs && plan ? (
             <Controls
+              capture={capture}
               entry={entry}
               plan={plan}
               knobs={knobs}
@@ -374,6 +411,7 @@ export function SkillDesk({
             />
           ) : (
             <div className="sk-missing">
+              {capture}
               <p>{tx(choice ? 'skill_changed' : 'skNone')}</p>
               <Button
                 variant="outline"

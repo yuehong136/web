@@ -1,0 +1,15 @@
+export const experienceLabels = {
+  xpCapture: '提炼已采用的运镜',
+  xpCaptureHint: '只提炼取景和时间。原素材不会跟随技能，也不会自动共享。',
+  xpInCut: '剪辑中使用',
+  xpDraftExists: '这里还有草稿或历史版本。先返回技能库，再提炼这段运镜。',
+  xpReplaying: '用试拍前的素材预演完整的 {{frames}} 帧，避免叠加运镜。',
+  xpTrimmed: '当前剪辑仅使用了第 {{first}} 到 {{last}} 帧。',
+  xpPoints: '{{n}} 个关键帧',
+  xpAdjusted: '已包含试拍时的强度与方向调整。',
+  xpMakeDraft: '提炼为个人草稿',
+  xpSeedName: '我的运镜',
+  xpRecovered: '源自已采用的镜头',
+  skill_capture_unavailable: '请选择剪辑里已采用的本地运镜视频。',
+  skill_export_unsupported: '仅限本人当前有效的运镜或标题技能。',
+} as const

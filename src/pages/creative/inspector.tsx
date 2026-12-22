@@ -1,5 +1,13 @@
 import { useId, useState } from 'react'
-import { ArrowLeft, ArrowRight, Copy, Lock, Trash2, Unlock } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Copy,
+  Lock,
+  Spline,
+  Trash2,
+  Unlock,
+} from 'lucide-react'
 import { describePlacement } from './shot-details'
 import { ShotTitle } from './shot-title'
 import type { Clip, Sound } from '@/api/creative-document'
@@ -121,7 +129,7 @@ function Direction({ segment }: { segment: Segment }) {
   )
 }
 
-export function Inspector() {
+export function Inspector({ capture }: { capture?: () => void }) {
   const space = useSession()
   const { store, library } = space
   const tx = useText()
@@ -174,6 +182,16 @@ export function Inspector() {
           <Trash2 />
         </Tool>
       </div>
+      {capture &&
+        segment &&
+        asset?.origin.kind === 'shoot' &&
+        asset.origin.action === 'camera' &&
+        asset.origin.raw === false && (
+          <Button size="sm" variant="outline" onClick={capture}>
+            <Spline />
+            {tx('xpCapture')}
+          </Button>
+        )}
       {segment && <Direction segment={segment} />}
       {audio && (
         <>

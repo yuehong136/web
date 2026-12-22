@@ -222,6 +222,21 @@ export function SkillEditor({
         )}
       </header>
       <div className="sk-fields" inert={writes.isPending}>
+        {edit.recovered && (
+          <div className="xp-recovered">
+            <strong>{tx('xpRecovered')}</strong>
+            <p>{tx('xpReplaying', { frames: edit.recovered.result.frames })}</p>
+            {edit.recovered.result.used !== edit.recovered.result.frames && (
+              <p>
+                {tx('xpTrimmed', {
+                  first: edit.recovered.result.offset + 1,
+                  last:
+                    edit.recovered.result.offset + edit.recovered.result.used,
+                })}
+              </p>
+            )}
+          </div>
+        )}
         <div className="sk-method">
           <Label htmlFor={uid + '-method'}>{tx('skChooseTool')}</Label>
           <Select
@@ -233,6 +248,7 @@ export function SkillEditor({
               change({
                 ...edit,
                 proposal: undefined,
+                recovered: undefined,
                 model: null,
                 seed: { ...seed, recipe: next },
               })
@@ -316,9 +332,9 @@ export function SkillEditor({
             />
             {plan.error ? (
               <p className="sk-alert">{tx(plan.error)}</p>
-            ) : (
+            ) : !edit.recovered ? (
               <HandOff keys={plan.keys} />
-            )}
+            ) : null}
           </>
         ) : recipe.tool === 'title/1' ? (
           <TitleFields

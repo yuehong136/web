@@ -97,6 +97,7 @@ test('derive from the exact cut, returned asset and used source range only', asy
     shoot_id: series,
     asset_digest: digest,
     camera,
+    plate: { asset_id: id, digest, fit: 'cover', format: 'tall', in_frame: 0 },
   }
   let data: unknown = captured
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
@@ -118,6 +119,7 @@ test('derive from the exact cut, returned asset and used source range only', asy
     { offset: 11 },
     { frames: 73 },
     { used: 62 },
+    { plate: { ...captured.plate, asset_id: asset.id } },
     { target_id: id },
     { dispatches: 1 },
     { script: 'forbidden' },

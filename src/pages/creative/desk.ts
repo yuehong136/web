@@ -60,6 +60,7 @@ interface Desk {
   directing: boolean
   orchestrating: boolean
   crafting?: boolean
+  captureFrom?: string
   trial: Trial | null
   left: boolean
   right: Panel | null
