@@ -1,7 +1,14 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { PackagePlus, Search, Settings2, Trash2, Upload } from 'lucide-react'
+import {
+  LockKeyhole,
+  PackagePlus,
+  Search,
+  Settings2,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import type { SkillSearchMode } from '@/api/skill-types'
 import { skillsAPI } from '@/api/skills'
 import {
@@ -23,7 +30,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { SkillConfigDialog } from './skill-config-dialog'
-import { SkillUploadDialog } from './skill-upload-dialog'
+import { SpaceImportDialog } from './space-import-dialog'
 import {
   SkillAssetList,
   SkillNotices,
@@ -38,9 +45,6 @@ import {
   useSkillOperationRoute,
 } from './skill-shared'
 
-const SkillImport = lazy(() =>
-  import('./skill-import').then((m) => ({ default: m.SkillImport })),
-)
 const PAGE_SIZE = 20
 type Mode = 'browse' | 'retrieve'
 
@@ -135,11 +139,30 @@ export function SkillSpacePage() {
   return (
     <>
       <CollectionTemplate
-        title={space.data?.name || t('skills.title')}
+        title={
+          space.data?.session_only ? (
+            <span title={t('skills.sessionOnly')}>
+              <LockKeyhole
+                className="inline-block size-icon-sm"
+                aria-hidden="true"
+              />{' '}
+              <span className="sr-only">{t('skills.personal')} </span>
+              {space.data.name}
+            </span>
+          ) : (
+            space.data?.name || t('skills.title')
+          )
+        }
         crumbs={[{ label: t('skills.title'), to: tracker.href('/skills') }]}
         count={query.data ? total : undefined}
         countLabel={t('skills.skillResults', { count: total })}
-        description={space.data?.description || undefined}
+        description={
+          space.data?.session_only
+            ? [t('skills.sessionOnly'), space.data.description]
+                .filter(Boolean)
+                .join(' · ')
+            : space.data?.description || undefined
+        }
         actions={
           <>
             <Button
@@ -299,7 +322,11 @@ export function SkillSpacePage() {
             <PageEmptyState
               icon={<PackagePlus className="size-icon-lg" />}
               title={t('skills.empty')}
-              description={t('skills.emptyDescription')}
+              description={t(
+                reviewed
+                  ? 'skills.importIntoSpace'
+                  : 'skills.uploadDescription',
+              )}
               action={
                 <Button
                   disabled={!canUpload}
@@ -367,19 +394,11 @@ export function SkillSpacePage() {
           }
         />
       </CollectionTemplate>
-      {dialog === 'upload' && reviewed && (
-        <Suspense fallback={<output>{t('skills.loading')}</output>}>
-          <SkillImport
-            space={spaceId}
-            spaceName={space.data?.name ?? t('skills.title')}
-            onClose={() => setDialog(null)}
-            onAccepted={tracker.accepted}
-          />
-        </Suspense>
-      )}
-      {dialog === 'upload' && !reviewed && (
-        <SkillUploadDialog
+      {dialog === 'upload' && (
+        <SpaceImportDialog
           space={spaceId}
+          spaceName={space.data?.name ?? t('skills.title')}
+          reviewed={reviewed}
           onClose={() => setDialog(null)}
           onAccepted={tracker.accepted}
         />

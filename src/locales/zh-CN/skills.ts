@@ -4,6 +4,11 @@ export const skillsResource = {
   skills: {
     use: methodLabels,
     imports: importLabels,
+    importIntoSpace:
+      '从公开仓库、ZIP、文件夹或 SKILL.md 导入。核对内容并保存后，再选择要启用的版本。',
+    personal: '仅本人',
+    sessionOnly: '仅限本人网页登录',
+    sessionAccess: 'API Key 和 MCP 无法访问。创建后不能更改这个权限。',
     readOnly: '此技能库可阅读和下载，当前服务不允许修改。',
     advanced: '高级设置',
     import: '导入技能',

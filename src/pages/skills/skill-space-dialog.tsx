@@ -1,5 +1,6 @@
 import { Label } from '@/components/ui/label'
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { Checkbox } from '@/components/ui/checkbox'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -27,13 +28,18 @@ const schema = z.object({
 })
 export function SkillSpaceDialog({
   space,
+  sessionSpaces = false,
   onClose,
 }: {
   space?: SkillSpace
+  sessionSpaces?: boolean
   onClose: () => void
 }) {
   const { t } = useTranslation()
   const descriptionId = useId()
+  const privateId = useId()
+  const helpId = useId()
+  const [personal, setPersonal] = useState(false)
   const form = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -72,7 +78,9 @@ export function SkillSpaceDialog({
                       ...data,
                       revision: space.revision,
                     })
-                  : skillsAPI.createSpace(data),
+                  : skillsAPI.createSpace(
+                      personal ? { ...data, session_only: true } : data,
+                    ),
               { onSuccess: onClose },
             ),
           )}
@@ -97,6 +105,26 @@ export function SkillSpaceDialog({
               {...form.register('description')}
             />
           </Label>
+          {!space && (sessionSpaces || personal) && (
+            <div className="flex items-start gap-space-sm rounded-radius-md border border-line-subtle p-space-md">
+              <Checkbox
+                id={privateId}
+                aria-describedby={helpId}
+                disabled={action.isPending || unknownCreation}
+                checked={personal}
+                onCheckedChange={setPersonal}
+              />
+              <div className="min-w-0">
+                <Label htmlFor={privateId}>{t('skills.sessionOnly')}</Label>
+                <p id={helpId} className="mt-space-xs text-xs text-fg-muted">
+                  {t('skills.sessionAccess')}
+                </p>
+              </div>
+            </div>
+          )}
+          {space?.session_only && (
+            <p className="text-sm text-fg-muted">{t('skills.sessionOnly')}</p>
+          )}
           <SkillError error={action.error} />
           {unknownCreation && (
             <output className="text-sm text-warning-fg">

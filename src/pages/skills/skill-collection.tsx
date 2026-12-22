@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { MoreHorizontal, Pencil, Trash2, Upload } from 'lucide-react'
+import {
+  LockKeyhole,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import {
   ResourceList,
   ResourceListHeader,
@@ -37,6 +43,7 @@ export interface SkillSpaceItem {
   href: string
   /** Omitted while the space is active. */
   status?: SkillStatus
+  personal?: boolean
   /** Why changes are disabled (read-only service, other backend). */
   note?: string
   selection?: ResourceSelection
@@ -156,9 +163,26 @@ export function SkillSpaceList({
           name={space.name}
           description={space.description || t('skills.spaceDescription')}
           avatar={{ seed: space.id, badge: 'skill' }}
-          status={<StatusBadge status={space.status} />}
+          status={
+            space.personal && !space.status ? (
+              <span className="inline-flex items-center gap-space-xs text-xs text-fg-muted md:hidden">
+                <LockKeyhole aria-hidden="true" className="size-icon-xs" />
+                {t('skills.personal')}
+              </span>
+            ) : (
+              <StatusBadge status={space.status} />
+            )
+          }
           meta={
-            space.note ? (
+            space.personal ? (
+              <span
+                title={t('skills.sessionOnly')}
+                className="inline-flex items-center gap-space-xs"
+              >
+                <LockKeyhole aria-hidden="true" className="size-icon-xs" />
+                {t('skills.personal')}
+              </span>
+            ) : space.note ? (
               <span className="truncate" title={space.note}>
                 {space.note}
               </span>
@@ -166,6 +190,7 @@ export function SkillSpaceList({
           }
           selection={space.selection}
           onOpen={() => navigate(space.href)}
+          actionsVisibility="always"
           actions={<SpaceActions space={space} />}
         />
       ))}

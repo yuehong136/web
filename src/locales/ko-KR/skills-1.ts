@@ -1,4 +1,10 @@
 export const translations = {
+  'skills.importIntoSpace':
+    '공개 저장소, ZIP, 폴더 또는 SKILL.md를 가져올 수 있어요. 파일을 검토하고 저장한 후 사용할 버전을 선택하세요.',
+  'skills.personal': '나만',
+  'skills.sessionOnly': '내 웹 로그인 세션에서만 사용',
+  'skills.sessionAccess':
+    'API 키와 MCP로는 접근할 수 없어요. 만든 후에는 이 설정을 변경할 수 없어요.',
   'skills.advanced': '고급 설정',
   'skills.close': '닫기',
   'skills.space': '공백',

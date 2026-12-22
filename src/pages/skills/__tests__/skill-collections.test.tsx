@@ -22,6 +22,7 @@ vi.mock('@/hooks/use-skill-request', () => ({
       writable: true,
       storage_available: true,
       search_available: true,
+      reviewed_imports: true,
       search_modes: ['keyword'],
     },
   }),
@@ -46,7 +47,14 @@ vi.mock('@/hooks/use-skill-core-request', () => ({
 vi.mock('../skill-space-dialog', () => ({
   SkillSpaceDialog: () => <p>space-dialog</p>,
 }))
-vi.mock('../skill-upload-dialog', () => ({ SkillUploadDialog: () => null }))
+vi.mock('../skill-upload-dialog', () => ({
+  SkillUploadDialog: () => <p>legacy-upload</p>,
+}))
+vi.mock('../skill-import', () => ({
+  SkillImport: ({ spaceName }: { spaceName: string }) => (
+    <p>reviewing {spaceName}</p>
+  ),
+}))
 vi.mock('../core/core-space-dialog', () => ({
   CoreSpaceDialog: () => <p>core-space-dialog</p>,
 }))
@@ -58,6 +66,7 @@ const assetSpaces = [
     id: id('a'),
     name: 'Writable space',
     description: 'Ours',
+    session_only: true,
     backend_owner: 'python',
     state: 'active',
   },
@@ -105,6 +114,7 @@ it('renders asset spaces as rows and bulk-deletes the selection through the conf
   await render(<SkillSpacesPage />)
   const rows = container.querySelectorAll('[data-slot="resource-row"]')
   expect(rows).toHaveLength(2)
+  expect(rows[0].textContent).toContain('Only me')
   expect(rows[1].textContent).toContain('other backend')
   const boxes = container.querySelectorAll<HTMLButtonElement>(
     '[data-slot="resource-row"] [role="checkbox"]',
@@ -168,4 +178,30 @@ it('deletes a core space from its row menu after confirmation', async () => {
   const dialog = document.querySelector('[role="alertdialog"]')!
   await act(async () => button('Delete', dialog)!.click())
   expect(mock.coreMutate).toHaveBeenCalledOnce()
+})
+
+it('opens the same reviewed import from the space action menu', async () => {
+  mock.spaces.mockReturnValue({
+    data: { spaces: assetSpaces, total: 2 },
+    isLoading: false,
+    error: null,
+  })
+  await render(<SkillSpacesPage />)
+  const trigger = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Actions for Writable space"]',
+  )!
+  await act(async () => {
+    trigger.focus()
+    trigger.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    )
+  })
+  const importItem = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ].find((item) => item.textContent === 'Import skill')!
+  await act(async () => importItem.click())
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('reviewing Writable space'),
+  )
+  expect(container.textContent).not.toContain('legacy-upload')
 })

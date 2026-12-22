@@ -19,7 +19,7 @@ import {
 } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import { SkillSpaceDialog } from './skill-space-dialog'
-import { SkillUploadDialog } from './skill-upload-dialog'
+import { SpaceImportDialog } from './space-import-dialog'
 import {
   SkillNotices,
   SkillSpaceList,
@@ -67,6 +67,7 @@ export function SkillSpacesPage() {
             label: t(`skills.states.${space.state}`),
             tone: space.state.endsWith('failed') ? 'error' : 'default',
           },
+    personal: space.session_only,
     note:
       !writable(space) && capabilities.data
         ? t(
@@ -213,13 +214,16 @@ export function SkillSpacesPage() {
       </CollectionTemplate>
       {editing && (
         <SkillSpaceDialog
+          sessionSpaces={capabilities.data?.session_spaces}
           space={editing === 'new' ? undefined : editing}
           onClose={() => setEditing(null)}
         />
       )}
       {importing && (
-        <SkillUploadDialog
+        <SpaceImportDialog
           space={importing.id}
+          spaceName={importing.name}
+          reviewed={capabilities.data?.reviewed_imports === true}
           onClose={() => setImporting(null)}
           onAccepted={tracker.accepted}
         />

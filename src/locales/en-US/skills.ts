@@ -4,6 +4,12 @@ export const skillsResource = {
   skills: {
     use: methodLabels,
     imports: importLabels,
+    importIntoSpace:
+      'Import from a public repository, ZIP, folder, or SKILL.md. Review and save the files, then choose a version to activate.',
+    personal: 'Only me',
+    sessionOnly: 'Limit access to my signed-in sessions',
+    sessionAccess:
+      'API keys and MCP cannot access this space. You can’t change this setting later.',
     readOnly:
       'This library is available for reading and download. Changes are disabled on this service.',
     advanced: 'Advanced settings',

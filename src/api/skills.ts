@@ -63,7 +63,11 @@ export const skillsAPI = {
       `${path(id)}`,
       jsonConfig(skillSpaceSchema, signal),
     ) as Promise<z.infer<typeof skillSpaceSchema>>,
-  createSpace: (data: { name: string; description: string }) =>
+  createSpace: (data: {
+    name: string
+    description: string
+    session_only?: true
+  }) =>
     apiClient.post(
       `${root}/spaces`,
       data,
