@@ -13,6 +13,7 @@ import {
   blocked,
   clawPreview,
   clawReview,
+  registry,
   refused,
   operation,
   revision,
@@ -248,6 +249,12 @@ it('explains conflicting registry evidence without downloading or offering an in
     '3.1.1',
   )
   expect(btn('仅安装此版本')?.disabled).toBe(true)
+  expect(el('.si-proof-source time')?.getAttribute('datetime')).toBe(
+    new Date(registry.checked_at).toISOString(),
+  )
+  expect(el('.si-proof-source')?.closest('details')).toBeNull()
+  expect(el('.si-proof-source')?.textContent).toContain('平台许可标记MIT-0')
+  expect(el('.si-meta')?.textContent).toContain('包内许可声明未声明')
   expect(el('.si-proof-warning')?.textContent).toContain('安装方式与引用文件')
   expect(el('.si-proof-top')?.textContent).toContain('3.1.1')
   expect(el('.si-names')?.textContent).toContain('本地版号 1.0.0')

@@ -60,6 +60,26 @@ export function RegistryReceipt({ repository, evidence: r, archived }: Props) {
           </div>
         ))}
       </dl>
+      <dl className="si-proof-source">
+        <div>
+          <dt>{tx('clawChecked')}</dt>
+          <dd>
+            {r.checked_at ? (
+              <time dateTime={new Date(r.checked_at).toISOString()}>
+                {format.format(r.checked_at)}
+              </time>
+            ) : (
+              tx('unknown')
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{tx('clawLicense')}</dt>
+          <dd>
+            <bdi>{r.license ?? tx('unknown')}</bdi>
+          </dd>
+        </div>
+      </dl>
       {!!r.warnings.length && (
         <p className="si-proof-warning">
           {tx('clawWarnings', {
@@ -75,19 +95,11 @@ export function RegistryReceipt({ repository, evidence: r, archived }: Props) {
             <dd>{tx(`scan_${r.status}`)}</dd>
           </div>
           <div>
-            <dt>{tx('clawLicense')}</dt>
-            <dd>
-              <bdi>{r.license ?? tx('unknown')}</bdi>
-            </dd>
-          </div>
-          <div>
             <dt>{tx('clawPublished')}</dt>
-            <dd>{format.format(r.published_at)}</dd>
-          </div>
-          <div>
-            <dt>{tx('clawChecked')}</dt>
             <dd>
-              {r.checked_at ? format.format(r.checked_at) : tx('unknown')}
+              <time dateTime={new Date(r.published_at).toISOString()}>
+                {format.format(r.published_at)}
+              </time>
             </dd>
           </div>
           {(

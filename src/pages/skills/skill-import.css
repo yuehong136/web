@@ -276,6 +276,19 @@
     padding: var(--space-xs) var(--space-sm);
     border-radius: var(--radius-md);
   }
+  .si-proof-source,
+  .si-proof-source > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2xs) var(--space-sm);
+    justify-content: space-between;
+    font-size: var(--text-xs);
+  }
+  .si-proof-source > div {
+    min-width: 0;
+    max-width: 100%;
+  }
   .si-proof-data {
     display: grid;
     gap: var(--space-xs);
@@ -415,7 +428,12 @@
       border: 0;
       padding: 0;
     }
-    .si-proof-checks dd {
+    .si-proof-source {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .si-proof-checks dd,
+    .si-proof-source dd {
       text-align: end;
     }
   }
