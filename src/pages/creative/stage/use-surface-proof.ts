@@ -12,6 +12,7 @@ type Scope = {
   asset?: string
   build?: string
   accepted?: string
+  report?: string
   frames: number
 }
 
@@ -24,6 +25,7 @@ export function surfaceCandidates(jobs: Receipt[] | undefined, scope: Scope) {
     const b = job.bake
     const check = b?.steps.animate_scene?.receipt.prop_check
     if (
+      (scope.report !== undefined && job.id !== scope.report) ||
       job.clip_id !== scope.id ||
       job.state !== 'complete' ||
       b?.stage !== 'complete' ||
@@ -33,7 +35,7 @@ export function surfaceCandidates(jobs: Receipt[] | undefined, scope: Scope) {
       b.mcp.asset !== scope.asset ||
       !check ||
       check.frames !== scope.frames ||
-      check.prop_visible === false
+      (!scope.report && check.prop_visible === false)
     )
       continue
     if (
@@ -56,12 +58,13 @@ export async function verifiedSurface(
   return null
 }
 
-export function useSurfaceProof(s: Stage) {
+export function useSurfaceProof(s: Stage, report?: string) {
   const { jobKey } = useSession()
   // LastRun already polls for this branch. Subscribe without starting another timer.
   const { data } = useQuery<Receipt[]>({ queryKey: jobKey, queryFn: skipToken })
   const candidates = surfaceCandidates(data, {
     id: s.id,
+    report,
     asset: s.source?.asset,
     build: s.config?.build,
     accepted: s.subject.asset?.origin.source_id,

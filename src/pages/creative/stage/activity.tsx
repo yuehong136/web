@@ -19,7 +19,7 @@ import { Candidate } from '@/pages/creative/stage/decision'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import type { Submit } from '@/pages/creative/stage/use-submission'
 import { RenderForm } from '@/pages/creative/stage/render-form'
-import { SoleReport } from '@/pages/creative/stage/sole-report'
+import { NativeContacts } from '@/pages/creative/stage/sole-report'
 import { RenderOutput } from '@/pages/creative/stage/render-output'
 
 import { labels, frameProgress } from '@/pages/creative/stage/job-progress'
@@ -215,32 +215,9 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
             : tx('pgSurfaceClear', { n: contacts.frames })}
         </p>
       )}
-      {contacts?.anchors && (
-        <div className="pg-synopsis">
-          <strong>{tx('pgAnchorNative')}</strong>
-          {(['L', 'R', 'grasp'] as const).map((k) => {
-            const row = contacts.anchors?.[k]
-            if (!row) return null
-            return (
-              <div className="pg-row" key={k}>
-                <span>
-                  {tx(
-                    k === 'L' ? 'pgPlantL' : k === 'R' ? 'pgPlantR' : 'pgPalm',
-                  )}
-                </span>
-                <div className="pg-push" />
-                <code>
-                  {tx('pgAnchorRow', {
-                    n: row.samples,
-                    mm: row.max_mm.toFixed(3),
-                  })}
-                </code>
-              </div>
-            )
-          })}
-        </div>
+      {(contacts?.anchors || contacts?.soles) && (
+        <NativeContacts proof={contacts} job={job.id} s={s} />
       )}
-      {contacts?.soles && <SoleReport proof={contacts} />}
       {job.state === 'complete' &&
         (b ? <RenderOutput s={s} job={job} /> : <Candidate s={s} job={job} />)}
       {active && (job.state === 'queued' || !!b || !!phase) && (

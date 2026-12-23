@@ -239,4 +239,6 @@ it('only promotes a completed, asset- and build-bound surface check for the exac
     prop_visible: false,
   }
   expect(surfaceCandidates([job], scope)).toEqual([])
+  expect(surfaceCandidates([job], { ...scope, report: job.id })).toHaveLength(1)
+  expect(surfaceCandidates([job], { ...scope, report: newId() })).toEqual([])
 })

@@ -15,6 +15,7 @@ import { useSession } from '@/pages/creative/session'
 import {
   contactBlocks,
   chooseBlock,
+  locateContact,
   matching,
   moveTarget,
   namesForContact,
@@ -63,15 +64,7 @@ export function ContactWarning({ s }: { s: Stage }) {
       type="button"
       className="pg-anchor-alert"
       title={tx('pgAnchorLimits')}
-      onClick={() => {
-        const block = contactBlocks(take.contacts!, s.frames).find(
-          (v) => v.lane === lane && v.start <= peak.frame && peak.frame < v.end,
-        )
-        if (block && !s.active && !s.audition && !s.compare)
-          pickContact(s, block)
-        s.pause()
-        s.seek(peak.frame)
-      }}
+      onClick={() => locateContact(s, lane, peak.frame)}
     >
       <TriangleAlert />
       <span>{text}</span>
@@ -123,10 +116,7 @@ export function AnchorReport({ s }: { s: Stage }) {
                 label + ' · ' + tx('pgAnchorRow', { n: v.samples, mm: gap })
               }
               aria-label={label + ' · ' + value}
-              onClick={() => {
-                s.pause()
-                s.seek(v.frame)
-              }}
+              onClick={() => locateContact(s, k, v.frame)}
             >
               <span>{part}</span>
               <code>{value}</code>

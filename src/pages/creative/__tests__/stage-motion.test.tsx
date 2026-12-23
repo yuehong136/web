@@ -9,6 +9,7 @@ import { stageAPI } from '@/api/creative-stage'
 import { emptyTake } from '@/pages/creative/stage/curves'
 import {
   pickContact,
+  locateContact,
   dragContact,
   contactBlocks,
   moveTarget,
@@ -207,6 +208,27 @@ const step = (start: number, end: number, x: number, z = 0) => ({
   x,
   z,
   yaw: 0,
+})
+it('jumps to the measured frame within the correct foot support and handoff without editing', async () => {
+  await act(async () => {
+    current.change((take) => ({ ...take, contacts: contact }))
+  })
+  const saved = current.current
+  await act(async () => {
+    locateContact(current, 'L', 74)
+  })
+  expect(current.anchors.point).toEqual({ lane: 'L', index: 1 })
+  expect(current.frame).toBe(74)
+  await act(async () => {
+    locateContact(current, 'grasp', 36)
+  })
+  expect(current.anchors.point).toEqual({ lane: 'grasp', index: 0 })
+  expect(current.frame).toBe(36)
+  await act(async () => {
+    locateContact(current, 'R', 120)
+  })
+  expect(current.frame).toBe(36)
+  expect(current.current).toBe(saved)
 })
 const contact: Contacts = {
   version: 'contacts/1',

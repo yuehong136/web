@@ -99,6 +99,18 @@ export function pickContact(s: Stage, point: Target) {
     }
   }
 }
+// Jump to the sample on the displayed clock, even for a trimmed, retimed clip.
+// Selecting a block may first move to its onset, so seek the exact peak last.
+export function locateContact(s: Stage, lane: Effector, frame: number) {
+  if (!s.take.contacts || frame < 0 || frame >= s.frames) return
+  const block = contactBlocks(s.take.contacts, s.frames).find(
+    (v) => v.lane === lane && v.start <= frame && frame < v.end,
+  )
+  if (block && !s.active && !s.audition && !s.compare) pickContact(s, block)
+  s.pause()
+  s.seek(frame)
+}
+
 export function dragContact(
   s: Stage,
   point: Target,
