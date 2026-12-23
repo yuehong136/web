@@ -28,6 +28,7 @@ export type CapabilityFilter =
   | 'rerank'
   | 'image_generation'
   | 'video_generation'
+  | 'speech2text'
 
 /**
  * The capabilities to show for a model: the registered ones, plus vision for

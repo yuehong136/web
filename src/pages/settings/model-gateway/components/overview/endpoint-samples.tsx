@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { videoSizes } from '@/api/videos'
 import type { GatewayCatalogModel } from '@/api/model-gateway'
@@ -13,6 +14,13 @@ import {
 } from '../../image-samples'
 import { curlSample, nodeSample, pythonSample } from '../../samples'
 import {
+  curlTranscriptionSample,
+  nodeRealtimeSample,
+  nodeTranscriptionSample,
+  pythonRealtimeSample,
+  pythonTranscriptionSample,
+} from '../../speech-samples'
+import {
   curlVideoSample,
   nodeVideoSample,
   pythonVideoSample,
@@ -21,20 +29,43 @@ import { PREFIX } from '../../utils'
 import { CodeSamples } from '../code-samples'
 import { ModelChoice } from '../model-choice'
 
-const actions: SampleAction[] = ['chat', 'images', 'imageEdits', 'videos']
+const actions: SampleAction[] = [
+  'chat',
+  'images',
+  'imageEdits',
+  'videos',
+  'transcriptions',
+  'realtime',
+]
 const generators = {
   chat: [pythonSample, curlSample, nodeSample],
   images: [pythonImageSample, curlImageSample, nodeImageSample],
   imageEdits: [pythonImageSample, curlImageSample, nodeImageSample],
   videos: [pythonVideoSample, curlVideoSample, nodeVideoSample],
+  transcriptions: [
+    pythonTranscriptionSample,
+    curlTranscriptionSample,
+    nodeTranscriptionSample,
+  ],
+  // A live session is a WebSocket, which curl is not made for.
+  realtime: [pythonRealtimeSample, null, nodeRealtimeSample],
 } as const
-const prompts = {
-  chat: 'samplePrompt',
-  images: 'generatePrompt',
-  imageEdits: 'editPrompt',
-  videos: 'videoPrompt',
+/** What the caller has to know before running a sample that costs money. */
+const setups = {
+  images: 'imageSetup',
+  imageEdits: 'imageSetup',
+  videos: 'videoSetup',
+  transcriptions: 'transcriptionSetup',
+  realtime: 'realtimeSetup',
 } as const
 const overview = `${PREFIX}.overview`
+
+function promptOf(t: TFunction, action: SampleAction): string {
+  if (action === 'images') return t(`${overview}.generatePrompt`)
+  if (action === 'imageEdits') return t(`${overview}.editPrompt`)
+  if (action === 'videos') return t(`${overview}.videoPrompt`)
+  return t(`${overview}.samplePrompt`)
+}
 
 interface EndpointSamplesProps {
   baseUrl: string
@@ -71,7 +102,7 @@ export function EndpointSamples({
     baseUrl: baseUrl.replace(/\/+$/, ''),
     apiKey: t(`${overview}.sampleKey`),
     model: selected ? nameOf(selected) : '',
-    prompt: t(`${overview}.${prompts[action]}`),
+    prompt: promptOf(t, action),
     videoSize: selected
       ? videoSizes({
           provider_name: selected.provider,
@@ -117,13 +148,9 @@ export function EndpointSamples({
               ariaLabel={t(`${overview}.sampleModel`)}
             />
           ) : null}
-          {!chat ? (
+          {action !== 'chat' ? (
             <p className="text-xs text-fg-muted">
-              {t(
-                action === 'videos'
-                  ? `${overview}.videoSetup`
-                  : `${overview}.imageSetup`,
-              )}{' '}
+              {t(`${overview}.${setups[action]}`)}{' '}
               {edit ? t(`${overview}.editSetup`) : null}{' '}
               {edit && sample.ark ? t(`${overview}.arkEdit`) : null}
             </p>
@@ -138,12 +165,19 @@ export function EndpointSamples({
                 label: 'Python',
                 code: python(sample),
               },
-              {
-                id: 'curl',
-                label: 'curl',
-                code: curl(sample),
-                note: chat ? undefined : t(`${overview}.curlSetup`),
-              },
+              ...(curl
+                ? [
+                    {
+                      id: 'curl',
+                      label: 'curl',
+                      code: curl(sample),
+                      note:
+                        chat || action === 'transcriptions'
+                          ? undefined
+                          : t(`${overview}.curlSetup`),
+                    },
+                  ]
+                : []),
               {
                 id: 'node',
                 label: 'Node.js',

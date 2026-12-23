@@ -31,6 +31,7 @@ import {
 import {
   formatRate,
   parsePriceDraft,
+  perMinutePrice,
   priceDraftOf,
   samePriceDraft,
   type PriceDraft,
@@ -73,6 +74,8 @@ export function ModelSettingsDialog({
   const pools = model.pools ?? []
   // What LiteLLM lists for the model, shown where no own price is typed.
   const listed = model.pricing?.source === 'litellm' ? model.pricing : null
+  // An own price is per token and would replace the one per minute, so none can be typed for such a model.
+  const perMinute = listed ? perMinutePrice(listed) : null
   const [errorKey, setErrorKey] = useState<string | null>(null)
   const pending = mutation.isPending
   const status = modelStatusView(t, model)
@@ -310,47 +313,53 @@ export function ModelSettingsDialog({
                   {t(`${PREFIX}.models.settings.priceTitle`)}
                 </legend>
                 <p className="text-xs text-fg-subtle">
-                  {t(
-                    listed
-                      ? `${PREFIX}.models.settings.priceHintListed`
-                      : `${PREFIX}.models.settings.priceHint`,
-                  )}
+                  {perMinute
+                    ? t(`${PREFIX}.models.settings.priceHintPerMinute`, {
+                        price: perMinute,
+                      })
+                    : t(
+                        listed
+                          ? `${PREFIX}.models.settings.priceHintListed`
+                          : `${PREFIX}.models.settings.priceHint`,
+                      )}
                 </p>
-                <div className="grid gap-space-sm sm:grid-cols-3">
-                  {(
-                    [
-                      ['input', listed?.input_cost_per_token],
-                      ['output', listed?.output_cost_per_token],
-                      ['cacheRead', listed?.cache_read_input_token_cost],
-                    ] as const
-                  ).map(([field, listedRate]) => (
-                    <div key={field} className="space-y-space-2xs">
-                      <Label
-                        htmlFor={`gateway-model-price-${field}`}
-                        className="text-xs font-normal text-fg-muted"
-                      >
-                        {t(`${PREFIX}.models.settings.price.${field}`)}
-                      </Label>
-                      <Input
-                        id={`gateway-model-price-${field}`}
-                        inputMode="decimal"
-                        inputSize="sm"
-                        className="tabular-nums"
-                        value={price[field]}
-                        disabled={pending}
-                        placeholder={
-                          listedRate === null || listedRate === undefined
-                            ? t(`${PREFIX}.models.settings.priceUnset`)
-                            : formatRate(listedRate)
-                        }
-                        onChange={(event) => {
-                          setPrice({ ...price, [field]: event.target.value })
-                          setErrorKey(null)
-                        }}
-                      />
-                    </div>
-                  ))}
-                </div>
+                {perMinute ? null : (
+                  <div className="grid gap-space-sm sm:grid-cols-3">
+                    {(
+                      [
+                        ['input', listed?.input_cost_per_token],
+                        ['output', listed?.output_cost_per_token],
+                        ['cacheRead', listed?.cache_read_input_token_cost],
+                      ] as const
+                    ).map(([field, listedRate]) => (
+                      <div key={field} className="space-y-space-2xs">
+                        <Label
+                          htmlFor={`gateway-model-price-${field}`}
+                          className="text-xs font-normal text-fg-muted"
+                        >
+                          {t(`${PREFIX}.models.settings.price.${field}`)}
+                        </Label>
+                        <Input
+                          id={`gateway-model-price-${field}`}
+                          inputMode="decimal"
+                          inputSize="sm"
+                          className="tabular-nums"
+                          value={price[field]}
+                          disabled={pending}
+                          placeholder={
+                            listedRate === null || listedRate === undefined
+                              ? t(`${PREFIX}.models.settings.priceUnset`)
+                              : formatRate(listedRate)
+                          }
+                          onChange={(event) => {
+                            setPrice({ ...price, [field]: event.target.value })
+                            setErrorKey(null)
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </fieldset>
             )}
 

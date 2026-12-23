@@ -7,8 +7,10 @@ import {
   headlineRates,
   imagePriceHint,
   makesImages,
+  mediaPriceHint,
   parsePriceDraft,
   perImagePrice,
+  perMinutePrice,
   perTokenOf,
   priceDraftOf,
   priceSummary,
@@ -104,6 +106,39 @@ it('shows a model priced by the image as what one image costs', () => {
   ).toBe('$0.04')
   expect(perImagePrice({ ...listed, output_cost_per_image: null })).toBe(null)
   expect(formatRate(null)).toBe('$0.00')
+})
+
+it('shows a transcription charged by time as what a minute costs', () => {
+  const listed = {
+    source: 'litellm',
+    input_cost_per_token: null,
+    output_cost_per_token: null,
+    cache_read_input_token_cost: null,
+    cost_per_second: 0.000283333333333,
+    tiered: false,
+  }
+  expect(priceSummary(i18n.t, listed)).toBe('$0.017 / min')
+  expect(priceSummary(i18n.t, { ...listed, cost_per_second: 7.5e-5 })).toBe(
+    '$0.0045 / min',
+  )
+  expect(mediaPriceHint(i18n.t, listed, ['speech2text'])).toBe(
+    'US dollars, charged by the length of the audio',
+  )
+
+  // One that counts tokens is priced by them, and its audio has a rate of its own.
+  const counted = {
+    ...listed,
+    input_cost_per_token: 2.5e-6,
+    output_cost_per_token: 1e-5,
+    input_cost_per_audio_token: 6e-6,
+  }
+  expect(perMinutePrice(counted)).toBe(null)
+  expect(priceSummary(i18n.t, counted)).toBe('$2.50 / $10.00')
+  expect(mediaPriceHint(i18n.t, counted, ['speech2text'])).toBe(
+    'US dollars per million tokens: audio input $6.00 · text input $2.50 · text output $10.00',
+  )
+  // A chat model that also hears is still priced as a chat model here.
+  expect(mediaPriceHint(i18n.t, counted, ['chat'])).toBe(null)
 })
 
 it('turns a price per million into an exact per-token decimal', () => {

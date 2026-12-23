@@ -2,7 +2,8 @@ import type { GatewayCatalogModel } from '@/api/model-gateway'
 import { isCallable } from './catalog'
 import { shell } from './samples'
 
-export type SampleAction = 'chat' | 'images' | 'imageEdits' | 'videos'
+export type SampleAction =
+  'chat' | 'images' | 'imageEdits' | 'videos' | 'transcriptions' | 'realtime'
 
 export function sampleModels(
   models: GatewayCatalogModel[],
@@ -21,6 +22,9 @@ export function sampleModels(
     }
     if (!endpoints) return false
     if (action === 'videos') return endpoints.includes('videos')
+    if (action === 'transcriptions')
+      return endpoints.includes('audio.transcriptions')
+    if (action === 'realtime') return endpoints.includes('realtime')
     if (action === 'images' || provider === 'VolcEngine')
       return endpoints.includes('images.generations')
     return endpoints.includes('images.edits')

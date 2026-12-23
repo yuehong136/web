@@ -548,6 +548,8 @@ export default {
         images: '图像生成',
         imageEdits: '图像编辑',
         videos: '视频生成',
+        transcriptions: '录音转文字',
+        realtime: '实时转写',
         messages: '对话（Anthropic 协议）',
         responses: '对话（Responses 协议）',
         stream: '流式',
@@ -637,7 +639,7 @@ export default {
         videoPrompt: '海边灯塔的光束扫过海浪，镜头缓慢拉远。',
         videoSetup:
           '将有权调用该模型的网关 Key 设为 GATEWAY_API_KEY。运行会产生费用，视频生成后保存为 output.mp4。如需重试，将 VIDEO_REQUEST_ID 设为上次打印的请求 ID，避免重复提交。',
-        mediaSamples: '此 Key 可用的图像和视频示例',
+        mediaSamples: '此 Key 可用的图像、视频和语音示例',
         noSample: '暂无适用模型。请在模型列表中开放支持这项操作的模型。',
         generatePrompt: '画一座海边灯塔，水彩风格。',
         editPrompt: '把天空换成晚霞，保留原来的构图。',
@@ -646,6 +648,10 @@ export default {
         editSetup: '在当前目录准备一张 input.png。',
         arkEdit: '方舟使用生成接口接收参考图。',
         curlSetup: '需使用 POSIX shell、支持 UTF-8 的 curl 和 Python 3。',
+        transcriptionSetup:
+          '将有权调用该模型的网关 Key 设为 GATEWAY_API_KEY，在当前目录准备一段录音 speech.wav（也可以是 mp3、m4a、webm 等格式）。运行会产生费用。',
+        realtimeSetup:
+          '将有权调用该模型的网关 Key 设为 GATEWAY_API_KEY，在当前目录准备 speech.wav（24 kHz、单声道、16 位）。示例按说话的速度发送它，代替麦克风；整段一次发出会漏掉后面的内容。运行会产生费用。',
         usageTitle: '用量',
         windowLabel: '时间范围',
         windows: { '1': '24 小时', '7': '7 天', '30': '30 天' },
@@ -788,6 +794,10 @@ export default {
         priceHintImage:
           '每百万 Token 的美元价格：文本输入 {{textInput}} · 图像输入 {{imageInput}} · 图像输出 {{imageOutput}}',
         pricePerImage: '{{price}} / 张',
+        pricePerMinute: '{{price}} / 分钟',
+        priceHintPerMinute: '按音频时长计价（美元）',
+        priceHintAudio:
+          '每百万 Token 的美元价格：音频输入 {{audioInput}} · 文本输入 {{textInput}} · 文本输出 {{output}}',
         priceHintPerImage:
           '按张计价（美元）：每张输入图 {{input}} · 每张输出图 {{output}}，按图片像素分档',
         customPrice: '自定义',
@@ -907,6 +917,8 @@ export default {
             '美元 / 每百万 Token。价格表里没有这个模型，填写后经网关的调用才会计入费用。',
           priceHintListed:
             '美元 / 每百万 Token。留空使用 LiteLLM 价格表里的价格（见输入框里的灰字）。',
+          priceHintPerMinute:
+            '这个模型按音频时长计价，每分钟 {{price}}，来自 LiteLLM 价格表。目前只能自定按 Token 的价格，所以这里不能修改。',
           priceUnset: '未设置',
           price: { input: '输入', output: '输出', cacheRead: '缓存命中' },
           limitsTitle: '模型限额',
@@ -1140,6 +1152,7 @@ export default {
         },
         usageValue: '{{prompt}} → {{completion}}',
         usageInput: '{{prompt}} 输入',
+        usageAudio: '{{duration}} 音频',
         loadFailed: '调用记录加载失败',
         empty: '没有符合条件的调用',
         emptyDescription:
@@ -1161,6 +1174,7 @@ export default {
           tokens: 'Token',
           tokensValue: '输入 {{prompt}} · 输出 {{completion}} · 合计 {{total}}',
           cachedTokens: '缓存命中 Token',
+          audio: '音频时长',
           webSearches: '联网搜索',
           images: '生成图片张数',
           imageTokens: '出图工具 Token',
@@ -1201,6 +1215,7 @@ export default {
           completionTokens: '输出 token',
           totalTokens: '合计 token',
           cachedTokens: '缓存命中 token',
+          audioSeconds: '音频时长（秒）',
           costUsd: '费用（美元）',
           durationMs: '耗时（毫秒）',
           firstTokenMs: '首字（毫秒）',
@@ -1237,6 +1252,9 @@ export default {
           '上游没有按时返回响应。检查推理服务负载，或调高超时。',
         client_closed: '调用方在调用结束前断开了连接，用量可能无法统计。',
         internal_error: '网关内部错误，请查看服务端日志。',
+        unsupported_session:
+          '网关的实时接口只提供转写会话，连接地址要带 intent=transcription。',
+        session_expired: '会话到了允许的最长时间，已被结束。',
         upstream_4xx: '上游拒绝了这次请求，原样返回了它的错误。',
       },
       limits: {

@@ -179,6 +179,11 @@ const ENDPOINTS: Record<string, { path: string; label: string }> = {
   },
   'images.edits': { path: 'POST /v1/images/edits', label: 'imageEdits' },
   videos: { path: 'POST /v1/videos', label: 'videos' },
+  'audio.transcriptions': {
+    path: 'POST /v1/audio/transcriptions',
+    label: 'transcriptions',
+  },
+  realtime: { path: 'WebSocket /v1/realtime', label: 'realtime' },
   messages: { path: 'POST /v1/messages', label: 'messages' },
   responses: { path: 'POST /v1/responses', label: 'responses' },
 }
@@ -223,6 +228,14 @@ export const webSearchesBy = (
 ): 'gateway' | 'service' =>
   log.usage_details?.web_search_by === 'service' ? 'service' : 'gateway'
 
+/** The seconds of audio a transcription was charged for; `null` for any other call. */
+export function audioSeconds(
+  log: Pick<GatewayLog, 'usage_details'>,
+): number | null {
+  const seconds = log.usage_details?.audio_seconds
+  return typeof seconds === 'number' ? seconds : null
+}
+
 export const logFailed = (log: GatewayLog) =>
   log.error_type !== null || log.status_code >= 400
 
@@ -255,6 +268,8 @@ const KNOWN_ERROR_CODES = new Set([
   'upstream_timeout',
   'client_closed',
   'internal_error',
+  'unsupported_session',
+  'session_expired',
 ])
 
 /** The machine-readable reason of a failed call, as recorded. */

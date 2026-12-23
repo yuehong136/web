@@ -9,6 +9,7 @@ export const GATEWAY_CAPABILITIES = [
   'rerank',
   'image_generation',
   'video_generation',
+  'speech2text',
 ] as const
 export type GatewayCapability = (typeof GATEWAY_CAPABILITIES)[number]
 export type GatewayModelState = 'callable' | 'closed' | 'unavailable'
@@ -78,7 +79,7 @@ export interface GatewayPricing extends Omit<
   GatewayPriceRates,
   'input_cost_per_token' | 'output_cost_per_token'
 > {
-  /** `null` for a model priced by the image, which has no price per token. */
+  /** `null` for a model priced by the image or by time, which has no price per token. */
   input_cost_per_token: number | null
   output_cost_per_token: number | null
   /**
@@ -95,6 +96,10 @@ export interface GatewayPricing extends Omit<
    */
   input_cost_per_image?: number | null
   output_cost_per_image?: [number, number] | null
+  /** What a transcription is charged for a second of audio, where its service counts time. */
+  cost_per_second?: number | null
+  /** What an audio token costs, where the price lists it apart from text. */
+  input_cost_per_audio_token?: number | null
   /** The operator's own price, or LiteLLM's cost map. */
   source: 'custom' | 'litellm' | (string & {})
   /** Larger prompts are charged at other rates than the ones shown. */

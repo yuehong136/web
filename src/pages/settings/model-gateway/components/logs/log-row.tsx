@@ -15,14 +15,20 @@ import {
   formatCount,
   formatDuration,
   formatInstant,
+  audioSeconds,
   logFailed,
 } from '../../utils'
 import { formatCost } from '../../pricing'
 import { retriesOf } from '../../routing'
 import { StatusCode } from '../status-code'
 
-/** "1,204 → 386", "2,048 in" for embeddings, or "Unknown". */
+/** "1,204 → 386", "2,048 in" for embeddings, "8 s of audio" for speech charged by time, or "Unknown". */
 export function usageText(t: TFunction, log: GatewayLog): string {
+  const heard = audioSeconds(log)
+  if (heard !== null && log.total_tokens === null)
+    return t(`${PREFIX}.logs.usageAudio`, {
+      duration: formatDuration(heard * 1000),
+    })
   if (log.prompt_tokens === null && log.completion_tokens === null)
     return log.total_tokens === null
       ? t(`${PREFIX}.common.unknown`)

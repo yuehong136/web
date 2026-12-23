@@ -24,8 +24,8 @@ import { getCurrentLanguage } from '@/locales/i18n'
 import { cn } from '@/lib/utils'
 import { StatusLight } from '@/pages/settings/model-gateway/components/models/model-status'
 import {
-  imagePriceHint,
   makesImages,
+  mediaPriceHint,
   priceSummary,
 } from '@/pages/settings/model-gateway/pricing'
 import { formatCount } from '@/pages/settings/model-gateway/utils'
@@ -296,8 +296,12 @@ export function ProviderModels({
                   <TableCell
                     className="text-right text-xs whitespace-nowrap text-fg-muted tabular-nums"
                     title={
-                      entry?.pricing && makesImages(model.model_types)
-                        ? imagePriceHint(t, entry.pricing)
+                      entry?.pricing
+                        ? (mediaPriceHint(
+                            t,
+                            entry.pricing,
+                            model.model_types,
+                          ) ?? undefined)
                         : undefined
                     }
                   >
