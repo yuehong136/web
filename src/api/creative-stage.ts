@@ -84,6 +84,11 @@ export const directiveSchema = trace
         : v.steps.join() === steps.join()),
   )
 const count = z.int().nonnegative()
+const anchorCheck = z.object({
+  samples: count.min(1).max(144),
+  max_mm: z.number().nonnegative(),
+  worst: count.max(143),
+})
 const proof = z.object({
   replayed: z.boolean(),
   scope: hash,
@@ -117,9 +122,20 @@ const proof = z.object({
         .object({
           frames: count.max(144),
           hits: z.array(count).max(144),
+          anchors: z
+            .object({
+              L: anchorCheck.optional(),
+              R: anchorCheck.optional(),
+              grasp: anchorCheck.optional(),
+            })
+            .optional(),
         })
-        .refine(({ frames, hits }) =>
-          hits.every((f, i) => f < frames && (i === 0 || f > hits[i - 1])),
+        .refine(
+          ({ frames, hits, anchors }) =>
+            Object.values(anchors ?? {}).every(
+              (row) => !row || (row.samples <= frames && row.worst < frames),
+            ) &&
+            hits.every((f, i) => f < frames && (i === 0 || f > hits[i - 1])),
         )
         .optional(),
       frames: frames.optional(),

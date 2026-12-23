@@ -3,6 +3,7 @@ import {
   AmbientLight,
   BufferGeometry,
   CircleGeometry,
+  CylinderGeometry,
   Color,
   DirectionalLight,
   DoubleSide,
@@ -77,6 +78,33 @@ function ring(
   mesh.rotateX(-Math.PI / 2)
   if (gallery) mesh.rotateZ(-0.2 * Math.PI)
   return mesh
+}
+function pedestal() {
+  const base = new Group()
+  const stone = metal(0x263945, 0.32, 0.28),
+    gold = metal(0xd9994e)
+  const quartz = metal(0x66eccd)
+  quartz.emissive.setHex(0x2b9078)
+  for (const [h0, h1, r0, r1, m] of [
+    [0, 0.058, 0.208, 0.187, stone],
+    [0.058, 0.071, 0.184, 0.18, gold],
+    [0.071, 0.934, 0.117, 0.086, stone],
+    [0.934, 0.952, 0.115, 0.122, gold],
+    [0.952, 1, 0.157, 0.174, stone],
+  ] as const) {
+    const piece = place(
+      base,
+      new CylinderGeometry(r1, r0, h1 - h0, 12),
+      m,
+      0,
+      (h0 + h1) / 2,
+    )
+    piece.castShadow = true
+    piece.receiveShadow = true
+  }
+  ring(base, gold, 0.147, 0.003, 1)
+  ring(base, quartz, 0.075, 0.002, 1)
+  return base
 }
 function constellation(parent: Group) {
   const brass = metal(0xd9994e),
@@ -322,6 +350,7 @@ export function frameCamera(
 export class Scenery {
   readonly world = new Scene()
   readonly star = new Group()
+  readonly pedestal = pedestal()
   readonly key = new DirectionalLight(0xfff1df, 2)
   private rim = new DirectionalLight(0xffc380, 2)
   private environments = new Map<string, Group>()
@@ -349,6 +378,7 @@ export class Scenery {
     this.key.shadow.camera.updateProjectionMatrix()
     this.world.add(
       this.star,
+      this.pedestal,
       this.key,
       this.key.target,
       this.rim,
@@ -373,6 +403,12 @@ export class Scenery {
     this.world.background = isolated ? this.slate : null
     for (const [name, art] of this.environments)
       art.visible = !isolated && name === take.set
+    const grip = take.contacts?.grasp
+    this.pedestal.visible = !!grip && !isolated && !rest
+    if (grip) {
+      this.pedestal.position.set(grip.x / 1000, 0, grip.z / 1000)
+      this.pedestal.scale.y = grip.y / 1000 - 0.215
+    }
     this.star.visible = take.prop !== 'off' && !rest
     placeStar(this.star, spot, p)
     this.key.position.set(2.5 * sin(p.sun * rad), 3.25, 2.5 * cos(p.sun * rad))

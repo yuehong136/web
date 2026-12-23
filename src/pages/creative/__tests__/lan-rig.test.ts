@@ -355,3 +355,100 @@ it('leaves a clear dolly path through the actual set to the face and feet', () =
     art.dispose()
   }
 })
+
+it('matches the Blender handoff and flags a grip outside the rig radius', () => {
+  const draft = setKeys(
+    emptyTake(120),
+    {
+      turn: 4,
+      bow: 12,
+      twist: 5,
+      lean: 3,
+      nod: 24,
+      look: 10,
+      rise: -1,
+      liftL: 18,
+      openL: 15,
+      swivelL: -8,
+      bendL: 48,
+      rollL: 100,
+      wristL: 10,
+      gripL: 11,
+    },
+    32,
+  )
+  const floor = {
+    L: [{ start: 0, end: 120, x: 164, z: 34, yaw: 0 }],
+    R: [{ start: 0, end: 120, x: -164, z: 34, yaw: 0 }],
+    clearance: 60,
+  }
+  const grasp = {
+    side: 'L' as const,
+    x: 370,
+    y: 1230,
+    z: 408,
+    start: 24,
+    touch: 32,
+    lift: 37,
+    end: 47,
+  }
+  const contacts = { version: 'contacts/1' as const, floor, grasp }
+  const t = performanceSchema.parse({ ...draft, contacts })
+  // Evaluated from the native 56-bone rig under the identical control pose.
+  for (const f of [32, 37, 32]) {
+    const pose = rig.pose(t, f)
+    expect(
+      skin
+        .point('LeftHand')
+        .distanceTo(new Vector3(0.34293282, 1.11538458, 0.32392281)),
+    ).toBeLessThan(0.00008)
+    expect(
+      skin.point('LeftFoot').distanceTo(new Vector3(0.164, 0.080424845, 0.034)),
+    ).toBeLessThan(0.00008)
+    expect(
+      rig.orbitPoint(t, pose).distanceTo(new Vector3(0.37, 1.23, 0.408)),
+    ).toBeLessThan(0.00008)
+    expect(Math.max(...Object.values(rig.errors))).toBeLessThan(0.08)
+  }
+  rig.pose(
+    { ...t, contacts: { ...contacts, grasp: { ...grasp, x: 1840 } } },
+    32,
+  )
+  expect(rig.errors.grasp).toBeGreaterThan(900)
+  const clipped = {
+    ...t,
+    frames: 2,
+    tracks: {},
+    contacts: { ...contacts, clock: { span: 120, ticks: [31, 32] } },
+  }
+  rig.pose(clipped, 0)
+  expect(rig.errors.grasp).toBeUndefined()
+  rig.pose(clipped, 1)
+  expect(rig.errors.grasp).toBeDefined()
+  rig.pose(original, 0)
+  expect(rig.errors).toEqual({})
+})
+
+it('keeps the supporting foot planted throughout a swing and every seek', () => {
+  const t = performanceSchema.parse({
+    ...emptyTake(72),
+    contacts: {
+      version: 'contacts/1',
+      floor: {
+        clearance: 80,
+        L: [
+          { start: 0, end: 8, x: 164, z: -236, yaw: 0 },
+          { start: 36, end: 72, x: 164, z: 34, yaw: 6 },
+        ],
+        R: [{ start: 0, end: 72, x: -164, z: 34, yaw: 0 }],
+      },
+    },
+  })
+  for (const f of [0, 21, 35, 36, 71, 0, 22]) {
+    rig.pose(t, f)
+    expect(rig.errors.R).toBeLessThan(0.08)
+    if (f >= 8 && f < 36) expect(rig.errors.L).toBeUndefined()
+    else expect(rig.errors.L).toBeLessThan(0.08)
+    if (f === 21) expect(skin.point('LeftFoot').y).toBeGreaterThan(0.156)
+  }
+})

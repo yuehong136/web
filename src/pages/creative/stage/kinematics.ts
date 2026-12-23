@@ -6,6 +6,11 @@ import {
   type PerformanceTake,
 } from '@/api/creative-performance'
 import { type Pose, bound, evaluate } from '@/pages/creative/stage/curves'
+import {
+  supportPose,
+  heldProp,
+  type Residuals,
+} from '@/pages/creative/stage/supports'
 import type { ActorSkin } from '@/pages/creative/stage/skin'
 
 const rad = Math.PI / 180
@@ -38,6 +43,8 @@ export class Kinematics {
   private ground = new Map<string, Vector3[]>()
   private last: PerformanceTake | null = null
   private heat: Joint | null = null
+  errors: Residuals = {}
+  private frame = 0
   constructor(readonly skin: ActorSkin) {}
   private prepare(source: PerformanceTake, heat: Joint | null) {
     if (source === this.last && heat === this.heat) return
@@ -117,6 +124,8 @@ export class Kinematics {
     rest = false,
   ) {
     this.prepare(take, heat)
+    this.frame = frame
+    this.errors = {}
     const p = evaluate(take, frame)
     const { skin } = this
     skin.reset()
@@ -160,6 +169,7 @@ export class Kinematics {
           floor = Math.min(floor, v.clone().applyMatrix4(bone.matrixWorld).y)
       }
       root.position.y += p.rise / 100 - floor
+      if (take.contacts) this.errors = supportPose(skin, take, p, frame)
     }
     skin.root.updateMatrixWorld(true)
     skin.skeleton.update()
@@ -220,6 +230,14 @@ export class Kinematics {
     return out
   }
   orbitPoint(take: PerformanceTake, p: Pose) {
+    if (take.contacts?.grasp)
+      return heldProp(
+        this.skin,
+        take.contacts,
+        take.contacts.grasp,
+        p,
+        this.frame,
+      )
     const x = p.orbX / 100,
       z = p.orbZ / 100
     if (take.prop === 'free' || take.prop === 'off')
