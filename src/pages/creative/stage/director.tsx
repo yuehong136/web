@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import {
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Footprints,
+  Hand,
+  Drama,
+} from 'lucide-react'
 import { jobs, pending, type Plan } from '@/api/creative-jobs'
 import type { StageChoice } from '@/api/creative-stage'
 import { Button } from '@/components/ui/button'
@@ -16,6 +23,7 @@ import { useSession, useJobs, useDesk } from '@/pages/creative/session'
 import { isDirty } from '@/pages/creative/desk'
 import { jointsAtCut } from '@/pages/creative/stage/junctions'
 import { FPS } from '@/pages/creative/timeline'
+import { motionTarget, spanForGrip } from '@/pages/creative/stage/motion-ops'
 import { DollyCard } from '@/pages/creative/stage/dolly-card'
 import { dollyPlan } from '@/pages/creative/stage/dolly'
 import { Menu } from '@/pages/creative/stage/fields'
@@ -127,6 +135,48 @@ export function Director({
     implicit: false,
   }))
   const disclosure = useDisclosure('studio', intent?.blender ? selected : [])
+  const mode = motionTarget(b.target)
+  const ready = !!(s.source && s.config)
+  const holdSpan = spanForGrip(s.current, s.subject.start)
+  const modes = targets.filter((t) => {
+    if (t === 'pgDolly') return !!dolly || !!(s.source && s.frames <= 144)
+    if (t === b.target) return true
+    if (t === 'pgRetime') return ready && !!holdSpan
+    if (t === 'pgWalkAI')
+      return (
+        ready && !!s.config?.locomotion && s.frames >= 60 && s.frames <= 144
+      )
+    if (t === 'pgSequence') return ready && s.frames >= 36 && s.frames <= 144
+    return true
+  })
+  const explain =
+    mode === 'locomotion'
+      ? 'pgWalkScope'
+      : mode === 'retime'
+        ? 'pgHandScope'
+        : 'pgBlockScope'
+  function direct(target: Brief['target'], sample = false) {
+    const task = motionTarget(target)
+    if (task === 'retime' && holdSpan) s.mark({ id: s.id, ...holdSpan })
+    else if (task) s.mark(null)
+    const g = s.current.contacts?.grasp
+    const delay = g ? Math.min(6, g.end - g.lift - 1) : 6
+    revise({
+      target,
+      ...(sample && !b.text.trim()
+        ? {
+            text: tx(
+              task === 'locomotion'
+                ? 'pgWalkPrompt'
+                : task === 'retime'
+                  ? 'pgDelayPrompt'
+                  : 'pgBlockPrompt',
+              { n: Math.max(1, delay) },
+            ),
+          }
+        : {}),
+    })
+  }
   const allowed = bounds(s.current, b.target, s.lane, s.selected)
   const format = useDesk((v) => v.doc.format)
   const dolly =
@@ -147,6 +197,7 @@ export function Director({
   const tooLong = s.config && s.frames > s.config.max_frames
   const missing = !!s.config && !s.source
   const blocked =
+    (mode === 'locomotion' && !s.config?.locomotion) ||
     !!dolly?.blocked ||
     !s.saved ||
     dirty ||
@@ -173,6 +224,7 @@ export function Director({
           allowed,
           s.source ? { skills, asset: s.source.asset } : undefined,
           dolly?.guide,
+          mode,
         )
       : null
   const identical = body && JSON.stringify(intent) === JSON.stringify(body)
@@ -205,6 +257,41 @@ export function Director({
         <div className="pg-push" />
         <code>{second || tx('pgFrames', { n: s.frames })}</code>
       </div>
+      {ready && s.frames <= 144 && s.frames >= 36 && (
+        <fieldset
+          className="pg-direct-options"
+          aria-label={tx('pgMotionTools')}
+        >
+          {modes.includes('pgWalkAI') && (
+            <button
+              type="button"
+              aria-pressed={b.target === 'pgWalkAI'}
+              onClick={() => direct('pgWalkAI', true)}
+            >
+              <Footprints />
+              {tx('pgNewWalk')}
+            </button>
+          )}
+          <button
+            type="button"
+            aria-pressed={b.target === 'pgSequence'}
+            onClick={() => direct('pgSequence', true)}
+          >
+            <Drama />
+            {tx('pgNewBlock')}
+          </button>
+          {holdSpan && (
+            <button
+              type="button"
+              aria-pressed={b.target === 'pgRetime'}
+              onClick={() => direct('pgRetime', true)}
+            >
+              <Hand />
+              {tx('pgShiftGrip')}
+            </button>
+          )}
+        </fieldset>
+      )}
       <div className="pg-brief">
         <Textarea
           aria-label={tx('pgAim')}
@@ -228,21 +315,26 @@ export function Director({
       <div className="pg-setting">
         <span>{tx('pgTarget')}</span>
         <Menu
-          items={
-            (s.source && s.frames <= 144) || dolly
-              ? targets
-              : targets.filter((t) => t !== 'pgDolly')
-          }
+          items={modes}
           label={tx('pgTarget')}
           value={b.target}
           format={(v) =>
             v === 'pgOnly' ? tx(v) + ' · ' + tx(laneName(s.lane)) : tx(v)
           }
-          onChange={(target) => revise({ target })}
+          onChange={(target) => direct(target)}
         />
       </div>
+      {mode && <p className="pg-help">{tx(explain)}</p>}
       {!allowed.length ? (
-        <p className="pg-flag">{tx('pgNoTracks')}</p>
+        <p className="pg-flag">
+          {tx(
+            mode === 'locomotion'
+              ? 'pgWalkNeeds'
+              : mode === 'retime'
+                ? 'pgHandNeeds'
+                : 'pgNoTracks',
+          )}
+        </p>
       ) : (
         <details className="pg-limit">
           <summary>
@@ -319,6 +411,12 @@ export function Director({
                 {tx('pgDollyConsent', {
                   n: intent.motion.dolly.minimum_cm.length,
                 })}
+              </p>
+            )}
+            {mode && (
+              <p>
+                {tx(explain)}{' '}
+                {mode === 'locomotion' ? tx('pgNumericScope') : null}
               </p>
             )}
             <blockquote>{intent.goal}</blockquote>

@@ -1,3 +1,9 @@
+import type { MotionIntent } from '@/api/creative-contacts'
+import {
+  arms,
+  available,
+  motionTarget,
+} from '@/pages/creative/stage/motion-ops'
 import type { Plan, Receipt } from '@/api/creative-jobs'
 import {
   channels,
@@ -16,6 +22,9 @@ import { overlay } from '@/pages/creative/stage/curves'
 export const limits = {
   pgEntire: channels,
   pgAct: ranges.action,
+  pgWalkAI: ranges.action,
+  pgSequence: ranges.action,
+  pgRetime: [],
   pgPropOnly: ['orb', 'float', 'orbX', 'orbZ'],
   pgLeft: ['rollL', 'wristL', 'gripL'],
   pgRight: ['rollR', 'wristR', 'gripR'],
@@ -40,7 +49,15 @@ export function bounds(
   lane: Channel,
   window: MotionWindow | null,
 ) {
-  const requested = target === 'pgOnly' ? [lane] : limits[target]
+  const requested =
+    target === 'pgOnly'
+      ? [lane]
+      : target === 'pgRetime' && take.contacts?.grasp
+        ? arms(take.contacts.grasp.side)
+        : limits[target]
+  const mode = motionTarget(target)
+  if (mode && !available(take, mode, window, writable(take, requested, window)))
+    return []
   return writable(take, requested, window)
 }
 
@@ -69,6 +86,7 @@ export function makePlan(
   allowed: Channel[],
   signed?: { skills: StageChoice[]; asset: string },
   dolly?: Dolly,
+  mode?: MotionIntent,
 ): Plan | null {
   const goal = input.goal.trim()
   const [first, ...extra] = signed?.skills ?? []
@@ -78,6 +96,7 @@ export function makePlan(
     !input.model_id ||
     !input.clip_id ||
     !allowed.length ||
+    (mode && (!signed || dolly || !available(source, mode, window, allowed))) ||
     (dolly &&
       (!signed ||
         allowed.length !== 1 ||
@@ -96,6 +115,7 @@ export function makePlan(
       scope: scopeFor(allowed),
       source,
       ...(dolly ? { dolly } : {}),
+      ...(mode ? { intent: mode } : {}),
       channels: allowed,
       ...(window ? { window } : {}),
     },
@@ -163,6 +183,37 @@ export async function verifyDirection(
     m.channels ?? ranges[m.scope],
     m.window ?? null,
   )
+  if (m.intent) {
+    const tools = {
+      locomotion: 'generate_locomotion',
+      sequence: 'compose_movement',
+      retime: 'retime_grasp',
+    }
+    if (
+      !available(source, m.intent, m.window ?? null, allowed) ||
+      job.directive?.tool !== tools[m.intent]
+    )
+      return null
+    if (m.intent === 'retime') {
+      const was = source.contacts,
+        now = m.patch.contacts,
+        old = was?.grasp,
+        g = now?.grasp
+      if (
+        !old ||
+        !g ||
+        !was ||
+        !now ||
+        old.touch === g.touch ||
+        old.touch - g.touch !== old.lift - g.lift ||
+        JSON.stringify({
+          ...was,
+          grasp: { ...old, touch: g.touch, lift: g.lift },
+        }) !== JSON.stringify(now)
+      )
+        return null
+    }
+  }
   if (!channels.every((k) => !m.patch!.tracks[k] || allowed.includes(k)))
     return null
   const draft = overlay(source, m.patch)

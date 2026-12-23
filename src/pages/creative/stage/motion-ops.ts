@@ -1,0 +1,209 @@
+import type {
+  ContactSide,
+  Contacts,
+  MotionIntent,
+} from '@/api/creative-contacts'
+import {
+  action,
+  movementSchema,
+  performanceSchema,
+  type Channel,
+  type MotionWindow,
+  type PerformanceTake,
+  type Tracks,
+} from '@/api/creative-performance'
+import type { ActingScore } from '@/api/creative-stage'
+import { writable } from '@/pages/creative/stage/axes'
+import { emptyTake, setKeys } from '@/pages/creative/stage/curves'
+import { FPS } from '@/pages/creative/timeline'
+
+export const arms = (s: ContactSide) =>
+  (
+    [
+      'clavicle',
+      'lift',
+      'open',
+      'swivel',
+      'bend',
+      'roll',
+      'wrist',
+      'grip',
+    ] as const
+  ).map((k) => (k + s) as Channel)
+export const support: Channel[] = [
+  'shift',
+  'rise',
+  'depth',
+  'turn',
+  'strideL',
+  'strideR',
+  'kneeL',
+  'kneeR',
+  'heelL',
+  'heelR',
+  'stanceL',
+  'stanceR',
+]
+export const hold = (s: ContactSide): Channel[] => [
+  ...arms(s),
+  'orbX',
+  'orbZ',
+  'float',
+]
+export function free(t: PerformanceTake, keys: Channel[]) {
+  return keys.every((k) => !t.pins.includes(k))
+}
+export const targetIntent = {
+  pgWalkAI: 'locomotion',
+  pgSequence: 'sequence',
+  pgRetime: 'retime',
+} as const
+export function motionTarget(key: string): MotionIntent | undefined {
+  return key === 'pgWalkAI' || key === 'pgRetime' || key === 'pgSequence'
+    ? targetIntent[key]
+    : undefined
+}
+
+export function spanForGrip(
+  t: PerformanceTake,
+  start: number,
+): MotionWindow | null {
+  const g = t.contacts?.grasp
+  if (!g || t.contacts?.clock || g.start === g.end) return null
+  const tick = g.touch - ((start + g.touch) % FPS)
+  const choice =
+    tick >= 0 && tick <= g.start && tick + FPS > g.end && tick + FPS <= t.frames
+      ? { start: tick, end: tick + FPS }
+      : { start: g.start, end: g.end + 1 }
+  return choice.end - choice.start <= 48 ? choice : null
+}
+export function available(
+  t: PerformanceTake,
+  mode: MotionIntent,
+  w: MotionWindow | null,
+  keys: Channel[],
+) {
+  if (
+    t.frames > 144 ||
+    t.frames < 36 ||
+    !keys.length ||
+    keys.some((k) => !action.includes(k))
+  )
+    return false
+  const c = t.contacts,
+    g = c?.grasp
+  if (mode === 'retime') {
+    if (
+      !g ||
+      c?.clock ||
+      !w ||
+      w.end - w.start > 48 ||
+      w.start > g.start ||
+      w.end <= g.end ||
+      g.start === g.end
+    )
+      return false
+    const required = arms(g.side)
+    return (
+      required.length === keys.length &&
+      required.every((k) => keys.includes(k)) &&
+      writable(t, keys, w).length === keys.length &&
+      (g.touch - g.start >= 2 || g.end - g.lift >= 2)
+    )
+  }
+  if (w) return false
+  const gait = !c?.clock && support.every((k) => keys.includes(k))
+  const hand = t.prop === 'right' ? 'R' : 'L'
+  const prop =
+    (t.prop === 'right' || t.prop === 'left') &&
+    hold(hand).every((k) => keys.includes(k))
+  if (mode === 'locomotion') return t.frames >= 60 && gait && (!g || prop)
+  return (
+    keys.includes('bow') ||
+    (!g && arms(hand).every((k) => keys.includes(k))) ||
+    !!(gait && (!g || prop))
+  )
+}
+
+export function bodyOnly(tracks: Tracks): Tracks {
+  const out: Tracks = {}
+  for (const k of action) if (tracks[k]) out[k] = tracks[k]
+  return out
+}
+
+export function toMovement(t: PerformanceTake, name: string, id: string) {
+  const pickups = t.pickups
+    ?.map((p) => ({ ...p, tracks: bodyOnly(p.tracks) }))
+    .filter((p) => Object.keys(p.tracks).length)
+  const result = movementSchema.safeParse({
+    name,
+    id,
+    frames: t.frames,
+    rig: t.rig,
+    height: t.look.height,
+    tracks: bodyOnly(t.tracks),
+    ...(t.contacts ? { contacts: t.contacts } : {}),
+    ...(pickups?.length ? { pickups } : {}),
+  })
+  return result.success ? result.data : undefined
+}
+
+export function updateContact(t: PerformanceTake, replace: Partial<Contacts>) {
+  if (!t.contacts) return t
+  const before = t.contacts
+  const contacts = { ...before, ...replace }
+  if (replace.floor !== undefined || ('floor' in replace && !contacts.floor)) {
+    if (!free(t, support)) return t
+  }
+  if ('grasp' in replace && before.grasp && !free(t, hold(before.grasp.side)))
+    return t
+  if (!contacts.floor) delete contacts.floor
+  if (!contacts.grasp) delete contacts.grasp
+  const draft = {
+    ...t,
+    contacts: contacts.floor || contacts.grasp ? contacts : undefined,
+  }
+  if (!draft.contacts) delete draft.contacts
+  return performanceSchema.safeParse(draft).success ? draft : t
+}
+
+export function defaultScore(action: ActingScore['action']): ActingScore {
+  return {
+    action,
+    lead: 'L',
+    travel_cm: 80,
+    strength: 94,
+    beat: action === 'collect' ? 27 : 47,
+    facing: 12,
+    accents: [],
+  }
+}
+
+export function studyShots() {
+  const a = setKeys(
+    setKeys(
+      emptyTake(120),
+      { orbit: -26, elevation: 5, lens: 45, distance: 605, target: 96, pan: 3 },
+      0,
+    ),
+    { orbit: -18, distance: 539 },
+    119,
+  )
+  const b = setKeys(
+    setKeys(
+      emptyTake(120),
+      {
+        orbit: -10,
+        elevation: 4,
+        lens: 52,
+        distance: 362,
+        target: 124,
+        pan: 12,
+      },
+      0,
+    ),
+    { orbit: 0, elevation: 2, distance: 268, target: 143, pan: 9 },
+    119,
+  )
+  return [a, b]
+}

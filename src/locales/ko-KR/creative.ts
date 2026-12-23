@@ -1,3 +1,4 @@
+import { motionLabels } from './creative-motion'
 import { stageLabels } from './creative-stage'
 import { experienceLabels } from './creative-experience'
 import { renderLabels } from './creative-render'
@@ -5,6 +6,7 @@ import english from '../en-US/creative'
 import { withEnglishFallback } from './fallback'
 export const resource = withEnglishFallback(english, {
   ...stageLabels,
+  ...motionLabels,
   ...experienceLabels,
   ...renderLabels,
   'creative.vqAbsent': '{{n}}장면 근거 부족',

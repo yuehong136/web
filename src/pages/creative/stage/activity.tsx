@@ -135,6 +135,7 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
   const [ask, open] = useState(false)
   const { data } = useSession()
   const version = data.history.find((r) => r.id === job.revision_id)
+  const phase = job.motion_phase
   const active = pending(job)
   const stop = () => req.mutate({ job, action: 'cancel' })
   const interrupted = job.state === 'interrupted'
@@ -180,11 +181,23 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
           ))}
         </div>
       )}
+      {active && phase && (
+        <output className="pg-flag">
+          {tx(
+            phase === 'sampling'
+              ? 'pgSampling'
+              : phase === 'retarget'
+                ? 'pgMapping'
+                : 'pgWaitingMotion',
+          )}
+        </output>
+      )}
+      {interrupted && phase && <p className="pg-help">{tx('pgPaidDone')}</p>}
       <Problem
         reason={
           req.error ??
           job.error ??
-          (interrupted && !b ? 'dispatch_unknown' : null)
+          (interrupted && !b && !phase ? 'dispatch_unknown' : null)
         }
       />
       {!!contacts?.frames && (
@@ -201,9 +214,34 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
             : tx('pgSurfaceClear', { n: contacts.frames })}
         </p>
       )}
+      {contacts?.anchors && (
+        <div className="pg-synopsis">
+          <strong>{tx('pgAnchorNative')}</strong>
+          {(['L', 'R', 'grasp'] as const).map((k) => {
+            const row = contacts.anchors?.[k]
+            if (!row) return null
+            return (
+              <div className="pg-row" key={k}>
+                <span>
+                  {tx(
+                    k === 'L' ? 'pgPlantL' : k === 'R' ? 'pgPlantR' : 'pgPalm',
+                  )}
+                </span>
+                <div className="pg-push" />
+                <code>
+                  {tx('pgAnchorRow', {
+                    n: row.samples,
+                    mm: row.max_mm.toFixed(3),
+                  })}
+                </code>
+              </div>
+            )
+          })}
+        </div>
+      )}
       {job.state === 'complete' &&
         (b ? <RenderOutput s={s} job={job} /> : <Candidate s={s} job={job} />)}
-      {active && (job.state === 'queued' || !!b) && (
+      {active && (job.state === 'queued' || !!b || !!phase) && (
         <Button
           size="sm"
           variant="outline"
@@ -226,7 +264,7 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
           }}
         />
       )}
-      {interrupted && b && (
+      {interrupted && (b || phase) && (
         <Button
           size="sm"
           disabled={job.revision_id !== data.revision.id}
@@ -234,7 +272,7 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
           onClick={() => req.mutate({ job, action: 'resume' })}
         >
           <RefreshCw />
-          {tx('pgResume')}
+          {tx(phase ? 'pgResumeLocal' : 'pgResume')}
         </Button>
       )}
       {job.model && (

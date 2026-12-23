@@ -56,6 +56,41 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
           </div>
         )}
         <p>{patch.note}</p>
+        {d?.generator && (
+          <div className="pg-model-proof">
+            <strong>{d.generator.name}</strong>
+            <code>
+              {tx('pgGaitSummary', {
+                n: d.generator.steps,
+                samples: d.generator.samples,
+                frames: d.generator.frames,
+              })}
+            </code>
+            <small>
+              {tx('pgMotionSeed', { n: d.generator.seed })} ·{' '}
+              {d.generator.digest.slice(0, 10)}
+            </small>
+            {!!d.generator.limited.length && (
+              <span>
+                {tx('pgMappingLimits', { n: d.generator.limited.length })}
+              </span>
+            )}
+          </div>
+        )}
+        {patch.contacts?.grasp &&
+          patch.contacts.grasp.start !== patch.contacts.grasp.end && (
+            <code>
+              {m.intent === 'retime' && s.current.contacts?.grasp
+                ? tx('pgGripShift', {
+                    from: s.current.contacts.grasp.touch,
+                    to: patch.contacts.grasp.touch,
+                  })
+                : tx('pgTouchAt', {
+                    from: patch.contacts.grasp.touch,
+                    to: patch.contacts.grasp.lift,
+                  })}
+            </code>
+          )}
         {patch.fit && (
           <p className="pg-help">
             {tx(patch.fit.under ? 'pgDollyAdjusted' : 'pgDollyExact', {

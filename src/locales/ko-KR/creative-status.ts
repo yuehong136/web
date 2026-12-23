@@ -1,4 +1,4 @@
 export const creativeStatus = {
-  translated: 823,
+  translated: 858,
   englishFallback: 2203,
 } as const

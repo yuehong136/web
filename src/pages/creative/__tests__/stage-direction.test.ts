@@ -16,6 +16,13 @@ import {
 import { pin, overlay, at } from '@/pages/creative/stage/curves'
 import { jointsAtCut, pickupReport } from '@/pages/creative/stage/junctions'
 import { dollyPlan } from '@/pages/creative/stage/dolly'
+import {
+  arms,
+  toMovement,
+  spanForGrip,
+  updateContact,
+  studyShots,
+} from '@/pages/creative/stage/motion-ops'
 import { writePose } from '@/pages/creative/stage/pickup'
 
 const shot = lanSequence()[1]
@@ -305,4 +312,79 @@ it('validates both take hashes, placement, permitted lanes and version before pr
       directive: { ...job.directive!, approval: digest(shot) },
     }),
   ).toBeNull()
+})
+
+it('authorizes the walking model separately and restricts a handoff to one arm in the seventh second', () => {
+  const [a, b] = studyShots()
+  const walk = bounds(a, 'pgWalkAI', 'lens', null)
+  expect(walk).not.toContain('lens')
+  expect(bounds(a, 'pgWalkAI', 'lens', span)).toEqual([])
+  expect(bounds(pin(a, 'heelL'), 'pgWalkAI', 'lens', null)).toEqual([])
+  expect(
+    makePlan(metadata, a, null, walk, undefined, undefined, 'locomotion'),
+  ).toBeNull()
+  expect(
+    makePlan(
+      metadata,
+      a,
+      null,
+      walk,
+      { skills, asset },
+      undefined,
+      'locomotion',
+    )?.motion?.intent,
+  ).toBe('locomotion')
+  const g = {
+    x: 370,
+    y: 1230,
+    z: 408,
+    side: 'L' as const,
+    start: 24,
+    touch: 32,
+    lift: 37,
+    end: 47,
+  }
+  const t = { ...b, contacts: { version: 'contacts/1' as const, grasp: g } }
+  expect(spanForGrip(t, 120)).toEqual(span)
+  expect(bounds(t, 'pgRetime', 'lens', span).sort()).toEqual(arms('L').sort())
+  expect(bounds(t, 'pgRetime', 'lens', null)).toEqual([])
+  expect(bounds(pin(t, 'liftL'), 'pgRetime', 'lens', span)).toEqual([])
+  expect(
+    makePlan(
+      metadata,
+      t,
+      span,
+      arms('L'),
+      { skills, asset },
+      undefined,
+      'retime',
+    )?.motion?.window,
+  ).toEqual(span)
+  expect(
+    makePlan(
+      metadata,
+      t,
+      span,
+      [...arms('L'), 'turn'],
+      { skills, asset },
+      undefined,
+      'retime',
+    ),
+  ).toBeNull()
+  expect(updateContact(t, { grasp: { ...g, touch: 47 } })).toBe(t)
+  const pinned = pin(t, 'orbZ')
+  expect(updateContact(pinned, { grasp: undefined })).toBe(pinned)
+  expect(updateContact(t, { grasp: undefined })).not.toHaveProperty('contacts')
+  const id = '7'.repeat(32)
+  expect(toMovement(b, 'Camera only', id)).toBeUndefined()
+  const bank = toMovement(
+    {
+      ...t,
+      tracks: { ...t.tracks, liftL: [{ frame: 0, value: 33, ease: 'smooth' }] },
+    },
+    'Gesture',
+    id,
+  )
+  expect(Object.keys(bank!.tracks)).toEqual(['liftL'])
+  expect(bank?.contacts?.grasp).toEqual(g)
 })
