@@ -245,4 +245,11 @@ export const motionLabels = {
   'creative.pgRootEnd': '샷 종료점',
   'creative.pgAlignHelp':
     '루트와 발 위치를 함께 이동합니다. 보폭과 무대 소품 위치는 유지됩니다.',
+  'creative.pgSoleTop': '밑창 · 높이 오차 {{gap}} / 밀림 {{slide}} mm',
+  'creative.pgSoleData': '{{part}} · 정점 {{points}}개 · {{n}}프레임',
+  'creative.pgSoleBelow': '파고듦 {{mm}} mm · {{f}}프레임',
+  'creative.pgSoleAbove': '지면 간격 {{mm}} mm · {{f}}프레임',
+  'creative.pgSoleTravel': '밀림 {{mm}} mm · {{f}}프레임',
+  'creative.pgSoleExplain':
+    'Blender에서 스키닝된 밑창 정점을 측정합니다. 지지 프레임만 집계하며 발을 디딜 때마다 밀림을 다시 계산합니다.',
 }

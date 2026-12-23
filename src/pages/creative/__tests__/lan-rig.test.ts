@@ -403,7 +403,7 @@ it('matches the Blender handoff and flags a grip outside the rig radius', () => 
         .distanceTo(new Vector3(0.34293282, 1.11538458, 0.32392281)),
     ).toBeLessThan(0.00008)
     expect(
-      skin.point('LeftFoot').distanceTo(new Vector3(0.164, 0.080424845, 0.034)),
+      skin.point('LeftFoot').distanceTo(new Vector3(0.164, 0.081424845, 0.034)),
     ).toBeLessThan(0.00008)
     expect(
       rig.orbitPoint(t, pose).distanceTo(new Vector3(0.37, 1.23, 0.408)),
@@ -450,5 +450,40 @@ it('keeps the supporting foot planted throughout a swing and every seek', () => 
     if (f >= 8 && f < 36) expect(rig.errors.L).toBeUndefined()
     else expect(rig.errors.L).toBeLessThan(0.08)
     if (f === 21) expect(skin.point('LeftFoot').y).toBeGreaterThan(0.156)
+  }
+})
+
+it('measures the actual weighted soles across stature and turns without sinking into the set', () => {
+  const boot = skin.layers.find((l) => l.fabric.name === 'Boot')!.mesh
+  for (const height of [90, 100, 112]) {
+    const t = performanceSchema.parse({
+      ...emptyTake(72),
+      look: { ...original.look, height },
+      contacts: {
+        version: 'contacts/1',
+        floor: {
+          clearance: 50,
+          L: [{ start: 0, end: 72, x: 164, z: 34, yaw: 15 }],
+          R: [{ start: 0, end: 72, x: -164, z: 34, yaw: -18 }],
+        },
+      },
+    })
+    const initial = new Map<number, Vector3>()
+    for (const f of [0, 16, 71, 12]) {
+      rig.pose(t, f)
+      skin.root.updateMatrixWorld(true)
+      const position = boot.geometry.getAttribute('position')
+      const below = [Infinity, Infinity]
+      for (let i = 0; i < position.count; i++) {
+        const p = boot.getVertexPosition(i, new Vector3())
+        const side = p.x > 0 ? 0 : 1
+        below[side] = Math.min(below[side], p.y)
+        if (!f && p.y < 0.003) initial.set(i, p)
+        else if (initial.has(i))
+          expect(p.distanceTo(initial.get(i)!)).toBeLessThan(0.00001)
+      }
+      expect(initial.size).toBeGreaterThan(24)
+      for (const y of below) expect(Math.abs(y)).toBeLessThan(0.00001)
+    }
   }
 })

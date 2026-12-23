@@ -214,4 +214,11 @@ export const motionLabels = {
   pgRootStart: '对齐本镜起点',
   pgRootEnd: '对齐本镜终点',
   pgAlignHelp: '角色和脚步一起平移，保留步幅和台上道具的位置。',
+  pgSoleTop: '鞋底 · 离地差 {{gap}} / 滑移 {{slide}} mm',
+  pgSoleData: '{{part}} · {{points}} 个顶点 · {{n}} 帧',
+  pgSoleBelow: '下沉 {{mm}} mm · 第 {{f}} 帧',
+  pgSoleAbove: '离地 {{mm}} mm · 第 {{f}} 帧',
+  pgSoleTravel: '滑移 {{mm}} mm · 第 {{f}} 帧',
+  pgSoleExplain:
+    '按 Blender 蒙皮后的鞋底顶点测量。只统计支撑帧，滑移从每次落脚重新计算。',
 }

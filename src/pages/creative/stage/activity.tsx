@@ -19,6 +19,7 @@ import { Candidate } from '@/pages/creative/stage/decision'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import type { Submit } from '@/pages/creative/stage/use-submission'
 import { RenderForm } from '@/pages/creative/stage/render-form'
+import { SoleReport } from '@/pages/creative/stage/sole-report'
 import { RenderOutput } from '@/pages/creative/stage/render-output'
 
 import { labels, frameProgress } from '@/pages/creative/stage/job-progress'
@@ -200,7 +201,7 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
           (interrupted && !b && !phase ? 'dispatch_unknown' : null)
         }
       />
-      {!!contacts?.frames && (
+      {!!contacts?.frames && contacts.prop_visible !== false && (
         <p
           className={
             contacts.hits.length ? 'text-xs text-warning-fg' : 'pg-help'
@@ -239,6 +240,7 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
           })}
         </div>
       )}
+      {contacts?.soles && <SoleReport proof={contacts} />}
       {job.state === 'complete' &&
         (b ? <RenderOutput s={s} job={job} /> : <Candidate s={s} job={job} />)}
       {active && (job.state === 'queued' || !!b || !!phase) && (

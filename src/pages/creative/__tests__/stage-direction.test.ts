@@ -3,7 +3,11 @@ import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
 import type { Receipt } from '@/api/creative-jobs'
 import { motionSchema, type PerformanceTake } from '@/api/creative-performance'
-import type { StageChoice, StageOptions } from '@/api/creative-stage'
+import {
+  contactProof,
+  type StageChoice,
+  type StageOptions,
+} from '@/api/creative-stage'
 import { lanSequence } from '@/pages/creative/stage/lan-scene'
 import {
   bounds,
@@ -118,6 +122,45 @@ it('offers handles only when they clear both matched ends without widening acces
   expect(
     dollyPlan(shot, { start: 4, end: 6 }, 'square', asset, report).blocked,
   ).toBe('pgDollyRange')
+})
+
+it('pairs skinned sole samples with the measured support and rejects out-of-shot reports', () => {
+  const foot = { samples: 7, max_mm: 0.02, worst: 11 }
+  const mesh = {
+    samples: 7,
+    points: 26,
+    height_mm: -0.003,
+    height_frame: 10,
+    slide_mm: 0.02,
+    slide_frame: 13,
+  }
+  const report = {
+    frames: 15,
+    hits: [],
+    anchors: { L: foot },
+    soles: { L: mesh },
+    prop_visible: false,
+  }
+  expect(contactProof.parse(report)).toEqual(report)
+  expect(contactProof.safeParse({ ...report, hits: [3] }).success).toBe(false)
+  expect(
+    contactProof.safeParse({ ...report, anchors: { R: foot } }).success,
+  ).toBe(false)
+  for (const changes of [
+    { samples: 8 },
+    { points: 0 },
+    { slide_frame: 15 },
+    { height_frame: 18 },
+    { height_mm: Infinity },
+    { slide_mm: -2 },
+  ]) {
+    expect(
+      contactProof.safeParse({
+        ...report,
+        soles: { L: { ...mesh, ...changes } },
+      }).success,
+    ).toBe(false)
+  }
 })
 
 it('only accepts clearance receipts on a distance-only camera move of the measured duration', () => {

@@ -96,6 +96,7 @@ export class ActorSkin {
   readonly bones = new Map<string, Bone>()
   readonly base = new Map<string, Vector3>()
   readonly layers: Layer[] = []
+  readonly soleOffset = { L: 0, R: 0 }
   readonly skeleton: Skeleton
   private readonly heatMaterial = new MeshBasicMaterial({
     vertexColors: true,
@@ -235,6 +236,40 @@ export class ActorSkin {
       w.needsUpdate = true
     }
   }
+  // Use visible, weighted rest geometry only. This matches the native rig after
+  // changing height, footwear visibility or skin weights and never samples a pose.
+  private calibrateFeet(height: number) {
+    const feet = this.skeleton.bones.map((b) => {
+      if (b.name === 'LeftFoot' || b.name === 'LeftToeBase') return 1
+      if (b.name === 'RightFoot' || b.name === 'RightToeBase') return 2
+      return 0
+    })
+    let left = Infinity,
+      right = Infinity
+    for (const { mesh } of this.layers) {
+      if (!mesh.visible) continue
+      const g = mesh.geometry,
+        p = g.getAttribute('position'),
+        w = g.getAttribute('skinWeight'),
+        j = g.getAttribute('skinIndex')
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i)
+        if (y >= left && y >= right) continue
+        let l = 0,
+          r = 0
+        for (let k = 0; k < 4; k++) {
+          const side = feet[j.getComponent(i, k)]
+          if (side === 1) l += w.getComponent(i, k)
+          if (side === 2) r += w.getComponent(i, k)
+        }
+        if (l >= 0.85) left = Math.min(left, y)
+        if (r >= 0.85) right = Math.min(right, y)
+      }
+    }
+    const fallback = (0.004 * height) / 100
+    this.soleOffset.L = Number.isFinite(left) ? -left : fallback
+    this.soleOffset.R = Number.isFinite(right) ? -right : fallback
+  }
   private visualize(joint: Joint | null) {
     const idx = joint ? this.skeleton.bones.indexOf(this.get(joint)) : -1
     const c = new Color()
@@ -269,7 +304,8 @@ export class ActorSkin {
   configure(take: PerformanceTake, heat: Joint | null) {
     const look = take.look
     const style = JSON.stringify([look.palette, look.armor, look.scarf])
-    if (style !== this.styleKey) {
+    const dressed = style !== this.styleKey
+    if (dressed) {
       this.styleKey = style
       for (const { mesh, fabric, tint: original } of this.layers) {
         const name = fabric.name
@@ -312,6 +348,7 @@ export class ActorSkin {
       this.reweight(take)
       this.weightKey = gain
     }
+    if (reshape || weight || dressed) this.calibrateFeet(look.height)
     if (heat !== this.focus || (weight && heat)) this.visualize(heat)
     return reshape
   }

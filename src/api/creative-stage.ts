@@ -109,6 +109,48 @@ const anchorCheck = z.object({
   max_mm: z.number().nonnegative(),
   worst: count.max(143),
 })
+const soleCheck = z.object({
+  samples: count.min(1).max(144),
+  points: count.min(1),
+  height_mm: z.number(),
+  height_frame: count.max(143),
+  slide_mm: z.number().nonnegative(),
+  slide_frame: count.max(143),
+})
+export const contactProof = z
+  .object({
+    frames: count.max(144),
+    hits: z.array(count).max(144),
+    prop_visible: z.boolean().optional(),
+    anchors: z
+      .object({
+        L: anchorCheck.optional(),
+        R: anchorCheck.optional(),
+        grasp: anchorCheck.optional(),
+      })
+      .optional(),
+    soles: z
+      .object({ L: soleCheck.optional(), R: soleCheck.optional() })
+      .optional(),
+  })
+  .refine(
+    ({ frames, hits, anchors, soles, prop_visible }) =>
+      (prop_visible !== false || !hits.length) &&
+      Object.values(anchors ?? {}).every(
+        (row) => !row || (row.samples <= frames && row.worst < frames),
+      ) &&
+      (['L', 'R'] as const).every((k) => {
+        const r = soles?.[k]
+        return (
+          !r ||
+          (r.samples === anchors?.[k]?.samples &&
+            r.height_frame < frames &&
+            r.slide_frame < frames)
+        )
+      }) &&
+      hits.every((f, i) => f < frames && (i === 0 || f > hits[i - 1])),
+  )
+export type ContactProof = z.infer<typeof contactProof>
 const proof = z.object({
   replayed: z.boolean(),
   scope: hash,
@@ -138,26 +180,7 @@ const proof = z.object({
       weight_error: z.number().nonnegative().optional(),
       elbow_vertices: count.optional(),
       elbow_radius: z.number().nonnegative().optional(),
-      prop_check: z
-        .object({
-          frames: count.max(144),
-          hits: z.array(count).max(144),
-          anchors: z
-            .object({
-              L: anchorCheck.optional(),
-              R: anchorCheck.optional(),
-              grasp: anchorCheck.optional(),
-            })
-            .optional(),
-        })
-        .refine(
-          ({ frames, hits, anchors }) =>
-            Object.values(anchors ?? {}).every(
-              (row) => !row || (row.samples <= frames && row.worst < frames),
-            ) &&
-            hits.every((f, i) => f < frames && (i === 0 || f > hits[i - 1])),
-        )
-        .optional(),
+      prop_check: contactProof.optional(),
       frames: frames.optional(),
       cached: count.optional(),
       completed: frames.optional(),

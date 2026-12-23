@@ -232,4 +232,11 @@ export const motionLabels = {
   pgRootEnd: 'Match shot end',
   pgAlignHelp:
     'Moves the root and foot plants together. Stride length and stage props stay fixed.',
+  pgSoleTop: 'Soles · Gap {{gap}} / drift {{slide}} mm',
+  pgSoleData: '{{part}} · {{points}} vertices · {{n}} frames',
+  pgSoleBelow: 'Penetration {{mm}} mm · frame {{f}}',
+  pgSoleAbove: 'Gap {{mm}} mm · frame {{f}}',
+  pgSoleTravel: 'Drift {{mm}} mm · frame {{f}}',
+  pgSoleExplain:
+    'Measured on skinned sole vertices in Blender. Only planted frames count. Drift resets on each landing.',
 }

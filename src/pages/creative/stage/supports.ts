@@ -124,10 +124,10 @@ export function supportPose(
   const fl = data.floor,
     g = data.grasp
   if (fl) {
-    const bias = (0.004 * take.look.height) / 100
+    const bias = skin.soleOffset
     const root = skin.get('Hips')
     root.position.y = skin.base.get('Hips')!.y
-    let dy = bias + p.rise / 100
+    let dy = Math.min(bias.L, bias.R) + p.rise / 100
     const legs = (['L', 'R'] as const).map((side) => {
       const key = prefix(side)
       const chain = [key + 'UpLeg', key + 'Leg', key + 'Foot']
@@ -135,7 +135,7 @@ export function supportPose(
         fl,
         side,
         f,
-        sole(skin, key) + bias,
+        sole(skin, key) + bias[side],
       )
       const hip = skin.point(chain[0])
       const extent =
