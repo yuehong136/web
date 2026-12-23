@@ -192,4 +192,7 @@ export const motionLabels = {
   pgLandHelp: '在支撑段内定位，前面至少留 3 帧。另一只脚需要保持着地。',
   pgSplitDone: '已添加落脚点。可拖动高亮点调整步幅。',
   pgUnreachableHere: '当前位置超出范围，请换一帧，或先调整姿势。',
+  pgVariantKept: '已收藏，本镜未变',
+  pgVariantOnly: '仅收藏动作，保留原镜',
+  pgVariantName: '{{title}} · 备选 {{n}}',
 }

@@ -221,4 +221,7 @@ export const motionLabels = {
     '착지점을 추가했습니다. 강조된 점을 드래그해 보폭을 조정하세요.',
   'creative.pgUnreachableHere':
     '현재 자세가 범위를 벗어났습니다. 다른 프레임이나 포즈를 선택하세요.',
+  'creative.pgVariantKept': '보관함에 저장됨 · 원본 샷 유지',
+  'creative.pgVariantOnly': '샷 유지하고 동작만 저장',
+  'creative.pgVariantName': '{{title}} · 후보 {{n}}',
 }

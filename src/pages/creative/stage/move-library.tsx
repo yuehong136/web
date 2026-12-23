@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { newId } from '@/api/creative'
-import { shelfSchema, type Movement } from '@/api/creative-performance'
+import type { Movement } from '@/api/creative-performance'
 import {
   actions,
   stageAPI,
@@ -25,7 +25,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Problem, Tool, useText } from '@/pages/creative/common'
-import { useSession, useDesk } from '@/pages/creative/session'
+import { useSession } from '@/pages/creative/session'
+import {
+  MoveTitle,
+  StashCandidate,
+  useMotionShelf,
+} from '@/pages/creative/stage/motion-shelf'
 import { defaultScore, toMovement } from '@/pages/creative/stage/motion-ops'
 import {
   ContactIcons,
@@ -120,6 +125,7 @@ function Review({ s, onExit }: { s: Stage; onExit: () => void }) {
           <X />
         </Tool>
       </div>
+      <StashCandidate s={s} />
       <div className="pg-row">
         <Button
           variant={s.compare ? 'secondary' : 'outline'}
@@ -161,8 +167,7 @@ function ProjectShelf({
   select: (m: Movement) => void
 }) {
   const tx = useText()
-  const { store } = useSession()
-  const shelf = useDesk((v) => v.doc.motions) ?? []
+  const { shelf, persist } = useMotionShelf(s)
   const [query, find] = useState('')
   const [name, open] = useState<{
     id: string
@@ -177,25 +182,11 @@ function ProjectShelf({
     open({ id, rename, title })
     s.pause()
   }
-  function persist(items: Movement[]) {
-    if (items.length && !shelfSchema.safeParse(items).success) {
-      s.say('pgShelfFull')
-      return false
-    }
-    return store.getState().edit((doc) => {
-      const document = { ...doc }
-      if (items.length) document.motions = items
-      else delete document.motions
-      return { document }
-    })
-  }
-  function keep() {
-    if (!name || !name.title.trim()) return
-    const addition = toMovement(s.current, name.title.trim(), name.id)
+  function keep(title: string) {
+    if (!name) return
+    const addition = toMovement(s.current, title, name.id)
     const next = name.rename
-      ? shelf.map((m) =>
-          m.id === name.id ? { ...m, name: name.title.trim() } : m,
-        )
+      ? shelf.map((m) => (m.id === name.id ? { ...m, name: title } : m))
       : addition
         ? [addition, ...shelf]
         : undefined
@@ -221,29 +212,14 @@ function ProjectShelf({
       </div>
       {name ? (
         <div className="pg-stack">
-          <Input
-            inputSize="sm"
-            value={name.title}
-            aria-label={tx('pgMoveName')}
-            maxLength={120}
-            onChange={(e) => open({ ...name, title: e.currentTarget.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) keep()
-              if (e.key === 'Escape') open(undefined)
-            }}
+          <MoveTitle
+            key={name.id}
+            initial={name.title}
+            rename={name.rename}
+            disabled={s.locked}
+            save={keep}
+            close={() => open(undefined)}
           />
-          <div className="pg-row">
-            <Button size="sm" variant="outline" onClick={() => open(undefined)}>
-              {tx('cancel')}
-            </Button>
-            <Button
-              size="sm"
-              onClick={keep}
-              disabled={!name.title.trim() || s.locked}
-            >
-              {tx(name.rename ? 'rename' : 'pgKeepMove')}
-            </Button>
-          </div>
           <p className="pg-help">{tx('pgMoveInfo')}</p>
         </div>
       ) : (

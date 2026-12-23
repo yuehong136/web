@@ -156,6 +156,20 @@
     min-width: 0;
     padding-inline: var(--space-xs);
   }
+  .pg-stashed {
+    justify-content: center;
+    color: var(--color-accent-fg);
+  }
+  .pg-stashed svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .pg-motion-title .pg-row {
+    flex-wrap: wrap;
+  }
+  .pg-motion-title .pg-row button {
+    flex: auto;
+  }
   .pg-live-dot {
     flex: none;
     width: 0.5rem;

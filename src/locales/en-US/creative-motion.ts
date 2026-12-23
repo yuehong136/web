@@ -208,4 +208,7 @@ export const motionLabels = {
   pgSplitDone: 'Footfall added. Drag its marker to set stride length.',
   pgUnreachableHere:
     'The current pose is out of range. Choose a different frame or pose.',
+  pgVariantKept: 'Saved to library · shot unchanged',
+  pgVariantOnly: 'Save motion only',
+  pgVariantName: '{{title}} · Option {{n}}',
 }

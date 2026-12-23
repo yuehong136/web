@@ -18,12 +18,18 @@ import { ContactWarning } from '@/pages/creative/stage/contact-editor'
 import type { Contacts } from '@/api/creative-contacts'
 import { Inspector } from '@/pages/creative/stage/inspector'
 import { useStage, type Stage } from '@/pages/creative/stage/use-stage'
-import { SessionProvider, useTimeline } from '@/pages/creative/session'
+import {
+  SessionProvider,
+  useTimeline,
+  useSession,
+} from '@/pages/creative/session'
 import { caps, data, space } from './studio-fixtures'
 
 let host: HTMLDivElement, root: Root, client: QueryClient, current: Stage
+let desk: ReturnType<typeof useSession>['store']
 const noop = () => {}
 function Screen() {
+  const { store } = useSession()
   const s = useStage({
     save: noop,
     back: noop,
@@ -32,6 +38,7 @@ function Screen() {
   })
   useLayoutEffect(() => {
     current = s
+    desk = store
   })
   return (
     <>
@@ -138,6 +145,44 @@ it('keeps a movement outside the cut during comparison and applies only on reque
   expect(current.current).toEqual(draft)
   expect(current.audition).toBeNull()
   expect(current.editable).toBe(true)
+})
+it('stores a named candidate without changing the shot, camera or importing file names, with undo and redo', async () => {
+  const before = current.current
+  const draft = {
+    ...before,
+    tracks: {
+      liftL: [{ frame: 20, value: 29, ease: 'smooth' as const }],
+      distance: [{ frame: 20, value: 250, ease: 'smooth' as const }],
+    },
+  }
+  const original = desk.getState().doc
+  await act(async () => {
+    current.visit('pgMoves')
+  })
+  await act(async () => current.auditionMove('local-file.bvh', draft))
+  await click('.pg-stash')
+  expect(
+    host.querySelector<HTMLInputElement>('.pg-motion-title input')?.value,
+  ).not.toContain('.bvh')
+  await click('.pg-motion-title button:last-child')
+  const saved = desk.getState().doc
+  expect(saved.clips).toBe(original.clips)
+  expect(saved.motions).toHaveLength(1)
+  expect(saved.motions![0].tracks).toEqual({ liftL: draft.tracks.liftL })
+  expect(current.take).toBe(draft)
+  expect(current.current).toBe(before)
+  expect(host.querySelector('.pg-stashed')).toBeTruthy()
+  await act(async () => {
+    desk.getState().undo()
+  })
+  expect(desk.getState().doc.motions).toBeUndefined()
+  expect(host.querySelector('.pg-stash')).toBeTruthy()
+  await act(async () => {
+    desk.getState().undo(true)
+    current.preview(null)
+  })
+  expect(desk.getState().doc).toEqual(saved)
+  expect(current.take).toBe(before)
 })
 it('aborts a pending rehearsal if the inspector changes and prevents a late result from being applied', async () => {
   const pending = Promise.withResolvers<typeof current.current>()

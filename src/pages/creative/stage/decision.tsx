@@ -16,6 +16,7 @@ import { display, laneName } from '@/pages/creative/stage/axes'
 import { AnchorReport } from '@/pages/creative/stage/contact-editor'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import { PickupReview } from '@/pages/creative/stage/pickup-review'
+import { StashCandidate } from '@/pages/creative/stage/motion-shelf'
 import { verifyDirection } from '@/pages/creative/stage/direction'
 
 export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
@@ -145,6 +146,7 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
           )}
           {w && <PickupReview s={s} span={w} tracks={patch.tracks} />}
           <div className="pg-stack">
+            {patch.scope === 'action' && <StashCandidate s={s} />}
             {d && d.tool !== 'draft_motion' && (
               <Button size="sm" onClick={() => s.choose(null)}>
                 <Clapperboard />
