@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { contactSchema, validContacts } from '@/api/creative-contacts'
 import type { Format } from '@/api/creative-document'
 
 // Keep these physical controls in sync with api/media/studio_blocking.py.
@@ -178,8 +179,10 @@ export const performanceSchema = z
       .refine((v) => new Set(v).size === v.length),
     tracks,
     pickups: z.array(pickupSchema).min(1).max(24).optional(),
+    contacts: contactSchema.optional(),
   })
   .refine((v) => {
+    if (!validContacts(v.contacts, v.frames, v.prop)) return false
     let left = 512
     const list = v.pickups ?? []
     for (const [i, p] of list.entries()) {
@@ -202,6 +205,71 @@ export const performanceSchema = z
   })
 
 export type PerformanceTake = z.infer<typeof performanceSchema>
+export const movementSchema = z
+  .strictObject({
+    id: z.string().regex(/^[a-f0-9]{32}$/),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .refine((s) => [...s].every((c) => c.charCodeAt(0) > 31)),
+    rig: performanceSchema.shape.rig,
+    frames: n(1, 144),
+    height: n(90, 112),
+    tracks,
+    pickups: performanceSchema.shape.pickups,
+    contacts: contactSchema.optional(),
+  })
+  .refine((m) => {
+    const all = [m.tracks, ...(m.pickups?.map((p) => p.tracks) ?? [])].flatMap(
+      (t) => Object.keys(t),
+    )
+    return (
+      all.length > 0 &&
+      all.every((key) => action.some((k) => k === key)) &&
+      performanceSchema.safeParse({
+        version: 'performance/1',
+        rig: m.rig,
+        frames: m.frames,
+        tracks: m.tracks,
+        pickups: m.pickups,
+        contacts: m.contacts,
+        look: {
+          palette: 'jade',
+          scarf: true,
+          armor: true,
+          height: m.height,
+          shoulders: 100,
+          face: 100,
+          hair: 100,
+        },
+        set: 'terrace',
+        prop: m.contacts?.grasp?.side === 'R' ? 'right' : 'left',
+        bind: {},
+        pins: [],
+      }).success
+    )
+  })
+export type Movement = z.infer<typeof movementSchema>
+export const shelfSchema = z
+  .array(movementSchema)
+  .min(1)
+  .max(32)
+  .refine(
+    (arr) =>
+      new Set(arr.map((m) => m.id)).size === arr.length &&
+      arr.reduce(
+        (total, m) =>
+          total +
+          [m.tracks, ...(m.pickups?.map((p) => p.tracks) ?? [])].reduce(
+            (sum, t) =>
+              sum + Object.values(t).reduce((n, row) => n + row.length, 0),
+            0,
+          ),
+        0,
+      ) <= 6000,
+  )
 export type Dolly = { format: Format; minimum_cm: number[] }
 const fitSchema = z
   .strictObject({
@@ -214,6 +282,7 @@ const fitSchema = z
 export const motionSchema = z
   .strictObject({
     scope,
+    intent: z.enum(['sequence', 'retime']).optional(),
     window: windowSchema.optional(),
     channels: z.array(channel).min(1).max(channels.length).optional(),
     base: z.string().regex(/^[0-9a-f]{64}$/),
@@ -223,14 +292,24 @@ export const motionSchema = z
         note: z.string().min(1).max(360),
         window: windowSchema.optional(),
         fit: fitSchema.optional(),
+        contacts: contactSchema.optional(),
         tracks,
       })
       .nullable(),
   })
   .refine(
-    ({ scope, patch, window, channels }) =>
+    ({ scope, patch, window, channels, intent }) =>
       !patch ||
       (patch.scope === scope &&
+        (!intent ||
+          (scope === 'action' &&
+            !patch.fit &&
+            ((intent === 'retime' &&
+              window &&
+              patch.contacts?.grasp &&
+              !patch.contacts.clock) ||
+              (intent === 'sequence' && !window)))) &&
+        (!patch.contacts || !!intent) &&
         (!patch.fit ||
           (scope === 'camera' &&
             channels?.length === 1 &&
@@ -250,6 +329,6 @@ export const motionSchema = z
         Object.keys(patch.tracks).every((key) =>
           ranges[scope].some((c) => c === key),
         ) &&
-        validTracks(patch.tracks, 43200, 32)),
+        validTracks(patch.tracks, 43200, intent ? 512 : 32)),
   )
 export type MotionReceipt = z.infer<typeof motionSchema>

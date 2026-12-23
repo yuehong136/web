@@ -24,7 +24,8 @@ export function RenderForm({ s, submit }: { s: Stage; submit: Submit }) {
   const [method, assign] = useState('')
   const engine = s.config
   const plan = s.active?.job
-  const pinned = plan?.directive?.tool === 'stage_performance' ? plan : null
+  const pinned =
+    plan?.directive && plan.directive.tool !== 'draft_motion' ? plan : null
   const mismatch =
     pinned && engine ? conflict(pinned, engine, s.take.rig) : null
   const retryKey = mismatch ? pinned?.id : undefined

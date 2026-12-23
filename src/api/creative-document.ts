@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { performanceSchema } from '@/api/creative-performance'
+import { performanceSchema, shelfSchema } from '@/api/creative-performance'
 
 import {
   bookSchema,
@@ -86,6 +86,7 @@ export const cutSchema = z.strictObject({
     layers: z.array(layer).max(48),
   }),
   book: bookSchema.optional(),
+  motions: shelfSchema.optional(),
   shots: z.array(shot).max(2048),
   clips: z.array(clip).max(2048),
   audio: z.array(audio).max(512),

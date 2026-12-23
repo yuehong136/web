@@ -9,7 +9,11 @@ import {
 } from '@/api/creative'
 import { matchesChecksum } from '@/api/creative-checksum'
 import { assetSchema, studioId, type Format } from '@/api/creative-document'
-import type { PerformanceTake } from '@/api/creative-performance'
+import {
+  performanceSchema,
+  type Movement,
+  type PerformanceTake,
+} from '@/api/creative-performance'
 import { pin, type MethodUse } from '@/api/skill-use-contract'
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
@@ -63,7 +67,12 @@ export const steps = [
 const step = z.enum(steps)
 export const directiveSchema = trace
   .extend({
-    tool: z.enum(['stage_performance', 'draft_motion']),
+    tool: z.enum([
+      'stage_performance',
+      'draft_motion',
+      'compose_movement',
+      'retime_grasp',
+    ]),
     approval: hash,
     steps: z.array(step),
   })
@@ -193,7 +202,40 @@ export type FrameUpload = {
   planes: Plate[]
   key: string
 }
+export const actions = [
+  'approach',
+  'collect',
+  'cross',
+  'walk',
+  'bow',
+  'salute',
+  'offer',
+  'guard',
+] as const
+export type ActingScore = {
+  action: (typeof actions)[number]
+  travel_cm: number
+  beat: number
+  strength: number
+  lead: 'L' | 'R'
+  facing: number
+  accents: []
+}
+export type MovementRequest = { source: PerformanceTake } & (
+  | { preset: ActingScore }
+  | { movement: Movement; region: 'body' | 'upper' | 'lower'; mirror: boolean }
+)
 export const stageAPI = {
+  async movement(pid: string, body: MovementRequest, signal?: AbortSignal) {
+    return studioValue(
+      performanceSchema,
+      await apiClient.post<unknown>(
+        projectPath(pid) + '/performance/preview',
+        body,
+        { ...studioConfig, signal },
+      ),
+    )
+  },
   async layers(pid: string, input: FrameUpload) {
     const { format, frame, language, planes, key } = input
     const bounds = (

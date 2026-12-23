@@ -1,3 +1,4 @@
+import { contactCut } from '@/api/creative-contacts'
 import type { Asset, Clip } from '@/api/creative-document'
 import {
   type Channel,
@@ -231,6 +232,7 @@ export function overlay(
     for (const k of keyed(tracks)) draft = removeKeys(draft, k)
     draft = { ...draft, tracks: { ...draft.tracks, ...tracks } }
   }
+  if (patch.contacts) draft = { ...draft, contacts: patch.contacts }
   return performanceSchema.safeParse(draft).success ? draft : null
 }
 
@@ -297,7 +299,14 @@ export function fitTake(source: PerformanceTake, frames: number) {
     tracks[key] = Array.from(map.values())
   }
   return consolidate(
-    { ...source, frames, tracks },
+    {
+      ...source,
+      frames,
+      tracks,
+      ...contactCut(source.contacts, source.frames, frames, (f) =>
+        Math.round((f * (source.frames - 1)) / Math.max(1, frames - 1)),
+      ),
+    },
     mapPickups(source, frames, (n) => Math.round((n * frames) / source.frames)),
   )
 }
@@ -390,7 +399,20 @@ export function windowTake(
     }
   }
   return {
-    performance: consolidate({ ...source, tracks, frames: to - from }, parts),
+    performance: consolidate(
+      {
+        ...source,
+        tracks,
+        frames: to - from,
+        ...contactCut(
+          source.contacts,
+          source.frames,
+          to - from,
+          (f) => from + f,
+        ),
+      },
+      parts,
+    ),
   }
 }
 function points(tracks: Tracks) {

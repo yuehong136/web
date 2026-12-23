@@ -181,3 +181,71 @@ it('overlays only the selected lanes and frames without resampling the underlyin
     }).success,
   ).toBe(false)
 })
+
+it('preserves the contact clock across trims and rejects flying or invalid anchors', () => {
+  const stance = [{ start: 0, end: 72, x: -160, z: 20, yaw: 0 }]
+  const floor = {
+    L: [
+      { start: 0, end: 10, x: 160, z: -280, yaw: 0 },
+      { start: 24, end: 72, x: 160, z: 20, yaw: 8 },
+    ],
+    R: stance,
+    clearance: 62,
+  }
+  const grasp = {
+    side: 'L' as const,
+    x: 370,
+    y: 1230,
+    z: 408,
+    start: 24,
+    touch: 32,
+    lift: 37,
+    end: 47,
+  }
+  const contacts = { version: 'contacts/1' as const, floor, grasp }
+  const full = { ...take, contacts }
+  expect(performanceSchema.parse(full)).toEqual(full)
+  const cropped = windowTake(
+    { ...doc.clips[0], performance: full },
+    16,
+    60,
+  ).performance!
+  expect(cropped.contacts?.clock?.ticks[0]).toBe(16)
+  expect(cropped.contacts?.clock?.ticks.at(-1)).toBe(59)
+  expect(performanceSchema.parse(cropped)).toEqual(cropped)
+  expect(fitTake(cropped, 80).contacts?.clock?.ticks.at(-1)).toBe(59)
+  for (const change of [
+    { prop: 'right' },
+    { contacts: { ...contacts, grasp: { ...grasp, touch: 38 } } },
+    { contacts: { ...contacts, floor: { ...floor, R: floor.L } } },
+    { contacts: { ...contacts, clock: { span: 72, ticks: [2, 1] } } },
+  ])
+    expect(performanceSchema.safeParse({ ...full, ...change }).success).toBe(
+      false,
+    )
+  const move = {
+    id: newId(),
+    name: 'Test',
+    height: 100,
+    rig: take.rig,
+    frames: 72,
+    contacts,
+    tracks: full.tracks,
+  }
+  expect(cutSchema.parse({ ...doc, motions: [move] }).motions).toEqual([move])
+  for (const shelf of [
+    [move, move],
+    [{ ...move, tracks: { lens: full.tracks.turn } }],
+  ])
+    expect(cutSchema.safeParse({ ...doc, motions: shelf }).success).toBe(false)
+  const patch = {
+    scope: 'action' as const,
+    note: 'Move',
+    contacts,
+    tracks: { turn: full.tracks.turn },
+  }
+  const receipt = { scope: 'action', base: 'a'.repeat(64), patch }
+  expect(motionSchema.safeParse(receipt).success).toBe(false)
+  const valid = motionSchema.parse({ ...receipt, intent: 'sequence' })
+  expect(overlay(take, valid.patch)?.contacts).toEqual(contacts)
+})

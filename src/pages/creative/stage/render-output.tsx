@@ -69,7 +69,8 @@ export function RenderOutput({ s, job }: { s: Stage; job: Receipt }) {
     queryFn: async ({ signal }) => {
       const original = await jobs.get(pid, bake.plan_id!, signal)
       if (
-        original.directive?.tool !== 'stage_performance' ||
+        !original.directive ||
+        original.directive.tool === 'draft_motion' ||
         original.directive.approval !== bake.source ||
         original.directive.asset !== s.source?.asset ||
         original.directive.digest !== bake.mcp?.digest

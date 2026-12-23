@@ -228,6 +228,7 @@ export type Plan = {
   clip_id: string | null
   motion?: {
     scope: MotionScope
+    intent?: import('@/api/creative-contacts').MotionIntent
     dolly?: Dolly
     source: PerformanceTake
     window?: MotionWindow

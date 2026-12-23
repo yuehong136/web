@@ -108,7 +108,7 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
           )}
           {w && <PickupReview s={s} span={w} tracks={patch.tracks} />}
           <div className="pg-stack">
-            {d?.tool === 'stage_performance' && (
+            {d && d.tool !== 'draft_motion' && (
               <Button size="sm" onClick={() => s.choose(null)}>
                 <Clapperboard />
                 {tx('pgDoRender')}
@@ -117,7 +117,7 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
             <Button
               size="sm"
               disabled={s.locked}
-              variant={d?.tool === 'stage_performance' ? 'outline' : 'default'}
+              variant={d && d.tool !== 'draft_motion' ? 'outline' : 'default'}
               onClick={() => s.apply(active.draft)}
             >
               <Check />
