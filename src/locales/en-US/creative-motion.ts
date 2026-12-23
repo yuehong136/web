@@ -223,4 +223,7 @@ export const motionLabels = {
   pgSrcClear: 'Reset to full source',
   pgSrcInvalid:
     'Check the assigned joints, up axis and trim. The rig or travel is out of range.',
+  pgMillimeters: '{{value}} mm',
+  pgMetricAxis: '{{part}} · mm',
+  pgSecondsShort: '{{n}}s',
 }

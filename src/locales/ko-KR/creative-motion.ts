@@ -236,4 +236,7 @@ export const motionLabels = {
   'creative.pgSrcClear': '원본 전체 길이로 복원',
   'creative.pgSrcInvalid':
     '본 길이 또는 변위를 확인할 수 없습니다. 관절, 세로축, 자르기 범위를 확인하세요.',
+  'creative.pgMillimeters': '{{value}} mm',
+  'creative.pgMetricAxis': '{{part}} · mm',
+  'creative.pgSecondsShort': '{{n}}초',
 }

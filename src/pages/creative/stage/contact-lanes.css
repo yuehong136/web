@@ -101,7 +101,7 @@
   }
   .pg-stance {
     background: var(--cs-tint);
-    border-radius: var(--radius-xs, var(--radius-sm));
+    border-radius: var(--radius-sm);
   }
   .pg-stance button {
     position: absolute;
@@ -110,7 +110,7 @@
     text-align: start;
     line-height: 1;
     font-size: var(--pg-small);
-    border-radius: var(--radius-xs, var(--radius-sm));
+    border-radius: var(--radius-sm);
     color: var(--color-fg);
     white-space: nowrap;
     background: color-mix(in srgb, var(--pg-beat) 15%, transparent);

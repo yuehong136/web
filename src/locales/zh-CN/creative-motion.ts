@@ -206,4 +206,7 @@ export const motionLabels = {
   pgSrcOut: '出点',
   pgSrcClear: '恢复源动作全长',
   pgSrcInvalid: '无法测量骨长或位移。请检查源关节、竖直轴和截取范围。',
+  pgMillimeters: '{{value}} mm',
+  pgMetricAxis: '{{part}} · mm',
+  pgSecondsShort: '{{n}} 秒',
 }

@@ -112,6 +112,7 @@ export function AnchorReport({ s }: { s: Stage }) {
           if (!v) return null
           const part = tx(namesForContact[k])
           const gap = v.mm > 0 && v.mm < 0.01 ? '<0.01' : v.mm.toFixed(2)
+          const value = tx('pgMillimeters', { value: gap })
           const label = tx('pgContactTime', { part, frame: v.frame })
           return (
             <button
@@ -121,14 +122,14 @@ export function AnchorReport({ s }: { s: Stage }) {
               title={
                 label + ' · ' + tx('pgAnchorRow', { n: v.samples, mm: gap })
               }
-              aria-label={label + ' · ' + gap + ' mm'}
+              aria-label={label + ' · ' + value}
               onClick={() => {
                 s.pause()
                 s.seek(v.frame)
               }}
             >
               <span>{part}</span>
-              <code>{gap} mm</code>
+              <code>{value}</code>
             </button>
           )
         })}
@@ -236,7 +237,7 @@ function Feet({ s, point, disabled, change, edit }: Edit) {
     a = row[index],
     b = row[index + 1],
     prior = row[index - 1]
-  const fixed = !!s.take.contacts?.clock
+  const hasClock = !!s.take.contacts?.clock
   const blocks = contactBlocks(s.take.contacts!, s.frames)
   return (
     <>
@@ -291,7 +292,7 @@ function Feet({ s, point, disabled, change, edit }: Edit) {
         ).filter((_, i) => !i || fl.L.length > 1 || fl.R.length > 1)}
       />
       <StepEdits s={s} point={point} disabled={disabled} />
-      {!fixed && (prior || b) && (
+      {!hasClock && (prior || b) && (
         <Fields
           s={s}
           disabled={disabled}
@@ -478,7 +479,7 @@ export function ContactEditor({ s }: { s: Stage }) {
       <div className="pg-target-sheet" key={lane + index}>
         {position && (
           <>
-            <h4>{tx(k)} · mm</h4>
+            <h4>{tx('pgMetricAxis', { part: tx(k) })}</h4>
             <Fields s={s} fields={values} disabled={disabled} />
           </>
         )}

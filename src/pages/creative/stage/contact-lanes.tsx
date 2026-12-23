@@ -45,7 +45,7 @@ export function ContactLanes({ s, curves }: { s: Stage; curves: () => void }) {
       <div className="pg-beat-ruler">
         {ticks.map((i) => (
           <code key={i} style={{ left: (i * FPS * 100) / frames + '%' }}>
-            {i}s
+            {tx('pgSecondsShort', { n: i })}
           </code>
         ))}
         {/* eslint-disable-next-line no-restricted-syntax -- A transparent scrubber fits the time ruler without a text-field wrapper. */}
@@ -93,9 +93,9 @@ export function ContactLanes({ s, curves }: { s: Stage; curves: () => void }) {
                         foot: tx(namesForContact[k]),
                         n: index + 1,
                       })
-                const fixed = block.gripState
-                const range = fixed
-                  ? tx(fixed)
+                const gripState = block.gripState
+                const range = gripState
+                  ? tx(gripState)
                   : k === 'grasp'
                     ? tx('pgTouchAt', { from: onset, to: release })
                     : tx('pgPlantSpan', { from: start, to: end - 1 })
@@ -115,7 +115,7 @@ export function ContactLanes({ s, curves }: { s: Stage; curves: () => void }) {
                     }
                     onClick={() => jump(block)}
                   >
-                    {k === 'grasp' && !fixed ? (
+                    {k === 'grasp' && !gripState ? (
                       <span
                         style={span(
                           onset - start,
@@ -124,7 +124,7 @@ export function ContactLanes({ s, curves }: { s: Stage; curves: () => void }) {
                         )}
                       />
                     ) : (
-                      <code>{fixed ? range : start + '–' + (end - 1)}</code>
+                      <code>{gripState ? range : start + '–' + (end - 1)}</code>
                     )}
                   </button>
                 )
