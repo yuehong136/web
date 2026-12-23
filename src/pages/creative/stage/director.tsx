@@ -139,7 +139,8 @@ export function Director({
   const ready = !!(s.source && s.config)
   const holdSpan = spanForGrip(s.current, s.subject.start)
   const modes = targets.filter((t) => {
-    if (t === 'pgDolly') return !!dolly || !!(s.source && s.frames <= 144)
+    if (t === 'pgDolly')
+      return t === b.target || !!(s.source && s.frames <= 144)
     if (t === b.target) return true
     if (t === 'pgRetime') return ready && !!holdSpan
     if (t === 'pgWalkAI')
