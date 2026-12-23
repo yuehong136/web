@@ -100,6 +100,26 @@ test('a persisted exception route keeps its failed step without creating a secon
   }
 })
 
+test('a malformed explicit status cannot confirm a recovered turn', () => {
+  for (const field of ['status', 'runtime_status', 'state']) {
+    assert.equal(
+      extractSessionStatus(turn({ [field]: ' Completed ' })),
+      'success',
+    )
+    for (const value of [['success'], { toString: 'ok' }, false, 0]) {
+      const session = turn({ [field]: value })
+      assert.equal(extractSessionStatus(session), 'error')
+      assert.ok(buildSessionErrorSummary(session, traceItems))
+    }
+  }
+})
+
+test('only a string target identifies a visited exception handler', () => {
+  const dsl = snapshot({ ...handler, exception_goto: [[recover], null, 0] })
+  assert.equal(extractSessionStatus(turn({ dsl })), 'error')
+  assert.equal(extractSessionStatus(turn()), 'success')
+})
+
 test('a configured handler alone, stale output, a different turn or an unresolved sibling cannot confirm recovery', () => {
   const unrelated = 'VariableAssigner:failed'
   const invalid = snapshot(handler, [source, recover, unrelated])

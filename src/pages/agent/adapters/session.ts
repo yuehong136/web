@@ -432,7 +432,8 @@ function recoveredTurn(
     [session.status, session.runtime_status, session.state].some(
       (value) =>
         value != null &&
-        !/^(success|succeeded|done|completed|ok)$/i.test(String(value).trim()),
+        (typeof value !== 'string' ||
+          !/^(success|succeeded|done|completed|ok)$/i.test(value.trim())),
     ) ||
     user?.role !== 'user' ||
     answer?.role !== 'assistant' ||
@@ -457,7 +458,9 @@ function recoveredTurn(
       const routed =
         params.exception_method === 'goto' &&
         Array.isArray(params.exception_goto) &&
-        params.exception_goto.some((id) => later.has(id))
+        params.exception_goto.some(
+          (id: unknown) => typeof id === 'string' && later.has(id),
+        )
       const fallback =
         params.exception_method === 'comment' &&
         typeof params.exception_default_value === 'string' &&
