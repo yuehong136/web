@@ -39,6 +39,7 @@ import {
 } from '@/pages/creative/stage/use-stage'
 import { emptyTake, setKeys } from '@/pages/creative/stage/curves'
 import { useRef, useLayoutEffect, type RefObject } from 'react'
+import { MotionStudy } from '@/pages/creative/stage/motion-study'
 import './stage.css'
 import './compact.css'
 import { Inspector } from '@/pages/creative/stage/inspector'
@@ -185,6 +186,7 @@ function Top({ s }: { s: Stage }) {
       </Button>
       {s.config?.interchange && <SceneDelivery key={data.revision.id} s={s} />}
       <Button
+        disabled={!!s.audition}
         aria-label={tx('pgOutput')}
         onClick={() => {
           s.choose(null)
@@ -321,6 +323,7 @@ export function PerformanceStage(props: Commands) {
           dismiss={() => store.setState({ failure: null })}
         />
         <AddShot />
+        <MotionStudy />
         <Button variant="ghost" onClick={props.back}>
           {tx('pgBack')}
         </Button>

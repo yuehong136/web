@@ -1,0 +1,174 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  .pg-pair-field {
+    display: contents;
+  }
+  .pg-library-menu {
+    width: 100%;
+  }
+  .pg-study,
+  .pg-shelf-item {
+    display: flex;
+    align-items: center;
+    text-align: start;
+    min-width: 0;
+    gap: var(--space-sm);
+    border-radius: var(--radius-md);
+  }
+  .pg-study {
+    background: linear-gradient(
+      100deg,
+      var(--color-accent-soft),
+      var(--cs-tint)
+    );
+    color: var(--color-accent-fg);
+    border: 1px solid
+      color-mix(in srgb, var(--color-accent-fg) 24%, transparent);
+    padding: var(--space-sm) var(--space-md);
+    line-height: 1.5;
+  }
+  .pg-study span,
+  .pg-shelf-item > span {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+  }
+  .pg-study small {
+    font-size: var(--pg-small);
+    color: var(--color-fg-muted);
+  }
+  .pg-study strong {
+    color: var(--color-fg);
+  }
+  .pg-study svg {
+    width: 1rem;
+  }
+  .pg-study:hover {
+    border-color: var(--color-accent-fg);
+  }
+  .pg-shelf-item {
+    flex: 1;
+    padding: var(--space-xs);
+  }
+  .pg-shelf-item:hover {
+    background: var(--cs-tint);
+  }
+  .pg-shelf-item .pg-pose-strip {
+    width: 3.5rem;
+    height: 2.5rem;
+    color: var(--color-accent-fg);
+    background: var(--cs-tint);
+    border-radius: var(--radius-sm);
+  }
+  .pg-shelf-item > span > span,
+  .pg-moves button span {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: center;
+  }
+  .pg-shelf-item span svg,
+  .pg-moves button span svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--color-accent-fg);
+  }
+  .pg-moves {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm);
+  }
+  .pg-moves button {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm) var(--space-sm);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: radial-gradient(
+      ellipse at bottom right,
+      var(--cs-tint),
+      transparent
+    );
+  }
+  .pg-moves button:enabled:hover,
+  .pg-moves button:focus-visible {
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent-fg);
+  }
+  .pg-moves button:disabled,
+  .pg-shelf-item:disabled {
+    opacity: 0.52;
+  }
+  .pg-moves button span {
+    text-align: start;
+    justify-content: space-between;
+    font-weight: 500;
+  }
+  .pg-moves .pg-pose-strip {
+    width: 100%;
+    height: 3.6rem;
+  }
+  .pg-moves .pg-pose-strip {
+    color: color-mix(in srgb, var(--color-fg) 72%, var(--pg-track));
+  }
+  .pg-moves button:enabled:hover svg {
+    color: var(--color-accent-fg);
+  }
+  .pg-link-grip {
+    grid-column: 1/-1;
+    color: var(--color-accent-fg);
+    text-align: start;
+  }
+  .pg-link-grip:hover {
+    text-decoration: underline;
+  }
+  .pg-file-meta,
+  .pg-mapping-report {
+    display: grid;
+    gap: var(--space-xs);
+    overflow-wrap: anywhere;
+  }
+  .pg-assignment summary,
+  .pg-mapping-report summary {
+    cursor: pointer;
+    color: var(--color-accent-fg);
+  }
+  .pg-assignment .pg-setting {
+    margin-block-start: var(--space-sm);
+  }
+  .pg-mapping-report {
+    padding-inline-start: var(--space-sm);
+    border-inline-start: 2px solid var(--pg-track);
+  }
+  .pg-rehearsal {
+    position: sticky;
+    top: calc(-1 * var(--space-md));
+    z-index: 2;
+    display: grid;
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    background: var(--pg-card);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--pg-track);
+  }
+  .pg-rehearsal .pg-row:last-child button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: var(--space-xs);
+  }
+  .pg-live-dot {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--pg-track);
+  }
+  @container pg-edit (width < 17rem) {
+    .pg-rehearsal .pg-row:last-child svg {
+      display: none;
+    }
+    .pg-shelf-item .pg-pose-strip {
+      display: none;
+    }
+  }
+}

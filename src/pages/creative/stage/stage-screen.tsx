@@ -402,7 +402,7 @@ export function StageScreen({
               <span className="pg-before">
                 {s.version
                   ? tx('vLabel', { n: s.version.number })
-                  : tx(s.active ? 'pgBefore' : 'pgReference')}
+                  : tx(s.review ? 'pgBefore' : 'pgReference')}
                 {(detail || full) && s.reference && (
                   <span className="pg-readval">
                     {tx(laneName(s.lane))}{' '}
@@ -413,7 +413,7 @@ export function StageScreen({
                 )}
               </span>
               <span className="pg-after">
-                {tx(s.active ? 'pgAfter' : 'pgSelected')}
+                {tx(s.review ? 'pgAfter' : 'pgSelected')}
                 {(detail || full) && (
                   <span className="pg-readval">
                     {tx(laneName(s.lane))}{' '}
@@ -484,7 +484,7 @@ export function StageScreen({
                   ? 'pgRest'
                   : orbit
                     ? 'pgOrbit'
-                    : s.active
+                    : s.review
                       ? 'pgAfter'
                       : 'pgPreview',
               )}

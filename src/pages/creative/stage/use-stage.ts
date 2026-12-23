@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Asset } from '@/api/creative-document'
 import type { Receipt } from '@/api/creative-jobs'
-import { stageAPI } from '@/api/creative-stage'
+import { stageAPI, type FitResult } from '@/api/creative-stage'
 import {
   type Channel,
   type Joint,
@@ -46,7 +46,21 @@ import { togglePoint, writePose, inside } from '@/pages/creative/stage/pickup'
 import type { Overlay, Eye } from '@/pages/creative/stage/viewport'
 
 export type Page =
-  'pgAgent' | 'pgAct' | 'pgRig' | 'pgWardrobe' | 'pgCamera' | 'pgWork'
+  | 'pgAgent'
+  | 'pgMoves'
+  | 'pgAct'
+  | 'pgRig'
+  | 'pgWardrobe'
+  | 'pgCamera'
+  | 'pgWork'
+type Audition = {
+  id: string
+  revision: string
+  basis: PerformanceTake
+  draft: PerformanceTake
+  title: string
+  fit?: FitResult
+}
 export type Decision = {
   id: string
   job: Receipt
@@ -98,6 +112,7 @@ export function useStage({
   const [split, wipe] = useState(50)
   const [inspection, inspectPair] = useState<Pair | null>(null)
   const [immersive, expand] = useState(false)
+  const [tryout, listen] = useState<Audition | null>(null)
   const [offer, show] = useState<Decision | null>(null)
   const [deck, choose] = useState<string | null>(null)
   const [panel, inspect] = useState(true)
@@ -129,9 +144,19 @@ export function useStage({
     offer.job.revision_id === data.revision.id
       ? offer
       : null
-  const take = active?.draft ?? current
+  const audition =
+    !active &&
+    page === 'pgMoves' &&
+    tryout?.id === id &&
+    tryout.basis === current &&
+    tryout.revision === data.revision.id
+      ? tryout
+      : null
+  const review = !!active || !!audition
+  const offerId = active?.job.id ?? (audition ? 'local' : undefined)
+  const take = active?.draft ?? audition?.draft ?? current
   const aligned =
-    inspection?.clip === id && inspection.offer === active?.job.id && !rest
+    inspection?.clip === id && inspection.offer === offerId && !rest
       ? inspection
       : undefined
   const versions = useMemo(
@@ -151,13 +176,13 @@ export function useStage({
       return version
         ? savedPerformance(version, revision, clip, library, take)
         : undefined
-    return active ? current : underlying(current, aligned.span)
-  }, [aligned, version, revision, clip, library, take, active, current])
+    return review ? current : underlying(current, aligned.span)
+  }, [aligned, version, revision, clip, library, take, review, current])
   function compareVersion(target: string) {
     pause()
     if (!target) {
       inspectPair(
-        aligned && (aligned.span || active)
+        aligned && (aligned.span || review)
           ? { ...aligned, saved: undefined }
           : null,
       )
@@ -170,21 +195,21 @@ export function useStage({
     inspectPair({
       ...aligned,
       clip: id,
-      offer: active?.job.id,
+      offer: offerId,
       full: aligned?.full ?? true,
       saved: { base: data.revision.id, id: target },
     })
   }
   const compare = !!reference
   const detail = reference && inspection?.detail
-  const canCompare = !rest && (compare || !!active || !!current.pickups?.length)
+  const canCompare = !rest && (compare || review || !!current.pickups?.length)
   const full = compare && eye === 'shot' && !!inspection?.full
   function pair(mode: boolean | 'detail' | 'wipe' | 'full') {
     if (!mode) {
       inspectPair(null)
       return
     }
-    const stored = !active
+    const stored = !review
       ? pickupAt(
           current,
           frame,
@@ -192,8 +217,8 @@ export function useStage({
           lane,
         )
       : undefined
-    if (!active && !stored && !version) return
-    const tracks = active?.job.motion?.patch?.tracks
+    if (!review && !stored && !version) return
+    const tracks = active?.job.motion?.patch?.tracks ?? audition?.draft.tracks
     const keys = tracks ? keyed(tracks) : (stored?.keys ?? [])
     bind(false)
     guide('none')
@@ -208,7 +233,7 @@ export function useStage({
     inspectPair({
       full: whole,
       clip: id,
-      offer: active?.job.id,
+      offer: offerId,
       span: stored?.span,
       saved: version ? aligned?.saved : undefined,
       detail:
@@ -223,7 +248,7 @@ export function useStage({
   const playing = useDesk((s) => s.playing)
   const committing = useDesk((s) => s.committing)
   const locked = clip.locked || committing
-  const editable = !locked && !active && (!version || compare)
+  const editable = !locked && !review && (!version || compare)
   const selected =
     region?.id === id && region.end <= frames
       ? { start: region.start, end: region.end }
@@ -249,6 +274,7 @@ export function useStage({
   function pick(item: Segment) {
     if (subject.clip !== item.clip) {
       show(null)
+      listen(null)
       pair(false)
       choose(null)
       mark(null)
@@ -259,7 +285,7 @@ export function useStage({
   }
   function play() {
     bind(false)
-    if (loop) {
+    if (loop || review) {
       store.setState({ loop: { start: subject.start, end: subject.end } })
       if (!playing && frame === frames - 1)
         store.setState({ frame: subject.start })
@@ -315,6 +341,7 @@ export function useStage({
     })
     if (ok) {
       show(null)
+      listen(null)
       pair(false)
       bind(false)
       say(asset ? 'pgUndoTip' : 'pgDraft')
@@ -339,10 +366,15 @@ export function useStage({
     focus(key)
     track(articulation[key])
     layout.setEditor(false)
-    setPage(page === 'pgRig' ? 'pgRig' : 'pgAct')
+    if (page !== 'pgMoves') setPage(page === 'pgRig' ? 'pgRig' : 'pgAct')
     inspect(true)
   }
   function visit(next: Page) {
+    if (next !== 'pgMoves' && tryout) {
+      listen(null)
+      pair(false)
+      pause()
+    }
     if (next === 'pgRig') pair(false)
     layout.setEditor(false)
     setPage(next)
@@ -359,8 +391,31 @@ export function useStage({
         track(articulation[joint])
     }
   }
+  function auditionMove(
+    title: string,
+    draft: PerformanceTake,
+    fit?: FitResult,
+  ) {
+    if (locked || active || selected || draft.frames !== frames) return
+    preview(null)
+    listen({
+      id,
+      revision: data.revision.id,
+      basis: current,
+      title,
+      draft,
+      fit,
+    })
+    const touch = draft.contacts?.grasp?.touch
+    seek(
+      touch && touch < frames && !draft.contacts?.clock
+        ? touch
+        : Math.floor(frames * 0.39),
+    )
+  }
   function preview(candidate: Decision | null) {
     pause()
+    listen(null)
     show(candidate)
     pair(false)
     bind(false)
@@ -369,7 +424,15 @@ export function useStage({
     if (candidate) {
       const w = candidate.job.motion?.patch?.window
       seek(
-        w ? Math.floor((w.start + w.end - 1) / 2) : Math.floor(frames * 0.78),
+        w
+          ? Math.floor((w.start + w.end - 1) / 2)
+          : candidate.draft.contacts?.grasp &&
+              candidate.draft.contacts.grasp.touch < frames
+            ? candidate.draft.contacts.grasp.touch
+            : Math.floor(
+                frames *
+                  (candidate.draft.contacts?.floor?.L.length ? 0.39 : 0.78),
+              ),
       )
       if (w) mark({ id, ...w })
     }
@@ -407,7 +470,7 @@ export function useStage({
         if (immersive) expand(false)
         else if (layout.editor && panel) layout.closeEditor()
         else if (compare || version) pair(false)
-        else if (active) preview(null)
+        else if (review) preview(null)
         else list(false)
       }
     }
@@ -457,6 +520,9 @@ export function useStage({
     immersive,
     expand,
     active,
+    audition,
+    auditionMove,
+    review,
     preview,
     deck,
     choose,

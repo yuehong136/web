@@ -176,9 +176,18 @@ function Settings({ s }: Props) {
         value={s.take.prop}
         items={['left', 'right', 'free', 'off'] as const}
         format={(v) => tx(props[v])}
-        disabled={off}
+        disabled={off || !!s.take.contacts?.grasp}
         onChange={(prop) => s.change((t) => ({ ...t, prop }))}
       />
+      {s.take.contacts?.grasp && (
+        <button
+          type="button"
+          className="pg-link-grip"
+          onClick={() => s.visit('pgMoves')}
+        >
+          {tx('pgEditHold')}
+        </button>
+      )}
     </div>
   )
 }

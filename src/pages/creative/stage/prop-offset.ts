@@ -55,6 +55,7 @@ export function offsetTake(take: PerformanceTake, route: Route) {
   const { lane, keys } = route
   if (
     take.prop === 'off' ||
+    !!take.contacts?.grasp ||
     take.pins.includes(lane) ||
     take.tracks[lane] ||
     take.pickups?.some((p) => p.tracks[lane])

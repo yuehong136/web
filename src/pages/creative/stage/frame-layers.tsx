@@ -92,7 +92,7 @@ export function FrameLayers({
       time: frame,
       doc,
       view: s.eye === 'shot' ? 'pgShot' : 'pgOrbit',
-      draft: !!s.active,
+      draft: !!s.review,
       language: getCurrentLanguage().startsWith('zh') ? 'zh' : 'en',
       keys: new Map(),
     }

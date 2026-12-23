@@ -1,0 +1,432 @@
+import { useEffect, useRef, useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import {
+  ArrowLeft,
+  BookmarkPlus,
+  Check,
+  Columns2,
+  Footprints,
+  Hand,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { newId } from '@/api/creative'
+import { shelfSchema, type Movement } from '@/api/creative-performance'
+import {
+  actions,
+  stageAPI,
+  type ActingScore,
+  type FitResult,
+  type MovementRequest,
+  type MotionMapping,
+} from '@/api/creative-stage'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Problem, Tool, useText } from '@/pages/creative/common'
+import { useSession, useDesk } from '@/pages/creative/session'
+import { defaultScore, toMovement } from '@/pages/creative/stage/motion-ops'
+import {
+  ContactIcons,
+  names,
+  PoseStrip,
+} from '@/pages/creative/stage/motion-card'
+import {
+  Parts,
+  ScoreFields,
+  standard,
+  type Transfer,
+} from '@/pages/creative/stage/motion-options'
+import { MotionStudy } from '@/pages/creative/stage/motion-study'
+import type { Stage } from '@/pages/creative/stage/use-stage'
+import { MotionImport } from '@/pages/creative/stage/motion-import'
+import './motion-library.css'
+
+type Action = ActingScore['action']
+type InputData = MovementRequest | MotionMapping
+type Item = { preset: ActingScore } | ({ movement: Movement } & Transfer)
+const pages = ['pgClips', 'pgMap'] as const
+type Section = (typeof pages)[number]
+export type Rehearse = (title: string, request: InputData) => void
+
+function useRehearsal(s: Stage) {
+  const { pid } = useSession()
+  const request = useRef<AbortController | null>(null)
+  const basis = s.current
+  useEffect(() => () => request.current?.abort(), [basis, s.locked])
+  const run = useMutation({
+    mutationFn: async ({
+      body,
+      controller,
+    }: {
+      body: InputData
+      controller: AbortController
+    }) => {
+      if ('joints' in body) {
+        const fit = await stageAPI.retarget(pid, body, controller.signal)
+        return { draft: fit.draft, fit }
+      }
+      return {
+        draft: await stageAPI.movement(pid, body, controller.signal),
+        fit: undefined as FitResult | undefined,
+      }
+    },
+    retry: false,
+    gcTime: 0,
+  })
+  const stop = () => {
+    request.current?.abort()
+    run.reset()
+    if (s.audition) s.preview(null)
+  }
+  const play: Rehearse = (title, body) => {
+    if (s.active || s.locked || s.selected) return
+    stop()
+    s.pause()
+    const controller = new AbortController()
+    request.current = controller
+    run.mutate(
+      { body, controller },
+      {
+        onSuccess: ({ draft, fit }) => {
+          if (!controller.signal.aborted) s.auditionMove(title, draft, fit)
+        },
+      },
+    )
+  }
+  return { play, stop, pending: run.isPending, error: run.error }
+}
+
+function Review({ s, onExit }: { s: Stage; onExit: () => void }) {
+  const tx = useText()
+  const a = s.audition
+  if (!a) return null
+  return (
+    <div className="pg-rehearsal">
+      <div className="pg-row">
+        <span className="pg-live-dot" />
+        <strong className="pg-ellip">
+          {tx('pgAudition')} · {a.title}
+        </strong>
+        <div className="pg-push" />
+        <Tool label={tx('pgEndAudition')} onClick={onExit}>
+          <X />
+        </Tool>
+      </div>
+      <div className="pg-row">
+        <Button
+          variant={s.compare ? 'secondary' : 'outline'}
+          size="sm"
+          aria-pressed={s.compare}
+          onClick={() => s.pair(s.compare ? false : 'full')}
+        >
+          <Columns2 />
+          {tx('pgCompare')}
+        </Button>
+        <Button
+          size="sm"
+          disabled={s.locked}
+          onClick={() => {
+            if (s.apply(a.draft)) onExit()
+          }}
+        >
+          <Check />
+          {tx('pgApply')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function moveBlock(s: Stage, k: Action) {
+  if (s.frames < 36 || s.frames > 144) return 'pgNeedShort'
+  if (['collect', 'approach', 'cross'].includes(k)) {
+    if (!['left', 'right'].includes(s.current.prop)) return 'pgNeedProp'
+  } else if (k !== 'bow' && s.current.contacts?.grasp) return 'pgDropHold'
+  return undefined
+}
+
+function ProjectShelf({
+  s,
+  select,
+}: {
+  s: Stage
+  select: (m: Movement) => void
+}) {
+  const tx = useText()
+  const { store } = useSession()
+  const shelf = useDesk((v) => v.doc.motions) ?? []
+  const [query, find] = useState('')
+  const [name, open] = useState<{
+    id: string
+    title: string
+    rename: boolean
+  }>()
+  const filtered = shelf.filter((v) =>
+    v.name.toLowerCase().includes(query.trim().toLowerCase()),
+  )
+  const valid = !!toMovement(s.current, '_', '0'.repeat(32))
+  const change = (id: string, rename: boolean, title: string) => {
+    open({ id, rename, title })
+    s.pause()
+  }
+  function persist(items: Movement[]) {
+    if (items.length && !shelfSchema.safeParse(items).success) {
+      s.say('pgShelfFull')
+      return false
+    }
+    return store.getState().edit((doc) => {
+      const document = { ...doc }
+      if (items.length) document.motions = items
+      else delete document.motions
+      return { document }
+    })
+  }
+  function keep() {
+    if (!name || !name.title.trim()) return
+    const addition = toMovement(s.current, name.title.trim(), name.id)
+    const next = name.rename
+      ? shelf.map((m) =>
+          m.id === name.id ? { ...m, name: name.title.trim() } : m,
+        )
+      : addition
+        ? [addition, ...shelf]
+        : undefined
+    if (next && persist(next)) {
+      if (!name.rename) s.say('pgKeepDone')
+      find('')
+      open(undefined)
+    }
+  }
+  return (
+    <>
+      <div className="pg-row">
+        <h4>{tx('pgShelf')}</h4>
+        <code>{shelf.length} / 32</code>
+        <span className="pg-push" />
+        <Tool
+          label={tx('pgSaveMove')}
+          disabled={s.locked || !valid || shelf.length >= 32}
+          onClick={() => change(newId(), false, s.subject.shot.title)}
+        >
+          <BookmarkPlus />
+        </Tool>
+      </div>
+      {name ? (
+        <div className="pg-stack">
+          <Input
+            inputSize="sm"
+            value={name.title}
+            aria-label={tx('pgMoveName')}
+            maxLength={120}
+            onChange={(e) => open({ ...name, title: e.currentTarget.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) keep()
+              if (e.key === 'Escape') open(undefined)
+            }}
+          />
+          <div className="pg-row">
+            <Button size="sm" variant="outline" onClick={() => open(undefined)}>
+              {tx('cancel')}
+            </Button>
+            <Button
+              size="sm"
+              onClick={keep}
+              disabled={!name.title.trim() || s.locked}
+            >
+              {tx(name.rename ? 'rename' : 'pgKeepMove')}
+            </Button>
+          </div>
+          <p className="pg-help">{tx('pgMoveInfo')}</p>
+        </div>
+      ) : (
+        !shelf.length && (
+          <p className="pg-help">{tx(valid ? 'pgMoveInfo' : 'pgNoBody')}</p>
+        )
+      )}
+      {shelf.length > 4 && (
+        <Input
+          inputSize="sm"
+          value={query}
+          placeholder={tx('pgMotionFind')}
+          aria-label={tx('pgMotionFind')}
+          onChange={(e) => find(e.currentTarget.value)}
+        />
+      )}
+      {!!shelf.length && (
+        <div className="pg-shelf">
+          {filtered.map((move) => (
+            <div key={move.id} className="pg-row">
+              <button
+                type="button"
+                title={move.name}
+                className="pg-shelf-item"
+                disabled={s.locked || !!s.selected || s.frames > 144}
+                onClick={() => select(move)}
+              >
+                <PoseStrip move={move} />
+                <span>
+                  <strong className="pg-ellip">{move.name}</strong>
+                  <span>
+                    <code>{tx('pgFrames', { n: move.frames })}</code>
+                    <ContactIcons move={move} />
+                  </span>
+                </span>
+              </button>
+              <Tool
+                label={tx('rename') + ' · ' + move.name}
+                disabled={s.locked}
+                onClick={() => change(move.id, true, move.name)}
+              >
+                <Pencil />
+              </Tool>
+              <Tool
+                label={tx('remove') + ' · ' + move.name}
+                disabled={s.locked}
+                onClick={() => {
+                  if (persist(shelf.filter((v) => v.id !== move.id)))
+                    open(undefined)
+                }}
+              >
+                <Trash2 />
+              </Tool>
+            </div>
+          ))}
+          {!filtered.length && <p className="pg-help">{tx('pgNoneFound')}</p>}
+        </div>
+      )}
+    </>
+  )
+}
+
+export function MoveLibrary({ s }: { s: Stage }) {
+  const tx = useText()
+  const [tab, go] = useState<Section>('pgClips')
+  const { play, stop, error, pending } = useRehearsal(s)
+  const [item, choose] = useState<Item>()
+  function reset() {
+    stop()
+    choose(undefined)
+  }
+  function nameOf(v: Item) {
+    return 'preset' in v ? tx(names[v.preset.action]) : v.movement.name
+  }
+  function preview(next: Item) {
+    choose(next)
+    play(nameOf(next), { ...next, source: s.current })
+  }
+  const blocks = actions.map((k) => moveBlock(s, k))
+  const blocked = !!s.selected || s.locked || pending
+  if (s.active) return null
+  return (
+    <>
+      <SegmentedControl<Section>
+        size="sm"
+        fullWidth
+        aria-label={tx('pgMoves')}
+        value={tab}
+        onValueChange={(v) => {
+          reset()
+          go(v)
+        }}
+        options={pages.map((value) => ({ value, label: tx(value) }))}
+      />
+      <Review s={s} onExit={reset} />
+      {pending && (
+        <div className="pg-row">
+          <output>{tx('pgAwaitRequest')}</output>
+          <Tool label={tx('cancel')} onClick={reset}>
+            <X />
+          </Tool>
+        </div>
+      )}
+      <Problem reason={error} dismiss={reset} />
+      {s.selected && <p className="pg-help">{tx('pgNeedWhole')}</p>}
+      {tab === 'pgMap' ? (
+        <MotionImport s={s} play={play} stop={stop} blocked={blocked} />
+      ) : item ? (
+        <>
+          <div className="pg-row">
+            <Tool label={tx('pgClips')} onClick={reset}>
+              <ArrowLeft />
+            </Tool>
+            <h4 className="pg-ellip">{nameOf(item)}</h4>
+          </div>
+          {'preset' in item ? (
+            <ScoreFields
+              value={item.preset}
+              onChange={(preset) => {
+                stop()
+                choose({ preset })
+              }}
+            />
+          ) : (
+            <>
+              <div className="pg-row">
+                <ContactIcons move={item.movement} />
+                <span>
+                  {tx('pgImportedFrames', {
+                    from: item.movement.frames,
+                    to: s.frames,
+                  })}
+                </span>
+              </div>
+              <Parts
+                value={item}
+                onChange={(opts) => {
+                  stop()
+                  choose({ movement: item.movement, ...opts })
+                }}
+              />
+            </>
+          )}
+          {!s.audition && !pending && (
+            <Button size="sm" disabled={blocked} onClick={() => preview(item)}>
+              {tx('pgAuditionAgain')}
+            </Button>
+          )}
+          {!pending && !error && (
+            <p className="pg-help">
+              {tx(s.audition ? 'pgPreviewFirst' : 'pgPreviewModified')}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <MotionStudy onAdded={() => s.say('pgStudyAdded')} />
+          <ProjectShelf
+            s={s}
+            select={(movement) => preview({ movement, ...standard })}
+          />
+          <h4>{tx('pgProfile')}</h4>
+          <div className="pg-moves">
+            {actions.map((key, i) => (
+              <button
+                type="button"
+                key={key}
+                aria-label={tx(names[key])}
+                title={blocks[i] ? tx(blocks[i]) : tx('pgAudition')}
+                disabled={blocked || !!blocks[i]}
+                onClick={() => preview({ preset: defaultScore(key) })}
+              >
+                <PoseStrip move={key} />
+                <span>
+                  {tx(names[key])}
+                  {['walk', 'cross', 'approach'].includes(key) ? (
+                    <Footprints />
+                  ) : key === 'collect' ? (
+                    <Hand />
+                  ) : null}
+                </span>
+              </button>
+            ))}
+          </div>
+          {blocks.find(Boolean) && (
+            <p className="pg-help">{tx(blocks.find(Boolean)!)}</p>
+          )}
+        </>
+      )}
+    </>
+  )
+}

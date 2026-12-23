@@ -7,6 +7,7 @@ import {
   Sparkles,
   Clapperboard,
   Bone,
+  Footprints,
   Camera,
   Drama,
   Shirt,
@@ -15,11 +16,13 @@ import {
 import { Rig, Tracks, Wardrobe } from '@/pages/creative/stage/controls'
 import { Tool, useText } from '@/pages/creative/common'
 import type { Stage } from '@/pages/creative/stage/use-stage'
+import { MoveLibrary } from '@/pages/creative/stage/move-library'
 import './inspector.css'
 import './production.css'
 
 const tabs = [
   ['pgAgent', Sparkles],
+  ['pgMoves', Footprints],
   ['pgAct', Drama],
   ['pgRig', Bone],
   ['pgWardrobe', Shirt],
@@ -64,7 +67,13 @@ export function Inspector({ s }: { s: Stage }) {
           >
             <Icon />
             <span className="pg-ellip">
-              {tx(id === 'pgAgent' ? 'pgDirector' : id)}
+              {tx(
+                id === 'pgAgent'
+                  ? 'pgDirector'
+                  : id === 'pgAct'
+                    ? 'pgActShort'
+                    : id,
+              )}
             </span>
           </button>
         ))}
@@ -102,6 +111,8 @@ export function Inspector({ s }: { s: Stage }) {
           s.active ? null : (
             <Director s={s} brief={s.brief} revise={s.revise} submit={submit} />
           )
+        ) : s.page === 'pgMoves' ? (
+          <MoveLibrary s={s} />
         ) : s.page === 'pgRig' ? (
           <Rig s={s} />
         ) : s.page === 'pgWardrobe' ? (

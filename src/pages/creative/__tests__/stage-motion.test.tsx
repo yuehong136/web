@@ -93,3 +93,49 @@ it('mounts director modes before a camera plan exists and selects the grounded m
   expect(current.selected).toBeNull()
   expect(current.active).toBeNull()
 })
+const click = async (selector: string) => {
+  const control = host.querySelector<HTMLButtonElement>(selector)
+  expect(control?.disabled).toBe(false)
+  await act(async () => control!.click())
+}
+it('keeps a movement outside the cut during comparison and applies only on request', async () => {
+  const basis = current.current
+  const draft = {
+    ...basis,
+    tracks: { liftL: [{ frame: 20, value: 29, ease: 'smooth' as const }] },
+  }
+  const preview = vi.spyOn(stageAPI, 'movement').mockResolvedValue(draft)
+  await act(async () => current.visit('pgMoves'))
+  await click('.pg-moves button')
+  expect(preview).toHaveBeenCalledTimes(1)
+  expect(current.take).toEqual(draft)
+  expect(current.current).toBe(basis)
+  expect(current.editable).toBe(false)
+  await act(async () => current.pair('full'))
+  expect(current.reference).toBe(basis)
+  expect(current.full).toBe(true)
+  await act(async () => current.visit('pgCamera'))
+  expect(current.take).toBe(basis)
+  expect(current.compare).toBe(false)
+  await act(async () => current.visit('pgMoves'))
+  await click('.pg-moves button')
+  await click('.pg-rehearsal .pg-row:last-child button:last-child')
+  expect(current.current).toEqual(draft)
+  expect(current.audition).toBeNull()
+  expect(current.editable).toBe(true)
+})
+it('aborts a pending rehearsal if the inspector changes and prevents a late result from being applied', async () => {
+  const pending = Promise.withResolvers<typeof current.current>()
+  const api = vi.spyOn(stageAPI, 'movement').mockReturnValue(pending.promise)
+  await act(async () => current.visit('pgMoves'))
+  await click('.pg-moves button')
+  const signal = api.mock.calls[0][2]!
+  expect(signal.aborted).toBe(false)
+  await act(async () => current.visit('pgRig'))
+  expect(signal.aborted).toBe(true)
+  await act(async () => {
+    pending.resolve(current.current)
+    current.visit('pgMoves')
+  })
+  expect(current.audition).toBeNull()
+})

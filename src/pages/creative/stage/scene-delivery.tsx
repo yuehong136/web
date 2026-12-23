@@ -243,7 +243,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
   )
   const running = recent?.find(pending)
   const existing = running ?? recent?.[0]
-  const job = draft || dirty || s.active ? undefined : existing
+  const job = draft || dirty || s.review ? undefined : existing
   const ready = job?.state === 'complete'
   const occupied = history.data?.some((j) => j.kind === 'package' && pending(j))
   const eligible = video.length > 0 && video.length <= 8 && length <= 1152
@@ -311,7 +311,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
     !occupied &&
     !history.isPending &&
     !history.isError &&
-    !s.active &&
+    !s.review &&
     !dirty
   const name = tx('pgPack')
   function visit(index: number, page: 'pgWork' | 'pgRig' = 'pgWork') {
@@ -402,7 +402,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
                       : tx('pgPackCheck')}
                   </output>
                 </div>
-                {s.active ? (
+                {s.review ? (
                   <p>{tx('pgPackReview')}</p>
                 ) : dirty ? (
                   <p>{tx('saveForJob')}</p>
@@ -547,7 +547,7 @@ export function SceneDelivery({ s }: { s: Stage }) {
               <Button variant="outline" onClick={() => toggle(false)}>
                 {tx('close')}
               </Button>
-            ) : s.active ? (
+            ) : s.review ? (
               <Button onClick={() => toggle(false)}>{tx('close')}</Button>
             ) : dirty ? (
               <Button
