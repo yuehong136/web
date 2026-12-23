@@ -209,6 +209,7 @@ Most engineering guides are in Chinese.
 
 - **Knowledge** · [Parsing and GraphRAG](./src/pages/knowledge/settings/README.md) · [Metadata](./src/pages/knowledge/metadata/README.md)
 - **Apps and agents** · [Studio settings](./src/pages/studio/create-app/README.md) · [Agent execution](./src/pages/agent/runtime-contract.md) · [Sharing](./src/pages/agent/share/README.md)
+- **Cairvo Studio** · [Creative workspace](./src/pages/creative/README.md) · [3D motion editing](./src/pages/creative/P10A.md) · [Windows handoff and next steps](./src/pages/creative/CONTINUE.md)
 - **Engineering** · [Roadmap](./docs/engineering-modernization-roadmap.md) · [Frontend](./docs/agent-guidance/frontend.md) · [Runtime and security](./docs/agent-guidance/runtime.md) · [Themes](./src/themes/development-guide.md) · [Team handbook](./AI前端技术栈开发规范.md)
 
 ## Contributing

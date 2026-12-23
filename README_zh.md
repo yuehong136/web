@@ -217,6 +217,7 @@ Web 客户端以 React 19、TypeScript 7 和 Vite 8 构建。TanStack Query 管�
 
 - **知识库** · [解析与 GraphRAG](./src/pages/knowledge/settings/README.md) · [元数据](./src/pages/knowledge/metadata/README.md)
 - **应用与智能体** · [工作室设置](./src/pages/studio/create-app/README.md) · [Agent 运行方式](./src/pages/agent/runtime-contract.md) · [分享](./src/pages/agent/share/README.md)
+- **Cairvo Studio** · [创作平台](./src/pages/creative/README.md) · [三维动作编辑](./src/pages/creative/P10A.md) · [Windows 接手与后续计划](./src/pages/creative/CONTINUE.md)
 - **工程** · [路线图](./docs/engineering-modernization-roadmap.md) · [前端专题](./docs/agent-guidance/frontend.md) · [运行时与安全](./docs/agent-guidance/runtime.md) · [主题开发](./src/themes/development-guide.md) · [团队手册](./AI前端技术栈开发规范.md)
 
 <a id="contributing"></a>
