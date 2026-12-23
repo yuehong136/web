@@ -309,3 +309,38 @@ it.each([
     ).toBeUndefined()
   },
 )
+
+it.each(['en-US', 'zh-CN'] as const)(
+  'shows an explicit null or empty tool result in %s without completing a missing result',
+  async (language) => {
+    await act(async () => setProductLanguage(language))
+    const values = [null, '', 0, false, [], {}]
+    const calls = values.map((result, i) => ({
+      ...node,
+      id: 'result-' + i,
+      status: 'success' as const,
+      content: { result },
+    }))
+    await act(async () =>
+      root.render(<RunTimeline phase="completed" nodes={[...calls, node]} />),
+    )
+    const rows = host.querySelectorAll<HTMLElement>('.run-step')
+    expect(rows).toHaveLength(values.length + 1)
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('.run-trace > button')!.click(),
+    )
+    for (const [i, value] of values.entries()) {
+      const button = rows[i].querySelector<HTMLButtonElement>('button')!
+      await act(async () => button.click())
+      const details = document.getElementById(
+        button.getAttribute('aria-controls')!,
+      )!
+      expect(rows[i].dataset.stepStatus).toBe('success')
+      expect(details.textContent).toContain(JSON.stringify(value))
+      expect(details.textContent).toContain(
+        language === 'en-US' ? 'Result' : '结果',
+      )
+    }
+    expect(rows[values.length].dataset.stepStatus).toBe('unconfirmed')
+  },
+)

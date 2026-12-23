@@ -425,6 +425,7 @@ export function buildTraceRunViewModel(
   const unavailableReason = resolveUnavailableReason(input, spans)
   const summary = buildTraceRunSummary(spans)
   const issues = extractTraceIssues(spans)
+  const status = resolveRunStatus(spans, unavailableReason)
 
   if (unavailableReason) {
     issues.push({
@@ -453,7 +454,8 @@ export function buildTraceRunViewModel(
     canvasId: input.canvasId,
     sessionId: input.sessionId,
     messageId: input.messageId,
-    status: resolveRunStatus(spans, unavailableReason),
+    // Retain failed spans, issue counts and unavailable trace states.
+    status: input.recovered && status === 'error' ? 'success' : status,
     unavailableReason,
     summary,
     spans,

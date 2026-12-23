@@ -22,6 +22,87 @@ afterEach(async () => {
 })
 
 describe('Explore selected session and creation ownership', () => {
+  it.each(['error', 'workflow_finished'])(
+    'refreshes only this canvas session lists after an owned %s terminal',
+    async (event) => {
+      harness = await mountChat({ id: 'B' })
+      const lists = [
+        agentKeys.sessions('canvas'),
+        agentKeys.sessions('canvas', { page: 2, keywords: 'run' }),
+      ]
+      const unrelated = [
+        agentKeys.sessions('other'),
+        agentKeys.session('canvas', 'A'),
+      ]
+      const cache = harness.queryClient
+      for (const key of [...lists, ...unrelated]) cache.setQueryData(key, {})
+      const body = stream()
+      api.runAgentSession.mockResolvedValueOnce(body.response)
+      const { pending } = await harness.start('run')
+      for (const key of lists)
+        expect(cache.getQueryState(key)?.isInvalidated).toBe(false)
+      await act(async () => {
+        body.emit({
+          event,
+          session_id: 'B',
+          data:
+            event === 'error'
+              ? { error: 'failed' }
+              : { outputs: { content: 'done' } },
+        })
+        body.done()
+        await pending
+      })
+      expect(harness.chat.status).toBe(
+        event === 'error'
+          ? AgentRuntimeStatus.ERROR
+          : AgentRuntimeStatus.SUCCESS,
+      )
+      for (const key of lists)
+        expect(cache.getQueryState(key)?.isInvalidated).toBe(true)
+      for (const key of unrelated)
+        expect(cache.getQueryState(key)?.isInvalidated).toBe(false)
+      expect(api.runAgentSession).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('reopens the persisted recovery once and keeps the preceding step failure out of the answer', async () => {
+    const source = 'VariableAssigner:source'
+    const target = 'Message:recovery'
+    const params = {
+      exception_method: 'goto',
+      exception_goto: [target],
+      outputs: { _ERROR: { value: 'failed step' } },
+    }
+    api.fetchSession.mockResolvedValueOnce({
+      ...session('B'),
+      errors: '',
+      messages: [
+        { id: 'turn', role: 'user', content: 'run' },
+        { id: 'turn', role: 'assistant', content: 'recovered' },
+      ],
+      dsl: {
+        path: [source, target],
+        components: {
+          [source]: { obj: { component_name: 'VariableAssigner', params } },
+          [target]: { obj: { component_name: 'Message', params: {} } },
+        },
+      },
+    })
+    harness = await mountChat({ id: 'B', cached: [] })
+    await waitForState(() =>
+      expect(harness.chat.rows.getMessages().length).toBeGreaterThan(1),
+    )
+    expect(harness.chat.rows.getMessages().map((row) => row.content)).toEqual([
+      'run',
+      'recovered',
+    ])
+    expect(harness.chat.status).toBe(AgentRuntimeStatus.SUCCESS)
+    expect(harness.chat.lastError).toBeUndefined()
+    expect(api.runAgentSession).not.toHaveBeenCalled()
+    expect(api.createSession).not.toHaveBeenCalled()
+  })
+
   it('restores a cancelled session without a fabricated failed answer or the raw server message', async () => {
     const errors = 'Task has been canceled'
     api.fetchSession.mockResolvedValueOnce({ ...session('B'), errors })

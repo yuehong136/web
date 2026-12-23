@@ -139,7 +139,7 @@ export const useHomeChat = ({
       )
     }
   }, [updateMessages])
-  const scopeKey = useHomeScope({
+  const { scopeKey, authEpoch } = useHomeScope({
     identity,
     appId: selectedApp?.id,
     selectedConversationId,
@@ -565,7 +565,7 @@ export const useHomeChat = ({
   // 模型/MCP 对话不落服务端：新对话前把当前对话留到本次访问的列表里
   const localThreads = useHomeLocalThreads({
     enabled: !isAppMode,
-    identity,
+    identity: `${identity}|${authEpoch}`,
     threadIdRef: localThreadId,
     messagesRef,
     requestRef,

@@ -4,7 +4,10 @@ import {
   consumeAgentTimelineEvent,
   createInitialAgentTimelineState,
 } from '../agent-timeline'
-import { normalizeAgentSSEPayload } from '../agent-timeline-events'
+import {
+  normalizeAgentSSEPayload,
+  createTimelineNodesFromToolCalls,
+} from '../agent-timeline-events'
 import type { AgentStreamEvent, AgentTimelineState } from '../agent-timeline'
 
 const consume = (events: AgentStreamEvent[]) => {
@@ -275,4 +278,128 @@ test('an explicit unknown call id cannot complete a different pending tool with 
   assert.equal(observed.nodes[0].status, 'loading')
   assert.equal(observed.nodes[1].metadata?.callId, 'other')
   assert.equal(observed.nodes[1].status, 'error')
+})
+
+test('parallel calls keep their own terminal outcome even on duplicate, reversed and anonymous frames', () => {
+  const start = (callId: string): AgentStreamEvent => ({
+    kind: 'tool_call',
+    toolName: 'lookup',
+    callId,
+    arguments: {},
+  })
+  const result = (
+    callId?: string,
+  ): Extract<AgentStreamEvent, { kind: 'tool_result' }> => ({
+    kind: 'tool_result',
+    toolName: 'lookup',
+    callId,
+    result: 0,
+    success: true,
+  })
+  const pending = consume([start('one'), start('two')])
+  assert.equal(consumeAgentTimelineEvent(pending, result()), pending)
+  const state = consume([
+    start('one'),
+    start('two'),
+    result('two'),
+    start('two'),
+    { ...result('one'), result: 'private', success: false, error: 'private' },
+    result('one'),
+  ])
+  assert.deepEqual(
+    state.nodes.map((n) => [
+      n.metadata?.callId,
+      n.status,
+      (n.content as Record<string, unknown>).result,
+    ]),
+    [
+      ['one', 'error', undefined],
+      ['two', 'success', 0],
+    ],
+  )
+  assert.doesNotMatch(JSON.stringify(state), /private/)
+  assert.equal(consume([start('only'), result()]).nodes[0].status, 'success')
+})
+
+test('protects tool arguments and hidden results before building live or legacy history', () => {
+  const data = { nested: [{ api_key: 'sensitive-marker' }] }
+  for (const result of [
+    'Bearer sensitive-marker',
+    'answer\n(meta: trace=sensitive-marker)',
+    data,
+    'sensitive-marker'.repeat(200),
+  ]) {
+    const events = ['tool_call', 'tool_result'].flatMap((type) =>
+      normalizeAgentSSEPayload({
+        data: {
+          type,
+          content: {
+            tool_name: 'lookup',
+            arguments: data,
+            result,
+            success: true,
+            call_id: 'original',
+          },
+        },
+      }),
+    )
+    const state = consume(events)
+    const legacy = createTimelineNodesFromToolCalls([
+      { id: 'old', name: 'lookup', arguments: data, result, status: 'success' },
+    ])
+    assert.equal(state.nodes[0].status, 'success')
+    assert.equal(legacy[0].status, 'success')
+    assert.doesNotMatch(JSON.stringify([state, legacy]), /sensitive-marker/)
+  }
+  const legacy = createTimelineNodesFromToolCalls([
+    { name: 'lookup', status: 'error', result: 'private exception' },
+  ])
+  assert.doesNotMatch(JSON.stringify(legacy), /private exception/)
+})
+
+test('a repeated tool summary cannot reopen a settled analysis or overwrite the outcome', () => {
+  const state = consume([
+    { kind: 'tool_start' },
+    { kind: 'tool_end', totalCalls: 1 },
+  ])
+  assert.equal(consumeAgentTimelineEvent(state, { kind: 'tool_start' }), state)
+  assert.equal(
+    consumeAgentTimelineEvent(state, { kind: 'tool_end', totalCalls: 2 }),
+    state,
+  )
+})
+
+test('only explicit analysis completion settles a direct MCP answer without a tool call', () => {
+  const start = normalizeAgentSSEPayload({
+    data: { type: 'tool_start', content: 'Analyzing' },
+  })
+  const text = normalizeAgentSSEPayload({
+    data: { type: 'text', content: 'direct' },
+  })
+  const end = normalizeAgentSSEPayload({
+    data: { type: 'tool_end', content: { total_calls: 0 } },
+  })
+  const done = normalizeAgentSSEPayload({ data: true })
+  const failure = normalizeAgentSSEPayload({
+    retcode: 500,
+    data: { type: 'error', content: { error: 'failed' } },
+  })
+  for (const tail of [
+    [],
+    failure,
+    [...text, ...done],
+    [...text, ...end, ...done],
+  ]) {
+    const state = consume([...start, ...tail])
+    const completed = tail.includes(end[0])
+    assert.equal(
+      state.nodes.find((n) => n.id === 'tool-analysis')?.status,
+      completed ? 'success' : 'loading',
+    )
+    assert.equal(
+      state.nodes.some((n) => n.kind === 'tool'),
+      false,
+    )
+    if (completed) assert.equal(state.answer, 'direct')
+  }
 })
