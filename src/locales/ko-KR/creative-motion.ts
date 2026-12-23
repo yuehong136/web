@@ -239,4 +239,10 @@ export const motionLabels = {
   'creative.pgMillimeters': '{{value}} mm',
   'creative.pgMetricAxis': '{{part}} · mm',
   'creative.pgSecondsShort': '{{n}}초',
+  'creative.pgRootPlacement': '루트 정렬',
+  'creative.pgRootSource': '원본 궤적',
+  'creative.pgRootStart': '샷 시작점',
+  'creative.pgRootEnd': '샷 종료점',
+  'creative.pgAlignHelp':
+    '루트와 발 위치를 함께 이동합니다. 보폭과 무대 소품 위치는 유지됩니다.',
 }

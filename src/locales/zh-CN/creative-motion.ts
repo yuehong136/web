@@ -209,4 +209,9 @@ export const motionLabels = {
   pgMillimeters: '{{value}} mm',
   pgMetricAxis: '{{part}} · mm',
   pgSecondsShort: '{{n}} 秒',
+  pgRootPlacement: '走位对齐',
+  pgRootSource: '保留源轨迹',
+  pgRootStart: '对齐本镜起点',
+  pgRootEnd: '对齐本镜终点',
+  pgAlignHelp: '角色和脚步一起平移，保留步幅和台上道具的位置。',
 }

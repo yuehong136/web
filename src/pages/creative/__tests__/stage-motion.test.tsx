@@ -23,6 +23,7 @@ import {
   useTimeline,
   useSession,
 } from '@/pages/creative/session'
+import { sampleBvh } from './bvh-fixture'
 import { caps, data, space } from './studio-fixtures'
 
 let host: HTMLDivElement, root: Root, client: QueryClient, current: Stage
@@ -338,6 +339,57 @@ it('does not move the selection or the contact point during an unsaved audition'
   expect(current.take).toBe(draft)
   expect(current.current.contacts).toBeUndefined()
 })
+
+it.each([false, true])(
+  'previews joints locally, selects the placement boundary and only sends coordinates (pedestal %s)',
+  async (placed) => {
+    await act(async () => {
+      if (placed) current.change((t) => ({ ...t, contacts: contact }))
+      current.visit('pgMoves')
+      current.anchors.open('pgMap')
+    })
+    const before = current.current
+    const api = vi.spyOn(stageAPI, 'retarget').mockResolvedValue({
+      draft: before,
+      source_frames: 3,
+      scale: 1,
+      limited: [],
+      ground: 'detected',
+    })
+    const file = new File([sampleBvh()], 'private-take.bvh')
+    if (!file.text)
+      Object.defineProperty(file, 'text', { value: async () => sampleBvh() })
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!
+    Object.defineProperty(input, 'files', { value: [file] })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await vi.waitFor(async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(host.querySelector('.pg-source-plot')).toBeTruthy()
+    })
+    expect(api).not.toHaveBeenCalled()
+    expect(
+      host.querySelectorAll('.pg-source-plot path').length,
+    ).toBeGreaterThanOrEqual(3)
+    const trigger = host.querySelector('.pg-assignment')
+      ?.nextElementSibling as HTMLButtonElement
+    await act(async () => {
+      trigger.click()
+    })
+    expect(api).toHaveBeenCalledTimes(1)
+    const request = api.mock.calls[0][1]
+    expect(request.alignment).toBe(placed ? 'end' : 'start')
+    expect(request.joints.samples.map((r) => r[2])).toEqual([0, 200, 400])
+    expect(JSON.stringify(request)).not.toMatch(
+      /bvh|mixamorig|HIERARCHY|private-take/i,
+    )
+    expect(current.current).toBe(before)
+    expect(current.audition?.fit?.ground).toBe('detected')
+  },
+)
 
 it('authors an independent stance and handoff from the fitted actor and can add and merge a step', async () => {
   const at = {

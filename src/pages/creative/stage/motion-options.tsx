@@ -1,6 +1,10 @@
 import { Switch } from '@/components/ui/switch'
 import { useText } from '@/pages/creative/common'
-import type { ActingScore, MotionPart } from '@/api/creative-stage'
+import type {
+  ActingScore,
+  MotionPart,
+  MotionAlignment,
+} from '@/api/creative-stage'
 import { Menu, NumberField } from '@/pages/creative/stage/fields'
 
 export function ScoreFields({
@@ -52,8 +56,21 @@ export function ScoreFields({
     </div>
   )
 }
-export type Transfer = { region: MotionPart; mirror: boolean }
-export const standard: Transfer = { region: 'body', mirror: false }
+export type Transfer = {
+  region: MotionPart
+  mirror: boolean
+  alignment: MotionAlignment
+}
+export const standard: Transfer = {
+  region: 'body',
+  mirror: false,
+  alignment: 'source',
+}
+const alignmentLabels = {
+  source: 'pgRootSource',
+  start: 'pgRootStart',
+  end: 'pgRootEnd',
+} as const
 const partLabels = {
   body: 'pgWholeBody',
   upper: 'pgUpperBody',
@@ -61,8 +78,10 @@ const partLabels = {
 } as const
 export function Parts({
   value,
+  canAlign = true,
   onChange,
 }: {
+  canAlign?: boolean
   value: Transfer
   onChange: (body: Transfer) => void
 }) {
@@ -75,8 +94,26 @@ export function Parts({
         items={['body', 'upper', 'lower'] as const}
         value={value.region}
         format={(p) => tx(partLabels[p])}
-        onChange={(region) => onChange({ ...value, region })}
+        onChange={(region) =>
+          onChange({
+            ...value,
+            region,
+            alignment: region === 'upper' ? 'source' : value.alignment,
+          })
+        }
       />
+      {canAlign && value.region !== 'upper' && (
+        <>
+          <span>{tx('pgRootPlacement')}</span>
+          <Menu
+            label={tx('pgRootPlacement')}
+            value={value.alignment}
+            items={['source', 'start', 'end'] as const}
+            format={(k) => tx(alignmentLabels[k])}
+            onChange={(alignment) => onChange({ ...value, alignment })}
+          />
+        </>
+      )}
       <span>{tx('pgMirror')}</span>
       <Switch
         size="sm"

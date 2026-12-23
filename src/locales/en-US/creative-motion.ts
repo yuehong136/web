@@ -226,4 +226,10 @@ export const motionLabels = {
   pgMillimeters: '{{value}} mm',
   pgMetricAxis: '{{part}} · mm',
   pgSecondsShort: '{{n}}s',
+  pgRootPlacement: 'Root path',
+  pgRootSource: 'Source path',
+  pgRootStart: 'Match shot start',
+  pgRootEnd: 'Match shot end',
+  pgAlignHelp:
+    'Moves the root and foot plants together. Stride length and stage props stay fixed.',
 }

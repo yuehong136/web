@@ -249,15 +249,22 @@ export type ActingScore = {
   facing: number
   accents: []
 }
+export type MotionAlignment = 'source' | 'start' | 'end'
 export type MovementRequest = { source: PerformanceTake } & (
   | { preset: ActingScore }
-  | { movement: Movement; region: 'body' | 'upper' | 'lower'; mirror: boolean }
+  | {
+      movement: Movement
+      region: MotionPart
+      mirror: boolean
+      alignment?: MotionAlignment
+    }
 )
 export type MotionPart = 'body' | 'upper' | 'lower'
 export type SkeletonSample = { version: 'joints/1'; samples: number[][] }
 export type MotionMapping = {
   source: PerformanceTake
   joints: SkeletonSample
+  alignment?: MotionAlignment
   region: MotionPart
   mirror: boolean
   plant: boolean

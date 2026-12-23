@@ -51,7 +51,12 @@ export function MotionImport({
   }>()
   const [[start, end], trim] = useState([0, 1])
   const [list, map] = useState<number[]>([])
-  const [opts, set] = useState(standard)
+  const [opts, set] = useState<typeof standard>(() => {
+    // A timed handoff usually wants its approach to end at the prop.
+    // Preserve the start of an unmarked walk instead of snapping to stage zero.
+    const arrival = s.current.contacts?.grasp?.end
+    return { ...standard, alignment: arrival ? 'end' : 'start' }
+  })
   const [pin, anchor] = useState(true)
   const [axis, up] = useState<'Y' | 'Z'>('Y')
   const [bad, fail] = useState(false)
@@ -212,6 +217,9 @@ export function MotionImport({
               set(v)
             }}
           />
+          {opts.region !== 'upper' && (
+            <p className="pg-help">{tx('pgAlignHelp')}</p>
+          )}
           <div className="pg-setting">
             <span>{tx('pgVertical')}</span>
             <Menu

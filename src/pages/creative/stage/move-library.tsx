@@ -367,6 +367,10 @@ export function MoveLibrary({ s }: { s: Stage }) {
                 </span>
               </div>
               <Parts
+                canAlign={[
+                  item.movement.tracks,
+                  ...(item.movement.pickups ?? []).map((p) => p.tracks),
+                ].some((t) => t.shift || t.depth)}
                 value={item}
                 onChange={(opts) => {
                   stop()
