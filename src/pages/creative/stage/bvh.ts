@@ -146,8 +146,15 @@ export function measureMotion(
   file: BvhSource,
   assignment: number[],
   up: 'Y' | 'Z',
+  start = 0,
+  end = file.frames - 1,
 ): SkeletonSample {
   if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end >= file.frames ||
+    start >= end ||
     assignment.length !== roles.length ||
     assignment.some((i) => !file.names[i]) ||
     new Set(assignment).size !== roles.length
@@ -164,14 +171,17 @@ export function measureMotion(
   action.clampWhenFinished = true
   action.play()
   const samples: number[][] = []
-  const n = Math.min(180, file.frames)
+  const n = Math.min(180, end - start + 1)
   let scale = 1,
     angle = 0
   const horizontal = new Vector3(),
     axis = new Vector3(0, 1, 0)
   try {
     for (let i = 0; i < n; i++) {
-      mixer.setTime((clip.duration * i) / (n - 1))
+      // Use the original key times. Normalizing only after this seek keeps the
+      // selected start pose as origin, including a partial stride after a turn.
+      const tick = start + ((end - start) * i) / (n - 1)
+      mixer.setTime((clip.duration * tick) / (file.frames - 1))
       root.updateWorldMatrix(true, true)
       const body = joints.map((b) => {
         const v = new Vector3().setFromMatrixPosition(b.matrixWorld)

@@ -1,0 +1,49 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  .pg-source-scope {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+    border-block: 1px solid var(--color-line);
+    padding-block: var(--space-xs);
+  }
+  .pg-source-scope .pg-row {
+    flex-wrap: nowrap;
+  }
+  .pg-source-scope code {
+    white-space: nowrap;
+    flex: none;
+  }
+  .pg-source-l {
+    color: var(--color-success-fg);
+  }
+  .pg-source-r {
+    color: var(--color-accent-fg);
+  }
+  .pg-source-plot {
+    width: 100%;
+    max-height: 9rem;
+    border-radius: var(--radius-md);
+    background-image: radial-gradient(
+      var(--color-line) 0.7px,
+      transparent 0.9px
+    );
+    background-size: 13px 13px;
+    background-color: var(--cs-tint);
+  }
+  .pg-source-crop {
+    display: grid;
+    grid-template-columns: auto minmax(3rem, 1fr) auto minmax(3rem, 1fr) auto;
+    gap: var(--space-xs);
+    align-items: center;
+  }
+  .pg-source-crop .pg-number {
+    width: 100%;
+    min-width: 0;
+  }
+  .pg-source-crop input[type='number'] {
+    padding-inline: var(--space-xs);
+    min-width: 0;
+  }
+}

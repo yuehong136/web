@@ -54,6 +54,23 @@ it('maps Mixamo aliases, reads real FK, rescales limbs and emits numbers only', 
   expect(file.normalized).not.toContain('mixamorig')
   expect(() => measureMotion(file, Array(17).fill(0), 'Y')).toThrow()
 })
+it('clips at original source keys, rebases travel, and rejects invalid intervals', () => {
+  const file = openMotion(example())
+  const full = measureMotion(file, file.mapping, 'Y').samples
+  const segment = measureMotion(file, file.mapping, 'Y', 1, 2)
+  expect(segment.samples.map((row) => row[2])).toEqual([0, 200])
+  expect(segment.samples[0][14]).toBe(full[1][14] - 200)
+  expect(segment.samples[1][14]).toBe(full[2][14] - 200)
+  for (const [start, end] of [
+    [1, 1],
+    [2, 0],
+    [-1, 2],
+    [0, 3],
+    [1.1, 2],
+    [NaN, 2],
+  ])
+    expect(() => measureMotion(file, file.mapping, 'Y', start, end)).toThrow()
+})
 it('rejects malformed hierarchies, pathological clocks, non-finite and surplus samples', () => {
   const src = example()
   for (const bad of [

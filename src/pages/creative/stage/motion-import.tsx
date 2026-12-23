@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { FileUp, Replace, ScanLine } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,8 @@ import { Menu } from '@/pages/creative/stage/fields'
 import { Parts, standard } from '@/pages/creative/stage/motion-options'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import type { Rehearse } from '@/pages/creative/stage/move-library'
-import type { BvhSource } from '@/pages/creative/stage/bvh'
+import type { BvhSource, measureMotion } from '@/pages/creative/stage/bvh'
+import { MotionSource } from '@/pages/creative/stage/motion-source'
 
 const roles = [
   'pgJHips',
@@ -43,7 +44,12 @@ export function MotionImport({
 }) {
   const tx = useText()
   const input = useRef<HTMLInputElement>(null)
-  const [source, read] = useState<{ file: BvhSource; name: string }>()
+  const [source, read] = useState<{
+    file: BvhSource
+    name: string
+    measure: typeof measureMotion
+  }>()
+  const [[start, end], trim] = useState([0, 1])
   const [list, map] = useState<number[]>([])
   const [opts, set] = useState(standard)
   const [pin, anchor] = useState(true)
@@ -53,13 +59,27 @@ export function MotionImport({
   const taken = new Set(list.filter((i) => i >= 0))
   const complete = taken.size === roles.length
   const fit = s.audition?.fit
+  const joints = useMemo(() => {
+    if (!source || !complete) return null
+    try {
+      return source.measure(source.file, list, axis, start, end)
+    } catch {
+      return null
+    }
+  }, [source, complete, list, axis, start, end])
+  function range(a: number, b: number) {
+    stop()
+    s.pause()
+    s.seek(a !== start ? 0 : s.frames - 1)
+    trim([a, b])
+  }
   async function select(asset: File) {
     parsing(true)
     fail(false)
     stop()
     read(undefined)
     try {
-      const { maxBvhBytes, openMotion } =
+      const { maxBvhBytes, openMotion, measureMotion } =
         await import('@/pages/creative/stage/bvh')
       if (
         !asset.size ||
@@ -70,7 +90,8 @@ export function MotionImport({
         return
       }
       const file = openMotion(await asset.text())
-      read({ file, name: asset.name.slice(0, 120) })
+      read({ file, name: asset.name.slice(0, 120), measure: measureMotion })
+      trim([0, file.frames - 1])
       map(file.mapping)
     } catch {
       fail(true)
@@ -78,23 +99,14 @@ export function MotionImport({
       parsing(false)
     }
   }
-  async function preview() {
-    if (!source || !complete || blocked) return
-    fail(false)
-    const target = input.current
-    try {
-      const { measureMotion } = await import('@/pages/creative/stage/bvh')
-      if (!target?.isConnected) return
-      const joints = measureMotion(source.file, list, axis)
-      play(source.name, {
-        source: s.current,
-        joints,
-        ...opts,
-        plant: pin && opts.region !== 'upper',
-      })
-    } catch {
-      fail(true)
-    }
+  function preview() {
+    if (!source || !joints || blocked) return
+    play(source.name, {
+      source: s.current,
+      joints,
+      ...opts,
+      plant: pin && opts.region !== 'upper',
+    })
   }
   return (
     <>
@@ -139,11 +151,37 @@ export function MotionImport({
               })}
             </code>
           </div>
+          {joints && (
+            <MotionSource
+              s={s}
+              joints={joints}
+              start={start}
+              end={end}
+              last={source.file.frames - 1}
+              range={range}
+            />
+          )}
+          {complete && !joints && (
+            <>
+              <p role="alert" className="pg-flag">
+                {tx('pgSrcInvalid')}
+              </p>
+              {(start !== 0 || end !== source.file.frames - 1) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => range(0, source.file.frames - 1)}
+                >
+                  {tx('pgSrcClear')}
+                </Button>
+              )}
+            </>
+          )}
           {fit && (
             <div className="pg-mapping-report">
               <strong>
                 {tx('pgImportedFrames', {
-                  from: source.file.frames,
+                  from: end - start + 1,
                   to: s.frames,
                 })}
               </strong>
@@ -228,15 +266,11 @@ export function MotionImport({
               ))}
             </div>
           </details>
-          {s.frames > 144 ? (
+          {s.frames < 2 || s.frames > 144 ? (
             <p className="pg-flag">{tx('pgFitLong')}</p>
           ) : (
             !fit && (
-              <Button
-                size="sm"
-                disabled={blocked || !complete}
-                onClick={() => void preview()}
-              >
+              <Button size="sm" disabled={blocked || !joints} onClick={preview}>
                 <ScanLine />
                 {tx('pgFitApply')}
               </Button>

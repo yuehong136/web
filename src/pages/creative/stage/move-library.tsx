@@ -332,7 +332,13 @@ export function MoveLibrary({ s }: { s: Stage }) {
       {tab === 'pgTouches' ? (
         <ContactEditor s={s} />
       ) : tab === 'pgMap' ? (
-        <MotionImport s={s} play={play} stop={stop} blocked={blocked} />
+        <MotionImport
+          key={s.id}
+          s={s}
+          play={play}
+          stop={stop}
+          blocked={blocked}
+        />
       ) : item ? (
         <>
           <div className="pg-row">
