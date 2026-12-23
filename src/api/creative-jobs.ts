@@ -148,6 +148,7 @@ const receipt = z
     created_at: z.string(),
     model: z.string().nullable(),
     motion: motionSchema.optional(),
+    motion_phase: z.enum(['waiting', 'sampling', 'retarget']).optional(),
     directive: directiveSchema.optional(),
     bake: bakeSchema.optional(),
     scenes: scenes.optional(),
@@ -206,6 +207,12 @@ const receipt = z
             !!r.scenes.movie_sha256 &&
             !!r.scenes.width &&
             !!r.scenes.height))),
+  )
+  .refine(
+    (r) =>
+      !r.motion_phase ||
+      (r.motion?.intent === 'locomotion' &&
+        ['running', 'queued', 'interrupted'].includes(r.state)),
   )
   .refine((r) =>
     r.motion

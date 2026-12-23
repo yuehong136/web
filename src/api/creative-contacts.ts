@@ -71,7 +71,7 @@ export type Contacts = z.infer<typeof contactSchema>
 export type FootPlant = z.infer<typeof plant>
 export type Grip = z.infer<typeof grasp>
 export type ContactSide = Grip['side']
-export type MotionIntent = 'sequence' | 'retime'
+export type MotionIntent = 'sequence' | 'retime' | 'locomotion'
 export function validContacts(
   contacts: Contacts | undefined,
   frames: number,

@@ -282,7 +282,7 @@ const fitSchema = z
 export const motionSchema = z
   .strictObject({
     scope,
-    intent: z.enum(['sequence', 'retime']).optional(),
+    intent: z.enum(['sequence', 'retime', 'locomotion']).optional(),
     window: windowSchema.optional(),
     channels: z.array(channel).min(1).max(channels.length).optional(),
     base: z.string().regex(/^[0-9a-f]{64}$/),
@@ -308,7 +308,10 @@ export const motionSchema = z
               window &&
               patch.contacts?.grasp &&
               !patch.contacts.clock) ||
-              (intent === 'sequence' && !window)))) &&
+              (intent === 'sequence' && !window) ||
+              (intent === 'locomotion' &&
+                !window &&
+                !!patch.contacts?.floor)))) &&
         (!patch.contacts || !!intent) &&
         (!patch.fit ||
           (scope === 'camera' &&

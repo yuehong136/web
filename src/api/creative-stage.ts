@@ -40,6 +40,7 @@ const options = z.discriminatedUnion('available', [
   z.object({
     available: z.literal(true),
     interchange: z.boolean().optional(),
+    locomotion: z.boolean().optional(),
     engine: z.string(),
     build: hash,
     max_frames: frames,
@@ -71,13 +72,31 @@ export const directiveSchema = trace
       'stage_performance',
       'draft_motion',
       'compose_movement',
+      'generate_locomotion',
       'retime_grasp',
     ]),
+    generator: z
+      .object({
+        name: z.string().max(64),
+        revision: z.string().regex(/^[a-f0-9]{40}$/),
+        snapshot: z.string().regex(/^[a-f0-9]{40}$/),
+        weights: hash,
+        seed: z.int().nonnegative().max(2147483647),
+        fps: z.literal(30),
+        samples: z.int().positive().max(180),
+        frames,
+        landmarks: z.literal(17),
+        digest: hash,
+        limited: z.array(z.string().max(30)).max(50),
+        steps: z.int().min(2).max(5),
+      })
+      .optional(),
     approval: hash,
     steps: z.array(step),
   })
   .refine(
     (v) =>
+      (v.tool === 'generate_locomotion') === !!v.generator &&
       v.considered.includes(v.skill) &&
       (v.tool === 'draft_motion'
         ? v.steps.length === 0
@@ -241,7 +260,34 @@ export type MovementRequest = { source: PerformanceTake } & (
   | { preset: ActingScore }
   | { movement: Movement; region: 'body' | 'upper' | 'lower'; mirror: boolean }
 )
+export type MotionPart = 'body' | 'upper' | 'lower'
+export type SkeletonSample = { version: 'joints/1'; samples: number[][] }
+export type MotionMapping = {
+  source: PerformanceTake
+  joints: SkeletonSample
+  region: MotionPart
+  mirror: boolean
+  plant: boolean
+}
+const fitResult = z.object({
+  draft: performanceSchema,
+  source_frames: z.int().min(2).max(180),
+  scale: z.number().positive(),
+  limited: z.array(z.string().max(30)).max(50),
+  ground: z.enum(['detected', 'unresolved', 'omitted']),
+})
+export type FitResult = z.infer<typeof fitResult>
 export const stageAPI = {
+  async retarget(pid: string, body: MotionMapping, signal?: AbortSignal) {
+    return studioValue(
+      fitResult,
+      await apiClient.post<unknown>(
+        projectPath(pid) + '/performance/retarget',
+        body,
+        { ...studioConfig, signal },
+      ),
+    )
+  },
   async movement(pid: string, body: MovementRequest, signal?: AbortSignal) {
     return studioValue(
       performanceSchema,
