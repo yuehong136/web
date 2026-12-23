@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { actions } from '@/api/creative-contacts'
 import { apiClient, APIError } from '@/api/client'
 import {
   projectPath,
@@ -237,16 +238,8 @@ export type FrameUpload = {
   planes: Plate[]
   key: string
 }
-export const actions = [
-  'approach',
-  'collect',
-  'cross',
-  'walk',
-  'bow',
-  'salute',
-  'offer',
-  'guard',
-] as const
+export { actions } from '@/api/creative-contacts'
+export type ActingCue = { action: (typeof actions)[number]; touch?: number }
 export type ActingScore = {
   action: (typeof actions)[number]
   travel_cm: number

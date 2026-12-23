@@ -1,5 +1,25 @@
 import { z } from 'zod'
 
+export const actions = [
+  'approach',
+  'collect',
+  'cross',
+  'walk',
+  'bow',
+  'salute',
+  'offer',
+  'guard',
+] as const
+export const cueSchema = z
+  .strictObject({
+    action: z.enum(actions),
+    touch: z.int().min(2).max(135).optional(),
+  })
+  .refine(
+    (c) =>
+      c.touch === undefined || c.action === 'collect' || c.action === 'cross',
+  )
+
 const tick = z.int().min(0).max(144)
 const mm = z.int().min(-2500).max(2500)
 const plant = z

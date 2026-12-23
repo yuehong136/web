@@ -24,6 +24,12 @@ import { isDirty } from '@/pages/creative/desk'
 import { jointsAtCut } from '@/pages/creative/stage/junctions'
 import { FPS } from '@/pages/creative/timeline'
 import { motionTarget, spanForGrip } from '@/pages/creative/stage/motion-ops'
+import {
+  CueFields,
+  CueHint,
+  cueChoices,
+  cueFor,
+} from '@/pages/creative/stage/director-cue'
 import { DollyCard } from '@/pages/creative/stage/dolly-card'
 import { dollyPlan } from '@/pages/creative/stage/dolly'
 import { Menu } from '@/pages/creative/stage/fields'
@@ -162,23 +168,31 @@ export function Director({
     else if (task) s.mark(null)
     const g = s.current.contacts?.grasp
     const delay = g ? Math.min(6, g.end - g.lift - 1) : 6
-    revise({
-      target,
-      ...(sample && !b.text.trim()
-        ? {
-            text: tx(
-              task === 'locomotion'
-                ? 'pgWalkPrompt'
-                : task === 'retime'
-                  ? 'pgDelayPrompt'
-                  : 'pgBlockPrompt',
-              { n: Math.max(1, delay) },
-            ),
-          }
-        : {}),
-    })
+    const auto = sample && (!b.text.trim() || b.text === b.example)
+    const canFace = s.current.prop === 'left' || s.current.prop === 'right'
+    const cue =
+      auto && canFace && (task === 'sequence' || task === 'locomotion')
+        ? cueFor(task === 'sequence' ? 'collect' : 'approach', s.frames)
+        : undefined
+    const example = auto
+      ? tx(
+          task === 'locomotion'
+            ? 'pgWalkPrompt'
+            : task === 'retime'
+              ? 'pgDelayPrompt'
+              : 'pgExactTouch',
+          { n: cue?.touch ?? Math.max(1, delay) },
+        )
+      : undefined
+    revise({ target, cue, ...(example ? { text: example, example } : {}) })
   }
   const allowed = bounds(s.current, b.target, s.lane, s.selected)
+  const options = cueChoices(s.current, mode, allowed)
+  const cue = mode === 'sequence' || mode === 'locomotion' ? b.cue : undefined
+  const impossible =
+    !!cue &&
+    (!options.includes(cue.action) ||
+      (cue.touch !== undefined && cue.touch > s.frames - 9))
   const format = useDesk((v) => v.doc.format)
   const dolly =
     b.target === 'pgDolly'
@@ -198,6 +212,7 @@ export function Director({
   const tooLong = s.config && s.frames > s.config.max_frames
   const missing = !!s.config && !s.source
   const blocked =
+    impossible ||
     (mode === 'locomotion' && !s.config?.locomotion) ||
     !!dolly?.blocked ||
     !s.saved ||
@@ -226,6 +241,7 @@ export function Director({
           s.source ? { skills, asset: s.source.asset } : undefined,
           dolly?.guide,
           mode,
+          cue,
         )
       : null
   const identical = body && JSON.stringify(intent) === JSON.stringify(body)
@@ -324,7 +340,28 @@ export function Director({
           }
           onChange={(target) => direct(target)}
         />
+        {(options.length > 0 || cue) && (
+          <CueFields
+            frames={s.frames}
+            cue={cue}
+            items={options}
+            revise={(next) => {
+              const changingSample = !!b.example && b.text === b.example
+              const example =
+                next?.action === 'collect' && next.touch !== undefined
+                  ? tx('pgExactTouch', { n: next.touch })
+                  : next?.action === 'approach'
+                    ? tx('pgWalkPrompt')
+                    : ''
+              revise({
+                cue: next,
+                ...(changingSample && next ? { text: example, example } : {}),
+              })
+            }}
+          />
+        )}
       </div>
+      {impossible && <p className="pg-flag">{tx('pgCueUnavailable')}</p>}
       {mode && <p className="pg-help">{tx(explain)}</p>}
       {!allowed.length ? (
         <p className="pg-flag">
@@ -420,6 +457,7 @@ export function Director({
                 {mode === 'locomotion' ? tx('pgNumericScope') : null}
               </p>
             )}
+            {intent.motion?.cue && <CueHint cue={intent.motion.cue} />}
             <blockquote>{intent.goal}</blockquote>
             {intent.blender && (
               <>
@@ -457,7 +495,11 @@ export function Director({
               </>
             )}
             {!identical && <p role="alert">{tx('pgBreak')}</p>}
-            <p>{tx('planCharge', { n: planners.data!.max_output })}</p>
+            <p>
+              {tx(mode === 'locomotion' ? 'pgGaitCharge' : 'planCharge', {
+                n: planners.data!.max_output,
+              })}
+            </p>
             <div className="pg-row">
               <ShieldCheck className="size-icon-sm" />
               <span>{tx('pgPrivate')}</span>

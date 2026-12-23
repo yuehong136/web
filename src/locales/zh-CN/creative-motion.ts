@@ -145,4 +145,21 @@ export const motionLabels = {
   pgGripExplainer: '星仪悬在掌心定位点上方 148 mm。偏差按约束目标计算。',
   pgLiftOff: '托起',
   pgManualContact: '位置单位为毫米，时间以本镜帧为准。',
+  pgGaitCharge:
+    '最多输出 {{n}} tokens，按实际用量计费。规划成功后自动在本机生成步态候选，采纳前不会修改镜头。',
+  pgSeekContact: '定位接触帧',
+  pgTrackView: '查看曲线',
+  pgSeePlants: '显示接触目标',
+  pgHoldGrip: '固定在道具台上',
+  pgHeldGrip: '手掌持有道具',
+  pgCue: '固定动作',
+  pgCueAuto: '交给导演',
+  pgPinnedTime: '触碰帧',
+  pgPinnedAction: '仅编排「{{move}}」。',
+  pgPinnedBeat: '仅编排「{{move}}」，固定本镜第 {{n}} 帧触碰。',
+  pgCueUnavailable: '该动作与现有锁定或道具冲突，调整条件后再试。',
+  pgLocalHint: '旋转范围预警 · {{n}} 帧',
+  pgWhenLift: '拾取前请在接触面板调整星仪落点。',
+  pgExactTouch:
+    '角色已经站稳。目光先落在星仪上，伸手在本镜第 {{n}} 帧接住，停顿后托起，微微转身。',
 }

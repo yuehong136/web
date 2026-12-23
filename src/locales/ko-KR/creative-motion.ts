@@ -162,4 +162,21 @@ export const motionLabels = {
     '구체는 손바닥 기준점 위 148mm에 떠 있습니다. 해당 목표와 비교한 오차입니다.',
   'creative.pgLiftOff': '들기',
   'creative.pgManualContact': '위치는 mm, 시간은 샷 프레임 기준입니다.',
+  'creative.pgGaitCharge':
+    '최대 출력 {{n}}토큰, 사용량 기준 과금입니다. 계획이 완료되면 로컬에서 보행 후보를 생성합니다. 적용 전까지 샷은 변경되지 않습니다.',
+  'creative.pgSeekContact': '접촉 프레임 탐색',
+  'creative.pgTrackView': '곡선 보기',
+  'creative.pgSeePlants': '접촉 목표 표시',
+  'creative.pgHoldGrip': '석대에 고정',
+  'creative.pgHeldGrip': '손바닥에 연결',
+  'creative.pgCue': '동작 고정',
+  'creative.pgCueAuto': '감독에게 맡기기',
+  'creative.pgPinnedTime': '접촉 프레임',
+  'creative.pgPinnedAction': '‘{{move}}’만 허용합니다.',
+  'creative.pgPinnedBeat': '‘{{move}}’만 허용하며 샷 {{n}}프레임에 접촉합니다.',
+  'creative.pgCueUnavailable': '동작이 잠금 또는 소품과 충돌합니다.',
+  'creative.pgLocalHint': '회전 범위 경고 · {{n}}프레임',
+  'creative.pgWhenLift': '집기 전에는 접촉 패널에서 소품 위치를 조절하세요.',
+  'creative.pgExactTouch':
+    '멈춰 선 인물이 천구를 보고 손을 뻗어 샷 {{n}}프레임에 닿은 뒤 잠시 멈췄다가 들어 올리며 살짝 돌아섭니다.',
 }

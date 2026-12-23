@@ -2,7 +2,7 @@ import { memo } from 'react'
 import type { Movement } from '@/api/creative-performance'
 import type { ActingScore } from '@/api/creative-stage'
 import { emptyTake, evaluate } from '@/pages/creative/stage/curves'
-import { Footprints, Hand } from 'lucide-react'
+import { Footprints, Hand, Orbit } from 'lucide-react'
 import { useText } from '@/pages/creative/common'
 
 export const names = {
@@ -92,7 +92,16 @@ export const ContactIcons = memo(function ContactIcons({
   return (
     <>
       {move.contacts?.floor && <Footprints aria-label={tx('pgClipFoot')} />}
-      {move.contacts?.grasp && <Hand aria-label={tx('pgClipHand')} />}
+      {move.contacts?.grasp &&
+        (move.contacts.grasp.start === move.contacts.grasp.end ? (
+          <Orbit
+            aria-label={tx(
+              move.contacts.grasp.end ? 'pgHoldGrip' : 'pgHeldGrip',
+            )}
+          />
+        ) : (
+          <Hand aria-label={tx('pgClipHand')} />
+        ))}
     </>
   )
 })

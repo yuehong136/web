@@ -388,3 +388,57 @@ it('authorizes the walking model separately and restricts a handoff to one arm i
   expect(Object.keys(bank!.tracks)).toEqual(['liftL'])
   expect(bank?.contacts?.grasp).toEqual(g)
 })
+
+it('reads action pins while pending, requires the approved contact time and never mixes local retakes', () => {
+  const cue = { action: 'collect' as const, touch: 32 }
+  const source = studyShots()[1]
+  const channels = bounds(source, 'pgSequence', 'liftL', null)
+  const request = makePlan(
+    metadata,
+    source,
+    null,
+    channels,
+    { asset, skills },
+    undefined,
+    'sequence',
+    cue,
+  )
+  expect(request?.motion?.cue).toEqual(cue)
+  const waiting = {
+    scope: 'action',
+    intent: 'sequence',
+    cue,
+    base: asset,
+    patch: null,
+    channels,
+  }
+  expect(motionSchema.safeParse(waiting).success).toBe(true)
+  const grasp = {
+    start: 24,
+    end: 47,
+    touch: 32,
+    lift: 37,
+    x: 370,
+    y: 1230,
+    z: 408,
+    side: 'L',
+  }
+  const patch = {
+    tracks: { bendL: [{ frame: 20, value: 10, ease: 'smooth' }] },
+    scope: 'action',
+    note: 'Hold',
+    contacts: { version: 'contacts/1', grasp },
+  }
+  expect(motionSchema.safeParse({ ...waiting, patch }).success).toBe(true)
+  expect(
+    motionSchema.safeParse({ ...waiting, patch, cue: { ...cue, touch: 33 } })
+      .success,
+  ).toBe(false)
+  expect(
+    motionSchema.safeParse({ ...waiting, intent: 'locomotion' }).success,
+  ).toBe(false)
+  expect(
+    motionSchema.safeParse({ ...waiting, intent: 'retime', window: span })
+      .success,
+  ).toBe(false)
+})

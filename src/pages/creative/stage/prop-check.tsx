@@ -141,7 +141,7 @@ export function PropCheck({
   const done = checked !== undefined && checked !== null
   const label = done
     ? count
-      ? tx('pgPropNear', { n: count })
+      ? tx(s.take.contacts?.grasp ? 'pgLocalHint' : 'pgPropNear', { n: count })
       : tx('pgPropRoom')
     : tx(checked === null || (ready && !probe) ? 'pgNoCheck' : 'pgSweepBusy')
   const choices = open && checked ? routes(s.take, checked) : []
@@ -254,11 +254,14 @@ export function PropCheck({
                     ))}
                   </>
                 ) : (
-                  <p className="text-xs">{tx('pgRouteKeep')}</p>
+                  <p className="text-xs">
+                    {tx(s.take.contacts?.grasp ? 'pgWhenLift' : 'pgRouteKeep')}
+                  </p>
                 ))}
             </>
           )}
           {s.editable &&
+            !s.take.contacts?.grasp &&
             caps.planner &&
             s.source &&
             s.config?.choices.some((c) => c.rigs.includes(s.take.rig)) && (

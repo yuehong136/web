@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { contactSchema, validContacts } from '@/api/creative-contacts'
+import {
+  contactSchema,
+  validContacts,
+  cueSchema,
+} from '@/api/creative-contacts'
 import type { Format } from '@/api/creative-document'
 
 // Keep these physical controls in sync with api/media/studio_blocking.py.
@@ -282,6 +286,7 @@ const fitSchema = z
 export const motionSchema = z
   .strictObject({
     scope,
+    cue: cueSchema.optional(),
     intent: z.enum(['sequence', 'retime', 'locomotion']).optional(),
     window: windowSchema.optional(),
     channels: z.array(channel).min(1).max(channels.length).optional(),
@@ -297,6 +302,18 @@ export const motionSchema = z
       })
       .nullable(),
   })
+  .refine(
+    ({ cue, scope, window, intent, patch }) =>
+      !cue ||
+      (scope === 'action' &&
+        !window &&
+        (intent === 'sequence' ||
+          (intent === 'locomotion' &&
+            ['approach', 'cross', 'walk'].includes(cue.action))) &&
+        (!patch ||
+          cue.touch === undefined ||
+          patch.contacts?.grasp?.touch === cue.touch)),
+  )
   .refine(
     ({ scope, patch, window, channels, intent }) =>
       !patch ||

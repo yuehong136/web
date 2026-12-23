@@ -13,7 +13,7 @@ import {
   type Dolly,
   type PerformanceTake,
 } from '@/api/creative-performance'
-import type { StageChoice, StageOptions } from '@/api/creative-stage'
+import type { ActingCue, StageChoice, StageOptions } from '@/api/creative-stage'
 import { matchesPerformance } from '@/api/creative-checksum'
 import { writable, scopeFor } from '@/pages/creative/stage/axes'
 import { overlay } from '@/pages/creative/stage/curves'
@@ -37,6 +37,8 @@ export type Limit = keyof typeof limits
 export const targets = Object.keys(limits) as Limit[]
 export type Brief = {
   text: string
+  cue?: ActingCue
+  example?: string
   model: string
   target: Limit
   methods?: string[]
@@ -87,6 +89,7 @@ export function makePlan(
   signed?: { skills: StageChoice[]; asset: string },
   dolly?: Dolly,
   mode?: MotionIntent,
+  cue?: ActingCue,
 ): Plan | null {
   const goal = input.goal.trim()
   const [first, ...extra] = signed?.skills ?? []
@@ -116,6 +119,7 @@ export function makePlan(
       source,
       ...(dolly ? { dolly } : {}),
       ...(mode ? { intent: mode } : {}),
+      ...(cue && (mode === 'sequence' || mode === 'locomotion') ? { cue } : {}),
       channels: allowed,
       ...(window ? { window } : {}),
     },

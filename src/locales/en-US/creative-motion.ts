@@ -155,4 +155,21 @@ export const motionLabels = {
     'The sphere floats 148 mm above the palm locator. Error is measured against that target.',
   pgLiftOff: 'Lift',
   pgManualContact: 'Positions in mm, times in shot frames.',
+  pgGaitCharge:
+    'Up to {{n}} output tokens, billed by usage. On success a local model generates a gait preview. Only applying changes your shot.',
+  pgSeekContact: 'Seek contact frame',
+  pgTrackView: 'Show curves',
+  pgSeePlants: 'Show contact targets',
+  pgHoldGrip: 'Anchored to plinth',
+  pgHeldGrip: 'Following palm',
+  pgCue: 'Lock action',
+  pgCueAuto: 'Director’s choice',
+  pgPinnedTime: 'Touch frame',
+  pgPinnedAction: 'Only “{{move}}” is allowed.',
+  pgPinnedBeat: 'Only “{{move}}” with touch at frame {{n}}.',
+  pgCueUnavailable: 'The action conflicts with the current locks or prop.',
+  pgLocalHint: 'Clearance alert · {{n}} frames',
+  pgWhenLift: 'Edit the resting prop position in Contacts before pickup.',
+  pgExactTouch:
+    'The actor is standing still. Look at the sphere, reach, make contact on local frame {{n}}, pause, lift it and turn slightly.',
 }

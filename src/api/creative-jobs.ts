@@ -236,6 +236,7 @@ export type Plan = {
   motion?: {
     scope: MotionScope
     intent?: import('@/api/creative-contacts').MotionIntent
+    cue?: import('@/api/creative-stage').ActingCue
     dolly?: Dolly
     source: PerformanceTake
     window?: MotionWindow
