@@ -34,7 +34,7 @@ import '@/components/chat/app-chat-message.css'
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const stringify = (value: unknown): string => {
-  if (typeof value === 'string') return value
+  if (typeof value === 'string') return value || '""'
   try {
     return JSON.stringify(value, null, 2) ?? String(value)
   } catch {
@@ -231,7 +231,9 @@ function ToolStep({
               )}
               {(['arguments', 'result', 'error'] as const).map(
                 (key) =>
-                  hasValue(payload[key]) && (
+                  (key === 'result' && status === 'success'
+                    ? payload.result !== undefined
+                    : hasValue(payload[key])) && (
                     <div key={key} className="space-y-space-xs">
                       <p className="text-xs font-medium text-fg-subtle">
                         {t(`chat.runTimeline.${key}`)}

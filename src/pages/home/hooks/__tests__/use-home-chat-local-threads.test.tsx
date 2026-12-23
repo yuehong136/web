@@ -4,10 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createInitialAgentTimelineState } from '@/lib/streaming'
 import { toast } from '@/lib/toast'
+import { useAuthStore } from '@/stores/auth'
 import { setProductLanguage } from '@/locales/i18n'
 import type { DialogApp } from '@/types/api'
 import { streamMCPAgentChat } from '../../utils/mcp-agent-stream'
 import { useHomeChat } from '../useHomeChat'
+import { sse } from './stream-fixtures'
 import {
   MCP_TIMEOUT_MAX,
   MCP_TIMEOUT_MIN,
@@ -261,4 +263,77 @@ it('keeps app conversations out of the local list', async () => {
   await act(async () => chat.startNewChat())
   expect(chat.localThreads).toEqual([])
   expect(streamMCPAgentChat).not.toHaveBeenCalled()
+})
+
+it('does not reopen a prior visit after leaving and returning to the same identity', async () => {
+  answerEveryTurn()
+  await ask('private')
+  await act(async () => chat.startNewChat())
+  const [thread] = chat.localThreads
+  await render({ identity: 'other:tenant' })
+  await render()
+  expect(chat.localThreads).toEqual([])
+  await act(async () => chat.openLocalThread(thread.id))
+  expect(contents()).toEqual([])
+})
+
+it('revokes saved local turns on a batched auth transition without putting the token in the key', async () => {
+  const original = useAuthStore.getState()
+  try {
+    answerEveryTurn()
+    await ask('private')
+    await act(async () => chat.startNewChat())
+    expect(chat.localThreads).toHaveLength(1)
+    await act(async () => {
+      useAuthStore.setState({ token: 'fixture-other' })
+      useAuthStore.setState(original)
+    })
+    expect(chat.localThreads).toEqual([])
+  } finally {
+    await act(async () => useAuthStore.setState(original))
+  }
+})
+
+it('keeps only the call identity and outcome when this turn opted out of tool details', async () => {
+  const transport = await vi.importActual<
+    typeof import('../../utils/mcp-agent-stream')
+  >('../../utils/mcp-agent-stream')
+  vi.mocked(streamMCPAgentChat).mockImplementation(transport.streamMCPAgentChat)
+  const call = { tool_name: 'lookup', call_id: 'real-call' }
+  const fetchMock = vi.fn(async () =>
+    sse(
+      {
+        data: {
+          type: 'tool_call',
+          content: { ...call, arguments: { city: 'details-private' } },
+        },
+      },
+      {
+        data: {
+          type: 'tool_result',
+          content: { ...call, result: 'details-private', success: true },
+        },
+      },
+      { data: { type: 'text', content: 'OK' } },
+      { data: true },
+    ),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  useHomeChatOptions.getState().setVerboseToolUse(false)
+  await ask('question')
+  expect(fetchMock).toHaveBeenCalledOnce()
+  const [step] = chat.transcript.getMessages().at(-1)!.timelineNodes!
+  expect(step).toMatchObject({
+    status: 'success',
+    metadata: { toolName: 'lookup', callId: 'real-call' },
+  })
+  expect(JSON.stringify(step)).not.toContain('details-private')
+  await act(async () => chat.startNewChat())
+  useHomeChatOptions.getState().setVerboseToolUse(true)
+  await act(async () => chat.openLocalThread(chat.localThreads[0].id))
+  expect(JSON.stringify(chat.transcript.getMessages())).not.toContain(
+    'details-private',
+  )
+  expect(contents()).toEqual(['question', 'OK'])
+  expect(fetchMock).toHaveBeenCalledOnce()
 })

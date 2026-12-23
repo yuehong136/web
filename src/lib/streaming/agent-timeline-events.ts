@@ -1,7 +1,8 @@
-import type {
-  AgentStreamEvent,
-  AgentTimelineNode,
-  AgentTimelineStatus,
+import {
+  toolDetail,
+  type AgentStreamEvent,
+  type AgentTimelineNode,
+  type AgentTimelineStatus,
 } from './agent-timeline'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
@@ -163,15 +164,16 @@ export const createTimelineNodesFromToolCalls = (
         ? 'loading'
         : call.status || (call.result === undefined ? 'abort' : 'success')
     const id = call.id || `legacy-tool-${index}`
+    const result = status === 'success' ? toolDetail(call.result) : undefined
     return {
       id,
       kind: 'tool',
       title: call.name || '工具调用',
-      description: compactText(call.result) || '历史工具调用',
+      description: compactText(result),
       status,
       content: {
-        arguments: call.arguments || {},
-        result: call.result,
+        arguments: toolDetail(call.arguments) ?? {},
+        result,
       },
       metadata: {
         toolName: call.name,
