@@ -179,4 +179,31 @@ export const motionLabels = {
   'creative.pgWhenLift': '집기 전에는 접촉 패널에서 소품 위치를 조절하세요.',
   'creative.pgExactTouch':
     '멈춰 선 인물이 천구를 보고 손을 뻗어 샷 {{n}}프레임에 닿은 뒤 잠시 멈췄다가 들어 올리며 살짝 돌아섭니다.',
+  'creative.pgContactDrag':
+    '활성 지점을 드래그하세요. 발은 바닥을 따라, 소품은 화면을 따라 이동합니다.',
+  'creative.pgAnchorHint':
+    '오차를 선택하면 가장 큰 오차가 있는 프레임으로 이동합니다',
+  'creative.pgWeightBearing': '지지 중',
+  'creative.pgInAir': '내딛는 중',
+  'creative.pgTimingOnly': '시점 · 현재 샷 프레임',
+  'creative.pgAnchorLimits':
+    '오차가 1mm를 넘었습니다. 대상 거리와 관절 범위를 확인하세요.',
+  'creative.pgUnconstrained': '접촉 제약 없음',
+  'creative.pgContactTime': '{{part}} · {{frame}} 프레임',
+  'creative.pgEarlyPrompt':
+    '선택 구간의 잡기만 바꾸고 접촉과 들어 올리기를 {{n}}프레임 앞당기세요.',
+  'creative.pgFreeWalkPrompt':
+    '오른발부터 앞으로 80cm 걷고 멈춘 후 살짝 몸을 돌리세요.',
+  'creative.pgFreeBlockPrompt':
+    '자세를 잡고 손을 들어 인사한 뒤 팔을 부드럽게 내리세요.',
+  'creative.pgCheckShot': '카메라 뷰에서 확인',
+  'creative.pgHoldTime':
+    '접촉부터 들어 올리기까지 손바닥이 고정됩니다. 전후 포즈를 조정할 수 있습니다.',
+  'creative.pgMarkShift': '이전 버전',
+  'creative.pgChooseFoot': '지지 구간 선택',
+  'creative.pgDragRuler': '접촉 트랙에서 이동',
+  'creative.pgStepOrder': '{{n}}번째 걸음',
+  'creative.pgReposition': '착지점 편집',
+  'creative.pgNoHoldSample': '편집 후 접촉 샘플 없음',
+  'creative.pgAnchorPeak': '{{part}} 오차 {{mm}}mm · {{frame}}프레임',
 }

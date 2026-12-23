@@ -1,0 +1,174 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  .pg-anchor-alert {
+    position: absolute;
+    top: var(--space-sm);
+    inset-inline-start: var(--space-sm);
+    max-width: calc(100% - 2 * var(--space-sm));
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm);
+    color: var(--color-warning-fg);
+    background: var(--pg-card);
+    border: 1px solid
+      color-mix(in srgb, var(--color-warning-fg) 65%, transparent);
+    border-radius: var(--radius-md);
+    font-size: var(--pg-small);
+    font-variant-numeric: tabular-nums;
+  }
+  .pg-anchor-alert:hover {
+    border-color: currentColor;
+  }
+  .pg-anchor-alert svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  .pg-studio [data-effector='L'] {
+    --pg-beat: var(--color-success-fg);
+  }
+  .pg-studio [data-effector='R'] {
+    --pg-beat: var(--color-accent-fg);
+  }
+  .pg-studio [data-effector='grasp'] {
+    --pg-beat: var(--color-warning-fg);
+  }
+  .pg-target-selector,
+  .pg-gap-list {
+    min-width: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+  }
+  .pg-target-selector button,
+  .pg-foot-spans button,
+  .pg-gap-list button {
+    border-radius: var(--radius-md);
+    display: flex;
+    gap: var(--space-xs);
+    color: var(--color-fg-muted);
+    border: 1px solid var(--color-line);
+    padding: var(--space-xs);
+    min-height: 2rem;
+    align-items: center;
+    justify-content: center;
+    background: var(--pg-card);
+    font-size: var(--pg-small);
+    font-weight: 500;
+  }
+  .pg-target-selector button:hover,
+  .pg-foot-spans button:hover,
+  .pg-gap-list button:hover {
+    background: var(--cs-tint);
+    color: var(--color-fg);
+  }
+  .pg-target-selector button i {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: var(--pg-beat);
+  }
+  .pg-target-selector button[aria-pressed='true'] {
+    color: var(--color-fg);
+    border-color: color-mix(in srgb, var(--pg-beat) 65%, transparent);
+    background: color-mix(in srgb, var(--pg-beat) 10%, transparent);
+  }
+  .pg-target-selector button svg,
+  .pg-anchor-report svg {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  .pg-target-sheet,
+  .pg-anchor-report {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    padding: var(--space-sm);
+    background: var(--cs-tint);
+    font-size: var(--pg-small);
+  }
+  .pg-target-sheet > h4 {
+    font-weight: 500;
+    color: var(--color-fg-muted);
+    font-size: inherit;
+  }
+  .pg-contact-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm);
+  }
+  .pg-contact-fields[data-axes='true'] {
+    grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr));
+  }
+  .pg-contact-fields > div {
+    display: flex;
+    gap: var(--space-xs);
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pg-contact-fields:not([data-axes='true']) > div {
+    flex-wrap: wrap;
+  }
+  .pg-contact-fields .pg-number {
+    min-width: 0;
+  }
+  .pg-contact-fields .pg-number input {
+    background: var(--pg-card);
+    border: 1px solid var(--color-line);
+    color: var(--color-fg);
+    width: 3.3rem;
+    min-height: 1.8rem;
+  }
+  .pg-contact-fields .pg-number input:focus-visible {
+    border-color: var(--pg-active);
+  }
+  .pg-target-sheet :is(.pg-help, p),
+  .pg-anchor-report p {
+    margin: 0;
+  }
+  .pg-foot-spans {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  .pg-foot-spans button {
+    flex: 1;
+    white-space: nowrap;
+    min-height: 1.8rem;
+  }
+  .pg-foot-spans button[aria-pressed='true'] {
+    color: var(--color-accent-fg);
+    background: var(--color-accent-soft);
+    border-color: var(--pg-track);
+  }
+  .pg-anchor-report {
+    background: transparent;
+  }
+  .pg-gap-list button {
+    flex-direction: column;
+    gap: 0;
+    border-color: transparent;
+    background: var(--cs-tint);
+  }
+  .pg-gap-list button:hover {
+    border-color: var(--color-line);
+  }
+  .pg-gap-list button code {
+    color: var(--color-fg);
+    white-space: nowrap;
+    font-size: var(--pg-small);
+    letter-spacing: -0.03em;
+  }
+  .pg-gap-list button[data-warn='true'] code,
+  .pg-anchor-report .pg-warning {
+    color: var(--color-warning-fg);
+  }
+  .pg-gap-list button[data-warn='true'] {
+    background: color-mix(in srgb, var(--color-warning-fg) 10%, transparent);
+  }
+}

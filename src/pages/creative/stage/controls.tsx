@@ -24,6 +24,7 @@ import {
   unit,
   writable,
 } from '@/pages/creative/stage/axes'
+import { pickContact } from '@/pages/creative/stage/contact-view'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 
 type Props = { s: Stage }
@@ -183,7 +184,7 @@ function Settings({ s }: Props) {
         <button
           type="button"
           className="pg-link-grip"
-          onClick={() => s.visit('pgMoves')}
+          onClick={() => pickContact(s, { lane: 'grasp', index: 0 })}
         >
           {tx('pgEditHold')}
         </button>

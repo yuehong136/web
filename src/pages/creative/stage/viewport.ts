@@ -10,6 +10,11 @@ import {
   WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three'
+import {
+  contactMarkers,
+  type Handle,
+  type ContactMode,
+} from '@/pages/creative/stage/contact-markers'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
@@ -47,6 +52,7 @@ export type Display = {
   split: number
   eye: Eye
   overlay: Overlay
+  contactMode?: ContactMode
   rest: boolean
   joint: Joint
   writable: boolean
@@ -54,7 +60,7 @@ export type Display = {
   reach: (values: Partial<Pose>, id: number) => void
 }
 type Region = readonly [x: number, y: number, width: number, height: number]
-type Hit = { key: Joint; x: number; y: number }
+type Hit = { key: Joint; x: number; y: number; anchor?: Handle }
 const links: [Joint, Joint][] = [
   ['Hips', 'Spine2'],
   ['Spine2', 'Neck'],
@@ -79,6 +85,7 @@ const links: [Joint, Joint][] = [
 const degree = 180 / Math.PI
 let dragSequence = 0
 type Drag = {
+  target?: Handle['target']
   id: number
   seq: number
   at: number
@@ -185,7 +192,9 @@ export class Viewport {
         ui.eye !== this.drag.eye ||
         ui.frame !== this.drag.at ||
         ui.rest ||
-        ui.overlay === 'none')
+        (this.drag.target
+          ? !ui.contactMode
+          : ui.overlay === 'none' || !!ui.contactMode))
     )
       this.release()
     this.ui = ui
@@ -312,6 +321,18 @@ export class Viewport {
     const { paint: g, width: w, height: h, ui } = this
     g.clearRect(0, 0, w, h)
     this.hits = []
+    if (ui.contactMode && !ui.before) {
+      this.hits = contactMarkers(
+        g,
+        this.camera,
+        w,
+        h,
+        ui.take,
+        ui.frame,
+        ui.contactMode.point,
+      )
+      return
+    }
     if (ui.overlay === 'none' || ui.before) return
     const accent = getComputedStyle(this.canvas)
       .getPropertyValue('--stage-handle')
@@ -395,17 +416,22 @@ export class Viewport {
     event.preventDefault()
     event.stopImmediatePropagation()
     const { ui } = this
-    ui.select(hit.key)
+    if (hit.anchor) ui.contactMode?.pick(hit.anchor.target)
+    else ui.select(hit.key)
     this.canvas.focus({ preventScroll: true })
-    if (ui.rest || !isHand(hit.key) || !ui.writable) return
-    const anchor = this.rig.skin.point(hit.key)
+    if (ui.rest || !(hit.anchor?.editable ?? isHand(hit.key)) || !ui.writable)
+      return
+    const anchor = hit.anchor?.world.clone() ?? this.rig.skin.point(hit.key)
     const plane = new Plane().setFromNormalAndCoplanarPoint(
-      this.camera.getWorldDirection(new Vector3()),
+      hit.anchor && hit.anchor.target.lane !== 'grasp'
+        ? new Vector3(0, 1, 0)
+        : this.camera.getWorldDirection(new Vector3()),
       anchor,
     )
     const point = this.onPlane(event, plane)
     if (!point) return
     this.drag = {
+      target: hit.anchor?.target,
       id: event.pointerId,
       seq: ++dragSequence,
       eye: ui.eye,
@@ -430,6 +456,10 @@ export class Viewport {
     const dest = this.onPlane(event, d.plane)
     if (!dest) return
     this.canvas.style.cursor = 'grabbing'
+    if (d.target) {
+      this.ui.contactMode?.move(d.target, dest.add(d.offset), d.seq)
+      return
+    }
     const controls = this.rig.reach(
       this.ui.take,
       d.at,
@@ -490,7 +520,12 @@ export class Viewport {
         work ??= framing(rig, take, aspect, this.art.star)
         const risks = work.advance(12)
         return risks
-          ? { risks, minimum: work.minimum, probe: work.probe }
+          ? {
+              risks,
+              minimum: work.minimum,
+              probe: work.probe,
+              anchors: work.anchors,
+            }
           : null
       } finally {
         rig.pose(

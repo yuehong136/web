@@ -177,11 +177,23 @@ export function Director({
     const example = auto
       ? tx(
           task === 'locomotion'
-            ? 'pgWalkPrompt'
+            ? canFace
+              ? 'pgWalkPrompt'
+              : 'pgFreeWalkPrompt'
             : task === 'retime'
-              ? 'pgDelayPrompt'
-              : 'pgExactTouch',
-          { n: cue?.touch ?? Math.max(1, delay) },
+              ? delay > 0
+                ? 'pgDelayPrompt'
+                : 'pgEarlyPrompt'
+              : canFace
+                ? 'pgExactTouch'
+                : 'pgFreeBlockPrompt',
+          {
+            n:
+              cue?.touch ??
+              (delay > 0
+                ? delay
+                : Math.max(1, Math.min(6, g ? g.touch - g.start - 1 : 1))),
+          },
         )
       : undefined
     revise({ target, cue, ...(example ? { text: example, example } : {}) })

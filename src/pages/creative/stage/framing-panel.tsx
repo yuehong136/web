@@ -59,7 +59,7 @@ export function FramingPanel({
       cancelAnimationFrame(request)
     }
   }, [report, take, aspect, playing, view, asset, keep])
-  if (take.frames > 144) return null
+  if (take.frames > 144 || s.eye === 'orbit') return null
   const risks = report?.risks
   const label = risks?.length
     ? tx('pgFramingRisk', { n: risks.length })

@@ -1,4 +1,5 @@
 import {
+  Footprints,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
@@ -17,7 +18,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { channels, controls, type Keyframe } from '@/api/creative-performance'
 import { Button } from '@/components/ui/button'
 import { Tool, useText } from '@/pages/creative/common'
@@ -34,6 +35,7 @@ import { display, laneName, secondAt, unit } from '@/pages/creative/stage/axes'
 import { NumberField, Menu } from '@/pages/creative/stage/fields'
 import { MotionGraph } from '@/pages/creative/stage/motion-graph'
 import type { Stage } from '@/pages/creative/stage/use-stage'
+import { ContactLanes } from '@/pages/creative/stage/contact-lanes'
 import './motion-dock.css'
 
 const modes: Keyframe['ease'][] = ['smooth', 'linear', 'hold']
@@ -199,10 +201,27 @@ export function MotionDock({ s }: { s: Stage }) {
   const { frame, frames, subject, take, lane } = s
   const { toggle: toggleRef } = s.layout
   const stamp = timecode(subject.start + frame)
+  const [override, setOverride] = useState<{ context: string; show: boolean }>()
+  const context = [
+    s.id,
+    s.page,
+    s.anchors.section,
+    s.active?.job.id,
+    !!s.audition,
+  ].join('.')
+  const show =
+    !!s.take.contacts &&
+    !s.layout.compact &&
+    (override?.context === context
+      ? override.show
+      : s.page === 'pgMoves' || !!s.active?.job.motion?.intent)
+  const swap = () => setOverride({ context, show: !show })
   return (
     <section
       className="pg-dock"
-      aria-label={tx(s.layout.compact ? 'timeline' : 'pgCurve')}
+      aria-label={tx(
+        s.layout.compact ? 'timeline' : show ? 'pgAnchors' : 'pgCurve',
+      )}
     >
       <div className="pg-shuttle">
         <div className="pg-row">
@@ -261,6 +280,15 @@ export function MotionDock({ s }: { s: Stage }) {
           <code>/ {frames - 1}</code>
         </div>
         <span className="pg-push" />
+        {!!s.take.contacts && !s.layout.compact && !s.immersive && (
+          <Tool
+            label={tx(show ? 'pgCurve' : 'pgSeePlants')}
+            active={show}
+            onClick={swap}
+          >
+            <Footprints />
+          </Tool>
+        )}
         <div className="pg-row pg-lane-count" title={tx('pgCurveTip')}>
           <Diamond />
           <span>{tx(laneName(lane))}</span>
@@ -305,7 +333,11 @@ export function MotionDock({ s }: { s: Stage }) {
           </button>
         ))}
       </nav>
-      {!s.layout.compact && <Curves s={s} />}
+      {show ? (
+        <ContactLanes s={s} curves={swap} />
+      ) : (
+        !s.layout.compact && <Curves s={s} />
+      )}
     </section>
   )
 }

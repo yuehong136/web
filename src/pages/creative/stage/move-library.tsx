@@ -41,13 +41,19 @@ import {
 import { MotionStudy } from '@/pages/creative/stage/motion-study'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import { MotionImport } from '@/pages/creative/stage/motion-import'
+import {
+  AnchorReport,
+  ContactEditor,
+} from '@/pages/creative/stage/contact-editor'
+import {
+  sections,
+  type MotionSection,
+} from '@/pages/creative/stage/contact-view'
 import './motion-library.css'
 
 type Action = ActingScore['action']
 type InputData = MovementRequest | MotionMapping
 type Item = { preset: ActingScore } | ({ movement: Movement } & Transfer)
-const pages = ['pgClips', 'pgMap'] as const
-type Section = (typeof pages)[number]
 export type Rehearse = (title: string, request: InputData) => void
 
 function useRehearsal(s: Stage) {
@@ -302,7 +308,7 @@ function ProjectShelf({
 
 export function MoveLibrary({ s }: { s: Stage }) {
   const tx = useText()
-  const [tab, go] = useState<Section>('pgClips')
+  const tab = s.anchors.section
   const { play, stop, error, pending } = useRehearsal(s)
   const [item, choose] = useState<Item>()
   function reset() {
@@ -321,16 +327,17 @@ export function MoveLibrary({ s }: { s: Stage }) {
   if (s.active) return null
   return (
     <>
-      <SegmentedControl<Section>
+      <SegmentedControl<MotionSection>
         size="sm"
         fullWidth
         aria-label={tx('pgMoves')}
         value={tab}
         onValueChange={(v) => {
           reset()
-          go(v)
+          s.anchors.open(v)
+          s.guide('none')
         }}
-        options={pages.map((value) => ({ value, label: tx(value) }))}
+        options={sections.map((value) => ({ value, label: tx(value) }))}
       />
       <Review s={s} onExit={reset} />
       {pending && (
@@ -342,8 +349,13 @@ export function MoveLibrary({ s }: { s: Stage }) {
         </div>
       )}
       <Problem reason={error} dismiss={reset} />
-      {s.selected && <p className="pg-help">{tx('pgNeedWhole')}</p>}
-      {tab === 'pgMap' ? (
+      {s.audition && <AnchorReport s={s} />}
+      {s.selected && tab !== 'pgTouches' && (
+        <p className="pg-help">{tx('pgNeedWhole')}</p>
+      )}
+      {tab === 'pgTouches' ? (
+        <ContactEditor s={s} />
+      ) : tab === 'pgMap' ? (
         <MotionImport s={s} play={play} stop={stop} blocked={blocked} />
       ) : item ? (
         <>

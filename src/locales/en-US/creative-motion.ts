@@ -172,4 +172,28 @@ export const motionLabels = {
   pgWhenLift: 'Edit the resting prop position in Contacts before pickup.',
   pgExactTouch:
     'The actor is standing still. Look at the sphere, reach, make contact on local frame {{n}}, pause, lift it and turn slightly.',
+  pgContactDrag:
+    'Drag an active marker to reposition it. Feet follow the floor, the prop follows the view plane.',
+  pgAnchorHint: 'Select an error to see the frame with the largest deviation',
+  pgWeightBearing: 'Planted',
+  pgInAir: 'Swing',
+  pgTimingOnly: 'Timing · shot frames',
+  pgAnchorLimits: 'Over 1 mm off target. Check reach and joint limits.',
+  pgUnconstrained: 'Unconstrained',
+  pgContactTime: '{{part}} · frame {{frame}}',
+  pgEarlyPrompt:
+    'Adjust the selected grasp only. Move contact and lift {{n}} frames earlier.',
+  pgFreeWalkPrompt:
+    'Start on the right foot. Walk 80 cm forward, settle, then turn slightly.',
+  pgFreeBlockPrompt: 'Settle, raise a hand in greeting and gently lower it.',
+  pgCheckShot: 'Check in camera view',
+  pgHoldTime:
+    'The palm stays anchored between contact and lift. Pose the arm before and after.',
+  pgMarkShift: 'Previous take',
+  pgChooseFoot: 'Choose a stance',
+  pgDragRuler: 'Seek on contact track',
+  pgStepOrder: 'Step {{n}}',
+  pgReposition: 'Edit positions',
+  pgNoHoldSample: 'No contact sample in this cut',
+  pgAnchorPeak: '{{part}} off by {{mm}} mm · frame {{frame}}',
 }

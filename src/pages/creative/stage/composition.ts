@@ -128,7 +128,11 @@ function propVertices(star: Group) {
   return points
 }
 
+export type AnchorScan = Partial<
+  Record<'L' | 'R' | 'grasp', { mm: number; frame: number; samples: number }>
+>
 export type FrameScan = {
+  anchors?: AnchorScan
   take: PerformanceTake
   aspect: number
   asset?: string
@@ -153,6 +157,7 @@ export function framing(
   const minimum: number[] = []
   const p = new Vector3()
   const findings: FramingRisk[] = []
+  const anchors: AnchorScan = {}
   const open: Partial<Record<Focus, FramingRisk>> = {}
   const record = (target: Focus, frame: number, outside: boolean) => {
     const prev = open[target]
@@ -176,10 +181,22 @@ export function framing(
   return {
     probe,
     minimum,
+    anchors,
     advance(steps: number) {
       const stop = Math.min(take.frames, f + steps)
       for (; f < stop; f++) {
         const pose = rig.pose(take, f)
+        if (take.contacts)
+          for (const lane of ['L', 'R', 'grasp'] as const) {
+            const mm = rig.errors[lane]
+            if (mm === undefined) continue
+            const a = (anchors[lane] ??= { mm, frame: f, samples: 0 })
+            a.samples++
+            if (mm > a.mm) {
+              a.frame = f
+              a.mm = mm
+            }
+          }
         frameCamera(camera, pose, aspect)
         vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         gate.reset()

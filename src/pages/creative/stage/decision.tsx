@@ -13,6 +13,7 @@ import { useSession } from '@/pages/creative/session'
 import { useText } from '@/pages/creative/common'
 import { keyed, at } from '@/pages/creative/stage/curves'
 import { display, laneName } from '@/pages/creative/stage/axes'
+import { AnchorReport } from '@/pages/creative/stage/contact-editor'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import { PickupReview } from '@/pages/creative/stage/pickup-review'
 import { verifyDirection } from '@/pages/creative/stage/direction'
@@ -101,6 +102,7 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
           </p>
         )}
       </div>
+      {active && <AnchorReport s={s} />}
       {!active ? (
         allowed ? (
           <Button

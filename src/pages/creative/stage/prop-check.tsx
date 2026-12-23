@@ -15,6 +15,7 @@ import {
 import { useSession } from '@/pages/creative/session'
 import { useText } from '@/pages/creative/common'
 import { timecode } from '@/pages/creative/timeline'
+import { pickContact } from '@/pages/creative/stage/contact-view'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import type { Clearance, SweepInput } from '@/pages/creative/stage/prop-sweep'
 import {
@@ -259,6 +260,18 @@ export function PropCheck({
                   </p>
                 ))}
             </>
+          )}
+          {s.editable && s.take.contacts?.grasp && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                pickContact(s, { lane: 'grasp', index: 0 })
+                toggle(false)
+              }}
+            >
+              {tx('pgGoContact')}
+            </Button>
           )}
           {s.editable &&
             !s.take.contacts?.grasp &&

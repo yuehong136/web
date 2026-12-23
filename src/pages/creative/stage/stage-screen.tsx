@@ -40,10 +40,12 @@ import {
   VersionStatus,
   JumpToChange,
 } from '@/pages/creative/stage/version-picker'
+import { ContactWarning } from '@/pages/creative/stage/contact-editor'
 import { FramingPanel } from '@/pages/creative/stage/framing-panel'
 import { readActor, weightScale } from '@/pages/creative/stage/skin'
 import { display as channelValue, laneName } from '@/pages/creative/stage/axes'
 import { at, clipTake } from '@/pages/creative/stage/curves'
+import { pickContact, dragContact } from '@/pages/creative/stage/contact-view'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 
 export function StageScreen({
@@ -65,7 +67,22 @@ export function StageScreen({
   const [loaded, mounted] = useState('')
   const [failure, fail] = useState('')
   const { compare, detail, full } = s
+  const showContacts =
+    s.page === 'pgMoves' &&
+    s.anchors.section === 'pgTouches' &&
+    !s.rest &&
+    !compare &&
+    s.guides === 'none' &&
+    !s.active &&
+    !s.audition
   const display: Display = {
+    contactMode: showContacts
+      ? {
+          point: s.anchors.point,
+          pick: (p) => pickContact(s, p),
+          move: (p, v, id) => dragContact(s, p, v.x, v.y, v.z, id),
+        }
+      : undefined,
     take: s.take,
     frame: s.frame,
     before: s.reference,
@@ -83,7 +100,8 @@ export function StageScreen({
     overlay: s.guides,
     rest: s.rest,
     joint: s.joint,
-    writable: s.armed && !s.playing && !compare,
+    writable:
+      s.armed && !s.playing && !compare && (!showContacts || !s.selected),
     select: s.select,
     reach: (patch, id) => s.pose(patch, 'reach-' + id),
   }
@@ -435,6 +453,7 @@ export function StageScreen({
           )}
         </div>
         <VersionStatus s={s} />
+        {ready && !failure && <ContactWarning s={s} />}
         {(failure || !ready || snap) && (
           <div className="pg-screen-message">
             {failure ? (
@@ -495,9 +514,13 @@ export function StageScreen({
             )}
             <span className="pg-push" />
             {ready && !s.rest && <SeamCheck s={s} />}
-            {ready && !waiting && !failure && !orbit && !s.rest && (
-              <FramingPanel key={key} s={s} aspect={aspect} view={viewport} />
-            )}
+            {ready &&
+              !waiting &&
+              !failure &&
+              (!orbit || !!s.take.contacts) &&
+              !s.rest && (
+                <FramingPanel key={key} s={s} aspect={aspect} view={viewport} />
+              )}
             <Expand />
             <code>
               {format === 'wide' ? '16∶9' : format === 'tall' ? '9∶16' : '1∶1'}

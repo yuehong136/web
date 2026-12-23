@@ -11,6 +11,7 @@ import {
 import { useDesk, useSession, useTimeline } from '@/pages/creative/session'
 import { initialBrief, type Brief } from '@/pages/creative/stage/direction'
 import { stageOverlayOpen } from '@/pages/creative/stage/shortcuts'
+import { useContactView } from '@/pages/creative/stage/contact-view'
 import { useStageLayout } from '@/pages/creative/stage/use-stage-layout'
 import type { FrameScan } from '@/pages/creative/stage/composition'
 import { useSceneVersion } from '@/pages/creative/use-scene-version'
@@ -125,6 +126,12 @@ export function useStage({
   const [notice, say] = useState<string | null>(null)
   const { clip } = subject
   const { frames, id } = clip
+  const anchors = useContactView(id)
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => say(null), 3600)
+    return () => window.clearTimeout(timer)
+  }, [notice])
   const [drafts, editBrief] = useState<Record<string, Brief>>({})
   const brief = drafts[id] ?? initialBrief
   function revise(patch: Partial<Brief>) {
@@ -377,6 +384,7 @@ export function useStage({
     }
     if (next === 'pgRig') pair(false)
     layout.setEditor(false)
+    if (next !== page) say(null)
     setPage(next)
     inspect(true)
     list(false)
@@ -482,6 +490,7 @@ export function useStage({
   }, [])
   return {
     layout,
+    anchors,
     page,
     scan,
     reportScan,

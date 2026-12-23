@@ -7,6 +7,15 @@ import { jobs } from '@/api/creative-jobs'
 import { newId } from '@/api/creative'
 import { stageAPI } from '@/api/creative-stage'
 import { emptyTake } from '@/pages/creative/stage/curves'
+import {
+  pickContact,
+  dragContact,
+  contactBlocks,
+  moveTarget,
+} from '@/pages/creative/stage/contact-view'
+import { ContactLanes } from '@/pages/creative/stage/contact-lanes'
+import { ContactWarning } from '@/pages/creative/stage/contact-editor'
+import type { Contacts } from '@/api/creative-contacts'
 import { Inspector } from '@/pages/creative/stage/inspector'
 import { useStage, type Stage } from '@/pages/creative/stage/use-stage'
 import { SessionProvider, useTimeline } from '@/pages/creative/session'
@@ -24,7 +33,13 @@ function Screen() {
   useLayoutEffect(() => {
     current = s
   })
-  return <Inspector s={s} />
+  return (
+    <>
+      <Inspector s={s} />
+      <ContactLanes s={s} curves={noop} />
+      <ContactWarning s={s} />
+    </>
+  )
 }
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -138,4 +153,139 @@ it('aborts a pending rehearsal if the inspector changes and prevents a late resu
     current.visit('pgMoves')
   })
   expect(current.audition).toBeNull()
+})
+
+const step = (start: number, end: number, x: number, z = 0) => ({
+  start,
+  end,
+  x,
+  z,
+  yaw: 0,
+})
+const contact: Contacts = {
+  version: 'contacts/1',
+  floor: {
+    clearance: 55,
+    L: [step(0, 35, 160), step(50, 120, 160, 300)],
+    R: [step(0, 71, -160), step(86, 120, -160, 300)],
+  },
+  grasp: {
+    side: 'L',
+    x: 370,
+    y: 1230,
+    z: 408,
+    start: 24,
+    touch: 32,
+    lift: 37,
+    end: 47,
+  },
+}
+it('picks a support span, keeps the floor on its plane, rejects invalid steps and honors locked lanes', async () => {
+  await act(async () => {
+    current.change((t) => ({ ...t, contacts: contact }))
+  })
+  await click('.pg-stance[data-effector=L] button:last-child')
+  expect(current.anchors.section).toBe('pgTouches')
+  expect(current.frame).toBe(50)
+  expect(current.anchors.point).toEqual({ lane: 'L', index: 1 })
+  const t = current.current
+  expect(moveTarget(t, current.anchors.point!, { start: 78 })).toBe(t)
+  expect(moveTarget(t, current.anchors.point!, { z: 2000 })).toBe(t)
+  await act(async () =>
+    dragContact(current, current.anchors.point!, 0.113, 5, 0.29, 17),
+  )
+  const edited = current.current
+  expect(edited.contacts?.floor?.L[1]).toEqual(step(50, 120, 113, 290))
+  expect(edited.contacts?.grasp).toEqual(t.contacts?.grasp)
+  expect(edited.tracks).toEqual(t.tracks)
+  await act(async () => {
+    current.change((v) => ({ ...v, pins: ['kneeL'] }))
+  })
+  const locked = current.current
+  await act(async () =>
+    dragContact(current, { lane: 'R', index: 0 }, 0.2, 0, 0.2, 18),
+  )
+  expect(current.current).toBe(locked)
+  expect(
+    host.querySelector<HTMLInputElement>('.pg-contact-fields input')?.disabled,
+  ).toBe(true)
+})
+
+it('opens a one-second direction with a fixed reach and leaves prior keys unchanged until approval', async () => {
+  await act(async () => {
+    current.change((t) => ({ ...t, contacts: contact }))
+  })
+  const take = current.current
+  await click('.pg-stance[data-effector=grasp] button')
+  expect(current.frame).toBe(32)
+  await click('.pg-target-sheet >button')
+  expect(current.brief.target).toBe('pgRetime')
+  expect(current.selected).toEqual({ start: 24, end: 48 })
+  expect(current.current).toBe(take)
+  await act(async () =>
+    dragContact(current, { lane: 'grasp', index: 0 }, 0.7, 1.1, 0.1, 19),
+  )
+  expect(current.current).toBe(take)
+})
+
+it('shows a reach warning only on the measured performance and seeks its largest error', async () => {
+  await act(async () => {
+    current.change((t) => ({ ...t, contacts: contact }))
+  })
+  await act(async () =>
+    current.reportScan({
+      take: current.take,
+      aspect: 16 / 9,
+      asset: current.source?.asset,
+      minimum: [],
+      risks: [],
+      anchors: {
+        L: { mm: 0.02, frame: 8, samples: 45 },
+        grasp: { mm: 80, frame: 35, samples: 6 },
+      },
+    }),
+  )
+  await click('.pg-anchor-alert')
+  expect(current.frame).toBe(35)
+  expect(current.anchors.point?.lane).toBe('grasp')
+  await act(async () =>
+    dragContact(current, current.anchors.point!, 0.4, 1.2, 0.4, 21),
+  )
+  expect(host.querySelector('.pg-anchor-alert')).toBeNull()
+  expect(current.take.contacts?.grasp).toMatchObject({
+    x: 400,
+    y: 1200,
+    z: 400,
+    touch: 32,
+    lift: 37,
+  })
+})
+
+it('projects repeated and skipped source ticks without inventing contact in a cropped clip', () => {
+  const hand = (ticks: number[]) =>
+    contactBlocks(
+      { ...contact, clock: { span: 120, ticks } },
+      ticks.length,
+    ).find((v) => v.lane === 'grasp')
+  expect(hand([30, 32, 32, 33, 37, 37, 38])).toMatchObject({
+    start: 0,
+    onset: 1,
+    release: 5,
+    end: 7,
+  })
+  expect(hand([30, 31, 38, 39])).toMatchObject({ gripState: 'pgNoHoldSample' })
+  expect(hand([0, 12, 23])).toMatchObject({ gripState: 'pgOnTable' })
+  expect(hand([40, 43, 60])).toMatchObject({ gripState: 'pgInHand' })
+})
+
+it('does not move the selection or the contact point during an unsaved audition', async () => {
+  const draft = { ...current.current, contacts: contact }
+  await act(async () => current.visit('pgMoves'))
+  await act(async () => current.auditionMove('test', draft))
+  const at = current.frame
+  await act(async () => pickContact(current, { lane: 'L', index: 1 }))
+  expect(current.frame).toBe(at)
+  expect(current.anchors.point).toBeUndefined()
+  expect(current.take).toBe(draft)
+  expect(current.current.contacts).toBeUndefined()
 })
