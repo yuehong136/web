@@ -374,7 +374,15 @@ export const jobs = {
   async change(pid: string, job: Receipt, action: 'resume' | 'cancel') {
     if (
       action === 'resume' &&
-      (job.state !== 'interrupted' || job.kind === 'plan')
+      (job.state !== 'interrupted' ||
+        (job.kind === 'plan' &&
+          !(
+            job.motion_phase &&
+            job.motion?.intent === 'locomotion' &&
+            job.motion.scope === 'action' &&
+            job.motion.patch === null &&
+            job.clip_id
+          )))
     )
       throw new Error('paid_retry_forbidden')
     return studioValue(

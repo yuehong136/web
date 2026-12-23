@@ -3,7 +3,7 @@ import { act, createRef, useLayoutEffect, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { APIError } from '@/api/client'
+import { APIError, apiClient } from '@/api/client'
 import { creative, newId } from '@/api/creative'
 import { teams } from '@/api/creative-team'
 import type { Asset } from '@/api/creative-document'
@@ -233,6 +233,44 @@ it('keeps the same key when a planner response is unconfirmed and prevents a pai
   await expect(
     jobs.change(space.pid, { ...receipt, state: 'interrupted' }, 'resume'),
   ).rejects.toThrow('paid_retry_forbidden')
+})
+it('resumes only a server-checkpointed local gait through the original job', async () => {
+  const job: Receipt = {
+    ...receipt,
+    state: 'interrupted',
+    items: [],
+    clip_id: newId(),
+    motion_phase: 'sampling',
+    motion: {
+      scope: 'action',
+      intent: 'locomotion',
+      base: '1'.repeat(64),
+      patch: null,
+    },
+  }
+  const post = vi
+    .spyOn(apiClient, 'post')
+    .mockResolvedValue({ ...job, state: 'queued', motion_phase: 'waiting' })
+  for (const other of [
+    { ...job, motion_phase: undefined },
+    { ...job, motion: { ...job.motion!, intent: 'sequence' as const } },
+    { ...job, clip_id: null },
+    { ...job, state: 'running' as const },
+  ]) {
+    await expect(jobs.change(space.pid, other, 'resume')).rejects.toThrow(
+      'paid_retry_forbidden',
+    )
+  }
+  expect(post).not.toHaveBeenCalled()
+  const next = await jobs.change(space.pid, job, 'resume')
+  expect(next.id).toBe(job.id)
+  expect(next.motion_phase).toBe('waiting')
+  expect(post).toHaveBeenCalledWith(
+    '/v1/creative/projects/' + space.pid + '/jobs/' + job.id + '/resume',
+    {},
+    expect.anything(),
+  )
+  expect(post).toHaveBeenCalledTimes(1)
 })
 it('prevents stale proposals and limits single-use replacements to an eligible source', async () => {
   const target = indexCut(documentA, library).video[1]
