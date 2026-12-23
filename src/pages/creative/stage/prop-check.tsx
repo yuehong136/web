@@ -5,6 +5,7 @@ import {
   MoveUpRight,
   ScanLine,
   ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,6 +16,7 @@ import {
 import { useSession } from '@/pages/creative/session'
 import { useText } from '@/pages/creative/common'
 import { timecode } from '@/pages/creative/timeline'
+import { useSurfaceProof } from '@/pages/creative/stage/use-surface-proof'
 import { pickContact } from '@/pages/creative/stage/contact-view'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import type { Clearance, SweepInput } from '@/pages/creative/stage/prop-sweep'
@@ -67,6 +69,51 @@ function segments(risk: number[]) {
     else spans.push({ first: frame, last: frame })
   }
   return spans
+}
+
+function RiskSpans({
+  s,
+  risk,
+  jump,
+}: {
+  s: Stage
+  risk: number[]
+  jump: (frame: number) => void
+}) {
+  const tx = useText()
+  return (
+    <div className="flex max-h-32 flex-col gap-1 overflow-y-auto p-0.5">
+      {segments(risk).map(({ first, last }) => (
+        <Button
+          key={first}
+          size="sm"
+          variant="outline"
+          className="pg-frame-risk h-auto min-h-9 shrink-0 flex-col items-stretch gap-1 px-2 py-2"
+          data-here={s.frame >= first && s.frame <= last}
+          onClick={() => jump(first)}
+        >
+          <span className="flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">
+            <code>{timecode(s.subject.start + first)}</code>
+            <span className="text-fg-muted">
+              {tx('pgLocalFrames', { a: first, b: last })}
+            </span>
+          </span>
+          <span
+            className="relative h-1 overflow-hidden rounded-full bg-line"
+            aria-hidden
+          >
+            <span
+              className="absolute inset-y-0 bg-warning-solid"
+              style={{
+                left: (100 * first) / s.frames + '%',
+                width: (100 * (last + 1 - first)) / s.frames + '%',
+              }}
+            />
+          </span>
+        </Button>
+      ))}
+    </div>
+  )
 }
 
 function RouteButton({
@@ -163,7 +210,22 @@ export function PropCheck({
     s.track(route.lane)
     toggle(false)
   }
-  const labelLong = tx('pgClearance') + ' · ' + label
+  const native = useSurfaceProof(s)
+  const hits = native?.check.hits
+  const measured =
+    hits &&
+    (hits.length
+      ? tx('pgSurfaceHits', { n: hits.length, f: hits[0] })
+      : tx('pgSurfaceClear', { n: s.frames }))
+  const labelLong = tx('pgClearance') + ' · ' + (measured ?? label)
+  const warn = !!(hits?.length ?? count)
+  const Status = warn
+    ? ShieldAlert
+    : native
+      ? ShieldCheck
+      : done
+        ? Box
+        : ScanLine
   return (
     <Popover
       open={open}
@@ -182,12 +244,19 @@ export function PropCheck({
           ref={anchor}
           type="button"
           className="pg-framing pg-prop"
-          data-warn={!!count}
+          data-warn={warn}
           aria-label={labelLong}
           title={labelLong}
         >
-          {count ? <ShieldAlert /> : done ? <Box /> : <ScanLine />}
-          <span>{label}</span>
+          <Status />
+          <span>
+            {hits
+              ? 'Blender · ' +
+                (hits.length
+                  ? tx('pgFramesDone', { done: hits.length, n: s.frames })
+                  : tx('pgFrames', { n: s.frames }))
+              : label}
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -199,49 +268,55 @@ export function PropCheck({
         <div className="flex flex-col gap-2 text-sm">
           <div className="flex flex-wrap items-baseline justify-between gap-1">
             <strong>{tx('pgClearance')}</strong>
-            <span
-              className={
-                count ? 'text-xs text-warning-fg' : 'text-xs text-fg-muted'
-              }
-            >
-              {done ? tx('pgPropRatio', { n: count, frames: s.frames }) : label}
-            </span>
+            {native ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!!s.audition}
+                onClick={() => {
+                  s.pause()
+                  s.choose(native.id)
+                  s.visit('pgWork')
+                  toggle(false)
+                }}
+              >
+                {tx('pgReceipt')}
+              </Button>
+            ) : (
+              <span
+                className={
+                  warn ? 'text-xs text-warning-fg' : 'text-xs text-fg-muted'
+                }
+              >
+                {done
+                  ? tx('pgPropRatio', { n: count, frames: s.frames })
+                  : label}
+              </span>
+            )}
           </div>
+          {measured && (
+            <p
+              className={warn ? 'text-xs text-warning-fg' : 'text-xs leading-5'}
+            >
+              {measured}
+            </p>
+          )}
+          {!!hits?.length && <RiskSpans s={s} risk={hits} jump={jump} />}
           <p className="text-xs leading-5 text-fg-muted">{tx('pgSweepHint')}</p>
           {checked && count > 0 && (
             <>
-              <div className="flex max-h-32 flex-col gap-1 overflow-y-auto p-0.5">
-                {segments(checked.risk).map(({ first, last }) => (
-                  <Button
-                    key={first}
-                    size="sm"
-                    variant="outline"
-                    className="pg-frame-risk h-auto min-h-9 shrink-0 flex-col items-stretch gap-1 px-2 py-2"
-                    data-here={s.frame >= first && s.frame <= last}
-                    onClick={() => jump(first)}
-                  >
-                    <span className="flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">
-                      <code>{timecode(s.subject.start + first)}</code>
-                      <span className="text-fg-muted">
-                        {tx('pgLocalFrames', { a: first, b: last })}
-                      </span>
-                    </span>
-                    <span
-                      className="relative h-1 overflow-hidden rounded-full bg-line"
-                      aria-hidden
-                    >
-                      <span
-                        className="absolute inset-y-0 bg-warning-solid"
-                        style={{
-                          left: (100 * first) / s.frames + '%',
-                          width: (100 * (last + 1 - first)) / s.frames + '%',
-                        }}
-                      />
-                    </span>
-                  </Button>
-                ))}
-              </div>
+              {native ? (
+                <details className="text-xs text-fg-muted">
+                  <summary className="cursor-pointer py-1">
+                    {tx('pgLocalHint', { n: count })}
+                  </summary>
+                  <RiskSpans s={s} risk={checked.risk} jump={jump} />
+                </details>
+              ) : (
+                <RiskSpans s={s} risk={checked.risk} jump={jump} />
+              )}
               {s.editable &&
+                (!native || warn) &&
                 (choices.length ? (
                   <>
                     <p className="text-xs leading-5">{tx('pgRouteHint')}</p>

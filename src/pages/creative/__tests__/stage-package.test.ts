@@ -12,6 +12,11 @@ import {
   substitute,
 } from '@/pages/creative/timeline'
 import { libraryOf } from '@/pages/creative/desk'
+import {
+  surfaceCandidates,
+  verifiedSurface,
+} from '@/pages/creative/stage/use-surface-proof'
+import type { Receipt } from '@/api/creative-jobs'
 import { corresponding } from '@/pages/creative/stage/attempt'
 import { blank, picture, receipt } from './studio-fixtures'
 
@@ -127,4 +132,111 @@ it('recovers only the intended export in the same revision', () => {
       clip: null,
     }),
   ).toBe(item)
+})
+
+it('only promotes a completed, asset- and build-bound surface check for the exact live take', async () => {
+  const { initial, asset, take } = fixture()
+  const scope = {
+    id: initial.clip.id,
+    frames: take.frames,
+    asset: 'a'.repeat(64),
+    build: 'b'.repeat(64),
+    accepted: asset.origin.source_id!,
+  }
+  const source = asset.origin.motion!
+  const job: Receipt = {
+    ...receipt,
+    id: scope.accepted,
+    clip_id: scope.id,
+    kind: 'package',
+    bake: {
+      frames: 120,
+      done: 120,
+      source,
+      quality: 'fine',
+      plan_id: null,
+      stage: 'complete',
+      mcp: {
+        engine: 'Blender',
+        asset: scope.asset,
+        build: scope.build,
+        calls: [],
+        protocol: 'stdio',
+        skill: 'test',
+        version: '1.0.0',
+        digest: source,
+        considered: ['test'],
+      },
+      steps: {
+        animate_scene: {
+          scope: source,
+          digest: source,
+          replayed: false,
+          lab: {
+            server: 'blender-mcp',
+            ref: 'c'.repeat(40),
+            protocol: 'stdio',
+            tools: 26,
+            calls: [],
+            armature: 'Rig',
+            data: {
+              armatures: 1,
+              cameras: 1,
+              lights: 2,
+              meshes: 21,
+              actions: 1,
+              materials: 10,
+            },
+          },
+          receipt: {
+            frames: 120,
+            prop_check: { frames: 120, hits: [38, 39, 40] },
+          },
+        },
+      },
+    },
+  }
+  const latest = {
+    ...job,
+    id: newId(),
+    bake: { ...job.bake!, source: 'd'.repeat(64) },
+  }
+  const candidates = surfaceCandidates([latest, job], scope)
+  expect(candidates.map((v) => v.id)).toEqual([latest.id, job.id])
+  const sources = candidates.map((v) => v.source)
+  expect(await verifiedSurface(take, sources)).toBe(source)
+  expect(candidates[1].check.hits).toEqual([38, 39, 40])
+  expect(await verifiedSurface({ ...take, tracks: {} }, sources)).toBeNull()
+  expect(
+    await verifiedSurface(
+      {
+        ...take,
+        contacts: {
+          version: 'contacts/1',
+          floor: {
+            R: [{ start: 0, end: 120, x: 100, z: 0, yaw: 0 }],
+            L: [{ start: 0, end: 120, x: 0, z: 0, yaw: 0 }],
+            clearance: 50,
+          },
+        },
+      },
+      sources,
+    ),
+  ).toBeNull()
+  expect(surfaceCandidates([{ ...job, state: 'running' }], scope)).toEqual([])
+  for (const change of [
+    { asset: 'x' },
+    { build: 'x' },
+    { id: newId() },
+    { frames: 119 },
+    { build: undefined },
+  ]) {
+    expect(surfaceCandidates([job], { ...scope, ...change })).toEqual([])
+  }
+  job.bake!.steps.animate_scene!.receipt.prop_check = {
+    frames: 120,
+    hits: [],
+    prop_visible: false,
+  }
+  expect(surfaceCandidates([job], scope)).toEqual([])
 })
