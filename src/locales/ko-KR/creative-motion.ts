@@ -206,4 +206,19 @@ export const motionLabels = {
   'creative.pgReposition': '착지점 편집',
   'creative.pgNoHoldSample': '편집 후 접촉 샘플 없음',
   'creative.pgAnchorPeak': '{{part}} 오차 {{mm}}mm · {{frame}}프레임',
+  'creative.pgStartPins': '현재 포즈에서 접촉 만들기',
+  'creative.pgPlantFeet': '현재 위치에 두 발 고정',
+  'creative.pgPlaceHand': '이 프레임에서 소품 잡기',
+  'creative.pgPickHelp':
+    '현재 손바닥 위치를 사용합니다. 1~{{last}}프레임 중에서 선택하세요.',
+  'creative.pgPlantHelp':
+    '이 프레임의 발 위치로 전체 샷을 고정합니다. 지지 구간에서 걸음을 추가하세요.',
+  'creative.pgPlantHere': '여기에 착지',
+  'creative.pgJoinLast': '이전 걸음과 합치기',
+  'creative.pgLandHelp':
+    '지지 구간에서 착지하기 최소 3프레임 전에 여유를 두세요. 반대 발은 고정되어야 합니다.',
+  'creative.pgSplitDone':
+    '착지점을 추가했습니다. 강조된 점을 드래그해 보폭을 조정하세요.',
+  'creative.pgUnreachableHere':
+    '현재 자세가 범위를 벗어났습니다. 다른 프레임이나 포즈를 선택하세요.',
 }

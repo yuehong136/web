@@ -196,4 +196,16 @@ export const motionLabels = {
   pgReposition: 'Edit positions',
   pgNoHoldSample: 'No contact sample in this cut',
   pgAnchorPeak: '{{part}} off by {{mm}} mm · frame {{frame}}',
+  pgStartPins: 'Create from this pose',
+  pgPlantFeet: 'Plant both feet here',
+  pgPlaceHand: 'Catch on this frame',
+  pgPickHelp: 'Uses the current palm position. Choose frame 1–{{last}}.',
+  pgPlantHelp: 'Plant for the whole shot, then add steps in each stance.',
+  pgPlantHere: 'Land here',
+  pgJoinLast: 'Merge with previous step',
+  pgLandHelp:
+    'Seek into the stance, leaving at least 3 frames before landing. Keep the other foot planted.',
+  pgSplitDone: 'Footfall added. Drag its marker to set stride length.',
+  pgUnreachableHere:
+    'The current pose is out of range. Choose a different frame or pose.',
 }

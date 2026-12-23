@@ -11,7 +11,7 @@ import type { Pose } from '@/pages/creative/stage/curves'
 
 const Y = new Vector3(0, 1, 0),
   Z = new Vector3(0, 0, 1)
-const palmHeight = 0.148
+export const palmHeight = 0.148
 const smooth = (v: number) => {
   const t = Math.min(1, Math.max(0, v))
   return t * t * (3 - 2 * t)
@@ -101,7 +101,7 @@ function solve(
   end.quaternion.copy(two.invert()).multiply(orientation)
 }
 
-function palm(skin: ActorSkin, key: string) {
+export function palm(skin: ActorSkin, key: string) {
   return skin.point(key + 'Index1').lerp(skin.point(key + 'Pinky1'), 0.42)
 }
 function sole(skin: ActorSkin, name: string) {

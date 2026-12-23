@@ -230,7 +230,7 @@ export const movementSchema = z
       (t) => Object.keys(t),
     )
     return (
-      all.length > 0 &&
+      (all.length > 0 || !!m.contacts) &&
       all.every((key) => action.some((k) => k === key)) &&
       performanceSchema.safeParse({
         version: 'performance/1',

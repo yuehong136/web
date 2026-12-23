@@ -213,7 +213,11 @@ it('picks a support span, keeps the floor on its plane, rejects invalid steps an
 
 it('opens a one-second direction with a fixed reach and leaves prior keys unchanged until approval', async () => {
   await act(async () => {
-    current.change((t) => ({ ...t, contacts: contact }))
+    current.change((t) => ({
+      ...t,
+      contacts: contact,
+      tracks: { liftL: [{ frame: 0, value: 16, ease: 'smooth' }] },
+    }))
   })
   const take = current.current
   await click('.pg-stance[data-effector=grasp] button')
@@ -288,4 +292,51 @@ it('does not move the selection or the contact point during an unsaved audition'
   expect(current.anchors.point).toBeUndefined()
   expect(current.take).toBe(draft)
   expect(current.current.contacts).toBeUndefined()
+})
+
+it('authors an independent stance and handoff from the fitted actor and can add and merge a step', async () => {
+  const at = {
+    L: { x: 170, z: 25, yaw: -8 },
+    R: { x: -170, z: 39, yaw: 4 },
+    grip: { side: 'L' as const, x: 380, y: 1240, z: 431 },
+  }
+  const publish = () =>
+    current.reportScan({
+      take: current.take,
+      aspect: 16 / 9,
+      asset: current.source?.asset,
+      minimum: [],
+      risks: [],
+      positions: Array.from({ length: 120 }, () => at),
+    })
+  await act(async () => {
+    current.visit('pgMoves')
+    current.anchors.open('pgTouches')
+    current.seek(32)
+    publish()
+  })
+  await click('.pg-contact-create > button')
+  expect(current.current.contacts?.floor?.L).toEqual([
+    { ...at.L, start: 0, end: 120 },
+  ])
+  const idle = current.current
+  await click('.pg-step-actions button')
+  expect(current.current.contacts?.floor?.L).toEqual([
+    { ...at.L, start: 0, end: 24 },
+    { ...at.L, start: 32, end: 120 },
+  ])
+  await click('.pg-step-actions button:last-child')
+  expect(current.current).toEqual(idle)
+  await act(async () => publish())
+  await click('.pg-contact-create > button')
+  expect(current.current.contacts?.grasp).toMatchObject({
+    ...at.grip,
+    start: 24,
+    touch: 32,
+    lift: 37,
+    end: 47,
+  })
+  expect(current.current.contacts?.floor).toEqual(idle.contacts?.floor)
+  expect(current.current.tracks).toEqual({})
+  expect(host.querySelector('.pg-contact-create')).toBeNull()
 })

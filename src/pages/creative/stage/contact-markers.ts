@@ -7,7 +7,7 @@ import {
   pinFree,
   type Target,
 } from '@/pages/creative/stage/contact-view'
-import { propOrigin } from '@/pages/creative/stage/supports'
+import { propOrigin, palmHeight } from '@/pages/creative/stage/supports'
 
 export type ContactMode = {
   point?: Target
@@ -151,7 +151,7 @@ export function contactMarkers(
       g.fill()
       g.restore()
     } else {
-      const palm = project(world.clone().add(new Vector3(0, -0.148, 0)))
+      const palm = project(world.clone().add(new Vector3(0, -palmHeight, 0)))
       g.beginPath()
       g.moveTo(0, 0)
       g.lineTo(palm.x - x, palm.y - y)

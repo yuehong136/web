@@ -11,6 +11,10 @@ import type { PerformanceTake } from '@/api/creative-performance'
 import type { Kinematics } from '@/pages/creative/stage/kinematics'
 import { capturePose, captureProp } from '@/pages/creative/stage/prop-probes'
 import type { SweepInput } from '@/pages/creative/stage/prop-sweep'
+import {
+  captureAnchors,
+  type AnchorsAt,
+} from '@/pages/creative/stage/contact-authoring'
 import { frameCamera, placeStar } from '@/pages/creative/stage/scenery'
 
 type Focus = 'head' | 'prop'
@@ -133,6 +137,7 @@ export type AnchorScan = Partial<
 >
 export type FrameScan = {
   anchors?: AnchorScan
+  positions?: AnchorsAt[]
   take: PerformanceTake
   aspect: number
   asset?: string
@@ -158,6 +163,7 @@ export function framing(
   const p = new Vector3()
   const findings: FramingRisk[] = []
   const anchors: AnchorScan = {}
+  const positions: AnchorsAt[] = []
   const open: Partial<Record<Focus, FramingRisk>> = {}
   const record = (target: Focus, frame: number, outside: boolean) => {
     const prev = open[target]
@@ -182,10 +188,13 @@ export function framing(
     probe,
     minimum,
     anchors,
+    positions,
     advance(steps: number) {
       const stop = Math.min(take.frames, f + steps)
       for (; f < stop; f++) {
         const pose = rig.pose(take, f)
+        if (!take.contacts?.floor || !take.contacts.grasp)
+          positions.push(captureAnchors(rig.skin, take.prop, pose.turn))
         if (take.contacts)
           for (const lane of ['L', 'R', 'grasp'] as const) {
             const mm = rig.errors[lane]

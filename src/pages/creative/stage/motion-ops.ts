@@ -105,6 +105,9 @@ export function available(
       return false
     const required = arms(g.side)
     return (
+      required.some(
+        (k) => t.tracks[k] || t.pickups?.some((p) => p.tracks[k]),
+      ) &&
       required.length === keys.length &&
       required.every((k) => keys.includes(k)) &&
       writable(t, keys, w).length === keys.length &&

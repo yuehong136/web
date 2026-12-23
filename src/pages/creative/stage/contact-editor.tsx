@@ -27,6 +27,10 @@ import { NumberField } from '@/pages/creative/stage/fields'
 import { bounds } from '@/pages/creative/stage/direction'
 import { spanForGrip, updateContact } from '@/pages/creative/stage/motion-ops'
 import type { Stage } from '@/pages/creative/stage/use-stage'
+import {
+  CaptureContact,
+  StepEdits,
+} from '@/pages/creative/stage/contact-actions'
 import './contact-editor.css'
 
 export function ContactWarning({ s }: { s: Stage }) {
@@ -286,6 +290,7 @@ function Feet({ s, point, disabled, change, edit }: Edit) {
           ] satisfies Field[]
         ).filter((_, i) => !i || fl.L.length > 1 || fl.R.length > 1)}
       />
+      <StepEdits s={s} point={point} disabled={disabled} />
       {!fixed && (prior || b) && (
         <Fields
           s={s}
@@ -405,7 +410,10 @@ export function ContactEditor({ s }: { s: Stage }) {
   if (!c || !point)
     return (
       <>
-        <p className="pg-help">{tx(c ? 'pgContactCrop' : 'pgNoTouch')}</p>
+        <CaptureContact s={s} />
+        <p className="pg-help">
+          {tx(c ? 'pgContactCrop' : s.frames > 144 ? 'pgFitLong' : 'pgNoTouch')}
+        </p>
         <Button
           size="sm"
           variant="outline"
@@ -480,6 +488,7 @@ export function ContactEditor({ s }: { s: Stage }) {
         )}
       </div>
       <AnchorReport s={s} />
+      <CaptureContact s={s} />
       <Button
         size="sm"
         variant="ghost"

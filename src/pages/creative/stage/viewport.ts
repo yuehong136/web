@@ -525,6 +525,7 @@ export class Viewport {
               minimum: work.minimum,
               probe: work.probe,
               anchors: work.anchors,
+              positions: work.positions,
             }
           : null
       } finally {

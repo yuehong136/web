@@ -344,7 +344,18 @@ it('authorizes the walking model separately and restricts a handoff to one arm i
     lift: 37,
     end: 47,
   }
-  const t = { ...b, contacts: { version: 'contacts/1' as const, grasp: g } }
+  const bare = { ...b, contacts: { version: 'contacts/1' as const, grasp: g } }
+  expect(bounds(bare, 'pgRetime', 'lens', span)).toEqual([])
+  expect(toMovement(bare, 'Contact only', '5'.repeat(32))?.contacts).toEqual(
+    bare.contacts,
+  )
+  const t = {
+    ...bare,
+    tracks: {
+      ...b.tracks,
+      liftL: [{ frame: 8, value: 8, ease: 'linear' as const }],
+    },
+  }
   expect(spanForGrip(t, 120)).toEqual(span)
   expect(bounds(t, 'pgRetime', 'lens', span).sort()).toEqual(arms('L').sort())
   expect(bounds(t, 'pgRetime', 'lens', null)).toEqual([])
