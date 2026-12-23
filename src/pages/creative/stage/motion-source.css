@@ -23,7 +23,7 @@
   }
   .pg-source-plot {
     width: 100%;
-    max-height: 9rem;
+    max-height: min(9rem, 16dvh);
     border-radius: var(--radius-md);
     background-image: radial-gradient(
       var(--color-line) 0.7px,

@@ -410,6 +410,20 @@ it.each([false, true])(
     )
     expect(current.current).toBe(before)
     expect(current.audition?.fit?.ground).toBe('detected')
+    const review = host.querySelector<HTMLElement>('.pg-rehearsal')!
+    expect(document.activeElement).toBe(review)
+    expect(review.nextElementSibling).toBe(
+      host.querySelector('.pg-source-scope'),
+    )
+    const slider = host.querySelector<HTMLElement>(
+      '.pg-source-scope input[type=range]',
+    )!
+    await act(async () => {
+      slider.focus()
+      current.seek(119)
+    })
+    expect(document.activeElement).toBe(slider)
+    expect(current.frame).toBe(119)
   },
 )
 

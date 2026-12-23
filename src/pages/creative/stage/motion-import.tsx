@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { FileUp, Replace, ScanLine } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -36,11 +36,15 @@ export function MotionImport({
   play,
   stop,
   blocked,
+  decision,
+  report,
 }: {
   s: Stage
   play: Rehearse
   stop: () => void
   blocked: boolean
+  decision: ReactNode
+  report: ReactNode
 }) {
   const tx = useText()
   const input = useRef<HTMLInputElement>(null)
@@ -156,6 +160,7 @@ export function MotionImport({
               })}
             </code>
           </div>
+          {decision}
           {joints && (
             <MotionSource
               s={s}
@@ -166,6 +171,7 @@ export function MotionImport({
               range={range}
             />
           )}
+          {report}
           {complete && !joints && (
             <>
               <p role="alert" className="pg-flag">

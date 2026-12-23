@@ -141,9 +141,7 @@
     border-inline-start: 2px solid var(--pg-track);
   }
   .pg-rehearsal {
-    position: sticky;
-    top: calc(-1 * var(--space-md));
-    z-index: 2;
+    scroll-margin-block-start: var(--space-sm);
     display: grid;
     gap: var(--space-xs);
     padding: var(--space-sm);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -112,9 +112,26 @@ function useRehearsal(s: Stage) {
 function Review({ s, onExit }: { s: Stage; onExit: () => void }) {
   const tx = useText()
   const a = s.audition
+  const panel = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const element = panel.current
+    if (!element || !a) return
+    // The launch button disappears on success. Land once at the decision
+    // and let the controls below scroll freely, including keyboard focus.
+    const active = document.activeElement
+    if (active === document.body || element.parentElement?.contains(active)) {
+      element.focus({ preventScroll: true })
+    }
+    element.scrollIntoView?.({ block: 'start', behavior: 'instant' })
+  }, [a])
   if (!a) return null
   return (
-    <div className="pg-rehearsal">
+    <section
+      ref={panel}
+      tabIndex={-1}
+      aria-label={tx('pgAudition')}
+      className="pg-rehearsal"
+    >
       <div className="pg-row">
         <span className="pg-live-dot" />
         <strong className="pg-ellip">
@@ -147,7 +164,7 @@ function Review({ s, onExit }: { s: Stage; onExit: () => void }) {
           {tx('pgApply')}
         </Button>
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -301,6 +318,8 @@ export function MoveLibrary({ s }: { s: Stage }) {
   const blocks = actions.map((k) => moveBlock(s, k))
   const blocked = !!s.selected || s.locked || pending
   if (s.active) return null
+  const decision = <Review s={s} onExit={reset} />
+  const report = s.audition && <AnchorReport s={s} />
   return (
     <>
       <SegmentedControl<MotionSection>
@@ -315,7 +334,7 @@ export function MoveLibrary({ s }: { s: Stage }) {
         }}
         options={sections.map((value) => ({ value, label: tx(value) }))}
       />
-      <Review s={s} onExit={reset} />
+      {tab !== 'pgMap' && decision}
       {pending && (
         <div className="pg-row">
           <output>{tx('pgAwaitRequest')}</output>
@@ -325,7 +344,7 @@ export function MoveLibrary({ s }: { s: Stage }) {
         </div>
       )}
       <Problem reason={error} dismiss={reset} />
-      {s.audition && <AnchorReport s={s} />}
+      {tab !== 'pgMap' && report}
       {s.selected && tab !== 'pgTouches' && (
         <p className="pg-help">{tx('pgNeedWhole')}</p>
       )}
@@ -338,6 +357,8 @@ export function MoveLibrary({ s }: { s: Stage }) {
           play={play}
           stop={stop}
           blocked={blocked}
+          decision={decision}
+          report={report}
         />
       ) : item ? (
         <>
