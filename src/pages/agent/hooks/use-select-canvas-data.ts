@@ -7,8 +7,6 @@ const selector = (state: RFState) => ({
   edges: state.edges,
   onNodesChange: state.onNodesChange,
   onEdgesChange: state.onEdgesChange,
-  onConnect: state.onConnect,
-  setNodes: state.setNodes,
   onSelectionChange: state.onSelectionChange,
   onEdgeMouseEnter: state.onEdgeMouseEnter,
   onEdgeMouseLeave: state.onEdgeMouseLeave,

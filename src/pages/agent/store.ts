@@ -34,7 +34,6 @@ import {
   generateDuplicateNode,
   generateNodeNamesWithIncreasingIndex,
   getOperatorIndex,
-  mapEdgeMouseEvent,
 } from './utils'
 import { canvasDeletion } from './utils/delete-node'
 import type { RAGFlowNodeType } from './types'
@@ -170,6 +169,7 @@ export type RFState = {
   selectedEdgeIds: string[]
   clickedNodeId: string // currently selected node
   clickedToolId: string // currently selected tool id
+  hoveredEdgeId: string // kept off the edges: they are saved with the graph
   onNodesChange: OnNodesChange<RAGFlowNodeType>
   onEdgesChange: OnEdgesChange
   onEdgeMouseEnter?: EdgeMouseHandler<Edge>
@@ -237,6 +237,7 @@ const useGraphStore = create<RFState>()(
     selectedEdgeIds: [] as string[],
     clickedNodeId: '',
     clickedToolId: '',
+    hoveredEdgeId: '',
 
     onNodesChange: (changeset) => {
       // xyflow 13 passes a changeset; iteration rules rewrite it as a list.
@@ -274,16 +275,10 @@ const useGraphStore = create<RFState>()(
       })
     },
 
-    onEdgeMouseEnter: (_event, edge) => {
-      const { edges, setEdges } = get()
-      const edgeId = edge.id
-      setEdges(mapEdgeMouseEvent(edges, edgeId, true))
-    },
+    onEdgeMouseEnter: (_event, edge) => set({ hoveredEdgeId: edge.id }),
 
     onEdgeMouseLeave: (_event, edge) => {
-      const { edges, setEdges } = get()
-      const edgeId = edge.id
-      setEdges(mapEdgeMouseEvent(edges, edgeId, false))
+      if (get().hoveredEdgeId === edge.id) set({ hoveredEdgeId: '' })
     },
 
     onConnect: (connection: Connection) => {
@@ -565,12 +560,11 @@ const useGraphStore = create<RFState>()(
     updateNodeName: (id, name) => {
       if (id) {
         set({
-          nodes: get().nodes.map((node) => {
-            if (node.id === id) {
-              node.data.name = name
-            }
-            return node
-          }),
+          nodes: get().nodes.map((node) =>
+            node.id === id
+              ? ({ ...node, data: { ...node.data, name } } as RAGFlowNodeType)
+              : node,
+          ),
         })
       }
     },

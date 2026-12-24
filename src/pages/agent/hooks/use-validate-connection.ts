@@ -9,53 +9,44 @@ import {
 } from '../utils/connection-handles'
 import useGraphStore from '../store'
 
+function isSameNodeChild(connection: Connection | Edge) {
+  const { getParentIdById } = useGraphStore.getState()
+  const sourceParentId = getParentIdById(connection.source)
+  const targetParentId = getParentIdById(connection.target)
+  if (sourceParentId || targetParentId) {
+    return sourceParentId === targetParentId
+  }
+  return true
+}
+
+function hasNoCanvasCycle(connection: Connection | Edge) {
+  const { edges, nodes } = useGraphStore.getState()
+  const target = nodes.find((node) => node.id === connection.target)
+  const hasCycle = (node: RAGFlowNodeType, visited = new Set<string>()) => {
+    if (visited.has(node.id)) return false
+
+    visited.add(node.id)
+
+    for (const outgoer of getOutgoers(node, nodes, edges)) {
+      if (outgoer.id === connection.source) return true
+      if (hasCycle(outgoer, visited)) return true
+    }
+    return false
+  }
+
+  if (target?.id === connection.source) return false
+
+  return target ? !hasCycle(target) : false
+}
+
+/** The check runs while a connection is dragged and reads the graph then. */
 export const useValidateConnection = () => {
-  const {
-    getOperatorTypeFromId,
-    getParentIdById,
-    hasDownstreamNode,
-    hasUpstreamNode,
-    edges,
-    nodes,
-  } = useGraphStore((state) => state)
   const isPipeline = useIsPipeline()
 
-  const isSameNodeChild = useCallback(
+  return useCallback(
     (connection: Connection | Edge) => {
-      const sourceParentId = getParentIdById(connection.source)
-      const targetParentId = getParentIdById(connection.target)
-      if (sourceParentId || targetParentId) {
-        return sourceParentId === targetParentId
-      }
-      return true
-    },
-    [getParentIdById],
-  )
-
-  const hasCanvasCycle = useCallback(
-    (connection: Connection | Edge) => {
-      const target = nodes.find((node) => node.id === connection.target)
-      const hasCycle = (node: RAGFlowNodeType, visited = new Set<string>()) => {
-        if (visited.has(node.id)) return false
-
-        visited.add(node.id)
-
-        for (const outgoer of getOutgoers(node, nodes, edges)) {
-          if (outgoer.id === connection.source) return true
-          if (hasCycle(outgoer, visited)) return true
-        }
-        return false
-      }
-
-      if (target?.id === connection.source) return false
-
-      return target ? !hasCycle(target) : false
-    },
-    [edges, nodes],
-  )
-
-  const isValidConnection = useCallback(
-    (connection: Connection | Edge) => {
+      const { getOperatorTypeFromId, hasDownstreamNode, hasUpstreamNode } =
+        useGraphStore.getState()
       const isSelfConnected = connection.target === connection.source
       const violatesPipelineSingleLine = violatesPipelineSingleConnection({
         isPipeline,
@@ -63,7 +54,7 @@ export const useValidateConnection = () => {
         targetHasUpstreamConnection: hasUpstreamNode(connection.target),
       })
 
-      const ret =
+      return (
         !isSelfConnected &&
         hasValidHandleDirection(connection) &&
         !violatesPipelineSingleLine &&
@@ -71,18 +62,9 @@ export const useValidateConnection = () => {
           getOperatorTypeFromId(connection.source) as Operator
         ]?.every((x) => x !== getOperatorTypeFromId(connection.target)) &&
         isSameNodeChild(connection) &&
-        hasCanvasCycle(connection)
-      return ret
+        hasNoCanvasCycle(connection)
+      )
     },
-    [
-      getOperatorTypeFromId,
-      hasCanvasCycle,
-      hasDownstreamNode,
-      hasUpstreamNode,
-      isPipeline,
-      isSameNodeChild,
-    ],
+    [isPipeline],
   )
-
-  return isValidConnection
 }

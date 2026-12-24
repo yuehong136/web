@@ -66,6 +66,13 @@ export function clampIterationChildPosition(position?: {
   }
 }
 
+function isSamePosition(
+  a: { x: number; y: number } | undefined,
+  b: { x: number; y: number } | undefined,
+) {
+  return a?.x === b?.x && a?.y === b?.y
+}
+
 export function getIterationChildSize(node?: SizedNode | null) {
   return {
     width:
@@ -94,36 +101,49 @@ export function getIterationContentChildren(
   )
 }
 
+/** Nodes that already follow the rules keep their reference: a new object
+ * would redraw every node in a container whenever any node moves. */
 export function normalizeIterationNodes(nodes: RAGFlowNodeType[]) {
   const lookup = new Map(nodes.map((node) => [node.id, node]))
 
   return nodes.map((stored) => {
     let node = stored
-    if (stored.data?.label === Operator.Iteration) {
+    const lacksWidth = stored.width == null && stored.style?.width == null
+    const lacksHeight = stored.height == null && stored.style?.height == null
+    if (
+      stored.data?.label === Operator.Iteration &&
+      (lacksWidth || lacksHeight)
+    ) {
       // With no saved dimensions the custom renderer can measure only its border.
       const { width = 0, height = 0 } = stored.measured ?? {}
       node = {
         ...stored,
-        ...(stored.width == null &&
-          stored.style?.width == null && {
-            width:
-              width >= ITERATION_MIN_SIZE.width
-                ? width
-                : ITERATION_DEFAULT_SIZE.width,
-          }),
-        ...(stored.height == null &&
-          stored.style?.height == null && {
-            height:
-              height >= ITERATION_MIN_SIZE.height
-                ? height
-                : ITERATION_DEFAULT_SIZE.height,
-          }),
+        ...(lacksWidth && {
+          width:
+            width >= ITERATION_MIN_SIZE.width
+              ? width
+              : ITERATION_DEFAULT_SIZE.width,
+        }),
+        ...(lacksHeight && {
+          height:
+            height >= ITERATION_MIN_SIZE.height
+              ? height
+              : ITERATION_DEFAULT_SIZE.height,
+        }),
       }
     }
     if (isIterationStartNode(node) && node.parentId) {
+      const position = getFixedIterationStartPosition()
+      if (
+        isSamePosition(node.position, position) &&
+        node.draggable === false &&
+        node.expandParent === false
+      ) {
+        return node
+      }
       return {
         ...node,
-        position: getFixedIterationStartPosition(),
+        position,
         draggable: false,
         expandParent: false,
       }
@@ -138,12 +158,16 @@ export function normalizeIterationNodes(nodes: RAGFlowNodeType[]) {
       return node
     }
 
-    return {
-      ...node,
-      position: isIterationContentChild(node)
-        ? (clampIterationChildPosition(node.position) ?? node.position)
-        : node.position,
-      expandParent: false,
+    const position = isIterationContentChild(node)
+      ? (clampIterationChildPosition(node.position) ?? node.position)
+      : node.position
+    if (
+      isSamePosition(node.position, position) &&
+      node.expandParent === false
+    ) {
+      return node
     }
+
+    return { ...node, position, expandParent: false }
   })
 }

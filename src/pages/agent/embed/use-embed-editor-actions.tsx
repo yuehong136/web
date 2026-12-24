@@ -3,14 +3,22 @@ import { useTranslation } from 'react-i18next'
 import { resolveLocalizedText } from '@/lib/agent'
 import { toast } from '@/lib/toast'
 import type { AgentFlow } from '@/types/agent'
-import { GlobalVariableSheet } from '../global-variable-sheet'
+import { onDemandPanel } from '../components/on-demand-panel'
 import { useAgentDeliveryToken } from '../hooks/use-agent-delivery-token'
 import { useBuildWebhookUrl } from '../hooks/use-build-webhook-url'
 import type { useSaveGraph } from '../hooks/use-save-graph'
-import { SettingDialog } from '../setting-dialog'
 import { buildAgentShareUrl } from '../share/access'
 import { VersionEntry } from '../version-dialog/entry'
-import { WebhookSheet } from '../webhook-sheet'
+
+const GlobalVariableSheet = onDemandPanel(async () => ({
+  default: (await import('../global-variable-sheet')).GlobalVariableSheet,
+}))
+const SettingDialog = onDemandPanel(async () => ({
+  default: (await import('../setting-dialog')).SettingDialog,
+}))
+const WebhookSheet = onDemandPanel(async () => ({
+  default: (await import('../webhook-sheet')).WebhookSheet,
+}))
 
 interface UseEmbedEditorActionsParams {
   id: string

@@ -9,6 +9,7 @@ import { AgentInstanceContext } from '../../context'
 import { Operator } from '../../constant'
 import OperatorIcon from '../../operator-icon'
 import useGraphStore from '../../store'
+import { selectNodeContents } from '../../utils/node-contents'
 import type { INextOperatorForm, RAGFlowNodeType } from '../../types'
 import { useFindMcpById } from '../../hooks/use-find-mcp-by-id'
 import {
@@ -180,8 +181,12 @@ export function AgentTools({ node }: AgentToolsProps) {
 export function Agents({ node }: INextOperatorForm) {
   const { t } = useTranslation()
   const { addCanvasNode, showFormDrawer } = useContext(AgentInstanceContext)
-  const { edges, getNode, selectNodeIds, deleteAgentDownstreamNodesById } =
-    useGraphStore((state) => state)
+  const nodes = useGraphStore(selectNodeContents)
+  const edges = useGraphStore((state) => state.edges)
+  const selectNodeIds = useGraphStore((state) => state.selectNodeIds)
+  const deleteAgentDownstreamNodesById = useGraphStore(
+    (state) => state.deleteAgentDownstreamNodesById,
+  )
 
   const subAgentIds = useMemo(
     () => filterDownstreamAgentNodeIds(edges, node?.id),
@@ -208,7 +213,7 @@ export function Agents({ node }: INextOperatorForm) {
             <ToolRow
               key={id}
               toolId={id}
-              title={getNode(id)?.data?.name || id}
+              title={nodes.find((item) => item.id === id)?.data?.name || id}
               icon={<OperatorIcon name={Operator.Agent} />}
               onEdit={handleEdit(id)}
               onRemove={() => deleteAgentDownstreamNodesById(id)}

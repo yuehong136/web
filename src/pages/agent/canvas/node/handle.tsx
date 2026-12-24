@@ -59,12 +59,13 @@ export const CommonHandle = memo(
     const { visible, hideModal, showModal } = useSetModalState()
     const { canShowDropdown, setActiveDropdown, clearActiveDropdown } =
       useDropdownManager()
-    const { hasDownstreamNode, hasUpstreamNode } = useGraphStore(
-      (state) => state,
+    const hasDownstreamConnection = useGraphStore((state) =>
+      state.hasDownstreamNode(nodeId),
+    )
+    const hasUpstreamConnection = useGraphStore((state) =>
+      state.hasUpstreamNode(nodeId),
     )
     const isPipeline = useIsPipeline()
-    const hasDownstreamConnection = hasDownstreamNode(nodeId)
-    const hasUpstreamConnection = hasUpstreamNode(nodeId)
     const baseIsConnectable = props.isConnectable ?? true
     const isConnectable =
       baseIsConnectable &&

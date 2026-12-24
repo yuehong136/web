@@ -240,15 +240,8 @@ type CanvasMouseEvent = Pick<
 export function useAddNode(
   reactFlowInstance?: ReactFlowInstance<RAGFlowNodeType, Edge>,
 ) {
-  const {
-    edges,
-    nodes,
-    addEdge,
-    addNode,
-    getNode,
-    getParentIdById,
-    resizeIterationContainer,
-  } = useGraphStore((state) => state)
+  // The graph is read when a node is added, never subscribed to: every node on
+  // the canvas can reach these callbacks through context.
   const getNodeName = useGetNodeName()
   const { initializeOperatorParams } = useInitializeOperatorParams()
 
@@ -261,6 +254,7 @@ export function useAddNode(
       const isIteration = type === Operator.Iteration || type === Operator.Loop
       if (isIteration || !absPosition) return undefined
 
+      const { getNode, getParentIdById, nodes } = useGraphStore.getState()
       if (sourceNodeId) {
         const sourceParentId = getParentIdById(sourceNodeId)
         if (sourceParentId) {
@@ -280,7 +274,7 @@ export function useAddNode(
 
       return getRelativePositionToIterationNode(nodes, absPosition)
     },
-    [getNode, getParentIdById, nodes],
+    [],
   )
 
   const resolveFallbackPosition = useCallback(
@@ -289,7 +283,7 @@ export function useAddNode(
         return undefined
       }
 
-      const sourceNode = getNode(sourceNodeId)
+      const sourceNode = useGraphStore.getState().getNode(sourceNodeId)
       if (!sourceNode) {
         return undefined
       }
@@ -323,44 +317,42 @@ export function useAddNode(
           }
       }
     },
-    [getNode],
+    [],
   )
 
-  const resolveSubAgentPosition = useCallback(
-    (sourceNodeId?: string) => {
-      if (!sourceNodeId) {
-        return undefined
-      }
+  const resolveSubAgentPosition = useCallback((sourceNodeId?: string) => {
+    if (!sourceNodeId) {
+      return undefined
+    }
 
-      const sourceNode = getNode(sourceNodeId)
-      if (!sourceNode) {
-        return undefined
-      }
+    const { edges, getNode, nodes } = useGraphStore.getState()
+    const sourceNode = getNode(sourceNodeId)
+    if (!sourceNode) {
+      return undefined
+    }
 
-      const childAgentIds = edges
-        .filter(
-          (edge) =>
-            edge.source === sourceNodeId &&
-            edge.sourceHandle === NodeHandleId.AgentBottom,
-        )
-        .map((edge) => edge.target)
+    const childAgentIds = edges
+      .filter(
+        (edge) =>
+          edge.source === sourceNodeId &&
+          edge.sourceHandle === NodeHandleId.AgentBottom,
+      )
+      .map((edge) => edge.target)
 
-      const childAgentXPositions = nodes
-        .filter((node) => childAgentIds.includes(node.id))
-        .map((node) => node.position.x)
+    const childAgentXPositions = nodes
+      .filter((node) => childAgentIds.includes(node.id))
+      .map((node) => node.position.x)
 
-      const maxX = Math.max(...childAgentXPositions)
+    const maxX = Math.max(...childAgentXPositions)
 
-      return {
-        x:
-          childAgentXPositions.length > 0
-            ? maxX + 262
-            : sourceNode.position.x + 82,
-        y: sourceNode.position.y + 140,
-      }
-    },
-    [edges, getNode, nodes],
-  )
+    return {
+      x:
+        childAgentXPositions.length > 0
+          ? maxX + 262
+          : sourceNode.position.x + 82,
+      y: sourceNode.position.y + 140,
+    }
+  }, [])
 
   const addCanvasNode = useCallback(
     (
@@ -375,6 +367,8 @@ export function useAddNode(
       },
     ) =>
       (event?: CanvasMouseEvent): string | undefined => {
+        const { addEdge, addNode, getNode, nodes, resizeIterationContainer } =
+          useGraphStore.getState()
         const absPosition =
           event && reactFlowInstance
             ? reactFlowInstance.screenToFlowPosition({
@@ -492,17 +486,12 @@ export function useAddNode(
         return newNode.id
       },
     [
-      addEdge,
-      addNode,
-      getNode,
       getNodeName,
       initializeOperatorParams,
-      nodes,
       reactFlowInstance,
       resolveFallbackPosition,
       resolveParentContext,
       resolveSubAgentPosition,
-      resizeIterationContainer,
     ],
   )
 

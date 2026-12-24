@@ -26,12 +26,13 @@ function InnerButtonEdge({
   style = {},
   markerEnd,
   selected,
-  data,
   sourceHandleId,
-}: EdgeProps<Edge<{ isHovered: boolean }>>) {
+}: EdgeProps<Edge>) {
   const { t } = useTranslation()
-  const { deleteEdgeById, getOperatorTypeFromId } = useGraphStore(
-    (state) => state,
+  const deleteEdgeById = useGraphStore((state) => state.deleteEdgeById)
+  const isHovered = useGraphStore((state) => state.hoveredEdgeId === id)
+  const isTargetPlaceholder = useGraphStore(
+    (state) => state.getOperatorTypeFromId(target) === Operator.Placeholder,
   )
 
   const {
@@ -72,10 +73,6 @@ function InnerButtonEdge({
       : {}
   }, [selected])
 
-  const isTargetPlaceholder = useMemo(() => {
-    return getOperatorTypeFromId(target) === Operator.Placeholder
-  }, [getOperatorTypeFromId, target])
-
   const placeholderHighlightStyle = useMemo(() => {
     const isHighlighted = isTargetPlaceholder
     return isHighlighted
@@ -92,13 +89,13 @@ function InnerButtonEdge({
 
   const visible = useMemo(() => {
     return (
-      data?.isHovered &&
+      isHovered &&
       sourceHandleId !== NodeHandleId.Tool &&
       sourceHandleId !== NodeHandleId.AgentBottom &&
       !target.startsWith(Operator.Tool) &&
       !isTargetPlaceholder
     )
-  }, [data?.isHovered, isTargetPlaceholder, sourceHandleId, target])
+  }, [isHovered, isTargetPlaceholder, sourceHandleId, target])
 
   const activeMarkerEnd =
     selected || isTargetPlaceholder ? 'url(#selected-marker)' : markerEnd

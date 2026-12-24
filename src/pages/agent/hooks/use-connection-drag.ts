@@ -58,7 +58,6 @@ export const useConnectionDrag = (
   const { addCanvasNode } = useAddNode(reactFlowInstance)
   const { setActiveDropdown } = useDropdownManager()
   const isPipeline = useIsPipeline()
-  const { hasDownstreamNode, hasUpstreamNode } = useGraphStore((state) => state)
 
   /**
    * Connection start handler function
@@ -194,6 +193,7 @@ export const useConnectionDrag = (
         return
       }
 
+      const { hasDownstreamNode, hasUpstreamNode } = useGraphStore.getState()
       if (
         violatesPipelineSingleConnection({
           isPipeline,
@@ -208,7 +208,7 @@ export const useConnectionDrag = (
       onConnect(connection)
       isConnectedRef.current = true
     },
-    [hasDownstreamNode, hasUpstreamNode, isPipeline, onConnect],
+    [isPipeline, onConnect],
   )
 
   /**

@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useMemo,
   useRef,
 } from 'react'
 
@@ -47,11 +48,10 @@ export const DropdownProvider = ({ children }: DropdownProviderProps) => {
     activeDropdownRef.current = null
   }, [])
 
-  const value: DropdownContextType = {
-    canShowDropdown,
-    setActiveDropdown,
-    clearActiveDropdown,
-  }
+  const value = useMemo<DropdownContextType>(
+    () => ({ canShowDropdown, setActiveDropdown, clearActiveDropdown }),
+    [canShowDropdown, clearActiveDropdown, setActiveDropdown],
+  )
 
   return (
     <DropdownContext.Provider value={value}>

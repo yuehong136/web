@@ -19,16 +19,27 @@ function useMediaMatch(query: string) {
   )
   return useSyncExternalStore(subscribe, read, () => false)
 }
+
+/** The last measured height; empty while nobody follows it. */
+let height: number | undefined
+let followers = 0
+
 function subscribeHeight(listener: () => void) {
-  window.addEventListener('resize', listener)
-  window.visualViewport?.addEventListener('resize', listener)
+  const update = () => {
+    height = measureHeight()
+    listener()
+  }
+  followers += 1
+  window.addEventListener('resize', update)
+  window.visualViewport?.addEventListener('resize', update)
   return () => {
-    window.removeEventListener('resize', listener)
-    window.visualViewport?.removeEventListener('resize', listener)
+    followers -= 1
+    if (followers === 0) height = undefined
+    window.removeEventListener('resize', update)
+    window.visualViewport?.removeEventListener('resize', update)
   }
 }
-function readHeight() {
-  if (typeof window === 'undefined') return 0
+function measureHeight() {
   const visual = window.visualViewport
   // Pinch zoom must remain available; only use the keyboard-sized visual viewport at normal scale.
   return Math.round(
@@ -36,6 +47,15 @@ function readHeight() {
       ? Math.min(window.innerHeight, visual.height)
       : window.innerHeight,
   )
+}
+/**
+ * Reading the visual viewport makes the browser lay the page out first, and
+ * React reads a snapshot again after every commit, when that is most work: for
+ * the first screen, a layout of the whole shell. Measure on resize instead.
+ */
+function readHeight() {
+  if (typeof window === 'undefined') return 0
+  return (height ??= measureHeight())
 }
 
 /** Layout responds to available task space without rewriting persisted navigation preferences. */

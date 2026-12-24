@@ -1,4 +1,4 @@
-import type { Edge, XYPosition } from '@xyflow/react'
+import type { XYPosition } from '@xyflow/react'
 import { humanId } from 'human-id'
 import get from 'lodash/get.js'
 import intersectionWith from 'lodash/intersectionWith.js'
@@ -131,28 +131,6 @@ export const generateDuplicateNode = (
 
 export const getNodeDragHandle = (nodeType?: string) => {
   return nodeType === Operator.Note ? '.note-drag-handle' : undefined
-}
-
-// ==================== Edge相关工具 ====================
-
-export function mapEdgeMouseEvent(
-  edges: Edge[],
-  edgeId: string,
-  isHovered: boolean,
-) {
-  const nextEdges = edges.map((element) =>
-    element.id === edgeId
-      ? {
-          ...element,
-          data: {
-            ...element.data,
-            isHovered,
-          },
-        }
-      : element,
-  )
-
-  return nextEdges
 }
 
 // ==================== Categorize相关 ====================

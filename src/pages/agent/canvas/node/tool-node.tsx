@@ -44,15 +44,14 @@ function InnerToolNode({
   isConnectable = true,
 }: NodeProps) {
   const { t } = useTranslation()
-  const { edges, getNode, setClickedToolId } = useGraphStore((state) => state)
-  const { findMcpById } = useFindMcpById()
-  const upstreamAgentNodeId = useMemo(
-    () => edges.find((edge) => edge.target === id)?.source,
-    [edges, id],
+  const setClickedToolId = useGraphStore((state) => state.setClickedToolId)
+  const agentForm = useGraphStore(
+    ({ edges, getNode }) =>
+      getNode(edges.find((edge) => edge.target === id)?.source)?.data?.form,
   )
-  const upstreamAgentNode = getNode(upstreamAgentNodeId)
-  const formTools = upstreamAgentNode?.data?.form?.tools
-  const formMcp = upstreamAgentNode?.data?.form?.mcp
+  const { findMcpById } = useFindMcpById()
+  const formTools = agentForm?.tools
+  const formMcp = agentForm?.mcp
   const items = useMemo<ToolSummaryItem[]>(() => {
     const tools = Array.isArray(formTools)
       ? (formTools as AgentToolRecord[])

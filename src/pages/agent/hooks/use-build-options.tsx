@@ -11,6 +11,7 @@ import OperatorIcon from '../operator-icon'
 import useGraphStore from '../store'
 import type { RAGFlowNodeType } from '../types'
 import { getCodeNodeOutputs, type CodeOutputMap } from '../utils/code-outputs'
+import { selectNodeContents } from '../utils/node-contents'
 
 type OutputOption = {
   label: string
@@ -134,7 +135,7 @@ export function buildUpstreamNodeOutputOptions({
 }
 
 export function useBuildNodeOutputOptions(nodeId?: string) {
-  const nodes = useGraphStore((state) => state.nodes)
+  const nodes = useGraphStore(selectNodeContents)
   const edges = useGraphStore((state) => state.edges)
 
   return useMemo(() => {

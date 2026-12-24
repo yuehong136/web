@@ -100,10 +100,21 @@ export function getEntityToneIndex(key: string): number {
 
 let graphemes: Intl.Segmenter | undefined
 
+/**
+ * Latin letters, kana, Han and Hangul syllables: a character of these ranges
+ * is a whole grapheme when the next one is of these ranges too, or missing.
+ * Combining marks, joiners, variation selectors, jamo and emoji lie outside.
+ */
+const PLAIN_START =
+  /^[ -\u02ff\u3041-\u3096\u30a1-\u30fa\u4e00-\u9fff\uac00-\ud7a3](?![^ -\u02ff\u3041-\u3096\u30a1-\u30fa\u4e00-\u9fff\uac00-\ud7a3])/
+
 /** First grapheme of the name, so emoji and CJK names stay intact. */
 export function getEntityMonogram(name?: string | null): string {
   const text = name?.trim()
   if (!text) return ''
+  // The first segmenter loads its Unicode data: 20 ms on a fast desktop, during
+  // the first render of every page. Most names do not need one.
+  if (PLAIN_START.test(text)) return text.charAt(0).toLocaleUpperCase()
   graphemes ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' })
   const first = graphemes.segment(text)[Symbol.iterator]().next().value
   return (first?.segment ?? '').toLocaleUpperCase()
