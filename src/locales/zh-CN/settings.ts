@@ -286,7 +286,7 @@ export default {
         connectionOffHint: '所属连接已停用，启用连接后才会调用这个模型。',
         unchecked: '未检查',
         uncheckedHint:
-          '还没有健康数据。模型在模型网关开放后会定期检查；语音、重排序、OCR 模型不做检查。',
+          '还没有健康数据。模型在模型网关开放后会定期检查；图像、视频、OCR 模型不做检查。',
         summary: {
           success: '全部正常',
           warning: '有模型被限流',
@@ -550,6 +550,7 @@ export default {
         videos: '视频生成',
         transcriptions: '录音转文字',
         realtime: '实时转写',
+        speech: '语音合成',
         messages: '对话（Anthropic 协议）',
         responses: '对话（Responses 协议）',
         stream: '流式',
@@ -652,6 +653,9 @@ export default {
           '将有权调用该模型的网关 Key 设为 GATEWAY_API_KEY，在当前目录准备一段录音 speech.wav（也可以是 mp3、m4a、webm 等格式）。运行会产生费用。',
         realtimeSetup:
           '将有权调用该模型的网关 Key 设为 GATEWAY_API_KEY，在当前目录准备 speech.wav（24 kHz、单声道、16 位）。示例按说话的速度发送它，代替麦克风；整段一次发出会漏掉后面的内容。运行会产生费用。',
+        speechPrompt: '渡船九点半开，我们码头见。',
+        speechSetup:
+          '将有权调用该模型的网关 Key 设为 GATEWAY_API_KEY。每家服务的音色不同，示例里的音色如果不被接受，请按该服务的文档更换。运行会产生费用，声音文件保存在当前目录。',
         usageTitle: '用量',
         windowLabel: '时间范围',
         windows: { '1': '24 小时', '7': '7 天', '30': '30 天' },
@@ -796,6 +800,10 @@ export default {
         pricePerImage: '{{price}} / 张',
         pricePerMinute: '{{price}} / 分钟',
         priceHintPerMinute: '按音频时长计价（美元）',
+        pricePerCharacters: '{{price}} / 百万字符',
+        priceHintPerCharacters: '按朗读文字的字符数计价（美元 / 每百万字符）',
+        priceHintSpeech:
+          '每百万 Token 的美元价格：文本输入 {{textInput}} · 音频输出 {{audioOutput}}',
         priceHintAudio:
           '每百万 Token 的美元价格：音频输入 {{audioInput}} · 文本输入 {{textInput}} · 文本输出 {{output}}',
         priceHintPerImage:
@@ -919,6 +927,8 @@ export default {
             '美元 / 每百万 Token。留空使用 LiteLLM 价格表里的价格（见输入框里的灰字）。',
           priceHintPerMinute:
             '这个模型按音频时长计价，每分钟 {{price}}，来自 LiteLLM 价格表。目前只能自定按 Token 的价格，所以这里不能修改。',
+          priceHintPerCharacters:
+            '这个模型按文字长度计价，每百万字符 {{price}}，来自 LiteLLM 价格表。目前只能自定按 Token 的价格，所以这里不能修改。',
           priceUnset: '未设置',
           price: { input: '输入', output: '输出', cacheRead: '缓存命中' },
           limitsTitle: '模型限额',
@@ -1153,6 +1163,7 @@ export default {
         usageValue: '{{prompt}} → {{completion}}',
         usageInput: '{{prompt}} 输入',
         usageAudio: '{{duration}} 音频',
+        usageCharacters: '{{characters}} 字符',
         loadFailed: '调用记录加载失败',
         empty: '没有符合条件的调用',
         emptyDescription:
@@ -1165,6 +1176,8 @@ export default {
           durationLabel: '首字时延与总耗时',
           firstToken: '首字 {{value}}',
           noFirstToken: '无流式首字',
+          firstSound: '开始出声 {{value}}',
+          noFirstSound: '没有发出声音',
           total: '总计 {{value}}',
           requestId: '请求 ID',
           calledName: '调用名',
@@ -1175,6 +1188,9 @@ export default {
           tokensValue: '输入 {{prompt}} · 输出 {{completion}} · 合计 {{total}}',
           cachedTokens: '缓存命中 Token',
           audio: '音频时长',
+          characters: '朗读字符数',
+          wording: '朗读内容',
+          wordingDiffers: '读出的话与原文不一致',
           webSearches: '联网搜索',
           images: '生成图片张数',
           imageTokens: '出图工具 Token',
@@ -1216,6 +1232,7 @@ export default {
           totalTokens: '合计 token',
           cachedTokens: '缓存命中 token',
           audioSeconds: '音频时长（秒）',
+          inputCharacters: '朗读字符数',
           costUsd: '费用（美元）',
           durationMs: '耗时（毫秒）',
           firstTokenMs: '首字（毫秒）',

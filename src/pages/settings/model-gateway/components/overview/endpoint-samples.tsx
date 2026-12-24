@@ -14,10 +14,13 @@ import {
 } from '../../image-samples'
 import { curlSample, nodeSample, pythonSample } from '../../samples'
 import {
+  curlSpeechSample,
   curlTranscriptionSample,
   nodeRealtimeSample,
+  nodeSpeechSample,
   nodeTranscriptionSample,
   pythonRealtimeSample,
+  pythonSpeechSample,
   pythonTranscriptionSample,
 } from '../../speech-samples'
 import {
@@ -36,6 +39,7 @@ const actions: SampleAction[] = [
   'videos',
   'transcriptions',
   'realtime',
+  'speech',
 ]
 const generators = {
   chat: [pythonSample, curlSample, nodeSample],
@@ -49,6 +53,7 @@ const generators = {
   ],
   // A live session is a WebSocket, which curl is not made for.
   realtime: [pythonRealtimeSample, null, nodeRealtimeSample],
+  speech: [pythonSpeechSample, curlSpeechSample, nodeSpeechSample],
 } as const
 /** What the caller has to know before running a sample that costs money. */
 const setups = {
@@ -57,13 +62,17 @@ const setups = {
   videos: 'videoSetup',
   transcriptions: 'transcriptionSetup',
   realtime: 'realtimeSetup',
+  speech: 'speechSetup',
 } as const
+/** Samples whose curl form needs Python to read the answer. */
+const needsPython: readonly SampleAction[] = ['images', 'imageEdits', 'videos']
 const overview = `${PREFIX}.overview`
 
 function promptOf(t: TFunction, action: SampleAction): string {
   if (action === 'images') return t(`${overview}.generatePrompt`)
   if (action === 'imageEdits') return t(`${overview}.editPrompt`)
   if (action === 'videos') return t(`${overview}.videoPrompt`)
+  if (action === 'speech') return t(`${overview}.speechPrompt`)
   return t(`${overview}.samplePrompt`)
 }
 
@@ -91,7 +100,6 @@ export function EndpointSamples({
   const [python, curl, node] = generators[action]
   const [choice, setChoice] = useState('')
   const offered = sampleModels(models, action)
-  const chat = action === 'chat'
   const nameOf =
     action === 'images' || action === 'imageEdits'
       ? imageCallName
@@ -110,6 +118,8 @@ export function EndpointSamples({
         })[0]
       : '1280x720',
     edit,
+    provider: selected?.provider ?? '',
+    upstream: selected?.model_name ?? '',
     ark: selected?.provider === 'VolcEngine',
   }
 
@@ -123,7 +133,7 @@ export function EndpointSamples({
       ) : (
         <SegmentedControl<SampleAction>
           size="sm"
-          className="max-w-full self-start overflow-x-auto"
+          className="flex-wrap self-start"
           aria-label={t(`${overview}.sampleAction`)}
           value={action}
           onValueChange={setAction}
@@ -171,10 +181,9 @@ export function EndpointSamples({
                       id: 'curl',
                       label: 'curl',
                       code: curl(sample),
-                      note:
-                        chat || action === 'transcriptions'
-                          ? undefined
-                          : t(`${overview}.curlSetup`),
+                      note: needsPython.includes(action)
+                        ? t(`${overview}.curlSetup`)
+                        : undefined,
                     },
                   ]
                 : []),

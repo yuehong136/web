@@ -3,7 +3,13 @@ import { isCallable } from './catalog'
 import { shell } from './samples'
 
 export type SampleAction =
-  'chat' | 'images' | 'imageEdits' | 'videos' | 'transcriptions' | 'realtime'
+  | 'chat'
+  | 'images'
+  | 'imageEdits'
+  | 'videos'
+  | 'transcriptions'
+  | 'realtime'
+  | 'speech'
 
 export function sampleModels(
   models: GatewayCatalogModel[],
@@ -25,6 +31,7 @@ export function sampleModels(
     if (action === 'transcriptions')
       return endpoints.includes('audio.transcriptions')
     if (action === 'realtime') return endpoints.includes('realtime')
+    if (action === 'speech') return endpoints.includes('audio.speech')
     if (action === 'images' || provider === 'VolcEngine')
       return endpoints.includes('images.generations')
     return endpoints.includes('images.edits')

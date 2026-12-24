@@ -14,6 +14,8 @@ import {
   formatDuration,
   formatInstant,
   logFailed,
+  spokeOtherwise,
+  textCharacters,
   webSearches,
   webSearchesBy,
 } from '../../utils'
@@ -72,6 +74,11 @@ export function LogDetail({
     : log.usage_source
   const searches = webSearches(log)
   const heard = audioSeconds(log)
+  const characters = textCharacters(log)
+  // A service that counts time or characters has no tokens to report: nothing is unknown.
+  const countsNoTokens =
+    log.total_tokens === null &&
+    (heard !== null || (characters !== null && typeof log.cost === 'number'))
   const generated = log.usage_details?.generated_images
   const tool = log.usage_details?.image_generation
   const image =
@@ -122,10 +129,17 @@ export function LogDetail({
         <div className="mt-space-xs flex justify-between text-xs text-fg-muted">
           <span>
             {log.first_token_ms !== null
-              ? t(`${PREFIX}.logs.detail.firstToken`, {
-                  value: formatDuration(log.first_token_ms),
-                })
-              : t(`${PREFIX}.logs.detail.noFirstToken`)}
+              ? t(
+                  characters === null
+                    ? `${PREFIX}.logs.detail.firstToken`
+                    : `${PREFIX}.logs.detail.firstSound`,
+                  { value: formatDuration(log.first_token_ms) },
+                )
+              : t(
+                  characters === null
+                    ? `${PREFIX}.logs.detail.noFirstToken`
+                    : `${PREFIX}.logs.detail.noFirstSound`,
+                )}
           </span>
           <span>
             {t(`${PREFIX}.logs.detail.total`, {
@@ -191,13 +205,22 @@ export function LogDetail({
             {log.stream ? ` · ${t(`${PREFIX}.endpoints.stream`)}` : ''}
           </span>
         </Field>
+        {characters === null ? null : (
+          <Field label={t(`${PREFIX}.logs.detail.characters`)}>
+            {formatCount(characters)}
+          </Field>
+        )}
+        {spokeOtherwise(log) ? (
+          <Field label={t(`${PREFIX}.logs.detail.wording`)}>
+            {t(`${PREFIX}.logs.detail.wordingDiffers`)}
+          </Field>
+        ) : null}
         {heard === null ? null : (
           <Field label={t(`${PREFIX}.logs.detail.audio`)}>
             {formatDuration(heard * 1000)}
           </Field>
         )}
-        {/* A service that counts time has no tokens to report: nothing is unknown. */}
-        {heard !== null && log.total_tokens === null ? null : (
+        {countsNoTokens ? null : (
           <Field label={t(`${PREFIX}.logs.detail.tokens`)}>{tokens}</Field>
         )}
         {log.cache_read_input_tokens ? (
