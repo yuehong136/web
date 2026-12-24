@@ -4,8 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { agentAPI } from '@/api/agent'
 import { isAbortError } from '@/api/request-abort'
 import { toast } from '@/lib/toast'
-import type { AgentSession, CreateAgentSessionInput } from '@/types/agent'
+import type {
+  AgentFlow,
+  AgentSession,
+  CreateAgentSessionInput,
+} from '@/types/agent'
 import { agentRunErrorKey } from '../../runtime-errors'
+import { prepareRunSpeech } from '../../features/runtime-workbench/auto-play'
 import type { RuntimeTranscript } from '../../features/runtime-workbench/runtime-transcript'
 import {
   AgentRuntimeStatus,
@@ -37,9 +42,12 @@ export function useExploreRunRequest({
   resetRuntimeEventState,
   refetchSession,
   onAccepted,
+  source,
 }: {
   owner: ReturnType<typeof useExploreRequestOwner>
   canSend: boolean
+  /** The flow this selection runs, as far as the page knows it. */
+  source: AgentFlow | undefined
   /** The selected session's own messages; a run keeps writing to the one it began in. */
   transcript: RuntimeTranscript
   /** The stored history, for the first message this page adds to it. */
@@ -65,6 +73,7 @@ export function useExploreRunRequest({
       const authorId = useAuthStore.getState().user?.id
       const request = owner.begin()
       if (!request) return
+      const readAnswer = prepareRunSpeech(source?.dsl?.graph?.nodes)
       // A promoted selection keeps this thread; any other selection ends the
       // request, and nothing more is written.
       const thread = transcript
@@ -165,6 +174,10 @@ export function useExploreRunRequest({
           ...(notice ? { error: notice, interrupted: true } : {}),
           isStreaming: false,
         }))
+        readAnswer(
+          status,
+          thread.getMessages().find(({ id }) => id === assistantId),
+        )
         updateRequest(request, (view) => ({
           ...view,
           status,
@@ -208,6 +221,7 @@ export function useExploreRunRequest({
       refetchSession,
       resetRuntimeEventState,
       seedHistory,
+      source,
       t,
       transcript,
       updateRequest,

@@ -12,6 +12,8 @@ import {
 } from '../types'
 import type { NormalizedRuntimeEvent } from '../utils'
 import type { RuntimeTranscript } from '../runtime-transcript'
+import { prepareRunSpeech } from '../auto-play'
+import useGraphStore from '../../../store'
 import {
   consumeRuntimeRun,
   createLocalRuntimeMessageId,
@@ -81,6 +83,7 @@ export function useAgentRuntimeRequest({
       }
       const authorId = useAuthStore.getState().user?.id
       const attempt = owner.begin()
+      const readAnswer = prepareRunSpeech(useGraphStore.getState().nodes)
       // A new run has neither a task ID nor a timeline until its own events
       // arrive. Older answers keep their own embedded trace.
       clearEventList()
@@ -159,6 +162,10 @@ export function useAgentRuntimeRequest({
           ...(notice ? { error: notice, interrupted: true } : {}),
           isStreaming: false,
         }))
+        readAnswer(
+          status,
+          transcript.getMessages().find(({ id }) => id === assistantId),
+        )
         void refetchSessions()
       } catch (error) {
         // Explicit stop already owns local feedback; obsolete requests own nothing.

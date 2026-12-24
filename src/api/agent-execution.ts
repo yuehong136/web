@@ -11,6 +11,8 @@ export function buildAgentRunBody(payload: RunAgentPayload) {
       : 'draft')
   return {
     stream: true,
+    // The answer is read aloud once it is complete, with an audio stream of its own.
+    audio_output: 'none',
     query: payload.query || '',
     session_id: payload.session_id,
     files: payload.files || [],

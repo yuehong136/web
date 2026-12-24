@@ -9,6 +9,9 @@ import { createInitialConfig } from '../constants'
 import { useCreateAppPreview } from '../hooks/use-create-app-preview'
 import type { AppConfig } from '../types'
 
+const autoRead = vi.hoisted(() => ({ prepare: vi.fn(), read: vi.fn() }))
+vi.mock('@/lib/auto-read', () => ({ prepareAutoRead: autoRead.prepare }))
+
 const session = (id: string): ConversationSession => ({
   id,
   messages: [],
@@ -58,6 +61,8 @@ function Harness({
   return null
 }
 beforeEach(async () => {
+  autoRead.read.mockReset()
+  autoRead.prepare.mockReset().mockReturnValue({ read: autoRead.read })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   await setProductLanguage('zh-CN')
   vi.spyOn(toast, 'error').mockImplementation(() => 1)
@@ -102,6 +107,34 @@ describe('Studio preview request ownership', () => {
     expect(complete).toHaveBeenCalledOnce()
     expect(preview.status).toBe('completed')
     expect(preview.draft.getState()).toBe('next message draft')
+  })
+  it('reads a completed answer aloud, but not one that was left', async () => {
+    snapshot = {
+      ...snapshot,
+      prompt_config: { ...snapshot.prompt_config, tts: true },
+    }
+    vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue(
+      session('conversation-1'),
+    )
+    const pending = deferred<Response>()
+    vi.spyOn(conversationAPI, 'completion')
+      .mockResolvedValueOnce(sse('answer'))
+      .mockReturnValueOnce(pending.promise)
+    await act(async () => root.render(<Harness />))
+    await act(async () => preview.handleSendPreviewMessage('first'))
+    expect(autoRead.read).toHaveBeenCalledExactlyOnceWith(shown().at(-1)!.id)
+
+    let task!: Promise<void>
+    await act(async () => {
+      task = preview.handleSendPreviewMessage('second')
+    })
+    expect(autoRead.prepare).toHaveBeenCalledTimes(2)
+    await act(async () => preview.handleStopOutput())
+    await act(async () => {
+      pending.resolve(sse('late answer'))
+      await task
+    })
+    expect(autoRead.read).toHaveBeenCalledTimes(1)
   })
   it('ignores a late conversation after stop and reset', async () => {
     const pending = deferred<ConversationSession>()

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import React, { act, useEffect } from 'react'
+import React, { act, StrictMode, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest'
 import { useSpeech, type UseSpeechReturn } from '../use-speech'
 import { conversationAPI } from '@/api/conversation'
+import { autoReadStore, prepareAutoRead } from '@/lib/auto-read'
 import { toast } from '@/lib/toast'
 
 vi.mock('react-i18next', () => ({
@@ -49,12 +50,15 @@ let onEnd: Mock<() => void>
 function Probe({
   content = 'First answer',
   second = false,
+  answerId,
 }: {
   content?: string
   second?: boolean
+  answerId?: string
 }) {
   const { audioRef: primaryAudioRef, ...primary } = useSpeech(content, {
     onEnd,
+    answerId,
   })
   const { audioRef: secondaryAudioRef, ...secondary } =
     useSpeech('Second answer')
@@ -296,6 +300,86 @@ it('rejects JSON error responses and retries in a clean session', async () => {
   await toggle()
   await emit([1])
   expect(speech.isPlaying).toBe(true)
+})
+
+it('reads the words of an answer, and nothing where there are none', async () => {
+  await act(async () => root.render(<Probe content="It is **ready** [ID:0]" />))
+  await toggle()
+  expect(conversationAPI.textToSpeechStream).toHaveBeenCalledWith(
+    'It is ready',
+    expect.anything(),
+  )
+  await act(async () => root.render(<Probe content="![chart](a.png)" />))
+  await toggle()
+  expect(conversationAPI.textToSpeechStream).toHaveBeenCalledTimes(1)
+  expect(speech.isLoading).toBe(false)
+})
+
+/** The question is sent in a gesture, and its answer arrives complete. */
+const answered = async (id = 'answer') =>
+  act(async () => {
+    await prepareAutoRead().read(id)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  })
+
+it('reads a finished answer once by itself, with the audio the gesture prepared', async () => {
+  await act(async () =>
+    root.render(
+      <StrictMode>
+        <Probe answerId="answer" />
+      </StrictMode>,
+    ),
+  )
+  await answered()
+  await emit([1])
+  expect(conversationAPI.textToSpeechStream).toHaveBeenCalledTimes(1)
+  expect(speech.isPlaying).toBe(true)
+  const audio = vi.mocked(HTMLMediaElement.prototype.play).mock
+    .contexts[0] as HTMLAudioElement
+  expect(audio).not.toBe(speech.audioRef.current)
+  expect(playing.has(audio)).toBe(true)
+  expect(autoReadStore.getState().next).toBeNull()
+
+  // The button governs the same voice, and the row does not read again when it is drawn anew.
+  await toggle()
+  expect(audio.paused).toBe(true)
+  await act(async () => root.render(<></>))
+  await act(async () => root.render(<Probe answerId="answer" />))
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 5)))
+  expect(conversationAPI.textToSpeechStream).toHaveBeenCalledTimes(1)
+})
+
+it('leaves other answers alone', async () => {
+  await act(async () => root.render(<Probe answerId="other" />))
+  await answered()
+  expect(conversationAPI.textToSpeechStream).not.toHaveBeenCalled()
+  autoReadStore.setState({ next: null })
+})
+
+it('makes no speech where the browser refuses sound, and keeps the button', async () => {
+  vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(
+    new DOMException('No gesture', 'NotAllowedError'),
+  )
+  await act(async () => root.render(<Probe answerId="answer" />))
+  await answered()
+  expect(conversationAPI.textToSpeechStream).not.toHaveBeenCalled()
+  expect(toast.error).not.toHaveBeenCalled()
+  await toggle()
+  await emit([1])
+  expect(speech.isPlaying).toBe(true)
+})
+
+it('keeps speech that the browser refuses to start for a click', async () => {
+  vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(
+    new DOMException('No gesture', 'NotAllowedError'),
+  )
+  await toggle()
+  await emit([1])
+  expect(speech.isPaused).toBe(true)
+  expect(toast.error).not.toHaveBeenCalled()
+  await toggle()
+  expect(speech.isPlaying).toBe(true)
+  expect(conversationAPI.textToSpeechStream).toHaveBeenCalledTimes(1)
 })
 
 it('falls back to native file decoding when streaming MP3 is unsupported', async () => {

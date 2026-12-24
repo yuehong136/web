@@ -197,7 +197,7 @@ function PreviewAnswerRow({
         <MessageActionsFooter
           className="flex"
           content={content}
-          showTTS={false}
+          answerId={id}
           showFeedback={false}
           showRegenerate={canRegenerate}
           onRegenerate={onRegenerate}
@@ -210,7 +210,7 @@ function PreviewAnswerRow({
           }
         />
       ) : undefined,
-    [acted, content, canRegenerate, onRegenerate, t],
+    [acted, id, content, canRegenerate, onRegenerate, t],
   )
   return (
     <TranscriptRow

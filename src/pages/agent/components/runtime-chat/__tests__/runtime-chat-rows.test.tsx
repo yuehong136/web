@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import { createRuntimeTranscript } from '../../../features/runtime-workbench/runtime-transcript'
 import { AgentRuntimeStatus } from '../../../features/runtime-workbench/types'
+import { SharedTrace } from '../runtime-chat-row'
 import { RuntimeChatMessageList } from '../runtime-chat-message-list'
 
 const drawn = vi.hoisted(() => ({ texts: [] as string[] }))
@@ -76,6 +77,28 @@ it('renders only the answer being written while it streams', async () => {
       .querySelector('[data-message-id="assistant_a2"]')
       ?.getAttribute('data-run-phase'),
   ).toBe('running')
+})
+
+it('offers to read an answer aloud, but not to a visitor of a shared page', async () => {
+  const transcript = createRuntimeTranscript([
+    { id: 'a1', role: 'assistant', content: 'Answer', isStreaming: false },
+  ])
+  const list = (
+    <RuntimeChatMessageList
+      canvasId="canvas"
+      rows={transcript.rows}
+      status={AgentRuntimeStatus.SUCCESS}
+      onSubmitAwaitingInputs={() => {}}
+    />
+  )
+  const button = () => host.querySelector('button[aria-label="Read aloud"]')
+  await act(async () => root.render(list))
+  expect(button()).not.toBeNull()
+  await act(async () =>
+    root.render(<SharedTrace value={{} as never}>{list}</SharedTrace>),
+  )
+  expect(host.textContent).toContain('Answer')
+  expect(button()).toBeNull()
 })
 
 it('describes a finished empty turn without marking it as an error', async () => {

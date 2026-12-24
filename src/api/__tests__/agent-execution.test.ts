@@ -61,6 +61,12 @@ test('public agent runs explicitly request events for initial and continued turn
   assert.ok(!('release' in calls[1]!))
 })
 
+test('a run asks for text only, since the page reads the answer aloud itself', () =>
+  assert.equal(
+    buildAgentRunBody({ id: 'agent', mode: 'draft' }).audio_output,
+    'none',
+  ))
+
 test('run bodies allowlist content and exclude executable authority', () => {
   const input = {
     id: 'agent',

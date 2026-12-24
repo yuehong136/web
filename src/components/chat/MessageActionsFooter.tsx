@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils'
 export interface MessageActionsFooterProps {
   /** 消息内容（用于 TTS 朗读） */
   content: string
+  /** 回答的消息 id；开了自动朗读时，刚完成的回答按它找到自己并朗读一次 */
+  answerId?: string
   /** 复制回调 */
   onCopy: () => void
   /** 重新生成回调 */
@@ -44,6 +46,7 @@ export const MessageActionsFooter: React.FC<MessageActionsFooterProps> =
   React.memo(
     ({
       content,
+      answerId,
       onCopy,
       onRegenerate,
       onLike,
@@ -55,7 +58,7 @@ export const MessageActionsFooter: React.FC<MessageActionsFooterProps> =
     }) => {
       const { t } = useTranslation()
       const { isPlaying, isPaused, isLoading, handleTogglePlay, audioRef } =
-        useSpeech(content)
+        useSpeech(content, { answerId })
       const [feedback, setFeedback] = React.useState<Feedback>(null)
       const speechLabel = t(
         isPlaying || isLoading

@@ -118,7 +118,9 @@ export default {
     mergePath: '合并路径',
     mergePathTip:
       '在变量后输入路径，例如 {node@result}.answer，按空格键将路径合并到引用中。',
-    autoPlay: '自动播放',
+    autoPlay: '自动朗读回答',
+    autoPlayHint:
+      '回答完成后自动朗读一次，每次朗读都会调用语音模型并计费。分享页和悬浮窗不朗读。',
     downloadFileTypeTip: '文件下载的类型',
     downloadFileType: '文件类型',
     formatTypeError: '格式或类型错误',

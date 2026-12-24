@@ -16,6 +16,7 @@ import {
   createTranscriptStore,
   type TranscriptStore,
 } from '@/lib/chat/transcript-store'
+import { prepareAutoRead } from '@/lib/auto-read'
 import { toast } from '@/lib/toast'
 import {
   assertSSEResponse,
@@ -175,6 +176,9 @@ export function useCreateAppPreview(options: PreviewOptions) {
       )
         return
       busyRef.current = true
+      const voice = savedConfig.prompt_config.tts
+        ? prepareAutoRead()
+        : undefined
       const run = ++owner.current
       const controller = new AbortController()
       abortRef.current = controller
@@ -209,6 +213,7 @@ export function useCreateAppPreview(options: PreviewOptions) {
         busyRef.current = false
         abortRef.current = null
         settleAnswer(nextStatus)
+        if (nextStatus === 'completed') void voice?.read(assistantId)
         setStatus(nextStatus)
         setRunDetails({
           ...baseDetails,

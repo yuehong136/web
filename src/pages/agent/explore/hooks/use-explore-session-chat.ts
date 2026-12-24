@@ -283,6 +283,7 @@ export function useExploreSessionChat({
     resetRuntimeEventState,
     refetchSession,
     onAccepted: onSendAccepted,
+    source: runSource.source,
   })
 
   const updateSelection = useCallback(

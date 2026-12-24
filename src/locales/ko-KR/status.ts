@@ -28,8 +28,8 @@ export const koreanTranslationStatus = {
     englishFallback: 92,
   },
   chat: {
-    translated: 227,
-    englishFallback: 114,
+    translated: 228,
+    englishFallback: 113,
   },
   agent: {
     translated: 492,
@@ -40,7 +40,7 @@ export const koreanTranslationStatus = {
     englishFallback: 97,
   },
   flow: {
-    translated: 600,
+    translated: 601,
     englishFallback: 794,
   },
   knowledge: {
@@ -68,7 +68,7 @@ export const koreanTranslationStatus = {
     englishFallback: 866,
   },
   studio: {
-    translated: 168,
+    translated: 169,
     englishFallback: 1025,
   },
   mcp: {

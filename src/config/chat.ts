@@ -60,7 +60,6 @@ export interface ChatServiceRequest {
 export interface SSEAnswerData {
   answer?: string
   reference?: Record<string, any>
-  audio_binary?: string | null
   final?: boolean
   start_to_think?: boolean
   end_to_think?: boolean

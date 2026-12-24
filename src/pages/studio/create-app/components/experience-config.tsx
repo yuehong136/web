@@ -41,7 +41,12 @@ export function ExperienceConfig({ config, onChange }: ConfigBindings) {
         onOpenChange={setOpen}
       >
         {renderMessageField('empty_response')}
-        <ToggleField config={config} onChange={onChange} field="tts" />
+        <ToggleField
+          config={config}
+          onChange={onChange}
+          field="tts"
+          hint={t('studio.editor.ttsHint')}
+        />
         <ToggleField
           config={config}
           onChange={onChange}

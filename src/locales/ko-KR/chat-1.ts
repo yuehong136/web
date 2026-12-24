@@ -181,7 +181,9 @@ export const translations = {
   'chat.settings.name': '어시스턴트 이름',
   'chat.settings.emptyResponse': '빈 응답',
   'chat.settings.keyword': '키워드 분석',
-  'chat.settings.tts': '텍스트 음성 변환',
+  'chat.settings.tts': '답변 자동 읽기',
+  'chat.settings.ttsTip':
+    '답변이 완성되면 한 번 자동으로 읽습니다. 읽을 때마다 음성 모델을 호출하며 요금이 청구됩니다.',
   'chat.settings.systemPrompt': '시스템 프롬프트',
   'chat.settings.similarityThreshold': '유사도 임계값',
   'chat.settings.vectorSimilarityWeight': '벡터 유사도 가중치',

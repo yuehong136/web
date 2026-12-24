@@ -116,7 +116,9 @@ export const studioEditor = {
   toc_enhance: 'Table of contents enhancement',
   use_kg: 'Use knowledge graph',
   crossLanguages: 'Cross-language retrieval',
-  tts: 'Text to speech',
+  tts: 'Read answers aloud automatically',
+  ttsHint:
+    'Reads each answer aloud once it is complete. Every reading calls the speech model and is billed.',
   refine_multiturn: 'Multi-turn refinement',
   reasoning: 'Reasoning',
   extraFeatures: 'Additional settings',

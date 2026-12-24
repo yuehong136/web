@@ -114,6 +114,7 @@ export function completeRuntimeMessage(
   return {
     ...message,
     answerCompleted: true,
+    ...(payload.auto_play === true ? { autoPlay: true } : {}),
     reference: payload.reference ?? message.reference,
     files: mergeRuntimeAttachments(
       message.files,

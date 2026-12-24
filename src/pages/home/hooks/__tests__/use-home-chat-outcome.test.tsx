@@ -13,6 +13,9 @@ import { delta, done, flush, openStream, sse } from './stream-fixtures'
 
 // W3：只有完成帧算完成；其余结束方式保留已收到的内容，并按固定分类显示状态
 
+const autoRead = vi.hoisted(() => ({ prepare: vi.fn(), read: vi.fn() }))
+vi.mock('@/lib/auto-read', () => ({ prepareAutoRead: autoRead.prepare }))
+
 const app = { id: 'dialog-1', name: 'App' } as DialogApp
 type ChatOptions = Parameters<typeof useHomeChat>[0]
 const appOptions: ChatOptions = {
@@ -239,6 +242,8 @@ const mcpToolResult = (callId: string) => ({
 const mcpComplete = { retcode: 0, retmsg: 'Stream completed', data: true }
 
 beforeEach(async () => {
+  autoRead.read.mockReset()
+  autoRead.prepare.mockReset().mockReturnValue({ read: autoRead.read })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   await setProductLanguage('zh-CN')
   queryClient = new QueryClient()
@@ -261,6 +266,21 @@ afterEach(async () => {
   container.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+it('reads only a complete answer aloud, and only where the app says so', async () => {
+  await sendApp(sse(delta('回答'), done))
+  expect(autoRead.prepare).not.toHaveBeenCalled()
+
+  const speaking = { ...app, prompt_config: { tts: true } } as DialogApp
+  await renderSurface({ ...appOptions, selectedApp: speaking })
+  await sendApp(sse(delta('半截')))
+  await sendApp(sse(delta('**ERROR**: AUTH_ERROR'), done))
+  expect(autoRead.prepare).toHaveBeenCalledTimes(2)
+  expect(autoRead.read).not.toHaveBeenCalled()
+
+  await sendApp(sse(delta('回答'), done))
+  expect(autoRead.read).toHaveBeenCalledExactlyOnceWith(answer()?.id)
 })
 
 it('marks an answer without a completion frame as unconfirmed and keeps it', async () => {

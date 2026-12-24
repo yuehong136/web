@@ -5,6 +5,7 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { conversationAPI } from '@/api/conversation'
 import type { ChatServiceRequest, UploadedFileInfo } from '@/config/chat'
+import { prepareAutoRead } from '@/lib/auto-read'
 import type { ChatSettings } from '@/components/chat/ChatSettingsPanel'
 import type {
   ExploreConversation,
@@ -64,6 +65,8 @@ export function useExploreSend({
       const questionId = messageId()
       const run = conversation.beginRun(assistantId)
       if (!run) return
+      const voice = selectedApp && settings.tts ? prepareAutoRead() : undefined
+      let completed = false
       const previous = baseMessages ?? conversation.transcript.getMessages()
       const updated: ExploreMessage[] = [
         ...previous,
@@ -190,14 +193,16 @@ export function useExploreSend({
           void response.body?.cancel().catch(() => undefined)
           return
         }
-        await consumeExploreResponse(response, signal, (state) =>
+        await consumeExploreResponse(response, signal, (state) => {
+          completed = state.phase === 'completed'
           run.update({
             content: state.answer.content,
             thinking: state.answer.thinking,
             references: state.references,
             runPhase: state.phase,
-          }),
-        )
+          })
+        })
+        if (completed && run.isCurrent()) void voice?.read(assistantId)
       } catch {
         run.update({ runPhase: 'failed' })
       } finally {
