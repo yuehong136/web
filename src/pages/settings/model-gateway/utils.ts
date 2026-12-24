@@ -184,6 +184,7 @@ const ENDPOINTS: Record<string, { path: string; label: string }> = {
     label: 'transcriptions',
   },
   realtime: { path: 'WebSocket /v1/realtime', label: 'realtime' },
+  'audio.speech': { path: 'POST /v1/audio/speech', label: 'speech' },
   messages: { path: 'POST /v1/messages', label: 'messages' },
   responses: { path: 'POST /v1/responses', label: 'responses' },
 }
@@ -228,13 +229,26 @@ export const webSearchesBy = (
 ): 'gateway' | 'service' =>
   log.usage_details?.web_search_by === 'service' ? 'service' : 'gateway'
 
-/** The seconds of audio a transcription was charged for; `null` for any other call. */
+/** The seconds of audio a transcription was charged for or a text made when read aloud; `null` where nothing counted them. */
 export function audioSeconds(
   log: Pick<GatewayLog, 'usage_details'>,
 ): number | null {
   const seconds = log.usage_details?.audio_seconds
   return typeof seconds === 'number' ? seconds : null
 }
+
+/** The characters of the text a speech model was given to read; `null` for any other call. */
+export function textCharacters(
+  log: Pick<GatewayLog, 'usage_details'>,
+): number | null {
+  const characters = log.usage_details?.input_characters
+  return typeof characters === 'number' ? characters : null
+}
+
+/** Whether what a speech model said was found to differ from the text it was given. */
+export const spokeOtherwise = (
+  log: Pick<GatewayLog, 'usage_details'>,
+): boolean => log.usage_details?.verbatim === false
 
 export const logFailed = (log: GatewayLog) =>
   log.error_type !== null || log.status_code >= 400

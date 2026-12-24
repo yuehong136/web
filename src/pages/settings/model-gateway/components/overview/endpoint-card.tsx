@@ -23,6 +23,7 @@ const ENDPOINTS = [
   'GET /v1/videos/{id}',
   'GET /v1/videos/{id}/content',
   'POST /v1/audio/transcriptions',
+  'POST /v1/audio/speech',
   'WebSocket /v1/realtime',
 ]
 

@@ -23,6 +23,10 @@ export const makesImages = (modelTypes: readonly string[] | undefined) =>
 export const hearsSpeech = (modelTypes: readonly string[] | undefined) =>
   Boolean(modelTypes?.includes('speech2text'))
 
+/** A model that reads a text aloud, charged by the length of the text or by the audio tokens it makes. */
+export const makesSpeech = (modelTypes: readonly string[] | undefined) =>
+  Boolean(modelTypes?.includes('tts'))
+
 /** What an image token is charged at: its own rate where the price lists one, else like text. */
 const imageRates = (pricing: GatewayPricing) => ({
   input: pricing.input_cost_per_image_token ?? pricing.input_cost_per_token,
@@ -32,14 +36,16 @@ const imageRates = (pricing: GatewayPricing) => ({
 /**
  * The input and output rate a price is summed up by. An image model reads a
  * prompt and makes image tokens, so its output rate is the image one: the
- * text output rate, which such a model has none of, would read as free.
+ * text output rate, which such a model has none of, would read as free. The
+ * server lists a rate for audio made only for a model that reads aloud, whose
+ * output is that.
  */
 export function headlineRates(pricing: GatewayPricing, imageModel = false) {
   return {
     input: pricing.input_cost_per_token,
     output: imageModel
       ? imageRates(pricing).output
-      : pricing.output_cost_per_token,
+      : (pricing.output_cost_per_audio_token ?? pricing.output_cost_per_token),
   }
 }
 
@@ -62,7 +68,13 @@ export const perMinutePrice = (pricing: GatewayPricing): string | null =>
     ? formatCost(pricing.cost_per_second * 60)
     : null
 
-/** "$0.04 / image" or "$0.0045 / min": the price of a model that has none per token. */
+/** What a million characters cost, where speech is charged by the length of its text; `null` for any other model. */
+export const perCharactersPrice = (pricing: GatewayPricing): string | null =>
+  pricing.input_cost_per_character && pricing.input_cost_per_token === null
+    ? formatRate(pricing.input_cost_per_character)
+    : null
+
+/** "$0.04 / image", "$0.0045 / min" or "$15.00 / 1M chars": the price of a model that has none per token. */
 export function unitPrice(
   t: TFunction,
   pricing: GatewayPricing,
@@ -70,14 +82,18 @@ export function unitPrice(
   const perImage = perImagePrice(pricing)
   if (perImage) return t(`${PREFIX}.models.pricePerImage`, { price: perImage })
   const perMinute = perMinutePrice(pricing)
-  return perMinute
-    ? t(`${PREFIX}.models.pricePerMinute`, { price: perMinute })
+  if (perMinute)
+    return t(`${PREFIX}.models.pricePerMinute`, { price: perMinute })
+  const perCharacters = perCharactersPrice(pricing)
+  return perCharacters
+    ? t(`${PREFIX}.models.pricePerCharacters`, { price: perCharacters })
     : null
 }
 
 /**
  * "$0.40 / $1.20": input and output per million tokens; for a model priced by
- * the image or by time, what one image or a minute costs; `null` unpriced.
+ * the image, by time or by the length of a text, what one image, a minute or a
+ * million characters cost; `null` unpriced.
  */
 export function priceSummary(
   t: TFunction,
@@ -107,6 +123,19 @@ export function imagePriceHint(t: TFunction, pricing: GatewayPricing): string {
   })
 }
 
+/** What a model that reads aloud is charged at, for the hint beside its price. */
+export function readAloudPriceHint(
+  t: TFunction,
+  pricing: GatewayPricing,
+): string {
+  if (perCharactersPrice(pricing))
+    return t(`${PREFIX}.models.priceHintPerCharacters`)
+  return t(`${PREFIX}.models.priceHintSpeech`, {
+    textInput: formatRate(pricing.input_cost_per_token),
+    audioOutput: formatRate(headlineRates(pricing).output),
+  })
+}
+
 /** What a speech model is charged at, for the hint beside its price. */
 export function speechPriceHint(t: TFunction, pricing: GatewayPricing): string {
   if (perMinutePrice(pricing)) return t(`${PREFIX}.models.priceHintPerMinute`)
@@ -127,6 +156,7 @@ export function mediaPriceHint(
 ): string | null {
   if (makesImages(modelTypes) || perImagePrice(pricing))
     return imagePriceHint(t, pricing)
+  if (makesSpeech(modelTypes)) return readAloudPriceHint(t, pricing)
   return hearsSpeech(modelTypes) ? speechPriceHint(t, pricing) : null
 }
 

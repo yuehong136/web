@@ -1,6 +1,12 @@
 import type { TFunction } from 'i18next'
 import type { GatewayLog } from '@/api/model-gateway'
-import { PREFIX, audioSeconds, endpointPath, errorCodeOf } from '../../utils'
+import {
+  PREFIX,
+  audioSeconds,
+  endpointPath,
+  errorCodeOf,
+  textCharacters,
+} from '../../utils'
 
 /**
  * One CSV cell. Text that a spreadsheet would run as a formula (=, +, -, @,
@@ -29,6 +35,7 @@ const COLUMNS: Array<
   ['totalTokens', (log) => log.total_tokens],
   ['cachedTokens', (log) => log.cache_read_input_tokens ?? null],
   ['audioSeconds', (log) => audioSeconds(log)],
+  ['inputCharacters', (log) => textCharacters(log)],
   ['costUsd', (log) => log.cost ?? null],
   ['durationMs', (log) => log.duration_ms],
   ['firstTokenMs', (log) => log.first_token_ms],

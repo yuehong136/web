@@ -311,7 +311,7 @@ export default {
           'Its connection is turned off. Turn the connection on to call this model.',
         unchecked: 'Not checked',
         uncheckedHint:
-          'No health data yet. Models opened on the model gateway are checked regularly; speech, rerank and OCR models are not checked.',
+          'No health data yet. Models opened on the model gateway are checked regularly; image, video and OCR models are not checked.',
         summary: {
           success: 'All healthy',
           warning: 'Some models are rate limited',
@@ -593,6 +593,7 @@ export default {
         videos: 'Video generation',
         transcriptions: 'Transcription',
         realtime: 'Live transcription',
+        speech: 'Text to speech',
         messages: 'Chat (Anthropic protocol)',
         responses: 'Chat (Responses protocol)',
         stream: 'Streamed',
@@ -702,6 +703,10 @@ export default {
           'Set GATEWAY_API_KEY to a gateway key that may call this model, and put a recording named speech.wav in the current directory (mp3, m4a, webm and others work as well). Running it costs money.',
         realtimeSetup:
           'Set GATEWAY_API_KEY to a gateway key that may call this model, and put speech.wav (24 kHz, mono, 16-bit) in the current directory. The example sends it as fast as it was spoken, in place of a microphone; sent all at once, the end would be lost. Running it costs money.',
+        speechPrompt:
+          'The ferry leaves at half past nine. See you at the pier.',
+        speechSetup:
+          'Set GATEWAY_API_KEY to a gateway key that may call this model. Every service has its own voices; if it does not know the one in the example, pick one from its documentation. Running it costs money and saves the sound in the current directory.',
         usageTitle: 'Usage',
         windowLabel: 'Time range',
         windows: { '1': '24 hours', '7': '7 days', '30': '30 days' },
@@ -853,6 +858,11 @@ export default {
         pricePerImage: '{{price}} / image',
         pricePerMinute: '{{price}} / min',
         priceHintPerMinute: 'US dollars, charged by the length of the audio',
+        pricePerCharacters: '{{price}} / 1M chars',
+        priceHintPerCharacters:
+          'US dollars per million characters of the text read aloud',
+        priceHintSpeech:
+          'US dollars per million tokens: text input {{textInput}} · audio output {{audioOutput}}',
         priceHintAudio:
           'US dollars per million tokens: audio input {{audioInput}} · text input {{textInput}} · text output {{output}}',
         priceHintPerImage:
@@ -983,6 +993,8 @@ export default {
             'US dollars per million tokens. Leave empty to use the price from the LiteLLM price list (shown in grey).',
           priceHintPerMinute:
             'This model is charged by the length of the audio: {{price}} a minute, from the LiteLLM price table. Only prices per token can be set by hand, so this one cannot be changed here.',
+          priceHintPerCharacters:
+            'This model is charged by the length of the text: {{price}} per million characters, from the LiteLLM price table. Only prices per token can be set by hand, so this one cannot be changed here.',
           priceUnset: 'Not set',
           price: {
             input: 'Input',
@@ -1235,6 +1247,7 @@ export default {
         usageValue: '{{prompt}} → {{completion}}',
         usageInput: '{{prompt}} in',
         usageAudio: '{{duration}} of audio',
+        usageCharacters: '{{characters}} chars',
         loadFailed: 'Could not load request logs',
         empty: 'No matching requests',
         emptyDescription:
@@ -1247,6 +1260,8 @@ export default {
           durationLabel: 'Time to first token and total duration',
           firstToken: 'First token {{value}}',
           noFirstToken: 'No streamed first token',
+          firstSound: 'First sound {{value}}',
+          noFirstSound: 'No sound was sent',
           total: 'Total {{value}}',
           requestId: 'Request ID',
           calledName: 'Called name',
@@ -1257,6 +1272,9 @@ export default {
           tokensValue: '{{prompt}} in · {{completion}} out · {{total}} total',
           cachedTokens: 'Cached tokens',
           audio: 'Audio length',
+          characters: 'Characters to read',
+          wording: 'Wording',
+          wordingDiffers: 'What was said differs from the text',
           webSearches: 'Web searches',
           images: 'Images generated',
           imageTokens: 'Image tool tokens',
@@ -1299,6 +1317,7 @@ export default {
           totalTokens: 'Total tokens',
           cachedTokens: 'Cached tokens',
           audioSeconds: 'Audio length (s)',
+          inputCharacters: 'Characters to read',
           costUsd: 'Cost (USD)',
           durationMs: 'Duration (ms)',
           firstTokenMs: 'First token (ms)',

@@ -29,6 +29,7 @@ export type CapabilityFilter =
   | 'image_generation'
   | 'video_generation'
   | 'speech2text'
+  | 'tts'
 
 /**
  * The capabilities to show for a model: the registered ones, plus vision for
