@@ -15,6 +15,7 @@ import {
   PlatformProvider,
   type ApplicationComposition,
 } from '@/platform'
+import { conversationAPI } from '@/api/conversation'
 import { chatKeys } from '@/hooks/use-chat-request'
 import { useHomeStore } from '@/stores/home'
 import { useUIStore } from '@/stores/ui'
@@ -111,13 +112,25 @@ beforeEach(async () => {
   useUIStore.setState({ sidebarCollapsed: false })
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const now = Math.floor(Date.now() / 1000)
-  client.setQueryData(chatKeys.conversationsByDialog('app-1'), [
-    { id: 'c-1', name: 'How does Harness avoid forgetting?', update_time: now },
-    { id: 'c-2', name: 'hi', update_time: now - 60 },
-  ])
-  client.setQueryData(chatKeys.conversationsByDialog('app-2'), [
-    { id: 'c-3', name: 'Harness benchmarks', update_time: now - 120 },
-  ])
+  const loaded = (
+    sessions: { id: string; name: string; update_time: number }[],
+    hasMore = false,
+  ) => ({ pages: [{ sessions, hasMore }], pageParams: [1] })
+  client.setQueryData(
+    chatKeys.conversationsByDialog('app-1'),
+    loaded([
+      {
+        id: 'c-1',
+        name: 'How does Harness avoid forgetting?',
+        update_time: now,
+      },
+      { id: 'c-2', name: 'hi', update_time: now - 60 },
+    ]),
+  )
+  client.setQueryData(
+    chatKeys.conversationsByDialog('app-2'),
+    loaded([{ id: 'c-3', name: 'Harness benchmarks', update_time: now - 120 }]),
+  )
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -204,6 +217,36 @@ describe('CommandPalette', () => {
     expect(document.querySelector('[role="option"] mark')?.textContent).toBe(
       'Harness',
     )
+  })
+
+  it('finds conversations on pages that are not loaded, only while searching', async () => {
+    const read = vi
+      .spyOn(conversationAPI, 'getConversationPage')
+      .mockResolvedValue({
+        sessions: [{ id: 'c-90', name: 'Tide tables', update_time: 1 }],
+        hasMore: false,
+      })
+    client.setQueryData(chatKeys.conversationsByDialog('app-1'), {
+      pages: [
+        {
+          sessions: [{ id: 'c-1', name: 'Newest', update_time: 2 }],
+          hasMore: true,
+        },
+      ],
+      pageParams: [1],
+    })
+    await open()
+    expect(read).not.toHaveBeenCalled()
+    await type('tide')
+    // Only the list that has more to it is read, and only once.
+    expect(read).toHaveBeenCalledExactlyOnceWith(
+      'app-1',
+      expect.objectContaining({ page: 1, pageSize: 100 }),
+    )
+    expect(
+      document.querySelector('[role="option"]')?.getAttribute('data-value'),
+    ).toBe('conversation c-90')
+    read.mockRestore()
   })
 
   it('moves with the arrow keys and opens a conversation in its app with Enter', async () => {

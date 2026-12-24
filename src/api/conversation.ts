@@ -35,6 +35,15 @@ export interface DialogConversationSummary {
   readonly message_count?: number
 }
 
+/** Sessions asked for at once: enough to fill the sidebar of a usual window. */
+export const CONVERSATION_PAGE_SIZE = 40
+
+export interface ConversationPage {
+  readonly sessions: DialogConversationSummary[]
+  /** The endpoint reports no total: a full page may have another behind it. */
+  readonly hasMore: boolean
+}
+
 /** One stored message; the reply of a turn shares the id of its question. */
 export interface ConversationSessionMessage {
   id?: string
@@ -96,7 +105,9 @@ const toSession = (value: unknown): ConversationSession => {
   }
 }
 
-const toSummary = (value: unknown): DialogConversationSummary => {
+export const toConversationSummary = (
+  value: unknown,
+): DialogConversationSummary => {
   const session = toSession(value)
   return {
     id: session.id,
@@ -126,18 +137,33 @@ const toBranchHistory = (messages: CompletionMessage[]) => {
 }
 
 export const conversationAPI = {
-  // 按应用列出会话（最新创建在前）
-  getConversationsByDialog: async (
+  /**
+   * One page of an app's sessions, most recently updated first: the order the
+   * lists show and group by, so the first page is always the newest sessions.
+   * `page_size` is 1–100 on the server (0 returns every session with all of
+   * its messages). The route has no title search, only an exact `name`.
+   */
+  getConversationPage: async (
     dialogId: string,
-  ): Promise<DialogConversationSummary[]> => {
+    {
+      page = 1,
+      pageSize = CONVERSATION_PAGE_SIZE,
+      signal,
+    }: { page?: number; pageSize?: number; signal?: AbortSignal } = {},
+  ): Promise<ConversationPage> => {
     if (!dialogId) {
       throw new Error('dialog_id is required')
     }
-    const sessions = await apiClient.get<unknown>(sessionsPath(dialogId), {
+    const response = await apiClient.get<unknown>(sessionsPath(dialogId), {
       ...restBase,
-      params: { page: 1, page_size: 0, orderby: 'create_time', desc: true },
+      signal,
+      params: { page, page_size: pageSize, orderby: 'update_time', desc: true },
     })
-    return Array.isArray(sessions) ? sessions.map(toSummary) : []
+    const sessions = Array.isArray(response) ? response : []
+    return {
+      sessions: sessions.map(toConversationSummary),
+      hasMore: sessions.length >= pageSize,
+    }
   },
 
   // 会话详情：消息与每条回答的引用

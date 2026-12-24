@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { MessageSquare } from 'lucide-react'
 import { ROUTES } from '@/constants'
-import type { DialogConversationSummary } from '@/api/conversation'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import {
   chatKeys,
+  mergeConversations,
   useFetchConversationsByDialog,
+  type ConversationPages,
 } from '@/hooks/use-chat-request'
+import { useConversationTitles } from '@/hooks/use-conversation-titles'
 import { useDialogApps } from '@/hooks/use-dialog-apps'
 import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -28,7 +30,8 @@ const byRecent = <T extends { update_time?: number }>(items: T[]) =>
 /**
  * Conversations, knowledge bases and chat apps from existing endpoints. There
  * is no cross-app session list, so conversations come from the app lists
- * already in the Query cache plus the current Home app, matched by title.
+ * already in the Query cache plus the current Home app, matched by title. A
+ * query also reads the pages of those lists that are not loaded yet.
  * Knowledge bases use the list endpoint's `keywords`; apps are matched by name
  * in the shared app list.
  */
@@ -54,9 +57,24 @@ export const usePaletteEntityItems = (
     return map
   }, [apps, homeApp])
 
-  const cachedLists = queryClient.getQueriesData<DialogConversationSummary[]>({
-    queryKey: [...chatKeys.conversations(), 'byDialog'],
-  })
+  const cachedLists = queryClient
+    .getQueriesData<ConversationPages>({
+      queryKey: [...chatKeys.conversations(), 'byDialog'],
+    })
+    .flatMap(([key, data]) => {
+      const appId = String(key[3] ?? '')
+      return data && key.length === chatKeys.conversationsByDialog('').length
+        ? [{ appId, pages: data.pages }]
+        : []
+    })
+  const searching = query.trim().length > 0
+  const partial = cachedLists
+    .filter(
+      ({ appId, pages }) =>
+        searching && pages.at(-1)?.hasMore && appsById.has(appId),
+    )
+    .map(({ appId }) => appId)
+  const titles = useConversationTitles(partial)
 
   return React.useMemo(() => {
     const openApp = (app: DialogApp, conversationId: string | null) => {
@@ -76,10 +94,13 @@ export const usePaletteEntityItems = (
       })
 
     const seen = new Set<string>()
-    const conversations = cachedLists.flatMap(([key, list]) => {
-      const app = appsById.get(String(key[3] ?? ''))
-      if (!app || !Array.isArray(list)) return []
-      return list.map((conversation) => ({ app, conversation }))
+    const conversations = cachedLists.flatMap(({ appId, pages }) => {
+      const app = appsById.get(appId)
+      if (!app) return []
+      return mergeConversations(
+        ...pages.map((page) => page.sessions),
+        titles.lists[partial.indexOf(appId)] ?? [],
+      ).map((conversation) => ({ app, conversation }))
     })
     const conversationItems = byRecent(
       conversations.map(({ app, conversation }) => ({
@@ -166,7 +187,11 @@ export const usePaletteEntityItems = (
 
     return {
       items: [...conversationItems, ...knowledgeItems, ...appItems],
-      loading: appsLoading || knowledgeLoading || keywords !== query.trim(),
+      loading:
+        appsLoading ||
+        knowledgeLoading ||
+        titles.isSearching ||
+        keywords !== query.trim(),
     }
   }, [
     apps,
@@ -178,7 +203,9 @@ export const usePaletteEntityItems = (
     knowledgeLoading,
     navigate,
     onClose,
+    partial,
     query,
     t,
+    titles,
   ])
 }

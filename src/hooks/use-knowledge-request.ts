@@ -56,6 +56,8 @@ export interface UseFetchKnowledgeListParams {
   desc?: boolean
   keywords?: string
   owner_ids?: string[]
+  /** Only knowledge bases that use this parser, such as tag sets. */
+  parser_id?: string
 }
 
 /**
@@ -70,8 +72,17 @@ export const knowledgeListQueryOptions = ({
   desc = true,
   keywords,
   owner_ids,
+  parser_id,
 }: UseFetchKnowledgeListParams = {}) => {
-  const params = { page, page_size, orderby, desc, keywords, owner_ids }
+  const params = {
+    page,
+    page_size,
+    orderby,
+    desc,
+    keywords,
+    owner_ids,
+    parser_id,
+  }
   return queryOptions({
     queryKey: knowledgeKeys.list(params),
     queryFn: () => knowledgeAPI.knowledgeBase.list(params),
@@ -97,6 +108,7 @@ export const useFetchKnowledgeList = (
     desc = true,
     keywords,
     owner_ids,
+    parser_id,
   } = params
 
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
@@ -107,6 +119,7 @@ export const useFetchKnowledgeList = (
       desc,
       keywords,
       owner_ids,
+      parser_id,
     }),
     // 组件卸载后缓存保留 10 分钟
     gcTime: 10 * 60 * 1000,
@@ -288,18 +301,4 @@ function normalizeGraphResponse(raw: unknown): KnowledgeGraph {
       properties: (typeof e === 'object' ? e : {}) as Record<string, unknown>,
     })),
   }
-}
-
-// 知识库选项列表（用于下拉选择）
-export const useKnowledgeOptions = () => {
-  const { knowledgeBases, isLoading } = useFetchKnowledgeList({
-    page_size: 1000,
-  })
-
-  const options = knowledgeBases.map((kb) => ({
-    label: kb.name,
-    value: kb.id,
-  }))
-
-  return { options, isLoading }
 }

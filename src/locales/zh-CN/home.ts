@@ -95,6 +95,7 @@ export default {
       searchHistory: '搜索对话',
       loadAppsFailed: '无法加载应用列表',
       noHistoryMatch: '没有匹配的对话',
+      searchingHistory: '正在查找更早的对话…',
       done: '完成',
       skills: '连接器',
       apps: '应用',

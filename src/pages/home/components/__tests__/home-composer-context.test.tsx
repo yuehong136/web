@@ -83,6 +83,12 @@ beforeEach(async () => {
     isLoading: false,
     isError: false,
     error: null,
+    paging: {
+      hasMore: false,
+      loading: false,
+      failed: false,
+      onLoadMore: () => undefined,
+    },
     refetch:
       vi.fn<ReturnType<typeof useFetchConversationsByDialog>['refetch']>(),
   })
@@ -186,6 +192,12 @@ it('continues only real app conversations from the available history response', 
     isLoading: false,
     isError: false,
     error: null,
+    paging: {
+      hasMore: false,
+      loading: false,
+      failed: false,
+      onLoadMore: () => undefined,
+    },
     refetch:
       vi.fn<ReturnType<typeof useFetchConversationsByDialog>['refetch']>(),
   })
@@ -200,6 +212,12 @@ it('continues only real app conversations from the available history response', 
     isLoading: false,
     isError: false,
     error: null,
+    paging: {
+      hasMore: false,
+      loading: false,
+      failed: false,
+      onLoadMore: () => undefined,
+    },
     refetch:
       vi.fn<ReturnType<typeof useFetchConversationsByDialog>['refetch']>(),
   })

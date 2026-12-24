@@ -64,6 +64,7 @@ interface ConversationDetail {
   reference?: unknown[]
   id?: string
   name?: string
+  update_time?: number
   messages?: {
     role?: string
     model_identity?: unknown

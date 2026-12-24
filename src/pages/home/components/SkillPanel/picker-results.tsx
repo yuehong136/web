@@ -27,6 +27,8 @@ interface PickerResultsProps {
   onRetry: () => unknown
   empty: ReactNode
   children: ReactNode[]
+  /** After the rows: where a longer list goes on, or a search still runs. */
+  footer?: ReactNode
 }
 
 /** Never render an empty-state CTA for a failed request. */
@@ -38,6 +40,7 @@ export function PickerResults({
   onRetry,
   empty,
   children,
+  footer,
 }: PickerResultsProps) {
   const { t } = useTranslation()
   if (loading) {
@@ -73,8 +76,11 @@ export function PickerResults({
     )
   }
   return (
-    <ul aria-label={label} className="space-y-space-2xs">
-      {children}
-    </ul>
+    <>
+      <ul aria-label={label} className="space-y-space-2xs">
+        {children}
+      </ul>
+      {footer}
+    </>
   )
 }

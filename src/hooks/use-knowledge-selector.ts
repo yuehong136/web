@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  infiniteQueryOptions,
+  keepPreviousData,
   useInfiniteQuery,
   useQueries,
   useQueryClient,
@@ -7,6 +9,7 @@ import {
 import { knowledgeAPI } from '@/api/knowledge'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { knowledgeKeys } from '@/hooks/use-knowledge-request'
+import { DocumentParserType } from '@/types/document-parser'
 import type { KnowledgeBase } from '@/types/api'
 
 type LoadKnowledge = (
@@ -14,28 +17,54 @@ type LoadKnowledge = (
   page?: number,
 ) => Promise<{ kbs: KnowledgeBase[]; total: number }>
 
-const loadKnowledge: LoadKnowledge = (keywords, page) =>
-  knowledgeAPI.knowledgeBase.list({ keywords, page, page_size: 20 })
+interface KnowledgeSelectorOptions {
+  selectedIds: string[]
+  /** Knowledge bases the owner already holds, to name a choice at once. */
+  initial: KnowledgeBase[]
+  extra: KnowledgeBase[]
+  open: boolean
+  load?: LoadKnowledge
+  /**
+   * List only this parser's knowledge bases, any of which may be combined.
+   * Otherwise tag sets are left out and one embedding model is kept to.
+   */
+  parserId?: string
+}
 
-export function useKnowledgeSelector(
-  selectedIds: string[],
-  initial: KnowledgeBase[],
-  extra: KnowledgeBase[],
-  open: boolean,
-  load: LoadKnowledge = loadKnowledge,
-) {
+export function useKnowledgeSelector({
+  selectedIds,
+  initial,
+  extra,
+  open,
+  load,
+  parserId,
+}: KnowledgeSelectorOptions) {
   const [searchValue, setSearchValue] = useState('')
-  const keywords = useDebouncedValue(searchValue.trim(), 300)
+  const typed = searchValue.trim()
+  const keywords = useDebouncedValue(typed, 200)
   const queryClient = useQueryClient()
-  const query = useInfiniteQuery({
-    queryKey: [...knowledgeKeys.lists(), 'selector', keywords],
+  const listOptions = infiniteQueryOptions({
+    queryKey: [...knowledgeKeys.lists(), 'selector', keywords, parserId ?? ''],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => load(keywords, pageParam),
+    queryFn: ({ pageParam }) =>
+      load
+        ? load(keywords, pageParam)
+        : knowledgeAPI.knowledgeBase.list({
+            keywords,
+            page: pageParam,
+            page_size: 20,
+            parser_id: parserId,
+          }),
     getNextPageParam: (last, pages) =>
       last.kbs.length > 0 &&
       pages.reduce((count, page) => count + page.kbs.length, 0) < last.total
         ? pages.length + 1
         : undefined,
+  })
+  const query = useInfiniteQuery({
+    ...listOptions,
+    // The rows on screen stay until the next search has its own.
+    placeholderData: keepPreviousData,
     enabled: open,
   })
   const known = useMemo(
@@ -72,27 +101,66 @@ export function useKnowledgeSelector(
   const unresolved = selectedKbs.some((kb) => !kb?.embd_id)
   const selectedModels = new Set(selectedKbs.map((kb) => kb?.embd_id))
   const isDisabled = (kb: KnowledgeBase) =>
+    !parserId &&
     !selectedIds.includes(kb.id) &&
     selectedIds.length > 0 &&
     (unresolved || selectedModels.size !== 1 || !selectedModels.has(kb.embd_id))
-  const isSearching = query.isFetching || keywords !== searchValue.trim()
+
+  const { hasNextPage, isFetching, fetchNextPage } = query
+  const isSearching =
+    keywords !== typed || query.isLoading || query.isPlaceholderData
+  const needle = typed.toLocaleLowerCase()
   const displayKbs = [
     ...new Map(
       (query.data?.pages.flatMap((page) => page.kbs) ?? initial)
-        .filter((kb) => kb.parser_id !== 'tag')
+        .filter((kb) =>
+          parserId
+            ? kb.parser_id === parserId
+            : kb.parser_id !== DocumentParserType.Tag,
+        )
+        // Until the server answers, keep only the rows it would also return:
+        // Enter must never pick one that does not match what is typed.
+        .filter(
+          (kb) => !isSearching || kb.name.toLocaleLowerCase().includes(needle),
+        )
         .map((kb) => [kb.id, kb]),
     ).values(),
   ]
+  const loadMore = useCallback(() => {
+    if (!isFetching) void fetchNextPage({ cancelRefetch: false })
+  }, [fetchNextPage, isFetching])
+  const loadMoreFailed = query.isFetchNextPageError
+  // Pages can hold nothing but tag sets. They are not an empty result.
+  const skipping =
+    open &&
+    !isSearching &&
+    displayKbs.length === 0 &&
+    hasNextPage &&
+    !loadMoreFailed
+  const pagesRead = query.data?.pages.length
+  useEffect(() => {
+    if (skipping) loadMore()
+  }, [loadMore, pagesRead, skipping])
+
   return {
+    /** Reads the first page as the pointer or focus arrives, before opening. */
+    prepare: () => {
+      if (!open) void queryClient.prefetchInfiniteQuery(listOptions)
+    },
     searchValue,
     setSearchValue,
     selectedKbs,
+    /** Chosen ids whose name is still on its way. */
+    isResolving: (index: number) =>
+      !selectedKbs[index] && details[index].isLoading,
     isDisabled,
-    isSearching,
-    displayKbs: keywords === searchValue.trim() ? displayKbs : [],
-    isError: query.isError,
+    isSearching: isSearching || skipping,
+    displayKbs,
+    isError: query.isLoadingError,
     retry: () => void query.refetch(),
-    hasNextPage: query.hasNextPage,
-    loadMore: () => void query.fetchNextPage(),
+    hasNextPage: hasNextPage && !isSearching,
+    isLoadingMore: query.isFetchingNextPage,
+    loadMoreFailed,
+    loadMore,
   }
 }

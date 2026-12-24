@@ -15,12 +15,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
+import { KnowledgeBaseSelector } from '@/components/knowledge/KnowledgeBaseSelector'
 import { useCreateSearch } from '@/hooks/use-search-request'
-import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
 import { ROUTES } from '@/constants'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { DEFAULT_SEARCH_CONFIG } from '../constants'
+
+const NO_KNOWLEDGE_BASES: never[] = []
 
 interface CreateSearchDialogProps {
   open: boolean
@@ -36,17 +37,11 @@ const CreateSearchDialog: React.FC<CreateSearchDialogProps> = ({
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { createSearch, isLoading } = useCreateSearch()
-  const { knowledgeBases } = useFetchKnowledgeList({ page_size: 1000 })
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [kbIds, setKbIds] = useState<string[]>([])
   const [nameError, setNameError] = useState<string | null>(null)
-
-  const kbOptions = knowledgeBases.map((kb) => ({
-    label: kb.name,
-    value: kb.id,
-  }))
 
   const resetForm = useCallback(() => {
     setName('')
@@ -175,14 +170,11 @@ const CreateSearchDialog: React.FC<CreateSearchDialogProps> = ({
               {t('searchPage.createDialog.knowledge')}{' '}
               <span className="text-danger-fg">*</span>
             </Label>
-            <MultiSelectWithSearch
-              options={[
-                {
-                  label: t('searchPage.createDialog.knowledge'),
-                  options: kbOptions,
-                },
-              ]}
-              value={kbIds}
+            <KnowledgeBaseSelector
+              showLabel={false}
+              aria-label={t('searchPage.createDialog.knowledge')}
+              knowledgeBases={NO_KNOWLEDGE_BASES}
+              selectedIds={kbIds}
               onChange={setKbIds}
               placeholder={t('searchPage.createDialog.knowledgePlaceholder')}
               emptyText={t('searchPage.createDialog.knowledgeEmpty')}

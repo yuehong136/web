@@ -110,14 +110,24 @@ afterEach(async () => {
 
 it('uses the selected app history title even before a user has spoken', async () => {
   const app = { id: 'app-a', name: '研究助手' } as DialogApp
-  client.setQueryData(chatKeys.conversationsByDialog('app-a'), [
-    { id: 'other', name: '其他会话' },
-    { id: 'saved', name: '  继续研究  ' },
-    { id: 'unnamed', name: '  ' },
-  ])
-  client.setQueryData(chatKeys.conversationsByDialog('app-b'), [
-    { id: 'saved', title: '另一个应用的会话' },
-  ])
+  const loaded = (
+    sessions: { id: string; name?: string; title?: string }[],
+  ) => ({
+    pages: [{ sessions, hasMore: false }],
+    pageParams: [1],
+  })
+  client.setQueryData(
+    chatKeys.conversationsByDialog('app-a'),
+    loaded([
+      { id: 'other', name: '其他会话' },
+      { id: 'saved', name: '  继续研究  ' },
+      { id: 'unnamed', name: '  ' },
+    ]),
+  )
+  client.setQueryData(
+    chatKeys.conversationsByDialog('app-b'),
+    loaded([{ id: 'saved', title: '另一个应用的会话' }]),
+  )
   useHomeStore.getState().selectApp(app, 'saved')
   transcript.setMessages([
     { id: 'opening', role: 'assistant', content: '你好', timestamp: '' },

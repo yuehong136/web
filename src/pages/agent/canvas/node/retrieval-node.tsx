@@ -3,7 +3,7 @@ import type { NodeProps } from '@xyflow/react'
 import { Position } from '@xyflow/react'
 import { Database } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
+import { useKnowledgeBasesById } from '@/hooks/use-knowledge-by-id'
 import { useAllMemoryList } from '@/hooks/use-memory'
 import { cn } from '@/lib/utils'
 import { NodeHandleId, RetrievalFrom } from '../../constant'
@@ -17,16 +17,19 @@ import { SummaryList } from './summary-list'
 import { ToolBar } from './toolbar'
 import { needsSingleStepDebugging, showCopyIcon } from '../../utils'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import { Skeleton } from '@/components/ui/skeleton'
 
 type RetrievalItem = { id: string; name: string; avatar?: string | null }
 
 function RetrievalSummary({
   itemIds,
   items,
+  isLoading,
   isMemoryMode,
 }: {
   itemIds: string[]
   items: RetrievalItem[]
+  isLoading: boolean
   isMemoryMode: boolean
 }) {
   const { t } = useTranslation()
@@ -65,7 +68,8 @@ function RetrievalSummary({
               tone="kind"
             />
             <span className="min-w-0 flex-1 truncate text-sm text-fg">
-              {label}
+              {/* An id stands in only for something that cannot be read. */}
+              {item || !isLoading ? label : <Skeleton className="w-20" />}
             </span>
           </div>
         )
@@ -80,17 +84,19 @@ function MemoryRetrievalSummary({ itemIds }: { itemIds: string[] }) {
     <RetrievalSummary
       itemIds={itemIds}
       items={query.data?.memory_list ?? []}
+      isLoading={query.isLoading}
       isMemoryMode
     />
   )
 }
 
 function DatasetRetrievalSummary({ itemIds }: { itemIds: string[] }) {
-  const { knowledgeBases } = useFetchKnowledgeList({ page_size: 1000 })
+  const { knowledgeBases, isLoading } = useKnowledgeBasesById(itemIds)
   return (
     <RetrievalSummary
       itemIds={itemIds}
       items={knowledgeBases}
+      isLoading={isLoading}
       isMemoryMode={false}
     />
   )

@@ -13,7 +13,7 @@ import { ChatWorkspace } from '@/components/chat/chat-workspace'
 import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
 import { useAuthStore } from '@/stores/auth'
-import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
+import { useKnowledgeBasesById } from '@/hooks/use-knowledge-by-id'
 import { useFetchSearchAppDetail } from '@/hooks/use-search-request'
 import { useSearchStore } from '@/stores/search'
 import { ROUTES } from '@/constants'
@@ -200,7 +200,11 @@ function SearchSession({
   const executionMode = SearchExecutionMode.DEEP_RESEARCH
   const sourceMode = SearchSourceMode.KNOWLEDGE_BASE
 
-  const { knowledgeBases } = useFetchKnowledgeList({ page_size: 1000 })
+  // The saved scope and the one being edited in the settings.
+  const { knowledgeBases } = useKnowledgeBasesById([
+    ...appliedConfig.kb_ids,
+    ...config.kb_ids,
+  ])
   const names = useMemo(
     () => new Map(knowledgeBases.map((kb) => [kb.id, kb.name])),
     [knowledgeBases],
