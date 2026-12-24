@@ -44,6 +44,7 @@ import './stage.css'
 import './compact.css'
 import { Inspector } from '@/pages/creative/stage/inspector'
 import { MotionDock } from '@/pages/creative/stage/motion-dock'
+import { onePerPair } from '@/pages/creative/stage/takes'
 import { TakesBar } from '@/pages/creative/stage/takes-bar'
 
 function AddShot({ compact = false }: { compact?: boolean }) {
@@ -79,11 +80,15 @@ function AddShot({ compact = false }: { compact?: boolean }) {
 function LastRun({ s }: { s: Stage }) {
   const tx = useText(),
     { data } = useJobs()
-  const relevant = data?.filter(
-    (j) =>
-      j.clip_id && s.timeline.positions.has(j.clip_id) && (j.motion || j.bake),
+  const relevant = onePerPair(
+    data?.filter(
+      (j) =>
+        j.clip_id &&
+        s.timeline.positions.has(j.clip_id) &&
+        (j.motion || j.bake),
+    ) ?? [],
   )
-  const job = relevant?.find(pending) ?? relevant?.[0]
+  const job = relevant.find(pending) ?? relevant[0]
   if (!job?.clip_id) return null
   const part = s.timeline.positions.get(job.clip_id)!
   const busy = pending(job)

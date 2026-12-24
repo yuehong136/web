@@ -276,7 +276,15 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
   )
 }
 
-export function Tasks({ s, submit }: { s: Stage; submit: Submit }) {
+export function Tasks({
+  s,
+  submit,
+  again,
+}: {
+  s: Stage
+  submit: Submit
+  again: () => void
+}) {
   const tx = useText()
   const recent = useJobs()
   const all =
@@ -311,7 +319,12 @@ export function Tasks({ s, submit }: { s: Stage; submit: Submit }) {
             </Tool>
           </div>
           {group ? (
-            <TakesReport s={s} key={group} pair={pairOf(all, group)} />
+            <TakesReport
+              s={s}
+              key={group}
+              pair={pairOf(all, group)}
+              again={again}
+            />
           ) : (
             <Report s={s} key={current.id} job={current} />
           )}

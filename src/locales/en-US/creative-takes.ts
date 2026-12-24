@@ -51,6 +51,8 @@ export const takeLabels = {
     'This shot has no footsteps yet. Use one new set for both takes.',
   feet_mismatch:
     'The footsteps of this shot do not fit the action. Pick another action, or use one new set for both takes.',
+  take_unchanged:
+    'This take would match the original shot. Say it differently or change the strength, then try again.',
   takes_identical:
     'Both takes would be identical. Change the intensity of one of them.',
   pgTakesInfoWalk:
@@ -63,4 +65,33 @@ export const takeLabels = {
   pgTakeQueued: 'Waiting for this machine. Takes are made one at a time',
   pgTakePausedWalk:
     'Its footsteps and seed are saved. Continuing gives the same movement as an uninterrupted run and leaves the other take alone. If it keeps stopping, close programs that use the processor.',
+  pgTakesWay: 'Who decides the acting',
+  pgTakesAsk: 'One sentence',
+  pgTakesGive: 'Set by hand',
+  pgTakesGoal: 'Describe the two takes',
+  pgTakesExample:
+    'For example, one restrained, one urgent, both stopping at the pedestal',
+  pgTakesAskInfo:
+    'Say it in one sentence and the director plans two ways to act it. Both share the camera, light and footsteps.',
+  pgTakesAskMake: 'Ask for two takes',
+  pgTakesCost:
+    'After you confirm: 1 model call, then 2 takes calculated on this machine.',
+  pgTakesKeepFeet:
+    'Footsteps come from the shot. Stride and leading foot stay the same.',
+  pgTakesReview: 'Check the direction for both takes',
+  pgTakesCall:
+    '{{model}} will receive this sentence, the current curves and settings of the allowed tracks, and the set and prop. It returns both takes at once.',
+  pgTakesOnce: '1 model call, 2 takes calculated here',
+  pgTakesCharge:
+    'Up to {{n}} output tokens, billed by usage. Calculating the takes and continuing an interrupted one never call the model again.',
+  pgTakesUsed: '{{model}} · 1 call',
+  pgAskWaits: 'About to call the model',
+  pgAskWaitsHelp: 'Nothing has been sent. Cancelling now is free.',
+  pgAskRuns: 'Planning both takes',
+  pgAskRunsHelp:
+    'The request is out and cannot be withdrawn. Once it is answered, each take is made on this machine.',
+  pgAskNone:
+    'Neither take was made and the shot is unchanged. Asking again is another model call.',
+  pgAskCancelled: 'The request was never sent. No charge.',
+  pgAskAgain: 'Describe it again',
 }

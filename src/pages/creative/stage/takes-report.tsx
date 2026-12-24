@@ -7,11 +7,12 @@ import {
   LocateFixed,
   Play,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react'
 import { matchesPerformance } from '@/api/creative-checksum'
 import { pending, type Receipt } from '@/api/creative-jobs'
 import type { PerformanceTake } from '@/api/creative-performance'
-import { sides, type Side } from '@/api/creative-takes'
+import { isAnswered, sides, type Side } from '@/api/creative-takes'
 import { Button } from '@/components/ui/button'
 import { dateTime, Problem, useText } from '@/pages/creative/common'
 import { useRequest } from '@/pages/creative/receipts'
@@ -20,7 +21,12 @@ import { laneName, unit } from '@/pages/creative/stage/axes'
 import { clipTake } from '@/pages/creative/stage/curves'
 import { verifyDirection } from '@/pages/creative/stage/direction'
 import { StashCandidate } from '@/pages/creative/stage/motion-shelf'
-import { contrast, type Pair } from '@/pages/creative/stage/takes'
+import {
+  answered,
+  contrast,
+  takeTitle,
+  type Pair,
+} from '@/pages/creative/stage/takes'
 import type { Decision, Stage } from '@/pages/creative/stage/use-stage'
 import './takes.css'
 
@@ -55,7 +61,15 @@ function useHeld(current: PerformanceTake, pair: Pair) {
     : undefined
 }
 
-export function TakesReport({ s, pair }: { s: Stage; pair: Pair }) {
+export function TakesReport({
+  s,
+  pair,
+  again,
+}: {
+  s: Stage
+  pair: Pair
+  again: () => void
+}) {
   const tx = useText()
   const { data } = useSession()
   const choose = useRequest()
@@ -114,6 +128,7 @@ export function TakesReport({ s, pair }: { s: Stage; pair: Pair }) {
   const failure = [enter.error, finish.error].some(Boolean)
     ? 'performance_changed'
     : choose.error
+  const whole = !pair.lead || answered(pair)
   return (
     <>
       <div>
@@ -128,6 +143,9 @@ export function TakesReport({ s, pair }: { s: Stage; pair: Pair }) {
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {pair.lead?.model && (whole || pair.lead.tokens !== null) && (
+          <Spent job={pair.lead} />
+        )}
       </div>
       <p className="pg-help">
         {tx(
@@ -140,7 +158,7 @@ export function TakesReport({ s, pair }: { s: Stage; pair: Pair }) {
         <output className="pg-flag">
           <Check className="size-icon-xs" />
           {tx('pgTakeFrom', {
-            name: held + ' · ' + pair.jobs[held]?.group?.label,
+            name: takeTitle(pair.jobs[held]!),
           })}
         </output>
       )}
@@ -157,7 +175,8 @@ export function TakesReport({ s, pair }: { s: Stage; pair: Pair }) {
             : tx('pgTakesEnterOne', { side: ready[0] })}
         </Button>
       )}
-      {sides.map((k) => (
+      {!whole && <Unanswered job={pair.lead!} open={open} again={again} />}
+      {(whole ? sides : []).map((k) => (
         <Version
           key={k}
           s={s}
@@ -188,7 +207,7 @@ export function TakesReport({ s, pair }: { s: Stage; pair: Pair }) {
           >
             <Check />
             {tx('pgTakeAdopt', {
-              name: chosen.group!.key + ' · ' + chosen.group!.label,
+              name: takeTitle(chosen),
             })}
           </Button>
           {!held && (
@@ -204,7 +223,7 @@ export function TakesReport({ s, pair }: { s: Stage; pair: Pair }) {
           )}
         </div>
       )}
-      {!inCut && (
+      {!inCut && whole && (
         <p className="pg-help">
           {tx(
             !open
@@ -249,6 +268,86 @@ export function TakesReport({ s, pair }: { s: Stage; pair: Pair }) {
   )
 }
 
+// One call paid for both takes, so it is stated once. A call that was never sent is not.
+function Spent({ job }: { job: Receipt }) {
+  const tx = useText()
+  return (
+    <p className="pg-help">
+      {[
+        tx('pgTakesUsed', { model: job.model! }),
+        job.tokens === null ? null : tx('usage', { n: job.tokens }),
+        job.cost_usd === null
+          ? null
+          : tx('costValue', { n: job.cost_usd.toFixed(6) }),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+    </p>
+  )
+}
+
+// Neither take exists yet, or ever will. They wait, stop and fail as one.
+function Unanswered({
+  job,
+  open,
+  again,
+}: {
+  job: Receipt
+  open: boolean
+  again: () => void
+}) {
+  const tx = useText()
+  const change = useRequest()
+  const busy = pending(job)
+  const waits = job.state === 'queued'
+  return (
+    <section className="pg-take" aria-label={tx('pgTakes')}>
+      <output className="pg-row">
+        {busy && <Loader className="animate-spin" />}
+        <strong>
+          {tx(waits ? 'pgAskWaits' : busy ? 'pgAskRuns' : job.state)}
+        </strong>
+      </output>
+      <p className="pg-help">
+        {tx(
+          waits
+            ? 'pgAskWaitsHelp'
+            : busy
+              ? 'pgAskRunsHelp'
+              : job.state === 'cancelled'
+                ? 'pgAskCancelled'
+                : 'pgAskNone',
+        )}
+      </p>
+      <Problem
+        reason={
+          change.error ??
+          job.error ??
+          (job.state === 'interrupted' ? 'dispatch_unknown' : null)
+        }
+      />
+      <div className="pg-row pg-offer">
+        {waits && (
+          <Button
+            size="sm"
+            variant="outline"
+            loading={change.isPending}
+            onClick={() => change.mutate({ job, action: 'cancel' })}
+          >
+            {tx('cancel')}
+          </Button>
+        )}
+        {open && !busy && (
+          <Button size="sm" variant="outline" onClick={again}>
+            <Sparkles />
+            {tx('pgAskAgain')}
+          </Button>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function Version({
   s,
   side,
@@ -281,16 +380,12 @@ function Version({
         </div>
       </section>
     )
-  const label = job.group?.label ?? side
+  const label = isAnswered(job.group!) ? job.group!.label : undefined
   const busy = pending(job)
   const paused = job.state === 'interrupted'
   const sampled = job.motion?.intent === 'locomotion'
   return (
-    <section
-      className="pg-take"
-      data-kept={kept}
-      aria-label={side + ' · ' + label}
-    >
+    <section className="pg-take" data-kept={kept} aria-label={takeTitle(job)}>
       <div className="pg-row">
         <b>{side}</b>
         <strong className="pg-ellip">{label}</strong>
@@ -350,7 +445,7 @@ function Version({
           </Button>
         )}
       </div>
-      {draft && <StashCandidate s={s} take={draft} title={label} />}
+      {draft && <StashCandidate s={s} take={draft} title={label ?? side} />}
     </section>
   )
 }

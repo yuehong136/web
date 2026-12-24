@@ -22,7 +22,7 @@ import {
 import { assetSchema, studioId as id } from '@/api/creative-document'
 import { bakeSchema, directiveSchema, type Bake } from '@/api/creative-stage'
 import { matchesChecksum } from '@/api/creative-checksum'
-import { groupSchema, type Takes } from '@/api/creative-takes'
+import { groupSchema, isAnswered, type Takes } from '@/api/creative-takes'
 import type { MethodUse } from '@/api/skill-use-contract'
 
 const previewImage = studioMediaReader(
@@ -224,6 +224,9 @@ const receipt = z
         (group.id === id) === (group.key === 'A') &&
         (!group.choice || group.key === 'A')),
   )
+  .refine(
+    ({ group, state }) => state !== 'complete' || !group || isAnswered(group),
+  )
   .refine((r) =>
     r.motion
       ? r.kind === 'plan' &&
@@ -398,7 +401,7 @@ export const jobs = {
       (job.state !== 'interrupted' ||
         (job.kind === 'plan' &&
           !(
-            (job.group ||
+            ((job.group && isAnswered(job.group)) ||
               (job.motion_phase && job.motion?.intent === 'locomotion')) &&
             job.motion?.scope === 'action' &&
             job.motion.patch === null &&

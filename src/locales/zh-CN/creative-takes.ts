@@ -41,6 +41,7 @@ export const takeLabels = {
   feet_missing: '本镜还没有脚步，请改用「两版共用一套新脚步」。',
   feet_mismatch:
     '本镜的脚步与所选动作对不上。请换一个动作，或改用「两版共用一套新脚步」。',
+  take_unchanged: '这一版会和原镜一模一样。请换个说法，或调整幅度后再试。',
   takes_identical: '两版会完全一样，请拉开幅度后再生成。',
   pgTakesInfoWalk:
     '两版共用机位、灯光和脚步，走路的身体动作由本机模型各采样一次。',
@@ -52,4 +53,27 @@ export const takeLabels = {
   pgTakeQueued: '等待本机空闲，两版依次生成',
   pgTakePausedWalk:
     '脚步和种子已保存。继续后得到的动作与没有中断时相同，另一版不受影响。如果反复中断，请先关掉占用处理器的程序。',
+  pgTakesWay: '由谁定演法',
+  pgTakesAsk: '一句话',
+  pgTakesGive: '自己定',
+  pgTakesGoal: '描述两版的演法',
+  pgTakesExample: '例如，一版克制，一版急切，都停在道具台前',
+  pgTakesAskInfo: '说一句话，导演给出两种演法。两版共用机位、灯光和脚步。',
+  pgTakesAskMake: '让导演给出两版',
+  pgTakesCost: '确认后调用 1 次模型，再在本机计算 2 版。',
+  pgTakesKeepFeet: '脚步沿用本镜，步幅和先迈的脚不会变。',
+  pgTakesReview: '核对两版的指令',
+  pgTakesCall:
+    '{{model}} 将收到这句话、允许轨道的现有曲线与参数、场景和道具设置，一次给出两版。',
+  pgTakesOnce: '1 次模型调用，本机计算 2 版',
+  pgTakesCharge:
+    '最多输出 {{n}} tokens，按实际用量计费。之后在本机计算、中断后继续，都不再调用模型。',
+  pgTakesUsed: '{{model}} · 1 次调用',
+  pgAskWaits: '即将调用模型',
+  pgAskWaitsHelp: '请求还没有发出，现在取消不产生费用。',
+  pgAskRuns: '导演正在安排两版',
+  pgAskRunsHelp: '请求已经发出，无法撤回。答复后两版各自在本机生成。',
+  pgAskNone: '两版都没有生成，原镜没有变。重新发起会再调用一次模型。',
+  pgAskCancelled: '请求没有发出，不产生费用。',
+  pgAskAgain: '重新描述',
 }
