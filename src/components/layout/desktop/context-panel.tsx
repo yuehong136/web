@@ -19,6 +19,14 @@ const DesktopConversationPanel: React.FC = () => {
   const selectedApp = useHomeStore((state) => state.selectedApps[0])
   const conversationId = useHomeStore((state) => state.selectedConversationId)
   const selectConversation = useHomeStore((state) => state.selectConversation)
+  // Stable, so that the list draws only the rows that change.
+  const openConversation = React.useCallback(
+    (id: string) => {
+      selectConversation(id)
+      navigate(ROUTES.HOME)
+    },
+    [navigate, selectConversation],
+  )
 
   if (!selectedApp) {
     return (
@@ -48,10 +56,7 @@ const DesktopConversationPanel: React.FC = () => {
       appName={selectedApp.name}
       appIcon={selectedApp.icon}
       currentConversationId={conversationId}
-      onSelectConversation={(nextConversationId) => {
-        selectConversation(nextConversationId)
-        navigate(ROUTES.HOME)
-      }}
+      onSelectConversation={openConversation}
       onCreateNew={() => void execute(ProductCommandId.NEW_CONVERSATION)}
       isCollapsed={false}
     />

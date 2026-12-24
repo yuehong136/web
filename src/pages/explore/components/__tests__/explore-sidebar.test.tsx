@@ -34,6 +34,12 @@ const t = translate as unknown as TFunction
 const panelRenders = () =>
   translate.mock.calls.filter(([key]) => key === 'explore.sidebar.navigation')
     .length
+const paging = {
+  hasMore: false,
+  loading: false,
+  failed: false,
+  onLoadMore: () => undefined,
+}
 const handlers = {
   onDiscoverClick: vi.fn(),
   onAppSelect: vi.fn(),
@@ -66,6 +72,7 @@ function Page({ tab = 'workspace' }: { tab?: ExploreTab }) {
         dialogConversations={conversations}
         dialogConversationsLoading={false}
         dialogConversationsError={null}
+        dialogConversationsPaging={paging}
         renamingConversationId={renaming}
         newConversationName={name}
         t={t}

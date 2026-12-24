@@ -198,15 +198,3 @@ export const useDeleteSearch = () => {
     error,
   }
 }
-
-// 知识库选项列表 (复用 useFetchSearchList 用于下拉选择)
-export const useSearchOptions = () => {
-  const { searchApps, isLoading } = useFetchSearchList({ page_size: 1000 })
-
-  const options = searchApps.map((app) => ({
-    label: app.name,
-    value: app.id,
-  }))
-
-  return { options, isLoading }
-}

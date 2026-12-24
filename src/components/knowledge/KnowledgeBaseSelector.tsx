@@ -9,6 +9,8 @@ import {
 } from '@/components/ui/multi-value-trigger'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent } from '@/components/ui/popover'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { useKnowledgeSelector } from '@/hooks/use-knowledge-selector'
 import type { KnowledgeBase } from '@/types/api'
@@ -23,7 +25,11 @@ interface KnowledgeBaseSelectorProps extends PickerControlProps {
     search?: string,
     page?: number,
   ) => Promise<{ kbs: KnowledgeBase[]; total: number }>
+  /** Offer only this parser's knowledge bases, such as tag sets. */
+  parserId?: string
   placeholder?: string
+  searchPlaceholder?: string
+  emptyText?: string
   showLabel?: boolean
   label?: string
   tooltip?: string
@@ -95,7 +101,10 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
   knowledgeBases,
   extraKnowledgeBases = EMPTY_KNOWLEDGE_BASES,
   onLoadMore,
+  parserId,
   placeholder,
+  searchPlaceholder,
+  emptyText,
   disabled = false,
   className,
   showLabel = true,
@@ -106,23 +115,28 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const {
+    prepare,
     searchValue,
     setSearchValue,
     selectedKbs,
+    isResolving,
     displayKbs,
     isDisabled,
     isSearching,
     isError,
     retry,
     hasNextPage,
+    isLoadingMore,
+    loadMoreFailed,
     loadMore,
-  } = useKnowledgeSelector(
+  } = useKnowledgeSelector({
     selectedIds,
-    knowledgeBases,
-    extraKnowledgeBases,
+    initial: knowledgeBases,
+    extra: extraKnowledgeBases,
     open,
-    onLoadMore,
-  )
+    load: onLoadMore,
+    parserId,
+  })
 
   const handleSelect = useCallback(
     (kb: KnowledgeBase) => {
@@ -152,7 +166,11 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
   const labelText = label ?? t('knowledge.shared.knowledgeBaseSelector.label')
 
   return (
-    <div className={cn('space-y-2', className)}>
+    <div
+      className={cn('space-y-2', className)}
+      onPointerEnter={disabled ? undefined : prepare}
+      onFocus={disabled ? undefined : prepare}
+    >
       {showLabel && (
         <div className="flex items-center">
           <span className="block text-xs font-medium text-fg" title={tooltip}>
@@ -173,9 +191,10 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
           disabled={disabled}
           selections={selectedIds.map((id, index) => {
             const kb = selectedKbs[index]
+            const resolving = isResolving(index)
             return {
               value: id,
-              label: kb?.name || id,
+              label: kb?.name || (resolving ? t('common.loading') : id),
               badge: { tone: 'info', className: 'max-w-[min(100%,15rem)]' },
               content: kb ? (
                 <>
@@ -187,6 +206,8 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
                     </span>
                   )}
                 </>
+              ) : resolving ? (
+                <Skeleton className="w-20" />
               ) : undefined,
             }
           })}
@@ -203,21 +224,26 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
             groups={[
               {
                 id: 'knowledge',
-                items:
-                  isError || isSearching
-                    ? []
-                    : displayKbs.map((kb) => ({
-                        kb,
-                        value: kb.id,
-                        disabled: isDisabled(kb),
-                      })),
+                items: isError
+                  ? []
+                  : displayKbs.map((kb) => ({
+                      kb,
+                      value: kb.id,
+                      disabled: isDisabled(kb),
+                    })),
               },
             ]}
             input={{
-              placeholder: t(
-                'knowledge.shared.knowledgeBaseSelector.searchPlaceholder',
-              ),
+              placeholder:
+                searchPlaceholder ??
+                t('knowledge.shared.knowledgeBaseSelector.searchPlaceholder'),
             }}
+            actions={
+              isSearching && displayKbs.length > 0 ? (
+                <Spinner size="sm" />
+              ) : null
+            }
+            onReachEnd={hasNextPage && !loadMoreFailed ? loadMore : undefined}
             searchValue={searchValue}
             onSearchChange={setSearchValue}
             multiple
@@ -233,19 +259,24 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
               ) : searchValue.trim() ? (
                 t('knowledge.shared.knowledgeBaseSelector.noResults')
               ) : (
-                t('knowledge.shared.knowledgeBaseSelector.empty')
+                (emptyText ?? t('knowledge.shared.knowledgeBaseSelector.empty'))
               )
             }
             footer={
               <div className="flex shrink-0 flex-wrap items-center gap-space-xs border-t border-line-subtle p-space-xs">
-                {hasNextPage && !isSearching && !isError && (
+                {hasNextPage && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
+                    // Disabling it would drop the focus that pressed it.
+                    aria-busy={isLoadingMore || undefined}
                     onClick={loadMore}
                   >
-                    {t('common.more')}
+                    {isLoadingMore ? <Spinner size="sm" /> : null}
+                    {loadMoreFailed && !isLoadingMore
+                      ? t('common.retry')
+                      : t('common.more')}
                   </Button>
                 )}
                 {selectedIds.length > 0 && (

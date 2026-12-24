@@ -35,6 +35,8 @@ interface CommandProps<Item extends CommandEntry> {
   children: (item: Item) => ReactNode
   empty: ReactNode
   footer?: ReactNode
+  /** Scrolled or moved to within a screenful of the last result. */
+  onReachEnd?: () => void
   className?: string
   listClassName?: string
 }
@@ -61,6 +63,7 @@ export function Command<Item extends CommandEntry>({
   children,
   empty,
   footer,
+  onReachEnd,
   className,
   listClassName,
 }: CommandProps<Item>) {
@@ -144,6 +147,13 @@ export function Command<Item extends CommandEntry>({
             'max-h-72 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain p-space-xs outline-hidden data-empty:p-0',
             listClassName,
           )}
+          onScroll={
+            onReachEnd &&
+            (({ currentTarget: list }) => {
+              if (list.scrollHeight - list.scrollTop < list.clientHeight * 2)
+                onReachEnd()
+            })
+          }
           onWheel={(event) => event.stopPropagation()}
         >
           {(group: CommandGroup<Item>) => (

@@ -105,6 +105,7 @@ export function useExploreSend({
               conversation.setSelectedConversationDetail({
                 id: created.id,
                 name,
+                update_time: created.update_time,
               })
               void refetchConversations()
             }

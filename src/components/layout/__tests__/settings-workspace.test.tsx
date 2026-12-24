@@ -389,6 +389,12 @@ it('keeps the Explore rename dialog alive when only its secondary navigation is 
             dialogConversations={[]}
             dialogConversationsLoading={false}
             dialogConversationsError={null}
+            dialogConversationsPaging={{
+              hasMore: false,
+              loading: false,
+              failed: false,
+              onLoadMore: vi.fn(),
+            }}
             renamingConversationId="conversation-one"
             newConversationName="Fixture conversation"
             t={i18n.t.bind(i18n)}

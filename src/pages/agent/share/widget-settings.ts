@@ -1,26 +1,28 @@
-import { z } from 'zod'
+// `zod/mini`: the Agent page and the shared agent read these settings before
+// they can show anything, and need no more of zod than this.
+import * as z from 'zod/mini'
 import { normalizeLocale } from '@/locales/locale-registry'
 
 export const widgetSettingsGlobalKey = 'sys.widget_settings'
 
 export const widgetSettingsSchema = z.object({
-  embedType: z.enum(['fullscreen', 'widget']).catch('fullscreen'),
-  theme: z.enum(['light', 'dark']).catch('light'),
-  visibleAvatar: z.boolean().catch(true),
-  published: z.boolean().catch(false),
-  locale: z.string().catch(''),
-  userId: z.string().catch(''),
-  enableStreaming: z.boolean().catch(false),
-  muteWidget: z.boolean().catch(false),
-  widgetTitle: z.string().catch(''),
-  widgetSubtitle: z.string().catch(''),
-  widgetFooterText: z.string().catch(''),
-  widgetFooterLink: z.string().catch(''),
-  widgetAccentColor: z.string().catch('#2563eb'),
-  widgetBackgroundColor: z.string().catch('#ffffff'),
-  widgetTextColor: z.string().catch('#111827'),
-  widgetHeaderTextColor: z.string().catch('#ffffff'),
-  widgetFooterTextColor: z.string().catch('#111827'),
+  embedType: z.catch(z.enum(['fullscreen', 'widget']), 'fullscreen'),
+  theme: z.catch(z.enum(['light', 'dark']), 'light'),
+  visibleAvatar: z.catch(z.boolean(), true),
+  published: z.catch(z.boolean(), false),
+  locale: z.catch(z.string(), ''),
+  userId: z.catch(z.string(), ''),
+  enableStreaming: z.catch(z.boolean(), false),
+  muteWidget: z.catch(z.boolean(), false),
+  widgetTitle: z.catch(z.string(), ''),
+  widgetSubtitle: z.catch(z.string(), ''),
+  widgetFooterText: z.catch(z.string(), ''),
+  widgetFooterLink: z.catch(z.string(), ''),
+  widgetAccentColor: z.catch(z.string(), '#2563eb'),
+  widgetBackgroundColor: z.catch(z.string(), '#ffffff'),
+  widgetTextColor: z.catch(z.string(), '#111827'),
+  widgetHeaderTextColor: z.catch(z.string(), '#ffffff'),
+  widgetFooterTextColor: z.catch(z.string(), '#111827'),
 })
 
 export type WidgetSettings = z.infer<typeof widgetSettingsSchema>

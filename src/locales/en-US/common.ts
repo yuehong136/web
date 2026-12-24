@@ -225,6 +225,8 @@ export default {
         loaded: '{{loaded}} of {{total}} loaded',
         allLoaded: 'All {{count}} loaded',
         loadMore: 'Load more',
+        loadMoreFailed: 'Couldn’t load more',
+        end: 'End of list',
       },
       bulk: {
         label: 'Bulk actions',

@@ -10,6 +10,7 @@ import {
 import type { TFunction } from 'i18next'
 import { PageEmptyState } from '@/components/patterns/page-states'
 import { ConversationList } from '@/components/patterns/conversation-list'
+import { ScrollLoadMore } from '@/components/patterns/scroll-load-more'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -21,6 +22,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { ManagedSecondaryNavigation } from '@/components/layout/workbench-navigation'
+import type { ListPaging } from '@/hooks/use-chat-request'
 import { cn } from '@/lib/utils'
 import {
   ConversationDateGroup,
@@ -54,6 +56,7 @@ interface ExploreSidebarPanelProps {
   dialogConversations: ExploreConversation[]
   dialogConversationsLoading: boolean
   dialogConversationsError: unknown
+  dialogConversationsPaging: ListPaging
   activeConversationKey?: string
   t: TFunction
   onTabChange: (tab: ExploreTab) => void
@@ -92,6 +95,7 @@ const ExploreSidebarPanel: FC<ExploreSidebarPanelProps> = ({
   dialogConversations,
   dialogConversationsLoading,
   dialogConversationsError,
+  dialogConversationsPaging,
   activeConversationKey,
   t,
   onTabChange,
@@ -303,6 +307,7 @@ const ExploreSidebarPanel: FC<ExploreSidebarPanelProps> = ({
                             void onDeleteConversation(item.key),
                         },
                       ]}
+                      footer={<ScrollLoadMore {...dialogConversationsPaging} />}
                     />
                   )}
                 </div>

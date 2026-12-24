@@ -107,7 +107,9 @@ it('recovers a failed conversation import without resending the accepted message
     ])
     return Promise.resolve()
   })
+  // Typing is a second chance, well before the message is sent.
   await type('已接收的问题')
+  expect(failedImport).toHaveBeenCalledTimes(2)
   await send()
   await vi.dynamicImportSettled()
   const retry = host.querySelector('output button')

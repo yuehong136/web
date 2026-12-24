@@ -72,8 +72,8 @@ const field = z.object({
 })
 export const skillConfigSchema = z.object({
   revision,
-  embedding_model_id: modelIdSchema.nullable(),
-  rerank_model_id: modelIdSchema.nullable(),
+  embedding_model_id: z.nullable(modelIdSchema),
+  rerank_model_id: z.nullable(modelIdSchema),
   top_k: z.number().int().min(1).max(100),
   vector_weight: z.number().min(0).max(1),
   similarity_threshold: z.number().min(0).max(1),

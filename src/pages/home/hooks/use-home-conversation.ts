@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { conversationAPI } from '@/api/conversation'
-import { chatKeys } from '@/hooks/use-chat-request'
+import { conversationAPI, toConversationSummary } from '@/api/conversation'
+import { changeConversationLists, chatKeys } from '@/hooks/use-chat-request'
 import { toast } from '@/lib/toast'
 import {
   createTranscriptStore,
@@ -86,6 +86,11 @@ export function useHomeConversation() {
       const generation = begin(true)
       try {
         const detail = await conversationAPI.getConversationDetail(dialogId, id)
+        // The lists show this conversation even when its page is not loaded.
+        queryClient.setQueryData(
+          chatKeys.conversationSummary(id),
+          toConversationSummary({ ...detail, id }),
+        )
         if (generation !== generationRef.current) return
         const messages = await toChatMessages(detail)
         if (generation === generationRef.current) show(id, messages)
@@ -96,7 +101,7 @@ export function useHomeConversation() {
         settle(generation)
       }
     },
-    [begin, settle, show, t],
+    [begin, settle, show, queryClient, t],
   )
 
   /**
@@ -112,9 +117,10 @@ export function useHomeConversation() {
       try {
         const created = await conversationAPI.createConversation(dialogId, name)
         if (created?.id) {
-          // 服务端已有这条会话：刷新侧栏列表，让标题和选中项对得上
-          void queryClient.invalidateQueries({
-            queryKey: chatKeys.conversationsByDialog(dialogId),
+          // 服务端已有这条会话：侧栏列表立即出现并刷新，让标题和选中项对得上
+          changeConversationLists(queryClient, dialogId, {
+            type: 'created',
+            session: created,
           })
         }
         if (generation !== generationRef.current) return null

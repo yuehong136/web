@@ -1,4 +1,5 @@
 import { useExploreConversation } from '@/pages/explore/hooks/use-explore-conversation'
+import { useExploreConversationChanges } from '@/pages/explore/hooks/use-explore-conversation-changes'
 import { useExploreSend } from '@/pages/explore/hooks/use-explore-send'
 import {
   useCallback,
@@ -28,7 +29,6 @@ import { useChatUpload } from '@/hooks/use-chat-upload'
 import { useDialogConversations } from './hooks/use-dialog-conversations'
 import { useExploreDraft } from './hooks/use-explore-draft'
 import { useExploreDrop } from './hooks/use-explore-drop'
-import { conversationAPI } from '@/api/conversation'
 import { useTranslation } from 'react-i18next'
 import {
   ChatSettingsPanel,
@@ -50,9 +50,6 @@ import { ExploreDropOverlay } from './components/explore-drop-overlay'
 import { ExploreEmpty } from './components/explore-empty'
 import { ExploreMarket } from './components/explore-market'
 import { ExploreThread } from './components/explore-thread'
-
-/** The same list on every render while an app's conversations are not loaded. */
-const NO_CONVERSATIONS: never[] = []
 
 export const ExplorePage: FC = () => {
   const apps = useDialogApps()
@@ -97,11 +94,9 @@ function ExploreWorkspace({
   const {
     transcript,
     selectedConversationDetail,
-    setSelectedConversationDetail,
     activeConversationKey,
     isStreaming,
     isLoadingConversation,
-    captureSession,
     resetConversation,
     fetchConversationDetail,
     abortChat,
@@ -113,10 +108,6 @@ function ExploreWorkspace({
   )
   const { draft, setText: setInputValue } = useExploreDraft()
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
-  const [renamingConversationId, setRenamingConversationId] = useState<
-    string | null
-  >(null)
-  const [newConversationName, setNewConversationName] = useState('')
   const [settingsPanelOpen, setSettingsPanelOpen] = useState(false)
   const [chatSettings, setChatSettings] =
     useState<ChatSettings>(defaultChatSettings)
@@ -191,16 +182,16 @@ function ExploreWorkspace({
 
   // 获取选中应用的对话列表
   const {
-    data: dialogConversationsData,
+    conversations: dialogConversations,
     isLoading: dialogConversationsLoading,
     error: dialogConversationsError,
     refetch: refetchConversations,
+    paging: dialogConversationsPaging,
   } = useDialogConversations(
     selectedApp,
     !!selectedApp && activeTab === 'topics',
+    selectedConversationDetail,
   )
-
-  const dialogConversations = dialogConversationsData || NO_CONVERSATIONS
   const uploadedAttachments = useMemo(
     () => getUploadedFiles(),
     [getUploadedFiles],
@@ -261,65 +252,11 @@ function ExploreWorkspace({
     [handleSendMessage, isStreaming, editing, transcript, t],
   )
 
-  // The sidebar panel is drawn again only when one of its props changes, so
-  // the handlers it receives stay the same between renders of the page.
-  // 新建对话
-  const handleCreateConversation = useCallback(async () => {
-    if (!selectedApp) return
-    const isCurrent = captureSession()
-
-    try {
-      const newConversation = await conversationAPI.createConversation(
-        selectedApp,
-        t('explore.conversations.fallbackName'),
-      )
-
-      if (!isCurrent()) return
-      refetchConversations()
-      if (newConversation?.id) {
-        clearUploadFiles()
-        void fetchConversationDetail(selectedApp, newConversation.id)
-      }
-    } catch (error) {
-      console.error('Failed to create conversation:', error)
-    }
-  }, [
-    captureSession,
-    clearUploadFiles,
-    fetchConversationDetail,
-    refetchConversations,
+  const changes = useExploreConversationChanges({
+    conversation,
     selectedApp,
-    t,
-  ])
-
-  // 重命名对话
-  const confirmRenameConversation = async () => {
-    if (!renamingConversationId || !newConversationName.trim() || !selectedApp)
-      return
-    const isCurrent = captureSession()
-
-    try {
-      await conversationAPI.renameConversation(
-        selectedApp,
-        renamingConversationId,
-        newConversationName.trim(),
-      )
-
-      refetchConversations()
-
-      if (!isCurrent()) return
-      if (selectedConversationDetail?.id === renamingConversationId) {
-        setSelectedConversationDetail((prev) =>
-          prev ? { ...prev, name: newConversationName.trim() } : prev,
-        )
-      }
-
-      setRenamingConversationId(null)
-      setNewConversationName('')
-    } catch (error) {
-      console.error('Failed to rename conversation:', error)
-    }
-  }
+    clearUploadFiles,
+  })
 
   const currentApp = dialogApps.find((app) => app.id === selectedApp)
 
@@ -365,46 +302,6 @@ function ExploreWorkspace({
       else resetConversation()
     },
     [clearUploadFiles, fetchConversationDetail, resetConversation, selectedApp],
-  )
-
-  const handleRenameConversation = useCallback(
-    (conversationId: string, name: string) => {
-      setRenamingConversationId(conversationId)
-      setNewConversationName(name)
-    },
-    [],
-  )
-
-  const handleCloseRenameConversation = () => {
-    setRenamingConversationId(null)
-    setNewConversationName('')
-  }
-
-  const handleDeleteConversation = useCallback(
-    async (conversationId: string) => {
-      const isCurrent = captureSession()
-      try {
-        await conversationAPI.removeConversations(selectedApp, [conversationId])
-        refetchConversations()
-        if (isCurrent() && activeConversationKey === conversationId) {
-          resetConversation()
-          clearUploadFiles()
-        }
-        toast.success(t('explore.conversations.deleted'))
-      } catch (error) {
-        console.error('Failed to delete conversation:', error)
-        toast.error(t('explore.conversations.deleteFailed'))
-      }
-    },
-    [
-      activeConversationKey,
-      captureSession,
-      clearUploadFiles,
-      refetchConversations,
-      resetConversation,
-      selectedApp,
-      t,
-    ],
   )
 
   const appName = currentApp?.name || t('explore.assistantFallback')
@@ -461,21 +358,22 @@ function ExploreWorkspace({
           dialogConversations={dialogConversations}
           dialogConversationsLoading={dialogConversationsLoading}
           dialogConversationsError={dialogConversationsError}
+          dialogConversationsPaging={dialogConversationsPaging}
           activeConversationKey={activeConversationKey}
-          renamingConversationId={renamingConversationId}
-          newConversationName={newConversationName}
+          renamingConversationId={changes.renamingId}
+          newConversationName={changes.newName}
           t={t}
           onTabChange={setActiveTab}
           onTopicsClick={handleTopicsClick}
           onDiscoverClick={handleDiscoverClick}
           onAppSelect={handleAppSelect}
-          onCreateConversation={handleCreateConversation}
+          onCreateConversation={changes.create}
           onConversationSelect={handleConversationSelect}
-          onRenameConversation={handleRenameConversation}
-          onDeleteConversation={handleDeleteConversation}
-          onConfirmRenameConversation={confirmRenameConversation}
-          onNewConversationNameChange={setNewConversationName}
-          onCloseRenameConversation={handleCloseRenameConversation}
+          onRenameConversation={changes.startRename}
+          onDeleteConversation={changes.remove}
+          onConfirmRenameConversation={changes.confirmRename}
+          onNewConversationNameChange={changes.setNewName}
+          onCloseRenameConversation={changes.closeRename}
         />
 
         <div className="flex min-w-0 flex-1">

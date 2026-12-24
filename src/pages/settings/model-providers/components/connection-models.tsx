@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import {
   modelTypeSchema,
+  modelTypesSchema,
   type ModelInstance,
   type ModelType,
   type InstanceModelInput,
@@ -115,10 +116,7 @@ function MatchingModels({
   )
   const models = new Map<string, InstanceModelInput>()
   for (const row of catalog.data ?? []) {
-    const capabilities = modelTypeSchema
-      .array()
-      .nonempty()
-      .safeParse(row.model_types)
+    const capabilities = modelTypesSchema.safeParse(row.model_types)
     if (capabilities.success)
       models.set(row.name, {
         model_name: row.name,

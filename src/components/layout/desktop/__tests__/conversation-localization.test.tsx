@@ -16,6 +16,12 @@ vi.mock('@/hooks/use-chat-request', () => ({
       },
     ],
     isLoading: false,
+    paging: {
+      hasMore: false,
+      loading: false,
+      failed: false,
+      onLoadMore: () => undefined,
+    },
   }),
 }))
 

@@ -110,9 +110,10 @@ beforeEach(async () => {
   )
   useUIStore.setState({ sidebarCollapsed: false })
   await setProductLanguage('en-US')
-  vi.spyOn(conversationAPI, 'getConversationsByDialog').mockResolvedValue([
-    { id: 'c-1', name: 'First conversation', update_time: 1 },
-  ] as never)
+  vi.spyOn(conversationAPI, 'getConversationPage').mockResolvedValue({
+    sessions: [{ id: 'c-1', name: 'First conversation', update_time: 1 }],
+    hasMore: false,
+  })
   vi.spyOn(conversationAPI, 'getConversationDetail').mockResolvedValue({
     id: 'c-1',
     name: 'First conversation',
@@ -158,7 +159,10 @@ it('still follows the tabs and the conversations, and stays as drawn between the
   await click(tab('Topics'))
   await settle()
   expect(tab('Topics').getAttribute('aria-selected')).toBe('true')
-  expect(conversationAPI.getConversationsByDialog).toHaveBeenCalledWith('app-1')
+  expect(conversationAPI.getConversationPage).toHaveBeenCalledWith(
+    'app-1',
+    expect.objectContaining({ page: 1 }),
+  )
   const row = Array.from(panel().querySelectorAll('button')).find(
     (element) => element.textContent === 'First conversation',
   )!

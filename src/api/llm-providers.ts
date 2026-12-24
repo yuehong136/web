@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { API_BASE_URL } from '@/constants'
 import { apiClient, APIError } from './client'
 import {
@@ -22,55 +22,61 @@ import {
   type ModelDiscoveryPage,
 } from './llm-provider-types'
 
-const taskId = z.string().regex(/^[A-Za-z0-9_-]{1,256}$/)
-const taskResult = z
-  .object({
+const count = z.int().check(z.nonnegative())
+const taskId = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,256}$/))
+const taskResult = z.union([
+  z.object({
     task_id: taskId,
     status: z.enum(['pending', 'queued', 'running', 'processing']),
-    segments: z.array(z.never()).max(0).optional(),
-  })
-  .or(
-    z.object({
-      task_id: taskId,
-      status: z.literal('success'),
-      segments: z
-        .array(
-          z.object({
-            index: z.number().int().nonnegative().safe(),
-            content: z.string().refine((value) => !!value.trim()),
-          }),
-        )
-        .nonempty()
-        .refine(
+    segments: z.optional(z.array(z.never()).check(z.maxLength(0))),
+  }),
+  z.object({
+    task_id: taskId,
+    status: z.literal('success'),
+    segments: z
+      .array(
+        z.object({
+          index: count,
+          content: z.string().check(z.refine((value) => !!value.trim())),
+        }),
+      )
+      .check(
+        z.minLength(1),
+        z.refine(
           (rows) => new Set(rows.map((row) => row.index)).size === rows.length,
         ),
-    }),
-  )
-const currency = z.string().regex(/^[A-Z]{3}$/)
+      ),
+  }),
+])
+const currency = z.string().check(z.regex(/^[A-Z]{3}$/))
 const balanceSchema = z.union([
   z.object({
     balance: z.number(),
     currency,
-    is_available: z.boolean().optional(),
-    balance_infos: z
-      .array(
-        z.object({
-          currency,
-          total_balance: z.number(),
-          granted_balance: z.number().optional(),
-          topped_up_balance: z.number().optional(),
-        }),
-      )
-      .nonempty()
-      .refine(
-        (rows) => new Set(rows.map((row) => row.currency)).size === rows.length,
-      )
-      .optional(),
+    is_available: z.optional(z.boolean()),
+    balance_infos: z.optional(
+      z
+        .array(
+          z.object({
+            currency,
+            total_balance: z.number(),
+            granted_balance: z.optional(z.number()),
+            topped_up_balance: z.optional(z.number()),
+          }),
+        )
+        .check(
+          z.minLength(1),
+          z.refine(
+            (rows) =>
+              new Set(rows.map((row) => row.currency)).size === rows.length,
+          ),
+        ),
+    ),
   }),
   z.object({
     total_quota: z.number(),
-    total_used_quota: z.number().optional(),
-    request_count: z.number().int().nonnegative().optional(),
+    total_used_quota: z.optional(z.number()),
+    request_count: z.optional(count),
   }),
   z.object({ credit: z.number() }),
 ])
@@ -92,7 +98,7 @@ function verifiedModel(response: unknown) {
   const decoded = z
     .object({
       verified: z.literal(true),
-      model_name: z.string().min(1),
+      model_name: z.string().check(z.minLength(1)),
       model_type: responseModelTypeSchema,
     })
     .safeParse(response)
@@ -127,7 +133,7 @@ function confirmedModel(
 function createInventory(rest: { baseURL: string }) {
   return async function inventory<T>(
     path: string,
-    schema: z.ZodType<T>,
+    schema: z.ZodMiniType<T>,
     identity: (row: T) => string,
     params: Record<string, unknown> = {},
     signal?: AbortSignal,
@@ -148,8 +154,8 @@ function createInventory(rest: { baseURL: string }) {
         throw new DOMException('Request superseded', 'AbortError')
       const decoded = z
         .object({
-          items: z.array(schema).max(100),
-          total: z.number().int().nonnegative().safe(),
+          items: z.array(schema).check(z.maxLength(100)),
+          total: count,
           page: z.literal(page),
           page_size: z.literal(100),
         })
@@ -202,7 +208,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       })
       const parsed = z
         .object({
-          total: z.number().int().nonnegative().safe(),
+          total: count,
           data: z.array(catalogModelSchema),
         })
         .safeParse(response)
@@ -229,13 +235,13 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
           `${providerPath(provider)}/models/${encodeURIComponent(name)}`,
           { ...rest, signal, params: { region } },
         )
-        const parsed = catalogModelSchema
-          .extend({
+        const parsed = z
+          .extend(catalogModelSchema, {
             provider_name: z.literal(provider),
             region: z.literal(region),
             name: z.literal(name),
             is_tools: z.boolean(),
-            max_tokens: z.number().int().nonnegative(),
+            max_tokens: count,
           })
           .safeParse(response)
         if (!parsed.success) invalid()
@@ -275,8 +281,8 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         throw new DOMException('Request superseded', 'AbortError')
       const parsed = z
         .object({
-          items: z.array(discoveredModelSchema).max(100),
-          total: z.number().int().nonnegative().safe(),
+          items: z.array(discoveredModelSchema).check(z.maxLength(100)),
+          total: count,
           page: z.literal(page),
           page_size: z.literal(100),
         })

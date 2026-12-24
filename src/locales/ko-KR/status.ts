@@ -5,7 +5,7 @@ export const koreanTranslationStatus = {
   creative: creativeStatus,
   common: {
     translated: 120,
-    englishFallback: 89,
+    englishFallback: 91,
   },
   layout: {
     translated: 62,
@@ -25,7 +25,7 @@ export const koreanTranslationStatus = {
   },
   home: {
     translated: 68,
-    englishFallback: 92,
+    englishFallback: 93,
   },
   chat: {
     translated: 228,

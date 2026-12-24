@@ -136,6 +136,14 @@ const HomeConversations = () => {
   const startNewConversation = useHomeStore(
     (state) => state.startNewConversation,
   )
+  // Stable, so that the list draws only the rows that change.
+  const openConversation = React.useCallback(
+    (id: string) => {
+      selectConversation(id)
+      navigate(ROUTES.HOME)
+    },
+    [navigate, selectConversation],
+  )
   if (!app)
     return (
       <div className="flex flex-col items-start gap-space-sm px-space-base py-space-base">
@@ -155,10 +163,7 @@ const HomeConversations = () => {
       showCreate={false}
       currentConversationId={conversationId}
       isCollapsed={false}
-      onSelectConversation={(id) => {
-        selectConversation(id)
-        navigate(ROUTES.HOME)
-      }}
+      onSelectConversation={openConversation}
       onCreateNew={() => {
         startNewConversation()
         navigate(ROUTES.HOME)

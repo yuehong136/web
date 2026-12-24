@@ -4,7 +4,7 @@ import {
   isLLMModelEnabled,
   type MyLLMProvider,
 } from '@/stores/model'
-import { LayoutRecognizeOptions } from '@/types/knowledge-form'
+import { LayoutRecognizeOptions } from '@/lib/knowledge/parser-options'
 
 export interface PDFParserOption {
   value: string
