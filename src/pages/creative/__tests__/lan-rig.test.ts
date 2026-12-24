@@ -284,6 +284,35 @@ it('protects all four shots and can separate a prop from the old pose without ch
   expect(dx.distanceTo(new Vector3(-0.14, 0, 0.32))).toBeLessThan(0.000001)
 })
 
+it('skips distant parts of the rig without changing any result', () => {
+  for (const [index, shot] of lanSequence().entries()) {
+    const take = { ...shot, tracks: { ...shot.tracks } }
+    if (index === 1) delete take.tracks.orbX
+    const scan = framing(rig, take, 16 / 9, set.star)
+    scan.advance(take.frames)
+    const { parts, samples, radius } = scan.probe!
+    const poses = samples.filter((_, frame) => frame % 20 === 0)
+    // Doubled weights with halved matrices leave every vertex in place, but
+    // weights that do not add up to one make the sweep read every triangle.
+    const everything = {
+      radius,
+      parts: parts.map((part) => ({
+        ...part,
+        weights: part.weights.map((w) => w * 2),
+      })),
+      samples: poses.map((pose) => ({
+        ...pose,
+        matrices: pose.matrices.map((m) => m / 2),
+      })),
+    }
+    for (const side of [1, -1] as const) {
+      const report = sweep({ parts, radius, side, samples: poses })
+      expect(report).toEqual(sweep({ ...everything, side }))
+      expect(report.risk).toHaveLength(index === 1 ? poses.length : 0)
+    }
+  }
+})
+
 it('detects a face spanning the prop even if all vertices lie outside the rotation envelope', () => {
   const check = sweep({
     radius: 0.0965,

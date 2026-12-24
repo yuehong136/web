@@ -20,16 +20,121 @@ export interface Clearance {
   front: number[]
 }
 
+// Triangles that follow each other in the index sit close together on the body,
+// so a batch of them can be skipped as a whole.
+const BATCH = 128 * 3
+// Covers rounding and weights that add up to almost one, in metres.
+const SLACK = 0.001
+
+type Batch = {
+  start: number
+  end: number
+  vertices: Uint32Array
+  // For each bone: its palette offset, then the centre and half size of a box
+  // around the rest vertices it moves. Null when the batch cannot be bounded.
+  boxes: Float64Array | null
+}
+
+function batches({ triangles, rest, bones, weights }: Surface): Batch[] {
+  const output: Batch[] = []
+  const owner = new Uint32Array(rest.length / 3)
+  for (let start = 0; start < triangles.length; start += BATCH) {
+    const end = Math.min(triangles.length, start + BATCH)
+    const id = output.length + 1
+    const vertices: number[] = []
+    const spans = new Map<number, number[]>()
+    let bounded = true
+    for (let i = start; i < end; i++) {
+      const v = triangles[i]
+      if (owner[v] === id) continue
+      owner[v] = id
+      vertices.push(v)
+      let total = 0
+      for (let k = v * 4; k < v * 4 + 4; k++) {
+        const w = weights[k]
+        if (!w) continue
+        if (w < 0) bounded = false
+        total += w
+        let span = spans.get(bones[k])
+        if (!span) {
+          span = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+          spans.set(bones[k], span)
+        }
+        for (let axis = 0; axis < 3; axis++) {
+          const at = rest[v * 3 + axis]
+          if (at < span[axis]) span[axis] = at
+          if (at > span[axis + 3]) span[axis + 3] = at
+        }
+      }
+      if (Math.abs(total - 1) > 0.0001) bounded = false
+    }
+    const boxes = [...spans].flatMap(([bone, [x0, y0, z0, x1, y1, z1]]) => [
+      bone * 16,
+      (x0 + x1) / 2,
+      (y0 + y1) / 2,
+      (z0 + z1) / 2,
+      (x1 - x0) / 2,
+      (y1 - y0) / 2,
+      (z1 - z0) / 2,
+    ])
+    output.push({
+      start,
+      end,
+      vertices: Uint32Array.from(vertices),
+      boxes: bounded ? Float64Array.from(boxes) : null,
+    })
+  }
+  return output
+}
+
+// A skinned vertex is a weighted mean of the places its bones would carry it
+// to, so it stays inside the range of its bones' transformed boxes. Writes
+// that range relative to the prop centre: three minima, then three maxima.
+function enclose(
+  boxes: Float64Array,
+  palette: Float32Array,
+  origin: number[],
+  range: Float64Array,
+) {
+  for (let axis = 0; axis < 3; axis++) {
+    let low = Infinity,
+      high = -Infinity
+    for (let n = 0; n < boxes.length; n += 7) {
+      const i = boxes[n] + axis
+      const x = palette[i],
+        y = palette[i + 4],
+        z = palette[i + 8]
+      const centre =
+        boxes[n + 1] * x +
+        boxes[n + 2] * y +
+        boxes[n + 3] * z +
+        palette[i + 12] -
+        origin[axis]
+      const half =
+        boxes[n + 4] * Math.abs(x) +
+        boxes[n + 5] * Math.abs(y) +
+        boxes[n + 6] * Math.abs(z)
+      if (centre - half < low) low = centre - half
+      if (centre + half > high) high = centre + half
+    }
+    range[axis] = low
+    range[axis + 3] = high
+  }
+}
+
 // ActorSkin binds directly in stage space. The palette contains each world matrix
 // multiplied by the inverse bind. Keep joint positions and renderer buffers read-only.
 function deform(
   part: Surface,
+  vertices: Uint32Array,
   palette: Float32Array,
   origin: number[],
   xyz: Float32Array,
 ) {
   const { rest, weights, bones } = part
-  for (let p = 0, slot = 0; p < rest.length; p += 3, slot += 4) {
+  for (let n = 0; n < vertices.length; n++) {
+    const p = vertices[n] * 3,
+      slot = vertices[n] * 4
     const x = rest[p],
       y = rest[p + 1],
       z = rest[p + 2]
@@ -76,14 +181,33 @@ export function sweep(input: SweepInput): Clearance {
     origin = new Vector3(),
     near = new Vector3()
   const xyz = new Float32Array(Math.max(...parts.map((p) => p.rest.length)))
+  const work = parts.flatMap((part) =>
+    batches(part).map((batch) => ({ part, batch })),
+  )
+  const range = new Float64Array(6)
+  const limit = shell + SLACK
   for (const [frame, pose] of samples.entries()) {
     let horizontal = 0,
       forward = 0,
       risk = false
-    for (const part of parts) {
-      deform(part, pose.matrices, pose.anchor, xyz)
+    for (const { part, batch } of work) {
+      if (batch.boxes) {
+        enclose(batch.boxes, pose.matrices, pose.anchor, range)
+        const [x0, y0, z0, x1, y1, z1] = range
+        if (y0 > limit || y1 < -limit) continue
+        // Skip a batch that can neither raise an offset nor touch the shell.
+        const besideX = x0 > limit || x1 < -limit
+        const besideZ = z0 > limit || z1 < -limit
+        if (
+          (besideZ || (side === 1 ? x1 : -x0) + limit <= horizontal) &&
+          (besideX || z1 + limit <= forward) &&
+          (risk || besideX || besideZ)
+        )
+          continue
+      }
+      deform(part, batch.vertices, pose.matrices, pose.anchor, xyz)
       const { triangles } = part
-      for (let i = 0; i < triangles.length; i += 3) {
+      for (let i = batch.start; i < batch.end; i += 3) {
         const a = triangles[i] * 3,
           b = triangles[i + 1] * 3,
           c = triangles[i + 2] * 3
