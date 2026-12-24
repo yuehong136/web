@@ -167,6 +167,7 @@ export function ModelsPanel({ catalog }: { catalog: GatewayCatalog }) {
               value: 'speech2text',
               label: t(`${PREFIX}.capabilities.speech2text`),
             },
+            { value: 'tts', label: t(`${PREFIX}.capabilities.tts`) },
           ]}
         />
         <FilterChip

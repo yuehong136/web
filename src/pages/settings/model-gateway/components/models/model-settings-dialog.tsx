@@ -30,7 +30,9 @@ import {
 } from '../../form-model'
 import {
   formatRate,
+  headlineRates,
   parsePriceDraft,
+  perCharactersPrice,
   perMinutePrice,
   priceDraftOf,
   samePriceDraft,
@@ -74,8 +76,10 @@ export function ModelSettingsDialog({
   const pools = model.pools ?? []
   // What LiteLLM lists for the model, shown where no own price is typed.
   const listed = model.pricing?.source === 'litellm' ? model.pricing : null
-  // An own price is per token and would replace the one per minute, so none can be typed for such a model.
+  // An own price is per token and would replace the one per minute or character, so none can be typed for such a model.
   const perMinute = listed ? perMinutePrice(listed) : null
+  const perCharacters = listed ? perCharactersPrice(listed) : null
+  const fixedPrice = perMinute ?? perCharacters
   const [errorKey, setErrorKey] = useState<string | null>(null)
   const pending = mutation.isPending
   const status = modelStatusView(t, model)
@@ -313,22 +317,25 @@ export function ModelSettingsDialog({
                   {t(`${PREFIX}.models.settings.priceTitle`)}
                 </legend>
                 <p className="text-xs text-fg-subtle">
-                  {perMinute
-                    ? t(`${PREFIX}.models.settings.priceHintPerMinute`, {
-                        price: perMinute,
-                      })
+                  {fixedPrice
+                    ? t(
+                        perMinute
+                          ? `${PREFIX}.models.settings.priceHintPerMinute`
+                          : `${PREFIX}.models.settings.priceHintPerCharacters`,
+                        { price: fixedPrice },
+                      )
                     : t(
                         listed
                           ? `${PREFIX}.models.settings.priceHintListed`
                           : `${PREFIX}.models.settings.priceHint`,
                       )}
                 </p>
-                {perMinute ? null : (
+                {fixedPrice ? null : (
                   <div className="grid gap-space-sm sm:grid-cols-3">
                     {(
                       [
                         ['input', listed?.input_cost_per_token],
-                        ['output', listed?.output_cost_per_token],
+                        ['output', listed && headlineRates(listed).output],
                         ['cacheRead', listed?.cache_read_input_token_cost],
                       ] as const
                     ).map(([field, listedRate]) => (

@@ -10,6 +10,7 @@ import {
   mediaPriceHint,
   parsePriceDraft,
   perImagePrice,
+  perCharactersPrice,
   perMinutePrice,
   perTokenOf,
   priceDraftOf,
@@ -139,6 +140,43 @@ it('shows a transcription charged by time as what a minute costs', () => {
   )
   // A chat model that also hears is still priced as a chat model here.
   expect(mediaPriceHint(i18n.t, counted, ['chat'])).toBe(null)
+})
+
+it('shows a model that reads aloud by the sound it makes or the text it is given', () => {
+  // OpenAI's gpt-realtime-2.1-mini, whose text output is not what it is called for.
+  const spoken = {
+    source: 'litellm',
+    input_cost_per_token: 6e-7,
+    output_cost_per_token: 2.4e-6,
+    cache_read_input_token_cost: 6e-8,
+    input_cost_per_character: null,
+    output_cost_per_audio_token: 2e-5,
+    tiered: false,
+  }
+  expect(perCharactersPrice(spoken)).toBe(null)
+  expect(priceSummary(i18n.t, spoken)).toBe('$0.60 / $20.00')
+  expect(mediaPriceHint(i18n.t, spoken, ['tts'])).toBe(
+    'US dollars per million tokens: text input $0.60 · audio output $20.00',
+  )
+  // An own price is one rate for all that comes out.
+  const own = { ...spoken, source: 'custom', output_cost_per_audio_token: null }
+  expect(priceSummary(i18n.t, own)).toBe('$0.60 / $2.40')
+  expect(mediaPriceHint(i18n.t, own, ['tts'])).toBe(
+    'US dollars per million tokens: text input $0.60 · audio output $2.40',
+  )
+
+  const byLength = {
+    ...spoken,
+    input_cost_per_token: null,
+    output_cost_per_token: null,
+    cache_read_input_token_cost: null,
+    input_cost_per_character: 1.5e-5,
+    output_cost_per_audio_token: null,
+  }
+  expect(priceSummary(i18n.t, byLength)).toBe('$15.00 / 1M chars')
+  expect(mediaPriceHint(i18n.t, byLength, ['tts'])).toBe(
+    'US dollars per million characters of the text read aloud',
+  )
 })
 
 it('turns a price per million into an exact per-token decimal', () => {

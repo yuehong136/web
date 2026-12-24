@@ -486,4 +486,25 @@ export const translations = {
     '실시간 엔드포인트는 전사 세션만 제공합니다. intent=transcription으로 연결하세요.',
   'settings.modelGateway.errorCodes.session_expired':
     '세션이 허용된 최대 시간에 도달하여 종료되었습니다.',
+  'settings.modelGateway.capabilities.tts': '음성 합성',
+  'settings.modelGateway.endpoints.speech': '음성 합성',
+  'settings.modelGateway.overview.speechPrompt':
+    '배는 아홉 시 반에 떠납니다. 선착장에서 만나요.',
+  'settings.modelGateway.overview.speechSetup':
+    '이 모델에 접근할 수 있는 게이트웨이 키를 GATEWAY_API_KEY에 설정하세요. 음성 이름은 서비스마다 다르므로 예제의 음성을 사용할 수 없으면 해당 서비스 문서에서 찾아 바꾸세요. 예제를 실행하면 요금이 발생하고 음성 파일이 현재 디렉터리에 저장됩니다.',
+  'settings.modelGateway.models.pricePerCharacters': '{{price}} / 100만 자',
+  'settings.modelGateway.models.priceHintPerCharacters':
+    '읽는 텍스트의 글자 수에 따라 과금됩니다(100만 자당 미국 달러).',
+  'settings.modelGateway.models.priceHintSpeech':
+    '토큰 100만 개당 미국 달러: 텍스트 입력 {{textInput}} · 오디오 출력 {{audioOutput}}',
+  'settings.modelGateway.models.settings.priceHintPerCharacters':
+    '이 모델은 텍스트 길이에 따라 과금되며 LiteLLM 가격표 기준 100만 자당 {{price}}입니다. 직접 지정할 수 있는 것은 토큰당 가격뿐이므로 여기서는 변경할 수 없습니다.',
+  'settings.modelGateway.logs.usageCharacters': '{{characters}}자',
+  'settings.modelGateway.logs.detail.firstSound': '첫 소리 {{value}}',
+  'settings.modelGateway.logs.detail.noFirstSound': '전송된 소리 없음',
+  'settings.modelGateway.logs.detail.characters': '읽을 글자 수',
+  'settings.modelGateway.logs.detail.wording': '읽은 내용',
+  'settings.modelGateway.logs.detail.wordingDiffers':
+    '읽은 내용이 원문과 다릅니다',
+  'settings.modelGateway.logs.csv.inputCharacters': '읽을 글자 수',
 } as const

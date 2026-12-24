@@ -123,6 +123,7 @@ export function ScopeTree({
               value: 'speech2text',
               label: t(`${PREFIX}.capabilities.speech2text`),
             },
+            { value: 'tts', label: t(`${PREFIX}.capabilities.tts`) },
           ]}
         />
       </div>

@@ -1,13 +1,21 @@
 import { shell } from './samples'
 
 /**
- * Speech to text through the gateway. Every snippet reads the key from
- * GATEWAY_API_KEY, as the other media samples do, and was run against
- * OpenAI's models through the data plane.
+ * Speech to text and text to speech through the gateway. Every snippet reads
+ * the key from GATEWAY_API_KEY, as the other media samples do, and was run
+ * against OpenAI's models through the data plane.
  */
 interface SpeechSample {
   baseUrl: string
   model: string
+}
+
+interface ReadAloudSample extends SpeechSample {
+  provider: string
+  /** The provider's own name of the model; `model` can be an alias. */
+  upstream: string
+  /** The text to read. */
+  prompt: string
 }
 
 const json = JSON.stringify
@@ -121,3 +129,69 @@ export const nodeRealtimeSample = ({ baseUrl, model }: SpeechSample) =>
     "  if (event.type.endsWith('input_audio_transcription.completed')) live.close()",
     '}',
   ].join('\n')
+
+/**
+ * A voice and a format the model has. Voices are each service's own: where
+ * none is known the caller has to look one up. The format is always asked
+ * for, since a service's default need not be the one the file is named after.
+ */
+function voiceAndFormat({ provider, upstream }: ReadAloudSample) {
+  // Zhipu makes no mp3.
+  if (provider === 'ZHIPU-AI') return { voice: 'tongtong', format: 'wav' }
+  // The voice OpenAI recommends, which its tts-1 models do not have.
+  if (provider === 'OpenAI' && !upstream.startsWith('tts-1'))
+    return { voice: 'marin', format: 'mp3' }
+  return { voice: 'alloy', format: 'mp3' }
+}
+
+export function pythonSpeechSample(sample: ReadAloudSample) {
+  const { baseUrl, model, prompt } = sample
+  const { voice, format } = voiceAndFormat(sample)
+  return [
+    'import os',
+    'from openai import OpenAI',
+    '',
+    `client = OpenAI(base_url=${json(baseUrl)}, api_key=os.environ["GATEWAY_API_KEY"])`,
+    '# The file is written while the text is still being read.',
+    'with client.audio.speech.with_streaming_response.create(',
+    `    model=${json(model)},`,
+    `    voice=${json(voice)},`,
+    `    input=${json(prompt)},`,
+    `    response_format=${json(format)},`,
+    ') as speech:',
+    `    speech.stream_to_file("speech.${format}")`,
+  ].join('\n')
+}
+
+export function curlSpeechSample(sample: ReadAloudSample) {
+  const { baseUrl, model, prompt } = sample
+  const { voice, format } = voiceAndFormat(sample)
+  const body = json({ model, voice, input: prompt, response_format: format })
+  return [
+    // Keep UTF-8 text out of native curl's Windows argument conversion.
+    `printf '%s' ${shell(body)} |`,
+    `curl -fsS ${shell(`${baseUrl}/audio/speech`)} \\`,
+    '  -H "Authorization: Bearer ${GATEWAY_API_KEY:?}" \\',
+    "  -H 'Content-Type: application/json' \\",
+    `  --data-binary @- -o speech.${format}`,
+  ].join('\n')
+}
+
+export function nodeSpeechSample(sample: ReadAloudSample) {
+  const { baseUrl, model, prompt } = sample
+  const { voice, format } = voiceAndFormat(sample)
+  return [
+    "import { writeFile } from 'node:fs/promises'",
+    "import OpenAI from 'openai'",
+    '',
+    `const client = new OpenAI({ baseURL: ${json(baseUrl)}, apiKey: process.env.GATEWAY_API_KEY })`,
+    'const speech = await client.audio.speech.create({',
+    `  model: ${json(model)},`,
+    `  voice: ${json(voice)},`,
+    `  input: ${json(prompt)},`,
+    `  response_format: ${json(format)},`,
+    '})',
+    '// The file is written while the text is still being read.',
+    `await writeFile('speech.${format}', speech.body)`,
+  ].join('\n')
+}

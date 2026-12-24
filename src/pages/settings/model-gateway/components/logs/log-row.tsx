@@ -17,17 +17,27 @@ import {
   formatInstant,
   audioSeconds,
   logFailed,
+  textCharacters,
 } from '../../utils'
 import { formatCost } from '../../pricing'
 import { retriesOf } from '../../routing'
 import { StatusCode } from '../status-code'
 
-/** "1,204 → 386", "2,048 in" for embeddings, "8 s of audio" for speech charged by time, or "Unknown". */
+/**
+ * "1,204 → 386", "2,048 in" for embeddings, "8 s of audio" for speech charged
+ * by time, "53 characters" for a text whose reading was counted in nothing
+ * else, or "Unknown".
+ */
 export function usageText(t: TFunction, log: GatewayLog): string {
   const heard = audioSeconds(log)
   if (heard !== null && log.total_tokens === null)
     return t(`${PREFIX}.logs.usageAudio`, {
       duration: formatDuration(heard * 1000),
+    })
+  const characters = textCharacters(log)
+  if (characters !== null && log.total_tokens === null)
+    return t(`${PREFIX}.logs.usageCharacters`, {
+      characters: formatCount(characters),
     })
   if (log.prompt_tokens === null && log.completion_tokens === null)
     return log.total_tokens === null
