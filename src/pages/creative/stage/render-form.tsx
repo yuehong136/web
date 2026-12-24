@@ -70,6 +70,7 @@ export function RenderForm({ s, submit }: { s: Stage; submit: Submit }) {
   const long = s.frames > engine.max_frames
   const off =
     s.locked ||
+    !!s.duo ||
     !s.saved ||
     dirty ||
     recent.isPending ||

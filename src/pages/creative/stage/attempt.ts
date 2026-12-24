@@ -2,7 +2,7 @@ import { APIError } from '@/api/client'
 import type { Receipt } from '@/api/creative-jobs'
 
 export type Attempt = {
-  kind: 'plan' | 'bake' | 'package'
+  kind: 'plan' | 'bake' | 'package' | 'takes'
   digest: string
   clip: string | null
   revision: string
@@ -26,6 +26,8 @@ export function corresponding(jobs: Receipt[] | undefined, attempt: Attempt) {
         ? j.kind === 'package' && !!j.bake
         : attempt.kind === 'package'
           ? j.kind === 'package' && !!j.scenes
-          : j.kind === 'plan' && !!j.motion),
+          : j.kind === 'plan' &&
+            !!j.motion &&
+            (attempt.kind === 'takes') === !!j.group),
   )
 }

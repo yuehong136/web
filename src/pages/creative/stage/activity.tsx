@@ -23,6 +23,8 @@ import { NativeContacts } from '@/pages/creative/stage/sole-report'
 import { RenderOutput } from '@/pages/creative/stage/render-output'
 
 import { labels, frameProgress } from '@/pages/creative/stage/job-progress'
+import { onePerPair, pairOf } from '@/pages/creative/stage/takes'
+import { TakesReport } from '@/pages/creative/stage/takes-report'
 
 function Trace({ job }: { job: Receipt }) {
   const tx = useText(),
@@ -277,16 +279,25 @@ function Report({ s, job }: { s: Stage; job: Receipt }) {
 export function Tasks({ s, submit }: { s: Stage; submit: Submit }) {
   const tx = useText()
   const recent = useJobs()
-  const items =
+  const all =
     recent.data?.filter((j) => j.clip_id === s.id && (j.motion || j.bake)) ?? []
-  const current = items.find((j) => j.id === s.deck)
+  const items = onePerPair(all)
+  const current = all.find((j) => j.id === s.deck)
+  const group = current?.group?.id
   return (
     <>
       <Problem reason={recent.error} />
       {current ? (
         <>
           <div className="pg-row">
-            <Button size="sm" variant="ghost" onClick={() => s.choose(null)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                if (s.duo) s.preview(null)
+                s.choose(null)
+              }}
+            >
               <ArrowLeft />
               {tx('pgNewWork')}
             </Button>
@@ -299,7 +310,11 @@ export function Tasks({ s, submit }: { s: Stage; submit: Submit }) {
               <RefreshCw />
             </Tool>
           </div>
-          <Report s={s} key={current.id} job={current} />
+          {group ? (
+            <TakesReport s={s} key={group} pair={pairOf(all, group)} />
+          ) : (
+            <Report s={s} key={current.id} job={current} />
+          )}
         </>
       ) : (
         <RenderForm s={s} submit={submit} />
@@ -320,12 +335,16 @@ export function Tasks({ s, submit }: { s: Stage; submit: Submit }) {
                   type="button"
                   key={j.id}
                   onClick={() => s.choose(j.id)}
-                  aria-current={j.id === s.deck}
+                  aria-current={
+                    j.group ? j.group.id === group : j.id === s.deck
+                  }
                 >
                   <Icon />
                   <span className="pg-ellip">
-                    {tx(j.bake ? 'pgOutput' : 'pgProposal')} ·{' '}
-                    {dateTime(j.created_at)}
+                    {tx(
+                      j.bake ? 'pgOutput' : j.group ? 'pgTakes' : 'pgProposal',
+                    )}{' '}
+                    · {dateTime(j.created_at)}
                   </span>
                   <div className="pg-push" />
                   <span>{tx(j.state)}</span>

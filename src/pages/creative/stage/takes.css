@@ -1,0 +1,105 @@
+@import '../../../styles/layer-order.css';
+@layer components {
+  .pg-takes-bar {
+    display: flex;
+    flex: none;
+    gap: var(--space-xs);
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-xs) var(--cs-pad);
+    border-top: 1px solid var(--color-line);
+    background: var(--pg-card);
+    font-size: var(--pg-small);
+  }
+  .pg-takes-bar > button[aria-pressed] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    min-width: 0;
+    min-height: 2rem;
+    padding: var(--space-xs) var(--space-md);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    font-weight: 500;
+    color: var(--color-fg-muted);
+  }
+  .pg-takes-bar > button[aria-pressed='true'] {
+    border-color: var(--pg-active);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-fg);
+  }
+  .pg-takes-bar > button[aria-pressed]:disabled {
+    opacity: 0.5;
+  }
+  .pg-takes-bar > button svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  .pg-takes-bar kbd {
+    font: inherit;
+    font-weight: 400;
+    color: var(--color-fg-muted);
+  }
+  .pg-take {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+  }
+  .pg-take[data-kept='true'] {
+    border-color: var(--pg-active);
+    background: var(--color-accent-soft);
+  }
+  .pg-take > .pg-row > b {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 50%;
+    background: var(--cs-tint);
+    color: var(--color-fg);
+  }
+  .pg-take output svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .pg-take .pg-offer:empty {
+    display: none;
+  }
+  .pg-take-style {
+    display: grid;
+    grid-template-columns: 1.35rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+  .pg-take-style .pg-number {
+    width: 5.25rem;
+  }
+  /* The last row on the page, so a thumb reaches it without covering the actor. */
+  @container studio (width < 40rem) {
+    .pg-takes-bar {
+      order: 1;
+      padding: var(--space-xs);
+      padding-bottom: max(var(--space-xs), env(safe-area-inset-bottom));
+    }
+    .pg-takes-bar > button[aria-pressed] {
+      flex: 1;
+      min-height: 2.75rem;
+      padding-inline: var(--space-xs);
+    }
+    .pg-takes-bar > button:last-child {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+    .pg-takes-bar kbd {
+      display: none;
+    }
+    .pg-take button {
+      min-height: 2.75rem;
+    }
+  }
+}

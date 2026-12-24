@@ -1,5 +1,12 @@
-import { lazy, Suspense, useId, useState, useEffect } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useState,
+} from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBlocker, useNavigate } from 'react-router-dom'
 import { Check, Eye, GitBranch, GitMerge, History, Save, X } from 'lucide-react'
 import { creative, newId } from '@/api/creative'
@@ -67,6 +74,7 @@ function Impact({
   const { duration, previous_duration, placements, board, shots } = value.impact
   const count = placements.length
   const seq = value.impact.sequence
+  const takes = value.impact.takes ?? []
   const sameAudio =
     !seq && !placements.some((p) => p.track === 'a1' || p.track === 'a2')
   const summary = [
@@ -105,6 +113,16 @@ function Impact({
               {p.start !== null && <code>{timecode(p.start)}</code>}
             </li>
           ))}
+        {takes.map((t) => {
+          const clip = to?.clips.find((c) => c.id === t.clip_id)
+          const shot = to?.shots.find((v) => v.id === clip?.shot_id)
+          return (
+            <li key={t.job_id}>
+              <span>{shot?.title}</span>
+              <span>{tx('pgTakeFrom', { name: t.key + ' · ' + t.label })}</span>
+            </li>
+          )
+        })}
       </ul>
       {count > 32 && <small>+{count - 32}</small>}
     </div>
@@ -257,7 +275,8 @@ function useFork() {
 
 export function SaveVersion({ close }: { close: () => void }) {
   const tx = useText()
-  const { pid, data, update, store, sharedBranch, team } = useSession()
+  const { pid, data, update, store, sharedBranch, team, jobKey } = useSession()
+  const cache = useQueryClient()
   const doc = useDesk((s) => s.doc)
   const { preview, key, base, label: initial } = usePreflight(doc)
   const uid = useId()
@@ -322,7 +341,15 @@ export function SaveVersion({ close }: { close: () => void }) {
       close()
     },
   })
-  const stale = message(save.error ?? preview.error) === 'revision_changed'
+  const refusal = message(save.error ?? preview.error)
+  const stale = refusal === 'revision_changed'
+  // Another page switched to the other take. Show its choice behind this dialog.
+  const refreshTasks = useEffectEvent(() => {
+    void cache.invalidateQueries({ queryKey: jobKey })
+  })
+  useEffect(() => {
+    if (refusal === 'take_not_chosen') refreshTasks()
+  }, [refusal])
   const conflict = stale && !sharedBranch
   const missingLock = !!sharedBranch && !team.held
   const foreign = team.active && !!team.status.data?.checkout && !team.held

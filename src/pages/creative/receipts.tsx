@@ -4,6 +4,7 @@ import { Loader, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { Bake } from '@/api/creative-stage'
 import type { EditorPackage } from '@/api/creative-exchange'
+import type { Takes } from '@/api/creative-takes'
 import { jobs, pending, type Plan, type Receipt } from '@/api/creative-jobs'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -14,8 +15,10 @@ import { dateTime, Problem, Tool, useText } from './common'
 type Request =
   | { kind: 'bake'; body: Bake; key: string }
   | { kind: 'plan'; body: Plan; key: string }
+  | { kind: 'takes'; body: Takes; key: string }
   | { kind: 'review' | 'package'; body: EditorPackage; key: string }
   | { job: Receipt; action: 'cancel' | 'resume' }
+  | { job: Receipt; action: 'choose'; previous: string | null }
 
 export function useRequest() {
   const cache = useQueryClient()
@@ -23,10 +26,14 @@ export function useRequest() {
   return useMutation({
     mutationFn: (r: Request) =>
       'job' in r
-        ? jobs.change(pid, r.job, r.action)
+        ? r.action === 'choose'
+          ? jobs.choose(pid, r.job, r.previous)
+          : jobs.change(pid, r.job, r.action)
         : r.kind === 'bake'
           ? jobs.bake(pid, r.body, r.key)
-          : jobs.request(pid, r.kind, r.body, r.key),
+          : r.kind === 'takes'
+            ? jobs.takes(pid, r.body, r.key)
+            : jobs.request(pid, r.kind, r.body, r.key),
     retry: false,
     gcTime: 0,
     meta: { errorFeedback: MutationErrorFeedback.Local },

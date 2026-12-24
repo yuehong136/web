@@ -17,6 +17,8 @@ import { Rig, Tracks, Wardrobe } from '@/pages/creative/stage/controls'
 import { Tool, useText } from '@/pages/creative/common'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import { MoveLibrary } from '@/pages/creative/stage/move-library'
+import { TakesEntry, TakesForm } from '@/pages/creative/stage/takes-form'
+import { useState } from 'react'
 import './inspector.css'
 import './production.css'
 
@@ -36,6 +38,16 @@ export function Inspector({ s }: { s: Stage }) {
   const { dismiss: dismissRef } = s.layout
   const submit = useSubmission(s)
   const work = s.page === 'pgWork'
+  const [pairing, setPairing] = useState<string | null>(null)
+  const entry = (
+    <TakesEntry
+      s={s}
+      open={() => {
+        setPairing(s.id)
+        s.visit('pgMoves')
+      }}
+    />
+  )
   const whole = s.page === 'pgWardrobe' || s.page === 'pgRig'
   return (
     <aside className="pg-inspector" aria-label={tx('pgControls')}>
@@ -87,8 +99,10 @@ export function Inspector({ s }: { s: Stage }) {
         )}
         {s.locked ? (
           <p className="pg-flag">{tx('pgReadOnly')}</p>
-        ) : s.active ? (
-          (!work || s.deck !== s.active.job.id) && <ReturnToDecision s={s} />
+        ) : s.active || s.duo ? (
+          (!work || s.deck !== (s.duo?.group ?? s.active?.job.id)) && (
+            <ReturnToDecision s={s} />
+          )
         ) : region && !work ? (
           <div className="pg-flag">
             <span>
@@ -108,11 +122,23 @@ export function Inspector({ s }: { s: Stage }) {
         {work ? (
           <Tasks s={s} submit={submit} />
         ) : s.page === 'pgAgent' ? (
-          s.active ? null : (
-            <Director s={s} brief={s.brief} revise={s.revise} submit={submit} />
+          s.review ? null : (
+            <>
+              <Director
+                s={s}
+                brief={s.brief}
+                revise={s.revise}
+                submit={submit}
+              />
+              {entry}
+            </>
           )
         ) : s.page === 'pgMoves' ? (
-          <MoveLibrary s={s} />
+          pairing === s.id && !s.review ? (
+            <TakesForm s={s} submit={submit} close={() => setPairing(null)} />
+          ) : (
+            <MoveLibrary s={s} entry={entry} />
+          )
         ) : s.page === 'pgRig' ? (
           <Rig s={s} />
         ) : s.page === 'pgWardrobe' ? (

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Asset } from '@/api/creative-document'
 import type { Receipt } from '@/api/creative-jobs'
@@ -10,9 +10,17 @@ import {
 } from '@/api/creative-performance'
 import { useDesk, useSession, useTimeline } from '@/pages/creative/session'
 import { initialBrief, type Brief } from '@/pages/creative/stage/direction'
-import { stageOverlayOpen } from '@/pages/creative/stage/shortcuts'
 import { useContactView } from '@/pages/creative/stage/contact-view'
 import { useStageLayout } from '@/pages/creative/stage/use-stage-layout'
+import {
+  layoutOf,
+  startDuo,
+  useDuo,
+  visible,
+  type Duo,
+  type Look,
+} from '@/pages/creative/stage/use-duo'
+import { useStageKeys } from '@/pages/creative/stage/use-stage-keys'
 import type { FrameScan } from '@/pages/creative/stage/composition'
 import { useSceneVersion } from '@/pages/creative/use-scene-version'
 import {
@@ -20,7 +28,6 @@ import {
   savedPerformance,
 } from '@/pages/creative/stage/reference'
 import { useClock } from '@/pages/creative/transport'
-import { isDirty } from '@/pages/creative/desk'
 import {
   EditError,
   indexCut,
@@ -145,7 +152,9 @@ export function useStage({
     () => clipTake(clip, subject.asset) ?? emptyTake(frames),
     [clip, subject.asset, frames],
   )
+  const { duo, open: openDuo, ...shown } = useDuo(id, current, data.revision.id)
   const active =
+    !duo &&
     offer?.id === id &&
     offer.basis === current &&
     offer.job.revision_id === data.revision.id
@@ -153,15 +162,17 @@ export function useStage({
       : null
   const audition =
     !active &&
+    !duo &&
     page === 'pgMoves' &&
     tryout?.id === id &&
     tryout.basis === current &&
     tryout.revision === data.revision.id
       ? tryout
       : null
-  const review = !!active || !!audition
-  const offerId = active?.job.id ?? (audition ? 'local' : undefined)
-  const take = active?.draft ?? audition?.draft ?? current
+  const review = !!active || !!audition || !!duo
+  const offerId =
+    duo?.group ?? active?.job.id ?? (audition ? 'local' : undefined)
+  const take = shown.take ?? active?.draft ?? audition?.draft ?? current
   const aligned =
     inspection?.clip === id && inspection.offer === offerId && !rest
       ? inspection
@@ -177,7 +188,7 @@ export function useStage({
     version?.id ?? data.revision.id,
     !!version,
   )
-  const reference = useMemo(() => {
+  const against = useMemo(() => {
     if (!aligned) return
     if (aligned.saved)
       return version
@@ -185,6 +196,7 @@ export function useStage({
         : undefined
     return review ? current : underlying(current, aligned.span)
   }, [aligned, version, revision, clip, library, take, review, current])
+  const reference = duo ? shown.reference : against
   function compareVersion(target: string) {
     pause()
     if (!target) {
@@ -208,10 +220,36 @@ export function useStage({
     })
   }
   const compare = !!reference
-  const detail = reference && inspection?.detail
-  const canCompare = !rest && (compare || review || !!current.pickups?.length)
-  const full = compare && eye === 'shot' && !!inspection?.full
+  const detail = reference && aligned?.detail
+  const canCompare =
+    !rest &&
+    (duo
+      ? visible(duo, 'both')
+      : compare || review || !!current.pickups?.length)
+  const full = compare && eye === 'shot' && !!aligned?.full
+  function look(view: Look) {
+    if (!duo || !visible(duo, view)) return
+    if (view === 'both') pair('full')
+    else openDuo({ ...duo, view })
+  }
+  function compareTakes(group: string, takes: Duo['takes']) {
+    if (!duo) preview(null)
+    const revision = data.revision.id
+    const next = startDuo({ id, group, revision, basis: current, takes })
+    openDuo(next)
+    inspectPair(layoutOf(next, 'full', joint))
+  }
   function pair(mode: boolean | 'detail' | 'wipe' | 'full') {
+    if (duo) {
+      if (!visible(duo, 'both')) return
+      const layout = layoutOf(duo, mode, follow([lane], joint))
+      openDuo({ ...duo, view: 'both' })
+      inspectPair(layout)
+      bind(false)
+      guide('none')
+      if (layout.full) view('shot')
+      return
+    }
     if (!mode) {
       inspectPair(null)
       return
@@ -280,6 +318,7 @@ export function useStage({
   }
   function pick(item: Segment) {
     if (subject.clip !== item.clip) {
+      openDuo(null)
       show(null)
       listen(null)
       pair(false)
@@ -347,6 +386,7 @@ export function useStage({
       }
     })
     if (ok) {
+      openDuo(null)
       show(null)
       listen(null)
       pair(false)
@@ -424,8 +464,9 @@ export function useStage({
   function preview(candidate: Decision | null) {
     pause()
     listen(null)
+    openDuo(null)
     show(candidate)
-    pair(false)
+    inspectPair(null)
     bind(false)
     guide('none')
     view('shot')
@@ -445,49 +486,26 @@ export function useStage({
       if (w) mark({ id, ...w })
     }
   }
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.isComposing || e.altKey || stageOverlayOpen())
-      return
-    const el = e.target
-    if (
-      !(el instanceof HTMLElement) ||
-      el.closest(
-        'input,textarea,select,[contenteditable=true],[role=slider],[role=combobox]',
-      )
-    )
-      return
-    const command = e.metaKey || e.ctrlKey
-    const key = e.key.toLowerCase()
-    if (command && key === 's') {
-      e.preventDefault()
-      if (isDirty(store.getState())) save()
-    } else if (command && key === 'z') {
-      e.preventDefault()
-      preview(null)
-      store.getState().undo(e.shiftKey)
-    } else if (!command) {
-      if (key === ' ' && !el.closest('button,a,[role=button]')) {
-        e.preventDefault()
-        if (!e.repeat) play()
-      } else if (key === 'arrowleft' || key === 'arrowright') {
-        e.preventDefault()
-        seek(frame + (key === 'arrowright' ? 1 : -1) * (e.shiftKey ? 10 : 1))
-      } else if (key === 'k' && !e.repeat) toggleKey(lane)
-      else if (key === 'f' && !e.repeat) expand(!immersive)
-      else if (key === 'escape') {
-        if (immersive) expand(false)
-        else if (layout.editor && panel) layout.closeEditor()
-        else if (compare || version) pair(false)
-        else if (review) preview(null)
-        else list(false)
-      }
-    }
+  useStageKeys({
+    store,
+    frame,
+    lane,
+    paired: !!duo,
+    compared: compare || !!version,
+    review,
+    immersive,
+    editor: layout.editor && panel,
+    closeEditor: layout.closeEditor,
+    save,
+    play,
+    seek,
+    toggleKey,
+    look,
+    expand,
+    pair,
+    preview,
+    list,
   })
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => onKey(e)
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [])
   return {
     layout,
     anchors,
@@ -529,6 +547,9 @@ export function useStage({
     immersive,
     expand,
     active,
+    duo,
+    look,
+    compareTakes,
     audition,
     auditionMove,
     review,

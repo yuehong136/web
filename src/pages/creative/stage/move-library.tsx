@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useMutation } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -92,7 +98,7 @@ function useRehearsal(s: Stage) {
     if (s.audition) s.preview(null)
   }
   const play: Rehearse = (title, body) => {
-    if (s.active || s.locked || s.selected) return
+    if (s.active || s.duo || s.locked || s.selected) return
     stop()
     s.pause()
     const controller = new AbortController()
@@ -299,7 +305,7 @@ function ProjectShelf({
   )
 }
 
-export function MoveLibrary({ s }: { s: Stage }) {
+export function MoveLibrary({ s, entry }: { s: Stage; entry?: ReactNode }) {
   const tx = useText()
   const tab = s.anchors.section
   const { play, stop, error, pending } = useRehearsal(s)
@@ -317,7 +323,7 @@ export function MoveLibrary({ s }: { s: Stage }) {
   }
   const blocks = actions.map((k) => moveBlock(s, k))
   const blocked = !!s.selected || s.locked || pending
-  if (s.active) return null
+  if (s.active || s.duo) return null
   const decision = <Review s={s} onExit={reset} />
   const report = s.audition && <AnchorReport s={s} />
   return (
@@ -414,6 +420,7 @@ export function MoveLibrary({ s }: { s: Stage }) {
       ) : (
         <>
           <MotionStudy onAdded={() => s.say('pgStudyAdded')} />
+          {!s.review && entry}
           <ProjectShelf
             s={s}
             select={(movement) => preview({ movement, ...standard })}

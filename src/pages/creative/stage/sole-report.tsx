@@ -115,7 +115,7 @@ export function NativeContacts({
   const tx = useText()
   const native = useSurfaceProof(s, job)
   const jump: Jump | undefined =
-    native && s.take.contacts && !s.active && !s.audition && !s.compare
+    native && s.take.contacts && !s.review && !s.compare
       ? (lane, frame) => locateContact(s, lane, frame)
       : undefined
   return (
