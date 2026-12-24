@@ -28,15 +28,15 @@ export const koreanTranslationStatus = {
     englishFallback: 92,
   },
   chat: {
-    translated: 221,
+    translated: 227,
     englishFallback: 114,
   },
   agent: {
-    translated: 451,
+    translated: 492,
     englishFallback: 330,
   },
   agents: {
-    translated: 52,
+    translated: 58,
     englishFallback: 97,
   },
   flow: {

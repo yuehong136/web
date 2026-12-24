@@ -56,4 +56,12 @@ export const translations = {
   'agents.empty.importDescription':
     '다른 워크스페이스에서 내보낸 워크플로 JSON을 가져오세요.',
   'agents.empty.importCta': '파일 선택',
+  'agents.duplicate': '사본 만들기',
+  'agents.copyTitle': '{{name}} · 사본',
+  'agents.copyName': '사본 이름',
+  'agents.copyNotice':
+    '게시되지 않은 비공개 사본을 만듭니다. 실행하기 전에 인증 정보와 웹훅 접근 권한을 확인하세요.',
+  'agents.copied': '사본을 만들었습니다: {{name}}',
+  'agents.copyFailed':
+    '사본 생성 결과를 확인할 수 없습니다. 목록을 확인하고 다른 이름으로 다시 시도하세요.',
 } as const
