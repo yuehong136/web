@@ -59,10 +59,14 @@ async function exact(dimension: 'user' | 'agent') {
       new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     ),
   )
+  // The menu used just before can still be closing, and either one may come
+  // first in the document. Choose from the menu that this trigger opened.
+  const menu = document.getElementById(trigger.getAttribute('aria-controls')!)!
   const option = [
-    ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ...menu.querySelectorAll<HTMLElement>('[role="option"]'),
   ].find((item) => item.textContent === 'memory.incremental.exactValue')!
   await act(async () => option.click())
+  expect(h.host.querySelector(`#incremental-scope-${dimension}`)).not.toBeNull()
 }
 
 it('preserves empty exact user and whitespace exact agent instead of expanding the scope', async () => {
