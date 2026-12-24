@@ -14,6 +14,7 @@
 | SSE / chunk reducer                             | `npm run test:streaming` 及受影响消费面的测试                                                                                                                            |
 | 设计令牌 / 调色板 / 生成器                      | `npm run build:themes`，核对生成物；`npm run test:design-tokens`；提交生成物                                                                                             |
 | Agent / Agents / Layout 用户可见文案            | `npm run lint:i18n-agent`（全源码新增 UI 文案棘轮），所改表面的中英切换；语言服务 / share locale 验收见 frontend 的 i18n 节                                              |
+| 增删任何界面文案 key                            | `npx vitest run src/locales/__tests__/korean.test.ts`（韩语计数）、`npm run lint:i18n-agent`、`npm run check:i18n-types`（有漂移则重新生成）                             |
 | 产品能力、mutation 反馈、路由恢复               | `npm run test:product-ui` 及所改行为对应测试；专项脚本不一定包含全部测试，检查实际覆盖                                                                                   |
 | HTML / 链接 / 净化 / 安全规则                   | `npm run test:security` 及受影响渲染器回归                                                                                                                               |
 | Web/Desktop composition、PlatformPort、命令系统 | `npm run test:client-platform`                                                                                                                                           |
@@ -39,7 +40,8 @@ UI 变更检查明暗主题、键盘交互及受影响流程。新增或改变 s
 
 - `tsc` 使用 TypeScript 7 原生编译器；`typescript` npm alias 保留官方 TS 6 Compiler API 给 ESLint 等消费者，`tsc6` 可用于兼容性诊断。具体 alias/版本以 package/lock 为准。不要把 Compiler API 消费者改成导入 native 包，也不要因它们的 peer 需求恢复旧版构建编译器。
 
-- 测试使用 `tsx --test` / Node test / Vitest；不引入 Jest，不顺手迁移存量 runner。测试放对应 `__tests__/`；API 合同在 `src/api/__tests__/`。
+- 测试使用 `tsx --test` / Node test / Vitest；不引入 Jest，不顺手迁移存量 runner。单个文件的运行命令见 [AGENTS.md](../../AGENTS.md#命令)，lane 由文件位置和它导入的 runner 决定。测试放对应 `__tests__/`；API 合同在 `src/api/__tests__/`。
+- `package.json` 的脚本需要环境变量时用 `node scripts/run-with-env.mjs 变量=值 命令`。npm 在 Windows 上用 cmd.exe 执行脚本，不认 `变量=值 命令` 的写法。
 - 新增测试必须被 `verify:test-inventory` 归到唯一正式 lane 并进入 `test:ci`；仅加进专项脚本不够。lane 为 `source-node`、`source-vitest`、`desktop-node`、`tooling-node`。
 - `patch-package` 在 postinstall 执行，补丁失效要修补丁，不能通过删除补丁绕过。npm 11+ 默认阻止依赖包的安装脚本，但仍执行根项目 postinstall；用 `--ignore-scripts` 安装后须手动运行 `npx patch-package`。补丁必须可重复运行（第二次显示已应用）：只新增行的 hunk 总能再次套用，需改动一行原文作为锚点。
 - Vite 使用 Rolldown/Oxc。生产拆包配置为 `build.rolldownOptions.output.codeSplitting.groups`；不恢复 Rollup `manualChunks`，不为桌面构建降级 Vite 8。预构建/压缩优先使用 `rolldownOptions` / `oxc`，临时兼容需有第三方插件不兼容证据。
