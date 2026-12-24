@@ -10,10 +10,13 @@ import { useHomeStore } from '@/stores/home'
 import type { ContextRailGroup } from '@/components/patterns/context-rail'
 import { SidebarConversations } from '@/components/layout/SidebarConversations'
 import { navItems } from '@/components/layout/sidebar-config'
+import {
+  getWorkbenchSection,
+  isCreativePath,
+  type WorkbenchSection,
+} from '@/components/layout/workbench-section'
 import { Button } from '@/components/ui/button'
 
-export type WorkbenchSection =
-  'home' | 'explore' | 'knowledge' | 'agents' | 'tools' | 'settings'
 export interface SecondaryNavigation {
   section: WorkbenchSection
   title: string
@@ -122,37 +125,6 @@ export const ManagedSecondaryNavigation = ({
   )
   const managed = useRegisterSecondaryNavigation(definition)
   return managed ? null : <div className={fallbackClassName}>{children}</div>
-}
-
-const isCreativePath = (pathname: string) =>
-  pathname === ROUTES.CREATIVE || pathname.startsWith(ROUTES.CREATIVE + '/')
-
-export const getWorkbenchSection = (pathname: string): WorkbenchSection => {
-  if (pathname === '/settings' || pathname.startsWith('/settings/'))
-    return 'settings'
-  if (
-    pathname.startsWith('/knowledge') ||
-    pathname.startsWith('/memory') ||
-    pathname.startsWith('/skills')
-  )
-    return 'knowledge'
-  if (
-    pathname.startsWith('/agents') ||
-    pathname.startsWith('/agent') ||
-    pathname.startsWith('/studio')
-  )
-    return 'agents'
-  if (pathname.startsWith('/explore') || pathname.startsWith('/search'))
-    return 'explore'
-  if (
-    isCreativePath(pathname) ||
-    pathname === ROUTES.IMAGES ||
-    pathname === ROUTES.VIDEOS ||
-    pathname.startsWith('/tools') ||
-    pathname.startsWith('/mcp')
-  )
-    return 'tools'
-  return 'home'
 }
 
 const HomeConversations = () => {

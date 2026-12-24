@@ -1,10 +1,7 @@
 import { useContext } from 'react'
 import { UNSAFE_DataRouterStateContext, useLocation } from 'react-router-dom'
 import type { TranslationKey } from '@/locales/typed-translation'
-import {
-  getWorkbenchSection,
-  type WorkbenchSection,
-} from './workbench-navigation'
+import { getWorkbenchSection, type WorkbenchSection } from './workbench-section'
 
 /** A key under `layout.pageTitles`. */
 export type PageTitleKey =

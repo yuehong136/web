@@ -6,11 +6,11 @@ import { cn } from '@/lib/utils'
 import { ROUTES } from '@/constants'
 import { SidebarUtilities } from '@/components/layout/sidebar-utilities'
 import { navItems } from '@/components/layout/sidebar-config'
+import type { SecondaryNavigation } from '@/components/layout/workbench-navigation'
 import {
   getWorkbenchSection,
-  type SecondaryNavigation,
   type WorkbenchSection,
-} from '@/components/layout/workbench-navigation'
+} from '@/components/layout/workbench-section'
 import { Tooltip } from '@/components/ui/tooltip'
 import { NavigationFlyout } from '@/components/patterns/navigation-flyout'
 import { SecondaryNavigationContent } from '@/components/patterns/secondary-navigation-content'

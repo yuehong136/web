@@ -15,10 +15,8 @@ import { SidebarUtilities } from '@/components/layout/sidebar-utilities'
 import { BrandMark } from '@/components/layout/brand-mark'
 import { SecondaryNavigationContent } from '@/components/patterns/secondary-navigation-content'
 import { WorkbenchQuickActions } from '@/components/layout/workbench-quick-actions'
-import {
-  getWorkbenchSection,
-  type SecondaryNavigation,
-} from '@/components/layout/workbench-navigation'
+import type { SecondaryNavigation } from '@/components/layout/workbench-navigation'
+import { getWorkbenchSection } from '@/components/layout/workbench-section'
 import { useRouteMeta } from '@/components/layout/route-meta'
 import { cn } from '@/lib/utils'
 
