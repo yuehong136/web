@@ -1,56 +1,64 @@
 # AGENTS.md
 
-本仓库 AI 编码规则的唯一入口。[CLAUDE.md](CLAUDE.md) 仅导入本文件，不维护独立规则。专题规则按需读取。
+MultiRAG 的 Web 前端：React + TypeScript + Vite 单页应用，同一套界面还供分享页、嵌入浮窗和 Electron 壳使用。后端在独立仓库 MultiRAG，接口合同以后端仓为准。
 
-**维护规则**：通用边界只维护在本文件，专题合同只维护在 `docs/agent-guidance/` 对应文档；工具入口仅做映射，不复制或翻译整套规则。团队手册提供理由和示例，引用对应规则，发现冲突时修复重复内容。产品 UI 的中英 locale 同步要求不受影响。
+这是各编码工具共用的规则入口，[CLAUDE.md](CLAUDE.md) 只导入本文件。这里写每次任务都用得上、又难以从代码看出来的内容，其余按[任务索引](#按任务读取)取用。修改规则前先读[维护说明](docs/agent-guidance/maintaining.md)。
 
-## 工作范围与完成条件
+## 命令
 
-- 从用户目标、相关文件及当前 Git 状态开始；保留已有未提交改动。只读取任务涉及的专题和依赖，不为小修改扫描全仓或通读全部手册。
-- 已授权范围内的本地编辑、检查、构建及相关失败修复可连续完成，无需逐步确认。只有缺失信息会改变目标，或下一步超出授权、涉及不可逆/外部影响时才询问；已有明确授权不重复询问。部署、发布、生产数据变更不由普通代码修改请求自动授权。
-- 完成意味着：实现目标，执行与影响面匹配的验证，查看结果，修复本次变更引起的失败，再报告结果。UI 任务查看实际渲染和受影响交互；相关检查通过后不无理由扩大全量测试。外部依赖阻塞时交付可审阅改动并说明未验证项，不把首版实现当作完成。
-- 最终说明改了什么、实际跑过什么、仍有哪些限制。不得把未运行、未读回或仅有计划的事项写成已通过。
+- `npm run dev` 启动开发服务（端口 5173）。`npm run build` 包含全量类型检查。没有 `test`、`format`、`typecheck` 脚本，完整测试入口是 `npm run test:ci`。
+- 只跑一个测试文件时，先看它导入哪个 runner，用错会直接失败：
+  - `src/` 下导入 `vitest`：`npx vitest run <文件>`
+  - `src/` 下导入 `node:test`：`npx tsx --tsconfig tsconfig.app.json --import ./scripts/node-test-register.mjs --test <文件>`
+  - `desktop/`：`npx tsx --test <文件>`
+  - `scripts/`、`eslint-rules/`：`node --test <文件>`
+- 检查单个文件用 `npx eslint <文件>`。其他检查按[验证矩阵](docs/agent-guidance/verification.md#scope)选择。
 
-## 仓库约定
+## 容易踩错的地方
 
-- React + TypeScript strict + Vite；依赖版本与命令以 [package.json](package.json)、[package-lock.json](package-lock.json) 为准，不在指令里复制版本快照。
-- 内部引用用 `@/`；新文件用命名导出，组件文件 `kebab-case.tsx`，hook 文件 `use-*.ts`。保留遗留页面已有默认导出。
-- 源文件大小按 [文件体积基线](scripts/file-size-baseline.json) 棘轮执行：新文件不得超过 600 行，在册文件不得增长。拆分后只收紧基线；避免与任务无关的重构和全仓格式化。
-- UI 复用 `src/components/ui/` → `patterns/` → `page-templates/`；业务编排留在 `src/pages/` 或 feature 容器。局部特例通过 props/组合实现；共享缺陷可直接修复并检查调用方兼容性。
-- 视觉语义使用设计令牌；界面图标默认 `lucide-react`，缺少合适图形时可用其他维护活跃的图标集，厂商/品牌标识统一走 `ProviderLogo`。产品 UI 文案走 i18n，中英资源同步。模型输出、用户内容及协议字段不翻译。
-- HTTP 归领域 API；普通请求使用共享 `APIClient`，流式请求复用领域传输与共享 SSE 解析。服务器状态归 TanStack Query，UI 状态归 Zustand；流式 chunk 不进 Query cache；仅持久化 UI 偏好。
-- 模型/工具输出视为不可信输入；HTML 用 `SafeHtml` 或沙箱 iframe，密钥只留服务端，不记录 prompt、访问凭证或工具敏感内容。脱敏的 token 用量/成本统计与凭证分开处理，具体边界见安全专题。
+- **目录名和产品名对不上。** Cairvo Studio（路由 `/creative`，提交 scope 为 `studio`）的代码在 `src/pages/creative/`。`src/pages/studio/` 是应用搭建。绘画和视频分别在 `src/pages/images/`、`src/pages/videos/`。
+- **改文案会牵动韩语。** 韩语缺少的 key 会自动回退英文，但每个域的翻译数和回退数都登记在 `src/locales/ko-KR/status.ts`（`creative` 域在 `creative-status.ts`）。增删 key 后要更新计数，再跑 `npx vitest run src/locales/__tests__/korean.test.ts`。
+- **生成物不手改。** `src/themes/` 下的 `*.generated.*` 和 `schemes/*.css` 由 `npm run build:themes` 生成，`translation-contracts.generated.ts` 由 `npm run i18n:types` 生成。
+- **新文档可能不会进入提交。** `.gitignore` 默认忽略 `docs/*` 和所有 `*.html`，新增时要在其中加例外，再用 `git status` 确认。
+- **有三份文档各超过 500 KB**：[工程路线图](docs/engineering-modernization-roadmap.md)和 `docs/design-reviews/` 下的两份审计。按条目 ID 或标题搜索，再按行号读局部。单行可能有几千字，不要整份打开。
+- **工作区常有多个会话同时改动。** 保留不属于本任务的修改，只暂存自己的文件。提交钩子可能带进别人刚改的已跟踪文件，提交后用 `git show --stat HEAD` 核对。
+- **性能优化不能削弱动效和交互。** 调整代码的加载时机，不要为了省体积换成更简单的动画。
+
+## 代码约定
+
+lint 已经拦截原始色值、手写动效时长、直接引入 antd、裸 HTML 注入和跨平台边界导入，规则见 [eslint.config.js](eslint.config.js)。下面是 lint 管不到的部分：
+
+- 内部引用用 `@/`。新文件用命名导出，组件文件 `kebab-case.tsx`，hook 文件 `use-*.ts`。遗留页面已有的默认导出和 PascalCase 文件名保持不变。
+- 新源文件不超过 600 行，[基线](scripts/file-size-baseline.json)里的文件不得增长。拆分后只收紧基线，不用 `lint:file-size:update` 放宽。
+- UI 依次复用 `src/components/ui/`、`patterns/`、`page-templates/`，业务编排留在 `src/pages/` 或 feature 容器。改共享组件的默认行为前先查调用方。
+- 图标默认用 `lucide-react`，厂商标识用 `ProviderLogo`，视觉语义用设计令牌。
+- 界面文案走 i18n，中英同步。模型输出、用户内容和协议字段不翻译。
+- 请求写进 `src/api/` 的领域文件，普通请求用共享 `APIClient`，流式请求用领域传输和共享 SSE 解析。
+- 服务器状态归 TanStack Query，UI 状态归 Zustand。流式 chunk 不进 Query cache，本地只持久化 UI 偏好。
+- 模型和工具输出按不可信输入处理：HTML 用 `SafeHtml` 或沙箱 iframe。密钥只留服务端，不记录 prompt、凭证或工具的敏感内容。
+
+## 范围与完成
+
+- 授权范围内的本地编辑、检查、构建和相关修复连续做完，不逐步确认。缺少的信息会改变目标，或下一步不可逆、影响外部时才询问。修改代码的请求不包含部署、发布和生产数据变更的授权。
+- 只改任务需要的内容，不顺手重构或全仓格式化。发现无关问题写进结果说明。
+- 完成的标准是目标已实现、受影响的检查已通过、本次引入的失败已修复。UI 改动要看过实际渲染和受影响的交互。纯文档改动只需核对链接、路径和命令，不跑构建和业务测试。
+- 改变关键行为时补针对性的回归测试，已有覆盖足够则不重复添加。
+- 最后说明改了什么、实际跑过什么、还有什么没验证。没有运行的检查不能写成已通过。
+- 提交用 Conventional Commits。PR 写实际验证结果，UI 改动附明暗主题截图。不用 `build:docker` 绕过类型错误，用户没有明确要求时不用 `--no-verify`。
 
 ## 按任务读取
 
-下表是触发条件，不是每次开始工作的阅读清单；只读相关节。专题中的项目合同在对应修改中仍然生效。
+命中条件时只读对应的节。目录里有 `README.md` 或合同文档的（例如 `src/pages/creative/`、`src/pages/agent/`、`src/pages/knowledge/settings/`），改动前先读它，再按其中的链接找到对应功能的说明。
 
-| 修改范围                                                  | 读取入口                                                                                                                                                                                                   |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 模块拆分、命名                                            | [Frontend · Organization](docs/agent-guidance/frontend.md#organization)                                                                                                                                    |
-| 页面、共享组件、样式、图表、无障碍                        | [Frontend · UI](docs/agent-guidance/frontend.md#ui)；token 实现细节见 [开发指南](src/themes/development-guide.md)                                                                                          |
-| UI 文案、语言服务、share/widget locale                    | [Frontend · i18n](docs/agent-guidance/frontend.md#i18n)                                                                                                                                                    |
-| API、Query/store、mutation 反馈、路由错误                 | [Runtime · Data](docs/agent-guidance/runtime.md#data)                                                                                                                                                      |
-| 聊天/Agent 流、结构化输出、MCP                            | [Runtime · Streaming](docs/agent-guidance/runtime.md#streaming)                                                                                                                                            |
-| iframe、share/widget、附件对外展示                        | [Runtime · Embed](docs/agent-guidance/runtime.md#embed) 及 [Security](docs/agent-guidance/runtime.md#security)                                                                                             |
-| HTML/链接/错误渲染、隐私、环境变量                        | [Runtime · Security](docs/agent-guidance/runtime.md#security)                                                                                                                                              |
-| Shared Client、Desktop、Run 协议、Host                    | [Runtime · Client Platform](docs/agent-guidance/runtime.md#client-platform)，再按能力选择平台文档                                                                                                          |
-| 测试、构建、依赖、CI、提交/PR 验证                        | [验证与构建](docs/agent-guidance/verification.md)                                                                                                                                                          |
-| `src/pages/settings/channels/**`、channel API/hook/locale | [Channel 设计](docs/channel-frontend-design.md)；接口以**后端仓** `docs/channel-program/CONTRACT.md` 为准，任务账本为该仓 `docs/channel-program/PROGRESS.md`；提交用 `channel` scope 并标注 ARCH/CHN 双 ID |
-| Agent 能力规划或历史实现依据                              | [工程路线图](docs/engineering-modernization-roadmap.md) 与 `src/pages/agent/` 对应实现/测试；历史说明缺失时以代码和 Git 历史核实                                                                           |
-| 完成 SEC/ARCH/ENG/HYG 工程债条目                          | 更新唯一账本 [工程现代化路线图](docs/engineering-modernization-roadmap.md) 的对应状态                                                                                                                      |
-| 需要规则理由或示例                                        | [团队手册](AI前端技术栈开发规范.md) 的相关章节                                                                                                                                                             |
-
-## 常用验证
-
-- 纯文档：检查 diff、链接/路径、命令是否存在及引用一致性；不要求 Web build 或业务测试。
-- 源码/配置：按 [验证矩阵](docs/agent-guidance/verification.md#scope) 选受影响检查；新增或修改关键行为需要有针对性的回归覆盖，已有覆盖充分时不重复造测试。
-- `npm run dev` 启动本机开发服务；`npm run build` 包含完整 Web 类型检查。没有裸 `test`、`format`、`typecheck` 脚本；`npm run test:ci` 是完整测试入口。
-- pre-commit 只跑 lint-staged，不替代相关检查；禁止用 `build:docker` 绕过类型错误，禁止无用户明确指令使用 `--no-verify`。
-- 提交使用 Conventional Commits，只暂存本任务文件。PR 写实际验证结果；UI 改动附明暗主题截图，无法验证时明确说明。
-
-## 维护这些指令
-
-新增规则应记录项目特有的边界、容易踩错的事实或完成标准；可由代码、lint、测试直接表达的内容指向其来源。长示例和专题细节放支持文档，避免复制依赖表、历史统计或逐步操作配方。仓库 skill 的 description 只说明明确适用场景；多流程 skill 用入口路由到按需材料，不以宽泛关键词强制加载。
-
-整理原则参考 [OpenAI：Rethinking skills and prompts for GPT-6 Astra](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra)，适用于本仓各编码工具，不依赖特定模型。
+- 模块拆分、命名：[Frontend · Organization](docs/agent-guidance/frontend.md#organization)
+- 页面、共享组件、样式、图表、无障碍：[Frontend · UI](docs/agent-guidance/frontend.md#ui)，令牌实现见[主题开发指南](src/themes/development-guide.md)
+- 文案、语言切换、分享页和浮窗的语言：[Frontend · i18n](docs/agent-guidance/frontend.md#i18n)
+- API、Query、store、mutation 反馈、路由加载与错误：[Runtime · Data](docs/agent-guidance/runtime.md#data)
+- 聊天与 Agent 流、结构化输出、MCP：[Runtime · Streaming](docs/agent-guidance/runtime.md#streaming)
+- iframe、分享页、浮窗、附件对外展示：[Runtime · Embed](docs/agent-guidance/runtime.md#embed) 和 [Security](docs/agent-guidance/runtime.md#security)
+- HTML、链接、错误渲染、隐私、环境变量：[Runtime · Security](docs/agent-guidance/runtime.md#security)
+- 共享客户端、桌面壳、Run 协议：[Runtime · Client Platform](docs/agent-guidance/runtime.md#client-platform)
+- 测试、构建、依赖、CI、提交：[验证与构建](docs/agent-guidance/verification.md)
+- 渠道（`src/pages/settings/channels/` 及其 API、hook、文案）：[Channel 设计](docs/channel-frontend-design.md)。接口合同和任务账本是后端仓的 `docs/channel-program/CONTRACT.md`、`PROGRESS.md`，提交用 `channel` scope 并标注 ARCH 和 CHN 两个 ID
+- 完成 SEC、ARCH、ENG、HYG 条目，或查 Agent 能力的历史依据：在[工程路线图](docs/engineering-modernization-roadmap.md)按 ID 查找，完成后同时更新排序总表和条目自身的状态记录
+- 需要规则的理由或产品示例：[团队手册](AI前端技术栈开发规范.md)

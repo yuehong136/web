@@ -16,7 +16,7 @@
 
 按已有能力组合，允许在最接近用户任务的地方试验新交互。第二个场景出现时，提取共同的行为与状态转换。若两处只共享外观，复用样式或子组件即可。改变共享默认值前查调用方，尤其是分享、嵌入、受控表单和弹层里的调用。
 
-新增模块使用命名导出，内部跨模块引用用 `@/`。组件名与 hook 名沿用仓库约定。新增懒路由参考 [router.tsx](../../src/lib/router.tsx) 的 `lazyNamed`。拆分优先隔离协议适配、状态转换、视图和测试，文件上限及基线见 [验证指南](verification.md#scope)。
+新增模块使用命名导出，内部跨模块引用用 `@/`。组件名与 hook 名沿用仓库约定。新增懒路由用 [route-loading.tsx](../../src/lib/route-loading.tsx) 的 `lazyPage`，写法见 [Data 的路由加载](runtime.md#路由加载)。拆分优先隔离协议适配、状态转换、视图和测试，文件上限及基线见 [验证指南](verification.md#scope)。
 
 ### 状态有明确的归属和寿命
 
@@ -89,7 +89,7 @@
 
 ### 界面语言与用户内容分开
 
-1. 界面文案放到相应 namespace，中英同步，插值和复数交给 i18next。用户命名、模型回答、引用原文、协议值、DSL 和工具参数保持原样。韩语预览的译文与英文回退计数同步维护在 [status.ts](../../src/locales/ko-KR/status.ts)。
+1. 界面文案放到相应 namespace，中英同步，插值和复数交给 i18next。用户命名、模型回答、引用原文、协议值、DSL 和工具参数保持原样。韩语预览缺少的 key 自动回退英文，各域的译文数与回退数登记在 [status.ts](../../src/locales/ko-KR/status.ts)，`creative` 域在 [creative-status.ts](../../src/locales/ko-KR/creative-status.ts)。增删 key 或补译文后更新计数，由 [korean.test.ts](../../src/locales/__tests__/korean.test.ts) 核对。
 2. [locale-registry](../../src/locales/locale-registry.ts) 管理语言与资源入口。外部语言码先经 `normalizeLocale`。[route-locales](../../src/locales/route-locales.ts) 决定按域加载范围，测试预加载留在测试入口。不要为了一个共享按钮导入整个业务域。
 3. [i18n.ts](../../src/locales/i18n.ts) 中的 `setProductLanguage` 在资源就绪后提交偏好。失败保留原页面。用 `getProductLanguage()` 读偏好，用 `getCurrentLanguage()` 格式化当前界面的日期、数字和相对时间。同步文档的 `lang` 与 `dir`，避免给工作区加语言 key 导致重挂。
 4. 分享页的 `useRouteLocale` 在卸载时释放覆盖。独立 Widget 通过 `IsolatedLocaleBoundary` 管理自己的实例。临时覆盖不回写宿主或产品偏好。模型回复语言、检索范围和工具的 `language` 参数独立于界面语言。

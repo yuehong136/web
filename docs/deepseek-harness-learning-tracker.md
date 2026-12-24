@@ -53,20 +53,20 @@
 
 状态取值：`候选`、`已规划`、`实施中`、`已采用`、`不采用`。任何状态变化都要补日期、提交和验证证据。
 
-| ID          | 优先级 | 实践                                        | 当前状态 | 本项目判断                                                                           | 主要参考来源                                       |
-| ----------- | ------ | ------------------------------------------- | -------- | ------------------------------------------------------------------------------------ | -------------------------------------------------- |
-| DSH-LRN-001 | P0     | 统一测试发现与正式入口                      | 已采用   | 已落地，新增测试不再依赖手工维护正式脚本路径                                         | `docs/testing.md`、根 `package.json`；本项目 ENG-2 |
-| DSH-LRN-002 | P0     | 无密钥 Agent 事件回放与语义快照             | 候选     | 适合流式、tool-call、approval、timeline，作为必过门禁                                | `docs/testing.md`、`vitest.snapshot.config.ts`     |
-| DSH-LRN-003 | P0     | 真实 Chromium + 完整应用入口验收            | 已规划   | 引入 Playwright，优先覆盖 Agent/MCP、流式恢复、Studio                                | `apps/web/tests/README.md`、`vitest.web.config.ts` |
-| DSH-LRN-004 | P0     | 验证外部世界，不相信 UI/Agent 自报成功      | 候选     | E2E 同时断言网络、副作用、刷新后状态和取消结果                                       | `docs/testing.md`、postmortem 0003                 |
-| DSH-LRN-005 | P1     | 统一 gate graph 编排门禁依赖和并发          | 候选     | 做轻量版，不复制参考项目全部 CI 复杂度                                               | `scripts/run-gates.ts`                             |
-| DSH-LRN-006 | P1     | Model-visible / UI-visible 状态可由事件重建 | 候选     | 与 Shared Streaming Runtime、未来 Durable Run 对齐                                   | `docs/architecture.md`                             |
-| DSH-LRN-007 | P1     | 测试真实入口和构建产物                      | 部分具备 | Web 补 build 后浏览器测试；Desktop 继续补 packaged smoke                             | `docs/testing.md`、postmortem 0001                 |
-| DSH-LRN-008 | P1     | 注册表、目录与生成物一致性门禁              | 候选     | 先覆盖 operator/tool renderer、route、locale、query key                              | `scripts/run-gates.ts` 中 catalog/doc gates        |
-| DSH-LRN-009 | P1     | Agent Note / ADR 与事故复盘转永久门禁       | 部分具备 | 复用现有 Decisions，减少超大路线图中的决策堆积                                       | `.agents/notes/README.md`、`docs/postmortem/`      |
-| DSH-LRN-010 | P2     | 覆盖率 ratchet                              | 已规划   | 从新增和关键目录开始，不直接照搬全仓单文件 100%                                      | `vitest.config.ts`、`docs/testing.md`              |
-| DSH-LRN-011 | P2     | 变更范围驱动的最小可信校验                  | 候选     | 建项目级 change-scope/pre-push 工作流                                                | `.agents/skills/dsh-pre-push-checks/SKILL.md`      |
-| DSH-LRN-012 | P2     | Node/Windows/构建产物兼容矩阵               | 部分具备 | 正式桌面交付前增加 Windows 原生 runner；`lint:typed` 的 POSIX 环境变量写法待跨平台化 | `.github/workflows/ci.yml`                         |
+| ID          | 优先级 | 实践                                        | 当前状态 | 本项目判断                                                                      | 主要参考来源                                       |
+| ----------- | ------ | ------------------------------------------- | -------- | ------------------------------------------------------------------------------- | -------------------------------------------------- |
+| DSH-LRN-001 | P0     | 统一测试发现与正式入口                      | 已采用   | 已落地，新增测试不再依赖手工维护正式脚本路径                                    | `docs/testing.md`、根 `package.json`；本项目 ENG-2 |
+| DSH-LRN-002 | P0     | 无密钥 Agent 事件回放与语义快照             | 候选     | 适合流式、tool-call、approval、timeline，作为必过门禁                           | `docs/testing.md`、`vitest.snapshot.config.ts`     |
+| DSH-LRN-003 | P0     | 真实 Chromium + 完整应用入口验收            | 已规划   | 引入 Playwright，优先覆盖 Agent/MCP、流式恢复、Studio                           | `apps/web/tests/README.md`、`vitest.web.config.ts` |
+| DSH-LRN-004 | P0     | 验证外部世界，不相信 UI/Agent 自报成功      | 候选     | E2E 同时断言网络、副作用、刷新后状态和取消结果                                  | `docs/testing.md`、postmortem 0003                 |
+| DSH-LRN-005 | P1     | 统一 gate graph 编排门禁依赖和并发          | 候选     | 做轻量版，不复制参考项目全部 CI 复杂度                                          | `scripts/run-gates.ts`                             |
+| DSH-LRN-006 | P1     | Model-visible / UI-visible 状态可由事件重建 | 候选     | 与 Shared Streaming Runtime、未来 Durable Run 对齐                              | `docs/architecture.md`                             |
+| DSH-LRN-007 | P1     | 测试真实入口和构建产物                      | 部分具备 | Web 补 build 后浏览器测试；Desktop 继续补 packaged smoke                        | `docs/testing.md`、postmortem 0001                 |
+| DSH-LRN-008 | P1     | 注册表、目录与生成物一致性门禁              | 候选     | 先覆盖 operator/tool renderer、route、locale、query key                         | `scripts/run-gates.ts` 中 catalog/doc gates        |
+| DSH-LRN-009 | P1     | Agent Note / ADR 与事故复盘转永久门禁       | 部分具备 | 复用现有 Decisions，减少超大路线图中的决策堆积                                  | `.agents/notes/README.md`、`docs/postmortem/`      |
+| DSH-LRN-010 | P2     | 覆盖率 ratchet                              | 已规划   | 从新增和关键目录开始，不直接照搬全仓单文件 100%                                 | `vitest.config.ts`、`docs/testing.md`              |
+| DSH-LRN-011 | P2     | 变更范围驱动的最小可信校验                  | 候选     | 建项目级 change-scope/pre-push 工作流                                           | `.agents/skills/dsh-pre-push-checks/SKILL.md`      |
+| DSH-LRN-012 | P2     | Node/Windows/构建产物兼容矩阵               | 部分具备 | 正式桌面交付前增加 Windows 原生 runner；`lint:typed` 已改用跨平台的环境变量写法 | `.github/workflows/ci.yml`                         |
 
 ## 4. 具体实践与落地方案
 
