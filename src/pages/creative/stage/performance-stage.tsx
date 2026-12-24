@@ -44,6 +44,7 @@ import './stage.css'
 import './compact.css'
 import { Inspector } from '@/pages/creative/stage/inspector'
 import { MotionDock } from '@/pages/creative/stage/motion-dock'
+import { TakesBar } from '@/pages/creative/stage/takes-bar'
 
 function AddShot({ compact = false }: { compact?: boolean }) {
   const tx = useText()
@@ -186,7 +187,7 @@ function Top({ s }: { s: Stage }) {
       </Button>
       {s.config?.interchange && <SceneDelivery key={data.revision.id} s={s} />}
       <Button
-        disabled={!!s.audition}
+        disabled={!!s.audition || !!s.duo}
         aria-label={tx('pgOutput')}
         onClick={() => {
           s.choose(null)
@@ -301,6 +302,7 @@ function StageEditor(props: Commands & { subject: Segment }) {
         </div>
         <Inspector s={s} />
       </div>
+      <TakesBar s={s} />
       <MotionDock s={s} />
     </div>
   )

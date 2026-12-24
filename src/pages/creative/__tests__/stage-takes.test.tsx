@@ -1,0 +1,359 @@
+import { createHash } from 'node:crypto'
+import { act, useLayoutEffect } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { t } from 'i18next'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { newId } from '@/api/creative'
+import { jobs, type Receipt } from '@/api/creative-jobs'
+import type { PerformanceTake } from '@/api/creative-performance'
+import { stageAPI, type StageChoice } from '@/api/creative-stage'
+import type { Side, Takes } from '@/api/creative-takes'
+import {
+  SessionProvider,
+  useSession,
+  useTimeline,
+} from '@/pages/creative/session'
+import { emptyTake, overlay } from '@/pages/creative/stage/curves'
+import { Inspector } from '@/pages/creative/stage/inspector'
+import { TakesBar } from '@/pages/creative/stage/takes-bar'
+import {
+  acting,
+  contrast,
+  currentMove,
+  moveChoices,
+  onePerPair,
+  pairOf,
+  styles,
+} from '@/pages/creative/stage/takes'
+import { useStage, type Stage } from '@/pages/creative/stage/use-stage'
+import { caps, data, space } from './studio-fixtures'
+
+const hash = (n: string) => n.repeat(64)
+function digest(value: unknown) {
+  const sorted = (_key: string, v: unknown): unknown =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : v
+  return createHash('sha256')
+    .update(JSON.stringify(value, sorted))
+    .digest('hex')
+}
+const skill: StageChoice = {
+  name: 'acting',
+  rigs: ['lan/1'],
+  pin: {
+    provider: 'assets',
+    space_id: newId(),
+    skill_id: newId(),
+    version_id: newId(),
+    version: '1.0.0',
+    digest: hash('b'),
+  },
+} as unknown as StageChoice
+const snapshot = structuredClone(data)
+const clip = snapshot.revision.document.clips[0]
+clip.frames = 120
+const source = emptyTake(120)
+clip.performance = source
+const lead = newId()
+const values = { A: 12, B: -9 } as const
+const drafts = {} as Record<Side, PerformanceTake>
+const swing = (value: number) =>
+  [0, 40, 119].map((frame) => ({
+    frame,
+    value: frame === 40 ? value : 0,
+    ease: 'smooth' as const,
+  }))
+function take(key: Side, extra: Partial<Receipt> = {}): Receipt {
+  const patch = {
+    scope: 'action' as const,
+    note: 'Take ' + key,
+    tracks: { nod: swing(values[key]), silk: swing(values[key] * 4) },
+  }
+  drafts[key] = overlay(source, patch)!
+  return {
+    id: key === 'A' ? lead : 'b'.repeat(32),
+    state: 'complete',
+    kind: 'plan',
+    clip_id: clip.id,
+    revision_id: snapshot.revision.id,
+    created_at: '2026-12-24T09:00:00Z',
+    model: null,
+    items: [],
+    error: null,
+    sha256: null,
+    bytes: null,
+    tokens: null,
+    cost_usd: null,
+    price_source: null,
+    motion: {
+      scope: 'action',
+      intent: 'sequence',
+      base: digest(source),
+      patch,
+    },
+    directive: { tool: 'compose_movement', approval: digest(drafts[key]) },
+    group: {
+      id: lead,
+      key,
+      label: key === 'A' ? 'Calm' : 'Urgent',
+      feet: { origin: 'source', digest: hash('9') },
+    },
+    ...extra,
+  } as unknown as Receipt
+}
+const kept = (key: Side) => {
+  const job = take(key)
+  const A = take('A')
+  A.group!.choice = { job_id: job.id, approval: job.directive!.approval }
+  return [A, take('B')]
+}
+
+let host: HTMLDivElement, root: Root, client: QueryClient, current: Stage
+let desk: ReturnType<typeof useSession>['store']
+let listed: Receipt[]
+const noop = () => {}
+function Screen() {
+  const { store } = useSession()
+  const s = useStage({
+    save: noop,
+    back: noop,
+    board: noop,
+    subject: useTimeline().video[0],
+  })
+  useLayoutEffect(() => {
+    current = s
+    desk = store
+  })
+  return (
+    <>
+      <Inspector s={s} />
+      <TakesBar s={s} />
+    </>
+  )
+}
+const settle = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  })
+// The fixed part of a label, without the name of a take.
+const words = (key: string) =>
+  t('creative.' + key, { name: '|', side: '|', n: '|' }).split('|')
+const button = (key: string) =>
+  [...host.querySelectorAll('button')].find((b) =>
+    words(key).every((part) => b.textContent?.includes(part)),
+  )
+const until = (check: () => void) =>
+  vi.waitFor(async () => {
+    await settle()
+    check()
+  })
+// A take is checked against its digest first, so its effect is waited for.
+async function click(text: string, done: () => void = noop) {
+  await until(() => expect(button(text)?.disabled).toBe(false))
+  await act(async () => button(text)!.click())
+  await until(done)
+}
+const press = (key: string) =>
+  act(async () => {
+    host.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+  })
+async function open(items: Receipt[]) {
+  listed = items
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <SessionProvider
+            caps={{ ...caps, blender: true }}
+            data={structuredClone(snapshot)}
+            space={space}
+          >
+            <Screen />
+          </SessionProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  })
+  await until(() => expect(current.source).toBeTruthy())
+}
+async function record(items: Receipt[]) {
+  await open(items)
+  await act(async () => {
+    current.visit('pgWork')
+    current.choose(lead)
+  })
+  await settle()
+}
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  vi.spyOn(jobs, 'list').mockImplementation(async () => listed)
+  vi.spyOn(jobs, 'planners').mockResolvedValue({ items: [], max_output: 1000 })
+  vi.spyOn(stageAPI, 'catalog').mockResolvedValue({
+    available: true,
+    engine: 'bpy',
+    build: hash('a'),
+    max_frames: 144,
+    locomotion: true,
+    choices: [skill],
+    cast: [{ rig: 'lan/1', label: 'Lan', asset: hash('a') }],
+  })
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  client.clear()
+  host.remove()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('keeps every beat away from the cut and out of locked lanes', () => {
+  for (const frames of [36, 120, 144])
+    for (const style of ['calm', 'urgent'] as const) {
+      const text = { label: style, note: style }
+      const { accents, strength } = acting(emptyTake(frames), style, text)
+      expect(strength).toBe(styles[style].strength)
+      expect(accents.length).toBeGreaterThan(0)
+      for (const a of accents) {
+        expect(a.frame).toBeGreaterThanOrEqual(5)
+        expect(a.frame).toBeLessThanOrEqual(frames - 6)
+      }
+      const locked = { ...emptyTake(frames), pins: ['nod' as const] }
+      expect(
+        acting(locked, style, text).accents.some((a) => a.control === 'nod'),
+      ).toBe(false)
+    }
+  const choices = moveChoices(source)
+  expect(choices).toContain(currentMove(source, choices))
+})
+
+it('shows a pair once and puts the body before hair and sash', () => {
+  const other = { ...take('A'), id: newId(), group: undefined }
+  const all = [take('B'), other, take('A')]
+  expect(onePerPair(all)).toEqual([all[0], other])
+  expect(pairOf(all, lead).jobs.B).toBe(all[0])
+  expect(pairOf(all, lead).chosen).toBeUndefined()
+  expect(pairOf(kept('B'), lead).chosen?.group?.key).toBe('B')
+  expect(contrast(drafts.A, drafts.B).map((r) => r.lane)).toEqual([
+    'nod',
+    'silk',
+  ])
+  expect(contrast(drafts.A, drafts.A)).toEqual([])
+})
+
+it('sends both takes with the footsteps of the shot and without a model', async () => {
+  const send = vi.spyOn(jobs, 'takes').mockImplementation(async () => {
+    listed = [take('A'), take('B')]
+    return listed[0]
+  })
+  await open([])
+  await click('pgTakes')
+  await click('pgTakesMake')
+  expect(send).toHaveBeenCalledTimes(1)
+  const body: Takes = send.mock.calls[0][1]
+  expect(body).toMatchObject({
+    clip_id: clip.id,
+    revision_id: snapshot.revision.id,
+    feet: 'new',
+    pin: skill.pin,
+  })
+  expect(body.versions.map((v) => v.strength)).toEqual([72, 116])
+  expect(body.source).toEqual(current.current)
+  await until(() => expect(button('pgTakesEnter')).toBeTruthy())
+  expect(current.deck).toBe(lead)
+})
+
+it('compares on one clock, never picks by itself and leaves the cut alone', async () => {
+  await record([take('A'), take('B')])
+  const before = current.current
+  expect(button('pgTakeAdopt')).toBeUndefined()
+  await click('pgTakesEnter', () => expect(current.duo?.view).toBe('both'))
+  expect([current.reference, current.take]).toEqual([drafts.A, drafts.B])
+  expect(current.frame).toBe(40)
+  expect(current.lane).toBe('nod')
+  await press('1')
+  expect(current.take).toEqual(drafts.A)
+  await press('2')
+  expect(current.take).toEqual(drafts.B)
+  await press('0')
+  expect(current.take).toBe(before)
+  await press('c')
+  expect(current.reference).toEqual(drafts.A)
+  expect(current.frame).toBe(40)
+  expect(current.current).toBe(before)
+  expect(current.editable).toBe(false)
+  expect(
+    host.querySelectorAll('.pg-takes-bar [aria-pressed=true]').length,
+  ).toBe(1)
+  await press('Escape')
+  expect(current.duo).toBeNull()
+  expect(host.querySelector('.pg-takes-bar')).toBeNull()
+})
+
+it('applies only the kept take, undoes it, and lets the other replace it unsaved', async () => {
+  const choose = vi
+    .spyOn(jobs, 'choose')
+    .mockImplementation(async (_pid, job) => {
+      listed = kept(job.group!.key)
+      return listed[0]
+    })
+  await record([take('A'), take('B')])
+  const before = current.current
+  await click('pgTakeKeep')
+  expect(choose.mock.calls[0].slice(1)).toEqual([
+    expect.objectContaining({ id: lead }),
+    null,
+  ])
+  expect(current.current).toBe(before)
+  await click('pgTakeAdopt', () => expect(current.current).toEqual(drafts.A))
+  await until(() => expect(host.querySelector('.pg-flag')).toBeTruthy())
+  expect(button('pgTakeAdopt')).toBeUndefined()
+  await click('pgTakeSwitch')
+  expect(choose.mock.calls[1][2]).toBe(lead)
+  expect(current.current).toEqual(drafts.A)
+  await click('pgTakeAdopt', () => expect(current.current).toEqual(drafts.B))
+  await act(async () => desk.getState().undo())
+  await act(async () => desk.getState().undo())
+  expect(current.current).toEqual(before)
+})
+
+it('continues one interrupted take while the finished one can be watched', async () => {
+  const change = vi
+    .spyOn(jobs, 'change')
+    .mockImplementation(async (_p, job) => ({
+      ...job,
+      state: 'queued',
+    }))
+  await record([take('A'), take('B', { state: 'interrupted' })])
+  await click('pgTakesEnterOne', () => expect(current.duo?.view).toBe('A'))
+  expect(
+    [...host.querySelectorAll<HTMLButtonElement>('.pg-takes-bar button')].map(
+      (b) => b.disabled,
+    ),
+  ).toEqual([false, false, true, true, false])
+  await press('2')
+  expect(current.duo?.view).toBe('A')
+  await click('pgTakeResume')
+  expect(change.mock.calls[0].slice(1)).toEqual([
+    expect.objectContaining({ id: 'b'.repeat(32) }),
+    'resume',
+  ])
+})
+
+it('keeps a pair of an older version readable but closed', async () => {
+  await record([
+    take('A', { revision_id: newId() }),
+    take('B', { revision_id: newId() }),
+  ])
+  expect(host.textContent).toContain(words('pgTakesClosed')[0])
+  for (const text of ['pgTakesEnter', 'pgTakeKeep', 'pgTakeAdopt'])
+    expect(button(text)).toBeUndefined()
+})

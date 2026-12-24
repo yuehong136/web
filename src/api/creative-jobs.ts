@@ -22,6 +22,7 @@ import {
 import { assetSchema, studioId as id } from '@/api/creative-document'
 import { bakeSchema, directiveSchema, type Bake } from '@/api/creative-stage'
 import { matchesChecksum } from '@/api/creative-checksum'
+import { groupSchema, type Takes } from '@/api/creative-takes'
 import type { MethodUse } from '@/api/skill-use-contract'
 
 const previewImage = studioMediaReader(
@@ -148,6 +149,7 @@ const receipt = z
     created_at: z.string(),
     model: z.string().nullable(),
     motion: motionSchema.optional(),
+    group: groupSchema.optional(),
     motion_phase: z.enum(['waiting', 'sampling', 'retarget']).optional(),
     directive: directiveSchema.optional(),
     bake: bakeSchema.optional(),
@@ -214,6 +216,14 @@ const receipt = z
       (r.motion?.intent === 'locomotion' &&
         ['running', 'queued', 'interrupted'].includes(r.state)),
   )
+  .refine(
+    ({ group, motion, id }) =>
+      !group ||
+      (!!motion &&
+        (motion.intent === 'sequence' || motion.intent === 'locomotion') &&
+        (group.id === id) === (group.key === 'A') &&
+        (!group.choice || group.key === 'A')),
+  )
   .refine((r) =>
     r.motion
       ? r.kind === 'plan' &&
@@ -251,6 +261,17 @@ const jobPath = (pid: string, jid: string) =>
   projectPath(pid) + '/jobs/' + studioPart(jid)
 export const pending = (job: Receipt) =>
   job.state === 'running' || job.state === 'queued'
+function lead(pair: Receipt[]) {
+  const [first, second, ...rest] = pair
+  if (
+    first?.group?.key !== 'A' ||
+    second?.group?.key !== 'B' ||
+    second.group.id !== first.id ||
+    rest.length
+  )
+    throw new Error('invalid_document')
+  return first
+}
 export const jobs = {
   async planners(signal?: AbortSignal) {
     return studioValue(
@@ -377,9 +398,9 @@ export const jobs = {
       (job.state !== 'interrupted' ||
         (job.kind === 'plan' &&
           !(
-            job.motion_phase &&
-            job.motion?.intent === 'locomotion' &&
-            job.motion.scope === 'action' &&
+            (job.group ||
+              (job.motion_phase && job.motion?.intent === 'locomotion')) &&
+            job.motion?.scope === 'action' &&
             job.motion.patch === null &&
             job.clip_id
           )))
@@ -392,6 +413,33 @@ export const jobs = {
         {},
         studioConfig,
       ),
+    )
+  },
+  // Both answer with the pair. The first receipt is the one that carries the choice.
+  async takes(pid: string, body: Takes, key: string) {
+    return lead(
+      studioValue(
+        receipts,
+        await apiClient.post<unknown>(
+          projectPath(pid) + '/takes',
+          body,
+          studioWrite(key),
+        ),
+      ).items,
+    )
+  },
+  async choose(pid: string, job: Receipt, previous: string | null) {
+    if (!job.group || job.state !== 'complete' || !job.directive)
+      throw new Error('performance_changed')
+    return lead(
+      studioValue(
+        receipts,
+        await apiClient.post<unknown>(
+          projectPath(pid) + '/takes/' + studioPart(job.group.id) + '/choice',
+          { job_id: job.id, approval: job.directive.approval, previous },
+          studioConfig,
+        ),
+      ).items,
     )
   },
   async content(pid: string, job: Receipt, signal?: AbortSignal) {

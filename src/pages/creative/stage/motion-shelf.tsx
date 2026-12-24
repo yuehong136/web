@@ -86,14 +86,22 @@ export function MoveTitle({
 
 // Keep only the new action, including its pickups and contacts. Neither the media nor
 // the approved shot is replaced. In particular a local BVH file name is never the default.
-export function StashCandidate({ s }: { s: Stage }) {
+export function StashCandidate({
+  s,
+  take: given,
+  title,
+}: {
+  s: Stage
+  take?: PerformanceTake
+  title?: string
+}) {
   const tx = useText()
   const { shelf, persist } = useMotionShelf(s)
   const [draft, set] = useState<PerformanceTake>()
   const [kept, record] = useState<{ take: PerformanceTake; id: string }>()
-  const take = s.take
+  const take = given ?? s.take
   const motion = useMemo(() => toMovement(take, '_', '0'.repeat(32)), [take])
-  if (!motion || !(s.active || s.audition)) return null
+  if (!motion || !s.review) return null
   if (kept?.take === take && shelf.some((m) => m.id === kept.id))
     return (
       <output className="pg-row pg-stashed">
@@ -120,10 +128,14 @@ export function StashCandidate({ s }: { s: Stage }) {
     )
   return (
     <MoveTitle
-      initial={tx('pgVariantName', {
-        title: s.subject.shot.title,
-        n: shelf.length + 1,
-      })}
+      initial={
+        title
+          ? s.subject.shot.title + ' · ' + title
+          : tx('pgVariantName', {
+              title: s.subject.shot.title,
+              n: shelf.length + 1,
+            })
+      }
       disabled={disabled}
       close={() => set(undefined)}
       save={(name) => {

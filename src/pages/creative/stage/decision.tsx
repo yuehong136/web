@@ -216,19 +216,19 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
 
 export function ReturnToDecision({ s }: { s: Stage }) {
   const tx = useText()
-  if (!s.active) return null
-  const job = s.active.job
+  const id = s.duo?.group ?? s.active?.job.id
+  if (!id) return null
   return (
     <div className="pg-row pg-offer">
       <Button
         size="sm"
         variant="outline"
         onClick={() => {
-          s.choose(job.id)
+          s.choose(id)
           s.visit('pgWork')
         }}
       >
-        {tx('pgProposal')}
+        {tx(s.duo ? 'pgTakes' : 'pgProposal')}
       </Button>
       <Button size="sm" variant="ghost" onClick={() => s.preview(null)}>
         <Undo2 />

@@ -21,7 +21,9 @@ const span = (from: number, to: number, frames: number): CSSProperties => ({
 
 export function ContactLanes({ s, curves }: { s: Stage; curves: () => void }) {
   const tx = useText()
-  const { take, frames, frame, selected, reference } = s
+  const { take, frames, frame, selected } = s
+  // Two takes share their contacts, so there is no earlier position to show.
+  const reference = s.duo ? undefined : s.reference
   if (!take.contacts) return null
   const blocks = contactBlocks(take.contacts, frames)
   const prior = reference?.contacts
@@ -31,7 +33,7 @@ export function ContactLanes({ s, curves }: { s: Stage; curves: () => void }) {
   const ticks = Array.from({ length: Math.ceil(frames / FPS) }, (_, i) => i)
   const jump = (block: ContactBlock) => {
     s.pause()
-    if (!s.active && !s.audition) pickContact(s, block)
+    if (!s.review) pickContact(s, block)
     s.seek(block.onset)
   }
   return (

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { performanceSchema, shelfSchema } from '@/api/creative-performance'
+import { adoptedSchema } from '@/api/creative-takes'
 
 import {
   bookSchema,
@@ -134,6 +135,7 @@ export const historySchema = z.object({
 const track = z.enum(['board', 'v1', 'a1', 'a2'])
 const impact = z.object({
   sequence: sceneImpactSchema.optional(),
+  takes: adoptedSchema.optional(),
   placements: z.array(
     z.object({
       id,

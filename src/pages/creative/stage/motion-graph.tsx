@@ -33,7 +33,7 @@ export function MotionGraph({ s }: { s: Stage }) {
   const active = effectiveKeys(take, lane)
   const locked = !s.editable || take.pins.includes(lane)
   const line = useMemo(() => curve(take, lane), [take, lane])
-  const compare = s.active && s.current
+  const compare = s.duo ? (s.reference ?? s.current) : s.active && s.current
   const reference = useMemo(
     () => (compare ? curve(compare, lane) : null),
     [compare, lane],

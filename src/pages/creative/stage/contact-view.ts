@@ -76,7 +76,7 @@ export function moveTarget(
 }
 export function pickContact(s: Stage, point: Target) {
   const c = s.take.contacts
-  if (!c || s.active || s.audition) return
+  if (!c || s.review) return
   s.pause()
   s.visit('pgMoves')
   const { lane, index } = point
@@ -106,7 +106,7 @@ export function locateContact(s: Stage, lane: Effector, frame: number) {
   const block = contactBlocks(s.take.contacts, s.frames).find(
     (v) => v.lane === lane && v.start <= frame && frame < v.end,
   )
-  if (block && !s.active && !s.audition && !s.compare) pickContact(s, block)
+  if (block && !s.review && !s.compare) pickContact(s, block)
   s.pause()
   s.seek(frame)
 }

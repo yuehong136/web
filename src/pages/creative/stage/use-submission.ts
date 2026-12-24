@@ -9,6 +9,7 @@ import { newId } from '@/api/creative'
 import type { Plan, Receipt } from '@/api/creative-jobs'
 import type { Bake } from '@/api/creative-stage'
 import type { Scenes } from '@/api/creative-exchange'
+import type { Takes } from '@/api/creative-takes'
 import { useRequest } from '@/pages/creative/receipts'
 import { useJobs, useSession } from '@/pages/creative/session'
 import type { Stage } from '@/pages/creative/stage/use-stage'
@@ -16,6 +17,7 @@ import type { Stage } from '@/pages/creative/stage/use-stage'
 type Submission =
   | { kind: 'plan'; body: Plan }
   | { kind: 'bake'; body: Bake }
+  | { kind: 'takes'; body: Takes }
   | { kind: 'package'; body: { revision_id: string; scenes: Scenes } }
 export type Submit = ReturnType<typeof useSubmission>
 type Destination = Pick<Stage, 'page' | 'id' | 'visit' | 'choose'> & {
@@ -48,7 +50,9 @@ export function useSubmission(
       state.base.id === item.revision_id &&
       state.frame >= s.subject.start &&
       state.frame < s.subject.end &&
-      (s.page === 'pgAgent' || s.page === 'pgWork')
+      (s.page === 'pgAgent' ||
+        s.page === 'pgWork' ||
+        (s.page === 'pgMoves' && !!item.group))
     ) {
       s.choose(item.id)
       s.visit('pgWork')

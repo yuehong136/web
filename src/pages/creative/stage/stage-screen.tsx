@@ -46,6 +46,7 @@ import { readActor, weightScale } from '@/pages/creative/stage/skin'
 import { display as channelValue, laneName } from '@/pages/creative/stage/axes'
 import { at, clipTake } from '@/pages/creative/stage/curves'
 import { pickContact, dragContact } from '@/pages/creative/stage/contact-view'
+import { takeName } from '@/pages/creative/stage/takes-bar'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 
 export function StageScreen({
@@ -73,8 +74,7 @@ export function StageScreen({
     !s.rest &&
     !compare &&
     s.guides === 'none' &&
-    !s.active &&
-    !s.audition
+    !s.review
   const display: Display = {
     contactMode: showContacts
       ? {
@@ -418,9 +418,11 @@ export function StageScreen({
                 </>
               )}
               <span className="pg-before">
-                {s.version
-                  ? tx('vLabel', { n: s.version.number })
-                  : tx(s.review ? 'pgBefore' : 'pgReference')}
+                {s.duo
+                  ? takeName(s.duo, 'A')
+                  : s.version
+                    ? tx('vLabel', { n: s.version.number })
+                    : tx(s.review ? 'pgBefore' : 'pgReference')}
                 {(detail || full) && s.reference && (
                   <span className="pg-readval">
                     {tx(laneName(s.lane))}{' '}
@@ -431,7 +433,9 @@ export function StageScreen({
                 )}
               </span>
               <span className="pg-after">
-                {tx(s.review ? 'pgAfter' : 'pgSelected')}
+                {s.duo
+                  ? takeName(s.duo, 'B')
+                  : tx(s.review ? 'pgAfter' : 'pgSelected')}
                 {(detail || full) && (
                   <span className="pg-readval">
                     {tx(laneName(s.lane))}{' '}
@@ -503,9 +507,11 @@ export function StageScreen({
                   ? 'pgRest'
                   : orbit
                     ? 'pgOrbit'
-                    : s.review
-                      ? 'pgAfter'
-                      : 'pgPreview',
+                    : s.duo
+                      ? 'pgTakes'
+                      : s.review
+                        ? 'pgAfter'
+                        : 'pgPreview',
               )}
             </span>
             <code>{Math.round(at(s.take, 'lens', s.frame))} mm</code>

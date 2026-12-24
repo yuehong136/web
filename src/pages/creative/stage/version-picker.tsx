@@ -15,7 +15,7 @@ import './version-picker.css'
 
 export function VersionPicker({ s }: { s: Stage }) {
   const tx = useText()
-  if (!s.versions.length || s.rest) return null
+  if (!s.versions.length || s.rest || s.duo) return null
   const value = s.version?.id ?? 'base'
   const title = tx('pgPrior')
   return (

@@ -206,7 +206,7 @@ export function MotionDock({ s }: { s: Stage }) {
     s.id,
     s.page,
     s.anchors.section,
-    s.active?.job.id,
+    s.duo?.group ?? s.active?.job.id,
     !!s.audition,
   ].join('.')
   const show =
@@ -214,7 +214,7 @@ export function MotionDock({ s }: { s: Stage }) {
     !s.layout.compact &&
     (override?.context === context
       ? override.show
-      : s.page === 'pgMoves' || !!s.active?.job.motion?.intent)
+      : s.page === 'pgMoves' || !!s.duo || !!s.active?.job.motion?.intent)
   const swap = () => setOverride({ context, show: !show })
   return (
     <section
