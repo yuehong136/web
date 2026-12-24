@@ -66,6 +66,7 @@ export const sceneLabels = {
   scene_boundary: '当前位置已经是分界点。',
   scene_missing: '找不到该场次，请检查当前版本。',
   cue_missing: '找不到该句台词，请检查当前版本。',
+  cue_wordless: '所选台词里有一句只有标点，无法配音。请取消勾选或补上文字。',
   look_changed: '要改变已保存的设定，请新建设定版本。',
   production_disabled: '当前空间未启用场次制作。',
   project_busy: '项目已有场次任务正在执行，请先暂停或等待完成。',
@@ -251,7 +252,8 @@ export const sceneLabels = {
   runQuotePaid_one: '{{count}} 次模型调用',
   runQuotePaid_other: '{{count}} 次模型调用',
   runRateText: '按输入和输出上限估算，最终以服务商账单为准。',
-  runRateVoice: '按 OpenAI 每百万字符公开价估算，实际费用以服务商账单为准。',
+  runRateVoice:
+    '按台词字数推算朗读时长来估价，生成后显示实际用量，最终以服务商账单为准。',
   runEstimate: '预计 {{amount}}',
   runUnpriced: '缺少价格，无法预估',
   runAcceptUnknown: '我了解费用暂时未知，按本批调用次数继续。',

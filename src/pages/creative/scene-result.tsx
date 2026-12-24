@@ -117,6 +117,23 @@ function SuggestionRow({
   )
 }
 
+/** What the provider counted for a step, once it has said so. */
+function Spent({ unit }: { unit: Unit }) {
+  const tx = useText()
+  if (unit.tokens == null) return null
+  return (
+    <small>
+      {tx('runStats', {
+        n: unit.tokens,
+        value:
+          unit.cost_usd == null
+            ? tx('runUnpriced')
+            : money('USD', Math.round(unit.cost_usd * 1e6))!,
+      })}
+    </small>
+  )
+}
+
 function VoiceResult({
   unit,
   target,
@@ -190,6 +207,7 @@ function VoiceResult({
       ) : (
         current && <small>{tx('runStale')}</small>
       )}
+      <Spent unit={unit} />
     </div>
   )
 }
@@ -205,9 +223,18 @@ export function StepResult({ run, unit, tree, current, target }: Props) {
   const tx = useText(),
     { store } = useSession()
   const [open, show] = useState(false)
-  if (unit.state === 'uncertain') return <p>{tx('runWarn')}</p>
-  if (unit.state !== 'ready')
-    return unit.error ? <Problem reason={unit.error} /> : null
+  if (unit.state === 'uncertain' || (unit.state !== 'ready' && unit.error))
+    return (
+      <>
+        {unit.state === 'uncertain' ? (
+          <p>{tx('runWarn')}</p>
+        ) : (
+          <Problem reason={unit.error} />
+        )}
+        <Spent unit={unit} />
+      </>
+    )
+  if (unit.state !== 'ready') return null
   if (run.selection.mode === 'preview')
     return (
       <>
@@ -255,17 +282,7 @@ export function StepResult({ run, unit, tree, current, target }: Props) {
           idea={idea}
         />
       ))}
-      {unit.tokens != null && (
-        <small>
-          {tx('runStats', {
-            n: unit.tokens,
-            value:
-              unit.cost_usd == null
-                ? tx('runUnpriced')
-                : money('USD', Math.round(unit.cost_usd * 1e6))!,
-          })}
-        </small>
-      )}
+      <Spent unit={unit} />
     </div>
   )
 }

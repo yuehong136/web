@@ -73,7 +73,7 @@ export function SceneRequest({
     dirty = useDesk(isDirty)
   const [mode, setMode] = useState<RunMode>(intent?.mode ?? 'preview')
   const [model, setModel] = useState('')
-  const [voice, chooseVoice] = useState<Selection['voice']>('nova')
+  const [voice, chooseVoice] = useState(voiceNames[0])
   const [fields, include] = useState<Field[]>([])
   const allowed = models.data?.filter((m) => m.modes.includes(mode)) ?? []
   const choice = allowed.find((m) => m.id === model) ?? allowed[0]
@@ -162,9 +162,9 @@ export function SceneRequest({
           {speech && (
             <SelectWithSearch
               ariaLabel={tx('runVoicePick')}
-              value={voice ?? ''}
+              value={voice}
               onChange={(id) =>
-                chooseVoice(voiceNames.find((v) => v === id) ?? 'nova')
+                chooseVoice(voiceNames.find((v) => v === id) ?? voice)
               }
               options={voiceNames.map((value) => ({
                 value,

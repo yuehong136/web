@@ -222,6 +222,7 @@ function ReceiptSteps({
       unit.cached && tx('runCache'),
       run.selection.mode === 'voice' &&
         unit.estimate_micros != null &&
+        unit.cost_usd == null &&
         tx('runEstimate', { amount: money('USD', unit.estimate_micros)! }),
     ].filter(Boolean)
     const jump = () => {

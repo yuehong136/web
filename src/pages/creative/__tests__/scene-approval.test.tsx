@@ -40,7 +40,7 @@ const offer: Offer = {
   key: newId(),
   selection: {
     revision_id: data.revision.id,
-    voice: 'nova',
+    voice: 'marin',
     mode: 'voice',
     language: 'zh',
     model_id: newId(),
@@ -49,7 +49,7 @@ const offer: Offer = {
   },
   plan: {
     proof: 'e'.repeat(64),
-    model: 'tts-1',
+    model: 'gpt-realtime-2.1-mini',
     steps: [
       {
         target_id: cue.id,

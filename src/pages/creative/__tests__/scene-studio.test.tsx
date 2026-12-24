@@ -410,6 +410,82 @@ it('scopes the quote, limits approvals to one call and recovers a paused receipt
   expect(resume.mock.calls[0][4]).toBe(1)
   expect(start).toHaveBeenCalledTimes(1)
 })
+it('reads a line in the recommended voice and then shows what it cost', async () => {
+  const cue = createLine(grouped.clips[0], 0, 'Goodnight')
+  const doc = changeLine(grouped, grouped.clips[0].id, cue)
+  const model = {
+    id: newId(),
+    name: 'gpt-realtime-2.1-mini',
+    provider: 'OpenAI',
+    instance: 'Team',
+    modes: ['voice' as const],
+  }
+  vi.mocked(sceneRuns.models).mockResolvedValue([model])
+  const step = {
+    target_id: cue.id,
+    clip_id: grouped.clips[0].id,
+    scene_id: grouped.clips[0].script!.scene_id!,
+    samples: cue.end - cue.start,
+    characters: 9,
+    estimate_micros: 643,
+    cached: false,
+    state: 'pending' as const,
+  }
+  const plan = { proof: '0'.repeat(64), model: model.name, steps: [step] }
+  const quote = vi
+    .spyOn(sceneRuns, 'quote')
+    .mockImplementation(async (_, selection, key): Promise<Offer> => ({
+      key,
+      selection,
+      plan,
+    }))
+  vi.spyOn(sceneRuns, 'start').mockImplementation(async (_, offer) => {
+    const receipt: SceneRun = {
+      ...plan,
+      selection: offer.selection,
+      revision_id: data.revision.id,
+      id: newId(),
+      epoch: 1,
+      until: 1,
+      state: 'complete',
+      created_at: data.revision.created_at,
+      updated_at: data.revision.created_at,
+      steps: [
+        {
+          ...step,
+          state: 'ready',
+          asset_id: audio.id,
+          tokens: 140,
+          cost_usd: 0.000444,
+          price_source: 'litellm',
+        },
+      ],
+    }
+    vi.mocked(sceneRuns.recent).mockResolvedValue({
+      items: [receipt],
+      assets: [audio],
+    })
+    return receipt
+  })
+  await mount(doc)
+  await click('任务')
+  await available('配音')
+  await click('配音')
+  await available('核对任务')
+  await click('核对任务')
+  expect(quote.mock.calls[0][1]).toMatchObject({
+    mode: 'voice',
+    voice: 'marin',
+    model_id: model.id,
+    targets: [cue.id],
+  })
+  await available('确认调用 1 次')
+  expect(document.querySelector('dialog')?.textContent).toContain('$0.000643')
+  await click('确认调用 1 次')
+  await vi.waitFor(() => expect(host.textContent).toContain('140 tokens'))
+  expect(host.textContent).toContain('$0.000444')
+  expect(host.textContent).not.toContain('$0.000643')
+})
 it('keeps cross-episode selections explicit while filtering and opens a scope without a dispatch', async () => {
   const base = divide(grouped, indexCut(grouped, library).video[1], 'East')
   const cue = createLine(base.clips[1], 0, 'Goodnight')
