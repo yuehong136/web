@@ -77,8 +77,8 @@ vi.mock('@/hooks/use-search-request', async (original) => ({
     return page.detail
   },
 }))
-vi.mock('@/hooks/use-knowledge-request', () => ({
-  useFetchKnowledgeList: () => ({ knowledgeBases: page.libraries }),
+vi.mock('@/hooks/use-knowledge-by-id', () => ({
+  useKnowledgeBasesById: () => ({ knowledgeBases: page.libraries }),
 }))
 vi.mock('../hooks/useSearchSettings', () => ({
   useSearchSettings: () => {

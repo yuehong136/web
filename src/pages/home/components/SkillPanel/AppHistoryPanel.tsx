@@ -1,7 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { Check, MessageSquare, Plus } from 'lucide-react'
-import { useFetchConversationsByDialog } from '@/hooks/use-chat-request'
+import { ScrollLoadMore } from '@/components/patterns/scroll-load-more'
+import {
+  mergeConversations,
+  useFetchConversationsByDialog,
+} from '@/hooks/use-chat-request'
+import { useConversationTitles } from '@/hooks/use-conversation-titles'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import type { DialogApp } from '@/types/api'
 import { useRelativeTime } from '../continue-section'
 import { matchesChoice, PICKER_ITEM, PickerResults } from './picker-results'
@@ -24,9 +30,17 @@ export function AppHistoryPanel({
 }: AppHistoryPanelProps) {
   const { t } = useTranslation()
   const relativeTime = useRelativeTime()
-  const { conversations, isLoading, isError, refetch } =
+  const { conversations, isLoading, isError, refetch, paging } =
     useFetchConversationsByDialog(app.id)
-  const rows = conversations
+  const searching = searchTerm.trim().length > 0
+  const titles = useConversationTitles(
+    searching && paging.hasMore ? [app.id] : [],
+  )
+  const rows = (
+    searching
+      ? mergeConversations(conversations, ...titles.lists)
+      : conversations
+  )
     .filter(({ id }) => id.trim().length > 0)
     .map((conversation) => ({
       ...conversation,
@@ -52,15 +66,32 @@ export function AppHistoryPanel({
       </Button>
       <PickerResults
         label={t('home.skillPanel.historyTitle', { name: app.name })}
-        loading={isLoading}
-        error={isError}
+        loading={isLoading || (titles.isSearching && !rows.length)}
+        error={isError || (titles.isError && !rows.length)}
         errorMessage={t('home.history.loadFailed')}
-        onRetry={refetch}
+        onRetry={() => (isError ? refetch() : titles.retries[0]?.())}
         empty={t(
-          searchTerm.trim()
+          searching
             ? 'home.skillPanel.noHistoryMatch'
             : 'home.skillPanel.noHistory',
         )}
+        footer={
+          !searching ? (
+            <ScrollLoadMore {...paging} />
+          ) : titles.isSearching ? (
+            <output className="flex min-h-[var(--control-height-sm)] items-center justify-center gap-space-xs text-xs text-fg-subtle">
+              <Spinner size="sm" />
+              {t('home.skillPanel.searchingHistory')}
+            </output>
+          ) : titles.isError ? (
+            <ScrollLoadMore
+              hasMore
+              failed
+              loading={false}
+              onLoadMore={() => void titles.retries[0]?.()}
+            />
+          ) : null
+        }
       >
         {rows.map((conversation) => (
           <li key={conversation.id}>

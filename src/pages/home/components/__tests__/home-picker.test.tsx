@@ -16,8 +16,25 @@ vi.mock('@/hooks/use-mcp-request', () => ({
   useFetchMCPServers: queries.connectors,
 }))
 vi.mock('@/hooks/use-dialog-apps', () => ({ useDialogApps: queries.apps }))
-vi.mock('@/hooks/use-chat-request', () => ({
-  useFetchConversationsByDialog: queries.history,
+vi.mock('@/hooks/use-chat-request', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/use-chat-request')>()),
+  useFetchConversationsByDialog: (id: string) => ({
+    paging: {
+      hasMore: false,
+      loading: false,
+      failed: false,
+      onLoadMore: () => undefined,
+    },
+    ...queries.history(id),
+  }),
+}))
+vi.mock('@/hooks/use-conversation-titles', () => ({
+  useConversationTitles: () => ({
+    lists: [],
+    isSearching: false,
+    isError: false,
+    retries: [],
+  }),
 }))
 vi.mock('@/hooks/use-model-provider-request', () => ({
   useDefaultModelReference: () => ({

@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
@@ -39,10 +40,17 @@ const stable = vi.hoisted(() => ({
   rerank: [],
   models: { myLLMs: {}, modelRequest: { loading: false, error: null } },
   conversations: {
-    data: [],
+    conversations: [],
     isLoading: false,
+    isError: false,
     error: null,
     refetch: () => undefined,
+    paging: {
+      hasMore: false,
+      loading: false,
+      failed: false,
+      onLoadMore: () => undefined,
+    },
   },
 }))
 stable.apps.data = [app, inactive]
@@ -126,9 +134,11 @@ beforeEach(async () => {
   root = createRoot(host)
   await act(async () =>
     root.render(
-      <MemoryRouter>
-        <ExplorePage />
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ExplorePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
     ),
   )
 })

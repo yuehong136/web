@@ -1,10 +1,9 @@
 'use client'
 
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { cn } from '@/lib/utils'
-import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
+import { KnowledgeBaseSelector } from '@/components/knowledge/KnowledgeBaseSelector'
 import {
   FormField,
   FormItem,
@@ -15,6 +14,8 @@ import {
 import { SliderInputFormField } from '@/components/forms/SliderInputFormField'
 import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
 import { DocumentParserType } from '@/types/document-parser'
+
+const NO_KNOWLEDGE_BASES: never[] = []
 
 // 标签知识库选择组件
 interface TagSetItemProps {
@@ -28,17 +29,11 @@ export function TagSetItem({
 }: TagSetItemProps) {
   const { t } = useTranslation()
   const form = useFormContext()
-  const { knowledgeBases } = useFetchKnowledgeList({ page_size: 1000 })
-
-  // 过滤出解析器类型为 'tag' 的知识库
-  const tagKnowledgeOptions = useMemo(() => {
-    return knowledgeBases
-      .filter((kb) => kb.parser_id === DocumentParserType.Tag)
-      .map((kb) => ({
-        label: kb.name,
-        value: kb.id,
-      }))
-  }, [knowledgeBases])
+  // Whether there is any tag set at all; the picker loads them when opened.
+  const { total, isLoading, isError } = useFetchKnowledgeList({
+    page_size: 1,
+    parser_id: DocumentParserType.Tag,
+  })
 
   return (
     <FormField
@@ -68,12 +63,13 @@ export function TagSetItem({
             </FormLabel>
             <div className="w-3/4">
               <FormControl>
-                <MultiSelectWithSearch
-                  value={selectedValues}
-                  options={tagKnowledgeOptions}
+                <KnowledgeBaseSelector
+                  parserId={DocumentParserType.Tag}
+                  showLabel={false}
+                  knowledgeBases={NO_KNOWLEDGE_BASES}
+                  selectedIds={selectedValues}
                   onChange={field.onChange}
                   ref={field.ref}
-                  allowClear
                   placeholder={t('knowledge.settings.fields.tagSetPlaceholder')}
                   searchPlaceholder={t(
                     'knowledge.settings.fields.tagSetSearchPlaceholder',
@@ -81,7 +77,7 @@ export function TagSetItem({
                   emptyText={t('knowledge.settings.fields.tagSetEmpty')}
                 />
               </FormControl>
-              {tagKnowledgeOptions.length === 0 && (
+              {total === 0 && !isLoading && !isError && (
                 <p className="mt-1 text-xs text-fg-subtle">
                   {t('knowledge.settings.fields.tagSetTip')}
                 </p>

@@ -240,15 +240,25 @@ test('application sessions use the RESTful routes scoped to their app', async ()
     return Response.json({ code: 0, data })
   }) as typeof fetch
   try {
-    assert.deepEqual(await conversationAPI.getConversationsByDialog('chat 1'), [
-      {
-        id: 'session-1',
-        name: 'Named',
-        update_time: 20,
-        update_date: undefined,
-        message_count: 1,
-      },
-    ])
+    const row = {
+      id: 'session-1',
+      name: 'Named',
+      update_time: 20,
+      update_date: undefined,
+      message_count: 1,
+    }
+    // A full page may have another behind it; the route reports no total.
+    assert.deepEqual(
+      await conversationAPI.getConversationPage('chat 1', {
+        page: 2,
+        pageSize: 1,
+      }),
+      { sessions: [row], hasMore: true },
+    )
+    assert.deepEqual(await conversationAPI.getConversationPage('chat 1'), {
+      sessions: [row],
+      hasMore: false,
+    })
     assert.equal(
       (await conversationAPI.getConversationDetail('chat 1', 'session-1'))
         .messages[0].content,
@@ -266,7 +276,12 @@ test('application sessions use the RESTful routes scoped to their app', async ()
       [
         [
           'GET',
-          '/api/v1/chats/chat%201/sessions?page=1&page_size=0&orderby=create_time&desc=true',
+          '/api/v1/chats/chat%201/sessions?page=2&page_size=1&orderby=update_time&desc=true',
+          undefined,
+        ],
+        [
+          'GET',
+          '/api/v1/chats/chat%201/sessions?page=1&page_size=40&orderby=update_time&desc=true',
           undefined,
         ],
         ['GET', '/api/v1/chats/chat%201/sessions/session-1', undefined],

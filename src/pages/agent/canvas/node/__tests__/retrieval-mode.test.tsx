@@ -3,12 +3,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { apiClient } from '@/api/client'
+import { knowledgeAPI } from '@/api/knowledge'
+import { knowledgeKeys } from '@/hooks/use-knowledge-request'
+import type { KnowledgeBase } from '@/types/api'
 import { Operator, RetrievalFrom } from '@/pages/agent/constant'
 import { RetrievalNode } from '../retrieval-node'
 
-vi.mock('@/hooks/use-knowledge-request', () => ({
-  useFetchKnowledgeList: () => ({ knowledgeBases: [] }),
-}))
 vi.mock('../toolbar', () => ({
   ToolBar: ({ children }: PropsWithChildren) => <>{children}</>,
 }))
@@ -43,12 +43,12 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const renderMode = async (mode: string) => {
+const renderMode = async (mode: string, datasets: string[] = []) => {
   const form = {
     retrieval_from: mode,
     memory_ids: ['memory-1'],
-    dataset_ids: [],
-    kb_ids: [],
+    dataset_ids: datasets,
+    kb_ids: datasets,
   }
   const props: ComponentProps<typeof RetrievalNode> = {
     id: 'retrieval-mode-fixture',
@@ -129,4 +129,40 @@ it('aborts an in-flight memory page when the node switches to datasets and never
   })
   expect(pages).toEqual([1, 2])
   expect(container.textContent).not.toContain('Memory 1')
+})
+
+it('names only the chosen datasets, at once when a list already holds them', async () => {
+  const list = vi.spyOn(knowledgeAPI.knowledgeBase, 'list')
+  const waiting = new Map<string, (kb: KnowledgeBase) => void>()
+  vi.spyOn(knowledgeAPI.knowledgeBase, 'get').mockImplementation(
+    (id) =>
+      new Promise((resolve, reject) => {
+        if (id === 'kb-gone') reject(new Error('no permission'))
+        else waiting.set(id, resolve)
+      }),
+  )
+  client.setQueryData([...knowledgeKeys.lists(), 'selector', ''], {
+    pages: [{ kbs: [{ id: 'kb-listed', name: 'Listed library' }], total: 1 }],
+    pageParams: [1],
+  })
+  await renderMode(RetrievalFrom.Dataset, ['kb-listed', 'kb-far', 'kb-gone'])
+  expect(container.textContent).toContain('Listed library')
+  expect(container.textContent).not.toContain('kb-far')
+
+  await act(async () => {
+    waiting.get('kb-far')!({
+      id: 'kb-far',
+      name: 'Far library',
+    } as KnowledgeBase)
+    waiting.get('kb-listed')!({
+      id: 'kb-listed',
+      name: 'Renamed library',
+    } as KnowledgeBase)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  })
+  expect(container.textContent).toContain('Far library')
+  expect(container.textContent).toContain('Renamed library')
+  // One that cannot be read is all that is left to its id.
+  expect(container.textContent).toContain('kb-gone')
+  expect(list).not.toHaveBeenCalled()
 })

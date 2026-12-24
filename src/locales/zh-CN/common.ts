@@ -222,6 +222,8 @@ export default {
         loaded: '已加载 {{loaded}} / {{total}}',
         allLoaded: '已加载全部 {{count}} 项',
         loadMore: '加载更多',
+        loadMoreFailed: '加载失败',
+        end: '已显示全部',
       },
       bulk: {
         label: '批量操作',

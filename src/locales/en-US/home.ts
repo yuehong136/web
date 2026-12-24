@@ -110,6 +110,7 @@ export default {
       searchHistory: 'Search conversations',
       loadAppsFailed: 'Couldn’t load apps.',
       noHistoryMatch: 'No matching conversations',
+      searchingHistory: 'Looking through older conversations…',
       done: 'Done',
       skills: 'Connectors',
       apps: 'Apps',

@@ -17,7 +17,13 @@ let root: Root
 let container: HTMLDivElement
 let client: QueryClient
 let selected: string[]
-const Probe = ({ ids = [] }: { ids?: string[] }) => {
+const Probe = ({
+  ids = [],
+  parserId,
+}: {
+  ids?: string[]
+  parserId?: string
+}) => {
   const [value, setValue] = React.useState(ids)
   React.useEffect(() => {
     selected = value
@@ -27,6 +33,7 @@ const Probe = ({ ids = [] }: { ids?: string[] }) => {
       <KnowledgeBaseSelector
         selectedIds={value}
         knowledgeBases={[]}
+        parserId={parserId}
         onChange={setValue}
       />
     </QueryClientProvider>
@@ -84,8 +91,8 @@ afterEach(async () => {
   client.clear()
   container.remove()
 })
-const open = async (ids?: string[]) => {
-  await act(async () => root.render(<Probe ids={ids} />))
+const open = async (ids?: string[], parserId?: string) => {
+  await act(async () => root.render(<Probe ids={ids} parserId={parserId} />))
   await click(container.querySelector('button'))
   await flush(20)
 }
@@ -194,4 +201,116 @@ it('retries server failures and refreshes the selector when dataset lists are in
   })
   await flush(30)
   expect(option('newly-created')).toBeTruthy()
+})
+
+const options = () =>
+  [...document.querySelectorAll('[role="option"]')].map(
+    (el) => el.querySelector('span.flex-1')?.textContent,
+  )
+
+it('names a saved choice from outside the page, and never shows its id while waiting', async () => {
+  let resolveDetail: (value: KnowledgeBase) => void = () => {}
+  vi.mocked(knowledgeAPI.knowledgeBase.get).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveDetail = resolve
+      }),
+  )
+  await act(async () => root.render(<Probe ids={['kb-outside']} />))
+  expect(container.textContent).not.toContain('kb-outside')
+  await act(async () =>
+    resolveDetail({ ...kb('kb-outside'), name: 'Field notes' }),
+  )
+  await flush(20)
+  expect(container.textContent).toContain('Field notes')
+  expect(container.textContent).not.toContain('kb-outside')
+  // Naming a choice does not list the knowledge bases.
+  expect(knowledgeAPI.knowledgeBase.list).not.toHaveBeenCalled()
+})
+
+it('keeps the rows on screen while the next page and the next search arrive', async () => {
+  vi.mocked(knowledgeAPI.knowledgeBase.list).mockResolvedValue({
+    kbs: [kb('harbour tides'), kb('mountain notes')],
+    total: 3,
+  })
+  await open()
+  let resolvePage: (value: {
+    kbs: KnowledgeBase[]
+    total: number
+  }) => void = () => {}
+  vi.mocked(knowledgeAPI.knowledgeBase.list).mockImplementation(
+    () => new Promise((resolve) => (resolvePage = resolve)),
+  )
+  const more = [...document.querySelectorAll('button')].find(
+    (el) => el.textContent === 'More',
+  )
+  await click(more)
+  expect(options()).toEqual(['harbour tides', 'mountain notes'])
+  expect(more?.isConnected).toBe(true)
+  // The page may repeat a row that moved down the list meanwhile.
+  await act(async () =>
+    resolvePage({ kbs: [kb('mountain notes'), kb('tide tables')], total: 3 }),
+  )
+  await flush(20)
+  expect(options()).toEqual(['harbour tides', 'mountain notes', 'tide tables'])
+
+  // Rows the server would also return stay; the others cannot be chosen.
+  await search('tide')
+  expect(options()).toEqual(['harbour tides', 'tide tables'])
+  await act(async () =>
+    resolvePage({
+      kbs: [kb('harbour tides'), kb('tide tables'), kb('tide models')],
+      total: 3,
+    }),
+  )
+  await flush(20)
+  expect(options()).toEqual(['harbour tides', 'tide tables', 'tide models'])
+})
+
+it('reads the first page before opening, once', async () => {
+  await act(async () => root.render(<Probe />))
+  expect(knowledgeAPI.knowledgeBase.list).not.toHaveBeenCalled()
+  await act(async () => container.querySelector('button')!.focus())
+  await flush(20)
+  expect(knowledgeAPI.knowledgeBase.list).toHaveBeenCalledOnce()
+  await click(container.querySelector('button'))
+  expect(options()).toEqual(['original'])
+})
+
+it('reads on past pages that hold only tag sets', async () => {
+  vi.mocked(knowledgeAPI.knowledgeBase.list).mockImplementation(
+    ({ page } = {}) =>
+      Promise.resolve({
+        kbs: [
+          page === 3
+            ? kb('documents')
+            : { ...kb(`tags-${page}`), parser_id: 'tag' },
+        ],
+        total: 3,
+      }),
+  )
+  await open()
+  // One turn for each further page: it is asked for once the last is shown.
+  await flush(20)
+  await flush(20)
+  expect(options()).toEqual(['documents'])
+  expect(knowledgeAPI.knowledgeBase.list).toHaveBeenCalledTimes(3)
+})
+
+it('offers tag sets by the server filter and lets their models differ', async () => {
+  const tags = (id: string, model: string) => ({
+    ...kb(id, model),
+    parser_id: 'tag',
+  })
+  vi.mocked(knowledgeAPI.knowledgeBase.list).mockResolvedValue({
+    kbs: [tags('topics', 'embedding@A'), tags('regions', 'embedding@B')],
+    total: 2,
+  })
+  await open([], 'tag')
+  expect(knowledgeAPI.knowledgeBase.list).toHaveBeenCalledWith(
+    expect.objectContaining({ parser_id: 'tag', page: 1 }),
+  )
+  await click(option('topics'))
+  await click(option('regions'))
+  expect(selected).toEqual(['topics', 'regions'])
 })

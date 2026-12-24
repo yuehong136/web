@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import { ScrollLoadMore } from '@/components/patterns/scroll-load-more'
 import { cn } from '@/lib/utils'
 import { useFetchConversationsByDialog } from '@/hooks/use-chat-request'
 import { getCurrentLanguage } from '@/locales/i18n'
@@ -25,6 +26,53 @@ interface SidebarConversationsProps {
   showCreate?: boolean
 }
 
+interface ConversationRowProps {
+  id: string
+  label: string
+  time: string
+  active: boolean
+  appId: string
+  appName: string
+  appIcon?: string | null
+  onSelect: (conversationId: string) => void
+}
+
+/** Memoized: a long list must not draw every row again to mark another one. */
+const ConversationRow = React.memo(function ConversationRow({
+  id,
+  label,
+  time,
+  active,
+  appId,
+  appName,
+  appIcon,
+  onSelect,
+}: ConversationRowProps) {
+  return (
+    <li>
+      <button
+        type="button"
+        data-nav-row
+        onClick={() => onSelect(id)}
+        aria-current={active ? 'page' : undefined}
+        className={cn(
+          'flex min-h-[var(--control-height-sm)] w-full items-center gap-space-sm rounded-radius-md px-space-sm text-left text-sm outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none',
+          active
+            ? 'bg-accent-soft font-medium text-accent-fg'
+            : 'text-fg-muted hover:bg-fill-hover hover:text-fg',
+        )}
+      >
+        {/* Whose conversation it is, at a glance. */}
+        <EntityAvatar name={appName} src={appIcon} seed={appId} size="xs" />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="shrink-0 text-xs font-normal text-fg-subtle tabular-nums">
+          {time}
+        </span>
+      </button>
+    </li>
+  )
+})
+
 /**
  * The selected app's conversations as one group: the app row, then threads
  * by date, each with its relative time. Rows carry `data-nav-row` so the
@@ -41,15 +89,63 @@ export const SidebarConversations: React.FC<SidebarConversationsProps> = ({
   showCreate = true,
 }) => {
   const { t } = useTranslation()
-  const { conversations, isLoading } = useFetchConversationsByDialog(appId)
+  const { conversations, isLoading, paging } =
+    useFetchConversationsByDialog(appId)
 
   // The panel is narrow, so "yesterday" folds into the last seven days.
   const groupedConversations = React.useMemo(() => {
     return groupConversationsByDate(conversations, { includeYesterday: false })
   }, [conversations])
 
-  if (!appId || isCollapsed) return null
   const name = appName || t('desktop.conversations.appFallback')
+  const list = React.useMemo(
+    () =>
+      groupedConversations.map(({ group, conversations: groupConvs }) => (
+        <section
+          key={group}
+          aria-label={t(`desktop.conversations.groups.${group}`)}
+        >
+          <p
+            aria-hidden="true"
+            className="sticky top-0 z-10 bg-canvas px-space-sm pt-space-sm pb-space-2xs text-xs font-medium text-fg-subtle"
+          >
+            {t(`desktop.conversations.groups.${group}`)}
+          </p>
+          <ul className="flex flex-col gap-space-2xs">
+            {groupConvs.map((conv) => (
+              <ConversationRow
+                key={conv.id}
+                id={conv.id}
+                label={
+                  conv.name || conv.title || t('desktop.conversations.untitled')
+                }
+                time={formatRelativeTime(conv.update_time || conv.update_date, {
+                  locale: getCurrentLanguage(),
+                  format: (key, count) =>
+                    t(`desktop.conversations.time.${key}`, { count }),
+                })}
+                active={currentConversationId === conv.id}
+                appId={appId ?? ''}
+                appName={name}
+                appIcon={appIcon}
+                onSelect={onSelectConversation}
+              />
+            ))}
+          </ul>
+        </section>
+      )),
+    [
+      appIcon,
+      appId,
+      currentConversationId,
+      groupedConversations,
+      name,
+      onSelectConversation,
+      t,
+    ],
+  )
+
+  if (!appId || isCollapsed) return null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -60,7 +156,9 @@ export const SidebarConversations: React.FC<SidebarConversationsProps> = ({
         </span>
         {conversations.length > 0 ? (
           <span className="shrink-0 text-xs text-fg-subtle tabular-nums">
+            {/* The server reports no total; more may follow what is loaded. */}
             {conversations.length}
+            {paging.hasMore ? '+' : null}
           </span>
         ) : null}
         {showCreate ? (
@@ -88,66 +186,9 @@ export const SidebarConversations: React.FC<SidebarConversationsProps> = ({
             {t('desktop.conversations.empty')}
           </p>
         ) : (
-          groupedConversations.map(({ group, conversations: groupConvs }) => (
-            <section
-              key={group}
-              aria-label={t(`desktop.conversations.groups.${group}`)}
-            >
-              <p
-                aria-hidden="true"
-                className="sticky top-0 z-10 bg-canvas px-space-sm pt-space-sm pb-space-2xs text-xs font-medium text-fg-subtle"
-              >
-                {t(`desktop.conversations.groups.${group}`)}
-              </p>
-              <ul className="flex flex-col gap-space-2xs">
-                {groupConvs.map((conv) => {
-                  const active = currentConversationId === conv.id
-                  return (
-                    <li key={conv.id}>
-                      <button
-                        type="button"
-                        data-nav-row
-                        onClick={() => onSelectConversation(conv.id)}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                          'flex min-h-[var(--control-height-sm)] w-full items-center gap-space-sm rounded-radius-md px-space-sm text-left text-sm outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none',
-                          active
-                            ? 'bg-accent-soft font-medium text-accent-fg'
-                            : 'text-fg-muted hover:bg-fill-hover hover:text-fg',
-                        )}
-                      >
-                        {/* Whose conversation it is, at a glance. */}
-                        <EntityAvatar
-                          name={name}
-                          src={appIcon}
-                          seed={appId}
-                          size="xs"
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {conv.name ||
-                            conv.title ||
-                            t('desktop.conversations.untitled')}
-                        </span>
-                        <span className="shrink-0 text-xs font-normal text-fg-subtle tabular-nums">
-                          {formatRelativeTime(
-                            conv.update_time || conv.update_date,
-                            {
-                              locale: getCurrentLanguage(),
-                              format: (key, count) =>
-                                t(`desktop.conversations.time.${key}`, {
-                                  count,
-                                }),
-                            },
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          ))
+          list
         )}
+        <ScrollLoadMore {...paging} />
       </nav>
     </div>
   )

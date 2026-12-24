@@ -35,6 +35,8 @@ export interface ConversationListProps {
   actions?: ConversationListAction[]
   /** Accessible name of a conversation's menu button. */
   actionsLabel?: (item: ConversationListItem) => string
+  /** After the last conversation, where a longer list goes on. */
+  footer?: ReactNode
   className?: string
 }
 
@@ -52,6 +54,7 @@ export function ConversationList({
   groupLabel,
   actions = [],
   actionsLabel,
+  footer,
   className,
 }: ConversationListProps) {
   const groups = new Map<string, ConversationListItem[]>()
@@ -133,6 +136,7 @@ export function ConversationList({
           </ul>
         </section>
       ))}
+      {footer}
     </div>
   )
 }
