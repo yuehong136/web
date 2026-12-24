@@ -42,4 +42,14 @@ export const takeLabels = {
   feet_mismatch:
     '本镜的脚步与所选动作对不上。请换一个动作，或改用「两版共用一套新脚步」。',
   takes_identical: '两版会完全一样，请拉开幅度后再生成。',
+  pgTakesInfoWalk:
+    '两版共用机位、灯光和脚步，走路的身体动作由本机模型各采样一次。',
+  pgTakeSource: '身体动作',
+  pgTakePreset: '预设动作',
+  pgTakeKimodo: '真实走位（Kimodo）',
+  pgTakesFreeWalk:
+    '两版在本机依次生成，空闲时每版约半分钟，机器忙时会更久。不调用付费模型，不产生费用。',
+  pgTakeQueued: '等待本机空闲，两版依次生成',
+  pgTakePausedWalk:
+    '脚步和种子已保存。继续后得到的动作与没有中断时相同，另一版不受影响。如果反复中断，请先关掉占用处理器的程序。',
 }

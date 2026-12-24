@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, ChevronRight, SplitSquareHorizontal } from 'lucide-react'
 import { pending } from '@/api/creative-jobs'
-import type { Footing, Takes } from '@/api/creative-takes'
+import type { Footing, Takes, TakeSource } from '@/api/creative-takes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Problem, Tool, useText } from '@/pages/creative/common'
@@ -12,6 +12,7 @@ import { Menu, NumberField } from '@/pages/creative/stage/fields'
 import { names } from '@/pages/creative/stage/motion-card'
 import {
   acting,
+  canSample,
   currentMove,
   footing,
   moveChoices,
@@ -71,6 +72,7 @@ export function TakesForm({
   const [picked, pick] = useState<Move['action']>()
   const [base, shape] = useState(plainMove)
   const [feet, stand] = useState<Footing>(() => footing(s.current))
+  const [from, draw] = useState<TakeSource>('sequence')
   const [method, assign] = useState('')
   const [text, write] = useState(() =>
     order.map((style) => ({
@@ -90,6 +92,8 @@ export function TakesForm({
   const kept = !!s.current.contacts?.floor
   const steps = kept ? feet : 'new'
   const walk = !!action && walks(action)
+  const sampled = canSample(s.current, action, s.config?.locomotion)
+  const intent = sampled ? from : 'sequence'
   const labels = text.map((t) => t.label.trim())
   const busy = recent.data?.some((j) => j.kind === 'plan' && pending(j))
   const off =
@@ -116,11 +120,17 @@ export function TakesForm({
           asset: s.source.asset,
           pin: skill.pin,
           source: s.current,
+          intent,
           feet: steps,
           move: moveFor(s.current, action, base),
           versions: [version(0), version(1)],
         }
       : null
+  const source = (next: TakeSource) => {
+    draw(next)
+    // Authored steps have another rhythm than the walking model.
+    stand(next === 'locomotion' ? 'new' : footing(s.current))
+  }
   const change = (i: number, patch: Partial<(typeof text)[number]>) =>
     write((old) => old.map((t, n) => (n === i ? { ...t, ...patch } : t)))
   return (
@@ -133,7 +143,9 @@ export function TakesForm({
         <span className="pg-push" />
         <code>{tx('pgFrames', { n: s.frames })}</code>
       </div>
-      <p className="pg-help">{tx('pgTakesInfo')}</p>
+      <p className="pg-help">
+        {tx(intent === 'locomotion' ? 'pgTakesInfoWalk' : 'pgTakesInfo')}
+      </p>
       <div className="pg-setting">
         <span>{tx('pgTakeMove')}</span>
         {action && (
@@ -142,8 +154,25 @@ export function TakesForm({
             value={action}
             items={choices}
             format={(k) => tx(names[k])}
-            onChange={pick}
+            onChange={(next) => {
+              pick(next)
+              if (from === 'locomotion' && !walks(next)) source('sequence')
+            }}
           />
+        )}
+        {sampled && (
+          <>
+            <span>{tx('pgTakeSource')}</span>
+            <Menu
+              label={tx('pgTakeSource')}
+              value={intent}
+              items={['sequence', 'locomotion'] as const}
+              format={(k) =>
+                tx(k === 'sequence' ? 'pgTakePreset' : 'pgTakeKimodo')
+              }
+              onChange={source}
+            />
+          </>
         )}
         <span>{tx('pgTakeFeet')}</span>
         <Menu
@@ -234,7 +263,9 @@ export function TakesForm({
             : 'pgTakesMake',
         )}
       </Button>
-      <p className="pg-help">{tx('pgTakesFree')}</p>
+      <p className="pg-help">
+        {tx(intent === 'locomotion' ? 'pgTakesFreeWalk' : 'pgTakesFree')}
+      </p>
     </>
   )
 }

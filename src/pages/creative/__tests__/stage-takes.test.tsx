@@ -20,6 +20,7 @@ import { Inspector } from '@/pages/creative/stage/inspector'
 import { TakesBar } from '@/pages/creative/stage/takes-bar'
 import {
   acting,
+  canSample,
   contrast,
   currentMove,
   moveChoices,
@@ -114,6 +115,7 @@ const kept = (key: Side) => {
 }
 
 let host: HTMLDivElement, root: Root, client: QueryClient, current: Stage
+let mounted = false
 let desk: ReturnType<typeof useSession>['store']
 let listed: Receipt[]
 const noop = () => {}
@@ -128,6 +130,7 @@ function Screen() {
   useLayoutEffect(() => {
     current = s
     desk = store
+    mounted = true
   })
   return (
     <>
@@ -148,10 +151,13 @@ const button = (key: string) =>
     words(key).every((part) => b.textContent?.includes(part)),
   )
 const until = (check: () => void) =>
-  vi.waitFor(async () => {
-    await settle()
-    check()
-  })
+  vi.waitFor(
+    async () => {
+      await settle()
+      check()
+    },
+    { timeout: 4000 },
+  )
 // A take is checked against its digest first, so its effect is waited for.
 async function click(text: string, done: () => void = noop) {
   await until(() => expect(button(text)?.disabled).toBe(false))
@@ -179,7 +185,7 @@ async function open(items: Receipt[]) {
       </QueryClientProvider>,
     )
   })
-  await until(() => expect(current.source).toBeTruthy())
+  await until(() => expect(mounted && current.source).toBeTruthy())
 }
 async function record(items: Receipt[]) {
   await open(items)
@@ -191,6 +197,7 @@ async function record(items: Receipt[]) {
 }
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  mounted = false
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -262,6 +269,7 @@ it('sends both takes with the footsteps of the shot and without a model', async 
   expect(body).toMatchObject({
     clip_id: clip.id,
     revision_id: snapshot.revision.id,
+    intent: 'sequence',
     feet: 'new',
     pin: skill.pin,
   })
@@ -269,6 +277,110 @@ it('sends both takes with the footsteps of the shot and without a model', async 
   expect(body.source).toEqual(current.current)
   await until(() => expect(button('pgTakesEnter')).toBeTruthy())
   expect(current.deck).toBe(lead)
+})
+
+it('offers a real walk only where the walking model can run', () => {
+  expect(canSample(source, 'walk', true)).toBe(true)
+  expect(canSample(source, 'walk', false)).toBe(false)
+  expect(canSample(source, 'walk', undefined)).toBe(false)
+  expect(canSample(source, 'bow', true)).toBe(false)
+  expect(canSample(source, undefined, true)).toBe(false)
+  for (const frames of [48, 145])
+    expect(canSample(emptyTake(frames), 'walk', true)).toBe(false)
+  const locked = { ...source, pins: ['kneeL' as const] }
+  expect(canSample(locked, 'walk', true)).toBe(false)
+})
+
+it('does not count leg curves that the footsteps replace', () => {
+  const row = { start: 0, end: 120, x: 160, z: 34, yaw: 0 }
+  const contacts = {
+    version: 'contacts/1' as const,
+    floor: { L: [row], R: [{ ...row, x: -160 }], clearance: 60 },
+  }
+  const [a, b] = ([4, 40] as const).map((value) => ({
+    ...source,
+    contacts,
+    tracks: { kneeL: swing(value), nod: swing(value / 4) },
+  }))
+  expect(contrast(a, b).map((r) => r.lane)).toEqual(['nod'])
+  const loose = [a, b].map((t) => ({ ...t, contacts: undefined }))
+  expect(contrast(loose[0], loose[1]).map((r) => r.lane)).toEqual([
+    'kneeL',
+    'nod',
+  ])
+})
+
+it('asks for two samples on new footsteps when a real walk is picked', async () => {
+  const send = vi.spyOn(jobs, 'takes').mockImplementation(async () => {
+    listed = [take('A'), take('B')]
+    return listed[0]
+  })
+  await open([])
+  await click('pgTakes')
+  const menu = (name: string) =>
+    host.querySelector<HTMLElement>(`[aria-label="${t('creative.' + name)}"]`)
+  expect(menu('pgTakeSource')).toBeTruthy()
+  await act(async () => {
+    menu('pgTakeSource')!.focus()
+    menu('pgTakeSource')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    )
+  })
+  const option = [...document.querySelectorAll('[role=option]')].find((o) =>
+    o.textContent?.includes(words('pgTakeKimodo')[0]),
+  )
+  expect(option).toBeTruthy()
+  await act(async () => {
+    option!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    )
+    ;(option as HTMLElement).focus()
+    option!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    )
+  })
+  await until(() =>
+    expect(host.textContent).toContain(words('pgTakesFreeWalk')[0]),
+  )
+  await click('pgTakesMake', () => expect(send).toHaveBeenCalledTimes(1))
+  expect(send.mock.calls[0][1]).toMatchObject({
+    intent: 'locomotion',
+    feet: 'new',
+  })
+})
+
+it('says which sample is running, which waits, and that one can continue', async () => {
+  const walk = (key: Side, extra: Partial<Receipt>) => {
+    const job = take(key, extra)
+    return {
+      ...job,
+      motion: { ...job.motion!, intent: 'locomotion' as const, patch: null },
+      directive: undefined,
+    } as Receipt
+  }
+  await record([
+    walk('A', { state: 'running', motion_phase: 'sampling' }),
+    walk('B', { state: 'queued', motion_phase: 'waiting' }),
+  ])
+  const text = () =>
+    [...host.querySelectorAll('.pg-take')].map((e) => e.textContent)
+  expect(text()[0]).toContain(words('pgSampling')[0])
+  expect(text()[1]).toContain(words('pgTakeQueued')[0])
+  expect(button('pgTakeResume')).toBeUndefined()
+  await act(async () => {
+    listed = [
+      walk('A', { state: 'cancelled' }),
+      walk('B', {
+        state: 'interrupted',
+        motion_phase: 'sampling',
+        error: 'locomotion_interrupted',
+      }),
+    ]
+    await client.invalidateQueries()
+  })
+  await until(() => expect(button('pgTakeResume')).toBeTruthy())
+  expect(text()[1]).toContain(words('pgTakePausedWalk')[0])
+  expect(text()[1]).not.toContain(words('pgSampling')[0])
 })
 
 it('compares on one clock, never picks by itself and leaves the cut alone', async () => {

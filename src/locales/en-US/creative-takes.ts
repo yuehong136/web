@@ -53,4 +53,14 @@ export const takeLabels = {
     'The footsteps of this shot do not fit the action. Pick another action, or use one new set for both takes.',
   takes_identical:
     'Both takes would be identical. Change the intensity of one of them.',
+  pgTakesInfoWalk:
+    'Both takes share the camera, light and footsteps. The local walking model samples the body once for each take.',
+  pgTakeSource: 'Body movement',
+  pgTakePreset: 'Preset movement',
+  pgTakeKimodo: 'Real walk (Kimodo)',
+  pgTakesFreeWalk:
+    'Made one after the other on this machine, about half a minute each when it is idle. No paid model call and no charge.',
+  pgTakeQueued: 'Waiting for this machine. Takes are made one at a time',
+  pgTakePausedWalk:
+    'Its footsteps and seed are saved. Continuing gives the same movement as an uninterrupted run and leaves the other take alone. If it keeps stopping, close programs that use the processor.',
 }

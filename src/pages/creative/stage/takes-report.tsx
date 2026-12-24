@@ -24,6 +24,12 @@ import { contrast, type Pair } from '@/pages/creative/stage/takes'
 import type { Decision, Stage } from '@/pages/creative/stage/use-stage'
 import './takes.css'
 
+const phases = {
+  waiting: 'pgTakeQueued',
+  sampling: 'pgSampling',
+  retarget: 'pgMapping',
+} as const
+
 // The shot may already hold one of the takes, saved or not.
 function useHeld(current: PerformanceTake, pair: Pair) {
   const [found, note] = useState<{ take: PerformanceTake; key: string }>()
@@ -278,6 +284,7 @@ function Version({
   const label = job.group?.label ?? side
   const busy = pending(job)
   const paused = job.state === 'interrupted'
+  const sampled = job.motion?.intent === 'locomotion'
   return (
     <section
       className="pg-take"
@@ -295,7 +302,14 @@ function Version({
         </output>
       </div>
       {job.motion?.patch && <p className="pg-help">{job.motion.patch.note}</p>}
-      {paused && <p className="pg-help">{tx('pgTakePausedHelp')}</p>}
+      {busy && job.motion_phase && (
+        <p className="pg-help">{tx(phases[job.motion_phase])}</p>
+      )}
+      {paused && (
+        <p className="pg-help">
+          {tx(sampled ? 'pgTakePausedWalk' : 'pgTakePausedHelp')}
+        </p>
+      )}
       <Problem
         reason={
           change.error ??
