@@ -14,7 +14,11 @@ import {
 } from '@/api/creative-performance'
 import { at } from '@/pages/creative/stage/curves'
 import { cueChoices, cueFor } from '@/pages/creative/stage/director-cue'
-import { available, defaultScore } from '@/pages/creative/stage/motion-ops'
+import {
+  available,
+  defaultScore,
+  support,
+} from '@/pages/creative/stage/motion-ops'
 import { writable } from '@/pages/creative/stage/axes'
 
 export type Move = Takes['move']
@@ -104,6 +108,21 @@ export function moveChoices(source: PerformanceTake): Move['action'][] {
 export const walks = (action: ActingScore['action']) =>
   action === 'walk' || action === 'approach' || action === 'cross'
 
+// The walking model needs its own runtime, a whole walk and free legs.
+export function canSample(
+  source: PerformanceTake,
+  move: Move['action'] | undefined,
+  installed: boolean | undefined,
+) {
+  const free = writable(source, action, null)
+  return (
+    !!installed &&
+    !!move &&
+    available(source, 'locomotion', null, free) &&
+    cueChoices(source, 'locomotion', free).includes(move)
+  )
+}
+
 // Start from what the shot already does. A walk is recognised by its footsteps.
 export function currentMove(
   source: PerformanceTake,
@@ -149,12 +168,16 @@ export function footing(source: PerformanceTake): Footing {
 }
 
 const trailing: readonly Channel[] = ['silk', 'pony']
+// Footsteps place the legs, so these curves are not what the picture shows.
+const legs = support.filter((k) => /^(stride|knee|heel|stance)/.test(k))
 
 // The measured difference between two finished takes. No threshold decides
 // whether they differ enough. The director reads the number. The body comes
 // first, because hair and sash only follow it.
 export function contrast(a: PerformanceTake, b: PerformanceTake, limit = 4) {
+  const placed = !!a.contacts?.floor && !!b.contacts?.floor
   return action
+    .filter((lane) => !placed || !legs.includes(lane))
     .map((lane) => {
       let frame = 0,
         most = 0

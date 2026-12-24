@@ -54,4 +54,15 @@ export const takeLabels = {
     '이 샷의 발걸음이 선택한 동작과 맞지 않습니다. 다른 동작을 고르거나 새 발걸음을 공유하세요.',
   'creative.takes_identical':
     '두 테이크가 똑같습니다. 한쪽의 강도를 바꿔 주세요.',
+  'creative.pgTakesInfoWalk':
+    '두 테이크는 카메라, 조명, 발걸음을 공유하고 걷는 몸동작은 로컬 모델이 테이크마다 한 번씩 샘플링합니다.',
+  'creative.pgTakeSource': '몸동작',
+  'creative.pgTakePreset': '기본 동작',
+  'creative.pgTakeKimodo': '실제 걸음(Kimodo)',
+  'creative.pgTakesFreeWalk':
+    '이 컴퓨터에서 차례로 생성하며 유휴 상태에서는 테이크당 약 30초입니다. 유료 모델 호출과 비용이 없습니다.',
+  'creative.pgTakeQueued':
+    '컴퓨터가 비기를 기다리는 중이며 한 번에 하나씩 생성합니다',
+  'creative.pgTakePausedWalk':
+    '발걸음과 시드가 저장되어 있습니다. 계속하면 중단되지 않은 결과와 같은 동작이 나오며 다른 테이크에는 영향이 없습니다. 계속 중단되면 프로세서를 많이 쓰는 프로그램을 닫으세요.',
 }

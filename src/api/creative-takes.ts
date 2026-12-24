@@ -7,6 +7,8 @@ const hash = z.string().regex(/^[0-9a-f]{64}$/)
 export const sides = ['A', 'B'] as const
 export type Side = (typeof sides)[number]
 export type Footing = 'source' | 'new'
+// Authored movement, or two samples of the walking model on this machine.
+export type TakeSource = 'sequence' | 'locomotion'
 // Two ordinary proposals of one shot. The first receipt also holds the choice.
 export const groupSchema = z.object({
   id,
@@ -34,6 +36,7 @@ export type Acting = {
 }
 export type Takes = Pick<Bake, 'revision_id' | 'clip_id' | 'asset' | 'pin'> & {
   source: PerformanceTake
+  intent: TakeSource
   feet: Footing
   move: Pick<
     ActingScore,
