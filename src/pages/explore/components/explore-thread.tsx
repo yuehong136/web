@@ -235,6 +235,7 @@ function ExploreAnswerRow({
           <MessageActionsFooter
             className="flex"
             content={content}
+            answerId={messageId}
             onCopy={() => onCopy(content)}
             onRegenerate={regenerate}
             showTTS

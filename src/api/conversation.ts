@@ -205,7 +205,6 @@ export const conversationAPI = {
         quote: false,
         filter_condition: '',
         // These surfaces render text; read-aloud uses its own audio stream.
-        // The REST route ignores this until the backend adds the switch.
         audio_output: 'none',
         ...data,
         stream: true,

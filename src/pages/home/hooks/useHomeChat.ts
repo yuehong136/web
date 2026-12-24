@@ -26,6 +26,7 @@ import { llmKeys } from '@/hooks/use-llm-request'
  */
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { prepareAutoRead } from '@/lib/auto-read'
 import { toast } from '@/lib/toast'
 import { useSubmitGate } from '@/hooks/use-submit-gate'
 import { answerStatusTone } from '@/lib/chat/answer-status'
@@ -220,6 +221,7 @@ export const useHomeChat = ({
     async (inputValue: string, regenerate = false) => {
       if (!inputValue.trim() || !selectedApp) return
 
+      const voice = selectedApp.prompt_config?.tts && prepareAutoRead()
       const owner = claimRequest()
       const ownsRequest = () => requestRef.current === owner
       const { signal } = owner.controller
@@ -298,10 +300,9 @@ export const useHomeChat = ({
           },
         })
         if (!ownsRequest()) return
-        settleAnswer(
-          owner,
-          resolveAnswerKind(owner.verdict, unresolvedStreamEnd(end)),
-        )
+        const kind = resolveAnswerKind(owner.verdict, unresolvedStreamEnd(end))
+        settleAnswer(owner, kind)
+        if (voice && !kind) void voice.read(aiMessageId)
       } catch (error) {
         // 已失去归属的请求不再报错，也不改写其他目标的消息
         if (!ownsRequest()) return

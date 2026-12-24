@@ -45,6 +45,8 @@ export interface RuntimeMessage {
   logEvents?: INodeEvent[]
   tips?: string
   answerCompleted?: boolean
+  /** A Message that wrote this answer is set to be read aloud by itself. */
+  autoPlay?: boolean
   separateInputPrompt?: boolean
   sourceMessageId?: string
   awaitingInputs?: BeginQuery[]

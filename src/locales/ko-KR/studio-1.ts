@@ -16,7 +16,9 @@ export const translations = {
   'studio.editor.sparse': '전체 텍스트',
   'studio.editor.keyword': '키워드 분석',
   'studio.editor.use_kg': '지식 그래프 사용',
-  'studio.editor.tts': '텍스트 음성 변환',
+  'studio.editor.tts': '답변 자동 읽기',
+  'studio.editor.ttsHint':
+    '답변이 완성되면 한 번 자동으로 읽습니다. 읽을 때마다 음성 모델을 호출하며 요금이 청구됩니다.',
   'studio.editor.reasoning': '추론',
   'studio.editor.modelChoice': '모델 선택',
   'studio.editor.parameters': '생성 설정',

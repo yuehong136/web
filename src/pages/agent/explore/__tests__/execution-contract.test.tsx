@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
 import { setProductLanguage } from '@/locales/i18n'
 import enAgent from '@/locales/en-US/agent'
@@ -15,8 +15,14 @@ import {
   waitForState,
   type ChatHarness,
 } from './explore-chat-test-harness'
+const autoRead = vi.hoisted(() => ({ prepare: vi.fn(), read: vi.fn() }))
+vi.mock('@/lib/auto-read', () => ({ prepareAutoRead: autoRead.prepare }))
 let harness: ChatHarness
-beforeEach(resetAPI)
+beforeEach(() => {
+  resetAPI()
+  autoRead.read.mockReset()
+  autoRead.prepare.mockReset().mockReturnValue({ read: autoRead.read })
+})
 afterEach(async () => harness?.dispose())
 
 for (const language of ['en-US', 'zh-CN'] as const) {
@@ -58,6 +64,33 @@ for (const language of ['en-US', 'zh-CN'] as const) {
     })
   }
 }
+
+it('reads aloud the answer of a Message that is set to, unless the run was stopped', async () => {
+  harness = await mountChat({
+    nodes: [{ id: 'message', data: { form: { auto_play: true } } }],
+  })
+  const ask = async (end: (body: ReturnType<typeof stream>) => unknown) => {
+    const body = stream()
+    api.runAgentSession.mockResolvedValueOnce(body.response)
+    const run = await harness.start()
+    await act(async () => {
+      body.emit({ event: 'message', data: { content: 'answer' } })
+      await end(body)
+      await run.pending
+    })
+  }
+  await ask(() => harness.chat.handleStop())
+  expect(autoRead.prepare).toHaveBeenCalledTimes(1)
+  expect(autoRead.read).not.toHaveBeenCalled()
+
+  await ask((body) => {
+    body.emit({ event: 'message_end', data: { auto_play: true } })
+    body.done()
+  })
+  expect(autoRead.read).toHaveBeenCalledExactlyOnceWith(
+    harness.chat.rows.getMessages().at(-1)!.id,
+  )
+})
 
 function dsl(name: string, optional = true) {
   return {

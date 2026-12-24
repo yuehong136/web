@@ -9,6 +9,9 @@ import { useAuthStore } from '@/stores/auth'
 import { useExploreConversation } from '@/pages/explore/hooks/use-explore-conversation'
 import { useExploreSend } from '@/pages/explore/hooks/use-explore-send'
 
+const autoRead = vi.hoisted(() => ({ prepare: vi.fn(), read: vi.fn() }))
+vi.mock('@/lib/auto-read', () => ({ prepareAutoRead: autoRead.prepare }))
+
 function deferred<T>() {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => {
@@ -32,6 +35,7 @@ describe('Explore send lifecycle and ownership', () => {
   let send: ReturnType<typeof useExploreSend>
   let selectedModel: string
   let selectedApp: string
+  let tts: boolean
   const originalIdentity = useAuthStore.getState().token
   const clearFiles = vi.fn()
   const refetch = vi.fn()
@@ -44,7 +48,7 @@ describe('Explore send lifecycle and ownership', () => {
       selectedApp,
       selectedModel,
       appModelReference: 'app-model@OpenAI',
-      settings: defaultChatSettings,
+      settings: { ...defaultChatSettings, tts },
       enableReasoning: false,
       enableInternet: false,
       uploadedAttachments: [],
@@ -71,6 +75,9 @@ describe('Explore send lifecycle and ownership', () => {
     refetch.mockClear()
     setInputValue.mockClear()
     selectedApp = ''
+    tts = false
+    autoRead.read.mockReset()
+    autoRead.prepare.mockReset().mockReturnValue({ read: autoRead.read })
     selectedModel = 'fixture-model'
     host = document.createElement('div')
     document.body.append(host)
@@ -97,6 +104,55 @@ describe('Explore send lifecycle and ownership', () => {
     useAuthStore.setState({ token: originalIdentity })
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  const ask = async (app: string, on: boolean, answer: Response) => {
+    selectedApp = app
+    tts = on
+    vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue({
+      id: 'session',
+    } as ConversationSession)
+    vi.mocked(conversationAPI.completion).mockResolvedValueOnce(answer)
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe />
+        </QueryClientProvider>,
+      ),
+    )
+    await act(async () => {
+      const sending = send('Question')
+      // In the click itself, before anything is awaited.
+      expect(autoRead.prepare).toHaveBeenCalledTimes(app && on ? 1 : 0)
+      await sending
+    })
+  }
+
+  it('reads an answer aloud once it is complete, where the app says so', async () => {
+    await ask(
+      'app',
+      true,
+      response([{ data: { answer: 'A' } }, { data: true }]),
+    )
+    expect(autoRead.read).toHaveBeenCalledExactlyOnceWith(shown()[1].id)
+  })
+
+  it.each([
+    ['the app does not say so', 'app', false, [{ data: true }]],
+    ['no app answers', '', true, [{ data: true }]],
+    [
+      'the answer failed',
+      'app',
+      true,
+      [
+        { data: { answer: 'A' } },
+        { code: 500, message: 'no', data: { answer: '**ERROR**: no' } },
+      ],
+    ],
+    ['the stream broke off', 'app', true, [{ data: { answer: 'A' } }]],
+  ] as const)('reads nothing aloud when %s', async (_, app, on, events) => {
+    await ask(app, on, response([...events]))
+    expect(autoRead.read).not.toHaveBeenCalled()
   })
 
   it('captures the sending model and provider while subsequent selection and cache change', async () => {

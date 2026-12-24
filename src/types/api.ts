@@ -387,13 +387,12 @@ export interface DialogApp {
   prompt_config: {
     system: string
     prologue: string
-    parameters: Array<{
-      key: string
-      optional: boolean
-    }>
+    parameters: Array<{ key: string; optional: boolean }>
     empty_response: string
     reasoning?: boolean
     tavily_api_key?: string
+    /** Answers are read aloud by themselves. */
+    tts?: boolean
   }
   similarity_threshold: number
   vector_similarity_weight: number

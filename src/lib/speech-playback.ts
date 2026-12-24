@@ -93,7 +93,12 @@ export class SpeechPlayback {
     void this.audio
       .play()
       .catch((error: unknown) => {
-        if (!this.disposed && this.wantsPlayback && epoch === this.playEpoch)
+        if (this.disposed || !this.wantsPlayback || epoch !== this.playEpoch)
+          return
+        // The browser wants a click first. The speech is kept for it.
+        if (error instanceof DOMException && error.name === 'NotAllowedError')
+          this.pause()
+        else
           this.events.onError(
             error instanceof Error ? error : new Error('Audio playback failed'),
           )

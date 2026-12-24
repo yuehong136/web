@@ -336,7 +336,10 @@ function RuntimeMessageRow({
           <MessageActionsFooter
             className="flex"
             content={mainContent}
+            answerId={message.id}
             onCopy={() => onCopy(mainContent)}
+            // Speech is made with the reader's own account, and a shared visit has none.
+            showTTS={!sharedTrace}
             showRegenerate={false}
             showFeedback={false}
           />

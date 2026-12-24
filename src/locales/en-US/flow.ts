@@ -320,7 +320,9 @@ export default {
     advancedSettings: 'Advanced settings',
     apiKey: 'API KEY',
     authCode: 'SMTP password / app password',
-    autoPlay: 'Auto play audio',
+    autoPlay: 'Read answers aloud automatically',
+    autoPlayHint:
+      'Reads each answer aloud once it is complete. Every reading calls the speech model and is billed. Shared pages and the widget do not read aloud.',
     balanceSheet: 'Balance sheet',
     basic: 'basic',
     begin: 'Begin',

@@ -335,8 +335,9 @@ export default {
       quoteTip: 'Show the sources cited in answers',
       keyword: 'Keyword analysis',
       keywordTip: 'Extract keywords from questions to improve retrieval',
-      tts: 'Text to speech',
-      ttsTip: 'Read answers aloud',
+      tts: 'Read answers aloud automatically',
+      ttsTip:
+        'Reads each answer aloud once it is complete. Every reading calls the speech model and is billed.',
       tocEnhance: 'TOC enhancement',
       tocEnhanceTip:
         "Use the documents' table of contents to improve retrieval",

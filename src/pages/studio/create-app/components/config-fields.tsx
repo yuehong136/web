@@ -131,7 +131,9 @@ export function ToggleField({
   field,
   config,
   onChange,
+  hint,
 }: ConfigBindings & {
+  hint?: string
   field:
     | 'keyword'
     | 'tts'
@@ -144,9 +146,17 @@ export function ToggleField({
   const id = useId()
   return (
     <div className="flex items-center justify-between gap-space-base py-space-sm">
-      <Label htmlFor={id}>{t(`studio.editor.${field}`)}</Label>
+      <div className="min-w-0 space-y-space-2xs">
+        <Label htmlFor={id}>{t(`studio.editor.${field}`)}</Label>
+        {hint && (
+          <p id={`${id}-hint`} className="text-xs text-fg-muted">
+            {hint}
+          </p>
+        )}
+      </div>
       <Switch
         id={id}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         checked={config.prompt_config[field]}
         onCheckedChange={(checked) =>
           onChange('prompt_config', {

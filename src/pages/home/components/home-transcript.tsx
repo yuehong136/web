@@ -247,6 +247,7 @@ function HomeAnswerRow({
           <MessageActionsFooter
             className="flex"
             content={text}
+            answerId={id}
             onCopy={copy}
             showTTS
             showRegenerate={false}

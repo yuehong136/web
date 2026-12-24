@@ -155,6 +155,7 @@ export async function mountChat(
     isNew?: boolean
     cached?: string[]
     mode?: 'draft' | 'published'
+    nodes?: unknown[]
   } = {},
 ) {
   const queryClient = new QueryClient({
@@ -166,7 +167,7 @@ export async function mountChat(
   const canvasId = 'canvas'
   queryClient.setQueryData(agentQueryKeys.detail(canvasId), {
     id: canvasId,
-    dsl: { graph: { nodes: [], edges: [] } },
+    dsl: { graph: { nodes: options.nodes ?? [], edges: [] } },
   })
   for (const id of options.cached ?? ['A', 'B'])
     queryClient.setQueryData(agentQueryKeys.session(canvasId, id), session(id))

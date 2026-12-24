@@ -41,14 +41,23 @@ vi.mock('../../../hooks/use-get-begin-query', () => ({
   useGetBeginNodeDataInputs: () => [],
   useIsTaskMode: () => false,
 }))
-vi.mock('../../../store', () => ({
-  default: (selector: (state: unknown) => unknown) =>
-    selector({
-      getNode: () => ({ data: { form: { inputs: {} } } }),
-      findNodeByName: () => ({}),
-      updateNodeForm: () => {},
+const autoRead = vi.hoisted(() => ({ prepare: vi.fn(), read: vi.fn() }))
+vi.mock('@/lib/auto-read', () => ({ prepareAutoRead: autoRead.prepare }))
+const flow = vi.hoisted(() => ({ nodes: [] as unknown[] }))
+vi.mock('../../../store', () => {
+  const state = {
+    getNode: () => ({ data: { form: { inputs: {} } } }),
+    findNodeByName: () => ({}),
+    updateNodeForm: () => {},
+  }
+  const useGraphStore = (selector: (state: unknown) => unknown) =>
+    selector(state)
+  return {
+    default: Object.assign(useGraphStore, {
+      getState: () => ({ ...state, nodes: flow.nodes }),
     }),
-}))
+  }
+})
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 
 function deferred<T>() {
@@ -87,6 +96,9 @@ function stream() {
 const cleanups: Array<() => Promise<void>> = []
 beforeEach(async () => {
   Object.values(mocks).forEach((mock) => mock.mockReset())
+  flow.nodes = []
+  autoRead.read.mockReset()
+  autoRead.prepare.mockReset().mockReturnValue({ read: autoRead.read })
   mocks.saveGraph.mockResolvedValue(true)
   mocks.cancelTask.mockResolvedValue(true)
   mocks.cancelDataflow.mockResolvedValue(true)
@@ -197,6 +209,34 @@ it('runtime clears the previous task ID before frames; stop never cancels the pr
   await act(async () => next.pending)
   expect(current.cancel).toHaveBeenCalledTimes(1)
   expect(hook.runtime.status).toBe(AgentRuntimeStatus.STOPPED)
+})
+
+it.each([
+  ['a Message is set to', true, true, 1],
+  ['the Message that answered is not set to', true, false, 0],
+  ['no Message is set to', false, true, 0],
+])('reads the answer aloud where %s', async (_, asks, plays, times) => {
+  flow.nodes = [{ data: {} }, { data: { form: { auto_play: asks } } }]
+  const hook = await mountWorkbench()
+  const body = stream()
+  mocks.runAgent.mockResolvedValueOnce(body.response)
+  const run = await hook.start()
+  expect(autoRead.prepare).toHaveBeenCalledTimes(asks ? 1 : 0)
+  await act(async () => {
+    body.emit({ event: 'message', data: { content: 'answer' } })
+    body.emit({
+      event: 'message_end',
+      data: plays ? { auto_play: true } : {},
+    })
+    body.end()
+    await run.pending
+  })
+  expect(hook.runtime.status).toBe(AgentRuntimeStatus.SUCCESS)
+  expect(autoRead.read).toHaveBeenCalledTimes(times)
+  if (times)
+    expect(autoRead.read).toHaveBeenCalledWith(
+      hook.runtime.rows.getMessages().at(-1)!.id,
+    )
 })
 
 it('completed runtime wins over stop, while pipeline stop before the response only detaches', async () => {

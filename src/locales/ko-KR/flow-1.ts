@@ -98,7 +98,9 @@ export const translations = {
   'flow.advanced': '고급',
   'flow.advancedSettings': '고급 설정',
   'flow.authCode': 'SMTP 비밀번호 / 앱 비밀번호',
-  'flow.autoPlay': '오디오 자동 재생',
+  'flow.autoPlay': '답변 자동 읽기',
+  'flow.autoPlayHint':
+    '답변이 완성되면 한 번 자동으로 읽습니다. 읽을 때마다 음성 모델을 호출하며 요금이 청구됩니다. 공유 페이지와 위젯에서는 읽지 않습니다.',
   'flow.balanceSheet': '대차대조표',
   'flow.basic': '기본',
   'flow.begin': '시작',

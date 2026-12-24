@@ -138,14 +138,17 @@ export function MessageOutputSettings() {
         control={form.control}
         name="auto_play"
         render={({ field }) => (
-          <FormItem className="flex items-center justify-between">
-            <FormLabel>{t('flow.autoPlay', 'Auto play')}</FormLabel>
-            <FormControl>
-              <Switch
-                checked={Boolean(field.value)}
-                onCheckedChange={field.onChange}
-              />
-            </FormControl>
+          <FormItem className="space-y-space-2xs">
+            <div className="flex items-center justify-between gap-space-base">
+              <FormLabel>{t('flow.autoPlay')}</FormLabel>
+              <FormControl>
+                <Switch
+                  checked={Boolean(field.value)}
+                  onCheckedChange={field.onChange}
+                />
+              </FormControl>
+            </div>
+            <FormDescription>{t('flow.autoPlayHint')}</FormDescription>
           </FormItem>
         )}
       />
