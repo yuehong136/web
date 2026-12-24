@@ -6,9 +6,10 @@ import {
   isActive,
   sceneRunSchema,
   sceneRuns,
+  voiceNames,
   type Selection,
 } from '@/api/creative-runs'
-import { rev, space } from './studio-fixtures'
+import { audio, rev, space } from './studio-fixtures'
 
 it('retains the request ID through preflight and binds resume to the checkpoint epoch', async () => {
   const key = newId(),
@@ -101,6 +102,71 @@ it('cannot turn extra prompt or unverified voice data into a scene selection', a
     ).rejects.toThrow()
     expect(post).not.toHaveBeenCalled()
   } finally {
+    post.mockRestore()
+  }
+})
+it('shows runs in a voice that is gone and never asks for one again', async () => {
+  const selection = {
+    revision_id: rev.id,
+    mode: 'voice',
+    voice: 'nova',
+    language: 'zh',
+    model_id: newId(),
+    fields: [],
+    targets: [newId()],
+  }
+  const run = {
+    id: newId(),
+    selection,
+    revision_id: rev.id,
+    model: 'tts-1',
+    proof: 'd'.repeat(64),
+    state: 'complete',
+    epoch: 1,
+    until: 1,
+    created_at: rev.created_at,
+    updated_at: rev.created_at,
+    steps: [
+      {
+        target_id: selection.targets[0],
+        scene_id: newId(),
+        clip_id: newId(),
+        state: 'ready',
+        samples: 48000,
+        characters: 5,
+        estimate_micros: 75,
+        cached: false,
+        asset_id: audio.id,
+      },
+    ],
+  }
+  const past = {
+    ...run,
+    number: 1,
+    mode: 'voice',
+    voice: 'nova',
+    ready: 1,
+    total: 1,
+    uncertain: 0,
+  }
+  const get = vi
+    .spyOn(apiClient, 'get')
+    .mockResolvedValueOnce({ items: [run], assets: [audio] })
+    .mockResolvedValueOnce({ items: [past], next: null })
+  const post = vi.spyOn(apiClient, 'post')
+  try {
+    const { items, assets } = await sceneRuns.recent(space.pid, rev.branch_id)
+    expect(items[0].selection.voice).toBe('nova')
+    expect(assets[0].id).toBe(items[0].steps[0].asset_id)
+    const history = await sceneRuns.history(space.pid, rev.branch_id, {})
+    expect(history.items[0].voice).toBe('nova')
+    await expect(
+      sceneRuns.quote(space.pid, selection as unknown as Selection, newId()),
+    ).rejects.toThrow()
+    expect(post).not.toHaveBeenCalled()
+    expect(voiceNames).not.toContain('nova')
+  } finally {
+    get.mockRestore()
     post.mockRestore()
   }
 })

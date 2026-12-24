@@ -68,6 +68,8 @@ export const sceneLabels = {
   scene_boundary: 'This shot is already at a boundary.',
   scene_missing: 'This scene is missing from the current revision.',
   cue_missing: 'This line is missing from the current revision.',
+  cue_wordless:
+    'A selected line has only punctuation and cannot be voiced. Deselect it or add words.',
   look_changed: 'Create a new version to change an existing reference.',
   production_disabled: 'Scene production is disabled in this workspace.',
   project_busy: 'A scene run is active. Pause it or wait for completion.',
@@ -265,7 +267,7 @@ export const sceneLabels = {
   runRateText:
     'Estimated using input size and output limit. The provider bill determines actual cost.',
   runRateVoice:
-    'Estimated at OpenAI list rates per million characters. Your provider bill may differ.',
+    'Estimated from how long the lines take to read. Actual usage appears afterwards. Your provider bill may differ.',
   runEstimate: 'Est. {{amount}}',
   runUnpriced: 'Price unavailable',
   runAcceptUnknown: 'I accept that pricing is unknown for these calls.',

@@ -20,7 +20,7 @@ import {
   DialogBody,
   DialogFooter,
 } from '@/components/ui/dialog'
-import type { Offer, SceneRun, Selection, Unit } from '@/api/creative-runs'
+import type { Offer, SceneRun, Unit } from '@/api/creative-runs'
 import { useDesk, useSession } from './session'
 import { isDirty } from './desk'
 import { money } from './direction'
@@ -39,7 +39,13 @@ import { audioSamples, cueTime, TICK, secs } from './dialogue-clock'
 import { ContextText } from './scene-request'
 import type { Tree } from './scene-tree'
 
-function TextShared({ target, spec }: { target: Target; spec: Selection }) {
+function TextShared({
+  target,
+  spec,
+}: {
+  target: Target
+  spec: SceneRun['selection']
+}) {
   const tx = useText(),
     { store } = useSession()
   const book = store.getState().base.document.book

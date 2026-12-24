@@ -13,8 +13,22 @@ import { assetSchema, studioId as id } from '@/api/creative-document'
 const count = z.number().int().nonnegative()
 const proof = z.string().regex(/^[a-f0-9]{64}$/)
 const mode = z.enum(['preview', 'script', 'voice'])
-const voices = z.enum(['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'])
+// What a line can be read in now. OpenAI recommends the first two.
+const voices = z.enum([
+  'marin',
+  'cedar',
+  'alloy',
+  'ash',
+  'ballad',
+  'coral',
+  'echo',
+  'sage',
+  'shimmer',
+  'verse',
+])
 export const voiceNames = voices.options
+// A saved run keeps the voice it was made in, also one that is gone.
+const savedVoice = z.string().min(1).max(64).nullable()
 const field = z.enum(['notes', 'roles', 'dialogue'])
 export const TARGET_LIMIT = 32
 const selection = z.strictObject({
@@ -26,6 +40,7 @@ const selection = z.strictObject({
   voice: voices.nullable(),
   language: z.enum(['zh', 'en']),
 })
+const savedSelection = selection.extend({ voice: savedVoice })
 const suggestion = z.object({
   clip_id: id,
   cue_id: id.nullable(),
@@ -67,7 +82,7 @@ const plan = z.object({
 const quote = plan.extend({ dispatches: z.literal(0) })
 export const sceneRunSchema = plan.extend({
   id,
-  selection,
+  selection: savedSelection,
   revision_id: id,
   state: z.enum([
     'queued',
@@ -114,7 +129,7 @@ const summary = sceneRunSchema
     total: count,
     uncertain: count,
     mode,
-    voice: voices.nullable(),
+    voice: savedVoice,
   })
 const archive = z.object({ items: z.array(summary), next: id.nullable() })
 export type RunSummary = z.infer<typeof summary>
