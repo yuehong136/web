@@ -39,6 +39,8 @@ export type Brief = {
   text: string
   cue?: ActingCue
   example?: string
+  // The one sentence for two takes. It outlives a failed call.
+  takes?: string
   model: string
   target: Limit
   methods?: string[]

@@ -1,10 +1,11 @@
-import type { Receipt } from '@/api/creative-jobs'
+import { pending, type Receipt } from '@/api/creative-jobs'
 import {
+  isAnswered,
   sides,
   type Acting,
   type Footing,
+  type GivenTakes,
   type Side,
-  type Takes,
 } from '@/api/creative-takes'
 import type { ActingScore } from '@/api/creative-stage'
 import {
@@ -21,7 +22,7 @@ import {
 } from '@/pages/creative/stage/motion-ops'
 import { writable } from '@/pages/creative/stage/axes'
 
-export type Move = Takes['move']
+export type Move = GivenTakes['move']
 export type Pair = {
   id: string
   lead?: Receipt
@@ -41,13 +42,26 @@ export function pairOf(jobs: Receipt[] | undefined, id: string): Pair {
   return pair
 }
 
-// The task list shows a pair once, where its newest receipt is.
+// Until the model has answered, both takes are one piece of work.
+export const answered = (pair: Pair) =>
+  sides.some((k) => pair.jobs[k] && isAnswered(pair.jobs[k].group!))
+export function takeTitle(job: Receipt) {
+  const group = job.group!
+  return isAnswered(group) ? group.key + ' · ' + group.label : group.key
+}
+
+// The task list shows a pair once, where its newest receipt is. A take that is
+// at work speaks for a partner that only waits its turn.
 export function onePerPair(jobs: Receipt[]) {
   const seen = new Set<string>()
-  return jobs.filter((job) => {
-    if (!job.group) return true
-    if (seen.has(job.group.id)) return false
-    return !!seen.add(job.group.id)
+  return jobs.flatMap((job) => {
+    if (!job.group) return [job]
+    if (seen.has(job.group.id)) return []
+    seen.add(job.group.id)
+    const pair = jobs.filter((j) => j.group?.id === job.group!.id)
+    return [
+      pair.find((j) => j.state === 'running') ?? pair.find(pending) ?? job,
+    ]
   })
 }
 
@@ -109,19 +123,19 @@ export const walks = (action: ActingScore['action']) =>
   action === 'walk' || action === 'approach' || action === 'cross'
 
 // The walking model needs its own runtime, a whole walk and free legs.
-export function canSample(
+export function sampleChoices(
+  source: PerformanceTake,
+  installed: boolean | undefined,
+): Move['action'][] {
+  const free = writable(source, action, null)
+  if (!installed || !available(source, 'locomotion', null, free)) return []
+  return cueChoices(source, 'locomotion', free)
+}
+export const canSample = (
   source: PerformanceTake,
   move: Move['action'] | undefined,
   installed: boolean | undefined,
-) {
-  const free = writable(source, action, null)
-  return (
-    !!installed &&
-    !!move &&
-    available(source, 'locomotion', null, free) &&
-    cueChoices(source, 'locomotion', free).includes(move)
-  )
-}
+) => !!move && sampleChoices(source, installed).includes(move)
 
 // Start from what the shot already does. A walk is recognised by its footsteps.
 export function currentMove(

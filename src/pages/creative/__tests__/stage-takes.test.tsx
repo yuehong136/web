@@ -9,7 +9,7 @@ import { newId } from '@/api/creative'
 import { jobs, type Receipt } from '@/api/creative-jobs'
 import type { PerformanceTake } from '@/api/creative-performance'
 import { stageAPI, type StageChoice } from '@/api/creative-stage'
-import type { Side, Takes } from '@/api/creative-takes'
+import type { GivenTakes, Side } from '@/api/creative-takes'
 import {
   SessionProvider,
   useSession,
@@ -246,6 +246,11 @@ it('shows a pair once and puts the body before hair and sash', () => {
   const other = { ...take('A'), id: newId(), group: undefined }
   const all = [take('B'), other, take('A')]
   expect(onePerPair(all)).toEqual([all[0], other])
+  const busy = all.map((job) => ({
+    ...job,
+    state: job.group?.key === 'A' ? ('running' as const) : ('queued' as const),
+  }))
+  expect(onePerPair(busy)[0]).toMatchObject({ id: lead, state: 'running' })
   expect(pairOf(all, lead).jobs.B).toBe(all[0])
   expect(pairOf(all, lead).chosen).toBeUndefined()
   expect(pairOf(kept('B'), lead).chosen?.group?.key).toBe('B')
@@ -265,7 +270,7 @@ it('sends both takes with the footsteps of the shot and without a model', async 
   await click('pgTakes')
   await click('pgTakesMake')
   expect(send).toHaveBeenCalledTimes(1)
-  const body: Takes = send.mock.calls[0][1]
+  const body = send.mock.calls[0][1] as GivenTakes
   expect(body).toMatchObject({
     clip_id: clip.id,
     revision_id: snapshot.revision.id,

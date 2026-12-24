@@ -1,23 +1,11 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import {
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Footprints,
-  Hand,
-  Drama,
-} from 'lucide-react'
-import { jobs, pending, type Plan } from '@/api/creative-jobs'
-import type { StageChoice } from '@/api/creative-stage'
+import { ShieldCheck, Sparkles, Footprints, Hand, Drama } from 'lucide-react'
+import { pending, type Plan } from '@/api/creative-jobs'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Textarea } from '@/components/ui/textarea'
-import { MethodSet } from '@/components/skill-use/method-readable'
-import { useDisclosure } from '@/components/skill-use/model'
 import { getCurrentLanguage } from '@/locales/i18n'
-import { message, Problem, Tool, useText } from '@/pages/creative/common'
+import { Problem, useText } from '@/pages/creative/common'
 import { SaveFirst } from '@/pages/creative/receipts'
 import { useSession, useJobs, useDesk } from '@/pages/creative/session'
 import { isDirty } from '@/pages/creative/desk'
@@ -31,9 +19,20 @@ import {
   cueFor,
 } from '@/pages/creative/stage/director-cue'
 import { DollyCard } from '@/pages/creative/stage/dolly-card'
+import { GuideSelection } from '@/pages/creative/stage/guide-selection'
 import { dollyPlan } from '@/pages/creative/stage/dolly'
 import { Menu } from '@/pages/creative/stage/fields'
 import { laneName } from '@/pages/creative/stage/axes'
+import {
+  chosenModel,
+  ModelMenu,
+  modelName,
+  usePlanners,
+} from '@/pages/creative/stage/planners'
+import {
+  SkillConsent,
+  useSkillConsent,
+} from '@/pages/creative/stage/skill-consent'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import type { Submit } from '@/pages/creative/stage/use-submission'
 import {
@@ -43,68 +42,6 @@ import {
   possible,
   makePlan,
 } from '@/pages/creative/stage/direction'
-
-function GuideSelection({
-  s,
-  options,
-  skills,
-  selected,
-  change,
-}: {
-  s: Stage
-  options: StageChoice[]
-  skills: StageChoice[]
-  selected?: string[]
-  change: (ids?: string[]) => void
-}) {
-  const tx = useText()
-  const ids = selected ?? skills.map((c) => c.pin.version_id)
-  return (
-    <div className="pg-stack">
-      <div className="pg-row">
-        <strong>{tx('pgAssigned')}</strong>
-        <span className="pg-push" />
-        <span>{skills.length > 1 ? tx('pgDiscover') : null}</span>
-        <Tool
-          label={tx('pgLoadSkills')}
-          disabled={s.catalog.isFetching}
-          onClick={() => {
-            change(undefined)
-            void s.catalog.refetch()
-          }}
-        >
-          <RefreshCw />
-        </Tool>
-      </div>
-      <div className="pg-methods">
-        {options.map((c) => {
-          const key = c.pin.version_id
-          const picked = ids.includes(key)
-          return (
-            <div className="pg-method" key={key}>
-              <Checkbox
-                checked={picked}
-                aria-label={c.name}
-                disabled={!picked && ids.length >= 4}
-                onCheckedChange={(v) =>
-                  change(v ? [...ids, key] : ids.filter((id) => id !== key))
-                }
-              />
-              <details>
-                <summary>
-                  <span>{c.name}</span> <code>v{c.pin.version}</code>
-                </summary>
-                <p>{c.description}</p>
-                <code>{c.pin.digest.slice(0, 12)}</code>
-              </details>
-            </div>
-          )
-        })}
-      </div>
-      {!skills.length && <p className="pg-help">{tx('pgCheckPin')}</p>}
-    </div>
-  )
-}
 
 export function Director({
   s,
@@ -118,20 +55,13 @@ export function Director({
   submit: Submit
 }) {
   const tx = useText()
-  const { owner, caps, data } = useSession()
+  const { caps, data } = useSession()
   const recent = useJobs()
   const dirty = useDesk(isDirty)
   const [intent, confirm] = useState<Plan | null>(null)
-  const planners = useQuery({
-    queryKey: ['creative', owner, 'planners'],
-    queryFn: ({ signal }) => jobs.planners(signal),
-    enabled: caps.planner,
-    retry: false,
-    refetchOnWindowFocus: false,
-  })
+  const planners = usePlanners()
   const models = planners.data?.items ?? []
-  const match =
-    models.find((m) => m.id === b.model) ?? (!b.model ? models[0] : undefined)
+  const match = chosenModel(models, b.model)
   const methods =
     s.config?.choices.filter((m) => m.rigs.includes(s.current.rig)) ?? []
   const skills = possible(methods, b.methods)
@@ -140,7 +70,7 @@ export function Director({
     files: [],
     implicit: false,
   }))
-  const disclosure = useDisclosure('studio', intent?.blender ? selected : [])
+  const reading = useSkillConsent(intent?.blender ? selected : [])
   const mode = motionTarget(b.target)
   const ready = !!(s.source && s.config)
   const holdSpan = spanForGrip(s.current, s.subject.start)
@@ -257,9 +187,7 @@ export function Director({
         )
       : null
   const identical = body && JSON.stringify(intent) === JSON.stringify(body)
-  const consent =
-    !!identical &&
-    (!intent?.blender || !!(disclosure.data && !disclosure.isFetching))
+  const consent = !!identical && (!intent?.blender || reading.ready)
   const retry = body && submit.same({ kind: 'plan', body })
   if (planners.isLoading || s.catalog.isLoading)
     return <output>{tx('loading')}</output>
@@ -330,15 +258,10 @@ export function Director({
           placeholder={tx(dolly ? 'pgDollyExample' : 'pgPrompt')}
           onChange={(e) => revise({ text: e.target.value })}
         />
-        <Menu
-          items={models.map((m) => m.id)}
-          label={tx('model')}
-          value={match?.id ?? ''}
-          format={(id) => {
-            const m = models.find((m) => m.id === id)!
-            return m.name + ' · ' + m.instance
-          }}
-          onChange={(model) => revise({ model })}
+        <ModelMenu
+          models={models}
+          value={match}
+          change={(model) => revise({ model })}
         />
       </div>
       <div className="pg-setting">
@@ -433,9 +356,7 @@ export function Director({
         <ConfirmDialog
           open
           title={tx('pgReviewPlan')}
-          description={tx('pgCall', {
-            model: (match?.name ?? '') + ' · ' + (match?.instance ?? ''),
-          })}
+          description={tx('pgCall', { model: modelName(match) })}
           onOpenChange={(open) => {
             if (!open) confirm(null)
           }}
@@ -476,34 +397,7 @@ export function Director({
                 <p>
                   {tx('pgCallSkill')} {tx('pgMethodHint')}
                 </p>
-                {identical && disclosure.data ? (
-                  <MethodSet
-                    uses={selected}
-                    values={disclosure.data.map((c) => c.context)}
-                  />
-                ) : identical && disclosure.error && !disclosure.isFetching ? (
-                  <>
-                    {message(disclosure.error) === 'timeout' ? (
-                      <p role="alert">{tx('pgSkillWait')}</p>
-                    ) : (
-                      <Problem reason={disclosure.error} />
-                    )}
-                    <p>{tx('pgNoCall')}</p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        void disclosure.refetch({ cancelRefetch: false })
-                      }
-                    >
-                      <RefreshCw />
-                      {tx('pgReadAgain')}
-                    </Button>
-                  </>
-                ) : identical ? (
-                  <output>{tx('pgReadSkills')}</output>
-                ) : null}
+                {identical && <SkillConsent of={reading} />}
               </>
             )}
             {!identical && <p role="alert">{tx('pgBreak')}</p>}

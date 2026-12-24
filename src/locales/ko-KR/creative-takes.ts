@@ -52,6 +52,8 @@ export const takeLabels = {
     '이 샷에는 발걸음이 없습니다. 두 테이크가 새 발걸음을 공유하도록 설정하세요.',
   'creative.feet_mismatch':
     '이 샷의 발걸음이 선택한 동작과 맞지 않습니다. 다른 동작을 고르거나 새 발걸음을 공유하세요.',
+  'creative.take_unchanged':
+    '이 버전은 원래 샷과 똑같습니다. 표현을 바꾸거나 강도를 조절한 뒤 다시 시도하세요.',
   'creative.takes_identical':
     '두 테이크가 똑같습니다. 한쪽의 강도를 바꿔 주세요.',
   'creative.pgTakesInfoWalk':
@@ -65,4 +67,34 @@ export const takeLabels = {
     '컴퓨터가 비기를 기다리는 중이며 한 번에 하나씩 생성합니다',
   'creative.pgTakePausedWalk':
     '발걸음과 시드가 저장되어 있습니다. 계속하면 중단되지 않은 결과와 같은 동작이 나오며 다른 테이크에는 영향이 없습니다. 계속 중단되면 프로세서를 많이 쓰는 프로그램을 닫으세요.',
+  'creative.pgTakesWay': '연기를 정하는 방식',
+  'creative.pgTakesAsk': '한 문장으로',
+  'creative.pgTakesGive': '직접 설정',
+  'creative.pgTakesGoal': '두 테이크의 연기 설명',
+  'creative.pgTakesExample':
+    '예: 하나는 절제되게, 하나는 다급하게, 둘 다 받침대 앞에서 멈춤',
+  'creative.pgTakesAskInfo':
+    '한 문장으로 말하면 감독이 두 가지 연기를 제안합니다. 카메라, 조명, 발걸음은 함께 씁니다.',
+  'creative.pgTakesAskMake': '두 테이크 요청',
+  'creative.pgTakesCost':
+    '확인하면 모델을 1회 호출한 뒤 이 컴퓨터에서 2개 테이크를 계산합니다.',
+  'creative.pgTakesKeepFeet':
+    '발걸음은 이 샷을 따르며 보폭과 먼저 내딛는 발은 바뀌지 않습니다.',
+  'creative.pgTakesReview': '두 테이크의 지시 확인',
+  'creative.pgTakesCall':
+    '{{model}}에 이 문장, 허용된 트랙의 현재 곡선과 설정, 세트와 소품 정보를 보내고 한 번에 두 테이크를 받습니다.',
+  'creative.pgTakesOnce': '모델 호출 1회, 이 컴퓨터에서 2개 테이크 계산',
+  'creative.pgTakesCharge':
+    '최대 {{n}}토큰을 출력하며 사용량만큼 과금됩니다. 이후 계산과 중단된 테이크 이어 하기는 모델을 다시 호출하지 않습니다.',
+  'creative.pgTakesUsed': '{{model}} · 1회 호출',
+  'creative.pgAskWaits': '곧 모델을 호출합니다',
+  'creative.pgAskWaitsHelp':
+    '아직 보내지 않았습니다. 지금 취소하면 비용이 없습니다.',
+  'creative.pgAskRuns': '감독이 두 테이크를 구성하는 중',
+  'creative.pgAskRunsHelp':
+    '요청을 이미 보내 취소할 수 없습니다. 답변이 오면 각 테이크를 이 컴퓨터에서 만듭니다.',
+  'creative.pgAskNone':
+    '두 테이크 모두 만들어지지 않았고 원본 샷은 그대로입니다. 다시 요청하면 모델을 한 번 더 호출합니다.',
+  'creative.pgAskCancelled': '요청을 보내지 않아 비용이 없습니다.',
+  'creative.pgAskAgain': '다시 설명하기',
 }

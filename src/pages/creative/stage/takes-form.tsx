@@ -1,20 +1,23 @@
 import { useState } from 'react'
-import { ArrowLeft, ChevronRight, SplitSquareHorizontal } from 'lucide-react'
-import { pending } from '@/api/creative-jobs'
-import type { Footing, Takes, TakeSource } from '@/api/creative-takes'
+import {
+  ArrowLeft,
+  ChevronRight,
+  SlidersHorizontal,
+  Sparkles,
+  SplitSquareHorizontal,
+} from 'lucide-react'
+import type { GivenTakes } from '@/api/creative-takes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Problem, Tool, useText } from '@/pages/creative/common'
-import { isDirty } from '@/pages/creative/desk'
-import { SaveFirst } from '@/pages/creative/receipts'
-import { useDesk, useJobs, useSession } from '@/pages/creative/session'
+import { Tool, useText } from '@/pages/creative/common'
+import { useSession } from '@/pages/creative/session'
 import { Menu, NumberField } from '@/pages/creative/stage/fields'
 import { names } from '@/pages/creative/stage/motion-card'
+import { usePlanners } from '@/pages/creative/stage/planners'
 import {
   acting,
   canSample,
   currentMove,
-  footing,
   moveChoices,
   moveFor,
   plainMove,
@@ -23,11 +26,19 @@ import {
   type Move,
   type StyleName,
 } from '@/pages/creative/stage/takes'
+import { AskTakes } from '@/pages/creative/stage/takes-ask'
+import {
+  BodyFields,
+  OrderState,
+  SkillField,
+  useOrder,
+  type Order,
+} from '@/pages/creative/stage/takes-order'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import type { Submit } from '@/pages/creative/stage/use-submission'
 import './takes.css'
 
-const order = ['calm', 'urgent'] as const satisfies readonly StyleName[]
+const styled = ['calm', 'urgent'] as const satisfies readonly StyleName[]
 const titles = {
   calm: ['pgTakeCalm', 'pgTakeCalmNote'],
   urgent: ['pgTakeUrgent', 'pgTakeUrgentNote'],
@@ -65,74 +76,10 @@ export function TakesForm({
   close: () => void
 }) {
   const tx = useText()
-  const { data } = useSession()
-  const recent = useJobs()
-  const dirty = useDesk(isDirty)
-  const choices = moveChoices(s.current)
-  const [picked, pick] = useState<Move['action']>()
-  const [base, shape] = useState(plainMove)
-  const [feet, stand] = useState<Footing>(() => footing(s.current))
-  const [from, draw] = useState<TakeSource>('sequence')
-  const [method, assign] = useState('')
-  const [text, write] = useState(() =>
-    order.map((style) => ({
-      label: tx(titles[style][0]),
-      strength: styles[style].strength,
-    })),
-  )
-  const action =
-    picked && choices.includes(picked)
-      ? picked
-      : currentMove(s.current, choices)
-  const methods =
-    s.config?.choices.filter((c) => c.rigs.includes(s.current.rig)) ?? []
-  const skill = method
-    ? methods.find((c) => c.pin.version_id === method)
-    : methods[0]
-  const kept = !!s.current.contacts?.floor
-  const steps = kept ? feet : 'new'
-  const walk = !!action && walks(action)
-  const sampled = canSample(s.current, action, s.config?.locomotion)
-  const intent = sampled ? from : 'sequence'
-  const labels = text.map((t) => t.label.trim())
-  const busy = recent.data?.some((j) => j.kind === 'plan' && pending(j))
-  const off =
-    s.locked ||
-    !s.saved ||
-    dirty ||
-    busy ||
-    recent.isPending ||
-    recent.isError ||
-    labels.some((v) => !v) ||
-    labels[0] === labels[1]
-  const version = (i: 0 | 1) =>
-    acting(
-      s.current,
-      order[i],
-      { label: labels[i], note: tx(titles[order[i]][1]) },
-      text[i].strength,
-    )
-  const body: Takes | null =
-    !off && action && skill && s.source
-      ? {
-          revision_id: data.revision.id,
-          clip_id: s.id,
-          asset: s.source.asset,
-          pin: skill.pin,
-          source: s.current,
-          intent,
-          feet: steps,
-          move: moveFor(s.current, action, base),
-          versions: [version(0), version(1)],
-        }
-      : null
-  const source = (next: TakeSource) => {
-    draw(next)
-    // Authored steps have another rhythm than the walking model.
-    stand(next === 'locomotion' ? 'new' : footing(s.current))
-  }
-  const change = (i: number, patch: Partial<(typeof text)[number]>) =>
-    write((old) => old.map((t, n) => (n === i ? { ...t, ...patch } : t)))
+  const planners = usePlanners()
+  const order = useOrder(s)
+  const [way, go] = useState<'ask' | 'give'>()
+  const mode = way ?? (planners.data?.items.length ? 'ask' : 'give')
   return (
     <>
       <div className="pg-row">
@@ -143,6 +90,84 @@ export function TakesForm({
         <span className="pg-push" />
         <code>{tx('pgFrames', { n: s.frames })}</code>
       </div>
+      <fieldset className="pg-direct-options" aria-label={tx('pgTakesWay')}>
+        <button
+          type="button"
+          aria-pressed={mode === 'ask'}
+          onClick={() => go('ask')}
+        >
+          <Sparkles />
+          {tx('pgTakesAsk')}
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === 'give'}
+          onClick={() => go('give')}
+        >
+          <SlidersHorizontal />
+          {tx('pgTakesGive')}
+        </button>
+      </fieldset>
+      {/* Wait for the models, so the form never changes under a finger. */}
+      {planners.isLoading && !way ? (
+        <output>{tx('loading')}</output>
+      ) : mode === 'ask' ? (
+        <AskTakes s={s} order={order} submit={submit} />
+      ) : (
+        <GiveTakes s={s} order={order} submit={submit} />
+      )}
+    </>
+  )
+}
+
+function GiveTakes({
+  s,
+  order,
+  submit,
+}: {
+  s: Stage
+  order: Order
+  submit: Submit
+}) {
+  const tx = useText()
+  const choices = moveChoices(s.current)
+  const [picked, pick] = useState<Move['action']>()
+  const [base, shape] = useState(plainMove)
+  const [text, write] = useState(() =>
+    styled.map((style) => ({
+      label: tx(titles[style][0]),
+      strength: styles[style].strength,
+    })),
+  )
+  const action =
+    picked && choices.includes(picked)
+      ? picked
+      : currentMove(s.current, choices)
+  const walk = !!action && walks(action)
+  const sampled = canSample(s.current, action, s.config?.locomotion)
+  const intent = sampled ? order.from : 'sequence'
+  const labels = text.map((t) => t.label.trim())
+  const named = labels.every(Boolean) && labels[0] !== labels[1]
+  const version = (i: 0 | 1) =>
+    acting(
+      s.current,
+      styled[i],
+      { label: labels[i], note: tx(titles[styled[i]][1]) },
+      text[i].strength,
+    )
+  const placed = named ? order.place(intent) : null
+  const body: GivenTakes | null =
+    placed && action
+      ? {
+          ...placed,
+          move: moveFor(s.current, action, base),
+          versions: [version(0), version(1)],
+        }
+      : null
+  const change = (i: number, patch: Partial<(typeof text)[number]>) =>
+    write((old) => old.map((t, n) => (n === i ? { ...t, ...patch } : t)))
+  return (
+    <>
       <p className="pg-help">
         {tx(intent === 'locomotion' ? 'pgTakesInfoWalk' : 'pgTakesInfo')}
       </p>
@@ -156,35 +181,13 @@ export function TakesForm({
             format={(k) => tx(names[k])}
             onChange={(next) => {
               pick(next)
-              if (from === 'locomotion' && !walks(next)) source('sequence')
+              if (order.from === 'locomotion' && !walks(next))
+                order.source('sequence')
             }}
           />
         )}
-        {sampled && (
-          <>
-            <span>{tx('pgTakeSource')}</span>
-            <Menu
-              label={tx('pgTakeSource')}
-              value={intent}
-              items={['sequence', 'locomotion'] as const}
-              format={(k) =>
-                tx(k === 'sequence' ? 'pgTakePreset' : 'pgTakeKimodo')
-              }
-              onChange={source}
-            />
-          </>
-        )}
-        <span>{tx('pgTakeFeet')}</span>
-        <Menu
-          label={tx('pgTakeFeet')}
-          value={steps}
-          items={kept ? (['source', 'new'] as const) : (['new'] as const)}
-          format={(k) =>
-            tx(k === 'source' ? 'pgTakeFeetSource' : 'pgTakeFeetNew')
-          }
-          onChange={stand}
-        />
-        {walk && steps === 'new' && (
+        <BodyFields order={order} intent={intent} sampled={sampled} />
+        {walk && order.steps === 'new' && (
           <>
             <span>{tx('pgLead')}</span>
             <Menu
@@ -205,22 +208,9 @@ export function TakesForm({
             />
           </>
         )}
-        {methods.length > 1 && (
-          <>
-            <span>{tx('pgUserStep')}</span>
-            <Menu
-              label={tx('pgUserStep')}
-              value={skill?.pin.version_id ?? ''}
-              items={methods.map((c) => c.pin.version_id)}
-              format={(id) =>
-                methods.find((c) => c.pin.version_id === id)?.name ?? ''
-              }
-              onChange={assign}
-            />
-          </>
-        )}
+        <SkillField order={order} />
       </div>
-      {order.map((style, i) => (
+      {styled.map((style, i) => (
         <section className="pg-take" key={style}>
           <div className="pg-take-style">
             <b>{i ? 'B' : 'A'}</b>
@@ -243,10 +233,7 @@ export function TakesForm({
           <p className="pg-help">{tx(titles[style][1])}</p>
         </section>
       ))}
-      {!skill && <Problem reason="performance_skill_changed" />}
-      <SaveFirst save={s.save} />
-      {busy && <output>{tx('job_busy')}</output>}
-      <Problem reason={recent.error ?? submit.error} />
+      <OrderState s={s} order={order} submit={submit} />
       <Button
         size="sm"
         disabled={!body || submit.pending}

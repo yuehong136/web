@@ -39,15 +39,11 @@ export function Inspector({ s }: { s: Stage }) {
   const submit = useSubmission(s)
   const work = s.page === 'pgWork'
   const [pairing, setPairing] = useState<string | null>(null)
-  const entry = (
-    <TakesEntry
-      s={s}
-      open={() => {
-        setPairing(s.id)
-        s.visit('pgMoves')
-      }}
-    />
-  )
+  const pairUp = () => {
+    setPairing(s.id)
+    s.visit('pgMoves')
+  }
+  const entry = <TakesEntry s={s} open={pairUp} />
   const whole = s.page === 'pgWardrobe' || s.page === 'pgRig'
   return (
     <aside className="pg-inspector" aria-label={tx('pgControls')}>
@@ -120,7 +116,7 @@ export function Inspector({ s }: { s: Stage }) {
           </div>
         ) : null}
         {work ? (
-          <Tasks s={s} submit={submit} />
+          <Tasks s={s} submit={submit} again={pairUp} />
         ) : s.page === 'pgAgent' ? (
           s.review ? null : (
             <>
