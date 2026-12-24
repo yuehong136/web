@@ -1,7 +1,23 @@
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { EmbeddedDocument } from '../embedded-document'
 import { mountEmbeddedPage } from '../mount-embedded-page'
 import { ClientRuntime } from '../runtime-selection'
+
+// The page keeps its root to itself, so note it here to unmount it.
+const roots = vi.hoisted((): Root[] => [])
+vi.mock('react-dom/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-dom/client')>()
+  return {
+    ...actual,
+    createRoot: (...args: Parameters<typeof actual.createRoot>) => {
+      const root = actual.createRoot(...args)
+      roots.push(root)
+      return root
+    },
+  }
+})
 
 // Stylesheets and fonts of the real root; nothing here reads them.
 vi.mock('@/themes', async (importOriginal) => ({
@@ -19,7 +35,12 @@ beforeEach(() => {
   document.body.append(root)
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // Effects that React still has queued would run after jsdom is gone and
+  // fail the whole run, so finish them and unmount first.
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  await act(async () => roots.splice(0).forEach((root) => root.unmount()))
+  vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
   document.body.innerHTML = ''
   delete document.documentElement.dataset.clientRuntime
@@ -42,4 +63,5 @@ it('shows the page on its address, without the workbench around it', async () =>
   // No frame of the signed-in application.
   expect(document.querySelector('[data-workbench-shell]')).toBeNull()
   expect(document.querySelector('[data-primary-navigation]')).toBeNull()
+  expect(roots).toHaveLength(1)
 })
