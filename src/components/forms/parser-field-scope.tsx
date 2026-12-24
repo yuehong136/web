@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { MineruLanguageOptions } from '@/types/knowledge-form'
+import { MineruLanguageOptions } from '@/lib/knowledge/parser-options'
 
 /** Document adapters opt in; knowledge-base forms retain their existing units and ranges. */
 export const ParserFieldScope = createContext<'dataset' | 'document'>('dataset')

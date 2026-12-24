@@ -132,6 +132,20 @@ export const groupConversationsByDate = <
   return result
 }
 
+const MONTH_AND_DAY = { month: 'short', day: 'numeric' } as const
+
+/**
+ * Prepares the dates `formatRelativeTime` writes for anything over a week old.
+ *
+ * The first date a browser formats in a language is by far the dearest: it
+ * builds that language's patterns first (Chrome at 4x CPU slowdown: 37 ms for
+ * English, 95 ms for Chinese, about 1 ms for later ones). Called while a page
+ * still waits for its code, that is not part of the page's first render.
+ */
+export const warmDateFormat = (locale: string): void => {
+  new Date().toLocaleDateString(locale, MONTH_AND_DAY)
+}
+
 /**
  * 格式化相对时间
  */
@@ -173,8 +187,5 @@ export const formatRelativeTime = (
   if (diffDays === 1) return format('yesterday')
   if (diffDays < 7) return format('daysAgo', diffDays)
 
-  return date.toLocaleDateString(options.locale ?? 'zh-CN', {
-    month: 'short',
-    day: 'numeric',
-  })
+  return date.toLocaleDateString(options.locale ?? 'zh-CN', MONTH_AND_DAY)
 }

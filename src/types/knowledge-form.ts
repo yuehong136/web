@@ -32,37 +32,6 @@ export const graphragSchema = z.looseObject({
   community: z.boolean().default(false),
 })
 
-// MinerU 解析方法选项
-export const MineruParseMethodOptions = [
-  { label: 'Auto', value: 'auto' },
-  { label: 'Text', value: 'txt' },
-  { label: 'OCR', value: 'ocr' },
-] as const
-
-// MinerU 语言选项
-export const MineruLanguageOptions = [
-  { label: 'English', value: 'English' },
-  { label: 'Chinese', value: 'Chinese' },
-  { label: 'Traditional Chinese', value: 'Traditional Chinese' },
-  { label: 'Russian', value: 'Russian' },
-  { label: 'Ukrainian', value: 'Ukrainian' },
-  { label: 'Indonesian', value: 'Indonesian' },
-  { label: 'Spanish', value: 'Spanish' },
-  { label: 'Vietnamese', value: 'Vietnamese' },
-  { label: 'Japanese', value: 'Japanese' },
-  { label: 'Korean', value: 'Korean' },
-  { label: 'Portuguese BR', value: 'Portuguese BR' },
-  { label: 'German', value: 'German' },
-  { label: 'French', value: 'French' },
-  { label: 'Italian', value: 'Italian' },
-  { label: 'Tamil', value: 'Tamil' },
-  { label: 'Telugu', value: 'Telugu' },
-  { label: 'Kannada', value: 'Kannada' },
-  { label: 'Thai', value: 'Thai' },
-  { label: 'Greek', value: 'Greek' },
-  { label: 'Hindi', value: 'Hindi' },
-] as const
-
 // Metadata 字段定义 Schema
 export const metadataFieldSchema = z.looseObject({
   key: z.string().optional(),
@@ -174,13 +143,6 @@ export type KnowledgeSettingsFormData = z.infer<
 export const PermissionOptions = [
   { label: '仅我可见', value: 'me' },
   { label: '团队可见', value: 'team' },
-] as const
-
-// Core PDF parsers need no tenant model or optional server integration.
-// Configured OCR/vision candidates are built from the tenant model contract.
-export const LayoutRecognizeOptions = [
-  { label: 'DeepDOC', value: 'DeepDOC' },
-  { label: '纯文本', value: 'Plain Text' },
 ] as const
 
 // GraphRAG 方法选项

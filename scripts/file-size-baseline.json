@@ -4,6 +4,6 @@
   "src/pages/agent/constant/index.ts": 1339,
   "src/pages/agent/operators/serializers.ts": 830,
   "src/components/chat/ChatSettingsPanel.tsx": 745,
-  "src/components/forms/KnowledgeFormFields.tsx": 735,
+  "src/components/forms/KnowledgeFormFields.tsx": 733,
   "src/pages/agent/store.ts": 670
 }

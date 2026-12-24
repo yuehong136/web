@@ -23,7 +23,8 @@ import {
 } from '@/lib/chat/transcript-store'
 import { useHomeStore } from '@/stores/home'
 import { HomeComposer } from './home-composer'
-import { ComposerEntrance, type ComposerOrigin } from './composer-entrance'
+import { ComposerEntrance } from './composer-entrance'
+import type { ComposerOrigin } from './composer-origin'
 import {
   renderHomeThreadIdentity,
   type HomeAnswerSource,

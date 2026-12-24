@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import {
   MineruLanguageOptions,
   MineruParseMethodOptions,
-} from '@/types/knowledge-form'
+} from '@/lib/knowledge/parser-options'
 import {
   ParserEmailField,
   type ParserSetupValue,

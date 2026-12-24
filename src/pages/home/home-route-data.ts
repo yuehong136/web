@@ -7,6 +7,8 @@ import { myLLMsQueryOptions } from '@/hooks/use-llm-request'
 import { mcpServerListQueryOptions } from '@/hooks/use-mcp-request'
 import { modelDefaultsQueryOptions } from '@/hooks/use-model-provider-request'
 import { prime, type RoutePrefetch } from '@/lib/route-data'
+import { getCurrentLanguage } from '@/locales/i18n'
+import { warmDateFormat } from '@/utils/conversation-utils'
 
 /** Sizes of the lists Home summarises; `useHomeOverview` asks for the same. */
 export const HOME_KNOWLEDGE_PAGE_SIZE = 8
@@ -32,4 +34,7 @@ export const homeData: RoutePrefetch = ({ queryClient }) => {
   )
   prime(queryClient, myLLMsQueryOptions())
   prime(queryClient, modelDefaultsQueryOptions())
+  // For the recent work under the composer. In a task of its own, so the
+  // requests above leave first.
+  setTimeout(() => warmDateFormat(getCurrentLanguage()), 0)
 }

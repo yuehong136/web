@@ -1,4 +1,8 @@
-import { z } from 'zod'
+// Every page with a model picker loads these schemas before it can show one.
+// `zod/mini` checks the same rules and spares those pages the builder methods
+// of the full `zod` (10 KB gzip), so do not import that here. The schemas
+// still nest in full `zod` ones: wrap them, as in `z.nullable(modelIdSchema)`.
+import * as z from 'zod/mini'
 
 export const modelTypeSchema = z.enum([
   'chat',
@@ -12,42 +16,43 @@ export const modelTypeSchema = z.enum([
   'video_generation',
 ])
 export type ModelType = z.infer<typeof modelTypeSchema>
+/** What a model can do: one capability at least, in canonical names. */
+export const modelTypesSchema = z.array(modelTypeSchema).check(z.minLength(1))
 // Decode provider inventories and defaults at the HTTP boundary. Keep one
 // capability name in the picker, duplicate checks and outgoing updates.
 const canonicalType = (value: string) =>
   value === 'vision' ? 'image2text' : value === 'asr' ? 'speech2text' : value
-export const responseModelTypeSchema = z
-  .string()
-  .transform(canonicalType)
-  .pipe(modelTypeSchema)
+export const responseModelTypeSchema = z.pipe(
+  z.pipe(z.string(), z.transform(canonicalType)),
+  modelTypeSchema,
+)
 export const modelStatusSchema = z.enum(['active', 'inactive'])
-export const modelIdSchema = z.string().regex(/^[0-9a-f]{32}$/)
-const capabilities = z
-  .array(responseModelTypeSchema)
-  .nonempty()
-  .refine((types) => new Set(types).size === types.length)
-export const providerSchema = z
-  .object({
-    id: z.string().min(1).optional(),
-    name: z.string().min(1),
-    model_types: z.array(responseModelTypeSchema),
-    status: modelStatusSchema,
-    url: z.record(z.string(), z.string()).optional(),
-  })
-  .passthrough()
-export const instanceSchema = z
-  .object({
-    id: z.string().min(1),
-    provider_id: z.string().min(1),
-    provider_name: z.string().min(1),
-    instance_name: z.string().min(1),
-    has_api_key: z.boolean(),
-    supports_balance: z.boolean().optional(),
-    base_url: z.string(),
-    region: z.string(),
-    status: modelStatusSchema,
-  })
-  .passthrough()
+export const modelIdSchema = z.string().check(z.regex(/^[0-9a-f]{32}$/))
+const text = z.string().check(z.minLength(1))
+const optionalText = z.optional(z.string())
+const count = z.int().check(z.nonnegative())
+const capabilities = z.array(responseModelTypeSchema).check(
+  z.minLength(1),
+  z.refine((types) => new Set(types).size === types.length),
+)
+export const providerSchema = z.looseObject({
+  id: z.optional(text),
+  name: text,
+  model_types: z.array(responseModelTypeSchema),
+  status: modelStatusSchema,
+  url: z.optional(z.record(z.string(), z.string())),
+})
+export const instanceSchema = z.looseObject({
+  id: text,
+  provider_id: text,
+  provider_name: text,
+  instance_name: text,
+  has_api_key: z.boolean(),
+  supports_balance: z.optional(z.boolean()),
+  base_url: z.string(),
+  region: z.string(),
+  status: modelStatusSchema,
+})
 // What an image generation model takes besides the prompt, as the server
 // lists it: JSON Schema properties by parameter name, and the names a chat
 // model may decide for each request when a tool leaves them unset. An object
@@ -62,110 +67,107 @@ export type ImageParameter = {
   maxLength?: number
   properties?: Record<string, ImageParameter>
 }
-export const imageParameterSchema: z.ZodType<ImageParameter> = z.lazy(() =>
-  z
-    .object({
-      type: z.string(),
-      description: z.string().optional(),
-      enum: z.array(z.string()).optional(),
-      examples: z.array(z.string()).optional(),
-      minimum: z.number().optional(),
-      maximum: z.number().optional(),
-      maxLength: z.number().optional(),
-      properties: z.record(z.string(), imageParameterSchema).optional(),
-    })
-    .passthrough(),
+export const imageParameterSchema: z.ZodMiniType<ImageParameter> = z.lazy(() =>
+  z.looseObject({
+    type: z.string(),
+    description: optionalText,
+    enum: z.optional(z.array(z.string())),
+    examples: z.optional(z.array(z.string())),
+    minimum: z.optional(z.number()),
+    maximum: z.optional(z.number()),
+    maxLength: z.optional(z.number()),
+    properties: z.optional(z.record(z.string(), imageParameterSchema)),
+  }),
 )
-const positiveInteger = z.number().int().positive()
+const positiveInteger = z.int().check(z.positive())
+const ratio = z.number().check(z.positive())
 const referenceLimitsSchema = z.object({
   mime_types: z
     .array(z.enum(['image/png', 'image/jpeg', 'image/webp']))
-    .nonempty(),
+    .check(z.minLength(1)),
   max_bytes: positiveInteger,
   min_pixels: positiveInteger,
   max_pixels: positiveInteger,
   min_edge: positiveInteger,
-  max_ratio: z.number().positive(),
+  max_ratio: ratio,
 })
 export type ImageReferenceLimits = z.infer<typeof referenceLimitsSchema>
 export const imageGenerationSchema = z.object({
   parameters: z.record(z.string(), imageParameterSchema),
-  mask_encoding: z.enum(['alpha', 'binary', 'grayscale']).optional(),
-  max_references: z.number().int().nonnegative().optional(),
+  mask_encoding: z.optional(z.enum(['alpha', 'binary', 'grayscale'])),
+  max_references: z.optional(count),
   per_request: z.array(z.string()),
-  reference_limits: referenceLimitsSchema.optional(),
-  size_limits: z
-    .object({
+  reference_limits: z.optional(referenceLimitsSchema),
+  size_limits: z.optional(
+    z.object({
       presets: z.array(z.string()),
       min_pixels: positiveInteger,
       max_pixels: positiveInteger,
-      max_ratio: z.number().positive(),
+      max_ratio: ratio,
       step: positiveInteger,
-      max_edge: positiveInteger.nullable(),
-    })
-    .optional(),
-  layout_background: z.boolean().optional(),
-  edit_modes: z
-    .array(z.enum(['whole', 'markup', 'mask']))
-    .optional()
-    .catch(undefined),
-  layer_limits: z
-    .object({
-      reference: referenceLimitsSchema.optional(),
-      sizes: z.array(z.string()).nonempty(),
+      max_edge: z.nullable(positiveInteger),
+    }),
+  ),
+  layout_background: z.optional(z.boolean()),
+  edit_modes: z.catch(
+    z.optional(z.array(z.enum(['whole', 'markup', 'mask']))),
+    undefined,
+  ),
+  layer_limits: z.optional(
+    z.object({
+      reference: z.optional(referenceLimitsSchema),
+      sizes: z.array(z.string()).check(z.minLength(1)),
       max_outputs: positiveInteger,
       default_max_outputs: positiveInteger,
-    })
-    .optional(),
-  transparent_requires_reference: z.boolean().optional(),
+    }),
+  ),
+  transparent_requires_reference: z.optional(z.boolean()),
   // Switches that, once a tool turns one on, leave no parameter to the chat
   // model. Absent on older backends.
-  per_request_unless: z.array(z.string()).optional(),
+  per_request_unless: z.optional(z.array(z.string())),
 })
 export type ImageGenerationSpec = z.infer<typeof imageGenerationSchema>
-export const tenantModelSchema = z
-  .object({
-    id: modelIdSchema,
-    tenant_id: z.string().min(1).optional(),
-    name: z.string().min(1),
-    provider_id: z.string().min(1),
-    provider_name: z.string().min(1),
-    instance_id: z.string().min(1),
-    instance_name: z.string().min(1),
-    model_types: capabilities,
-    status: modelStatusSchema,
-    effective_status: modelStatusSchema,
-    extra: z
-      .object({ verify: z.enum(['success', 'fail', 'unknown']).optional() })
-      .optional(),
-    max_tokens: z.number().int().nonnegative().safe(),
-    is_tools: z.boolean(),
-    image_generation: imageGenerationSchema.optional(),
-  })
-  .passthrough()
-export const modelDefaultSchema = z
-  .object({
-    model_type: responseModelTypeSchema,
-    model_id: z.union([modelIdSchema, z.literal('')]),
-    model_provider: z.string().nullable(),
-    model_instance: z.string().nullable(),
-    model_name: z.string().nullable(),
-    enable: z.boolean(),
-  })
-  .passthrough()
+export const tenantModelSchema = z.looseObject({
+  id: modelIdSchema,
+  tenant_id: z.optional(text),
+  name: text,
+  provider_id: text,
+  provider_name: text,
+  instance_id: text,
+  instance_name: text,
+  model_types: capabilities,
+  status: modelStatusSchema,
+  effective_status: modelStatusSchema,
+  extra: z.optional(
+    z.object({
+      verify: z.optional(z.enum(['success', 'fail', 'unknown'])),
+    }),
+  ),
+  max_tokens: count,
+  is_tools: z.boolean(),
+  image_generation: z.optional(imageGenerationSchema),
+})
+export const modelDefaultSchema = z.looseObject({
+  model_type: responseModelTypeSchema,
+  model_id: z.union([modelIdSchema, z.literal('')]),
+  model_provider: z.nullable(z.string()),
+  model_instance: z.nullable(z.string()),
+  model_name: z.nullable(z.string()),
+  enable: z.boolean(),
+})
 export type ModelProvider = z.infer<typeof providerSchema>
 export type ModelInstance = z.infer<typeof instanceSchema>
 export type TenantModel = z.infer<typeof tenantModelSchema>
 export type ModelDefault = z.infer<typeof modelDefaultSchema>
 /** Discovery describes unregistered candidates, never callable tenant model IDs. */
 export const discoveredModelSchema = z.object({
-  model_name: z
-    .string()
-    .min(1)
-    .refine((name) => name.trim() === name && !!name.trim()),
-  display_name: z.string().min(1),
+  model_name: z.string().check(
+    z.minLength(1),
+    z.refine((name) => name.trim() === name && !!name.trim()),
+  ),
+  display_name: text,
   model_types: capabilities,
-  max_tokens: z.number().int().nonnegative().safe(),
+  max_tokens: count,
   is_tools: z.boolean(),
   features: z.array(z.string()),
   source: z.enum(['static', 'remote']),
@@ -209,42 +211,44 @@ export interface InstanceModelInput {
 }
 
 /** Metadata is independent of tenant IDs. Static types include modalities beyond the registration enum. */
-const catalogName = z
-  .string()
-  .min(1)
-  .refine((value) => value === value.trim())
-const limit = z.number().int().nonnegative().safe()
+const catalogName = z.string().check(
+  z.minLength(1),
+  z.refine((value) => value === value.trim()),
+)
+const catalogTypes = z
+  .array(z.pipe(catalogName, z.transform(canonicalType)))
+  .check(z.minLength(1))
 /** One provider's preset for a catalog model, under the name that provider uses. */
 const catalogOfferSchema = z.object({
   provider_name: catalogName,
   region: z.string(),
   model_name: catalogName,
-  model_types: z.array(catalogName.transform(canonicalType)).nonempty(),
-  max_tokens: limit,
+  model_types: catalogTypes,
+  max_tokens: count,
   is_tools: z.boolean(),
 })
 export type CatalogOffer = z.infer<typeof catalogOfferSchema>
 export const catalogModelSchema = z.object({
   name: catalogName,
-  model_types: z.array(catalogName.transform(canonicalType)).nonempty(),
-  alias: z.array(catalogName).default([]),
-  max_tokens: limit.optional(),
-  max_completion_tokens: limit.optional(),
-  max_dimension: limit.optional(),
-  dimensions: z.array(limit).optional(),
-  max_documents: limit.optional(),
-  max_chars: limit.optional(),
-  thinking: z
-    .object({ default_value: z.boolean(), clear_thinking: z.boolean() })
-    .optional(),
-  is_tools: z.boolean().optional(),
+  model_types: catalogTypes,
+  alias: z._default(z.array(catalogName), []),
+  max_tokens: z.optional(count),
+  max_completion_tokens: z.optional(count),
+  max_dimension: z.optional(count),
+  dimensions: z.optional(z.array(count)),
+  max_documents: z.optional(count),
+  max_chars: z.optional(count),
+  thinking: z.optional(
+    z.object({ default_value: z.boolean(), clear_thinking: z.boolean() }),
+  ),
+  is_tools: z.optional(z.boolean()),
   // The whole catalog lists every provider offering a model; a provider's own catalog does not.
-  providers: z.array(catalogOfferSchema).optional(),
+  providers: z.optional(z.array(catalogOfferSchema)),
 })
 export type CatalogModel = z.infer<typeof catalogModelSchema>
 export const providerPresetSchema = z.object({
   model_name: catalogName,
   model_types: capabilities,
-  max_tokens: limit,
+  max_tokens: count,
   is_tools: z.boolean(),
 })

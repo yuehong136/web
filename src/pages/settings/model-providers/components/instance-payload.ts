@@ -3,7 +3,7 @@ import type {
   InstanceInput,
   ConnectionCandidate,
 } from '@/api/llm-provider-types'
-import { modelTypeSchema } from '@/api/llm-provider-types'
+import { modelTypesSchema } from '@/api/llm-provider-types'
 
 /** Only exact official hosts imply a region; custom endpoints require an explicit choice. */
 export function resolveInstanceRegion(
@@ -96,14 +96,11 @@ export function buildConnectionCandidate(
   for (const [field, value] of Object.entries(fields))
     if (!reserved.has(field) && value !== undefined) envelope[field] = value
   const modelName = fields.llm_name ?? fields.model_name
-  const modelTypes = modelTypeSchema
-    .array()
-    .nonempty()
-    .parse(
-      Array.isArray(fields.model_type)
-        ? fields.model_type
-        : String(fields.mdl_type ?? fields.model_type ?? 'chat').split(','),
-    )
+  const modelTypes = modelTypesSchema.parse(
+    Array.isArray(fields.model_type)
+      ? fields.model_type
+      : String(fields.mdl_type ?? fields.model_type ?? 'chat').split(','),
+  )
   const maxTokens = fields.max_tokens ?? 0
   if (
     typeof maxTokens !== 'number' ||

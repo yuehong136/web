@@ -21,10 +21,8 @@ import {
   mineruLanguageOptions,
   useDocumentParserFields,
 } from './parser-field-scope'
-import {
-  PermissionOptions,
-  MineruParseMethodOptions,
-} from '@/types/knowledge-form'
+import { PermissionOptions } from '@/types/knowledge-form'
+import { MineruParseMethodOptions } from '@/lib/knowledge/parser-options'
 
 export { LayoutRecognizeFormField } from './layout-recognize-form-field'
 
