@@ -234,7 +234,7 @@ export function ConnectionCard({
             <Table
               wrapperClassName="border-t border-line-subtle"
               // Fixed columns, so every connection's table lines up with the next.
-              className="min-w-[56rem] table-fixed"
+              className="min-w-[59rem] table-fixed"
             >
               <TableHeader className="bg-sunken">
                 <TableRow>
@@ -242,7 +242,7 @@ export function ConnectionCard({
                   <TableHead className="w-32">
                     {t(`${PREFIX}.models.columns.status`)}
                   </TableHead>
-                  <TableHead className="w-24">
+                  <TableHead className="w-36">
                     {t(`${PREFIX}.models.columns.capabilities`)}
                   </TableHead>
                   <TableHead className="w-40">

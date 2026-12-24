@@ -426,7 +426,7 @@ export const translations = {
   'settings.modelGateway.overview.videoSetup':
     '이 모델에 접근할 수 있는 게이트웨이 키를 GATEWAY_API_KEY에 설정하세요. 예제를 실행하면 요금이 발생하고 output.mp4 파일이 저장됩니다. 다시 시도할 때는 중복 제출을 막기 위해 출력된 요청 ID를 VIDEO_REQUEST_ID에 설정하세요.',
   'settings.modelGateway.overview.mediaSamples':
-    '이 키로 실행할 수 있는 이미지 및 동영상 예제',
+    '이 키로 실행할 수 있는 이미지, 동영상 및 음성 예제',
   'settings.modelGateway.overview.noSample':
     '조건에 맞는 모델이 없습니다. 모델 목록에서 이 작업을 지원하는 모델을 활성화하세요.',
   'settings.modelGateway.overview.generatePrompt':
@@ -465,4 +465,25 @@ export const translations = {
     '연결 테스트에 이미지 모델을 사용하면 이미지 한 장이 생성되며 요금이 발생할 수 있습니다.',
   'settings.models.connection.videoProbe':
     '메타데이터 접근 권한만 확인하며 동영상을 생성하지 않습니다. 동영상 생성 권한은 제공업체에 문의하세요.',
+  'settings.modelGateway.capabilities.speech2text': '음성 인식',
+  'settings.modelGateway.endpoints.transcriptions': '녹음 전사',
+  'settings.modelGateway.endpoints.realtime': '실시간 전사',
+  'settings.modelGateway.overview.transcriptionSetup':
+    '이 모델에 접근할 수 있는 게이트웨이 키를 GATEWAY_API_KEY에 설정하고 현재 디렉터리에 녹음 파일 speech.wav를 넣으세요(mp3, m4a, webm 등도 가능합니다). 예제를 실행하면 요금이 발생합니다.',
+  'settings.modelGateway.overview.realtimeSetup':
+    '이 모델에 접근할 수 있는 게이트웨이 키를 GATEWAY_API_KEY에 설정하고 현재 디렉터리에 speech.wav(24kHz, 모노, 16비트)를 넣으세요. 예제는 마이크 대신 이 파일을 말하는 속도로 보냅니다. 한 번에 모두 보내면 뒷부분이 누락됩니다. 예제를 실행하면 요금이 발생합니다.',
+  'settings.modelGateway.models.pricePerMinute': '{{price}} / 분',
+  'settings.modelGateway.models.priceHintPerMinute':
+    '오디오 길이에 따라 과금됩니다(미국 달러).',
+  'settings.modelGateway.models.priceHintAudio':
+    '토큰 100만 개당 미국 달러: 오디오 입력 {{audioInput}} · 텍스트 입력 {{textInput}} · 텍스트 출력 {{output}}',
+  'settings.modelGateway.models.settings.priceHintPerMinute':
+    '이 모델은 오디오 길이에 따라 과금되며 LiteLLM 가격표 기준 분당 {{price}}입니다. 직접 지정할 수 있는 것은 토큰당 가격뿐이므로 여기서는 변경할 수 없습니다.',
+  'settings.modelGateway.logs.usageAudio': '오디오 {{duration}}',
+  'settings.modelGateway.logs.detail.audio': '오디오 길이',
+  'settings.modelGateway.logs.csv.audioSeconds': '오디오 길이(초)',
+  'settings.modelGateway.errorCodes.unsupported_session':
+    '실시간 엔드포인트는 전사 세션만 제공합니다. intent=transcription으로 연결하세요.',
+  'settings.modelGateway.errorCodes.session_expired':
+    '세션이 허용된 최대 시간에 도달하여 종료되었습니다.',
 } as const

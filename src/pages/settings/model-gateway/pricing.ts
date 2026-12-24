@@ -19,6 +19,10 @@ export const formatRate = (perToken: number | null): string =>
 export const makesImages = (modelTypes: readonly string[] | undefined) =>
   Boolean(modelTypes?.includes('image_generation'))
 
+/** A model whose input is speech: its audio tokens, where it counts any, are the rate that matters. */
+export const hearsSpeech = (modelTypes: readonly string[] | undefined) =>
+  Boolean(modelTypes?.includes('speech2text'))
+
 /** What an image token is charged at: its own rate where the price lists one, else like text. */
 const imageRates = (pricing: GatewayPricing) => ({
   input: pricing.input_cost_per_image_token ?? pricing.input_cost_per_token,
@@ -52,9 +56,28 @@ export function perImagePrice(pricing: GatewayPricing): string | null {
     : `${formatCost(lowest)} – ${formatCost(highest)}`
 }
 
+/** What a minute of audio costs, where a transcription is charged by time; `null` for any other model. */
+export const perMinutePrice = (pricing: GatewayPricing): string | null =>
+  pricing.cost_per_second && pricing.input_cost_per_token === null
+    ? formatCost(pricing.cost_per_second * 60)
+    : null
+
+/** "$0.04 / image" or "$0.0045 / min": the price of a model that has none per token. */
+export function unitPrice(
+  t: TFunction,
+  pricing: GatewayPricing,
+): string | null {
+  const perImage = perImagePrice(pricing)
+  if (perImage) return t(`${PREFIX}.models.pricePerImage`, { price: perImage })
+  const perMinute = perMinutePrice(pricing)
+  return perMinute
+    ? t(`${PREFIX}.models.pricePerMinute`, { price: perMinute })
+    : null
+}
+
 /**
  * "$0.40 / $1.20": input and output per million tokens; for a model priced by
- * the image, what one image costs; `null` unpriced.
+ * the image or by time, what one image or a minute costs; `null` unpriced.
  */
 export function priceSummary(
   t: TFunction,
@@ -62,8 +85,8 @@ export function priceSummary(
   imageModel = false,
 ) {
   if (!pricing) return null
-  const perImage = perImagePrice(pricing)
-  if (perImage) return t(`${PREFIX}.models.pricePerImage`, { price: perImage })
+  const perUnit = unitPrice(t, pricing)
+  if (perUnit) return perUnit
   const rates = headlineRates(pricing, imageModel)
   return `${formatRate(rates.input)} / ${formatRate(rates.output)}`
 }
@@ -82,6 +105,29 @@ export function imagePriceHint(t: TFunction, pricing: GatewayPricing): string {
     imageInput: formatRate(image.input),
     imageOutput: formatRate(image.output),
   })
+}
+
+/** What a speech model is charged at, for the hint beside its price. */
+export function speechPriceHint(t: TFunction, pricing: GatewayPricing): string {
+  if (perMinutePrice(pricing)) return t(`${PREFIX}.models.priceHintPerMinute`)
+  return t(`${PREFIX}.models.priceHintAudio`, {
+    audioInput: formatRate(
+      pricing.input_cost_per_audio_token ?? pricing.input_cost_per_token,
+    ),
+    textInput: formatRate(pricing.input_cost_per_token),
+    output: formatRate(pricing.output_cost_per_token),
+  })
+}
+
+/** The hint of a model whose price is not simply one of text tokens; `null` for every other. */
+export function mediaPriceHint(
+  t: TFunction,
+  pricing: GatewayPricing,
+  modelTypes: readonly string[] | undefined,
+): string | null {
+  if (makesImages(modelTypes) || perImagePrice(pricing))
+    return imagePriceHint(t, pricing)
+  return hearsSpeech(modelTypes) ? speechPriceHint(t, pricing) : null
 }
 
 /** "128K context", from LiteLLM's listing of the model. */

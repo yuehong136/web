@@ -119,6 +119,10 @@ export function ScopeTree({
               value: 'video_generation',
               label: t(`${PREFIX}.capabilities.video_generation`),
             },
+            {
+              value: 'speech2text',
+              label: t(`${PREFIX}.capabilities.speech2text`),
+            },
           ]}
         />
       </div>

@@ -16,9 +16,9 @@ import {
   contextSummary,
   formatRate,
   headlineRates,
-  imagePriceHint,
-  perImagePrice,
   makesImages,
+  mediaPriceHint,
+  unitPrice,
 } from '../../pricing'
 import { widestPool } from '../../routing'
 import { PREFIX, formatCount, gatewayErrorKey, limitSummary } from '../../utils'
@@ -66,7 +66,7 @@ export function ModelRow({
   const meta = rowMeta(t, model)
   const pricing = model.pricing
   const imageModel = makesImages(model.model_types)
-  const perImage = model.pricing ? perImagePrice(model.pricing) : null
+  const perUnit = model.pricing ? unitPrice(t, model.pricing) : null
   const context = contextSummary(t, model)
   const pool = widestPool(model)
   const limits = limitSummary(t, model)
@@ -165,20 +165,17 @@ export function ModelRow({
         {pricing ? (
           <div
             title={
-              imageModel || perImage
-                ? imagePriceHint(t, pricing)
-                : t(
-                    pricing.tiered
-                      ? `${PREFIX}.models.priceHintTiered`
-                      : `${PREFIX}.models.priceHint`,
-                  )
+              mediaPriceHint(t, pricing, model.model_types) ??
+              t(
+                pricing.tiered
+                  ? `${PREFIX}.models.priceHintTiered`
+                  : `${PREFIX}.models.priceHint`,
+              )
             }
           >
             <div className="flex items-baseline gap-space-xs tabular-nums">
-              {perImage ? (
-                <span className="text-fg">
-                  {t(`${PREFIX}.models.pricePerImage`, { price: perImage })}
-                </span>
+              {perUnit ? (
+                <span className="text-fg">{perUnit}</span>
               ) : (
                 <>
                   <span className="text-fg">

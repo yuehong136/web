@@ -22,6 +22,8 @@ const ENDPOINTS = [
   'POST /v1/videos',
   'GET /v1/videos/{id}',
   'GET /v1/videos/{id}/content',
+  'POST /v1/audio/transcriptions',
+  'WebSocket /v1/realtime',
 ]
 
 interface EndpointCardProps {

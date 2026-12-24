@@ -5,6 +5,7 @@ import type { GatewayLog } from '@/api/model-gateway'
 import { Button } from '@/components/ui/button'
 import {
   PREFIX,
+  audioSeconds,
   clientLabel,
   endpointPath,
   errorCodeOf,
@@ -70,6 +71,7 @@ export function LogDetail({
     ? t(`${PREFIX}.logs.detail.sources.${log.usage_source}`)
     : log.usage_source
   const searches = webSearches(log)
+  const heard = audioSeconds(log)
   const generated = log.usage_details?.generated_images
   const tool = log.usage_details?.image_generation
   const image =
@@ -189,7 +191,15 @@ export function LogDetail({
             {log.stream ? ` · ${t(`${PREFIX}.endpoints.stream`)}` : ''}
           </span>
         </Field>
-        <Field label={t(`${PREFIX}.logs.detail.tokens`)}>{tokens}</Field>
+        {heard === null ? null : (
+          <Field label={t(`${PREFIX}.logs.detail.audio`)}>
+            {formatDuration(heard * 1000)}
+          </Field>
+        )}
+        {/* A service that counts time has no tokens to report: nothing is unknown. */}
+        {heard !== null && log.total_tokens === null ? null : (
+          <Field label={t(`${PREFIX}.logs.detail.tokens`)}>{tokens}</Field>
+        )}
         {log.cache_read_input_tokens ? (
           <Field label={t(`${PREFIX}.logs.detail.cachedTokens`)}>
             {formatCount(log.cache_read_input_tokens)}

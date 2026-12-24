@@ -591,6 +591,8 @@ export default {
         images: 'Image generation',
         imageEdits: 'Image editing',
         videos: 'Video generation',
+        transcriptions: 'Transcription',
+        realtime: 'Live transcription',
         messages: 'Chat (Anthropic protocol)',
         responses: 'Chat (Responses protocol)',
         stream: 'Streamed',
@@ -686,7 +688,7 @@ export default {
           'A lighthouse beam sweeps across the waves as the camera slowly pulls back.',
         videoSetup:
           'Set GATEWAY_API_KEY to a gateway key with access to this model. Running the sample incurs charges and saves output.mp4. To retry, set VIDEO_REQUEST_ID to the printed request ID to avoid a duplicate submission.',
-        mediaSamples: 'Image and video examples for this key',
+        mediaSamples: 'Image, video and speech examples for this key',
         noSample:
           'No matching model. Enable a model that supports this action in the model list.',
         generatePrompt: 'Paint a watercolor of a lighthouse by the sea.',
@@ -696,6 +698,10 @@ export default {
         editSetup: 'Place input.png in the current directory.',
         arkEdit: 'Ark accepts reference images on the generation endpoint.',
         curlSetup: 'Requires a POSIX shell, UTF-8 capable curl and Python 3.',
+        transcriptionSetup:
+          'Set GATEWAY_API_KEY to a gateway key that may call this model, and put a recording named speech.wav in the current directory (mp3, m4a, webm and others work as well). Running it costs money.',
+        realtimeSetup:
+          'Set GATEWAY_API_KEY to a gateway key that may call this model, and put speech.wav (24 kHz, mono, 16-bit) in the current directory. The example sends it as fast as it was spoken, in place of a microphone; sent all at once, the end would be lost. Running it costs money.',
         usageTitle: 'Usage',
         windowLabel: 'Time range',
         windows: { '1': '24 hours', '7': '7 days', '30': '30 days' },
@@ -845,6 +851,10 @@ export default {
         priceHintImage:
           'US dollars per million tokens: text input {{textInput}} · image input {{imageInput}} · image output {{imageOutput}}',
         pricePerImage: '{{price}} / image',
+        pricePerMinute: '{{price}} / min',
+        priceHintPerMinute: 'US dollars, charged by the length of the audio',
+        priceHintAudio:
+          'US dollars per million tokens: audio input {{audioInput}} · text input {{textInput}} · text output {{output}}',
         priceHintPerImage:
           'US dollars per image: {{input}} for each image given · {{output}} for each image made, by its pixels',
         customPrice: 'Custom',
@@ -971,6 +981,8 @@ export default {
             'US dollars per million tokens. The price list does not have this model; calls are charged once a price is set.',
           priceHintListed:
             'US dollars per million tokens. Leave empty to use the price from the LiteLLM price list (shown in grey).',
+          priceHintPerMinute:
+            'This model is charged by the length of the audio: {{price}} a minute, from the LiteLLM price table. Only prices per token can be set by hand, so this one cannot be changed here.',
           priceUnset: 'Not set',
           price: {
             input: 'Input',
@@ -1222,6 +1234,7 @@ export default {
         },
         usageValue: '{{prompt}} → {{completion}}',
         usageInput: '{{prompt}} in',
+        usageAudio: '{{duration}} of audio',
         loadFailed: 'Could not load request logs',
         empty: 'No matching requests',
         emptyDescription:
@@ -1243,6 +1256,7 @@ export default {
           tokens: 'Tokens',
           tokensValue: '{{prompt}} in · {{completion}} out · {{total}} total',
           cachedTokens: 'Cached tokens',
+          audio: 'Audio length',
           webSearches: 'Web searches',
           images: 'Images generated',
           imageTokens: 'Image tool tokens',
@@ -1284,6 +1298,7 @@ export default {
           completionTokens: 'Completion tokens',
           totalTokens: 'Total tokens',
           cachedTokens: 'Cached tokens',
+          audioSeconds: 'Audio length (s)',
           costUsd: 'Cost (USD)',
           durationMs: 'Duration (ms)',
           firstTokenMs: 'First token (ms)',
@@ -1325,6 +1340,10 @@ export default {
         client_closed:
           'The caller disconnected before the call finished; usage may be unknown.',
         internal_error: 'The gateway failed internally; see the server logs.',
+        unsupported_session:
+          'The realtime endpoint serves transcription sessions only: connect with intent=transcription.',
+        session_expired:
+          'The session reached the longest time allowed and was ended.',
         upstream_4xx:
           'The upstream rejected the request; its error was passed through.',
       },

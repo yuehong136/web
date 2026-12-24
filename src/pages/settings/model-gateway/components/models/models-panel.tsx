@@ -163,6 +163,10 @@ export function ModelsPanel({ catalog }: { catalog: GatewayCatalog }) {
               value: 'video_generation',
               label: t(`${PREFIX}.capabilities.video_generation`),
             },
+            {
+              value: 'speech2text',
+              label: t(`${PREFIX}.capabilities.speech2text`),
+            },
           ]}
         />
         <FilterChip
