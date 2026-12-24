@@ -26,13 +26,12 @@ function InnerAgentNode({
   isConnectable,
   selected,
 }: NodeProps<IAgentNode>) {
-  const edges = useGraphStore((state) => state.edges)
-  const { t } = useTranslation()
-
   // 判断是否是子Agent（通过agentTop连接的）
-  const isHeadAgent = useMemo(() => {
-    return !isBottomSubAgent(edges, id)
-  }, [edges, id])
+  const isHeadAgent = useGraphStore(
+    (state) => !isBottomSubAgent(state.edges, id),
+  )
+  const hasSubAgents = useGraphStore((state) => hasSubAgent(state.edges, id))
+  const { t } = useTranslation()
 
   const exceptionMethod = useMemo(() => {
     return get(data, 'form.exception_method')
@@ -93,7 +92,7 @@ function InnerAgentNode({
           id={NodeHandleId.AgentBottom}
           style={{ left: 180 }}
           className={cn('invisible !size-2 !border-none !bg-accent-solid', {
-            visible: hasSubAgent(edges, id),
+            visible: hasSubAgents,
           })}
         />
 
@@ -114,7 +113,7 @@ function InnerAgentNode({
         <section className="flex flex-col gap-space-sm">
           <LLMLabelCard
             llmId={get(data, 'form.llm_id')}
-            toolsAttached={hasTools || hasSubAgent(edges, id)}
+            toolsAttached={hasTools || hasSubAgents}
           />
           {(isGotoMethod ||
             exceptionMethod === AgentExceptionMethod.Comment) && (

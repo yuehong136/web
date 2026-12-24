@@ -1,8 +1,8 @@
 import {
   AgentRuntimeStatus,
   type RuntimeWorkbenchSummary,
-} from '../features/runtime-workbench'
-import type { PipelineWorkbenchSummary } from '../features/pipeline-workbench'
+} from '../features/runtime-workbench/types'
+import type { PipelineWorkbenchSummary } from '../features/pipeline-workbench/types'
 
 export type EmbedRuntimeSummary =
   RuntimeWorkbenchSummary | PipelineWorkbenchSummary

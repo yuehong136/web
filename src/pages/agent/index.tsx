@@ -1,5 +1,5 @@
 import { ModelOwner } from '@/hooks/model-owner'
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { usePageEntityTitle } from '@/components/layout/route-document'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -28,30 +28,35 @@ import { useSaveGraph } from './hooks/use-save-graph'
 import { buildAgentShareUrl } from './share/access'
 import { useWidgetSettings } from './share/use-widget-settings'
 import { widgetSettingsGlobalKey } from './share/widget-settings'
-import { ShareEmbedDialog } from './share/share-embed-dialog'
-import { GlobalVariableSheet } from './global-variable-sheet'
 import AgentCanvas from './canvas'
 import { AgentEditorHeader } from './components/agent-editor-header'
 import { EditorRuntimeRail } from './components/editor-runtime-rail'
+import { onDemandPanel } from './components/on-demand-panel'
 import {
   AgentRuntimeStatus,
   RuntimeWorkbenchView,
   type RuntimeWorkbenchSummary,
-} from './features/runtime-workbench'
+} from './features/runtime-workbench/types'
 import {
   PipelineWorkbenchView,
   type PipelineWorkbenchSummary,
-} from './features/pipeline-workbench'
-import { SettingDialog } from './setting-dialog'
+} from './features/pipeline-workbench/types'
 import { VersionEntry } from './version-dialog/entry'
 import { exportDsl } from './utils/dsl-bridge'
 
-// The webhook test sheet and its trace viewer load when it is first opened.
-const WebhookSheet = lazy(() =>
-  import('./webhook-sheet').then((module) => ({
-    default: module.WebhookSheet,
-  })),
-)
+// Opened now and then from the side panel; each loads at that moment.
+const WebhookSheet = onDemandPanel(async () => ({
+  default: (await import('./webhook-sheet')).WebhookSheet,
+}))
+const ShareEmbedDialog = onDemandPanel(async () => ({
+  default: (await import('./share/share-embed-dialog')).ShareEmbedDialog,
+}))
+const GlobalVariableSheet = onDemandPanel(async () => ({
+  default: (await import('./global-variable-sheet')).GlobalVariableSheet,
+}))
+const SettingDialog = onDemandPanel(async () => ({
+  default: (await import('./setting-dialog')).SettingDialog,
+}))
 
 export default function AgentEditorPage() {
   const { id } = useParams()
@@ -416,13 +421,11 @@ function AgentEditorSession() {
       ) : null}
 
       {webhookOpen ? (
-        <Suspense fallback={null}>
-          <WebhookSheet
-            hideModal={() => setWebhookOpen(false)}
-            webhookUrl={webhookUrl}
-            flow={flowDetail}
-          />
-        </Suspense>
+        <WebhookSheet
+          hideModal={() => setWebhookOpen(false)}
+          webhookUrl={webhookUrl}
+          flow={flowDetail}
+        />
       ) : null}
 
       {globalVariablesOpen && editorMode === 'agent' ? (

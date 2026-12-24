@@ -32,9 +32,10 @@ export function AccordionOperators({
   nodeId?: string
 }) {
   const { t } = useTranslation()
-  const { getOperatorTypeFromId, getParentIdById } = useGraphStore(
-    (state) => state,
+  const getOperatorTypeFromId = useGraphStore(
+    (state) => state.getOperatorTypeFromId,
   )
+  const getParentIdById = useGraphStore((state) => state.getParentIdById)
 
   const exitLoopList = useMemo(() => {
     if (getOperatorTypeFromId(getParentIdById(nodeId)) === Operator.Loop) {
@@ -150,7 +151,7 @@ export function AccordionOperators({
 
 // 限制画布上某种操作符类型的数量只能为一个
 function useRestrictSingleOperatorOnCanvas() {
-  const { findNodeByName } = useGraphStore((state) => state)
+  const findNodeByName = useGraphStore((state) => state.findNodeByName)
 
   const restrictSingleOperatorOnCanvas = useCallback(
     (singleOperators: Operator[]) => {
@@ -178,7 +179,9 @@ export function PipelineAccordionOperators({
   nodeId?: string
 }) {
   const restrictSingleOperatorOnCanvas = useRestrictSingleOperatorOnCanvas()
-  const { getOperatorTypeFromId } = useGraphStore((state) => state)
+  const getOperatorTypeFromId = useGraphStore(
+    (state) => state.getOperatorTypeFromId,
+  )
   const { t } = useTranslation()
 
   const catalogue = useQuery({

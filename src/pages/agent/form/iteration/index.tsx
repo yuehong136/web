@@ -16,6 +16,7 @@ import { useFormValues } from '../../hooks/use-form-values'
 import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import useGraphStore from '../../store'
 import type { INextOperatorForm } from '../../types'
+import { selectNodeContents } from '../../utils/node-contents'
 import {
   CompactRecordList,
   CompactRecordRow,
@@ -50,7 +51,7 @@ type IterationFormValues = z.input<typeof iterationSchema>
 
 export function IterationForm({ node }: INextOperatorForm) {
   const { t } = useTranslation()
-  const nodes = useGraphStore((state) => state.nodes)
+  const nodes = useGraphStore(selectNodeContents)
   const seededRef = useRef(false)
   const baseValues = useFormValues(initialIterationValues, node)
   const defaultValues = useMemo(() => {

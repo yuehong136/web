@@ -79,3 +79,19 @@ export function whenSettled(task: () => void): () => void {
     cancelIdle?.()
   }
 }
+
+interface NetworkInformation {
+  saveData?: boolean
+  effectiveType?: string
+}
+
+/** Data saver on, or a 2G-class connection: fetch nothing speculatively. */
+export function prefersLessData(): boolean {
+  const connection = (
+    navigator as Navigator & { connection?: NetworkInformation }
+  ).connection
+  return (
+    connection?.saveData === true ||
+    /(^|-)2g$/.test(connection?.effectiveType ?? '')
+  )
+}

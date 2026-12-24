@@ -13,12 +13,12 @@ import {
   AgentRuntimeStatus,
   RuntimeWorkbenchView,
   type RuntimeWorkbenchSummary,
-} from '../features/runtime-workbench'
+} from '../features/runtime-workbench/types'
 import { RUNTIME_STATUS_LABEL, RUNTIME_STATUS_TONE } from './runtime-status'
 import {
   PipelineWorkbenchView,
   type PipelineWorkbenchSummary,
-} from '../features/pipeline-workbench'
+} from '../features/pipeline-workbench/types'
 import {
   Activity,
   Compass,

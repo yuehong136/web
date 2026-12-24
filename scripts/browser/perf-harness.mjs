@@ -5,14 +5,16 @@
  *
  * Serves dist with `vite preview`, answers the API from the shared fixtures
  * and measures cold route loads, a streamed answer with a short and a long
- * history, and in-app route switches. Every scenario runs several times; the
- * report holds the median, minimum and maximum of each metric.
+ * history, in-app route switches and interactions on a large Agent canvas.
+ * Every scenario runs several times; the report holds the median, minimum and
+ * maximum of each metric.
  *
  *   --runs N          repeats of every scenario (default 5)
  *   --stream-runs N   streaming repeats, when they should differ from --runs
- *   --scenarios LIST  cold,nav,stream (default all)
+ *   --scenarios LIST  cold,nav,stream,canvas (default all)
  *   --profiles LIST   fast,mid for cold and navigation (default both)
- *   --stream-cpu LIST CPU slowdown factors for streaming (default 1)
+ *   --stream-cpu LIST CPU slowdown factors for streaming and the canvas
+ *                     (default 1)
  *   --stream-surfaces LIST  conversations to stream in: home,explore (default
  *                     both); Explore's metrics are named stream.explore.*
  *   --history N       filler turns before the long-history turn (default 20)
@@ -43,12 +45,13 @@ import {
   navigation,
   streaming,
 } from './perf-scenarios.mjs'
+import { canvasInteraction } from './perf-canvas.mjs'
 
 const { values: args } = parseArgs({
   options: {
     runs: { type: 'string', default: '5' },
     'stream-runs': { type: 'string' },
-    scenarios: { type: 'string', default: 'cold,nav,stream' },
+    scenarios: { type: 'string', default: 'cold,nav,stream,canvas' },
     profiles: { type: 'string', default: 'fast,mid' },
     'stream-cpu': { type: 'string', default: '1' },
     'stream-surfaces': { type: 'string', default: 'home,explore' },
@@ -238,6 +241,17 @@ try {
             `${scope} #${run}: ${show(metrics, [`${scope}.short.wallMs`, `${scope}.long.wallMs`, `${scope}.typingLong.p95Ms`, `${prefix}.long.domNodes`])}`,
           )
         }
+  if (options.scenarios.includes('canvas'))
+    for (const cpu of options.streamCpu)
+      for (let run = 1; run <= options.runs; run++) {
+        const scope = `canvas.cpu${cpu}`
+        const metrics = await measure(scope, () =>
+          canvasInteraction(browser, { baseURL, cpu }),
+        )
+        console.log(
+          `${scope} #${run}: ${['drag', 'hover', 'typing'].map((name) => `${name} ${metrics?.[`${scope}.${name}.scriptMsPerStep`]?.toFixed(1)}ms/step`).join(' ')}`,
+        )
+      }
 } finally {
   await browser.close()
   if (server) await new Promise((resolve) => server.httpServer.close(resolve))

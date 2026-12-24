@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
-import { EntityAvatar } from '../entity-avatar'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { EntityAvatar, getEntityMonogram } from '../entity-avatar'
 import { FileKindTile, fileExtension, fileKindOf } from '../file-kind-tile'
 import { ProviderLogo } from '../provider-logo'
 import { mount } from './collection-test-utils'
@@ -76,6 +76,38 @@ it('draws the kind glyph instead of a monogram and adds a kind badge', async () 
   expect(avatars[2].parentElement?.dataset.slot).not.toBe(
     'entity-avatar-badge-anchor',
   )
+})
+
+it('takes the first grapheme and segments only the names that need it', () => {
+  const { Segmenter } = Intl
+  const firstOf = (name: string) =>
+    [...new Segmenter().segment(name)][0].segment.toLocaleUpperCase()
+  const create = vi.spyOn(Intl, 'Segmenter')
+
+  for (const name of [
+    'agent',
+    'A',
+    '小白助手',
+    '한국어',
+    'ひらがな',
+    'Émile',
+    '7-x',
+  ])
+    expect(getEntityMonogram(name)).toBe(firstOf(name))
+  expect(create).not.toHaveBeenCalled()
+
+  for (const name of [
+    'e\u0301mile',
+    'か\u3099',
+    '가\u11a8',
+    '葛\u{e0100}城',
+    '1\ufe0f\u20e3',
+    '👩‍💻 dev',
+    '🇨🇳',
+  ])
+    expect(getEntityMonogram(name)).toBe(firstOf(name))
+  expect(create).toHaveBeenCalledOnce()
+  create.mockRestore()
 })
 
 it('seats a provider logo on a tile unless asked not to', async () => {

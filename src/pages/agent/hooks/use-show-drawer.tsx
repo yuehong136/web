@@ -14,13 +14,6 @@ function useSetModalState() {
 
 const useShowFormDrawer = () => {
   const {
-    clickedNodeId: clickNodeId,
-    setClickedNodeId,
-    getNode,
-    setClickedToolId,
-    getOperatorTypeFromId,
-  } = useGraphStore((state) => state)
-  const {
     visible: formDrawerVisible,
     hideModal: hideFormDrawer,
     showModal: showFormDrawer,
@@ -33,6 +26,8 @@ const useShowFormDrawer = () => {
         target.dataset.toolId || target.parentElement?.dataset.toolId
       const tool = target.dataset.tool || target.parentElement?.dataset.tool
 
+      const { getOperatorTypeFromId, setClickedNodeId, setClickedToolId } =
+        useGraphStore.getState()
       const operatorType = getOperatorTypeFromId(nodeId)
       if (
         (operatorType === Operator.Tool && !tool) ||
@@ -45,14 +40,13 @@ const useShowFormDrawer = () => {
       setClickedToolId(toolId || tool)
       showFormDrawer()
     },
-    [getOperatorTypeFromId, setClickedNodeId, setClickedToolId, showFormDrawer],
+    [showFormDrawer],
   )
 
   return {
     formDrawerVisible,
     hideFormDrawer,
     showFormDrawer: handleShow,
-    clickedNode: getNode(clickNodeId),
   }
 }
 
@@ -63,7 +57,7 @@ export function useShowDrawer({
 }: {
   onOpenSingleDebug?: (nodeId: string) => void
 }) {
-  const { formDrawerVisible, hideFormDrawer, showFormDrawer, clickedNode } =
+  const { formDrawerVisible, hideFormDrawer, showFormDrawer } =
     useShowFormDrawer()
 
   const onPaneClick = useCallback(() => {
@@ -94,7 +88,6 @@ export function useShowDrawer({
     onPaneClick,
     formDrawerVisible,
     showFormDrawer,
-    clickedNode,
     onNodeClick,
     hideFormDrawer,
   }
@@ -105,11 +98,14 @@ export function useHideFormSheetOnNodeDeletion({
 }: {
   hideFormDrawer: () => void
 }) {
-  const { nodes, clickedNodeId } = useGraphStore((state) => state)
+  const clickedNodeId = useGraphStore((state) => state.clickedNodeId)
+  const exists = useGraphStore((state) =>
+    state.nodes.some((node) => node.id === state.clickedNodeId),
+  )
 
   useEffect(() => {
-    if (!nodes.some((x) => x.id === clickedNodeId)) {
+    if (!exists) {
       hideFormDrawer()
     }
-  }, [clickedNodeId, hideFormDrawer, nodes])
+  }, [clickedNodeId, exists, hideFormDrawer])
 }

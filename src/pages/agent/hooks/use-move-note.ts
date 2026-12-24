@@ -1,45 +1,50 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from 'react'
 
+/**
+ * The note icon that follows the pointer from the click on the note button to
+ * the click that places the note. The pointer is tracked only in between, and
+ * moves the icon without rendering: a render here is a render of the canvas.
+ */
 export function useMoveNote() {
   const ref = useRef<SVGSVGElement>(null)
-  const [mouse, setMouse] = useState({ clientX: 0, clientY: 0 })
+  const start = useRef({ clientX: 0, clientY: 0 })
   const [imgVisible, setImgVisible] = useState(false)
 
-  const toggleVisible = useCallback((visible: boolean) => {
-    setImgVisible(visible)
+  const showImage = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+    // Pressing the button with the keyboard reports no pointer position.
+    const button = event.currentTarget.getBoundingClientRect()
+    start.current = event.detail
+      ? { clientX: event.clientX, clientY: event.clientY }
+      : { clientX: button.left, clientY: button.top }
+    setImgVisible(true)
   }, [])
 
-  const showImage = useCallback(() => {
-    toggleVisible(true)
-  }, [toggleVisible])
+  const hideImage = useCallback(() => setImgVisible(false), [])
 
-  const hideImage = useCallback(() => {
-    toggleVisible(false)
-  }, [toggleVisible])
-
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      setMouse({ clientX: e.clientX, clientY: e.clientY })
+  useLayoutEffect(() => {
+    if (!imgVisible) return
+    const follow = ({
+      clientX,
+      clientY,
+    }: {
+      clientX: number
+      clientY: number
+    }) => {
+      if (!ref.current) return
+      ref.current.style.top = `${clientY - 70}px`
+      ref.current.style.left = `${clientX + 10}px`
     }
 
-    window.addEventListener('mousemove', handleMouseMove)
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove)
-    }
-  }, [])
+    follow(start.current)
+    window.addEventListener('mousemove', follow)
+    return () => window.removeEventListener('mousemove', follow)
+  }, [imgVisible])
 
-  useEffect(() => {
-    if (ref.current) {
-      ref.current.style.top = `${mouse.clientY - 70}px`
-      ref.current.style.left = `${mouse.clientX + 10}px`
-    }
-  }, [mouse.clientX, mouse.clientY])
-
-  return {
-    ref,
-    showImage,
-    hideImage,
-    mouse,
-    imgVisible,
-  }
+  return { ref, showImage, hideImage, imgVisible }
 }

@@ -4,10 +4,11 @@ import { Operator } from '../../constant'
 import { resolveSelectedToolContext } from '../../features/form-sheet/utils'
 import useGraphStore from '../../store'
 import type { RAGFlowNodeType } from '../../types'
+import { selectNodeContents } from '../../utils/node-contents'
 
 export function useSelectedTool(node?: RAGFlowNodeType) {
   const clickedToolId = useGraphStore((state) => state.clickedToolId)
-  const nodes = useGraphStore((state) => state.nodes)
+  const nodes = useGraphStore(selectNodeContents)
   const edges = useGraphStore((state) => state.edges)
   const { data } = useFetchMCPServers({
     page_size: 200,

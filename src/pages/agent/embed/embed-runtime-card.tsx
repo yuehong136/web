@@ -6,8 +6,8 @@ import { formatTimestampDetailed } from '@/lib/utils'
 import {
   AgentRuntimeStatus,
   RuntimeWorkbenchView,
-} from '../features/runtime-workbench'
-import { PipelineWorkbenchView } from '../features/pipeline-workbench'
+} from '../features/runtime-workbench/types'
+import { PipelineWorkbenchView } from '../features/pipeline-workbench/types'
 import { Database, Play } from 'lucide-react'
 import {
   EMBED_STATUS_VARIANT_MAP,

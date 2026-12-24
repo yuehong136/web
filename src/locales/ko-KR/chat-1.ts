@@ -166,6 +166,14 @@ export const translations = {
   'chat.actions.resumeSpeech': '이어서 읽기',
   'chat.actions.speechFailed': '음성을 재생하지 못했습니다. 다시 시도하세요.',
   'chat.actions.regenerate': '재생성',
+  'chat.actions.deleteTurn': '이 질문과 답변 삭제',
+  'chat.actions.deleteTurnHint':
+    '질문과 답변, 관련 인용을 이 대화에서 영구적으로 삭제합니다.',
+  'chat.actions.turnDeleted': '질문과 답변을 삭제했습니다.',
+  'chat.actions.feedbackHint': '어떤 점이 아쉬웠나요? (선택 사항)',
+  'chat.actions.feedbackSaved': '의견을 저장했습니다.',
+  'chat.actions.turnFailed':
+    '변경 결과를 확인할 수 없습니다. 대화를 새로 고친 후 다시 시도하세요.',
   'chat.settings.sections.generation': '생성 설정',
   'chat.settings.sections.advanced': '고급 설정',
   'chat.settings.tavilyKey': 'Tavily API 키',

@@ -8,11 +8,11 @@ import {
   AgentRuntimeStatus,
   RuntimeWorkbenchView,
   type RuntimeWorkbenchSummary,
-} from '../features/runtime-workbench'
+} from '../features/runtime-workbench/types'
 import {
   PipelineWorkbenchView,
   type PipelineWorkbenchSummary,
-} from '../features/pipeline-workbench'
+} from '../features/pipeline-workbench/types'
 import { useFetchDataOnMount } from '../hooks/use-fetch-data'
 import { useSaveGraph } from '../hooks/use-save-graph'
 import { EmbedShell, EmbedWaitingHost } from './embed-shell'

@@ -10,11 +10,12 @@ export type BuildDslDataOptions = {
 }
 
 export const useBuildDslData = () => {
-  const { nodes, edges } = useGraphStore((state) => state)
   const { data: agent } = useFetchAgentQuery()
 
   const buildDslData = useCallback(
     (currentNodes?: RAGFlowNodeType[], options?: BuildDslDataOptions) => {
+      // Read when called: every caller saves or exports the graph as it is now.
+      const { nodes, edges } = useGraphStore.getState()
       return serializeGraphToDsl({
         graph: {
           nodes: currentNodes ?? nodes,
@@ -24,7 +25,7 @@ export const useBuildDslData = () => {
         globalVariables: options?.globalVariables,
       })
     },
-    [agent?.dsl, edges, nodes],
+    [agent?.dsl],
   )
 
   return { buildDslData }

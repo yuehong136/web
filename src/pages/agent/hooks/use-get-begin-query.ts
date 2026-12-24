@@ -45,12 +45,12 @@ export function buildBeginInputListFromObject(
 /**
  * 获取 Begin 节点的 inputs 数据
  */
-export function useSelectBeginNodeDataInputs() {
-  const getNode = useGraphStore((state) => state.getNode)
-
-  return buildBeginInputListFromObject(
-    getNode(BeginId)?.data?.form?.inputs ?? {},
+export function useSelectBeginNodeDataInputs(): BeginQuery[] {
+  const inputs = useGraphStore(
+    (state) => state.getNode(BeginId)?.data?.form?.inputs,
   )
+
+  return useMemo(() => buildBeginInputListFromObject(inputs ?? {}), [inputs])
 }
 
 /**
@@ -82,17 +82,7 @@ export const useGetBeginNodeDataQuery = () => {
 /**
  * 获取 Begin 节点的 inputs 列表
  */
-export const useGetBeginNodeDataInputs = (): BeginQuery[] => {
-  const inputs = useGraphStore(
-    (state) => state.getNode(BeginId)?.data?.form?.inputs,
-  )
-
-  const beginNodeDataInputs = useMemo(() => {
-    return buildBeginInputListFromObject(inputs ?? {})
-  }, [inputs])
-
-  return beginNodeDataInputs
-}
+export const useGetBeginNodeDataInputs = useSelectBeginNodeDataInputs
 
 /**
  * 检查 Begin 节点查询是否安全（不包含必填的文件类型）

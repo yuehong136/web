@@ -6,6 +6,7 @@ import { useCalculateSheetRight } from '../../hooks/use-calculate-sheet-right'
 import { getOperatorDefinition } from '../../operators'
 import useGraphStore from '../../store'
 import type { RAGFlowNodeType } from '../../types'
+import { selectNodeContents } from '../../utils/node-contents'
 import type { ResolvedFormSheetContext } from './types'
 import {
   canShowSingleStepDebug,
@@ -31,7 +32,7 @@ export function useResolvedFormSheetContext(
     () => getOperatorDefinition(operatorType),
     [operatorType],
   )
-  const nodes = useGraphStore((state) => state.nodes)
+  const nodes = useGraphStore(selectNodeContents)
   const edges = useGraphStore((state) => state.edges)
   const clickedToolId = useGraphStore((state) => state.clickedToolId)
   const { data: mcpServersData } = useFetchMCPServers({

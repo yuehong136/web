@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { whenIdle, whenSettled } from '@/lib/idle'
+import { prefersLessData, whenIdle, whenSettled } from '@/lib/idle'
 import { preloadRoute } from '@/lib/route-data'
 
 /** Hover or focus must last this long to count as intent (React Router's own
@@ -15,22 +15,6 @@ const WARM_FOR_MS = 30_000
  */
 const IDLE_LINKS = '[data-primary-navigation] a[href]'
 const IDLE_LINK_LIMIT = 12
-
-interface NetworkInformation {
-  saveData?: boolean
-  effectiveType?: string
-}
-
-/** Data saver on, or a 2G-class connection: fetch nothing speculatively. */
-function prefersLessData(): boolean {
-  const connection = (
-    navigator as Navigator & { connection?: NetworkInformation }
-  ).connection
-  return (
-    connection?.saveData === true ||
-    /(^|-)2g$/.test(connection?.effectiveType ?? '')
-  )
-}
 
 function linkOf(target: EventTarget | null): HTMLAnchorElement | null {
   const anchor =
