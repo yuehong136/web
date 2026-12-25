@@ -383,6 +383,18 @@ function workbenchRoutes(): RouteObject[] {
       ...lazyPage(() => import('@/pages/agent/explore'), 'default'),
     },
     {
+      path: ROUTES.AGENT_RUNS,
+      handle: routeMeta('agents', 'agentRuns'),
+      ...lazyPage(
+        () => import('@/pages/agent/runs'),
+        'AgentRunsPage',
+        () =>
+          import('@/pages/agent/runs/runs-route-data').then(
+            (module) => module.agentRunsData,
+          ),
+      ),
+    },
+    {
       path: ROUTES.DATAFLOW_RESULT,
       handle: routeMeta('agents', 'pipelineResult'),
       ...lazyPage(() => import('@/pages/agent/pipeline-result'), 'default'),

@@ -22,6 +22,7 @@ export interface TranslationContracts {
     'pageTitles.agentEditor': undefined
     'pageTitles.agentExplore': undefined
     'pageTitles.agentLogs': undefined
+    'pageTitles.agentRuns': undefined
     'pageTitles.agents': undefined
     'pageTitles.agentTemplates': undefined
     'pageTitles.apiDocs': undefined

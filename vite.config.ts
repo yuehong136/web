@@ -231,6 +231,11 @@ export default defineConfig(({ mode }) => {
       // Agent worktrees live under .claude/; their edits must not reload the app.
       watch: { ignored: ['**/.claude/**'] },
       proxy: {
+        // Reliable runs compare the origin of the page with the host asked.
+        '/api/v2/runs': {
+          target: fallbackApiBase,
+          changeOrigin: false,
+        },
         '/api': {
           target: fallbackApiBase,
           changeOrigin: true,

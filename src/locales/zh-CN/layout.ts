@@ -77,6 +77,7 @@ export default {
       agentLogs: '运行日志',
       agentTemplates: '智能体模板',
       agentExplore: '智能体试运行',
+      agentRuns: '可靠运行',
       pipelineResult: '流水线结果',
       studio: '工作室',
       studioEditor: '应用编排',

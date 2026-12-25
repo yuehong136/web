@@ -27,6 +27,7 @@ import { authResource as auth } from './auth'
 import { desktopResource as desktop } from './desktop'
 import aiTools from './ai-tools'
 import environment from './environment'
+import runs from './runs'
 
 export default {
   ...sandboxResource,
@@ -58,4 +59,5 @@ export default {
   ...desktop,
   ...aiTools,
   ...environment,
+  ...runs,
 }

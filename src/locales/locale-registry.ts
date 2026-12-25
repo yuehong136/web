@@ -32,6 +32,7 @@ export const localeRegistry = {
       reference: () => import('./zh-CN/reference'),
       'ai-tools': () => import('./zh-CN/ai-tools'),
       environment: () => import('./zh-CN/environment'),
+      runs: () => import('./zh-CN/runs'),
     },
     matches: (value: string) =>
       value === 'zh' || value === 'zh-cn' || value.startsWith('zh-hans'),
@@ -69,6 +70,7 @@ export const localeRegistry = {
       reference: () => import('./en-US/reference'),
       'ai-tools': () => import('./en-US/ai-tools'),
       environment: () => import('./en-US/environment'),
+      runs: () => import('./en-US/runs'),
     },
     matches: (value: string) =>
       value === 'en' || value === 'en-us' || value.startsWith('en-'),
@@ -106,6 +108,7 @@ export const localeRegistry = {
       reference: () => import('./ko-KR/reference'),
       'ai-tools': () => import('./ko-KR/ai-tools'),
       environment: () => import('./ko-KR/environment'),
+      runs: () => import('./ko-KR/runs'),
     },
     matches: (value: string) => value === 'ko' || value.startsWith('ko-'),
   },

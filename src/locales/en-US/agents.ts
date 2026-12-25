@@ -50,6 +50,8 @@ export default {
     deleteDescription:
       'This will delete "{{name}}". There is no recycle bin at this stage.',
     deleteFallback: 'This cannot be undone.',
+    deleteRunHistory:
+      'You will also lose sight of its reliable runs and their actions. Note the references first if you still need to check any.',
     confirmDelete: 'Confirm delete',
     created: 'Project created',
     imported: 'Workflow imported',
@@ -188,6 +190,8 @@ export default {
     feedback: {
       deleted: 'Project deleted',
       deleteFailed: 'Could not delete this project. Try again.',
+      deleteBlocked:
+        'It cannot be deleted yet. Unfinished reliable runs: {{running}}. Actions whose outcome needs checking: {{unsettled}}. Some may belong to team members.',
     },
   },
 }
