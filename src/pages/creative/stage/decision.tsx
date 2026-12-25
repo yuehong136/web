@@ -14,6 +14,7 @@ import { useText } from '@/pages/creative/common'
 import { keyed, at } from '@/pages/creative/stage/curves'
 import { display, laneName } from '@/pages/creative/stage/axes'
 import { AnchorReport } from '@/pages/creative/stage/contact-editor'
+import { landed } from '@/pages/creative/stage/motion-ops'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import { PickupReview } from '@/pages/creative/stage/pickup-review'
 import { StashCandidate } from '@/pages/creative/stage/motion-shelf'
@@ -32,6 +33,7 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
   const active = s.active?.job.id === job.id ? s.active : null
   const keys = keyed(patch.tracks)
   const w = patch.window
+  const down = m.intent === 'retime' ? undefined : landed(patch.contacts?.floor)
   const check = async () => {
     wait(true)
     try {
@@ -79,6 +81,7 @@ export function Candidate({ s, job }: { s: Stage; job: Receipt }) {
             )}
           </div>
         )}
+        {down !== undefined && <p>{tx('pgTakesStops', { n: down })}</p>}
         {patch.contacts?.grasp &&
           patch.contacts.grasp.start !== patch.contacts.grasp.end && (
             <code>

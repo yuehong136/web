@@ -75,14 +75,16 @@ export const takeLabels = {
   pgTakesGive: 'Set by hand',
   pgTakesGoal: 'Describe the two takes',
   pgTakesExample:
-    'For example, one restrained, one urgent, both stopping at the pedestal',
+    'For example, one restrained, looking up only once still; one urgent, eyes on the prop all the way',
   pgTakesAskInfo:
     'Say it in one sentence and the director plans two ways to act it. Both share the camera, light and footsteps.',
   pgTakesAskMake: 'Ask for two takes',
   pgTakesCost:
     'After you confirm: 1 model call, then 2 takes calculated on this machine.',
   pgTakesKeepFeet:
-    'Footsteps come from the shot. Stride and leading foot stay the same.',
+    'Footsteps come from the shot. Stride, leading foot and stop stay the same.',
+  pgTakesSooner:
+    'For an earlier stop, use "One new set for both takes" instead.',
   pgTakesReview: 'Check the direction for both takes',
   pgTakesCall:
     '{{model}} will receive this sentence, the current curves and settings of the allowed tracks, and the set and prop. It returns both takes at once.',

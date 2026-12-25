@@ -11,6 +11,7 @@ import { useSession } from '@/pages/creative/session'
 import { possible } from '@/pages/creative/stage/direction'
 import { CueFields, CueHint } from '@/pages/creative/stage/director-cue'
 import { GuideSelection } from '@/pages/creative/stage/guide-selection'
+import { landed } from '@/pages/creative/stage/motion-ops'
 import {
   chosenModel,
   ModelMenu,
@@ -80,6 +81,7 @@ export function AskTakes({
   )
   const consent = identical && reading.ready
   const retry = body && submit.same({ kind: 'takes', body })
+  const down = landed(s.current.contacts?.floor)
   if (!models.length || !caps.planner)
     return (
       <>
@@ -123,7 +125,11 @@ export function AskTakes({
         <BodyFields order={order} intent={intent} sampled={sampled} />
       </div>
       {order.steps === 'source' && (
-        <p className="pg-help">{tx('pgTakesKeepFeet')}</p>
+        <p className="pg-help">
+          {tx('pgTakesKeepFeet')}
+          {down !== undefined &&
+            ` ${tx('pgTakesStops', { n: down })} ${tx('pgTakesSooner')}`}
+        </p>
       )}
       <OrderState s={s} order={order} submit={submit} />
       <GuideSelection

@@ -77,14 +77,16 @@ export const takeLabels = {
   'creative.pgTakesGive': '직접 설정',
   'creative.pgTakesGoal': '두 테이크의 연기 설명',
   'creative.pgTakesExample':
-    '예: 하나는 절제되게, 하나는 다급하게, 둘 다 받침대 앞에서 멈춤',
+    '예: 하나는 절제되게, 멈춘 뒤에야 눈을 듦. 하나는 다급하게, 내내 소품을 바라봄',
   'creative.pgTakesAskInfo':
     '한 문장으로 말하면 감독이 두 가지 연기를 제안합니다. 카메라, 조명, 발걸음은 함께 씁니다.',
   'creative.pgTakesAskMake': '두 테이크 요청',
   'creative.pgTakesCost':
     '확인하면 모델을 1회 호출한 뒤 이 컴퓨터에서 2개 테이크를 계산합니다.',
   'creative.pgTakesKeepFeet':
-    '발걸음은 이 샷을 따르며 보폭과 먼저 내딛는 발은 바뀌지 않습니다.',
+    '발걸음은 이 샷을 따르며 보폭, 먼저 내딛는 발, 멈추는 시점은 바뀌지 않습니다.',
+  'creative.pgTakesSooner':
+    '더 일찍 멈추려면 "두 테이크가 새 발걸음 공유"를 선택하세요.',
   'creative.pgTakesReview': '두 테이크의 지시 확인',
   'creative.pgTakesCall':
     '{{model}}에 이 문장, 허용된 트랙의 현재 곡선과 설정, 세트와 소품 정보를 보내고 한 번에 두 테이크를 받습니다.',
