@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import type { StageChoice } from '@/api/creative-stage'
+import { versionTag } from '@/components/skill-use/format'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Tool, useText } from '@/pages/creative/common'
 import type { Stage } from '@/pages/creative/stage/use-stage'
@@ -53,7 +54,7 @@ export function GuideSelection({
               />
               <details>
                 <summary>
-                  <span>{c.name}</span> <code>v{c.pin.version}</code>
+                  <span>{c.name}</span> <code>{versionTag(c.pin.version)}</code>
                 </summary>
                 <p>{c.description}</p>
                 <code>{c.pin.digest.slice(0, 12)}</code>
