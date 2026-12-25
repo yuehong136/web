@@ -38,6 +38,8 @@ export type Acting = {
   strength: number
   // How far this take leans from the movement both share.
   accents: { control: Channel; frame: number; by: number }[]
+  // When the eyes find the prop. Without it they arrive with the body.
+  gaze?: 'early' | 'late'
 }
 export type TakesOrder = Pick<
   Bake,
@@ -59,7 +61,7 @@ export type AskedTakes = TakesOrder & {
 export type GivenTakes = TakesOrder & {
   move: Pick<
     ActingScore,
-    'action' | 'travel_cm' | 'beat' | 'lead' | 'facing'
+    'action' | 'travel_cm' | 'beat' | 'lead' | 'facing' | 'arrive'
   > & { touch?: number }
   versions: [Acting, Acting]
 }

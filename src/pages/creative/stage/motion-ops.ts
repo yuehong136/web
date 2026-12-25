@@ -12,9 +12,9 @@ import {
   type PerformanceTake,
   type Tracks,
 } from '@/api/creative-performance'
-import type { ActingScore } from '@/api/creative-stage'
+import type { ActingScore, ActingCue } from '@/api/creative-stage'
 import { writable } from '@/pages/creative/stage/axes'
-import { emptyTake, setKeys } from '@/pages/creative/stage/curves'
+import { bound, emptyTake, setKeys } from '@/pages/creative/stage/curves'
 import { FPS } from '@/pages/creative/timeline'
 
 export const arms = (s: ContactSide) =>
@@ -180,6 +180,49 @@ export function defaultScore(action: ActingScore['action']): ActingScore {
     facing: 12,
     accents: [],
   }
+}
+
+export const walks = (action: ActingScore['action']) =>
+  action === 'walk' || action === 'approach' || action === 'cross'
+
+// The frame at which a walk ends, as the engine counts it.
+export function arrival(
+  frames: number,
+  action: ActingCue['action'],
+  arrive?: number,
+) {
+  if (arrive !== undefined) return arrive
+  return action === 'cross' ? Math.round((frames - 1) * 0.46) : frames - 1
+}
+
+// Eyes that wait for the stop need this long to find the prop.
+export const LOOK = 14
+type Path = Pick<ActingScore, 'action' | 'travel_cm'>
+// The frames at which a walk may stop. A step takes ten frames or more, and the
+// walking model also stands before its first step and after its last.
+export function stops(t: PerformanceTake, move: Path, sampled = false) {
+  if (!walks(move.action)) return null
+  const cm = Math.round((move.travel_cm * t.look.height) / 100)
+  const steps = cm <= 44 ? 2 : cm <= 83 ? 3 : 4
+  const paces = bound(Math.round(move.travel_cm / 30) + 1, 2, 5)
+  const first = Math.max(steps * 10, sampled ? paces * 13 : 0)
+  const last = t.frames - 1 - (move.action === 'cross' ? 19 : 0)
+  return first <= last ? { first, last } : null
+}
+export function fitStop(
+  t: PerformanceTake,
+  move: Path,
+  arrive: number | undefined,
+  sampled = false,
+) {
+  const range = arrive === undefined ? null : stops(t, move, sampled)
+  return range ? bound(arrive!, range.first, range.last) : undefined
+}
+
+// The frame at which the last foot of a walk is down.
+export function landed(floor: Contacts['floor']) {
+  if (!floor || floor.L.length + floor.R.length <= 2) return undefined
+  return Math.max(floor.L.at(-1)!.start, floor.R.at(-1)!.start) + 1
 }
 
 export function studyShots() {

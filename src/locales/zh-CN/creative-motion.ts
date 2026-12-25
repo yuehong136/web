@@ -67,6 +67,13 @@ export const motionLabels = {
   pgStrength: '动作幅度',
   pgTravel: '前进',
   pgFacing: '转身',
+  pgStopWalk: '站定',
+  pgStopWhole: '走满全镜',
+  pgStopUsual: '默认，第 {{n}} 帧',
+  pgStopSet: '指定帧',
+  pgStopFrame: '站定帧',
+  stop_out_of_reach:
+    '这个站定帧来不及。每走一步至少要 10 帧，站定后再看道具还要留 15 帧。请换一帧，或缩短前进距离。',
   pgLead: '起步脚',
   pgEmphasis: '动作重拍',
   pgMirror: '左右镜像',

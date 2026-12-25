@@ -32,6 +32,11 @@ export const takeLabels = {
   'creative.pgTakesAlike':
     '두 테이크가 거의 같습니다. 강도를 조절해 다시 만드세요.',
   'creative.pgTakesLeave': '비교 종료',
+  'creative.pgGazeWhen': '소품 바라보기',
+  'creative.pgGazeEarly': '걷는 내내',
+  'creative.pgGazeStop': '도착할 때',
+  'creative.pgGazeLate': '멈춘 뒤에',
+  'creative.pgTakesStops': '마지막 걸음은 {{n}}프레임에 닿습니다.',
   'creative.pgTakeBase': '원본',
   'creative.pgTakeBoth': '나란히',
   'creative.pgTakeKeep': '이 테이크 유지',

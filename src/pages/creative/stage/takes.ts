@@ -7,18 +7,22 @@ import {
   type GivenTakes,
   type Side,
 } from '@/api/creative-takes'
-import type { ActingScore } from '@/api/creative-stage'
 import {
   action,
   type Channel,
   type PerformanceTake,
 } from '@/api/creative-performance'
-import { at } from '@/pages/creative/stage/curves'
+import { at, bound } from '@/pages/creative/stage/curves'
 import { cueChoices, cueFor } from '@/pages/creative/stage/director-cue'
 import {
+  arrival,
   available,
   defaultScore,
+  fitStop,
+  landed,
+  LOOK,
   support,
+  walks,
 } from '@/pages/creative/stage/motion-ops'
 import { writable } from '@/pages/creative/stage/axes'
 
@@ -67,8 +71,10 @@ export function onePerPair(jobs: Receipt[]) {
 
 // [control, share of the shot, how far to lean from the shared movement]. The
 // engine fits each beat between the keys of that movement and never moves the
-// first or last pose, so the cut stays where the director left it.
-type Style = { strength: number; accents: [Channel, number, number][] }
+// first or last pose, so the cut stays where the director left it. When the walk
+// stops early these beats belong to the walk, and `standing` fills the rest.
+type Beat = [Channel, number, number]
+type Style = { strength: number; accents: Beat[]; standing: Beat[] }
 export const styles = {
   calm: {
     strength: 72,
@@ -77,6 +83,7 @@ export const styles = {
       ['bow', 0.3, 2],
       ['nod', 0.62, 6],
     ],
+    standing: [['bow', 0.5, 3]],
   },
   urgent: {
     strength: 116,
@@ -88,6 +95,10 @@ export const styles = {
       ['pony', 0.32, 20],
       ['bow', 0.58, 5],
     ],
+    standing: [
+      ['silk', 0.25, 14],
+      ['bow', 0.4, 7],
+    ],
   },
 } satisfies Record<string, Style>
 export type StyleName = keyof typeof styles
@@ -97,19 +108,29 @@ export function acting(
   style: StyleName,
   text: Pick<Acting, 'label' | 'note'>,
   strength: number = styles[style].strength,
+  stop?: number,
 ): Acting {
   const free = writable(source, action, null)
   const last = source.frames - 1
-  return {
-    ...text,
-    strength,
-    accents: (styles[style] as Style).accents
+  const { accents, standing }: Style = styles[style]
+  const place = (beats: Beat[], from: number, to: number) =>
+    beats
       .filter(([control]) => free.includes(control))
       .map(([control, share, by]) => ({
         control,
-        frame: Math.round(last * share),
+        frame: from + Math.round((to - from) * share),
         by,
-      })),
+      }))
+  const home = stop ?? last
+  // A beat swells and fades, and the last frames stay as they are.
+  const room = last - home >= LOOK + 5
+  return {
+    ...text,
+    strength,
+    accents: [
+      ...place(accents, 0, home),
+      ...(room ? place(standing, home, last) : []),
+    ],
   }
 }
 
@@ -118,9 +139,6 @@ export function moveChoices(source: PerformanceTake): Move['action'][] {
   if (!available(source, 'sequence', null, free)) return []
   return cueChoices(source, 'sequence', free)
 }
-
-export const walks = (action: ActingScore['action']) =>
-  action === 'walk' || action === 'approach' || action === 'cross'
 
 // The walking model needs its own runtime, a whole walk and free legs.
 export function sampleChoices(
@@ -157,21 +175,58 @@ export function currentMove(
   return guess && choices.includes(guess) ? guess : choices[0]
 }
 
+// Kept footsteps bring their own stop. The walking model needs another ninth of
+// its walk to come to rest after the last step.
+function rested(source: PerformanceTake, sampled: boolean) {
+  const down = landed(source.contacts?.floor)
+  return down && sampled ? Math.ceil(down / 0.86) : down
+}
 export function moveFor(
   source: PerformanceTake,
   action: Move['action'],
   base: Omit<Move, 'action' | 'touch'>,
+  steps: Footing = 'new',
+  sampled = false,
 ): Move {
-  const cue = cueFor(action, source.frames)
-  if (!('touch' in cue)) return { ...base, action }
+  const { arrive: wanted, ...rest } = base
+  const own = steps === 'source' && walks(action)
+  const arrive = own
+    ? rested(source, sampled)
+    : fitStop(source, { ...base, action }, wanted, sampled)
+  const move = {
+    ...rest,
+    action,
+    ...(own || arrive === undefined ? {} : { arrive }),
+  }
+  const cue = cueFor(action, source.frames, arrive)
+  if (!('touch' in cue)) return move
   const now = source.contacts?.grasp
   const kept = now && now.start !== now.end && !source.contacts?.clock
+  const first = action === 'cross' ? arrival(source.frames, action, arrive) : 0
   return {
-    ...base,
-    action,
-    touch: kept ? Math.min(now.touch, source.frames - 9) : cue.touch,
+    ...move,
+    touch: kept ? bound(now.touch, first + 2, source.frames - 9) : cue.touch,
   }
 }
+
+// The frame at which both takes stand, or nothing when they walk to the end of
+// the shot or go on to reach for the prop.
+export function standsAt(
+  source: PerformanceTake,
+  move: Move,
+  steps: Footing,
+  sampled: boolean,
+) {
+  if (move.action !== 'approach' && move.action !== 'walk') return undefined
+  const home = steps === 'source' ? rested(source, sampled) : move.arrive
+  return home !== undefined && home < source.frames - 1 ? home : undefined
+}
+export const gazes = ['early', 'stop', 'late'] as const
+export type Gaze = (typeof gazes)[number]
+export const gazeChoices = (frames: number, home: number | undefined) =>
+  gazes.filter(
+    (k) => k !== 'late' || (home !== undefined && home + LOOK < frames),
+  )
 export const plainMove = (): Omit<Move, 'action' | 'touch'> => {
   const { travel_cm, beat, lead, facing } = defaultScore('approach')
   return { travel_cm, beat, lead, facing }
