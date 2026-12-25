@@ -323,6 +323,66 @@ it('never continues a call whose result is unknown, and keeps the sentence', asy
   expect(change).not.toHaveBeenCalled()
 })
 
+const step = (start: number) => ({ start, end: 120, x: 0, z: 0, yaw: 0 })
+const contacts = {
+  version: 'contacts/1' as const,
+  floor: { L: [step(0), step(76)], R: [step(0), step(50)], clearance: 60 },
+}
+
+it('says that kept footsteps keep their stop, and how to get another', async () => {
+  const before = clip.performance
+  clip.performance = { ...emptyTake(120), contacts }
+  try {
+    await open()
+    await say(said)
+    expect(host.textContent).toContain(text('pgTakesStops', { n: 77 }))
+    expect(host.textContent).toContain(text('pgTakesSooner'))
+  } finally {
+    clip.performance = before
+  }
+})
+
+it('names the frame at which an answered walk ends', async () => {
+  const [A, B] = waiting('complete').map((job) => ({
+    ...job,
+    motion: {
+      ...job.motion!,
+      patch: {
+        scope: 'action',
+        note: 'Looks up once still',
+        tracks: {},
+        contacts,
+      },
+    },
+    group: { ...job.group!, label: 'Calm', answered: undefined },
+  })) as unknown as Receipt[]
+  await show([A, B])
+  await until(() =>
+    expect(host.textContent).toContain(text('pgTakesStops', { n: 77 })),
+  )
+  expect(host.textContent).not.toContain(text('pgTakesSooner'))
+})
+
+it('names it for a single proposal too', async () => {
+  const [{ group: _, ...job }] = waiting('complete')
+  const single = {
+    ...job,
+    motion: {
+      ...job.motion!,
+      patch: {
+        scope: 'action',
+        note: 'Looks up once still',
+        tracks: {},
+        contacts,
+      },
+    },
+  } as unknown as Receipt
+  await show([single])
+  await until(() =>
+    expect(host.textContent).toContain(text('pgTakesStops', { n: 77 })),
+  )
+})
+
 it('states the model and its one charge once for both takes', async () => {
   const [A, B] = waiting('interrupted').map((job) => ({
     ...job,
