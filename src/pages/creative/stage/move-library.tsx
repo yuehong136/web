@@ -376,6 +376,7 @@ export function MoveLibrary({ s, entry }: { s: Stage; entry?: ReactNode }) {
           </div>
           {'preset' in item ? (
             <ScoreFields
+              take={s.current}
               value={item.preset}
               onChange={(preset) => {
                 stop()

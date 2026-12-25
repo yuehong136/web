@@ -20,6 +20,7 @@ import { useSession } from '@/pages/creative/session'
 import { laneName, unit } from '@/pages/creative/stage/axes'
 import { clipTake } from '@/pages/creative/stage/curves'
 import { verifyDirection } from '@/pages/creative/stage/direction'
+import { landed } from '@/pages/creative/stage/motion-ops'
 import { StashCandidate } from '@/pages/creative/stage/motion-shelf'
 import {
   answered,
@@ -129,6 +130,9 @@ export function TakesReport({
     ? 'performance_changed'
     : choose.error
   const whole = !pair.lead || answered(pair)
+  // Both takes stand on the same steps, so either one tells when they end.
+  const floor = ready.map((k) => pair.jobs[k]?.motion?.patch?.contacts?.floor)
+  const down = landed(floor.find(Boolean))
   return (
     <>
       <div>
@@ -153,6 +157,7 @@ export function TakesReport({
             ? 'pgTakesFixedSource'
             : 'pgTakesFixedNew',
         )}
+        {down !== undefined && ' ' + tx('pgTakesStops', { n: down })}
       </p>
       {held && (
         <output className="pg-flag">

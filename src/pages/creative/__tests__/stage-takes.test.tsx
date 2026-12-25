@@ -164,19 +164,50 @@ async function click(text: string, done: () => void = noop) {
   await act(async () => button(text)!.click())
   await until(done)
 }
+// Open a menu by its label and take the option that starts with this text.
+async function choose(label: string, text: string) {
+  const menu = host.querySelector<HTMLElement>(`[aria-label="${label}"]`)
+  expect(menu).toBeTruthy()
+  const key = (name: string) =>
+    new KeyboardEvent('keydown', { key: name, bubbles: true })
+  await act(async () => {
+    menu!.focus()
+    menu!.dispatchEvent(key('ArrowDown'))
+  })
+  // The list opens at the current option, and the arrow keys move on from it.
+  const list = document.getElementById(menu!.getAttribute('aria-controls')!)!
+  const options = [...list.querySelectorAll<HTMLElement>('[role=option]')]
+  const from = options.findIndex(
+    (o) => o.getAttribute('aria-selected') === 'true',
+  )
+  const to = options.findIndex((o) => o.textContent?.includes(text))
+  expect(to).toBeGreaterThanOrEqual(0)
+  for (let i = from; i !== to; i += Math.sign(to - from))
+    await act(async () => {
+      document.activeElement!.dispatchEvent(
+        key(to > from ? 'ArrowDown' : 'ArrowUp'),
+      )
+    })
+  await act(async () => {
+    options[to].dispatchEvent(key('Enter'))
+  })
+  await settle()
+}
 const press = (key: string) =>
   act(async () => {
     host.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
   })
-async function open(items: Receipt[]) {
+async function open(items: Receipt[], performance = source) {
   listed = items
+  const shown = structuredClone(snapshot)
+  shown.revision.document.clips[0].performance = performance
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
           <SessionProvider
             caps={{ ...caps, blender: true }}
-            data={structuredClone(snapshot)}
+            data={shown}
             space={space}
           >
             <Screen />
@@ -322,28 +353,7 @@ it('asks for two samples on new footsteps when a real walk is picked', async () 
   })
   await open([])
   await click('pgTakes')
-  const menu = (name: string) =>
-    host.querySelector<HTMLElement>(`[aria-label="${t('creative.' + name)}"]`)
-  expect(menu('pgTakeSource')).toBeTruthy()
-  await act(async () => {
-    menu('pgTakeSource')!.focus()
-    menu('pgTakeSource')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
-    )
-  })
-  const option = [...document.querySelectorAll('[role=option]')].find((o) =>
-    o.textContent?.includes(words('pgTakeKimodo')[0]),
-  )
-  expect(option).toBeTruthy()
-  await act(async () => {
-    option!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
-    )
-    ;(option as HTMLElement).focus()
-    option!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
-    )
-  })
+  await choose(words('pgTakeSource')[0], words('pgTakeKimodo')[0])
   await until(() =>
     expect(host.textContent).toContain(words('pgTakesFreeWalk')[0]),
   )
@@ -352,6 +362,25 @@ it('asks for two samples on new footsteps when a real walk is picked', async () 
     intent: 'locomotion',
     feet: 'new',
   })
+})
+
+it('lets both takes stop early and look at the prop at their own moment', async () => {
+  const send = vi.spyOn(jobs, 'takes').mockImplementation(async () => {
+    listed = [take('A'), take('B')]
+    return listed[0]
+  })
+  await open([], { ...source, prop: 'left' })
+  await click('pgTakes')
+  const eyes = (side: Side) => words('pgGazeWhen')[0] + ' · ' + side
+  await choose(words('pgStopWalk')[0], words('pgStopSet')[0])
+  await choose(eyes('A'), words('pgGazeLate')[0])
+  await choose(eyes('B'), words('pgGazeEarly')[0])
+  await click('pgTakesMake', () => expect(send).toHaveBeenCalledTimes(1))
+  const { move, versions } = send.mock.calls[0][1] as GivenTakes
+  expect(move).toMatchObject({ action: 'approach', arrive: 77 })
+  expect(versions.map((v) => v.gaze)).toEqual(['late', 'early'])
+  for (const v of versions)
+    expect(v.accents.some((a) => a.frame > 82)).toBe(true)
 })
 
 it('says which sample is running, which waits, and that one can continue', async () => {

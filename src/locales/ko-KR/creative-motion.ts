@@ -76,6 +76,13 @@ export const motionLabels = {
   'creative.pgStrength': '동작 강도',
   'creative.pgTravel': '이동',
   'creative.pgFacing': '회전',
+  'creative.pgStopWalk': '멈춤',
+  'creative.pgStopWhole': '샷 끝까지 걷기',
+  'creative.pgStopUsual': '기본값, {{n}}프레임',
+  'creative.pgStopSet': '프레임 지정',
+  'creative.pgStopFrame': '멈추는 프레임',
+  'creative.stop_out_of_reach':
+    '이 프레임에서는 멈출 수 없습니다. 한 걸음에 최소 10프레임이 필요하고, 멈춘 뒤 소품을 보려면 15프레임이 더 필요합니다. 다른 프레임을 고르거나 이동 거리를 줄이세요.',
   'creative.pgLead': '시작 발',
   'creative.pgEmphasis': '강조 시점',
   'creative.pgMirror': '좌우 반전',

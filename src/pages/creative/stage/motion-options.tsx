@@ -5,18 +5,86 @@ import type {
   MotionPart,
   MotionAlignment,
 } from '@/api/creative-stage'
+import type { PerformanceTake } from '@/api/creative-performance'
 import { Menu, NumberField } from '@/pages/creative/stage/fields'
+import {
+  arrival,
+  fitStop,
+  stops,
+  walks,
+} from '@/pages/creative/stage/motion-ops'
+
+// Where the walk stops: where it always did, or at a frame of the director's
+// that leaves the rest of the shot for what the body does standing.
+export function StopFields({
+  take,
+  move,
+  sampled = false,
+  onChange,
+}: {
+  take: PerformanceTake
+  move: Pick<ActingScore, 'action' | 'travel_cm' | 'arrive'>
+  sampled?: boolean
+  onChange: (arrive: number | undefined) => void
+}) {
+  const tx = useText()
+  const range = stops(take, move, sampled)
+  if (!range) return null
+  const arrive = fitStop(take, move, move.arrive, sampled)
+  const usual = arrival(take.frames, move.action)
+  return (
+    <>
+      <span>{tx('pgStopWalk')}</span>
+      <Menu
+        label={tx('pgStopWalk')}
+        value={arrive === undefined ? 'usual' : 'set'}
+        items={['usual', 'set'] as const}
+        format={(k) =>
+          k === 'set'
+            ? tx('pgStopSet')
+            : move.action === 'cross'
+              ? tx('pgStopUsual', { n: usual })
+              : tx('pgStopWhole')
+        }
+        onChange={(k) =>
+          onChange(
+            k === 'usual'
+              ? undefined
+              : fitStop(take, move, Math.round(usual * 0.65), sampled),
+          )
+        }
+      />
+      {arrive !== undefined && (
+        <>
+          <span>{tx('pgStopFrame')}</span>
+          <NumberField
+            label={tx('pgStopFrame')}
+            value={arrive}
+            min={range.first}
+            max={range.last}
+            commit={onChange}
+          />
+        </>
+      )}
+    </>
+  )
+}
 
 export function ScoreFields({
+  take,
   value,
   onChange,
 }: {
+  take: PerformanceTake
   value: ActingScore
   onChange: (score: ActingScore) => void
 }) {
   const tx = useText()
-  const walk = ['walk', 'approach', 'cross'].includes(value.action)
+  const walk = walks(value.action)
   const table = ['cross', 'collect'].includes(value.action)
+  // A longer way takes more steps, so it may move the earliest stop.
+  const change = (next: ActingScore) =>
+    onChange({ ...next, arrive: fitStop(take, next, next.arrive) })
   return (
     <div className="pg-setting">
       {walk && (
@@ -27,7 +95,7 @@ export function ScoreFields({
             value={value.lead}
             items={['L', 'R'] as const}
             format={(v) => tx(v === 'L' ? 'pgPlantL' : 'pgPlantR')}
-            onChange={(lead) => onChange({ ...value, lead })}
+            onChange={(lead) => change({ ...value, lead })}
           />
         </>
       )}
@@ -49,10 +117,15 @@ export function ScoreFields({
               label={tx(label)}
               unit={unit}
               value={value[k]}
-              commit={(v) => onChange({ ...value, [k]: v })}
+              commit={(v) => change({ ...value, [k]: v })}
             />
           </div>
         ))}
+      <StopFields
+        take={take}
+        move={value}
+        onChange={(arrive) => onChange({ ...value, arrive })}
+      />
     </div>
   )
 }

@@ -31,6 +31,11 @@ export const takeLabels = {
   pgTakesAlike:
     'The takes are almost the same. Change the intensity and make them again.',
   pgTakesLeave: 'Leave comparison',
+  pgGazeWhen: 'Eyes on the prop',
+  pgGazeEarly: 'All the way',
+  pgGazeStop: 'On arrival',
+  pgGazeLate: 'After the stop',
+  pgTakesStops: 'The last step lands at frame {{n}}.',
   pgTakeBase: 'Original',
   pgTakeBoth: 'Side by side',
   pgTakeKeep: 'Keep this take',

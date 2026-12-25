@@ -271,6 +271,9 @@ export type ActingScore = {
   lead: 'L' | 'R'
   facing: number
   accents: []
+  // The frame at which the walk stops. Without it the walk fills the shot, or
+  // its first half when a pickup follows.
+  arrive?: number
 }
 export type MotionAlignment = 'source' | 'start' | 'end'
 export type MovementRequest = { source: PerformanceTake } & (

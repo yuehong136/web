@@ -5,7 +5,7 @@ import { useText } from '@/pages/creative/common'
 import { names } from '@/pages/creative/stage/motion-card'
 import { Menu, NumberField } from '@/pages/creative/stage/fields'
 import { bound } from '@/pages/creative/stage/curves'
-import { arms, hold, support } from '@/pages/creative/stage/motion-ops'
+import { arms, arrival, hold, support } from '@/pages/creative/stage/motion-ops'
 
 export function cueChoices(
   t: PerformanceTake,
@@ -27,9 +27,19 @@ export function cueChoices(
     return gait ? can(support) && !t.contacts?.clock : can(arms(side))
   })
 }
-export function cueFor(action: ActingCue['action'], frames: number) {
+// A hand reaches for the prop only after the walk, if there is one.
+const reachFrom = (
+  action: ActingCue['action'],
+  frames: number,
+  arrive?: number,
+) => (action === 'cross' ? arrival(frames, action, arrive) : 0)
+export function cueFor(
+  action: ActingCue['action'],
+  frames: number,
+  arrive?: number,
+) {
   if (action !== 'collect' && action !== 'cross') return { action }
-  const first = action === 'cross' ? Math.round((frames - 1) * 0.46) : 0
+  const first = reachFrom(action, frames, arrive)
   return {
     action,
     touch: bound(
@@ -80,9 +90,7 @@ export function CueFields({
           <NumberField
             label={tx('pgPinnedTime')}
             value={cue.touch}
-            min={
-              cue.action === 'cross' ? Math.round((frames - 1) * 0.46) + 2 : 2
-            }
+            min={reachFrom(cue.action, frames) + 2}
             max={frames - 9}
             commit={(touch) => revise({ ...cue, touch })}
           />

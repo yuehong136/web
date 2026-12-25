@@ -13,16 +13,20 @@ import { Tool, useText } from '@/pages/creative/common'
 import { useSession } from '@/pages/creative/session'
 import { Menu, NumberField } from '@/pages/creative/stage/fields'
 import { names } from '@/pages/creative/stage/motion-card'
+import { walks } from '@/pages/creative/stage/motion-ops'
+import { StopFields } from '@/pages/creative/stage/motion-options'
 import { usePlanners } from '@/pages/creative/stage/planners'
 import {
   acting,
   canSample,
   currentMove,
+  gazeChoices,
   moveChoices,
   moveFor,
   plainMove,
+  standsAt,
   styles,
-  walks,
+  type Gaze,
   type Move,
   type StyleName,
 } from '@/pages/creative/stage/takes'
@@ -43,6 +47,11 @@ const titles = {
   calm: ['pgTakeCalm', 'pgTakeCalmNote'],
   urgent: ['pgTakeUrgent', 'pgTakeUrgentNote'],
 } as const
+const gazeNames = {
+  early: 'pgGazeEarly',
+  stop: 'pgGazeStop',
+  late: 'pgGazeLate',
+} as const satisfies Record<Gaze, string>
 
 export function TakesEntry({ s, open }: { s: Stage; open: () => void }) {
   const tx = useText()
@@ -137,6 +146,7 @@ function GiveTakes({
     styled.map((style) => ({
       label: tx(titles[style][0]),
       strength: styles[style].strength,
+      gaze: 'stop' as Gaze,
     })),
   )
   const action =
@@ -148,21 +158,29 @@ function GiveTakes({
   const intent = sampled ? order.from : 'sequence'
   const labels = text.map((t) => t.label.trim())
   const named = labels.every(Boolean) && labels[0] !== labels[1]
-  const version = (i: 0 | 1) =>
-    acting(
-      s.current,
-      styled[i],
-      { label: labels[i], note: tx(titles[styled[i]][1]) },
-      text[i].strength,
-    )
+  const real = intent === 'locomotion'
+  const move = action && moveFor(s.current, action, base, order.steps, real)
+  const home = move && standsAt(s.current, move, order.steps, real)
+  const looks = action === 'approach' ? gazeChoices(s.frames, home) : []
+  const gazeOf = (i: number) =>
+    looks.includes(text[i].gaze) ? text[i].gaze : 'stop'
+  const version = (i: 0 | 1) => {
+    const gaze = gazeOf(i)
+    return {
+      ...acting(
+        s.current,
+        styled[i],
+        { label: labels[i], note: tx(titles[styled[i]][1]) },
+        text[i].strength,
+        home,
+      ),
+      ...(gaze === 'stop' ? {} : { gaze }),
+    }
+  }
   const placed = named ? order.place(intent) : null
   const body: GivenTakes | null =
-    placed && action
-      ? {
-          ...placed,
-          move: moveFor(s.current, action, base),
-          versions: [version(0), version(1)],
-        }
+    placed && move
+      ? { ...placed, move, versions: [version(0), version(1)] }
       : null
   const change = (i: number, patch: Partial<(typeof text)[number]>) =>
     write((old) => old.map((t, n) => (n === i ? { ...t, ...patch } : t)))
@@ -206,6 +224,12 @@ function GiveTakes({
               unit="cm"
               commit={(travel_cm) => shape({ ...base, travel_cm })}
             />
+            <StopFields
+              take={s.current}
+              move={{ ...base, action }}
+              sampled={real}
+              onChange={(arrive) => shape({ ...base, arrive })}
+            />
           </>
         )}
         <SkillField order={order} />
@@ -231,6 +255,18 @@ function GiveTakes({
             />
           </div>
           <p className="pg-help">{tx(titles[style][1])}</p>
+          {!!looks.length && (
+            <div className="pg-setting">
+              <span>{tx('pgGazeWhen')}</span>
+              <Menu
+                label={tx('pgGazeWhen') + ' · ' + (i ? 'B' : 'A')}
+                value={gazeOf(i)}
+                items={looks}
+                format={(k) => tx(gazeNames[k])}
+                onChange={(gaze) => change(i, { gaze })}
+              />
+            </div>
+          )}
         </section>
       ))}
       <OrderState s={s} order={order} submit={submit} />

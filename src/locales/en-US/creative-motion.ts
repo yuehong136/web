@@ -73,6 +73,13 @@ export const motionLabels = {
   pgStrength: 'Intensity',
   pgTravel: 'Travel',
   pgFacing: 'Turn',
+  pgStopWalk: 'Stops',
+  pgStopWhole: 'At the end of the shot',
+  pgStopUsual: 'As usual, frame {{n}}',
+  pgStopSet: 'At a frame',
+  pgStopFrame: 'Stop frame',
+  stop_out_of_reach:
+    'The walk cannot stop there. Each step takes at least 10 frames, and looking at the prop after the stop needs 15 more. Pick another frame or a shorter way.',
   pgLead: 'Lead foot',
   pgEmphasis: 'Accent',
   pgMirror: 'Mirror',
