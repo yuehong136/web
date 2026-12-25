@@ -157,10 +157,16 @@ const parts = {
       await page.waitForURL(/\/runs\/[0-9a-f]+$/)
       id = page.url().split('/').at(-1)
       await shows(page, '需要你填写')
-      const begun = Date.now()
-      await page.reload()
-      await shows(page, '需要你填写')
-      console.log('  form is back after a reload:', Date.now() - begun, 'ms')
+      const took = []
+      for (let turn = 0; turn < 7; turn += 1) {
+        const begun = Date.now()
+        await page.reload()
+        await shows(page, '需要你填写')
+        took.push(Date.now() - begun)
+      }
+      console.log('  form is back after a reload, ms:', took.join(' '))
+      const [, , , median] = took.sort((one, other) => one - other)
+      assert.ok(median < 2000, `The form takes ${median} ms to come back`)
       await page.close()
       const again = await open(context, runs('trip', id))
       await shows(again, '需要你填写')
@@ -586,7 +592,12 @@ try {
       }
     }
     network.switch('open')
-    for (const context of browser.contexts()) await context.close()
+    for (const context of browser.contexts()) {
+      // A page may just be asking for something.
+      for (const place of [context, ...context.pages()])
+        await place.unrouteAll({ behavior: 'ignoreErrors' })
+      await context.close()
+    }
     // A part that failed may have left a worker that hangs on to its runs.
     for (const name of Object.keys((await facts()).reached))
       await control('kill', { name }).catch(() => undefined)
