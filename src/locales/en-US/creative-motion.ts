@@ -87,6 +87,23 @@ export const motionLabels = {
   pgWholeBody: 'Full body',
   pgUpperBody: 'Upper body',
   pgLowerBody: 'Lower body',
+  pgTakeoverWhole:
+    'Takes over the whole shot, with the source at {{rate}}× speed. Select a range on the timeline to take over only that part.',
+  pgTakeoverRange:
+    'Takes over the selected range only, frames {{from}}–{{to}}, with the source at {{rate}}× speed. Steps need the whole shot.',
+  pgKeep: 'Frames to keep',
+  pgKeepAdd: 'Add frames to keep',
+  pgKeepFrom: 'Kept range {{i}}, first frame',
+  pgKeepTo: 'Kept range {{i}}, last frame',
+  pgKeepDrop: 'Remove kept range {{i}}',
+  pgKeptTitle: 'These frames keep the original',
+  pgKeptAsked: 'Marked by you',
+  pgKeptGrip: 'Prop handoff',
+  pgKeptEdit: 'Earlier local edit',
+  pgKeptShort: 'Gap under 12 frames',
+  pgFeetKept: 'Steps, wrists and fingers keep the original.',
+  takeover_empty:
+    'There is no frame to take over in this range. Frames you marked, prop handoffs, local edits that reach outside it and gaps under 12 frames keep the original. Widen the range or pick another.',
   pgApproach: 'Arrive',
   pgCollect: 'Pick up',
   pgCross: 'Walk & lift',

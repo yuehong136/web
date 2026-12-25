@@ -3,6 +3,7 @@ import { useText } from '@/pages/creative/common'
 import type {
   ActingScore,
   MotionPart,
+  MotionRegion,
   MotionAlignment,
 } from '@/api/creative-stage'
 import type { PerformanceTake } from '@/api/creative-performance'
@@ -13,6 +14,7 @@ import {
   stops,
   walks,
 } from '@/pages/creative/stage/motion-ops'
+import { grounded } from '@/pages/creative/stage/motion-takeover'
 
 // Where the walk stops: where it always did, or at a frame of the director's
 // that leaves the rest of the shot for what the body does standing.
@@ -129,8 +131,8 @@ export function ScoreFields({
     </div>
   )
 }
-export type Transfer = {
-  region: MotionPart
+export type Transfer<R extends MotionRegion = MotionPart> = {
+  region: R
   mirror: boolean
   alignment: MotionAlignment
 }
@@ -148,15 +150,20 @@ const partLabels = {
   body: 'pgWholeBody',
   upper: 'pgUpperBody',
   lower: 'pgLowerBody',
+  arm_l: 'pgArmL',
+  arm_r: 'pgArmR',
 } as const
-export function Parts({
+export const parts = ['body', 'upper', 'lower'] as const
+export function Parts<R extends MotionRegion>({
   value,
+  items,
   canAlign = true,
   onChange,
 }: {
   canAlign?: boolean
-  value: Transfer
-  onChange: (body: Transfer) => void
+  items: readonly R[]
+  value: Transfer<R>
+  onChange: (body: Transfer<R>) => void
 }) {
   const tx = useText()
   return (
@@ -164,18 +171,18 @@ export function Parts({
       <span>{tx('pgPart')}</span>
       <Menu
         label={tx('pgPart')}
-        items={['body', 'upper', 'lower'] as const}
+        items={items}
         value={value.region}
         format={(p) => tx(partLabels[p])}
         onChange={(region) =>
           onChange({
             ...value,
             region,
-            alignment: region === 'upper' ? 'source' : value.alignment,
+            alignment: grounded(region) ? value.alignment : 'source',
           })
         }
       />
-      {canAlign && value.region !== 'upper' && (
+      {canAlign && grounded(value.region) && (
         <>
           <span>{tx('pgRootPlacement')}</span>
           <Menu

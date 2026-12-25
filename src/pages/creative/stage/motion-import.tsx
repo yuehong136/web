@@ -5,7 +5,22 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useText } from '@/pages/creative/common'
 import { Menu } from '@/pages/creative/stage/fields'
-import { Parts, standard } from '@/pages/creative/stage/motion-options'
+import {
+  Parts,
+  standard,
+  type Transfer,
+} from '@/pages/creative/stage/motion-options'
+import {
+  clipHeld,
+  grounded,
+  HeldFrames,
+  importParts,
+  KeptReport,
+  localParts,
+  speed,
+} from '@/pages/creative/stage/motion-takeover'
+import type { MotionRegion } from '@/api/creative-stage'
+import type { MotionWindow } from '@/api/creative-performance'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import type { Rehearse } from '@/pages/creative/stage/move-library'
 import type { BvhSource, measureMotion } from '@/pages/creative/stage/bvh'
@@ -55,12 +70,13 @@ export function MotionImport({
   }>()
   const [[start, end], trim] = useState([0, 1])
   const [list, map] = useState<number[]>([])
-  const [opts, set] = useState<typeof standard>(() => {
+  const [opts, set] = useState<Transfer<MotionRegion>>(() => {
     // A timed handoff usually wants its approach to end at the prop.
     // Preserve the start of an unmarked walk instead of snapping to stage zero.
     const arrival = s.current.contacts?.grasp?.end
     return { ...standard, alignment: arrival ? 'end' : 'start' }
   })
+  const [held, hold] = useState<MotionWindow[]>([])
   const [pin, anchor] = useState(true)
   const [axis, up] = useState<'Y' | 'Z'>('Y')
   const [bad, fail] = useState(false)
@@ -68,6 +84,15 @@ export function MotionImport({
   const taken = new Set(list.filter((i) => i >= 0))
   const complete = taken.size === roles.length
   const fit = s.audition?.fit
+  // A range on the timeline is the time to take over. Steps need the whole shot.
+  const chosen = s.selected
+  const span = chosen ?? { start: 0, end: s.frames }
+  const region = chosen && grounded(opts.region) ? 'upper' : opts.region
+  const feet = grounded(region)
+  const keep = feet ? [] : clipHeld(held, span)
+  const pace = source
+    ? speed((end - start) * source.file.step, span.end - span.start)
+    : 1
   const joints = useMemo(() => {
     if (!source || !complete) return null
     try {
@@ -79,7 +104,7 @@ export function MotionImport({
   function range(a: number, b: number) {
     stop()
     s.pause()
-    s.seek(a !== start ? 0 : s.frames - 1)
+    s.seek(a !== start ? span.start : span.end - 1)
     trim([a, b])
   }
   async function select(asset: File) {
@@ -114,7 +139,11 @@ export function MotionImport({
       source: s.current,
       joints,
       ...opts,
-      plant: pin && opts.region !== 'upper',
+      region,
+      alignment: feet ? opts.alignment : 'source',
+      plant: pin && feet,
+      ...(chosen && { window: chosen }),
+      ...(keep.length > 0 && { keep }),
     })
   }
   return (
@@ -165,6 +194,7 @@ export function MotionImport({
             <MotionSource
               s={s}
               joints={joints}
+              span={span}
               start={start}
               end={end}
               last={source.file.frames - 1}
@@ -193,19 +223,22 @@ export function MotionImport({
               <strong>
                 {tx('pgImportedFrames', {
                   from: end - start + 1,
-                  to: s.frames,
+                  to: span.end - span.start,
                 })}
               </strong>
               <span>{tx('pgFitScale', { scale: fit.scale })}</span>
               <span>
                 {tx(
-                  fit.ground === 'detected'
-                    ? 'pgFitYes'
-                    : fit.ground === 'unresolved'
-                      ? 'pgFitNo'
-                      : 'pgFitOff',
+                  fit.kept
+                    ? 'pgFeetKept'
+                    : fit.ground === 'detected'
+                      ? 'pgFitYes'
+                      : fit.ground === 'unresolved'
+                        ? 'pgFitNo'
+                        : 'pgFitOff',
                 )}
               </span>
+              <KeptReport s={s} fit={fit} />
               {!!fit.limited.length && (
                 <details>
                   <summary>
@@ -216,15 +249,33 @@ export function MotionImport({
               )}
             </div>
           )}
-          <Parts
-            value={opts}
+          <p className="pg-help">
+            {tx(chosen ? 'pgTakeoverRange' : 'pgTakeoverWhole', {
+              from: span.start,
+              to: span.end - 1,
+              rate: pace.toFixed(2),
+            })}
+          </p>
+          <Parts<MotionRegion>
+            items={chosen ? localParts : importParts}
+            value={{ ...opts, region }}
             onChange={(v) => {
               stop()
               set(v)
             }}
           />
-          {opts.region !== 'upper' && (
+          {feet ? (
             <p className="pg-help">{tx('pgAlignHelp')}</p>
+          ) : (
+            <HeldFrames
+              s={s}
+              span={span}
+              held={held}
+              onChange={(rows) => {
+                stop()
+                hold(rows)
+              }}
+            />
           )}
           <div className="pg-setting">
             <span>{tx('pgVertical')}</span>
@@ -242,8 +293,8 @@ export function MotionImport({
             <Switch
               aria-label={tx('pgPinAuto')}
               size="sm"
-              checked={pin && opts.region !== 'upper'}
-              disabled={opts.region === 'upper'}
+              checked={pin && feet}
+              disabled={!feet}
               onCheckedChange={(v) => {
                 stop()
                 anchor(v)

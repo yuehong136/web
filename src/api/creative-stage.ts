@@ -12,6 +12,7 @@ import { matchesChecksum } from '@/api/creative-checksum'
 import { assetSchema, studioId, type Format } from '@/api/creative-document'
 import {
   performanceSchema,
+  type MotionWindow,
   type Movement,
   type PerformanceTake,
 } from '@/api/creative-performance'
@@ -286,14 +287,19 @@ export type MovementRequest = { source: PerformanceTake } & (
     }
 )
 export type MotionPart = 'body' | 'upper' | 'lower'
+export type MotionRegion = MotionPart | 'arm_l' | 'arm_r'
 export type SkeletonSample = { version: 'joints/1'; samples: number[][] }
 export type MotionMapping = {
   source: PerformanceTake
   joints: SkeletonSample
   alignment?: MotionAlignment
-  region: MotionPart
+  region: MotionRegion
   mirror: boolean
   plant: boolean
+  // Take over these frames of the shot only, and leave the kept ones as they
+  // are. Both need a region above the hips.
+  window?: MotionWindow
+  keep?: MotionWindow[]
 }
 const fitResult = z.object({
   draft: performanceSchema,
@@ -301,6 +307,18 @@ const fitResult = z.object({
   scale: z.number().positive(),
   limited: z.array(z.string().max(30)).max(50),
   ground: z.enum(['detected', 'unresolved', 'omitted']),
+  kept: z
+    .array(
+      z
+        .object({
+          start: z.int().nonnegative(),
+          end: z.int().positive(),
+          why: z.enum(['asked', 'grip', 'edit', 'short']),
+        })
+        .refine((w) => w.start < w.end),
+    )
+    .max(144)
+    .optional(),
 })
 export type FitResult = z.infer<typeof fitResult>
 export const stageAPI = {
