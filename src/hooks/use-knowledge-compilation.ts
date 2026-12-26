@@ -94,7 +94,7 @@ export function useDocumentCompilation(id: string, doc: Document) {
     mutationFn: async (action: 'stop' | 'parse' | string[]) => {
       if (action === 'stop') return stopDatasetDocuments(id, [doc.id])
       if (action === 'parse') return parseDatasetDocuments(id, [doc.id])
-      // Obtain the current parser configuration immediately before the write. Do not clobber another editor's selections.
+      // Check for edits, then patch only the group IDs. Stored parser settings may be read-only.
       const current = await readDocumentParser(id, doc.id)
       if (
         current.run === TaskStatus.RUNNING ||
@@ -107,7 +107,6 @@ export function useDocumentCompilation(id: string, doc: Document) {
         docId: doc.id,
         patch: {
           parser_config: {
-            ...current.parser_config,
             compilation_template_group_id: action,
           },
         },

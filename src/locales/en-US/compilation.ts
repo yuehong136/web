@@ -224,7 +224,7 @@ export const compilation = {
   parseNote:
     'Parsing rebuilds the chunks and structure of the selected document.',
   applyNote:
-    'Changing templates can reset parsing. Save your selection before parsing.',
+    'Saving keeps existing chunks and results. Your selection takes effect the next time you parse this document.',
   noDocuments: 'Upload a document to get started.',
   openDocuments: 'Open documents',
   output: 'Knowledge base results',

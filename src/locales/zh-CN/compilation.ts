@@ -207,7 +207,7 @@ export const compilation = {
   apply: '保存选择',
   parse: '解析文档',
   parseNote: '重新解析会重建所选文档的分块和结构。',
-  applyNote: '更改模板可能重置解析状态。请先保存选择，再解析。',
+  applyNote: '保存选择会保留已有分块和解析结果。新选择在下次解析时生效。',
   noDocuments: '先上传文档。',
   openDocuments: '查看文档',
   output: '知识库成果',
