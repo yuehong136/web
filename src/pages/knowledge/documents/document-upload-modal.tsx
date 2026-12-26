@@ -24,15 +24,17 @@ import { pendingFiles, startUploads } from '../uploads/upload-store'
 import type { UploadSelection } from './hooks/use-document-upload'
 import { TableFileColumnConfig } from './table-file-column-config'
 import {
+  acceptsTsv,
   isTableFile,
-  tableUploadOptions,
+  needsTableLookup,
+  type TableUpload,
   type TableUploadConfig,
 } from './table-upload-config'
 
 interface DocumentUploadModalProps {
   onClose: () => void
   kbId: string
-  isTableParser?: boolean
+  table?: TableUpload
   /** Files dropped on the page, already checked. */
   initial?: UploadSelection
 }
@@ -44,7 +46,7 @@ interface DocumentUploadModalProps {
 export function DocumentUploadModal({
   onClose,
   kbId,
-  isTableParser = false,
+  table = { kind: 'none' },
   initial,
 }: DocumentUploadModalProps) {
   const { t } = useTranslation()
@@ -77,24 +79,44 @@ export function DocumentUploadModal({
     [],
   )
 
+  const allowTsv = acceptsTsv(table)
   const check = useCallback(
     (chosen: File[], current: UploadFile[]) => {
-      const result = checkFiles(chosen, current, pendingFiles(kbId))
+      const result = checkFiles(chosen, current, pendingFiles(kbId), allowTsv)
       setRejected(result.rejected)
       return result.accepted
     },
-    [kbId],
+    [kbId, allowTsv],
   )
 
+  const waiting = files.some((file) => needsTableLookup(file, table))
+  // A TSV dropped before resolution might not be accepted by this pipeline.
+  const unsupported = files.filter(
+    (file) => !allowTsv && /\.tsv$/i.test(file.name),
+  )
+  const problems = [
+    ...rejected,
+    ...unsupported.map((file) => ({
+      name: file.name,
+      reason: 'type' as const,
+    })),
+  ]
+  const eligible = files.filter((file) => !unsupported.includes(file))
+  const blocked =
+    !eligible.length ||
+    (waiting &&
+      (table.kind === 'loading' ||
+        files.some((file) => /\.tsv$/i.test(file.name))))
   const start = () => {
+    if (blocked) return
     startUploads(
       kbId,
-      files.map((file) => ({
+      eligible.map((file) => ({
         file,
         // Each file's request carries its own roles, so two columns of the
         // same name in different files can never be mixed up.
-        parserConfig: isTableParser
-          ? tableUploadOptions(tableConfigs.current.get(file))?.parser_config
+        parserConfig: isTableFile(file, table)
+          ? tableConfigs.current.get(file)
           : undefined,
       })),
       { parse },
@@ -153,25 +175,42 @@ export function DocumentUploadModal({
               texts={uploadTexts}
             />
 
-            {rejected.length > 0 && (
+            {problems.length > 0 && (
               <div
                 role="alert"
                 className="scroll-area max-h-40 overflow-y-auto rounded-radius-lg bg-warning-soft p-space-md"
               >
-                <RejectedFiles files={rejected} />
+                <RejectedFiles files={problems} />
               </div>
             )}
 
-            {isTableParser &&
-              files
-                .filter(isTableFile)
-                .map((file) => (
-                  <TableFileColumnConfig
-                    key={file.uid}
-                    file={file}
-                    onChange={updateTableConfig}
-                  />
-                ))}
+            {waiting && table.kind === 'loading' && (
+              <output className="text-sm text-fg-muted">
+                {t('knowledge.documents.chunkMethodModal.pipelineLoading')}
+              </output>
+            )}
+            {waiting && table.kind === 'error' && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-space-sm text-sm text-fg-muted"
+              >
+                {t('knowledge.documents.chunkMethodModal.pipelineError')}
+                <Button variant="outline" size="sm" onClick={table.retry}>
+                  {t('knowledge.common.retry')}
+                </Button>
+              </div>
+            )}
+
+            {eligible
+              .filter((file) => isTableFile(file, table))
+              .map((file) => (
+                <TableFileColumnConfig
+                  key={file.uid}
+                  file={file}
+                  structured={table.kind === 'pipeline'}
+                  onChange={updateTableConfig}
+                />
+              ))}
 
             <div className="flex items-center justify-between gap-space-md rounded-radius-lg bg-sunken p-space-md">
               <div className="flex flex-col">
@@ -193,9 +232,9 @@ export function DocumentUploadModal({
               <Button variant="outline" onClick={onClose}>
                 {t('knowledge.common.cancel')}
               </Button>
-              <Button onClick={start} disabled={files.length === 0}>
+              <Button onClick={start} disabled={blocked}>
                 {t('knowledge.documents.upload.uploadCount', {
-                  count: files.length,
+                  count: eligible.length,
                 })}
               </Button>
             </div>

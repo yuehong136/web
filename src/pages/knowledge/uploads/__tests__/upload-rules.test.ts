@@ -16,6 +16,22 @@ const reasons = (result: ReturnType<typeof checkFiles>) =>
   result.rejected.map(({ name, reason }) => [name, reason])
 
 describe('checkFiles', () => {
+  it('only admits TSV for an enabled table pipeline and keeps all other checks', () => {
+    const rows = file('rows.TSV')
+    expect(reasons(checkFiles([rows]))).toEqual([['rows.TSV', 'type']])
+    const result = checkFiles(
+      [rows, rows, file('large.tsv', UPLOAD_MAX_SIZE + 1), file('bad.exe')],
+      [],
+      [],
+      true,
+    )
+    expect(result.accepted).toEqual([rows])
+    expect(reasons(result)).toEqual([
+      ['rows.TSV', 'duplicate'],
+      ['large.tsv', 'size'],
+      ['bad.exe', 'type'],
+    ])
+  })
   it('names every file it leaves out, with the reason', () => {
     const waiting = file('waiting.pdf')
     const result = checkFiles(

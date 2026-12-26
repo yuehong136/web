@@ -153,87 +153,105 @@ describe('document upload dialog', () => {
     expect(mocks.parse).not.toHaveBeenCalled()
   })
 
-  it('sends each spreadsheet with its own column roles', async () => {
-    Element.prototype.scrollIntoView = vi.fn()
-    const first = new File(['shared,a.b\n1,2'], 'first.csv', {
-      type: 'text/csv',
-    })
-    const second = new File(['shared,region\n3,4'], 'second.csv', {
-      type: 'text/csv',
-    })
-    await act(async () =>
-      root.render(
-        <DocumentUploadModal kbId="kb" isTableParser onClose={onClose} />,
-      ),
-    )
-    await pick(first, second)
-    await vi.waitFor(() =>
-      expect(
-        document.body.querySelectorAll('output')[0]?.textContent,
-      ).toContain(i18n.t('knowledge.documents.upload.tableHeadersScope')),
-    )
-    async function choose(label: string, value: string) {
+  it.each(['builtin', 'pipeline'] as const)(
+    'sends each spreadsheet with its own column roles for %s',
+    async (kind) => {
+      Element.prototype.scrollIntoView = vi.fn()
+      const first = new File(['shared,a.b\n1,2'], 'first.csv', {
+        type: 'text/csv',
+      })
+      const second =
+        kind === 'builtin'
+          ? new File(['shared,region\n3,4'], 'second.csv', {
+              type: 'text/csv',
+            })
+          : new File(['shared\tshared\tshared_2\n3\t4\t5'], 'second.tsv')
+      const selected = kind === 'pipeline' ? 'shared_3' : 'shared'
       await act(async () =>
-        document.body
-          .querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
-          .click(),
+        root.render(
+          <DocumentUploadModal
+            kbId="kb"
+            table={
+              kind === 'builtin' ? { kind } : { kind, suffixes: ['csv', 'tsv'] }
+            }
+            onClose={onClose}
+          />,
+        ),
       )
+      await pick(first, second)
       await vi.waitFor(() =>
         expect(
-          [
-            ...document.body.querySelectorAll<HTMLElement>('[role="option"]'),
-          ].map((item) => item.textContent?.trim()),
-        ).toContain(value),
+          document.body.querySelectorAll('output')[0]?.textContent,
+        ).toContain(i18n.t('knowledge.documents.upload.tableHeadersScope')),
+      )
+      async function choose(label: string, value: string) {
+        await act(async () =>
+          document.body
+            .querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+            .click(),
+        )
+        await vi.waitFor(() =>
+          expect(
+            [
+              ...document.body.querySelectorAll<HTMLElement>('[role="option"]'),
+            ].map((item) => item.textContent?.trim()),
+          ).toContain(value),
+        )
+        await act(async () =>
+          [...document.body.querySelectorAll<HTMLElement>('[role="option"]')]
+            .find((item) => item.textContent?.trim() === value)!
+            .click(),
+        )
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50))
+        })
+      }
+      await choose(
+        'first.csv: ' + i18n.t('knowledge.settings.configuration.table.mode'),
+        i18n.t('knowledge.settings.configuration.table.manual'),
+      )
+      await choose(
+        'first.csv: shared',
+        i18n.t('knowledge.settings.configuration.table.indexing'),
+      )
+      await choose(
+        second.name +
+          ': ' +
+          i18n.t('knowledge.settings.configuration.table.mode'),
+        i18n.t('knowledge.settings.configuration.table.manual'),
+      )
+      await choose(
+        `${second.name}: ${selected}`,
+        i18n.t('knowledge.settings.configuration.table.metadata'),
       )
       await act(async () =>
-        [...document.body.querySelectorAll<HTMLElement>('[role="option"]')]
-          .find((item) => item.textContent?.trim() === value)!
-          .click(),
+        button('knowledge.documents.upload.uploadCount', 2).click(),
       )
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      })
-    }
-    await choose(
-      'first.csv: ' + i18n.t('knowledge.settings.configuration.table.mode'),
-      i18n.t('knowledge.settings.configuration.table.manual'),
-    )
-    await choose(
-      'first.csv: shared',
-      i18n.t('knowledge.settings.configuration.table.indexing'),
-    )
-    await choose(
-      'second.csv: ' + i18n.t('knowledge.settings.configuration.table.mode'),
-      i18n.t('knowledge.settings.configuration.table.manual'),
-    )
-    await choose(
-      'second.csv: shared',
-      i18n.t('knowledge.settings.configuration.table.metadata'),
-    )
-    await act(async () =>
-      button('knowledge.documents.upload.uploadCount', 2).click(),
-    )
-    expect(mocks.upload).toHaveBeenNthCalledWith(
-      1,
-      'kb',
-      first,
-      expect.objectContaining({
-        parser_config: {
-          table_column_mode: 'manual',
-          table_column_roles: { shared: 'indexing', 'a.b': 'both' },
-        },
-      }),
-    )
-    expect(mocks.upload).toHaveBeenNthCalledWith(
-      2,
-      'kb',
-      second,
-      expect.objectContaining({
-        parser_config: {
-          table_column_mode: 'manual',
-          table_column_roles: { shared: 'metadata', region: 'both' },
-        },
-      }),
-    )
-  })
+      expect(mocks.upload).toHaveBeenNthCalledWith(
+        1,
+        'kb',
+        first,
+        expect.objectContaining({
+          parser_config: {
+            table_column_mode: 'manual',
+            table_column_roles: { shared: 'indexing', 'a.b': 'both' },
+          },
+        }),
+      )
+      expect(mocks.upload).toHaveBeenNthCalledWith(
+        2,
+        'kb',
+        second,
+        expect.objectContaining({
+          parser_config: {
+            table_column_mode: 'manual',
+            table_column_roles:
+              kind === 'builtin'
+                ? { shared: 'metadata', region: 'both' }
+                : { shared: 'both', shared_3: 'metadata', shared_2: 'both' },
+          },
+        }),
+      )
+    },
+  )
 })

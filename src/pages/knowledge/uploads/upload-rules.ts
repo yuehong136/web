@@ -34,9 +34,11 @@ const keyOf = (file: File) => `${file.name}-${file.size}`
 
 const nameOf = (file: File) => file.webkitRelativePath || file.name
 
-const isSupported = (name: string) =>
-  EXTENSIONS.has(name.slice(name.lastIndexOf('.') + 1).toLowerCase()) &&
-  name.lastIndexOf('.') > 0
+const isSupported = (name: string, allowTsv: boolean) => {
+  const separator = name.lastIndexOf('.')
+  const ext = name.slice(separator + 1).toLowerCase()
+  return separator > 0 && (EXTENSIONS.has(ext) || (allowTsv && ext === 'tsv'))
+}
 
 /**
  * Splits chosen files into those to upload and those left out, each with its
@@ -47,13 +49,14 @@ export function checkFiles(
   files: readonly File[],
   listed: readonly File[] = [],
   queued: readonly File[] = [],
+  allowTsv = false,
 ): { accepted: File[]; rejected: RejectedFile[] } {
   const seen = new Set([...listed, ...queued].map(keyOf))
   const accepted: File[] = []
   const rejected: RejectedFile[] = []
   for (const file of files) {
     if (SYSTEM_FILE.test(file.name)) continue
-    const reason: RejectReason | undefined = !isSupported(file.name)
+    const reason: RejectReason | undefined = !isSupported(file.name, allowTsv)
       ? 'type'
       : file.size > UPLOAD_MAX_SIZE
         ? 'size'
