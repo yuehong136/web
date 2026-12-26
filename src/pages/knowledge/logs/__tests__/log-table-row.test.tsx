@@ -199,12 +199,22 @@ describe('log pagination request ownership', () => {
                       component_name: 'Parser',
                       params: {
                         setups: {
+                          pdf: { output_format: 'markdown' },
+                          doc: { output_format: 'markdown' },
+                          unknown: { output_format: 'private setup' },
                           'text&code': {
                             output_format: 'json',
                             prompt: 'hidden prompt',
                           },
                         },
-                        outputs: { json: { value: 'private result' } },
+                        pdf: { output_format: 'json', prompt: 'hidden prompt' },
+                        doc: { suffix: ['doc'] },
+                        spreadsheet: { output_format: 'html' },
+                        outputs: {
+                          output_format: 'private',
+                          json: { value: 'private result' },
+                        },
+                        runtime: { output_format: 'private trace' },
                       },
                     },
                   },
@@ -261,6 +271,9 @@ describe('log pagination request ownership', () => {
       if (kb === 'a') {
         expect(definition?.textContent).toContain('File → Parser')
         expect(definition?.textContent).toContain('text&code → json')
+        expect(definition?.textContent).toContain('pdf → json')
+        expect(definition?.textContent).toContain('spreadsheet → html')
+        expect(definition?.textContent).not.toContain('→ markdown')
         expect(container.textContent).not.toMatch(/private|hidden prompt/)
         expect(definition?.querySelector('button,textarea,input')).toBeNull()
       } else expect(definition).toBeNull()
