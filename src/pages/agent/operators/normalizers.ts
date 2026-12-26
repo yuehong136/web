@@ -22,7 +22,8 @@ import {
 import {
   normalizeParserFormForStore,
   serializeParserFormForDsl,
-} from '../form/parser/utils'
+  restoreParserForm,
+} from '../form/parser/families'
 import {
   normalizeRetrievalFormForStore,
   serializeRetrievalFormForDsl,
@@ -155,9 +156,17 @@ function normalizeWikipediaTool(tool: AgentToolEntry) {
 }
 
 function normalizeTokenizer(form: FormRecord = {}) {
-  return Array.isArray(form.setups) && !form.setups.length
-    ? { ...form, setups: {} }
-    : form
+  // Embeddings belong to the dataset. Keep other saved tokenizer options.
+  const normalized = { ...form }
+  delete normalized.embedding_model
+  if (form.setups && typeof form.setups === 'object') {
+    const setups: FormRecord = Array.isArray(form.setups)
+      ? {}
+      : { ...form.setups }
+    delete setups.embedding_model
+    normalized.setups = setups
+  }
+  return normalized
 }
 
 function restoreOperatorForm(
@@ -167,27 +176,8 @@ function restoreOperatorForm(
 ) {
   if (operator === Operator.Iteration || operator === Operator.Extractor)
     return { ...component, ...graph }
-  if (
-    operator === Operator.Parser &&
-    Array.isArray(graph?.setups) &&
-    component?.setups &&
-    typeof component.setups === 'object'
-  ) {
-    const definitions = component.setups as FormRecord
-    return {
-      ...graph,
-      setups: graph.setups.map((item: FormRecord) => {
-        if (!item || typeof item.fileFormat !== 'string') return item
-        const original = definitions[item.fileFormat]
-        if (!original || typeof original !== 'object') return item
-        const { suffix, enable_multi_column } = original as FormRecord
-        return { suffix, enable_multi_column, ...item }
-      }),
-    }
-  }
+  if (operator === Operator.Parser) return restoreParserForm(graph, component)
   if (operator !== Operator.Tokenizer) return graph ?? component
-  // Older book templates put an empty list in the editor while the executable
-  // component can carry the dataset's embedding model. Keep object settings.
   const restored = { ...component, ...graph }
   const fallback = component?.setups
   if (fallback && typeof fallback === 'object' && !Array.isArray(fallback)) {
@@ -298,6 +288,7 @@ const dslNormalizers: Partial<
   [Operator.Invoke]: serializeInvokeFormForDsl,
   [Operator.VariableAggregator]: serializeVariableAggregatorFormForDsl,
   [Operator.Parser]: serializeParserFormForDsl,
+  [Operator.Tokenizer]: normalizeTokenizer,
   [Operator.TokenChunker]: serializeTokenChunkerFormForDsl,
   [Operator.TitleChunker]: serializeTitleChunkerFormForDsl,
   [Operator.Extractor]: serializeExtractorFormForDsl,

@@ -927,18 +927,17 @@ test('high-risk rebuilt operators serialize UI-only form state back to backend r
     },
   })
 
-  const parserParams = (dsl.components['parser-1']?.obj.params || {}) as {
-    setups?: Record<
-      string,
-      {
-        preprocess?: string[]
-        suffix?: string[]
-        flatten_media_to_text?: boolean
-        prompt?: string
-        llm_id?: string
-      }
-    >
-  }
+  const parserParams = (dsl.components['parser-1']?.obj.params || {}) as Record<
+    string,
+    {
+      preprocess?: string[]
+      suffix?: string[]
+      flatten_media_to_text?: boolean
+      prompt?: string
+      llm_id?: string
+    }
+  >
+  assert.ok(!('setups' in parserParams))
   const tokenChunkerParams = (dsl.components['TokenChunker:token-1']?.obj
     .params || {}) as {
     delimiters?: string[]
@@ -966,15 +965,12 @@ test('high-risk rebuilt operators serialize UI-only form state back to backend r
     meta_data_filter?: { method?: string }
   }
 
-  assert.deepEqual(parserParams.setups?.pdf?.preprocess, [
-    'main_content',
-    'title',
-  ])
-  assert.deepEqual(parserParams.setups?.pdf?.suffix, ['pdf'])
-  assert.equal(parserParams.setups?.pdf?.flatten_media_to_text, true)
-  assert.deepEqual(parserParams.setups?.video?.suffix, ['mp4', 'avi', 'mkv'])
-  assert.equal(parserParams.setups?.video?.llm_id, 'vision-model@OpenAI')
-  assert.equal(parserParams.setups?.video?.prompt, 'describe the clip')
+  assert.deepEqual(parserParams.pdf?.preprocess, ['main_content', 'title'])
+  assert.deepEqual(parserParams.pdf?.suffix, ['pdf'])
+  assert.equal(parserParams.pdf?.flatten_media_to_text, true)
+  assert.deepEqual(parserParams.video?.suffix, ['mp4', 'avi', 'mkv'])
+  assert.equal(parserParams.video?.llm_id, 'vision-model@OpenAI')
+  assert.equal(parserParams.video?.prompt, 'describe the clip')
   assert.equal(
     dsl.components['TokenChunker:token-1']?.obj.component_name,
     Operator.TokenChunker,
@@ -1500,7 +1496,7 @@ test('fixed ingestion chunkers survive editing and a fresh import with their edg
   }
 })
 
-test('legacy book editors keep tokenizer model overrides and normalize only the empty setup list', () => {
+test('legacy book editors remove tokenizer model overrides and preserve other settings', () => {
   const id = 'Tokenizer:last'
   const graph = buildInitialGraph(AgentCanvasType.PIPELINE)
   const tokenizer = buildGraphNode(Operator.Tokenizer, { id })
@@ -1508,12 +1504,18 @@ test('legacy book editors keep tokenizer model overrides and normalize only the 
   const dsl = serializeGraphToDsl({ graph })
   const component = dsl.components[id]
   assert.ok(component)
-  for (const previous of [undefined, { embedding_model: 'a'.repeat(32) }]) {
+  for (const previous of [
+    undefined,
+    { embedding_model: 'a'.repeat(32), weight: 0 },
+  ]) {
     component.obj.params.setups = previous
     tokenizer.data.form = { setups: [] }
     const restored = deserializeDslToGraph(dsl).graph
     const saved = serializeGraphToDsl({ graph: restored })
-    assert.deepEqual(saved.components[id]?.obj.params.setups, previous ?? {})
+    assert.deepEqual(
+      saved.components[id]?.obj.params.setups,
+      previous ? { weight: 0 } : {},
+    )
     assert.deepEqual(
       (
         saved.graph?.nodes.find((node) => node.id === id)?.data.form as Record<
@@ -1521,7 +1523,7 @@ test('legacy book editors keep tokenizer model overrides and normalize only the 
           unknown
         >
       )?.setups,
-      previous ?? {},
+      previous ? { weight: 0 } : {},
     )
   }
 })
@@ -1533,9 +1535,11 @@ test('paper and audio pipelines keep multi-column reading and explicit suffixes 
   const dsl = serializeGraphToDsl({ graph })
   const component = dsl.components[parser.id]
   assert.ok(component)
-  component.obj.params.setups = {
-    audio: { suffix: ['wav'] },
-    pdf: { enable_multi_column: true },
+  component.obj.params = {
+    setups: {
+      audio: { suffix: ['wav'] },
+      pdf: { enable_multi_column: true },
+    },
   }
   parser.data.form = {
     setups: [
@@ -1546,7 +1550,8 @@ test('paper and audio pipelines keep multi-column reading and explicit suffixes 
   const restored = deserializeDslToGraph(dsl).graph
   const params = serializeGraphToDsl({ graph: restored }).components[parser.id]
     ?.obj.params
-  const setups = params?.setups as Record<string, Record<string, unknown>>
+  assert.ok(params && !('setups' in params))
+  const setups = params as Record<string, Record<string, unknown>>
   assert.deepEqual(setups.audio?.suffix, ['wav'])
   assert.equal(setups.pdf?.enable_multi_column, true)
 })

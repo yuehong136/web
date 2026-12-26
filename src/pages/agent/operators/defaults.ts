@@ -158,6 +158,18 @@ export function mergeOperatorFormWithDefaults(
   operator: OperatorType,
   form?: Record<string, unknown>,
 ): Record<string, unknown> {
+  if (operator === Operator.Parser) {
+    // Merging the initial array by index would re-add removed families.
+    return normalizeOperatorFormForStore(operator, form)
+  }
+  if (
+    operator === Operator.Extractor &&
+    form &&
+    !('field_name' in form) &&
+    ('auto_keywords' in form || 'auto_questions' in form)
+  ) {
+    return normalizeOperatorFormForStore(operator, form)
+  }
   if (operator === Operator.TitleChunker) {
     // Its normalizer owns defaults and legacy levels/rules/hierarchy migration.
     return normalizeOperatorFormForStore(operator, form)
@@ -173,10 +185,6 @@ export function mergeOperatorFormWithDefaults(
 
   if (operator === Operator.PipelineChunker && 'inputs' in nextForm) {
     mergedForm.inputs = nextForm.inputs
-  }
-
-  if (operator === Operator.Parser && 'setups' in nextForm) {
-    mergedForm.setups = nextForm.setups
   }
 
   if (operator === Operator.TokenChunker) {

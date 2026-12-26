@@ -392,7 +392,9 @@ export function normalizeParserSetup(
   const outputFormat =
     normalizeOptionalString(rawValue.output_format) || baseValue.output_format
   const parseMethod =
-    normalizeOptionalString(rawValue.parse_method) || baseValue.parse_method
+    normalizeOptionalString(rawValue.parse_method) ||
+    normalizeOptionalString(rawValue.layout_recognizer) ||
+    baseValue.parse_method
 
   return {
     ...baseValue,
@@ -569,28 +571,15 @@ export function serializeParserSetupsForDsl(value: unknown) {
         normalizeBoolean(item.flatten_media_to_text, false) ?? false
     }
 
+    if (item.fileFormat === ParserFileType.Spreadsheet) {
+      nextSetup.column_mode = item.column_mode
+      nextSetup.column_names = item.column_names
+      nextSetup.column_roles = item.column_roles
+    }
     acc[item.fileFormat] = stripUndefined({
       ...nextSetup,
       ...normalizeParserCleanup(item.fileFormat, item),
     })
     return acc
   }, {})
-}
-
-export function normalizeParserFormForStore(
-  form: Record<string, unknown> = {},
-) {
-  return {
-    ...form,
-    outputs: parserOutputs,
-    setups: normalizeParserSetupsForStore(form.setups),
-  }
-}
-
-export function serializeParserFormForDsl(form: Record<string, unknown> = {}) {
-  return {
-    ...form,
-    outputs: parserOutputs,
-    setups: serializeParserSetupsForDsl(form.setups),
-  }
 }
