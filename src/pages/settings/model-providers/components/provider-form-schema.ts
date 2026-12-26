@@ -115,9 +115,11 @@ export function createProviderDraft(
         : (initial?.type ?? getDefaultModelType(provider)),
     modelName: initial
       ? getEditableModelName(initial.name, provider)
-      : provider === 'Azure-OpenAI'
-        ? 'gpt-3.5-turbo'
-        : '',
+      : ['MinerU', 'OpenDataLoader', 'SoMark'].includes(provider)
+        ? provider + '-model'
+        : provider === 'Azure-OpenAI'
+          ? 'gpt-3.5-turbo'
+          : '',
     maxTokens: initial?.max_tokens ?? 8192,
     vision: initial?.type === 'image2text' && !initial.model_types?.length,
     isTools: initial?.is_tools ?? false,

@@ -7,6 +7,10 @@ export default {
       'Manage workspace configuration, team capabilities, and developer access.',
     models: {
       somark: {
+        mainland: 'Mainland China',
+        international: 'International',
+        purchase: 'Buy API credits',
+        keys: 'Manage API keys',
         description:
           'Use this OCR model to parse PDF files in your datasets and pipelines.',
         keyHint:

@@ -6,6 +6,10 @@ export default {
     description: '统一管理工作空间配置、团队能力和开发者接入能力。',
     models: {
       somark: {
+        mainland: '中国大陆',
+        international: '国际站',
+        purchase: '购买 API 额度',
+        keys: '管理 API 密钥',
         description: '在知识库和处理流程中使用此 OCR 模型解析 PDF 文件。',
         keyHint: '使用 SoMark 云服务时须提供密钥。自建服务请向管理员确认。',
         cloudKeyRequired: '请输入 SoMark 云服务的 API 密钥。',

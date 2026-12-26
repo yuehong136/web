@@ -509,3 +509,17 @@ test('Bedrock accepts rerank and vision registrations with the same role in both
     assert.equal(payload.instance.api_key, candidate.api_key)
   }
 })
+
+test('OCR presets seed new drafts only and keep saved names and private addresses', () => {
+  for (const provider of ['MinerU', 'OpenDataLoader', 'SoMark']) {
+    assert.equal(createProviderDraft(provider).modelName, provider + '-model')
+    const restored = createProviderDraft(provider, {
+      name: 'stored',
+      type: 'ocr',
+      used_token: 0,
+      api_base: 'https://somark.tech/api/v1',
+    })
+    assert.equal(restored.modelName, 'stored')
+    assert.equal(restored.baseUrl, 'https://somark.tech/api/v1')
+  }
+})
