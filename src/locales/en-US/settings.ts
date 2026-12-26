@@ -375,6 +375,7 @@ export default {
         noneConnected: 'No provider is connected yet.',
         back: 'Back to list',
         notConnected: '{{name}} is not connected yet.',
+        website: '{{name}} website',
         docs: 'Setup guide',
         addConnection: 'Add connection',
         editConnection: 'Edit connection',

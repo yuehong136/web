@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ExternalLink, RefreshCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
-import { FACTORY_DOC_LINKS } from '../constants'
+import { providerLinks } from '../constants'
 import type { ApiKeyModalProps } from './api-key-modal-utils'
 import { ModelConfigurationHeader } from './model-configuration-header'
 import { ProviderFormFields } from './provider-form-fields'
@@ -56,6 +56,7 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
     if (name === 'isTools') setToolsChanged(true)
     setDraft((current) => changeProviderDraft(current, name, value))
   }
+  const { docs } = providerLinks(provider)
   const paddle = provider === 'PaddleOCR'
   const imageCheck =
     provider === 'BFL' ||
@@ -157,9 +158,9 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
         </fieldset>
         <DialogFooter className="flex-col gap-space-base sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-space-base">
-            {FACTORY_DOC_LINKS[provider] && (
+            {docs && (
               <a
-                href={FACTORY_DOC_LINKS[provider]}
+                href={docs}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-space-xs text-sm text-accent-fg hover:underline"

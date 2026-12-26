@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import { useProviderInstances } from '@/hooks/use-model-provider-request'
 import { getCurrentLanguage } from '@/locales/i18n'
-import { FACTORY_DOC_LINKS } from '../constants'
+import { providerLinks } from '../constants'
 import { ConnectionRow } from './connection-row'
 import { ModelMutationError } from './model-mutation-error'
 import {
@@ -88,7 +88,7 @@ export function ProviderDetail({
       return failing.length ? { instance, failing } : null
     })
     .find((item) => item !== null)
-  const doc = FACTORY_DOC_LINKS[name]
+  const { website, docs } = providerLinks(name)
   return (
     <article
       aria-label={name}
@@ -98,15 +98,30 @@ export function ProviderDetail({
       <header className="flex flex-wrap items-center gap-space-md">
         <ProviderLogo provider={name} size="lg" />
         <div className="flex min-w-0 flex-1 basis-48 flex-col">
-          <h2 className="truncate text-base font-semibold text-fg">{name}</h2>
+          <div className="flex min-w-0 items-center gap-space-2xs">
+            <h2 className="truncate text-base font-semibold text-fg">{name}</h2>
+            {website && (
+              <Button asChild variant="ghost" size="icon-sm">
+                <a
+                  href={website}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  title={t('settings.models.workspace.website', { name })}
+                  aria-label={t('settings.models.workspace.website', { name })}
+                >
+                  <ExternalLink aria-hidden className="size-icon-sm" />
+                </a>
+              </Button>
+            )}
+          </div>
           <p className="text-xs text-fg-muted tabular-nums">
             {facts.join(' · ')}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-space-sm">
-          {doc ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-space-sm">
+          {docs && docs !== website ? (
             <Button asChild variant="ghost" size="sm">
-              <a href={doc} target="_blank" rel="noreferrer noopener">
+              <a href={docs} target="_blank" rel="noreferrer noopener">
                 {t('settings.models.workspace.docs')}
                 <ExternalLink aria-hidden className="size-icon-xs" />
               </a>

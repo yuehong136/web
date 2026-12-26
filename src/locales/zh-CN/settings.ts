@@ -345,6 +345,7 @@ export default {
         noneConnected: '还没有连接提供商。',
         back: '返回列表',
         notConnected: '还没有连接 {{name}}。',
+        website: '{{name}} 官网',
         docs: '接入文档',
         addConnection: '添加连接',
         editConnection: '编辑连接',
