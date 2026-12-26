@@ -698,7 +698,12 @@ it('waits for both New API credentials and invalidates verification after editin
 
 it('reserves just the connection name in the discovery-only form without sending credentials', async () => {
   const saved = vi.fn()
-  mocks.draft.mockResolvedValue({})
+  const draft = {
+    id: 'a'.repeat(32),
+    provider_name: 'New API',
+    instance_name: 'Reserved',
+  }
+  mocks.draft.mockResolvedValue(draft)
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
@@ -706,7 +711,7 @@ it('reserves just the connection name in the discovery-only form without sending
           provider="New API"
           initialKey="fixture"
           close={close}
-          onDraftSaved={saved}
+          onSaved={saved}
         />
       </QueryClientProvider>,
     ),
@@ -715,7 +720,7 @@ it('reserves just the connection name in the discovery-only form without sending
   await click(button('Save name only'))
   expect(mocks.draft).not.toHaveBeenCalled()
   await click(button('Confirm'))
-  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(draft))
   expect(mocks.draft).toHaveBeenCalledWith('New API', 'Reserved')
   expect(mocks.discover).not.toHaveBeenCalled()
   expect(mocks.create).not.toHaveBeenCalled()

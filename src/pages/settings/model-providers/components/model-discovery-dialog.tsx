@@ -8,6 +8,7 @@ import type {
   InstanceInput,
   InstanceModelInput,
   ModelDiscoveryPage,
+  ModelInstance,
 } from '@/api/llm-provider-types'
 import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import { useAuthStore } from '@/stores/auth'
@@ -60,7 +61,7 @@ type Props = {
   provider: string
   close: () => void
   configureManually?: () => void
-  onDraftSaved?: () => void
+  onSaved?: (created: ModelInstance) => void
   /** A key the user already pasted elsewhere (provider catalog). */
   initialKey?: string
 }
@@ -75,7 +76,7 @@ function ModelDiscoveryForm({
   provider,
   close,
   configureManually,
-  onDraftSaved,
+  onSaved,
   initialKey = '',
 }: Props) {
   const { t } = useTranslation()
@@ -107,7 +108,7 @@ function ModelDiscoveryForm({
   const scrollArea = useProviderFeedback<HTMLDivElement>(
     failure ?? (verified ? true : null),
   )
-  const mutation = useModelProviderMutation()
+  const mutation = useModelProviderMutation<ModelInstance>()
   const controller = useRef<AbortController | null>(null)
   const generation = useRef(0)
   useEffect(
@@ -241,16 +242,16 @@ function ModelDiscoveryForm({
       ...candidate(),
     }
     try {
-      await mutation.mutateAsync(async (isCurrent) => {
+      const created = await mutation.mutateAsync(async (isCurrent) => {
         if (!isCurrent() || !operation.current())
           throw new DOMException('Aborted', 'AbortError')
-        await modelProvidersAPI.createInstance(
+        return modelProvidersAPI.createInstance(
           provider,
           payload!,
           operation.signal,
         )
       })
-      if (operation.current()) close()
+      if (operation.current()) (onSaved ?? close)(created)
     } catch {
       if (operation.current()) {
         setFailure('save')
@@ -344,7 +345,7 @@ function ModelDiscoveryForm({
             <SaveConnectionDraft
               provider={provider}
               name={name.trim()}
-              onSaved={onDraftSaved ?? close}
+              onSaved={onSaved ?? close}
             />
             <Button
               type="button"

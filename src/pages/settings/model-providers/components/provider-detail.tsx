@@ -32,6 +32,8 @@ export function ProviderDetail({
   defaults,
   index,
   gatewayDefault,
+  editing,
+  onEditingChange,
   onAddConnection,
   onRemoved,
 }: {
@@ -44,13 +46,14 @@ export function ProviderDetail({
   index: GatewayIndex
   /** Opens the connect dialog for this provider. */
   onAddConnection: () => void
+  editing: string | null
+  onEditingChange: (id: string | null) => void
   /** Called after the provider was deleted. */
   onRemoved: () => void
 }) {
   const { t } = useTranslation()
   const instances = useProviderInstances(name)
   const mutation = useModelProviderMutation()
-  const [editing, setEditing] = useState<string | null>(null)
   const [removing, setRemoving] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
   const list = (items: string[]) =>
@@ -160,7 +163,7 @@ export function ProviderDetail({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setEditing(trouble.instance.id)}
+            onClick={() => onEditingChange(trouble.instance.id)}
           >
             {t('settings.models.workspace.editConnection')}
           </Button>
@@ -212,7 +215,7 @@ export function ProviderDetail({
                   tone={owned ? modelsTone(t, owned, index) : 'neutral'}
                   editing={editing === instance.id}
                   onEditingChange={(open) =>
-                    setEditing(open ? instance.id : null)
+                    onEditingChange(open ? instance.id : null)
                   }
                 />
               )

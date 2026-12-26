@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Boxes, HardDrive, Plug, Plus } from 'lucide-react'
 import { apiClient } from '@/api/client'
+import type { ModelInstance } from '@/api/llm-provider-types'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import { SettingsTemplate } from '@/components/page-templates/settings-template'
 import {
@@ -62,7 +63,12 @@ export function ModelProvidersPage() {
   const selection: ModelsSelection = providerParam
     ? { kind: 'provider', name: providerParam }
     : { kind: 'defaults' }
-  const select = (next: ModelsSelection | null) =>
+  const [editing, setEditing] = useState<string | null>(null)
+  const select = (
+    next: ModelsSelection | null,
+    instanceId: string | null = null,
+  ) => {
+    setEditing(instanceId)
     setParams(
       next === null
         ? {}
@@ -71,6 +77,7 @@ export function ModelProvidersPage() {
           : { view: 'defaults' },
       { replace: true },
     )
+  }
 
   const providers = useModelProviders()
   const models = useTenantModels()
@@ -79,7 +86,7 @@ export function ModelProvidersPage() {
   const index = useMemo(() => gatewayIndex(catalog.data), [catalog.data])
 
   const [catalogOpen, setCatalogOpen] = useState(false)
-  const mutation = useModelProviderMutation()
+  const mutation = useModelProviderMutation<ModelInstance>()
   const { factories } = useFetchFactories()
   const [manualMode, setManualMode] = useState(false)
   const [provider, setProvider] = useState('')
@@ -94,8 +101,9 @@ export function ModelProvidersPage() {
     setRegion('')
     setManualMode(false)
   }
-  const savedDraft = () => {
-    select({ kind: 'provider', name: provider })
+  // Follow the saved ID across sorting and refetches. Names may repeat.
+  const savedConnection = (created: ModelInstance) => {
+    select({ kind: 'provider', name: created.provider_name }, created.id)
     close()
   }
   const open = (value: string, key = '') => {
@@ -200,6 +208,8 @@ export function ModelProvidersPage() {
             <ProviderDetail
               gatewayDefault={catalog.data?.new_models_enabled}
               key={selection.name}
+              editing={editing}
+              onEditingChange={setEditing}
               name={selection.name}
               models={models.data?.filter(
                 (model) => model.provider_name === selection.name,
@@ -260,7 +270,7 @@ export function ModelProvidersPage() {
           initialKey={pastedKey}
           close={close}
           configureManually={() => setManualMode(true)}
-          onDraftSaved={savedDraft}
+          onSaved={savedConnection}
         />
       )}
       <ApiKeyModal
@@ -292,13 +302,14 @@ export function ModelProvidersPage() {
             fields,
             region,
           )
-          await mutation.mutateAsync(async (isCurrent) =>
+          const created = await mutation.mutateAsync(async (isCurrent) =>
             saveProviderInstance({
               provider,
               payload,
               isCurrent,
             }),
           )
+          savedConnection(created)
         }}
       >
         {(invalidate) => (
@@ -315,7 +326,7 @@ export function ModelProvidersPage() {
             <SaveConnectionDraft
               provider={provider}
               name={name.trim()}
-              onSaved={savedDraft}
+              onSaved={savedConnection}
             />
             <ProviderRegionField
               provider={provider}

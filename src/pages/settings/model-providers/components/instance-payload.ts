@@ -163,6 +163,7 @@ export async function saveProviderInstance({
     if (!isCurrent()) throw new DOMException('Request superseded', 'AbortError')
   }
   current()
-  await api.createInstance(provider, payload.instance)
+  const created = await api.createInstance(provider, payload.instance)
   current()
+  return created
 }

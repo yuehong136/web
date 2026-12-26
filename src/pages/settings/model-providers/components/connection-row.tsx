@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { KeyRound, MapPin } from 'lucide-react'
 import { APIError } from '@/api/client'
@@ -47,6 +47,15 @@ export function ConnectionRow({
 }) {
   const { t } = useTranslation()
   const nameInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!editing) return
+    // Wait until the creation dialog has restored focus to its trigger.
+    const frame = requestAnimationFrame(() => {
+      nameInput.current?.focus({ preventScroll: true })
+      nameInput.current?.scrollIntoView?.({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [editing])
   const [draftName, setDraftName] = useState(instance.instance_name)
   const [nameError, setNameError] = useState<
     'nameTaken' | 'invalidName' | null

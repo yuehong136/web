@@ -476,15 +476,26 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         invalid()
       return draft.data
     },
-    createInstance: (
+    createInstance: async (
       provider: string,
       input: InstanceInput,
       signal?: AbortSignal,
-    ) =>
-      apiClient.post(`${providerPath(provider)}/instances`, input, {
-        ...rest,
-        signal,
-      }),
+    ) => {
+      const created = instanceSchema.safeParse(
+        await apiClient.post(`${providerPath(provider)}/instances`, input, {
+          ...rest,
+          signal,
+        }),
+      )
+      if (
+        !created.success ||
+        !modelIdSchema.safeParse(created.data.id).success ||
+        created.data.instance_name !== input.instance_name ||
+        created.data.status !== 'active'
+      )
+        invalid()
+      return created.data
+    },
     updateInstance: (
       provider: string,
       instance: string,

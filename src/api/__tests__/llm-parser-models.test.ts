@@ -227,16 +227,30 @@ test('encodes management identities, preserves empty instance catalogs, and send
     'fetch',
     async (input: string | URL | Request, init?: RequestInit) => {
       calls.push({ url: new URL(String(input)), init })
-      return response(true)
+      return response(
+        init?.method === 'POST'
+          ? {
+              id: fixtureId(3),
+              provider_id: 'p',
+              provider_name: 'a/b',
+              instance_name: 'primary',
+              has_api_key: true,
+              base_url: '',
+              region: '',
+              status: 'active',
+            }
+          : true,
+      )
     },
   )
-  await modelProvidersAPI.createInstance('a/b', {
+  const created = await modelProvidersAPI.createInstance('a/b', {
     instance_name: 'primary',
     api_key: 'synthetic',
     base_url: '',
     region: '',
     model_ids: [],
   })
+  assert.equal(created.id, fixtureId(3))
   await modelProvidersAPI.updateInstance('a/b', 'name @1', {
     api_key: '',
     region: '',
