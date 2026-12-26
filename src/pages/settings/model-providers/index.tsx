@@ -25,6 +25,10 @@ import {
   useTenantModels,
 } from '@/hooks/use-model-provider-request'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth'
+import { ConnectionBatchPanel } from './components/connection-batch-panel'
+import type { NewConnection } from './components/connection-batch'
+import { useConnectionBatch } from './components/use-connection-batch'
 import { ApiKeyModal } from './components/api-key-modal'
 import { ImageUsageDialog } from './components/image-usage-dialog'
 import {
@@ -55,6 +59,33 @@ const ProviderDetail = lazyPanel(async () => ({
  * and the detail take turns.
  */
 export function ModelProvidersPage() {
+  const owner = useAuthStore((state) =>
+    [state.user?.id, state.user?.tenant_id].join(':'),
+  )
+  return <ModelProvidersForOwner key={owner} />
+}
+
+function ModelProvidersForOwner() {
+  const [params] = useSearchParams()
+  const [editing, setEditing] = useState<string | null>(null)
+  // Keep only the selected row ID. A different tenant or provider gets a new
+  // workspace, so open forms and queued credentials cannot cross that boundary.
+  return (
+    <ModelProviderWorkspace
+      key={params.get('provider')}
+      editing={editing}
+      setEditing={setEditing}
+    />
+  )
+}
+
+function ModelProviderWorkspace({
+  editing,
+  setEditing,
+}: {
+  editing: string | null
+  setEditing: (id: string | null) => void
+}) {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const providerParam = params.get('provider')
@@ -63,7 +94,6 @@ export function ModelProvidersPage() {
   const selection: ModelsSelection = providerParam
     ? { kind: 'provider', name: providerParam }
     : { kind: 'defaults' }
-  const [editing, setEditing] = useState<string | null>(null)
   const select = (
     next: ModelsSelection | null,
     instanceId: string | null = null,
@@ -88,6 +118,7 @@ export function ModelProvidersPage() {
   const [catalogOpen, setCatalogOpen] = useState(false)
   const mutation = useModelProviderMutation<ModelInstance>()
   const { factories } = useFetchFactories()
+  const [staged, setStaged] = useState<NewConnection>()
   const [manualMode, setManualMode] = useState(false)
   const [provider, setProvider] = useState('')
   const [pastedKey, setPastedKey] = useState('')
@@ -95,6 +126,7 @@ export function ModelProvidersPage() {
   const [region, setRegion] = useState('')
   const providerUrls = factories.find((item) => item.name === provider)?.url
   const close = () => {
+    setStaged(undefined)
     setProvider('')
     setPastedKey('')
     setName('')
@@ -106,7 +138,10 @@ export function ModelProvidersPage() {
     select({ kind: 'provider', name: created.provider_name }, created.id)
     close()
   }
+  const batch = useConnectionBatch(savedConnection)
   const open = (value: string, key = '') => {
+    if (batch.saving || (batch.active && batch.provider !== value)) return
+    setEditing(null)
     close()
     setCatalogOpen(false)
     setPastedKey(key)
@@ -185,7 +220,9 @@ export function ModelProvidersPage() {
           index={index}
           selection={selection}
           onSelect={select}
-          onConnect={() => setCatalogOpen(true)}
+          onConnect={() =>
+            batch.active ? open(batch.provider) : setCatalogOpen(true)
+          }
         />
         <div
           className={cn(
@@ -206,6 +243,7 @@ export function ModelProvidersPage() {
             <SystemSetting />
           ) : connected.some((item) => item.name === selection.name) ? (
             <ProviderDetail
+              batch={batch}
               gatewayDefault={catalog.data?.new_models_enabled}
               key={selection.name}
               editing={editing}
@@ -251,13 +289,34 @@ export function ModelProvidersPage() {
               size="sm"
               leftIcon={<Plus aria-hidden className="size-icon-sm" />}
               onClick={() => setCatalogOpen(true)}
+              disabled={batch.active || batch.saving}
             >
               {t('settings.models.connectProvider')}
             </Button>
           </>
         }
       >
-        {body}
+        {batch.active && (
+          <ConnectionBatchPanel
+            batch={batch}
+            connected={connected.some((item) => item.name === batch.provider)}
+            editing={editing !== null}
+            open={(entry) => {
+              if (entry?.kind === 'update') {
+                setEditing(entry.id)
+                return
+              }
+              open(batch.provider)
+              if (entry) {
+                setStaged(entry)
+                setName(entry.input.instance_name)
+                setRegion(entry.input.region)
+                setManualMode(!!entry.manual)
+              }
+            }}
+          />
+        )}
+        {(!batch.active || providerParam === batch.provider) && body}
       </SettingsTemplate>
       <ProviderCatalogDialog
         open={catalogOpen}
@@ -269,13 +328,33 @@ export function ModelProvidersPage() {
           provider={provider}
           initialKey={pastedKey}
           close={close}
-          configureManually={() => setManualMode(true)}
+          configureManually={staged ? undefined : () => setManualMode(true)}
+          stageOnly={batch.active}
+          staged={staged}
+          onStage={(input, discovery) =>
+            batch.stageNew(provider, { input, discovery }, staged?.id)
+          }
           onSaved={savedConnection}
         />
       )}
       <ApiKeyModal
         isOpen={!!provider && (!supportsModelDiscovery(provider) || manualMode)}
         providerName={provider}
+        stageOnly={batch.active}
+        staged={staged?.manual}
+        onStage={(manual, key, url, fields = {}) =>
+          batch.stageNew(
+            provider,
+            {
+              manual,
+              input: {
+                instance_name: name.trim(),
+                ...buildConnectionCandidate(provider, key, url, fields, region),
+              },
+            },
+            staged?.id,
+          )
+        }
         defaultUrl={providerUrls?.default}
         initialKey={pastedKey}
         onClose={close}
@@ -294,22 +373,21 @@ export function ModelProvidersPage() {
           return { isValid: true, logs: '' }
         }}
         onSave={async (key, baseUrl, fields = {}) => {
-          const payload = buildInstancePayload(
-            provider,
-            name,
-            key,
-            baseUrl,
-            fields,
-            region,
-          )
-          const created = await mutation.mutateAsync(async (isCurrent) =>
-            saveProviderInstance({
-              provider,
-              payload,
-              isCurrent,
-            }),
-          )
-          savedConnection(created)
+          let payload: ReturnType<typeof buildInstancePayload> | undefined =
+            buildInstancePayload(provider, name, key, baseUrl, fields, region)
+          try {
+            const created = await mutation.mutateAsync(async (isCurrent) =>
+              saveProviderInstance({
+                provider,
+                payload: payload!,
+                isCurrent,
+              }),
+            )
+            savedConnection(created)
+          } finally {
+            // The mutation callback remains cached after the editor unmounts.
+            payload = undefined
+          }
         }}
       >
         {(invalidate) => (
@@ -323,11 +401,13 @@ export function ModelProvidersPage() {
               onChange={(event) => setName(event.target.value)}
               required
             />
-            <SaveConnectionDraft
-              provider={provider}
-              name={name.trim()}
-              onSaved={savedConnection}
-            />
+            {!batch.active && (
+              <SaveConnectionDraft
+                provider={provider}
+                name={name.trim()}
+                onSaved={savedConnection}
+              />
+            )}
             <ProviderRegionField
               provider={provider}
               value={region}

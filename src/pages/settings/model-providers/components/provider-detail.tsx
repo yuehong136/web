@@ -12,6 +12,7 @@ import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import { useProviderInstances } from '@/hooks/use-model-provider-request'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { providerLinks } from '../constants'
+import type { ConnectionBatch } from './use-connection-batch'
 import { ConnectionRow } from './connection-row'
 import { ModelMutationError } from './model-mutation-error'
 import {
@@ -26,6 +27,7 @@ import { ProviderModels } from './provider-models'
  * that needs attention, its connections, and its models.
  */
 export function ProviderDetail({
+  batch,
   name,
   models,
   modelsFailed,
@@ -37,6 +39,7 @@ export function ProviderDetail({
   onAddConnection,
   onRemoved,
 }: {
+  batch?: ConnectionBatch
   gatewayDefault?: boolean
   name: string
   /** This provider's models; undefined while the inventory loads. */
@@ -131,6 +134,7 @@ export function ProviderDetail({
             variant="outline"
             size="sm"
             leftIcon={<Plus aria-hidden className="size-icon-sm" />}
+            disabled={batch?.saving || (editing !== null && !!batch?.active)}
             onClick={onAddConnection}
           >
             {t('settings.models.workspace.addConnection')}
@@ -138,6 +142,7 @@ export function ProviderDetail({
           <Button
             variant="ghost"
             size="sm"
+            disabled={batch?.active || batch?.saving}
             className="text-danger-fg"
             onClick={() => {
               setFailure(null)
@@ -219,7 +224,11 @@ export function ProviderDetail({
               return (
                 <ConnectionRow
                   gatewayDefault={gatewayDefault}
-                  key={instance.id}
+                  batch={batch}
+                  key={
+                    instance.id +
+                    (editing === instance.id ? ':open' : ':closed')
+                  }
                   instance={instance}
                   modelCount={owned?.length}
                   mayProbeImage={owned?.some(

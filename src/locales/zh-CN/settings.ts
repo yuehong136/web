@@ -336,6 +336,20 @@ export default {
           danger: '有模型不可用',
         },
       },
+      batch: {
+        title: '{{provider}} · 待保存（{{count}}）',
+        hint: '更改只暂存在当前页面，切换提供商或离开页面会丢失。',
+        finish: '请先暂存或取消正在编辑的连接，再保存全部更改。',
+        stage: '加入批量',
+        apply: '更新草稿',
+        save: '保存全部',
+        discard: '放弃全部',
+        remove: '移除',
+        new: '新连接 {{index}}',
+        stale: '此连接已发生变化。请移除草稿，重新编辑最新连接。',
+        invalidConfig: '请检查连接地址、区域和凭据。',
+        failed: '此连接保存失败。请修正后重试，已保存的连接不会重复提交。',
+      },
       workspace: {
         description:
           '连接模型提供商、管理每个连接下的模型，并为各用途指定默认模型。',

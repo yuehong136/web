@@ -1,9 +1,41 @@
 import { modelProvidersAPI } from '@/api/llm-providers'
 import type {
   InstanceInput,
+  InstanceModelInput,
   ConnectionCandidate,
 } from '@/api/llm-provider-types'
 import { modelTypesSchema } from '@/api/llm-provider-types'
+
+// Only provider protocols supported by the discovery endpoint use this form.
+export const supportsModelDiscovery = (provider: string) =>
+  [
+    'Ollama',
+    'Fish Audio',
+    'MinerU',
+    'OpenRouter',
+    'OpenAI-API-Compatible',
+    'New API',
+    'FunASR',
+    'RAGcon',
+    'VLLM',
+    'LM-Studio',
+    'Xinference',
+    'LocalAI',
+    'BaiduYiyan',
+    'VolcEngine',
+  ].includes(provider)
+
+/** Presentation metadata must never leak into model registration payloads. */
+export function discoveredModelRegistration(
+  model: InstanceModelInput,
+): InstanceModelInput {
+  return {
+    model_name: model.model_name,
+    model_types: [...model.model_types],
+    max_tokens: model.max_tokens,
+    is_tools: model.is_tools,
+  }
+}
 
 /** Only exact official hosts imply a region; custom endpoints require an explicit choice. */
 export function resolveInstanceRegion(

@@ -454,6 +454,7 @@ it('discovers VolcEngine without an endpoint and verifies and saves the exact se
       </QueryClientProvider>,
     ),
   )
+  expect(button('Find models').disabled).toBe(true)
   await change('discovery-key', 'synthetic-ark-key')
   await change('discovery-instance-name', 'Ark connection')
   await click(button('Find models'))

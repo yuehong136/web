@@ -34,6 +34,7 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
   const { t } = useTranslation()
   const { providerName: provider, initialValues, onClose } = props
   const [draft, setDraft] = useState(() => {
+    if (props.staged) return props.staged
     const created = createProviderDraft(
       provider,
       initialValues,
@@ -189,7 +190,7 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
               </Button>
             )}
           </div>
-          <div className="flex gap-space-base">
+          <div className="flex flex-wrap justify-end gap-space-sm">
             <Button
               variant="outline"
               onClick={onClose}
@@ -197,16 +198,31 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
             >
               {t('common.cancel')}
             </Button>
-            <Button
-              onClick={() => void actions.run('save')}
-              disabled={!!actions.busy}
-            >
-              {t(
-                actions.busy === 'save'
-                  ? 'settings.models.paddleOCR.saving'
-                  : 'common.save',
-              )}
-            </Button>
+            {props.onStage && (
+              <Button
+                variant={props.stageOnly ? 'default' : 'outline'}
+                disabled={!!actions.busy}
+                onClick={() => void actions.run('stage')}
+              >
+                {t(
+                  props.staged
+                    ? 'settings.models.batch.apply'
+                    : 'settings.models.batch.stage',
+                )}
+              </Button>
+            )}
+            {!props.stageOnly && (
+              <Button
+                onClick={() => void actions.run('save')}
+                disabled={!!actions.busy}
+              >
+                {t(
+                  actions.busy === 'save'
+                    ? 'settings.models.paddleOCR.saving'
+                    : 'common.save',
+                )}
+              </Button>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>

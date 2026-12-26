@@ -5,7 +5,17 @@ import type {
   MyLLMModel,
 } from '@/stores/model'
 
+import type { ProviderDraft } from './provider-form-schema'
+
 export interface ApiKeyModalProps {
+  staged?: ProviderDraft
+  stageOnly?: boolean
+  onStage?: (
+    draft: ProviderDraft,
+    key: string,
+    baseUrl?: string,
+    fields?: Record<string, unknown>,
+  ) => void
   children?: ReactNode | ((invalidate: () => void) => ReactNode)
   isOpen: boolean
   onClose: () => void

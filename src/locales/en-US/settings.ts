@@ -366,6 +366,22 @@ export default {
           danger: 'Some models are unavailable',
         },
       },
+      batch: {
+        title: '{{provider}} · Pending changes ({{count}})',
+        hint: 'Changes stay in this page until you save. Switching providers discards them.',
+        finish: 'Apply or cancel the open edit before saving all changes.',
+        stage: 'Add to batch',
+        apply: 'Update draft',
+        save: 'Save all',
+        discard: 'Discard all',
+        remove: 'Remove',
+        new: 'New connection {{index}}',
+        stale:
+          'This connection changed elsewhere. Remove the draft and edit the latest connection.',
+        invalidConfig: 'Check the connection address, region and credential.',
+        failed:
+          'Could not save this connection. Correct it and retry. Completed changes will not be sent again.',
+      },
       workspace: {
         description:
           'Connect model providers, manage the models of each connection and choose the default model for each use.',
