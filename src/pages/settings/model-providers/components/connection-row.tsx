@@ -10,7 +10,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import {
   StatusLight,
   type StatusTone,

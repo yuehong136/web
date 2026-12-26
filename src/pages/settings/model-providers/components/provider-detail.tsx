@@ -8,10 +8,8 @@ import { PageErrorState, PageLoadingState } from '@/components/patterns'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import {
-  useModelProviderMutation,
-  useProviderInstances,
-} from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
+import { useProviderInstances } from '@/hooks/use-model-provider-request'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { FACTORY_DOC_LINKS } from '../constants'
 import { ConnectionRow } from './connection-row'

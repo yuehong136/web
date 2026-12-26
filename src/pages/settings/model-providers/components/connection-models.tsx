@@ -25,9 +25,9 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import {
   useInstanceCatalog,
-  useModelProviderMutation,
   useTenantModels,
 } from '@/hooks/use-model-provider-request'
 import { getCurrentLanguage } from '@/locales/i18n'

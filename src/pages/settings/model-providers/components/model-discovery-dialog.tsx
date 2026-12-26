@@ -9,7 +9,7 @@ import type {
   InstanceModelInput,
   ModelDiscoveryPage,
 } from '@/api/llm-provider-types'
-import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import { useAuthStore } from '@/stores/auth'
 import { DEFAULT_BASE_URLS } from '../constants'
 import { SaveConnectionDraft } from './save-connection-draft'

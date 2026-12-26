@@ -4,7 +4,7 @@ import { APIError } from '@/api/client'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 
 /** Name reservation intentionally takes no connection credentials. */
 export function SaveConnectionDraft({

@@ -10,6 +10,7 @@ import {
   useModelProviders,
   useTenantModels,
 } from '@/hooks/use-model-provider-request'
+import { modelGatewayKeys } from '@/hooks/use-model-gateway-request'
 import i18n from '@/locales/i18n'
 import { APIError } from '@/api/client'
 import { modelDeletionReferences } from '@/api/llm-reference-error'
@@ -828,6 +829,10 @@ it('compares per connection, preserves filters on cancel, retries atomic additio
     document.querySelector('[role="alertdialog"] [role="alert"]'),
   ).not.toBeNull()
   expect(mocks.importModels).toHaveBeenCalledTimes(1)
+  const catalog = modelGatewayKeys.catalog()
+  const overview = modelGatewayKeys.overview(7)
+  client.setQueryData(catalog, { models: [] })
+  client.setQueryData(overview, { count: 0 })
   mocks.models.mockResolvedValue([presets[0], presets[1], presets[2]])
   await confirm()
   expect(mocks.importModels.mock.calls).toEqual(
@@ -843,6 +848,8 @@ it('compares per connection, preserves filters on cancel, retries atomic additio
   )
   expect(mocks.addModel).not.toHaveBeenCalled()
   expect(document.body.textContent).toContain('Added 2.')
+  expect(client.getQueryState(catalog)?.isInvalidated).toBe(true)
+  expect(client.getQueryState(overview)?.isInvalidated).toBe(true)
   await clickCatalog('Registered')
   await clickCatalog('Remove matching models (3)')
   expect(mocks.deleteModel).not.toHaveBeenCalled()
