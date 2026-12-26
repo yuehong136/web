@@ -12,6 +12,7 @@ import type { KnowledgeBase } from '@/types/api'
 
 const createKnowledge = vi.hoisted(() => vi.fn())
 const defaults = vi.hoisted(() => ({
+  builtinEmbedding: undefined as string | undefined,
   tenantInfo: null as { tenant_id: string; embd_id: string } | null,
 }))
 vi.mock('@/hooks/use-builtin-parsers', () => ({
@@ -236,4 +237,26 @@ it('clears a previous tenant draft and resets the model on reset or reopening', 
   await act(async () => root.render(<Probe />))
   expect(form.formData.name).toBe('')
   expect(form.formData.embd_id).toBe('second@Provider')
+})
+
+it('submits a configured TEI default verbatim and hides it when an opaque default takes over', async () => {
+  const name = 'org/embed @rev'
+  defaults.builtinEmbedding = name
+  try {
+    defaults.tenantInfo = { tenant_id: 'owner', embd_id: name + '@Builtin' }
+    await act(async () => root.render(<Probe />))
+    await act(async () => form.handleNameChange('TEI dataset'))
+    expect(form.builtinEmbedding).toBe(name)
+    createKnowledge.mockResolvedValue({ kb_id: 'created-id' })
+    await act(async () => form.submit())
+    expect(createKnowledge).toHaveBeenCalledWith(
+      expect.objectContaining({ embd_id: name + '@Builtin' }),
+    )
+    defaults.tenantInfo = { tenant_id: 'owner', embd_id: 'a'.repeat(32) }
+    await act(async () => root.render(<Probe />))
+    expect(form.builtinEmbedding).toBeUndefined()
+    expect(form.formData.embd_id).toBe('a'.repeat(32))
+  } finally {
+    defaults.builtinEmbedding = undefined
+  }
 })

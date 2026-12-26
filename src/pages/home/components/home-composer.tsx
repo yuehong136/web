@@ -214,6 +214,16 @@ export function HomeComposer({
     <ChatInputBox
       inputRef={sender}
       inputValue={value}
+      transcriptionScope={
+        user?.id
+          ? JSON.stringify([
+              user.id,
+              user.tenant_id,
+              selectedAppIds,
+              selectedConversationId,
+            ])
+          : undefined
+      }
       quote={quote}
       onQuoteChange={onQuoteChange}
       onInputChange={change}

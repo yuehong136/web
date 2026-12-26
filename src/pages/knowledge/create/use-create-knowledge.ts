@@ -19,7 +19,7 @@ export const useCreateKnowledge = ({
   const { t } = useTranslation()
   const { createKnowledge } = useCreateKnowledgeRequest()
 
-  const { tenantInfo } = useDefaultModelRequest()
+  const { tenantInfo, builtinEmbedding } = useDefaultModelRequest()
   const [modelTouched, setModelTouched] = useState(false)
   const [tenantId, setTenantId] = useState(tenantInfo?.tenant_id)
   const [draft, setFormData] = useState<CreateKnowledgeFormValues>(
@@ -134,6 +134,10 @@ export const useCreateKnowledge = ({
   )
 
   return {
+    builtinEmbedding:
+      builtinEmbedding && tenantInfo?.embd_id === builtinEmbedding + '@Builtin'
+        ? builtinEmbedding
+        : undefined,
     canSubmit,
     parsers,
     formData,

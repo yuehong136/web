@@ -16,7 +16,10 @@ import {
 import { type MyLLMProvider } from '@/stores/model'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { useDefaultModelRequest } from '@/hooks/use-default-model-request'
-import { modelOptions } from '@/components/models/model-select-options'
+import {
+  embeddingOptions,
+  modelOptions,
+} from '@/components/models/model-select-options'
 import { ModelSelect } from '@/components/models/model-select'
 import type { TenantInfo } from '@/types/team'
 import type { TenantModelSettings } from '@/api/auth'
@@ -89,6 +92,7 @@ export function SystemSetting() {
       key={request.tenantInfo.tenant_id}
       tenant={request.tenantInfo}
       defaultModels={request.defaultModels}
+      builtinChoice={request.builtinEmbedding}
       models={models.myLLMs}
       saving={request.update.isPending}
       modelsFailed={models.isError}
@@ -104,6 +108,7 @@ export function SystemSetting() {
 function DefaultModelsForm({
   tenant,
   defaultModels,
+  builtinChoice,
   models,
   saving,
   modelsFailed,
@@ -113,6 +118,7 @@ function DefaultModelsForm({
 }: {
   tenant: TenantInfo
   defaultModels: ModelDefault[]
+  builtinChoice?: string
   models: MyLLMProvider
   saving: boolean
   modelsFailed: boolean
@@ -134,6 +140,8 @@ function DefaultModelsForm({
     (model) =>
       model.model_type === 'embedding' &&
       model.model_id === '' &&
+      model.enable &&
+      !builtinChoice &&
       model.model_provider === 'Builtin' &&
       model.model_instance === 'default' &&
       Boolean(model.model_name) &&
@@ -160,7 +168,9 @@ function DefaultModelsForm({
   const options = Object.fromEntries(
     MODEL_FIELDS.map(({ field, types }) => [
       field,
-      modelOptions(models, types),
+      field === 'embd_id'
+        ? embeddingOptions(models, builtinChoice)
+        : modelOptions(models, types),
     ]),
   ) as Record<ModelField, ReturnType<typeof modelOptions>>
 
