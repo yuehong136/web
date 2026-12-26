@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { knowledgeAPI } from '@/api/knowledge'
 import { apiClient } from '@/api/client'
+import { toast } from '@/lib/toast'
 import { queryClient } from '@/lib/query-client'
 import i18n, { ensureRouteNamespaces } from '@/locales/i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -409,6 +410,8 @@ it('keeps the submitted document owner and preserves a newer form after late suc
 })
 
 it('suppresses duplicate create requests and preserves the draft after failure', async () => {
+  vi.spyOn(toast, 'error').mockReturnValue('failed-add')
+  const dismiss = vi.spyOn(toast, 'dismiss')
   let rejectCreate!: (reason: Error) => void
   const create = vi
     .spyOn(knowledgeAPI.document, 'createChunk')
@@ -438,6 +441,14 @@ it('suppresses duplicate create requests and preserves the draft after failure',
   expect(controller.addForm.addChunkModalOpen).toBe(true)
   expect(controller.addForm.content).toBe('Recoverable draft')
   expect(controller.addForm.importantKwd).toEqual(['retained keyword'])
+  expect(controller.created).toBeNull()
+  create.mockResolvedValue('saved-id')
+  await act(async () => controller.handleCreateChunk())
+  expect(dismiss).toHaveBeenCalledExactlyOnceWith('failed-add')
+  expect(controller.created).toEqual({
+    id: 'saved-id',
+    text: 'Recoverable draft',
+  })
   expect(document.body.textContent).not.toContain('Private backend details')
 })
 

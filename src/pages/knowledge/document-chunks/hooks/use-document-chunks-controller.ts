@@ -59,12 +59,19 @@ export const useDocumentChunksController = (
     setCurrentScope({ ownerKey, generation: currentScope.generation + 1 })
   }
   const scope = useRef<typeof currentScope | null>(currentScope)
+  const creationError = useRef<string | number | undefined>(undefined)
+  const dismissCreationError = useCallback(() => {
+    if (creationError.current === undefined) return
+    toast.dismiss(creationError.current)
+    creationError.current = undefined
+  }, [])
   useLayoutEffect(() => {
     scope.current = currentScope
     return () => {
       scope.current = null
+      dismissCreationError()
     }
-  }, [currentScope])
+  }, [currentScope, dismissCreationError])
   const generation = currentScope.generation
   const locks = useRef(new Map<Operation, number>())
   const [pendingOperations, setPendingOperations] = useState<{
@@ -204,7 +211,10 @@ export const useDocumentChunksController = (
           const forbidden =
             error instanceof APIError &&
             (error.status === 403 || error.code === '109')
-          toast.error(t(forbidden ? 'common.errors.forbidden' : errorKey))
+          const notification = toast.error(
+            t(forbidden ? 'common.errors.forbidden' : errorKey),
+          )
+          if (operation === 'create') creationError.current = notification
         }
         return false
       } finally {
@@ -327,6 +337,8 @@ export const useDocumentChunksController = (
       'create',
       'knowledge.chunks.errors.create',
       async (isCurrent) => {
+        // A fast retry can succeed while the previous failure is still on screen.
+        dismissCreationError()
         const payload = await addForm.toPayloadAsync()
         if (!isCurrent()) return
         const id = await actions.createChunk(payload)
@@ -336,7 +348,7 @@ export const useDocumentChunksController = (
         }
       },
     )
-  }, [actions, addForm, runOperation])
+  }, [actions, addForm, dismissCreationError, runOperation])
 
   const handleEditChunk = useCallback(
     async (onSaved: () => void | Promise<void> = editForm.reset) => {
