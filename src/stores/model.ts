@@ -312,6 +312,7 @@ export const LLMFactory = {
   JinaAI: 'jinaai',
   SentenceTransformers: 'sentence-transformers',
   GPUStack: 'GPUStack',
+  FunASR: 'FunASR',
   VLLM: 'VLLM',
   GiteeAI: 'GiteeAI',
   // 新增厂商
@@ -404,6 +405,7 @@ export const IconMap: Record<string, string> = {
   [LLMFactory.JinaAI]: 'jina',
   [LLMFactory.SentenceTransformers]: 'sentence-transformers',
   [LLMFactory.GPUStack]: 'gpustack',
+  [LLMFactory.FunASR]: 'funasr',
   [LLMFactory.VLLM]: 'vllm',
   [LLMFactory.GiteeAI]: 'gitee-ai',
   [LLMFactory.XAI]: 'xai',

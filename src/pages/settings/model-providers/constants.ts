@@ -90,6 +90,7 @@ export const LOCAL_MODEL_FACTORIES = [
   'OpenRouter',
   'HuggingFace',
   'GPUStack',
+  'FunASR',
   'VLLM',
   'ModelScope',
   'RAGcon',
@@ -126,6 +127,7 @@ export const FACTORY_DOC_LINKS: Record<string, string> = {
   HuggingFace:
     'https://huggingface.co/docs/text-embeddings-inference/quick_tour',
   GPUStack: 'https://docs.gpustack.ai/latest/quickstart',
+  FunASR: 'https://github.com/modelscope/FunASR',
   VLLM: 'https://docs.vllm.ai/en/latest/',
   Kling: 'https://klingai.com/dev',
   VolcEngine: 'https://www.volcengine.com/docs/82379/1302008',
@@ -219,6 +221,7 @@ export const FACTORY_MODEL_TYPES: Record<
   SoMark: [{ value: 'ocr', label: 'OCR' }],
   PaddleOCR: [{ value: 'ocr', label: 'OCR' }],
   OpenDataLoader: [{ value: 'ocr', label: 'OCR' }],
+  FunASR: [{ value: 'speech2text', label: 'Speech2Text' }],
   RAGcon: [
     { value: 'chat', label: 'Chat' },
     { value: 'embedding', label: 'Embedding' },
@@ -244,6 +247,7 @@ export const DEFAULT_BASE_URLS: Record<string, string> = {
   Xinference: 'http://localhost:9997',
   LocalAI: 'http://localhost:8080',
   'LM-Studio': 'http://localhost:1234',
+  FunASR: 'http://localhost:8000/v1',
   VLLM: 'http://localhost:8000',
   GPUStack: 'http://localhost:8000',
   RAGcon: 'https://connect.ragcon.com/v1',

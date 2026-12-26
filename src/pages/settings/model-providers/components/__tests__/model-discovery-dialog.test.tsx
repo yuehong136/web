@@ -394,6 +394,8 @@ it('enables only providers with an implemented discovery contract', () => {
     'OpenRouter',
     'OpenAI-API-Compatible',
     'New API',
+    'FunASR',
+    'RAGcon',
     'VLLM',
     'LM-Studio',
     'Xinference',
@@ -726,3 +728,69 @@ it('reserves just the connection name in the discovery-only form without sending
   expect(mocks.create).not.toHaveBeenCalled()
   expect(mocks.verify).not.toHaveBeenCalled()
 })
+
+it.each([
+  ['FunASR', 'http://localhost:8000/v1', '', 'sensevoice'],
+  ['RAGcon', 'https://connect.ragcon.com/v1', 'synthetic-key', 'whisper-1'],
+])(
+  'discovers and saves a speech deployment on %s',
+  async (provider, base, key, deployment) => {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <ModelDiscoveryDialog provider={provider} close={close} />
+        </QueryClientProvider>,
+      ),
+    )
+    expect(
+      (document.getElementById('discovery-url') as HTMLInputElement).value,
+    ).toBe(base)
+    if (key) {
+      expect(button('Find models').disabled).toBe(true)
+      await change('discovery-key', key)
+    }
+    await change('discovery-url', '')
+    expect(button('Find models').disabled).toBe(true)
+    await change('discovery-url', base)
+    const item = {
+      model_name: deployment,
+      model_types: ['speech2text'],
+      is_tools: false,
+      max_tokens: 8192,
+    }
+    mocks.discover
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockResolvedValueOnce({
+        items: [
+          { ...item, source: 'remote', display_name: deployment, features: [] },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 100,
+      })
+    await click(button('Find models'))
+    expect(mocks.create).not.toHaveBeenCalled()
+    await click(button('Find models'))
+    await choose(deployment)
+    await change('discovery-instance-name', 'audio')
+    await click(button('Test connection'))
+    const candidate = {
+      api_key: key,
+      base_url: base,
+      region: '',
+      model_ids: [],
+      custom_models: [item],
+    }
+    expect(mocks.verify).toHaveBeenCalledWith(
+      provider,
+      candidate,
+      expect.any(AbortSignal),
+    )
+    await click(button('Save'))
+    expect(mocks.create).toHaveBeenCalledWith(
+      provider,
+      { instance_name: 'audio', ...candidate },
+      expect.any(AbortSignal),
+    )
+  },
+)

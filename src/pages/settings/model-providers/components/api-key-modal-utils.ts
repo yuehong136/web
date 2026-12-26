@@ -101,7 +101,8 @@ type OpenDataLoaderParamsResult =
 
 export const getDefaultModelType = (providerName: string): string => {
   if (providerName === 'Fish Audio') return 'tts'
-  if (providerName === 'Tencent Cloud') return 'speech2text'
+  if (providerName === 'Tencent Cloud' || providerName === 'FunASR')
+    return 'speech2text'
   if (providerName === 'Azure-OpenAI') return 'embedding'
   if (
     ['MinerU', 'PaddleOCR', 'SoMark', 'OpenDataLoader'].includes(providerName)
