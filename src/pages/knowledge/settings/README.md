@@ -66,9 +66,15 @@
 
 Pipeline 选择复用文档级目录查询，按知识库 `tenant_id` 和 `dataflow_canvas` 筛选，
 支持搜索、分页、失败重试及已选项回查。不可用的已有选择保留并提示，不自动替换。
-Pipeline 模式只校验 `pipeline_id`，不要求填写内置解析器；保存通过 PUT 的
-`ext.pipeline_id` 传递（当前 MultiRAG 更新模型不接收顶层 `pipeline_id`）。
-切回内置时明确发送空 `ext.pipeline_id` 并提交 `chunk_method`，清除旧关联。
+Pipeline 模式不要求填写内置解析器。Python 请求使用 `ext.pipeline_id`，切回内置时
+发送空值并提交 `chunk_method`。Go 请求用 `parse_type=2` 和顶层 `pipeline_id`，
+切回内置时改用 `parse_type=1` 和 `parser_id`。
+
+展开管线参数后，设置页只读取当前租户的流程图，并按依赖顺序显示解析、分块、提取和索引节点。
+同一类型可以有多个节点，参数按原始节点 ID 区分。快捷输入和节点编辑框共享本页草稿。
+取消关闭编辑框，确认时校验并更新草稿，最后由设置页统一保存。请求中的 `parser_config`
+只包含本次改动的节点和字段，数组整体替换，显式的零值、关闭和空列表保留。
+要删除某类文件解析器或修改节点连线，请在流程设计器中操作。
 只改名称/描述的快速编辑省略 Pipeline 字段，保留现有关联。
 
 当前详情页没有数据集总 `size` 的展示消费者。关联连接器通过
