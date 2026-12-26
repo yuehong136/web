@@ -21,6 +21,7 @@ import './research-activity.css'
 const ICONS: Record<ResearchStep['kind'], ReactElement | null> = {
   search: <Search />,
   sources: <Search />,
+  activity: <ScanSearch />,
   plan: <ListTree />,
   targets: <ScanSearch />,
   limit: <Clock />,
@@ -62,6 +63,8 @@ export function ResearchActivity({
     }).format(milliseconds < 1000 ? milliseconds : milliseconds / 1000)
   const describe = (step: ResearchStep): ReactNode => {
     switch (step.kind) {
+      case 'activity':
+        return t(`chat.research.activity.${step.operation}`)
       case 'sources':
         return t('chat.research.sources')
       case 'plan':

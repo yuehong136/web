@@ -538,3 +538,40 @@ it('a closing research envelope alone cannot confirm retrieval on a failed or ca
   expect(status()).toBe('success')
   expect(host.textContent).toContain('Partial answer')
 })
+
+it('renders the saved research trace in the interface language without adding it to the answer', async () => {
+  const content =
+    '<retrieving>[Wiki lookup] Checking the compiled wiki.<br/>[Composing the answer] Some questions remain unresolved.<br/></retrieving>Findings'
+  await act(async () =>
+    root.render(
+      <MessageParts
+        content={content}
+        run={{ phase: 'completed' }}
+        onViewReference={() => {}}
+      />,
+    ),
+  )
+  const toggle = host.querySelector<HTMLButtonElement>(
+    '[data-run-timeline] button[aria-expanded]',
+  )!
+  expect(toggle).toBeTruthy()
+  if (toggle.getAttribute('aria-expanded') !== 'true')
+    await act(async () => toggle.click())
+  await vi.waitFor(() =>
+    expect(host.querySelector('.research-activity')?.textContent).toContain(
+      'Check the compiled wiki',
+    ),
+  )
+  await act(async () => {
+    await setProductLanguage('zh-CN')
+  })
+  expect(host.querySelector('.research-activity')?.textContent).toContain(
+    '查阅编译生成的 Wiki',
+  )
+  expect(host.querySelector('.research-activity')?.textContent).toContain(
+    '部分问题仍缺少依据',
+  )
+  expect(host.querySelector('.markdown-content')?.textContent).toBe(
+    'Findings\n',
+  )
+})
