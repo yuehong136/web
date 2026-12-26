@@ -118,7 +118,9 @@ export function buildProviderFormCandidate(
       Object.assign(fields, {
         api_base: d.baseUrl.trim(),
         api_key: d.apiKey.trim(),
-        api_version: d.azureApiVersion.trim(),
+        ...(d.azureApiVersion.trim()
+          ? { api_version: d.azureApiVersion.trim() }
+          : {}),
       })
       break
     case 'VolcEngine':
