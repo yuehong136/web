@@ -30,6 +30,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { Problem, Tool, useText } from '@/pages/creative/common'
 import { useSession } from '@/pages/creative/session'
 import {
@@ -45,6 +46,7 @@ import {
 } from '@/pages/creative/stage/motion-card'
 import {
   Parts,
+  parts,
   ScoreFields,
   standard,
   type Transfer,
@@ -71,7 +73,7 @@ function useRehearsal(s: Stage) {
   const { pid } = useSession()
   const request = useRef<AbortController | null>(null)
   const basis = s.current
-  useEffect(() => () => request.current?.abort(), [basis, s.locked])
+  const range = s.selected && s.selected.start + '-' + s.selected.end
   const run = useMutation({
     mutationFn: async ({
       body,
@@ -91,14 +93,25 @@ function useRehearsal(s: Stage) {
     },
     retry: false,
     gcTime: 0,
+    // The panel says why a movement was refused, in its own words.
+    meta: { errorFeedback: MutationErrorFeedback.Local },
   })
+  const { reset } = run
+  useEffect(
+    () => () => {
+      request.current?.abort()
+      reset()
+    },
+    [basis, s.locked, range, reset],
+  )
   const stop = () => {
     request.current?.abort()
-    run.reset()
+    reset()
     if (s.audition) s.preview(null)
   }
   const play: Rehearse = (title, body) => {
-    if (s.active || s.duo || s.locked || s.selected) return
+    const within = 'window' in body ? body.window : undefined
+    if (s.active || s.duo || s.locked || (s.selected && !within)) return
     stop()
     s.pause()
     const controller = new AbortController()
@@ -107,12 +120,35 @@ function useRehearsal(s: Stage) {
       { body, controller },
       {
         onSuccess: ({ draft, fit }) => {
-          if (!controller.signal.aborted) s.auditionMove(title, draft, fit)
+          if (!controller.signal.aborted)
+            s.auditionMove(title, draft, fit, within)
         },
       },
     )
   }
   return { play, stop, pending: run.isPending, error: run.error }
+}
+
+function Refusal({
+  reason,
+  dismiss,
+}: {
+  reason: unknown
+  dismiss: () => void
+}) {
+  const place = useRef<HTMLDivElement>(null)
+  // The import button sits far below this line, out of sight on a phone.
+  useLayoutEffect(() => {
+    if (reason)
+      place.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+  }, [reason])
+  return (
+    !!reason && (
+      <div ref={place}>
+        <Problem reason={reason} dismiss={dismiss} />
+      </div>
+    )
+  )
 }
 
 function Review({ s, onExit }: { s: Stage; onExit: () => void }) {
@@ -349,9 +385,9 @@ export function MoveLibrary({ s, entry }: { s: Stage; entry?: ReactNode }) {
           </Tool>
         </div>
       )}
-      <Problem reason={error} dismiss={reset} />
+      <Refusal reason={error} dismiss={reset} />
       {tab !== 'pgMap' && report}
-      {s.selected && tab !== 'pgTouches' && (
+      {s.selected && tab === 'pgClips' && (
         <p className="pg-help">{tx('pgNeedWhole')}</p>
       )}
       {tab === 'pgTouches' ? (
@@ -362,7 +398,7 @@ export function MoveLibrary({ s, entry }: { s: Stage; entry?: ReactNode }) {
           s={s}
           play={play}
           stop={stop}
-          blocked={blocked}
+          blocked={s.locked || pending}
           decision={decision}
           report={report}
         />
@@ -395,6 +431,7 @@ export function MoveLibrary({ s, entry }: { s: Stage; entry?: ReactNode }) {
                 </span>
               </div>
               <Parts
+                items={parts}
                 canAlign={[
                   item.movement.tracks,
                   ...(item.movement.pickups ?? []).map((p) => p.tracks),

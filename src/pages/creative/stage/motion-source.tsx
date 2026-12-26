@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Pause, Play, Rotate3d, Undo2 } from 'lucide-react'
 import { Slider } from '@/components/ui/slider'
 import type { SkeletonSample } from '@/api/creative-stage'
+import type { MotionWindow } from '@/api/creative-performance'
 import { Tool, useText } from '@/pages/creative/common'
 import { NumberField } from '@/pages/creative/stage/fields'
 import type { Stage } from '@/pages/creative/stage/use-stage'
@@ -87,6 +88,7 @@ function Silhouette({ p, ghost = false }: { p: XY[]; ghost?: boolean }) {
 export function MotionSource({
   s,
   joints,
+  span,
   start,
   end,
   last,
@@ -94,6 +96,7 @@ export function MotionSource({
 }: {
   s: Stage
   joints: SkeletonSample
+  span: MotionWindow
   start: number
   end: number
   last: number
@@ -105,7 +108,9 @@ export function MotionSource({
     () => plot(joints, view),
     [joints, view],
   )
-  const progress = s.frame / Math.max(1, s.frames - 1)
+  const [first, final] = [span.start, span.end - 1]
+  const frame = Math.min(final, Math.max(first, s.frame))
+  const progress = (frame - first) / Math.max(1, final - first)
   const tick = progress * (points.length - 1)
   const idx = Math.floor(tick)
   const p = points[idx]
@@ -116,7 +121,7 @@ export function MotionSource({
   ])
   const description = tx('pgSourceSync', {
     from: Math.round(start + progress * (end - start)),
-    to: s.frame,
+    to: frame,
   })
   return (
     <section aria-label={tx('pgSrcMonitor')} className="pg-source-scope">
@@ -157,13 +162,13 @@ export function MotionSource({
           </Tool>
         )}
         <Slider
-          min={0}
-          max={Math.max(1, s.frames - 1)}
-          disabled={s.frames < 2}
+          min={first}
+          max={Math.max(first + 1, final)}
+          disabled={final <= first}
           step={1}
           aria-label={tx('pgSrcSeek')}
           aria-valuetext={description}
-          value={[s.frame]}
+          value={[frame]}
           onValueChange={([v]) => {
             s.pause()
             s.seek(v)

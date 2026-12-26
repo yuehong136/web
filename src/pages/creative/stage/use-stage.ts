@@ -6,6 +6,7 @@ import { stageAPI, type FitResult } from '@/api/creative-stage'
 import {
   type Channel,
   type Joint,
+  type MotionWindow,
   type PerformanceTake,
 } from '@/api/creative-performance'
 import { useDesk, useSession, useTimeline } from '@/pages/creative/session'
@@ -49,7 +50,7 @@ import {
   pickupAt,
   type Pair,
 } from '@/pages/creative/stage/inspection'
-import { optics, groupOf } from '@/pages/creative/stage/axes'
+import { articulation, optics, groupOf } from '@/pages/creative/stage/axes'
 import { togglePoint, writePose, inside } from '@/pages/creative/stage/pickup'
 import type { Overlay, Eye } from '@/pages/creative/stage/viewport'
 
@@ -68,6 +69,7 @@ type Audition = {
   draft: PerformanceTake
   title: string
   fit?: FitResult
+  window?: MotionWindow
 }
 export type Decision = {
   id: string
@@ -76,28 +78,6 @@ export type Decision = {
   draft: PerformanceTake
 }
 export type Commands = { save: () => void; back: () => void; board: () => void }
-export const articulation: Record<Joint, Channel> = {
-  LeftHand: 'wristL',
-  LeftForeArm: 'bendL',
-  LeftArm: 'liftL',
-  LeftShoulder: 'clavicleL',
-  LeftUpLeg: 'strideL',
-  LeftLeg: 'kneeL',
-  LeftFoot: 'heelL',
-  RightHand: 'wristR',
-  RightForeArm: 'bendR',
-  RightArm: 'liftR',
-  RightShoulder: 'clavicleR',
-  RightUpLeg: 'strideR',
-  RightLeg: 'kneeR',
-  RightFoot: 'heelR',
-  Hips: 'turn',
-  Spine2: 'twist',
-  Neck: 'nod',
-  Head: 'look',
-  Pony: 'pony',
-  Scarf: 'silk',
-}
 export function useStage({
   back,
   board,
@@ -153,6 +133,10 @@ export function useStage({
     [clip, subject.asset, frames],
   )
   const { duo, open: openDuo, ...shown } = useDuo(id, current, data.revision.id)
+  const selected =
+    region?.id === id && region.end <= frames
+      ? { start: region.start, end: region.end }
+      : null
   const active =
     !duo &&
     offer?.id === id &&
@@ -166,7 +150,11 @@ export function useStage({
     page === 'pgMoves' &&
     tryout?.id === id &&
     tryout.basis === current &&
-    tryout.revision === data.revision.id
+    tryout.revision === data.revision.id &&
+    // An import made for a range is no answer once that range has moved.
+    (!tryout.fit ||
+      (tryout.window?.start === selected?.start &&
+        tryout.window?.end === selected?.end))
       ? tryout
       : null
   const review = !!active || !!audition || !!duo
@@ -294,10 +282,6 @@ export function useStage({
   const committing = useDesk((s) => s.committing)
   const locked = clip.locked || committing
   const editable = !locked && !review && (!version || compare)
-  const selected =
-    region?.id === id && region.end <= frames
-      ? { start: region.start, end: region.end }
-      : null
   const catalog = useQuery({
     queryKey: ['creative', owner, pid, 'performance'],
     queryFn: ({ signal }) => stageAPI.catalog(pid, signal),
@@ -443,8 +427,10 @@ export function useStage({
     title: string,
     draft: PerformanceTake,
     fit?: FitResult,
+    within?: MotionWindow,
   ) {
-    if (locked || active || selected || draft.frames !== frames) return
+    if (locked || active || draft.frames !== frames) return
+    if (selected && !within) return
     preview(null)
     listen({
       id,
@@ -453,12 +439,15 @@ export function useStage({
       title,
       draft,
       fit,
+      window: within,
     })
     const touch = draft.contacts?.grasp?.touch
     seek(
-      touch && touch < frames && !draft.contacts?.clock
-        ? touch
-        : Math.floor(frames * 0.39),
+      within
+        ? Math.floor((within.start + within.end - 1) / 2)
+        : touch && touch < frames && !draft.contacts?.clock
+          ? touch
+          : Math.floor(frames * 0.39),
     )
   }
   function preview(candidate: Decision | null) {

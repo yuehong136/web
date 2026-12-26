@@ -81,6 +81,23 @@ export const motionLabels = {
   pgWholeBody: '全身',
   pgUpperBody: '上身',
   pgLowerBody: '下身',
+  pgTakeoverWhole:
+    '接管整个镜头，源动作按 {{rate}} 倍速播放。在时间轴上选一段，可以只接管那一段。',
+  pgTakeoverRange:
+    '只接管选区，第 {{from}}–{{to}} 帧，源动作按 {{rate}} 倍速播放。脚步要整镜接管，选区内不提供。',
+  pgKeep: '保持原镜的帧',
+  pgKeepAdd: '添加一段保持原镜的帧',
+  pgKeepFrom: '第 {{i}} 段保持原镜，首帧',
+  pgKeepTo: '第 {{i}} 段保持原镜，末帧',
+  pgKeepDrop: '删除第 {{i}} 段',
+  pgKeptTitle: '以下帧保持原镜',
+  pgKeptAsked: '你的标记',
+  pgKeptGrip: '正在交接道具',
+  pgKeptEdit: '已有局部修改',
+  pgKeptShort: '空隙不足 12 帧',
+  pgFeetKept: '脚步、手腕和手指保持原镜。',
+  takeover_empty:
+    '所选范围里没有可接管的帧。你标记保留的帧、交接道具的时段、伸出范围的局部修改，以及不足 12 帧的空隙都会保持原镜。请扩大选区，或换一段。',
   pgApproach: '走近停步',
   pgCollect: '伸手托起',
   pgCross: '走近拾取',

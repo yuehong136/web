@@ -21,6 +21,29 @@ const leg = (suffix: 'L' | 'R') =>
   action.filter(
     (c) => c.endsWith(suffix) && /^(stride|stance|knee|heel)/.test(c),
   )
+// The control that turns each joint when it is picked in the picture.
+export const articulation: Record<Joint, Channel> = {
+  LeftHand: 'wristL',
+  LeftForeArm: 'bendL',
+  LeftArm: 'liftL',
+  LeftShoulder: 'clavicleL',
+  LeftUpLeg: 'strideL',
+  LeftLeg: 'kneeL',
+  LeftFoot: 'heelL',
+  RightHand: 'wristR',
+  RightForeArm: 'bendR',
+  RightArm: 'liftR',
+  RightShoulder: 'clavicleR',
+  RightUpLeg: 'strideR',
+  RightLeg: 'kneeR',
+  RightFoot: 'heelR',
+  Hips: 'turn',
+  Spine2: 'twist',
+  Neck: 'nod',
+  Head: 'look',
+  Pony: 'pony',
+  Scarf: 'silk',
+}
 export const groups = {
   pgTorso: ['turn', 'shift', 'depth', 'rise', 'bow', 'lean', 'twist'],
   pgGaze: ['look', 'nod', 'tilt'],

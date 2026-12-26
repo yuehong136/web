@@ -90,6 +90,23 @@ export const motionLabels = {
   'creative.pgWholeBody': '전신',
   'creative.pgUpperBody': '상체',
   'creative.pgLowerBody': '하체',
+  'creative.pgTakeoverWhole':
+    '샷 전체에 적용하며 원본은 {{rate}}배속으로 재생됩니다. 타임라인에서 구간을 선택하면 그 구간에만 적용됩니다.',
+  'creative.pgTakeoverRange':
+    '선택 구간 {{from}}–{{to}}프레임에만 적용하며 원본은 {{rate}}배속으로 재생됩니다. 발걸음은 샷 전체에만 적용할 수 있습니다.',
+  'creative.pgKeep': '원본을 유지할 프레임',
+  'creative.pgKeepAdd': '유지할 프레임 추가',
+  'creative.pgKeepFrom': '유지 구간 {{i}} 첫 프레임',
+  'creative.pgKeepTo': '유지 구간 {{i}} 마지막 프레임',
+  'creative.pgKeepDrop': '유지 구간 {{i}} 삭제',
+  'creative.pgKeptTitle': '다음 프레임은 원본을 유지합니다',
+  'creative.pgKeptAsked': '직접 표시함',
+  'creative.pgKeptGrip': '소품을 주고받는 중',
+  'creative.pgKeptEdit': '기존 부분 수정',
+  'creative.pgKeptShort': '12프레임 미만 간격',
+  'creative.pgFeetKept': '발걸음, 손목, 손가락은 원본을 유지합니다.',
+  'creative.takeover_empty':
+    '이 구간에는 적용할 수 있는 프레임이 없습니다. 직접 표시한 프레임, 소품을 주고받는 구간, 범위를 벗어난 부분 수정, 12프레임 미만 간격은 원본을 유지합니다. 구간을 넓히거나 다른 구간을 선택하세요.',
   'creative.pgApproach': '다가서기',
   'creative.pgCollect': '들어 올리기',
   'creative.pgCross': '걸어와 들기',
