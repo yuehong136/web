@@ -501,3 +501,40 @@ it('signals a pause only after 600ms of unchanged running text and clears immedi
     vi.useRealTimers()
   }
 })
+
+it('a closing research envelope alone cannot confirm retrieval on a failed or cancelled run', async () => {
+  const trace = '<retrieving>Searching sources.<br/></retrieving>'
+  const status = () =>
+    host
+      .querySelector('[data-step-kind="retrieval"]')
+      ?.getAttribute('data-step-status')
+  for (const phase of [
+    'failed',
+    'interrupted',
+    'serverCancelled',
+    'locallyStopped',
+  ] as const) {
+    await act(async () =>
+      root.render(
+        <MessageParts
+          content={trace}
+          run={{ phase }}
+          onViewReference={() => {}}
+        />,
+      ),
+    )
+    expect(status()).toBe('unconfirmed')
+    expect(host.textContent).toContain('Retrieval interrupted')
+  }
+  await act(async () =>
+    root.render(
+      <MessageParts
+        content={trace + 'Partial answer'}
+        run={{ phase: 'failed' }}
+        onViewReference={() => {}}
+      />,
+    ),
+  )
+  expect(status()).toBe('success')
+  expect(host.textContent).toContain('Partial answer')
+})

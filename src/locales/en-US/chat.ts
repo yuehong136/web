@@ -210,6 +210,12 @@ export default {
       next: 'Next picture',
     },
     research: {
+      sources: 'Search sources',
+      plan: 'Plan follow-up searches',
+      targets_one: 'Check {{count}} question in round {{round}}',
+      targets_other: 'Check {{count}} questions in round {{round}}',
+      limit:
+        'The search time limit was reached. Using the sources already found.',
       searching: 'Searching for {{query}}',
       searches_one: '{{count}} search',
       searches_other: '{{count}} searches',

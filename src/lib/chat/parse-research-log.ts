@@ -1,13 +1,15 @@
 /**
- * Deep research reports its progress as sentences, one per line, always in
- * English (`tree_structured_query_decomposition_retrieval.py` in MultiRAG).
- * They are read here as steps. The service searches several questions at the
- * same time and does not say which one a result belongs to, so the steps stay
- * a flat list in the order they arrived.
+ * Progress lines arrive inside the retrieval envelope. New turns describe
+ * stages and target counts. Saved conversations can also contain the older
+ * per-query log. Counts of targets are not counts of completed lookups.
  */
 export type ResearchStep =
   | { kind: 'search'; query: string }
   | { kind: 'found'; count: number; milliseconds: number }
+  | { kind: 'sources' }
+  | { kind: 'plan' }
+  | { kind: 'targets'; count: number; round: number }
+  | { kind: 'limit' }
   | { kind: 'check' }
   | { kind: 'enough'; question: string }
   | { kind: 'questions'; questions: string[] }
@@ -29,8 +31,20 @@ const CHECK = 'Checking the sufficiency for retrieved information.'
 const ENOUGH = /^Yes, the retrieved information is sufficient for '(.+)'\.$/
 const QUESTIONS = 'Next step is to search for the following questions:'
 const QUESTION = /^- (.+)$/
+const TARGETS = /^Checking ([1-9]\d?) search targets? \(round ([1-9]\d?)\)\.$/
 
 function readLine(line: string): ResearchStep {
+  if (line === 'Searching sources.') return { kind: 'sources' }
+  if (line === 'Planning follow-up searches.') return { kind: 'plan' }
+  if (line === 'Research time limit reached. Using available sources.')
+    return { kind: 'limit' }
+  const targets = TARGETS.exec(line)
+  if (targets)
+    return {
+      kind: 'targets',
+      count: Number(targets[1]),
+      round: Number(targets[2]),
+    }
   const search = SEARCH.exec(line)
   if (search) return { kind: 'search', query: search[1].trim() }
   const found = FOUND.exec(line)
@@ -40,7 +54,8 @@ function readLine(line: string): ResearchStep {
       count: Number(found[1]),
       milliseconds: Number(found[2]),
     }
-  if (line === CHECK) return { kind: 'check' }
+  if (line === CHECK || line === 'Checking sources and coverage.')
+    return { kind: 'check' }
   const enough = ENOUGH.exec(line)
   if (enough) return { kind: 'enough', question: enough[1].trim() }
   if (line === QUESTIONS) return { kind: 'questions', questions: [] }

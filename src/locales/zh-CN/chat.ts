@@ -202,6 +202,11 @@ export default {
       next: '下一张图片',
     },
     research: {
+      sources: '检索资料',
+      plan: '规划后续检索',
+      targets_one: '第 {{round}} 轮，核对 {{count}} 个问题',
+      targets_other: '第 {{round}} 轮，核对 {{count}} 个问题',
+      limit: '已达检索时限，使用已找到的资料继续回答。',
       searching: '正在检索：{{query}}',
       searches_one: '检索 {{count}} 次',
       searches_other: '检索 {{count}} 次',

@@ -152,12 +152,20 @@ export const MessageParts = memo(function MessageParts({
       onOpen={openChunk}
     />
   )
+  // Closing the retrieval envelope flushes progress on failure, too.
+  // A terminal failure before any result cannot confirm a successful search.
+  const unconfirmedRetrieval =
+    !!run.phase &&
+    !isStreaming &&
+    run.phase !== 'completed' &&
+    !mainContent.trim() &&
+    !references.length
   const retrieval: RetrievalStepData | null =
     fallback.retrievalStatus === 'none'
       ? null
       : {
           status:
-            fallback.retrievalStatus === 'complete'
+            fallback.retrievalStatus === 'complete' && !unconfirmedRetrieval
               ? 'complete'
               : isStreaming
                 ? 'loading'

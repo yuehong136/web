@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { extractThinkContent } from '@/utils/think-utils'
+import { parseResearchLog } from '@/lib/chat/parse-research-log'
 import {
   consumeExploreResponse,
   consumeExploreStreamEvent,
@@ -238,4 +240,69 @@ test('HTTP refusal cannot become an empty successful answer', async () => {
   )
   assert.equal(state.phase, 'failed')
   assert.equal(state.answer.content, '')
+})
+
+test('research progress, answer and citations stay separate across a reference-only final frame', async () => {
+  const progress = [
+    '<retrieving>',
+    'Searching sources.<br/>',
+    'Planning follow-up searches.<br/>',
+    'Checking 1 search target (round 1).<br/>',
+    'Checking sources and coverage.<br/>',
+    '</retrieving>',
+  ]
+  const chunks = [
+    { id: 'retained', content: 'Source', document_id: 'doc', dataset_id: 'kb' },
+  ]
+  const deltas = progress.map((answer) => ({
+    code: 0,
+    data: { answer, final: false, reference: { chunks: [] } },
+  }))
+  const { state, states } = await run([
+    ...deltas,
+    {
+      code: 0,
+      data: {
+        answer: 'Finding [ID:0].',
+        final: false,
+        reference: { chunks: [] },
+      },
+    },
+    { code: 0, data: { answer: '', final: true, reference: { chunks } } },
+    { code: 0, data: true },
+  ])
+  assert.equal(state.phase, 'completed')
+  assert.deepEqual(state.references, chunks)
+  const result = extractThinkContent(state.answer.content)
+  assert.equal(result.mainContent, 'Finding [ID:0].')
+  assert.equal(result.retrievalStatus, 'complete')
+  assert.equal(result.thinkContent, '')
+  assert.equal(result.retrievalMarkup, progress.join(''))
+  assert.deepEqual(
+    parseResearchLog(result.retrievalContent.replaceAll('<br/>', '\n')).steps,
+    [
+      { kind: 'sources' },
+      { kind: 'plan' },
+      { kind: 'targets', count: 1, round: 1 },
+      { kind: 'check' },
+    ],
+  )
+  assert.ok(
+    states.some(
+      (entry) =>
+        extractThinkContent(entry.answer.content).retrievalStatus ===
+        'thinking',
+    ),
+  )
+  const failed = await run([
+    ...deltas,
+    {
+      code: 500,
+      message: 'Research request failed.',
+      data: { answer: '**ERROR**: Research request failed.', reference: [] },
+    },
+  ])
+  assert.equal(failed.state.phase, 'failed')
+  assert.deepEqual(failed.state.references, [])
+  assert.ok(!failed.state.answer.content.includes('**ERROR**'))
 })
