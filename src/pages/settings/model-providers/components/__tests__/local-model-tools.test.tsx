@@ -396,3 +396,30 @@ it('allows multiple manual capabilities and retains zero through the rendered fo
     max_tokens: 0,
   })
 })
+
+it('registers a manual FunASR deployment as speech only without a stored key', async () => {
+  await act(async () =>
+    root.render(
+      <ApiKeyModal
+        isOpen
+        providerName="FunASR"
+        onSave={save}
+        onClose={close}
+      />,
+    ),
+  )
+  expect(field('local-model-url').value).toBe('http://localhost:8000/v1')
+  expect(
+    document.querySelectorAll('#local-model-type [role="checkbox"]'),
+  ).toHaveLength(1)
+  expect(tools()).toBeNull()
+  await change(field('local-model-name'), 'custom/sensevoice')
+  await submit()
+  expect(save.mock.calls[0][2]).toMatchObject({
+    llm_factory: 'FunASR',
+    llm_name: 'custom/sensevoice',
+    mdl_type: 'speech2text',
+    api_base: 'http://localhost:8000/v1',
+  })
+  expect(save.mock.calls[0][2]).not.toHaveProperty('api_key')
+})

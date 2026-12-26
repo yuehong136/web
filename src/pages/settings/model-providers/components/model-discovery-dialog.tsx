@@ -37,6 +37,8 @@ export const supportsModelDiscovery = (provider: string) =>
     'OpenRouter',
     'OpenAI-API-Compatible',
     'New API',
+    'FunASR',
+    'RAGcon',
     'VLLM',
     'LM-Studio',
     'Xinference',
@@ -88,7 +90,9 @@ function ModelDiscoveryForm({
       : (DEFAULT_BASE_URLS[provider] ?? ''),
   )
   const gateway = provider === 'New API'
-  const ready = !gateway || (!!key.trim() && !!url.trim())
+  const requiresKey = gateway || provider === 'RAGcon'
+  const requiresUrl = requiresKey || provider === 'FunASR'
+  const ready = (!requiresKey || !!key.trim()) && (!requiresUrl || !!url.trim())
   const [edits, setEdits] = useState(new Map<string, InstanceModelInput>())
   const [region, setRegion] = useState('')
   const [page, setPage] = useState<ModelDiscoveryPage>()
@@ -200,7 +204,13 @@ function ModelDiscoveryForm({
   // its models at once instead of asking for another click.
   const started = useRef(false)
   useEffect(() => {
-    if (started.current || !initialKey || gateway) return
+    if (
+      started.current ||
+      !initialKey ||
+      gateway ||
+      (requiresUrl && !url.trim())
+    )
+      return
     started.current = true
     void discover(1, true, initialKey)
     // Runs once for the key the form opened with.
@@ -286,7 +296,12 @@ function ModelDiscoveryForm({
             <Input
               id="discovery-key"
               type="password"
-              required={gateway}
+              required={requiresKey}
+              placeholder={
+                provider === 'FunASR'
+                  ? t('settings.models.localModel.keyHint')
+                  : undefined
+              }
               autoComplete="new-password"
               value={key}
               onChange={(event) =>
@@ -295,7 +310,8 @@ function ModelDiscoveryForm({
               onPaste={(event) => {
                 // A pasted key is all discovery needs: look right away.
                 const text = event.clipboardData.getData('text').trim()
-                if (!text || key || gateway) return
+                if (!text || key || gateway || (requiresUrl && !url.trim()))
+                  return
                 event.preventDefault()
                 credentialsChanged(setKey, text)
                 void discover(1, true, text)
@@ -306,7 +322,7 @@ function ModelDiscoveryForm({
             </Label>
             <Input
               id="discovery-url"
-              required={gateway}
+              required={requiresUrl}
               aria-describedby={gateway ? 'gateway-url-hint' : undefined}
               value={url}
               onChange={(event) =>
