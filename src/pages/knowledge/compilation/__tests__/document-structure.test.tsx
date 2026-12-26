@@ -5,6 +5,9 @@ import { expect, it, vi } from 'vitest'
 import { compilationAPI, RAPTOR_DATASET_DOC } from '@/api/knowledge-compilation'
 import { setProductLanguage } from '@/locales/i18n'
 import { DocumentStructure } from '../document-structure'
+import { buildGraphRenderData } from '../../graph/graph-data'
+import { LayoutMode } from '../../graph/types'
+import { indexGraph } from '../representation-data'
 
 it('resolves edges by ID and refuses foreign sources and cross-document drill-down', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -187,3 +190,58 @@ it('calls an entity something where it came without a name', async () => {
     vi.unstubAllGlobals()
   }
 })
+
+it('sizes wiki nodes by relative outlinks and drops edges outside the loaded slice', () => {
+  const graph = {
+    entities: [
+      { slug: 'a', name: 'Earth', type: 'entity', weight: 60 },
+      { slug: 'b', name: 'Gravity', type: 'concept', weight: 30 },
+      { slug: 'c', name: 'Moon', type: 'entity', weight: 0 },
+      { slug: 'd', name: 'Dust', type: 'entity' },
+      { slug: 'e', name: 'Missing', type: 'entity', weight: Number.NaN },
+    ],
+    relations: [
+      { from: 'a', to: 'b' },
+      { from: 'a', to: 'not-loaded' },
+    ],
+  }
+  const { data, entries } = indexGraph(graph, undefined, 'Unnamed')
+  const { nodes, edges } = buildGraphRenderData(
+    data,
+    LayoutMode.FORCE,
+    () => 'circle',
+  )
+  expect(nodes.map((node) => node.data.size)).toEqual([72, 48, 24, 24, 24])
+  expect(nodes[1].data).toMatchObject({
+    entityType: 'concept',
+    label: 'Gravity',
+  })
+  expect(entries.get(nodes[1].id)?.slug).toBe('b')
+  expect(edges).toHaveLength(1)
+  expect(edges[0]).toMatchObject({ source: nodes[0].id, target: nodes[1].id })
+})
+
+it.each([0, 42])(
+  'gives equal wiki weights (%i) the same visible size',
+  (weight) => {
+    const { data } = indexGraph(
+      {
+        entities: [
+          { name: 'A', weight },
+          { name: 'B', weight },
+        ],
+        relations: [],
+      },
+      undefined,
+      'Unnamed',
+    )
+    const { nodes } = buildGraphRenderData(
+      data,
+      LayoutMode.FORCE,
+      () => 'circle',
+    )
+    expect(nodes[0].data.size).toBe(nodes[1].data.size)
+    expect(nodes[0].data.size).toBeGreaterThan(0)
+    expect(Number.isFinite(nodes[0].data.size)).toBe(true)
+  },
+)

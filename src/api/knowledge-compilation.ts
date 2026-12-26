@@ -28,7 +28,10 @@ export interface CompilationGraph {
     slug?: string
     name: string
     description?: string
+    /** Structure rows use this spelling, wiki and RAPTOR rows use description. */
+    discription?: string
     type?: string
+    weight?: number
     source_chunk_ids?: string[]
   }[]
   relations: { from: string; to: string; type?: string; description?: string }[]

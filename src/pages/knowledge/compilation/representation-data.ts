@@ -1,0 +1,76 @@
+import type { CompilationGraph } from '@/api/knowledge-compilation'
+import type { KnowledgeGraph } from '@/types/api'
+import { entityName } from './common'
+
+type Entity = CompilationGraph['entities'][number]
+
+// Keep dataset slugs and source IDs intact. Repeated headings are separate
+// entries. An ambiguous name-only edge cannot identify a specific heading.
+export function indexGraph(
+  graph: CompilationGraph,
+  kind: string | undefined,
+  unnamed: string,
+) {
+  const names = new Map<string, string | null>()
+  const keys = new Map<string, string | null>()
+  const entries = new Map<string, Entity>()
+  const add = (map: Map<string, string | null>, value: string, key: string) =>
+    map.set(value, map.has(value) ? null : key)
+  const data: KnowledgeGraph = { nodes: [], edges: [] }
+  graph.entities.forEach((entity, index) => {
+    const key = 'node-' + index
+    const name = entityName(entity, unnamed)
+    const description = entity.description ?? entity.discription
+    entries.set(key, { ...entity, name, description })
+    if (entity.id || entity.slug) add(keys, entity.id || entity.slug!, key)
+    if (entity.name) add(names, entity.name, key)
+    data.nodes.push({
+      id: key,
+      label: name,
+      type: entity.type ?? '',
+      properties: { description, weight: entity.weight },
+    })
+  })
+  const incoming = new Set<string>()
+  const children = new Map<string, string[]>()
+  const resolve = (key: string) =>
+    keys.has(key) ? keys.get(key) : names.get(key)
+  graph.relations.forEach((relation, index) => {
+    const source = resolve(relation.from)
+    const target = resolve(relation.to)
+    if (!source || !target || source === target) return
+    if (
+      (kind === 'tree' && relation.type !== 'child') ||
+      (kind === 'page_index' && relation.type !== 'include')
+    )
+      return
+    data.edges.push({
+      id: 'edge-' + index,
+      source,
+      target,
+      label: relation.type ?? '',
+      properties: { description: relation.description },
+    })
+    incoming.add(target)
+    const row = children.get(source) ?? []
+    row.push(target)
+    children.set(source, row)
+  })
+  // Traversal must terminate on cycles, orphaned nodes and deep documents.
+  const order: { key: string; depth: number }[] = []
+  const seen = new Set<string>()
+  const all = [...entries.keys()]
+  const roots = all.filter((key) => !incoming.has(key))
+  const stack = [...roots, ...all].reverse().map((key) => ({ key, depth: 0 }))
+  while (stack.length) {
+    const item = stack.pop()!
+    if (seen.has(item.key)) continue
+    seen.add(item.key)
+    order.push(item)
+    const next = children.get(item.key)
+    if (next)
+      for (let i = next.length - 1; i >= 0; i--)
+        stack.push({ key: next[i], depth: item.depth + 1 })
+  }
+  return { data, entries, order }
+}
