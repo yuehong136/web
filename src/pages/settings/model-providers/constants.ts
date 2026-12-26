@@ -191,6 +191,8 @@ export const FACTORY_MODEL_TYPES: Record<
   Bedrock: [
     { value: 'chat', label: 'Chat' },
     { value: 'embedding', label: 'Embedding' },
+    { value: 'rerank', label: 'Rerank' },
+    { value: 'image2text', label: 'Image2Text' },
   ],
   'XunFei Spark': [
     { value: 'chat', label: 'Chat' },

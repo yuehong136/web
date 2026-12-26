@@ -462,3 +462,50 @@ test('Kling sends one API key to the Beijing catalog without a chat declaration'
     region: '',
   })
 })
+
+test('Bedrock accepts rerank and vision registrations with the same role in both requests', () => {
+  for (const modelType of ['rerank', 'image2text']) {
+    const modelName =
+      modelType === 'rerank' ? 'amazon.rerank-v1:0' : 'amazon.nova-pro-v1:0'
+    const form = buildProviderFormCandidate(
+      'Bedrock',
+      {
+        ...createProviderDraft('Bedrock'),
+        modelName,
+        modelType,
+        maxTokens: 8192,
+        bedrockRegion: 'eu-west-1',
+        bedrockAuthMode: 'iam_role',
+        awsRoleArn: 'arn:fixture',
+      },
+      false,
+      true,
+    )
+    assert.ok(form.ok)
+    const candidate = buildConnectionCandidate(
+      'Bedrock',
+      form.apiKey,
+      form.baseUrl,
+      form.fields,
+      '',
+    )
+    assert.deepEqual(JSON.parse(candidate.api_key), {
+      auth_mode: 'iam_role',
+      bedrock_region: 'eu-west-1',
+      aws_role_arn: 'arn:fixture',
+    })
+    assert.deepEqual(candidate.model_ids, [])
+    assert.deepEqual(candidate.custom_model?.model_types, [modelType])
+    assert.equal(candidate.custom_model?.model_name, modelName)
+    const payload = buildInstancePayload(
+      'Bedrock',
+      'ranked',
+      form.apiKey,
+      form.baseUrl,
+      form.fields,
+      '',
+    )
+    assert.deepEqual(payload.instance.custom_model, candidate.custom_model)
+    assert.equal(payload.instance.api_key, candidate.api_key)
+  }
+})
