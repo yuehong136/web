@@ -444,6 +444,16 @@ it('lets the real page edit a new draft while an old save is pending', async () 
     pending.promise,
   )
   const client = new QueryClient()
+  async function openCatalogForm() {
+    expect(button('Add fixture')).toBeUndefined()
+    await act(async () => button('Connect provider').click())
+    await vi.waitFor(() => expect(button('Add fixture')).toBeDefined())
+    await act(async () => button('Add fixture').click())
+    await vi.waitFor(() =>
+      expect(document.getElementById('model-instance-name')).not.toBeNull(),
+    )
+    expect(button('Add fixture')).toBeUndefined()
+  }
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
@@ -453,7 +463,7 @@ it('lets the real page edit a new draft while an old save is pending', async () 
       </QueryClientProvider>,
     ),
   )
-  await act(async () => button('Add fixture').click())
+  await openCatalogForm()
   await change(
     document.getElementById('model-instance-name') as HTMLInputElement,
     'old-instance',
@@ -465,7 +475,7 @@ it('lets the real page edit a new draft while an old save is pending', async () 
   )
   await act(async () => button('Save').click())
   await act(async () => button('Close').click())
-  await act(async () => button('Add fixture').click())
+  await openCatalogForm()
   const name = document.getElementById(
     'model-instance-name',
   ) as HTMLInputElement

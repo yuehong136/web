@@ -29,25 +29,47 @@ import { useAuthStore } from '@/stores/auth'
 import { ConnectionBatchPanel } from './components/connection-batch-panel'
 import type { NewConnection } from './components/connection-batch'
 import { useConnectionBatch } from './components/use-connection-batch'
-import { ApiKeyModal } from './components/api-key-modal'
 import { ImageUsageDialog } from './components/image-usage-dialog'
 import {
   buildConnectionCandidate,
   buildInstancePayload,
   saveProviderInstance,
-} from './components/instance-payload'
-import {
-  ModelDiscoveryDialog,
   supportsModelDiscovery,
-} from './components/model-discovery-dialog'
+} from './components/instance-payload'
 import { ModelCatalogDialog } from './components/model-catalog-dialog'
-import { ProviderCatalogDialog } from './components/provider-catalog-dialog'
 import { gatewayIndex } from './components/provider-health'
 import { ProviderList, type ModelsSelection } from './components/provider-list'
 import { SaveConnectionDraft } from './components/save-connection-draft'
 import { ProviderRegionField } from './components/provider-region-field'
 import { SystemSetting } from './components/system-setting'
 
+// Only the requested dialog loads. Keep its loading and retry actions in view
+// while the workspace retains the current connection draft.
+const dialogStatus =
+  'fixed bottom-space-lg right-space-lg z-30 rounded-radius-lg border border-line-subtle bg-surface p-space-md shadow-lg'
+const ProviderCatalogDialog = lazyPanel(
+  async () => ({
+    default: (await import('./components/provider-catalog-dialog'))
+      .ProviderCatalogDialog,
+  }),
+  undefined,
+  dialogStatus,
+)
+const ModelDiscoveryDialog = lazyPanel(
+  async () => ({
+    default: (await import('./components/model-discovery-dialog'))
+      .ModelDiscoveryDialog,
+  }),
+  undefined,
+  dialogStatus,
+)
+const ApiKeyModal = lazyPanel(
+  async () => ({
+    default: (await import('./components/api-key-modal')).ApiKeyModal,
+  }),
+  undefined,
+  dialogStatus,
+)
 const ProviderDetail = lazyPanel(async () => ({
   default: (await import('./components/provider-detail')).ProviderDetail,
 }))
@@ -318,11 +340,13 @@ function ModelProviderWorkspace({
         )}
         {(!batch.active || providerParam === batch.provider) && body}
       </SettingsTemplate>
-      <ProviderCatalogDialog
-        open={catalogOpen}
-        onClose={() => setCatalogOpen(false)}
-        onConnect={open}
-      />
+      {catalogOpen && (
+        <ProviderCatalogDialog
+          open
+          onClose={() => setCatalogOpen(false)}
+          onConnect={open}
+        />
+      )}
       {provider && supportsModelDiscovery(provider) && !manualMode && (
         <ModelDiscoveryDialog
           provider={provider}
@@ -337,89 +361,97 @@ function ModelProviderWorkspace({
           onSaved={savedConnection}
         />
       )}
-      <ApiKeyModal
-        isOpen={!!provider && (!supportsModelDiscovery(provider) || manualMode)}
-        providerName={provider}
-        stageOnly={batch.active}
-        staged={staged?.manual}
-        onStage={(manual, key, url, fields = {}) =>
-          batch.stageNew(
-            provider,
-            {
-              manual,
-              input: {
-                instance_name: name.trim(),
-                ...buildConnectionCandidate(provider, key, url, fields, region),
+      {provider && (!supportsModelDiscovery(provider) || manualMode) && (
+        <ApiKeyModal
+          isOpen
+          providerName={provider}
+          stageOnly={batch.active}
+          staged={staged?.manual}
+          onStage={(manual, key, url, fields = {}) =>
+            batch.stageNew(
+              provider,
+              {
+                manual,
+                input: {
+                  instance_name: name.trim(),
+                  ...buildConnectionCandidate(
+                    provider,
+                    key,
+                    url,
+                    fields,
+                    region,
+                  ),
+                },
               },
-            },
-            staged?.id,
-          )
-        }
-        defaultUrl={providerUrls?.default}
-        initialKey={pastedKey}
-        onClose={close}
-        onVerify={async (key, baseUrl, fields = {}) => {
-          const isCurrent = apiClient.captureOwner()
-          const candidate = buildConnectionCandidate(
-            provider,
-            key,
-            baseUrl,
-            fields,
-            region,
-          )
-          await modelProvidersAPI.verifyConnection(provider, candidate)
-          if (!isCurrent())
-            throw new DOMException('Request superseded', 'AbortError')
-          return { isValid: true, logs: '' }
-        }}
-        onSave={async (key, baseUrl, fields = {}) => {
-          let payload: ReturnType<typeof buildInstancePayload> | undefined =
-            buildInstancePayload(provider, name, key, baseUrl, fields, region)
-          try {
-            const created = await mutation.mutateAsync(async (isCurrent) =>
-              saveProviderInstance({
-                provider,
-                payload: payload!,
-                isCurrent,
-              }),
+              staged?.id,
             )
-            savedConnection(created)
-          } finally {
-            // The mutation callback remains cached after the editor unmounts.
-            payload = undefined
           }
-        }}
-      >
-        {(invalidate) => (
-          <div className="flex flex-col gap-space-sm">
-            <Label htmlFor="model-instance-name">
-              {t('settings.models.instances.name')}
-            </Label>
-            <Input
-              id="model-instance-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              required
-            />
-            {!batch.active && (
-              <SaveConnectionDraft
-                provider={provider}
-                name={name.trim()}
-                onSaved={savedConnection}
+          defaultUrl={providerUrls?.default}
+          initialKey={pastedKey}
+          onClose={close}
+          onVerify={async (key, baseUrl, fields = {}) => {
+            const isCurrent = apiClient.captureOwner()
+            const candidate = buildConnectionCandidate(
+              provider,
+              key,
+              baseUrl,
+              fields,
+              region,
+            )
+            await modelProvidersAPI.verifyConnection(provider, candidate)
+            if (!isCurrent())
+              throw new DOMException('Request superseded', 'AbortError')
+            return { isValid: true, logs: '' }
+          }}
+          onSave={async (key, baseUrl, fields = {}) => {
+            let payload: ReturnType<typeof buildInstancePayload> | undefined =
+              buildInstancePayload(provider, name, key, baseUrl, fields, region)
+            try {
+              const created = await mutation.mutateAsync(async (isCurrent) =>
+                saveProviderInstance({
+                  provider,
+                  payload: payload!,
+                  isCurrent,
+                }),
+              )
+              savedConnection(created)
+            } finally {
+              // The mutation callback remains cached after the editor unmounts.
+              payload = undefined
+            }
+          }}
+        >
+          {(invalidate) => (
+            <div className="flex flex-col gap-space-sm">
+              <Label htmlFor="model-instance-name">
+                {t('settings.models.instances.name')}
+              </Label>
+              <Input
+                id="model-instance-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
               />
-            )}
-            <ProviderRegionField
-              provider={provider}
-              value={region}
-              onChange={(value) => {
-                invalidate()
-                setRegion(value)
-              }}
-              urls={providerUrls}
-            />
-          </div>
-        )}
-      </ApiKeyModal>
+              {!batch.active && (
+                <SaveConnectionDraft
+                  provider={provider}
+                  name={name.trim()}
+                  onSaved={savedConnection}
+                />
+              )}
+              <ProviderRegionField
+                provider={provider}
+                value={region}
+                onChange={(value) => {
+                  invalidate()
+                  setRegion(value)
+                }}
+                urls={providerUrls}
+              />
+            </div>
+          )}
+        </ApiKeyModal>
+      )}
     </>
   )
 }
