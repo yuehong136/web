@@ -535,7 +535,7 @@ export default {
     sortMethod: 'Sort method',
     splitRef: 'Split Ref',
     seconds: 'sec',
-    sqlStatement: 'SQL statement',
+    sqlStatement: 'Read-only SQL query',
     start: 'Start',
     stockCode: 'Stock code',
     structuredOutput: {

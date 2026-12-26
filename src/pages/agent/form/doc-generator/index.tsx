@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo } from 'react'
-import { type Resolver, useForm } from 'react-hook-form'
+import { type Resolver, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { PromptEditor } from '@/components/prompt-editor'
@@ -22,7 +22,7 @@ import { useDocGeneratorValues } from './use-values'
 
 const docGeneratorSchema = z.object({
   output_format: z.string().default('pdf'),
-  content: z.string().min(1, 'Content is required'),
+  content: z.string(),
   filename: z.string().optional(),
   header_text: z.string().optional(),
   footer_text: z.string().optional(),
@@ -77,8 +77,10 @@ export function DocGeneratorForm({ node }: INextOperatorForm) {
 
   useWatchFormChange(node?.id, form)
 
-  const outputFormat = form.watch('output_format')
-  const formOutputs = form.watch('outputs')
+  const [outputFormat, formOutputs] = useWatch({
+    control: form.control,
+    name: ['output_format', 'outputs'],
+  })
   const supportsDocumentDecorations =
     outputFormat === 'pdf' || outputFormat === 'docx'
   const outputList = useMemo(
@@ -119,7 +121,8 @@ export function DocGeneratorForm({ node }: INextOperatorForm) {
                   onChange={field.onChange}
                   onBlur={field.onBlur}
                   showToolbar
-                  placeholder="Enter markdown content..."
+                  nodeId={node?.id}
+                  placeholder={t('flow.docGeneratorDescription')}
                 />
               </FormControl>
               <FormMessage />

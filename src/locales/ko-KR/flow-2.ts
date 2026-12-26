@@ -40,7 +40,7 @@ export const translations = {
   'flow.smtpServer': 'SMTP 호스트',
   'flow.sortBy': '정렬 기준',
   'flow.sortMethod': '정렬 방법',
-  'flow.sqlStatement': 'SQL 구문',
+  'flow.sqlStatement': '읽기 전용 SQL 쿼리',
   'flow.start': '시작',
   'flow.stockCode': '종목 코드',
   'flow.structuredOutput.configuration': '설정',

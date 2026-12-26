@@ -1,10 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { FieldValues } from 'react-hook-form'
-import { z } from 'zod'
 import type { INextOperatorForm } from '../../../types'
 import { dbTypeOptions } from '../../exesql/constants'
-import type { ExeSqlFormValues } from '../../exesql/use-submit-form'
+import { exeSqlSchema, type ExeSqlFormValues } from '../../exesql/connection'
 import { useSubmitForm } from '../../exesql/use-submit-form'
 import { ToolConfigForm } from '../tool-config-form'
 import {
@@ -14,16 +13,6 @@ import {
   useFlowLabel,
 } from '../tool-fields'
 
-const schema = z.object({
-  db_type: z.string(),
-  database: z.string(),
-  username: z.string(),
-  host: z.string(),
-  port: z.coerce.number(),
-  password: z.string().optional(),
-  max_records: z.coerce.number(),
-})
-
 export default function ExeSQLToolForm({ node }: INextOperatorForm) {
   const t = useFlowLabel()
   const { t: translate } = useTranslation()
@@ -32,7 +21,7 @@ export default function ExeSQLToolForm({ node }: INextOperatorForm) {
   return (
     <ToolConfigForm
       node={node}
-      schema={schema}
+      schema={exeSqlSchema}
       onSubmit={(values: FieldValues) =>
         void testConnection(values as ExeSqlFormValues)
       }
@@ -51,6 +40,7 @@ export default function ExeSQLToolForm({ node }: INextOperatorForm) {
           label={t('port', 'Port')}
           fallback={3306}
           min={1}
+          max={65535}
         />
         <ToolTextField name="database" label={t('database', 'Database')} />
         <ToolTextField name="username" label={t('username', 'Username')} />
@@ -64,6 +54,7 @@ export default function ExeSQLToolForm({ node }: INextOperatorForm) {
           label={t('maxRecords', 'Max Records')}
           fallback={1024}
           min={1}
+          max={10000}
         />
       </div>
       <div className="flex justify-end">

@@ -181,7 +181,11 @@ it('retains search and list preferences across theme and locale updates without 
 it('keeps a failed create draft and its type while theme and locale change, with one inline error owner', async () => {
   mock.setAgent.mockRejectedValue(new Error('private-model-secret'))
   await render()
-  await click(button('New asset'))
+  const trigger = button('New asset')
+  expect(trigger.parentElement?.closest('button')).toBeNull()
+  expect(trigger.querySelector('button')).toBeNull()
+  await click(trigger)
+  expect(document.querySelectorAll('input[id$="-name"]')).toHaveLength(1)
   const name = document.querySelector<HTMLInputElement>('input[id$="-name"]')!
   await type(name, 'Draft workflow')
   await click(button('Continue'))
