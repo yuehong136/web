@@ -32,7 +32,17 @@ it('preserves saved child identities when adding a built-in to a group', async (
       return Response.json({ code: 0, data: {} })
     })
   const client = new QueryClient()
-  client.setQueryData(compilationKeys.templates(), [builtin])
+  client.setQueryData(compilationKeys.templates(), [
+    builtin,
+    { id: 'empty', kind: 'empty', name: 'Empty placeholder', config: {} },
+    {
+      id: 'predefined',
+      kind: 'timeline',
+      name: 'Another timeline',
+      config: {},
+    },
+    { id: 'wiki', kind: 'artifacts', name: 'Wiki', config: {} },
+  ])
   const done = vi.fn()
   function Editor() {
     const editor = useTemplateGroups(false)
@@ -65,6 +75,13 @@ it('preserves saved child identities when adding a built-in to a group', async (
         .querySelector<HTMLButtonElement>('button[type="submit"]')!
         .click()
     await act(async () => submit())
+    expect(container.textContent).not.toContain('Empty placeholder')
+    expect(container.textContent).not.toContain('Another timeline')
+    expect(
+      container.querySelector<HTMLButtonElement>(
+        '[role="checkbox"][aria-label="Wiki"]',
+      )?.disabled,
+    ).toBe(true)
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>(

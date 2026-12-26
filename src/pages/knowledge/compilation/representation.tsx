@@ -2,6 +2,8 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useEffect,
+  useRef,
   useMemo,
   useState,
   type ReactNode,
@@ -9,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import type { CompilationGraph } from '@/api/knowledge-compilation'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
+import { cn } from '@/lib/utils'
 import { Links } from './common'
 import { indexGraph } from './representation-data'
 
@@ -36,6 +39,13 @@ export function Representation({
     [graph, kind, unnamed],
   )
   const current = entries.get(selected)
+  const selectedRow = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    selectedRow.current?.scrollIntoView?.({
+      block: 'nearest',
+      inline: 'nearest',
+    })
+  }, [selected])
   const selection = useMemo(
     () => (selected ? { type: 'node' as const, id: selected } : null),
     [selected],
@@ -66,7 +76,7 @@ export function Representation({
       />
       {timeline || hierarchy ? (
         <ol
-          className="max-h-64 overflow-auto pl-space-sm"
+          className="max-h-80 overflow-auto p-space-xs"
           aria-label={t(
             timeline
               ? 'knowledge.compilation.timeline'
@@ -75,10 +85,16 @@ export function Representation({
         >
           {order.map(({ key, depth }) => {
             const entity = entries.get(key)!
+            const timestamp = timeline && entity.type === 'timestamp'
             return (
               <li
                 key={key}
-                className="relative border-l border-line py-space-2xs pl-space-sm"
+                className={cn(
+                  'relative py-space-2xs',
+                  timeline
+                    ? 'pl-6 before:absolute before:inset-y-0 before:left-2 before:w-px before:bg-line first:before:top-1/2 last:before:bottom-1/2'
+                    : 'border-l border-line pl-space-sm',
+                )}
                 style={
                   hierarchy
                     ? { marginInlineStart: Math.min(depth, 8) + 'rem' }
@@ -88,20 +104,29 @@ export function Representation({
                 {timeline && (
                   <span
                     aria-hidden
-                    className="absolute top-space-sm left-0 size-2 -translate-x-1/2 rounded-full bg-accent-fg"
+                    className={cn(
+                      'absolute top-1/2 left-2 -translate-y-1/2 rounded-full',
+                      timestamp
+                        ? 'size-3 -translate-x-1/2 bg-accent-solid ring-4 ring-accent-soft'
+                        : 'h-px w-4 bg-line',
+                    )}
                   />
                 )}
                 <button
                   type="button"
+                  ref={key === selected ? selectedRow : undefined}
                   aria-pressed={key === selected}
                   onClick={() => select(key)}
-                  className="w-full cursor-pointer rounded-radius-sm px-space-xs text-left break-words focus-ring hover:bg-fill-hover aria-pressed:bg-accent-soft"
-                >
-                  {entity.type === 'timestamp' ? (
-                    <strong>{entity.name}</strong>
-                  ) : (
-                    entity.name
+                  className={cn(
+                    'w-full cursor-pointer rounded-radius-sm px-space-xs text-left break-words focus-ring hover:bg-fill-hover aria-pressed:bg-accent-soft',
+                    timeline && 'min-h-9 py-space-xs',
+                    timestamp && 'text-accent-fg tabular-nums',
+                    timeline &&
+                      !timestamp &&
+                      'rounded-radius-md border border-line px-space-sm aria-pressed:border-line-focus',
                   )}
+                >
+                  {timestamp ? <strong>{entity.name}</strong> : entity.name}
                 </button>
               </li>
             )

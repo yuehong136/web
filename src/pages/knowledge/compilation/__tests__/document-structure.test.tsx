@@ -245,3 +245,59 @@ it.each([0, 42])(
     expect(Number.isFinite(nodes[0].data.size)).toBe(true)
   },
 )
+
+it('aligns the timeline with ordered edges and retains the sources of repeated events', async () => {
+  const { Representation } = await import('../representation')
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const graph = {
+    entities: [
+      {
+        id: 'event-b',
+        name: 'Review',
+        type: 'event',
+        source_chunk_ids: ['second'],
+      },
+      { id: 'day', name: 'Tuesday', type: 'timestamp' },
+      {
+        id: 'event-a',
+        name: 'Review',
+        type: 'event',
+        source_chunk_ids: ['first'],
+      },
+    ],
+    relations: [
+      { from: 'day', to: 'event-a', type: 'ordered' },
+      { from: 'event-a', to: 'event-b', type: 'ordered' },
+    ],
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  try {
+    await act(async () =>
+      root.render(
+        <Representation
+          graph={graph}
+          kind="timeline"
+          details={(entity) => <output>{entity.source_chunk_ids?.[0]}</output>}
+        />,
+      ),
+    )
+    const rows = [...host.querySelectorAll<HTMLButtonElement>('ol button')]
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'Tuesday',
+      'Review',
+      'Review',
+    ])
+    expect(rows[0].querySelector('strong')?.textContent).toBe('Tuesday')
+    for (const [index, source] of ['first', 'second'].entries()) {
+      await act(async () => rows[index + 1].click())
+      expect(host.querySelector('output')?.textContent).toBe(source)
+      expect(host.querySelectorAll('ol [aria-pressed="true"]')).toHaveLength(1)
+    }
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+    vi.unstubAllGlobals()
+  }
+})
