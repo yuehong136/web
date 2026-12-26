@@ -651,10 +651,10 @@ export default {
     tavilyUrlsHint:
       'Separate URLs with commas or new lines, or enter a variable such as {sys.query}. Leave blank to use the query.',
     compilerRequired:
-      'Select a chat model and at least one file template group for each Compiler.',
-    compiler: 'Compiler',
+      'Select a chat model and at least one file template group for each knowledge compiler.',
+    compiler: 'Knowledge compiler',
     compilerDescription:
-      'Build structures from chunks and pass the original chunks to the next step.',
+      'Use knowledge compilation templates to extract structured information from document chunks. Pass the original chunks to the next step.',
     compilerGroups: 'File template groups · Select at least one',
     compilerEmpty: 'Create a file template group in Knowledge compilation.',
     compilerTree:

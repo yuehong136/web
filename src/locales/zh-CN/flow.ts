@@ -1199,11 +1199,12 @@ export default {
     extractor: '提取器',
     tavilyUrlsHint:
       '用逗号或换行分隔网址，也可引用变量，如 {sys.query}。留空时使用用户问题。',
-    compilerRequired: '请为每个结构编译节点选择聊天模型和至少一个文件模板组。',
-    compiler: '结构编译',
-    compilerDescription: '按模板提取文档结构，将原始分块传给下一步。',
+    compilerRequired: '请为每个知识编译节点选择聊天模型和至少一个文件模板组。',
+    compiler: '知识编译',
+    compilerDescription:
+      '使用知识编译模板从文档分块中提取结构化信息，并将原始分块传给下一步。',
     compilerGroups: '文件模板组 · 至少选一组',
-    compilerEmpty: '请先在知识库编译中创建文件模板组。',
+    compilerEmpty: '请先在「知识编译」中创建文件模板组。',
     compilerTree: '用当前分块生成摘要树，流水线保留原分块。',
     compilerMissing: '移除不可用的组（{{count}}）',
     compilerOwner: '仅流水线所有者可选择模板组。',

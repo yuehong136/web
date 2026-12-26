@@ -147,10 +147,11 @@ export const compilation = {
   invalidFields: 'Complete the fields and use a unique type in each section.',
   definitionPreview: 'Preview template JSON',
   steps: 'Template setup',
-  uploads: 'Default templates for new documents',
+  uploads: 'Default compilation templates for new documents',
   uploadsNote:
-    'Applies to new uploads. Existing documents keep their templates.',
-  accountTemplates: 'Template groups are managed in the owning workspace.',
+    'New uploads use the selected knowledge compilation templates. Existing documents keep their settings.',
+  accountTemplates:
+    'Manage knowledge compilation template groups in the workspace that owns this dataset.',
   changes: 'View changes',
   revision: 'Read this version',
   message: 'What changed?',
@@ -172,7 +173,7 @@ export const compilation = {
   noMatches: 'No matching compiled content.',
   subtitle:
     'Choose how to organize a document, then build a wiki or a skill library from the knowledge base.',
-  source: 'Document templates',
+  source: 'Knowledge compilation templates',
   group: 'Template group',
   newGroup: 'New template group',
   groupName: 'Group name',
@@ -212,7 +213,7 @@ export const compilation = {
   rules: 'Guidance for the model',
   groupNote:
     'You can combine document templates. Choose a separate group for a wiki.',
-  manage: 'Manage templates',
+  manage: 'Manage knowledge compilation templates',
   deleteGroup: 'Delete this template group?',
   usedByOthers:
     'Changes affect future runs for all documents using this group.',
