@@ -45,6 +45,18 @@ describe('model families', () => {
     expect(brand('tts-1')).toBe('OpenAI')
   })
 
+  it('does not treat a speech capability in a model name as its maker', () => {
+    expect(brand('qwen3-tts-instruct-flash-realtime')).toBe('Qwen')
+    expect(brand('qwen3-tts-vc-2026-01-22')).toBe('Qwen')
+    expect(brand('Qwen/Qwen3-TTS-Flash')).toBe('Qwen')
+    expect(brand('qwen/qwen3-s2s-flash-realtime-2025-09-22')).toBe('Qwen')
+    expect(brand('IndexTeam/IndexTTS-2')).not.toBe('OpenAI')
+    expect(brand('FunAudioLLM/CosyVoice2-0.5B')).not.toBe('Udio')
+    expect(brand('udio/udio-v1')).toBe('Udio')
+    expect(brand('relay/tts-1-hd')).toBe('OpenAI')
+    expect(brand('gpt-4o-mini-tts')).toBe('OpenAI')
+  })
+
   it('names every family and compiles every keyword', () => {
     for (const family of MODEL_FAMILIES) {
       expect(family.brand).not.toBe('')
