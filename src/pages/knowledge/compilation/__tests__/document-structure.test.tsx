@@ -8,6 +8,7 @@ import { DocumentStructure } from '../document-structure'
 import { buildGraphRenderData } from '../../graph/graph-data'
 import { LayoutMode } from '../../graph/types'
 import { indexGraph } from '../representation-data'
+import { mindMapRows } from '../mind-map-data'
 
 it('resolves edges by ID and refuses foreign sources and cross-document drill-down', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -295,6 +296,152 @@ it('aligns the timeline with ordered edges and retains the sources of repeated e
       expect(host.querySelector('output')?.textContent).toBe(source)
       expect(host.querySelectorAll('ol [aria-pressed="true"]')).toHaveLength(1)
     }
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+const concepts = {
+  entities: [
+    { id: 'start', name: 'Research' },
+    { id: 'field', name: 'Fieldwork', source_chunk_ids: ['chunk-1'] },
+    { id: 'leaf', name: 'Samples' },
+    { id: 'other', name: 'Other work' },
+    {
+      id: 'field',
+      name: 'Fieldwork',
+      discription: 'First site',
+      source_chunk_ids: ['chunk-1', '', 'chunk-2'],
+    },
+  ],
+  relations: [
+    { from: 'start', to: 'start', type: 'has_branch' },
+    { from: 'start', to: 'other', type: 'related_to' },
+    { from: 'start', to: 'field', type: 'has_branch' },
+    { from: 'start', to: 'field', type: 'has_branch' },
+    { from: 'field', to: 'leaf', type: 'has_sub_branch' },
+    { from: 'other', to: 'leaf', type: 'has_sub_branch' },
+    { from: 'leaf', to: 'start', type: 'has_branch' },
+    { from: 'leaf', to: 'missing', type: 'has_branch' },
+  ],
+}
+
+it('keeps every mind map root and only the first acyclic parent of each node', () => {
+  const { data, order, children, entries } = indexGraph(
+    concepts,
+    'mind_map',
+    'Unnamed',
+  )
+  expect(data.nodes).toHaveLength(4)
+  expect(data.edges.map((edge) => [edge.source, edge.target])).toEqual([
+    ['node-0', 'node-1'],
+    ['node-1', 'node-2'],
+  ])
+  expect(entries.get('node-1')).toMatchObject({
+    description: 'First site',
+    source_chunk_ids: ['chunk-1', 'chunk-2'],
+  })
+  expect(order.map(({ depth }) => depth)).toEqual([0, 1, 2, 0])
+  expect(
+    mindMapRows(order, children, new Set(['node-0'])).map((row) => row.key),
+  ).toEqual(['node-0', 'node-3'])
+})
+
+it('merges structure entities by name and type only when IDs are absent', () => {
+  const { data, entries } = indexGraph(
+    {
+      entities: [
+        { name: 'Life', type: 'central_topic' },
+        { name: 'Sea', type: 'branch', source_chunk_ids: ['a'] },
+        { name: 'Sea', type: 'branch', source_chunk_ids: ['b'] },
+        { name: 'Air', type: 'branch' },
+        { name: 'Air', type: 'keyword' },
+      ],
+      relations: [
+        { from: 'Life', to: 'Sea', type: 'has_branch' },
+        { from: 'Life', to: 'Air', type: 'has_branch' },
+      ],
+    },
+    'mind_map',
+    'Unnamed',
+  )
+  expect(data.nodes).toHaveLength(4)
+  expect(data.edges).toHaveLength(1)
+  expect(entries.get(data.edges[0].target)?.source_chunk_ids).toEqual([
+    'a',
+    'b',
+  ])
+})
+
+it('walks and lays out deep branches iteratively', () => {
+  const entities = Array.from({ length: 10000 }, (_, i) => ({
+    name: String(i),
+  }))
+  const relations = entities.map(({ name }, i) => ({
+    from: name,
+    to: String((i + 1) % entities.length),
+    type: 'has_sub_branch',
+  }))
+  const { order, children } = indexGraph(
+    { entities, relations },
+    'mind_map',
+    'Unnamed',
+  )
+  const rows = mindMapRows(order, children, new Set())
+  expect(rows).toHaveLength(entities.length)
+  expect(rows.at(-1)).toMatchObject({
+    depth: entities.length - 1,
+    start: 1,
+    end: 2,
+  })
+})
+
+it('expands branches separately from source selection and hides stale details on collapse', async () => {
+  const { Representation } = await import('../representation')
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  await setProductLanguage('en-US')
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  try {
+    await act(async () =>
+      root.render(
+        <Representation
+          graph={concepts}
+          kind="mind_map"
+          details={(entity) => (
+            <output>{entity.source_chunk_ids?.join(',')}</output>
+          )}
+        />,
+      ),
+    )
+    const panel = host.querySelector('section[aria-label="Mind map"]')!
+    const collapse = panel.querySelector<HTMLButtonElement>(
+      '[aria-label="Collapse Research"]',
+    )!
+    const source = () =>
+      panel.querySelector<HTMLButtonElement>('button[aria-pressed]')
+    expect(panel.querySelectorAll('button[aria-pressed]')).toHaveLength(1)
+    expect(source()?.textContent).toBe('Fieldwork')
+    await act(async () => source()!.click())
+    expect(host.querySelector('output')?.textContent).toBe('chunk-1,chunk-2')
+    await act(async () => collapse.click())
+    expect(collapse.getAttribute('aria-expanded')).toBe('false')
+    expect(source()).toBeNull()
+    expect(host.querySelector('output')).toBeNull()
+    expect(panel.textContent).toContain('Other work')
+    await act(async () => collapse.click())
+    expect(source()).not.toBeNull()
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[aria-label="Zoom in"]')!.click(),
+    )
+    expect(host.textContent).toContain('125%')
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[aria-label="Reset"]')!.click(),
+    )
+    expect(host.textContent).toContain('100%')
   } finally {
     await act(async () => root.unmount())
     host.remove()

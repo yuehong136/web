@@ -13,6 +13,7 @@ import type { CompilationGraph } from '@/api/knowledge-compilation'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { cn } from '@/lib/utils'
 import { Links } from './common'
+import { MindMap } from './mind-map'
 import { indexGraph } from './representation-data'
 
 const ForceGraph = lazy(() =>
@@ -34,10 +35,11 @@ export function Representation({
   const { t } = useTranslation()
   const unnamed = t('knowledge.graph.unnamed')
   const [selected, select] = useState('')
-  const { entries, order, data } = useMemo(
+  const tree = useMemo(
     () => indexGraph(graph, kind, unnamed),
     [graph, kind, unnamed],
   )
+  const { entries, order, data } = tree
   const current = entries.get(selected)
   const selectedRow = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -60,6 +62,7 @@ export function Representation({
   )
   const hierarchy = kind === 'tree' || kind === 'page_index'
   const timeline = kind === 'timeline'
+  const mindMap = kind === 'mind_map'
   if (!data.nodes.length) return <Links graph={graph} />
   return (
     <div className="grid min-w-0 gap-space-sm">
@@ -74,7 +77,9 @@ export function Representation({
           label: node.label,
         }))}
       />
-      {timeline || hierarchy ? (
+      {mindMap ? (
+        <MindMap tree={tree} selected={selected} select={select} />
+      ) : timeline || hierarchy ? (
         <ol
           className="max-h-80 overflow-auto p-space-xs"
           aria-label={t(
@@ -155,10 +160,12 @@ export function Representation({
           {current.description && (
             <p className="whitespace-pre-wrap">{current.description}</p>
           )}
-          {details(current)}
+          {(!mindMap || !!current.source_chunk_ids?.length) && details(current)}
         </div>
       )}
-      <Links graph={graph} />
+      <Links
+        graph={mindMap ? { ...graph, entities: [...entries.values()] } : graph}
+      />
     </div>
   )
 }

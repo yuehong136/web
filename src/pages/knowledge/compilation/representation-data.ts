@@ -1,6 +1,7 @@
 import type { CompilationGraph } from '@/api/knowledge-compilation'
 import type { KnowledgeGraph } from '@/types/api'
 import { entityName } from './common'
+import { branchFilter, mindMapEntities } from './mind-map-data'
 
 type Entity = CompilationGraph['entities'][number]
 
@@ -17,7 +18,10 @@ export function indexGraph(
   const add = (map: Map<string, string | null>, value: string, key: string) =>
     map.set(value, map.has(value) ? null : key)
   const data: KnowledgeGraph = { nodes: [], edges: [] }
-  graph.entities.forEach((entity, index) => {
+  const mindMap = kind === 'mind_map'
+  const attach = mindMap ? branchFilter() : undefined
+  const entities = mindMap ? mindMapEntities(graph.entities) : graph.entities
+  entities.forEach((entity, index) => {
     const key = 'node-' + index
     const name = entityName(entity, unnamed)
     const description = entity.description ?? entity.discription
@@ -31,7 +35,7 @@ export function indexGraph(
       properties: { description, weight: entity.weight },
     })
   })
-  const incoming = new Set<string>()
+  const parents = new Map<string, string>()
   const children = new Map<string, string[]>()
   const resolve = (key: string) =>
     keys.has(key) ? keys.get(key) : names.get(key)
@@ -40,6 +44,7 @@ export function indexGraph(
     const target = resolve(relation.to)
     if (!source || !target || source === target) return
     if (
+      (attach && !attach(source, target, relation.type)) ||
       (kind === 'tree' && relation.type !== 'child') ||
       (kind === 'page_index' && relation.type !== 'include')
     )
@@ -51,7 +56,7 @@ export function indexGraph(
       label: relation.type ?? '',
       properties: { description: relation.description },
     })
-    incoming.add(target)
+    parents.set(target, source)
     const row = children.get(source) ?? []
     row.push(target)
     children.set(source, row)
@@ -60,7 +65,7 @@ export function indexGraph(
   const order: { key: string; depth: number }[] = []
   const seen = new Set<string>()
   const all = [...entries.keys()]
-  const roots = all.filter((key) => !incoming.has(key))
+  const roots = all.filter((key) => !parents.has(key))
   const stack = [...roots, ...all].reverse().map((key) => ({ key, depth: 0 }))
   while (stack.length) {
     const item = stack.pop()!
@@ -72,5 +77,5 @@ export function indexGraph(
       for (let i = next.length - 1; i >= 0; i--)
         stack.push({ key: next[i], depth: item.depth + 1 })
   }
-  return { data, entries, order }
+  return { data, entries, order, children, parents }
 }
