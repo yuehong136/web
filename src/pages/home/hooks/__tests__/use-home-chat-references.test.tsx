@@ -365,6 +365,7 @@ it('retains the first reply’s citations when a later turn is retried and histo
   })
   const branch = post.mock.calls[2][1]
   const secondId = chat.transcript.getMessages()[2].id
+  expect(secondId).toBe(post.mock.calls[1][1].messages[0].id)
   expect(branch.pass_all_history_messages).toBe(true)
   expect(branch.messages).toMatchObject([
     { role: 'user', content: 'First', id: firstId },

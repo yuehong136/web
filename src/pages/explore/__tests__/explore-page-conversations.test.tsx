@@ -285,6 +285,7 @@ describe('asking again', () => {
       'Ask about the field notes.',
       'c-1 first question',
     ])
+    expect(latest().body.messages.at(-1)?.id).toBe('t1')
     await latest().say('A new first answer')
     expect(shown('A new first answer')).toBe(true)
     expect(shown('c-1 third question')).toBe(false)
@@ -349,6 +350,7 @@ describe('asking again', () => {
       'A better question',
     ])
     expect(shown('c-1 third question')).toBe(false)
+    expect(latest().body.messages.at(-1)?.id).toBe('t3')
     expect(document.activeElement).toBe(composer())
 
     // Stopped before a word: the new question stays, and the service, which
