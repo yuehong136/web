@@ -9,7 +9,7 @@ export const koreanTranslationStatus = {
   },
   layout: {
     translated: 72,
-    englishFallback: 41,
+    englishFallback: 42,
   },
   'route-errors': {
     translated: 14,
@@ -33,11 +33,11 @@ export const koreanTranslationStatus = {
   },
   agent: {
     translated: 492,
-    englishFallback: 396,
+    englishFallback: 397,
   },
   agents: {
     translated: 58,
-    englishFallback: 97,
+    englishFallback: 99,
   },
   flow: {
     translated: 600,
@@ -114,5 +114,9 @@ export const koreanTranslationStatus = {
   environment: {
     translated: 0,
     englishFallback: 140,
+  },
+  runs: {
+    translated: 0,
+    englishFallback: 92,
   },
 } as const

@@ -77,6 +77,18 @@ export const useSetAgent = (options?: UseSetAgentOptions) => {
   }
 }
 
+/** Reliable runs that must end, or be checked, before their agent can go. */
+function unfinishedRuns(error: unknown) {
+  if (!(error instanceof APIError)) return null
+  const { running, unsettled } = (error.details ?? {}) as Record<
+    string,
+    unknown
+  >
+  return typeof running === 'number' && typeof unsettled === 'number'
+    ? { running, unsettled }
+    : null
+}
+
 export const useDeleteAgent = () => {
   const queryClient = useQueryClient()
   const mutation = useMutation({
@@ -89,8 +101,13 @@ export const useDeleteAgent = () => {
       queryClient.removeQueries({ queryKey: agentQueryKeys.detail(id) })
       toast.success(i18n.t('agents.feedback.deleted'))
     },
-    onError: () => {
-      toast.error(i18n.t('agents.feedback.deleteFailed'))
+    onError: (error) => {
+      const held = unfinishedRuns(error)
+      toast.error(
+        held
+          ? i18n.t('agents.feedback.deleteBlocked', held)
+          : i18n.t('agents.feedback.deleteFailed'),
+      )
     },
   })
 

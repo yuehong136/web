@@ -38,6 +38,8 @@ vi.mock('@/hooks/use-agent-request', () => ({
 vi.mock('../hooks/use-rename-agent', () => ({
   useRenameAgent: () => ({ rename: vi.fn(), isLoading: false }),
 }))
+// It asks for reliable runs by itself and has tests of its own.
+vi.mock('../components/run-history-note', () => ({ default: () => null }))
 vi.mock('@/lib/toast', () => ({ toast }))
 const flow: AgentFlow = {
   id: 'flow-one',

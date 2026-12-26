@@ -20,6 +20,7 @@ export default {
     runtimeWorkbench: '运行工作台',
     pipelineWorkbench: 'Pipeline 工作台',
     explore: {
+      reliableRuns: '可靠运行',
       untitledChatNamed: '对话 · {{id}}',
       chatActionsNamed: '对话「{{name}}」的操作',
       deleteChat: '删除对话',

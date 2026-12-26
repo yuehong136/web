@@ -49,6 +49,9 @@ jobs:
       - name: Translation type contracts
         run: npm run check:i18n-types
 
+      - name: Reliable run contract (generated types)
+        run: npm run check:run-types
+
       - name: ESLint (type-aware, Agent critical dirs)
         run: npm run lint:typed
 

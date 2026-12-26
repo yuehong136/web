@@ -20,6 +20,7 @@ export default {
     runtimeWorkbench: 'Runtime Workbench',
     pipelineWorkbench: 'Pipeline Workbench',
     explore: {
+      reliableRuns: 'Reliable runs',
       untitledChatNamed: 'Conversation · {{id}}',
       chatActionsNamed: 'Options for “{{name}}”',
       deleteChat: 'Delete conversation',

@@ -42,6 +42,7 @@ interface ExploreWorkspaceProps {
   /** Stable tone key for the monogram (the canvas id). */
   avatarSeed?: string
   editorPath: string
+  runsEntry?: ReactNode
   onCreateSession: () => void
   sessionId: string
   sessionName?: string
@@ -60,6 +61,7 @@ export function ExploreWorkspace({
   avatar,
   avatarSeed,
   editorPath,
+  runsEntry,
   onCreateSession,
   sessionId,
   sessionName,
@@ -184,6 +186,7 @@ export function ExploreWorkspace({
               >
                 <Plus className="size-icon-sm" />
               </Button>
+              {runsEntry}
               {runMode ? (
                 <Popover>
                   <PopoverTrigger asChild>

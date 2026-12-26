@@ -84,6 +84,7 @@ export default {
       agentLogs: 'Run logs',
       agentTemplates: 'Agent templates',
       agentExplore: 'Agent trial run',
+      agentRuns: 'Reliable runs',
       pipelineResult: 'Pipeline result',
       studio: 'Studio',
       studioEditor: 'App editor',

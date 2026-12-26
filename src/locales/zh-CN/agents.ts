@@ -47,6 +47,8 @@ export default {
     deleteTitle: '删除 Agent 资产',
     deleteDescription: '将删除「{{name}}」。当前阶段不保留回收站。',
     deleteFallback: '删除后无法恢复。',
+    deleteRunHistory:
+      '这个智能体的可靠运行记录和动作清单也会一起看不到。如果有动作需要对账，请先记下对方编号。',
     confirmDelete: '确认删除',
     created: '项目已创建',
     imported: '工作流已导入',
@@ -178,6 +180,8 @@ export default {
     feedback: {
       deleted: '项目已删除',
       deleteFailed: '项目删除失败，请重试。',
+      deleteBlocked:
+        '暂时不能删除：还有 {{running}} 个可靠运行没有结束，{{unsettled}} 件动作的结果待核对，其中可能有团队成员发起的。',
     },
   },
 }

@@ -117,9 +117,12 @@ submitInteraction(runId, input) -> RunProjection
 
 - Run、event、interaction、error、cursor 和 OpenAPI schema 只由 MultiRAG 后端仓定义并版本化。
 - 权威定位是 MultiRAG 仓的 `docs/run-platform/CONTRACT.md`；实施/灰度状态只看该仓 `docs/run-platform/ROADMAP.md`。本仓只保存逻辑路径，不复制跨仓相对链接或端点表。
-- Canvas 和 Home 的跨仓交接从 MultiRAG 的 `docs/run-platform/README.md` 进入，查看 `HARNESS-HANDOFF.md` 的两仓合入点、复验入口与后续边界。Web 在 `607b14f9` 已包含 Home 工具时间线、零调用收尾及会话恢复修复。H0-05.1 仅供后端隔离验证，现有页面继续走 v1，不能据此启用远程 Run 客户端。
+- Canvas 和 Home 的跨仓交接从 MultiRAG 的 `docs/run-platform/README.md` 进入，查看 `HARNESS-HANDOFF.md` 的两仓合入点、复验入口与后续边界。Web 在 `607b14f9` 已包含 Home 工具时间线、零调用收尾及会话恢复修复。对话、探索、分享等现有页面继续走 v1。
 - 本仓可以生成 client types、保存测试 fixture 或记录服务端 schema digest，但**不得手写第二份远程 schema**。
-- schema URL、版本和生成命令在 Shared Client 实施时登记；服务端 schema 不可达时 CI 应使用已审核 artifact，而不是临时猜 shape。
+- 首个消费者是[可靠运行页](../../src/pages/agent/runs/README.md)（H0-05.3）。五个操作在 `src/lib/runs/client.ts`，还没有接入 `PlatformPort`，由后续 Shared Client 任务抽取。
+  - 来源：MultiRAG 的 `api/run_platform/protocol/generated/client.schema.json`。本仓保存已审核的副本 `src/lib/runs/client.schema.json`，不直接修改。
+  - 更新：`npm run runs:types -- --from <后端的 client.schema.json>`，同时写入副本和 `contract.generated.ts`。
+  - 检查：CI 运行 `npm run check:run-types`，副本与类型不一致就失败。副本与后端是否一致，由后端仓的 consumer 检查负责。
 
 ## 5. Renderer Bridge
 

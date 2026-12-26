@@ -20,7 +20,9 @@ import {
 } from '@/hooks/use-model-provider-request'
 import { useFetchSearchDetail } from '@/hooks/use-search-request'
 import { useFetchJoinedTeams } from '@/hooks/use-team-request'
+import { useRunList, useRunTarget } from '@/hooks/use-run-target'
 import { agentCanvasData } from '@/pages/agent/agent-route-data'
+import { agentRunsData } from '@/pages/agent/runs/runs-route-data'
 import { AGENTS_PAGE_SIZE, agentsData } from '@/pages/agents/agents-route-data'
 import { useHomeOverview } from '@/pages/home/hooks/use-home-overview'
 import { useImageGallery } from '@/hooks/use-image-generation-request'
@@ -104,6 +106,16 @@ const cases: Array<{
     usePage: () => {
       useFetchAgent('agent-1')
       useFetchVersionList('agent-1')
+    },
+  },
+  {
+    page: 'reliable runs',
+    prefetch: agentRunsData,
+    params: { id: 'agent-1' },
+    usePage: () => {
+      useFetchAgent('agent-1')
+      useRunTarget('agent-1')
+      useRunList('agent-1')
     },
   },
   {

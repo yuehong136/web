@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFetchAgent } from '@/hooks/use-agent-request'
 import { buildAgentCanvasPath, resolveLocalizedText } from '@/lib/agent'
@@ -13,6 +13,13 @@ import { useExploreUrlParams } from './hooks/use-explore-url-params'
 import { ExploreDebugTab } from './types'
 import { AgentRunMode } from '../components/agent-run-mode'
 import { getExploreSessionTitle } from './utils'
+
+// Most agents have no reliable runs, and this page does not wait to find out.
+const RunsEntry = lazy(() =>
+  import('../runs/components/runs-entry').catch(() => ({
+    default: () => null,
+  })),
+)
 
 export default function AgentExplorePage() {
   const { t } = useTranslation()
@@ -83,6 +90,11 @@ export default function AgentExplorePage() {
       avatar={agentQuery.data?.avatar}
       avatarSeed={canvasId}
       editorPath={buildAgentCanvasPath(canvasId, agentQuery.data)}
+      runsEntry={
+        <Suspense>
+          <RunsEntry agentId={canvasId} />
+        </Suspense>
+      }
       onCreateSession={sessions.handleCreateTemporarySession}
       sessionId={savedSessionId}
       sessionName={

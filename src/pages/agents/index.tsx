@@ -3,7 +3,7 @@ import { AGENTS_PAGE_SIZE } from './agents-route-data'
 import { useAuthStore } from '@/stores/auth'
 import { AgentTagEditor } from './components/agent-tag-editor'
 import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -48,6 +48,12 @@ import { useCollectionView } from '@/stores/collection-view'
 
 const DEFAULT_PAGE_SIZE = AGENTS_PAGE_SIZE
 const PAGE_SIZES = [6, 12, 24, 48]
+
+const RunHistoryNote = lazy(() =>
+  import('./components/run-history-note').catch(() => ({
+    default: () => null,
+  })),
+)
 
 export default function AgentsPage() {
   const { t } = useTranslation()
@@ -383,7 +389,13 @@ export default function AgentsPage() {
               })
             : t('agents.deleteFallback')
         }
-      />
+      >
+        {flowToDelete ? (
+          <Suspense>
+            <RunHistoryNote agentId={flowToDelete.id} />
+          </Suspense>
+        ) : null}
+      </ConfirmDialog>
     </>
   )
 }

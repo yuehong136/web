@@ -23,6 +23,7 @@ export const ROUTES = {
   AGENT_LOG_REDIRECT: '/agent/:id/log',
   AGENT_TEMPLATES: '/agent-templates',
   AGENT_EXPLORE: '/agent/:id/explore',
+  AGENT_RUNS: '/agent/:id/runs/:runId?',
   AGENT_SHARE: '/agent/share',
   CHAT_WIDGET: '/chats/widget',
   DATAFLOW_RESULT: '/dataflow-result',
