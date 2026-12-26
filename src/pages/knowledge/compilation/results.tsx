@@ -1,5 +1,8 @@
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useLeaveGuard } from '@/hooks/use-leave-guard'
+import { wikiLink } from './wiki-link'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { APIError } from '@/api/client'
@@ -25,7 +28,75 @@ import { Markdown } from './markdown'
 import { CreateMethod } from './method-author'
 import { History } from './history'
 import { DownloadMarkdown, Sources } from './article-tools'
+function DraftGuard() {
+  const { t } = useTranslation()
+  const leaving = useLeaveGuard(true, { holdQuery: true })
+  return (
+    <ConfirmDialog
+      open={leaving.held}
+      onOpenChange={(open) => {
+        if (!open) leaving.stay()
+      }}
+      title={t('knowledge.common.unsaved.title')}
+      cancelLabel={t('knowledge.common.unsaved.keep')}
+      confirmLabel={t('knowledge.common.unsaved.discard')}
+      variant="destructive"
+      onConfirm={leaving.leave}
+    />
+  )
+}
+
 export function Article({ id, page }: { id: string; page: ArtifactItem }) {
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const source = JSON.stringify([id, page.page_type, page.slug])
+  const target =
+    params.get('wikiFrom') === source
+      ? wikiLink(params.get('wiki') ?? '', id)
+      : null
+  const current = target ?? page
+  const go = (next?: ArtifactItem) => {
+    const updated = new URLSearchParams(params)
+    if (next) {
+      if (next.slug === current.slug && next.page_type === current.page_type)
+        return
+      updated.set('wikiFrom', source)
+      updated.set('wiki', next.page_type + '/' + encodeURIComponent(next.slug))
+    } else {
+      updated.delete('wikiFrom')
+      updated.delete('wiki')
+    }
+    setParams(updated, { preventScrollReset: true })
+  }
+  return (
+    <>
+      {target && (
+        <Button type="button" size="sm" variant="ghost" onClick={() => go()}>
+          {t('common.back')} · {page.title || page.slug}
+        </Button>
+      )}
+      <ArticleBody
+        key={JSON.stringify([id, current.page_type, current.slug])}
+        id={id}
+        page={current}
+        onWiki={go}
+        linked={!!target}
+      />
+    </>
+  )
+}
+
+function ArticleBody({
+  id,
+  page,
+  onWiki,
+  linked,
+}: {
+  id: string
+  page: ArtifactItem
+  onWiki: (item: ArtifactItem) => void
+  linked: boolean
+}) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const key = compilationKeys.result(id, 'article', page.page_type, page.slug)
@@ -81,9 +152,20 @@ export function Article({ id, page }: { id: string; page: ArtifactItem }) {
   if (!data) return t('knowledge.compilation.empty')
   return (
     <article className="grid min-w-0 gap-space-sm py-space-sm">
+      {linked && (
+        <h4 className="font-medium break-words">{data.title || page.slug}</h4>
+      )}
+      {draft !== null &&
+        (draft !== data.content_md_rendered || comments.trim() !== '') && (
+          <DraftGuard />
+        )}
       {draft === null ? (
         <>
-          <Markdown text={data.content_md_rendered} />
+          <Markdown
+            text={data.content_md_rendered}
+            dataset={id}
+            onWiki={onWiki}
+          />
           <div className="flex flex-wrap items-center gap-space-xs">
             <Button
               type="button"
@@ -118,7 +200,11 @@ export function Article({ id, page }: { id: string; page: ArtifactItem }) {
             {t('knowledge.compilation.preview')}
           </Button>
           {preview ? (
-            <Markdown text={draft} />
+            <Markdown
+              text={draft}
+              dataset={id}
+              onWiki={save.isPending ? undefined : onWiki}
+            />
           ) : (
             <Textarea
               rows={10}
