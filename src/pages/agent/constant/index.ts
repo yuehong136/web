@@ -634,7 +634,7 @@ export const initialGithubValues = {
 
 // ExeSQL节点初始值
 export const initialExeSqlValues = {
-  sql: '',
+  sql: AgentGlobalsSysQueryWithBrace,
   db_type: 'mysql',
   database: '',
   username: '',

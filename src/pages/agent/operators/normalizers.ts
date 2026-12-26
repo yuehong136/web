@@ -1,6 +1,7 @@
 import { buildCategorizeListFromObject } from '../utils'
 import {
   AgentDialogueMode,
+  AgentGlobalsSysQueryWithBrace,
   WebhookSecurityAuthType,
   Operator,
   type Operator as OperatorType,
@@ -265,9 +266,31 @@ export function serializeAgentTool(tool: AgentToolEntry): AgentToolEntry {
     : normalizeWikipediaTool(tool)
 }
 
+function serializeDocument(form: FormRecord = {}) {
+  // Keep hidden controls in the editor when switching back to PDF or DOCX.
+  // Unsupported decoration settings must not reach a text or HTML writer.
+  switch (form.output_format) {
+    case 'html':
+      return { ...form, add_page_numbers: false }
+    case 'markdown':
+    case 'txt':
+      return { ...form, add_page_numbers: false, watermark_text: '' }
+    default:
+      return form
+  }
+}
+
+function serializeExeSql(form: FormRecord = {}) {
+  return typeof form.sql === 'string' && !form.sql.trim()
+    ? { ...form, sql: AgentGlobalsSysQueryWithBrace }
+    : form
+}
+
 const dslNormalizers: Partial<
   Record<OperatorType, (form?: FormRecord) => FormRecord>
 > = {
+  [Operator.DocGenerator]: serializeDocument,
+  [Operator.ExeSQL]: serializeExeSql,
   [Operator.Retrieval]: serializeRetrievalFormForDsl,
   [Operator.PubMed]: serializePubMedForm,
   [Operator.Iteration]: serializeIterationFormForDsl,

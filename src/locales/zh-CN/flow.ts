@@ -1147,7 +1147,7 @@ export default {
       httpRequest: '请求接口',
       wenCai: '查询财务数据',
     },
-    sqlStatement: 'SQL 语句',
+    sqlStatement: '只读 SQL 查询',
     sqlStatementTip:
       '在此处编写您的 SQL 查询。您可以使用变量、原始 SQL，或使用变量语法混合使用两者。',
     frameworkPrompts: '框架',
