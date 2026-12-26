@@ -1,17 +1,6 @@
-import {
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
-import { apiClient } from '@/api/client'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { modelProvidersAPI } from '@/api/llm-providers'
-import { modelGatewayKeys } from '@/hooks/use-model-gateway-request'
 import type { ModelInstance } from '@/api/llm-provider-types'
-import { llmKeys } from '@/hooks/use-llm-request'
-import { teamKeys } from '@/hooks/use-team-request'
-import { skillKeys, skillCoreKeys } from '@/hooks/skill-query-keys'
-import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 
 export const modelProviderKeys = {
   all: ['model-providers'] as const,
@@ -145,36 +134,6 @@ export const useProviderInstanceTask = (
   })
 export const useTenantModels = () => useQuery(tenantModelsQueryOptions())
 export const useModelDefaults = () => useQuery(modelDefaultsQueryOptions())
-
-/** Guard every continuation, including invalidation, against a changed account. */
-export function useModelProviderMutation<T = unknown>() {
-  const client = useQueryClient()
-  return useMutation({
-    meta: { errorFeedback: MutationErrorFeedback.Local },
-    mutationFn: async (operation: (isCurrent: () => boolean) => Promise<T>) => {
-      const isCurrent = apiClient.captureOwner()
-      try {
-        const result = await operation(isCurrent)
-        if (!isCurrent())
-          throw new DOMException('Request superseded', 'AbortError')
-        return result
-      } finally {
-        if (isCurrent())
-          await Promise.all(
-            [
-              modelProviderKeys.all,
-              modelGatewayKeys.catalog(),
-              modelGatewayKeys.overviews(),
-              llmKeys.all,
-              teamKeys.tenantInfo(),
-              skillKeys.models(),
-              skillCoreKeys.models(),
-            ].map((queryKey) => client.invalidateQueries({ queryKey })),
-          )
-      }
-    },
-  })
-}
 
 export function useDefaultModelReference(
   type: import('@/api/llm-provider-types').ModelType,

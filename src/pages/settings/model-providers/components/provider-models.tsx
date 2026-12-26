@@ -19,7 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { cn } from '@/lib/utils'
 import { StatusLight } from '@/pages/settings/model-gateway/components/models/model-status'

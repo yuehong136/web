@@ -10,7 +10,7 @@ import { modelOptions } from '@/components/models/model-select-options'
 import { llmAPI } from '@/api/llm'
 import { apiClient } from '@/api/client'
 import { useChatModelGroupedOptions } from '@/hooks/use-llm-request'
-import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import { normalizeSearchModels, useSearchModels } from '../use-search-models'
 
