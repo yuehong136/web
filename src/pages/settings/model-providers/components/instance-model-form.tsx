@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import type { TenantModel } from '@/api/llm-provider-types'
 import { useQuery } from '@tanstack/react-query'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import {
   tenantModelsQueryOptions,
   useCatalogModels,
-  useModelProviderMutation,
 } from '@/hooks/use-model-provider-request'
 import {
   Dialog,

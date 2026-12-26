@@ -8,10 +8,8 @@ import { PageErrorState, PageLoadingState } from '@/components/patterns'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import {
-  useModelProviderMutation,
-  useProviderInstances,
-} from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
+import { useProviderInstances } from '@/hooks/use-model-provider-request'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { FACTORY_DOC_LINKS } from '../constants'
 import { ConnectionRow } from './connection-row'
@@ -33,9 +31,11 @@ export function ProviderDetail({
   modelsFailed,
   defaults,
   index,
+  gatewayDefault,
   onAddConnection,
   onRemoved,
 }: {
+  gatewayDefault?: boolean
   name: string
   /** This provider's models; undefined while the inventory loads. */
   models: TenantModel[] | undefined
@@ -200,6 +200,7 @@ export function ProviderDetail({
               )
               return (
                 <ConnectionRow
+                  gatewayDefault={gatewayDefault}
                   key={instance.id}
                   instance={instance}
                   modelCount={owned?.length}

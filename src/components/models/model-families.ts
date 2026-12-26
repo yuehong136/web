@@ -3,7 +3,7 @@
  * matches them: the lowercased model id takes the first family any of whose
  * keywords (regular expressions) it matches. Families and keywords are
  * lobehub/lobe-icons src/features/modelConfig.ts at 2d693dea4b, in its order,
- * after two corrections of ours; brands are its toc.json full titles.
+ * with local corrections for ambiguous names; brands are its toc.json full titles.
  *
  * A brand the app already draws keeps the app's own file, so a mark looks the
  * same on model rows and provider lines. Other marks come from
@@ -102,9 +102,7 @@ const family = (
 })
 
 export const MODEL_FAMILIES: readonly ModelFamily[] = [
-  // Ours, ahead of the table the way upstream places its Doubao Speech entry:
-  // DashScope's embedding ids and StepFun's speech ids would otherwise take
-  // OpenAI's `text-embedding-` and `tts-` keywords.
+  // Match DashScope embedding IDs before OpenAI's text-embedding prefix.
   family('Qwen', lobe('qwen'), ['^text-embedding-v\\d']),
   family('Stepfun', local('stepfun'), ['^step-']),
   family('OpenAI', lobe('openai'), ['gpt-3']),
@@ -127,7 +125,8 @@ export const MODEL_FAMILIES: readonly ModelFamily[] = [
   family('Doubao', lobe('doubao'), ['^seed-(tts|icl)-']),
   family('OpenAI', lobe('openai'), [
     'text-embedding-',
-    'tts-',
+    // TTS also describes a capability in names such as qwen3-tts-flash.
+    '(^|/)tts-1(-|$)',
     'whisper-',
     'codex',
     'davinci',
@@ -329,7 +328,8 @@ export const MODEL_FAMILIES: readonly ModelFamily[] = [
     '^lite$',
     '^x1$',
   ]),
-  family('Udio', { url: udioColorLogo }, ['udio']),
+  // A bare substring would also match the "Audio" in FunAudioLLM.
+  family('Udio', { url: udioColorLogo }, ['(^|/)udio($|[-_./])']),
   family('Union Alpha', { url: unionalphaColorLogo }, [
     'union-alpha',
     'unionalpha',

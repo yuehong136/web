@@ -10,7 +10,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import {
   StatusLight,
   type StatusTone,
@@ -28,12 +28,14 @@ import { ModelMutationError } from './model-mutation-error'
  */
 export function ConnectionRow({
   instance,
+  gatewayDefault,
   modelCount,
   mayProbeImage,
   tone,
   editing,
   onEditingChange,
 }: {
+  gatewayDefault?: boolean
   instance: ModelInstance
   /** Models registered on this connection; undefined while they load. */
   modelCount: number | undefined
@@ -161,7 +163,11 @@ export function ConnectionRow({
               {t('settings.models.connection.validate')}
             </Button>
           )}
-          <ConnectionModels instance={instance} />
+          <ConnectionModels
+            instance={instance}
+            gatewayDefault={gatewayDefault}
+            disabled={editing || mutation.isPending || check.isPending}
+          />
           <InstanceModelForm
             provider={instance.provider_name}
             instance={instance.id}

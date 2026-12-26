@@ -10,6 +10,7 @@ import {
   useModelProviders,
   useTenantModels,
 } from '@/hooks/use-model-provider-request'
+import { modelGatewayKeys } from '@/hooks/use-model-gateway-request'
 import i18n from '@/locales/i18n'
 import { APIError } from '@/api/client'
 import { modelDeletionReferences } from '@/api/llm-reference-error'
@@ -22,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   instances: vi.fn(),
   models: vi.fn(),
   catalog: vi.fn(),
+  instanceCatalog: vi.fn(),
+  importModels: vi.fn(),
   addModel: vi.fn(),
   editModel: vi.fn(),
   updateInstance: vi.fn(),
@@ -86,6 +89,7 @@ function Workspace() {
       />
       <ProviderDetail
         name={name}
+        gatewayDefault={true}
         models={models.data}
         modelsFailed={models.isError}
         defaults={defaults}
@@ -133,6 +137,12 @@ beforeEach(async () => {
   defaults = []
   mocks.providers.mockResolvedValue([{ name: 'OpenAI' }])
   mocks.models.mockResolvedValue([])
+  mocks.instanceCatalog.mockResolvedValue({
+    version: 'default',
+    supports_remote: false,
+    remote: false,
+    items: [],
+  })
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   container = document.createElement('div')
   document.body.append(container)
@@ -722,35 +732,56 @@ it('checks balances only on supported active connections, clears stale results o
   expect(container.textContent).not.toContain('Credits12.5')
 })
 
-it('adds only unmatched models to one connection and retries just the rejected model', async () => {
-  mocks.instances.mockResolvedValue([instance()])
-  const catalog = ['Existing', 'Example A', 'Example B', 'Other'].map(
-    (name) => ({ ...model, name }),
-  )
-  mocks.catalog.mockResolvedValue(catalog)
-  mocks.models.mockResolvedValue([
-    catalog[0],
-    { ...catalog[2], instance_id: 'other' },
-  ])
-  mocks.addModel
-    .mockResolvedValueOnce(catalog[1])
-    .mockRejectedValueOnce(new Error('private-endpoint'))
-    .mockResolvedValueOnce(catalog[2])
-  await render()
-  const click = async (text: string) => {
-    const button = await vi.waitFor(async () => {
-      await flush()
-      const found = [
-        ...document.querySelectorAll<HTMLButtonElement>('button'),
-      ].find((el) => el.textContent === text)
-      expect(found?.disabled).toBe(false)
-      return found!
-    })
-    await act(async () => button.click())
+const clickCatalog = async (text: string) => {
+  const button = await vi.waitFor(async () => {
     await flush()
-  }
-  await click('Manage models')
+    const found = [
+      ...document.querySelectorAll<HTMLButtonElement>('button'),
+    ].find((el) => el.textContent?.startsWith(text))
+    expect(found?.disabled).toBe(false)
+    return found!
+  })
+  await act(async () => button.click())
   await flush()
+}
+const presets = ['Existing', 'Example A', 'Example B', 'Other'].map((name) => ({
+  ...model,
+  name,
+  model_name: name,
+  display_name: name,
+  source: 'static',
+  features: [],
+}))
+const snapshot = {
+  version: 'a'.repeat(64),
+  remote: false,
+  supports_remote: true,
+  items: presets,
+}
+const selectCatalogModel = async (name: string) => {
+  const checkbox = document.querySelector<HTMLButtonElement>(
+    `dialog [role="checkbox"][aria-label="${name}"]`,
+  )!
+  await act(async () => checkbox.click())
+  await flush()
+}
+
+it('compares per connection, preserves filters on cancel, retries atomic additions and confirms removal separately', async () => {
+  mocks.instances.mockResolvedValue([instance()])
+  mocks.instanceCatalog.mockResolvedValue(snapshot)
+  mocks.models.mockResolvedValue([
+    presets[0],
+    { ...presets[2], instance_id: 'other' },
+  ])
+  mocks.importModels
+    .mockRejectedValueOnce(new Error('private-endpoint'))
+    .mockResolvedValueOnce({ added: [presets[1], presets[2]], skipped: [] })
+  await render()
+  await clickCatalog('Manage models')
+  expect(document.body.textContent).toContain('3 available')
+  expect(
+    mocks.instanceCatalog.mock.calls.every((call) => call[2] === false),
+  ).toBe(true)
   const search = document.querySelector<HTMLInputElement>(
     'dialog input[type="search"]',
   )!
@@ -761,14 +792,19 @@ it('adds only unmatched models to one connection and retries just the rejected m
     )!.set!.call(search, 'Example')
     search.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  await click('Add matching models (2)')
-  expect(mocks.addModel).not.toHaveBeenCalled()
-  mocks.models.mockResolvedValue([catalog[0], catalog[1]])
-  await confirm()
-  await flush()
-  expect(document.body.textContent).toContain('Added 1')
-  expect(document.body.textContent).not.toContain('private-endpoint')
-  await click('Retry')
+  const selectAll = document.querySelector<HTMLButtonElement>(
+    'dialog label [role="checkbox"]',
+  )!
+  expect(selectAll.parentElement?.textContent).toContain(
+    'Select all matching (2)',
+  )
+  await act(async () => selectAll.click())
+  await selectCatalogModel('Example B')
+  await clickCatalog('Add selected (1)')
+  expect(mocks.importModels).not.toHaveBeenCalled()
+  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+    'gateway enables new models',
+  )
   const cancel = document.querySelector<HTMLButtonElement>(
     '[role="alertdialog"] button',
   )!
@@ -785,26 +821,109 @@ it('adds only unmatched models to one connection and retries just the rejected m
   expect(document.querySelector('[role="alertdialog"]')).toBeNull()
   expect(document.querySelector('dialog input[type="search"]')).toBe(search)
   expect(search.value).toBe('Example')
-  expect(mocks.addModel).toHaveBeenCalledTimes(2)
-  await click('Retry')
+  await selectCatalogModel('Example B')
+  await clickCatalog('Add selected (2)')
   await confirm()
+  expect(document.body.textContent).not.toContain('private-endpoint')
   expect(
-    mocks.addModel.mock.calls.map(([provider, id, input]) => [
-      provider,
-      id,
-      input.model_name,
-    ]),
-  ).toEqual(
-    ['Example A', 'Example B', 'Example B'].map((name) => [
+    document.querySelector('[role="alertdialog"] [role="alert"]'),
+  ).not.toBeNull()
+  expect(mocks.importModels).toHaveBeenCalledTimes(1)
+  const catalog = modelGatewayKeys.catalog()
+  const overview = modelGatewayKeys.overview(7)
+  client.setQueryData(catalog, { models: [] })
+  client.setQueryData(overview, { count: 0 })
+  mocks.models.mockResolvedValue([presets[0], presets[1], presets[2]])
+  await confirm()
+  expect(mocks.importModels.mock.calls).toEqual(
+    Array(2).fill([
       'OpenAI',
       'instance-a',
-      name,
+      {
+        version: snapshot.version,
+        remote: false,
+        model_names: ['Example A', 'Example B'],
+      },
     ]),
   )
-  await click('Remove matching models (1)')
+  expect(mocks.addModel).not.toHaveBeenCalled()
+  expect(document.body.textContent).toContain('Added 2.')
+  expect(client.getQueryState(catalog)?.isInvalidated).toBe(true)
+  expect(client.getQueryState(overview)?.isInvalidated).toBe(true)
+  await clickCatalog('Registered')
+  await clickCatalog('Remove matching models (3)')
   expect(mocks.deleteModel).not.toHaveBeenCalled()
   await confirm()
   expect(mocks.deleteModel).toHaveBeenCalledWith('OpenAI', 'instance-a', [
+    'Existing',
     'Example A',
+    'Example B',
   ])
+})
+
+it('fetches live inventory only on demand, exposes differences and refuses to submit a stale preview', async () => {
+  mocks.instances.mockResolvedValue([instance()])
+  mocks.models.mockResolvedValue([
+    { ...presets[0], max_tokens: 8192, status: 'inactive' },
+    { ...model, name: 'custom' },
+  ])
+  const live = {
+    ...snapshot,
+    remote: true,
+    version: 'b'.repeat(64),
+    items: [
+      ...presets,
+      {
+        ...presets[0],
+        model_name: 'Live',
+        display_name: 'Live',
+        source: 'remote',
+      },
+    ],
+  }
+  let fail = true
+  mocks.instanceCatalog.mockImplementation(async (_provider, _id, remote) => {
+    if (!remote) return snapshot
+    if (fail) throw new Error('private key')
+    return live
+  })
+  mocks.importModels.mockRejectedValue(
+    new APIError(409, 'CONFLICT', 'private server message'),
+  )
+  await render()
+  await vi.waitFor(async () => {
+    await flush()
+    expect(container.textContent).toContain('3 available')
+  })
+  expect(mocks.instanceCatalog.mock.calls.some((call) => call[2])).toBe(false)
+  await clickCatalog('Refresh models')
+  expect(document.body.textContent).toContain(
+    'Could not fetch the complete provider list',
+  )
+  expect(document.body.textContent).not.toContain('private key')
+  expect(document.querySelector('dialog [role="checkbox"]')).toBeNull()
+  fail = false
+  await clickCatalog('Retry')
+  await clickCatalog('Differences')
+  expect(document.querySelector('dialog')?.textContent).toContain('8,192')
+  expect(document.querySelector('dialog')?.textContent).toContain('Context —')
+  await clickCatalog('Outside catalog')
+  expect(document.querySelector('dialog')?.textContent).toContain('custom')
+  expect(mocks.deleteModel).not.toHaveBeenCalled()
+  await clickCatalog('Available')
+  await selectCatalogModel('Live')
+  await clickCatalog('Add selected (1)')
+  await confirm()
+  expect(mocks.importModels).toHaveBeenCalledWith('OpenAI', 'instance-a', {
+    version: live.version,
+    remote: true,
+    model_names: ['Live'],
+  })
+  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+    'catalog changed',
+  )
+  expect(
+    mocks.instanceCatalog.mock.calls.filter((call) => call[2]),
+  ).toHaveLength(2)
+  expect(mocks.editModel).not.toHaveBeenCalled()
 })

@@ -4,10 +4,8 @@ import { modelProvidersAPI } from '@/api/llm-providers'
 import { modelIdSchema, type ModelType } from '@/api/llm-provider-types'
 import type { TenantModelSettings } from '@/api/auth'
 import { useFetchTenantInfo } from '@/hooks/use-team-request'
-import {
-  useModelDefaults,
-  useModelProviderMutation,
-} from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
+import { useModelDefaults } from '@/hooks/use-model-provider-request'
 
 export const modelDefaultFields = {
   llm_id: 'chat',

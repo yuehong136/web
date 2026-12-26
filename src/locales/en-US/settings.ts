@@ -216,6 +216,50 @@ export default {
         failed: 'Failed',
         cancelled: 'Cancelled',
       },
+      sync: {
+        refresh: 'Refresh models',
+        title: 'Sync models',
+        count: '{{total}} available',
+        staticHint: 'Check the built-in catalog for this connection',
+        remoteHint:
+          'Check the built-in catalog and fetch models using the saved connection',
+        static: 'Built-in',
+        remote: 'Provider',
+        both: 'Built-in and provider models',
+        checked: 'Checked at {{time}}',
+        checkStatic: 'Check presets',
+        checkRemote: 'Fetch from provider',
+        remoteFailed:
+          'Could not fetch the complete provider list. Retry or check the built-in catalog separately. Registered models are unchanged.',
+        discovering: 'Fetching models using the saved connection…',
+        available: 'Available',
+        registered: 'Registered',
+        changed: 'Differences',
+        outside: 'Outside catalog',
+        changedHint:
+          'For comparison only. Refreshing and adding models preserve your saved settings.',
+        outsideHint:
+          'These models are absent from this list and may include custom models. They remain registered.',
+        selectMatches: 'Select all matching ({{total}})',
+        none: 'No models to add from this catalog.',
+        saved: 'Saved',
+        proposed: 'Catalog',
+        more: 'Show more',
+        result: 'Added {{added}}. Skipped {{skipped}} already registered.',
+        add: 'Add selected ({{total}})',
+        gatewayUnknown:
+          'Gateway settings are unavailable. New models may be exposed if the gateway is enabled.',
+        gatewayOn:
+          'The gateway enables new models by default. Supported models may become available to clients immediately.',
+        gatewayOff: 'The gateway keeps new models disabled by default.',
+        recheck:
+          'Adding rechecks the provider list without running inference. You can test models individually afterward.',
+        noProbe:
+          'Adding does not run inference. You can test models individually afterward.',
+        conflict:
+          'The connection or catalog changed. Cancel and refresh before selecting again.',
+        context: 'Context {{total}}',
+      },
       instances: {
         nameTaken:
           'This provider already has an instance with that name. Choose another name.',

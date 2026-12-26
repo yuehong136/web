@@ -8,7 +8,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { modelProvidersAPI } from '@/api/llm-providers'
-import { useModelProviderMutation } from '@/hooks/use-model-provider-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import type { TenantModel } from '@/api/llm-provider-types'
 import { Button } from '@/components/ui/button'
 import {

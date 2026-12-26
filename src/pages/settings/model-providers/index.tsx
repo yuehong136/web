@@ -17,9 +17,9 @@ import { Label } from '@/components/ui/label'
 import { lazyPanel } from '@/components/ui/lazy-panel'
 import { useFetchFactories } from '@/hooks/use-llm-request'
 import { useFetchGatewayCatalog } from '@/hooks/use-model-gateway-request'
+import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import {
   useModelDefaults,
-  useModelProviderMutation,
   useModelProviders,
   useTenantModels,
 } from '@/hooks/use-model-provider-request'
@@ -198,6 +198,7 @@ export function ModelProvidersPage() {
             <SystemSetting />
           ) : connected.some((item) => item.name === selection.name) ? (
             <ProviderDetail
+              gatewayDefault={catalog.data?.new_models_enabled}
               key={selection.name}
               name={selection.name}
               models={models.data?.filter(

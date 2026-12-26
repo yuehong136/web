@@ -1,18 +1,19 @@
-import {
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
-import { apiClient } from '@/api/client'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { modelProvidersAPI } from '@/api/llm-providers'
-import { llmKeys } from '@/hooks/use-llm-request'
-import { teamKeys } from '@/hooks/use-team-request'
-import { skillKeys, skillCoreKeys } from '@/hooks/skill-query-keys'
-import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
+import type { ModelInstance } from '@/api/llm-provider-types'
 
 export const modelProviderKeys = {
   all: ['model-providers'] as const,
+  connectionCatalog: (instance: ModelInstance, remote: boolean) =>
+    [
+      ...modelProviderKeys.all,
+      'connection-catalog',
+      instance.provider_name,
+      instance.id,
+      instance.region,
+      instance.status,
+      remote,
+    ] as const,
   catalog: (provider: string, region: string, name?: string) =>
     [...modelProviderKeys.all, 'catalog', provider, region, name] as const,
   providers: () => [...modelProviderKeys.all, 'configured'] as const,
@@ -53,6 +54,25 @@ export const useCatalogModels = (
     retry: false,
     staleTime: 5 * 60 * 1000,
     enabled,
+  })
+
+// Live discovery may contact a paid provider. Only an explicit refetch may run it.
+export const useInstanceCatalog = (instance: ModelInstance, remote = false) =>
+  useQuery({
+    queryKey: modelProviderKeys.connectionCatalog(instance, remote),
+    queryFn: ({ signal }) =>
+      modelProvidersAPI.instanceCatalog(
+        instance.provider_name,
+        instance.id,
+        remote,
+        signal,
+      ),
+    enabled: !remote,
+    retry: false,
+    gcTime: 0,
+    staleTime: remote ? 'static' : 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 
 export const useCatalogDetail = (
@@ -114,34 +134,6 @@ export const useProviderInstanceTask = (
   })
 export const useTenantModels = () => useQuery(tenantModelsQueryOptions())
 export const useModelDefaults = () => useQuery(modelDefaultsQueryOptions())
-
-/** Guard every continuation, including invalidation, against a changed account. */
-export function useModelProviderMutation<T = unknown>() {
-  const client = useQueryClient()
-  return useMutation({
-    meta: { errorFeedback: MutationErrorFeedback.Local },
-    mutationFn: async (operation: (isCurrent: () => boolean) => Promise<T>) => {
-      const isCurrent = apiClient.captureOwner()
-      try {
-        const result = await operation(isCurrent)
-        if (!isCurrent())
-          throw new DOMException('Request superseded', 'AbortError')
-        return result
-      } finally {
-        if (isCurrent())
-          await Promise.all(
-            [
-              modelProviderKeys.all,
-              llmKeys.all,
-              teamKeys.tenantInfo(),
-              skillKeys.models(),
-              skillCoreKeys.models(),
-            ].map((queryKey) => client.invalidateQueries({ queryKey })),
-          )
-      }
-    },
-  })
-}
 
 export function useDefaultModelReference(
   type: import('@/api/llm-provider-types').ModelType,
