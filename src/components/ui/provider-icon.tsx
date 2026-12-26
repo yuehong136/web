@@ -223,7 +223,9 @@ export const getProviderIconName = (
   provider: string,
   isDark: boolean = false,
 ): string | null => {
-  const baseIcon = IconMap[provider as keyof typeof IconMap]
+  const baseIcon = Object.hasOwn(IconMap, provider)
+    ? IconMap[provider]
+    : undefined
   if (!baseIcon) {
     // 尝试模糊匹配
     const lowerProvider = provider.toLowerCase()

@@ -5,6 +5,8 @@
  * 区域与语音模型枚举。不含任何组件状态或副作用。
  */
 
+import { LLMFactory } from '@/stores/model'
+
 // Bedrock 认证模式类型
 export type BedrockAuthMode = 'access_key_secret' | 'iam_role' | 'assume_role'
 
@@ -112,7 +114,7 @@ export const SPECIAL_FORM_FACTORIES = [
 ]
 
 // 厂商文档链接
-export const FACTORY_DOC_LINKS: Record<string, string> = {
+const FACTORY_DOC_LINKS: Record<string, string> = {
   Ollama:
     'https://github.com/infiniflow/ragflow/blob/main/docs/guides/models/deploy_local_llm.mdx',
   Xinference: 'https://inference.readthedocs.io/en/latest/user_guide',
@@ -144,6 +146,116 @@ export const FACTORY_DOC_LINKS: Record<string, string> = {
   RAGcon: 'https://www.ragcon.ai/erste-schritte-mit-ragflow/',
   Avian: 'https://avian.io',
   Perplexity: 'https://docs.perplexity.ai/docs/embeddings/quickstart',
+}
+
+// Public destinations come from the provider directory, never a tenant's API URL.
+const providerWebsites = new Map<string, string>([
+  [LLMFactory.OpenAI, 'https://platform.openai.com/api-keys'],
+  [LLMFactory.Anthropic, 'https://console.anthropic.com/settings/keys'],
+  [LLMFactory.Gemini, 'https://aistudio.google.com/app/apikey'],
+  [LLMFactory.DeepSeek, 'https://platform.deepseek.com/api_keys'],
+  [LLMFactory.Moonshot, 'https://platform.moonshot.cn/console/api-keys'],
+  [LLMFactory.TongYiQianWen, 'https://dashscope.console.aliyun.com/apiKey'],
+  [LLMFactory.ZhipuAI, 'https://open.bigmodel.cn/usercenter/apikeys'],
+  [LLMFactory.XAI, 'https://x.ai/api/'],
+  [LLMFactory.HuggingFace, 'https://huggingface.co/settings/tokens'],
+  [LLMFactory.Mistral, 'https://console.mistral.ai/api-keys/'],
+  [LLMFactory.Cohere, 'https://dashboard.cohere.com/api-keys'],
+  [
+    LLMFactory.BaiduYiYan,
+    'https://console.bce.baidu.com/qianfan/ais/console/apiKey',
+  ],
+  [LLMFactory.Meituan, 'https://longcat.chat/platform/api_keys'],
+  [
+    LLMFactory.Bedrock,
+    'https://us-east-1.console.aws.amazon.com/iam/home?region=us-east-2#/users',
+  ],
+  [
+    LLMFactory.AzureOpenAI,
+    'https://portal.azure.com/#create/Microsoft.CognitiveServicesOpenAI',
+  ],
+  [LLMFactory.OpenRouter, 'https://openrouter.ai/keys'],
+  [LLMFactory.XunFeiSpark, 'https://console.xfyun.cn/services/cbm'],
+  [
+    LLMFactory.MiniMax,
+    'https://platform.minimaxi.com/user-center/basic-information',
+  ],
+  [LLMFactory.Groq, 'https://console.groq.com/keys'],
+  [LLMFactory.NVIDIA, 'https://build.nvidia.com/settings/api-keys'],
+  [LLMFactory.SILICONFLOW, 'https://cloud.siliconflow.cn/account/ak'],
+  [LLMFactory.Replicate, 'https://replicate.com/account/api-tokens'],
+  [LLMFactory.VolcEngine, 'https://console.volcengine.com/ark'],
+  [LLMFactory.Jina, 'https://jina.ai/embeddings/'],
+  [
+    LLMFactory.TencentHunYuan,
+    'https://console.cloud.tencent.com/hunyuan/api-key',
+  ],
+  [LLMFactory.TencentCloud, 'https://console.cloud.tencent.com/cam/capi'],
+  [LLMFactory.ModelScope, 'https://modelscope.cn/my/myaccesstoken'],
+  [LLMFactory.GoogleCloud, 'https://console.cloud.google.com/apis/credentials'],
+  [LLMFactory.FishAudio, 'https://fish.audio/app/api-keys/'],
+  [LLMFactory.GiteeAI, 'https://ai.gitee.com/dashboard/settings/tokens'],
+  [LLMFactory.StepFun, 'https://platform.stepfun.com/interface-key'],
+  [LLMFactory.BaiChuan, 'https://platform.baichuan-ai.com/console/apikey'],
+  [LLMFactory.PPIO, 'https://ppio.com/settings/key-management'],
+  [LLMFactory.VoyageAI, 'https://dash.voyageai.com/api-keys'],
+  [LLMFactory.TogetherAI, 'https://api.together.xyz/settings/api-keys'],
+  [LLMFactory.NovitaAI, 'https://novita.ai/dashboard/key'],
+  [LLMFactory.Upstage, 'https://console.upstage.ai/api-keys'],
+  [LLMFactory.CometAPI, 'https://api.cometapi.com/console/token'],
+  [LLMFactory.Ai302, 'https://302.ai/apis/list'],
+  [LLMFactory.DeerAPI, 'https://api.deerapi.com/token'],
+  [LLMFactory.TokenPony, 'https://www.tokenpony.cn/#/user/keys'],
+  [LLMFactory.DeepInfra, 'https://deepinfra.com/dash/api_keys'],
+  [LLMFactory.PaddleOCR, 'https://www.paddleocr.ai/latest/'],
+  [LLMFactory.SoMark, 'https://somark.cn/workbench/apikey'],
+  [LLMFactory.N1n, 'https://docs.n1n.ai'],
+  [LLMFactory.Avian, 'https://avian.io'],
+  [
+    LLMFactory.Perplexity,
+    'https://docs.perplexity.ai/docs/embeddings/quickstart',
+  ],
+  [LLMFactory.Astraflow, 'https://astraflow.ucloud-global.com/en-us'],
+  [LLMFactory.AstraflowCN, 'https://astraflow.ucloud.cn/'],
+  [LLMFactory.FastEmbed, 'https://qdrant.github.io/fastembed/'],
+  [LLMFactory.FuturMix, 'https://futurmix.ai'],
+  [LLMFactory.SiliconflowIntl, 'https://cloud.siliconflow.com/account/ak'],
+  [LLMFactory.Xiaomi, 'https://mimo.mi.com/'],
+  [LLMFactory.HuaweiCloud, 'https://www.huaweicloud.com'],
+  [LLMFactory.OrcaRouter, 'https://orcarouter.ai'],
+  [LLMFactory.Qiniu, 'https://www.qiniu.com'],
+  [LLMFactory.TokenHub, 'https://aitok.cc'],
+  [LLMFactory.WenXinYiYan, 'https://yiyan.baidu.com'],
+  [LLMFactory.Ollama, 'https://ollama.com'],
+  [LLMFactory.Xinference, 'https://github.com/xorbitsai/inference'],
+  [LLMFactory.LocalAI, 'https://localai.io'],
+  [LLMFactory.LMStudio, 'https://lmstudio.ai'],
+  [LLMFactory.LeptonAI, 'https://lepton.ai'],
+  [LLMFactory.PerfXCloud, 'https://www.perfxcloud.cn'],
+  [LLMFactory.YouDao, 'https://ai.youdao.com'],
+  [LLMFactory.BAAI, 'https://www.baai.ac.cn'],
+  [LLMFactory.NomicAI, 'https://nomic.ai'],
+  [LLMFactory.JinaAI, 'https://jina.ai/embeddings/'],
+  [LLMFactory.SentenceTransformers, 'https://www.sbert.net'],
+  [LLMFactory.GPUStack, 'https://gpustack.ai'],
+  [LLMFactory.VLLM, 'https://vllm.ai'],
+  [LLMFactory.Grok, 'https://x.ai'],
+  [LLMFactory.Longcat, 'https://longcat.chat'],
+  [LLMFactory.JiekouAI, 'https://jiekou.ai'],
+  [LLMFactory.MinerU, 'https://mineru.net'],
+  [LLMFactory.MinerUNet, 'https://mineru.net'],
+  [LLMFactory.PaddleOCRNet, 'https://www.paddleocr.ai/latest/'],
+  [LLMFactory.RAGcon, 'https://connect.ragcon.com'],
+  [LLMFactory.FunASR, 'https://github.com/modelscope/FunASR'],
+])
+
+export function providerLinks(provider: string) {
+  return {
+    website: providerWebsites.get(provider),
+    docs: Object.hasOwn(FACTORY_DOC_LINKS, provider)
+      ? FACTORY_DOC_LINKS[provider]
+      : undefined,
+  }
 }
 
 // 各厂商支持的模型类型

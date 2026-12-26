@@ -28,38 +28,17 @@ import {
   PageLoadingState,
 } from '@/components/patterns/page-states'
 
-// Only provider protocols supported by the discovery endpoint use this form.
-export const supportsModelDiscovery = (provider: string) =>
-  [
-    'Ollama',
-    'Fish Audio',
-    'MinerU',
-    'OpenRouter',
-    'OpenAI-API-Compatible',
-    'New API',
-    'FunASR',
-    'RAGcon',
-    'VLLM',
-    'LM-Studio',
-    'Xinference',
-    'LocalAI',
-    'BaiduYiyan',
-    'VolcEngine',
-  ].includes(provider)
-
-/** Presentation metadata must never leak into model registration payloads. */
-export function discoveredModelRegistration(
-  model: InstanceModelInput,
-): InstanceModelInput {
-  return {
-    model_name: model.model_name,
-    model_types: [...model.model_types],
-    max_tokens: model.max_tokens,
-    is_tools: model.is_tools,
-  }
-}
+import type { NewConnection, DiscoveredSelection } from './connection-batch'
+import { discoveredModelRegistration } from './instance-payload'
+export {
+  discoveredModelRegistration,
+  supportsModelDiscovery,
+} from './instance-payload'
 
 type Props = {
+  staged?: NewConnection
+  stageOnly?: boolean
+  onStage?: (input: InstanceInput, discovery: DiscoveredSelection) => void
   provider: string
   close: () => void
   configureManually?: () => void
@@ -79,36 +58,74 @@ function ModelDiscoveryForm({
   close,
   configureManually,
   onSaved,
+  staged,
+  stageOnly,
+  onStage,
   initialKey = '',
 }: Props) {
   const { t } = useTranslation()
-  const [name, setName] = useState('')
-  const [key, setKey] = useState(initialKey)
+  const prior = staged?.input
+  const restored = staged?.discovery
+  const [name, setName] = useState(prior?.instance_name ?? '')
+  const [key, setKey] = useState(prior?.api_key ?? initialKey)
   const [url, setUrl] = useState(
-    provider === 'Ollama'
-      ? 'http://127.0.0.1:11434'
-      : (DEFAULT_BASE_URLS[provider] ?? ''),
+    prior?.base_url ??
+      (provider === 'Ollama'
+        ? 'http://127.0.0.1:11434'
+        : (DEFAULT_BASE_URLS[provider] ?? '')),
   )
   const gateway = provider === 'New API'
-  const requiresKey = gateway || provider === 'RAGcon'
-  const requiresUrl = requiresKey || provider === 'FunASR'
+  const requiresKey =
+    gateway || provider === 'RAGcon' || provider === 'VolcEngine'
+  const requiresUrl =
+    gateway ||
+    [
+      'Ollama',
+      'RAGcon',
+      'FunASR',
+      'LocalAI',
+      'LM-Studio',
+      'Xinference',
+      'VLLM',
+      'OpenAI-API-Compatible',
+    ].includes(provider)
   const ready = (!requiresKey || !!key.trim()) && (!requiresUrl || !!url.trim())
-  const [edits, setEdits] = useState(new Map<string, InstanceModelInput>())
-  const [region, setRegion] = useState('')
-  const [page, setPage] = useState<ModelDiscoveryPage>()
-  const [selected, setSelected] = useState<Map<string, InstanceModelInput>>(
-    new Map(),
+  // Public catalogs can still be discovered without the credential required for an actual probe.
+  const canVerify =
+    ready &&
+    (!!key.trim() ||
+      [
+        'Ollama',
+        'FunASR',
+        'MinerU',
+        'LocalAI',
+        'LM-Studio',
+        'VLLM',
+        'Xinference',
+      ].includes(provider))
+  const [edits, setEdits] = useState(
+    restored?.edits ?? new Map<string, InstanceModelInput>(),
   )
-  const [customModels, setCustomModels] = useState<
-    Map<string, InstanceModelInput>
-  >(new Map())
-  const [discoveredNames, setDiscoveredNames] = useState(new Set<string>())
+  const [region, setRegion] = useState(prior?.region ?? '')
+  const [page, setPage] = useState<ModelDiscoveryPage | undefined>(
+    restored?.page,
+  )
+  const [selected, setSelected] = useState<Map<string, InstanceModelInput>>(
+    () =>
+      new Map(prior?.custom_models?.map((model) => [model.model_name, model])),
+  )
+  const [customModels, setCustomModels] = useState(
+    restored?.customModels ?? new Map<string, InstanceModelInput>(),
+  )
+  const [discoveredNames, setDiscoveredNames] = useState(
+    restored?.discoveredNames ?? new Set<string>(),
+  )
   const [phase, setPhase] = useState<
     'idle' | 'discovering' | 'verifying' | 'saving'
   >('idle')
   const [discoveryFailed, setDiscoveryFailed] = useState(false)
   const [failure, setFailure] = useState<'verify' | 'save'>()
-  const [verified, setVerified] = useState(false)
+  const [verified, setVerified] = useState(!!prior)
   const scrollArea = useProviderFeedback<HTMLDivElement>(
     failure ?? (verified ? true : null),
   )
@@ -224,7 +241,7 @@ function ModelDiscoveryForm({
     custom_models: [...selected.values()].map(discoveredModelRegistration),
   })
   const verify = async () => {
-    if (pending || !ready || !selected.size) return
+    if (pending || !canVerify || !selected.size) return
     const operation = begin()
     setPhase('verifying')
     invalidate()
@@ -241,8 +258,17 @@ function ModelDiscoveryForm({
       if (operation.current()) setPhase('idle')
     }
   }
-  const save = async () => {
-    if (pending || !ready || !name.trim() || !selected.size || !verified) return
+  const save = async (stage = false) => {
+    if (pending || !canVerify || !selected.size || !verified) return
+    if (stage && onStage) {
+      onStage(
+        { instance_name: name.trim(), ...candidate() },
+        { page, customModels, edits, discoveredNames },
+      )
+      close()
+      return
+    }
+    if (!name.trim() || stageOnly) return
     const operation = begin()
     setPhase('saving')
     setFailure(undefined)
@@ -358,11 +384,13 @@ function ModelDiscoveryForm({
                 invalidate()
               }}
             />
-            <SaveConnectionDraft
-              provider={provider}
-              name={name.trim()}
-              onSaved={onSaved ?? close}
-            />
+            {!stageOnly && (
+              <SaveConnectionDraft
+                provider={provider}
+                name={name.trim()}
+                onSaved={onSaved ?? close}
+              />
+            )}
             <Button
               type="button"
               variant="outline"
@@ -501,8 +529,8 @@ function ModelDiscoveryForm({
           <Button
             variant={verified ? 'outline' : 'default'}
             onClick={() => void verify()}
-            disabled={!ready || !selected.size}
-            aria-disabled={pending || !ready || !selected.size}
+            disabled={!canVerify || !selected.size}
+            aria-disabled={pending || !canVerify || !selected.size}
             aria-busy={phase === 'verifying'}
             className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
           >
@@ -511,16 +539,35 @@ function ModelDiscoveryForm({
             )}
             {t('settings.models.connection.validate')}
           </Button>
-          <Button
-            variant={verified ? 'default' : 'outline'}
-            onClick={() => void save()}
-            disabled={
-              pending || !ready || !name.trim() || !selected.size || !verified
-            }
-            loading={phase === 'saving'}
-          >
-            {t('common.save')}
-          </Button>
+          {onStage && (
+            <Button
+              variant={stageOnly ? 'default' : 'outline'}
+              onClick={() => void save(true)}
+              disabled={pending || !canVerify || !selected.size || !verified}
+            >
+              {t(
+                staged
+                  ? 'settings.models.batch.apply'
+                  : 'settings.models.batch.stage',
+              )}
+            </Button>
+          )}
+          {!stageOnly && (
+            <Button
+              variant={verified ? 'default' : 'outline'}
+              onClick={() => void save()}
+              disabled={
+                pending ||
+                !canVerify ||
+                !name.trim() ||
+                !selected.size ||
+                !verified
+              }
+              loading={phase === 'saving'}
+            >
+              {t('common.save')}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

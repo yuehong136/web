@@ -956,3 +956,34 @@ it('fetches live inventory only on demand, exposes differences and refuses to su
   ).toHaveLength(2)
   expect(mocks.editModel).not.toHaveBeenCalled()
 })
+
+it.each([
+  [
+    'Ollama',
+    'https://ollama.com',
+    'https://github.com/infiniflow/ragflow/blob/main/docs/guides/models/deploy_local_llm.mdx',
+  ],
+  ['MinerU', 'https://mineru.net', 'https://github.com/opendatalab/MinerU'],
+  ['FunASR', 'https://github.com/modelscope/FunASR', null],
+  ['Unknown', null, null],
+])(
+  'keeps the %s website and setup guide distinct from the saved endpoint',
+  async (name, website, guide) => {
+    mocks.providers.mockResolvedValue([{ name }])
+    mocks.instances.mockResolvedValue([instance('saved', name!)])
+    await render()
+    await vi.waitFor(() => expect(detail()?.textContent).toContain('saved'))
+    const links = [...detail()!.querySelectorAll<HTMLAnchorElement>('header a')]
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      [website, guide].filter(Boolean),
+    )
+    expect(
+      links.every(
+        (link) =>
+          link.target === '_blank' &&
+          link.relList.contains('noopener') &&
+          link.relList.contains('noreferrer'),
+      ),
+    ).toBe(true)
+  },
+)
