@@ -1,4 +1,5 @@
 export const translations = {
+  'chat.research.activity.dataset': '관련 문서 찾기',
   'chat.composer.startRecording': '음성 입력 시작',
   'chat.composer.stopRecording': '녹음 중지 및 텍스트 변환',
   'chat.composer.cancelRecording': '녹음 취소',

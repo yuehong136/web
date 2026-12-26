@@ -220,6 +220,7 @@ export default {
         semantic: '按语义查找',
         table: '核对表格数据',
         web: '搜索互联网',
+        dataset: '查找相关文档',
         catalog: '阅读文档目录',
         mindMap: '沿思维导图查找概念',
         graph: '沿知识图谱查找关联',
