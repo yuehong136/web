@@ -1,3 +1,4 @@
+import { verifiedModel } from './provider-verification'
 import * as z from 'zod/mini'
 import { API_BASE_URL } from '@/constants'
 import { apiClient, APIError } from './client'
@@ -7,7 +8,6 @@ import {
   providerPresetSchema,
   type CatalogModel,
   providerSchema,
-  responseModelTypeSchema,
   modelIdSchema,
   type TenantModel,
   instanceSchema,
@@ -96,18 +96,6 @@ function invalid(): never {
     'INVALID_MODEL_INVENTORY',
     'The model inventory is incomplete or invalid',
   )
-}
-
-function verifiedModel(response: unknown) {
-  const decoded = z
-    .object({
-      verified: z.literal(true),
-      model_name: z.string().check(z.minLength(1)),
-      model_type: responseModelTypeSchema,
-    })
-    .safeParse(response)
-  if (!decoded.success) invalid()
-  return decoded.data
 }
 
 function confirmedModel(
@@ -436,7 +424,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         candidate,
         { ...rest, signal },
       )
-      return verifiedModel(response)
+      return verifiedModel(response, candidate)
     },
     verifyInstance: async (
       provider: string,

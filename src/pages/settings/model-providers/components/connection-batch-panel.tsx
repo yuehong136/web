@@ -58,10 +58,10 @@ export function ConnectionBatchPanel({
           <Button
             size="sm"
             loading={saving}
-            disabled={blocked || saving || editing}
+            disabled={!entries.length || blocked || saving || editing}
             onClick={() => void batch.save(inventory.data ?? [])}
           >
-            {t('settings.models.batch.save')}
+            {t('common.save')}
           </Button>
         </div>
       </div>
@@ -94,10 +94,14 @@ export function ConnectionBatchPanel({
                 {entry.kind === 'update'
                   ? entry.original.instance_name
                   : t('settings.models.batch.new', { index: index + 1 })}
+                <span aria-hidden className="ml-space-xs text-danger-fg">
+                  *
+                </span>
               </Label>
               <Input
                 id={id}
-                className="min-w-0 flex-1 basis-48"
+                className="min-w-0 flex-1 basis-48 bg-sunken"
+                required
                 value={instanceName(entry)}
                 disabled={saving || editing}
                 aria-invalid={!!error}

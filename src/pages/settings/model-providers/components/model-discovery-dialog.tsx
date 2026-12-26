@@ -1,3 +1,9 @@
+import {
+  failedProbes,
+  probeTimedOut,
+  type ProbeResult,
+} from '@/api/provider-verification'
+import { VerificationResults } from './verification-results'
 import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -124,7 +130,8 @@ function ModelDiscoveryForm({
     'idle' | 'discovering' | 'verifying' | 'saving'
   >('idle')
   const [discoveryFailed, setDiscoveryFailed] = useState(false)
-  const [failure, setFailure] = useState<'verify' | 'save'>()
+  const [failure, setFailure] = useState<'verify' | 'save' | 'timeout'>()
+  const [checks, setChecks] = useState<ProbeResult[]>()
   const [verified, setVerified] = useState(!!prior)
   const scrollArea = useProviderFeedback<HTMLDivElement>(
     failure ?? (verified ? true : null),
@@ -142,6 +149,7 @@ function ModelDiscoveryForm({
   const pending = phase !== 'idle'
   const invalidate = () => {
     setVerified(false)
+    setChecks(undefined)
     setFailure(undefined)
   }
   const credentialsChanged = (
@@ -246,14 +254,20 @@ function ModelDiscoveryForm({
     setPhase('verifying')
     invalidate()
     try {
-      await modelProvidersAPI.verifyConnection(
+      const receipt = await modelProvidersAPI.verifyConnection(
         provider,
         candidate(),
         operation.signal,
       )
-      if (operation.current()) setVerified(true)
-    } catch {
-      if (operation.current()) setFailure('verify')
+      if (operation.current()) {
+        setVerified(true)
+        setChecks(receipt.results)
+      }
+    } catch (error) {
+      if (operation.current()) {
+        setFailure(probeTimedOut(error) ? 'timeout' : 'verify')
+        setChecks(failedProbes(error, candidate()))
+      }
     } finally {
       if (operation.current()) setPhase('idle')
     }
@@ -288,9 +302,10 @@ function ModelDiscoveryForm({
         )
       })
       if (operation.current()) (onSaved ?? close)(created)
-    } catch {
+    } catch (error) {
       if (operation.current()) {
-        setFailure('save')
+        setChecks(failedProbes(error, candidate()))
+        setFailure(probeTimedOut(error) ? 'timeout' : 'save')
         setVerified(false)
       }
     } finally {
@@ -318,9 +333,15 @@ function ModelDiscoveryForm({
           <fieldset disabled={pending} className="grid gap-space-sm">
             <Label htmlFor="discovery-key">
               {t('settings.models.instances.credential')}
+              {requiresKey && (
+                <span aria-hidden className="ml-space-xs text-danger-fg">
+                  *
+                </span>
+              )}
             </Label>
             <Input
               id="discovery-key"
+              className="bg-sunken"
               type="password"
               required={requiresKey}
               placeholder={
@@ -345,9 +366,15 @@ function ModelDiscoveryForm({
             />
             <Label htmlFor="discovery-url">
               {t('settings.models.instances.baseUrl')}
+              {requiresUrl && (
+                <span aria-hidden className="ml-space-xs text-danger-fg">
+                  *
+                </span>
+              )}
             </Label>
             <Input
               id="discovery-url"
+              className="bg-sunken"
               required={requiresUrl}
               aria-describedby={gateway ? 'gateway-url-hint' : undefined}
               value={url}
@@ -375,9 +402,16 @@ function ModelDiscoveryForm({
             )}
             <Label htmlFor="discovery-instance-name">
               {t('settings.models.instances.name')}
+              {!stageOnly && (
+                <span aria-hidden className="ml-space-xs text-danger-fg">
+                  *
+                </span>
+              )}
             </Label>
             <Input
               id="discovery-instance-name"
+              className="bg-sunken"
+              required={!stageOnly}
               value={name}
               onChange={(event) => {
                 setName(event.target.value)
@@ -481,37 +515,12 @@ function ModelDiscoveryForm({
               invalidate()
             }}
           />
-          {selected.values().next().value?.model_types[0] ===
-            'image_generation' && (
-            <p className="text-sm text-fg-muted">
-              {t('settings.models.connection.imageProbe')}
-            </p>
-          )}
-          {selected.values().next().value?.model_types[0] ===
-            'video_generation' && (
-            <p className="text-sm text-fg-muted">
-              {t('settings.models.connection.videoProbe')}
-            </p>
-          )}
-          {verified && (
-            <div role="status" className="text-sm">
-              <p className="text-success-fg">
-                {t('settings.models.connection.valid')}
-              </p>
-              <p className="mt-space-xs text-xs text-fg-muted">
-                {t('settings.models.connection.scope')}
-              </p>
-            </div>
-          )}
-          {failure && (
-            <p role="alert" className="text-sm text-danger-fg">
-              {t(
-                failure === 'verify'
-                  ? 'settings.models.connection.invalid'
-                  : 'settings.models.connection.saveFailed',
-              )}
-            </p>
-          )}
+          <VerificationResults
+            selected={[...selected.values()]}
+            checks={checks}
+            verified={verified}
+            failure={failure}
+          />
         </div>
         <DialogFooter>
           {configureManually && !gateway && (

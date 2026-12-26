@@ -1,3 +1,4 @@
+import { APIError } from '@/api/client'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { ProviderRegionField } from '../provider-region-field'
 import { act, StrictMode, useState } from 'react'
@@ -566,4 +567,32 @@ it('invalidates verification through the external Tongyi region Select without l
   )
   expect(document.body.textContent).not.toContain('Connection verified')
   expect(field('API key').value).toBe('synthetic-regional-key')
+})
+
+it('reports timeouts in the manual form without exposing server diagnostics and recovers', async () => {
+  await render()
+  await change(field('Model name (required)'), 'model')
+  await change(
+    field('Service URL (optional)'),
+    'https://service.example/layout-parsing',
+  )
+  verify.mockRejectedValueOnce(new APIError(408, 'TIMEOUT', 'private-detail'))
+  await act(async () => button('Test connection').click())
+  expect(document.body.textContent).toContain('The connection test timed out')
+  expect(document.body.textContent).not.toContain('private-detail')
+  await act(async () => button('Test connection').click())
+  expect(document.body.textContent).not.toContain(
+    'The connection test timed out',
+  )
+  expect(document.body.textContent).toContain('Connection verified')
+})
+
+it('names the required base URL consistently in the Chinese label and validation error', async () => {
+  await setProductLanguage('zh-CN')
+  await render(true, 'Azure-OpenAI')
+  await change(field('模型名称'), 'deployment')
+  await change(field('基础 URL'), '')
+  await act(async () => button('测试连接').click())
+  expect(document.body.textContent).toContain('请填写基础 URL。')
+  expect(verify).not.toHaveBeenCalled()
 })

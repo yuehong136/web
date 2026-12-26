@@ -44,7 +44,14 @@ function EmbedRoot({ access }: { access: EmbedAccess }) {
       : access.locale,
   )
   const [authState, setAuthState] = useState<AuthState>('pending')
-  const [theme, setTheme] = useState<EmbedThemeValue | undefined>(access.theme)
+  // A host override belongs to the current theme parameter. Drop it on
+  // navigation without remounting the authorised canvas or persisting it.
+  const [hostTheme, setHostTheme] = useState<{
+    source: EmbedThemeValue | undefined
+    value: EmbedThemeValue
+  }>()
+  if (hostTheme && hostTheme.source !== access.theme) setHostTheme(undefined)
+  const theme = hostTheme?.value ?? access.theme
   const [resizeTarget, setResizeTarget] = useState<HTMLDivElement | null>(null)
   const handleContainerRef = useCallback((node: HTMLDivElement | null) => {
     setResizeTarget(node)
@@ -63,12 +70,12 @@ function EmbedRoot({ access }: { access: EmbedAccess }) {
   const handleInit = useCallback(
     (msg: Extract<EmbedInbound, { type: 'embed-init' }>) => {
       setEmbedJwt(msg.jwt)
-      if (msg.theme) setTheme(msg.theme)
+      if (msg.theme) setHostTheme({ source: access.theme, value: msg.theme })
       if (msg.locale)
         setHostLocale({ source: access.locale, value: msg.locale })
       setAuthState('authorised')
     },
-    [access.locale],
+    [access.locale, access.theme],
   )
 
   const handleAuthRefreshed = useCallback(
@@ -81,9 +88,9 @@ function EmbedRoot({ access }: { access: EmbedAccess }) {
 
   const handleSetTheme = useCallback(
     (msg: Extract<EmbedInbound, { type: 'set-theme' }>) => {
-      setTheme(msg.theme)
+      setHostTheme({ source: access.theme, value: msg.theme })
     },
-    [],
+    [access.theme],
   )
 
   const handleSetLocale = useCallback(

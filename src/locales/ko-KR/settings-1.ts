@@ -46,6 +46,22 @@ export const translations = {
   'settings.models.form.modelId': '모델 ID',
   'settings.models.form.apiServer': 'API 서버',
   'settings.models.form.groupId': '그룹 ID',
+  'settings.models.connection.probe.partial':
+    '일부 모델만 테스트를 통과했습니다. 저장하면 선택한 모델이 모두 포함됩니다.',
+  'settings.models.connection.probe.scope':
+    '선택한 모델을 각각 테스트하고 저장할 때 다시 테스트합니다. 제공업체에서 요금을 부과할 수 있습니다.',
+  'settings.models.connection.probe.timeout':
+    '연결 테스트 시간이 초과되었습니다. 다시 시도하세요.',
+  'settings.models.connection.probe.skipped':
+    '테스트를 시작하기 전에 제한 시간이 지났습니다.',
+  'settings.models.connection.probe.network': '제공업체에 연결할 수 없습니다.',
+  'settings.models.connection.probe.empty':
+    '모델이 유효한 응답을 반환하지 않았습니다.',
+  'settings.models.connection.probe.unavailable':
+    '이 모델 또는 기능을 사용할 수 없습니다.',
+  'settings.models.connection.probe.rejected':
+    '제공업체가 요청을 거부했습니다.',
+  'settings.models.connection.probe.failed': '모델 테스트에 실패했습니다.',
   'settings.models.connection.validate': '연결 테스트',
   'settings.models.connection.verifiedModel':
     '{{name}} 모델로 연결을 확인했습니다.',
@@ -448,7 +464,7 @@ export const translations = {
   'settings.models.form.imageModelOnly':
     '이 이미지 모델만 연결(선택 사항, 전체 모델 ID 입력)',
   'settings.models.connection.imageProbe':
-    '테스트할 때와 저장할 때 각각 이미지 한 장을 생성합니다. 요청마다 요금이 발생할 수 있습니다.',
+    '테스트와 저장 시 선택한 이미지 생성 모델마다 이미지 한 장을 생성합니다. 요청마다 요금이 발생할 수 있습니다.',
   'settings.models.connection.instanceImageProbe':
     '연결 테스트에 이미지 모델을 사용하면 이미지 한 장이 생성되며 요금이 발생할 수 있습니다.',
   'settings.models.connection.videoProbe':
