@@ -10,6 +10,9 @@ import {
   modelIdSchema,
   type TenantModel,
   instanceSchema,
+  instanceCatalogSchema,
+  modelImportResultSchema,
+  type ModelImport,
   tenantModelSchema,
   modelDefaultSchema,
   discoveredModelSchema,
@@ -319,6 +322,43 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         {},
         signal,
       ),
+    instanceCatalog: async (
+      provider: string,
+      instance: string,
+      remote: boolean,
+      signal?: AbortSignal,
+    ) => {
+      const path = `${instancePath(provider, instance)}/model-catalog`
+      const options = {
+        ...rest,
+        signal,
+        cache: 'no-store' as const,
+        timeout: 45000,
+      }
+      const response: unknown = remote
+        ? await apiClient.post(path, {}, options)
+        : await apiClient.get(path, options)
+      const parsed = instanceCatalogSchema(instance, remote).safeParse(response)
+      if (!parsed.success) invalid()
+      return parsed.data
+    },
+    importModels: async (
+      provider: string,
+      instance: string,
+      input: ModelImport,
+    ) => {
+      const response: unknown = await apiClient.post(
+        `${instancePath(provider, instance)}/model-imports`,
+        input,
+        { ...rest, cache: 'no-store', timeout: 45000 },
+      )
+      const parsed = modelImportResultSchema(
+        instance,
+        input.model_names,
+      ).safeParse(response)
+      if (!parsed.success) invalid()
+      return parsed.data
+    },
     instanceBalance: async (
       provider: string,
       instance: string,

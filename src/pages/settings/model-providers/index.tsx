@@ -198,6 +198,7 @@ export function ModelProvidersPage() {
             <SystemSetting />
           ) : connected.some((item) => item.name === selection.name) ? (
             <ProviderDetail
+              gatewayDefault={catalog.data?.new_models_enabled}
               key={selection.name}
               name={selection.name}
               models={models.data?.filter(
