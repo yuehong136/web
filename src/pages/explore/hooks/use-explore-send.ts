@@ -40,6 +40,7 @@ export interface ExploreQuestion extends Pick<
 > {
   /** The turns before it, when it takes the place of the ones after them. */
   base?: ExploreMessage[]
+  questionId?: string
   retrievalDepth?: RetrievalDepth
   files?: UploadedFileInfo[]
 }
@@ -96,7 +97,7 @@ export function useExploreSend({
           : retrievalDepth
         : undefined
       const assistantId = messageId()
-      const questionId = messageId()
+      const questionId = question?.questionId || messageId()
       const run = conversation.beginRun(assistantId, {
         regenerate: base !== undefined,
         restore: question?.restore,

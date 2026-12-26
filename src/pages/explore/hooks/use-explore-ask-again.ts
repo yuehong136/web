@@ -55,6 +55,7 @@ export function useExploreAskAgain({
     const changed = text !== question.content
     const accepted = send(text, {
       base: messages.slice(0, answer - 1),
+      questionId: question.id,
       files: question.files,
       retrievalDepth: question.retrievalDepth,
       edited: changed,

@@ -48,7 +48,11 @@ afterEach(async () => {
 it('replaces the newest answer with a new one to the same question', async () => {
   await answered('one', 're: one')
   await answered('two', 're: two')
+  const pair = home.chat.transcript.getMessages().slice(-2)
   await askAgain()
+  const retried = home.chat.transcript.getMessages().slice(-2)
+  expect(retried[0].id).toBe(pair[0].id)
+  expect(retried[1].id).not.toBe(pair[1].id)
   expect(answers[2]).toMatchObject({
     question: 'two',
     history: ['one', 're: one'],
@@ -139,6 +143,7 @@ it('has the app follow the edited branch until the service holds it too', async 
   completion.mockResolvedValueOnce(sse(delta('half')))
   await askAgain('one, edited')
   expect(sent()).toEqual({ messages: ['one, edited'], regenerate: true })
+  expect(completion.mock.calls[0][0].messages[0].id).toBe('q1')
 
   completion.mockResolvedValueOnce(sse(delta('re: two'), done))
   await settled(() => home.chat.sendMessage('two'))

@@ -98,10 +98,12 @@ export function getHomeContextResources({
 
 /** A turn owns its context snapshot; API serializers explicitly persist model attribution only. */
 export function createHomeTurn({
+  questionId,
   content,
   scope,
   resources,
 }: {
+  questionId?: string
   content: string
   scope: WorkspaceScope
   resources: readonly ContextResource[]
@@ -120,7 +122,7 @@ export function createHomeTurn({
   const timestamp = new Date().toLocaleTimeString(getCurrentLanguage())
   return {
     userMessage: {
-      id: uuidv4(),
+      id: questionId || uuidv4(),
       role: 'user',
       content: content.trim(),
       timestamp,
