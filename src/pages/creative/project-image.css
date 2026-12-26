@@ -21,7 +21,11 @@
     border-style: solid;
     border-color: transparent;
   }
-  .cs-pick-image:hover {
+  .cs-pick-image:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
+  }
+  .cs-pick-image:hover:enabled {
     border-color: var(--color-line-focus);
     color: var(--color-accent-fg);
   }
@@ -77,7 +81,7 @@
   .cs-take-picker button:focus-visible {
     outline-offset: -2px;
   }
-  .cs-take-picker button svg {
+  .cs-take-picker button[aria-pressed] svg {
     position: absolute;
     inset-block-start: var(--space-xs);
     inset-inline-end: var(--space-xs);

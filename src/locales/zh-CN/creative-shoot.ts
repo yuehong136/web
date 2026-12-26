@@ -72,6 +72,7 @@ export const shootLabels = {
   takeAddRef: '添加参考图',
   takeRemoveRef: '移除参考图 {{n}}',
   takeNoRefs: '先在项目里添加其他图片。',
+  takeUploadImage: '上传图片',
   takeChooseImage: '选择项目图片',
   takeEndSource: '取区间尾帧',
   takeRole: '画面参考方式',

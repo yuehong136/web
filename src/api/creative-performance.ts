@@ -160,6 +160,16 @@ const pickupSchema = z
   )
 export type Pickup = z.infer<typeof pickupSchema>
 
+// One project picture on one part of the figure. Percentages follow glTF's metallic-roughness material.
+export const partName = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,47}$/)
+const surface = z.strictObject({
+  part: partName,
+  image: z.string().regex(/^[a-f0-9]{32}$/),
+  metallic: n(0, 100).optional(),
+  roughness: n(0, 100).optional(),
+})
+export type SurfacePicture = z.infer<typeof surface>
+
 export const performanceSchema = z
   .strictObject({
     version: z.literal('performance/1'),
@@ -173,6 +183,12 @@ export const performanceSchema = z
       shoulders: n(84, 116),
       face: n(88, 112),
       hair: n(60, 130),
+      surfaces: z
+        .array(surface)
+        .min(1)
+        .max(8)
+        .refine((v) => new Set(v.map((s) => s.part)).size === v.length)
+        .optional(),
     }),
     set: z.enum(['terrace', 'cyclorama', 'eclipse']),
     prop: z.enum(['left', 'right', 'free', 'off']),

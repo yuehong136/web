@@ -116,6 +116,8 @@ export const stageLabels = {
   pgFrameOnly: 'A clean frame without the controls.',
   pgOriginal: 'Original',
   pgSelected: 'Current',
+  performance_surface:
+    'This character cannot wear the fabrics in this shot. Switch back to the earlier character or clear the fabrics, then render.',
   performance_asset_changed:
     'The character file could not be verified. Reload it to continue.',
   performance_changed:
@@ -264,6 +266,24 @@ export const stageLabels = {
   pgDye: 'Palette',
   pgArmor: 'Armor',
   pgScarf: 'Sash',
+  pgFabric: 'Fabrics',
+  pgFabricArmor: 'Armor',
+  pgFabricJade: 'Jade plates',
+  pgFabricPick: 'Change picture',
+  pgFabricReset: 'Restore fabric',
+  pgFabricMetal: 'Metallic',
+  pgFabricRough: 'Roughness',
+  pgFabricHint:
+    'Pictures are cropped around the center to fit the part, and clear areas turn white. Motion, camera and lighting stay the same.',
+  pgFabricNone: 'This character has no fabrics to change.',
+  pgFabricOther:
+    'This character has no fabrics to change. Switch to the version below. Motion, camera and lighting stay the same.',
+  pgFabricSwitch: 'Switch to {{rig}}',
+  pgFabricLost:
+    'The picture could not be read, so the original fabric is shown. Choose another picture or restore the fabric.',
+  pgFabricStray:
+    'This character cannot wear some of the fabrics saved in this shot, so it cannot be rendered. Switch back to the earlier character or clear them.',
+  pgFabricClear: 'Clear fabrics',
   pgParts: 'Parts',
   pgProportions: 'Proportions',
   pgHeight: 'Height',

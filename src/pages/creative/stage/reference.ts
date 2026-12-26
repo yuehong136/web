@@ -1,5 +1,6 @@
 import type { Clip, Revision, Snapshot } from '@/api/creative-document'
 import type { PerformanceTake } from '@/api/creative-performance'
+import { isSample, type StageRig } from '@/api/creative-stage'
 import type { Library } from '@/pages/creative/timeline'
 import { clipTake, hasSourceRange } from '@/pages/creative/stage/curves'
 
@@ -22,6 +23,7 @@ export function savedPerformance(
   current: Clip,
   library: Library,
   live: PerformanceTake,
+  cast: readonly StageRig[] = [],
 ) {
   if (
     !saved ||
@@ -37,9 +39,12 @@ export function savedPerformance(
     !old?.performance ||
     old.shot_id !== current.shot_id ||
     old.frames !== live.frames ||
-    old.in_frame !== current.in_frame ||
-    old.performance.rig !== live.rig
+    old.in_frame !== current.in_frame
   )
+    return
+  // Another version of the figure is fine as long as it can still be loaded.
+  const { rig } = old.performance
+  if (rig !== live.rig && !isSample(rig) && !cast.some((c) => c.rig === rig))
     return
   const shot = saved.document.shots.find((s) => s.id === old.shot_id)
   if (!shot) return

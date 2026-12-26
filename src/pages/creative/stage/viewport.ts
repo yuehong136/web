@@ -34,10 +34,12 @@ import { renderPlates } from '@/pages/creative/stage/plates'
 import { framing } from '@/pages/creative/stage/composition'
 import type { Joint, PerformanceTake } from '@/api/creative-performance'
 import { joints } from '@/api/creative-performance'
+import { links } from '@/pages/creative/stage/bone-links'
 import { type Pose } from '@/pages/creative/stage/curves'
 import { Kinematics } from '@/pages/creative/stage/kinematics'
 import { Scenery, frameCamera } from '@/pages/creative/stage/scenery'
 import type { ActorSkin } from '@/pages/creative/stage/skin'
+import type { Pictures } from '@/pages/creative/stage/cloth'
 
 export type Eye = 'shot' | 'orbit'
 export type Overlay = 'none' | 'hands' | 'skeleton' | 'weight'
@@ -50,6 +52,7 @@ export type Display = {
   // Preserve the camera gate when presenting two independent views.
   pairAspect?: number
   split: number
+  pictures: Pictures
   eye: Eye
   overlay: Overlay
   contactMode?: ContactMode
@@ -61,27 +64,6 @@ export type Display = {
 }
 type Region = readonly [x: number, y: number, width: number, height: number]
 type Hit = { key: Joint; x: number; y: number; anchor?: Handle }
-const links: [Joint, Joint][] = [
-  ['Hips', 'Spine2'],
-  ['Spine2', 'Neck'],
-  ['Neck', 'Head'],
-  ['Head', 'Pony'],
-  ['LeftShoulder', 'Scarf'],
-  ['Spine2', 'LeftShoulder'],
-  ['LeftShoulder', 'LeftArm'],
-  ['LeftArm', 'LeftForeArm'],
-  ['LeftForeArm', 'LeftHand'],
-  ['Spine2', 'RightShoulder'],
-  ['RightShoulder', 'RightArm'],
-  ['RightArm', 'RightForeArm'],
-  ['RightForeArm', 'RightHand'],
-  ['Hips', 'LeftUpLeg'],
-  ['LeftUpLeg', 'LeftLeg'],
-  ['LeftLeg', 'LeftFoot'],
-  ['Hips', 'RightUpLeg'],
-  ['RightUpLeg', 'RightLeg'],
-  ['RightLeg', 'RightFoot'],
-]
 const degree = 180 / Math.PI
 let dragSequence = 0
 type Drag = {
@@ -101,6 +83,7 @@ export class Viewport {
   private camera = new PerspectiveCamera(42, 1, 0.012, 120)
   private loupe = new PerspectiveCamera(30, 1, 0.008, 120)
   private rig: Kinematics
+  private other?: Kinematics
   private controls: OrbitControls
   private env: WebGLRenderTarget
   private paint: CanvasRenderingContext2D
@@ -127,6 +110,7 @@ export class Viewport {
     if (!paint) throw new Error('no_preview')
     this.paint = paint
     this.rig = new Kinematics(skin)
+    skin.wear(initial.pictures)
     const r = (this.renderer = new WebGLRenderer({
       canvas,
       antialias: true,
@@ -198,8 +182,24 @@ export class Viewport {
     )
       this.release()
     this.ui = ui
+    this.rig.skin.wear(ui.pictures)
+    this.other?.skin.wear(ui.pictures)
     this.controls.enabled = ui.eye === 'orbit' && !this.drag
     this.schedule()
+  }
+  /** A second figure, for an earlier take that another one played. */
+  beside(skin?: ActorSkin) {
+    this.other?.skin.destroy()
+    this.other = skin && new Kinematics(skin)
+    if (skin) {
+      skin.wear(this.ui.pictures)
+      skin.root.visible = false
+      this.art.world.add(skin.root)
+    }
+    this.schedule()
+  }
+  private player(before: PerformanceTake) {
+    return [this.rig, this.other].find((r) => r?.skin.root.name === before.rig)
   }
   resetView() {
     this.reset = true
@@ -213,18 +213,25 @@ export class Viewport {
       bank: 0,
     }
   }
-  private render(take: PerformanceTake, active: boolean, pair?: HandGauge) {
-    const { camera, art, ui, rig } = this
+  private render(
+    take: PerformanceTake,
+    active: boolean,
+    pair?: HandGauge,
+    rig = this.rig,
+  ) {
+    const { camera, art, ui } = this
+    this.rig.skin.root.visible = rig === this.rig
+    if (this.other) this.other.skin.root.visible = rig === this.other
     const { detail } = ui
     const heat = ui.overlay === 'weight' ? ui.joint : null
-    // The actor is shared by both windows. Sample the edited hand once
+    // Both windows usually share one actor. Sample the edited hand once
     // before posing the reference, then render both through a single lens.
     const hand =
       detail?.gauge && isHand(detail.joint) ? detail.joint : undefined
     let edited
     if (!active && hand) {
-      rig.pose(ui.take, ui.frame, heat, ui.rest)
-      edited = handPoints(rig.skin, hand)
+      this.rig.pose(ui.take, ui.frame, heat, ui.rest)
+      edited = handPoints(this.rig.skin, hand)
     }
     const p = rig.pose(take, ui.frame, heat, ui.rest)
     const aspect = ui.pairAspect ?? this.width / this.height
@@ -301,7 +308,9 @@ export class Viewport {
         r.setScissorTest(true)
         r.setScissor(...bounds.before)
         if (separate) r.setViewport(...bounds.before)
-        gauge = this.render(before, false)
+        const player = this.player(before)
+        if (player) gauge = this.render(before, false, undefined, player)
+        else r.clear()
         r.setScissor(...bounds.after)
         if (separate) r.setViewport(...bounds.after)
       }
@@ -578,6 +587,7 @@ export class Viewport {
     this.observer.disconnect()
     cancelAnimationFrame(this.request)
     this.rig.skin.destroy()
+    this.beside()
     this.art.dispose()
     this.env.dispose()
     this.renderer.dispose()

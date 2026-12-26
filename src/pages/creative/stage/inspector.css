@@ -150,6 +150,26 @@
   .pg-setting .pg-menu {
     width: 100%;
   }
+  .pg-fabric {
+    display: grid;
+    gap: var(--space-sm);
+    padding-block: var(--space-xs);
+  }
+  .pg-fabric + .pg-fabric {
+    border-top: 1px solid var(--color-line);
+    padding-top: var(--space-md);
+  }
+  /* Clear areas of a picture turn white on the figure, whatever the theme. */
+  .pg-fabric img {
+    background: white;
+  }
+  .pg-fabric small {
+    color: var(--color-fg-muted);
+    font-size: var(--pg-small);
+  }
+  .pg-fabric .pg-flag {
+    font-weight: 400;
+  }
   .pg-rig-pose button {
     flex: 1;
   }

@@ -118,6 +118,8 @@ export const stageLabels = {
   'creative.pgFrameOnly': '컨트롤을 제외한 화면입니다.',
   'creative.pgOriginal': '원본',
   'creative.pgSelected': '현재',
+  'creative.performance_surface':
+    '선택한 캐릭터는 이 숏의 원단을 입을 수 없습니다. 이전 캐릭터로 되돌리거나 원단을 지운 뒤 렌더링하세요.',
   'creative.performance_asset_changed':
     '캐릭터 파일을 확인할 수 없습니다. 다시 불러오세요.',
   'creative.performance_changed':
@@ -267,6 +269,24 @@ export const stageLabels = {
   'creative.pgDye': '색상',
   'creative.pgArmor': '갑옷',
   'creative.pgScarf': '숄',
+  'creative.pgFabric': '원단',
+  'creative.pgFabricArmor': '갑옷',
+  'creative.pgFabricJade': '옥색 판갑',
+  'creative.pgFabricPick': '이미지 바꾸기',
+  'creative.pgFabricReset': '원단 되돌리기',
+  'creative.pgFabricMetal': '금속성',
+  'creative.pgFabricRough': '거칠기',
+  'creative.pgFabricHint':
+    '이미지는 부위 비율에 맞춰 가운데를 기준으로 잘리고 투명한 곳은 흰색이 됩니다. 동작, 카메라, 조명은 그대로입니다.',
+  'creative.pgFabricNone': '이 캐릭터에는 바꿀 수 있는 원단이 없습니다.',
+  'creative.pgFabricOther':
+    '이 캐릭터에는 바꿀 수 있는 원단이 없습니다. 아래 버전으로 바꾸세요. 동작, 카메라, 조명은 그대로입니다.',
+  'creative.pgFabricSwitch': '{{rig}}(으)로 바꾸기',
+  'creative.pgFabricLost':
+    '이미지를 읽지 못해 원래 원단으로 표시합니다. 다른 이미지를 고르거나 원단을 되돌리세요.',
+  'creative.pgFabricStray':
+    '이 숏에 저장된 일부 원단을 현재 캐릭터가 입을 수 없어 렌더링할 수 없습니다. 이전 캐릭터로 되돌리거나 원단을 지우세요.',
+  'creative.pgFabricClear': '원단 지우기',
   'creative.pgParts': '분리 부품',
   'creative.pgProportions': '캐릭터 비율',
   'creative.pgHeight': '신장',

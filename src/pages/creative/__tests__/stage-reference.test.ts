@@ -68,6 +68,17 @@ it('rejects stale, unrelated and incompatible references, including an unavailab
     expect(savedPerformance(rev, item, clip, library, current)).toBeUndefined()
   }
 })
+it('compares with a take another version of the figure played, as long as that figure can still be loaded', () => {
+  const earlier = { ...prior, rig: 'lan/1' }
+  const now = { ...current, rig: 'lan/2' }
+  const item = saved({ performance: earlier })
+  expect(savedPerformance(rev, item, clip, library, now)).toBe(earlier)
+  const own = { ...prior, rig: 'other/1' }
+  const cast = [{ rig: 'other/1', asset: 'a'.repeat(64), label: 'Other' }]
+  const old = saved({ performance: own })
+  expect(savedPerformance(rev, old, clip, library, now)).toBeUndefined()
+  expect(savedPerformance(rev, old, clip, library, now, cast)).toBe(own)
+})
 it('uses the source clock of an adopted and trimmed take instead of fitting the old animation again', () => {
   const edit = { ...clip, frames: 90, in_frame: 12 }
   const past = saved({ frames: 90, in_frame: 12 })

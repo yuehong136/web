@@ -10,6 +10,7 @@ import {
 import { useText } from '@/pages/creative/common'
 import { laneName } from '@/pages/creative/stage/axes'
 import { pickupReport } from '@/pages/creative/stage/junctions'
+import type { Figure } from '@/pages/creative/stage/prior-figure'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 import './version-picker.css'
 
@@ -52,23 +53,29 @@ export function VersionPicker({ s }: { s: Stage }) {
   )
 }
 
-export function VersionStatus({ s }: { s: Stage }) {
+export function VersionStatus({ s, figure }: { s: Stage; figure: Figure }) {
   const tx = useText()
-  if (!s.version || s.reference) return null
+  const { state } = figure
+  if (!s.version || (s.reference && state === 'ready')) return null
+  const failed = s.readError || state === 'failed'
   return (
     <div className="pg-screen-message pg-reading" role="status">
-      {s.reading ? (
+      {s.reading || state === 'loading' ? (
         <>
           <Loader className="animate-spin" />
           {tx('pgReading')}
         </>
-      ) : s.readError ? (
+      ) : failed ? (
         <>
-          <span>{tx('pgNoCheck')}</span>
+          <span>
+            {tx(s.readError ? 'pgNoCheck' : 'performance_asset_changed')}
+          </span>
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => void s.retryReference()}
+            onClick={() =>
+              s.readError ? void s.retryReference() : figure.retry()
+            }
           >
             {tx('retry')}
           </Button>

@@ -23,6 +23,7 @@ import {
 } from '@/pages/creative/stage/use-duo'
 import { useStageKeys } from '@/pages/creative/stage/use-stage-keys'
 import type { FrameScan } from '@/pages/creative/stage/composition'
+import type { Fabric } from '@/pages/creative/stage/skin'
 import { useSceneVersion } from '@/pages/creative/use-scene-version'
 import {
   priorPerformances,
@@ -89,6 +90,8 @@ export function useStage({
   const layout = useStageLayout()
   const transport = useClock(true)
   const [scan, reportScan] = useState<FrameScan>()
+  // Read from the loaded figure itself, so practice and registered figures agree.
+  const [fabrics, reportFabrics] = useState<{ rig: string; parts: Fabric[] }>()
   const [page, setPage] = useState<Page>(caps.planner ? 'pgAgent' : 'pgAct')
   const [joint, focus] = useState<Joint>('LeftHand')
   const [lane, track] = useState<Channel>('bendL')
@@ -176,14 +179,24 @@ export function useStage({
     version?.id ?? data.revision.id,
     !!version,
   )
+  const catalog = useQuery({
+    queryKey: ['creative', owner, pid, 'performance'],
+    queryFn: ({ signal }) => stageAPI.catalog(pid, signal),
+    enabled: !!caps.blender,
+    retry: false,
+    staleTime: 30000,
+    gcTime: 0,
+  })
+  const config = catalog.data?.available ? catalog.data : undefined
+  const cast = config?.cast
   const against = useMemo(() => {
     if (!aligned) return
     if (aligned.saved)
       return version
-        ? savedPerformance(version, revision, clip, library, take)
+        ? savedPerformance(version, revision, clip, library, take, cast)
         : undefined
     return review ? current : underlying(current, aligned.span)
-  }, [aligned, version, revision, clip, library, take, review, current])
+  }, [aligned, version, revision, clip, library, take, cast, review, current])
   const reference = duo ? shown.reference : against
   function compareVersion(target: string) {
     pause()
@@ -282,16 +295,7 @@ export function useStage({
   const committing = useDesk((s) => s.committing)
   const locked = clip.locked || committing
   const editable = !locked && !review && (!version || compare)
-  const catalog = useQuery({
-    queryKey: ['creative', owner, pid, 'performance'],
-    queryFn: ({ signal }) => stageAPI.catalog(pid, signal),
-    enabled: !!caps.blender,
-    retry: false,
-    staleTime: 30000,
-    gcTime: 0,
-  })
-  const config = catalog.data?.available ? catalog.data : undefined
-  const source = config?.cast.find((c) => c.rig === take.rig)
+  const source = cast?.find((c) => c.rig === take.rig)
   const prior = data.revision.document.clips.find((c) => c.id === id)
   const saved = prior?.frames === frames && !prior.locked
   function pause() {
@@ -501,6 +505,8 @@ export function useStage({
     page,
     scan,
     reportScan,
+    fabrics,
+    reportFabrics,
     brief,
     revise,
     visit,
