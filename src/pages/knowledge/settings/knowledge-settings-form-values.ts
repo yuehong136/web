@@ -1,3 +1,4 @@
+import { builtinSettings } from './pipeline-parameters'
 import { parserFormId } from '@/types/document-parser'
 import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
 import { sameContent } from '@/lib/rebase-edits'
@@ -43,7 +44,7 @@ export const buildKnowledgeSettingsFormValues = (
     pagerank: currentKnowledgeBase.pagerank || 0,
     parser_config: {
       ...defaultValues.parser_config,
-      ...currentKnowledgeBase.parser_config,
+      ...builtinSettings(currentKnowledgeBase.parser_config),
       raptor: normalizeRaptorConfig(
         config?.raptor ?? defaultValues.parser_config?.raptor,
       ),
@@ -104,7 +105,11 @@ export function buildKnowledgeSettingsUpdate(
     parser_config:
       builtin && data.parser_config
         ? buildKnowledgeSettingsParserConfig(data.parser_config)
-        : null,
+        : !builtin &&
+            data.pipeline_edits &&
+            data.pipeline_edits.pipelineId === data.pipeline_id
+          ? data.pipeline_edits.patch
+          : null,
     pipeline_id: builtin ? '' : data.pipeline_id,
   }
 }

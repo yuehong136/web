@@ -103,6 +103,12 @@ export const knowledgeSettingsFormValuesSchema = z.object({
     .default(1),
   parser_id: z.string(),
   pipeline_id: z.string().optional(), // 当 parseType=2 时使用
+  pipeline_edits: z
+    .object({
+      pipelineId: z.string(),
+      patch: z.record(z.string(), z.record(z.string(), z.unknown())),
+    })
+    .optional(),
   parser_config: parserConfigSchema.optional(),
 })
 

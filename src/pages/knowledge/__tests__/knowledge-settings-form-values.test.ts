@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {
+  changePipelineSetting,
+  pipelineSettings,
+} from '../settings/pipeline-parameters'
 import type { KnowledgeBase } from '@/types/api'
 import { getKnowledgeNameError } from '@/lib/knowledge/name'
 import {
@@ -8,6 +12,9 @@ import {
   graphragSchema,
 } from '@/types/knowledge-form'
 import {
+  buildKnowledgeSettingsUpdate,
+  hasChunkingChanges,
+  hasSettingsChanges,
   buildKnowledgeSettingsFormValues,
   buildKnowledgeSettingsParserConfig,
 } from '../settings/knowledge-settings-form-values'
@@ -367,4 +374,117 @@ test('GraphRAG batch tokens default only when absent and reject malformed values
       false,
     )
   }
+})
+
+test('pipeline hydration takes complete replacement families without changing the canvas', () => {
+  const dsl = {
+    components: {
+      parser_0: {
+        obj: {
+          component_name: 'Parser',
+          params: {
+            pdf: { parse_method: 'naive', output_format: 'one' },
+            doc: { output_format: 'one' },
+            outputs: {},
+          },
+        },
+      },
+      sink: {
+        obj: { component_name: 'Tokenizer', params: { fields: ['text'] } },
+      },
+    },
+  }
+  const original = structuredClone(dsl)
+  const override = {
+    parser_0: { pdf: { output_format: 'two' }, docx: { output_format: 'one' } },
+  }
+  for (const input of [dsl, { dsl }]) {
+    assert.deepEqual(pipelineSettings(input, override), {
+      parser_0: {
+        pdf: { output_format: 'two' },
+        doc: { output_format: 'one' },
+        docx: { output_format: 'one' },
+      },
+    })
+  }
+  assert.deepEqual(dsl, original)
+})
+
+test('switching modes never posts hidden parameters or edits for another pipeline', () => {
+  const id = 'b'.repeat(32)
+  const stored = {
+    'Extractor:one': { auto_questions: 4, auto_keywords: 1, llm_id: 'private' },
+    'Parser:2': { pdf: { remove_toc: true } },
+    'Tokenizer:3': { embedding_model: 'retired' },
+    'Sink:4': { future_key: 1 },
+  }
+  const saved = buildKnowledgeSettingsFormValues(
+    { ...createKnowledgeBase(stored), pipeline_id: id },
+    (value) => value,
+  )
+  assert.equal(buildKnowledgeSettingsUpdate('kb', saved).parser_config, null)
+  const questions = changePipelineSetting(
+    undefined,
+    id,
+    'Extractor:one',
+    undefined,
+    'auto_questions',
+    0,
+    4,
+  )
+  const edits = changePipelineSetting(
+    questions,
+    id,
+    'Parser:2',
+    'pdf',
+    'remove_toc',
+    false,
+    true,
+  )
+  const changed = { ...saved, pipeline_edits: edits }
+  const validated = knowledgeSettingsFormSchema.parse(changed)
+  assert.equal(hasSettingsChanges(changed, saved), true)
+  assert.equal(hasChunkingChanges(validated, saved), true)
+  assert.deepEqual(
+    buildKnowledgeSettingsUpdate('kb', validated).parser_config,
+    {
+      'Extractor:one': { auto_questions: 0 },
+      'Parser:2': { pdf: { remove_toc: false } },
+    },
+  )
+  assert.equal(
+    buildKnowledgeSettingsUpdate('kb', {
+      ...validated,
+      pipeline_id: 'c'.repeat(32),
+    }).parser_config,
+    null,
+  )
+  const builtin = buildKnowledgeSettingsUpdate('kb', {
+    ...validated,
+    parseType: 1,
+  })
+  for (const key of Object.keys(stored))
+    assert.ok(!(key in (builtin.parser_config ?? {})))
+  const restored = changePipelineSetting(
+    edits,
+    id,
+    'Parser:2',
+    'pdf',
+    'remove_toc',
+    true,
+    true,
+  )
+  assert.deepEqual(restored, questions)
+  assert.equal(
+    changePipelineSetting(
+      restored,
+      id,
+      'Extractor:one',
+      undefined,
+      'auto_questions',
+      4,
+      4,
+    ),
+    undefined,
+  )
 })

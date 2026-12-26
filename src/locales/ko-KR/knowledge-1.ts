@@ -1,4 +1,14 @@
 export const translations = {
+  'knowledge.settings.fields.pipelineParameters': '파이프라인 매개변수',
+  'knowledge.settings.fields.pipelineParametersHint':
+    '이 설정은 현재 지식 베이스의 새 문서에만 적용됩니다. 공유 파이프라인은 변경되지 않습니다.',
+  'knowledge.settings.fields.pipelineFilenameWeight': '파일 이름 임베딩 가중치',
+  'knowledge.settings.fields.pipelineRemoveToc': '목차 제거',
+  'knowledge.settings.fields.pipelineRemoveHeaders': '머리글 및 바닥글 제거',
+  'knowledge.settings.fields.pipelineParametersError':
+    '선택한 파이프라인을 불러올 수 없습니다. 다시 시도하세요.',
+  'knowledge.settings.fields.pipelineParametersEmpty':
+    '이 파이프라인에는 조정할 수 있는 파싱 매개변수가 없습니다.',
   'knowledge.common.cancel': '취소',
   'knowledge.common.save': '저장',
   'knowledge.common.emptyDescription': '설명 없음',

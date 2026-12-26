@@ -1,4 +1,13 @@
 export const translations = {
+  'chat.composer.startRecording': '음성 입력 시작',
+  'chat.composer.stopRecording': '녹음 중지 및 텍스트 변환',
+  'chat.composer.cancelRecording': '녹음 취소',
+  'chat.composer.requestingMic': '마이크 접근 권한을 기다리는 중…',
+  'chat.composer.transcribing': '텍스트로 변환 중…',
+  'chat.composer.microphoneError':
+    '마이크를 확인하고 녹음 권한을 허용해 주세요.',
+  'chat.composer.transcriptionError':
+    '텍스트로 변환할 수 없습니다. 음성 모델을 확인하고 더 짧은 녹음으로 다시 시도하세요(최대 20 MiB).',
   'chat.aiWorkspace.document.list': '원래 목록',
   'chat.aiWorkspace.document.chart': '차트',
   'chat.aiWorkspace.document.table': '원본 표',

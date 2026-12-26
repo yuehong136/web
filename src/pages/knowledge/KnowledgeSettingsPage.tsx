@@ -111,14 +111,6 @@ const KnowledgeSettingsPage: React.FC = () => {
     name: 'parser_id',
   })
 
-  // 当解析类型变化时，清空相关字段
-  React.useEffect(() => {
-    if (parseType === 1) {
-      form.setValue('pipeline_id', '')
-    }
-  }, [parseType, form])
-
-  // After the effect above, which would clear a pipeline that was just loaded.
   const { saved, dirty, markSaved, discard } = useSettingsDraft(
     form,
     currentKnowledgeBase,
@@ -281,9 +273,14 @@ const KnowledgeSettingsPage: React.FC = () => {
                           <FormControl>
                             <RadioGroup
                               value={String(field.value)}
-                              onValueChange={(val) =>
+                              onValueChange={(val) => {
+                                // Loading a saved pipeline can restart effects before useWatch settles.
+                                if (Number(val) === 1) {
+                                  form.setValue('pipeline_id', '')
+                                  form.setValue('pipeline_edits', undefined)
+                                }
                                 field.onChange(Number(val))
-                              }
+                              }}
                               className="flex gap-space-lg"
                             >
                               {ParseTypeOptions.map((opt) => (
@@ -372,6 +369,8 @@ const KnowledgeSettingsPage: React.FC = () => {
 
                   {parseType === 2 && (
                     <PipelineSelect
+                      initialId={currentKnowledgeBase.pipeline_id ?? undefined}
+                      initialConfig={currentKnowledgeBase.parser_config}
                       datasetId={id || ''}
                       tenantId={currentKnowledgeBase?.tenant_id || ''}
                       disabled={isLoading}

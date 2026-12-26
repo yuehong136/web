@@ -406,6 +406,14 @@ export default {
           '选择一个已创建的数据管道来处理文档。数据管道可以自定义解析流程。',
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '暂无可用的数据管道',
+        pipelineParameters: '管线参数',
+        pipelineParametersHint:
+          '这些设置只影响当前知识库的新文档，不会更改共用管线。',
+        pipelineFilenameWeight: '文件名向量权重',
+        pipelineRemoveToc: '去除目录',
+        pipelineRemoveHeaders: '去除页眉和页脚',
+        pipelineParametersError: '无法加载所选管线，请重试后再调整参数。',
+        pipelineParametersEmpty: '这条管线没有可调的解析参数。',
         createFromScratch: '从头创建',
         layoutParser: 'PDF解析器',
         layoutParserTooltip:

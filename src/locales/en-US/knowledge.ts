@@ -420,6 +420,16 @@ export default {
           'Select an existing data pipeline to process documents. Data pipelines can customize the parsing flow.',
         pipelinePlaceholder: 'Select a data pipeline',
         pipelineEmpty: 'No data pipelines available',
+        pipelineParameters: 'Pipeline parameters',
+        pipelineParametersHint:
+          'These settings apply to new documents in this knowledge base. They do not change the shared pipeline.',
+        pipelineFilenameWeight: 'Filename embedding weight',
+        pipelineRemoveToc: 'Remove table of contents',
+        pipelineRemoveHeaders: 'Remove headers and footers',
+        pipelineParametersError:
+          'Unable to load the selected pipeline. Retry to edit its settings.',
+        pipelineParametersEmpty:
+          'This pipeline has no adjustable parsing parameters.',
         createFromScratch: 'Create from scratch',
         layoutParser: 'PDF parser',
         layoutParserTooltip:
