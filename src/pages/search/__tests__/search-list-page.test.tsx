@@ -7,7 +7,14 @@ import { useCollectionViewStore } from '@/stores/collection-view'
 import type { SearchAppListItem } from '@/types/search'
 import { SearchListPage } from '../SearchListPage'
 
-const mock = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn() }))
+const mock = vi.hoisted(() => ({
+  list: vi.fn(),
+  remove: vi.fn(),
+  forget: vi.fn(),
+}))
+vi.mock('../detail/hooks/search-session', () => ({
+  forgetSearchApp: mock.forget,
+}))
 vi.mock('@/hooks/use-team-request', () => ({
   useFetchJoinedTeams: () => ({
     joinedTeams: [
@@ -147,6 +154,39 @@ it('keeps the create action in the empty state only', async () => {
   ].find((element) => element.textContent?.startsWith('Create search app'))!
   await act(async () => create.click())
   expect(document.body.textContent).toContain('create-search')
+})
+
+it('ends what was kept for an app only once it is deleted', async () => {
+  // A session of rounds nobody can open again would still hold the tab open.
+  list(apps, 2)
+  await render()
+  const remove = async () => {
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(
+          '[data-slot="resource-card"] button[aria-haspopup="menu"]',
+        )!
+        .click(),
+    )
+    await act(async () =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        .find((item) => item.textContent?.includes('Delete'))!
+        .click(),
+    )
+    await act(async () =>
+      button(
+        'Delete',
+        document.querySelector('[role="alertdialog"]')!,
+      )!.click(),
+    )
+  }
+  mock.remove.mockRejectedValueOnce(new Error('No'))
+  await remove()
+  expect(mock.remove).toHaveBeenCalledWith('a')
+  expect(mock.forget).not.toHaveBeenCalled()
+  mock.remove.mockResolvedValueOnce(undefined)
+  await remove()
+  expect(mock.forget).toHaveBeenCalledExactlyOnceWith('a')
 })
 
 it('retains the owner scope during a page load and clears it from an empty match', async () => {

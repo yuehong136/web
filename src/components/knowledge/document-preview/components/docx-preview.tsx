@@ -2,8 +2,18 @@ import { memo, useCallback, useEffect, useRef, useState, type FC } from 'react'
 import { ScanLine, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { findQuote, indexText } from '@/lib/knowledge/quote-anchor'
+import type { SourceLocation } from '@/lib/knowledge/source-location'
+import type { OnLocate } from '../types'
+import { PassageControls, PassageNotice } from './passage-controls'
+import { areaOf, scrollTarget, scrollToPlace } from './passage-places'
 import { ErrorState, LoadingState } from './preview-state'
-import { renderDocxDocument, stepDocxZoom } from './docx-document'
+import {
+  renderDocxDocument,
+  setPreviewMarks,
+  stepDocxZoom,
+} from './docx-document'
+import { useRenderedPassage } from './use-passage'
 
 interface DocumentResult {
   input?: ArrayBuffer
@@ -11,15 +21,22 @@ interface DocumentResult {
   failed?: boolean
 }
 
+/** Page furniture repeats on every page, also in the middle of a passage. */
+const NOT_BODY = 'style, script, header, footer'
+
 const DocxPreviewInner: FC<{
   arrayBuffer?: ArrayBuffer
   sourceUrl: string
-}> = ({ arrayBuffer, sourceUrl }) => {
+  location?: SourceLocation
+  onLocate?: OnLocate
+}> = ({ arrayBuffer, sourceUrl, location, onLocate }) => {
   const { t } = useTranslation()
   const frame = useRef<HTMLIFrameElement>(null)
   const [result, setResult] = useState<DocumentResult>({})
   const [zoom, setZoom] = useState<number | null>(null)
   const [layout, setLayout] = useState({ width: 0, pages: 0, viewport: 0 })
+  /** The document the frame has loaded, once there is text to look through. */
+  const [loaded, setLoaded] = useState<Document | null>(null)
   const ready = result.input === arrayBuffer && Boolean(result.html)
   const failed = result.input === arrayBuffer && result.failed
   const fitZoom = layout.width
@@ -85,8 +102,60 @@ const DocxPreviewInner: FC<{
     const doc = frame.current?.contentDocument
     if (!doc) return
     doc.documentElement.style.setProperty('--preview-zoom', String(scale / 100))
+    setPreviewMarks(doc)
   }, [scale])
   useEffect(applyFrameStyle, [applyFrameStyle, result.html])
+
+  // A key pressed in the frame stays in it. Escape is the reader's way back,
+  // also after they have clicked into the document or tabbed there.
+  useEffect(() => {
+    if (!loaded) return
+    const passOn = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing)
+        frame.current?.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: event.key,
+            code: event.code,
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+    }
+    loaded.addEventListener('keydown', passOn)
+    return () => loaded.removeEventListener('keydown', passOn)
+  }, [loaded])
+
+  const passage = useRenderedPassage({
+    location,
+    onLocate,
+    frame,
+    rendered: ready ? loaded : null,
+    find: ({ text }) => {
+      const body = loaded?.querySelector('.docx-wrapper')
+      if (!body) return []
+      const index = indexText(body, NOT_BODY)
+      return findQuote(index.text, text).map(index.toRanges)
+    },
+    reveal: (places, animate) => {
+      const scroller = loaded?.scrollingElement
+      const area = areaOf(places)
+      if (!scroller || !area) return
+      // Some browsers measure a zoomed page in its own, unzoomed pixels.
+      const unit =
+        scroller.clientWidth /
+          (loaded?.body.getBoundingClientRect().width ?? 0) || 1
+      scrollToPlace(
+        scroller,
+        scrollTarget(scroller, {
+          top: area.top * unit,
+          bottom: area.bottom * unit,
+          left: area.left * unit,
+          right: area.right * unit,
+        }),
+        animate,
+      )
+    },
+  })
 
   if (failed)
     return (
@@ -102,10 +171,15 @@ const DocxPreviewInner: FC<{
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-surface">
-      <div className="flex shrink-0 items-center justify-between gap-space-sm border-b border-line px-space-md py-space-xs">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-space-sm border-b border-line px-space-md py-space-xs">
         <span className="text-sm text-fg-muted" aria-live="polite">
           {t('knowledge.preview.pageCount', { count: layout.pages })}
         </span>
+        <PassageControls
+          index={passage.index}
+          count={passage.count}
+          onGo={passage.go}
+        />
         <div className="flex items-center gap-space-xs">
           <Button
             variant="ghost"
@@ -136,14 +210,19 @@ const DocxPreviewInner: FC<{
           </Button>
         </div>
       </div>
+      {passage.count === 0 && <PassageNotice reason="missing" />}
       <iframe
         ref={frame}
         title={t('knowledge.preview.documentPreview')}
         sandbox="allow-same-origin"
         referrerPolicy="no-referrer"
         srcDoc={result.html}
-        onLoad={applyFrameStyle}
-        className="min-h-0 w-full flex-1 border-0 bg-sunken"
+        onLoad={(event) => {
+          applyFrameStyle()
+          setLoaded(event.currentTarget.contentDocument)
+        }}
+        // As light as its pages, or a dark theme gets white all around them.
+        className="min-h-0 w-full flex-1 border-0 bg-sunken scheme-light"
       />
     </div>
   )

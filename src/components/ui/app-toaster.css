@@ -1,0 +1,70 @@
+/* Sonner injects unlayered styles at run time, hence the important ones.
+   Toasts drop into the empty middle of the page header. A narrow header has no
+   room there, so they hang below it: below its real bottom edge where the
+   browser supports anchors, since a phone wraps the actions into a second row. */
+.app-toaster {
+  --toast-top: calc(var(--workbench-header-height) + var(--space-sm));
+  font-family: var(--font-interface) !important;
+}
+@supports (top: anchor(--page-header bottom)) {
+  .app-toaster {
+    --toast-top: calc(
+      anchor(--page-header bottom, var(--workbench-header-height)) +
+        var(--space-sm)
+    );
+  }
+}
+@media (width >= 80rem) {
+  .app-toaster {
+    --toast-top: var(--space-sm);
+  }
+}
+.app-toast {
+  align-items: flex-start !important;
+  gap: var(--space-sm) !important;
+  padding: var(--space-md) var(--space-sm) var(--space-md) var(--space-base) !important;
+  font-size: var(--text-sm) !important;
+  box-shadow: var(--elevation-high) !important;
+}
+.app-toast [data-icon] {
+  margin: 0.125rem 0 0 !important;
+}
+.app-toast [data-content] {
+  align-self: center;
+}
+.app-toast [data-description] {
+  font-size: var(--text-xs) !important;
+  color: var(--color-fg-muted) !important;
+}
+.app-toast [data-button] {
+  align-self: center;
+  height: 1.75rem !important;
+  padding-inline: var(--space-sm) !important;
+  border-radius: var(--radius-md) !important;
+}
+.app-toast [data-cancel] {
+  color: var(--color-fg) !important;
+  background: var(--color-fill-hover) !important;
+}
+.app-toast [data-close-button] {
+  position: static !important;
+  order: 1;
+  flex-shrink: 0;
+  align-self: center;
+  width: 1.5rem !important;
+  height: 1.5rem !important;
+  border: 0 !important;
+  border-radius: var(--radius-md) !important;
+  color: var(--color-fg-subtle) !important;
+  background: none !important;
+  transform: none !important;
+}
+.app-toast [data-close-button]:hover {
+  color: var(--color-fg) !important;
+  background: var(--color-fill-hover) !important;
+}
+.app-toast:focus-visible,
+.app-toast button:focus-visible {
+  outline: 2px solid var(--color-line-focus) !important;
+  outline-offset: 2px !important;
+}

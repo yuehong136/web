@@ -93,6 +93,20 @@ export const deliveryMessages = {
       other: 'Other settings',
     },
   },
+  checks: {
+    title: 'Worth a look before you publish',
+    hint: 'These spots may break an answer or cut it short. Open one to fix it, or publish as it is.',
+    noReply:
+      'This conversation has no Message node, so people would not see an answer',
+    unreachable: 'Not connected to Begin, so a run skips it',
+    noModel: 'No model selected yet',
+    noDataset: 'No knowledge base selected yet',
+    noDatasetTool: 'Its Retrieval tool has no knowledge base selected yet',
+    deletedNode: 'Refers to a deleted node: {{missing}}',
+    deletedVariable: 'Refers to a variable that no longer exists: {{missing}}',
+    showAll: 'Show all {{total}}',
+    publishAnyway: 'Publish anyway',
+  },
   webhook: {
     title: 'Webhook test',
     url: 'Webhook URL',

@@ -159,7 +159,7 @@ export function useChatSettings(dialogId: string | undefined) {
   )
 
   // 保存设置
-  const { mutate: saveSettings, isPending: saving } = useMutation({
+  const { mutateAsync, isPending: saving } = useMutation({
     mutationFn: async (newSettings: ChatSettings) => {
       if (!dialogId) throw new Error('Dialog ID is required')
       const updateData = settingsToDialogUpdate(
@@ -189,6 +189,14 @@ export function useChatSettings(dialogId: string | undefined) {
       toast.error(t('chat.settings.saveError'))
     },
   })
+  /** `onSaved` also runs when the page has been left in the meantime. */
+  const saveSettings = useCallback(
+    (newSettings: ChatSettings, onSaved?: () => void) => {
+      // A failure has been reported above.
+      void mutateAsync(newSettings).then(onSaved, () => undefined)
+    },
+    [mutateAsync],
+  )
 
   return {
     dialog,

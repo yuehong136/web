@@ -1,0 +1,28 @@
+@layer components {
+  .resizable-handle {
+    width: 1px;
+  }
+  /* A wider strip to take hold of. */
+  .resizable-handle::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    width: 0.25rem;
+    translate: -50% 0;
+  }
+
+  .resizable-handle[aria-orientation='horizontal'] {
+    width: 100%;
+    height: 1px;
+  }
+  .resizable-handle[aria-orientation='horizontal']::after {
+    left: 0;
+    width: 100%;
+    height: 0.25rem;
+    translate: 0 -50%;
+  }
+  .resizable-handle[aria-orientation='horizontal'] > div {
+    rotate: 90deg;
+  }
+}

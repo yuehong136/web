@@ -1,0 +1,307 @@
+@layer components {
+  /*
+   * The canvas fills the page and the panels lie on top of it. These four
+   * insets say how much they cover: the toolbar, the legend and the camera
+   * stay inside the rest, so nothing has to know about anything else.
+   */
+  .kg {
+    --kg-side: min(20rem, 100%);
+    --kg-detail: min(23rem, 100%);
+    --kg-sheet: 0px;
+    --kg-left: 0px;
+    --kg-right: 0px;
+    position: relative;
+    container: kg / inline-size;
+    min-height: 0;
+    flex: 1;
+    overflow: hidden;
+    background: var(--color-surface);
+    outline: none;
+  }
+  .kg-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .kg-overlay[data-list] {
+    --kg-left: var(--kg-side);
+  }
+  .kg-overlay[data-detail] {
+    --kg-right: var(--kg-detail);
+  }
+
+  .kg-overlay[data-partial] .kg-free {
+    top: calc(var(--control-height-lg) + var(--space-2xl) + 4rem);
+  }
+
+  .kg-stage {
+    position: absolute;
+    inset: 0 var(--kg-right) var(--kg-sheet) var(--kg-left);
+    container: kg-stage / inline-size;
+    transition: inset var(--motion-panel) var(--ease-out);
+  }
+  /* What the camera fills: below the search, clear of the toolbar. */
+  .kg-free {
+    position: absolute;
+    inset: calc(var(--control-height-lg) + var(--space-xl)) 3.5rem
+      var(--space-xl) var(--space-xl);
+  }
+
+  /* With room to spare the graph does not go under the legend either. */
+  @container kg-stage (min-width: 40rem) {
+    .kg-free:has(~ .kg-legend[data-open]) {
+      left: 15rem;
+    }
+  }
+
+  .kg-card,
+  .kg-panel {
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    pointer-events: auto;
+  }
+  .kg-card {
+    box-shadow: var(--shadow-elevation-medium);
+  }
+  .kg-panel {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    box-shadow: var(--shadow-elevation-high);
+  }
+  .kg-detail > * {
+    border-radius: inherit;
+  }
+
+  /* Search, the note about a cut-off graph, and the list under both. */
+  .kg-side {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    width: var(--kg-side);
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-sm) 0 var(--space-sm) var(--space-sm);
+  }
+  .kg-search {
+    flex-shrink: 0;
+  }
+  .kg-search [data-command] {
+    background: none;
+  }
+  .kg-search:not([data-open]) [data-command] > :first-child {
+    border-color: transparent;
+  }
+  .kg-note {
+    flex-shrink: 0;
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-md);
+    background: color-mix(in oklab, var(--color-surface) 85%, transparent);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+  }
+  .kg-list {
+    flex: 1;
+    animation: kg-from-left var(--motion-panel) var(--ease-out);
+  }
+  .kg-detail {
+    position: absolute;
+    top: var(--space-sm);
+    right: var(--space-sm);
+    bottom: var(--space-sm);
+    z-index: 2;
+    width: calc(var(--kg-detail) - var(--space-sm));
+    animation: kg-from-right var(--motion-panel) var(--ease-out);
+  }
+
+  .kg-toolbar {
+    position: absolute;
+    right: var(--space-md);
+    bottom: var(--space-md);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    padding: var(--space-2xs);
+    border-radius: var(--radius-lg);
+  }
+  .kg-legend {
+    position: absolute;
+    bottom: var(--space-md);
+    left: var(--space-md);
+    display: flex;
+    width: 13rem;
+    max-width: calc(100% - 5.5rem);
+    max-height: min(22rem, 55%);
+    flex-direction: column;
+    border-radius: var(--radius-lg);
+  }
+  .kg-legend:not([data-open]) {
+    width: auto;
+  }
+
+  /* Between two panels it keeps to a strip at the bottom. */
+  @container kg-stage (max-width: 40rem) {
+    .kg-legend {
+      max-height: 11rem;
+    }
+    .kg-free:has(~ .kg-legend[data-open]) {
+      bottom: 13.5rem;
+    }
+  }
+
+  .kg-type {
+    display: flex;
+    width: 100%;
+    min-height: var(--control-height-sm);
+    align-items: center;
+    gap: var(--space-sm);
+    padding-inline: var(--space-sm);
+    border-radius: var(--radius-sm);
+    text-align: start;
+    font-size: var(--text-xs);
+    transition: background-color var(--motion-fast);
+  }
+  .kg-type:hover {
+    background: var(--color-fill-hover);
+  }
+  .kg-type[aria-pressed='false'] > span {
+    color: var(--color-fg-subtle);
+    text-decoration: line-through;
+  }
+
+  .kg-entities {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .kg-entities thead {
+    z-index: 1;
+  }
+  .kg-entity td:first-child {
+    border-radius: var(--radius-md) 0 0 var(--radius-md);
+  }
+  .kg-entity td:last-child {
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  }
+  .kg-entity:hover {
+    background: var(--color-fill-hover);
+  }
+  .kg-entity[data-selected] {
+    background: var(--color-accent-soft);
+  }
+  /* Clear of the header, which stays at the top while the rows scroll. */
+  .kg-entity {
+    scroll-margin-top: var(--control-height);
+  }
+
+  .kg-relation {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-sm);
+    align-items: start;
+    padding: var(--space-sm);
+    border-radius: var(--radius-md);
+    transition: background-color var(--motion-fast);
+  }
+  .kg-relation:has(:is(a, button):hover),
+  .kg-relation:hover {
+    background: var(--color-fill-hover);
+  }
+  /* The whole row leads to the other entity; the button at its end does not. */
+  .kg-relation-target::after {
+    position: absolute;
+    border-radius: inherit;
+    content: '';
+    inset: 0;
+  }
+  .kg-relation:has(.kg-relation-target:focus-visible) {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: -2px;
+  }
+
+  @container kg (max-width: 72rem) {
+    .kg-overlay {
+      --kg-side: min(16rem, 100%);
+      --kg-detail: min(20rem, 100%);
+    }
+  }
+  /* Too narrow for the list and the details side by side. */
+  @container kg (max-width: 56rem) {
+    .kg-overlay[data-list][data-detail] {
+      --kg-left: 0px;
+    }
+    .kg-overlay[data-detail] .kg-list {
+      display: none;
+    }
+  }
+  /* A phone: either comes up from below and the graph keeps the upper part. */
+  @container kg (max-width: 44rem) {
+    .kg-overlay {
+      --kg-side: 100%;
+    }
+    .kg-overlay:is([data-list], [data-detail]) {
+      --kg-left: 0px;
+      --kg-right: 0px;
+      --kg-sheet: 54%;
+    }
+    .kg-search kbd {
+      display: none;
+    }
+    .kg-side {
+      padding: var(--space-sm);
+      pointer-events: none;
+    }
+    .kg-list {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 54%;
+      animation-name: kg-from-below;
+    }
+    .kg-detail {
+      top: auto;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 54%;
+      animation-name: kg-from-below;
+    }
+    .kg-list,
+    .kg-detail {
+      border-width: 1px 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    }
+    .kg-free,
+    .kg-free:has(~ .kg-legend[data-open]) {
+      right: 3.25rem;
+      bottom: var(--space-lg);
+      left: var(--space-lg);
+    }
+  }
+}
+
+@keyframes kg-from-left {
+  from {
+    opacity: 0;
+    translate: -1rem 0;
+  }
+}
+@keyframes kg-from-right {
+  from {
+    opacity: 0;
+    translate: 1rem 0;
+  }
+}
+@keyframes kg-from-below {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+}

@@ -31,6 +31,7 @@ export const videos = {
   portrait: 'Portrait 9∶16',
   generate: 'Create video',
   received: 'Check My videos for the result.',
+  reused: 'Settings from that video are filled in. Review them, then create.',
   queueFull: 'Too many active videos. Try again later.',
   check: 'Check the prompt, model and first frame.',
   history: 'My videos',
@@ -39,7 +40,7 @@ export const videos = {
   more: 'Load earlier videos',
   historyError: 'Couldn’t update your videos. Refresh to try again.',
   refresh: 'Refresh',
-  open: 'Preview & download',
+  open: 'Play',
   download: 'Download MP4',
   unavailable: 'Couldn’t load this video. Try again later.',
   decode:
@@ -50,7 +51,7 @@ export const videos = {
   deleteHint: 'This permanently removes the history entry and its saved video.',
   copy_failed:
     'Transfer interrupted. It will retry automatically. Don’t resubmit.',
-  copying: 'Generated. Saving the video…',
+  copying: 'Saving video…',
   queued: 'Queued',
   running: 'Generating…',
   submitting: 'Submitting…',

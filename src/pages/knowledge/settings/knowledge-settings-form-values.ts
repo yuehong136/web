@@ -1,9 +1,11 @@
 import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
-import type { KnowledgeBase } from '@/types/api'
+import { sameContent } from '@/lib/rebase-edits'
+import type { KnowledgeBase, UpdateKBRequest } from '@/types/api'
 import {
   knowledgeSettingsFormValuesSchema,
   getDefaultFormValues,
   type KnowledgeSettingsFormData,
+  type KnowledgeSettingsFormInput,
 } from '@/types/knowledge-form'
 
 export type KnowledgeBaseWithPipeline = KnowledgeBase & {
@@ -82,3 +84,59 @@ export function buildKnowledgeSettingsParserConfig(
     table_context_size: config.image_table_context_window,
   }
 }
+
+/** The one request a save sends; fields of the other parsing mode are cleared. */
+export function buildKnowledgeSettingsUpdate(
+  id: string,
+  data: KnowledgeSettingsFormData,
+): UpdateKBRequest {
+  const builtin = data.parseType === 1
+  return {
+    kb_id: id,
+    name: data.name.trim(),
+    description: data.description?.trim() || null,
+    permission: data.permission || null,
+    avatar: data.avatar || null,
+    parser_id: builtin ? data.parser_id : null,
+    embd_id: data.embd_id?.trim() || null,
+    pagerank: data.pagerank || 0,
+    parser_config:
+      builtin && data.parser_config
+        ? buildKnowledgeSettingsParserConfig(data.parser_config)
+        : null,
+    pipeline_id: builtin ? '' : data.pipeline_id,
+  }
+}
+
+/** Number inputs hold text while they are edited; compare what it stands for. */
+const parsed = (values: KnowledgeSettingsFormInput) =>
+  knowledgeSettingsFormValuesSchema.safeParse(values).data ??
+  (values as KnowledgeSettingsFormData)
+
+/** Whether saving `values` would change anything about `saved`. */
+export const hasSettingsChanges = (
+  values: KnowledgeSettingsFormInput,
+  saved: KnowledgeSettingsFormData,
+) =>
+  !sameContent(
+    buildKnowledgeSettingsUpdate('', parsed(values)),
+    buildKnowledgeSettingsUpdate('', parsed(saved)),
+  )
+
+/** How new documents are cut up; the graph and summary index belong to the base. */
+const chunkingOf = (values: KnowledgeSettingsFormData) => {
+  const { parser_id, pipeline_id, parser_config } =
+    buildKnowledgeSettingsUpdate('', parsed(values))
+  const {
+    graphrag: _graphrag,
+    raptor: _raptor,
+    llm_id: _model,
+    ...config
+  } = (parser_config ?? {}) as Record<string, unknown>
+  return { parser_id, pipeline_id, config }
+}
+
+export const hasChunkingChanges = (
+  values: KnowledgeSettingsFormData,
+  saved: KnowledgeSettingsFormData,
+) => !sameContent(chunkingOf(values), chunkingOf(saved))

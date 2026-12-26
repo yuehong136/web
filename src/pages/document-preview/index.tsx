@@ -5,7 +5,11 @@ import { ArrowLeft, Download } from 'lucide-react'
 import { Watermark } from '@/components/ui/watermark'
 import { Button, Tooltip } from '@/components/ui'
 import { Spinner } from '@/components/ui/spinner'
-import { DocumentPreview } from '@/components/knowledge/document-preview'
+import {
+  DocumentPreview,
+  PassageNotice,
+  type DocumentPreviewProps,
+} from '@/components/knowledge/document-preview'
 import {
   WorkbenchHeaderSlot,
   useWorkbenchHeader,
@@ -19,6 +23,7 @@ import { toast } from '@/lib/toast'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { useAuthStore } from '@/stores'
 import { usePreviewResource } from '@/hooks/use-preview-resource'
+import { useSourceLocation } from '@/hooks/use-source-location'
 
 /**
  * The page's one header row. Inside the app shell the back button, file and
@@ -71,6 +76,39 @@ function PreviewHeader({
   )
 }
 
+/** The document, opened at the passage of the chunk that the address names. */
+function LocatedDocument({
+  datasetId,
+  documentId,
+  chunkId,
+  resource,
+  ...preview
+}: DocumentPreviewProps & {
+  datasetId: string
+  documentId: string
+  chunkId: string
+}) {
+  const { location, unavailable } = useSourceLocation({
+    datasetId,
+    documentId,
+    chunkId,
+  })
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {/* The notice speaks of the document below it, so there must be one. */}
+      {unavailable && !['error', 'unsupported'].includes(resource.kind) && (
+        <PassageNotice reason="unread" />
+      )}
+      <DocumentPreview
+        {...preview}
+        resource={resource}
+        location={location}
+        className="min-h-0 flex-1"
+      />
+    </div>
+  )
+}
+
 const DocumentPreviewPage: React.FC = () => {
   const { t } = useTranslation()
   const { docId } = useParams<{ docId: string }>()
@@ -81,6 +119,8 @@ const DocumentPreviewPage: React.FC = () => {
 
   const docName = searchParams.get('name') || undefined
   const docType = searchParams.get('extension') || undefined
+  const chunkId = searchParams.get('chunk')
+  const datasetId = searchParams.get('dataset')
   const resource = usePreviewResource({ docId, docName, docType })
   const titleSlot = useWorkbenchHeader('title')
   const actionsSlot = useWorkbenchHeader('actions')
@@ -181,12 +221,23 @@ const DocumentPreviewPage: React.FC = () => {
         action={actionsSlot}
       />
       <Watermark content={watermarkContent} className="min-h-0 flex-1">
-        <DocumentPreview
-          resource={resource}
-          docName={docName}
-          hideHeader
-          className="h-full"
-        />
+        {chunkId ? (
+          <LocatedDocument
+            datasetId={datasetId ?? ''}
+            documentId={docId}
+            chunkId={chunkId}
+            resource={resource}
+            docName={docName}
+            hideHeader
+          />
+        ) : (
+          <DocumentPreview
+            resource={resource}
+            docName={docName}
+            hideHeader
+            className="h-full"
+          />
+        )}
       </Watermark>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   Check,
   LoaderCircle,
@@ -23,11 +23,19 @@ import {
 import { CodeBlock } from './CodeBlock'
 import { ReasoningDisclosure } from './reasoning-disclosure'
 import {
+  RetrievalLog,
+  RetrievalTitle,
+  type RetrievalStepData,
+} from './retrieval-log'
+import {
   isRunTerminal,
   type AgentTimelineNode,
   type RunPhase,
 } from '@/lib/streaming'
-import { useScrollableRegion } from '@/hooks/use-scrollable-region'
+import {
+  parseResearchLog,
+  type ResearchLog,
+} from '@/lib/chat/parse-research-log'
 import { cn } from '@/lib/utils'
 import '@/components/chat/app-chat-message.css'
 
@@ -266,24 +274,18 @@ function ToolStep({
   )
 }
 
-export interface RetrievalStepData {
-  status: 'loading' | 'complete' | 'interrupted'
-  /** The retrieval log the answer stream carried, as plain text. */
-  content: string
-  /** Chunks retrieved for the answer, once they are known. */
-  hits?: number
-}
-
 /** Only summarize what the stream actually reported. A step can fail even
  * when a later retry succeeds and the answer itself finishes normally. */
 function TraceSummary({
   steps,
   phase,
   retrieval,
+  log,
 }: {
   steps: AgentTimelineNode[]
   phase?: RunPhase
   retrieval?: RetrievalStepData | null
+  log: ResearchLog
 }) {
   const { t } = useTranslation()
   const count = steps.length + (retrieval ? 1 : 0)
@@ -292,10 +294,9 @@ function TraceSummary({
     : []
   const retrieving = retrieval?.status === 'loading'
   const interrupted = retrieval?.status === 'interrupted'
-  const hits = retrieval?.status === 'complete' ? retrieval.hits : undefined
+  const passages = passagesFound(retrieval, log, phase)
   const failed = statuses.filter((status) => status === 'error').length
   const pending = statuses.filter((status) => status === 'unconfirmed').length
-  const active = retrieving || statuses.includes('loading')
   // State the active or failed operation. Keep arguments and results behind
   // the disclosure, and avoid attributing several outcomes to a single name.
   const attention = statuses.flatMap((status, index) =>
@@ -308,23 +309,8 @@ function TraceSummary({
   if (!steps.length && retrieval) {
     return (
       <>
-        <span
-          className={cn(
-            retrieving && 'text-shimmer',
-            interrupted && 'text-warning-fg',
-          )}
-        >
-          {t(
-            retrieving
-              ? 'chat.retrieving.inProgress'
-              : interrupted
-                ? 'chat.retrieving.interrupted'
-                : 'chat.steps.retrieval',
-          )}
-        </span>
-        {hits !== undefined && (
-          <span>{t('chat.steps.hits', { count: hits })}</span>
-        )}
+        <RetrievalTitle status={retrieval.status} log={log} />
+        {passages && <span>{t(passages.key, { count: passages.count })}</span>}
       </>
     )
   }
@@ -336,23 +322,17 @@ function TraceSummary({
         </span>
       )}
       <span>{t('chat.runTimeline.count', { count })}</span>
-      {active && (
-        <span className="text-shimmer">
-          {t(
-            retrieving
-              ? 'chat.retrieving.inProgress'
-              : 'chat.runTimeline.status.loading',
-          )}
-        </span>
+      {retrieving ? (
+        <RetrievalTitle status="loading" log={log} />
+      ) : (
+        statuses.includes('loading') && (
+          <span className="text-shimmer">
+            {t('chat.runTimeline.status.loading')}
+          </span>
+        )
       )}
-      {hits !== undefined && (
-        <span>{t('chat.steps.hits', { count: hits })}</span>
-      )}
-      {interrupted && (
-        <span className="text-warning-fg">
-          {t('chat.retrieving.interrupted')}
-        </span>
-      )}
+      {passages && <span>{t(passages.key, { count: passages.count })}</span>}
+      {interrupted && <RetrievalTitle status="interrupted" log={log} />}
       {failed > 0 && (
         <span className="text-danger-fg">
           {t('chat.runTimeline.failed', { count: failed })}
@@ -374,29 +354,37 @@ const retrievalStatus = (status: RetrievalStepData['status']): StepStatus =>
       ? 'success'
       : 'unconfirmed'
 
-function RetrievalLog({ content }: { content: string }) {
-  const { t } = useTranslation()
-  const region = useScrollableRegion<HTMLDivElement>(
-    t('chat.steps.retrieval'),
-    content,
-  )
-  return (
-    <div
-      {...region}
-      className="run-step-content max-h-64 scroll-my-space-sm overflow-y-auto overscroll-contain whitespace-pre-wrap focus-ring"
-    >
-      {content}
-    </div>
-  )
+/**
+ * The passages behind the answer: those kept from what the searches in its log
+ * found, or simply those found. An answer without sources only has the numbers
+ * its log reported, and those count once it is done.
+ */
+const passagesFound = (
+  retrieval: RetrievalStepData | null | undefined,
+  log: ResearchLog,
+  phase?: RunPhase,
+) => {
+  if (retrieval?.status !== 'complete') return undefined
+  if (retrieval.hits !== undefined)
+    return {
+      key: log.searches ? 'chat.research.kept' : 'chat.steps.hits',
+      count: retrieval.hits,
+    }
+  return log.searches && (!phase || isRunTerminal(phase))
+    ? { key: 'chat.steps.hits', count: log.passages }
+    : undefined
 }
 
 function RetrievalStep({
   status,
   content,
-  hits,
+  passages,
+  log,
   open,
   onOpenChange,
-}: RetrievalStepData & {
+}: Omit<RetrievalStepData, 'hits'> & {
+  passages: ReturnType<typeof passagesFound>
+  log: ResearchLog
   open: boolean
   onOpenChange: (next: boolean) => void
 }) {
@@ -415,26 +403,24 @@ function RetrievalStep({
           status={stepStatus}
           label={
             <span aria-live="polite">
-              {t(
-                status === 'loading'
-                  ? 'chat.retrieving.inProgress'
-                  : status === 'complete'
-                    ? 'chat.steps.retrieval'
-                    : 'chat.retrieving.interrupted',
-              )}
+              <RetrievalTitle status={status} log={log} />
             </span>
           }
           meta={
-            status === 'complete' && hits !== undefined ? (
+            passages ? (
               <span className="run-step-meta">
-                {t('chat.steps.hits', { count: hits })}
+                {t(passages.key, { count: passages.count })}
               </span>
             ) : undefined
           }
         />
         {content && (
           <TraceCollapsibleContent keepMounted>
-            <RetrievalLog content={content} />
+            <RetrievalLog
+              content={content}
+              log={log}
+              running={status === 'loading'}
+            />
           </TraceCollapsibleContent>
         )}
       </TraceCollapsible>
@@ -463,6 +449,8 @@ export function RunTimeline({
   // A retrieval that started on its own can gain tool steps mid-stream.
   // Keep the same outer trigger and carry an open log into the new list.
   const [logOpen, setLogOpen] = useState(false)
+  const content = retrieval?.content ?? ''
+  const log = useMemo(() => parseResearchLog(content), [content])
   const steps = phase
     ? nodes.filter((node) => node.kind !== 'answer' && node.kind !== 'error')
     : []
@@ -481,18 +469,29 @@ export function RunTimeline({
         icon={single ? <Search /> : undefined}
         onOpenChange={single ? setLogOpen : undefined}
         summary={
-          <TraceSummary steps={steps} phase={phase} retrieval={retrieval} />
+          <TraceSummary
+            steps={steps}
+            phase={phase}
+            retrieval={retrieval}
+            log={log}
+          />
         }
       >
         {single ? (
-          single.content ? (
-            <RetrievalLog content={single.content} />
+          content ? (
+            <RetrievalLog
+              content={content}
+              log={log}
+              running={single.status === 'loading'}
+            />
           ) : null
         ) : (
           <ol className="run-steps">
             {retrieval && (
               <RetrievalStep
                 {...retrieval}
+                passages={passagesFound(retrieval, log, phase)}
+                log={log}
                 open={logOpen}
                 onOpenChange={setLogOpen}
               />

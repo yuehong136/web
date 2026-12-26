@@ -1,50 +1,84 @@
-import { ArrowRight } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { ArrowDown, Minus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import type { SelectedElement } from '../types'
-import { PropertyList } from './property-list'
+import { isDirected, keywordsOf, typeName } from '../graph-text'
+import type { DetailProps } from './graph-side-panel'
+import { Descriptions } from './descriptions'
+import { RawData } from './raw-data'
+import { SourceDocuments } from './source-documents'
+import { TypeGlyph } from './type-glyph'
 
-interface EdgeDetailProps {
-  element: Extract<SelectedElement, { type: 'edge' }>
-  onNodeNavigate: (nodeId: string) => void
-}
+export function EdgeDetail({
+  id,
+  data,
+  index,
+  looks,
+  knowledgeBaseId,
+  onOpenEntity,
+}: DetailProps) {
+  const { t } = useTranslation()
+  const edge = index.edges.get(id)
+  if (!edge) return null
+  const directed = isDirected(data)
+  // Without a name of its own the keywords are the title of the panel.
+  const keywords = edge.label
+    ? keywordsOf(edge.properties).filter((keyword) => keyword !== edge.label)
+    : []
+  const Between = directed ? ArrowDown : Minus
 
-export function EdgeDetail({ element, onNodeNavigate }: EdgeDetailProps) {
-  const { data, source, target } = element
+  const end = (nodeId: string) => {
+    const node = index.nodes.get(nodeId)
+    return (
+      node && (
+        <button
+          type="button"
+          className="flex min-h-[var(--control-height)] w-full items-center gap-space-sm rounded-radius-md border border-line px-space-sm text-start text-sm font-medium text-fg focus-ring-inset hover:bg-fill-hover"
+          onClick={() => onOpenEntity(node.id)}
+        >
+          <TypeGlyph look={looks.get(node.type)} />
+          <span className="min-w-0 flex-1 truncate" title={node.label}>
+            {node.label}
+          </span>
+          <span className="max-w-24 truncate text-xs font-normal text-fg-subtle">
+            {typeName(node.type)}
+          </span>
+        </button>
+      )
+    )
+  }
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 rounded-radius-lg border border-line-subtle bg-raised p-3">
-          {source && (
-            <button
-              type="button"
-              className="max-w-[100px] cursor-pointer truncate text-sm font-medium text-accent-fg underline-offset-2 hover:underline"
-              onClick={() => onNodeNavigate(source.id)}
-            >
-              {source.label}
-            </button>
-          )}
-          <ArrowRight className="size-4 shrink-0 text-fg-subtle" />
-          {target && (
-            <button
-              type="button"
-              className="max-w-[100px] cursor-pointer truncate text-sm font-medium text-accent-fg underline-offset-2 hover:underline"
-              onClick={() => onNodeNavigate(target.id)}
-            >
-              {target.label}
-            </button>
-          )}
-        </div>
-        {data.label && <Badge variant="outline">{data.label}</Badge>}
+    <div className="flex flex-col gap-space-lg">
+      <div>
+        {end(edge.source)}
+        <span className="flex items-center py-space-2xs pl-space-sm text-fg-subtle">
+          <Between
+            aria-hidden="true"
+            className={directed ? 'size-icon-xs' : 'size-icon-xs rotate-90'}
+          />
+          <span className="sr-only">
+            {directed
+              ? t('knowledge.graph.panel.to')
+              : t('knowledge.graph.panel.with')}
+          </span>
+        </span>
+        {end(edge.target)}
       </div>
-
-      {data.properties?.description && (
-        <p className="text-sm leading-relaxed text-fg-muted">
-          {data.properties.description}
-        </p>
+      {keywords.length > 0 && (
+        <ul className="flex flex-wrap gap-space-xs">
+          {keywords.map((keyword) => (
+            <li key={keyword} className="max-w-full">
+              <Badge className="whitespace-normal">{keyword}</Badge>
+            </li>
+          ))}
+        </ul>
       )}
-
-      <PropertyList properties={data.properties} />
+      <Descriptions properties={edge.properties} />
+      <SourceDocuments
+        knowledgeBaseId={knowledgeBaseId}
+        properties={edge.properties}
+      />
+      <RawData properties={edge.properties} />
     </div>
   )
 }

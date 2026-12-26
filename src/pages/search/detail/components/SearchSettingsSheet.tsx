@@ -378,7 +378,10 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
                 value={summaryPreset}
                 onValueChange={handleSummaryPresetChange}
               >
-                <SelectTrigger className="h-11 w-full rounded-radius-lg">
+                <SelectTrigger
+                  aria-label={t('searchPage.settings.preset')}
+                  className="h-11 w-full rounded-radius-lg"
+                >
                   <SelectValue placeholder={t('searchPage.settings.select')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -508,6 +511,7 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
             ) : null}
           </Label>
           <MultiSelectWithSearch
+            aria-label={t('searchPage.settings.crossLanguage')}
             options={searchLanguageOptions}
             value={config.cross_languages || []}
             onChange={(languages) =>

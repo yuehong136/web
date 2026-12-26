@@ -45,6 +45,7 @@ docs/design-reviews/*
 !docs/design-reviews/ai-workbench-ui-plan-2026-11-23.md
 !docs/design-reviews/image-studio-v1.md
 !docs/design-reviews/image-series.md
+!docs/design-reviews/frontier-ui-audit-2026-12-25.md
 !docs/engineering-modernization-roadmap.md
 !docs/workbench-interaction-follow-up.md
 !docs/streaming-runtime-design.md

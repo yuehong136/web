@@ -1,7 +1,13 @@
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { NEW_CONVERSATION_DRAFT, useHomeDrafts } from '../use-home-drafts'
+import {
+  currentHomeSession,
+  NEW_CONVERSATION_DRAFT,
+  resetHomeSession,
+} from '../../session/home-session'
+import { startNewThread } from '../../session/threads'
+import { useHomeDrafts } from '../use-home-drafts'
 
 let drafts: ReturnType<typeof useHomeDrafts>
 let root: Root
@@ -35,6 +41,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  resetHomeSession()
   vi.unstubAllGlobals()
 })
 
@@ -72,6 +79,35 @@ it('moves the next draft along when a new conversation receives its id', async (
   await render('user-a:tenant-a', 'conversation-new')
 
   expect(drafts.draft).toBe('typed while the answer streams')
+})
+
+it('keeps the quote with the draft it belongs to, and moves it along', async () => {
+  await act(async () => drafts.setQuote('A passage'))
+  await render('user-a:tenant-a', 'conversation-b')
+  expect(drafts.quote).toBe('')
+
+  await act(async () =>
+    drafts.moveDraft(NEW_CONVERSATION_DRAFT, 'conversation-b'),
+  )
+  expect(drafts.quote).toBe('A passage')
+
+  await act(async () => drafts.clearQuote('conversation-b', 'A passage'))
+  expect(drafts.quote).toBe('')
+})
+
+it('drops the quote with the conversation it is from, and keeps the text', async () => {
+  await act(async () => drafts.setDraft('Why?'))
+  await act(async () => drafts.setQuote('A passage'))
+  await act(async () => startNewThread(currentHomeSession(), true))
+  expect(drafts.quote).toBe('')
+  expect(drafts.draft).toBe('Why?')
+})
+
+it('takes a queued message back ahead of what is being written', async () => {
+  await act(async () => drafts.setDraft('written since'))
+  await act(async () => drafts.reopenMessage('> A passage\n\nWhy?'))
+  expect(drafts.quote).toBe('A passage')
+  expect(drafts.draft).toBe('Why?\n\nwritten since')
 })
 
 it('starts from empty drafts for another user or tenant', async () => {

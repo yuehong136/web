@@ -6,14 +6,17 @@ import { Button, Checkbox, Switch, Tooltip } from '@/components/ui'
 import { ChunkContent } from '@/components/knowledge/chunk-content'
 import { cn, copyToClipboard } from '@/lib/utils'
 import type { ChunkData, TextMode } from '../types'
+import { countCharacters } from '../utils'
 
 interface ChunkListRowProps {
   chunk: ChunkData
   sliceNo: number
   pageNo?: number
+  /** The page is a slide of a presentation. */
+  isSlide?: boolean
   isActive: boolean
   isSelected: boolean
-  /** The source panel shows this chunk's highlighted position. */
+  /** The source panel marks where this chunk stands. */
   isLocated?: boolean
   documentDisabled?: boolean
   isMutationPending?: boolean
@@ -69,6 +72,7 @@ export const ChunkListRow = ({
   chunk,
   sliceNo,
   pageNo,
+  isSlide = false,
   isActive,
   isSelected,
   isLocated = false,
@@ -86,14 +90,16 @@ export const ChunkListRow = ({
   const chunkType = normalizeChunkType(chunk.doc_type_kwd)
   const expanded = textMode === 'full' || isActive
   const available = chunk.available_int === 1
-  const characterCount = chunk.content_with_weight.replace(
-    /<[^>]*>/g,
-    '',
-  ).length
   const meta = [
-    pageNo ? t('knowledge.chunks.list.pageLabel', { page: pageNo }) : null,
+    pageNo
+      ? t(`knowledge.chunks.list.${isSlide ? 'slideLabel' : 'pageLabel'}`, {
+          page: pageNo,
+        })
+      : null,
     t(`knowledge.chunks.list.type.${chunkType}`),
-    t('knowledge.chunks.list.characters', { count: characterCount }),
+    t('knowledge.chunks.list.characters', {
+      count: countCharacters(chunk.content_with_weight),
+    }),
     available ? null : t('knowledge.chunks.list.statusDisabled'),
   ].filter(Boolean)
 

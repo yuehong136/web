@@ -85,7 +85,13 @@ export function truncateId(id: string, maxLength = 12): string {
 }
 
 export type OriginalSource =
-  | { kind: 'document'; documentId: string; documentName?: string }
+  | {
+      kind: 'document'
+      documentId: string
+      documentName?: string
+      /** The cited chunk, for the preview to open at its passage. */
+      passage?: { chunkId: string; datasetId: string }
+    }
   | { kind: 'web'; url: string }
 
 const isNonEmptyString = (value: unknown): value is string =>
@@ -105,14 +111,14 @@ function toWebUrl(value: unknown): string | null {
 }
 
 /**
- * 引用的原文入口。知识库切片打开文档预览（展示完整文档，不定位到片段）；
+ * 引用的原文入口。知识库切片打开文档预览，并定位到引用的片段；
  * 联网检索结果没有知识库文档（知识库 ID 为空、文档 ID 是临时值），打开它的
  * 来源网页；两者都没有时返回 null，不提供原文入口。
  */
 export function getOriginalSource(
   chunk: Pick<
     ReferenceChunk,
-    'dataset_id' | 'document_id' | 'document_name' | 'url'
+    'id' | 'dataset_id' | 'document_id' | 'document_name' | 'url'
   >,
 ): OriginalSource | null {
   if (
@@ -123,6 +129,9 @@ export function getOriginalSource(
       kind: 'document',
       documentId: chunk.document_id,
       documentName: chunk.document_name || undefined,
+      passage: isNonEmptyString(chunk.id)
+        ? { chunkId: chunk.id, datasetId: chunk.dataset_id }
+        : undefined,
     }
   }
   const url = toWebUrl(chunk.url)
@@ -153,6 +162,11 @@ export function getOriginalSourceLink(
   }
   const params = new URLSearchParams()
   if (source.documentName) params.set('name', source.documentName)
+  // Only ids: the passage itself never enters an address.
+  if (source.passage) {
+    params.set('chunk', source.passage.chunkId)
+    params.set('dataset', source.passage.datasetId)
+  }
   const query = params.toString()
   return {
     href: `/document/${encodeURIComponent(source.documentId)}/preview${query ? `?${query}` : ''}`,

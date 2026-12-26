@@ -6,15 +6,28 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import {
   renderDocxDocument,
+  setPreviewMarks,
   stepDocxZoom,
 } from '@/components/knowledge/document-preview/components/docx-document'
+import {
+  areaOf,
+  scrollTarget,
+  scrollToPlace,
+} from '@/components/knowledge/document-preview/components/passage-places'
 import { cn } from '@/lib/utils'
+import { markDocxFields, showDocxValues, type DocxFields } from './docx-fields'
 
 interface FilledDocxPreviewProps {
   /** Base64 `.docx` content, as returned by the auto-fill endpoints. */
   fileData: string | null
+  /** The form beside the document: values stand in place of their {{fields}}. */
+  values?: Readonly<Record<string, string>>
+  /** The field being typed in, marked stronger and kept in view. */
+  activeField?: string | null
   className?: string
 }
+
+const NO_FIELDS: DocxFields = new Map()
 
 const toArrayBuffer = (base64: string) =>
   Uint8Array.from(atob(base64.trim()), (char) => char.charCodeAt(0)).buffer
@@ -32,12 +45,15 @@ interface RenderResult {
  */
 export const FilledDocxPreview = ({
   fileData,
+  values,
+  activeField = null,
   className,
 }: FilledDocxPreviewProps) => {
   const { t } = useTranslation()
   const frame = useRef<HTMLIFrameElement>(null)
   const [result, setResult] = useState<RenderResult>({})
   const [zoom, setZoom] = useState(100)
+  const [fields, setFields] = useState(NO_FIELDS)
   const ready = Boolean(fileData) && result.input === fileData && result.html
   const failed = Boolean(fileData) && result.input === fileData && result.failed
 
@@ -65,6 +81,25 @@ export const FilledDocxPreview = ({
     )
   }, [zoom])
   useEffect(applyZoom, [applyZoom, result.html])
+
+  const prepare = () => {
+    applyZoom()
+    const doc = frame.current?.contentDocument
+    if (!doc || !values) return
+    setPreviewMarks(doc)
+    setFields(markDocxFields(doc, Object.keys(values)))
+  }
+  useEffect(() => {
+    if (values) showDocxValues(fields, values, activeField)
+  }, [fields, values, activeField])
+  useEffect(() => {
+    const mark = activeField === null ? null : fields.get(activeField)?.[0]
+    const scroller = mark?.ownerDocument.scrollingElement
+    const area = mark && areaOf([mark])
+    if (!scroller || !area) return
+    if (area.top < 0 || area.bottom > scroller.clientHeight)
+      scrollToPlace(scroller, scrollTarget(scroller, area), true)
+  }, [fields, activeField])
 
   if (!fileData)
     return (
@@ -137,8 +172,9 @@ export const FilledDocxPreview = ({
           sandbox="allow-same-origin"
           referrerPolicy="no-referrer"
           srcDoc={result.html}
-          onLoad={applyZoom}
-          className="min-h-0 w-full flex-1 border-0 bg-sunken"
+          onLoad={prepare}
+          // As light as its pages, or a dark theme gets white all around them.
+          className="min-h-0 w-full flex-1 border-0 bg-sunken scheme-light"
         />
       ) : (
         <div className="flex flex-1 items-center justify-center">

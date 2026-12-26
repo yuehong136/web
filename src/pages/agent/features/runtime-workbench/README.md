@@ -67,3 +67,9 @@ Final gates passed on the current checkout: `test:ci` (121 files / 804 cases), `
 ## Web execution authorization
 
 The editor explicitly uses draft mode; existing sessions retain their original server snapshot. HTTP/SSE preflight refusals share typed errors and fixed bilingual feedback with Explore and share/widget. See the [Agent runtime contract](../../runtime-contract.md).
+
+## Last run on the canvas
+
+`canvas/last-run.ts` keeps, in memory only, what the latest run from the open agent canvas did: the events of each node and the edges between nodes that ran one after the other. The node panel's "last run" section and the edge marks read it. It is emptied by a new run and when the editor closes, which signing out also does, and is never logged or stored. Pipelines do not send these events and have no last run.
+
+Before a publish, `validation/graph-checks.ts` reads the draft alone. It asks no model or knowledge base list, so a list that failed to load cannot turn into a finding. Findings advise and never block the publish.

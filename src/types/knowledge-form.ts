@@ -135,6 +135,10 @@ export type RaptorConfig = z.infer<typeof raptorSchema>
 export type GraphragConfig = z.infer<typeof graphragSchema>
 export type MetadataField = z.infer<typeof metadataFieldSchema>
 export type ParserConfig = z.infer<typeof parserConfigSchema>
+/** What the form holds while it is edited: numbers may still be text. */
+export type KnowledgeSettingsFormInput = z.input<
+  typeof knowledgeSettingsFormValuesSchema
+>
 export type KnowledgeSettingsFormData = z.infer<
   typeof knowledgeSettingsFormSchema
 >

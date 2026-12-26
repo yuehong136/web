@@ -15,6 +15,8 @@ const PHASE_KIND: Partial<Record<RunPhase, AnswerStatusKind>> = {
   cancelRequested: 'stopped',
 }
 
+export const runPhaseKind = (phase: RunPhase) => PHASE_KIND[phase]
+
 /**
  * Why an Explore answer did not finish, in the same notice Home uses, with
  * a retry that regenerates the answer once the run has ended.
@@ -28,7 +30,7 @@ export function ExploreRunNotice({
 }) {
   const { t } = useTranslation()
   const key = phase ? getRunPhaseNotice(phase) : null
-  const kind = phase ? PHASE_KIND[phase] : undefined
+  const kind = phase && runPhaseKind(phase)
   if (!key || !kind) return null
   return (
     <div data-run-notice={phase}>

@@ -3,6 +3,7 @@
  */
 
 import type { Document, IDocumentInfoFilter } from '@/types/api'
+import type { DocumentSort } from './hooks/document-list-params'
 
 // 筛选器类型定义 - 参照 ragflow 的 interface.ts
 export interface FilterType {
@@ -45,6 +46,8 @@ export interface DocumentListState {
   isLoading: boolean // 首次加载状态
   isFetching: boolean // 任何加载状态（包括轮询）
   isError: boolean
+  /** The rows still answer the previous view and must not be acted on. */
+  isStale: boolean
 
   // 筛选选项
   filterOptions: IDocumentInfoFilter | null
@@ -53,29 +56,30 @@ export interface DocumentListState {
 
   // UI 状态
   searchKeywords: string
-  debouncedKeywords: string
   filterValue: FilterValue
-  sortConfig: SortConfig
-  selectedDocs: Set<string>
+  sort: DocumentSort
+  selectedDocs: ReadonlySet<string>
   page: number
   pageSize: number
 
   // 计算属性
   filterCount: number
-  hasActiveFilters: boolean
-  allSelected: boolean
+  /** Whether the rows on screen were asked for with a search or a filter. */
+  settledFiltered: boolean
   selectedDocuments: Document[]
 
   // 操作方法
   setSearchKeywords: (keywords: string) => void
+  /** Holds the search back while an input method is composing. */
+  setSearchComposing: (composing: boolean) => void
   setFilterValue: (value: FilterValue) => void
-  setSortConfig: (config: SortConfig) => void
+  setSort: (sort: DocumentSort) => void
   setPage: (page: number) => void
   setPageSize: (size: number) => void
 
   // 选择操作
   selectDoc: (docId: string, checked: boolean) => void
-  selectAll: (checked: boolean) => void
+  setSelectedDocs: (docIds: string[]) => void
   clearSelection: () => void
   removeSelectedDocs: (ids: string[]) => void
 

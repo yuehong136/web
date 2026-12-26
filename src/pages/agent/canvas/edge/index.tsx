@@ -1,17 +1,22 @@
 import {
   BaseEdge,
-  EdgeLabelRenderer,
   getBezierPath,
+  useOptionsStore,
   type Edge,
   type EdgeProps,
 } from '@xyflow/react'
-import { X } from 'lucide-react'
 import { memo, useContext, useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 import useGraphStore from '../../store'
 import { cn } from '@/lib/utils'
 import { NodeHandleId, Operator } from '../../constant'
 import { AgentInstanceContext } from '../../context'
+import { useCanvasState } from '../canvas-state'
+import { useLastRun } from '../last-run'
+import { EdgeTools } from './edge-tools'
+
+/** The way the last run took. Inline, as some saved edges bring a colour of
+ * their own that way. */
+const TAKEN_STYLE = { strokeWidth: 2, stroke: 'var(--color-run-succeeded)' }
 
 function InnerButtonEdge({
   id,
@@ -28,9 +33,15 @@ function InnerButtonEdge({
   selected,
   sourceHandleId,
 }: EdgeProps<Edge>) {
-  const { t } = useTranslation()
-  const deleteEdgeById = useGraphStore((state) => state.deleteEdgeById)
   const isHovered = useGraphStore((state) => state.hoveredEdgeId === id)
+  // Focused, or waiting for the node that is being picked for it.
+  const isActive = useCanvasState(
+    ({ focusedEdgeId, picker }) =>
+      focusedEdgeId === id ||
+      (picker?.target.kind === 'edge' && picker.target.edgeId === id),
+  )
+  const isEditable = useOptionsStore((state) => state.nodesConnectable)
+  const isTaken = useLastRun(({ taken }) => taken.has(id))
   const isTargetPlaceholder = useGraphStore(
     (state) => state.getOperatorTypeFromId(target) === Operator.Placeholder,
   )
@@ -83,22 +94,20 @@ function InnerButtonEdge({
       : {}
   }, [isTargetPlaceholder])
 
-  const onEdgeClick = () => {
-    deleteEdgeById(id)
-  }
-
-  const visible = useMemo(() => {
-    return (
-      isHovered &&
-      sourceHandleId !== NodeHandleId.Tool &&
-      sourceHandleId !== NodeHandleId.AgentBottom &&
-      !target.startsWith(Operator.Tool) &&
-      !isTargetPlaceholder
-    )
-  }, [isHovered, isTargetPlaceholder, sourceHandleId, target])
+  const showTools =
+    (isHovered || isActive) &&
+    isEditable &&
+    sourceHandleId !== NodeHandleId.Tool &&
+    sourceHandleId !== NodeHandleId.AgentBottom &&
+    !target.startsWith(Operator.Tool) &&
+    !isTargetPlaceholder
 
   const activeMarkerEnd =
-    selected || isTargetPlaceholder ? 'url(#selected-marker)' : markerEnd
+    selected || isTargetPlaceholder
+      ? 'url(#selected-marker)'
+      : isTaken
+        ? 'url(#taken-marker)'
+        : markerEnd
 
   return (
     <>
@@ -110,37 +119,21 @@ function InnerButtonEdge({
         style={
           isFlowing
             ? style
-            : { ...style, ...selectedStyle, ...placeholderHighlightStyle }
+            : {
+                ...style,
+                ...(isTaken && TAKEN_STYLE),
+                ...selectedStyle,
+                ...placeholderHighlightStyle,
+              }
         }
-        className={cn('stroke-fg-disabled', isFlowing && 'canvas-edge-flowing')}
+        className={cn(
+          'stroke-fg-disabled',
+          isTaken && 'canvas-edge-taken',
+          isFlowing && 'canvas-edge-flowing',
+        )}
       />
 
-      <EdgeLabelRenderer>
-        <div
-          style={{
-            position: 'absolute',
-            transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
-            fontSize: 12,
-            pointerEvents: 'all',
-            zIndex: 1001,
-          }}
-          className="nodrag nopan"
-        >
-          <button
-            className={cn(
-              'flex size-4 items-center justify-center rounded-radius-full border border-danger-line bg-raised text-danger-fg shadow-elevation-low hover:bg-danger-soft',
-              'invisible',
-              { visible },
-            )}
-            type="button"
-            aria-label={t('agent.canvas.deleteEdge')}
-            title={t('agent.canvas.deleteEdge')}
-            onClick={onEdgeClick}
-          >
-            <X aria-hidden className="size-2.5" />
-          </button>
-        </div>
-      </EdgeLabelRenderer>
+      {showTools && <EdgeTools id={id} source={source} x={labelX} y={labelY} />}
     </>
   )
 }

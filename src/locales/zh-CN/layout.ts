@@ -37,6 +37,12 @@ export default {
       settings: '设置',
       logout: '退出登录',
     },
+    /** 首页入口上的标记：回答在其他页面打开时仍会继续 */
+    homeActivity: {
+      running: '正在生成回答',
+      ready: '有新的回答',
+      interrupted: '回答没有完成',
+    },
     invitations: {
       title: '团队邀请',
       pending_other: '{{count}} 个待处理的邀请',
@@ -86,7 +92,7 @@ export default {
       appearance: '外观',
       modelProviders: '模型提供商',
       modelGateway: '模型网关',
-      mcp: '连接器',
+      mcp: '连接器 · MCP',
       datasource: '数据源',
       datasourceDetail: '数据源配置',
       channels: '渠道接入',

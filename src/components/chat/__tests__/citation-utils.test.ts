@@ -78,8 +78,8 @@ test('chips show the document name without its extension', () => {
 
 test('image groups split only at real markers and preserve literal placeholders', () => {
   const references = [
-    chunk('a', { doc_type: 'image' }),
-    chunk('b', { doc_type: 'image' }),
+    chunk('a', { doc_type: 'image', image_id: 'kb-a' }),
+    chunk('b', { doc_type: 'image', image_id: 'kb-b' }),
   ]
   const example =
     '`[ID:0][ID:1]` `<carousel-placeholder></carousel-placeholder>`'
@@ -89,8 +89,37 @@ test('image groups split only at real markers and preserve literal placeholders'
   )
   assert.deepEqual(prepared.parts, [`${example} before`, 'after'])
   assert.deepEqual(prepared.cited, [references[1], references[0]])
+  assert.deepEqual(prepared.figures, [[references[1], references[0]]])
+})
+
+test('a picture stands in the text or after it, never twice', () => {
+  const picture = (id: string, image = `kb-${id}`) =>
+    chunk(id, { doc_type: 'image', image_id: image })
+  const references = [
+    picture('a'),
+    picture('b'),
+    picture('c'),
+    // Another passage about the first picture, and one without a file.
+    picture('d', 'kb-a'),
+    chunk('e', { doc_type: 'image' }),
+    chunk('f', { image_id: 'kb-f' }),
+  ]
+  const [a, b, c] = references
+  const inText = prepareAnswer('see[ID:0][ID:1][ID:0] and[ID:2]', references)
+  assert.deepEqual(inText.figures, [[a, b]])
+  assert.deepEqual(inText.furtherFigures, [c])
+  // Two passages with one picture show it once; text chunks are not pictures.
+  const after = prepareAnswer('x[ID:3] y[ID:0] z[ID:5]', references)
+  assert.deepEqual(after.figures, [])
+  assert.deepEqual(after.furtherFigures, [references[3]])
+  // Without a file there is nothing to show: the markers stay citations.
+  const missing = prepareAnswer('x[ID:4][ID:4]', references)
+  assert.deepEqual(missing.figures, [])
+  assert.deepEqual(missing.furtherFigures, [])
+  assert.match(missing.parts[0], /<inline-citation>4,4</)
+  // The answer embeds it itself.
   assert.deepEqual(
-    prepared.carouselGroups.map((group) => group.map(({ id }) => id)),
-    [['1', '0']],
+    prepareAnswer('![](/v1/image/kb-c) [ID:2]', references).furtherFigures,
+    [],
   )
 })

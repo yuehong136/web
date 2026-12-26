@@ -259,7 +259,10 @@ export function createCitationChipComponent(
     ]
     if (!chunks.length)
       return (
-        <sup className="mx-space-2xs inline-flex h-icon-sm min-w-icon-sm items-center justify-center rounded-radius-sm bg-sunken px-space-xs font-mono text-xs font-medium text-fg-subtle">
+        <sup
+          data-citation-number
+          className="mx-space-2xs inline-flex h-icon-sm min-w-icon-sm items-center justify-center rounded-radius-sm bg-sunken px-space-xs font-mono text-xs font-medium text-fg-subtle"
+        >
           {ids.map((id) => Number(id) + 1).join(',')}
         </sup>
       )

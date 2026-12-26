@@ -42,7 +42,21 @@ body { margin: 0; zoom: var(--preview-zoom, 1); }
 .docx-wrapper > section { margin-inline: auto; overflow: visible; }
 .docx-wrapper p { line-height: normal; }
 a { pointer-events: none; }
+::highlight(source-passage) { background-color: var(--preview-mark); }
+::highlight(source-passage-current) { background-color: var(--preview-mark-current); }
 </style></head><body>${body}</body></html>`
+}
+
+/** The frame has no theme of its own. Its pages are white in every theme. */
+export function setPreviewMarks(doc: Document) {
+  const accent = getComputedStyle(document.documentElement).getPropertyValue(
+    '--color-accent-solid',
+  )
+  const mark = (share: number) =>
+    `color-mix(in oklab, ${accent} ${share}%, transparent)`
+  const { style } = doc.documentElement
+  style.setProperty('--preview-mark', mark(18))
+  style.setProperty('--preview-mark-current', mark(34))
 }
 
 export const DOCX_ZOOM_STEPS = [5, 10, 25, 50, 75, 100, 125, 150, 175, 200]

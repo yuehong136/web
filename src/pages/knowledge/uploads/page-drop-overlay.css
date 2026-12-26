@@ -1,0 +1,19 @@
+.page-drop-overlay {
+  position: absolute;
+  inset: var(--space-sm);
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  padding: var(--space-lg);
+  border: 1px dashed var(--color-accent-solid);
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--color-surface) 92%, transparent);
+  pointer-events: none;
+  transition: var(--motion-panel) var(--ease-out);
+  transition-property: opacity, scale, visibility;
+}
+.page-drop-overlay[data-state='idle'] {
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.99;
+}

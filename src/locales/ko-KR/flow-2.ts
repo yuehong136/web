@@ -1,6 +1,5 @@
 export const translations = {
   'flow.news': '뉴스',
-  'flow.nextStep': '다음 단계',
   'flow.note': '메모',
   'flow.onFailure': '실패 시',
   'flow.openingCopy': '시작 인사말',

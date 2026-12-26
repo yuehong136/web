@@ -16,7 +16,7 @@ const codeTemplateIds = [
   CodeTemplateId.CsvArtifact,
 ]
 
-function getCodeTemplateLabel(
+export function getCodeTemplateLabel(
   templateId: CodeTemplateIdValue,
   t: ReturnType<typeof useTranslation>['t'],
 ) {

@@ -1,0 +1,83 @@
+@import '../../styles/layer-order.css';
+
+@layer components {
+  .media-forming {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    background: linear-gradient(
+      135deg,
+      var(--color-ai-soft),
+      var(--color-accent-soft)
+    );
+  }
+
+  .media-forming > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(1.25rem);
+    opacity: 0.75;
+    transform: scale(1.2);
+  }
+
+  .media-forming,
+  .media-sheen {
+    --sheen: color-mix(in srgb, var(--color-surface) 45%, transparent);
+  }
+
+  /* The surface would pass over a dark ground as a shadow. */
+  [data-theme='dark'] :is(.media-forming, .media-sheen) {
+    --sheen: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  }
+
+  /* The sheen alone, for a tile with a ground of its own. */
+  .media-sheen {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+  }
+
+  /* The token is zero under reduced motion, which leaves the ground still. */
+  .media-forming::after,
+  .media-sheen::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 20%,
+      var(--sheen) 50%,
+      transparent 80%
+    );
+    content: '';
+    transform: translateX(-100%);
+    animation: media-forming-sheen calc(var(--motion-page) * 10)
+      var(--ease-in-out) infinite;
+  }
+
+  .media-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    max-width: 100%;
+    border-radius: var(--radius-full);
+    background: var(--color-overlay);
+    box-shadow: var(--elevation-low);
+    color: var(--color-fg);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    padding: var(--space-xs) var(--space-sm);
+  }
+
+  .media-progress > [role='timer'] {
+    color: var(--color-fg-muted);
+  }
+}
+
+@keyframes media-forming-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}

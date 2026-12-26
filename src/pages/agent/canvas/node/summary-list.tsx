@@ -54,7 +54,7 @@ export function SummaryList<T>({
         )}
 
         {hiddenItems.length > 0 ? (
-          <CollapsibleContent className="overflow-hidden data-closed:animate-collapsible-up data-open:animate-collapsible-down">
+          <CollapsibleContent>
             {hiddenItems.map((item, index) =>
               renderItem(item, index + visibleItems.length, {
                 withDivider: true,

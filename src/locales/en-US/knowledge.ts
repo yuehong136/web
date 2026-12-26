@@ -42,6 +42,12 @@ export default {
       documentsCount: '{{count}} documents',
       chunksCount: '{{count}} chunks',
       tokensCount: '{{count}} tokens',
+      unsaved: {
+        label: 'Unsaved changes',
+        title: 'Discard unsaved changes?',
+        keep: 'Keep editing',
+        discard: 'Discard',
+      },
     },
     nav: {
       compilation: 'Knowledge compilation',
@@ -159,6 +165,15 @@ export default {
           month: 'Last month',
           quarter: 'Last three months',
         },
+      },
+      health: {
+        running: '{{count}} in progress',
+        failed: '{{count}} failed',
+        openRunning_one: 'Show {{count}} document in progress in {{name}}',
+        openRunning_other: 'Show {{count}} documents in progress in {{name}}',
+        openFailed_one: 'Show {{count}} failed document in {{name}}',
+        openFailed_other: 'Show {{count}} failed documents in {{name}}',
+        summary: '{{done}} of {{total}} documents ready',
       },
       timeFormat: {
         label: 'Time format',
@@ -332,6 +347,21 @@ export default {
       },
       title: 'Knowledge settings',
       description: 'Configure parsing methods and options.',
+      discardDescription: 'The settings go back to what was last saved.',
+      leave: {
+        title: 'You have unsaved settings',
+        description: 'Changes that are not saved are lost if you leave now.',
+        confirm: 'Leave without saving',
+      },
+      chunkingNote: {
+        title: 'The new chunking settings apply to documents added from now on',
+        description_one:
+          '{{count}} existing document keeps its own settings. You can change them on the documents page.',
+        description_other:
+          '{{count}} existing documents keep their own settings. You can change them on the documents page.',
+        link: 'Go to documents',
+        dismiss: 'Dismiss',
+      },
       missingTitle: 'Knowledge base not found',
       missingDescription:
         'This knowledge base may have been deleted or you may not have access.',
@@ -691,6 +721,67 @@ export default {
           'Open the Agents workspace to create a pipeline if none fits this knowledge base.',
       },
     },
+    uploads: {
+      label: 'File uploads',
+      running: 'Uploading',
+      progress: '{{done}} of {{total}} done',
+      done_one: '{{count}} file uploaded',
+      done_other: '{{count}} files uploaded',
+      failed_one: '{{count}} file was not uploaded',
+      failed_other: '{{count}} files were not uploaded',
+      cancelled: 'Upload cancelled',
+      rejected_one: '{{count}} file was left out',
+      rejected_other: '{{count}} files were left out',
+      separator: ', ',
+      more: ' and {{count}} more',
+      cancel: 'Cancel upload',
+      retry: 'Upload again',
+      retryParse: 'Start parsing again',
+      actionFor: '{{action}}: {{name}}',
+      cancelAll: 'Cancel all',
+      retryAll: 'Retry all',
+      close: 'Close the upload list',
+      status: {
+        queued: 'Waiting',
+        storing: 'Saving',
+        done: 'Uploaded',
+        failed: 'Not uploaded',
+        cancelled: 'Cancelled',
+      },
+      reasons: {
+        type: 'File type not supported: {{names}}',
+        size: 'Larger than 1 GB: {{names}}',
+        count: 'Up to {{limit}} files at a time: {{names}}',
+        duplicate: 'Already on the list: {{names}}',
+        unreadable: 'Could not be read: {{names}}',
+      },
+      errors: {
+        failed: 'The upload was interrupted. You can upload the file again.',
+        refused:
+          'The knowledge base did not take this file. Check its content and format, then try again.',
+        tooLarge: 'The file is larger than the server allows.',
+        unconfirmed:
+          'We could not confirm this upload. Check the document list before you try again.',
+        parse: 'The file was uploaded, but parsing did not start.',
+      },
+      drop: {
+        title: 'Drop to upload',
+        into: 'Drop to upload to “{{name}}”',
+        hint: 'Folders work too, up to {{limit}} files at a time',
+      },
+      toasts: {
+        done_one: '{{count}} file uploaded to the knowledge base',
+        done_other: '{{count}} files uploaded to the knowledge base',
+        failed_one:
+          '{{count}} file was not uploaded. Go back to the knowledge base to try again.',
+        failed_other:
+          '{{count}} files were not uploaded. Go back to the knowledge base to try again.',
+        parseFailed_one:
+          'Parsing did not start for {{count}} uploaded file. Go back to the knowledge base to try again.',
+        parseFailed_other:
+          'Parsing did not start for {{count}} uploaded files. Go back to the knowledge base to try again.',
+      },
+    },
     documents: {
       title: 'Documents',
       description: 'Manage documents, parsing tasks, and metadata.',
@@ -707,9 +798,8 @@ export default {
       viewChunksCount_one: 'View its {{count}} chunk',
       viewChunksCount_other: 'View its {{count}} chunks',
       dropHint: {
-        idle: 'Drop files here or click to upload; parsing starts on upload',
+        idle: 'Drop files or folders anywhere on this page, or click to choose. Parsing starts on upload.',
         formats: 'PDF, Word, Excel, PPT, Markdown and more',
-        release: 'Release to upload these files',
       },
       statusSummary: {
         label: 'Parse status',
@@ -785,8 +875,10 @@ export default {
         parseStopped:
           'Cancellation requests confirmed for {{count}} documents.',
         parseStopError: 'Failed to stop the task.',
-        statusToggleDetailError: 'Failed to change status: {{error}}',
-        statusToggleError: 'Failed to change status. Try again.',
+        enableFailed:
+          '“{{name}}” could not be enabled and is back to its previous state. Try again.',
+        disableFailed:
+          '“{{name}}” could not be disabled and is back to its previous state. Try again.',
         documentEnabled: 'Document enabled.',
         documentDisabled: 'Document disabled.',
         bulkEnablePartial:
@@ -813,22 +905,6 @@ export default {
         tableHeadersScope:
           'Column roles apply to this file. Excel column names come from the first worksheet.',
         title: 'Upload documents',
-        fileTooLarge: 'File "{{name}}" exceeds the size limit.',
-        fileInvalidType: 'File "{{name}}" type is not supported.',
-        tooManyFiles: 'Too many files selected.',
-        tooManyFilesWithLimit: 'You can upload up to {{count}} files.',
-        allUploaded: 'All files have been uploaded.',
-        success: 'Uploaded {{count}} documents.',
-        autoParseError:
-          'Documents were uploaded, but auto parsing failed. Start parsing manually.',
-        serverResponseError:
-          'Upload result could not be matched to this file. Check the document list before retrying.',
-        serverResponseErrorToast:
-          'The upload result could not be confirmed. Your files are kept. Check the document list before retrying.',
-        unknownError: 'Unknown error',
-        failedWithMessage: 'Document upload failed: {{message}}',
-        fileUploadSuccess: 'File "{{name}}" uploaded.',
-        failed: 'Upload failed',
         description:
           'Supports PDF, Word, Excel, PPT, Markdown, code files, images, audio, video, and more. Each file can be up to <strong>1GB</strong>; select up to <strong>32</strong> files per batch.',
         fileTab: 'File upload',
@@ -843,22 +919,12 @@ export default {
         clearAll: 'Clear all',
         totalSize: 'Total size:',
         remainingFiles: '{{count}} more files can be added',
-        uploadSuccessStatus: 'Uploaded',
-        retryUpload: 'Retry upload',
         removeFile: 'Remove file',
         parseOnUpload: 'Parse after upload',
         parseOnUploadDescription:
           'Automatically start parsing documents after upload succeeds.',
-        uploading: 'Uploading...',
-        uploadRemaining: 'Upload remaining {{count}} files',
-        uploadCount: 'Upload {{count}} files',
-
-        fileRejected: 'File "{{name}}" could not be selected. Choose it again.',
-        notConfirmed: 'Upload was not confirmed. This file is kept for retry.',
-        partial:
-          '{{successCount}} confirmed; {{errorCount}} still need attention. Retry the remaining files.',
-        retryHint:
-          'Upload failed. Your files are kept. Check your connection and retry.',
+        uploadCount_one: 'Upload {{count}} file',
+        uploadCount_other: 'Upload {{count}} files',
       },
       previousPage: 'Previous',
       nextPage: 'Next',
@@ -917,6 +983,7 @@ export default {
           'Contact an administrator for download permission.',
         enableDocument: 'Enable document',
         disableDocument: 'Disable document',
+        syncing: 'Saving',
         retryParse: 'Retry',
         previewSource: 'Preview original',
       },
@@ -1259,36 +1326,110 @@ export default {
       },
     },
     graph: {
-      loading: 'Loading knowledge graph...',
+      unnamed: 'Unnamed entity',
+      loading: 'Loading knowledge graph…',
       errorTitle: 'Failed to load knowledge graph',
       emptyTitle: 'No knowledge graph data',
       emptyDescription:
         'Upload documents and run GraphRAG to generate a knowledge graph.',
+      canvasLabel:
+        'Knowledge graph: {{nodes}} entities, {{edges}} relations. Use the search or the entity list to go through them.',
+      partial:
+        'This is the main part of the graph: {{nodes}} entities and {{edges}} relations. The whole graph may be larger.',
+      relationCount_one: '{{count}} relation',
+      relationCount_other: '{{count}} relations',
       stats: {
         label: 'Graph size',
-        nodesLabel: 'Nodes',
+        nodesLabel: 'Entities',
         edgesLabel: 'Relations',
+        shownNodesLabel: 'Entities shown',
+        shownEdgesLabel: 'Relations shown',
       },
       controls: {
         zoomIn: 'Zoom in',
         zoomOut: 'Zoom out',
-        fitView: 'Fit view',
+        fitView: 'Show everything',
         fullscreen: 'Fullscreen',
         exitFullscreen: 'Exit fullscreen',
       },
+      search: {
+        placeholder: 'Find an entity',
+        suggestions: 'Best connected',
+        empty: 'No entity name contains “{{query}}”',
+        emptyPartial:
+          'None of the entities shown has “{{query}}” in its name. It may be in the part of the graph that is not shown.',
+      },
+      legend: {
+        title: 'Entity types',
+        count_one: '{{count}} type',
+        count_other: '{{count}} types',
+        someShown: '{{count}} of {{total}} types',
+        item_one: '{{type}}, {{count}} entity',
+        item_other: '{{type}}, {{count}} entities',
+        untyped: 'No type',
+        showAll: 'Show all',
+        hideAll: 'Hide all',
+      },
+      list: {
+        title: 'Entities',
+        open: 'Open the entity list',
+        close: 'Close the entity list',
+        name: 'Name',
+        relations: 'Relations',
+        someShown: '{{count}} of {{total}}',
+        empty:
+          'All types are hidden. Click a type in the legend to show it again.',
+      },
       panel: {
-        properties: 'Properties',
-        relations: 'Relations ({{count}})',
-        neighbors: 'Neighbor nodes ({{count}})',
-        nodeDetails: 'Node details',
-        edgeDetails: 'Relation details',
         close: 'Close details',
+        back: 'Back to the previous item',
+        relation: 'Relation',
+        relations: 'Relations',
+        noRelations: 'It has no relations to other entities.',
+        noShownRelations: 'None of its relations is in the part shown.',
+        openRelation: 'View the relation with “{{name}}”',
+        to: 'To',
+        from: 'From',
+        with: 'Related to',
+        noDescription: 'No description.',
+        moreDescriptions_one: 'Show {{count}} more description',
+        moreDescriptions_other: 'Show {{count}} more descriptions',
+        lessDescriptions: 'Show fewer descriptions',
+        sources: 'Source documents',
+        moreSources_one: 'Show {{count}} more document',
+        moreSources_other: 'Show {{count}} more documents',
+        missingSources_one:
+          '{{count}} document was deleted or is not available to you',
+        missingSources_other:
+          '{{count}} documents were deleted or are not available to you',
+        sourcesFailed: 'Could not load the document names.',
+        raw: 'Raw data',
       },
     },
     logs: knowledgeLogs,
     metadata,
     preview: {
       fitWidth: 'Fit to width',
+      readerTools: 'Reading tools',
+      previousPage: 'Previous page',
+      nextPage: 'Next page',
+      pageInput: 'Page number, {{count}} in total',
+      passage: {
+        label: 'Cited passage',
+        back: 'Back to the cited passage',
+        backToDetail: 'Back to the source details',
+        previous: 'Previous match',
+        next: 'Next match',
+        position: 'Match {{index}} of {{count}}',
+        found: 'Cited passage marked',
+        missing:
+          'The passage could not be found in the original. The whole document is shown.',
+        format:
+          'Passages cannot be marked in this format. The whole document is shown.',
+        unread:
+          'This passage could not be loaded, so its place is not marked. The whole document is shown.',
+        webSource: 'This source is a web page. Open it in a new tab.',
+      },
       pageCount_one: '{{count}} page',
       pageCount_other: '{{count}} pages',
       loading: 'Loading...',
@@ -1450,6 +1591,7 @@ export default {
         questions: 'Questions',
         keywordsAndQuestions: 'Keywords and questions',
         pageLabel: 'p. {{page}}',
+        slideLabel: 'Slide {{page}}',
         located: 'Located in source',
         previousPage: 'Previous',
         nextPage: 'Next',
@@ -1488,6 +1630,14 @@ export default {
         cancel: 'Cancel',
         close: 'Close editor',
         save: 'Save',
+        saveNext: 'Save and next',
+        previous: 'Previous chunk',
+        next: 'Next chunk',
+        discardDescription:
+          'Your changes to chunk #{{no}} are not saved and cannot be recovered.',
+        discardUnlisted: 'Your changes are not saved and cannot be recovered.',
+        gone: 'This chunk no longer exists, perhaps because the document was parsed again. Your text cannot be saved, but you can copy it.',
+        copyText: 'Copy text',
       },
       info: {
         title: 'Document information',

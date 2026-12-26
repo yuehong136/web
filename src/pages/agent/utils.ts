@@ -1,5 +1,4 @@
 import type { XYPosition } from '@xyflow/react'
-import { humanId } from 'human-id'
 import get from 'lodash/get.js'
 import intersectionWith from 'lodash/intersectionWith.js'
 import isEqual from 'lodash/isEqual.js'
@@ -7,6 +6,7 @@ import isObject from 'lodash/isObject.js'
 import omit from 'lodash/omit.js'
 import sample from 'lodash/sample.js'
 import { Operator, CategorizeAnchorPointPositions } from './constant'
+import { isIterationContainerNode } from './iteration-layout'
 import {
   coerceBeginInputOrder,
   getOrderedBeginInputEntries,
@@ -108,24 +108,6 @@ export const duplicateNodeForm = (nodeData?: RAGFlowNodeType['data']) => {
   return {
     ...(nodeData ?? { label: '' }),
     form,
-  }
-}
-
-export const generateDuplicateNode = (
-  position?: XYPosition,
-  label?: string,
-) => {
-  const nextPosition = {
-    x: (position?.x || 0) + 50,
-    y: (position?.y || 0) + 50,
-  }
-
-  return {
-    selected: false,
-    dragging: false,
-    id: `${label}:${humanId()}`,
-    position: nextPosition,
-    dragHandle: getNodeDragHandle(label),
   }
 }
 
@@ -272,9 +254,7 @@ export function getRelativePositionToIterationNode(
     return
   }
 
-  const iterationNodes = nodes.filter(
-    (node) => node.data.label === Operator.Iteration,
-  )
+  const iterationNodes = nodes.filter(isIterationContainerNode)
 
   for (const iterationNode of iterationNodes) {
     const {

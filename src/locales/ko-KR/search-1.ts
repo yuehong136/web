@@ -21,8 +21,10 @@ export const translations = {
   'searchPage.workspace.noDocuments': '일치하는 문서 이름이 없습니다',
   'searchPage.workspace.only': '이 문서만',
   'searchPage.workspace.onlyDocument': '{{name}}만 보기',
-  'searchPage.workspace.candidateMatches':
-    '후보 구절 {{count}}개 · 문서 {{documents}}개',
+  'searchPage.workspace.matchTotal_one': '일치하는 구절 총 {{count}}개',
+  'searchPage.workspace.matchTotal_other': '일치하는 구절 총 {{count}}개',
+  'searchPage.workspace.documentMatches_one': '일치하는 구절 {{count}}개',
+  'searchPage.workspace.documentMatches_other': '일치하는 구절 {{count}}개',
   'searchPage.workspace.share': '앱 세부 정보 공유',
   'searchPage.workspace.shared':
     '앱 링크를 복사했습니다. 이 세션은 포함되지 않습니다.',
@@ -108,6 +110,7 @@ export const translations = {
   'searchPage.pagination.next': '다음',
   'searchPage.notifications.deleteSuccessTitle': '삭제됨',
   'searchPage.export.document.question': '질문',
+  'searchPage.export.document.sources': '출처',
   'searchPage.create': '검색 앱 만들기',
   'searchPage.results': '검색 앱 {{count}}개',
   'searchPage.loading': '검색 앱을 불러오는 중',

@@ -120,6 +120,7 @@ export function ResourceRow({
   avatar,
   leading,
   status,
+  activity,
   meta,
   actions,
   onOpen,
@@ -166,6 +167,7 @@ export function ResourceRow({
           </ResourceText>
         ) : null}
       </div>
+      {activity}
       {status !== undefined ? (
         <div className={STATUS_CELL}>{status}</div>
       ) : null}

@@ -7,6 +7,7 @@ import { changeLanguage } from '@/locales/i18n'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import type { Document } from '@/types/api'
 import { documentKeys } from '@/hooks/use-document-request'
+import { clearUploads } from '../../uploads/upload-store'
 import { KnowledgeDocumentsPage } from '../KnowledgeDocumentsPage'
 import { KnowledgeSearchPage } from '../../KnowledgeSearchPage'
 
@@ -15,10 +16,14 @@ const mocks = vi.hoisted(() => ({
   getFilter: vi.fn(),
   getKnowledge: vi.fn(),
   search: vi.fn(),
+  uploadFile: vi.fn(),
+  changeStatus: vi.fn(),
 }))
 vi.mock('@/api/knowledge', () => ({
   knowledgeAPI: {
     document: {
+      uploadFile: mocks.uploadFile,
+      changeStatus: mocks.changeStatus,
       list: mocks.list,
       getFilter: mocks.getFilter,
       listChunks: async () => ({ chunks: [] }),
@@ -168,6 +173,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  clearUploads()
   client.clear()
   container.remove()
   nativeDialog.restore()
@@ -305,39 +311,99 @@ it('summarises parse states, offers a retry on failures and shows parse steps', 
   ])
 })
 
-it('opens the upload dialog with files dropped on the hint', async () => {
-  await render()
-  const hint = container.querySelector<HTMLButtonElement>(
-    '[data-slot="document-drop-hint"]',
-  )!
-  const file = new File(['hello'], 'dropped.md', { type: 'text/markdown' })
+async function dropFiles(target: Element, files: File[]) {
   const drop = new Event('drop', { bubbles: true, cancelable: true })
   Object.assign(drop, {
     dataTransfer: {
       types: ['Files'],
-      items: [
-        {
-          kind: 'file',
-          getAsFile: () => file,
-          webkitGetAsEntry: () => ({ isDirectory: false }),
-        },
-      ],
-      files: [file],
+      items: files.map((file) => ({ kind: 'file', getAsFile: () => file })),
+      files,
     },
   })
-  await act(async () => {
-    hint.dispatchEvent(drop)
+  await act(async () => void target.dispatchEvent(drop))
+  return drop
+}
+// The dialog's code arrives with its first use.
+const openDialog = () =>
+  vi.waitFor(
+    async () => {
+      await settle()
+      const dialog = document.querySelector('dialog[open]')
+      expect(dialog).not.toBeNull()
+      return dialog!
+    },
+    { timeout: 20_000 },
+  )
+
+it('uploads files dropped anywhere on the page without opening a dialog', async () => {
+  mocks.uploadFile.mockReturnValue(new Promise(() => {}))
+  await render()
+  const file = new File(['hello'], 'dropped.md', { type: 'text/markdown' })
+  await dropFiles(container.querySelector('tbody tr')!, [file])
+  await settle()
+  expect(document.querySelector('dialog[open]')).toBeNull()
+  expect(mocks.uploadFile).toHaveBeenCalledExactlyOnceWith(
+    'kb',
+    file,
+    expect.objectContaining({ parser_config: undefined }),
+  )
+})
+
+it('ignores files dropped beside an open dialog, and so does the browser', async () => {
+  await render()
+  await act(async () =>
+    container
+      .querySelector<HTMLElement>('[data-slot="document-drop-hint"]')!
+      .click(),
+  )
+  await openDialog()
+  const event = await dropFiles(container.querySelector('tbody tr')!, [
+    new File(['hello'], 'missed.md'),
+  ])
+  await settle()
+  expect(event.defaultPrevented).toBe(true)
+  expect(mocks.uploadFile).not.toHaveBeenCalled()
+})
+
+it('takes spreadsheets dropped on a table base through the dialog for their column roles', async () => {
+  mocks.getKnowledge.mockResolvedValue({
+    id: 'kb',
+    name: 'Manuals',
+    tenant_id: 'tenant',
+    parser_id: 'table',
   })
-  const dialog = document.querySelector('dialog[open]')
-  expect(dialog?.textContent).toContain('Upload documents')
-  expect(dialog?.textContent).toContain('dropped.md')
+  await render()
+  await dropFiles(container, [new File(['a,b\n1,2'], 'prices.csv')])
+  const dialog = await openDialog()
+  expect(dialog.textContent).toContain('prices.csv')
+  expect(mocks.uploadFile).not.toHaveBeenCalled()
 })
 
 it('opens the upload dialog once for the create flow import step', async () => {
-  const router = await render('/knowledge/kb/documents?import=1')
-  const dialog = document.querySelector('dialog[open]')
-  expect(dialog?.textContent).toContain('Upload documents')
-  expect(router.state.location.search).toBe('')
+  const router = await render('/knowledge/kb/documents?import=1&status=4')
+  const dialog = await openDialog()
+  expect(dialog.textContent).toContain('Upload documents')
+  // Only the one-time flag goes; the filters stay.
+  expect(router.state.location.search).toBe('?status=4')
+})
+
+it('keeps what was switched for a document that is no longer on the page', async () => {
+  mocks.changeStatus.mockResolvedValue({ report: { status: '0' } })
+  const router = await render()
+  await act(async () =>
+    container.querySelector<HTMLElement>('tbody tr td:nth-child(3)')!.click(),
+  )
+  mocks.list.mockResolvedValue({ docs: [doc('other')], total: 21 })
+  await act(async () => void router.navigate('/knowledge/kb/documents?page=2'))
+  await settle()
+  expect(panel()?.textContent).toContain('report.pdf')
+  const toggle = panel()!.querySelector<HTMLElement>('[role="switch"]')!
+  expect(toggle.getAttribute('aria-checked')).toBe('true')
+  await act(async () => toggle.click())
+  await settle()
+  await settle()
+  expect(toggle.getAttribute('aria-busy')).toBeNull()
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
 })
 
 function findButton(parent: ParentNode, label: string) {
@@ -369,11 +435,19 @@ it('status shortcuts filter on the server and never expose a previous selection 
   )
   expect(failed.getAttribute('aria-pressed')).toBe('true')
   expect(container.querySelector(toolbar)).toBeNull()
-  expect(container.querySelector('tbody tr')).toBeNull()
+  // The rows on screen answer the previous filter: readable, never usable.
+  const stale = container.querySelector('tbody')!
+  expect(stale.querySelectorAll('tr')).toHaveLength(2)
+  expect(stale.closest('[inert]')?.getAttribute('aria-busy')).toBe('true')
+  await act(async () =>
+    stale.querySelector<HTMLElement>('[role="checkbox"]')!.click(),
+  )
+  expect(container.querySelector(toolbar)).toBeNull()
   await act(async () =>
     pending.resolve({ docs: [doc('notes', { run: '4' })], total: 1 }),
   )
   await settle()
+  expect(container.querySelector('[inert]')).toBeNull()
   expect(container.querySelector('tbody tr')?.textContent).toContain(
     'notes.pdf',
   )

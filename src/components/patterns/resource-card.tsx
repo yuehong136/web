@@ -61,6 +61,7 @@ export function ResourceCard({
   avatar,
   leading,
   status,
+  activity,
   meta,
   actions,
   onOpen,
@@ -145,6 +146,7 @@ export function ResourceCard({
             {chips}
           </div>
         ) : null}
+        {activity}
         {meta !== undefined ? (
           <div className="mt-auto flex flex-wrap items-center gap-x-space-md gap-y-space-xs border-t border-line-subtle pt-space-sm text-xs text-fg-subtle tabular-nums">
             {meta}

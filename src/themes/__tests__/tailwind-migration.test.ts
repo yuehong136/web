@@ -4,7 +4,15 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { compile } from '@tailwindcss/node'
 import { format, resolveConfig } from 'prettier'
+import { contrastOver, type Oklch } from '../oklch'
+import type { SemanticToken } from '../semantic-tokens'
 import { generateTailwindThemeFiles } from '../tailwind-theme-generator'
+import {
+  COLOR_SCHEMES,
+  CONTRAST_LEVELS,
+  MODES,
+  schemeTokens,
+} from '../theme-sets'
 
 const root = path.resolve(import.meta.dirname, '../../..')
 const sourceRoot = path.join(root, 'src')
@@ -199,6 +207,24 @@ test('text fields replace the forms plugin palette with roles', async () => {
     css,
     /\*,\s*::before,\s*::after \{\s*--tw-ring-offset-color: var\(--color-surface\)/,
   )
+})
+
+test('the grey hints of a highlighted row stay readable in every theme', async () => {
+  const css = (await compiler).build([])
+  const [, hint] =
+    css.match(
+      /\[data-highlighted\] \.text-fg-subtle:where\(\.dark,[^{]*\{\s*color: var\(--color-([\w-]+)\)/,
+    ) ?? []
+  for (const mode of MODES)
+    for (const scheme of COLOR_SCHEMES)
+      for (const level of CONTRAST_LEVELS) {
+        const color = (name: string) =>
+          schemeTokens(scheme, mode, level).roles[name as SemanticToken]
+            .color as Oklch
+        const text = color((mode === 'dark' && hint) || 'fg-subtle')
+        const ratio = contrastOver(text, color('fill-hover'), color('overlay'))
+        assert.ok(ratio >= 4.5, `${scheme}/${mode}/${level}: ${ratio}`)
+      }
 })
 
 test('selected input text and options compile independently of action colors', async () => {

@@ -286,14 +286,34 @@ it('updates visible dates when the locale changes without a new list response', 
     await changeLanguage('ko-KR')
   })
   const time = container.querySelector('time')!
-  expect(time.textContent).toBe(
-    new Intl.DateTimeFormat('ko-KR', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }).format(new Date(time.dateTime)),
-  )
+  const full = new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(new Date(time.dateTime))
+  // The list says how long ago; the exact time is one hover away.
+  expect(time.title).toBe(full)
+  expect(time.textContent).not.toBe(full)
+})
+
+it('says how long ago a base changed', async () => {
+  const hours = (count: number) => Date.now() - count * 3_600_000
+  mocks.list.mockReturnValue({
+    knowledgeBases: [
+      base('Fresh', { update_time: hours(3) }),
+      base('Older', { update_time: hours(24 * 75) }),
+      base('Oldest', { update_time: hours(24 * 800) }),
+    ],
+    total: 3,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  })
+  await render()
+  expect(
+    [...container.querySelectorAll('time')].map((time) => time.textContent),
+  ).toEqual(['3 hours ago', '2 months ago', '2 years ago'])
 })

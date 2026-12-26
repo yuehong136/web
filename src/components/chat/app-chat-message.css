@@ -83,6 +83,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* A question being edited takes the whole column, and is its own card. */
+.chat-user-bubble:has([data-question-editor]) {
+  width: 100%;
+  max-width: 100%;
+}
+.chat-user-bubble > [data-slot='bubble-content']:has([data-question-editor]) {
+  width: 100%;
+  padding: 0;
+  background: none;
+}
 .chat-message-actions {
   min-height: var(--control-height-sm);
   margin-inline-start: calc(var(--space-xs) * -1);

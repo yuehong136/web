@@ -1,63 +1,31 @@
 import type { FC } from 'react'
-import {
-  Edit3,
-  MessageSquare,
-  Plus,
-  Search,
-  Settings2,
-  Trash2,
-} from 'lucide-react'
+import { MessageSquare, Search, Settings2 } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { PageEmptyState } from '@/components/patterns/page-states'
-import { ConversationList } from '@/components/patterns/conversation-list'
-import { ScrollLoadMore } from '@/components/patterns/scroll-load-more'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { ManagedSecondaryNavigation } from '@/components/layout/workbench-navigation'
 import type { ListPaging } from '@/hooks/use-chat-request'
 import { cn } from '@/lib/utils'
-import {
-  ConversationDateGroup,
-  getConversationDateGroup,
-} from '@/utils/conversation-utils'
 import type { DialogApp } from '@/types/api'
-import { translateConversationGroup } from './conversation-group-label'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
-
-/** Conversation times come in seconds or milliseconds. */
-const toMilliseconds = (time: number) =>
-  time > 1_000_000_000_000 ? time : time * 1000
+import { ExploreTopics, type ExploreTopicsProps } from './explore-topics'
 
 export type ExploreTab = 'workspace' | 'topics' | 'settings'
 export type ExploreMode = 'chat' | 'market'
 
-interface ExploreConversation {
-  id: string
-  name?: string
-  update_time: number
-}
-
-/** What the panel shows; the rename dialog's state is not part of it. */
-interface ExploreSidebarPanelProps {
+interface ExploreSidebarProps {
   activeTab: ExploreTab
   mode: ExploreMode
   selectedApp: string
   dialogApps: DialogApp[]
   dialogAppsLoading: boolean
   dialogAppsError: unknown
-  dialogConversations: ExploreConversation[]
+  dialogConversations: ExploreTopicsProps['conversations']
   dialogConversationsLoading: boolean
   dialogConversationsError: unknown
   dialogConversationsPaging: ListPaging
   activeConversationKey?: string
+  /** Names that could not be saved, by conversation. */
+  failedConversationNames: ExploreTopicsProps['failedNames']
   t: TFunction
   onTabChange: (tab: ExploreTab) => void
   onTopicsClick: () => void
@@ -65,16 +33,9 @@ interface ExploreSidebarPanelProps {
   onAppSelect: (appId: string) => void
   onCreateConversation: () => void
   onConversationSelect: (key?: string) => void
-  onRenameConversation: (conversationId: string, name: string) => void
-  onDeleteConversation: (conversationId: string) => Promise<void>
-}
-
-interface ExploreSidebarProps extends ExploreSidebarPanelProps {
-  renamingConversationId: string | null
-  newConversationName: string
-  onConfirmRenameConversation: () => void
-  onNewConversationNameChange: (name: string) => void
-  onCloseRenameConversation: () => void
+  onRenameConversation: ExploreTopicsProps['onRename']
+  onDiscardConversationName: ExploreTopicsProps['onDiscardRename']
+  onDeleteConversation: ExploreTopicsProps['onDelete']
 }
 
 const TAB_ITEMS: ExploreTab[] = ['workspace', 'topics', 'settings']
@@ -85,7 +46,7 @@ const getTabLabel = (tab: ExploreTab, t: TFunction) => {
   return t('explore.tabs.settings')
 }
 
-const ExploreSidebarPanel: FC<ExploreSidebarPanelProps> = ({
+const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
   activeTab,
   mode,
   selectedApp,
@@ -97,6 +58,7 @@ const ExploreSidebarPanel: FC<ExploreSidebarPanelProps> = ({
   dialogConversationsError,
   dialogConversationsPaging,
   activeConversationKey,
+  failedConversationNames,
   t,
   onTabChange,
   onTopicsClick,
@@ -105,6 +67,7 @@ const ExploreSidebarPanel: FC<ExploreSidebarPanelProps> = ({
   onCreateConversation,
   onConversationSelect,
   onRenameConversation,
+  onDiscardConversationName,
   onDeleteConversation,
 }) => {
   const currentApp = dialogApps.find((app) => app.id === selectedApp)
@@ -246,68 +209,18 @@ const ExploreSidebarPanel: FC<ExploreSidebarPanelProps> = ({
                       {t('explore.sidebar.loadFailed')}
                     </div>
                   ) : (
-                    <ConversationList
+                    <ExploreTopics
+                      key={selectedApp}
+                      conversations={dialogConversations}
+                      paging={dialogConversationsPaging}
                       activeKey={activeConversationKey}
+                      failedNames={failedConversationNames}
+                      t={t}
+                      onCreate={onCreateConversation}
                       onSelect={onConversationSelect}
-                      creation={{
-                        icon: <Plus aria-hidden="true" />,
-                        label: t('explore.conversations.new'),
-                        onClick: onCreateConversation,
-                      }}
-                      groupLabel={(group) =>
-                        translateConversationGroup(
-                          group as ConversationDateGroup,
-                          t,
-                        )
-                      }
-                      items={[...dialogConversations]
-                        .sort(
-                          (a, b) =>
-                            toMilliseconds(b.update_time) -
-                            toMilliseconds(a.update_time),
-                        )
-                        .map((conversation) => ({
-                          key: conversation.id,
-                          label:
-                            conversation.name ||
-                            t('explore.conversations.fallbackName'),
-                          group: getConversationDateGroup(
-                            conversation.update_time,
-                          ),
-                        }))}
-                      actionsLabel={(item) =>
-                        t('explore.conversations.actions', {
-                          name: item.label,
-                        })
-                      }
-                      actions={[
-                        {
-                          key: 'rename',
-                          label: t('explore.conversations.rename'),
-                          icon: (
-                            <Edit3
-                              aria-hidden="true"
-                              className="size-icon-sm"
-                            />
-                          ),
-                          onSelect: (item) =>
-                            onRenameConversation(item.key, item.label),
-                        },
-                        {
-                          key: 'delete',
-                          label: t('explore.conversations.delete'),
-                          icon: (
-                            <Trash2
-                              aria-hidden="true"
-                              className="size-icon-sm"
-                            />
-                          ),
-                          danger: true,
-                          onSelect: (item) =>
-                            void onDeleteConversation(item.key),
-                        },
-                      ]}
-                      footer={<ScrollLoadMore {...dialogConversationsPaging} />}
+                      onRename={onRenameConversation}
+                      onDiscardRename={onDiscardConversationName}
+                      onDelete={onDeleteConversation}
                     />
                   )}
                 </div>
@@ -330,72 +243,12 @@ const ExploreSidebarPanel: FC<ExploreSidebarPanelProps> = ({
  * The shell draws the panel again only when one of the panel's own props
  * changes, so the page keeps the handlers it passes the same between renders.
  */
-export const ExploreSidebar: FC<ExploreSidebarProps> = ({
-  renamingConversationId,
-  newConversationName,
-  onConfirmRenameConversation,
-  onNewConversationNameChange,
-  onCloseRenameConversation,
-  ...panel
-}) => {
-  const { activeTab, selectedApp, t } = panel
-
-  return (
-    <>
-      <ManagedSecondaryNavigation
-        section="explore"
-        title={t('layout.nav.explore')}
-        fallbackClassName="h-full w-72 shrink-0"
-      >
-        <ExploreSidebarPanel {...panel} />
-      </ManagedSecondaryNavigation>
-      {activeTab === 'topics' && selectedApp && (
-        <Dialog
-          open={!!renamingConversationId}
-          onOpenChange={(open) => {
-            if (!open) onCloseRenameConversation()
-          }}
-        >
-          <DialogContent size="sm" modal>
-            <DialogHeader>
-              <DialogTitle>
-                {t('explore.conversations.renameTitle')}
-              </DialogTitle>
-            </DialogHeader>
-            {/* Enter submits the new name. */}
-            <form
-              noValidate
-              className="flex min-h-0 flex-1 flex-col"
-              onSubmit={(event) => {
-                event.preventDefault()
-                onConfirmRenameConversation()
-              }}
-            >
-              <DialogBody>
-                <Input
-                  autoFocus
-                  aria-label={t('explore.conversations.renameTitle')}
-                  value={newConversationName}
-                  onChange={(event) =>
-                    onNewConversationNameChange(event.target.value)
-                  }
-                  placeholder={t('explore.conversations.namePlaceholder')}
-                />
-              </DialogBody>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onCloseRenameConversation}
-                >
-                  {t('common.cancel')}
-                </Button>
-                <Button type="submit">{t('common.confirm')}</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
-  )
-}
+export const ExploreSidebar: FC<ExploreSidebarProps> = (panel) => (
+  <ManagedSecondaryNavigation
+    section="explore"
+    title={panel.t('layout.nav.explore')}
+    fallbackClassName="h-full w-72 shrink-0"
+  >
+    <ExploreSidebarPanel {...panel} />
+  </ManagedSecondaryNavigation>
+)

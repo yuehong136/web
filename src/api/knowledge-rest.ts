@@ -3,13 +3,6 @@ import { APIError, apiClient } from './client'
 import { knowledgeRestConfig } from './knowledge-config'
 import { isMissingRouteError } from './legacy-fallback'
 
-export type DocumentUploadOptions = {
-  parser_id?: string
-  chunk_size?: number
-  chunk_overlap?: number
-  parser_config?: Record<string, unknown>
-}
-
 export enum DocumentCreationMode {
   LOCAL = 'local',
   WEB = 'web',
@@ -46,44 +39,6 @@ const requireCreatedDocument = (value: unknown): CreatedDatasetDocument => {
   return value as CreatedDatasetDocument
 }
 
-export type UploadedDatasetDocument = {
-  id: string
-  name: string
-  size: number
-  type: string
-  thumbnail?: string
-  created_time: string
-  status: string
-  run?: string
-}
-
-/** A failed batch can still acknowledge a strict subset of committed documents. */
-export function getPartialDatasetUpload(
-  error: unknown,
-  requestedCount: number,
-  datasetId: string,
-): unknown[] | undefined {
-  if (
-    !(error instanceof APIError) ||
-    error.status !== 200 ||
-    error.code !== '500'
-  )
-    return undefined
-  const uploaded: unknown = error.details
-  return Array.isArray(uploaded) &&
-    uploaded.length > 0 &&
-    uploaded.length < requestedCount &&
-    uploaded.every(
-      (doc: unknown) =>
-        doc !== null &&
-        typeof doc === 'object' &&
-        'dataset_id' in doc &&
-        doc.dataset_id === datasetId,
-    )
-    ? uploaded
-    : undefined
-}
-
 export type DatasetDocumentDTO = Omit<
   Document,
   'kb_id' | 'chunk_num' | 'token_num' | 'parser_id' | 'run'
@@ -102,6 +57,8 @@ export type ListDatasetDocumentsParams = {
   page_size?: number
   orderby?: string
   desc?: boolean
+  /** Only these documents. Those that are gone or out of reach are left out. */
+  ids?: readonly string[]
   filter_params: DocumentFilter
 }
 
@@ -133,6 +90,7 @@ export const buildDatasetDocumentListQuery = (
   query.set('orderby', params.orderby ?? 'create_time')
   query.set('desc', String(params.desc ?? true))
   if (params.keywords) query.set('keywords', params.keywords)
+  params.ids?.forEach((id) => query.append('ids', id))
 
   const { filter_params: filters } = params
   filters.run_status?.forEach((status) => query.append('run_status', status))
@@ -219,21 +177,30 @@ export async function deleteDocumentsLegacy(
   await apiClient.post('/v1/document/rm', { doc_id: documentIds })
 }
 
-export function uploadDatasetDocuments(
+/**
+ * One file per request, so each file has its own progress, cancellation and
+ * answer. A large file may take an hour on a slow line: nothing but the user
+ * or the network ends the request.
+ */
+export function uploadDatasetDocument(
   datasetId: string,
-  files: File[],
-  options?: DocumentUploadOptions,
-): Promise<UploadedDatasetDocument[]> {
-  const uploadData: Record<string, unknown> = { ...options }
-  if (options?.parser_config !== undefined) {
-    uploadData.parser_config = JSON.stringify(options.parser_config)
-  }
-
-  return apiClient.uploadMultiple(
-    documentCreationPath(datasetId, DocumentCreationMode.LOCAL),
-    files,
-    uploadData,
-    knowledgeRestConfig,
+  file: File,
+  options: {
+    parser_config?: Record<string, unknown>
+    onProgress?: (percent: number) => void
+    signal?: AbortSignal
+  } = {},
+): Promise<unknown> {
+  const { parser_config, onProgress, signal } = options
+  return apiClient.uploadWithProgress(
+    `/api${documentCreationPath(datasetId, DocumentCreationMode.LOCAL)}`,
+    file,
+    onProgress,
+    signal,
+    {
+      fields: parser_config && { parser_config: JSON.stringify(parser_config) },
+      timeout: 0,
+    },
   )
 }
 

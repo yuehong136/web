@@ -16,6 +16,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { changeLanguage } from '@/locales/i18n'
 import type { ImageModel } from '@/pages/images/draft'
+import { keptDrawing } from '@/pages/images/drawing-draft'
 import { DrawingWorkspace } from '@/pages/images/drawing-workspace'
 
 vi.mock('@/hooks/use-llm-request', async (importOriginal) => ({
@@ -226,6 +227,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   client.clear()
+  keptDrawing.clear()
   host.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -346,9 +348,7 @@ it('reserves failed paste slots until retry so a later reference cannot become t
   )
   const paste = new Event('paste', { bubbles: true, cancelable: true })
   Object.defineProperty(paste, 'clipboardData', { value: { files } })
-  await act(async () => {
-    prompt().dispatchEvent(paste)
-  })
+  await act(async () => prompt().dispatchEvent(paste))
   expect(paste.defaultPrevented).toBe(true)
   expect(host.querySelector('fieldset img')).toBeNull()
   expect(

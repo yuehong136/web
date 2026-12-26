@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
+import { AnswerSelection } from '@/components/chat/answer-selection'
+import { MessageQueue } from '@/components/chat/message-queue'
 import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
 import { ChatThreadHeader } from '@/components/chat/chat-thread-header'
 import {
@@ -21,10 +23,13 @@ import {
   type TranscriptState,
   type TranscriptStore,
 } from '@/lib/chat/transcript-store'
+import { ComposerEntrance } from '@/components/chat/composer-entrance'
+import type { ComposerOrigin } from '@/components/chat/composer-origin'
+import type { QueuedMessages } from '@/lib/chat/message-queue'
+import { splitQuote } from '@/lib/chat/quoted-question'
+import type { ChatScrollMemory } from '@/hooks/chat-scroll-position'
 import { useHomeStore } from '@/stores/home'
 import { HomeComposer } from './home-composer'
-import { ComposerEntrance } from './composer-entrance'
-import type { ComposerOrigin } from './composer-origin'
 import {
   renderHomeThreadIdentity,
   type HomeAnswerSource,
@@ -36,7 +41,7 @@ import {
 import { applyTurnChange } from '@/lib/chat/session-turn'
 import { HomeTranscript } from './home-transcript'
 import type { ChatMessage } from '../types'
-import type { HomeLocalThread } from '../hooks/use-home-local-threads'
+import type { HomeLocalThread } from '../session/home-session'
 import { useHomeChatOptions } from '../hooks/use-home-chat-options'
 import { HomeThreadActions } from './local-threads'
 
@@ -48,6 +53,9 @@ interface ChatSectionProps {
   updateMessages?: TranscriptStore<ChatMessage>['setMessages']
   inputValue: string
   onInputChange: (value: string) => void
+  /** The passage of an answer the next question is about. */
+  quote?: string
+  onQuoteChange?: (quote: string) => void
   onSend: () => void
   onStop: () => void
   isStreaming: boolean
@@ -60,8 +68,16 @@ interface ChatSectionProps {
   onOpenLocalThread?: (id: string) => void
   /** Model and MCP chats only; app conversations start from the shell panel. */
   onNewChat?: () => void
-  /** Asks again in place of the newest answer when it failed or was cut off. */
-  onRetry?: (assistantId: string) => void
+  /** Asks the last question again, or an edited version of it. */
+  onRetry?: (assistantId: string, edited?: string) => boolean
+  /** Messages waiting for the running answer. */
+  queue?: QueuedMessages
+  /** Queues the draft; without it Enter waits for the answer. */
+  onQueue?: (text: string) => void
+  /** Puts a queued message back into the draft. */
+  onEditQueued?: (id: string) => void
+  /** Where the reader was when Home was left. */
+  scrollMemory?: ChatScrollMemory
 }
 
 export function ChatSection(props: ChatSectionProps) {
@@ -107,7 +123,10 @@ function SavedThreadTitle({
 const selectTurns = (state: HomeTranscriptState): ThreadTurn[] =>
   state.messages
     .filter((message) => message.role === 'user')
-    .map((message) => ({ id: message.id, question: message.content }))
+    .map((message) => ({
+      id: message.id,
+      question: splitQuote(message.content).question,
+    }))
 const selectLatestAnswer = (
   state: HomeTranscriptState,
 ): HomeAnswerSource | null => {
@@ -136,6 +155,8 @@ function ChatSectionContent({
   transcript,
   inputValue,
   onInputChange,
+  quote,
+  onQuoteChange,
   onSend,
   onStop,
   isStreaming,
@@ -146,9 +167,34 @@ function ChatSectionContent({
   onOpenLocalThread = () => {},
   onNewChat,
   onRetry,
+  queue,
+  onQueue,
+  onEditQueued = () => {},
+  scrollMemory,
 }: ChatSectionProps) {
   const { t } = useTranslation()
   const composer = useRef<ChatComposerRef>(null)
+  const focusComposer = useCallback(() => composer.current?.focus(), [])
+  // The button or the field that asked again leaves with the old pair. Its
+  // focus goes to the draft, where Escape stops the new answer.
+  const askAgain = useCallback(
+    (assistantId: string, edited?: string) => {
+      const accepted = onRetry?.(assistantId, edited) ?? false
+      if (accepted && !window.matchMedia?.('(pointer: coarse)').matches)
+        focusComposer()
+      return accepted
+    },
+    [onRetry, focusComposer],
+  )
+  const editQueued = (id: string) => {
+    onEditQueued(id)
+    // After the draft has been put together, at its end.
+    requestAnimationFrame(() => {
+      const input = composer.current?.inputElement
+      composer.current?.focus()
+      input?.setSelectionRange(input.value.length, input.value.length)
+    })
+  }
   const workspace = useChatWorkspace()!
   const { myLLMs } = useFetchMyLLMs()
   const { viewReference } = workspace
@@ -204,6 +250,7 @@ function ChatSectionContent({
           anchorKey={turns.at(-1)?.id}
           pending={isSendPending}
           isStreaming={isStreaming}
+          memory={scrollMemory}
           className="px-space-md pb-space-lg sm:px-space-lg"
           contentClassName={column}
         >
@@ -239,11 +286,20 @@ function ChatSectionContent({
                 providers={myLLMs}
                 brand={!selectedApp}
                 onViewReference={openEvidence}
-                onRetry={onRetry}
+                onRetry={onRetry && askAgain}
               />
             </SessionTurnContext.Provider>
           )}
         </ChatScrollViewport>
+        {onQuoteChange && (
+          <AnswerSelection
+            rootRef={thread}
+            onAsk={(text) => {
+              onQuoteChange(text)
+              focusComposer()
+            }}
+          />
+        )}
         <TurnRail turns={turns} rootRef={thread} />
       </div>
       <div className="shrink-0 px-space-sm pt-space-xs pb-space-sm sm:px-space-lg sm:pb-space-md">
@@ -252,11 +308,26 @@ function ChatSectionContent({
           focusTarget={composer}
           className={column}
         >
+          {queue && (
+            <MessageQueue
+              items={queue.items}
+              paused={queue.paused}
+              running={isStreaming}
+              onSendNow={queue.sendNow}
+              onEdit={editQueued}
+              onRemove={queue.take}
+              onResume={queue.resume}
+              focusComposer={focusComposer}
+            />
+          )}
           <HomeComposer
             inputRef={composer}
             value={inputValue}
             onChange={onInputChange}
+            quote={quote}
+            onQuoteChange={onQuoteChange}
             onSend={onSend}
+            onQueue={onQueue}
             placement="conversation"
             sendBlocked={isLoadingHistory}
             request={

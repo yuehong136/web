@@ -13,6 +13,7 @@ import type { ChunkData } from '../types'
 import { useChunkActions } from './use-chunk-actions'
 import { useChunkAddForm } from './use-chunk-add-form'
 import { useChunkEditForm } from './use-chunk-edit-form'
+import { useChunkGone } from './use-chunk-gone'
 import { useChunkListState } from './use-chunk-list-state'
 import { useChunkMetaForm } from './use-chunk-meta-form'
 import { useChunkSelection } from './use-chunk-selection'
@@ -139,7 +140,7 @@ export const useDocumentChunksController = (
       operation: Operation,
       errorKey: string,
       work: (isCurrent: () => boolean) => Promise<void>,
-    ) => {
+    ): Promise<boolean> => {
       if (
         !list.kbId ||
         !list.docId ||
@@ -148,8 +149,8 @@ export const useDocumentChunksController = (
         list.error ||
         list.isPlaceholderData
       )
-        return
-      if (locks.current.get(operation) === generation) return
+        return false
+      if (locks.current.get(operation) === generation) return false
       locks.current.set(operation, generation)
       const operationSession = interaction.current
       const isCurrent = () => {
@@ -186,6 +187,7 @@ export const useDocumentChunksController = (
       publishPending()
       try {
         await work(isCurrent)
+        return true
       } catch (error) {
         if (isCurrent()) {
           const forbidden =
@@ -193,6 +195,7 @@ export const useDocumentChunksController = (
             (error.status === 403 || error.code === '109')
           toast.error(t(forbidden ? 'common.errors.forbidden' : errorKey))
         }
+        return false
       } finally {
         if (locks.current.get(operation) === generation)
           locks.current.delete(operation)
@@ -222,15 +225,24 @@ export const useDocumentChunksController = (
     clearSelection,
   ])
 
+  // An edited search result may stop matching while its save still finishes.
+  const saving = pending.save
+  const hasLeftList =
+    !!selectedChunkId &&
+    !saving &&
+    !list.chunks.some((chunk) => chunk.chunk_id === selectedChunkId)
+  // Text that was not saved stays, whatever became of its chunk.
+  const { isDirty } = editForm
+  const isGone =
+    useChunkGone({
+      kbId: list.kbId,
+      docId: list.docId,
+      chunkId: selectedChunkId,
+      ask: hasLeftList && isDirty,
+    }) && hasLeftList
   useEffect(() => {
-    if (!selectedChunkId) return
-    const selectedChunkStillVisible = list.chunks.some(
-      (chunk) => chunk.chunk_id === selectedChunkId,
-    )
-    if (!selectedChunkStillVisible) {
-      resetEditForm()
-    }
-  }, [list.chunks, resetEditForm, selectedChunkId])
+    if (hasLeftList && !isDirty && !isGone) resetEditForm()
+  }, [hasLeftList, isDirty, isGone, resetEditForm])
 
   const handleSelectChunk = useCallback(
     (chunk: ChunkData) => {
@@ -240,12 +252,13 @@ export const useDocumentChunksController = (
     [onSelectChunk, selectChunk],
   )
 
+  /** Resolves to false when the chunk could not be read. */
   const handleStartEdit = useCallback(
-    (chunk: ChunkData) => {
+    async (chunk: ChunkData) => {
       if (!list.debouncedSearchKeyword) {
         startEdit(chunk)
         onStartEdit?.()
-        return
+        return true
       }
       // Search results can contain a highlighted excerpt. Never save it as
       // the source text. Read the unhighlighted row by its scoped ID first.
@@ -311,19 +324,22 @@ export const useDocumentChunksController = (
     )
   }, [actions, addForm, runOperation])
 
-  const handleEditChunk = useCallback(async () => {
-    if (!editForm.canSubmit || !list.docId) return
-    await runOperation(
-      'save',
-      'knowledge.chunks.errors.save',
-      async (isCurrent) => {
-        const payload = await editForm.toPayloadAsync()
-        if (!payload || !isCurrent()) return
-        await actions.setChunk(payload)
-        if (isCurrent()) editForm.reset()
-      },
-    )
-  }, [actions, editForm, list.docId, runOperation])
+  const handleEditChunk = useCallback(
+    async (onSaved: () => void | Promise<void> = editForm.reset) => {
+      if (!editForm.canSubmit || !list.docId) return
+      await runOperation(
+        'save',
+        'knowledge.chunks.errors.save',
+        async (isCurrent) => {
+          const payload = await editForm.toPayloadAsync()
+          if (!payload || !isCurrent()) return
+          await actions.setChunk(payload)
+          if (isCurrent()) await onSaved()
+        },
+      )
+    },
+    [actions, editForm, list.docId, runOperation],
+  )
 
   const openDeleteSingle = useCallback((chunkId: string) => {
     setDeletingChunkId(chunkId)
@@ -453,6 +469,9 @@ export const useDocumentChunksController = (
       selectedChunk: editForm.isEditMode
         ? editForm.selectedChunk
         : (list.chunks.find((row) => row.chunk_id === selectedChunkId) ?? null),
+      /** The document has no such chunk any more, so it cannot be saved. */
+      isGone,
+      canSubmit: editForm.canSubmit && !isGone,
     },
     metaForm,
     actions,

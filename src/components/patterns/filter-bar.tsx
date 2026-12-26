@@ -25,6 +25,8 @@ export type { FilterDefinition, FilterOption } from './filter-chip'
 export interface FilterBarSearch {
   value: string
   onChange: (value: string) => void
+  /** Lets a search that runs while typing wait for an input method. */
+  onComposingChange?: (composing: boolean) => void
   placeholder: string
   /** Accessible name; defaults to the placeholder. */
   label?: string
@@ -99,6 +101,8 @@ export function FilterBar({
             placeholder={search.placeholder}
             value={search.value}
             onChange={(event) => search.onChange(event.target.value)}
+            onCompositionStart={() => search.onComposingChange?.(true)}
+            onCompositionEnd={() => search.onComposingChange?.(false)}
             leftIcon={<Search className="size-icon-sm" aria-hidden="true" />}
           />
         </div>

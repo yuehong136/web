@@ -60,7 +60,11 @@ export function CanvasSelector({
           />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 p-space-sm">
+      <PopoverContent
+        aria-label={t('agents.selectAgent')}
+        align="start"
+        className="w-80 p-space-sm"
+      >
         <Input
           type="search"
           inputSize="sm"

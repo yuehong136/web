@@ -1,4 +1,5 @@
 import type { Graph, IElementEvent } from '@antv/g6'
+import { typeName } from '../graph-text'
 
 export interface GraphTooltipData {
   id: string
@@ -36,17 +37,19 @@ export function getGraphTooltipData(
     return {
       id: elementId,
       title: String(data.label ?? node.id),
-      subtitle: data.entityType ? String(data.entityType) : undefined,
+      subtitle: typeName(String(data.entityType ?? '')) || undefined,
       ...position,
     }
   }
 
   if (elementType === 'edge') {
-    const edge = graph.getEdgeData(elementId)
+    const { data, source, target } = graph.getEdgeData(elementId)
+    const nameOf = (id: string) => String(graph.getNodeData(id).data?.label)
+    const ends = `${nameOf(source)} · ${nameOf(target)}`
     return {
       id: elementId,
-      title: String(edge.data?.label ?? edge.id),
-      subtitle: `${edge.source} -> ${edge.target}`,
+      title: String(data?.label || ends),
+      subtitle: data?.label ? ends : undefined,
       ...position,
     }
   }
@@ -82,7 +85,7 @@ export function GraphTooltip({ data }: GraphTooltipProps) {
     >
       <div className="truncate font-semibold">{data.title}</div>
       {data.subtitle && (
-        <div className="mt-0.5 truncate text-xs text-fg-subtle uppercase">
+        <div className="mt-0.5 truncate text-xs text-fg-subtle">
           {data.subtitle}
         </div>
       )}

@@ -16,7 +16,11 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
   return (
     <div className="flex items-center justify-between">
       <Label className="text-sm">{label}</Label>
-      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+      <Switch
+        aria-label={label}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+      />
     </div>
   )
 }

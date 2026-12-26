@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DocumentCreationMode } from '@/api/knowledge-rest'
+import { preloadUploads } from '../../uploads/load'
 
 const LibraryDialog = lazy(() =>
   import('./library-dialog').then(({ LibraryDialog }) => ({
@@ -40,6 +41,8 @@ export function DocumentCreateMenu({
           <Button
             ref={trigger}
             aria-label={t('documentCreate.menu')}
+            onPointerEnter={preloadUploads}
+            onFocus={preloadUploads}
             className="max-sm:px-space-sm"
           >
             <Plus className="size-icon-sm" aria-hidden="true" />

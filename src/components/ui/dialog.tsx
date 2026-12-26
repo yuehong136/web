@@ -14,6 +14,14 @@ import {
   scrimMotionClass,
   sidePanelMotionClass,
 } from './overlay-motion'
+import { playExit } from './exit-picture'
+import {
+  dialogOpeners,
+  enterDialog,
+  focusFirst,
+  wrapDialogFocus,
+} from './dialog-focus'
+import { raiseToasts } from './toast-layer'
 
 export interface DialogProps {
   open: boolean
@@ -38,9 +46,9 @@ export interface DialogContentProps {
   showCloseButton?: boolean
   /** 点击遮罩层关闭 */
   closeOnOverlayClick?: boolean
-  /** 使用原生模态焦点管理；旧调用保持原有行为。 */
+  /** 用浏览器原生模态（showModal）打开；默认由组件自己把焦点留在面板内。 */
   modal?: boolean
-  /** 弹窗入口来自临时浮层时，指定关闭后的焦点目标。 */
+  /** 触发元素会随操作消失时，指定关闭后的焦点目标。 */
   returnFocusRef?: React.RefObject<HTMLElement | null>
 }
 
@@ -107,7 +115,6 @@ const syncDialogLabels = (
 
 /** Open dialogs, outermost first; only the last one answers Escape. */
 const openDialogStack: symbol[] = []
-let priorOverflow = ''
 
 export const Dialog: React.FC<DialogProps> = ({
   open,
@@ -170,8 +177,46 @@ export const DialogClose: React.FC<
   )
 }
 
-/** Native modal descendants need to portal into the same browser top layer. */
-export const DialogContent: React.FC<DialogContentProps> = ({
+export const DialogContent: React.FC<DialogContentProps> = (props) => {
+  const context = React.useContext(DialogContext)
+  if (!context) {
+    throw new Error('DialogContent must be used within Dialog')
+  }
+  return context.open ? (
+    <DialogSurface {...props} onOpenChange={context.onOpenChange} />
+  ) : null
+}
+
+/**
+ * Tab lands here when it leaves the panel, and is sent back in. Popups inside
+ * the dialog keep their own order because nothing intercepts the key itself.
+ */
+const FocusEdge = ({
+  panel,
+  to,
+  ref,
+}: {
+  panel: React.RefObject<HTMLElement | null>
+  to: 'start' | 'end'
+  ref?: React.Ref<HTMLSpanElement>
+}) => (
+  // eslint-disable-next-line jsx-a11y/no-aria-hidden-on-focusable -- focus never rests here
+  <span
+    ref={ref}
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- same
+    tabIndex={0}
+    aria-hidden="true"
+    className="sr-only"
+    onFocus={() => {
+      if (panel.current) wrapDialogFocus(panel.current, to === 'start')
+    }}
+  />
+)
+
+/** Mounted while open. Descendant popups portal into the same dialog. */
+const DialogSurface: React.FC<
+  DialogContentProps & { onOpenChange: (open: boolean) => void }
+> = ({
   className,
   children,
   theme,
@@ -181,16 +226,11 @@ export const DialogContent: React.FC<DialogContentProps> = ({
   closeOnOverlayClick = true,
   modal = false,
   returnFocusRef,
+  onOpenChange,
 }) => {
   const { t } = useTranslation()
-  const context = React.useContext(DialogContext)
-  if (!context) {
-    throw new Error('DialogContent must be used within Dialog')
-  }
-
-  const { open, onOpenChange } = context
   const portalContainer = usePortalContainer()
-  const scopedTheme = useActivePortalTheme(open, theme)
+  const scopedTheme = useActivePortalTheme(true, theme)
   const dialogRef = React.useRef<HTMLDialogElement>(null)
   const [portalHost, setPortalHost] = React.useState<HTMLDialogElement | null>(
     null,
@@ -230,49 +270,51 @@ export const DialogContent: React.FC<DialogContentProps> = ({
     syncDialogLabels(dialogRef.current, labels.current)
   })
 
+  // Read before any child mounts: an autofocused field would hide the opener.
+  const [openers] = React.useState(dialogOpeners)
+  const endRef = React.useRef<HTMLSpanElement>(null)
+
   // React replaces the native dialog when a ScopedTheme portal mounts.
   React.useLayoutEffect(() => {
-    const element = dialogRef.current
-    const returnFocus =
-      returnFocusRef?.current ??
-      (document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null)
-    if (!open || !modal || !element) return
-    element.showModal()
-    // Chromium can initially focus the scrim even with tabIndex=-1. Keep
-    // the browser's choice only if it is inside the actual dialog panel.
-    if (!contentRef.current?.contains(document.activeElement)) {
-      const candidates = [
-        ...(contentRef.current?.querySelectorAll<HTMLElement>(
-          'button, input, textarea, select, a[href], summary, [tabindex]',
-        ) ?? []),
-      ].filter(
-        (node) =>
-          node.tabIndex >= 0 &&
-          !node.matches(':disabled, [type="hidden"]') &&
-          !node.closest('[hidden], [inert], [aria-hidden="true"]'),
-      )
-      const target =
-        candidates.find((node) => node.hasAttribute('autofocus')) ??
-        candidates[0]
-      ;(target ?? contentRef.current)?.focus()
-    }
+    const dialog = dialogRef.current
+    const panel = contentRef.current
+    if (!dialog || !panel) return
+    const requested = panel.contains(document.activeElement)
+      ? document.activeElement
+      : null
+    if (modal) dialog.showModal()
+    enterDialog(panel, requested)
+    const releaseToasts = raiseToasts(dialog, endRef.current)
     return () => {
-      element.close()
-      if (returnFocus)
-        requestAnimationFrame(() => {
-          if (returnFocus.isConnected) returnFocus.focus()
-        })
+      releaseToasts()
+      if (modal) dialog.close()
     }
-  }, [open, modal, returnFocusRef, portalContainer])
+  }, [modal, portalContainer])
+
+  const leave = React.useEffectEvent(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    playExit(dialog)
+    const target = returnFocusRef?.current
+    requestAnimationFrame(() => {
+      const active = document.activeElement
+      // Another dialog or the caller may have taken focus in the meantime.
+      const unclaimed =
+        !active ||
+        active === document.body ||
+        active === openers[0] ||
+        dialog.contains(active)
+      if (unclaimed) focusFirst(target ? [target, ...openers] : openers)
+    })
+  })
+  // Cleanup runs while the dialog is still in the document.
+  React.useLayoutEffect(() => () => leave(), [])
 
   const closeFromEscape = React.useEffectEvent(() => onOpenChange(false))
   // Handle escape key: only the topmost open dialog closes. Every open dialog
   // listens on document and the outer one registered first, so without the
   // stack Escape in a nested dialog would close its parent instead.
   React.useEffect(() => {
-    if (!open) return
     const token = Symbol('dialog')
     openDialogStack.push(token)
     const handleEscape = (event: KeyboardEvent) => {
@@ -292,21 +334,19 @@ export const DialogContent: React.FC<DialogContentProps> = ({
       }
     }
     document.addEventListener('keydown', handleEscape)
-    if (openDialogStack.length === 1) {
-      priorOverflow = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
-    }
+    // A class, because Base UI menus and confirmations save and restore the
+    // inline style for their own lock, and would put ours back after closing.
+    document.body.classList.add('overflow-hidden')
 
     return () => {
       document.removeEventListener('keydown', handleEscape)
       openDialogStack.splice(openDialogStack.indexOf(token), 1)
       // The page scrolls again only once the last dialog has closed.
-      if (!openDialogStack.length) document.body.style.overflow = priorOverflow
+      if (!openDialogStack.length)
+        document.body.classList.remove('overflow-hidden')
     }
-  }, [open, modal])
+  }, [modal])
 
-  // Handle overlay click
-  if (!open) return null
   const content = (
     <dialog
       ref={attachDialog}
@@ -324,27 +364,30 @@ export const DialogContent: React.FC<DialogContentProps> = ({
           ? 'justify-end p-0'
           : 'items-center justify-center p-4',
       )}
-      aria-modal={modal || undefined}
+      aria-modal="true"
     >
+      {!modal && <FocusEdge panel={contentRef} to="end" />}
       {/* Overlay */}
       {closeOnOverlayClick ? (
         <button
           type="button"
-          tabIndex={modal ? -1 : undefined}
+          tabIndex={-1}
+          data-slot="dialog-scrim"
           aria-label={t('common.closeDialog')}
           className={dialogOverlayClass}
           onClick={() => onOpenChange(false)}
         />
       ) : (
-        <div className={dialogOverlayClass} />
+        <div data-slot="dialog-scrim" className={dialogOverlayClass} />
       )}
 
       {/* Dialog Container */}
       <div
         ref={contentRef}
-        tabIndex={modal ? -1 : undefined}
+        tabIndex={-1}
+        data-slot="dialog-panel"
         className={cn(
-          'relative z-10 flex w-full flex-col border-line shadow-elevation-high',
+          'relative z-10 flex w-full flex-col border-line shadow-elevation-high outline-hidden',
           // Native <dialog> defaults to black text; inherit the theme instead.
           'bg-overlay text-fg',
           placement === 'side'
@@ -361,6 +404,7 @@ export const DialogContent: React.FC<DialogContentProps> = ({
         {showCloseButton && (
           <button
             type="button"
+            data-slot="dialog-close"
             onClick={() => onOpenChange(false)}
             className={dialogCloseClass}
           >
@@ -375,6 +419,7 @@ export const DialogContent: React.FC<DialogContentProps> = ({
           </NativeDialogPortalContext.Provider>
         </DialogAccessibilityContext.Provider>
       </div>
+      {!modal && <FocusEdge ref={endRef} panel={contentRef} to="start" />}
     </dialog>
   )
 

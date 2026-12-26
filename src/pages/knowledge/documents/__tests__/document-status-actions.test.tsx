@@ -67,6 +67,7 @@ describe('document status actions and original request ownership', () => {
           <DocumentEnableSwitch
             key={doc.id}
             document={doc}
+            pendingStatus={actions.pendingStatuses.get(doc.id)}
             onToggle={() => actions.handleToggleStatus(doc)}
           />
         ))}
@@ -78,7 +79,7 @@ describe('document status actions and original request ownership', () => {
           onStopParse={() => {}}
           onDelete={() => {}}
           onClearSelection={state.clearSelection}
-          isLoading={actions.isChangingStatus}
+          isLoading={actions.pendingStatuses.size > 0}
         />
       </>
     )
@@ -88,8 +89,8 @@ describe('document status actions and original request ownership', () => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
     callback = vi.fn()
     rows = [
-      { id: 'a', status: '1', run: '3' },
-      { id: 'b', status: '1', run: '3' },
+      { id: 'a', name: 'a.pdf', status: '1', run: '3' },
+      { id: 'b', name: 'b.pdf', status: '1', run: '3' },
     ] as Document[]
     mocks.list.mockImplementation(async () => ({
       docs: rows.map((r) => ({ ...r })),
@@ -162,6 +163,88 @@ describe('document status actions and original request ownership', () => {
     expect(callback).not.toHaveBeenCalled()
   })
 
+  const switches = () => [
+    ...container.querySelectorAll<HTMLElement>('[role="switch"]'),
+  ]
+  const shown = () =>
+    switches().map((element) => [
+      element.getAttribute('aria-checked'),
+      element.getAttribute('aria-busy'),
+    ])
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+  // A pending change reaches the page with the next timer.
+  const press = (index: number) =>
+    act(async () => {
+      switches()[index].click()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+  it('moves a switch at once and keeps the other rows usable while it is saved', async () => {
+    const answers = new Map<string, () => void>()
+    mocks.changeStatus.mockImplementation(
+      (_dataset, { doc_ids: [id], status }) =>
+        new Promise((resolve) => {
+          answers.set(id, () => {
+            rows.find((row) => row.id === id)!.status = String(status)
+            resolve({ [id]: { status: String(status) } })
+          })
+        }),
+    )
+    await press(0)
+    expect(shown()).toEqual([
+      ['false', 'true'],
+      ['true', null],
+    ])
+    // The row being saved takes no second change; the next one does.
+    await press(0)
+    await press(1)
+    expect(mocks.changeStatus.mock.calls.map(([, body]) => body)).toEqual([
+      { doc_ids: ['a'], status: 0 },
+      { doc_ids: ['b'], status: 0 },
+    ])
+    expect(shown()).toEqual([
+      ['false', 'true'],
+      ['false', 'true'],
+    ])
+    // Answers out of order never move a switch back in between.
+    await act(async () => answers.get('b')!())
+    await settle()
+    expect(shown().map(([checked]) => checked)).toEqual(['false', 'false'])
+    await act(async () => answers.get('a')!())
+    await settle()
+    expect(shown()).toEqual([
+      ['false', null],
+      ['false', null],
+    ])
+    expect(mocks.success).toHaveBeenCalledTimes(2)
+    expect(mocks.error).not.toHaveBeenCalled()
+  })
+
+  it('moves only the refused switch back, and says which document it was', async () => {
+    const refusals: Array<(reason: unknown) => void> = []
+    mocks.changeStatus.mockImplementation(
+      () => new Promise((_resolve, reject) => refusals.push(reject)),
+    )
+    await press(0)
+    await press(1)
+    // The readback that follows may take its time.
+    mocks.list.mockReturnValue(new Promise(() => {}))
+    await act(async () => refusals[0](new APIError(500, '500', 'private')))
+    await settle()
+    expect(shown()).toEqual([
+      ['true', null],
+      ['false', 'true'],
+    ])
+    expect(mocks.error).toHaveBeenCalledOnce()
+    expect(mocks.error.mock.calls[0][0]).toContain('disableFailed')
+    expect(mocks.error.mock.calls[0][0]).toContain('a.pdf')
+    expect(mocks.error.mock.calls[0][0]).not.toContain('private')
+  })
+
   it('partial business details count requested IDs only, refresh, and retain failed/new selections', async () => {
     await act(async () => {
       state.selectDoc('a', true)
@@ -174,7 +257,7 @@ describe('document status actions and original request ownership', () => {
           settle = reject
         }),
     )
-    let operation: Promise<void>
+    let operation: Promise<unknown>
     await act(async () => {
       operation = actions.handleBulkDisable(['a', 'a', 'b'])
     })
@@ -210,7 +293,7 @@ describe('document status actions and original request ownership', () => {
         }),
     )
     await act(async () => state.selectDoc('a', true))
-    let first!: Promise<void>
+    let first!: Promise<unknown>
     await act(async () => {
       first = actions.handleBulkDisable(['a'])
       await actions.handleToggleStatus(rows[0])
@@ -277,7 +360,7 @@ describe('document status actions and original request ownership', () => {
           settle = resolve
         }),
     )
-    let operation: Promise<void>
+    let operation: Promise<unknown>
     await act(async () => {
       operation = actions.handleBulkDisable(['a'])
     })

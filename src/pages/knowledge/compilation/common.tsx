@@ -3,6 +3,13 @@ import { APIError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import type { CompilationGraph } from '@/api/knowledge-compilation'
 
+/** What an entity is called, also where it came without a name. Its ID is a
+ * hash that tells the reader nothing. */
+export const entityName = (
+  { name, slug }: CompilationGraph['entities'][number],
+  unnamed: string,
+) => (name?.trim() ? name : slug || unnamed)
+
 export function Feedback({
   error,
   retry,
@@ -82,7 +89,10 @@ export function Links({ graph }: { graph: CompilationGraph }) {
         <ul className="max-h-64 overflow-auto">
           {graph.entities.map((entity, index) => (
             <li key={index} className="py-space-xs">
-              <strong>{entity.name}</strong> {entity.type} {entity.description}
+              <strong>
+                {entityName(entity, t('knowledge.graph.unnamed'))}
+              </strong>{' '}
+              {entity.type} {entity.description}
             </li>
           ))}
         </ul>

@@ -9,6 +9,7 @@
  */
 
 import { create } from 'zustand'
+import { useAuthStore } from '@/stores/auth'
 import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
 
@@ -33,6 +34,18 @@ export interface HomeState {
   // Counts "new chat" requests (shortcut, palette, rail, panel); Home clears
   // its current chat and focuses the composer on each, in either mode.
   newChatRequest: number
+
+  // Asked in the command palette and not yet taken by Home. Only in memory:
+  // a question belongs in no URL and in no storage.
+  question: HomeQuestion | null
+}
+
+export interface HomeQuestion {
+  /** The visit to Home that brings it carries this as `state.question`. */
+  id: number
+  text: string
+  /** 'user:tenant' of whoever asked; nobody else may see or send it. */
+  identity: string
 }
 
 export interface HomeActions {
@@ -44,6 +57,10 @@ export interface HomeActions {
 
   // 开始新对话（保持当前应用，清空对话 ID）
   startNewConversation: () => void
+
+  // Hands Home a question for a new conversation; it is taken exactly once
+  askQuestion: (question: HomeQuestion) => void
+  takeQuestion: () => HomeQuestion | null
 
   // 选择技能（技能多选，选择时清空应用）
   selectSkill: (server: MCPServer) => void
@@ -73,6 +90,7 @@ const initialState: HomeState = {
   previousModelId: '',
   selectedModelId: '',
   newChatRequest: 0,
+  question: null,
 }
 
 export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
@@ -136,6 +154,14 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
     }))
   },
 
+  askQuestion: (question) => set({ question }),
+
+  takeQuestion: () => {
+    const { question } = get()
+    if (question) set({ question: null })
+    return question
+  },
+
   selectSkill: (server) => {
     const state = get()
 
@@ -194,6 +220,20 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
     set(initialState)
   },
 }))
+
+// The app, connectors, model and conversation chosen here, and a question on its
+// way, belong to one person and end with them: the next starts from scratch.
+useAuthStore.subscribe(({ user: next }, { user: previous }) => {
+  if (
+    !previous ||
+    (next && next.id === previous.id && next.tenant_id === previous.tenant_id)
+  )
+    return
+  const { reset, newChatRequest } = useHomeStore.getState()
+  reset()
+  // Counted up only, so nothing takes the reset for a request.
+  useHomeStore.setState({ newChatRequest })
+})
 
 // 选择器函数
 export const useSelectedApps = () => useHomeStore((state) => state.selectedApps)

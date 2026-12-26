@@ -1,0 +1,167 @@
+@import '../../styles/layer-order.css';
+
+@layer components {
+  .video-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: var(--space-lg) var(--space-md);
+    align-items: start;
+  }
+
+  .video-tile {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+
+  /* An upright film is as tall as two landscape tiles, so it takes two rows. */
+  .video-tile[data-upright='true'] {
+    grid-row: span 2;
+  }
+
+  .video-cover {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    width: min(100%, 64dvh * var(--ratio));
+    aspect-ratio: var(--ratio);
+    border-radius: var(--radius-xl);
+    background: linear-gradient(
+      135deg,
+      var(--color-ai-soft),
+      var(--color-accent-soft)
+    );
+    color: var(--color-fg);
+    text-align: start;
+  }
+
+  button.video-cover {
+    cursor: pointer;
+  }
+
+  .video-cover > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .video-cover > img[data-forming='true'] {
+    filter: blur(1.25rem);
+    opacity: 0.75;
+    transform: scale(1.2);
+  }
+
+  /* The first frame comes into focus in place once the film is there. */
+  .video-cover > img[data-focusing='true'] {
+    animation: video-focus calc(var(--motion-page) * 3) var(--ease-out);
+  }
+
+  .video-card {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    margin: var(--space-md) var(--space-md) 0;
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  /* The label of the first, borderless button lines up with the text above. */
+  .video-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+    margin-inline-start: calc(-1 * var(--space-sm));
+  }
+
+  .video-play {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    width: 3rem;
+    height: 3rem;
+    margin: auto;
+    border-radius: var(--radius-full);
+    background: var(--color-overlay);
+    box-shadow: var(--elevation-medium);
+    color: var(--color-fg);
+    place-items: center;
+    transition: transform var(--motion-menu) var(--ease-spring);
+  }
+
+  /* Beside the words of a prompt card rather than on top of them. */
+  .video-card ~ .video-play {
+    inset: auto auto var(--space-sm) var(--space-sm);
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .video-cover:hover > .video-play {
+    transform: scale(1.12);
+  }
+
+  .video-length {
+    position: absolute;
+    right: var(--space-sm);
+    bottom: var(--space-sm);
+    border-radius: var(--radius-md);
+    background: var(--color-overlay);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    padding-inline: var(--space-xs);
+  }
+
+  .video-progress {
+    position: absolute;
+    bottom: var(--space-sm);
+    left: var(--space-sm);
+    display: flex;
+    max-width: calc(100% - 4.25rem);
+  }
+
+  .video-viewer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    padding: var(--space-lg);
+  }
+
+  .video-viewer > * {
+    flex-shrink: 0;
+  }
+
+  .video-screen {
+    position: relative;
+    display: grid;
+    width: min(100%, 60dvh * var(--ratio));
+    margin-inline: auto;
+    overflow: hidden;
+    aspect-ratio: var(--ratio);
+    border-radius: var(--radius-lg);
+    background: var(--color-sunken);
+    place-items: center;
+  }
+
+  .video-screen > img {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .video-screen > output {
+    position: relative;
+  }
+}
+
+@keyframes video-focus {
+  from {
+    filter: blur(1.25rem);
+    opacity: 0.75;
+    transform: scale(1.2);
+  }
+}

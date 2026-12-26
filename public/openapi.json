@@ -1,15 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Multi-RAG",
+    "title": "Cairvo API",
     "summary": "大模型底座接口",
-    "description": "\nMulti-RAG API helps you do awesome stuff. 🚀\n\n## 本项目旨在构建一个多层次的系统，整合各类大语言模型（LLMs）、工具和服务，支持应用开发和API开放。\n",
-    "termsOfService": "https://cake-doom-0c6.notion.site/4b6c4b3a5338497494620b3dd82e4acc?pvs=4",
-    "contact": {
-      "name": "DuXiaolong",
-      "url": "https://github.com/yuehong136?tab=repositories",
-      "email": "du13013901711@163.com"
-    },
+    "description": "在自己的应用里使用智能体、对话、知识库和检索。每个请求都用 API 密钥鉴权。",
     "license": {
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
@@ -23,11 +17,7 @@
     },
     {
       "name": "llm",
-      "description": "🤖 大语言模型 - LLM相关接口，支持多种模型调用和管理",
-      "externalDocs": {
-        "description": "问题反馈",
-        "url": "https://cake-doom-0c6.notion.site/LLM-1315b7c31d624827a9e5e067475d1a31?pvs=4"
-      }
+      "description": "🤖 大语言模型 - LLM相关接口，支持多种模型调用和管理"
     },
     {
       "name": "workflow",

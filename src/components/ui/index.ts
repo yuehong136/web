@@ -39,5 +39,3 @@ export * from './collapsible-section'
 export * from './file-uploader'
 export * from './pagination'
 export * from './resource-list'
-// carousel 组件按需导入，避免模块加载时初始化问题
-// import { Carousel, ... } from '@/components/ui/carousel'

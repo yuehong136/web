@@ -3,24 +3,10 @@ import type { KnowledgeGraph } from '@/types/api'
 export type GraphNode = KnowledgeGraph['nodes'][number]
 export type GraphEdge = KnowledgeGraph['edges'][number]
 
-export type SelectedElement =
-  | {
-      type: 'node'
-      data: GraphNode
-      neighbors: GraphNode[]
-      edges: GraphEdge[]
-    }
-  | {
-      type: 'edge'
-      data: GraphEdge
-      source: GraphNode | undefined
-      target: GraphNode | undefined
-    }
-
-export interface GraphStats {
-  nodeCount: number
-  edgeCount: number
-  nodeTypes: string[]
+/** Compared by identity: choosing the same thing again brings it into view. */
+export interface GraphSelection {
+  type: 'node' | 'edge'
+  id: string
 }
 
 export enum LayoutMode {

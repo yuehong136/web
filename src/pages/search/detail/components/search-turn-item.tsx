@@ -1,6 +1,7 @@
 import {
   memo,
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -17,7 +18,6 @@ import {
 import { useTranslation } from 'react-i18next'
 import {
   SearchExecutionPhase,
-  type ChunkResult,
   type DocAgg,
   type SearchTurn,
 } from '@/types/search'
@@ -25,13 +25,21 @@ import { Button } from '@/components/ui/button'
 import { lazyPanel } from '@/components/ui/lazy-panel'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { StatusDot } from '@/components/studio/collection-identity'
+import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
 import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { cn } from '@/lib/utils'
+import type { ReferenceChunk } from '@/utils/reference-replacer'
 import {
   withoutCitationMarkers,
   withoutPartialCitation,
 } from '@/utils/reference-utils'
 import { extractThinkContent } from '@/utils/think-utils'
+import {
+  collectEvidence,
+  knownCitations,
+  withEvidenceDocuments,
+} from '../search-evidence'
+import { toReferenceChunk } from '../search-reference-chunk'
 import SearchChunkList from './search-chunk-list'
 import { SEARCH_PHASE_TONE, summaryPhase } from './search-phase-tone'
 import SearchDocFilterRail from './search-doc-filter-rail'
@@ -53,8 +61,10 @@ export interface SearchTurnItemProps {
   onToggleExpand: () => void
   onDocFilterChange: (turnId: string, docIds: string[] | null) => void
   onPrefill: (question: string) => void
-  onViewChunkDetail: (chunk: ChunkResult, allChunks: ChunkResult[]) => void
-  onViewSummaryReference: MessagePartsProps['onViewReference']
+  /** Opens a passage beside the round, cited in the answer or not. */
+  onViewReference: MessagePartsProps['onViewReference']
+  /** The tab each round was left on. */
+  views?: Map<string, string>
   resultSize?: number
   isRefining?: boolean
   refinementError?: boolean
@@ -73,8 +83,8 @@ function SearchTurnItem({
   onToggleExpand,
   onDocFilterChange,
   onPrefill,
-  onViewChunkDetail,
-  onViewSummaryReference,
+  onViewReference,
+  views,
   resultSize = 10,
   isRefining = false,
   refinementError = false,
@@ -85,20 +95,74 @@ function SearchTurnItem({
   const { t } = useTranslation()
   const bodyId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
-  const [view, setView] = useState<string>()
   const turnId = turn.id
+  const [view, setView] = useState(() => views?.get(turnId))
   // Reveal a submitted question once. Stream updates must not move a reader
   // who is checking an earlier passage.
   useLayoutEffect(() => {
     if (isLatest) heading.current?.scrollIntoView?.({ block: 'nearest' })
   }, [isLatest])
 
-  const filteredChunks = useMemo(
+  const answerPhase = summaryPhase(turn)
+  const hits = useMemo(() => turn.chunks.map(toReferenceChunk), [turn.chunks])
+  // Sources come with the end of the answer. Until then there is nothing to
+  // number, and no reason to read the text again for every chunk of it.
+  const answer =
+    answerPhase === 'completed' || turn.summaryReferences.length
+      ? turn.summary
+      : null
+  const evidence = useMemo(
+    () =>
+      collectEvidence(
+        turn.summaryEnabled && answer
+          ? extractThinkContent(answer).mainContent.trim() || null
+          : null,
+        turn.summaryReferences,
+        hits,
+      ),
+    [answer, hits, turn.summaryEnabled, turn.summaryReferences],
+  )
+  const { cited, settled } = evidence
+  const found = evidence.references.length
+  const passages = useMemo(
     () =>
       selectedDocIds !== null
-        ? turn.chunks.filter((chunk) => selectedDocIds.includes(chunk.doc_id))
-        : turn.chunks,
-    [selectedDocIds, turn.chunks],
+        ? evidence.passages.filter(({ chunk }) =>
+            selectedDocIds.includes(chunk.document_id ?? ''),
+          )
+        : evidence.passages,
+    [evidence, selectedDocIds],
+  )
+  const documents = sourceOptions ?? turn.docAggs
+  const docs = useMemo(
+    () => withEvidenceDocuments(documents, evidence.references),
+    [documents, evidence],
+  )
+
+  // What is open beside the rounds follows this list, so both always agree on
+  // what is cited and how many passages there are.
+  const updateReferences = useChatWorkspace()?.updateReferences
+  const latestEvidence = useRef(evidence)
+  useEffect(() => {
+    latestEvidence.current = evidence
+    updateReferences?.(turnId, evidence.references, knownCitations(evidence))
+  }, [evidence, turnId, updateReferences])
+  const viewSummaryReference = useCallback<
+    MessagePartsProps['onViewReference']
+  >(
+    (chunk, _own, options) => {
+      const current = latestEvidence.current
+      onViewReference(chunk, current.references, {
+        cited: knownCitations(current),
+        ...options,
+        messageId: turnId,
+      })
+    },
+    [onViewReference, turnId],
+  )
+  const viewPassage = useCallback(
+    (chunk: ReferenceChunk) => viewSummaryReference(chunk, []),
+    [viewSummaryReference],
   )
   const changeDocFilter = useCallback(
     (docIds: string[] | null) => onDocFilterChange(turnId, docIds),
@@ -118,24 +182,29 @@ function SearchTurnItem({
     turn.chunks.length > 0 ||
     turn.phase === SearchExecutionPhase.COMPLETE
   const hasResults = retrieved && !refinementError
-  const docs = sourceOptions ?? turn.docAggs
+  const failed = refinementError || (!retrieved && recoverable && !isRefining)
+  const passageCount =
+    selectedDocIds === null ? found : `${passages.length}/${found}`
 
-  const passages = (
+  const passageView = (
     <div className="@container">
       <div className="mb-space-sm flex flex-wrap items-center justify-between gap-space-xs">
         <output className="text-xs text-fg-muted">
           {isRefining || (!retrieved && turn.isStreaming)
             ? t('searchPage.workspace.phases.retrieving')
             : hasResults && selectedDocIds?.length !== 0
-              ? t('searchPage.workspace.candidateMatches', {
-                  count: turn.total,
-                  documents: turn.docAggs.length,
-                })
+              ? cited.length
+                ? t('chat.thread.retrievedCited', {
+                    count: found,
+                    cited: cited.length,
+                  })
+                : t('chat.thread.retrieved', { count: found })
               : null}
         </output>
         {onResultSizeChange && (
           <SearchResultSize
             size={resultSize}
+            total={hasResults && !isRefining ? turn.total : undefined}
             onChange={onResultSizeChange}
             disabled={turn.isStreaming || selectedDocIds?.length === 0}
           />
@@ -154,34 +223,41 @@ function SearchTurnItem({
           onSelectionChange={changeDocFilter}
           hasSummary={hasSummary}
         />
-        {refinementError || (!retrieved && recoverable && !isRefining) ? (
-          <output
-            className={cn(
-              'text-sm',
-              refinementError ? 'text-danger-fg' : 'text-fg-muted',
-            )}
-          >
-            {t(
-              refinementError
-                ? 'searchPage.workspace.failed'
-                : 'searchPage.workspace.unconfirmed',
-            )}{' '}
-            {onRetryResults && (
-              <Button variant="outline" size="sm" onClick={onRetryResults}>
-                {t('common.retry')}
-              </Button>
-            )}
-          </output>
-        ) : selectedDocIds?.length === 0 ? (
+        {selectedDocIds?.length === 0 && !failed ? (
           <output className="py-space-lg text-center text-sm text-fg-muted">
             {t('searchPage.workspace.emptyFilter')}
           </output>
         ) : (
-          <SearchChunkList
-            chunks={filteredChunks}
-            isLoading={(isRefining || !retrieved) && !filteredChunks.length}
-            onViewDetail={onViewChunkDetail}
-          />
+          <div className="min-w-0 space-y-space-sm">
+            {failed && (
+              <output
+                className={cn(
+                  'block text-sm',
+                  refinementError ? 'text-danger-fg' : 'text-fg-muted',
+                )}
+              >
+                {t(
+                  refinementError
+                    ? 'searchPage.workspace.failed'
+                    : 'searchPage.workspace.unconfirmed',
+                )}{' '}
+                {onRetryResults && (
+                  <Button variant="outline" size="sm" onClick={onRetryResults}>
+                    {t('common.retry')}
+                  </Button>
+                )}
+              </output>
+            )}
+            {/* What the answer cites can be read even without the search. */}
+            {(!failed || passages.length > 0) && (
+              <SearchChunkList
+                passages={passages}
+                settled={settled}
+                isLoading={(isRefining || !retrieved) && !passages.length}
+                onViewDetail={viewPassage}
+              />
+            )}
+          </div>
         )}
       </div>
     </div>
@@ -189,6 +265,7 @@ function SearchTurnItem({
 
   return (
     <section
+      data-message-id={turnId}
       className="@container min-w-0 border-b border-line-subtle pb-space-lg last:border-0"
       aria-busy={turn.isStreaming || isRefining}
     >
@@ -296,7 +373,13 @@ function SearchTurnItem({
               </output>
             )}
             {hasSummary ? (
-              <Tabs value={view ?? 'summary'} onValueChange={setView}>
+              <Tabs
+                value={view ?? 'summary'}
+                onValueChange={(next: string) => {
+                  setView(next)
+                  views?.set(turnId, next)
+                }}
+              >
                 <TabsList aria-label={turn.query} className="w-full">
                   <TabsTrigger value="summary">
                     <Sparkles aria-hidden />
@@ -305,9 +388,9 @@ function SearchTurnItem({
                   <TabsTrigger value="passages">
                     <FileText aria-hidden />
                     {t('searchPage.workspace.results')}
-                    {hasResults && !isRefining && (
+                    {(hasResults || found > 0) && !isRefining && (
                       <span className="text-xs text-fg-muted tabular-nums">
-                        {filteredChunks.length}
+                        {passageCount}
                       </span>
                     )}
                   </TabsTrigger>
@@ -317,17 +400,18 @@ function SearchTurnItem({
                     messageId={turnId}
                     summary={turn.summary}
                     thinking={turn.thinking}
-                    phase={summaryPhase(turn)}
+                    phase={answerPhase}
                     references={turn.summaryReferences}
-                    onViewDetail={onViewSummaryReference}
+                    found={found}
+                    onViewDetail={viewSummaryReference}
                   />
                 </TabsContent>
                 <TabsContent value="passages" forceMount={view !== undefined}>
-                  {passages}
+                  {passageView}
                 </TabsContent>
               </Tabs>
             ) : (
-              passages
+              passageView
             )}
             {turn.relatedEnabled && !turn.isStreaming && (
               <SearchRelatedQuestions

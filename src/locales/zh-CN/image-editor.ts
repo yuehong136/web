@@ -10,6 +10,7 @@ export const imageEditor = {
   redo: '重做',
   clear: '清空选区',
   fit: '适应窗口',
+  gestures: '滚轮缩放，按住空格可拖动画面。',
   original: '对比原图',
   canvas: '图片选区',
   keys: '按方向键移动笔刷，按空格涂抹或擦除。按住 Shift 和方向键微调位置。',

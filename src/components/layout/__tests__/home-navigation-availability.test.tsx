@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/app-shell'
 import { WorkbenchNavigationProvider } from '@/components/layout/workbench-navigation'
+import { useHomeActivity } from '@/lib/chat-runs/home-activity'
 import { useHomeStore } from '@/stores/home'
 import { useUIStore } from '@/stores/ui'
 import type { DialogApp } from '@/types/api'
@@ -66,4 +67,40 @@ it('keeps the Home panel before an app is chosen and swaps in app conversations 
   expect(panel().getAttribute('data-collapsed')).toBe('false')
   expect(host.textContent).not.toContain('Real app conversations')
   expect(useUIStore.getState().sidebarCollapsed).toBe(false)
+})
+
+it('marks the Home entry with what its conversation is doing, in words too', async () => {
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={['/explore']}>
+        <WorkbenchNavigationProvider>
+          <AppShell>Explore</AppShell>
+        </WorkbenchNavigationProvider>
+      </MemoryRouter>,
+    ),
+  )
+  const link = host.querySelector<HTMLAnchorElement>(
+    'nav a[aria-label="Home"]',
+  )!
+  const state = () => ({
+    mark: host.querySelector<HTMLElement>('[data-home-activity]')?.dataset
+      .homeActivity,
+    description: document.getElementById(
+      link.getAttribute('aria-describedby') ?? '',
+    )?.textContent,
+  })
+  const idle = { mark: undefined, description: undefined }
+  expect(state()).toEqual(idle)
+  for (const [activity, description] of [
+    ['running', 'Writing a reply'],
+    ['ready', 'New reply'],
+    ['interrupted', 'The reply didn’t finish'],
+  ] as const) {
+    await act(async () => useHomeActivity.setState({ activity }))
+    expect(state()).toEqual({ mark: activity, description })
+  }
+  await act(async () => useHomeActivity.setState({ activity: null }))
+  expect(state()).toEqual(idle)
+  // The name of the entry never changes under the reader.
+  expect(link.getAttribute('aria-label')).toBe('Home')
 })

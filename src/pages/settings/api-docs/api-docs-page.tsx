@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw } from 'lucide-react'
 import { InlineStats } from '@/components/patterns/inline-stats'
@@ -25,10 +26,16 @@ import { ApiDocsToc } from './api-docs-toc'
 import { ApiEndpointSection } from './api-endpoint-section'
 import { groupEndpoints, resolveBaseUrl } from './api-schema'
 
-/** Topmost visible section while scrolling; the TOC highlights it. */
+/**
+ * The section being read, which the TOC highlights: the topmost one near the
+ * top of the document, or the one the address names while it is there. At the
+ * end of the document an entry cannot be scrolled up that far, so there the
+ * named one only has to be on screen.
+ */
 function useActiveSection(
   root: React.RefObject<HTMLElement | null>,
   watch: unknown,
+  named: string,
 ) {
   const [activeId, setActiveId] = useState<string | null>(null)
   useEffect(() => {
@@ -42,16 +49,28 @@ function useActiveSection(
             visible.set(entry.target.id, entry.boundingClientRect.top)
           else visible.delete(entry.target.id)
         }
-        const top = [...visible].sort((a, b) => a[1] - b[1])[0]
-        if (top) setActiveId(top[0])
+        const atEnd =
+          element.scrollTop + element.clientHeight >= element.scrollHeight - 1
+        const namedTop = document
+          .getElementById(named)
+          ?.getBoundingClientRect().top
+        const reading =
+          visible.has(named) ||
+          (atEnd &&
+            namedTop !== undefined &&
+            namedTop >= element.getBoundingClientRect().top)
+        const top = reading
+          ? named
+          : [...visible].sort((a, b) => a[1] - b[1])[0]?.[0]
+        if (top) setActiveId(top)
       },
-      { root: element, rootMargin: '0px 0px -70% 0px' },
+      { root: element, rootMargin: '-10% 0px -70% 0px' },
     )
     element
       .querySelectorAll('[data-api-section]')
       .forEach((section) => observer.observe(section))
     return () => observer.disconnect()
-  }, [root, watch])
+  }, [root, watch, named])
   return [activeId, setActiveId] as const
 }
 
@@ -96,14 +115,22 @@ export function ApiDocsPage() {
     [baseUrl, resolveText],
   )
 
-  const [activeId, setActiveId] = useActiveSection(scrollRoot, groups)
-  const navigate = (anchor: string) => {
-    setActiveId(anchor)
-    // Anchors only contain word characters and dashes (see endpointAnchor).
-    scrollRoot.current
-      ?.querySelector(`#${anchor}`)
-      ?.scrollIntoView({ block: 'start' })
-  }
+  // The address names the entry being read: following a link to it, opening it
+  // later and going back all arrive here. `key` changes also when the entry
+  // that is already named is chosen again.
+  const { hash, key } = useLocation()
+  const [activeId, setActiveId] = useActiveSection(
+    scrollRoot,
+    groups,
+    hash.slice(1),
+  )
+  const loaded = spec !== null
+  useEffect(() => {
+    const target = loaded && hash && document.getElementById(hash.slice(1))
+    if (!target || !scrollRoot.current?.contains(target)) return
+    target.scrollIntoView({ block: 'start' })
+    setActiveId(target.id)
+  }, [hash, key, loaded, setActiveId])
   const tagLabel = (tag: string) =>
     t(`settings.apiDocs.tags.${tag}`, { defaultValue: tag })
 
@@ -114,9 +141,9 @@ export function ApiDocsPage() {
   const source =
     specQuery.data?.source ?? (dynamicSource ? 'dynamic' : 'static')
 
-  let document
+  let content
   if (specQuery.isPending)
-    document = (
+    content = (
       <PageLoadingState
         compact
         title={t('settings.apiDocs.loading')}
@@ -124,7 +151,7 @@ export function ApiDocsPage() {
       />
     )
   else if (specQuery.isError)
-    document = (
+    content = (
       <PageErrorState
         compact
         title={t('settings.apiDocs.loadFailed')}
@@ -134,7 +161,7 @@ export function ApiDocsPage() {
       />
     )
   else if (groups.length === 0)
-    document = (
+    content = (
       <PageEmptyState
         compact
         title={t(
@@ -144,7 +171,7 @@ export function ApiDocsPage() {
       />
     )
   else
-    document = groups.map((group) => (
+    content = groups.map((group) => (
       <section
         key={group.tag}
         aria-label={tagLabel(group.tag)}
@@ -166,13 +193,12 @@ export function ApiDocsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row">
-      <aside className="scroll-area max-h-64 shrink-0 overflow-y-auto border-b border-line-subtle md:max-h-none md:w-64 md:border-r md:border-b-0">
+      <aside className="flex max-h-64 shrink-0 flex-col border-b border-line-subtle md:max-h-none md:w-64 md:border-r md:border-b-0">
         <ApiDocsToc
           groups={groups}
           query={query}
           onQueryChange={setQuery}
           activeId={activeId}
-          onNavigate={navigate}
           tagLabel={tagLabel}
         />
       </aside>
@@ -252,7 +278,7 @@ export function ApiDocsPage() {
               </Alert>
             ) : null}
           </header>
-          {document}
+          {content}
         </article>
       </div>
       <NewEnvironmentManager

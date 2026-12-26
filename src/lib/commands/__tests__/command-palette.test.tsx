@@ -4,7 +4,15 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest'
 import {
   ApplicationCommandProvider,
   ProductCommandId,
@@ -15,12 +23,18 @@ import {
   PlatformProvider,
   type ApplicationComposition,
 } from '@/platform'
+import { agentAPI } from '@/api/agent'
 import { conversationAPI } from '@/api/conversation'
+import { mcpAPI } from '@/api/mcp'
 import { chatKeys } from '@/hooks/use-chat-request'
+import { useHomeActivity } from '@/lib/chat-runs/home-activity'
+import { recentDestinations } from '@/lib/commands/recent-destinations'
+import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
 import { useUIStore } from '@/stores/ui'
 import { setProductLanguage } from '@/locales/i18n'
-import type { DialogApp } from '@/types/api'
+import type { AgentListResponse } from '@/types/agent'
+import type { DialogApp, UserInfo } from '@/types/api'
 
 const apps = [
   {
@@ -94,7 +108,10 @@ const Probe = () => {
         open
       </button>
       <input aria-label="Draft" />
-      <output data-testid="location">{location.pathname}</output>
+      <output data-testid="location">
+        {location.pathname + location.search}
+      </output>
+      <output data-testid="state">{JSON.stringify(location.state)}</output>
     </>
   )
 }
@@ -102,6 +119,7 @@ const Probe = () => {
 let container: HTMLDivElement
 let root: Root
 let client: QueryClient
+let agents: MockInstance<typeof agentAPI.listAgents>
 
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -110,6 +128,17 @@ beforeEach(async () => {
   await setProductLanguage('en-US')
   useHomeStore.getState().reset()
   useUIStore.setState({ sidebarCollapsed: false })
+  recentDestinations.clear()
+  useAuthStore.setState({ user: { id: 'u', tenant_id: 't' } as UserInfo })
+  agents = vi
+    .spyOn(agentAPI, 'listAgents')
+    .mockResolvedValue({ canvas: [], total: 0 })
+  vi.spyOn(mcpAPI, 'listServers').mockResolvedValue({
+    mcp_servers: [
+      { id: 'mcp 1', name: 'Tide gauge', description: 'Harbour levels' },
+    ],
+    total: 1,
+  } as never)
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const now = Math.floor(Date.now() / 1000)
   const loaded = (
@@ -153,6 +182,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   client.clear()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -162,6 +192,16 @@ const headings = () =>
   Array.from(document.querySelectorAll('[data-command-heading]')).map(
     (heading) => heading.textContent,
   )
+const rows = () =>
+  Array.from(document.querySelectorAll('[role="option"]')).map((row) =>
+    row.getAttribute('data-value'),
+  )
+const highlighted = () =>
+  document
+    .querySelector('[role="option"][data-highlighted]')
+    ?.getAttribute('data-value')
+const place = () =>
+  container.querySelector('[data-testid="location"]')?.textContent
 const press = (key: string, init: KeyboardEventInit = {}) =>
   act(async () => {
     input().dispatchEvent(
@@ -182,6 +222,13 @@ const type = async (value: string) => {
     await new Promise((resolve) => setTimeout(resolve, 300))
   })
 }
+/** Until every list has answered the query. */
+const answered = () =>
+  vi.waitFor(() =>
+    act(async () =>
+      expect(document.querySelector('footer output')?.textContent).toBe(''),
+    ),
+  )
 // The palette's code is fetched the first time it opens.
 const paletteLoaded = () =>
   act(async () => {
@@ -206,14 +253,14 @@ describe('CommandPalette', () => {
     ])
     await type('harness')
     expect(headings()).toEqual(['Conversations', 'Knowledge bases', 'Apps'])
-    const rows = Array.from(document.querySelectorAll('[role="option"]')).map(
+    const texts = Array.from(document.querySelectorAll('[role="option"]')).map(
       (item) => item.textContent,
     )
-    expect(rows[0]).toContain('How does Harness avoid forgetting?')
-    expect(rows[0]).toContain('Explore fallback')
-    expect(rows[1]).toContain('Harness benchmarks')
-    expect(rows).toContainEqual(expect.stringContaining('Harness handbook'))
-    expect(rows).toContainEqual(expect.stringContaining('Citation checks'))
+    expect(texts[0]).toContain('How does Harness avoid forgetting?')
+    expect(texts[0]).toContain('Explore fallback')
+    expect(texts[1]).toContain('Harness benchmarks')
+    expect(texts).toContainEqual(expect.stringContaining('Harness handbook'))
+    expect(texts).toContainEqual(expect.stringContaining('Citation checks'))
     expect(document.querySelector('[role="option"] mark')?.textContent).toBe(
       'Harness',
     )
@@ -252,13 +299,9 @@ describe('CommandPalette', () => {
   it('moves with the arrow keys and opens a conversation in its app with Enter', async () => {
     await open()
     await type('harness')
-    const selected = () =>
-      document
-        .querySelector('[role="option"][data-highlighted]')
-        ?.getAttribute('data-value')
-    expect(selected()).toBe('conversation c-1')
+    expect(highlighted()).toBe('conversation c-1')
     await press('ArrowDown')
-    expect(selected()).toBe('conversation c-3')
+    expect(highlighted()).toBe('conversation c-3')
     await press('Enter')
     expect(useHomeStore.getState().selectedApps[0]?.id).toBe('app-2')
     expect(useHomeStore.getState().selectedConversationId).toBe('c-3')
@@ -266,6 +309,24 @@ describe('CommandPalette', () => {
       container.querySelector('[data-testid="location"]')?.textContent,
     ).toBe('/home')
     expect(document.querySelector('[data-command-palette]')).toBeNull()
+  })
+
+  it('does not take Space in the empty field for a choice', async () => {
+    await open()
+    expect(highlighted()).toBeTruthy()
+    await press(' ')
+    expect(place()).toBe('/knowledge')
+    expect(document.querySelector('[data-command-palette]')).not.toBeNull()
+  })
+
+  it('offers nothing the previous person used', async () => {
+    recentDestinations.remember('/settings/profile')
+    await open()
+    expect(headings()[0]).toBe('Recent')
+    await act(async () =>
+      useAuthStore.setState({ user: { id: 'v', tenant_id: 't' } as UserInfo }),
+    )
+    expect(headings()).not.toContain('Recent')
   })
 
   it('cycles the search scope with Tab and Shift+Tab', async () => {
@@ -327,5 +388,203 @@ describe('CommandPalette', () => {
       )
     })
     expect(document.querySelector('[data-command-palette]')).toBeNull()
+  })
+
+  it('finds settings pages by either language, whatever the interface speaks', async () => {
+    await open()
+    // The whole list of them is the settings menu's.
+    expect(headings()).not.toContain('Settings')
+    await type('密钥')
+    expect(rows()).toEqual([
+      'settings /settings/model-providers',
+      'settings /settings/model-gateway',
+      'settings /settings/api/keys',
+      'ask',
+    ])
+    await type('reset password')
+    expect(document.querySelector('[role="option"]')?.textContent).toBe(
+      'User managementNeeds admin sign-in',
+    )
+    await press('Enter')
+    expect(place()).toBe('/settings/admin')
+  })
+
+  it('leads with the pages visited and commands used last, until a query', async () => {
+    await open()
+    expect(headings()).not.toContain('Recent')
+    await type('appearance')
+    await press('Enter')
+    await open()
+    await type('dark theme')
+    await press('Enter')
+
+    await open()
+    expect(headings()[0]).toBe('Recent')
+    // This page is where one is already, so it is not offered.
+    expect(rows().slice(0, 2)).toEqual(['theme dark', 'navigation /knowledge'])
+    expect(
+      rows().filter((row) => row === 'navigation /knowledge'),
+    ).toHaveLength(1)
+    await type('knowledge')
+    expect(headings()).not.toContain('Recent')
+  })
+
+  it('finds agents and connectors by name and opens each', async () => {
+    agents.mockResolvedValue({
+      canvas: [
+        { id: 'a-1', title: { en: 'Tide watcher' }, description: '' },
+        {
+          id: 'p-1',
+          title: 'Tide import',
+          description: '',
+          canvas_category: 'dataflow_canvas',
+        },
+      ],
+      total: 2,
+    } as unknown as AgentListResponse)
+    await open()
+    expect(agents).not.toHaveBeenCalled()
+    await type('tide')
+    await answered()
+    expect(headings()).toEqual(['Agents', 'Connectors'])
+    expect(rows()).toEqual(['agent a-1', 'agent p-1', 'connector mcp 1', 'ask'])
+    const click = (value: string) =>
+      act(async () =>
+        document.querySelector<HTMLElement>(`[data-value="${value}"]`)!.click(),
+      )
+    await click('agent p-1')
+    expect(place()).toBe('/agent/p-1?category=dataflow_canvas')
+    await open()
+    await type('tide')
+    await answered()
+    await click('connector mcp 1')
+    expect(place()).toBe('/settings/mcp?server=mcp%201')
+  })
+
+  describe('asking', () => {
+    beforeEach(() => {
+      useAuthStore.setState({
+        user: { id: 'u', tenant_id: 't' } as UserInfo,
+      })
+      useHomeActivity.setState({ activity: null })
+    })
+    afterEach(() => useAuthStore.setState({ user: null }))
+    const askRow = () =>
+      document.querySelector<HTMLElement>('[data-value="ask"]')
+
+    it('is offered last for anything typed, in every scope', async () => {
+      await open()
+      expect(askRow()).toBeNull()
+      await type('harness')
+      expect(rows().at(-1)).toBe('ask')
+      expect(askRow()!.textContent).toBe('Ask Cairvo: harnessNew chat')
+      expect(highlighted()).toBe('conversation c-1')
+      await press('Tab', { shiftKey: true })
+      expect(rows()).toEqual(['ask'])
+      await type('   ')
+      expect(askRow()).toBeNull()
+    })
+
+    it('is what Enter does when nothing matches, and leaves no trace', async () => {
+      await open()
+      await type('Will it rain on Friday?')
+      await answered()
+      expect(rows()).toEqual(['ask'])
+      expect(headings()).toEqual(['Nothing found. You can ask instead'])
+      expect(highlighted()).toBe('ask')
+      await press('Enter')
+      const question = useHomeStore.getState().question!
+      expect(question).toEqual({
+        id: expect.any(Number),
+        text: 'Will it rain on Friday?',
+        identity: 'u:t',
+      })
+      expect(place()).toBe('/home')
+      // The visit names the question and does not carry its words.
+      expect(
+        container.querySelector('[data-testid="state"]')?.textContent,
+      ).toBe(JSON.stringify({ question: question.id }))
+      expect(document.querySelector('[data-command-palette]')).toBeNull()
+      expect(JSON.stringify({ ...localStorage })).not.toContain('rain')
+    })
+
+    it('says that a running answer comes first', async () => {
+      useHomeActivity.setState({ activity: 'running' })
+      await open()
+      await type('later')
+      expect(askRow()!.textContent).toBe(
+        'Ask Cairvo: laterGoes in the message box',
+      )
+    })
+
+    it('gives way to a result that arrives late', async () => {
+      let arrive!: (page: AgentListResponse) => void
+      agents.mockReturnValue(
+        new Promise((resolve) => {
+          arrive = resolve
+        }),
+      )
+      await open()
+      await type('zebra')
+      expect(headings()).toEqual(['Searching…'])
+      expect(highlighted()).toBe('ask')
+      await act(async () =>
+        arrive({
+          canvas: [{ id: 'z', title: 'Zebra', description: '' }],
+          total: 1,
+        } as unknown as AgentListResponse),
+      )
+      await answered()
+      expect(rows()).toEqual(['agent z', 'ask'])
+      expect(highlighted()).toBe('agent z')
+    })
+
+    it('stays chosen when a late result pushes it down', async () => {
+      let arrive!: (page: AgentListResponse) => void
+      agents.mockReturnValue(
+        new Promise((resolve) => {
+          arrive = resolve
+        }),
+      )
+      await open()
+      await type('password')
+      const before = rows()
+      expect(highlighted()).toBe(before[0])
+      await press('ArrowUp')
+      expect(highlighted()).toBe('ask')
+      await act(async () =>
+        arrive({
+          canvas: [{ id: 'z', title: 'Password helper', description: '' }],
+          total: 1,
+        } as unknown as AgentListResponse),
+      )
+      await answered()
+      expect(rows()).toEqual(['agent z', ...before])
+      expect(highlighted()).toBe('ask')
+      await press('Enter')
+      expect(place()).toBe('/home')
+    })
+
+    it('waits for an IME to commit, by key and by pointer', async () => {
+      await open()
+      await type('yu')
+      await act(async () =>
+        input().dispatchEvent(
+          new CompositionEvent('compositionstart', { bubbles: true }),
+        ),
+      )
+      await press('Enter', { isComposing: true })
+      await act(async () => askRow()!.click())
+      expect(useHomeStore.getState().question).toBeNull()
+      expect(place()).toBe('/knowledge')
+
+      await act(async () =>
+        input().dispatchEvent(
+          new CompositionEvent('compositionend', { bubbles: true }),
+        ),
+      )
+      await act(async () => askRow()!.click())
+      expect(useHomeStore.getState().question?.text).toBe('yu')
+    })
   })
 })

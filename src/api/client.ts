@@ -441,41 +441,6 @@ class APIClient {
     })
   }
 
-  // 多文件上传
-  async uploadMultiple<T = any>(
-    endpoint: string,
-    files: File[],
-    additionalData?: Record<string, any>,
-    config?: Omit<RequestConfig, 'headers'>,
-  ): Promise<T> {
-    const formData = new FormData()
-
-    files.forEach((file) => {
-      // 显式传 file.name 作为文件名，防止 webkitdirectory 选择的文件
-      // 被浏览器自动使用 webkitRelativePath（含文件夹路径）作为文件名
-      formData.append(`files`, file, file.name)
-    })
-
-    if (additionalData) {
-      Object.entries(additionalData).forEach(([key, value]) => {
-        formData.append(key, value)
-      })
-    }
-
-    const token = config?.skipAuth ? null : this.getAuthToken()
-    const headers: HeadersInit = {}
-    if (token) {
-      headers.Authorization = `Bearer ${token}`
-    }
-
-    return this.request<T>(endpoint, {
-      ...config,
-      method: 'POST',
-      body: formData,
-      headers,
-    })
-  }
-
   // 下载文件
   async download(
     endpoint: string,
@@ -536,6 +501,7 @@ class APIClient {
     file: File,
     onProgress?: (percent: number) => void,
     signal?: AbortSignal,
+    options: { fields?: Record<string, string>; timeout?: number } = {},
   ): Promise<unknown> {
     const identity = this.captureIdentity()
     return uploadWithProgress({
@@ -543,9 +509,10 @@ class APIClient {
       file,
       onProgress,
       signal,
+      fields: options.fields,
       baseURL: this.baseURL,
       token: identity.token,
-      timeout: this.defaultTimeout,
+      timeout: options.timeout ?? this.defaultTimeout,
       onUnauthorized: () => this.handleUnauthorized(identity.isCurrent),
     })
   }

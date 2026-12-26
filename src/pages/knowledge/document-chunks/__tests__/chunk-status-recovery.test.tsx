@@ -167,7 +167,7 @@ it('reads the source instead of editing search highlights, and discards a late e
   vi.mocked(knowledgeAPI.document.listChunks).mockReturnValueOnce(
     delayed.promise,
   )
-  let operation: Promise<void> | undefined
+  let operation: Promise<boolean> | undefined
   await act(async () => {
     operation = controller.handleStartEdit(controller.list.chunks[1])
   })

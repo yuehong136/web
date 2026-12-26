@@ -1,5 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { prefersReducedMotion } from '@/themes/appearance'
+import {
+  rowInView,
+  scrollTopOfRow,
+  type ChatScrollMemory,
+  type ChatScrollPosition,
+} from './chat-scroll-position'
 
 /** Distance from the end of the content, in px, that still counts as "at the latest". */
 const LATEST_THRESHOLD_PX = 48
@@ -43,6 +49,11 @@ export interface ChatScrollFollowOptions {
   /** A reply is being prepared or streamed. */
   pending?: boolean
   anchorSelector?: string
+  /**
+   * Keeps the reader's place while the log is not on screen. Read once, when
+   * the log appears, and written when it goes. Must be a stable value.
+   */
+  memory?: ChatScrollMemory
 }
 
 export interface ChatScrollFollow {
@@ -70,6 +81,7 @@ export function useChatScrollFollow({
   anchorKey,
   pending = false,
   anchorSelector = CHAT_ANCHOR_SELECTOR,
+  memory,
 }: ChatScrollFollowOptions = {}): ChatScrollFollow {
   const [container, setContainer] = useState<HTMLElement | null>(null)
   const [content, setContent] = useState<HTMLElement | null>(null)
@@ -92,6 +104,12 @@ export function useChatScrollFollow({
   const pointerDown = useRef(false)
   /** When our own smooth scroll started; its in-between positions are not the reader's. */
   const smoothSince = useRef<number | null>(null)
+  /**
+   * The row to keep in its old place until the reader does something. Rows
+   * take their real height, and long answers their charts and outline, only
+   * some time after the log has appeared.
+   */
+  const returning = useRef<ChatScrollPosition['row']>(undefined)
   const pendingRef = useRef(pending)
   const attachedKey = useRef<{
     key: ChatScrollFollowOptions['anchorKey']
@@ -227,6 +245,7 @@ export function useChatScrollFollow({
   const scrollToLatest = useCallback(
     (behavior: ScrollBehavior = 'auto') => {
       const element = containerElement.current
+      returning.current = undefined
       mode.current = 'follow'
       anchor.current = null
       anchorTop.current = null
@@ -242,7 +261,7 @@ export function useChatScrollFollow({
    * pending (or it has none yet), otherwise the view opens at the latest.
    */
   const settle = useCallback(
-    (element: HTMLElement, behavior: ScrollBehavior) => {
+    (element: HTMLElement, behavior: ScrollBehavior, anchored = false) => {
       const questions = element.querySelectorAll<HTMLElement>(anchorSelector)
       const question = questions[questions.length - 1]
       const answered =
@@ -252,7 +271,8 @@ export function useChatScrollFollow({
             element.getBoundingClientRect().top +
             element.scrollTop) >
           ANSWERED_PX
-      if (question && (pendingRef.current || !answered)) {
+      if (question && (anchored || pendingRef.current || !answered)) {
+        returning.current = undefined
         mode.current = 'anchor'
         anchor.current = question
         // The view is heading to the new question, which is the latest.
@@ -270,6 +290,51 @@ export function useChatScrollFollow({
     },
     [anchorSelector, endOf, layoutAnchor, scrollTo, scrollToLatest, setSpace],
   )
+
+  /** Opens the log where the reader left it; false when that place is gone. */
+  const resume = useCallback(
+    (element: HTMLElement, position: ChatScrollPosition | null) => {
+      const top = position?.row && scrollTopOfRow(element, position.row)
+      if (position?.at === 'read' && typeof top === 'number') {
+        mode.current = 'read'
+        returning.current = position.row
+        scrollTo(element, top, 'auto')
+        syncLatest(element)
+        return true
+      }
+      if (!position || position.anchorKey !== attachedKey.current?.key)
+        return false
+      if (position.at === 'anchor') settle(element, 'auto', true)
+      else if (position.at === 'follow') scrollToLatest()
+      return position.at !== 'read'
+    },
+    [scrollTo, scrollToLatest, settle, syncLatest],
+  )
+  useLayoutEffect(() => {
+    if (!container || !memory) return
+    // Anywhere on the page: controls beside the log scroll it too.
+    const onInput = () => {
+      returning.current = undefined
+    }
+    const inputs = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const
+    const options = { capture: true, passive: true }
+    for (const type of inputs) window.addEventListener(type, onInput, options)
+    return () => {
+      for (const type of inputs)
+        window.removeEventListener(type, onInput, options)
+      const put = mode.current === 'anchor' ? anchorTop.current : null
+      // A collapsing reasoning panel can clamp the view by as much as the gap.
+      const anchored =
+        put !== null &&
+        (smoothSince.current !== null ||
+          Math.abs(container.scrollTop - put) <= ANCHOR_OFFSET_PX)
+      memory.write({
+        anchorKey: attachedKey.current?.key,
+        at: anchored ? 'anchor' : mode.current === 'follow' ? 'follow' : 'read',
+        row: returning.current ?? rowInView(container),
+      })
+    }
+  }, [container, memory])
 
   const isSelecting = useCallback(() => {
     if (pointerDown.current) return true
@@ -292,7 +357,7 @@ export function useChatScrollFollow({
     if (!container) return
     if (!attachedKey.current) {
       attachedKey.current = { key: anchorKey }
-      settle(container, 'auto')
+      if (!resume(container, memory?.read() ?? null)) settle(container, 'auto')
     }
     const smoothScrolling = () =>
       smoothSince.current !== null &&
@@ -379,7 +444,10 @@ export function useChatScrollFollow({
         bottom > container.clientHeight
       )
         mode.current = 'read'
-      if (mode.current === 'anchor') holdAnchor(container)
+      if (returning.current) {
+        const top = scrollTopOfRow(container, returning.current)
+        if (top !== null) scrollTo(container, top, 'auto')
+      } else if (mode.current === 'anchor') holdAnchor(container)
       else if (mode.current === 'follow' && !isSelecting())
         scrollTo(container, latestTop(container), 'auto')
       if (smoothScrolling()) {
@@ -403,6 +471,7 @@ export function useChatScrollFollow({
       }
       const movedUp = top < lastScrollTop.current
       lastScrollTop.current = top
+      if (returning.current) return
       const atLatest = syncLatest(container)
       // Scrolling up, or the browser clamping after content shrank (e.g. a
       // collapsing reasoning panel), stops following; coming back resumes it.
@@ -464,6 +533,8 @@ export function useChatScrollFollow({
     holdAnchor,
     isSelecting,
     latestTop,
+    memory,
+    resume,
     scrollTo,
     settle,
     syncLatest,

@@ -1,4 +1,6 @@
 import merge from 'lodash/merge'
+import omitBy from 'lodash/omitBy'
+import pick from 'lodash/pick'
 import { useMemo } from 'react'
 import { useFormBinding } from './use-form-binding'
 import type { RAGFlowNodeType } from '../types'
@@ -19,9 +21,17 @@ function isEmptyValue(value: unknown) {
   return false
 }
 
+const NONE: readonly string[] = []
+
+/**
+ * The saved values of a node over the defaults. The keys inside the `named`
+ * fields are names the user gave: a default merged into those would come back
+ * under its old name beside the new one.
+ */
 export function useFormValues(
   defaultValues: Record<string, unknown>,
   node?: RAGFlowNodeType,
+  named = NONE,
 ) {
   const binding = useFormBinding()
 
@@ -32,8 +42,11 @@ export function useFormValues(
       return defaultValues
     }
 
-    return merge({}, defaultValues, formData)
-  }, [binding?.formData, defaultValues, node?.data?.form])
+    return {
+      ...merge({}, defaultValues, formData),
+      ...omitBy(pick(formData, named), isEmptyValue),
+    }
+  }, [binding?.formData, defaultValues, named, node?.data?.form])
 
   return values
 }

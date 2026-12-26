@@ -120,8 +120,7 @@ it('labels a stopped round without claiming completion or configured steps as ex
         onToggleExpand={vi.fn()}
         onDocFilterChange={vi.fn()}
         onPrefill={vi.fn()}
-        onViewChunkDetail={vi.fn()}
-        onViewSummaryReference={vi.fn()}
+        onViewReference={vi.fn()}
       />,
     ),
   )
@@ -136,11 +135,11 @@ it('labels a stopped round without claiming completion or configured steps as ex
 it('shows each passage with its file kind and all three scores, never a missing score as zero', async () => {
   const onViewDetail = vi.fn()
   const chunk = {
-    chunk_id: 'c1',
-    text: 'Hybrid retrieval weights',
-    doc_id: 'd1',
-    docnm_kwd: 'Retrieval guide.pdf',
-    kb_id: 'kb',
+    id: 'c1',
+    content: 'Hybrid retrieval weights',
+    document_id: 'd1',
+    document_name: 'Retrieval guide.pdf',
+    dataset_id: 'kb',
     similarity: 0.824,
     vector_similarity: Number.NaN,
     term_similarity: 0.5,
@@ -148,7 +147,8 @@ it('shows each passage with its file kind and all three scores, never a missing 
   await act(async () =>
     root.render(
       <SearchChunkList
-        chunks={[chunk]}
+        passages={[{ chunk }]}
+        settled
         isLoading={false}
         onViewDetail={onViewDetail}
       />,
@@ -168,7 +168,7 @@ it('shows each passage with its file kind and all three scores, never a missing 
       .find((button) => button.textContent === 'Inspect source')!
       .click(),
   )
-  expect(onViewDetail).toHaveBeenCalledWith(chunk, [chunk])
+  expect(onViewDetail).toHaveBeenCalledWith(chunk)
 })
 
 it('offers start paths that prefill the question', async () => {

@@ -69,3 +69,17 @@ def main(arg1, arg2):
       },
     },
   } as const
+
+/** The template a script still is, word for word. */
+export function findCodeTemplate(
+  lang: string,
+  script: string | undefined,
+): CodeTemplateId | undefined {
+  const text = script?.replaceAll('\r\n', '\n').trim()
+  return Object.values(CodeTemplateId).find(
+    (id) =>
+      CodeTemplatePresetMap[id].scripts[
+        lang as ProgrammingLanguageValue
+      ]?.trim() === text,
+  )
+}

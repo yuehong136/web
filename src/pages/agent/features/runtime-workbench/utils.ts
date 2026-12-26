@@ -191,7 +191,7 @@ const extractRuntimeOutputContent = (data: unknown): string | undefined => {
   return content
 }
 
-const toDisplayValue = (value: unknown): string => {
+export const toDisplayValue = (value: unknown): string => {
   if (Array.isArray(value)) {
     return value
       .map((item) => toDisplayValue(item))

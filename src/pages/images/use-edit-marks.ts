@@ -20,7 +20,6 @@ export function useEditMarks(session: Session) {
   const [tool, setTool] = useState<Tool>(task.mode === 'strict' ? 'box' : 'pin')
   const [hidden, hide] = useState(false)
   const [width, setWidth] = useState(800)
-  const [zoom, setZoom] = useState(1)
   const [stack, setStack] = useState<History>({
     past: [],
     future: [],
@@ -140,8 +139,6 @@ export function useEditMarks(session: Session) {
     hide,
     width,
     setWidth,
-    zoom,
-    setZoom,
     capacity,
     amount,
     index,

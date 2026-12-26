@@ -214,7 +214,7 @@ it.each(localeCodes)(
       'settings.models.instances.editModelTypes',
       'settings.models.instances.nameTaken',
       'settings.models.instances.invalidName',
-      'settings.nav.channels',
+      'settings.filter.label',
       'channel.title',
     ]) {
       expect(instance.t(key)).not.toBe(key)

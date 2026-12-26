@@ -9,6 +9,7 @@ import { ProductCommandId, useApplicationCommands } from '@/lib/commands'
 import { DesktopActivity, useUIStore } from '@/stores/ui'
 import { desktopActivityIcons } from './desktop-navigation'
 import { BrandGlyph } from '../brand-glyph'
+import { HomeActivityMark, useHomeActivityLabel } from '../home-activity-mark'
 
 const activities = Object.values(DesktopActivity)
 
@@ -19,6 +20,8 @@ export const ActivityRail: React.FC = () => {
   const setActive = useUIStore((state) => state.setDesktopActivity)
   const setCollapsed = useUIStore((state) => state.setDesktopSidebarCollapsed)
   const avatar = useCurrentUserAvatar()
+  const homeActivity = useHomeActivityLabel()
+  const homeActivityId = React.useId()
 
   const selectActivity = (activity: DesktopActivity) => {
     setActive(activity)
@@ -44,8 +47,14 @@ export const ActivityRail: React.FC = () => {
           const Icon = desktopActivityIcons[activity]
           const label = t(`desktop.activities.${activity}`)
           const selected = activity === active
+          const note =
+            activity === DesktopActivity.WORK ? homeActivity : undefined
           return (
-            <Tooltip key={activity} content={label} position="right">
+            <Tooltip
+              key={activity}
+              content={note ? `${label}\n${note}` : label}
+              position="right"
+            >
               <button
                 type="button"
                 className={cn(
@@ -55,10 +64,21 @@ export const ActivityRail: React.FC = () => {
                     : 'text-fg-muted hover:bg-fill-hover hover:text-fg',
                 )}
                 aria-label={label}
+                aria-describedby={note && homeActivityId}
                 aria-pressed={selected}
                 onClick={() => selectActivity(activity)}
               >
-                <Icon className="size-icon-md" aria-hidden="true" />
+                <span className="relative">
+                  <Icon className="size-icon-md" aria-hidden="true" />
+                  {note && (
+                    <>
+                      <HomeActivityMark className="absolute -top-space-2xs -right-space-xs" />
+                      <span id={homeActivityId} className="sr-only">
+                        {note}
+                      </span>
+                    </>
+                  )}
+                </span>
               </button>
             </Tooltip>
           )

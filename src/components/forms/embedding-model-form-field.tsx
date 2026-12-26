@@ -69,8 +69,8 @@ export function EmbeddingModelFormField({
                 disabled={disabled || loading}
               />
             </FormControl>
+            <FormMessage className="mt-1" />
           </div>
-          <FormMessage />
         </FormItem>
       )}
     />

@@ -8,6 +8,8 @@ interface ChunkEditTagSectionProps {
   value: string[]
   onChange: (value: string[]) => void
   placeholder: string
+  /** Off for whole questions, which have commas of their own. */
+  splitCommas?: boolean
   variant: 'info' | 'warning'
 }
 
@@ -18,6 +20,7 @@ export const ChunkEditTagSection = ({
   value,
   onChange,
   placeholder,
+  splitCommas,
   variant,
 }: ChunkEditTagSectionProps) => (
   <div className="space-y-2">
@@ -35,6 +38,7 @@ export const ChunkEditTagSection = ({
         value={value}
         onChange={onChange}
         placeholder={placeholder}
+        splitCommas={splitCommas}
         variant={variant}
       />
     </div>

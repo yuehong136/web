@@ -3,9 +3,11 @@ import { RadioGroup } from '@base-ui/react/radio-group'
 import { Radio } from '@base-ui/react/radio'
 import { cn } from '@/lib/utils'
 import {
+  segmentedIndicatorClass,
   segmentedItemVariants,
   segmentedListVariants,
 } from './segmented-variants'
+import { useSlidingIndicator } from './use-sliding-indicator'
 
 export interface SegmentedControlOption<T extends string = string> {
   value: T
@@ -57,6 +59,9 @@ export function SegmentedControl<T extends string = string>({
   onKeyDownCapture,
   ...props
 }: SegmentedControlProps<T>) {
+  const indicatorRef = useSlidingIndicator<HTMLSpanElement>(
+    '[role="radio"][data-checked]',
+  )
   return (
     <RadioGroup
       {...props}
@@ -128,6 +133,13 @@ export function SegmentedControl<T extends string = string>({
           </Radio.Root>
         )
       })}
+      <span
+        ref={indicatorRef}
+        data-slot="sliding-indicator"
+        hidden
+        aria-hidden="true"
+        className={segmentedIndicatorClass}
+      />
     </RadioGroup>
   )
 }

@@ -2,11 +2,13 @@ import { act, StrictMode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { agentAPI } from '@/api/agent'
+import { RuntimeThoughtChain } from '../../runtime-workbench/components/runtime-thought-chain'
 import { RuntimeLogPanel } from '../../runtime-workbench/components/runtime-log-panel'
 import {
   AgentRuntimeStatus,
   type AgentRuntimeController,
 } from '../../runtime-workbench/types'
+import { buildRuntimeThoughtChainNodes } from '../../runtime-workbench/thought-chain-utils'
 import { createRuntimeRows } from '../../runtime-workbench/runtime-transcript'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
@@ -304,6 +306,54 @@ it('retains manual step selection across refresh and restricts navigation to the
     expect(host.textContent).toContain('First failed')
     await render([])
     expect(host.textContent).toBe('')
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+  }
+})
+
+it('finds the node of a log row, only on the canvas that ran it', async () => {
+  await setProductLanguage('en-US')
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const locate = vi.fn(() => true)
+  const render = (canvasId: string) =>
+    act(async () =>
+      root.render(
+        <TraceCanvasContext
+          value={{ canvasId: 'editor', canLocate: () => true, locate }}
+        >
+          <RuntimeThoughtChain
+            canvasId={canvasId}
+            nodes={buildRuntimeThoughtChainNodes([
+              {
+                event: 'node_finished',
+                data: {
+                  component_id: 'Agent:One',
+                  component_type: 'Agent',
+                  component_name: 'Check terms',
+                },
+              },
+            ])}
+          />
+        </TraceCanvasContext>,
+      ),
+    )
+  try {
+    await render('editor')
+    const find = () =>
+      Array.from(host.querySelectorAll('button')).find(
+        (button) => button.getAttribute('aria-label') === 'Show node on canvas',
+      )
+    await act(async () => find()!.click())
+    expect(locate).toHaveBeenCalledWith({
+      id: 'Agent:One',
+      type: 'Agent',
+      name: 'Check terms',
+    })
+    await render('another')
+    expect(find()).toBeUndefined()
   } finally {
     await act(async () => root.unmount())
     host.remove()

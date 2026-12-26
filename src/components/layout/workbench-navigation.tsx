@@ -7,7 +7,10 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 import { shallow } from 'zustand/vanilla/shallow'
 import { ROUTES } from '@/constants'
 import { useHomeStore } from '@/stores/home'
-import type { ContextRailGroup } from '@/components/patterns/context-rail'
+import type {
+  ContextRailGroup,
+  NavigationFilter,
+} from '@/components/patterns/context-rail'
 import { SidebarConversations } from '@/components/layout/SidebarConversations'
 import { navItems } from '@/components/layout/sidebar-config'
 import {
@@ -22,6 +25,8 @@ export interface SecondaryNavigation {
   title: string
   groups: ContextRailGroup[]
   backLink?: { href: string; label: string }
+  /** A search field over the groups. */
+  filter?: NavigationFilter
   content?: React.ReactNode
   contentOnly?: boolean
   /** An empty domain rail can yield its space without rewriting a preference. */

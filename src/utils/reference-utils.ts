@@ -1,6 +1,6 @@
 /**
  * 引用分组工具函数
- * 用于检测和分组连续出现的引用标记，支持图片轮播功能
+ * 用于检测和分组连续出现的引用标记
  */
 
 import type { ReferenceChunk } from './reference-replacer'
@@ -179,30 +179,17 @@ export function isImageChunk(chunk?: ReferenceChunk): boolean {
   return IMAGE_DOC_TYPES.includes(chunk?.doc_type ?? chunk?.doc_type_kwd ?? '')
 }
 
-/**
- * 判断一个引用分组是否应该显示为轮播
- *
- * 条件：
- * 1. 分组中至少有 2 个引用
- * 2. 所有引用对应的 chunk 都是图片类型
- *
- * @param group 引用分组
- * @param chunks 所有引用 chunk 数据
- * @returns 是否应该显示为轮播
- */
-export function shouldShowCarousel(
+/** 图片类型且带有可读取的图片 */
+export const hasPicture = (chunk?: ReferenceChunk): boolean =>
+  isImageChunk(chunk) && Boolean(chunk?.image_id)
+
+/** 连续引用的两处以上都是图片时，在正文原处直接展示图片 */
+export const isPictureGroup = (
   group: ReferenceGroup,
   chunks: ReferenceChunk[],
-): boolean {
-  // 至少需要 2 个图片才显示轮播
-  if (group.length < 2) return false
-
-  // 检查所有引用是否都是图片类型
-  return group.every((ref) => {
-    const chunk = getChunkByRefId(ref.id, chunks)
-    return chunk && isImageChunk(chunk)
-  })
-}
+): boolean =>
+  group.length > 1 &&
+  group.every(({ id }) => hasPicture(getChunkByRefId(id, chunks)))
 
 /**
  * 获取引用对应的 chunk 数据

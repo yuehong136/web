@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createQueryClient } from '@/lib/query-client'
 import { setProductLanguage } from '@/locales/i18n'
 import { ApiDocsPage } from '../api-docs-page'
-import {
-  buildCurlExample,
-  groupEndpoints,
-  resolveBaseUrl,
-  schemaType,
-} from '../api-schema'
+import { groupEndpoints, resolveBaseUrl, schemaType } from '../api-schema'
+import { SAMPLE_LANGUAGES } from '../request-samples'
+import { useSampleLanguage } from '../sample-language'
 import type { OpenAPISpec } from '@/types/api'
 
 const spec: OpenAPISpec = {
@@ -94,19 +92,25 @@ const flush = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
-const render = async () => {
+const render = async (hash = '') => {
+  const router = createMemoryRouter(
+    [{ path: '/settings/api/docs', element: <ApiDocsPage /> }],
+    { initialEntries: [{ pathname: '/settings/api/docs', hash }] },
+  )
   await act(async () =>
     root.render(
       <QueryClientProvider client={createQueryClient()}>
-        <ApiDocsPage />
+        <RouterProvider router={router} />
       </QueryClientProvider>,
     ),
   )
   for (let i = 0; i < 20 && !container.querySelector('[data-api-section]'); i++)
     await flush()
+  return router
 }
 
 beforeEach(async () => {
+  useSampleLanguage.setState({ language: 'curl' })
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   mocks.load.mockResolvedValue({ spec, source: 'static' })
   await setProductLanguage('en-US')
@@ -146,15 +150,97 @@ it('renders descriptions as Markdown with raw HTML shown as text', async () => {
 })
 
 it('scrolls to an endpoint from the contents and marks it current', async () => {
-  await render()
+  const router = await render()
   const target = container.querySelector<HTMLElement>('#api-list_datasets')!
   target.scrollIntoView = vi.fn()
   const link = container.querySelector<HTMLAnchorElement>(
-    'a[href="#api-list_datasets"]',
+    'nav a[href="/settings/api/docs#api-list_datasets"]',
   )!
   await act(async () => link.click())
   expect(target.scrollIntoView).toHaveBeenCalledOnce()
   expect(link.getAttribute('aria-current')).toBe('location')
+  // The address names the entry, so it can be shared, and going back works.
+  expect(router.state.location.hash).toBe('#api-list_datasets')
+  expect(
+    target
+      .querySelector('a[aria-label="Link to List datasets"]')
+      ?.getAttribute('href'),
+  ).toBe('/settings/api/docs#api-list_datasets')
+})
+
+it('opens at the entry its address names once the document is there', async () => {
+  const scrolled: string[] = []
+  const original = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = function () {
+    if (this.id) scrolled.push(this.id)
+  }
+  try {
+    await render('#api-create_chat')
+    expect(scrolled).toEqual(['api-create_chat'])
+    expect(
+      container.querySelector('nav a[aria-current="location"]')?.textContent,
+    ).toBe('POSTCreate chat')
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original
+  }
+})
+
+it('keeps the last entry marked where the document cannot scroll further', async () => {
+  let report: (id: string) => void = () => {}
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        report = (id) =>
+          callback(
+            [
+              {
+                isIntersecting: true,
+                target: document.getElementById(id)!,
+                boundingClientRect: { top: 0 },
+              } as unknown as IntersectionObserverEntry,
+            ],
+            this as unknown as IntersectionObserver,
+          )
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  const original = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = () => {}
+  try {
+    await render('#api-list_datasets')
+    const current = () =>
+      container.querySelector('nav a[aria-current="location"]')?.textContent
+    const scroller = container.querySelector('[data-scroll-root="api-docs"]')!
+    // The entry above it is the one near the top of the document.
+    await act(async () => report('api-create_chat'))
+    expect(current()).toBe('GETList datasets')
+    // Away from the end, the document decides again.
+    Object.defineProperty(scroller, 'scrollHeight', { value: 2000 })
+    await act(async () => report('api-create_chat'))
+    expect(current()).toBe('POSTCreate chat')
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original
+    vi.unstubAllGlobals()
+  }
+})
+
+it('shows every sample in the language chosen last', async () => {
+  await render()
+  const samples = () =>
+    Array.from(container.querySelectorAll('.api-sample pre')).map(
+      (sample) => sample.textContent,
+    )
+  expect(samples()[1]).toContain(`-d '{"name":"it'\\''s"}'`)
+  const python = Array.from(
+    container.querySelectorAll<HTMLElement>('[role="radio"]'),
+  ).find((option) => option.textContent === SAMPLE_LANGUAGES.python.label)!
+  await act(async () => python.click())
+  expect(samples()).toHaveLength(3)
+  for (const sample of samples()) expect(sample).toContain('import requests')
+  expect(localStorage.getItem('api-docs-sample-language')).toContain('python')
 })
 
 it('filters the contents and the document together', async () => {
@@ -187,7 +273,7 @@ it('explains a fallback to the bundled copy with fixed wording', async () => {
   expect(container.textContent).not.toContain('dynamic-fallback')
 })
 
-it('resolves schema references, groups by tag and quotes curl bodies', () => {
+it('resolves schema references and groups by tag', () => {
   expect(
     schemaType(spec, {
       type: 'array',
@@ -212,9 +298,6 @@ it('resolves schema references, groups by tag and quotes curl bodies', () => {
       'Other',
     ).map((group) => group.tag),
   ).toEqual(['Other', 'x'])
-  expect(buildCurlExample('POST', 'https://h/x', { name: "it's" })).toContain(
-    `-d '{"name":"it'\\''s"}'`,
-  )
   expect(
     resolveBaseUrl(undefined, { BASE_URL: 'https://v/' }, 'https://o'),
   ).toBe('https://v')

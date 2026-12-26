@@ -7,7 +7,7 @@ import {
 } from '../constant/tool-values'
 import { getOperatorDefaultForm } from '../operators/defaults'
 import { useCallback, useMemo } from 'react'
-import type { Edge, ReactFlowInstance } from '@xyflow/react'
+import type { Edge, ReactFlowInstance, XYPosition } from '@xyflow/react'
 import { Position } from '@xyflow/react'
 import { humanId } from 'human-id'
 import { t } from 'i18next'
@@ -256,19 +256,18 @@ export function useAddNode(
 
       const { getNode, getParentIdById, nodes } = useGraphStore.getState()
       if (sourceNodeId) {
+        // No edge crosses the border of a container: next to a node outside
+        // one, the new node stays outside too.
         const sourceParentId = getParentIdById(sourceNodeId)
-        if (sourceParentId) {
-          const parent = getNode(sourceParentId)
-          if (parent) {
-            const halfW = (parent.width || 0) / 2
-            return {
-              parentId: sourceParentId,
-              position: {
-                x: absPosition.x - parent.position.x + halfW,
-                y: absPosition.y - parent.position.y,
-              },
-            }
-          }
+        const parent = getNode(sourceParentId)
+        if (!sourceParentId || !parent) return undefined
+        const halfW = (parent.width || 0) / 2
+        return {
+          parentId: sourceParentId,
+          position: {
+            x: absPosition.x - parent.position.x + halfW,
+            y: absPosition.y - parent.position.y,
+          },
         }
       }
 
@@ -361,7 +360,7 @@ export function useAddNode(
         nodeId?: string
         position: Position
         id?: string
-        isFromConnectionDrag?: boolean
+        place?: { position: XYPosition; parentId?: string }
       } = {
         position: Position.Right,
       },
@@ -389,9 +388,15 @@ export function useAddNode(
         const isIteration =
           type === Operator.Iteration || type === Operator.Loop
 
-        const parentCtx = isBottomSubAgent
-          ? undefined
-          : resolveParentContext(type, params.nodeId, nextPosition)
+        const { place } = params
+        const placedIn = place?.parentId
+          ? { parentId: place.parentId, position: place.position }
+          : undefined
+        const parentCtx = place
+          ? placedIn
+          : isBottomSubAgent
+            ? undefined
+            : resolveParentContext(type, params.nodeId, nextPosition)
         const parentNode = parentCtx?.parentId
           ? getNode(parentCtx.parentId)
           : undefined
@@ -399,7 +404,9 @@ export function useAddNode(
         const nextNodePosition =
           parentCtx && isIterationContainerNode(parentNode)
             ? clampIterationChildPosition(parentCtx.position)
-            : parentCtx?.position || nextPosition || { x: 0, y: 0 }
+            : place?.position ||
+              parentCtx?.position ||
+              nextPosition || { x: 0, y: 0 }
 
         const newNode = {
           id: `${type}:${humanId()}`,
@@ -496,12 +503,11 @@ export function useAddNode(
   )
 
   const addNoteNode = useCallback(
-    (mouse: { clientX: number; clientY: number }) => {
+    (mouse: { clientX: number; clientY: number }) =>
       addCanvasNode(Operator.Note)({
         clientX: mouse.clientX,
         clientY: mouse.clientY,
-      })
-    },
+      }),
     [addCanvasNode],
   )
 

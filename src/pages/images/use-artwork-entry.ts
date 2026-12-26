@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import type { ImageBatch } from '@/api/image-generations'
 import {
   useArtworkSupport,
@@ -18,6 +19,15 @@ export function useArtworkEntry() {
   const importer = useImportVersion()
   const [library, setLibrary] = useState(false)
   const [target, open] = useState<StudioTarget>()
+  // The page stays through a navigation that ends on it. The open work does not:
+  // whoever confirmed leaving unsaved changes expects it to be gone.
+  const { key } = useLocation()
+  const [entry, setEntry] = useState(key)
+  if (entry !== key) {
+    setEntry(key)
+    setLibrary(false)
+    open(undefined)
+  }
   const caps = support.data
   const enter = (batch: ImageBatch, index: number) => {
     if (

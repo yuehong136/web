@@ -12,6 +12,6 @@ export function onDemandPanel<Props extends object>(
   return lazyPanel(
     load,
     undefined,
-    'fixed top-20 right-space-md z-50 rounded-radius-lg border border-line-subtle bg-raised p-space-md shadow-elevation-medium',
+    'fixed top-(--editor-top) right-space-md z-50 mt-space-md rounded-radius-lg border border-line-subtle bg-raised p-space-md shadow-elevation-medium',
   )
 }

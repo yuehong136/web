@@ -33,9 +33,12 @@ export function LabelCard({ children, className, ...props }: LabelCardProps) {
 export function LLMLabelCard({
   llmId,
   toolsAttached = false,
+  hasDefault = false,
 }: {
   llmId?: string
   toolsAttached?: boolean
+  /** Without a model of its own, the node runs with the default one. */
+  hasDefault?: boolean
 }) {
   const { t } = useTranslation()
   const { myLLMs } = useFetchMyLLMs()
@@ -49,7 +52,9 @@ export function LLMLabelCard({
     !isInvalidLlm &&
     selectedModelToolSupport(myLLMs, llmId) === false
   const displayName =
-    resolvedLlm.modelName || llmId || t('agent.canvas.defaultModel')
+    resolvedLlm.modelName ||
+    llmId ||
+    t(hasDefault ? 'agent.canvas.defaultModel' : 'flow.selectModel')
 
   return (
     <LabelCard

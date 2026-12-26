@@ -1,78 +1,25 @@
-import { useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Upload } from 'lucide-react'
-import { cn } from '@/lib/utils'
-
-/** Files in a drop, skipping folders (the upload dialog takes those). */
-export function droppedFiles(event: DragEvent): File[] {
-  const items = [...event.dataTransfer.items]
-  if (!items.length) return [...event.dataTransfer.files]
-  return items
-    .filter(
-      (item) =>
-        item.kind === 'file' && item.webkitGetAsEntry?.()?.isDirectory !== true,
-    )
-    .map((item) => item.getAsFile())
-    .filter((file): file is File => file !== null)
-}
-
-const carriesFiles = (event: DragEvent) =>
-  [...event.dataTransfer.types].includes('Files')
-
-interface DocumentDropHintProps {
-  /** Opens the upload dialog, with the dropped files when there are any. */
-  onUpload: (files?: File[]) => void
-  disabled?: boolean
-}
+import { preloadUploads } from '../../uploads/load'
 
 /**
- * The "drop files here" strip above the documents: a button that opens the
- * upload dialog, and a drop target that opens it with the dropped files.
+ * The strip above the documents: opens the upload dialog, and says that files
+ * can be dropped anywhere on the page.
  */
-export function DocumentDropHint({
-  onUpload,
-  disabled = false,
-}: DocumentDropHintProps) {
+export function DocumentDropHint({ onUpload }: { onUpload: () => void }) {
   const { t } = useTranslation()
-  const [over, setOver] = useState(false)
-
   return (
     <button
       type="button"
       data-slot="document-drop-hint"
-      data-drag-over={over || undefined}
-      disabled={disabled}
-      onClick={() => onUpload()}
-      onDragEnter={(event) => {
-        if (!carriesFiles(event)) return
-        event.preventDefault()
-        setOver(true)
-      }}
-      onDragOver={(event) => {
-        if (!carriesFiles(event)) return
-        event.preventDefault()
-        event.dataTransfer.dropEffect = 'copy'
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(event) => {
-        if (!carriesFiles(event)) return
-        event.preventDefault()
-        setOver(false)
-        const files = droppedFiles(event)
-        if (files.length) onUpload(files)
-      }}
-      className={cn(
-        'mx-space-md mb-space-sm hidden shrink-0 items-center gap-space-sm rounded-radius-lg border border-dashed px-space-base py-space-sm text-left text-sm text-fg-muted outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-line-focus disabled:pointer-events-none disabled:opacity-50 sm:flex',
-        over
-          ? 'border-line-focus bg-accent-soft'
-          : 'border-accent-soft bg-accent-soft hover:border-line-focus',
-      )}
+      onClick={onUpload}
+      onPointerEnter={preloadUploads}
+      onFocus={preloadUploads}
+      className="mx-space-md mb-space-sm hidden shrink-0 items-center gap-space-sm rounded-radius-lg border border-dashed border-accent-soft bg-accent-soft px-space-base py-space-sm text-left text-sm text-fg-muted outline-hidden transition-colors hover:border-line-focus focus-visible:ring-2 focus-visible:ring-line-focus sm:flex"
     >
       <Upload className="size-icon-md shrink-0 text-accent-fg" aria-hidden />
       <span className="min-w-0 truncate">
-        {over
-          ? t('knowledge.documents.dropHint.release')
-          : t('knowledge.documents.dropHint.idle')}
+        {t('knowledge.documents.dropHint.idle')}
       </span>
       <span className="hidden min-w-0 truncate text-xs text-fg-subtle lg:inline">
         {t('knowledge.documents.dropHint.formats')}

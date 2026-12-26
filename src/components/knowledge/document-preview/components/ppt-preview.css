@@ -32,12 +32,22 @@ html[data-theme='dark'] .ppt-previewer .slide-wrapper {
   color-scheme: light !important;
 }
 
+/* The slide a cited passage is on. */
+.ppt-previewer .pptx-preview-slide-wrapper[data-source-passage] {
+  outline: 3px solid var(--color-accent-solid);
+  outline-offset: 3px;
+}
+
+/* The library makes its list one slide high and scrolls inside it, on black.
+   The slides stand one below the other instead, and the reader scrolls. */
 .ppt-previewer .pptx-preview-wrapper {
   display: flex;
+  height: auto !important;
   flex-direction: column;
   align-items: center;
   gap: 24px;
-  padding: 24px;
+  overflow: visible !important;
+  background: transparent !important;
 }
 
 /* canvas 明确 display:block 防 Tailwind preflight 将其 inline 化导致底部间隙 */

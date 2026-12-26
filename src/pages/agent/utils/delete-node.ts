@@ -4,13 +4,13 @@ import { NodeHandleId, Operator } from '../constant'
 import type { RAGFlowNodeType } from '../types'
 import { isIterationStartNode } from '../iteration-layout'
 
-/** The same ownership rules apply to menu actions and React Flow's keyboard
- * deletion. Normal output edges do not make a node part of its source. */
-export function canvasDeletion(
+/** `ids` with everything that belongs to them: the children of a container,
+ * an agent's tool node and its sub-agents. Normal output edges do not make a
+ * node part of its source. */
+export function withOwnedNodes(
   nodes: RAGFlowNodeType[],
   edges: Edge[],
-  requestedNodes: string[],
-  requestedEdges: string[] = [],
+  ids: string[],
 ) {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const owned = new Map<string, string[]>()
@@ -33,17 +33,37 @@ export function canvasDeletion(
     }
   }
 
-  const pending = requestedNodes.filter((id) => {
-    const node = byId.get(id)
-    return node && node.deletable !== false && !isIterationStartNode(node)
-  })
-  const removed = new Set<string>()
+  const pending = [...ids]
+  const all = new Set<string>()
   for (const id of pending) {
-    const node = byId.get(id)
-    if (!node || removed.has(id) || node.data.label === Operator.Begin) continue
-    removed.add(id)
+    if (!byId.has(id) || all.has(id)) continue
+    all.add(id)
     for (const child of owned.get(id) ?? []) pending.push(child)
   }
+  return all
+}
+
+/** The same ownership rules apply to menu actions and React Flow's keyboard
+ * deletion. */
+export function canvasDeletion(
+  nodes: RAGFlowNodeType[],
+  edges: Edge[],
+  requestedNodes: string[],
+  requestedEdges: string[] = [],
+) {
+  const requested = new Set(requestedNodes)
+  const removed = withOwnedNodes(
+    nodes,
+    edges,
+    nodes.flatMap((node) =>
+      requested.has(node.id) &&
+      node.deletable !== false &&
+      node.data.label !== Operator.Begin &&
+      !isIterationStartNode(node)
+        ? [node.id]
+        : [],
+    ),
+  )
   const explicit = new Set(requestedEdges)
   return {
     nodes: nodes.filter((node) => removed.has(node.id)),

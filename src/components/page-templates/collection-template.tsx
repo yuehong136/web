@@ -215,7 +215,7 @@ export function CollectionTemplate({
 }
 
 /** Indeterminate 2px bar; decorative, the body carries aria-busy. */
-function RefreshBar() {
+export function RefreshBar() {
   return (
     <div
       aria-hidden="true"

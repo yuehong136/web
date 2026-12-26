@@ -14,6 +14,7 @@ const parsers = vi.hoisted(() => ({
 
 vi.mock('../components/docx-document', () => ({
   renderDocxDocument: parsers.docx,
+  setPreviewMarks: () => undefined,
   stepDocxZoom: (zoom: number, direction: number) => zoom + direction * 25,
 }))
 vi.mock('@js-preview/excel', () => ({

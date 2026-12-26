@@ -40,10 +40,7 @@ export const FileList = memo(function FileList({
     <div className="animate-in space-y-3 duration-(--motion-page) fade-in slide-in-from-bottom-2">
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-3">
-          <h4
-            className="text-sm font-medium"
-            style={{ color: 'var(--color-fg)' }}
-          >
+          <h4 className="text-sm font-medium text-fg">
             {texts.selectedFiles(files.length, maxFileCount)}
           </h4>
           <div className="flex items-center gap-2 text-xs">
@@ -84,9 +81,6 @@ export const FileList = memo(function FileList({
           'scrollbar-thin space-y-2 overflow-y-auto pr-1',
           listMaxHeight,
         )}
-        style={{
-          scrollbarColor: 'var(--color-line-strong) transparent',
-        }}
       >
         {files.map((file, index) => (
           <FileCard
@@ -102,19 +96,10 @@ export const FileList = memo(function FileList({
         ))}
       </div>
 
-      <div
-        className="flex items-center justify-between px-1 pt-3 text-xs"
-        style={{
-          color: 'var(--color-fg-subtle)',
-          borderTop: '1px solid var(--color-line-subtle)',
-        }}
-      >
+      <div className="flex items-center justify-between border-t border-line-subtle px-1 pt-3 text-xs text-fg-subtle">
         <span className="flex items-center gap-1">
           <span>{texts.totalSize}</span>
-          <span
-            className="font-medium"
-            style={{ color: 'var(--color-fg-muted)' }}
-          >
+          <span className="font-medium text-fg-muted">
             {formatBytes(stats.totalSize)}
           </span>
         </span>

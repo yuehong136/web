@@ -7,6 +7,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/lib/toast'
 import { copyToClipboard } from '@/lib/utils'
+import { checkGraph } from '../validation/graph-checks'
+import { GraphIssues } from './graph-issues'
 import type { VersionDialogProps } from './index'
 
 export function Publication({
@@ -20,6 +22,8 @@ export function Publication({
   onOpenExplore,
   onOpenWebhook,
   timestamp,
+  draft,
+  hideModal,
 }: VersionDialogProps & { timestamp: Intl.DateTimeFormat }) {
   const { t } = useTranslation()
   const field = useId()
@@ -27,6 +31,8 @@ export function Publication({
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [published, setPublished] = useState(false)
+  // Read once: the canvas cannot be edited behind this dialog.
+  const [issues] = useState(() => (draft ? checkGraph(draft()) : []))
   const publish = async () => {
     if (lock.current || publishLoading) return
     lock.current = true
@@ -88,6 +94,7 @@ export function Publication({
           {t('agent.delivery.version.releaseHint')}
         </p>
       </div>
+      {issues.length > 0 && <GraphIssues issues={issues} onOpen={hideModal} />}
       {!tokenReady && (
         <p className="text-xs leading-relaxed text-fg-muted">
           {t('agent.delivery.version.tokenMissing')}
@@ -102,7 +109,9 @@ export function Publication({
         {t(
           busy || publishLoading
             ? 'agent.delivery.version.publishing'
-            : 'agent.delivery.version.publish',
+            : issues.length
+              ? 'agent.delivery.checks.publishAnyway'
+              : 'agent.delivery.version.publish',
         )}
       </Button>
       {published && publishedShareUrl && (

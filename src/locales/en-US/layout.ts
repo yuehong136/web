@@ -37,6 +37,12 @@ export default {
       settings: 'Settings',
       logout: 'Log out',
     },
+    /** Marks on the Home entry: a reply goes on while another page is open. */
+    homeActivity: {
+      running: 'Writing a reply',
+      ready: 'New reply',
+      interrupted: 'The reply didn’t finish',
+    },
     invitations: {
       title: 'Team invitations',
       pending_one: '{{count}} pending invitation',
@@ -87,7 +93,7 @@ export default {
       appearance: 'Appearance',
       modelProviders: 'Model providers',
       modelGateway: 'Model gateway',
-      mcp: 'Connectors',
+      mcp: 'Connectors · MCP',
       datasource: 'Data sources',
       datasourceDetail: 'Data source configuration',
       channels: 'Channels',
@@ -97,7 +103,7 @@ export default {
       userManagement: 'User management',
       loginMethods: 'Sign-in methods',
       loginSignup: 'Sign-in & sign-up',
-      sandbox: 'Code execution environment',
+      sandbox: 'Sandbox execution',
       systemStatus: 'System status',
       login: 'Sign in',
       register: 'Sign up',

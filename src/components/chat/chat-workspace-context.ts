@@ -7,8 +7,9 @@ export type EvidenceView = 'sources' | 'chunks'
 
 export interface EvidenceOptions {
   view?: EvidenceView
-  /** Chunks the answer cites; the panel marks the rest as not cited. */
-  cited?: ReferenceChunk[]
+  /** Chunks the answer cites; the panel marks the rest as not cited. `null`
+   * while that is not known yet: then nothing is said of any chunk. */
+  cited?: ReferenceChunk[] | null
 }
 
 export interface ChatWorkspaceActions {
@@ -20,6 +21,12 @@ export interface ChatWorkspaceActions {
     references: ReferenceChunk[],
     messageId?: string,
     options?: EvidenceOptions,
+  ) => void
+  /** The evidence behind a message changed: what is open in it stays open. */
+  updateReferences?: (
+    messageId: string,
+    references: ReferenceChunk[],
+    cited: ReferenceChunk[] | null,
   ) => void
 }
 

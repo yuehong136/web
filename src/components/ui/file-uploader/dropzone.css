@@ -1,0 +1,68 @@
+/* The drop area. Files over the page wake it; files over the area pull two
+   sheets out from behind the mark and lift it off the ground. */
+.dropzone {
+  transition: var(--motion-panel) var(--ease-out);
+  transition-property: background-color, border-color, box-shadow;
+}
+
+/* Two views of one height: the open area and the row trade places. */
+.dropzone-view {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: var(--motion-page) var(--ease-out);
+  transition-property: grid-template-rows, opacity;
+}
+.dropzone-view[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.dropzone-view > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dropzone-body,
+.dropzone-sheet,
+.dropzone-lift,
+.dropzone-tile {
+  transition: var(--motion-page) var(--ease-spring);
+  transition-property: translate, rotate, scale;
+}
+.dropzone-sheet {
+  opacity: 0;
+  transition-property: translate, rotate, opacity;
+}
+.dropzone-tile {
+  transition: var(--motion-panel) var(--ease-out);
+  transition-property: color, border-color, box-shadow;
+}
+
+/* The button steps aside during a drag, so the rest takes the middle. */
+.dropzone:not([data-state='idle']) .dropzone-body {
+  translate: 0 1.25rem;
+}
+.dropzone[data-state='ready'] .dropzone-lift,
+.dropzone[data-state='idle']:hover .dropzone-lift {
+  translate: 0 -0.25rem;
+}
+.dropzone[data-state='over'] .dropzone-lift {
+  translate: 0 -0.5rem;
+  scale: 1.1;
+}
+.dropzone[data-state='over'] .dropzone-sheet {
+  translate: -1.25rem 0.25rem;
+  rotate: -12deg;
+  opacity: 1;
+}
+.dropzone[data-state='over'] .dropzone-sheet + .dropzone-sheet {
+  translate: 1.25rem 0.25rem;
+  rotate: 12deg;
+}
+.dropzone[data-state='over'] .dropzone-tile {
+  animation: dropzone-hover 1.4s var(--ease-in-out) infinite alternate;
+}
+@keyframes dropzone-hover {
+  to {
+    translate: 0 -0.25rem;
+  }
+}

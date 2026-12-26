@@ -109,6 +109,7 @@ export default {
         answer: '回答',
         relatedQuestions: '相关问题',
         noSummary: '本轮没有可导出的 AI 总结。',
+        sources: '引用来源',
       },
     },
     deleteDialog: {

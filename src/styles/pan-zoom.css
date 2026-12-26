@@ -1,0 +1,44 @@
+@import './layer-order.css';
+
+/* A viewport and the picture `usePanZoom` moves inside it. The hook writes the
+ * picture's size and offset; a stepped change (wheel notch, button, key) glides
+ * there, a drag or pinch follows the hand without delay. */
+@layer components {
+  .pan-zoom {
+    position: relative;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .pan-zoom-content {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    flex: none;
+  }
+
+  .pan-zoom-content[data-motion] {
+    transition: var(--motion-panel) var(--ease-out);
+    transition-property: width, height, transform;
+  }
+
+  .pan-zoom-content[data-motion='notch'] {
+    transition-duration: var(--motion-fast);
+  }
+
+  .pan-zoom[data-hold],
+  .pan-zoom[data-drag][data-overflow] {
+    cursor: grab;
+  }
+
+  /* Holding Space lends the pointer to the viewport. */
+  .pan-zoom[data-hold] > .pan-zoom-content {
+    pointer-events: none;
+  }
+
+  .pan-zoom[data-panning] {
+    cursor: grabbing;
+  }
+}

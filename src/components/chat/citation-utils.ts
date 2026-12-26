@@ -8,6 +8,17 @@ export function getCitationNumber(
   return chunk.reference_index ?? references.indexOf(chunk) + 1
 }
 
+/**
+ * Whether the answer cites this chunk. A caller that lists no citations means
+ * all of them; `undefined` is the result while they are not known yet.
+ */
+export function isCitedChunk(
+  chunk: ReferenceChunk,
+  cited: ReferenceChunk[] | null | undefined,
+): boolean | undefined {
+  return cited === null ? undefined : !cited || cited.includes(chunk)
+}
+
 /** Short file-type badge: the document extension, or WEB for web results. */
 export function getSourceBadge(chunk: ReferenceChunk): string {
   const extension = chunk.document_name?.match(/\.([a-z0-9]{1,5})$/i)?.[1]

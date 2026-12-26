@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { JsonViewer } from '../form/components/json-viewer'
-import { cn, copyToClipboard } from '@/lib/utils'
+import { copyToClipboard } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import { Check, Copy, Loader2, Play, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -211,9 +211,7 @@ export function WebhookSheet({
     <Sheet open onOpenChange={hideModal} modal={false} disablePointerDismissal>
       <SheetContent
         showOverlay={false}
-        className={cn(
-          'top-20 flex h-[calc(100vh-5rem)] w-[min(720px,90vw)] flex-col',
-        )}
+        className="top-(--editor-top) flex h-auto w-[min(720px,90vw)] flex-col"
       >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-space-sm">
@@ -244,6 +242,7 @@ export function WebhookSheet({
               <Button
                 variant="outline"
                 size="icon"
+                aria-label={`${t('common.copy')} ${t('agent.delivery.webhook.url')}`}
                 onClick={handleCopyUrl}
                 className="shrink-0"
               >

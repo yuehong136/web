@@ -41,7 +41,11 @@ function LiveLog({ controller }: RuntimeLogPanelProps) {
         {t('agent.runtimePanel.logPanel.nodeTimeline')}
       </h3>
       {nodes.length ? (
-        <RuntimeThoughtChain key={controller.currentMessageId} nodes={nodes} />
+        <RuntimeThoughtChain
+          key={controller.currentMessageId}
+          nodes={nodes}
+          canvasId={controller.canvasId}
+        />
       ) : (
         <p className="text-sm text-fg-muted">
           {controller.loading

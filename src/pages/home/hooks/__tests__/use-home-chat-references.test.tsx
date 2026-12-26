@@ -8,6 +8,7 @@ import { toast } from '@/lib/toast'
 import { setProductLanguage } from '@/locales/i18n'
 import type { DialogApp } from '@/types/api'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
+import { resetHomeSession } from '../../session/home-session'
 import { useHomeChat } from '../useHomeChat'
 import {
   answerFrame,
@@ -116,6 +117,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  resetHomeSession()
   container.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()

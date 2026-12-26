@@ -95,7 +95,8 @@ export const AlertDialogContent: React.FC<
       document.body.style.overflow = 'hidden'
     }
     return () => {
-      document.body.style.overflow = 'unset'
+      // An inline value left behind would outrank the lock of a Dialog.
+      document.body.style.overflow = ''
     }
   }, [open])
 

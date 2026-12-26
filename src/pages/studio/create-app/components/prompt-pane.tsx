@@ -113,6 +113,7 @@ export function PromptPane({
               </Button>
             </PopoverTrigger>
             <PopoverContent
+              aria-label={t('studio.editor.variables')}
               className="w-80 max-w-full space-y-space-sm"
               align="start"
             >
@@ -187,7 +188,11 @@ export function PromptPane({
                 <Ellipsis className="size-icon-sm" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="grid w-48 gap-space-xs" align="end">
+            <PopoverContent
+              aria-label={t('studio.editor.moreFormat')}
+              className="grid w-48 gap-space-xs"
+              align="end"
+            >
               {(
                 [
                   ['bold', '**', '**'],

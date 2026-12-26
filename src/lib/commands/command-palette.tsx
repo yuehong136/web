@@ -9,20 +9,25 @@ import {
 import { X } from 'lucide-react'
 import { QueryClientContext } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router-dom'
 import { Command } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
 import { KbdShortcut } from '@/components/ui/kbd'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { usePaletteAskItem } from './palette-ask-item'
 import { usePaletteEntityItems } from './palette-entity-items'
 import {
   groupInScope,
   highlightMatch,
+  leadWithRecent,
   PALETTE_GROUPS,
   PALETTE_SCOPES,
   usePaletteCommandItems,
+  type PaletteGroup,
   type PaletteItem,
   type PaletteScope,
 } from './palette-items'
+import { recentDestinations } from './recent-destinations'
 import type { ProductCommand } from './types'
 
 interface CommandPaletteProps {
@@ -33,8 +38,9 @@ interface CommandPaletteProps {
 }
 
 /**
- * ⌘/Ctrl K palette: commands and destinations plus recent conversations,
- * knowledge bases and apps, grouped, with a scope switch (Tab cycles it).
+ * ⌘/Ctrl K palette: commands, workspace and settings pages plus conversations,
+ * knowledge bases, apps, agents and connectors, grouped, with a scope switch
+ * (Tab cycles it). Whatever is typed can also be asked in a new conversation.
  */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   commands,
@@ -110,10 +116,14 @@ const PaletteWithEntities = (props: PaletteState) => {
   return <PaletteResults {...props} entities={entities} />
 }
 
-const groupLabels: Record<(typeof PALETTE_GROUPS)[number], string> = {
+const groupLabels: Record<Exclude<PaletteGroup, 'ask'>, string> = {
+  recent: 'desktop.commands.palette.groups.recent',
   conversations: 'desktop.commands.palette.groups.conversations',
   knowledge: 'desktop.commands.palette.groups.knowledge',
   apps: 'desktop.commands.palette.groups.apps',
+  agents: 'desktop.commands.palette.groups.agents',
+  connectors: 'desktop.commands.palette.groups.connectors',
+  settings: 'desktop.commands.palette.groups.settings',
   navigation: 'desktop.commands.palette.groups.navigation',
   commands: 'desktop.commands.palette.groups.commands',
 }
@@ -137,7 +147,13 @@ const PaletteResults = ({
     onExecute,
     onClose,
   })
-  const items = [...entities.items, ...commandItems]
+  const askItem = usePaletteAskItem(query, onClose)
+  const recents = recentDestinations.use()
+  const { pathname } = useLocation()
+  const found = [...entities.items, ...commandItems]
+  const items = askItem
+    ? [...found, askItem]
+    : leadWithRecent(found, recents, pathname)
   const scopeLabel = (value: PaletteScope) =>
     t(`desktop.commands.palette.scopes.${value}`)
   const cycleScope = (step: number) => {
@@ -148,13 +164,29 @@ const PaletteResults = ({
       ],
     )
   }
-  const groups = PALETTE_GROUPS.filter((group) =>
-    groupInScope(group, scope),
-  ).map((group) => ({
+  const visible = items.filter((item) => groupInScope(item.group, scope))
+  // Alone, the row that asks says why it is; results are set off by a line.
+  const askHeading =
+    visible.length > 1
+      ? undefined
+      : entities.loading
+        ? t('desktop.commands.palette.searching')
+        : t('desktop.commands.palette.nothingFound')
+  const groups = PALETTE_GROUPS.map((group) => ({
     id: group,
-    heading: t(groupLabels[group]),
-    items: items.filter((item) => item.group === group),
+    heading: group === 'ask' ? askHeading : t(groupLabels[group]),
+    className:
+      group === 'ask' && !askHeading
+        ? 'mt-space-xs border-t border-line-subtle pt-space-xs'
+        : undefined,
+    items: visible.filter((item) => item.group === group),
   }))
+  const select = (item: PaletteItem) => {
+    // Pages are remembered when they are visited, from wherever that was.
+    if (item.recent && !item.recent.startsWith('/'))
+      recentDestinations.remember(item.recent)
+    item.run()
+  }
 
   return (
     <Command
@@ -168,6 +200,9 @@ const PaletteResults = ({
         placeholder: t('desktop.commands.searchPlaceholder'),
         className: 'text-base',
         onKeyDown: (event) => {
+          // In an empty field the list takes Space for a choice and would leave
+          // the page; here it can only be the start of what is typed.
+          if (event.key === ' ' && !query) event.preventDefault()
           if (
             event.key !== 'Tab' ||
             event.altKey ||
@@ -216,7 +251,7 @@ const PaletteResults = ({
           ? t('desktop.commands.palette.searching')
           : t('desktop.commands.empty')
       }
-      onSelect={(item) => item.run()}
+      onSelect={select}
       footer={
         <footer
           id={hintsId}
@@ -248,7 +283,9 @@ const PaletteResults = ({
         <>
           {item.icon}
           <span className="min-w-0 truncate">
-            {highlightMatch(item.title, query)}
+            {item.group === 'ask'
+              ? item.title
+              : highlightMatch(item.title, query)}
           </span>
           {item.subtitle ? (
             <span className="min-w-0 shrink-2 truncate text-xs text-fg-subtle">

@@ -24,7 +24,7 @@ export function GraphToolbar({
     : t('knowledge.graph.controls.fullscreen')
 
   return (
-    <div className="absolute right-space-md bottom-space-md z-10 flex flex-col gap-space-2xs rounded-radius-lg border border-line bg-surface p-space-2xs shadow-elevation-medium">
+    <div className="kg-card kg-toolbar">
       <Tooltip content={t('knowledge.graph.controls.zoomIn')}>
         <Button
           variant="ghost"

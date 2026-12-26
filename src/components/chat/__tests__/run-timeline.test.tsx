@@ -221,6 +221,77 @@ it('reports observed zero hits without inventing a disclosure for an empty log',
   expect(host.querySelectorAll('button')).toHaveLength(1)
 })
 
+it('says what deep research looks up, then how much it found, in the interface language', async () => {
+  await act(async () => setProductLanguage('zh-CN'))
+  const log = [
+    'Searching by `差旅住宿标准`...',
+    'Retrieval 12 results in 1834.6ms',
+    'Checking the sufficiency for retrieved information.',
+    'Next step is to search for the following questions:',
+    ' - 海外出差是否适用',
+    'Searching by `海外出差 住宿`...',
+  ]
+  const show = (
+    status: 'loading' | 'complete',
+    content: string[],
+    hits?: number,
+  ) =>
+    act(async () =>
+      root.render(
+        <RunTimeline
+          nodes={[]}
+          phase={status === 'loading' ? 'running' : 'completed'}
+          retrieval={{ status, content: content.join('\n'), hits }}
+        />,
+      ),
+    )
+  await show('loading', log.slice(0, 1))
+  // The list of steps is fetched for the first log, before it is opened. Until
+  // it is here the plain log shows, so the search is named either way.
+  expect(host.querySelector('.run-step-content')?.textContent).toContain(
+    '差旅住宿标准',
+  )
+  await act(async () => vi.dynamicImportSettled())
+  const title = () => host.querySelector('.run-trace-summary')!
+  expect(title().textContent).toBe('正在检索：差旅住宿标准')
+  expect(title().querySelector('.text-shimmer')).not.toBeNull()
+  await act(async () => host.querySelector('button')!.click())
+  await show('loading', log)
+  expect(title().textContent).toBe('正在检索：海外出差 住宿')
+  const steps = [...host.querySelectorAll('.research-activity ol > li')]
+  expect(steps.map((step) => step.textContent)).toEqual([
+    '检索“差旅住宿标准”',
+    '命中 12 个片段1.8秒',
+    '核对资料是否足够回答',
+    '还要查清这些问题海外出差是否适用',
+    '检索“海外出差 住宿”',
+  ])
+  expect(steps[3].querySelectorAll('ul > li')).toHaveLength(1)
+  const done = [
+    ...log,
+    'Retrieval 5 results in 40.2ms',
+    "Yes, the retrieved information is sufficient for '住宿标准'.",
+    'Rerank model unavailable',
+  ]
+  await show('complete', done, 14)
+  expect(host.querySelector('button')?.getAttribute('aria-expanded')).toBe(
+    'true',
+  )
+  // The passages behind the answer are not those a search found: the first one
+  // alone reports 12 below this title.
+  expect(title().textContent).toBe('检索 2 次选出 14 个片段')
+  await act(async () => setProductLanguage('en-US'))
+  expect(title().textContent).toBe('2 searches14 passages kept')
+  await act(async () => setProductLanguage('zh-CN'))
+  expect(host.querySelector('.research-activity')?.textContent).toContain(
+    '资料已足够回答“住宿标准”Rerank model unavailable',
+  )
+  await show('complete', done)
+  expect(title().textContent).toBe('检索 2 次命中 17 个片段')
+  await act(async () => setProductLanguage('en-US'))
+  expect(title().textContent).toBe('2 searches17 passages found')
+})
+
 it('summarizes observed outcomes without hiding a failed tool behind a successful answer', async () => {
   await act(async () => setProductLanguage('zh-CN'))
   await act(async () =>

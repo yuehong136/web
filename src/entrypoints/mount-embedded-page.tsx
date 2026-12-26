@@ -5,8 +5,8 @@ import {
   RouterProvider,
 } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { Toaster } from 'sonner'
 import { RouteDocument } from '@/components/layout/route-document'
+import { AppToaster } from '@/components/ui/app-toaster'
 import { handleCaughtApplicationError } from '@/components/ui/error-boundary'
 import { AppTooltipProvider } from '@/components/ui/tooltip-provider'
 import { useDocumentLocale } from '@/hooks/use-document-locale'
@@ -18,7 +18,6 @@ import {
   ShellLocaleBoundary,
 } from '@/locales/locale-boundary'
 import { ErrorFallback } from '@/pages/error'
-import { useResolvedAppearance } from '@/themes'
 import {
   EMBEDDED_DOCUMENT_PATHS,
   type EmbeddedDocument,
@@ -29,7 +28,6 @@ import { ClientRuntime } from './runtime-selection'
 type EmbeddedRouter = ReturnType<typeof createBrowserRouter>
 
 function EmbeddedApplication({ router }: { router: EmbeddedRouter }) {
-  const appearance = useResolvedAppearance()
   useDocumentLocale()
   return (
     <QueryClientProvider client={queryClient}>
@@ -39,12 +37,7 @@ function EmbeddedApplication({ router }: { router: EmbeddedRouter }) {
           onError={handleCaughtApplicationError}
         />
       </AppTooltipProvider>
-      <Toaster
-        theme={appearance.resolvedMode === 'dark' ? 'dark' : 'light'}
-        position="top-right"
-        richColors
-        closeButton
-      />
+      <AppToaster />
     </QueryClientProvider>
   )
 }

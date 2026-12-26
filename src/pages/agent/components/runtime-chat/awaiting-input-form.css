@@ -1,0 +1,89 @@
+/* The questions a paused run asks, in the chat, the share page and the widget. */
+/* A definite width: the row around it is only as wide as what it holds. */
+.awaiting-input-form {
+  display: grid;
+  gap: var(--space-md);
+  width: 36rem;
+  max-width: 100%;
+  margin-top: var(--space-base);
+  padding: var(--space-md);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.awaiting-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-sm);
+}
+
+.awaiting-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--control-height-lg);
+  padding: var(--space-xs) var(--space-base);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-weight: normal;
+  line-height: var(--text-sm--line-height);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+
+.awaiting-card:hover {
+  background: var(--color-fill-hover);
+}
+
+.awaiting-card:has([data-checked]) {
+  border-color: var(--color-accent-solid);
+  background: var(--color-accent-soft);
+}
+
+.awaiting-card:has(:focus-visible) {
+  outline: 2px solid var(--color-line-focus);
+  outline-offset: 1px;
+}
+
+/* The card carries the ring; one around the dot as well would be noise. */
+.awaiting-card :focus-visible {
+  box-shadow: none;
+}
+
+.awaiting-card:has(:disabled) {
+  cursor: not-allowed;
+}
+
+.awaiting-card kbd {
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+.awaiting-cards[data-keyed] kbd {
+  opacity: 1;
+}
+
+.awaiting-input-form [data-invalid] .awaiting-card {
+  border-color: var(--color-danger-line);
+}
+.awaiting-input-form
+  [data-invalid]
+  :is(input, textarea, button[role='combobox']) {
+  border-color: var(--color-danger-solid);
+}
+
+@media (pointer: coarse) {
+  .awaiting-card kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .awaiting-card,
+  .awaiting-card kbd {
+    transition: none;
+  }
+}

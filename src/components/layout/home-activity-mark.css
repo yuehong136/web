@@ -1,0 +1,31 @@
+.home-activity-mark {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-solid);
+  animation: home-activity-arrive var(--motion-panel) var(--ease-spring);
+}
+/* The token is zero under reduced motion, which leaves the hollow mark still:
+   writing and finished stay apart without colour or movement. */
+.home-activity-mark[data-home-activity='running'] {
+  border: 1.5px solid var(--color-accent-solid);
+  background: none;
+  animation: home-activity-breathe calc(var(--motion-page) * 6)
+    var(--ease-in-out) infinite alternate;
+}
+.home-activity-mark[data-home-activity='interrupted'] {
+  background: var(--color-warning-solid);
+}
+
+@keyframes home-activity-arrive {
+  from {
+    scale: 0;
+  }
+}
+@keyframes home-activity-breathe {
+  from {
+    opacity: 0.45;
+    scale: 0.75;
+  }
+}

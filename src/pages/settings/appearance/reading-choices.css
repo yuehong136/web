@@ -1,0 +1,17 @@
+@layer components {
+  .palette-swatch {
+    border-color: transparent;
+  }
+  @media (hover: hover) {
+    .group:hover > .palette-swatch {
+      border-color: var(--color-line-strong);
+    }
+  }
+  .group > .peer:checked ~ .palette-swatch {
+    border-color: var(--color-fg);
+  }
+  .peer:focus-visible ~ .palette-swatch {
+    outline: 2px solid var(--color-line-focus);
+    outline-offset: 2px;
+  }
+}

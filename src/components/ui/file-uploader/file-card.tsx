@@ -28,7 +28,7 @@ export const FileCard = memo(function FileCard({
 }: FileCardProps) {
   const IconComponent = getFileIcon(file.name)
   const colors = getFileColor(file.name)
-  const ext = file.name?.split('.').pop()?.toUpperCase() || 'FILE'
+  const ext = /\.([^.]+)$/.exec(file.name ?? '')?.[1].toUpperCase()
 
   const isImage = file.type?.startsWith('image/') ?? false
   const [imgError, setImgError] = useState(false)
@@ -36,27 +36,21 @@ export const FileCard = memo(function FileCard({
   return (
     <div
       className={cn(
-        'group relative flex items-center gap-3 rounded-xl transition-all duration-(--motion-page)',
-        'border border-transparent hover:shadow-md',
+        'flex animate-in items-center gap-3 rounded-radius-lg border transition-colors duration-(--motion-panel) fade-in slide-in-from-top-1 motion-reduce:animate-none',
         compact ? 'p-2' : 'p-3',
-        file.status === 'error' && 'bg-danger-soft ring-1 ring-danger-line',
-        file.status === 'success' && 'bg-success-soft ring-1 ring-success-line',
-        file.status === 'uploading' && 'bg-info-soft ring-1 ring-info-line',
-        !file.status || file.status === 'pending'
-          ? 'hover:border-[var(--color-line)]'
-          : '',
+        file.status === 'error'
+          ? 'border-danger-line bg-danger-soft'
+          : file.status === 'success'
+            ? 'border-success-line bg-success-soft'
+            : file.status === 'uploading'
+              ? 'border-info-line bg-info-soft'
+              : 'border-line-subtle bg-sunken hover:border-line',
       )}
-      style={{
-        backgroundColor:
-          file.status === 'pending' || !file.status
-            ? 'var(--color-sunken)'
-            : undefined,
-      }}
     >
       <div
         className={cn(
-          'relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg transition-transform duration-(--motion-panel) group-hover:scale-105',
-          compact ? 'h-10 w-10' : 'h-12 w-12',
+          'flex shrink-0 items-center justify-center overflow-hidden rounded-radius-md',
+          compact ? 'size-9' : 'size-10',
         )}
         style={{ backgroundColor: colors.bg }}
       >
@@ -69,43 +63,27 @@ export const FileCard = memo(function FileCard({
           />
         ) : (
           <IconComponent
-            className={compact ? 'h-5 w-5' : 'h-6 w-6'}
+            aria-hidden="true"
+            className="size-5"
             style={{ color: colors.text }}
           />
         )}
-        <span
-          className={cn(
-            'absolute -right-0.5 -bottom-0.5 rounded px-1 py-0.5 font-bold uppercase',
-            compact ? 'text-[8px]' : 'text-[9px]',
-          )}
-          style={{
-            backgroundColor: colors.accent,
-            color: colors.bg,
-            lineHeight: '1',
-            boxShadow: 'var(--elevation-low)',
-          }}
-        >
-          {ext.slice(0, 4)}
-        </span>
       </div>
 
       <div className="min-w-0 flex-1 space-y-1">
         <Tooltip content={file.name}>
           <p
             className={cn(
-              'truncate font-medium',
-              compact ? 'max-w-[200px] text-xs' : 'max-w-[280px] text-sm',
+              'truncate font-medium text-fg',
+              compact ? 'text-xs' : 'text-sm',
             )}
-            style={{ color: 'var(--color-fg)' }}
           >
             {file.name}
           </p>
         </Tooltip>
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={cn('tabular-nums', compact ? 'text-[10px]' : 'text-xs')}
-            style={{ color: 'var(--color-fg-subtle)' }}
-          >
+          <span className="text-xs text-fg-subtle tabular-nums">
+            {ext ? `${ext} · ` : ''}
             {formatBytes(file.size)}
           </span>
           {file.status === 'success' && (
@@ -147,13 +125,14 @@ export const FileCard = memo(function FileCard({
           )}
       </div>
 
-      <div className="flex items-center gap-1 opacity-0 transition-opacity duration-(--motion-panel) group-hover:opacity-100">
+      <div className="flex items-center gap-1">
         {file.status === 'error' && onRetry && (
           <Tooltip content={texts.retryUpload}>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
+              aria-label={`${texts.retryUpload} ${file.name}`}
               onClick={() => onRetry(index)}
               className="h-7 w-7"
             >
@@ -166,21 +145,14 @@ export const FileCard = memo(function FileCard({
             type="button"
             variant="ghost"
             size="icon-sm"
+            aria-label={`${texts.removeFile} ${file.name}`}
             onClick={() => onRemove(index)}
-            className="h-7 w-7"
-            style={{ color: 'var(--color-fg-subtle)' }}
+            className="h-7 w-7 text-fg-subtle"
           >
             <X className="h-4 w-4" />
           </Button>
         </Tooltip>
       </div>
-
-      <div
-        className="pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-(--motion-page) group-hover:opacity-100"
-        style={{
-          background: `radial-gradient(circle at 50% 50%, ${colors.bg} 0%, transparent 70%)`,
-        }}
-      />
     </div>
   )
 })

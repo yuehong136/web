@@ -1,10 +1,12 @@
 import { cn } from '@/lib/utils'
 import type { PropsWithChildren } from 'react'
-import { forwardRef, useContext, useMemo } from 'react'
+import { forwardRef, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AgentInstanceContext } from '../../context'
-
-export type NodeRuntimeStatus = 'idle' | 'running' | 'success' | 'error'
+import {
+  AgentInstanceContext,
+  nodeRunStatus,
+  type NodeRuntimeStatus,
+} from '../../context'
 
 interface NodeWrapperProps extends PropsWithChildren {
   selected?: boolean
@@ -52,36 +54,12 @@ const STATUS_LABEL = {
 export const NodeWrapper = forwardRef<HTMLDivElement, NodeWrapperProps>(
   ({ children, selected, className, id }, ref) => {
     const { t } = useTranslation()
-    const {
-      currentSendLoading,
-      startButNotFinishedNodeIds = [],
-      successNodeIds = [],
-      errorNodeIds = [],
-      nodeElapsedMap = {},
-    } = useContext(AgentInstanceContext)
-
-    const status = useMemo<NodeRuntimeStatus>(() => {
-      if (!id) return 'idle'
-      if (currentSendLoading && startButNotFinishedNodeIds.includes(id)) {
-        return 'running'
-      }
-      if (errorNodeIds.includes(id)) return 'error'
-      if (successNodeIds.includes(id)) return 'success'
-      return 'idle'
-    }, [
-      currentSendLoading,
-      errorNodeIds,
-      id,
-      startButNotFinishedNodeIds,
-      successNodeIds,
-    ])
-
-    const elapsedLabel = useMemo(() => {
-      if (!id || (status !== 'success' && status !== 'error')) {
-        return undefined
-      }
-      return formatElapsed(nodeElapsedMap[id])
-    }, [id, nodeElapsedMap, status])
+    const instance = useContext(AgentInstanceContext)
+    const status = id ? nodeRunStatus(instance, id) : 'idle'
+    const elapsedLabel =
+      id && (status === 'success' || status === 'error')
+        ? formatElapsed(instance.nodeElapsedMap?.[id])
+        : undefined
 
     const statusLabel = status === 'idle' ? undefined : t(STATUS_LABEL[status])
 

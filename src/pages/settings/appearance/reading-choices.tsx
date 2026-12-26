@@ -17,6 +17,7 @@ import {
   type AppearancePreset,
 } from '@/themes'
 import { PreferenceChoiceGroup } from '@/components/patterns/preference-choice-group'
+import './reading-choices.css'
 
 const featured: AppearancePreset[] = ['ink', 'pine', 'paperBlue']
 const palettes = [
@@ -61,7 +62,7 @@ export function PaletteChoices() {
                 checked={selected}
                 onChange={() => setAppearance({ preset: id })}
               />
-              <span className="flex aspect-square w-full max-w-9 items-center justify-center rounded-full border-2 border-transparent p-0.5 group-hover:border-line-strong peer-checked:border-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-line-focus">
+              <span className="palette-swatch flex aspect-square w-full max-w-9 items-center justify-center rounded-full border-2 p-0.5">
                 <ScopedTheme as="span" preset={id}>
                   <span
                     aria-hidden="true"

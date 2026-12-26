@@ -57,6 +57,8 @@ export const getSlackFormFields = (
     type: FormFieldType.Tag,
     placeholder: t('datasource.slack.channelsPlaceholder'),
     tooltip: t('datasource.slack.channelsTip'),
+    // Read as patterns if wanted, such as ^team-.{1,8}$.
+    splitCommas: false,
     showWhen: { field: 'slackChannelScope', value: 'selected' },
   },
   {

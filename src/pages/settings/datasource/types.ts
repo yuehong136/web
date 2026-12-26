@@ -188,6 +188,8 @@ export interface FormFieldConfig {
   tooltip?: string
   defaultValue?: any
   options?: Array<{ label: string; value: string }>
+  /** Off where a tag may hold a comma, so a pasted one stays whole. */
+  splitCommas?: boolean
   showWhen?: FormFieldShowWhen | FormFieldShowWhen[]
   validate?: (value: unknown) => true | string
   step?: number

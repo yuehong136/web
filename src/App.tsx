@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { Toaster } from 'sonner'
+import { AppToaster } from '@/components/ui/app-toaster'
 import { handleCaughtApplicationError } from '@/components/ui/error-boundary'
 import { AppTooltipProvider } from '@/components/ui/tooltip-provider'
 import { queryClient } from './lib/query-client'
@@ -9,7 +9,6 @@ import { getAppRouter } from './lib/router'
 import { initializeStores } from './stores'
 import { useDocumentLocale } from '@/hooks/use-document-locale'
 import { PlatformProvider, type ApplicationComposition } from './platform'
-import { useResolvedAppearance } from '@/themes'
 
 /**
  * TanStack Query devtools are a development aid. Their floating button sits
@@ -31,9 +30,6 @@ export interface ApplicationProps {
 }
 
 export function Application({ composition }: ApplicationProps) {
-  const appearance = useResolvedAppearance()
-  const isDark = appearance.resolvedMode === 'dark'
-
   // 初始化stores
   useEffect(() => {
     initializeStores()
@@ -50,12 +46,7 @@ export function Application({ composition }: ApplicationProps) {
             onError={handleCaughtApplicationError}
           />
         </AppTooltipProvider>
-        <Toaster
-          theme={isDark ? 'dark' : 'light'}
-          position="top-right"
-          richColors
-          closeButton
-        />
+        <AppToaster />
         {QueryDevtools ? (
           <Suspense fallback={null}>
             <QueryDevtools initialIsOpen={false} />

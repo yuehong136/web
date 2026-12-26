@@ -32,6 +32,8 @@ export interface SourceStripProps {
   references: ReferenceChunk[]
   /** Chunks the answer cites, in citation order. */
   cited: ReferenceChunk[]
+  /** What "show all" lists, when that is more than `references`. */
+  found?: number
   onOpen: (chunk: ReferenceChunk) => void
   onShowAll: () => void
 }
@@ -43,6 +45,7 @@ export interface SourceStripProps {
 export function SourceStrip({
   references,
   cited,
+  found = references.length,
   onOpen,
   onShowAll,
 }: SourceStripProps) {
@@ -53,7 +56,7 @@ export function SourceStrip({
   if (!references.length) return null
   // A retrieval hit is not evidence that the answer actually cited it.
   if (!cited.length) {
-    const label = t('chat.thread.retrieved', { count: references.length })
+    const label = t('chat.thread.retrieved', { count: found })
     return (
       <section aria-label={label} data-source-strip className="min-w-0">
         <button
@@ -133,7 +136,7 @@ export function SourceStrip({
               )}
             >
               {t('chat.thread.retrievedCited', {
-                count: references.length,
+                count: found,
                 cited: cited.length,
               })}
             </button>
@@ -199,7 +202,7 @@ export function SourceStrip({
                 FOCUS,
               )}
             >
-              {t('chat.thread.allSources', { count: references.length })}
+              {t('chat.thread.allSources', { count: found })}
               <ChevronRight aria-hidden="true" className="size-icon-xs" />
             </button>
           </TraceCollapsibleContent>

@@ -1,0 +1,42 @@
+/* On the edge of a docked form. */
+.node-form-handle {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  left: 0;
+  width: 0.5rem;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+  outline: none;
+}
+.node-form-handle::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 0.125rem;
+  background: var(--color-line-focus);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+.node-form-handle:hover::after,
+.node-form-handle:focus-visible::after,
+[data-resizing] .node-form-handle::after {
+  opacity: 1;
+}
+
+/* The breakpoints in the node forms ask for the window, which is wide while
+ * their column is narrow: there, what they lay side by side goes in rows. */
+[data-node-form] {
+  container: node-form / inline-size;
+}
+@container node-form (width < 32rem) {
+  /* The names in a variable shorten instead of running out of the field. */
+  .prompt-editor-variable-node {
+    max-width: 100%;
+  }
+  [data-node-form] [class*=':grid-cols-'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

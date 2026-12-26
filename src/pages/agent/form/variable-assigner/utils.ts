@@ -1,6 +1,6 @@
 import type { useTranslation } from 'react-i18next'
-import camelCase from 'lodash/camelCase.js'
 import { VariableAssignerLogicalNumberOperatorLabelMap } from '../../constant'
+import { copyKey } from '../../utils/copy-key'
 
 export function getVariableAssignerOperatorLabel(
   t: ReturnType<typeof useTranslation>['t'],
@@ -10,7 +10,7 @@ export function getVariableAssignerOperatorLabel(
     return ''
   }
 
-  const labelKey = camelCase(
+  const labelKey = copyKey(
     VariableAssignerLogicalNumberOperatorLabelMap[
       operator as keyof typeof VariableAssignerLogicalNumberOperatorLabelMap
     ] || operator,

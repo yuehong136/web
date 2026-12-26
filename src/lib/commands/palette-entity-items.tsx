@@ -1,10 +1,16 @@
 import * as React from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { MessageSquare } from 'lucide-react'
+import { MessageSquare, Plug, Workflow } from 'lucide-react'
+import { agentAPI } from '@/api/agent'
 import { ROUTES } from '@/constants'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import { agentQueryKeys } from '@/hooks/agent-query-keys'
 import {
   chatKeys,
   mergeConversations,
@@ -14,15 +20,22 @@ import {
 import { useConversationTitles } from '@/hooks/use-conversation-titles'
 import { useDialogApps } from '@/hooks/use-dialog-apps'
 import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
+import { mcpServerListQueryOptions } from '@/hooks/use-mcp-request'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { buildAgentCanvasPath, resolveLocalizedText } from '@/lib/agent-entry'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { useHomeStore } from '@/stores/home'
 import type { DialogApp } from '@/types/api'
 import { formatRelativeTime } from '@/utils/conversation-utils'
-import { matchesQuery, type PaletteItem } from './palette-items'
+import { MCP_PATH } from '@/pages/settings/settings-routes'
+import { matchesQuery } from './match'
+import type { PaletteItem } from './palette-items'
 
 /** Rows per data group; the palette is a jump list, not a browser. */
 const GROUP_LIMIT = 6
+
+/** The list Home reads for its connectors; the names are matched here. */
+const connectorsQuery = mcpServerListQueryOptions({ page_size: 100 })
 
 const byRecent = <T extends { update_time?: number }>(items: T[]) =>
   [...items].sort((a, b) => (b.update_time ?? 0) - (a.update_time ?? 0))
@@ -33,7 +46,8 @@ const byRecent = <T extends { update_time?: number }>(items: T[]) =>
  * already in the Query cache plus the current Home app, matched by title. A
  * query also reads the pages of those lists that are not loaded yet.
  * Knowledge bases use the list endpoint's `keywords`; apps are matched by name
- * in the shared app list.
+ * in the shared app list. Agents and connectors are looked up only while
+ * searching: without a query their own pages are one "Go to" away.
  */
 export const usePaletteEntityItems = (
   query: string,
@@ -51,6 +65,18 @@ export const usePaletteEntityItems = (
     { keywords: keywords || undefined, page_size: 8 },
   )
 
+  const searching = query.trim().length > 0
+  const { data: agentPage, isFetching: agentsLoading } = useQuery({
+    queryKey: agentQueryKeys.names(keywords),
+    queryFn: () => agentAPI.listAgents({ keywords, page: 1, page_size: 8 }),
+    enabled: searching && keywords.length > 0,
+    placeholderData: keepPreviousData,
+  })
+  const { data: connectorPage, isLoading: connectorsLoading } = useQuery({
+    ...connectorsQuery,
+    enabled: searching,
+  })
+
   const appsById = React.useMemo(() => {
     const map = new Map<string, DialogApp>(apps.map((app) => [app.id, app]))
     if (homeApp) map.set(homeApp.id, homeApp)
@@ -67,7 +93,6 @@ export const usePaletteEntityItems = (
         ? [{ appId, pages: data.pages }]
         : []
     })
-  const searching = query.trim().length > 0
   const partial = cachedLists
     .filter(
       ({ appId, pages }) =>
@@ -185,19 +210,89 @@ export const usePaletteEntityItems = (
         run: () => openApp(app, null),
       }))
 
+    const agentItems = (searching ? (agentPage?.canvas ?? []) : [])
+      .map((agent) => ({
+        agent,
+        title: resolveLocalizedText(agent.title, '', getCurrentLanguage()),
+        description: resolveLocalizedText(
+          agent.description,
+          '',
+          getCurrentLanguage(),
+        ),
+      }))
+      .filter(
+        ({ title, description }) =>
+          title && matchesQuery(`${title} ${description}`, query),
+      )
+      .slice(0, GROUP_LIMIT)
+      .map<PaletteItem>(({ agent, title, description }) => ({
+        value: `agent ${agent.id}`,
+        group: 'agents',
+        title,
+        subtitle: description || undefined,
+        icon: agent.avatar ? (
+          <EntityAvatar
+            name={title}
+            src={agent.avatar}
+            seed={agent.id}
+            size="2xs"
+          />
+        ) : (
+          <Workflow
+            className="size-icon-sm text-fg-subtle"
+            aria-hidden="true"
+          />
+        ),
+        run: () => {
+          navigate(buildAgentCanvasPath(agent.id, agent))
+          onClose()
+        },
+      }))
+
+    const connectorItems = (searching ? (connectorPage?.mcp_servers ?? []) : [])
+      .filter((server) =>
+        matchesQuery(`${server.name} ${server.description ?? ''}`, query),
+      )
+      .slice(0, GROUP_LIMIT)
+      .map<PaletteItem>((server) => ({
+        value: `connector ${server.id}`,
+        group: 'connectors',
+        title: server.name,
+        subtitle: server.description || undefined,
+        icon: (
+          <Plug className="size-icon-sm text-fg-subtle" aria-hidden="true" />
+        ),
+        run: () => {
+          navigate(`${MCP_PATH}?server=${encodeURIComponent(server.id)}`)
+          onClose()
+        },
+      }))
+
     return {
-      items: [...conversationItems, ...knowledgeItems, ...appItems],
+      items: [
+        ...conversationItems,
+        ...knowledgeItems,
+        ...appItems,
+        ...agentItems,
+        ...connectorItems,
+      ],
       loading:
         appsLoading ||
         knowledgeLoading ||
+        agentsLoading ||
+        connectorsLoading ||
         titles.isSearching ||
         keywords !== query.trim(),
     }
   }, [
+    agentPage,
+    agentsLoading,
     apps,
     appsById,
     appsLoading,
     cachedLists,
+    connectorPage,
+    connectorsLoading,
     keywords,
     knowledgeBases,
     knowledgeLoading,
@@ -205,6 +300,7 @@ export const usePaletteEntityItems = (
     onClose,
     partial,
     query,
+    searching,
     t,
     titles,
   ])

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { FormOpening } from '../../hooks/use-show-drawer'
 import type { AgentOperatorDefinition } from '@/types/agent'
 import type { MCPServer } from '@/types/mcp'
 import type { Operator } from '../../constant'
@@ -8,8 +9,14 @@ export interface FormSheetProps {
   open: boolean
   node: RAGFlowNodeType | undefined
   onClose: () => void
-  runtimeDrawerVisible?: boolean
   canvasId?: string
+  /** The column the form is docked in, how wide it is and can be made.
+   * Without one it opens as a sheet. */
+  dock?: { element: HTMLElement | null; width: number; max: number }
+  /** The width of the sheet, when it opens over the run panel. */
+  width?: number
+  /** Decides whether a docked form takes the focus. */
+  opening?: FormOpening
 }
 
 export interface SelectedToolContext {

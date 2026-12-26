@@ -70,7 +70,7 @@ function navigate(event: KeyboardEvent<HTMLButtonElement>) {
       else {
         const parent = button.closest('ul')
         if (parent !== list)
-          parent?.parentElement?.querySelector('button')?.focus()
+          parent?.closest('li')?.querySelector('button')?.focus()
       }
       return
     }
@@ -139,20 +139,22 @@ function FileTreeNode({
             <FolderIcon aria-hidden="true" />
             <span className="truncate">{node.name}</span>
           </CollapsibleTrigger>
-          <CollapsibleContent
-            render={<ul aria-label={node.name} />}
-            className="ms-space-sm border-s border-line-subtle ps-space-xs"
-          >
-            {node.children.map((child) => (
-              <FileTreeNode
-                key={child.path}
-                node={child}
-                selected={selected}
-                onSelect={onSelect}
-                collapsed={collapsed}
-                onToggle={onToggle}
-              />
-            ))}
+          <CollapsibleContent>
+            <ul
+              aria-label={node.name}
+              className="ms-space-sm border-s border-line-subtle ps-space-xs"
+            >
+              {node.children.map((child) => (
+                <FileTreeNode
+                  key={child.path}
+                  node={child}
+                  selected={selected}
+                  onSelect={onSelect}
+                  collapsed={collapsed}
+                  onToggle={onToggle}
+                />
+              ))}
+            </ul>
           </CollapsibleContent>
         </Collapsible>
       )

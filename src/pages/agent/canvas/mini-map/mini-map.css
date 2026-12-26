@@ -1,0 +1,66 @@
+/* Unlayered, like overrides.css: these rules must beat xyflow's. */
+.react-flow__minimap.canvas-mini-map {
+  --xy-minimap-background-color: var(--color-raised);
+  --xy-minimap-mask-background-color: color-mix(
+    in oklab,
+    var(--color-canvas) 70%,
+    transparent
+  );
+  --xy-minimap-mask-stroke-color: var(--color-line-strong);
+  --xy-minimap-node-background-color: var(--color-line-strong);
+  overflow: hidden;
+  border: 1px solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-medium);
+  cursor: pointer;
+  animation: canvas-mini-map-enter var(--motion-menu) var(--ease-out);
+}
+[data-leaving] > .react-flow__minimap.canvas-mini-map {
+  animation: canvas-mini-map-leave var(--motion-menu) var(--ease-in) forwards;
+}
+@keyframes canvas-mini-map-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+@keyframes canvas-mini-map-leave {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+.canvas-mini-map .react-flow__minimap-node {
+  transition: fill var(--motion-panel) var(--ease-out);
+}
+.canvas-mini-map .selected {
+  fill: var(--color-accent-solid);
+}
+.canvas-mini-map .is-loop {
+  fill: var(--color-line-subtle);
+}
+.canvas-mini-map .is-note {
+  fill: var(--color-warning-soft);
+}
+.canvas-mini-map .is-running {
+  fill: var(--color-run-running);
+}
+.canvas-mini-map .is-success {
+  fill: var(--color-run-succeeded);
+}
+.canvas-mini-map .is-error {
+  fill: var(--color-run-failed);
+}
+
+/* Where the bar reaches under the map, the map moves up. */
+@container editor-canvas (width < 45rem) {
+  .react-flow__minimap.canvas-mini-map {
+    bottom: 3rem;
+  }
+}
+/* Without the room for that, only the flow shows; so in controls.css. */
+@container editor-canvas (width < 30rem) or ((width < 45rem) and (height < 36rem)) {
+  .react-flow__minimap.canvas-mini-map {
+    display: none;
+  }
+}

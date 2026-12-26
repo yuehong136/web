@@ -479,6 +479,7 @@ const getSourceFormFields = (
       label: 'Mailboxes',
       name: 'config.imap_mailbox',
       type: FormFieldType.Tag,
+      splitCommas: false,
       required: false,
     },
     {

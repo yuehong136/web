@@ -9,10 +9,13 @@ import {
 
 export function SearchResultSize({
   size,
+  total,
   onChange,
   disabled,
 }: {
   size: number
+  /** Everything the search matched, when known. */
+  total?: number
   onChange: (value: number) => void
   disabled: boolean
 }) {
@@ -41,6 +44,11 @@ export function SearchResultSize({
           ))}
         </SelectContent>
       </Select>
+      {total !== undefined && (
+        <span className="text-xs text-fg-muted">
+          {t('searchPage.workspace.matchTotal', { count: total })}
+        </span>
+      )}
     </div>
   )
 }

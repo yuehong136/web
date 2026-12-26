@@ -1,0 +1,362 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { setProductLanguage } from '@/locales/i18n'
+import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
+import { dialogAPI } from '@/api/dialog'
+import { useAuthStore } from '@/stores/auth'
+import type { DialogApp } from '@/types/api'
+import type { ExploreSidebar } from '../components/explore-sidebar'
+import { useSettingsDrafts } from '../settings-drafts'
+
+type SidebarProps = Parameters<typeof ExploreSidebar>[0]
+
+const app = (id: string, name: string) =>
+  ({
+    id,
+    name,
+    description: '',
+    icon: '',
+    status: '1',
+    kb_ids: [],
+    prompt_config: { system: 'Be brief.', prologue: 'Hi', quote: true },
+    llm_setting: {},
+  }) as unknown as DialogApp
+
+let sidebar: SidebarProps
+const sent = vi.hoisted(() => ({
+  settings: {} as { name?: string; quote?: boolean },
+}))
+const stable = vi.hoisted(() => ({
+  apps: { data: [] as unknown[], isLoading: false, error: null },
+  models: { myLLMs: {}, modelRequest: { loading: false, error: null } },
+  conversations: {
+    conversations: [],
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: () => undefined,
+    paging: {
+      hasMore: false,
+      loading: false,
+      failed: false,
+      onLoadMore: () => undefined,
+    },
+  },
+}))
+stable.apps.data = [app('app-1', 'Finance'), app('app-2', 'People')]
+
+vi.mock('@/api/dialog', () => ({
+  dialogAPI: { getDetail: vi.fn(), updateChat: vi.fn() },
+}))
+vi.mock('@/lib/toast', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+}))
+vi.mock('@/hooks/use-model-selector-request', () => ({
+  useModelSelectorRequest: () => stable.models,
+}))
+vi.mock('@/hooks/use-llm-request', () => ({
+  useFetchMyLLMs: () => ({ myLLMs: {} }),
+}))
+vi.mock('@/hooks/use-dialog-apps', async (original) => ({
+  ...(await original<typeof import('@/hooks/use-dialog-apps')>()),
+  useDialogApps: () => stable.apps,
+}))
+vi.mock('@/hooks/use-chat-upload', () => ({
+  useChatUpload: () => ({
+    files: [],
+    uploading: false,
+    upload: vi.fn(),
+    removeFile: vi.fn(),
+    clearFiles: vi.fn(),
+    getUploadedFiles: () => [],
+    hasError: false,
+    retry: vi.fn(),
+  }),
+}))
+vi.mock('../hooks/use-dialog-conversations', () => ({
+  useDialogConversations: () => stable.conversations,
+}))
+vi.mock('@/pages/explore/hooks/use-explore-conversation', async () => {
+  const { createTranscriptStore } = await import('@/lib/chat/transcript-store')
+  const { createMessageQueue } = await import('@/lib/chat/message-queue')
+  const transcript = createTranscriptStore([])
+  const queue = createMessageQueue()
+  return {
+    useExploreConversation: () => ({
+      transcript,
+      selectedConversationDetail: null,
+      setSelectedConversationDetail: vi.fn(),
+      activeConversationKey: undefined,
+      isStreaming: false,
+      ended: null,
+      queue,
+      isLoadingConversation: false,
+      captureSession: () => () => true,
+      resetConversation: vi.fn(),
+      fetchConversationDetail: vi.fn(),
+      abortChat: vi.fn(),
+    }),
+  }
+})
+vi.mock('@/pages/explore/hooks/use-explore-send', () => ({
+  useExploreSend: ({ settings }: { settings: typeof sent.settings }) => {
+    sent.settings = settings
+    return () => false
+  },
+}))
+vi.mock('../components/explore-sidebar', () => ({
+  ExploreSidebar: (props: SidebarProps) => {
+    sidebar = props
+    return null
+  },
+}))
+// The thread and attachment list pull antd-x code blocks Vitest cannot load.
+vi.mock('../components/explore-thread', () => ({ ExploreThread: () => null }))
+vi.mock('@/components/patterns/chat/prompt-input-attachments', () => ({
+  PromptInputAttachments: () => null,
+}))
+// Selectors with requests of their own; the settings under test are text.
+vi.mock('@/components/knowledge/KnowledgeBaseSelector', () => ({
+  KnowledgeBaseSelector: () => null,
+}))
+vi.mock('@/components/chat/ChatModelSelector', () => ({
+  ChatModelSelector: () => null,
+}))
+
+const { ExplorePage } = await import('../ExplorePage')
+
+let root: Root
+let host: HTMLDivElement
+let client: QueryClient
+/** What the server holds. */
+let stored: Record<string, DialogApp>
+
+const settle = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+const button = (name: string) =>
+  Array.from(host.querySelectorAll('button')).find(
+    (item) => (item.getAttribute('aria-label') ?? item.textContent) === name,
+  )
+const nameInput = () =>
+  host.querySelector<HTMLInputElement>(
+    'input[placeholder="Enter the assistant name"]',
+  )
+const type = async (value: string) => {
+  const input = nameInput()!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+const click = async (name: string) => {
+  await act(async () => button(name)!.click())
+  await settle()
+}
+const asksBeforeClosing = () => {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+beforeEach(async () => {
+  stubChatDOM()
+  await setProductLanguage('en-US')
+  stored = {
+    'app-1': app('app-1', 'Finance'),
+    'app-2': app('app-2', 'People'),
+  }
+  vi.mocked(dialogAPI.getDetail).mockImplementation(async (id) =>
+    structuredClone(stored[id]),
+  )
+  vi.mocked(dialogAPI.updateChat).mockReset()
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <ExplorePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  )
+  await settle()
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  useSettingsDrafts.setState({ drafts: {} })
+  host.remove()
+  vi.unstubAllGlobals()
+})
+
+it('restores the saved settings and closes the panel on Cancel', async () => {
+  await click('Chat settings')
+  expect(nameInput()!.value).toBe('Finance')
+  await type('Finance draft')
+  expect(host.textContent).toContain('Unsaved changes')
+  await click('Cancel')
+  expect(nameInput()).toBeNull()
+  expect(document.activeElement).toBe(button('Chat settings'))
+
+  await click('Chat settings')
+  expect(nameInput()!.value).toBe('Finance')
+  expect(host.textContent).not.toContain('Unsaved changes')
+})
+
+it('folds away with the edits, marks the button and answers with what is saved', async () => {
+  await click('Chat settings')
+  await type('Finance draft')
+  await click('Close')
+  expect(nameInput()).toBeNull()
+  const toggle = button('Chat settings, unsaved changes')!
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  expect(sent.settings.name).toBe('Finance')
+  expect(asksBeforeClosing()).toBe(true)
+
+  await click('Chat settings, unsaved changes')
+  expect(nameInput()!.value).toBe('Finance draft')
+  await click('Chat settings, unsaved changes')
+  expect(nameInput()).toBeNull()
+
+  // Typing the old value again leaves nothing to save.
+  await click('Chat settings, unsaved changes')
+  await type('Finance')
+  expect(button('Chat settings')).toBeDefined()
+  expect(asksBeforeClosing()).toBe(false)
+})
+
+it('keeps the edits of each app apart and through a background refresh', async () => {
+  await click('Chat settings')
+  await type('Finance draft')
+  await act(async () => sidebar.onAppSelect('app-2'))
+  await settle()
+  expect(nameInput()!.value).toBe('People')
+  expect(button('Chat settings')).toBeDefined()
+
+  await act(async () => sidebar.onAppSelect('app-1'))
+  await settle()
+  expect(nameInput()!.value).toBe('Finance draft')
+
+  stored['app-1'] = {
+    ...app('app-1', 'Renamed elsewhere'),
+    prompt_config: { system: 'Be brief.', prologue: 'Hi', quote: false },
+  } as unknown as DialogApp
+  await act(async () => client.invalidateQueries())
+  await settle()
+  expect(nameInput()!.value).toBe('Finance draft')
+  expect(sent.settings).toMatchObject({
+    name: 'Renamed elsewhere',
+    quote: false,
+  })
+})
+
+it('keeps the edits when saving fails and answers with them once saved', async () => {
+  vi.mocked(dialogAPI.updateChat).mockRejectedValueOnce(new Error('nope'))
+  await click('Chat settings')
+  await type('Finance draft')
+  await click('Save')
+  expect(nameInput()!.value).toBe('Finance draft')
+  expect(sent.settings.name).toBe('Finance')
+  expect(button('Chat settings, unsaved changes')).toBeDefined()
+
+  // The next read is still on its way when the answer to the save arrives.
+  vi.mocked(dialogAPI.updateChat).mockResolvedValueOnce(undefined as never)
+  vi.mocked(dialogAPI.getDetail).mockReturnValue(new Promise(() => {}))
+  await click('Save')
+  expect(vi.mocked(dialogAPI.updateChat).mock.lastCall?.[1]).toMatchObject({
+    name: 'Finance draft',
+  })
+  expect(nameInput()!.value).toBe('Finance draft')
+  expect(button('Chat settings')).toBeDefined()
+  expect(sent.settings.name).toBe('Finance draft')
+})
+
+it('is done with the edits when the save ends after leaving the page', async () => {
+  let saved!: () => void
+  vi.mocked(dialogAPI.updateChat).mockReturnValueOnce(
+    new Promise((resolve) => (saved = () => resolve(undefined as never))),
+  )
+  await click('Chat settings')
+  await type('Finance draft')
+  await click('Save')
+  await act(async () => root.unmount())
+  expect(asksBeforeClosing()).toBe(true)
+  await act(async () => saved())
+  await settle()
+  expect(asksBeforeClosing()).toBe(false)
+  root = createRoot(host)
+})
+
+it('links to the app in Studio and drops the edits with the account', async () => {
+  await click('Chat settings')
+  const link = Array.from(host.querySelectorAll('a')).find(
+    (item) => item.textContent === 'Edit in Studio',
+  )
+  expect(link?.getAttribute('href')).toBe('/studio/create-app?dialog_id=app-1')
+
+  await type('Finance draft')
+  await act(async () =>
+    useAuthStore.setState({ token: 'another', isAuthenticated: true }),
+  )
+  expect(useSettingsDrafts.getState().drafts).toEqual({})
+  await act(async () =>
+    useAuthStore.setState({ token: null, isAuthenticated: false }),
+  )
+})
+
+const focus = (element: HTMLElement) => act(async () => element.focus())
+const escape = async () => {
+  const event = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    bubbles: true,
+    cancelable: true,
+  })
+  await act(async () => void document.activeElement!.dispatchEvent(event))
+  await settle()
+}
+
+it('takes the focus where it covers a phone, and gives it back on Escape', async () => {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), { matches: query.includes('40rem') }),
+  )
+  await focus(button('Chat settings')!)
+  await click('Chat settings')
+  const panel = nameInput()!.closest('section')!
+  expect(document.activeElement).toBe(panel)
+  expect(panel.getAttribute('aria-label')).toBe('Chat settings')
+
+  await type('Finance draft')
+  await focus(nameInput()!)
+  await escape()
+  expect(nameInput()).toBeNull()
+  // The edit is folded away with the panel, as the button does it.
+  const toggle = button('Chat settings, unsaved changes')
+  expect(document.activeElement).toBe(toggle)
+  await click('Chat settings, unsaved changes')
+  expect(nameInput()!.value).toBe('Finance draft')
+})
+
+it('leaves the focus alone beside the thread, and Escape to an open list', async () => {
+  await focus(button('Chat settings')!)
+  await click('Chat settings')
+  expect(document.activeElement).toBe(button('Chat settings'))
+
+  await focus(nameInput()!)
+  const list = document.createElement('button')
+  list.setAttribute('aria-haspopup', 'listbox')
+  list.setAttribute('aria-expanded', 'true')
+  nameInput()!.after(list)
+  await escape()
+  expect(nameInput()).not.toBeNull()
+  list.setAttribute('aria-expanded', 'false')
+  await escape()
+  expect(nameInput()).toBeNull()
+})

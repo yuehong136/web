@@ -105,6 +105,7 @@ export default {
     back: 'Back',
     close: 'Close',
     closeDialog: 'Close dialog',
+    notifications: 'Notifications',
     search: 'Search',
     reset: 'Reset',
     retry: 'Retry',
@@ -199,9 +200,22 @@ export default {
       responseTime: 'Response time',
       moreMetrics: 'More metrics',
     },
+    tagEditor: {
+      placeholder: 'Type and press Enter',
+      marked: 'Press Backspace again to remove “{{tag}}”',
+    },
     pagination: {
       pageSizePrefix: 'Items per page',
       pageSizeSuffix: 'items',
+    },
+    fileUploader: {
+      dropCount_one: 'Drop to add {{count}} file',
+      dropCount_other: 'Drop to add {{count}} files',
+      rejected: 'These files can’t be added here',
+      limit: 'Up to {{size}} per file, {{count}} files at most',
+      addMore: 'Add more files',
+      addMoreHint: 'Drop them here or click to choose',
+      addFolder: 'Add another folder',
     },
     // Collection, detail and settings building blocks (components/patterns)
     patterns: {

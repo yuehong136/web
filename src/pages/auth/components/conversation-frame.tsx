@@ -6,7 +6,7 @@ import { BrandMark } from '@/components/layout/brand-mark'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { supportedLocales, type ProductLocale } from '@/locales/i18n'
 import { cn } from '@/lib/utils'
-import { useUIStore } from '@/stores'
+import { useUIStore } from '@/stores/ui'
 import { Theme, setTheme, useIsDarkTheme } from '@/themes'
 
 /** Language and light/dark: the two choices a signed-out visitor can make. */

@@ -28,6 +28,7 @@ export const useChunkPanelLayout = () => {
 
   return {
     isPanelOpen,
+    canSplit,
     tab,
     setTab,
     togglePanel,

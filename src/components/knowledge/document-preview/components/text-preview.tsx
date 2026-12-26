@@ -1,10 +1,16 @@
-import { memo, type FC, type ReactNode } from 'react'
+import { memo, useRef, type FC, type ReactNode } from 'react'
 import XMarkdown, {
   type ComponentProps,
   type XMarkdownProps,
 } from '@ant-design/x-markdown'
 import { useTranslation } from 'react-i18next'
+import { findQuote, indexText } from '@/lib/knowledge/quote-anchor'
+import type { SourceLocation } from '@/lib/knowledge/source-location'
+import type { OnLocate } from '../types'
+import { PassageBar } from './passage-controls'
+import { areaOf, scrollTarget, scrollToPlace } from './passage-places'
 import { ErrorState } from './preview-state'
+import { useRenderedPassage } from './use-passage'
 import '@/styles/typography.css'
 
 /**
@@ -59,12 +65,54 @@ const STATIC = { hasNextChunk: false }
 // and turn single newlines into breaks, as remark-breaks did.
 const PREVIEW_CONFIG: XMarkdownProps['config'] = { gfm: true, breaks: true }
 
-const TextContent: FC<{
+interface TextPreviewProps {
   content?: string
   sourceUrl: string
-  kind: 'txt' | 'md'
-}> = ({ content, sourceUrl, kind }) => {
+  location?: SourceLocation
+  onLocate?: OnLocate
+}
+
+// The document does not render again while the reader steps through a passage.
+const Markdown = memo(({ content }: { content: string }) => (
+  <XMarkdown
+    components={COMPONENTS}
+    config={PREVIEW_CONFIG}
+    streaming={STATIC}
+    escapeRawHtml
+  >
+    {content}
+  </XMarkdown>
+))
+
+const TextContent: FC<TextPreviewProps & { kind: 'txt' | 'md' }> = ({
+  content,
+  sourceUrl,
+  kind,
+  location,
+  onLocate,
+}) => {
   const { t } = useTranslation()
+  const scroller = useRef<HTMLDivElement>(null)
+  const passage = useRenderedPassage({
+    location,
+    onLocate,
+    frame: scroller,
+    rendered: content,
+    find: ({ text }) => {
+      if (!scroller.current) return []
+      const index = indexText(scroller.current)
+      return findQuote(index.text, text).map(index.toRanges)
+    },
+    reveal: (places, animate) => {
+      const area = areaOf(places)
+      if (scroller.current && area)
+        scrollToPlace(
+          scroller.current,
+          scrollTarget(scroller.current, area),
+          animate,
+        )
+    },
+  })
 
   if (content === undefined) {
     return (
@@ -81,42 +129,44 @@ const TextContent: FC<{
     )
   }
 
-  if (kind === 'md') {
-    return (
-      <div className="scroll-area h-full w-full overflow-auto bg-surface px-space-lg py-space-lg">
-        <div className="prose prose-sm mx-auto max-w-3xl">
-          {/* Raw HTML in the file is shown as text, never parsed. */}
-          <XMarkdown
-            components={COMPONENTS}
-            config={PREVIEW_CONFIG}
-            streaming={STATIC}
-            escapeRawHtml
-          >
-            {content}
-          </XMarkdown>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="scroll-area h-full w-full overflow-auto bg-surface p-space-base">
-      <pre className="font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-fg-muted">
-        {content}
-      </pre>
+    <div className="flex h-full w-full flex-col">
+      <PassageBar
+        index={passage.index}
+        count={passage.count}
+        onGo={passage.go}
+      />
+      {kind === 'md' ? (
+        <div
+          ref={scroller}
+          className="scroll-area min-h-0 flex-1 overflow-auto bg-surface px-space-lg py-space-lg"
+        >
+          <div className="prose prose-sm mx-auto max-w-3xl">
+            {/* Raw HTML in the file is shown as text, never parsed. */}
+            <Markdown content={content} />
+          </div>
+        </div>
+      ) : (
+        <div
+          ref={scroller}
+          className="scroll-area min-h-0 flex-1 overflow-auto bg-surface p-space-base"
+        >
+          <pre className="font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-fg-muted">
+            {content}
+          </pre>
+        </div>
+      )}
     </div>
   )
 }
 
-const TxtPreviewInner: FC<{ content?: string; sourceUrl: string }> = ({
-  content,
-  sourceUrl,
-}) => <TextContent content={content} sourceUrl={sourceUrl} kind="txt" />
+const TxtPreviewInner: FC<TextPreviewProps> = (props) => (
+  <TextContent {...props} kind="txt" />
+)
 
-const MdPreviewInner: FC<{ content?: string; sourceUrl: string }> = ({
-  content,
-  sourceUrl,
-}) => <TextContent content={content} sourceUrl={sourceUrl} kind="md" />
+const MdPreviewInner: FC<TextPreviewProps> = (props) => (
+  <TextContent {...props} kind="md" />
+)
 
 export const TxtPreview = memo(TxtPreviewInner)
 export const MdPreview = memo(MdPreviewInner)

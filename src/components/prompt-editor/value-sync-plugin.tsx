@@ -6,10 +6,14 @@ import {
   $getRoot,
   $getSelection,
   $isRangeSelection,
+  CLEAR_HISTORY_COMMAND,
+  COMMAND_PRIORITY_EDITOR,
+  HISTORY_MERGE_TAG,
+  HISTORY_PUSH_TAG,
 } from 'lexical'
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFindAgentStructuredOutputLabel } from '@/pages/agent/hooks/use-build-structured-output'
-import { ProgrammaticTag } from './constant'
+import { ProgrammaticTag, REPLACE_PROMPT_COMMAND } from './constant'
 import type { VariableOptionGroup, VariableOptionItem } from './types'
 import {
   buildVariableOptionLookup,
@@ -140,6 +144,38 @@ export function ValueSyncPlugin({ value, options = [] }: ValueSyncPluginProps) {
     [findAgentStructuredOutputLabel],
   )
 
+  const $setPrompt = useCallback(
+    (text: string) => {
+      const paragraph = parseTextToNodes(
+        text,
+        optionLookup,
+        flatOptions,
+        resolveStructured,
+      )
+      $getRoot().clear().append(paragraph)
+    },
+    [flatOptions, optionLookup, resolveStructured],
+  )
+
+  useEffect(
+    () =>
+      editor.registerCommand(
+        REPLACE_PROMPT_COMMAND,
+        (text) => {
+          editor.update(
+            () => {
+              $setPrompt(text)
+              $getRoot().selectEnd()
+            },
+            { tag: HISTORY_PUSH_TAG },
+          )
+          return true
+        },
+        COMMAND_PRIORITY_EDITOR,
+      ),
+    [$setPrompt, editor],
+  )
+
   useEffect(() => {
     return editor.registerUpdateListener(({ editorState, tags }) => {
       if (tags.has(ProgrammaticTag)) return
@@ -171,31 +207,22 @@ export function ValueSyncPlugin({ value, options = [] }: ValueSyncPluginProps) {
       return
     }
 
+    // Another text is a new start: undo must not bring back what it replaced.
+    // It has to be cleared first, or the next edit would be the new start.
+    if (currentValue !== nextValue)
+      editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined)
     editor.update(
       () => {
-        const paragraph = parseTextToNodes(
-          nextValue,
-          optionLookup,
-          flatOptions,
-          resolveStructured,
-        )
-        $getRoot().clear().append(paragraph)
+        $setPrompt(nextValue)
         if ($isRangeSelection($getSelection())) {
           $getRoot().selectEnd()
         }
       },
-      { tag: ProgrammaticTag },
+      { tag: [ProgrammaticTag, HISTORY_MERGE_TAG] },
     )
     previousValue.current = nextValue
     previousOptionSignature.current = optionSignature
-  }, [
-    editor,
-    flatOptions,
-    optionLookup,
-    optionSignature,
-    resolveStructured,
-    value,
-  ])
+  }, [$setPrompt, editor, optionSignature, value])
 
   return null
 }

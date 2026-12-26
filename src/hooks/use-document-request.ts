@@ -8,10 +8,12 @@ import {
  * 使用 TanStack Query 管理文档相关的服务器状态
  */
 
+import { useMemo } from 'react'
 import {
   queryOptions,
   useQuery,
   useMutation,
+  useMutationState,
   useQueryClient,
 } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -22,7 +24,7 @@ import {
 import { knowledgeAPI } from '@/api/knowledge'
 import { knowledgeKeys } from './use-knowledge-request'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
-import type { DocumentFilter } from '@/types/api'
+import type { Document, DocumentFilter } from '@/types/api'
 
 // Query Keys 统一管理
 export const documentKeys = {
@@ -31,10 +33,16 @@ export const documentKeys = {
   datasetLists: (id: string) => [...documentKeys.lists(), id] as const,
   documentChunks: (id: string) => [...documentKeys.all, 'chunks', id] as const,
   documentChunkList: (id: string) => ['documentChunks', id] as const,
+  documentChunk: (id: string, datasetId: string, chunkId: string) =>
+    ['documentChunks', id, 'chunk', datasetId, chunkId] as const,
   list: (knowledgeBaseId: string, params: Record<string, unknown>) =>
     [...documentKeys.lists(), knowledgeBaseId, params] as const,
+  byIds: (knowledgeBaseId: string, ids: readonly string[]) =>
+    [...documentKeys.datasetLists(knowledgeBaseId), 'ids', ids] as const,
   details: () => [...documentKeys.all, 'detail'] as const,
   detail: (id: string) => [...documentKeys.details(), id] as const,
+  /** Mutation key of enable/disable requests, read while they are pending. */
+  statusChange: () => [...documentKeys.all, 'status-change'] as const,
   filter: (knowledgeBaseId: string, keywords?: string) =>
     [
       ...documentKeys.all,
@@ -94,6 +102,11 @@ export interface UseFetchDocumentListParams {
   enableSmartPolling?: boolean
   /** 轮询间隔（毫秒），默认 5000 */
   pollingInterval?: number
+  /**
+   * Shows the dataset's previous rows while a different page or filter loads.
+   * The caller must keep them inert: `isPrevious` tells them apart.
+   */
+  keepPrevious?: boolean
 }
 
 export const useFetchDocumentList = (
@@ -110,9 +123,18 @@ export const useFetchDocumentList = (
     filter_params = {},
     enableSmartPolling = true,
     pollingInterval = 5000,
+    keepPrevious = false,
   } = params
 
-  const { data, isFetching, isPending, isError, error, refetch } = useQuery({
+  const {
+    data,
+    isFetching,
+    isPending,
+    isError,
+    isPlaceholderData,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: documentKeys.list(knowledgeBaseId, {
       page,
       page_size,
@@ -137,6 +159,10 @@ export const useFetchDocumentList = (
     staleTime: 30 * 1000, // 30秒内数据被视为新鲜
     gcTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
+    placeholderData: keepPrevious
+      ? (previous, query) =>
+          query?.queryKey[2] === knowledgeBaseId ? previous : undefined
+      : undefined,
     // Polling keeps the current key's data. A different filter or page must
     // not expose selectable rows from the previous request.
     refetchInterval: enableSmartPolling
@@ -158,10 +184,25 @@ export const useFetchDocumentList = (
     isLoading: isPending, // 首次加载状态，不会因轮询而闪烁
     isFetching, // 任何加载状态（可选用于显示小的加载指示器）
     isError,
+    /** The rows answer the previous page or filter, not this one. */
+    isPrevious: isPlaceholderData,
     error,
     refetch,
   }
 }
+
+/** Documents that something else refers to by ID, such as the sources of a
+ * graph. One that was deleted or is out of reach is missing from the result. */
+export const useDocumentsByIds = (
+  knowledgeBaseId: string,
+  ids: readonly string[],
+) =>
+  useQuery({
+    queryKey: documentKeys.byIds(knowledgeBaseId, ids),
+    queryFn: () => knowledgeAPI.document.listByIds(knowledgeBaseId, ids),
+    enabled: !!knowledgeBaseId && ids.length > 0,
+    staleTime: 60 * 1000,
+  })
 
 // 删除文档
 // TODO(2026-08-01): datasetId 可选是兼容期设计，随 knowledge-rest 的回退分支一起
@@ -250,6 +291,8 @@ export const useRunDocument = (datasetId: string) => {
           documentKeys.datasetLists(request.datasetId),
           documentKeys.filter(request.datasetId),
           knowledgeKeys.detail(request.datasetId),
+          // The list shows which bases are parsing.
+          knowledgeKeys.lists(),
           ...request.docIds.flatMap((id) => [
             documentKeys.detail(id),
             documentKeys.standaloneDetail(id),
@@ -276,18 +319,65 @@ export const useRunDocument = (datasetId: string) => {
   }
 }
 
+/**
+ * The state each document of a dataset is being switched to, by document id,
+ * until its request has been answered and read back. Showing it is what makes
+ * a switch move at once, and dropping it is what moves the switch back.
+ */
+export const usePendingDocumentStatuses = (
+  datasetId?: string,
+): ReadonlyMap<string, Document['status']> => {
+  const requests = useMutationState({
+    filters: { mutationKey: documentKeys.statusChange(), status: 'pending' },
+    select: (mutation) =>
+      mutation.state.variables as DocumentStatusRequest | undefined,
+  })
+  return useMemo(
+    () =>
+      new Map(
+        requests.flatMap((request) =>
+          request && request.datasetId === datasetId
+            ? request.docIds.map((id) => [id, String(request.status)] as const)
+            : [],
+        ),
+      ),
+    [requests, datasetId],
+  )
+}
+
 // 更改文档启用状态；partial 也可能已写入，始终对原请求的数据集对账。
 export const useChangeDocumentStatus = () => {
   const queryClient = useQueryClient()
   const { mutateAsync, isPending, isError, error } = useMutation({
+    mutationKey: documentKeys.statusChange(),
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: (request: DocumentStatusRequest) =>
       knowledgeAPI.document.changeStatus(request.datasetId, {
         doc_ids: request.docIds,
         status: request.status,
       }),
-    onSettled: async (_data, _error, request) => {
-      await Promise.all([
+    // Another row's request may restart the readback below. What the server
+    // confirmed is kept in the lists, so this row does not flip in between.
+    onSuccess: (response, request) => {
+      const status = String(request.status)
+      const results = response as Record<string, { status?: unknown }> | null
+      const confirmed = new Set(
+        request.docIds.filter((id) => results?.[id]?.status === status),
+      )
+      if (!confirmed.size) return
+      queryClient.setQueriesData<{ docs: Document[]; total: number }>(
+        { queryKey: documentKeys.datasetLists(request.datasetId) },
+        (list) =>
+          list && {
+            ...list,
+            docs: list.docs.map((doc) =>
+              confirmed.has(doc.id) ? { ...doc, status } : doc,
+            ),
+          },
+      )
+    },
+    onSettled: async (_data, failure, request) => {
+      const readback = Promise.all([
         queryClient.invalidateQueries({
           queryKey: documentKeys.datasetLists(request.datasetId),
         }),
@@ -306,6 +396,9 @@ export const useChangeDocumentStatus = () => {
           ])
           .map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       ])
+      // A refused switch moves back at once. A refused batch may still have
+      // changed some of its rows, so it waits to show which.
+      if (!failure || request.docIds.length > 1) await readback
     },
   })
   return {

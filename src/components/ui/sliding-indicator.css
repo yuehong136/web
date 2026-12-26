@@ -1,0 +1,16 @@
+/* The surface under the chosen item of a list, which isolates it. Base UI's
+   Tabs.Indicator and useSlidingIndicator set the variables. */
+.sliding-indicator {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: -1;
+  width: var(--active-tab-width);
+  height: var(--active-tab-height);
+  translate: var(--active-tab-left) var(--active-tab-top);
+  transition: var(--motion-panel) var(--ease-out);
+  transition-property: translate, width, height;
+  pointer-events: none;
+}
+.sliding-indicator[hidden] {
+  display: none;
+}

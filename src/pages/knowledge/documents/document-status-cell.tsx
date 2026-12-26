@@ -11,6 +11,7 @@ import { Button, Tooltip } from '@/components/ui'
 import { Switch } from '@/components/ui/switch'
 import type { Document } from '@/types/api'
 import { TaskStatus, TaskStatusConfig } from './constants'
+import './documents.css'
 
 /** Dot colour per status; the label always names the state too. */
 const STATUS_DOT: Record<TaskStatus, string> = {
@@ -134,30 +135,39 @@ export const DocumentStatusBadge: FC<{
 }
 
 interface DocumentEnableSwitchProps {
-  disabled?: boolean
   document: Document
+  /** The state being saved, shown at once in place of the document's own. */
+  pendingStatus?: string
   onToggle: () => void
 }
 
 export const DocumentEnableSwitch: FC<DocumentEnableSwitchProps> = ({
   document,
+  pendingStatus,
   onToggle,
-  disabled,
 }) => {
   const { t } = useTranslation()
-  const isEnabled = document.status === '1'
+  const syncing = pendingStatus !== undefined
+  const isEnabled = (pendingStatus ?? document.status) === '1'
   const label = isEnabled
     ? t('knowledge.documents.actions.disableDocument')
     : t('knowledge.documents.actions.enableDocument')
 
   return (
-    <Tooltip content={label}>
+    <Tooltip
+      content={syncing ? t('knowledge.documents.actions.syncing') : label}
+    >
       <Switch
         size="sm"
-        disabled={disabled}
+        className="document-switch"
         checked={isEnabled}
+        readOnly={syncing}
+        aria-busy={syncing || undefined}
         onCheckedChange={onToggle}
-        aria-label={label}
+        aria-label={t('knowledge.documents.actions.withName', {
+          action: label,
+          name: document.name,
+        })}
       />
     </Tooltip>
   )

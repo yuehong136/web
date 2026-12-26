@@ -11,6 +11,7 @@ import {
   type RuntimeAttachment,
 } from '../types'
 import type { NormalizedRuntimeEvent } from '../utils'
+import type { BeginQuery } from '../../../types'
 import type { RuntimeTranscript } from '../runtime-transcript'
 import { prepareRunSpeech } from '../auto-play'
 import useGraphStore from '../../../store'
@@ -27,6 +28,8 @@ interface RuntimeRequest {
   metadata?: Record<string, unknown>
   appendUserMessage: boolean
   userMessageContent?: string
+  /** The form this turn sends back to a paused run. */
+  answers?: BeginQuery[]
   skipSave?: boolean
   onAccepted?: () => void
 }
@@ -73,6 +76,7 @@ export function useAgentRuntimeRequest({
       metadata,
       appendUserMessage,
       userMessageContent,
+      answers,
       skipSave = false,
       onAccepted,
     }: RuntimeRequest) => {
@@ -111,6 +115,7 @@ export function useAgentRuntimeRequest({
               role: 'user',
               authorId,
               content: userMessageContent || content.trim(),
+              answers,
               files,
             },
           ])

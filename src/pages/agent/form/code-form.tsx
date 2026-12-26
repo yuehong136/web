@@ -16,37 +16,24 @@ import {
 } from '@/components/ui/select'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
-import {
-  CodeTemplateStrMap,
-  Operator,
-  ProgrammingLanguage,
-  initialCodeValues,
-} from '../constant'
+import { Operator, ProgrammingLanguage, initialCodeValues } from '../constant'
 import { useFormValues } from '../hooks/use-form-values'
 import { useSyncCodeOutputs } from '../hooks/use-sync-code-outputs'
 import { useWatchFormChange } from '../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../types'
-import {
-  type CodeOutputMap,
-  deserializeCodeOutputContract,
-  getCodeNodeOutputs,
-  serializeCodeOutputContract,
-} from '../utils/code-outputs'
-import { CodeTemplateId, CodeTemplatePresetMap } from '../utils/code-templates'
+import { type CodeOutputMap, getCodeNodeOutputs } from '../utils/code-outputs'
 import {
   CodeRuntimeOverview,
   ParameterPreview,
 } from './code/code-runtime-sections'
 import { CodeTemplateSelector } from './code/code-template-selector'
 import { ReturnValueEditor } from './code/return-value-editor'
-import type {
-  CodeTemplateIdValue,
-  ProgrammingLanguageValue,
-} from './code/types'
+import type { ProgrammingLanguageValue } from './code/types'
+import { useCodeSwitch } from './code/use-code-switch'
 import { FormWrapper } from './components'
 
 const CodeScriptEditor = lazy(async () => {
@@ -60,6 +47,8 @@ const schema = z.object({
   arguments: z.record(z.string(), z.unknown()).optional(),
   outputs: z.record(z.string(), z.unknown()).optional(),
 })
+
+const NAMED_BY_USER = ['arguments', 'outputs']
 
 function CodeEditorFallback() {
   const { t } = useTranslation()
@@ -77,16 +66,17 @@ function CodeEditorFallback() {
 
 export function CodeForm({ node }: INextOperatorForm) {
   const { t } = useTranslation()
-  const values = useFormValues(initialCodeValues, node)
-  const [selectedTemplateId, setSelectedTemplateId] =
-    useState<CodeTemplateIdValue>(CodeTemplateId.StringResult)
-
+  const values = useFormValues(initialCodeValues, node, NAMED_BY_USER)
   const form = useForm({
     resolver: zodResolver(schema),
     defaultValues: values,
   })
 
   useWatchFormChange(node?.id, form)
+  const { templateId, switchLanguage, applyTemplate } = useCodeSwitch(
+    node?.id,
+    form,
+  )
 
   const watchedLanguage = form.watch('lang') as ProgrammingLanguageValue
   const watchedArguments = form.watch('arguments') as
@@ -95,49 +85,6 @@ export function CodeForm({ node }: INextOperatorForm) {
   const outputs = getCodeNodeOutputs(watchedOutputs)
   const externalOutputs = values.outputs as CodeOutputMap | undefined
   useSyncCodeOutputs(form, externalOutputs)
-
-  const applyTemplate = useCallback(
-    (
-      templateId: CodeTemplateIdValue,
-      nextLanguage?: ProgrammingLanguageValue,
-    ) => {
-      const preset = CodeTemplatePresetMap[templateId]
-      const preferredLanguage =
-        preset.language ??
-        nextLanguage ??
-        watchedLanguage ??
-        ProgrammingLanguage.Python
-      const script = preset.scripts[preferredLanguage]
-      const { contract } = deserializeCodeOutputContract({
-        outputs: form.getValues('outputs') as CodeOutputMap | undefined,
-      })
-
-      setSelectedTemplateId(templateId)
-      form.setValue('lang', preferredLanguage, {
-        shouldDirty: true,
-        shouldTouch: true,
-        shouldValidate: true,
-      })
-      form.setValue('script', script, {
-        shouldDirty: true,
-        shouldTouch: true,
-        shouldValidate: true,
-      })
-      form.setValue(
-        'outputs',
-        serializeCodeOutputContract({
-          name: contract.name,
-          type: preset.outputType,
-        }),
-        {
-          shouldDirty: true,
-          shouldTouch: true,
-          shouldValidate: true,
-        },
-      )
-    },
-    [form, watchedLanguage],
-  )
 
   return (
     <Form {...form}>
@@ -163,27 +110,9 @@ export function CodeForm({ node }: INextOperatorForm) {
                 <FormControl>
                   <Select
                     value={field.value}
-                    onValueChange={(val) => {
-                      const nextLanguage = val as ProgrammingLanguageValue
-                      field.onChange(nextLanguage)
-                      const nextTemplateId =
-                        selectedTemplateId === CodeTemplateId.CsvArtifact
-                          ? CodeTemplateId.StringResult
-                          : selectedTemplateId
-                      const template =
-                        CodeTemplatePresetMap[nextTemplateId].scripts[
-                          nextLanguage
-                        ] ?? CodeTemplateStrMap[nextLanguage]
-
-                      setSelectedTemplateId(nextTemplateId)
-                      if (template) {
-                        form.setValue('script', template, {
-                          shouldDirty: true,
-                          shouldTouch: true,
-                          shouldValidate: true,
-                        })
-                      }
-                    }}
+                    onValueChange={(next) =>
+                      switchLanguage(next as ProgrammingLanguageValue)
+                    }
                   >
                     <SelectTrigger>
                       <SelectValue />
@@ -203,10 +132,7 @@ export function CodeForm({ node }: INextOperatorForm) {
             )}
           />
 
-          <CodeTemplateSelector
-            value={selectedTemplateId}
-            onApply={(templateId) => applyTemplate(templateId)}
-          />
+          <CodeTemplateSelector value={templateId} onApply={applyTemplate} />
         </div>
 
         <FormField

@@ -8,6 +8,11 @@ export const studioEditor = {
   failed: 'Save failed',
   unconfirmed: 'Submitted, but saving could not be confirmed. Retry to verify.',
   saveFailed: 'Could not save. Try again.',
+  leaveTitle: 'You have unsaved changes',
+  leaveDescription:
+    'Whatever is not saved in this app is lost if you leave now.',
+  leaveStay: 'Keep editing',
+  leaveDiscard: 'Leave without saving',
   newChanges: 'There are new unsaved changes. Save before starting a test.',
   prompt: 'Instructions',
   parameterHelp: 'About {{name}}',

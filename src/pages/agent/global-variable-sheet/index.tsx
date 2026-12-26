@@ -6,7 +6,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { cn } from '@/lib/utils'
 import { Plus, Trash2 } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -70,7 +69,7 @@ export function GlobalVariableSheet({ hideModal }: GlobalVariableSheetProps) {
     <Sheet open onOpenChange={hideModal} modal={false} disablePointerDismissal>
       <SheetContent
         showOverlay={false}
-        className={cn('top-20 flex h-auto flex-col gap-0 p-0')}
+        className="top-(--editor-top) flex h-auto flex-col gap-0 p-0"
       >
         <SheetHeader className="p-space-lg">
           <SheetTitle className="flex items-center gap-space-sm">

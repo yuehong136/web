@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AddDataSourceModal } from '@/pages/settings/datasource/components/add-datasource-modal'
 import { DynamicForm, useFormInstance } from '@/components/dynamic-form'
@@ -9,9 +10,11 @@ import {
   getDataSourceDefaultValues,
   prepareDataSourceValues,
 } from '@/pages/settings/datasource/constants/form-values'
-import { DataSourceKey } from '@/pages/settings/datasource/types'
+import { DataSourceKey, FormFieldType } from '@/pages/settings/datasource/types'
 import { boxAuthorizationLink, boxTokenJSON } from '../constants/box'
 import i18n from '@/locales/i18n'
+import { createIsolatedLocaleRuntime } from '@/locales/isolated-locale'
+import { namespacesForPath } from '@/locales/route-locales'
 
 let root: Root
 let container: HTMLDivElement
@@ -594,3 +597,63 @@ it('validates the Box authorization origin, application, and flow before navigat
   expect(() => boxAuthorizationLink(valid, 'other')).toThrow()
   expect(boxTokenJSON({ client_id: 'a' })).toBeUndefined()
 })
+
+it('names the credential toggle with the strings its route loads', async () => {
+  const runtime = createIsolatedLocaleRuntime('en-US')
+  await runtime.ensureNamespaces(
+    'en-US',
+    namespacesForPath('/settings/datasource-detail'),
+  )
+  await act(async () =>
+    root.render(
+      <I18nextProvider i18n={runtime.instance}>
+        <DynamicForm.Root
+          fields={[
+            { name: 'token', label: 'Token', type: FormFieldType.Password },
+          ]}
+          onSubmit={submit}
+        />
+      </I18nextProvider>,
+    ),
+  )
+  const toggle =
+    document.querySelector<HTMLButtonElement>('button[aria-label]')!
+  expect(toggle.getAttribute('aria-label')).toBe('Show password')
+  await click(toggle)
+  expect(toggle.getAttribute('aria-label')).toBe('Hide password')
+})
+
+it.each([
+  [DataSourceKey.SLACK, 'config.channels', '^team-.{1,8}$'],
+  [DataSourceKey.IMAP, 'config.imap_mailbox', 'Clients, 2025'],
+])(
+  'keeps a comma that belongs to a pasted name in %s',
+  async (source, name, text) => {
+    const field = getDataSourceFormFields(i18n.t)[source].find(
+      (item) => item.name === name,
+    )!
+    await act(async () =>
+      root.render(
+        <DynamicForm.Root
+          fields={[{ ...field, showWhen: undefined }]}
+          onSubmit={submit}
+        >
+          <button type="submit">Save</button>
+        </DynamicForm.Root>,
+      ),
+    )
+    await click(button('Add'))
+    const paste = Object.assign(
+      new Event('paste', { bubbles: true, cancelable: true }),
+      { clipboardData: { getData: () => `${text}\nother` } },
+    )
+    await act(async () =>
+      document
+        .querySelector<HTMLInputElement>('input[type="text"]')!
+        .dispatchEvent(paste),
+    )
+    await click(button('Save'))
+    const key = name.split('.')[1]
+    expect(submit.mock.lastCall![0].config[key]).toEqual([text, 'other'])
+  },
+)

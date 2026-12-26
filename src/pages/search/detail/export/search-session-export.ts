@@ -1,10 +1,23 @@
+import { getCitationNumber } from '@/components/chat/citation-utils'
 import type { SearchTurn } from '@/types/search'
+import {
+  findAllReferenceMatches,
+  getChunkByRefId,
+  withoutPartialCitation,
+} from '@/utils/reference-utils'
 import { extractThinkContent } from '@/utils/think-utils'
+import {
+  answerToMarkdown,
+  blockSchemes,
+  escapeMarkdown,
+} from './answer-markdown'
 
 type ExportableSearchTurn = Readonly<
-  Pick<SearchTurn, 'query' | 'summary' | 'relatedQuestions'>
+  Pick<
+    SearchTurn,
+    'query' | 'summary' | 'summaryReferences' | 'relatedQuestions'
+  >
 >
-type SearchSessionExportState = Readonly<Pick<SearchTurn, 'isStreaming'>>
 
 export interface SearchSessionExportCopy {
   exportedAt: string
@@ -13,6 +26,8 @@ export interface SearchSessionExportCopy {
   answer: string
   relatedQuestions: string
   noSummary: string
+  sources: string
+  untitled: string
 }
 
 export interface SearchSessionExportInput {
@@ -53,25 +68,45 @@ const truncateUtf8 = (value: string, maxBytes: number): string => {
   return result
 }
 
-/**
- * Keep exported model/user text inert when the Markdown file is opened by a
- * renderer that supports raw HTML or active links. The document structure is
- * ours; dynamic content is emitted as plain Markdown text.
- */
-const escapeMarkdownText = (value: string): string =>
-  normalizeText(value)
-    .replace(/\\/g, '\\\\')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\b(javascript|data|vbscript)\s*:/gi, '$1-blocked:')
-    .replace(/([`*_#!|])/g, '\\$1')
-    .replaceAll('[', '\\[')
-    .replaceAll(']', '\\]')
+/** A question or a name: plain text on both sides, whatever it looks like. */
+const plainText = (value: string): string =>
+  escapeMarkdown(blockSchemes(normalizeText(value)))
 
-export const canExportSearchSession = (
-  turns: readonly SearchSessionExportState[],
-): boolean => turns.length > 0 && turns.every((turn) => !turn.isStreaming)
+/** The same where lines begin: a dash or a number there would start a list, and
+ * a line of dashes would make a heading of the one above. */
+const plainLines = (value: string): string =>
+  plainText(value).replace(
+    /^[^\S\n]*(?:([-+=])|(\d{1,9})(?=[.)]))?/gm,
+    (_match, sign?: string, number?: string) =>
+      sign ? `\\${sign}` : number ? `${number}\\` : '',
+  )
+
+/** The documents an answer cites, each with the numbers it has in the text. */
+function citedDocuments(
+  answer: string,
+  references: SearchTurn['summaryReferences'],
+  untitled: string,
+): string[] {
+  const chunks = new Set(
+    findAllReferenceMatches(answer).flatMap(
+      ({ id }) => getChunkByRefId(id, references) ?? [],
+    ),
+  )
+  const documents = new Map<string, { name: string; numbers: number[] }>()
+  for (const [number, chunk] of [...chunks]
+    .map((chunk) => [getCitationNumber(chunk, references), chunk] as const)
+    .sort(([left], [right]) => left - right)) {
+    const name = chunk.document_name?.replace(/\s+/g, ' ').trim() || untitled
+    const key = chunk.document_id || name
+    const document = documents.get(key) ?? { name, numbers: [] }
+    document.numbers.push(number)
+    documents.set(key, document)
+  }
+  return [...documents.values()].map(
+    ({ name, numbers }) =>
+      `- ${numbers.map((number) => `[${number}]`).join(' ')} ${plainText(name)}`,
+  )
+}
 
 export const buildSearchSessionFilename = (
   appName: string,
@@ -103,49 +138,61 @@ export const buildSearchSessionFilename = (
 }
 
 /**
- * The export contract is deliberately allowlisted. Internal turn IDs,
- * knowledge/document/chunk IDs, raw chunks, thinking and error details are
- * not accepted by this serializer and therefore cannot leak by object spread.
+ * The export contract is deliberately allowlisted: questions, the visible
+ * answers, related questions, and the names of the documents an answer cites.
+ * A name appears only next to the number of a citation the reader sees; other
+ * documents found for the round stay out. Internal turn IDs, knowledge,
+ * document and chunk IDs, passages, thinking and error details are read by
+ * nothing here and therefore cannot leak by object spread.
  */
 export const buildSearchSessionMarkdown = ({
   appName,
   turns,
   copy,
 }: SearchSessionExportInput): string => {
-  const lines = [`# ${escapeMarkdownText(appName)}`, '', copy.exportedAt, '']
+  const parts = [`# ${plainText(appName)}`, copy.exportedAt]
+  const sources: string[] = []
 
   turns.forEach((turn, index) => {
-    const visibleSummary =
-      extractThinkContent(turn.summary).mainContent || copy.noSummary
+    const round = plainText(copy.round(index + 1))
+    const references = turn.summaryReferences
+    const answer = withoutPartialCitation(
+      extractThinkContent(turn.summary).mainContent,
+    ).trim()
 
-    lines.push(
-      `## ${escapeMarkdownText(copy.round(index + 1))}`,
-      '',
-      `### ${escapeMarkdownText(copy.question)}`,
-      '',
-      escapeMarkdownText(turn.query),
-      '',
-      `### ${escapeMarkdownText(copy.answer)}`,
-      '',
-      escapeMarkdownText(visibleSummary),
-      '',
+    parts.push(
+      `## ${round}`,
+      `### ${plainText(copy.question)}`,
+      plainLines(turn.query),
+      `### ${plainText(copy.answer)}`,
+      answer
+        ? // The number the page shows, also where it has no source to open.
+          answerToMarkdown(answer, 4, (id) => {
+            const chunk = getChunkByRefId(id, references)
+            return chunk ? getCitationNumber(chunk, references) : Number(id) + 1
+          })
+        : plainText(copy.noSummary),
     )
 
     const relatedQuestions = turn.relatedQuestions
-      .map(escapeMarkdownText)
+      .map((question) => plainLines(question.replace(/\s+/g, ' ')))
       .filter(Boolean)
-
-    if (relatedQuestions.length > 0) {
-      lines.push(
-        `### ${escapeMarkdownText(copy.relatedQuestions)}`,
-        '',
-        ...relatedQuestions.map((question) => `- ${question}`),
-        '',
+    if (relatedQuestions.length)
+      parts.push(
+        `### ${plainText(copy.relatedQuestions)}`,
+        relatedQuestions.map((question) => `- ${question}`).join('\n'),
       )
+
+    const documents = citedDocuments(answer, references, copy.untitled)
+    if (documents.length) {
+      // Every round counts its citations from its own list.
+      if (turns.length > 1) sources.push(`### ${round}`)
+      sources.push(documents.join('\n'))
     }
   })
 
-  return `${lines.join('\n').trimEnd()}\n`
+  if (sources.length) parts.push(`## ${plainText(copy.sources)}`, ...sources)
+  return `${parts.join('\n\n')}\n`
 }
 
 export const downloadSearchSessionMarkdown = (

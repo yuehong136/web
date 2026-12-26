@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { VersionTrigger } from '../version-dialog/entry'
@@ -36,7 +37,7 @@ type RuntimeRailSummary = RuntimeWorkbenchSummary | PipelineWorkbenchSummary
 interface EditorRuntimeRailProps {
   flow?: AgentFlow
   editorMode: 'agent' | 'pipeline'
-  autosaveLabel?: string
+  autosaveLabel?: ReactNode
   runtimeSummary: RuntimeRailSummary
   onOpenRuntime: (view?: string) => void
   onOpenExplore: () => void
@@ -121,7 +122,7 @@ export function EditorRuntimeRail({
             </div>
             <div className="rounded-radius-lg bg-sunken p-space-sm">
               <p className="text-fg-subtle">
-                {t('agent.editorRuntimeRail.autosave')}
+                {t('agent.editorRuntimeRail.saveStatus')}
               </p>
               <p className="mt-space-xs font-medium text-fg">
                 {autosaveLabel || t('agent.editor.autosavePending')}

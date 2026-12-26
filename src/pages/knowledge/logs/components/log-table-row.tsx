@@ -57,8 +57,8 @@ export function LogTableRow({
       {isFileLogs && (
         <>
           <TableCell className={cn(CELL, 'max-w-60')}>
-            <Tooltip content={<span>{item.document_name}</span>}>
-              <div className="flex items-center gap-space-sm">
+            <Tooltip asChild content={<span>{item.document_name}</span>}>
+              <div className="flex min-w-0 cursor-help items-center gap-space-sm">
                 <LogFileIcon suffix={item.document_suffix} />
                 <span className="truncate text-sm text-fg">
                   {item.document_name || '-'}
@@ -70,7 +70,7 @@ export function LogTableRow({
             {!item.source_from ||
             item.source_from === 'local' ||
             item.source_from === '' ? (
-              <span className="inline-flex items-center gap-space-xs text-sm text-fg-muted">
+              <span className="inline-flex items-center gap-space-xs text-sm whitespace-nowrap text-fg-muted">
                 <MonitorUp
                   className="size-icon-sm text-fg-subtle"
                   aria-hidden="true"

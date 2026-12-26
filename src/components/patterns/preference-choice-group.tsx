@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import './preference-choice-group.css'
 
 export interface PreferenceChoice<T extends string> {
   value: T
@@ -59,7 +60,7 @@ export function PreferenceChoiceGroup<T extends string>({
               checked={value === choice.value}
               onChange={() => onChange(choice.value)}
             />
-            <span className="flex h-full min-w-0 flex-col overflow-hidden rounded-radius-lg border border-line bg-surface text-fg transition-colors peer-checked:border-line-focus peer-checked:bg-accent-soft peer-focus-visible:ring-2 peer-focus-visible:ring-line-focus peer-focus-visible:ring-offset-2 hover:border-line-strong">
+            <span className="preference-choice flex h-full min-w-0 flex-col overflow-hidden rounded-radius-lg border text-fg transition-colors">
               {choice.preview && (
                 <span aria-hidden="true">{choice.preview}</span>
               )}

@@ -7,3 +7,23 @@
   font-size: var(--text-xs);
   text-align: end;
 }
+@media (pointer: coarse) {
+  .chat-composer-hint[data-keys] {
+    display: none;
+  }
+}
+
+/* "Queue" opens beside the stop button once there is a draft to queue. The
+ * button keeps its size, so the slot itself gives up the room while closed. */
+.composer-queue-slot {
+  display: flex;
+  width: 0;
+  opacity: 0;
+  transition:
+    width var(--motion-menu) var(--ease-out),
+    opacity var(--motion-menu) var(--ease-out);
+}
+.composer-queue-slot[data-open] {
+  width: var(--control-height);
+  opacity: 1;
+}

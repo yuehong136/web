@@ -9,7 +9,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
-import { useAllMemoryList } from '@/hooks/use-memory'
+import { useAllMemoryList } from '@/hooks/use-memory-list'
 import type { Memory } from '@/types/memory'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'

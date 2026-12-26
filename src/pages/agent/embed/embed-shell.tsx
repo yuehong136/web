@@ -10,9 +10,7 @@ import { cn } from '@/lib/utils'
 interface EmbedShellProps {
   /** Top toolbar built by `EmbedToolbar`. */
   toolbar?: ReactNode
-  /** Optional right rail (EditorRuntimeRail or null when `hide_rail=1`). */
-  sidePanel?: ReactNode
-  /** Canvas body. */
+  /** The canvas, with its rail and panels. */
   children: ReactNode
   className?: string
 }
@@ -24,12 +22,7 @@ interface EmbedShellProps {
  * Studio tokens — if the main project tweaks the studio surface tokens, the
  * embed automatically follows.
  */
-export function EmbedShell({
-  toolbar,
-  sidePanel,
-  children,
-  className,
-}: EmbedShellProps) {
+export function EmbedShell({ toolbar, children, className }: EmbedShellProps) {
   return (
     <div
       className={cn(
@@ -38,14 +31,7 @@ export function EmbedShell({
       )}
     >
       {toolbar}
-      <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-auto">{children}</div>
-        {sidePanel ? (
-          <aside className="flex min-h-0 w-80 shrink-0 flex-col border-l border-line">
-            {sidePanel}
-          </aside>
-        ) : null}
-      </div>
+      <div className="min-h-0 flex-1 overflow-auto">{children}</div>
     </div>
   )
 }

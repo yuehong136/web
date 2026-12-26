@@ -56,7 +56,7 @@ function Entries({ id, branch }: { id: string; branch: Branch }) {
             <CollapsibleTrigger className="group flex w-full cursor-pointer items-start gap-space-xs rounded-radius-sm text-start font-medium focus-ring hover:text-accent-fg">
               <ChevronRight
                 aria-hidden
-                className="size-icon-sm shrink-0 group-data-panel-open:rotate-90"
+                className="size-icon-sm shrink-0 transition-transform group-data-panel-open:rotate-90"
               />
               <span className="min-w-0">
                 {child.summary || t('knowledge.compilation.treeNode')}

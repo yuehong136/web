@@ -1,63 +1,49 @@
-import { v4 as uuidv4 } from 'uuid'
-import { useEffect, useState, type MutableRefObject } from 'react'
-import { useAuthStore } from '@/stores/auth'
-import { sameRequestIdentity } from '@/lib/request-identity'
-export interface HomeScopeSync {
-  scope: string
-  target: string | null
+import { useEffect } from 'react'
+import { clearConversation } from '../session/threads'
+import type { HomeSession } from '../session/home-session'
+
+/** Shows `target` unless the session already does; returning to Home finds it. */
+function syncSelection(
+  session: HomeSession,
+  scope: string,
+  target: string | null,
+  loadHistory: (id: string) => Promise<void>,
+) {
+  const { synced } = session
+  if (synced?.scope === scope && synced.target === target) return
+  session.synced = { scope, target }
+  clearConversation(session)
+  if (target) void loadHistory(target)
 }
 
-/** Synchronous auth revocation covers transitions React may batch back to A. */
+/**
+ * Keeps the session on the selected app and conversation. Another app,
+ * another conversation or another identity ends what was shown; leaving Home
+ * does not.
+ */
 export function useHomeScope({
+  session,
   identity,
   appId,
   selectedConversationId,
-  syncedRef,
-  localThreadIdRef,
-  detachRequest,
-  resetConversation,
   loadHistory,
 }: {
+  session: HomeSession
   identity: string
   appId?: string
   selectedConversationId?: string | null
-  syncedRef: MutableRefObject<HomeScopeSync | null>
-  localThreadIdRef: MutableRefObject<string>
-  detachRequest: () => void
-  resetConversation: () => void
   loadHistory: (id: string) => Promise<void>
 }) {
-  const [authEpoch, setAuthEpoch] = useState(0)
-  const scopeKey = `${identity}|${appId ?? ''}|${authEpoch}`
-  useEffect(
-    () =>
-      useAuthStore.subscribe((next, previous) => {
-        if (sameRequestIdentity(next, previous)) return
-        // Revoke before returning from the store transition, before any old frame.
-        syncedRef.current = null
-        detachRequest()
-        resetConversation()
-        setAuthEpoch((value) => value + 1)
-      }),
-    [detachRequest, resetConversation, syncedRef],
-  )
+  const scopeKey = `${identity}|${appId ?? ''}`
   useEffect(() => {
-    const target = selectedConversationId ?? null
-    const synced = syncedRef.current
-    if (synced?.scope === scopeKey && synced.target === target) return
-    syncedRef.current = { scope: scopeKey, target }
-    detachRequest()
-    resetConversation()
-    localThreadIdRef.current = uuidv4()
-    if (target) void loadHistory(target)
-  }, [
-    scopeKey,
-    selectedConversationId,
-    syncedRef,
-    localThreadIdRef,
-    detachRequest,
-    resetConversation,
-    loadHistory,
-  ])
-  return { scopeKey, authEpoch }
+    // The session of another identity is about to be replaced.
+    if (session.identity !== identity) return
+    syncSelection(
+      session,
+      scopeKey,
+      selectedConversationId ?? null,
+      loadHistory,
+    )
+  }, [session, identity, scopeKey, selectedConversationId, loadHistory])
+  return scopeKey
 }

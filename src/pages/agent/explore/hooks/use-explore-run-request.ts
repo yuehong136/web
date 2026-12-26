@@ -124,6 +124,7 @@ export function useExploreRunRequest({
                   role: 'user' as const,
                   authorId,
                   content: input.userMessageContent || content.trim(),
+                  answers: input.answers,
                   files,
                 },
               ]

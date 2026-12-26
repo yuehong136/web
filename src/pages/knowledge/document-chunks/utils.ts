@@ -3,6 +3,10 @@ import type { ChunkListDocument } from './types'
 export const isDocumentDisabled = (doc: ChunkListDocument | null) =>
   String(doc?.status) === '0' || doc?.enabled === false
 
+/** Length as a reader counts it: without the tags of a table chunk. */
+export const countCharacters = (content: string) =>
+  content.replace(/<[^>]*>/g, '').length
+
 export const formatChunkFileSize = (size: number) => {
   if (size < 1024) return `${size} B`
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`

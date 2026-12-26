@@ -4,12 +4,12 @@ import { creativeStatus } from './creative-status'
 export const koreanTranslationStatus = {
   creative: creativeStatus,
   common: {
-    translated: 120,
-    englishFallback: 91,
+    translated: 129,
+    englishFallback: 93,
   },
   layout: {
-    translated: 62,
-    englishFallback: 48,
+    translated: 72,
+    englishFallback: 41,
   },
   'route-errors': {
     translated: 14,
@@ -21,31 +21,31 @@ export const koreanTranslationStatus = {
   },
   desktop: {
     translated: 6,
-    englishFallback: 59,
+    englishFallback: 67,
   },
   home: {
     translated: 68,
-    englishFallback: 93,
+    englishFallback: 95,
   },
   chat: {
     translated: 228,
-    englishFallback: 113,
+    englishFallback: 153,
   },
   agent: {
     translated: 492,
-    englishFallback: 330,
+    englishFallback: 396,
   },
   agents: {
     translated: 58,
     englishFallback: 97,
   },
   flow: {
-    translated: 601,
-    englishFallback: 794,
+    translated: 600,
+    englishFallback: 797,
   },
   knowledge: {
-    translated: 721,
-    englishFallback: 771,
+    translated: 720,
+    englishFallback: 882,
   },
   'document-create': {
     translated: 0,
@@ -57,10 +57,10 @@ export const koreanTranslationStatus = {
   },
   explore: {
     translated: 10,
-    englishFallback: 58,
+    englishFallback: 65,
   },
   search: {
-    translated: 128,
+    translated: 132,
     englishFallback: 115,
   },
   memory: {
@@ -69,15 +69,15 @@ export const koreanTranslationStatus = {
   },
   studio: {
     translated: 169,
-    englishFallback: 1025,
+    englishFallback: 1034,
   },
   mcp: {
     translated: 41,
     englishFallback: 167,
   },
   settings: {
-    translated: 383,
-    englishFallback: 1245,
+    translated: 371,
+    englishFallback: 1246,
   },
   sandbox: {
     translated: 79,
@@ -109,7 +109,7 @@ export const koreanTranslationStatus = {
   },
   'ai-tools': {
     translated: 0,
-    englishFallback: 99,
+    englishFallback: 121,
   },
   environment: {
     translated: 0,

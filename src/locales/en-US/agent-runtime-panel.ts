@@ -53,6 +53,17 @@ export const runtimePanelMessages = {
     noInputFields:
       'This agent has no required setup. Send a message to test it.',
   },
+  inputForm: {
+    optional: 'Optional',
+    required: 'This still needs an answer',
+    notChosen: 'Choose one',
+    notNumber: 'Enter a number',
+    notInteger: 'Enter a whole number',
+    remaining_one: '{{count}} question still needs an answer',
+    remaining_other: '{{count}} questions still need an answer',
+    nothing: 'Sent without answers',
+    showAll: 'Show all answers ({{total}})',
+  },
   chatBox: {
     downloadFailed: 'Attachment download failed',
     emptyTitle: 'Test your agent',
@@ -148,6 +159,15 @@ export const runtimePanelMessages = {
     downloadJson: 'Download JSON',
     noInputs: 'No starting values were recorded for this run.',
     noTranscript: 'This session has no messages to show.',
+  },
+  lastRun: {
+    title: 'Last run',
+    rounds: 'This node ran {{count}} times. This is the last one.',
+    noInput: 'No input',
+    noOutput: 'No output',
+    notYet: 'No output yet',
+    showAll: 'Show all ({{size}} characters)',
+    showLess: 'Show less',
   },
   formSheet: {
     unsupportedTitle: 'Editing this node configuration is not supported yet',

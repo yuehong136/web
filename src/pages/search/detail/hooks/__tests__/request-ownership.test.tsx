@@ -6,6 +6,7 @@ import { knowledgeAPI } from '@/api/knowledge'
 import { conversationAPI } from '@/api/conversation'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { SearchExecutionPhase, type SearchApp } from '@/types/search'
+import { resetSearchSessions } from '../search-session'
 import { useSearchExecution } from '../useSearchExecution'
 
 const app = (id: string): SearchApp => ({
@@ -56,6 +57,7 @@ beforeEach(() => {
 })
 afterEach(async () => {
   await act(async () => root.unmount())
+  resetSearchSessions()
   container.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -111,7 +113,7 @@ it('a late rejection from the previous app cannot reset the new app run', async 
   expect(JSON.stringify(turns())).not.toContain('private old failure')
 })
 
-it('another app renders with its own empty rounds at once, and the previous app’s late result stays out of them', async () => {
+it('another app renders with its own empty rounds at once, and the previous app’s late result goes to its own session', async () => {
   const old = deferred()
   vi.spyOn(knowledgeAPI.retrievalTest, 'test')
     .mockReturnValueOnce(old.promise)
@@ -149,8 +151,11 @@ it('another app renders with its own empty rounds at once, and the previous app�
     await first
   })
   expect(turns()).toEqual([])
-  // The abandoned round was never completed by its late result.
-  expect(previous.getMessages()[0].total).toBe(0)
+  // The reader finds the round finished on coming back to the first app.
+  await act(async () => root.render(<Rounds value={app('A')} />))
+  expect(current.transcript).toBe(previous)
+  expect(turns()[0]).toMatchObject({ query: 'Old question', total: 999 })
+  expect(current.phase).toBe(SearchExecutionPhase.COMPLETE)
 })
 
 it('clearing a pending run cannot repopulate results when retrieval later finishes', async () => {
@@ -247,22 +252,24 @@ it('a late Top response cannot overwrite a newer source selection and failures r
   expect(current.retrieval.errors[id]).toBe(false)
 })
 
-it('clearing or changing apps aborts refinement ownership and resets its selected Top', async () => {
+it('changing apps leaves a refinement to its own session, and clearing aborts it and resets its selected Top', async () => {
   const old = deferred()
   const test = vi
     .spyOn(knowledgeAPI.retrievalTest, 'test')
     .mockResolvedValueOnce(empty)
     .mockReturnValueOnce(old.promise)
-    .mockResolvedValue(empty)
+    .mockResolvedValueOnce(empty)
+    .mockReturnValueOnce(new Promise(() => {}))
   await act(async () => root.render(<Surface value={app('A')} />))
   await act(async () => current.search('Question'))
+  const id = turns()[0].id
   let pending!: Promise<void>
   await act(async () => {
-    pending = current.retrieval.refine(turns()[0].id, { size: 100 })
+    pending = current.retrieval.refine(id, { size: 100 })
   })
   const signal = test.mock.calls[1][1]?.signal
   await act(async () => root.render(<Surface value={app('B')} />))
-  expect(signal?.aborted).toBe(true)
+  expect(signal?.aborted).toBe(false)
   await act(async () => {
     old.resolve({ ...empty, total: 999 })
     await pending
@@ -273,7 +280,12 @@ it('clearing or changing apps aborts refinement ownership and resets its selecte
     size: 10,
     search_id: 'B',
   })
+  await act(async () => root.render(<Surface value={app('A')} />))
+  expect(turns()[0].total).toBe(999)
+  expect(current.retrieval.sizes).toEqual({ [id]: 100 })
+  await act(async () => void current.retrieval.refine(id, { size: 20 }))
   await act(async () => current.clear())
+  expect(test.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true)
   expect(current.retrieval.sizes).toEqual({})
 })
 

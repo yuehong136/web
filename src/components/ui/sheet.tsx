@@ -65,7 +65,7 @@ const sheetVariants = cva(
   },
 )
 
-interface SheetContentProps
+interface SheetSurfaceProps
   extends
     Omit<SheetPrimitive.Popup.Props, 'className'>,
     VariantProps<typeof sheetVariants> {
@@ -75,9 +75,14 @@ interface SheetContentProps
   closeLabel?: string
 }
 
+interface SheetContentProps extends SheetSurfaceProps {
+  /** Draws the sheet inside this element instead of over the page. */
+  container?: HTMLElement | null
+}
+
 const SheetSurface = React.forwardRef<
   React.ComponentRef<typeof SheetPrimitive.Popup>,
-  SheetContentProps
+  SheetSurfaceProps
 >(
   (
     {
@@ -120,10 +125,10 @@ SheetSurface.displayName = 'SheetSurface'
 const SheetContent = React.forwardRef<
   React.ComponentRef<typeof SheetPrimitive.Popup>,
   SheetContentProps
->((props, ref) => {
-  const container = usePortalContainer()
+>(({ container, ...props }, ref) => {
+  const inherited = usePortalContainer()
   return (
-    <SheetPortal container={container}>
+    <SheetPortal container={container ?? inherited}>
       <SheetSurface {...props} ref={ref} />
     </SheetPortal>
   )

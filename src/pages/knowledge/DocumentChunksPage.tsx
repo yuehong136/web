@@ -1,15 +1,19 @@
+import { useCallback, useState } from 'react'
 import { Info, PanelsRightBottom, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
+import type { OnLocate } from '@/components/knowledge/document-preview'
 import { DetailTemplate } from '@/components/page-templates'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
 import { Button, Tooltip } from '@/components/ui'
 import { Alert } from '@/components/ui/alert'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ROUTES } from '@/constants'
 import { useFetchKnowledgeDetail } from '@/hooks/use-knowledge-request'
 import { DocumentStatusBadge } from './documents/document-status-cell'
 import { useDocumentParserLabel } from './documents/parser-method-cell'
 import { ChunkBulkBar } from './document-chunks/components/chunk-bulk-bar'
+import { ChunkEditDock } from './document-chunks/components/chunk-edit-dock'
 import { ChunkEditOverlay } from './document-chunks/components/chunk-edit-overlay'
 import { ChunkList } from './document-chunks/components/chunk-list'
 import { ChunkModals } from './document-chunks/components/chunk-modals'
@@ -23,6 +27,7 @@ import {
   DocumentParserPanel,
 } from './document-chunks/components/document-info-panel'
 import {
+  useChunkEditor,
   useChunkPanelLayout,
   useDocumentChunksController,
 } from './document-chunks/hooks'
@@ -61,16 +66,19 @@ const DocumentChunksContent = () => {
   const { knowledgeBase } = useFetchKnowledgeDetail(id)
   const panel = useChunkPanelLayout()
   const c = useDocumentChunksController()
+  const editor = useChunkEditor(c, panel)
   const { list, selection, addForm, editForm, metaForm, deleteState } = c
+  const [locatedChunkId, setLocatedChunkId] = useState<string | null>(null)
+  const handleLocate = useCallback<OnLocate>(
+    ({ key, count }) => setLocatedChunkId(count > 0 ? key : null),
+    [],
+  )
   const mutationPending = Object.values(c.pending).some(Boolean)
   const disabled =
     mutationPending ||
     list.isPlaceholderData ||
     list.loading ||
     Boolean(list.error)
-  const closeEditor = () => {
-    if (!c.pending.save) editForm.reset()
-  }
   const sourceShowing = panel.isPanelOpen && panel.tab === 'source'
   const infoShowing = panel.isPanelOpen && panel.tab === 'info'
   const searchSummary = list.debouncedSearchKeyword
@@ -79,6 +87,33 @@ const DocumentChunksContent = () => {
         count: list.total,
       })
     : undefined
+  const editorView = editForm.selectedChunk ? (
+    <ChunkEditOverlay
+      docked={editor.docked}
+      number={editor.number}
+      moves={editor}
+      isDirty={editor.dirty}
+      isBusy={editor.busy}
+      isGone={editForm.isGone}
+      selectedChunk={editForm.selectedChunk}
+      editingChunkContent={editForm.editingChunkContent}
+      onEditingChunkContentChange={editForm.setEditingChunkContent}
+      editingImportantKwd={editForm.editingImportantKwd}
+      onEditingImportantKwdChange={editForm.setEditingImportantKwd}
+      weightFields={editForm.fields}
+      editingQuestionKwd={editForm.editingQuestionKwd}
+      onEditingQuestionKwdChange={editForm.setEditingQuestionKwd}
+      editingImage={editForm.editingImage}
+      onEditingImageChange={editForm.setEditingImage}
+      isMarkdownPreview={editForm.isMarkdownPreview}
+      onMarkdownPreviewChange={editForm.setIsMarkdownPreview}
+      onCancel={editor.close}
+      onSave={editor.save}
+      onPreviewImage={c.setPreviewImageId}
+      isPending={c.pending.save}
+      canSubmit={editForm.canSubmit && !disabled}
+    />
+  ) : null
 
   return (
     <DetailTemplate
@@ -153,118 +188,126 @@ const DocumentChunksContent = () => {
         docId={list.docId}
         docInfo={list.docInfo}
         selectedChunk={editForm.selectedChunk}
+        onLocate={handleLocate}
         infoPanel={
           <DocumentInfoPanel
             docInfo={list.docInfo}
             selectedChunk={editForm.selectedChunk}
-            onClearSelectedChunk={editForm.clearSelected}
+            onClearSelectedChunk={editor.close}
             onStartMetaAnnotation={c.handleStartMetaAnnotation}
             disabled={disabled}
           />
         }
         configPanel={<DocumentParserPanel docInfo={list.docInfo} />}
       >
-        {list.documentDisabled && (
-          <Alert
-            aria-live="polite"
-            aria-atomic="true"
-            variant="info"
-            className="mx-space-md mt-space-sm shrink-0 text-sm"
-          >
-            {t('knowledge.chunks.workspace.documentDisabled')}{' '}
-            <Link
-              className="font-medium underline underline-offset-2"
-              to={`${ROUTES.KNOWLEDGE}/${id}/documents`}
+        {/* The docked editor covers the list, which keeps its place below. */}
+        <div className="contents" inert={editor.docked}>
+          {list.documentDisabled && (
+            <Alert
+              aria-live="polite"
+              aria-atomic="true"
+              variant="info"
+              className="mx-space-md mt-space-sm shrink-0 text-sm"
             >
-              {t('knowledge.chunks.workspace.openDocuments')}
-            </Link>
-          </Alert>
-        )}
-        <ChunkToolbar
-          knowledgeIds={list.kbId ? [list.kbId] : []}
-          textMode={list.textMode}
-          onTextModeChange={list.setTextMode}
-          searchKeyword={list.searchKeyword}
-          onSearchKeywordChange={list.setSearchKeyword}
-          filterStatus={list.filterStatus}
-          onFilterStatusChange={list.setFilterStatus}
-          total={list.total}
-          documentTotal={list.docInfo?.chunk_num}
-          isAllSelected={selection.isAllSelected(list.filteredChunks)}
-          isPartialSelected={selection.isPartialSelected(list.filteredChunks)}
-          onSelectAll={c.handleSelectAll}
-          disabled={disabled}
-          isRefreshing={list.isRefreshing}
-        />
-        <ChunkList
-          loading={list.loading}
-          error={list.error}
-          chunks={list.chunks}
-          filteredChunks={list.filteredChunks}
-          total={list.total}
-          page={list.page}
-          pageSize={list.pageSize}
-          selectedChunk={editForm.selectedChunk}
-          selectedChunkIds={selection.selectedChunkIds}
-          textMode={list.textMode}
-          filterKey={`${list.debouncedSearchKeyword}:${list.filterStatus}`}
-          sourceVisible={sourceShowing}
-          summary={searchSummary}
-          hasSelection={selection.hasSelected}
-          documentDisabled={list.documentDisabled}
-          isMutationPending={disabled}
-          isRefreshing={list.isRefreshing}
-          onRefetch={() => list.refetchChunkList()}
-          onPageChange={list.setPage}
-          onPageSizeChange={list.setPageSize}
-          onSelectChunk={(chunk) => {
-            if (editForm.selectedChunk?.chunk_id === chunk.chunk_id)
-              editForm.clearSelected()
-            else c.handleSelectChunk(chunk)
-          }}
-          onEditChunk={c.handleStartEdit}
-          onToggleChunkStatus={c.handleToggleChunkStatus}
-          onDeleteChunk={deleteState.openDeleteSingle}
-          onCheckboxChange={selection.toggleSingle}
-          onPreviewImage={c.setPreviewImageId}
-        />
-        <ChunkBulkBar
-          documentDisabled={list.documentDisabled}
-          selectedCount={selection.selectedCount}
-          onBulkEnable={c.handleBulkEnable}
-          onBulkDisable={c.handleBulkDisable}
-          onBulkDeleteClick={deleteState.openBulkDelete}
-          onClearSelection={selection.clear}
-          disabled={disabled}
-        />
+              {t('knowledge.chunks.workspace.documentDisabled')}{' '}
+              <Link
+                className="font-medium underline underline-offset-2"
+                to={`${ROUTES.KNOWLEDGE}/${id}/documents`}
+              >
+                {t('knowledge.chunks.workspace.openDocuments')}
+              </Link>
+            </Alert>
+          )}
+          <ChunkToolbar
+            knowledgeIds={list.kbId ? [list.kbId] : []}
+            textMode={list.textMode}
+            onTextModeChange={list.setTextMode}
+            searchKeyword={list.searchKeyword}
+            onSearchKeywordChange={list.setSearchKeyword}
+            filterStatus={list.filterStatus}
+            onFilterStatusChange={list.setFilterStatus}
+            total={list.total}
+            documentTotal={list.docInfo?.chunk_num}
+            isAllSelected={selection.isAllSelected(list.filteredChunks)}
+            isPartialSelected={selection.isPartialSelected(list.filteredChunks)}
+            onSelectAll={c.handleSelectAll}
+            disabled={disabled}
+            isRefreshing={list.isRefreshing}
+          />
+          <ChunkList
+            loading={list.loading}
+            error={list.error}
+            chunks={list.chunks}
+            filteredChunks={list.filteredChunks}
+            total={list.total}
+            page={list.page}
+            pageSize={list.pageSize}
+            selectedChunk={editForm.selectedChunk}
+            selectedChunkIds={selection.selectedChunkIds}
+            textMode={list.textMode}
+            filterKey={`${list.debouncedSearchKeyword}:${list.filterStatus}`}
+            sourceVisible={sourceShowing}
+            locatedChunkId={locatedChunkId}
+            summary={searchSummary}
+            hasSelection={selection.hasSelected}
+            documentDisabled={list.documentDisabled}
+            isMutationPending={disabled}
+            isRefreshing={list.isRefreshing}
+            onRefetch={() => list.refetchChunkList()}
+            onPageChange={list.setPage}
+            onPageSizeChange={list.setPageSize}
+            onSelectChunk={(chunk) => {
+              if (editForm.selectedChunk?.chunk_id === chunk.chunk_id)
+                editForm.clearSelected()
+              else c.handleSelectChunk(chunk)
+            }}
+            onEditChunk={editor.edit}
+            onToggleChunkStatus={c.handleToggleChunkStatus}
+            onDeleteChunk={deleteState.openDeleteSingle}
+            onCheckboxChange={selection.toggleSingle}
+            onPreviewImage={c.setPreviewImageId}
+          />
+          <ChunkBulkBar
+            documentDisabled={list.documentDisabled}
+            selectedCount={selection.selectedCount}
+            onBulkEnable={c.handleBulkEnable}
+            onBulkDisable={c.handleBulkDisable}
+            onBulkDeleteClick={deleteState.openBulkDelete}
+            onClearSelection={selection.clear}
+            disabled={disabled}
+          />
+        </div>
+        {editor.docked ? (
+          <ChunkEditDock label={t('knowledge.chunks.edit.title')}>
+            {editorView}
+          </ChunkEditDock>
+        ) : null}
       </DocumentChunksWorkspace>
       <ChunkSideSheet
-        open={editForm.isEditMode}
-        onClose={closeEditor}
+        open={editor.editing && !editor.docked}
+        onClose={editor.close}
         title={t('knowledge.chunks.edit.title')}
       >
-        {editForm.selectedChunk && (
-          <ChunkEditOverlay
-            selectedChunk={editForm.selectedChunk}
-            editingChunkContent={editForm.editingChunkContent}
-            onEditingChunkContentChange={editForm.setEditingChunkContent}
-            editingImportantKwd={editForm.editingImportantKwd}
-            onEditingImportantKwdChange={editForm.setEditingImportantKwd}
-            weightFields={editForm.fields}
-            editingQuestionKwd={editForm.editingQuestionKwd}
-            onEditingQuestionKwdChange={editForm.setEditingQuestionKwd}
-            editingImage={editForm.editingImage}
-            onEditingImageChange={editForm.setEditingImage}
-            isMarkdownPreview={editForm.isMarkdownPreview}
-            onMarkdownPreviewChange={editForm.setIsMarkdownPreview}
-            onCancel={closeEditor}
-            onSave={c.handleEditChunk}
-            onPreviewImage={c.setPreviewImageId}
-            isPending={c.pending.save}
-            canSubmit={editForm.canSubmit && !disabled}
-          />
-        )}
+        {editorView}
       </ChunkSideSheet>
+      <ConfirmDialog
+        open={editor.discard.open}
+        onOpenChange={(open) => {
+          if (!open) editor.discard.cancel()
+        }}
+        title={t('knowledge.common.unsaved.title')}
+        description={
+          editor.number
+            ? t('knowledge.chunks.edit.discardDescription', {
+                no: editor.number,
+              })
+            : t('knowledge.chunks.edit.discardUnlisted')
+        }
+        cancelLabel={t('knowledge.common.unsaved.keep')}
+        confirmLabel={t('knowledge.common.unsaved.discard')}
+        variant="destructive"
+        onConfirm={editor.discard.confirm}
+      />
       <ChunkModals
         canSaveMeta={!disabled}
         canCreateChunk={!disabled}

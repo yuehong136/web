@@ -110,7 +110,12 @@ const GenerateButtonComponent: React.FC<GenerateButtonProps> = ({
         </PopoverTrigger>
       </Tooltip>
       {/* Task controls, not menu items: a popover keeps them in the Tab order. */}
-      <PopoverContent align="end" sideOffset={8} className="w-[360px]">
+      <PopoverContent
+        aria-label={t('knowledge.documents.generate.button')}
+        align="end"
+        sideOffset={8}
+        className="w-[360px]"
+      >
         <div className="space-y-space-base">
           <TaskItem
             type={GenerateTaskType.GraphRAG}

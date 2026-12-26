@@ -56,6 +56,12 @@ export interface FileUploaderProps extends Omit<
   title?: React.ReactNode
   description?: React.ReactNode
   onFilesRejected?: (rejectedFiles: FileRejection[]) => void
+  /**
+   * The owner's own rules for every way of adding files (picked, dropped, a
+   * folder). Gets the new files and the ones already listed, returns those to
+   * add and reports the rest itself; `onFilesRejected` is not called.
+   */
+  checkFiles?: (files: File[], listed: UploadFile[]) => File[]
   showProgress?: boolean
   dropzoneHeight?: string
   hideDropzoneOnMaxFileCount?: boolean

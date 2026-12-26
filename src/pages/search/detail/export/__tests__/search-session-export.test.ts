@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { canExportSearchSession } from '../../hooks/search-transcript'
 import {
   buildSearchSessionFilename,
   buildSearchSessionMarkdown,
-  canExportSearchSession,
   downloadSearchSessionMarkdown,
   type SearchSessionExportCopy,
 } from '../search-session-export'
@@ -20,6 +20,8 @@ const copy: SearchSessionExportCopy = {
   answer: 'Answer',
   relatedQuestions: 'Related questions',
   noSummary: 'No summary is available for this round.',
+  sources: 'Sources',
+  untitled: 'Untitled document',
 }
 
 const turnWithInternalFields: SearchTurn = {
@@ -34,8 +36,24 @@ const turnWithInternalFields: SearchTurn = {
   rerankModelId: 'secret-rerank-id',
   rerankModelName: 'Reranker',
   kbIdsSnapshot: ['secret-kb-id'],
-  summary: 'Only the visible answer is exported.',
-  summaryReferences: [],
+  summary: 'Only the visible answer is exported. [ID:1]',
+  summaryReferences: [
+    {
+      id: 'secret-chunk-id',
+      content: 'secret-raw-chunk',
+      document_id: 'secret-document-id',
+      document_name: 'secret-document-name',
+      dataset_id: 'secret-kb-id',
+    },
+    {
+      id: 'secret-cited-chunk-id',
+      content: 'secret-raw-chunk',
+      document_id: 'secret-cited-document-id',
+      document_name: 'Annual report.pdf',
+      dataset_id: 'secret-kb-id',
+      url: 'https://secret.example/report',
+    },
+  ],
   thinking: 'secret-chain-of-thought',
   isStreaming: false,
   chunks: [
@@ -86,13 +104,34 @@ describe('Search session Markdown export', () => {
     ).toBe(false)
   })
 
-  it('serializes only visible questions, answers and related questions', () => {
+  // Deliberately wider than before: the name of a document the answer cites is
+  // exported, because its number in the text says nothing without it. The name
+  // of a document that was only found stays out with everything else.
+  it('serializes only visible questions, answers, related questions and the names of cited documents', () => {
     const markdown = buildSearchSessionMarkdown(exportInput)
 
-    expect(markdown).toContain('# Research workspace')
-    expect(markdown).toContain('What changed?')
-    expect(markdown).toContain('Only the visible answer is exported.')
-    expect(markdown).toContain('- What happens next?')
+    expect(markdown).toBe(`# Research workspace
+
+Exported at: Aug 13, 2026, 10:00 AM
+
+## Round 1
+
+### Question
+
+What changed?
+
+### Answer
+
+Only the visible answer is exported. [2]
+
+### Related questions
+
+- What happens next?
+
+## Sources
+
+- [2] Annual report.pdf
+`)
 
     for (const secret of [
       'secret-turn-id',
@@ -103,7 +142,11 @@ describe('Search session Markdown export', () => {
       'secret-raw-chunk',
       'secret-document-id',
       'secret-document-name',
+      'secret-cited-chunk-id',
+      'secret-cited-document-id',
+      'secret.example',
       'secret-backend-error',
+      'ID:',
     ]) {
       expect(markdown).not.toContain(secret)
     }
@@ -142,6 +185,75 @@ describe('Search session Markdown export', () => {
     expect(markdown).not.toContain('[open](javascript:')
     expect(markdown).toContain('&lt;script&gt;')
     expect(markdown).toContain('\\[open\\](javascript-blocked:alert(1))')
+  })
+
+  it('keeps a question that looks like Markdown a question', () => {
+    const markdown = buildSearchSessionMarkdown({
+      ...exportInput,
+      turns: [
+        {
+          ...turnWithInternalFields,
+          query: 'Compare\n---\n- 2025\n  + 2026\n1. first\n===\n\n    code',
+          summary: '',
+          relatedQuestions: ['2) Next?\n- or not?'],
+        },
+      ],
+    })
+    expect(markdown).toContain(
+      'Compare\n\\---\n\\- 2025\n\\+ 2026\n1\\. first\n\\===\n\ncode\n',
+    )
+    expect(markdown).toContain('\n- 2\\) Next? - or not?\n')
+  })
+
+  it('lists each cited document once per round, with all its numbers in the text', () => {
+    const reference = (document: string, index: number) => ({
+      id: `chunk-${index}`,
+      content: '',
+      document_id: `id-${document}`,
+      document_name: document,
+    })
+    const markdown = buildSearchSessionMarkdown({
+      ...exportInput,
+      turns: [
+        {
+          ...turnWithInternalFields,
+          summary: 'One [ID:2][ID:0]. Two [ID:1]. Gone [ID:8]. Again [ID:2].',
+          summaryReferences: [
+            reference('A_b [x].pdf', 0),
+            { ...reference('', 1), document_id: 'nameless' },
+            reference('A_b [x].pdf', 2),
+            reference('Not cited.pdf', 3),
+          ],
+        },
+        { ...turnWithInternalFields, summary: 'Nothing is cited here.' },
+        {
+          ...turnWithInternalFields,
+          summary: 'See [ID:0]',
+          summaryReferences: [reference('Second\nround.md', 0)],
+        },
+      ],
+    })
+    expect(markdown).toContain('One [3][1]. Two [2]. Gone [9]. Again [3].')
+    expect(markdown.slice(markdown.indexOf('## Sources'))).toBe(`## Sources
+
+### Round 1
+
+- [1] [3] A\\_b \\[x\\].pdf
+- [2] Untitled document
+
+### Round 3
+
+- [1] Second round.md
+`)
+  })
+
+  it('drops a citation the answer was stopped in', () => {
+    const markdown = buildSearchSessionMarkdown({
+      ...exportInput,
+      turns: [{ ...turnWithInternalFields, summary: 'Half an answer [ID:1' }],
+    })
+    expect(markdown).toContain('Half an answer\n')
+    expect(markdown).not.toContain('## Sources')
   })
 
   it('builds a portable bounded filename', () => {

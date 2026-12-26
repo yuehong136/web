@@ -24,6 +24,8 @@ export interface ContextRailItem {
   href: string
   icon?: React.ComponentType<{ className?: string }>
   matcher?: (pathname: string) => boolean
+  /** Other words a filter over the menu finds the item by. */
+  keywords?: string
   badge?: number
   badgeLabel?: string
   onSelect?: () => void
@@ -33,6 +35,18 @@ export interface ContextRailGroup {
   label?: string
   items: ContextRailItem[]
 }
+
+/**
+ * A search field above a long menu. It owns the query and hands back the
+ * groups to show, so only the area that offers one loads it.
+ */
+export type NavigationFilter = React.ComponentType<{
+  groups: ContextRailGroup[]
+  children: (groups: ContextRailGroup[]) => React.ReactNode
+  /** 44px targets on touch screens. */
+  touch?: boolean
+  onNavigate?: () => void
+}>
 
 interface ContextRailProps extends React.HTMLAttributes<HTMLElement> {
   title: string
@@ -44,6 +58,7 @@ interface ContextRailProps extends React.HTMLAttributes<HTMLElement> {
   labels: { expand: string; collapse: string; open: string; close: string }
   footer?: React.ReactNode | ((collapsed: boolean) => React.ReactNode)
   backLink?: { href: string; label: string }
+  filter?: NavigationFilter
 }
 
 interface RailLinksProps {
@@ -145,6 +160,7 @@ export const ContextRail = ({
   labels,
   footer,
   backLink,
+  filter: Filter,
   className,
   ...props
 }: ContextRailProps) => {
@@ -160,6 +176,25 @@ export const ContextRail = ({
     return () => query.removeEventListener('change', closeOnDesktop)
   }, [])
 
+  const renderLinks = (
+    links: Omit<RailLinksProps, 'groups' | 'currentPath' | 'label'>,
+  ) => {
+    const list = (shown: ContextRailGroup[]) => (
+      <RailLinks
+        groups={shown}
+        currentPath={currentPath}
+        label={navAriaLabel}
+        {...links}
+      />
+    )
+    return Filter && !links.collapsed ? (
+      <Filter groups={groups} touch={links.touch} onNavigate={links.onNavigate}>
+        {list}
+      </Filter>
+    ) : (
+      list(groups)
+    )
+  }
   const renderFooter = (compact: boolean) =>
     footer ? (
       <div className="shrink-0 border-t border-line-subtle p-space-sm">
@@ -246,12 +281,7 @@ export const ContextRail = ({
             </Button>
           </Tooltip>
         </div>
-        <RailLinks
-          groups={groups}
-          currentPath={currentPath}
-          collapsed={collapsed}
-          label={navAriaLabel}
-        />
+        {renderLinks({ collapsed })}
         {renderFooter(collapsed)}
       </aside>
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -298,14 +328,11 @@ export const ContextRail = ({
               </Link>
             </Button>
           )}
-          <RailLinks
-            groups={groups}
-            currentPath={currentPath}
-            collapsed={false}
-            touch
-            label={navAriaLabel}
-            onNavigate={() => setMobileOpen(false)}
-          />
+          {renderLinks({
+            collapsed: false,
+            touch: true,
+            onNavigate: () => setMobileOpen(false),
+          })}
           {renderFooter(false)}
         </SheetContent>
       </Sheet>

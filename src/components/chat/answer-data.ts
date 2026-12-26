@@ -102,6 +102,30 @@ export function validDate(label: string) {
   )
 }
 
+// Known units only: a year or a remark in brackets says nothing about scale.
+const headerUnit =
+  /[（(]\s*((?:[百千万亿]{1,2})?(?:%|％|‰|ms|s|min|h|秒|毫秒|分钟|小时|天|日|周|元|美元|欧元|港元|日元|人|人次|人天|次|个|件|条|份|篇|页|台|套|家|户|单|笔|分|倍|吨|克|公斤|千克|米|公里|平方米|㎡|度|[KMGT]?B|k?g|t|[ckm]?m|k?Wh?|℃|°C|\$[KMB]?|¥|€|£|USD|CNY|RMB|EUR|GBP|HKD|JPY|tokens?|QPS|hours?|days?|minutes?|seconds?|users?|people|items?|times?)?(?:\/[^（）()]{1,12})?)\s*[）)]$/iu
+const unitOf = (header: string) =>
+  headerUnit.exec(header)?.[1].replace('％', '%')
+
+/**
+ * Whether every numeric column can be drawn on one scale. Cells without a
+ * unit, or with only a magnitude, do not say so by themselves (people and
+ * revenue would share an axis): the headers then have to name one unit, or be
+ * the years of one measure.
+ */
+export function sharesScale({ headers, series }: AnswerData) {
+  if (series.length < 2 || series.some(({ unit }) => unit !== series[0].unit))
+    return false
+  const names = series.map(({ column }) => headers[column])
+  const unit = unitOf(names[0])
+  return (
+    !['', '万', '亿'].includes(series[0].unit) ||
+    (Boolean(unit) && names.every((name) => unitOf(name) === unit)) ||
+    names.every(validDate)
+  )
+}
+
 const option =
   /^(?:方案|检索方案|选项|产品|型号|模型|套餐|策略|候选方案|方法|版本|plans?|options?|models?|products?|alternatives?|versions?|approach|방식|모델|옵션|제품)$/i
 const dimension =

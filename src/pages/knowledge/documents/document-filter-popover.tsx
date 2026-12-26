@@ -199,6 +199,8 @@ const FilterField: FC<FilterFieldProps> = ({
 // ============================================================================
 
 interface FilterPopoverProps {
+  /** Names the popover for screen readers, like the button that opens it. */
+  label: string
   filters: FilterCollection[]
   value: FilterValue
   onChange: (value: FilterValue) => void
@@ -231,6 +233,7 @@ const filterNestedList = (
 }
 
 export const FilterPopover: FC<FilterPopoverProps> = ({
+  label,
   children,
   filters,
   value,
@@ -362,7 +365,7 @@ export const FilterPopover: FC<FilterPopoverProps> = ({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent className="w-80 p-0" align="end">
+      <PopoverContent aria-label={label} className="w-80 p-0" align="end">
         <div className="scrollbar-thin max-h-[60vh] space-y-space-base overflow-y-auto px-space-base py-space-md">
           {/* 渲染分组筛选器 */}
           {filterGroup &&
@@ -422,6 +425,7 @@ export const FilterButton: FC<FilterButtonProps> = ({
   const { t } = useTranslation()
   return (
     <FilterPopover
+      label={t('knowledge.documents.filter')}
       filters={filters}
       value={value}
       onChange={onChange}

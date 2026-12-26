@@ -40,6 +40,8 @@ export const metadata = {
     unavailable: '无法加载所选范围的元数据。',
     emptyMatch: '空值可以删除。请选择非空值进行替换。',
     invalidNumber: '请输入有效的有限数值',
+    updated_one: '已更新 {{count}} 个文档',
+    updated_other: '已更新 {{count}} 个文档',
     types: { string: '文本', list: '列表', time: '时间', number: '数字' },
     addField: '添加字段',
     addMetadata: '添加元数据',

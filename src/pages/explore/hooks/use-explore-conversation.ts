@@ -8,6 +8,7 @@ import { conversationAPI } from '@/api/conversation'
 import type { UploadedFileInfo } from '@/config/chat'
 import { useChatAbortController } from '@/hooks/use-chat-abort-controller'
 import { chatKeys } from '@/hooks/use-chat-request'
+import { createMessageQueue } from '@/lib/chat/message-queue'
 import {
   createTranscriptStore,
   type TranscriptStore,
@@ -60,6 +61,30 @@ type ExploreRunUpdate = Partial<
   >
 >
 
+/** One answer being written. */
+interface ExploreRun {
+  messageId: string
+  phase: RunPhase
+  projection: ExploreRunUpdate
+  /** The thread it replaces, back in place unless the answer completes. */
+  restore?: ExploreMessage[]
+}
+
+export interface ExploreRunOptions {
+  /** The shown history replaces the stored one once the answer completes. */
+  regenerate?: boolean
+  restore?: ExploreMessage[]
+  /** The question was changed, so the service still holds the one before. */
+  edited?: boolean
+}
+
+/** How the last answer ended, for the queue and the notice about it. */
+export interface ExploreRunEnd {
+  phase: RunPhase
+  /** The turns it was to replace are back. */
+  restored: boolean
+}
+
 interface ConversationDetail {
   reference?: unknown[]
   id?: string
@@ -76,9 +101,10 @@ interface ConversationDetail {
 }
 
 /**
- * Own history and stream updates for exactly one selected conversation. The
- * messages live in a transcript store, not in this hook's state, so a
- * streamed chunk renders the answer it belongs to and not the page.
+ * Own history, stream updates and queued messages for exactly one selected
+ * conversation. The messages live in a transcript store, not in this hook's
+ * state, so a streamed chunk renders the answer it belongs to and not the
+ * page.
  */
 export function useExploreConversation() {
   const queryClient = useQueryClient()
@@ -91,11 +117,14 @@ export function useExploreConversation() {
   const generation = useRef(0)
   const [historyScope] = useState(() => uuidv4())
   const identityGeneration = useRef(0)
-  const activeRun = useRef<{
-    messageId: string
-    phase: RunPhase
-    projection: ExploreRunUpdate
-  } | null>(null)
+  const activeRun = useRef<ExploreRun | null>(null)
+  const [ended, setEnded] = useState<ExploreRunEnd | null>(null)
+  const [queue] = useState(createMessageQueue)
+  /**
+   * An edited question replaced a turn the service still holds. Until an
+   * answer completes on it, every question sends the shown history along.
+   */
+  const branched = useRef(false)
   const { createController, abort } = useChatAbortController()
 
   const captureSession = useCallback(() => {
@@ -119,46 +148,57 @@ export function useExploreConversation() {
     abort()
   }, [abort])
 
+  /**
+   * Records how a run ended. What it was to replace comes back unless it
+   * completed: the service changes its history only for a complete answer.
+   */
+  const settleRun = useCallback(
+    ({ phase, restore }: ExploreRun) => {
+      const restored = restore !== undefined && phase !== 'completed'
+      if (restored) transcript.setMessages(restore)
+      if (phase === 'completed') branched.current = false
+      setEnded({ phase, restored })
+      setIsStreaming(false)
+    },
+    [transcript],
+  )
+
   const abortChat = useCallback(() => {
     const run = activeRun.current
-    if (run) {
-      const projection = { ...run.projection }
-      const phase = transitionRunPhase(run.phase, 'locallyStopped')
-      transcript.setMessages((previous) =>
-        previous.map((message) =>
-          message.role === 'assistant' && message.id === run.messageId
-            ? {
-                ...message,
-                ...projection,
-                runPhase: transitionRunPhase(
-                  message.runPhase ?? 'running',
-                  phase as Exclude<RunPhase, 'running'>,
-                ),
-              }
-            : message,
-        ),
-      )
-    }
     invalidateSession()
     setIsStreaming(false)
-  }, [invalidateSession, transcript])
+    if (!run) return
+    const phase = transitionRunPhase(run.phase, 'locallyStopped')
+    transcript.setMessages((previous) =>
+      previous.map((message) =>
+        message.role === 'assistant' && message.id === run.messageId
+          ? { ...message, ...run.projection, runPhase: phase }
+          : message,
+      ),
+    )
+    settleRun({ ...run, phase })
+  }, [invalidateSession, settleRun, transcript])
 
   const beginRun = useCallback(
-    (messageId: string) => {
+    (messageId: string, options: ExploreRunOptions = {}) => {
       if (activeRun.current) return null
       generation.current++
-      const run = {
+      const run: ExploreRun = {
         messageId,
-        phase: 'running' as RunPhase,
-        projection: {} as ExploreRunUpdate,
+        phase: 'running',
+        projection: {},
+        restore: options.restore,
       }
       activeRun.current = run
+      if (options.edited) branched.current = true
       const controller = createController()
       const isCurrent = captureSession()
       setIsStreaming(true)
       return {
         controller,
         isCurrent,
+        /** The service takes the shown history in place of its own. */
+        replacesHistory: Boolean(options.regenerate) || branched.current,
         update: (next: ExploreRunUpdate) => {
           if (!isCurrent() || isRunTerminal(run.phase)) return
           run.phase = next.runPhase ?? run.phase
@@ -180,22 +220,25 @@ export function useExploreConversation() {
         finish: () => {
           if (!isCurrent()) return
           activeRun.current = null
-          setIsStreaming(false)
+          settleRun(run)
         },
       }
     },
-    [captureSession, createController, transcript],
+    [captureSession, createController, settleRun, transcript],
   )
 
   const resetConversation = useCallback(
     (id?: string) => {
       abortChat()
+      setEnded(null)
+      queue.clear()
+      branched.current = false
       setIsLoadingConversation(false)
       setActiveConversationKey(id)
       setSelectedConversationDetail(null)
       transcript.setMessages([])
     },
-    [abortChat, transcript],
+    [abortChat, queue, transcript],
   )
 
   const fetchConversationDetail = useCallback(
@@ -270,6 +313,8 @@ export function useExploreConversation() {
     setActiveConversationKey,
     isStreaming,
     setIsStreaming,
+    ended,
+    queue,
     isLoadingConversation,
     captureSession,
     resetConversation,

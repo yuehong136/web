@@ -63,6 +63,7 @@ export function ReferenceMetadataSettings({
           </div>
           {!all && (
             <MultiSelectWithSearch
+              aria-label={t('common.referenceMetadata.include')}
               options={keys.map((key) => ({ label: key, value: key }))}
               value={value.fields ?? []}
               onChange={(fields) => onChange({ ...value, fields })}

@@ -14,6 +14,14 @@ export function useDocumentInspector(documents: Document[]) {
 
   const openDocument = useCallback((doc: Document) => setSelected(doc), [])
   const close = useCallback(() => setSelected(null), [])
+  /** Tells the panel what changed about a document the list may not show. */
+  const updateDocument = useCallback(
+    (id: string, change: Partial<Document>) =>
+      setSelected((current) =>
+        current?.id === id ? { ...current, ...change } : current,
+      ),
+    [],
+  )
   const closeIfShowing = useCallback(
     (ids: string[]) =>
       setSelected((current) =>
@@ -26,6 +34,7 @@ export function useDocumentInspector(documents: Document[]) {
     document: live,
     open: live !== null,
     openDocument,
+    updateDocument,
     close,
     closeIfShowing,
   }

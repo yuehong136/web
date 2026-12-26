@@ -9,6 +9,7 @@ import {
   PlatformProvider,
   type ApplicationComposition,
 } from '@/platform'
+import { useHomeActivity } from '@/lib/chat-runs/home-activity'
 import { useHomeStore } from '@/stores/home'
 import { useUIStore } from '@/stores'
 import { changeLanguage } from '@/locales/i18n'
@@ -183,4 +184,18 @@ it('closes after choosing a section and returns focus to the menu button', async
   expect(router.state.location.pathname).toBe('/explore')
   expect(document.querySelector('[role="dialog"]')).toBeNull()
   expect(document.activeElement).toBe(trigger)
+})
+
+it('says on the Home entry that a reply is being written', async () => {
+  useHomeActivity.setState({ activity: 'running' })
+  try {
+    const { sheet } = await openSheet('/explore')
+    const home = sheet.querySelector<HTMLAnchorElement>('a[href="/home"]')!
+    expect(home.textContent).toBe('HomeWriting a reply')
+    expect(home.querySelector('[data-home-activity="running"]')).not.toBeNull()
+    await act(async () => useHomeActivity.setState({ activity: null }))
+    expect(home.textContent).toBe('Home')
+  } finally {
+    useHomeActivity.setState({ activity: null })
+  }
 })

@@ -1,7 +1,7 @@
 import { createContext, useState } from 'react'
-import { useChatDrafts } from '@/hooks/use-chat-drafts'
 import type { Choice } from '@/components/skill-use/model'
 import type { MethodTarget } from '@/components/skill-use/method-picker'
+import { useHomeDraft } from './use-home-drafts'
 
 const none: Choice[] = []
 type Panel =
@@ -26,7 +26,7 @@ export function useHomeMethods({
     draft: choices,
     setDraft: select,
     clearDraft,
-  } = useChatDrafts(identity, draftKey, none)
+  } = useHomeDraft(identity, draftKey, 'methods', none)
   const scope = identity + '/' + draftKey
   const [panel, open] = useState<(Panel & { scope: string }) | null>(null)
   if (panel && panel.scope !== scope) open(null)

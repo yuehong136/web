@@ -274,6 +274,7 @@ function WidgetChatWindow({
         values: {},
         files: [],
         userMessage: formatRuntimeInputSummary(values),
+        answers: values,
         inputPayload: buildRuntimeInputObject(values),
       })
     },

@@ -4,7 +4,10 @@ interface ProgressUploadOptions {
   endpoint: string
   baseURL: string
   file: File
+  /** Sent beside the file as plain form fields. */
+  fields?: Record<string, string>
   token: string | null
+  /** For the whole request, in ms; 0 waits as long as it takes. */
   timeout: number
   signal?: AbortSignal
   onProgress?: (percent: number) => void
@@ -22,6 +25,7 @@ export function uploadWithProgress({
   endpoint,
   baseURL,
   file,
+  fields,
   token,
   timeout,
   signal,
@@ -128,7 +132,10 @@ export function uploadWithProgress({
       xhr.onabort = () => finish(cancelled())
       signal?.addEventListener('abort', abort, { once: true })
       const body = new FormData()
-      body.append('file', file)
+      // By name: a file from a chosen folder would send its whole path.
+      body.append('file', file, file.name)
+      for (const [name, value] of Object.entries(fields ?? {}))
+        body.append(name, value)
       xhr.send(body)
     } catch {
       finish(new APIError(0, 'NETWORK_ERROR', te('network')))

@@ -1,3 +1,4 @@
+import type { XYPosition } from '@xyflow/react'
 import { Copy, Play, Trash2 } from 'lucide-react'
 import {
   useCallback,
@@ -17,9 +18,11 @@ import {
 } from '@/components/ui/context-menu'
 import useGraphStore from '../../store'
 import { duplicateCanvasNode, removeCanvasNode } from '../node/node-actions'
+import { PaneItems, type PaneActions } from './pane-items'
 
 /** Reuse the actions exposed by this node. Entry nodes and implicit loop
- * children have no toolbar, and editing text keeps the browser's own menu. */
+ * children have no toolbar, and editing text keeps the browser's own menu.
+ * The empty canvas, which has no id, has a menu of its own. */
 function findTarget(target: EventTarget | null) {
   if (
     !(target instanceof Element) ||
@@ -28,6 +31,8 @@ function findTarget(target: EventTarget | null) {
     )
   )
     return null
+  if (target instanceof HTMLElement && target.matches('.react-flow__pane'))
+    return { element: target, id: '', copy: false, debug: false }
   const element = target.closest<HTMLElement>('.react-flow__node[data-id]')
   const id = element?.dataset.id
   const toolbar = element?.querySelector('[data-node-toolbar]')
@@ -42,6 +47,7 @@ function findTarget(target: EventTarget | null) {
 
 type MenuTarget = NonNullable<ReturnType<typeof findTarget>> & {
   anchor?: HTMLElement | { getBoundingClientRect: () => DOMRect }
+  point?: XYPosition
 }
 
 /** A single trigger on the flow surface handles right click and long press.
@@ -49,14 +55,19 @@ type MenuTarget = NonNullable<ReturnType<typeof findTarget>> & {
 export function CanvasContextMenu({
   children,
   onDebug,
+  onAddNode,
+  onAddNote,
+  ...pane
 }: {
   children: ReactElement
   onDebug: (nodeId: string) => void
-}) {
+} & PaneActions) {
   const { t } = useTranslation()
   const [target, setTarget] = useState<MenuTarget | null>(null)
-  const origin = useRef<HTMLElement | null>(null)
+  // Where the focus returns to; false when the action takes it elsewhere.
+  const origin = useRef<HTMLElement | false | null>(null)
   const node = useGraphStore((state) => target && state.getNode(target.id))
+  const point = target?.point
   // React Flow consumes bubbling touch events for node dragging. Observe
   // the gesture during capture, without blocking drags or pinch-to-zoom.
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
@@ -71,12 +82,17 @@ export function CanvasContextMenu({
   }
   return (
     <ContextMenu
-      open={Boolean(node)}
+      open={Boolean(node || point)}
       onOpenChange={(next, details) => {
         if (!next) return setTarget(null)
-        const action = findTarget(details.event.target)
-        if (action) open(action)
-        else details.cancel()
+        const { event } = details
+        const action = findTarget(event.target)
+        if (!action) return details.cancel()
+        open(
+          !action.id && event instanceof MouseEvent
+            ? { ...action, point: { x: event.clientX, y: event.clientY } }
+            : action,
+        )
       }}
     >
       {/* Keep React Flow's stable store callbacks intact. Composing the trigger
@@ -103,6 +119,7 @@ export function CanvasContextMenu({
             if (!action.element.isConnected) return
             open({
               ...action,
+              ...(!action.id && { point: { x, y } }),
               anchor: {
                 getBoundingClientRect: () => new DOMRect(x, y, 10, 10),
               },
@@ -135,7 +152,7 @@ export function CanvasContextMenu({
           )
             return
           const action = findTarget(event.target)
-          if (!action) return
+          if (!action?.id) return
           event.preventDefault()
           open({ ...action, anchor: action.element })
         }}
@@ -143,10 +160,24 @@ export function CanvasContextMenu({
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent
-        aria-label={node?.data.name}
+        aria-label={point ? t('agent.canvas.menu.label') : node?.data.name}
         anchor={target?.anchor}
         finalFocus={() => origin.current}
       >
+        {point && (
+          <PaneItems
+            {...pane}
+            point={point}
+            onAddNode={(at) => {
+              origin.current = false
+              onAddNode(at)
+            }}
+            onAddNote={(at) => {
+              origin.current = false
+              onAddNote(at)
+            }}
+          />
+        )}
         {target && node && (
           <>
             <ContextMenuLabel className="max-w-64 truncate">
@@ -169,15 +200,19 @@ export function CanvasContextMenu({
                 {t('flow.debugNode')}
               </ContextMenuItem>
             )}
-            {(target.debug || target.copy) && <ContextMenuSeparator />}
-            <ContextMenuItem
-              danger
-              disabled={node.deletable === false}
-              onSelect={() => removeCanvasNode(target.id)}
-            >
-              <Trash2 aria-hidden className="size-icon-sm" />
-              {t('flow.deleteNode')}
-            </ContextMenuItem>
+            {!pane.locked && (
+              <>
+                {(target.debug || target.copy) && <ContextMenuSeparator />}
+                <ContextMenuItem
+                  danger
+                  disabled={node.deletable === false}
+                  onSelect={() => removeCanvasNode(target.id)}
+                >
+                  <Trash2 aria-hidden className="size-icon-sm" />
+                  {t('flow.deleteNode')}
+                </ContextMenuItem>
+              </>
+            )}
           </>
         )}
       </ContextMenuContent>

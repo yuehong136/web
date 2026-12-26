@@ -1,7 +1,7 @@
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Link, MemoryRouter } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
 import { knowledgeAPI } from '@/api/knowledge'
@@ -11,6 +11,7 @@ import { searchDetailData } from '../../search-route-data'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { setProductLanguage } from '@/locales/i18n'
+import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { SearchDetailPage } from '../SearchDetailPage'
 
 /**
@@ -38,6 +39,7 @@ const page = vi.hoisted(() => {
       { id: 'kb-2', name: 'Draft library' },
     ],
     summaries: [] as string[],
+    otherApp: null as object | null,
     // Hook results stay the same objects across renders, as Query results do.
     detail: {
       searchApp: {
@@ -70,13 +72,19 @@ const page = vi.hoisted(() => {
     },
   }
 })
-vi.mock('@/hooks/use-search-request', async (original) => ({
-  ...(await original<typeof import('@/hooks/use-search-request')>()),
-  useFetchSearchAppDetail: () => {
-    page.fetchDetail()
-    return page.detail
-  },
-}))
+vi.mock('@/hooks/use-search-request', async (original) => {
+  const { useParams } = await import('react-router-dom')
+  return {
+    ...(await original<typeof import('@/hooks/use-search-request')>()),
+    useFetchSearchAppDetail: () => {
+      page.fetchDetail()
+      const other = useParams().id === 'search-2'
+      return other && page.otherApp
+        ? { ...page.detail, searchApp: page.otherApp }
+        : page.detail
+    },
+  }
+})
 vi.mock('@/hooks/use-knowledge-by-id', () => ({
   useKnowledgeBasesById: () => ({ knowledgeBases: page.libraries }),
 }))
@@ -110,23 +118,19 @@ vi.mock('../components/SearchSettingsSheet', () => ({ default: () => null }))
 vi.mock('../mindmap/mindmap-drawer', () => ({ default: () => null }))
 vi.mock('../components/search-summary-card', async () => {
   const { memo } = await import('react')
-  const chunk = {
-    id: 'chunk-1',
-    document_id: 'doc-1',
-    dataset_id: 'kb-1',
-    document_name: 'Notes.pdf',
-    content: 'Evidence',
-  }
   return {
     default: memo(function Card({
       summary,
       messageId,
+      references,
       onViewDetail,
     }: {
       summary: string
       messageId: string
+      references: ReferenceChunk[]
       onViewDetail: MessagePartsProps['onViewReference']
     }) {
+      const [chunk] = references
       page.summaries.push(summary)
       return (
         <>
@@ -134,7 +138,7 @@ vi.mock('../components/search-summary-card', async () => {
           <button
             type="button"
             onClick={() =>
-              onViewDetail(chunk, [chunk], {
+              onViewDetail(chunk, references, {
                 messageId,
                 cited: [chunk],
                 view: 'chunks',
@@ -166,8 +170,8 @@ function openStream() {
     interrupt: () => controller.close(),
     chunk: (answer: string) =>
       send({ retcode: 0, data: { answer, reference: {} } }),
-    finish: (answer: string) => {
-      send({ retcode: 0, data: { answer, reference: {}, final: true } })
+    finish: (answer: string, reference: object = {}) => {
+      send({ retcode: 0, data: { answer, reference, final: true } })
       send({ retcode: 0, data: true })
       controller.close()
     },
@@ -204,6 +208,7 @@ beforeEach(async () => {
   useAuthStore.getState().setUser(owner)
   page.detail.searchApp.created_by = owner.id
   page.detail.searchApp.tenant_id = owner.tenant_id
+  page.otherApp = { ...page.detail.searchApp, id: 'search-2', name: 'Other' }
   page.fetchDetail.mockClear()
   page.renders = 0
   page.detail.isLoading = false
@@ -260,11 +265,28 @@ const renderPage = (entry = '/search/search-1') =>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[entry]}>
           <Link to="/search/search-2">Other app</Link>
-          <SearchDetailPage />
+          <Link to="/search/search-1">Back to the first app</Link>
+          <Link to="/elsewhere">Elsewhere</Link>
+          <Routes>
+            <Route path="/search/:id" element={<SearchDetailPage />} />
+            <Route path="/elsewhere" element={<p>Another page</p>} />
+          </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     ),
   )
+const follow = (link: string) =>
+  act(async () =>
+    [...host.querySelectorAll('a')]
+      .find((anchor) => anchor.textContent === link)!
+      .click(),
+  )
+/** What the browser would do with a reload or a closed tab now. */
+const asksBeforeClosing = () => {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
 afterEach(async () => {
   await act(async () => root.unmount())
   client.clear()
@@ -326,19 +348,142 @@ const rounds = () =>
     summary: section.querySelector('[data-summary]')?.textContent,
   }))
 
-it('opens the evidence tab requested by the summary with its original turn and citations', async () => {
+const cited = {
+  id: 'chunk-9',
+  document_id: 'doc-9',
+  dataset_id: 'kb-1',
+  document_name: 'Minutes.pdf',
+  content: 'Decided in May',
+}
+
+it('opens the evidence tab requested by the summary with its original turn, its citations and every passage of the round', async () => {
   await renderPage()
   await ask('Find my notes')
-  streams[0].finish('Answer [ID:0]')
+  streams[0].finish('Answer [ID:0]', { chunks: [cited] })
   await settle()
   await click('All evidence')
   expect(page.workspace.viewReference).toHaveBeenCalledTimes(1)
   const [chunk, references, messageId, options] =
     page.workspace.viewReference.mock.calls[0]
   expect(messageId).toEqual(expect.any(String))
-  expect(references).toEqual([chunk])
+  expect(chunk).toMatchObject(cited)
+  // The answer's sources first, then what only the search returned.
+  expect(references.map(({ id }: ReferenceChunk) => id)).toEqual([
+    'chunk-9',
+    'chunk-1',
+  ])
+  expect(references[0]).toBe(chunk)
   expect(options).toEqual({ messageId, cited: [chunk], view: 'chunks' })
 })
+
+it('finds the rounds, their choices and the unsent question again after leaving the page', async () => {
+  const stored = vi.spyOn(Storage.prototype, 'setItem')
+  await renderPage()
+  expect(asksBeforeClosing()).toBe(false)
+  await ask('First question')
+  expect(asksBeforeClosing()).toBe(true)
+  streams[0].finish('First answer')
+  await settle()
+  await ask('Second question')
+  streams[1].finish('Second answer')
+  await settle()
+  await click('Expand all')
+  await type('An unsent question')
+
+  await follow('Elsewhere')
+  expect(host.textContent).toContain('Another page')
+  // The rounds are still only in this tab, whichever page is open.
+  expect(asksBeforeClosing()).toBe(true)
+
+  await follow('Back to the first app')
+  expect(
+    rounds().map(({ question, summary, open }) => ({
+      question,
+      summary,
+      open,
+    })),
+  ).toEqual([
+    { question: 'First question', summary: 'First answer', open: true },
+    { question: 'Second question', summary: 'Second answer', open: true },
+  ])
+  expect(input().value).toBe('An unsent question')
+  expect(streams).toHaveLength(2)
+
+  // Another app has its own session, and this one is not lost to it.
+  await follow('Other app')
+  expect(rounds()).toEqual([])
+  expect(input().value).toBe('')
+  await follow('Back to the first app')
+  expect(rounds()).toHaveLength(2)
+  expect(input().value).toBe('An unsent question')
+
+  expect(JSON.stringify(stored.mock.calls)).not.toMatch(/question|answer/)
+})
+
+it('goes on receiving an answer while the reader is away, and can still stop it', async () => {
+  await renderPage()
+  await ask('A question')
+  streams[0].chunk('Half')
+  await settle()
+  await follow('Elsewhere')
+  streams[0].chunk(' and more')
+  await settle()
+  await follow('Back to the first app')
+  expect(rounds()[0]).toMatchObject({
+    busy: true,
+    status: 'Writing summary',
+    summary: 'Half and more',
+  })
+  await follow('Elsewhere')
+  streams[0].finish('The whole answer.')
+  await settle()
+  await follow('Back to the first app')
+  expect(rounds()[0]).toMatchObject({
+    busy: false,
+    status: 'Completed',
+    summary: 'The whole answer.',
+  })
+
+  await ask('Another question')
+  await follow('Elsewhere')
+  await follow('Back to the first app')
+  await click('Stop receiving')
+  expect(rounds()[1]).toMatchObject({
+    busy: false,
+    status: 'Reception stopped',
+  })
+})
+
+it.each([
+  ['signing out', () => useAuthStore.getState().clearSession()],
+  [
+    'another person signing in',
+    () => useAuthStore.getState().setUser({ ...owner, id: 'member' }),
+  ],
+  [
+    'a change of tenant',
+    () => useAuthStore.getState().setUser({ ...owner, tenant_id: 'tenant-2' }),
+  ],
+])(
+  'keeps nothing after %s while the page is not open, not even for the same person afterwards',
+  async (_name, change) => {
+    await renderPage()
+    await ask('A private question')
+    streams[0].chunk('A private')
+    await settle()
+    await type('A private draft')
+    const { signal } = vi.mocked(fetch).mock.calls[0][1]!
+    await follow('Elsewhere')
+    expect(signal!.aborted).toBe(false)
+    await act(async () => change())
+    expect(signal!.aborted).toBe(true)
+    expect(asksBeforeClosing()).toBe(false)
+    await act(async () => useAuthStore.getState().setUser(owner))
+    await follow('Back to the first app')
+    expect(rounds()).toEqual([])
+    expect(input().value).toBe('')
+  },
+)
 
 it('renders only the composer for a key press, and only the summary being written for a chunk', async () => {
   await renderPage()
@@ -514,7 +659,7 @@ it('uses the saved scope for both visible context and retrieval until changes ar
   expect(host.querySelector('footer')?.textContent).toContain('Draft library')
 })
 
-it('lets readers draft without a saved scope and clears the draft on app navigation', async () => {
+it('lets readers draft without a saved scope and starts another app with an empty draft', async () => {
   await renderPage()
   page.settings.appliedConfig = { ...page.settings.config, kb_ids: [] }
   await renderPage()
@@ -523,7 +668,7 @@ it('lets readers draft without a saved scope and clears the draft on app navigat
   expect(button('Enter to search').disabled).toBe(true)
   expect(streams).toHaveLength(0)
   expect(knowledgeAPI.retrievalTest.test).not.toHaveBeenCalled()
-  await act(async () => host.querySelector('a')!.click())
+  await follow('Other app')
   expect(input().value).toBe('')
 })
 

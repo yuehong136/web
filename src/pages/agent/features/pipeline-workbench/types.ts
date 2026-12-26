@@ -62,6 +62,8 @@ export interface PipelineWorkbenchProps {
   open: boolean
   view: PipelineWorkbenchView
   controller: PipelineRuntimeController
+  /** In pixels, where the editor makes room for the panel. */
+  width?: number
   onOpenChange: (open: boolean) => void
   onViewChange: (view: PipelineWorkbenchView) => void
 }

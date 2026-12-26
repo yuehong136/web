@@ -112,6 +112,7 @@ export default {
         answer: 'Answer',
         relatedQuestions: 'Related questions',
         noSummary: 'No AI summary is available for this round.',
+        sources: 'Sources',
       },
     },
     deleteDialog: {

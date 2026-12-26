@@ -1,0 +1,67 @@
+/*
+ * The tray stands on the composer's top edge: narrower than the card, open
+ * towards it, one shade below it. Rows open and close in height, so the
+ * conversation above makes room instead of jumping.
+ */
+.message-queue {
+  margin-inline: calc(var(--radius-xl) * 1.5);
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-bottom: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-sunken);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+}
+/* About four messages; more scroll. */
+.message-queue ol {
+  max-height: 10.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.message-queue-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  overflow: hidden;
+  animation: message-queue-enter var(--motion-panel) var(--ease-out);
+}
+.message-queue-row[data-leaving] {
+  animation: message-queue-leave var(--motion-menu) var(--ease-in) both;
+}
+.message-queue-row > div {
+  min-width: 0;
+  min-height: 0;
+}
+.message-queue-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-base);
+}
+.message-queue-notice {
+  padding: var(--space-xs) var(--space-xs) var(--space-2xs) var(--space-base);
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  text-wrap: pretty;
+}
+@media (pointer: coarse) {
+  .message-queue button {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+}
+
+@keyframes message-queue-enter {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    translate: 0 var(--space-sm);
+  }
+}
+@keyframes message-queue-leave {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    translate: 0 calc(-1 * var(--space-sm));
+  }
+}

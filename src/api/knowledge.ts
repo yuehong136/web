@@ -103,6 +103,7 @@ export const knowledgeAPI = {
       keywords?: string
       owner_ids?: string[]
       parser_id?: string
+      include_parsing_status?: boolean
     }): Promise<{ kbs: KnowledgeBase[]; total: number }> => {
       if (isLargeListWindow(params))
         return collectListWindow(
@@ -117,6 +118,8 @@ export const knowledgeAPI = {
       query.set('desc', String(params?.desc ?? true))
       if (params?.keywords) query.set('keywords', params.keywords)
       if (params?.parser_id) query.set('parser_id', params.parser_id)
+      if (params?.include_parsing_status)
+        query.set('include_parsing_status', 'true')
       // owner_ids 为可重复 query 参数：?owner_ids=a&owner_ids=b
       for (const id of params?.owner_ids ?? []) query.append('owner_ids', id)
 

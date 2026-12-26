@@ -20,13 +20,12 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { lazyPanel } from '@/components/ui/lazy-panel'
 import { useRemoveImageBatch } from '@/hooks/use-image-generation-request'
-import {
-  Artwork,
-  Attribution,
-  type ArtworkActions,
-} from '@/pages/images/artwork'
+import { Attribution, type ArtworkActions } from '@/pages/images/artwork'
 import type { CompareImage, ComparePair } from '@/pages/images/artwork-compare'
+import { artworkStops } from '@/pages/images/artwork-order'
+import { BatchTiles } from '@/pages/images/batch-tiles'
 import { ImageModelCatalog } from '@/pages/images/image-model-catalog'
+import { reservesTiles } from '@/pages/images/pending-batch'
 import type { Drawing } from '@/pages/images/use-drawing'
 import { ShelfSwitch } from '@/pages/images/work-entry'
 
@@ -177,7 +176,13 @@ function byDate(items: ImageBatch[]) {
 
 const focusSearch = (element: HTMLInputElement | null) => element?.focus()
 
-export function Gallery({ drawing }: { drawing: Drawing }) {
+export function Gallery({
+  drawing,
+  hold,
+}: {
+  drawing: Drawing
+  hold?: ArtworkActions['hold']
+}) {
   const { t, i18n } = useTranslation()
   const dateFormat = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: 'medium',
@@ -193,14 +198,18 @@ export function Gallery({ drawing }: { drawing: Drawing }) {
   const opened = batches.find((batch) => batch.id === preview?.id)
   const needle = search?.trim().toLocaleLowerCase()
   const works = batches.filter((batch) => batch.state === 'succeeded')
+  // What is being drawn already has its place among the finished pictures.
+  const tiles = batches.filter(
+    (batch) => batch.state === 'succeeded' || reservesTiles(batch),
+  )
   const results = needle
-    ? works.filter((batch) =>
+    ? tiles.filter((batch) =>
         [batch.model_name, batch.prompt, batch.provider].some((value) =>
           value.toLocaleLowerCase().includes(needle),
         ),
       )
-    : works
-  const jobs = batches.filter((batch) => batch.state !== 'succeeded')
+    : tiles
+  const jobs = batches.filter((batch) => !tiles.includes(batch))
   const pending = jobs.filter(isImagePending)
   const failed = jobs.filter((job) => !isImagePending(job))
   const [showFailed, setShowFailed] = useState(false)
@@ -212,6 +221,7 @@ export function Gallery({ drawing }: { drawing: Drawing }) {
   }
   const actions: ArtworkActions = {
     drawing,
+    hold,
     studio: drawing.studio,
     close: () => setPreview(undefined),
     preview: (batch, index) => setPreview({ id: batch.id, index }),
@@ -439,32 +449,23 @@ export function Gallery({ drawing }: { drawing: Drawing }) {
               {dateFormat.format(date)}
             </h3>
             <div className="drawing-grid">
-              {entries.flatMap((batch) => {
-                if (batch.edit_candidate || batch.background_candidate)
-                  return (
-                    <TrialCard
-                      key={batch.id}
-                      batch={batch}
-                      actions={actions}
-                      disabled={disabled}
-                    />
-                  )
-                const split = batch.params.layer_decomposition === true
-                const files = split ? batch.images.slice(0, 1) : batch.images
-                return files.map((image, index) => (
-                  <Artwork
-                    key={image.id}
+              {entries.map((batch) =>
+                batch.edit_candidate || batch.background_candidate ? (
+                  <TrialCard
+                    key={batch.id}
                     batch={batch}
-                    index={index}
                     actions={actions}
-                    selecting={!!picks}
-                    selected={
-                      picks?.[0]?.id ===
-                      (split ? batch.image_ids[0] || image.id : image.id)
-                    }
+                    disabled={disabled}
                   />
-                ))
-              })}
+                ) : (
+                  <BatchTiles
+                    key={batch.id}
+                    batch={batch}
+                    actions={actions}
+                    picks={picks}
+                  />
+                ),
+              )}
             </div>
           </div>
         ))}
@@ -482,7 +483,19 @@ export function Gallery({ drawing }: { drawing: Drawing }) {
         )}
       </div>
       {preview && opened && (
-        <Preview batch={opened} index={preview.index} actions={actions} />
+        <Preview
+          batch={opened}
+          index={preview.index}
+          actions={actions}
+          stops={artworkStops(
+            results.filter((batch) => batch.state === 'succeeded'),
+          )}
+          loadMore={
+            gallery.hasNextPage && !gallery.isFetching && !gallery.isError
+              ? gallery.fetchNextPage
+              : undefined
+          }
+        />
       )}
       {pair && (
         <Compare

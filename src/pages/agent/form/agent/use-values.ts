@@ -50,12 +50,12 @@ export function useValues(node?: RAGFlowNodeType) {
     return {
       ...defaultValues,
       ...omitNonFormFields(formData),
-      llm_id:
-        qualifyLLMValueWithProvider(
-          myLLMs,
-          typeof formData.llm_id === 'string' ? formData.llm_id : null,
-          true,
-        ) || defaultValues.llm_id,
+      // Not the default model: a run uses what is saved, and fails without one.
+      llm_id: qualifyLLMValueWithProvider(
+        myLLMs,
+        typeof formData.llm_id === 'string' ? formData.llm_id : null,
+        true,
+      ),
       prompts:
         get(formData, 'prompts.0.content', '') ||
         (typeof formData.user_prompt === 'string' ? formData.user_prompt : ''),

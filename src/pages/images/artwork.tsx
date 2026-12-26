@@ -23,6 +23,7 @@ import {
   type ImageBatch,
 } from '@/api/image-generations'
 import { DocumentImageFeedback } from '@/components/knowledge/document-image'
+import { MediaForming } from '@/components/page-templates/media-progress'
 import {
   ActionMenu,
   ActionMenuContent,
@@ -58,7 +59,17 @@ export interface ArtworkActions {
   compare: (images: ComparePair) => void
   remove: (batch: ImageBatch) => void
   close: () => void
+  /** The picture being dragged out of the gallery, until it is let go. */
+  hold?: (picture?: HeldPicture) => void
 }
+
+export interface HeldPicture {
+  id: string
+  origin: ReturnType<typeof sourceOf>
+}
+
+/** Names the drag for the browser; the picture itself travels in `hold`. */
+export const PICTURE_DRAG = 'application/x-gallery-picture'
 
 export function ArtworkButtons({
   image,
@@ -249,7 +260,7 @@ export function ArtworkButtons({
 export function Attribution({ batch }: { batch: ImageBatch }) {
   const { t, i18n } = useTranslation()
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-space-xs text-xs text-fg-muted">
+    <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-space-xs text-xs text-fg-muted">
       <span className="min-w-0 flex-1 truncate" title={batch.model_name}>
         {batch.model_name}
       </span>
@@ -277,12 +288,15 @@ export function Artwork({
   actions,
   selecting,
   selected,
+  reveal,
 }: {
   batch: ImageBatch
   index: number
   actions: ArtworkActions
   selecting: boolean
   selected: boolean
+  /** The picture has just been drawn: bring it into focus over its tile. */
+  reveal?: { ground: string | null; settled: () => void }
 }) {
   const { t } = useTranslation()
   const { root, visible } = useNearArtwork<HTMLElement>()
@@ -293,6 +307,16 @@ export function Artwork({
     visible ? { kind: 'runtime', fileId: source || image.id } : null,
   )
   const [broken, setBroken] = useState(false)
+  const [forming, setForming] = useState<'waiting' | 'focusing' | undefined>(
+    reveal && 'waiting',
+  )
+  // A picture that cannot be read says so instead of looking unfinished.
+  const formed = feedback.error ? undefined : forming
+  const settle = () => {
+    if (!forming) return
+    setForming(undefined)
+    reveal?.settled()
+  }
   const label = batch.prompt || t('studio.images.layers')
   const open = () => actions.preview(batch, index)
   const count = batch.images.length
@@ -309,6 +333,9 @@ export function Artwork({
     origin: sourceOf(batch, index),
   }
   const choose = () => actions.pick(picture)
+  const { hold } = actions
+  const draggable =
+    !!hold && !split && !selecting && !broken && !actions.drawing.disabled
   return (
     <article ref={root} className="drawing-artwork min-w-0 space-y-space-xs">
       <div
@@ -316,15 +343,35 @@ export function Artwork({
           'drawing-cover',
           selecting && selected && 'drawing-selected',
         )}
+        data-forming={formed}
       >
-        {!visible ? (
-          <div className="drawing-placeholder" />
+        {formed && <MediaForming url={reveal?.ground} />}
+        {!visible || feedback.isLoading ? (
+          <div
+            className={cn(
+              'drawing-placeholder',
+              visible && !forming && 'skeleton-shimmer',
+            )}
+            style={{
+              aspectRatio:
+                !split && image.width && image.height
+                  ? image.width / image.height
+                  : undefined,
+            }}
+          />
         ) : !objectUrl ? (
           <DocumentImageFeedback image={{ ...feedback, objectUrl }} />
         ) : (
           <button
             type="button"
             className="drawing-cover-button focus-ring"
+            draggable={draggable}
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = 'copy'
+              event.dataTransfer.setData(PICTURE_DRAG, picture.id)
+              hold?.({ id: picture.id, origin: picture.origin })
+            }}
+            onDragEnd={() => hold?.()}
             aria-pressed={selecting ? selected : undefined}
             aria-label={[
               t(
@@ -350,7 +397,13 @@ export function Artwork({
                 width={source ? undefined : image.width}
                 height={source ? undefined : image.height}
                 className="drawing-cover-image"
-                onError={() => setBroken(true)}
+                draggable={false}
+                onLoad={() => setForming((state) => state && 'focusing')}
+                onAnimationEnd={settle}
+                onError={() => {
+                  setBroken(true)
+                  settle()
+                }}
               />
             )}
           </button>
@@ -371,9 +424,9 @@ export function Artwork({
           </span>
         )}
       </div>
-      <div className="flex min-w-0 items-center gap-space-sm">
+      <div className="drawing-caption">
         {caption && (
-          <span className="flex shrink-0 items-center gap-space-xs rounded-radius-md bg-fill-muted px-space-xs text-xs font-medium">
+          <span className="drawing-candidate">
             {split && <Layers className="size-icon-sm" />}
             {caption}
           </span>
@@ -382,7 +435,7 @@ export function Artwork({
           {label}
         </p>
         {!split && (
-          <div className="ml-auto">
+          <div className="ml-auto flex">
             <WorkEntry
               studio={actions.studio}
               batch={batch}

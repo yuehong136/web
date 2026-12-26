@@ -1,8 +1,8 @@
 import {
   getChunkByRefId,
   groupConsecutiveReferences,
-  shouldShowCarousel,
-  type ReferenceGroup,
+  hasPicture,
+  isPictureGroup,
 } from './reference-utils'
 import type { ReferenceChunk } from './reference-replacer'
 
@@ -22,7 +22,7 @@ function availableCitationTag(content: string) {
 
 /**
  * Build the source list and the visible answer from exactly the same markers.
- * Each carousel sits between two Markdown parts. No model-provided placeholder
+ * Each group of pictures sits between two Markdown parts. No model-provided placeholder
  * (including an example in a code block) can split a part.
  */
 export function prepareAnswer(content: string, references: ReferenceChunk[]) {
@@ -30,7 +30,7 @@ export function prepareAnswer(content: string, references: ReferenceChunk[]) {
   const citationTag = groups.length ? availableCitationTag(content) : null
   const cited = new Set<ReferenceChunk>()
   const parts: string[] = []
-  const carouselGroups: ReferenceGroup[] = []
+  const figures: ReferenceChunk[][] = []
   let markdown = ''
   let cursor = 0
   for (const group of groups) {
@@ -40,10 +40,12 @@ export function prepareAnswer(content: string, references: ReferenceChunk[]) {
     }
     markdown += content.slice(cursor, group[0].start)
     cursor = group[group.length - 1].end
-    if (shouldShowCarousel(group, references)) {
+    if (isPictureGroup(group, references)) {
       parts.push(markdown)
       markdown = ''
-      carouselGroups.push(group)
+      figures.push(
+        uniquePictures(group.map(({ id }) => getChunkByRefId(id, references)!)),
+      )
       continue
     }
     // Keep sentence punctuation with the claim, ahead of the grouped chip.
@@ -59,8 +61,25 @@ export function prepareAnswer(content: string, references: ReferenceChunk[]) {
   parts.push(markdown + content.slice(cursor))
   return {
     parts,
-    carouselGroups,
+    figures,
+    /** Cited pictures the text does not show itself. */
+    furtherFigures: uniquePictures(
+      [...cited].filter(hasPicture),
+      new Set(figures.flat().map(({ image_id }) => image_id)),
+    ).filter(({ image_id }) => !content.includes(image_id!)),
     cited: [...cited],
     citationTag,
   }
+}
+
+/** Several passages can share a picture; it is shown once. */
+function uniquePictures(
+  chunks: ReferenceChunk[],
+  shown = new Set<string | undefined>(),
+) {
+  return chunks.filter(({ image_id }) => {
+    if (shown.has(image_id)) return false
+    shown.add(image_id)
+    return true
+  })
 }

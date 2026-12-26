@@ -57,7 +57,7 @@ export const convertParameters = (params: OpenAPIParameter[]): Parameter[] => {
     name: param.name,
     in: param.in,
     schema: param.schema,
-    type: param.schema?.type || param.type,
+    type: param.type,
     required: param.required || false,
     description: param.description || '',
     example: param.example ?? param.schema?.example,

@@ -70,6 +70,8 @@ export interface ExploreRunRequest extends ExploreSendRequest {
   metadata?: Record<string, unknown>
   appendUserMessage: boolean
   userMessageContent?: string
+  /** The form this turn sends back to a paused run. */
+  answers?: BeginQuery[]
   /** The composer draft this run was sent from; reported once it is accepted. */
   draft?: ExploreSendRequest
 }

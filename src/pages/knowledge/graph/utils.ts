@@ -18,12 +18,11 @@ export function detectLayoutMode(data: KnowledgeGraph): LayoutMode {
  * Build combo data from node communities.
  * Groups nodes by their first community label, creates a ComboData per unique community.
  */
-export function buildCombosFromCommunities(
-  nodes: Array<{ id: string; data: Record<string, unknown> }>,
-): {
-  nodes: Array<{ id: string; combo?: string; data: Record<string, unknown> }>
-  combos: ComboData[]
-} {
+export function buildCombosFromCommunities<
+  Node extends { id: string; data: Record<string, unknown> },
+>(
+  nodes: Node[],
+): { nodes: Array<Node & { combo?: string }>; combos: ComboData[] } {
   const comboMap = new Map<string, string>()
   let comboIndex = 0
 

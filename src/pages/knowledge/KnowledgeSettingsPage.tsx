@@ -3,12 +3,11 @@ import { checkDatasetEmbedding } from '@/api/knowledge-embedding'
 import { toast } from '@/lib/toast'
 import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
 
-import React, { useRef } from 'react'
+import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   SelectWithSearch,
@@ -21,7 +20,6 @@ import {
 } from '@/hooks/use-knowledge-request'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ROUTES } from '@/constants'
-import type { UpdateKBRequest } from '@/types/api'
 import {
   DocumentParserType,
   DOCUMENT_PARSER_TYPE_LABELS,
@@ -49,9 +47,12 @@ import { DefaultTemplates } from './settings/default-templates'
 import { PipelineSelect } from './settings/PipelineSelect'
 import { LinkDataSource } from './settings/LinkDataSource'
 import {
-  buildKnowledgeSettingsFormValues,
-  buildKnowledgeSettingsParserConfig,
+  buildKnowledgeSettingsUpdate,
+  hasChunkingChanges,
 } from './settings/knowledge-settings-form-values'
+import { useSettingsDraft } from './settings/use-settings-draft'
+import { SettingsSaveActions } from './settings/settings-save-actions'
+import { ChunkingScopeNote } from './settings/chunking-scope-note'
 import { MetadataManageType } from '@/types/api'
 import { PageEmptyState } from '@/components/patterns'
 import { KnowledgeSectionTemplate } from './components/knowledge-section-template'
@@ -105,7 +106,11 @@ const KnowledgeSettingsPage: React.FC = () => {
     resolver: zodResolver(createKnowledgeSettingsFormSchema(t)),
     defaultValues: getDefaultFormValues() as KnowledgeSettingsFormData,
   })
-  const lastHydratedKnowledgeBase = useRef<typeof currentKnowledgeBase>(null)
+  /** Documents that keep the chunking they had when it was last changed here. */
+  const [unchanged, setUnchanged] = React.useState<{
+    datasetId: string
+    documents: number
+  } | null>(null)
 
   // 监听解析类型和解析器
   const parseType = useWatch({
@@ -126,40 +131,17 @@ const KnowledgeSettingsPage: React.FC = () => {
     }
   }, [parseType, form])
 
-  // 加载模型列表（复用 modelStore）
-
-  // 构建所有嵌入模型的 value 映射（用于查找匹配）
-  const normalizeEmbdId = React.useCallback(
-    (value: string): string => value,
-    [],
+  // After the effect above, which would clear a pipeline that was just loaded.
+  const { saved, dirty, markSaved, discard } = useSettingsDraft(
+    form,
+    currentKnowledgeBase,
   )
-
-  // 初始化表单数据
-  React.useEffect(() => {
-    if (!currentKnowledgeBase) return
-    if (lastHydratedKnowledgeBase.current === currentKnowledgeBase) {
-      if (!form.getFieldState('embd_id').isDirty) {
-        const value = form.getValues('embd_id')
-        const normalized = normalizeEmbdId(value)
-        if (normalized !== value)
-          form.setValue('embd_id', normalized, { shouldDirty: false })
-      }
-      return
-    }
-    // Model availability may refresh while a parser draft is being edited.
-    lastHydratedKnowledgeBase.current = currentKnowledgeBase
-    form.reset(
-      buildKnowledgeSettingsFormValues(currentKnowledgeBase, normalizeEmbdId),
-    )
-  }, [currentKnowledgeBase, form, normalizeEmbdId])
 
   const embeddingModels = modelOptions(myLLMs, ['embedding'])
 
   // 提交表单
   const handleSubmit = async (data: KnowledgeSettingsFormData) => {
     if (!id) return
-
-    const trimmedName = data.name.trim()
 
     try {
       setIsLoading(true)
@@ -170,26 +152,13 @@ const KnowledgeSettingsPage: React.FC = () => {
       )
         await checkDatasetEmbedding(id, data.embd_id.trim())
 
-      // 处理 parser_config，添加字段映射
-      const parserConfig =
-        data.parseType === 1 && data.parser_config
-          ? buildKnowledgeSettingsParserConfig(data.parser_config)
-          : null
-
-      const updateData: UpdateKBRequest = {
-        kb_id: id,
-        name: trimmedName,
-        description: data.description?.trim() || null,
-        permission: data.permission || null,
-        avatar: data.avatar || null,
-        parser_id: data.parseType === 1 ? data.parser_id : null,
-        embd_id: data.embd_id?.trim() || null,
-        pagerank: data.pagerank || 0,
-        parser_config: parserConfig,
-        pipeline_id: data.parseType === 2 ? data.pipeline_id : '',
-      }
-
-      await updateKnowledge(updateData)
+      await updateKnowledge(buildKnowledgeSettingsUpdate(id, data))
+      if (saved && hasChunkingChanges(data, saved))
+        setUnchanged({
+          datasetId: id,
+          documents: currentKnowledgeBase?.doc_num ?? 0,
+        })
+      markSaved(data)
 
       toast.success(t('knowledge.settings.successTitle'), {
         description: t('knowledge.settings.successMessage'),
@@ -204,15 +173,6 @@ const KnowledgeSettingsPage: React.FC = () => {
       })
     } finally {
       setIsLoading(false)
-    }
-  }
-
-  // 重置表单
-  const handleReset = () => {
-    if (currentKnowledgeBase) {
-      form.reset(
-        buildKnowledgeSettingsFormValues(currentKnowledgeBase, normalizeEmbdId),
-      )
     }
   }
 
@@ -247,27 +207,22 @@ const KnowledgeSettingsPage: React.FC = () => {
           </p>
         }
         actions={
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleReset}
-              disabled={isLoading}
-            >
-              {t('knowledge.common.cancel')}
-            </Button>
-            <Button
-              type="submit"
-              form={KB_SETTINGS_FORM_ID}
-              loading={isLoading}
-              leftIcon={<Save className="size-icon-sm" aria-hidden="true" />}
-            >
-              {t('knowledge.common.save')}
-            </Button>
-          </>
+          <SettingsSaveActions
+            formId={KB_SETTINGS_FORM_ID}
+            dirty={dirty}
+            saving={isLoading}
+            onDiscard={discard}
+          />
         }
         bodyScroll="none"
       >
+        {unchanged && unchanged.datasetId === id && unchanged.documents ? (
+          <ChunkingScopeNote
+            datasetId={id}
+            documentCount={unchanged.documents}
+            onDismiss={() => setUnchanged(null)}
+          />
+        ) : null}
         <div className="flex min-h-0 flex-1">
           <section
             aria-label={t('knowledge.settings.formLabel')}

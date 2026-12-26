@@ -61,8 +61,10 @@ function KnowledgeUpdated({
     <span className="inline-flex min-w-0 items-center gap-space-xs">
       <Clock className="size-icon-xs shrink-0" aria-hidden="true" />
       <time
-        className="truncate"
+        // Above a card's stretched name button, so hovering shows the title.
+        className="relative z-10 truncate"
         dateTime={new Date(knowledgeBase.update_time).toISOString()}
+        title={formatKnowledgeTime(knowledgeBase.update_time, 'detailed')}
       >
         {formatKnowledgeTime(knowledgeBase.update_time, timeFormat)}
       </time>

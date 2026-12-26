@@ -50,6 +50,8 @@ export interface RuntimeMessage {
   separateInputPrompt?: boolean
   sourceMessageId?: string
   awaitingInputs?: BeginQuery[]
+  /** The form this turn sent back to a paused run. */
+  answers?: BeginQuery[]
   files?: RuntimeAttachment[]
   reference?: unknown
   error?: string
@@ -81,6 +83,8 @@ export interface RuntimeWorkbenchProps {
   open: boolean
   view: RuntimeWorkbenchView
   controller: AgentRuntimeController
+  /** In pixels, where the editor makes room for the panel. */
+  width?: number
   onOpenChange: (open: boolean) => void
   onViewChange: (view: RuntimeWorkbenchView) => void
 }

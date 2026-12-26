@@ -21,42 +21,15 @@ import { Textarea } from '@/components/ui/textarea'
 import { ChatModelSelector } from '@/components/chat/ChatModelSelector'
 import { useFetchMCPServers } from '@/hooks/use-mcp-request'
 import { useModelSelectorRequest } from '@/hooks/use-model-selector-request'
-import {
-  UserInputSection,
-  type UploadedFile,
-  type UserInputMode,
-} from './data-input-user-input-section'
-
-export interface LlmConfig {
-  llm_name: string
-  temperature: number
-  max_tokens: number
-}
-
-export interface McpConfig {
-  mcp_ids: string[]
-  mcp_timeout: number
-  verbose_tool_use: boolean
-}
-
-export interface PromptConfig {
-  systemPrompt: string
-  userInput: string
-}
+import { UserInputSection } from './data-input-user-input-section'
+import type { FillSettings } from './use-fill-settings'
 
 interface DataInputSettingsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  llmConfig: LlmConfig
-  setLlmConfig: React.Dispatch<React.SetStateAction<LlmConfig>>
-  mcpConfig: McpConfig
-  setMcpConfig: React.Dispatch<React.SetStateAction<McpConfig>>
-  promptConfig: PromptConfig
-  setPromptConfig: React.Dispatch<React.SetStateAction<PromptConfig>>
-  userInputMode: UserInputMode
-  setUserInputMode: (mode: UserInputMode) => void
-  uploadedFiles: UploadedFile[]
-  setUploadedFiles: React.Dispatch<React.SetStateAction<UploadedFile[]>>
+  settings: FillSettings
+  /** The workspace default, used while no other model is chosen. */
+  defaultModel: string
 }
 
 type SettingsTab = 'llm' | 'prompt' | 'mcp'
@@ -65,18 +38,18 @@ type SettingsTab = 'llm' | 'prompt' | 'mcp'
 export const DataInputSettingsDialog = ({
   open,
   onOpenChange,
-  llmConfig,
-  setLlmConfig,
-  mcpConfig,
-  setMcpConfig,
-  promptConfig,
-  setPromptConfig,
-  userInputMode,
-  setUserInputMode,
-  uploadedFiles,
-  setUploadedFiles,
+  settings,
+  defaultModel,
 }: DataInputSettingsDialogProps) => {
   const { t } = useTranslation()
+  const {
+    llmConfig,
+    setLlmConfig,
+    mcpConfig,
+    setMcpConfig,
+    promptConfig,
+    setPromptConfig,
+  } = settings
   const [tab, setTab] = React.useState<SettingsTab>('llm')
   const { myLLMs, modelRequest } = useModelSelectorRequest()
   const { data: serverData, isFetching: mcpLoading } = useFetchMCPServers({
@@ -117,12 +90,17 @@ export const DataInputSettingsDialog = ({
               <ChatModelSelector
                 models={myLLMs}
                 {...modelRequest}
-                selectedModelName={llmConfig.llm_name}
+                selectedModelName={llmConfig.llm_name || defaultModel}
                 onSelect={(name) =>
                   setLlmConfig((prev) => ({ ...prev, llm_name: name || '' }))
                 }
                 modelTypes={['chat']}
               />
+              {!llmConfig.llm_name && defaultModel ? (
+                <p className="text-xs text-fg-muted">
+                  {t('aiTools.autoFill.settings.defaultModel')}
+                </p>
+              ) : null}
               <div className="grid grid-cols-2 gap-space-base">
                 <div className="flex flex-col gap-space-xs">
                   <Label htmlFor={`${ids}-temperature`}>
@@ -186,14 +164,14 @@ export const DataInputSettingsDialog = ({
                 </p>
               </div>
               <UserInputSection
-                userInputMode={userInputMode}
-                setUserInputMode={setUserInputMode}
+                userInputMode={settings.userInputMode}
+                setUserInputMode={settings.setUserInputMode}
                 userInput={promptConfig.userInput}
                 onUserInputChange={(value) =>
                   setPromptConfig((prev) => ({ ...prev, userInput: value }))
                 }
-                uploadedFiles={uploadedFiles}
-                setUploadedFiles={setUploadedFiles}
+                uploadedFiles={settings.uploadedFiles}
+                setUploadedFiles={settings.setUploadedFiles}
               />
             </TabsContent>
 

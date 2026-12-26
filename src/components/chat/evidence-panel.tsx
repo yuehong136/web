@@ -1,11 +1,22 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ensureLocaleLoaded, getCurrentLanguage } from '@/locales/i18n'
 import { useTypedTranslation } from '@/locales/use-typed-translation'
 import type { ArtifactRef } from '@/lib/ai-workspace/contracts'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { EvidenceSourceDetail } from './evidence-source-detail'
+import type { EvidenceSourceReaderProps } from './evidence-source-reader'
 import { EvidenceChunkList } from './evidence-chunk-list'
 
 const ArtifactDetailPanel = lazy(() =>
@@ -14,12 +25,21 @@ const ArtifactDetailPanel = lazy(() =>
   })),
 )
 
+// The viewers and their strings come with the first original that is opened.
+const EvidenceSourceReader = lazyPanel<EvidenceSourceReaderProps>(async () => {
+  const [module] = await Promise.all([
+    import('./evidence-source-reader'),
+    ensureLocaleLoaded(getCurrentLanguage(), ['knowledge', 'preview-errors']),
+  ])
+  return { default: module.EvidenceSourceReader }
+})
+
 export type EvidenceTab = 'sources' | 'chunks' | 'artifacts'
 
 export interface EvidenceSelection {
   chunk: ReferenceChunk
   references: ReferenceChunk[]
-  cited?: ReferenceChunk[]
+  cited?: ReferenceChunk[] | null
   messageId?: string
 }
 
@@ -40,7 +60,7 @@ export interface EvidencePanelProps {
 }
 
 const BODY =
-  'mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain p-space-md data-[state=inactive]:hidden'
+  'relative mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain p-space-md data-[state=inactive]:hidden'
 
 /**
  * Evidence for one answer: the selected source with its combined, vector and
@@ -59,6 +79,7 @@ export function EvidencePanel({
   onClose,
 }: EvidencePanelProps) {
   const { t } = useTypedTranslation('chat.aiWorkspace')
+  const { t: translate } = useTranslation()
   const panel = useRef<HTMLDivElement>(null)
   const sources = useRef<HTMLDivElement>(null)
   const chunk = reference?.chunk
@@ -80,12 +101,39 @@ export function EvidencePanel({
         ?.focus({ preventScroll: true })
     })
   }, [returnFocusTargets])
+  const [reading, setReading] = useState(false)
+  const reader = useRef<HTMLElement>(null)
+  /** Where the passage was left when its original opened over it. */
+  const left = useRef(0)
   // Another chunk opens at its top, not at the scroll position of the last one.
+  // The answer's own copy of the chunk being read is not another one.
+  const chunkId = chunk?.id
   useEffect(() => {
+    left.current = 0
     if (sources.current) sources.current.scrollTop = 0
-  }, [chunk])
+  }, [chunkId])
+  const openOriginal = () => {
+    left.current = sources.current?.scrollTop ?? 0
+    setReading(true)
+  }
+  const wasReading = useRef(false)
+  useLayoutEffect(() => {
+    if (reading) reader.current?.focus({ preventScroll: true })
+    else if (wasReading.current && sources.current) {
+      sources.current.scrollTop = left.current
+      // Paging may have ended on a source that has no original to open.
+      const target =
+        sources.current.querySelector<HTMLElement>('[data-open-original]') ??
+        panel.current?.querySelector<HTMLElement>(
+          '[role="tab"][aria-selected="true"]',
+        )
+      target?.focus({ preventScroll: true })
+    }
+    wasReading.current = reading
+  }, [reading])
   const count = reference?.references.length ?? 0
-  const citedCount = reference?.cited?.length ?? count
+  const cited = reference?.cited
+  const citedCount = cited === null ? 0 : (cited?.length ?? count)
   return (
     <Tabs
       ref={panel}
@@ -149,12 +197,39 @@ export function EvidencePanel({
         data-evidence-body
       >
         {reference && (
-          <EvidenceSourceDetail
-            chunk={reference.chunk}
-            references={reference.references}
-            cited={reference.cited}
-            onSelectChunk={onSelectChunk}
-          />
+          <div hidden={reading}>
+            <EvidenceSourceDetail
+              chunk={reference.chunk}
+              references={reference.references}
+              cited={reference.cited}
+              onSelectChunk={onSelectChunk}
+              onOpenOriginal={openOriginal}
+              onOriginalIntent={() => void EvidenceSourceReader.preload()}
+            />
+          </div>
+        )}
+        {reference && reading && (
+          <section
+            ref={reader}
+            tabIndex={-1}
+            aria-label={translate('sources.viewDocument')}
+            className="absolute inset-0 bg-surface outline-hidden"
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || event.defaultPrevented) return
+              // Back to the passage first; the next Escape closes the panel.
+              event.preventDefault()
+              event.stopPropagation()
+              setReading(false)
+            }}
+          >
+            <EvidenceSourceReader
+              chunk={reference.chunk}
+              references={reference.references}
+              cited={reference.cited}
+              onSelectChunk={onSelectChunk}
+              onBack={() => setReading(false)}
+            />
+          </section>
         )}
       </TabsContent>
       <TabsContent

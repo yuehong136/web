@@ -18,6 +18,7 @@ it('a field-name search keeps nested values and sends metadata grouped by field'
     await act(async () =>
       root.render(
         <FilterPopover
+          label="Metadata"
           value={{ metadata: {} }}
           onChange={onChange}
           filters={[
@@ -41,6 +42,9 @@ it('a field-name search keeps nested values and sends metadata grouped by field'
       ),
     )
     await click(container.querySelector('button')!)
+    expect(
+      document.querySelector('[role=dialog]')?.getAttribute('aria-label'),
+    ).toBe('Metadata')
     const search =
       document.querySelector<HTMLInputElement>('input[type=search]')!
     await act(async () => {

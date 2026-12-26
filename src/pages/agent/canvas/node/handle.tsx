@@ -1,19 +1,17 @@
-import { useSetModalState } from '@/hooks/common-hooks'
 import { cn } from '@/lib/utils'
 import type { HandleProps } from '@xyflow/react'
 import { Handle, Position } from '@xyflow/react'
 import { Plus } from 'lucide-react'
-import { memo, useMemo } from 'react'
+import { memo } from 'react'
 import { NodeHandleId } from '../../constant'
-import { HandleContext } from '../../context'
+import { useCanvasLocked } from '../../hooks/use-canvas-locked'
 import { useIsPipeline } from '../../hooks/use-is-pipeline'
 import useGraphStore from '../../store'
 import {
   canOpenHandleDropdown,
   isPipelineHandleConnectable,
 } from '../../utils/connection-handles'
-import { useDropdownManager } from '../context'
-import { NextStepDropdown } from './dropdown/next-step-dropdown'
+import { openNodePicker } from '../canvas-state'
 
 interface LeftEndHandleProps extends Omit<HandleProps, 'type' | 'position'> {
   nodeId: string
@@ -25,7 +23,8 @@ export const LeftEndHandle = memo(
     const hasUpstreamConnection = useGraphStore((state) =>
       state.hasUpstreamNode(nodeId),
     )
-    const baseIsConnectable = props.isConnectable ?? true
+    const locked = useCanvasLocked()
+    const baseIsConnectable = !locked && (props.isConnectable ?? true)
     const isConnectable =
       baseIsConnectable &&
       isPipelineHandleConnectable({
@@ -56,9 +55,6 @@ interface CommonHandleProps extends HandleProps {
 
 export const CommonHandle = memo(
   ({ nodeId, className, ...props }: CommonHandleProps) => {
-    const { visible, hideModal, showModal } = useSetModalState()
-    const { canShowDropdown, setActiveDropdown, clearActiveDropdown } =
-      useDropdownManager()
     const hasDownstreamConnection = useGraphStore((state) =>
       state.hasDownstreamNode(nodeId),
     )
@@ -66,7 +62,8 @@ export const CommonHandle = memo(
       state.hasUpstreamNode(nodeId),
     )
     const isPipeline = useIsPipeline()
-    const baseIsConnectable = props.isConnectable ?? true
+    const locked = useCanvasLocked()
+    const baseIsConnectable = !locked && (props.isConnectable ?? true)
     const isConnectable =
       baseIsConnectable &&
       isPipelineHandleConnectable({
@@ -75,7 +72,7 @@ export const CommonHandle = memo(
         hasDownstreamConnection,
         hasUpstreamConnection,
       })
-    const canShowNextStepDropdown =
+    const canAddNode =
       baseIsConnectable &&
       canOpenHandleDropdown({
         isPipeline,
@@ -84,55 +81,36 @@ export const CommonHandle = memo(
         hasUpstreamConnection,
       })
 
-    const value = useMemo(
-      () => ({
-        nodeId,
-        id: props.id || undefined,
-        type: props.type,
-        position: props.position,
-        isFromConnectionDrag: false,
-      }),
-      [nodeId, props.id, props.position, props.type],
-    )
-
     return (
-      <HandleContext.Provider value={value}>
-        <Handle
-          {...props}
-          isConnectable={isConnectable}
-          className={cn(
-            'inline-flex items-center justify-center !border-none !bg-accent-solid group-hover:!size-4 group-hover:!rounded-sm',
-            className,
-          )}
-          onClick={(e) => {
-            e.stopPropagation()
-
-            if (!canShowNextStepDropdown) {
-              return
-            }
-
-            if (!canShowDropdown()) {
-              return
-            }
-
-            setActiveDropdown('handle')
-            showModal()
-          }}
-        >
+      <Handle
+        {...props}
+        isConnectable={isConnectable}
+        className={cn(
+          'inline-flex items-center justify-center !border-none !bg-accent-solid',
+          !locked && 'group-hover:!size-4 group-hover:!rounded-sm',
+          className,
+        )}
+        onClick={(event) => {
+          event.stopPropagation()
+          if (!canAddNode) return
+          openNodePicker(
+            {
+              kind: 'handle',
+              source: {
+                nodeId,
+                id: props.id ?? undefined,
+                type: props.type,
+                position: props.position,
+              },
+            },
+            event.currentTarget,
+          )
+        }}
+      >
+        {!locked && (
           <Plus className="pointer-events-none hidden size-3 text-accent-on-solid group-hover:inline-block" />
-          {visible && (
-            <NextStepDropdown
-              nodeId={nodeId}
-              hideModal={() => {
-                hideModal()
-                clearActiveDropdown()
-              }}
-            >
-              <span />
-            </NextStepDropdown>
-          )}
-        </Handle>
-      </HandleContext.Provider>
+        )}
+      </Handle>
     )
   },
 )

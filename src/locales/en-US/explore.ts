@@ -31,11 +31,16 @@ export default {
       new: 'New conversation',
       fallbackName: 'New conversation',
       rename: 'Rename',
+      renameField: 'New name for {{name}}',
+      renameRetry: 'This name wasn’t saved. Try again.',
+      renameFailed:
+        'Couldn’t rename the conversation. It’s still called “{{name}}”.',
       delete: 'Delete',
+      deleteTitle: 'Delete “{{name}}”?',
+      deleteDescription:
+        'Its messages and the files uploaded to it will be deleted too. This can’t be undone.',
       deleted: 'Conversation deleted',
-      deleteFailed: 'Delete failed',
-      renameTitle: 'Rename conversation',
-      namePlaceholder: 'Enter conversation name',
+      deleteFailed: 'Couldn’t delete “{{name}}”. It’s back in the list.',
       groups: {
         today: 'Today',
         yesterday: 'Yesterday',
@@ -43,9 +48,18 @@ export default {
         earlier: 'Earlier',
       },
     },
+    regenerate: {
+      title: 'Regenerate this reply?',
+      laterTurns_one:
+        'Once the new reply is complete, the turn after it will be removed and can’t be recovered. If you stop it or it fails, the conversation stays as it is.',
+      laterTurns_other:
+        'Once the new reply is complete, the {{count}} turns after it will be removed and can’t be recovered. If you stop it or it fails, the conversation stays as it is.',
+      restored: 'There’s no new reply, so the conversation is back as it was.',
+    },
     header: {
       market: 'App Market',
       chatSettings: 'Chat settings',
+      chatSettingsUnsaved: 'Chat settings, unsaved changes',
     },
     empty: {
       suggestions: 'Ways to start',
@@ -73,7 +87,7 @@ export default {
       uploading: 'Uploading...',
       attachmentsReady: '{{count}} attachments ready',
       canSendDirectly: 'Ready to send',
-      uploadErrorHint: 'Some attachments failed. Click a card to retry.',
+      uploadErrorHint: 'Retry or remove failed uploads before sending.',
     },
     attachmentStatus: {
       retry: 'Retry {{name}}',
@@ -88,7 +102,6 @@ export default {
     toast: {
       copied: 'Copied to clipboard',
       copyFailed: 'Copy failed',
-      missingUserMessage: 'Could not find the matching user message',
       assistantError: 'Sorry, something went wrong. Please try again.',
       uploadSuccess: 'File {{name}} uploaded',
       uploadFailed: 'Upload failed: {{message}}',

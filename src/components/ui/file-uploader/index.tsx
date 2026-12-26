@@ -69,6 +69,7 @@ export const FileUploader = memo(function FileUploader(
     title,
     description,
     onFilesRejected,
+    checkFiles,
     showProgress = true,
     dropzoneHeight = 'min-h-[200px]',
     hideDropzoneOnMaxFileCount = false,
@@ -101,6 +102,7 @@ export const FileUploader = memo(function FileUploader(
     onValueChange,
     maxFileCount,
     onFilesRejected,
+    checkFiles,
     onRetry,
     texts: mergedTexts,
   })
@@ -153,6 +155,7 @@ export const FileUploader = memo(function FileUploader(
                 maxFiles={maxFileCount - files.length}
                 multiple={multiple}
                 isDisabled={isDisabled}
+                folded={files.length > 0}
                 dropzoneHeight={dropzoneHeight}
                 title={title}
                 description={description}
@@ -170,6 +173,7 @@ export const FileUploader = memo(function FileUploader(
                 maxFiles={maxFileCount - files.length}
                 multiple={multiple}
                 isDisabled={isDisabled}
+                folded={files.length > 0}
                 dropzoneHeight={dropzoneHeight}
                 maxFileCount={maxFileCount}
                 texts={mergedTexts}
@@ -193,6 +197,7 @@ export const FileUploader = memo(function FileUploader(
             maxFiles={maxFileCount - files.length}
             multiple={multiple}
             isDisabled={isDisabled}
+            folded={files.length > 0}
             dropzoneHeight={dropzoneHeight}
             title={title}
             description={description}
@@ -214,13 +219,6 @@ export const FileUploader = memo(function FileUploader(
           texts={mergedTexts}
         />
       )}
-
-      <style>{`
-        @keyframes shimmer {
-          0% { background-position: 200% 0; }
-          100% { background-position: -200% 0; }
-        }
-      `}</style>
     </div>
   )
 })

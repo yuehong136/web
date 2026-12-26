@@ -15,6 +15,7 @@ import { BeginId, Operator } from '../../../constant'
 import { useGetBeginNodeDataInputs } from '../../../hooks/use-get-begin-query'
 import { useSaveGraph } from '../../../hooks/use-save-graph'
 import { useTaskRunOwner } from '../../../hooks/use-task-run-owner'
+import { withoutHistory } from '../../../history/graph-history'
 import useGraphStore from '../../../store'
 import type { BeginQuery } from '../../../types'
 import { buildBeginQueryWithObject } from '../../../utils'
@@ -226,7 +227,8 @@ export function usePipelineWorkbench({
         BeginQuery
       >
       const nextInputs = buildBeginQueryWithObject(currentInputs, values)
-      if (beginNode) updateNodeForm(BeginId, nextInputs, ['inputs'])
+      if (beginNode)
+        withoutHistory(() => updateNodeForm(BeginId, nextInputs, ['inputs']))
 
       const attempt = owner.begin()
       const isActive = () =>

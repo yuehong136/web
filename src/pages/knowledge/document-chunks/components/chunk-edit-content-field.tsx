@@ -1,11 +1,13 @@
-import { useId } from 'react'
+import { useId, type Ref } from 'react'
 import { Code, Eye } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { ChunkContent } from '@/components/knowledge/chunk-content'
 import { Button, Label } from '@/components/ui'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 
 interface ChunkEditContentFieldProps {
+  inputRef?: Ref<HTMLTextAreaElement>
   editingChunkContent: string
   onEditingChunkContentChange: (content: string) => void
   isMarkdownPreview: boolean
@@ -13,6 +15,7 @@ interface ChunkEditContentFieldProps {
 }
 
 export const ChunkEditContentField = ({
+  inputRef,
   editingChunkContent,
   onEditingChunkContentChange,
   isMarkdownPreview,
@@ -57,19 +60,21 @@ export const ChunkEditContentField = ({
       <div className="min-h-[200px]">
         {isMarkdownPreview ? (
           <div className="scrollbar-thin h-full min-h-[200px] w-full overflow-y-auto rounded-md border border-line bg-sunken px-4 py-3">
-            <pre className="text-sm leading-relaxed break-words whitespace-pre-wrap text-fg-muted">
-              {editingChunkContent}
-            </pre>
+            <ChunkContent
+              html={editingChunkContent}
+              className="text-sm leading-relaxed text-fg"
+            />
           </div>
         ) : (
           <Textarea
+            ref={inputRef}
             id={contentId}
             aria-label={t('knowledge.chunks.edit.content')}
             value={editingChunkContent}
             onChange={(event) =>
               onEditingChunkContentChange(event.target.value)
             }
-            className="min-h-[200px] rounded-md px-3 py-2 font-mono leading-relaxed"
+            className="field-sizing-content min-h-[200px] rounded-md px-3 py-2 font-mono leading-relaxed"
             placeholder={t('knowledge.chunks.edit.contentPlaceholder')}
           />
         )}

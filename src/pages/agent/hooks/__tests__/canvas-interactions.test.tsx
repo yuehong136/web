@@ -15,10 +15,6 @@ vi.mock('react-router-dom', () => ({ useParams: () => ({ id: 'agent-1' }) }))
 vi.mock('../use-save-graph', () => ({ useSaveGraph: () => ({ saveGraph }) }))
 vi.mock('../use-fetch-data', () => ({
   useFetchAgent: () => ({ data: flow }),
-  hasGraphEdits: (
-    graph: { nodes: unknown[] },
-    baseline: { nodes: unknown[] },
-  ) => graph.nodes !== baseline.nodes,
 }))
 
 const nodes = [
@@ -61,7 +57,8 @@ const renderCounted = (children: ReactNode) =>
 
 function Editor() {
   const hydrated = useRef({ id: 'agent-1', nodes, edges: [] })
-  return useWatchAgentChange(hydrated as never)
+  useWatchAgentChange(hydrated as never)
+  return null
 }
 
 it('saves 20 s after the last change, without rendering on each change', async () => {
@@ -98,14 +95,14 @@ function Notes() {
     <>
       <button id="note" onClick={showImage} />
       <button id="place" onClick={hideImage} />
-      <svg ref={ref} data-visible={imgVisible} />
+      <div ref={ref} data-visible={imgVisible} />
     </>
   )
 }
 
 it('moves the note icon with the pointer without rendering', async () => {
   await renderCounted(<Notes />)
-  const icon = document.querySelector('svg')!
+  const icon = document.querySelector<HTMLElement>('[data-visible]')!
   const mouse = (target: EventTarget, type: string, x: number, y: number) =>
     act(async () => {
       target.dispatchEvent(
@@ -124,14 +121,25 @@ it('moves the note icon with the pointer without rendering', async () => {
 
   await mouse(document.querySelector('#note')!, 'click', 100, 200)
   expect(icon.dataset.visible).toBe('true')
-  expect([icon.style.left, icon.style.top]).toEqual(['110px', '130px'])
+  expect([icon.style.left, icon.style.top]).toEqual(['112px', '212px'])
 
   const placing = renders
   await mouse(window, 'mousemove', 300, 400)
-  expect([icon.style.left, icon.style.top]).toEqual(['310px', '330px'])
+  expect([icon.style.left, icon.style.top]).toEqual(['312px', '412px'])
   expect(renders).toBe(placing)
 
   await mouse(document.querySelector('#place')!, 'click', 300, 400)
   await mouse(window, 'mousemove', 1, 1)
-  expect(icon.style.left).toBe('310px')
+  expect(icon.style.left).toBe('312px')
+})
+
+it('gives up placing a note on Escape', async () => {
+  await view.render(<Notes />)
+  const icon = document.querySelector<HTMLElement>('[data-visible]')!
+  await act(async () => document.querySelector<HTMLElement>('#note')!.click())
+  expect(icon.dataset.visible).toBe('true')
+  await act(async () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  })
+  expect(icon.dataset.visible).toBe('false')
 })

@@ -6,8 +6,9 @@
 @source not './assets/svg/llm';
 /* The exported report is a standalone HTML document with its own CSS. */
 @source not './pages/agent/form/html-report/renderer';
-/* The Studio comparison hook listens for window blur. It has no utility classes. */
+/* These hooks listen for window blur. They have no utility classes. */
 @source not './pages/creative/use-skill-peek.ts';
+@source not './hooks/use-pan-zoom.ts';
 @source '../index.html';
 /* 测试、开发脚本和文档里的类名不是界面，不为它们生成样式。 */
 @source not './**/__tests__';
@@ -16,6 +17,10 @@
 @source not './**/*.md';
 /* 排版插件的 .prose 规则随 Markdown 分包加载（styles/typography.css），主样式表不生成。 */
 @source not inline('prose prose-sm dark:prose-invert');
+/* 扫描器分不清类名、注释和代码：这些词没有组件当类名用（styles/__tests__/unused-utilities.test.ts 会检查），不生成样式。
+   要用其中一个，先把它从这里删掉。 */
+@source not inline('scrollbar shadow ring ordinal container antialiased');
+@source not inline('select-all collapse !filter !running !table');
 
 /* 主题系统：主样式表只带默认配色，其余配色按需安装（themes/scheme-sheets.ts） */
 @import './themes/schemes/ink.css';
@@ -77,8 +82,9 @@
   }
 
   /* ===== 主题切换过渡控制（借鉴 Dify）===== */
-  /* 主题切换时临时禁用过渡动画，防止闪烁 */
-  html[data-changing-theme] *,
+  /* 主题切换时临时禁用过渡动画，防止闪烁。滑动指示块只过渡位置和尺寸，
+     不会闪烁，外观设置里的分段控件靠它显示选中项的移动 */
+  html[data-changing-theme] *:not(.sliding-indicator),
   html[data-changing-theme] *::before,
   html[data-changing-theme] *::after {
     transition: none !important;
@@ -162,6 +168,17 @@
   .scroll-quiet:hover,
   .scroll-quiet:focus-within {
     scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+/* In the dark themes the hover fill takes the small grey hints of a
+ * highlighted menu, select or command row below 4.5:1. In the utilities layer,
+ * or .text-fg-subtle itself would win. */
+@layer utilities {
+  [data-highlighted] .text-fg-subtle {
+    @variant dark {
+      color: var(--color-fg-muted);
+    }
   }
 }
 

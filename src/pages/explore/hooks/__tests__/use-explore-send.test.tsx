@@ -176,7 +176,7 @@ describe('Explore send lifecycle and ownership', () => {
         </QueryClientProvider>,
       )
     })
-    let sending!: Promise<void>
+    let sending!: Promise<void> | false
     await act(async () => {
       sending = send('Question')
     })
@@ -256,14 +256,11 @@ describe('Explore send lifecycle and ownership', () => {
       await send('First question')
     })
     await act(async () => {
-      await send('First question again', [])
+      await send('First question again', { base: [] })
     })
     expect(conversationAPI.createConversation).toHaveBeenCalledTimes(1)
-    expect(rename).toHaveBeenCalledWith(
-      'app-A',
-      'saved-conversation',
-      'First question again',
-    )
+    // It has a name by then, perhaps one the reader gave it.
+    expect(rename).not.toHaveBeenCalled()
     const request = vi.mocked(conversationAPI.completion).mock.calls.at(-1)![0]
     expect(request).toMatchObject({
       chat_id: 'app-A',
@@ -282,7 +279,7 @@ describe('Explore send lifecycle and ownership', () => {
     expect(setInputValue.mock.calls).toEqual([['']])
     // What the reader wrote while the first answer arrived is not this turn.
     await act(async () => {
-      await send('Question', [])
+      await send('Question', { base: [] })
     })
     expect(setInputValue).toHaveBeenCalledTimes(1)
     expect(shown().map((message) => message.content)).toEqual(['Question', ''])
@@ -419,7 +416,7 @@ describe('Explore send lifecycle and ownership', () => {
     vi.mocked(conversationAPI.chatServiceStream).mockReturnValueOnce(
       pending.promise,
     )
-    let oldSend!: Promise<void>
+    let oldSend!: Promise<void> | false
     await act(async () => {
       oldSend = send('Old question')
     })
@@ -456,7 +453,7 @@ describe('Explore send lifecycle and ownership', () => {
         </QueryClientProvider>,
       ),
     )
-    let oldSend!: Promise<void>
+    let oldSend!: Promise<void> | false
     await act(async () => {
       oldSend = send('Old question')
     })
@@ -486,7 +483,7 @@ describe('Explore send lifecycle and ownership', () => {
         </QueryClientProvider>,
       ),
     )
-    let oldSend!: Promise<void>
+    let oldSend!: Promise<void> | false
     await act(async () => {
       oldSend = send('Question')
     })
@@ -506,7 +503,7 @@ describe('Explore send lifecycle and ownership', () => {
     vi.mocked(conversationAPI.chatServiceStream).mockReturnValueOnce(
       pending.promise,
     )
-    let oldSend!: Promise<void>
+    let oldSend!: Promise<void> | false
     await act(async () => {
       oldSend = send('Private account A question')
     })

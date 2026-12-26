@@ -4,6 +4,7 @@ import { onDemandPanel } from '../components/on-demand-panel'
 import type { FormSheetProps } from '../features/form-sheet'
 import useGraphStore from '../store'
 import { selectNodeContents } from '../utils/node-contents'
+import { NodePickerPanel } from './node-picker'
 
 /**
  * The panels that open over the canvas. Node forms (prompt editor, schema
@@ -43,12 +44,14 @@ export const PipelineWorkbench = mountOnOpen(PipelineWorkbenchPanel)
 export const SingleDebugSheet = mountOnOpen(SingleStepDebugPanel)
 
 /** Follows the configuration of the open node, not its position. */
-export function ClickedNodeForm(props: Omit<FormSheetProps, 'node'>) {
+export const ClickedNodeForm = mountOnOpen(function ClickedNodeForm(
+  props: Omit<FormSheetProps, 'node'>,
+) {
   const node = useGraphStore((state) =>
     selectNodeContents(state).find((item) => item.id === state.clickedNodeId),
   )
   return <FormSheet {...props} node={node} />
-}
+})
 
 /**
  * Fetches the panels an editor is likely to open next, one at a time: each
@@ -57,6 +60,7 @@ export function ClickedNodeForm(props: Omit<FormSheetProps, 'node'>) {
  */
 export function warmCanvasPanels(mode: 'agent' | 'pipeline'): () => void {
   const queue = [
+    NodePickerPanel,
     FormSheet,
     mode === 'pipeline' ? PipelineWorkbenchPanel : RuntimeWorkbenchPanel,
     SingleStepDebugPanel,

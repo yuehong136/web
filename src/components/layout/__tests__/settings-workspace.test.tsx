@@ -3,7 +3,7 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/app-shell'
 import {
   SettingsLayout,
@@ -17,7 +17,6 @@ import { MemoryRouter } from 'react-router-dom'
 import i18n from '@/locales/i18n'
 import { supportedLocales } from '@/locales/locale-registry'
 import { AvailableModels } from '@/pages/settings/model-providers/components/available-models'
-import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 
 vi.mock('@/hooks/use-llm-request', () => ({
   useFetchMyLLMs: () => ({ myLLMs: {} }),
@@ -316,6 +315,81 @@ it('closes the mobile drawer after selecting a route and restores its toggle foc
   expect(document.activeElement).toBe(button('Open navigation'))
 })
 
+const filterMenu = async (scope: ParentNode, text: string) => {
+  const field = scope.querySelector<HTMLInputElement>(
+    'input[aria-label="Filter settings"]',
+  )!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(field, text)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  return field
+}
+const pressIn = (
+  field: HTMLElement,
+  key: string,
+  init: KeyboardEventInit = {},
+) =>
+  act(async () => {
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, ...init }),
+    )
+  })
+const menuLinks = (scope: ParentNode) =>
+  Array.from(scope.querySelectorAll('nav[aria-label="Settings"] a')).map(
+    (link) => link.textContent,
+  )
+
+it('filters the settings menu by name or keyword and opens the first match', async () => {
+  const router = await render('/home')
+  await filterMenu(container, 'sign-in')
+  expect(menuLinks(container)).toEqual(['Sign-in methods', 'Sign-in & sign-up'])
+  const field = await filterMenu(container, '密钥')
+  expect(menuLinks(container)).toEqual([
+    'Model providers',
+    'Model gateway',
+    'RAG API keys',
+  ])
+  await filterMenu(container, 'no such page')
+  expect(menuLinks(container)).toEqual([])
+  expect(container.textContent).toContain('No matching settings')
+  await pressIn(field, 'Enter')
+  expect(router.state.location.pathname).toBe('/settings/model-gateway')
+
+  await filterMenu(container, 'timezone')
+  await pressIn(field, 'Enter', { isComposing: true })
+  expect(router.state.location.pathname).toBe('/settings/model-gateway')
+  await pressIn(field, 'Enter')
+  expect(router.state.location.pathname).toBe('/settings/profile')
+  expect(field.value).toBe('')
+  expect(menuLinks(container)).toHaveLength(15)
+
+  await filterMenu(container, 'timezone')
+  await click(button('Clear'))
+  expect(field.value).toBe('')
+  expect(document.activeElement).toBe(field)
+  expect(menuLinks(container)).toHaveLength(15)
+})
+
+it('filters the menu in the mobile drawer, where Escape clears before it closes', async () => {
+  const router = await render('/home', '/settings')
+  await click(button('Open navigation'))
+  await act(async () => vi.dynamicImportSettled())
+  const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]')!
+  const field = await filterMenu(drawer(), 'webhook')
+  expect(menuLinks(drawer())).toEqual([])
+  await pressIn(field, 'Escape')
+  expect(drawer()).not.toBeNull()
+  expect(menuLinks(drawer())).toHaveLength(15)
+  await filterMenu(drawer(), 'density')
+  await pressIn(field, 'Enter')
+  expect(router.state.location.pathname).toBe('/settings/appearance')
+  await vi.waitFor(() => expect(drawer()).toBeNull())
+})
+
 it('preserves detail route parameters when memory navigation is rendered outside the page outlet', async () => {
   const router = await render('/home', '/memory/memory-one')
   const panel = container.querySelector('[data-secondary-panel]')!
@@ -370,11 +444,8 @@ it('keeps secondary destinations in More and routes feature navigation into the 
   expect(container.querySelector('nav[aria-label="Conversations"]')).toBeNull()
 })
 
-it('keeps the Explore rename dialog alive when only its secondary navigation is collapsed', async () => {
-  const nativeDialog = stubNativeDialog()
-  onTestFinished(nativeDialog.restore)
-  const close = vi.fn()
-  const confirm = vi.fn()
+it('saves the name being typed when the secondary navigation is collapsed over it', async () => {
+  const rename = vi.fn()
   await act(async () =>
     root.render(
       <MemoryRouter initialEntries={['/explore']}>
@@ -386,7 +457,9 @@ it('keeps the Explore rename dialog alive when only its secondary navigation is 
             dialogApps={[]}
             dialogAppsLoading={false}
             dialogAppsError={null}
-            dialogConversations={[]}
+            dialogConversations={[
+              { id: 'one', name: 'Fixture conversation', update_time: 1 },
+            ]}
             dialogConversationsLoading={false}
             dialogConversationsError={null}
             dialogConversationsPaging={{
@@ -395,8 +468,7 @@ it('keeps the Explore rename dialog alive when only its secondary navigation is 
               failed: false,
               onLoadMore: vi.fn(),
             }}
-            renamingConversationId="conversation-one"
-            newConversationName="Fixture conversation"
+            failedConversationNames={{}}
             t={i18n.t.bind(i18n)}
             onTabChange={vi.fn()}
             onTopicsClick={vi.fn()}
@@ -404,30 +476,42 @@ it('keeps the Explore rename dialog alive when only its secondary navigation is 
             onAppSelect={vi.fn()}
             onCreateConversation={vi.fn()}
             onConversationSelect={vi.fn()}
-            onRenameConversation={vi.fn()}
-            onDeleteConversation={vi.fn().mockResolvedValue(undefined)}
-            onConfirmRenameConversation={confirm}
-            onNewConversationNameChange={vi.fn()}
-            onCloseRenameConversation={close}
+            onRenameConversation={rename}
+            onDiscardConversationName={vi.fn()}
+            onDeleteConversation={vi.fn()}
           />
         </AppShell>
       </MemoryRouter>,
     ),
   )
-  const dialog = document.querySelector<HTMLElement>('dialog[open]')!
-  expect(dialog.textContent).toContain(
-    i18n.t('explore.conversations.renameTitle'),
+  await click(
+    container.querySelector<HTMLElement>(
+      'button[aria-label="Actions for Fixture conversation"]',
+    )!,
   )
+  await click(
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === 'Rename',
+    )!,
+  )
+  const field = container.querySelector<HTMLInputElement>(
+    'input[aria-label="New name for Fixture conversation"]',
+  )!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(field, 'Renamed')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  // The shortcut: nothing takes the focus from the field first.
   await act(async () => useUIStore.getState().setSidebarCollapsed(true))
-  expect(document.querySelector('dialog[open]')).toBe(dialog)
-  const cancel = Array.from(
-    dialog.querySelectorAll<HTMLButtonElement>('button'),
-  ).find((element) => element.textContent === 'Cancel')!
-  await click(cancel)
-  expect(close).toHaveBeenCalledOnce()
-  // Enter in the name field submits the form, like the confirm button.
-  await act(async () => dialog.querySelector('form')!.requestSubmit())
-  expect(confirm).toHaveBeenCalledOnce()
+  expect(field.isConnected).toBe(false)
+  expect(rename).toHaveBeenCalledExactlyOnceWith(
+    'one',
+    'Renamed',
+    'Fixture conversation',
+  )
 })
 
 it('adds a model provider through an explicit accessible action', async () => {

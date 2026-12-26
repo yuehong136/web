@@ -8,7 +8,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { useDebugSingle, useFetchInputForm } from '@/hooks/use-agent-request'
+import { useDebugSingle } from '@/hooks/use-agent-request'
 import { cn } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import {
@@ -22,7 +22,6 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import DebugContent from '../../../debug-content'
-import { buildBeginInputListFromObject } from '../../../hooks/use-get-begin-query'
 import useGraphStore from '../../../store'
 import type { BeginQuery } from '../../../types'
 import { coerceBeginInputOrder } from '../../../utils/begin-input-order'
@@ -31,6 +30,7 @@ import {
   serializeCodeOutputContract,
 } from '../../../utils/code-outputs'
 import { TraceJsonViewer } from '../../trace-workbench/components/trace-json-viewer'
+import { useSavedInputForm } from '../use-saved-input-form'
 import {
   CodeExecDebugStatus,
   groupCodeExecDebugOutput,
@@ -382,82 +382,69 @@ export function SingleStepDebugSheet({
   onClose,
 }: SingleStepDebugSheetProps) {
   const { t } = useTranslation()
-  const {
-    data: inputForm,
-    isPlaceholderData,
-    isError,
-    refetch,
-  } = useFetchInputForm(canvasId, componentId)
+  const inputs = useSavedInputForm(open, canvasId, componentId)
   const { debugSingle, isLoading } = useDebugSingle()
-  const [debugFailed, setDebugFailed] = useState(false)
-  const [result, setResult] = useState<unknown>(null)
+  // The panel stays mounted for the next node, whose run this is not.
+  const [run, setRun] = useState<{
+    componentId: string
+    response?: unknown
+    failed?: boolean
+  }>()
+  const shown = run?.componentId === componentId ? run : undefined
+  const result = shown?.response
   const nodeLabel = useGraphStore(
     (state) => state.getNode(componentId)?.data?.label,
   )
   const shouldUseCodeExecLayout = shouldUseCodeExecDebugLayout(nodeLabel)
 
-  const parameters = useMemo(
-    () =>
-      buildBeginInputListFromObject(
-        inputForm as Record<string, BeginQuery> | undefined,
-      ),
-    [inputForm],
-  )
+  const handleRunDebug = async (nextValues: BeginQuery[]) => {
+    if (!canvasId || !componentId) {
+      toast.error(
+        t('flow.missingCanvasForDebug', 'Missing canvas ID. Unable to debug.'),
+      )
+      return
+    }
 
-  const handleRunDebug = useCallback(
-    async (nextValues: BeginQuery[]) => {
-      if (!canvasId || !componentId) {
-        toast.error(
-          t(
-            'flow.missingCanvasForDebug',
-            'Missing canvas ID. Unable to debug.',
-          ),
-        )
-        return
-      }
+    setRun(undefined)
+    if (!(await inputs.readyToRun(nextValues))) return
+    let response: unknown
+    try {
+      response = await debugSingle({
+        canvas_id: canvasId,
+        component_id: componentId,
+        inputs: transferInputsArrayToObject(nextValues),
+      })
+    } catch {
+      setRun({ componentId, failed: true })
+      return
+    }
+    const responseMeta =
+      response && typeof response === 'object'
+        ? (response as DebugResponseLike)
+        : {}
 
-      setResult(null)
-      setDebugFailed(false)
-      let response: unknown
-      try {
-        response = await debugSingle({
-          canvas_id: canvasId,
-          component_id: componentId,
-          inputs: transferInputsArrayToObject(nextValues),
-        })
-      } catch {
-        setDebugFailed(true)
-        return
-      }
-      const responseMeta =
-        response && typeof response === 'object'
-          ? (response as DebugResponseLike)
-          : {}
+    setRun({ componentId, response })
 
-      setResult(response)
+    const ok =
+      responseMeta.retcode === 0 ||
+      responseMeta.code === 0 ||
+      responseMeta.ok === true
+    const codeExecError = getCodeExecPayloadError(response)
 
-      const ok =
-        responseMeta.retcode === 0 ||
-        responseMeta.code === 0 ||
-        responseMeta.ok === true
-      const codeExecError = getCodeExecPayloadError(response)
-
-      if (codeExecError) {
-        toast.error(codeExecError)
-      } else if (ok) {
-        toast.success(
-          t('flow.singleStepDebugStarted', 'Single-node debug started'),
-        )
-      } else if (responseMeta.retmsg || responseMeta.message) {
-        toast.error(
-          responseMeta.retmsg ||
-            responseMeta.message ||
-            t('flow.singleStepDebugFailed', 'Single-node debug failed'),
-        )
-      }
-    },
-    [canvasId, componentId, debugSingle, t],
-  )
+    if (codeExecError) {
+      toast.error(codeExecError)
+    } else if (ok) {
+      toast.success(
+        t('flow.singleStepDebugStarted', 'Single-node debug started'),
+      )
+    } else if (responseMeta.retmsg || responseMeta.message) {
+      toast.error(
+        responseMeta.retmsg ||
+          responseMeta.message ||
+          t('flow.singleStepDebugFailed', 'Single-node debug failed'),
+      )
+    }
+  }
 
   const serializedResult = useMemo(() => {
     if (!result) {
@@ -484,7 +471,7 @@ export function SingleStepDebugSheet({
       <SheetContent
         showOverlay={false}
         showCloseButton={false}
-        className="top-20 p-0 sm:max-w-[560px]"
+        className="top-(--editor-top) h-auto p-0 sm:max-w-[560px]"
       >
         <SheetTitle className="sr-only">
           {t('flow.testRun', 'Test run')}
@@ -506,6 +493,7 @@ export function SingleStepDebugSheet({
               variant="ghost"
               size="icon-sm"
               className="text-fg-muted transition-colors hover:text-fg"
+              aria-label={t('common.close')}
               onClick={onClose}
             >
               <X className="size-4" />
@@ -514,35 +502,42 @@ export function SingleStepDebugSheet({
         </SheetHeader>
 
         <section className="overflow-y-auto px-space-md py-space-sm">
-          {isError ? (
+          {inputs.failed ? (
             <div
               role="alert"
               className="flex items-center justify-between gap-space-sm text-sm text-danger-fg"
             >
-              {t('flow.debugInputLoadFailed')}
-              <Button variant="outline" onClick={() => void refetch()}>
+              {inputs.failed === 'save'
+                ? t('flow.saveBeforeDebugFailed')
+                : t('flow.debugInputLoadFailed')}
+              <Button variant="outline" onClick={inputs.retry}>
                 {t('common.retry')}
               </Button>
             </div>
-          ) : isPlaceholderData ? (
+          ) : inputs.loading ? (
             <output className="text-sm text-fg-muted">
               {t('flow.loading')}
             </output>
           ) : (
             <DebugContent
               canvasId={canvasId}
-              parameters={parameters}
+              parameters={inputs.parameters}
+              prefillValues={inputs.prefilled}
               ok={handleRunDebug}
               isNext={false}
-              loading={isLoading}
+              loading={inputs.checking || isLoading}
               className="min-h-0 flex-1 overflow-auto pb-space-md"
               maxHeight="max-h-screen"
             />
           )}
 
-          {debugFailed && (
+          {(inputs.held || shown?.failed) && (
             <p role="alert" className="mt-space-sm text-sm text-danger-fg">
-              {t('flow.singleStepDebugFailed')}
+              {inputs.held === 'unsaved'
+                ? t('flow.notSavedBeforeRun')
+                : inputs.held === 'changed'
+                  ? t('flow.inputsChangedBeforeRun')
+                  : t('flow.singleStepDebugFailed')}
             </p>
           )}
           {result ? (

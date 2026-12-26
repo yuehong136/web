@@ -193,16 +193,17 @@ export const useUpdateMCPServer = () => {
  * 删除 MCP 服务器
  */
 export const useDeleteMCPServer = () => {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (mcpIds: string[]) => mcpAPI.deleteServers(mcpIds),
-    onSuccess: () => {
+    onSuccess: (_, { length: count }) => {
       queryClient.invalidateQueries({ queryKey: mcpQueryKeys.servers() })
-      toast.success('服务器删除成功')
+      toast.success(t('mcp.batch.operations.delete.success', { count }))
     },
-    onError: () => {
-      toast.error('删除失败')
+    onError: (_, { length: count }) => {
+      toast.error(t('mcp.batch.operations.delete.failed', { count }))
     },
   })
 }

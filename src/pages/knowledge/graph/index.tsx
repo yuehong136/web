@@ -1,6 +1,5 @@
-import { memo, useRef } from 'react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useFetchKnowledgeGraph } from '@/hooks/use-knowledge-request'
 import { Network } from 'lucide-react'
 import {
   InlineStats,
@@ -8,50 +7,47 @@ import {
   PageErrorState,
   PageLoadingState,
 } from '@/components/patterns'
+import {
+  useFetchKnowledgeGraph,
+  useKnowledgeBaseId,
+} from '@/hooks/use-knowledge-request'
 import { KnowledgeSectionTemplate } from '../components/knowledge-section-template'
-import { ForceGraph } from './components/force-graph'
-import { GraphSidePanel } from './components/graph-side-panel'
-import { GraphControls } from './components/graph-controls'
-import { useGraphSelection, useGraphStats } from './hooks'
+import { GraphExplorer } from './components/graph-explorer'
+import { isPartial } from './graph-index'
 
 function KnowledgeGraphPageComponent() {
   const { t } = useTranslation()
+  const knowledgeBaseId = useKnowledgeBaseId()
   const { data, isLoading, isError, refetch } = useFetchKnowledgeGraph()
-  const { selectedElement, selectNode, selectEdge, clearSelection } =
-    useGraphSelection(data)
-  const stats = useGraphStats(data)
-  const graphRef = useRef<{
-    zoomIn: () => void
-    zoomOut: () => void
-    fitView: () => void
-  } | null>(null)
-  const fullscreenTargetRef = useRef<HTMLDivElement | null>(null)
-
-  const isEmpty = !data || (data.nodes.length === 0 && data.edges.length === 0)
+  const partial = !!data && isPartial(data)
 
   return (
     <KnowledgeSectionTemplate
       title={t('knowledge.nav.graph')}
       subline={
-        isEmpty ? null : (
+        data?.nodes.length ? (
           <InlineStats
             aria-label={t('knowledge.graph.stats.label')}
             items={[
               {
                 key: 'nodes',
-                label: t('knowledge.graph.stats.nodesLabel'),
-                value: stats.nodeCount.toLocaleString(),
+                label: partial
+                  ? t('knowledge.graph.stats.shownNodesLabel')
+                  : t('knowledge.graph.stats.nodesLabel'),
+                value: data.nodes.length.toLocaleString(),
               },
               {
                 key: 'edges',
-                label: t('knowledge.graph.stats.edgesLabel'),
-                value: stats.edgeCount.toLocaleString(),
+                label: partial
+                  ? t('knowledge.graph.stats.shownEdgesLabel')
+                  : t('knowledge.graph.stats.edgesLabel'),
+                value: data.edges.length.toLocaleString(),
               },
             ]}
           />
-        )
+        ) : null
       }
-      state={isLoading ? 'loading' : isError ? 'error' : 'content'}
+      state={isLoading ? 'loading' : isError && !data ? 'error' : 'content'}
       loadingState={<PageLoadingState title={t('knowledge.graph.loading')} />}
       errorState={
         <PageErrorState
@@ -62,41 +58,18 @@ function KnowledgeGraphPageComponent() {
       }
       bodyScroll="none"
     >
-      {isEmpty ? (
+      {data?.nodes.length ? (
+        <GraphExplorer
+          key={knowledgeBaseId}
+          data={data}
+          knowledgeBaseId={knowledgeBaseId}
+        />
+      ) : (
         <PageEmptyState
           title={t('knowledge.graph.emptyTitle')}
           description={t('knowledge.graph.emptyDescription')}
           icon={<Network className="size-icon-lg" />}
         />
-      ) : (
-        <div
-          ref={fullscreenTargetRef}
-          className="relative min-h-0 flex-1 overflow-hidden bg-surface"
-        >
-          <ForceGraph
-            ref={graphRef}
-            data={data}
-            onNodeClick={selectNode}
-            onEdgeClick={selectEdge}
-            onCanvasClick={clearSelection}
-            selectedNodeId={
-              selectedElement?.type === 'node'
-                ? selectedElement.data.id
-                : undefined
-            }
-          />
-
-          <GraphControls
-            graphRef={graphRef}
-            fullscreenTargetRef={fullscreenTargetRef}
-          />
-
-          <GraphSidePanel
-            selectedElement={selectedElement}
-            onClose={clearSelection}
-            onNodeNavigate={selectNode}
-          />
-        </div>
       )}
     </KnowledgeSectionTemplate>
   )

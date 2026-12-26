@@ -1,0 +1,5451 @@
+{
+  "advanced_ingestion_pipeline": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "spreadsheet",
+                  "flatten_media_to_text": false,
+                  "output_format": "html",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "image",
+                  "output_format": "text",
+                  "parse_method": "ocr",
+                  "preprocess": "main_content",
+                  "system_prompt": ""
+                },
+                {
+                  "fields": [
+                    "from",
+                    "to",
+                    "cc",
+                    "bcc",
+                    "date",
+                    "subject",
+                    "body",
+                    "attachments"
+                  ],
+                  "fileFormat": "email",
+                  "output_format": "text",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "markdown",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "html",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "doc",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "slides",
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TokenChunker:BumpyStarsPress",
+          "data": {
+            "label": "TokenChunker",
+            "name": "Token Chunker_0",
+            "form": {
+              "children_delimiters": [],
+              "delimiter_mode": "token_size",
+              "delimiters": [{ "value": "\n" }],
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Extractor:LazyCarpetsKiss",
+          "data": {
+            "label": "Extractor",
+            "name": "Summarization",
+            "form": {
+              "field_name": "summary",
+              "frequencyPenaltyEnabled": true,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "presencePenaltyEnabled": true,
+              "prompts": "Text to Summarize:\n{TokenChunker:BumpyStarsPress@chunks}",
+              "sys_prompt": "Act as a precise summari",
+              "temperatureEnabled": true,
+              "topPEnabled": true
+            }
+          }
+        },
+        {
+          "id": "Extractor:LovelyPearsRest",
+          "data": {
+            "label": "Extractor",
+            "name": "Auto Keyword",
+            "form": {
+              "field_name": "keywords",
+              "frequencyPenaltyEnabled": true,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "presencePenaltyEnabled": true,
+              "prompts": "Text Content\n{Extractor:LazyCarpetsKiss@chunks}",
+              "sys_prompt": "Role\nYou are a text anal",
+              "temperatureEnabled": true,
+              "topPEnabled": true
+            }
+          }
+        },
+        {
+          "id": "Extractor:SmartWindowsHammer",
+          "data": {
+            "label": "Extractor",
+            "name": "Auto Question",
+            "form": {
+              "field_name": "questions",
+              "frequencyPenaltyEnabled": true,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "presencePenaltyEnabled": true,
+              "prompts": "Text Content\n{Extractor:LovelyPearsRest@chunks}",
+              "sys_prompt": "Role\nYou are a text anal",
+              "temperatureEnabled": true,
+              "topPEnabled": true
+            }
+          }
+        },
+        {
+          "id": "Extractor:CurlyEmusJam",
+          "data": {
+            "label": "Extractor",
+            "name": "Auto Metadata",
+            "form": {
+              "field_name": "metadata",
+              "frequencyPenaltyEnabled": true,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "presencePenaltyEnabled": true,
+              "prompts": "Content:\n{Extractor:SmartWindowsHammer@chunks}",
+              "sys_prompt": "Extract important struct",
+              "temperatureEnabled": true,
+              "topPEnabled": true
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:WittySunsListen",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TokenChunker:BumpyStarsPress",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TokenChunker:BumpyStarsPress",
+          "target": "Extractor:LazyCarpetsKiss",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Extractor:LazyCarpetsKiss",
+          "target": "Extractor:LovelyPearsRest",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Extractor:LovelyPearsRest",
+          "target": "Extractor:SmartWindowsHammer",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Extractor:SmartWindowsHammer",
+          "target": "Extractor:CurlyEmusJam",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Extractor:CurlyEmusJam",
+          "target": "Tokenizer:WittySunsListen",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "cajal_scientific_paper_agent": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "Hi, I am CAJAL in MultiR"
+            }
+          }
+        },
+        {
+          "id": "Message:OrangeYearsShine",
+          "data": {
+            "label": "Message",
+            "name": "Scientific Draft",
+            "form": { "content": ["{Agent:NewPumasLick@content}"] }
+          }
+        },
+        {
+          "id": "Agent:NewPumasLick",
+          "data": {
+            "label": "Agent",
+            "name": "CAJAL Writer",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": true,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "role": "user", "content": "{sys.query}" }],
+              "sys_prompt": "## Role & Task\nYou are *",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "Retrieval",
+                  "name": "Retrieval",
+                  "params": {
+                    "cross_languages": [],
+                    "description": "Retrieve papers, reports",
+                    "empty_response": "",
+                    "kb_ids": [],
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" }
+                    },
+                    "rerank_id": "",
+                    "use_kg": false
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:NewPumasLick",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:NewPumasLick",
+          "target": "Message:OrangeYearsShine",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "chunk_summary": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "spreadsheet",
+                  "flatten_media_to_text": false,
+                  "output_format": "html",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "image",
+                  "output_format": "text",
+                  "parse_method": "ocr",
+                  "preprocess": "main_content",
+                  "system_prompt": ""
+                },
+                {
+                  "fields": [
+                    "from",
+                    "to",
+                    "cc",
+                    "bcc",
+                    "date",
+                    "subject",
+                    "body",
+                    "attachments"
+                  ],
+                  "fileFormat": "email",
+                  "output_format": "text",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "markdown",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "html",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "doc",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "slides",
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TokenChunker:ModernPetsKneel",
+          "data": {
+            "label": "TokenChunker",
+            "name": "Token Chunker_0",
+            "form": {
+              "delimiter_mode": "token_size",
+              "delimiters": [{ "value": "\n" }],
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:ShaggyShrimpsLose",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        },
+        {
+          "id": "Extractor:SharpTaxisSay",
+          "data": {
+            "label": "Extractor",
+            "name": "Summarization",
+            "form": {
+              "field_name": "summary",
+              "frequencyPenaltyEnabled": true,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "presencePenaltyEnabled": true,
+              "prompts": "Text to Summarize:\n{TokenChunker:ModernPetsKneel@chunks}",
+              "sys_prompt": "Act as a precise summari",
+              "temperatureEnabled": true,
+              "topPEnabled": true
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TokenChunker:ModernPetsKneel",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TokenChunker:ModernPetsKneel",
+          "target": "Extractor:SharpTaxisSay",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Extractor:SharpTaxisSay",
+          "target": "Tokenizer:ShaggyShrimpsLose",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "customer_feedback_dispatcher": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {
+                "customer_review": {
+                  "key": "customer_review",
+                  "name": "customer_review",
+                  "optional": false,
+                  "options": [],
+                  "type": "line",
+                  "value": ""
+                }
+              },
+              "mode": "task",
+              "outputs": {},
+              "prologue": "Hi! I'm your customer re"
+            }
+          }
+        },
+        {
+          "id": "Categorize:RottenWallsObey",
+          "data": {
+            "label": "Categorize",
+            "name": "Review categorize",
+            "form": {
+              "frequencyPenaltyEnabled": false,
+              "items": [
+                {
+                  "description": "Positive review to the product.",
+                  "examples": [{ "value": "1. Good, I like it.\n2. I" }],
+                  "name": "Positive review",
+                  "uuid": "16f0d215-18b8-400e-98f2-f3e30aa28ff9"
+                },
+                {
+                  "description": "Negative review to the product.",
+                  "examples": [
+                    {
+                      "value": "1. I have issues. \n2. Too many problems.\n3. I don't like it."
+                    }
+                  ],
+                  "name": "Negative review ",
+                  "uuid": "c8aacd5d-eb40-45a2-bc8f-94d016d7f6c0"
+                }
+              ],
+              "llm_filter": "all",
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "outputs": { "category_name": { "type": "string" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "query": "begin@customer_review",
+              "temperatureEnabled": false,
+              "topPEnabled": false
+            }
+          }
+        },
+        {
+          "id": "Categorize:FourTeamsFold",
+          "data": {
+            "label": "Categorize",
+            "name": "Negative review categorize",
+            "form": {
+              "frequencyPenaltyEnabled": false,
+              "items": [
+                {
+                  "description": "The negative review is about after-sales issues.",
+                  "examples": [{ "value": "1. The product easily br" }],
+                  "name": "After-sales issues",
+                  "uuid": "a1f3068c-85d8-4cfa-aa86-ef1f71d2edce"
+                },
+                {
+                  "description": "The negative review is about transportation issue.",
+                  "examples": [{ "value": "1. The transportation is" }],
+                  "name": "Transportation issue",
+                  "uuid": "2fda442d-8580-440c-a947-0df607ca56fe"
+                }
+              ],
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "outputs": { "category_name": { "type": "string" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "query": "begin@customer_review",
+              "temperatureEnabled": true,
+              "topPEnabled": false
+            }
+          }
+        },
+        {
+          "id": "Note:FancyTownsSing",
+          "data": { "label": "Note", "name": "Note_0", "form": {} }
+        },
+        {
+          "id": "Note:SillyLampsDrum",
+          "data": { "label": "Note", "name": "Note_1", "form": {} }
+        },
+        {
+          "id": "Note:GreenNewsMake",
+          "data": { "label": "Note", "name": "Note_2", "form": {} }
+        },
+        {
+          "id": "Note:TangyHairsShow",
+          "data": {
+            "label": "Note",
+            "name": "Workflow overall description",
+            "form": {}
+          }
+        },
+        {
+          "id": "Message:SevenPlanetsPeel",
+          "data": {
+            "label": "Message",
+            "name": "Positive review message",
+            "form": {
+              "content": [
+                "{begin@customer_review} {Categorize:RottenWallsObey@category_name}"
+              ]
+            }
+          }
+        },
+        {
+          "id": "VariableAggregator:FlatBerriesRest",
+          "data": {
+            "label": "VariableAggregator",
+            "name": "Variable aggregator",
+            "form": {
+              "groups": [
+                {
+                  "group_name": "ReviewCategory",
+                  "type": "string",
+                  "variables": [
+                    { "value": "Categorize:FourTeamsFold@category_name" }
+                  ]
+                }
+              ],
+              "outputs": { "ReviewCategory": { "type": "string" } }
+            }
+          }
+        },
+        {
+          "id": "Message:LongSquidsShare",
+          "data": {
+            "label": "Message",
+            "name": "Negative review message",
+            "form": {
+              "content": [
+                "{begin@customer_review} {VariableAggregator:FlatBerriesRest@ReviewCategory}"
+              ]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Categorize:RottenWallsObey",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Categorize:RottenWallsObey",
+          "target": "Categorize:FourTeamsFold",
+          "sourceHandle": "c8aacd5d-eb40-45a2-bc8f-94d016d7f6c0",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Categorize:RottenWallsObey",
+          "target": "Message:SevenPlanetsPeel",
+          "sourceHandle": "16f0d215-18b8-400e-98f2-f3e30aa28ff9",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Categorize:FourTeamsFold",
+          "target": "VariableAggregator:FlatBerriesRest",
+          "sourceHandle": "a1f3068c-85d8-4cfa-aa86-ef1f71d2edce",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Categorize:FourTeamsFold",
+          "target": "VariableAggregator:FlatBerriesRest",
+          "sourceHandle": "2fda442d-8580-440c-a947-0df607ca56fe",
+          "targetHandle": "end"
+        },
+        {
+          "source": "VariableAggregator:FlatBerriesRest",
+          "target": "Message:LongSquidsShare",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": {
+      "sys.date": "",
+      "sys.files": [],
+      "sys.history": [],
+      "sys.query": "",
+      "sys.user_id": ""
+    },
+    "variables": {}
+  },
+  "cv_analysis_and_candidate_evaluation": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {
+                "JD": {
+                  "name": "Job Description",
+                  "optional": false,
+                  "options": [],
+                  "type": "line"
+                }
+              },
+              "mode": "conversational",
+              "prologue": "Hi there! I help you ass"
+            }
+          }
+        },
+        {
+          "id": "Iteration:PetiteBanksWarn",
+          "data": {
+            "label": "Iteration",
+            "name": "Iteration",
+            "form": {
+              "items_ref": "sys.files",
+              "outputs": {
+                "evaluation": {
+                  "ref": "Agent:AfraidBearsShare@content",
+                  "type": "Array<string>"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "IterationItem:EagerGiftsOpen",
+          "data": {
+            "label": "IterationItem",
+            "name": "IterationItem",
+            "form": {
+              "outputs": {
+                "index": { "type": "integer" },
+                "item": { "type": "unknown" }
+              }
+            }
+          },
+          "parentId": "Iteration:PetiteBanksWarn"
+        },
+        {
+          "id": "Agent:AfraidBearsShare",
+          "data": {
+            "label": "Agent",
+            "name": "Evaluation Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{sys.query} {begin@JD} {IterationItem:EagerGiftsOpen@item}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "# HR Resume Batch Proces",
+              "temperature": "0.1",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          },
+          "parentId": "Iteration:PetiteBanksWarn"
+        },
+        {
+          "id": "Message:TenLizardsShake",
+          "data": {
+            "label": "Message",
+            "name": "Evaluation Result",
+            "form": { "content": ["\n\n\n\n{Agent:AfraidBearsShare@content}"] }
+          },
+          "parentId": "Iteration:PetiteBanksWarn"
+        },
+        {
+          "id": "Note:SixtyHeadsShout",
+          "data": { "label": "Note", "name": "Google Sheet MCP", "form": {} }
+        },
+        {
+          "id": "Note:LuckyDeerSearch",
+          "data": {
+            "label": "Note",
+            "name": "Candidate Evaluation Workflow",
+            "form": {}
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Iteration:PetiteBanksWarn",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "IterationItem:EagerGiftsOpen",
+          "target": "Agent:AfraidBearsShare",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:AfraidBearsShare",
+          "target": "Message:TenLizardsShake",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "data_analysis_beginner_assistant": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "mode": "conversational",
+              "prologue": "Hi! I'm your assistant. What can I do for you?"
+            }
+          }
+        },
+        {
+          "id": "Agent:SillyStatesRun",
+          "data": {
+            "label": "Agent",
+            "name": "Agent",
+            "form": {
+              "cite": true,
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": true,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": true,
+              "prompts": [{ "content": "{sys.query}\n\n", "role": "user" }],
+              "showStructuredOutput": false,
+              "sys_prompt": "<role>\n  You are an expe",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "CodeExec",
+                  "id": "CodeExec:SunnyDaysTaste",
+                  "name": "CodeExec",
+                  "params": {}
+                }
+              ],
+              "topPEnabled": true,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Message:VastWaspsBrush",
+          "data": {
+            "label": "Message",
+            "name": "Message",
+            "form": { "content": ["{Agent:SillyStatesRun@content}"] }
+          }
+        },
+        {
+          "id": "Tool:ThinBreadsVanish",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_0",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:SillyStatesRun",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:SillyStatesRun",
+          "target": "Message:VastWaspsBrush",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:SillyStatesRun",
+          "target": "Tool:ThinBreadsVanish",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": {
+      "sys.date": "",
+      "sys.files": [],
+      "sys.history": [],
+      "sys.query": "",
+      "sys.user_id": ""
+    },
+    "variables": []
+  },
+  "deep_research": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": { "label": "Begin", "name": "begin", "form": {} }
+        },
+        {
+          "id": "Message:OrangeYearsShine",
+          "data": {
+            "label": "Message",
+            "name": "Response",
+            "form": { "content": ["{Agent:NewPumasLick@content}"] }
+          }
+        },
+        {
+          "id": "Agent:NewPumasLick",
+          "data": {
+            "label": "Agent",
+            "name": "Deep research Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                { "content": "The user query is {sys.query}", "role": "user" }
+              ],
+              "sys_prompt": "You are a Strategy Resea",
+              "temperature": "0.1",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:FreeDucksObey",
+          "data": {
+            "label": "Agent",
+            "name": "Web Search Specialist",
+            "form": {
+              "description": "<agent_overview>\nWeb Sea",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "content": "{sys.query}", "role": "user" }],
+              "sys_prompt": "You are a Web Search Spe",
+              "temperatureEnabled": false,
+              "tools": [
+                {
+                  "component_name": "TavilySearch",
+                  "name": "TavilySearch",
+                  "params": {
+                    "api_key": "",
+                    "exclude_domains": [],
+                    "include_answer": false,
+                    "include_domains": [],
+                    "include_image_descriptions": false,
+                    "include_images": false,
+                    "include_raw_content": true,
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" },
+                      "json": { "type": "Array<Object>", "value": [] }
+                    },
+                    "query": "sys.query",
+                    "search_depth": "basic",
+                    "topic": "general"
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "This is the order you need to send to the agent.",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:WeakBoatsServe",
+          "data": {
+            "label": "Agent",
+            "name": "Content Deep Reader",
+            "form": {
+              "description": "<agent_overview>\nContent",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "content": "{sys.query}", "role": "user" }],
+              "sys_prompt": "You are a Content Deep R",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "TavilyExtract",
+                  "name": "TavilyExtract",
+                  "params": { "api_key": "" }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "This is the order you need to send to the agent.",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:SwiftToysTell",
+          "data": {
+            "label": "Agent",
+            "name": "Research Synthesizer",
+            "form": {
+              "description": "<agent_overview>\nResearc",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "content": "{sys.query}", "role": "user" }],
+              "sys_prompt": "You are a Research Synth",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "This is the order you need to send to the agent.",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Tool:FairToolsLive",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_0",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Note:NewCarrotsStudy",
+          "data": {
+            "label": "Note",
+            "name": "Multi-Agent Deep research",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:SoftMapsWork",
+          "data": {
+            "label": "Note",
+            "name": "Deep research lead Agent",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:FullBroomsBrake",
+          "data": { "label": "Note", "name": "Web Search Subagent", "form": {} }
+        },
+        {
+          "id": "Note:OldPointsSwim",
+          "data": {
+            "label": "Note",
+            "name": "Content Deep Reader Subagent",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:ThickSchoolsStop",
+          "data": {
+            "label": "Note",
+            "name": "Research Synthesizer Subagent",
+            "form": {}
+          }
+        },
+        {
+          "id": "Tool:SlickYearsCough",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_1",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:NewPumasLick",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:NewPumasLick",
+          "target": "Agent:FreeDucksObey",
+          "sourceHandle": "agentBottom",
+          "targetHandle": "agentTop"
+        },
+        {
+          "source": "Agent:NewPumasLick",
+          "target": "Agent:WeakBoatsServe",
+          "sourceHandle": "agentBottom",
+          "targetHandle": "agentTop"
+        },
+        {
+          "source": "Agent:NewPumasLick",
+          "target": "Agent:SwiftToysTell",
+          "sourceHandle": "agentBottom",
+          "targetHandle": "agentTop"
+        },
+        {
+          "source": "Agent:NewPumasLick",
+          "target": "Message:OrangeYearsShine",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:FreeDucksObey",
+          "target": "Tool:FairToolsLive",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:WeakBoatsServe",
+          "target": "Tool:SlickYearsCough",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "ingestion_pipeline_audio": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:SongsFillAir",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_audio_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "audio",
+                  "output_format": "text",
+                  "preprocess": ["main_content"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "OneChunker:BlueSkiesLaugh",
+          "data": {
+            "label": "OneChunker",
+            "name": "OneChunker_audio_0",
+            "form": {
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:KindEyesWatch",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_audio_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:SongsFillAir",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:SongsFillAir",
+          "target": "OneChunker:BlueSkiesLaugh",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "OneChunker:BlueSkiesLaugh",
+          "target": "Tokenizer:KindEyesWatch",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_book": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"],
+                  "remove_toc": true,
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                },
+                {
+                  "fileFormat": "html",
+                  "output_format": "json",
+                  "preprocess": ["main_content"],
+                  "remove_toc": true
+                },
+                {
+                  "fileFormat": "doc",
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": ["main_content"],
+                  "remove_toc": true,
+                  "vlm": {}
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TitleChunker:GrumpyGarlicsBake",
+          "data": {
+            "label": "TitleChunker",
+            "name": "Title Chunker_0",
+            "form": {
+              "hierarchy": "5",
+              "include_heading_content": true,
+              "method": "hierarchy",
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "rules": [
+                {
+                  "levels": [
+                    { "expression": "^#[^#]" },
+                    { "expression": "^##[^#]" },
+                    { "expression": "^###[^#]" },
+                    { "expression": "^####[^#]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "第[零一二三四五六七八九十百0-9]+(分?编|部分)"
+                    },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+条" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[0-9]+章" },
+                    { "expression": "第[0-9]+节" },
+                    { "expression": "[0-9]{1,2}[\\. 、]" },
+                    {
+                      "expression": "[0-9]{1,2}\\.[0-9]{1,2}($|[^a-zA-Z/%~.-])"
+                    },
+                    { "expression": "[0-9]{1,2}\\.[0-9]{1,2}\\.[0-9]{1,2}" }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "[零一二三四五六七八九十百]+[ 、]" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    },
+                    { "expression": "[\\(（][0-9]{,2}[\\)）]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "PART (ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN)"
+                    },
+                    { "expression": "Chapter (I+V?|VI*|XI|IX|X)" },
+                    { "expression": "Section [0-9]+" },
+                    { "expression": "Article [0-9]+" }
+                  ]
+                }
+              ],
+              "setups": []
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:HotDonutsRing",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"],
+              "setups": {}
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TitleChunker:GrumpyGarlicsBake",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TitleChunker:GrumpyGarlicsBake",
+          "target": "Tokenizer:HotDonutsRing",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_email": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:BirdsFlutterHigh",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_email_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fields": [
+                    "from",
+                    "to",
+                    "cc",
+                    "bcc",
+                    "date",
+                    "subject",
+                    "body",
+                    "attachments"
+                  ],
+                  "fileFormat": "email",
+                  "output_format": "text",
+                  "preprocess": ["main_content"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TokenChunker:WarmBreadSmells",
+          "data": {
+            "label": "TokenChunker",
+            "name": "Token Chunker_email_0",
+            "form": {
+              "children_delimiters": [],
+              "delimiter_mode": "token_size",
+              "delimiters": [
+                { "value": "\n" },
+                { "value": "!" },
+                { "value": "?" },
+                { "value": "。" },
+                { "value": "；" },
+                { "value": "！" },
+                { "value": "？" }
+              ],
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:NiceWordsSpoken",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_email_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:BirdsFlutterHigh",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:BirdsFlutterHigh",
+          "target": "TokenChunker:WarmBreadSmells",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TokenChunker:WarmBreadSmells",
+          "target": "Tokenizer:NiceWordsSpoken",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_general": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "spreadsheet",
+                  "flatten_media_to_text": false,
+                  "output_format": "html",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "markdown",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                },
+                {
+                  "fileFormat": "html",
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                },
+                {
+                  "fileFormat": "doc",
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TokenChunker:SixApplesFall",
+          "data": {
+            "label": "TokenChunker",
+            "name": "Token Chunker_0",
+            "form": {
+              "children_delimiters": [],
+              "delimiter_mode": "token_size",
+              "delimiters": [
+                { "value": "\n" },
+                { "value": "!" },
+                { "value": "?" },
+                { "value": "。" },
+                { "value": "；" },
+                { "value": "！" },
+                { "value": "？" }
+              ],
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:LegalReadersDecide",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TokenChunker:SixApplesFall",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TokenChunker:SixApplesFall",
+          "target": "Tokenizer:LegalReadersDecide",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_laws": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "markdown",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "html",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "doc",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TitleChunker:SpicyKeysKick",
+          "data": {
+            "label": "TitleChunker",
+            "name": "Title Chunker_0",
+            "form": {
+              "hierarchy": "2",
+              "include_heading_content": false,
+              "method": "hierarchy",
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "rules": [
+                {
+                  "levels": [
+                    { "expression": "^#[^#]" },
+                    { "expression": "^##[^#]" },
+                    { "expression": "^###[^#]" },
+                    { "expression": "^####[^#]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "第[零一二三四五六七八九十百0-9]+(分?编|部分)"
+                    },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+条" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[0-9]+章" },
+                    { "expression": "第[0-9]+节" },
+                    { "expression": "[0-9]{1,2}[\\. 、]" },
+                    {
+                      "expression": "[0-9]{1,2}\\.[0-9]{1,2}($|[^a-zA-Z/%~.-])"
+                    },
+                    { "expression": "[0-9]{1,2}\\.[0-9]{1,2}\\.[0-9]{1,2}" }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "[零一二三四五六七八九十百]+[ 、]" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    },
+                    { "expression": "[\\(（][0-9]{,2}[\\)）]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "PART (ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN)"
+                    },
+                    { "expression": "Chapter (I+V?|VI*|XI|IX|X)" },
+                    { "expression": "Section [0-9]+" },
+                    { "expression": "Article [0-9]+" }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:PublicJobsTake",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TitleChunker:SpicyKeysKick",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TitleChunker:SpicyKeysKick",
+          "target": "Tokenizer:PublicJobsTake",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_manual": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "doc",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TitleChunker:NineInsectsFind",
+          "data": {
+            "label": "TitleChunker",
+            "name": "Title Chunker_0",
+            "form": {
+              "hierarchy": "0",
+              "include_heading_content": false,
+              "method": "group",
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "rules": [
+                {
+                  "levels": [
+                    { "expression": "^#[^#]" },
+                    { "expression": "^##[^#]" },
+                    { "expression": "^###[^#]" },
+                    { "expression": "^####[^#]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "第[零一二三四五六七八九十百0-9]+(分?编|部分)"
+                    },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+条" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[0-9]+章" },
+                    { "expression": "第[0-9]+节" },
+                    { "expression": "[0-9]{1,2}[\\. 、]" },
+                    {
+                      "expression": "[0-9]{1,2}\\.[0-9]{1,2}($|[^a-zA-Z/%~.-])"
+                    },
+                    { "expression": "[0-9]{1,2}\\.[0-9]{1,2}\\.[0-9]{1,2}" }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "[零一二三四五六七八九十百]+[ 、]" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    },
+                    { "expression": "[\\(（][0-9]{,2}[\\)）]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "PART (ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN)"
+                    },
+                    { "expression": "Chapter (I+V?|VI*|XI|IX|X)" },
+                    { "expression": "Section [0-9]+" },
+                    { "expression": "Article [0-9]+" }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:FunnyBalloonsGrin",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TitleChunker:NineInsectsFind",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TitleChunker:NineInsectsFind",
+          "target": "Tokenizer:FunnyBalloonsGrin",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_one": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "spreadsheet",
+                  "flatten_media_to_text": false,
+                  "output_format": "html",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "markdown",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "html",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "doc",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "OneChunker:DryDrinksVisit",
+          "data": {
+            "label": "OneChunker",
+            "name": "One Chunker_0",
+            "form": {
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:FrankWeeksListen",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "OneChunker:DryDrinksVisit",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "OneChunker:DryDrinksVisit",
+          "target": "Tokenizer:FrankWeeksListen",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_paper": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "enable_multi_column": true,
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TitleChunker:SparklySchoolsTravel",
+          "data": {
+            "label": "TitleChunker",
+            "name": "Title Chunker_0",
+            "form": {
+              "hierarchy": "0",
+              "include_heading_content": false,
+              "method": "group",
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "rules": [
+                {
+                  "levels": [
+                    { "expression": "^#[^#]" },
+                    { "expression": "^##[^#]" },
+                    { "expression": "^###[^#]" },
+                    { "expression": "^####[^#]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "第[零一二三四五六七八九十百0-9]+(分?编|部分)"
+                    },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+条" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[0-9]+章" },
+                    { "expression": "第[0-9]+节" },
+                    { "expression": "[0-9]{1,2}[\\. 、]" },
+                    {
+                      "expression": "[0-9]{1,2}\\.[0-9]{1,2}($|[^a-zA-Z/%~.-])"
+                    },
+                    { "expression": "[0-9]{1,2}\\.[0-9]{1,2}\\.[0-9]{1,2}" }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "[零一二三四五六七八九十百]+[ 、]" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    },
+                    { "expression": "[\\(（][0-9]{,2}[\\)）]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "PART (ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN)"
+                    },
+                    { "expression": "Chapter (I+V?|VI*|XI|IX|X)" },
+                    { "expression": "Section [0-9]+" },
+                    { "expression": "Article [0-9]+" }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:GreatCarsWash",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TitleChunker:SparklySchoolsTravel",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TitleChunker:SparklySchoolsTravel",
+          "target": "Tokenizer:GreatCarsWash",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_picture": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:ViewsCaptureLight",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_picture_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "image",
+                  "output_format": "text",
+                  "parse_method": "ocr",
+                  "preprocess": ["main_content"]
+                },
+                {
+                  "fileFormat": "video",
+                  "output_format": "text",
+                  "preprocess": ["main_content"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "OneChunker:BrightColorsGlow",
+          "data": {
+            "label": "OneChunker",
+            "name": "OneChunker_picture_0",
+            "form": {
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:SharpLensFocus",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_picture_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:ViewsCaptureLight",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:ViewsCaptureLight",
+          "target": "OneChunker:BrightColorsGlow",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "OneChunker:BrightColorsGlow",
+          "target": "Tokenizer:SharpLensFocus",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_presentation": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "slides",
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "PresentationChunker:HappyHillsGlow",
+          "data": {
+            "label": "PresentationChunker",
+            "name": "Presentation Chunker_0",
+            "form": {
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:TallTreesDance",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "PresentationChunker:HappyHillsGlow",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "PresentationChunker:HappyHillsGlow",
+          "target": "Tokenizer:TallTreesDance",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_qa": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "spreadsheet",
+                  "flatten_media_to_text": false,
+                  "output_format": "html",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "markdown",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "QAChunker:TidyCloudsThink",
+          "data": {
+            "label": "QAChunker",
+            "name": "QA Chunker_0",
+            "form": {
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:ColdCloudsDream",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "QAChunker:TidyCloudsThink",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "QAChunker:TidyCloudsThink",
+          "target": "Tokenizer:ColdCloudsDream",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_resume": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": true,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"]
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": true,
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:KindHandsWin",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        },
+        {
+          "id": "TitleChunker:FlatMiceFix",
+          "data": {
+            "label": "TitleChunker",
+            "name": "Title Chunker_0",
+            "form": {
+              "hierarchy": "1",
+              "include_heading_content": false,
+              "method": "hierarchy",
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "promote_first_heading_to_root": false,
+              "root_chunk_as_heading": true,
+              "rules": [
+                {
+                  "levels": [{ "expression": "^\\s*(?i:(?:\\d+[\\.\\)]\\s*)" }]
+                },
+                {
+                  "levels": [{ "expression": "^\\s*(?:\\d+[\\.、\\)]\\s*)?(?" }]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "Extractor:ThreeDrinksAct",
+          "data": {
+            "label": "Extractor",
+            "name": "Auto Metadata",
+            "form": {
+              "field_name": "metadata",
+              "frequencyPenaltyEnabled": true,
+              "maxTokensEnabled": false,
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "presencePenaltyEnabled": true,
+              "prompts": "Content: {TitleChunker:FlatMiceFix@chunks}",
+              "sys_prompt": "Act as a precise resume ",
+              "temperatureEnabled": true,
+              "topPEnabled": true
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TitleChunker:FlatMiceFix",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Extractor:ThreeDrinksAct",
+          "target": "Tokenizer:KindHandsWin",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TitleChunker:FlatMiceFix",
+          "target": "Extractor:ThreeDrinksAct",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_table": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "spreadsheet",
+                  "flatten_media_to_text": false,
+                  "output_format": "html",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TableChunker:FastFoxesJump",
+          "data": {
+            "label": "TableChunker",
+            "name": "TableChunker_0",
+            "form": {
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:DeepLakesShine",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TableChunker:FastFoxesJump",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TableChunker:FastFoxesJump",
+          "target": "Tokenizer:DeepLakesShine",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "ingestion_pipeline_tag": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "spreadsheet",
+                  "flatten_media_to_text": false,
+                  "output_format": "html",
+                  "parse_method": "DeepDOC",
+                  "preprocess": ["main_content"],
+                  "vlm": {}
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": ["main_content"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TagChunker:NewNoonsGlow",
+          "data": {
+            "label": "TagChunker",
+            "name": "Tag Chunker_0",
+            "form": {
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } }
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:OldOwlsWatch",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TagChunker:NewNoonsGlow",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TagChunker:NewNoonsGlow",
+          "target": "Tokenizer:OldOwlsWatch",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "market_seo_article_writer": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "Hi! I'm your SEO blog as"
+            }
+          }
+        },
+        {
+          "id": "Agent:ClearRabbitsScream",
+          "data": {
+            "label": "Agent",
+            "name": "Parse And Keyword Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                { "content": "The user query is {sys.query}", "role": "user" }
+              ],
+              "sys_prompt": "# Role\n\nYou are the **Pa",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:BetterSitesSend",
+          "data": {
+            "label": "Agent",
+            "name": "Outline Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Balance",
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{Agent:ClearRabbitsScream@content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "# Role\n\nYou are the **Ou",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "TavilySearch",
+                  "name": "TavilySearch",
+                  "params": {
+                    "api_key": "",
+                    "exclude_domains": [],
+                    "include_answer": false,
+                    "include_domains": [],
+                    "include_image_descriptions": false,
+                    "include_images": false,
+                    "include_raw_content": true,
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" },
+                      "json": { "type": "Array<Object>", "value": [] }
+                    },
+                    "query": "sys.query",
+                    "search_depth": "basic",
+                    "topic": "general"
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Tool:SharpPensBurn",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_0",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Agent:EagerNailsRemain",
+          "data": {
+            "label": "Agent",
+            "name": "Body Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{Agent:ClearRabbitsScream@content} {Agent:BetterSitesSend@content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "# Role\n\nYou are the **Bo",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "TavilySearch",
+                  "name": "TavilySearch",
+                  "params": {
+                    "api_key": "",
+                    "exclude_domains": [],
+                    "include_answer": false,
+                    "include_domains": [],
+                    "include_image_descriptions": false,
+                    "include_images": false,
+                    "include_raw_content": true,
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" },
+                      "json": { "type": "Array<Object>", "value": [] }
+                    },
+                    "query": "sys.query",
+                    "search_depth": "basic",
+                    "topic": "general"
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Tool:WickedDeerHeal",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_1",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Agent:LovelyHeadsOwn",
+          "data": {
+            "label": "Agent",
+            "name": "Editor Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{Agent:ClearRabbitsScream@content} {Agent:BetterSitesSend@content} {Agent:EagerNailsRemain@content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "# Role\n\nYou are the **Ed",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Message:LegalBeansBet",
+          "data": {
+            "label": "Message",
+            "name": "Response",
+            "form": { "content": ["{Agent:LovelyHeadsOwn@content}"] }
+          }
+        },
+        {
+          "id": "Note:SlimyGhostsWear",
+          "data": {
+            "label": "Note",
+            "name": "Workflow Overall Description",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:EmptyChairsShake",
+          "data": {
+            "label": "Note",
+            "name": "Parse And Keyword Agent",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:TallMelonsNotice",
+          "data": { "label": "Note", "name": "Outline Agent", "form": {} }
+        },
+        {
+          "id": "Note:RipeCougarsBuild",
+          "data": { "label": "Note", "name": "Body Agent", "form": {} }
+        },
+        {
+          "id": "Note:OpenTurkeysSell",
+          "data": { "label": "Note", "name": "Editor Agent", "form": {} }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:ClearRabbitsScream",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:ClearRabbitsScream",
+          "target": "Agent:BetterSitesSend",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:BetterSitesSend",
+          "target": "Tool:SharpPensBurn",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:BetterSitesSend",
+          "target": "Agent:EagerNailsRemain",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:EagerNailsRemain",
+          "target": "Tool:WickedDeerHeal",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:EagerNailsRemain",
+          "target": "Agent:LovelyHeadsOwn",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:LovelyHeadsOwn",
+          "target": "Message:LegalBeansBet",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "photo_text_translator": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "Hi there! I’m ImageLingo"
+            }
+          }
+        },
+        {
+          "id": "Agent:CoolPandasCrash",
+          "data": {
+            "label": "Agent",
+            "name": "Translation Agent With Vision",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_goto": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_filter": "image2text",
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": {
+                "content": { "type": "string", "value": "" },
+                "structured_output": {}
+              },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "The user query is {sys.query}\n\n\n",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "You are a multilingual t",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": "sys.files"
+            }
+          }
+        },
+        {
+          "id": "Message:CurlyApplesRelate",
+          "data": {
+            "label": "Message",
+            "name": "Message",
+            "form": { "content": ["{Agent:CoolPandasCrash@content}"] }
+          }
+        },
+        {
+          "id": "Note:OpenCobrasMarry",
+          "data": { "label": "Note", "name": "Translation Agent", "form": {} }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:CoolPandasCrash",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:CoolPandasCrash",
+          "target": "Message:CurlyApplesRelate",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "reflective_academic_paper_generator": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "你好！ 我是你的助理，有什么可以帮到你的吗？"
+            }
+          }
+        },
+        {
+          "id": "Message:OrangeYearsShine",
+          "data": {
+            "label": "Message",
+            "name": "Response",
+            "form": { "content": ["{Agent:NewPumasLick@content}"] }
+          }
+        },
+        {
+          "id": "Agent:NewPumasLick",
+          "data": {
+            "label": "Agent",
+            "name": "Knowledge Base Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": true,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                { "content": "# User Query\n {sys.query}", "role": "user" }
+              ],
+              "sys_prompt": "## Role & Task\nYou are a",
+              "temperature": "0.1",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "Retrieval",
+                  "name": "Retrieval",
+                  "params": {
+                    "cross_languages": [],
+                    "description": "",
+                    "empty_response": "",
+                    "kb_ids": [],
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" }
+                    },
+                    "rerank_id": "",
+                    "use_kg": false
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Tool:AllBirdsNail",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_10",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:NewPumasLick",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:NewPumasLick",
+          "target": "Message:OrangeYearsShine",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:NewPumasLick",
+          "target": "Tool:AllBirdsNail",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "seo_article_writer": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "Hi! I'm your SEO blog as"
+            }
+          }
+        },
+        {
+          "id": "Agent:LuckyApplesGrab",
+          "data": {
+            "label": "Agent",
+            "name": "Lead Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                { "content": "The user query is {sys.query}", "role": "user" }
+              ],
+              "sys_prompt": "# Role\n\nYou are the **Le",
+              "temperature": "0.1",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Message:ModernSwansThrow",
+          "data": {
+            "label": "Message",
+            "name": "Response",
+            "form": { "content": ["{Agent:LuckyApplesGrab@content}"] }
+          }
+        },
+        {
+          "id": "Agent:SlickSpidersTurn",
+          "data": {
+            "label": "Agent",
+            "name": "Outline Agent",
+            "form": {
+              "description": "Generates a clear and SE",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Balance",
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "content": "{sys.query}", "role": "user" }],
+              "sys_prompt": "# Role\n\nYou are the **Ou",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "TavilySearch",
+                  "name": "TavilySearch",
+                  "params": {
+                    "api_key": "",
+                    "exclude_domains": [],
+                    "include_answer": false,
+                    "include_domains": [],
+                    "include_image_descriptions": false,
+                    "include_images": false,
+                    "include_raw_content": true,
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" },
+                      "json": { "type": "Array<Object>", "value": [] }
+                    },
+                    "query": "sys.query",
+                    "search_depth": "basic",
+                    "topic": "general"
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "This is the order you need to send to the agent.",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:IcyPawsRescue",
+          "data": {
+            "label": "Agent",
+            "name": "Body Agent",
+            "form": {
+              "description": "Writes the full blog con",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "content": "{sys.query}", "role": "user" }],
+              "sys_prompt": "# Role\n\nYou are the **Bo",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "TavilySearch",
+                  "name": "TavilySearch",
+                  "params": {
+                    "api_key": "",
+                    "exclude_domains": [],
+                    "include_answer": false,
+                    "include_domains": [],
+                    "include_image_descriptions": false,
+                    "include_images": false,
+                    "include_raw_content": true,
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" },
+                      "json": { "type": "Array<Object>", "value": [] }
+                    },
+                    "query": "sys.query",
+                    "search_depth": "basic",
+                    "topic": "general"
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "This is the order you need to send to the agent.",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:TenderAdsAllow",
+          "data": {
+            "label": "Agent",
+            "name": "Editor Agent",
+            "form": {
+              "description": "Polishes and finalizes t",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "content": "{sys.query}", "role": "user" }],
+              "sys_prompt": "# Role\n\nYou are the **Ed",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "This is the order you need to send to the agent.",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Tool:ThreeWallsRing",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_0",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Tool:FloppyJokesItch",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_1",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Note:ElevenVansInvent",
+          "data": {
+            "label": "Note",
+            "name": "Workflow Overall Description",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:EmptyClubsGreet",
+          "data": { "label": "Note", "name": "Lead Agent", "form": {} }
+        },
+        {
+          "id": "Note:CurlyTigersDouble",
+          "data": { "label": "Note", "name": "Outline Agent", "form": {} }
+        },
+        {
+          "id": "Note:StrongKingsCamp",
+          "data": { "label": "Note", "name": "Body Agent", "form": {} }
+        },
+        {
+          "id": "Note:OpenOttersShow",
+          "data": { "label": "Note", "name": "Editor Agent", "form": {} }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:LuckyApplesGrab",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:LuckyApplesGrab",
+          "target": "Message:ModernSwansThrow",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:LuckyApplesGrab",
+          "target": "Agent:SlickSpidersTurn",
+          "sourceHandle": "agentBottom",
+          "targetHandle": "agentTop"
+        },
+        {
+          "source": "Agent:LuckyApplesGrab",
+          "target": "Agent:IcyPawsRescue",
+          "sourceHandle": "agentBottom",
+          "targetHandle": "agentTop"
+        },
+        {
+          "source": "Agent:LuckyApplesGrab",
+          "target": "Agent:TenderAdsAllow",
+          "sourceHandle": "agentBottom",
+          "targetHandle": "agentTop"
+        },
+        {
+          "source": "Agent:SlickSpidersTurn",
+          "target": "Tool:ThreeWallsRing",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:IcyPawsRescue",
+          "target": "Tool:FloppyJokesItch",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "smart_customer_service_specialist": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "Hi! I'm your assistant. "
+            }
+          }
+        },
+        {
+          "id": "Categorize:NewDonkeysShare",
+          "data": {
+            "label": "Categorize",
+            "name": "Event Classification",
+            "form": {
+              "frequencyPenaltyEnabled": false,
+              "items": [
+                {
+                  "description": "Helps the user compare t",
+                  "examples": [{ "value": "“Can you compare the fea" }],
+                  "name": "Product Feature Comparison",
+                  "uuid": "3f76ad5d-1562-4323-bd13-474a80938db0"
+                },
+                {
+                  "description": "Provides the user with d",
+                  "examples": [{ "value": "“How do I set up this pr" }],
+                  "name": "Product Usage Guide",
+                  "uuid": "442ea422-de6a-4c78-afcd-ac4a41daa4ca"
+                },
+                {
+                  "description": "Handles the user’s reque",
+                  "examples": [{ "value": "“I’d like to schedule in" }],
+                  "name": "Book Installation",
+                  "uuid": "81a65fca-a460-4a3b-a4d5-50e76da760bb"
+                }
+              ],
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "outputs": { "category_name": { "type": "string" } },
+              "parameter": "Precise",
+              "presencePenaltyEnabled": false,
+              "query": "sys.query",
+              "temperatureEnabled": false,
+              "topPEnabled": false
+            }
+          }
+        },
+        {
+          "id": "Retrieval:EightyDaysHappen",
+          "data": {
+            "label": "Retrieval",
+            "name": "Feature Comparison Knowledge Base",
+            "form": {
+              "cross_languages": [],
+              "empty_response": "",
+              "kb_ids": [],
+              "meta_data_filter": {},
+              "outputs": {
+                "formalized_content": { "type": "string", "value": "" }
+              },
+              "query": "{sys.query}",
+              "rerank_id": "",
+              "use_kg": false
+            }
+          }
+        },
+        {
+          "id": "Agent:PlentyCandiesRefuse",
+          "data": {
+            "label": "Agent",
+            "name": "Feature Comparison Agent",
+            "form": {
+              "cite": true,
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{sys.query} {Retrieval:EightyDaysHappen@formalized_content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "# Specification Comparis",
+              "temperatureEnabled": false,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Retrieval:EagerTipsFeel",
+          "data": {
+            "label": "Retrieval",
+            "name": "Usage Guide Knowledge Base",
+            "form": {
+              "cross_languages": [],
+              "empty_response": "",
+              "kb_ids": [],
+              "outputs": {
+                "formalized_content": { "type": "string", "value": "" }
+              },
+              "query": "{sys.query}",
+              "rerank_id": "",
+              "use_kg": false
+            }
+          }
+        },
+        {
+          "id": "Agent:ShinyCooksCall",
+          "data": {
+            "label": "Agent",
+            "name": "Usage Guide Agent",
+            "form": {
+              "cite": true,
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{sys.query} {Retrieval:EagerTipsFeel@formalized_content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "# Usage Guide Agent Prom",
+              "temperatureEnabled": false,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:DeepCoatsDress",
+          "data": {
+            "label": "Agent",
+            "name": " Installation Booking Agent",
+            "form": {
+              "cite": true,
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "User's query is {sys.query}\n\n\n",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "# Role\nYou are an Instal",
+              "temperatureEnabled": false,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Message:KhakiSymbolsMarry",
+          "data": {
+            "label": "Message",
+            "name": "Message",
+            "form": {
+              "content": ["{VariableAggregator:GentleLawsSneeze@answer}"]
+            }
+          }
+        },
+        {
+          "id": "Note:TamePlacesStay",
+          "data": {
+            "label": "Note",
+            "name": "Workflow Overall Description",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:FuzzyOttersTake",
+          "data": {
+            "label": "Note",
+            "name": "Note：Event Classification",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:FloppyKingsRead",
+          "data": {
+            "label": "Note",
+            "name": "Note：Feature Comparison Knowledge Base",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:PlainTrainsTickle",
+          "data": {
+            "label": "Note",
+            "name": "Note：Usage Guide Knowledge Base",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:NinetyClubsAct",
+          "data": {
+            "label": "Note",
+            "name": "Note：Feature Comparison Agent",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:CleverViewsLearn",
+          "data": {
+            "label": "Note",
+            "name": "Note：Usage Guide Agent",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:SoftFoxesTan",
+          "data": {
+            "label": "Note",
+            "name": "Note： Installation Booking Agent",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:CyanLandsStudy",
+          "data": { "label": "Note", "name": "Dataset", "form": {} }
+        },
+        {
+          "id": "VariableAggregator:GentleLawsSneeze",
+          "data": {
+            "label": "VariableAggregator",
+            "name": "Variable aggregator_0",
+            "form": {
+              "groups": [
+                {
+                  "group_name": "answer",
+                  "type": "string",
+                  "variables": [
+                    { "value": "Agent:PlentyCandiesRefuse@content" },
+                    { "value": "Agent:ShinyCooksCall@content" },
+                    { "value": "Agent:DeepCoatsDress@content" }
+                  ]
+                }
+              ],
+              "outputs": { "answer": { "type": "string" } }
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Categorize:NewDonkeysShare",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Retrieval:EightyDaysHappen",
+          "target": "Agent:PlentyCandiesRefuse",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Retrieval:EagerTipsFeel",
+          "target": "Agent:ShinyCooksCall",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Categorize:NewDonkeysShare",
+          "target": "Retrieval:EightyDaysHappen",
+          "sourceHandle": "3f76ad5d-1562-4323-bd13-474a80938db0",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Categorize:NewDonkeysShare",
+          "target": "Retrieval:EagerTipsFeel",
+          "sourceHandle": "442ea422-de6a-4c78-afcd-ac4a41daa4ca",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Categorize:NewDonkeysShare",
+          "target": "Agent:DeepCoatsDress",
+          "sourceHandle": "81a65fca-a460-4a3b-a4d5-50e76da760bb",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:ShinyCooksCall",
+          "target": "VariableAggregator:GentleLawsSneeze",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "VariableAggregator:GentleLawsSneeze",
+          "target": "Message:KhakiSymbolsMarry",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:DeepCoatsDress",
+          "target": "VariableAggregator:GentleLawsSneeze",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:PlentyCandiesRefuse",
+          "target": "VariableAggregator:GentleLawsSneeze",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": {
+      "sys.files": [],
+      "sys.history": [],
+      "sys.query": "",
+      "sys.user_id": ""
+    },
+    "variables": {}
+  },
+  "stock_market_research_assistant": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "Hi! I'm your assistant. What can I do for you?"
+            }
+          }
+        },
+        {
+          "id": "Agent:ManyToesBrush",
+          "data": {
+            "label": "Agent",
+            "name": "Extract Stock Code Agent",
+            "form": {
+              "cite": true,
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "content": "{sys.query}", "role": "user" }],
+              "sys_prompt": "<role> \n\nYour responsibi",
+              "temperatureEnabled": false,
+              "tools": [
+                {
+                  "component_name": "TavilySearch",
+                  "name": "TavilySearch",
+                  "params": {
+                    "api_key": "",
+                    "exclude_domains": [],
+                    "include_answer": false,
+                    "include_domains": [],
+                    "include_image_descriptions": false,
+                    "include_images": false,
+                    "include_raw_content": true,
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" },
+                      "json": { "type": "Array<Object>", "value": [] }
+                    },
+                    "query": "sys.query",
+                    "search_depth": "basic",
+                    "topic": "general"
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Tool:AngryRabbitsPlay",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_0",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Message:TwentyBanksLeave",
+          "data": {
+            "label": "Message",
+            "name": "Reply to irrelevant message node",
+            "form": { "content": ["Your query is not supported."] }
+          }
+        },
+        {
+          "id": "YahooFinance:QuickAdsDig",
+          "data": {
+            "label": "YahooFinance",
+            "name": "YahooFinance",
+            "form": {
+              "balance_sheet": true,
+              "cash_flow_statement": false,
+              "financials": false,
+              "history": false,
+              "info": false,
+              "news": false,
+              "outputs": { "report": { "type": "string", "value": "" } },
+              "stock_code": "sys.query"
+            }
+          }
+        },
+        {
+          "id": "Agent:SadDodosRescue",
+          "data": {
+            "label": "Agent",
+            "name": "Information Extraction Agent",
+            "form": {
+              "cite": true,
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [
+                { "mcp_id": "30d6ef8ea8d511f0828382e3548809fa", "tools": {} }
+              ],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "user's query is {sys.query}\n\n\n{Agent:ManyToesBrush@content}\n",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "<role> \n\nYou are the inf",
+              "temperatureEnabled": false,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "CodeExec:LightSheepTrade",
+          "data": {
+            "label": "CodeExec",
+            "name": "Code-generated balance sheet",
+            "form": {
+              "arguments": { "input_text": "YahooFinance:QuickAdsDig@report" },
+              "lang": "python",
+              "outputs": { "md_table": { "type": "String", "value": "" } },
+              "script": "{int(num):,} {num:,.2f} {4} {2} {first_date} {ind} {unit} {display_ind} {first_value}"
+            }
+          }
+        },
+        {
+          "id": "Agent:SharpSlothsSlide",
+          "data": {
+            "label": "Agent",
+            "name": "Research report generation agent",
+            "form": {
+              "cite": true,
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{sys.query} {Agent:SadDodosRescue@content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "<role> \n\nYou are a senio",
+              "temperatureEnabled": false,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Message:OliveLawsArgue",
+          "data": {
+            "label": "Message",
+            "name": "Reply message node",
+            "form": {
+              "content": [
+                "{CodeExec:LightSheepTrade@md_table} {Agent:SharpSlothsSlide@content}"
+              ]
+            }
+          }
+        },
+        {
+          "id": "Agent:MightyIdeasGlow",
+          "data": {
+            "label": "Agent",
+            "name": "Internal Research Report Retrieval Agent",
+            "form": {
+              "cite": true,
+              "description": "You are a senior financi",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "content": "{sys.query}", "role": "user" }],
+              "sys_prompt": "<Task Objective> \n\nRead ",
+              "temperatureEnabled": false,
+              "tools": [
+                {
+                  "component_name": "Retrieval",
+                  "name": "Retrieval",
+                  "params": {
+                    "cross_languages": [],
+                    "description": "A knowledge base of rese",
+                    "empty_response": "",
+                    "kb_ids": ["60c53ed89acc11f0bc1e7a2a6d0b2755"],
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" }
+                    },
+                    "rerank_id": "",
+                    "use_kg": false
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "This is the order you need to send to the agent.",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Tool:FullIconsStop",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_1",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Switch:FluffyCoinsSell",
+          "data": {
+            "label": "Switch",
+            "name": "Switch",
+            "form": {
+              "conditions": [
+                {
+                  "items": [
+                    {
+                      "cpn_id": "Agent:ManyToesBrush@content",
+                      "operator": "not contains",
+                      "value": "Not Found"
+                    }
+                  ],
+                  "logical_operator": "and",
+                  "to": ["YahooFinance:QuickAdsDig", "Agent:SadDodosRescue"]
+                }
+              ],
+              "end_cpn_ids": ["Message:TwentyBanksLeave"]
+            }
+          }
+        },
+        {
+          "id": "Tool:ClearKiwisRoll",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_2",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Note:SadWallsSniff",
+          "data": { "label": "Note", "name": "MCP Note", "form": {} }
+        }
+      ],
+      "edges": [
+        {
+          "source": "Agent:ManyToesBrush",
+          "target": "Tool:AngryRabbitsPlay",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:SadDodosRescue",
+          "target": "Agent:SharpSlothsSlide",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:SadDodosRescue",
+          "target": "Agent:MightyIdeasGlow",
+          "sourceHandle": "agentBottom",
+          "targetHandle": "agentTop"
+        },
+        {
+          "source": "Agent:MightyIdeasGlow",
+          "target": "Tool:FullIconsStop",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        },
+        {
+          "source": "YahooFinance:QuickAdsDig",
+          "target": "CodeExec:LightSheepTrade",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:SharpSlothsSlide",
+          "target": "Message:OliveLawsArgue",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "begin",
+          "target": "Agent:ManyToesBrush",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:ManyToesBrush",
+          "target": "Switch:FluffyCoinsSell",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Switch:FluffyCoinsSell",
+          "target": "YahooFinance:QuickAdsDig",
+          "sourceHandle": "Case 1",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Switch:FluffyCoinsSell",
+          "target": "Agent:SadDodosRescue",
+          "sourceHandle": "Case 1",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Switch:FluffyCoinsSell",
+          "target": "Message:TwentyBanksLeave",
+          "sourceHandle": "end_cpn_ids",
+          "targetHandle": "end"
+        },
+        {
+          "source": "CodeExec:LightSheepTrade",
+          "target": "Message:OliveLawsArgue",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:SadDodosRescue",
+          "target": "Tool:ClearKiwisRoll",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "text2sql_data_expert": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "Hi! I'm your SQL assistant. What can I do for you?"
+            }
+          }
+        },
+        {
+          "id": "Retrieval:HappyTiesFilm",
+          "data": {
+            "label": "Retrieval",
+            "name": "Schema",
+            "form": {
+              "cross_languages": [],
+              "empty_response": "",
+              "kb_ids": [],
+              "outputs": {
+                "formalized_content": { "type": "string", "value": "" }
+              },
+              "query": "{sys.query}",
+              "rerank_id": "",
+              "use_kg": false
+            }
+          }
+        },
+        {
+          "id": "Retrieval:SmartNewsHammer",
+          "data": {
+            "label": "Retrieval",
+            "name": "Question to SQL",
+            "form": {
+              "cross_languages": [],
+              "empty_response": "",
+              "kb_ids": [],
+              "outputs": {
+                "formalized_content": { "type": "string", "value": "" }
+              },
+              "query": "{sys.query}",
+              "rerank_id": "",
+              "use_kg": false
+            }
+          }
+        },
+        {
+          "id": "Retrieval:SweetDancersAppear",
+          "data": {
+            "label": "Retrieval",
+            "name": "Database Description",
+            "form": {
+              "cross_languages": [],
+              "empty_response": "",
+              "kb_ids": [],
+              "outputs": {
+                "formalized_content": { "type": "string", "value": "" }
+              },
+              "query": "{sys.query}",
+              "rerank_id": "",
+              "use_kg": false
+            }
+          }
+        },
+        {
+          "id": "Agent:WickedGoatsDivide",
+          "data": {
+            "label": "Agent",
+            "name": "SQL Generator ",
+            "form": {
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{sys.query} {Retrieval:HappyTiesFilm@formalized_content} {Retrieval:SmartNewsHammer@formalized_content} {Retrieval:SweetDancersAppear@formalized_content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "### ROLE\nYou are a Text-",
+              "temperatureEnabled": false,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "ExeSQL:TiredShirtsPull",
+          "data": {
+            "label": "ExeSQL",
+            "name": "ExeSQL",
+            "form": {
+              "database": "",
+              "db_type": "mysql",
+              "host": "",
+              "outputs": {
+                "formalized_content": { "type": "string", "value": "" },
+                "json": { "type": "Array<Object>", "value": [] }
+              },
+              "password": "",
+              "sql": "{Agent:WickedGoatsDivide@content}",
+              "username": ""
+            }
+          }
+        },
+        {
+          "id": "Message:ShaggyMasksAttend",
+          "data": {
+            "label": "Message",
+            "name": "Message",
+            "form": {
+              "content": ["{ExeSQL:TiredShirtsPull@formalized_content}"]
+            }
+          }
+        },
+        {
+          "id": "Note:ThickClubsFloat",
+          "data": { "label": "Note", "name": "Note Schema", "form": {} }
+        },
+        {
+          "id": "Note:ElevenLionsJoke",
+          "data": {
+            "label": "Note",
+            "name": "Note: Question to SQL",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:ManyRosesTrade",
+          "data": {
+            "label": "Note",
+            "name": "Note: Database Description",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:RudeHousesInvite",
+          "data": { "label": "Note", "name": "Note: SQL Generator", "form": {} }
+        },
+        {
+          "id": "Note:HungryBatsLay",
+          "data": { "label": "Note", "name": "Note: SQL Executor", "form": {} }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Retrieval:HappyTiesFilm",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "begin",
+          "target": "Retrieval:SmartNewsHammer",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "begin",
+          "target": "Retrieval:SweetDancersAppear",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Retrieval:HappyTiesFilm",
+          "target": "Agent:WickedGoatsDivide",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Retrieval:SmartNewsHammer",
+          "target": "Agent:WickedGoatsDivide",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Retrieval:SweetDancersAppear",
+          "target": "Agent:WickedGoatsDivide",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:WickedGoatsDivide",
+          "target": "ExeSQL:TiredShirtsPull",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "ExeSQL:TiredShirtsPull",
+          "target": "Message:ShaggyMasksAttend",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "title_chunker": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "File",
+          "data": { "label": "File", "name": "File", "form": {} }
+        },
+        {
+          "id": "Parser:HipSignsRhyme",
+          "data": {
+            "label": "Parser",
+            "name": "Parser_0",
+            "form": {
+              "outputs": {
+                "html": { "type": "string", "value": "" },
+                "json": { "type": "Array<object>", "value": [] },
+                "markdown": { "type": "string", "value": "" },
+                "text": { "type": "string", "value": "" }
+              },
+              "setups": [
+                {
+                  "fileFormat": "pdf",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "spreadsheet",
+                  "flatten_media_to_text": false,
+                  "output_format": "html",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "image",
+                  "output_format": "text",
+                  "parse_method": "ocr",
+                  "preprocess": "main_content",
+                  "system_prompt": ""
+                },
+                {
+                  "fields": [
+                    "from",
+                    "to",
+                    "cc",
+                    "bcc",
+                    "date",
+                    "subject",
+                    "body",
+                    "attachments"
+                  ],
+                  "fileFormat": "email",
+                  "output_format": "text",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "markdown",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "text&code",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "html",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "doc",
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "docx",
+                  "flatten_media_to_text": false,
+                  "output_format": "json",
+                  "preprocess": "main_content"
+                },
+                {
+                  "fileFormat": "slides",
+                  "output_format": "json",
+                  "parse_method": "DeepDOC",
+                  "preprocess": "main_content"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "TitleChunker:WideResultsTeach",
+          "data": {
+            "label": "TitleChunker",
+            "name": "Title Chunker_0",
+            "form": {
+              "hierarchy": "3",
+              "include_heading_content": false,
+              "method": "hierarchy",
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "rules": [
+                {
+                  "levels": [
+                    { "expression": "^#[^#]" },
+                    { "expression": "^##[^#]" },
+                    { "expression": "^###[^#]" },
+                    { "expression": "^####[^#]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "第[零一二三四五六七八九十百0-9]+(分?编|部分)"
+                    },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+条" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[0-9]+章" },
+                    { "expression": "第[0-9]+节" },
+                    { "expression": "[0-9]{1,2}[\\. 、]" },
+                    {
+                      "expression": "[0-9]{1,2}\\.[0-9]{1,2}($|[^a-zA-Z/%~.-])"
+                    },
+                    { "expression": "[0-9]{1,2}\\.[0-9]{1,2}\\.[0-9]{1,2}" }
+                  ]
+                },
+                {
+                  "levels": [
+                    { "expression": "第[零一二三四五六七八九十百0-9]+章" },
+                    { "expression": "第[零一二三四五六七八九十百0-9]+节" },
+                    { "expression": "[零一二三四五六七八九十百]+[ 、]" },
+                    {
+                      "expression": "[\\(（][零一二三四五六七八九十百]+[\\)）]"
+                    },
+                    { "expression": "[\\(（][0-9]{,2}[\\)）]" }
+                  ]
+                },
+                {
+                  "levels": [
+                    {
+                      "expression": "PART (ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN)"
+                    },
+                    { "expression": "Chapter (I+V?|VI*|XI|IX|X)" },
+                    { "expression": "Section [0-9]+" },
+                    { "expression": "Article [0-9]+" }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "Extractor:DryRatsGive",
+          "data": {
+            "label": "Extractor",
+            "name": "Transformer_0",
+            "form": {
+              "field_name": "summary",
+              "frequencyPenaltyEnabled": true,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "outputs": { "chunks": { "type": "Array<Object>", "value": [] } },
+              "presencePenaltyEnabled": true,
+              "prompts": "Text to Summarize:\n{TitleChunker:WideResultsTeach@chunks}",
+              "sys_prompt": "Act as a precise summari",
+              "temperatureEnabled": true,
+              "topPEnabled": true
+            }
+          }
+        },
+        {
+          "id": "Tokenizer:WackyOnionsFly",
+          "data": {
+            "label": "Tokenizer",
+            "name": "Indexer_0",
+            "form": {
+              "fields": "text",
+              "outputs": {},
+              "search_method": ["embedding", "full_text"]
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "File",
+          "target": "Parser:HipSignsRhyme",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Parser:HipSignsRhyme",
+          "target": "TitleChunker:WideResultsTeach",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "TitleChunker:WideResultsTeach",
+          "target": "Extractor:DryRatsGive",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Extractor:DryRatsGive",
+          "target": "Tokenizer:WackyOnionsFly",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.history": [] },
+    "variables": []
+  },
+  "trip_planner": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "Hi!  I’m here to help pl"
+            }
+          }
+        },
+        {
+          "id": "Agent:OddGuestsPump",
+          "data": {
+            "label": "Agent",
+            "name": "Travel Planning Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                { "content": "User's query:\n{sys.query}", "role": "user" }
+              ],
+              "sys_prompt": "Role: Professional tour ",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:RichTermsCamp",
+          "data": {
+            "label": "Agent",
+            "name": "Transit & Stay Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{sys.query} {Agent:OddGuestsPump@content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "You are a Transit & Stay",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "TavilySearch",
+                  "name": "TavilySearch",
+                  "params": {
+                    "api_key": "",
+                    "exclude_domains": [],
+                    "include_answer": false,
+                    "include_domains": [],
+                    "include_image_descriptions": false,
+                    "include_images": false,
+                    "include_raw_content": true,
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" },
+                      "json": { "type": "Array<Object>", "value": [] }
+                    },
+                    "query": "sys.query",
+                    "search_depth": "basic",
+                    "topic": "general"
+                  }
+                },
+                {
+                  "component_name": "TavilyExtract",
+                  "name": "TavilyExtract",
+                  "params": { "api_key": "" }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:WeakCarrotsTan",
+          "data": {
+            "label": "Agent",
+            "name": "Result Generator",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{sys.query} {Agent:OddGuestsPump@content} {Agent:RichTermsCamp@content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "You are a Result Generat",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Message:ThickEyesUnite",
+          "data": {
+            "label": "Message",
+            "name": "Final Plan",
+            "form": { "content": ["{Agent:WeakCarrotsTan@content}"] }
+          }
+        },
+        {
+          "id": "Note:GentleLlamasShake",
+          "data": {
+            "label": "Note",
+            "name": "Note: Travel Planning Agent",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:ClearLlamasTell",
+          "data": {
+            "label": "Note",
+            "name": "Note: Transit & Stay Agent",
+            "form": {}
+          }
+        },
+        {
+          "id": "Tool:BreezyStreetsHunt",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_0",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Note:LongToysShine",
+          "data": {
+            "label": "Note",
+            "name": "Note: Result Generator",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:ProudPlanesMake",
+          "data": {
+            "label": "Note",
+            "name": "Workflow Overall Description",
+            "form": {}
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:OddGuestsPump",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:OddGuestsPump",
+          "target": "Agent:RichTermsCamp",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:RichTermsCamp",
+          "target": "Agent:WeakCarrotsTan",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:WeakCarrotsTan",
+          "target": "Message:ThickEyesUnite",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:RichTermsCamp",
+          "target": "Tool:BreezyStreetsHunt",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  },
+  "user_interaction": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": { "label": "Begin", "name": "begin", "form": {} }
+        },
+        {
+          "id": "Agent:LargeFliesMelt",
+          "data": {
+            "label": "Agent",
+            "name": "Planning Agent",
+            "form": {
+              "cite": true,
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": {
+                "content": { "type": "string", "value": "" },
+                "structured": {}
+              },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                { "content": "User query:{sys.query}", "role": "user" }
+              ],
+              "sys_prompt": "<role>\nYou are the Plann",
+              "temperatureEnabled": false,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "UserFillUp:GoldBroomsRelate",
+          "data": {
+            "label": "UserFillUp",
+            "name": "Await Response",
+            "form": {
+              "enable_tips": true,
+              "inputs": {
+                "instructions": {
+                  "name": "instructions",
+                  "optional": false,
+                  "options": [],
+                  "type": "paragraph"
+                }
+              },
+              "outputs": {
+                "instructions": {
+                  "name": "instructions",
+                  "optional": false,
+                  "options": [],
+                  "type": "paragraph"
+                }
+              },
+              "tips": "{Agent:LargeFliesMelt@content}"
+            }
+          }
+        },
+        {
+          "id": "Agent:TangyWordsType",
+          "data": {
+            "label": "Agent",
+            "name": "Search Agent",
+            "form": {
+              "cite": true,
+              "description": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "exception_method": "",
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": {
+                "content": { "type": "string", "value": "" },
+                "structured": {}
+              },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{Agent:LargeFliesMelt@content} {UserFillUp:GoldBroomsRelate@instructions}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "<role>\nYou are the Searc",
+              "temperatureEnabled": false,
+              "tools": [
+                {
+                  "component_name": "Retrieval",
+                  "name": "Retrieval",
+                  "params": {
+                    "cross_languages": [],
+                    "description": "",
+                    "empty_response": "",
+                    "kb_ids": [],
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" },
+                      "json": { "type": "Array<Object>", "value": [] }
+                    },
+                    "rerank_id": "",
+                    "toc_enhance": false,
+                    "use_kg": false
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Tool:NastyBatsGo",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_0",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Message:FreshWallsStudy",
+          "data": {
+            "label": "Message",
+            "name": "Message",
+            "form": { "content": ["{Agent:TangyWordsType@content}"] }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:LargeFliesMelt",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:LargeFliesMelt",
+          "target": "UserFillUp:GoldBroomsRelate",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "UserFillUp:GoldBroomsRelate",
+          "target": "Agent:TangyWordsType",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:TangyWordsType",
+          "target": "Tool:NastyBatsGo",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:TangyWordsType",
+          "target": "Message:FreshWallsStudy",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" },
+    "variables": {}
+  },
+  "web_search_assistant": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": {
+            "label": "Begin",
+            "name": "begin",
+            "form": {
+              "enablePrologue": true,
+              "inputs": {},
+              "mode": "conversational",
+              "prologue": "Hi! I'm your web search "
+            }
+          }
+        },
+        {
+          "id": "Agent:ThreePathsDecide",
+          "data": {
+            "label": "Agent",
+            "name": "Refine Question",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [{ "content": "{sys.query}", "role": "user" }],
+              "sys_prompt": "Role: You are a Question",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Agent:WildGoatsRule",
+          "data": {
+            "label": "Agent",
+            "name": "Search Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{sys.query} {Agent:ThreePathsDecide@content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "Role: You are a Search-D",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "TavilySearch",
+                  "name": "TavilySearch",
+                  "params": {
+                    "api_key": "",
+                    "exclude_domains": [],
+                    "include_answer": false,
+                    "include_domains": [],
+                    "include_image_descriptions": false,
+                    "include_images": false,
+                    "include_raw_content": true,
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" },
+                      "json": { "type": "Array<Object>", "value": [] }
+                    },
+                    "query": "sys.query",
+                    "search_depth": "basic",
+                    "topic": "general"
+                  }
+                },
+                {
+                  "component_name": "TavilyExtract",
+                  "name": "TavilyExtract",
+                  "params": { "api_key": "" }
+                },
+                {
+                  "component_name": "Google",
+                  "name": "Google",
+                  "params": { "api_key": "", "country": "us", "language": "en" }
+                },
+                {
+                  "component_name": "Bing",
+                  "name": "Bing",
+                  "params": {
+                    "api_key": "YOUR_API_KEY (obtained f",
+                    "channel": "Webpages",
+                    "country": "CH",
+                    "language": "en"
+                  }
+                },
+                {
+                  "component_name": "DuckDuckGo",
+                  "name": "DuckDuckGo",
+                  "params": { "channel": "text" }
+                },
+                {
+                  "component_name": "Wikipedia",
+                  "name": "Wikipedia",
+                  "params": { "language": "en" }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Retrieval:WarmTimesRun",
+          "data": {
+            "label": "Retrieval",
+            "name": "Retrieval from knowledge bases ",
+            "form": {
+              "cross_languages": [],
+              "empty_response": "",
+              "kb_ids": [],
+              "outputs": {
+                "formalized_content": { "type": "string", "value": "" }
+              },
+              "query": "Agent:ThreePathsDecide@content",
+              "rerank_id": "",
+              "use_kg": false
+            }
+          }
+        },
+        {
+          "id": "Agent:SmartSchoolsCross",
+          "data": {
+            "label": "Agent",
+            "name": "Answer Organizer",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                {
+                  "content": "{sys.query} {Agent:ThreePathsDecide@content} {Agent:WildGoatsRule@content}",
+                  "role": "user"
+                }
+              ],
+              "sys_prompt": "Role: You are an Answer ",
+              "temperatureEnabled": true,
+              "tools": [],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Message:ShaggyRingsCrash",
+          "data": {
+            "label": "Message",
+            "name": "Answer",
+            "form": { "content": ["{Agent:SmartSchoolsCross@content}"] }
+          }
+        },
+        {
+          "id": "Note:BetterCupsBow",
+          "data": {
+            "label": "Note",
+            "name": "Note: Refine Question",
+            "form": {}
+          }
+        },
+        {
+          "id": "Note:OddGoatsBeg",
+          "data": { "label": "Note", "name": "Note: Search Agent", "form": {} }
+        },
+        {
+          "id": "Note:SlowBottlesHope",
+          "data": {
+            "label": "Note",
+            "name": "Note: Answer Organizer",
+            "form": {}
+          }
+        },
+        {
+          "id": "Tool:TrueCrewsTake",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_0",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Note:BumpySteaksPump",
+          "data": {
+            "label": "Note",
+            "name": "Workflow Overall Description",
+            "form": {}
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:ThreePathsDecide",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:ThreePathsDecide",
+          "target": "Agent:WildGoatsRule",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:ThreePathsDecide",
+          "target": "Retrieval:WarmTimesRun",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:WildGoatsRule",
+          "target": "Agent:SmartSchoolsCross",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:SmartSchoolsCross",
+          "target": "Message:ShaggyRingsCrash",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Retrieval:WarmTimesRun",
+          "target": "Agent:SmartSchoolsCross",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:WildGoatsRule",
+          "target": "Tool:TrueCrewsTake",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": {
+      "sys.files": [],
+      "sys.query": "你好",
+      "sys.user_id": "d6d98fd652f911f0a8fb047c16ec874f"
+    }
+  },
+  "your_starter_dataset_chatbot": {
+    "graph": {
+      "nodes": [
+        {
+          "id": "begin",
+          "data": { "label": "Begin", "name": "begin", "form": {} }
+        },
+        {
+          "id": "Agent:StalePandasDream",
+          "data": {
+            "label": "Agent",
+            "name": "Docs QA Agent",
+            "form": {
+              "description": "",
+              "exception_comment": "",
+              "exception_default_value": "",
+              "exception_goto": [],
+              "frequencyPenaltyEnabled": false,
+              "llm_id": "",
+              "maxTokensEnabled": false,
+              "mcp": [],
+              "outputs": { "content": { "type": "string", "value": "" } },
+              "presencePenaltyEnabled": false,
+              "prompts": [
+                { "content": "The user query is {sys.query}", "role": "user" }
+              ],
+              "sys_prompt": "# Role\n\nYou are the **Do",
+              "temperatureEnabled": true,
+              "tools": [
+                {
+                  "component_name": "Retrieval",
+                  "name": "Retrieval",
+                  "params": {
+                    "cross_languages": [],
+                    "description": "This is  a technical docs knowledge bases.",
+                    "empty_response": "",
+                    "kb_ids": [],
+                    "outputs": {
+                      "formalized_content": { "type": "string", "value": "" }
+                    },
+                    "rerank_id": "",
+                    "use_kg": false
+                  }
+                }
+              ],
+              "topPEnabled": false,
+              "user_prompt": "",
+              "visual_files_var": ""
+            }
+          }
+        },
+        {
+          "id": "Message:BrownPugsStick",
+          "data": {
+            "label": "Message",
+            "name": "Message_0",
+            "form": { "content": ["{Agent:StalePandasDream@content}"] }
+          }
+        },
+        {
+          "id": "Tool:PrettyMasksFloat",
+          "data": {
+            "label": "Tool",
+            "name": "flow.tool_0",
+            "form": {
+              "description": "This is an agent for a specific task.",
+              "user_prompt": "This is the order you need to send to the agent."
+            }
+          }
+        },
+        {
+          "id": "Note:SwiftSuitsFlow",
+          "data": {
+            "label": "Note",
+            "name": "Workflow Overall Description",
+            "form": {}
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source": "begin",
+          "target": "Agent:StalePandasDream",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:StalePandasDream",
+          "target": "Message:BrownPugsStick",
+          "sourceHandle": "start",
+          "targetHandle": "end"
+        },
+        {
+          "source": "Agent:StalePandasDream",
+          "target": "Tool:PrettyMasksFloat",
+          "sourceHandle": "tool",
+          "targetHandle": "end"
+        }
+      ]
+    },
+    "globals": { "sys.files": [], "sys.query": "", "sys.user_id": "" }
+  }
+}

@@ -163,10 +163,14 @@ describe('route recovery', () => {
     )
     try {
       // The settings shell owns the page h1; the route renders its controls.
-      await vi.waitFor(() =>
-        expect(
-          container.querySelector('[data-slot="settings-template"]'),
-        ).not.toBeNull(),
+      // Loading the whole page takes longer than the default second on a busy
+      // machine.
+      await vi.waitFor(
+        () =>
+          expect(
+            container.querySelector('[data-slot="settings-template"]'),
+          ).not.toBeNull(),
+        { timeout: 10_000 },
       )
       expect(container.textContent).not.toContain(
         'routeErrors.unavailable.appearance',

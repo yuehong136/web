@@ -1,0 +1,133 @@
+@import '../../styles/layer-order.css';
+
+@layer components {
+  /* The dialog and the picture area keep their size from one work to the next,
+     so the buttons at the sides stay under the pointer. */
+  .artwork-viewer {
+    --stage-height: calc(100dvh - 21rem);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    height: calc(100dvh - 3rem);
+  }
+
+  .artwork-viewer > * {
+    flex-shrink: 0;
+  }
+
+  .artwork-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .artwork-header > :first-child {
+    margin-inline-end: auto;
+  }
+
+  .artwork-stage {
+    position: relative;
+  }
+
+  .artwork-stage,
+  .artwork-viewer .drawing-preview-viewport {
+    height: var(--stage-height);
+    min-height: 14rem;
+  }
+
+  .artwork-viewport {
+    height: 100%;
+    border-radius: var(--radius-lg);
+    background: var(--color-sunken);
+  }
+
+  /* Its size follows the zoom, so the picture inside can turn by 90 degrees in
+     the box that was measured for it. */
+  .artwork-photo {
+    container-type: size;
+  }
+
+  .artwork-photo[data-ready='false'] {
+    visibility: hidden;
+  }
+
+  .artwork-photo > img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100cqw;
+    max-width: none;
+    height: 100cqh;
+    translate: -50% -50%;
+    transition: rotate var(--motion-panel) var(--ease-out);
+  }
+
+  .artwork-photo[data-sideways='true'] > img {
+    width: 100cqh;
+    height: 100cqw;
+  }
+
+  .artwork-photo-notice {
+    display: grid;
+    height: 100%;
+    place-items: center;
+  }
+
+  .artwork-side {
+    position: absolute;
+    top: 50%;
+    border-radius: var(--radius-full);
+    background: var(--color-overlay);
+    box-shadow: var(--elevation-medium);
+    transform: translateY(-50%);
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+
+  .artwork-side[data-side='previous'] {
+    left: var(--space-sm);
+  }
+
+  .artwork-side[data-side='next'] {
+    right: var(--space-sm);
+  }
+
+  .artwork-side:has([aria-disabled='true']) {
+    opacity: 0.4;
+  }
+
+  .artwork-prompt {
+    display: flex;
+    flex: 1 1 2.5rem;
+    align-items: flex-start;
+    gap: var(--space-xs);
+    min-height: 2.5rem;
+  }
+
+  .artwork-prompt-text {
+    /* The first line is level with the copy button. */
+    padding-top: calc((var(--control-height-sm) - 1lh) / 2);
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+
+  @media (width < 40rem) {
+    .artwork-viewer {
+      --stage-height: 52dvh;
+    }
+
+    /* Closing stays in the corner; the other buttons take a second line. */
+    .artwork-header > :first-child {
+      flex: 1 1 calc(100% - 2 * var(--control-height));
+    }
+
+    .artwork-header > :not(:first-child, .artwork-close) {
+      order: 1;
+    }
+  }
+}

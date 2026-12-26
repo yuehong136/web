@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/auth'
 import i18n, { setProductLanguage } from '@/locales/i18n'
 import type { DialogApp } from '@/types/api'
 import { streamMCPAgentChat } from '../../utils/mcp-agent-stream'
+import { resetHomeSession } from '../../session/home-session'
 import { useHomeChat } from '../useHomeChat'
 import {
   deferred,
@@ -107,6 +108,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  resetHomeSession()
   container.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -666,7 +668,9 @@ it('drops the previous identity stream and reloads history for the new identity'
   expect(contents()).toEqual(['新身份的问题', '新身份的回答'])
 })
 
-it('releases the stream on unmount without reporting it as an error', async () => {
+// Leaving Home used to abort the request. The conversation now belongs to the
+// visit: only a stop, another scope or another identity ends it.
+it('keeps the answer streaming while Home is away and shows it on return', async () => {
   const stream = openStream()
   const completion = vi
     .spyOn(conversationAPI, 'completion')
@@ -676,16 +680,31 @@ it('releases the stream on unmount without reporting it as an error', async () =
     pending = chat.sendMessage('问题')
     await flush()
   })
+  stream.push(delta('离开前，'))
+  await act(async () => flush())
 
   await act(async () => root.unmount())
+  expect(completion.mock.calls[0][1]?.signal?.aborted).toBe(false)
+  stream.push(delta('离开后继续，'))
+  await flush()
+
+  root = createRoot(container)
+  await renderSurface(defaultOptions)
+  expect(chat.isStreaming).toBe(true)
+  expect(answer()?.content).toBe('离开前，离开后继续，')
+  // The conversation was still there, so its history is not read again.
+  expect(conversationAPI.getConversationDetail).toHaveBeenCalledOnce()
+
   await act(async () => {
-    stream.push(delta('卸载后晚到'))
+    stream.push(delta('回来看完。'))
+    stream.push(done)
+    stream.close()
     await pending
   })
-
-  expect(completion.mock.calls[0][1]?.signal?.aborted).toBe(true)
+  expect(answer()?.content).toBe('离开前，离开后继续，回来看完。')
+  expect(answer()?.completionConfirmed).toBe(true)
+  expect(completion).toHaveBeenCalledOnce()
   expect(toast.error).not.toHaveBeenCalled()
-  root = createRoot(container)
 })
 
 it('freezes submitted MCP names/model on both messages without sending display metadata', async () => {

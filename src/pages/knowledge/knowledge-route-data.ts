@@ -16,6 +16,7 @@ export const knowledgeListData: RoutePrefetch = ({ queryClient }) => {
       orderby: 'update_time',
       desc: true,
       keywords: '',
+      include_parsing_status: true,
     }),
   )
 }

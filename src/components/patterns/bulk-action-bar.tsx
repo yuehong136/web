@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { playExit } from '@/components/ui/exit-picture'
+import { dockMotionClass } from '@/components/ui/overlay-motion'
 import { cn } from '@/lib/utils'
 
 export interface BulkActionBarProps {
@@ -23,7 +25,11 @@ export interface BulkActionBarProps {
  * Selection toolbar: "2 selected · actions · ×". Floating by default inside
  * `CollectionTemplate`'s body so the list keeps its position.
  */
-export function BulkActionBar({
+export function BulkActionBar(props: BulkActionBarProps) {
+  return props.count > 0 ? <SelectionToolbar {...props} /> : null
+}
+
+function SelectionToolbar({
   count,
   children,
   onClear,
@@ -33,14 +39,22 @@ export function BulkActionBar({
   className,
 }: BulkActionBarProps) {
   const { t } = useTranslation()
-  if (count <= 0) return null
+  const barRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const bar = barRef.current
+    // In the flow of a page a leaving bar would hold its row open.
+    if (!bar || placement === 'inline') return
+    return () => playExit(bar)
+  }, [placement])
   return (
     <div
+      ref={barRef}
       role="toolbar"
       aria-label={ariaLabel ?? t('common.patterns.bulk.label')}
       data-slot="bulk-action-bar"
       className={cn(
         'flex max-w-full items-center gap-space-2xs rounded-radius-xl border border-line bg-surface py-space-xs pr-space-xs pl-space-base text-sm',
+        dockMotionClass,
         placement === 'floating'
           ? 'absolute bottom-space-md left-1/2 z-20 w-max max-w-[calc(100%-var(--space-md)*2)] -translate-x-1/2 shadow-elevation-high'
           : 'shadow-elevation-low',

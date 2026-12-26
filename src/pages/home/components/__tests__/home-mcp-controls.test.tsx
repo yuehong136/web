@@ -15,7 +15,7 @@ import {
   type HomeAttachments,
 } from '../../hooks/use-home-attachments'
 import { useHomeChatOptions } from '../../hooks/use-home-chat-options'
-import type { HomeLocalThread } from '../../hooks/use-home-local-threads'
+import type { HomeLocalThread } from '../../session/home-session'
 import { HomeComposer } from '../home-composer'
 import { HomeThreadActions, LocalThreadCards } from '../local-threads'
 

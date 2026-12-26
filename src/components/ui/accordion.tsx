@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Accordion as AccordionPrimitive } from '@base-ui/react/accordion'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { disclosurePanelClass } from './disclosure-motion'
 
 type AccordionProps = Omit<
   React.HTMLAttributes<HTMLDivElement>,
@@ -59,7 +60,7 @@ const AccordionTrigger = React.forwardRef<
       {...props}
     >
       {children}
-      <ChevronDown className="size-4 shrink-0 transition-transform duration-(--motion-panel)" />
+      <ChevronDown className="size-4 shrink-0 transition-transform duration-(--motion-panel) ease-(--ease-out)" />
     </AccordionPrimitive.Trigger>
   </AccordionPrimitive.Header>
 ))
@@ -71,7 +72,7 @@ const AccordionContent = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
   <AccordionPrimitive.Panel
     ref={ref}
-    className="overflow-hidden text-sm transition-all data-ending-style:animate-accordion-up data-open:animate-accordion-down"
+    className={cn(disclosurePanelClass, 'h-(--accordion-panel-height) text-sm')}
     {...props}
   >
     <div className={cn('pt-0 pb-space-base', className)}>{children}</div>

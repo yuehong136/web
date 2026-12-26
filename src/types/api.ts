@@ -7,6 +7,7 @@ import type { ModelType } from '@/api/llm-provider-types'
 import type { MetadataCondition, MetadataFieldDefinition } from './metadata'
 
 export * from './metadata'
+export type { KnowledgeGraph } from './knowledge-graph'
 
 // ============================================================================
 // 环境管理模块
@@ -761,22 +762,6 @@ export interface DocumentChunk {
   metadata: Record<string, any>
   vector?: number[]
   created_at: string
-}
-
-export interface KnowledgeGraph {
-  nodes: Array<{
-    id: string
-    label: string
-    type: string
-    properties: Record<string, any>
-  }>
-  edges: Array<{
-    id: string
-    source: string
-    target: string
-    label: string
-    properties: Record<string, any>
-  }>
 }
 
 // ============================================================================

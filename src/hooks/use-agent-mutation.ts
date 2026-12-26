@@ -11,6 +11,7 @@ import type {
   CreateAgentSessionInput,
   DebugAgentNodePayload,
   AgentWebhookTestRequest,
+  AgentDsl,
   AgentFlow,
   SetAgentPayload,
 } from '@/types/agent'
@@ -36,6 +37,19 @@ export const useSetAgent = (options?: UseSetAgentOptions) => {
       void queryClient.invalidateQueries({
         queryKey: agentQueryKeys.tagCounts(),
       })
+      if (variables.id) {
+        // The canvas goes on from what it sent. The read that follows can take
+        // a while or fail, and until then the next save starts from this.
+        queryClient.setQueryData<AgentFlow>(
+          agentQueryKeys.detail(variables.id),
+          (current) =>
+            current && {
+              ...current,
+              title: variables.title,
+              ...(variables.dsl ? { dsl: variables.dsl as AgentDsl } : {}),
+            },
+        )
+      }
       if (variables.id || data.id) {
         void queryClient.invalidateQueries({
           queryKey: agentQueryKeys.detail(variables.id || data.id),
@@ -45,12 +59,12 @@ export const useSetAgent = (options?: UseSetAgentOptions) => {
         })
       }
       if (showToast) {
-        toast.success('保存成功')
+        toast.success(i18n.t('common.saved'))
       }
     },
     onError: () => {
       if (showToast) {
-        toast.error('保存失败')
+        toast.error(i18n.t('common.saveFailed'))
       }
     },
   })
