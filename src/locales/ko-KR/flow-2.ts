@@ -60,6 +60,7 @@ export const translations = {
   'flow.variable': '변수',
   'flow.variableSettings': '변수 설정',
   'flow.variables': '변수',
+  'flow.visualInputFile': '입력 이미지 파일',
   'flow.webhook.algorithm': '알고리즘',
   'flow.webhook.audience': '대상',
   'flow.webhook.authType': '인증 유형',

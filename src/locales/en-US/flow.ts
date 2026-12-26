@@ -570,7 +570,7 @@ export default {
     variable: 'Variable',
     variableSettings: 'Variable settings',
     variables: 'Variables',
-    visualInputFile: 'Visual Input File',
+    visualInputFile: 'Input image files',
     webhook: {
       algorithm: 'Algorithm',
       audience: 'Audience',

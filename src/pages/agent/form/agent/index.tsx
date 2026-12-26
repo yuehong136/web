@@ -157,7 +157,7 @@ export function AgentForm({ node }: INextOperatorForm) {
           {supportsImageInput && (
             <QueryVariable
               name="visual_files_var"
-              label={t('flow.visualInputFile', 'Visual Input File')}
+              label={t('flow.visualInputFile')}
               types={[VariableType.File]}
               nodeId={node?.id}
             />

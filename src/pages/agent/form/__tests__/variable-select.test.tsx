@@ -7,6 +7,7 @@ import { Operator } from '../../constant'
 import { buildGraphNode } from '../../operators'
 import type { RAGFlowNodeType } from '../../types'
 import { setProductLanguage } from '@/locales/i18n'
+import { loadLocaleResource } from '@/locales/locale-registry'
 
 vi.mock('../../hooks/use-get-begin-query', () => ({
   useBuildPromptVariableOptions: () => [
@@ -103,7 +104,21 @@ it('searches duplicate labels while selecting the explicit variable identity', a
   expect(onChange).toHaveBeenCalledExactlyOnceWith('beta.output')
 })
 
-it('offers array<File> in the actual Visual Input File field and stores the exact reference', async () => {
+it.each([
+  ['en-US', 'Input image files'],
+  ['zh-CN', '输入图片文件'],
+  ['ko-KR', '입력 이미지 파일'],
+] as const)(
+  'describes the image source variable in %s',
+  async (locale, label) => {
+    expect(await loadLocaleResource(locale, ['flow'])).toHaveProperty(
+      'flow.visualInputFile',
+      label,
+    )
+  },
+)
+
+it('offers array<File> for input images and stores the exact reference', async () => {
   const { QueryVariable } = await import('../components/query-variable')
   const { Form } = await import('@/components/ui/form')
   const { useForm } = await import('react-hook-form')
@@ -140,7 +155,7 @@ it('offers array<File> in the actual Visual Input File field and stores the exac
       <Form {...form}>
         <QueryVariable
           name="visual_files_var"
-          label="Visual Input File"
+          label="Input image files"
           types={['file']}
         />
       </Form>
