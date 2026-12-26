@@ -18,7 +18,7 @@ export function indexGraph(
   const add = (map: Map<string, string | null>, value: string, key: string) =>
     map.set(value, map.has(value) ? null : key)
   const data: KnowledgeGraph = { nodes: [], edges: [] }
-  const mindMap = kind === 'mind_map'
+  const mindMap = kind === 'mind_map' || kind === 'session_essence'
   const attach = mindMap ? branchFilter() : undefined
   const entities = mindMap ? mindMapEntities(graph.entities) : graph.entities
   entities.forEach((entity, index) => {
@@ -44,7 +44,14 @@ export function indexGraph(
     const target = resolve(relation.to)
     if (!source || !target || source === target) return
     if (
-      (attach && !attach(source, target, relation.type)) ||
+      (attach &&
+        !attach(
+          source,
+          target,
+          kind === 'session_essence' && relation.type === 'mentions'
+            ? 'has_branch'
+            : relation.type,
+        )) ||
       (kind === 'tree' && relation.type !== 'child') ||
       (kind === 'page_index' && relation.type !== 'include')
     )

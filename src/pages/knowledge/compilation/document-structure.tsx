@@ -256,6 +256,7 @@ export function DocumentStructure({
                 </>
               ) : (
                 <Representation
+                  key={JSON.stringify([id, doc, graph.template_id, graph.kind])}
                   graph={graph}
                   kind={graph.kind}
                   details={(node) => (

@@ -62,7 +62,7 @@ export function Representation({
   )
   const hierarchy = kind === 'tree' || kind === 'page_index'
   const timeline = kind === 'timeline'
-  const mindMap = kind === 'mind_map'
+  const mindMap = kind === 'mind_map' || kind === 'session_essence'
   if (!data.nodes.length) return <Links graph={graph} />
   return (
     <div className="grid min-w-0 gap-space-sm">

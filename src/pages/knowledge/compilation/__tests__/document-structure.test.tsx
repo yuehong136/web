@@ -448,3 +448,25 @@ it('expands branches separately from source selection and hides stale details on
     vi.unstubAllGlobals()
   }
 })
+
+it('keeps session graph links while building an acyclic session essence tree', () => {
+  const graph = {
+    entities: [
+      { id: 'one', name: 'Alice' },
+      { id: 'two', name: 'Survey', source_chunk_ids: ['first'] },
+    ],
+    relations: [
+      { from: 'one', to: 'two', type: 'mentions' },
+      { from: 'two', to: 'one', type: 'mentions' },
+      { from: 'one', to: 'unknown', type: 'mentions' },
+    ],
+  }
+  expect(indexGraph(graph, 'session_graph', '?').data.edges).toHaveLength(2)
+  const tree = indexGraph(graph, 'session_essence', '?')
+  expect(tree.data.edges).toHaveLength(1)
+  expect(tree.order.map((row) => row.depth)).toEqual([0, 1])
+  expect(tree.entries.get('node-1')?.source_chunk_ids).toEqual(['first'])
+  expect(
+    indexGraph({ entities: [], relations: [] }, 'empty', '?').data.nodes,
+  ).toEqual([])
+})
