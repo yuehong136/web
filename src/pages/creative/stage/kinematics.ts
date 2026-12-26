@@ -43,13 +43,17 @@ export class Kinematics {
   private ground = new Map<string, Vector3[]>()
   private last: PerformanceTake | null = null
   private heat: Joint | null = null
+  private dressed = 0
   errors: Residuals = {}
   private frame = 0
   constructor(readonly skin: ActorSkin) {}
   private prepare(source: PerformanceTake, heat: Joint | null) {
-    if (source === this.last && heat === this.heat) return
+    const { revision } = this.skin
+    if (source === this.last && heat === this.heat && revision === this.dressed)
+      return
     this.last = source
     this.heat = heat
+    this.dressed = revision
     if (!this.skin.configure(source, heat)) return
     for (const s of sides) {
       const name = half(s)

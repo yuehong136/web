@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type RefObject,
@@ -43,6 +44,8 @@ import {
 import { ContactWarning } from '@/pages/creative/stage/contact-editor'
 import { FramingPanel } from '@/pages/creative/stage/framing-panel'
 import { readActor, weightScale } from '@/pages/creative/stage/skin'
+import { picturesOf, usePictures } from '@/pages/creative/stage/cloth'
+import { usePriorFigure } from '@/pages/creative/stage/prior-figure'
 import { display as channelValue, laneName } from '@/pages/creative/stage/axes'
 import { at, clipTake } from '@/pages/creative/stage/curves'
 import { pickContact, dragContact } from '@/pages/creative/stage/contact-view'
@@ -56,7 +59,8 @@ export function StageScreen({
   s: Stage
   cards: RefObject<HTMLDivElement | null>
 }) {
-  const { pid } = useSession()
+  const space = useSession()
+  const { pid } = space
   const tx = useText()
   const format = useDesk((v) => v.doc.format)
   const aspect = format === 'wide' ? 16 / 9 : format === 'tall' ? 9 / 16 : 1
@@ -67,7 +71,16 @@ export function StageScreen({
   const [attempt, retry] = useState(0)
   const [loaded, mounted] = useState('')
   const [failure, fail] = useState('')
-  const { compare, detail, full } = s
+  const { compare, detail, full, reportFabrics } = s
+  const video = s.timeline.video
+  const worn = useMemo(
+    () => picturesOf(video.map((v) => clipTake(v.clip, v.asset))),
+    [video],
+  )
+  const { pictures } = usePictures(
+    space,
+    Array.from(new Set([...worn, ...picturesOf([s.take, s.reference])])),
+  )
   const showContacts =
     s.page === 'pgMoves' &&
     s.anchors.section === 'pgTouches' &&
@@ -96,6 +109,7 @@ export function StageScreen({
       }
     },
     split: s.split,
+    pictures,
     eye: s.eye,
     overlay: s.guides,
     rest: s.rest,
@@ -137,6 +151,7 @@ export function StageScreen({
             latest.current,
             lost,
           )
+          reportFabrics({ rig, parts: skin.fabrics })
           mounted(key)
           fail('')
         } catch {
@@ -153,9 +168,9 @@ export function StageScreen({
       viewport.current?.destroy()
       viewport.current = null
     }
-  }, [pid, key, rig, source, waiting])
+  }, [pid, key, rig, source, waiting, reportFabrics])
+  const figure = usePriorFigure(pid, s, viewport, ready ? key : '')
   const painted = useRef(new WeakMap<HTMLCanvasElement, string>())
-  const video = s.timeline.video
   useEffect(() => {
     const list = cards.current
     const v = viewport.current
@@ -180,7 +195,8 @@ export function StageScreen({
         queue.delete(canvas)
         const take = sources.get(canvas.dataset.clip ?? '')
         if (!take || take.rig !== rig || !canvas.offsetWidth) continue
-        const tag = JSON.stringify([take, aspect, key])
+        const loaded = picturesOf([take]).filter((id) => pictures.has(id))
+        const tag = JSON.stringify([take, aspect, key, loaded])
         if (painted.current.get(canvas) === tag) continue
         if (v.thumbnail(take, canvas, aspect)) painted.current.set(canvas, tag)
         break
@@ -207,7 +223,18 @@ export function StageScreen({
       observer.disconnect()
       cancelAnimationFrame(work)
     }
-  }, [video, cards, key, aspect, rig, ready, waiting, s.playing, failure])
+  }, [
+    video,
+    cards,
+    key,
+    aspect,
+    rig,
+    ready,
+    waiting,
+    s.playing,
+    failure,
+    pictures,
+  ])
   const orbit = s.eye === 'orbit'
   const [snap, snapError] = useState(false)
   return (
@@ -456,7 +483,7 @@ export function StageScreen({
             </div>
           )}
         </div>
-        <VersionStatus s={s} />
+        <VersionStatus s={s} figure={figure} />
         {ready && !failure && <ContactWarning s={s} />}
         {(failure || !ready || snap) && (
           <div className="pg-screen-message">

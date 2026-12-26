@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from 'react'
-import { Check, ImagePlus } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { Check, ImagePlus, Upload } from 'lucide-react'
 import type { Asset } from '@/api/creative-document'
-import { Input } from '@/components/ui/input'
 import { useSession } from './session'
 import { useText } from './common'
 import { Poster, useVisible } from './media'
 import './project-image.css'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Popover,
   PopoverTrigger,
@@ -45,6 +45,8 @@ export function ChooseImage({
   onPick,
   fallback,
   preview,
+  onFile,
+  disabled = false,
 }: {
   selected: string | null
   exclude?: string[]
@@ -52,7 +54,11 @@ export function ChooseImage({
   onPick: (id: string | null) => void
   fallback?: string
   preview?: ReactNode
+  // Offer a new picture next to the ones already in the project.
+  onFile?: (file: File) => void
+  disabled?: boolean
 }) {
+  const input = useRef<HTMLInputElement>(null)
   const [open, show] = useState(false)
   const [filter, set] = useState('')
   const session = useSession(),
@@ -75,6 +81,7 @@ export function ChooseImage({
         className="cs-pick-image"
         aria-label={label}
         title={asset?.name ?? label}
+        disabled={disabled}
       >
         {asset ? (
           <Poster space={session} asset={asset} />
@@ -107,8 +114,36 @@ export function ChooseImage({
             />
           ))}
         </div>
-        {!images.length && (
+        {!images.length && !onFile && (
           <small>{tx(filter ? 'noMatches' : 'takeNoRefs')}</small>
+        )}
+        {onFile && (
+          <>
+            {!!filter && !images.length && <small>{tx('noMatches')}</small>}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => input.current?.click()}
+            >
+              <Upload />
+              {tx('takeUploadImage')}
+            </Button>
+            <Input
+              ref={input}
+              type="file"
+              className="hidden"
+              accept="image/png,image/jpeg,image/webp"
+              aria-label={tx('takeUploadImage')}
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0]
+                e.currentTarget.value = ''
+                if (!file) return
+                show(false)
+                set('')
+                onFile(file)
+              }}
+            />
+          </>
         )}
       </PopoverContent>
     </Popover>

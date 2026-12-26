@@ -1,5 +1,4 @@
 import { Diamond, LockKeyhole, LockKeyholeOpen, RotateCcw } from 'lucide-react'
-import type { ReactNode } from 'react'
 import {
   controls,
   joints,
@@ -9,10 +8,10 @@ import {
 } from '@/api/creative-performance'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Slider } from '@/components/ui/slider'
 import { Tool, useText } from '@/pages/creative/common'
-import { useSession } from '@/pages/creative/session'
-import { NumberField, Menu } from '@/pages/creative/stage/fields'
+import { Menu } from '@/pages/creative/stage/fields'
+import { Tuner } from '@/pages/creative/stage/tuner'
+import { Fabrics, figures } from '@/pages/creative/stage/fabrics'
 import { at, rowAt, pin } from '@/pages/creative/stage/curves'
 import {
   actors,
@@ -28,77 +27,6 @@ import { pickContact } from '@/pages/creative/stage/contact-view'
 import type { Stage } from '@/pages/creative/stage/use-stage'
 
 type Props = { s: Stage }
-function Tuner({
-  s,
-  label,
-  id,
-  value,
-  min,
-  max,
-  suffix,
-  write,
-  disabled,
-  select,
-  children,
-}: Props & {
-  label: string
-  id: string
-  value: number
-  min: number
-  max: number
-  suffix: string
-  write: (value: number, group?: string) => void
-  disabled: boolean
-  select?: () => void
-  children?: ReactNode
-}) {
-  const { store } = useSession()
-  const n = Math.round(value)
-  const focus = () => {
-    s.pause()
-    select?.()
-  }
-  return (
-    <div className="pg-tuner" data-tracked={id === s.lane}>
-      <div className="pg-row">
-        {select ? (
-          <button type="button" onClick={focus}>
-            {label}
-          </button>
-        ) : (
-          <span>{label}</span>
-        )}
-        <div className="pg-push" />
-        {children}
-        <NumberField
-          label={label}
-          min={min}
-          max={max}
-          value={n}
-          unit={suffix}
-          commit={(v) => write(v)}
-          disabled={disabled}
-          pause={focus}
-        />
-      </div>
-      <Slider
-        className="pg-tuning-slider"
-        min={min}
-        max={max}
-        value={[n]}
-        aria-label={label}
-        aria-valuetext={n + suffix}
-        disabled={disabled}
-        onPointerDown={focus}
-        onFocus={focus}
-        onValueChange={([v]) => {
-          if (v !== n) write(v, 'tune-' + id)
-        }}
-        onValueCommit={() => store.setState({ group: null })}
-      />
-    </div>
-  )
-}
 function Acting({ s, lane }: Props & { lane: Channel }) {
   const tx = useText(),
     name = tx(laneName(lane)),
@@ -375,8 +303,7 @@ export function Wardrobe({ s }: Props) {
   const tx = useText(),
     off = !s.editable || !!s.selected,
     look = s.take.look
-  const cast = s.config?.cast ?? []
-  const items = Array.from(new Set([s.take.rig, ...cast.map((c) => c.rig)]))
+  const items = Array.from(new Set([s.take.rig, ...figures(s)]))
   function write(patch: Partial<PerformanceTake['look']>, g?: string) {
     s.change((t) => ({ ...t, look: { ...t.look, ...patch } }), g)
   }
@@ -416,6 +343,7 @@ export function Wardrobe({ s }: Props) {
           />
         </div>
       ))}
+      <Fabrics s={s} disabled={off} />
       <h4>{tx('pgProportions')}</h4>
       {shape.map(([k, min, max, label]) => (
         <Tuner

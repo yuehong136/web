@@ -76,6 +76,7 @@ export const shootLabels = {
   takeAddRef: 'Add reference',
   takeRemoveRef: 'Remove reference {{n}}',
   takeNoRefs: 'Add another image to the project first.',
+  takeUploadImage: 'Upload picture',
   takeChooseImage: 'Choose a project image',
   takeEndSource: 'Use last frame of range',
   takeRole: 'Image roles',

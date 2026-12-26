@@ -6,12 +6,14 @@ import {
   Group,
   LoadingManager,
   Matrix4,
+  Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Skeleton,
   SkinnedMesh,
   Vector3,
   type BufferGeometry,
+  type CanvasTexture,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
@@ -19,8 +21,15 @@ import {
   type Joint,
   type PerformanceTake,
 } from '@/api/creative-performance'
-import { stageAPI, type StageRig } from '@/api/creative-stage'
+import { isSample, stageAPI, type StageRig } from '@/api/creative-stage'
+import {
+  cutCloth,
+  sheetOf,
+  type Pictures,
+  type Sheet,
+} from '@/pages/creative/stage/cloth'
 import { bound } from '@/pages/creative/stage/curves'
+import { seams, weldNormals } from '@/pages/creative/stage/seam-normals'
 
 type Outfit = PerformanceTake['look']
 type Part = SkinnedMesh<
@@ -35,6 +44,19 @@ interface Layer {
   weights: Float32Array
   paint: BufferAttribute | undefined
   heat?: BufferAttribute
+  part: string
+  // A part with a flat sheet can wear a picture. Its own material keeps the program stable.
+  sheet?: Sheet
+  worn?: MeshStandardMaterial
+  shown: MeshStandardMaterial
+  welded?: BufferAttribute
+}
+// What a part can wear, with the figure's own finish as percentages.
+export type Fabric = {
+  part: string
+  sheet: Sheet
+  metal: number
+  rough: number
 }
 const tint = {
   jade: [0xffffff, 0xffffff, 0xffffff],
@@ -80,17 +102,25 @@ export async function readActor(
   source?: StageRig,
   signal?: AbortSignal,
 ) {
-  if ((source && source.rig !== rig) || (!source && rig !== 'lan/1'))
-    throw new Error('invalid_rig')
+  if (source && source.rig !== rig) throw new Error('invalid_rig')
+  const wanted = source ?? (isSample(rig) ? rig : null)
+  if (!wanted) throw new Error('invalid_rig')
   const manager = new LoadingManager()
   // Registered humanoids are self-contained GLBs. No texture, buffer or extension may fetch a URL.
   manager.setURLModifier(() => {
     throw new Error('external_resource')
   })
-  const bytes = await stageAPI.model(pid, source?.asset, signal)
+  const bytes = await stageAPI.model(pid, wanted, signal)
   signal?.throwIfAborted()
-  const file = await new GLTFLoader(manager).parseAsync(bytes, '')
-  return new ActorSkin(file.scene, rig)
+  const { scene, parser } = await new GLTFLoader(manager).parseAsync(bytes, '')
+  // A node may be named after its owner. The render service addresses parts by mesh name.
+  const { meshes } = parser.json as { meshes: { name?: string }[] }
+  scene.traverse((obj) => {
+    const index = parser.associations.get(obj)?.meshes
+    if (obj instanceof Mesh && index !== undefined)
+      obj.userData.part = meshes[index]?.name
+  })
+  return new ActorSkin(scene, rig)
 }
 export class ActorSkin {
   readonly bones = new Map<string, Bone>()
@@ -109,6 +139,13 @@ export class ActorSkin {
   private styleKey = ''
   private weightKey = ''
   private focus: Joint | null = null
+  private pictures: Pictures = new Map()
+  private readonly cloth = new Map<
+    string,
+    { picture: ImageBitmap; texture: CanvasTexture }
+  >()
+  // Changes when a picture arrives or leaves, so a posed take is dressed again.
+  revision = 0
 
   constructor(
     readonly root: Group,
@@ -155,6 +192,12 @@ export class ActorSkin {
         rest: new Float32Array(geom.getAttribute('position').array),
         weights: new Float32Array(geom.getAttribute('skinWeight').array),
         paint: geom.getAttribute('color') as BufferAttribute,
+        part: String(mesh.userData.part ?? mesh.name),
+        sheet: geom.hasAttribute('uv')
+          ? sheetOf(mesh.userData.surface)
+          : undefined,
+        shown: fabric,
+        welded: seams(geom),
       })
       mesh.frustumCulled = false
       mesh.castShadow = true
@@ -199,7 +242,7 @@ export class ActorSkin {
     this.skeleton.calculateInverses()
     if (!shapeChanged) return
     const v = new Vector3()
-    for (const { mesh, rest } of this.layers) {
+    for (const { mesh, rest, welded } of this.layers) {
       const g = mesh.geometry,
         position = g.getAttribute('position')
       for (let i = 0; i < position.count; i++) {
@@ -207,7 +250,8 @@ export class ActorSkin {
         position.setXYZ(i, v.x, v.y, v.z)
       }
       position.needsUpdate = true
-      g.computeVertexNormals()
+      if (welded) weldNormals(g, welded)
+      else g.computeVertexNormals()
       g.computeBoundingSphere()
     }
   }
@@ -274,10 +318,10 @@ export class ActorSkin {
     const idx = joint ? this.skeleton.bones.indexOf(this.get(joint)) : -1
     const c = new Color()
     for (const layer of this.layers) {
-      const { mesh, paint, fabric } = layer
+      const { mesh, paint, shown } = layer
       const g = mesh.geometry
       if (idx === -1) {
-        mesh.material = fabric
+        mesh.material = shown
         if (paint) g.setAttribute('color', paint)
         else g.deleteAttribute('color')
         continue
@@ -301,13 +345,72 @@ export class ActorSkin {
     }
     this.focus = joint
   }
+  get fabrics(): Fabric[] {
+    return this.layers.flatMap(({ part, sheet, fabric }) =>
+      sheet
+        ? [
+            {
+              part,
+              sheet,
+              metal: Math.round(fabric.metalness * 100),
+              rough: Math.round(fabric.roughness * 100),
+            },
+          ]
+        : [],
+    )
+  }
+  wear(pictures: Pictures) {
+    const same =
+      pictures.size === this.pictures.size &&
+      Array.from(pictures).every(([id, v]) => this.pictures.get(id) === v)
+    this.pictures = pictures
+    if (same) return
+    this.revision++
+    for (const [key, { picture, texture }] of this.cloth) {
+      if (pictures.get(key.slice(key.indexOf('|') + 1)) === picture) continue
+      texture.dispose()
+      this.cloth.delete(key)
+    }
+  }
+  private cut(part: string, sheet: Sheet, id: string) {
+    const picture = this.pictures.get(id)
+    if (!picture) return
+    const key = part + '|' + id
+    const texture = this.cloth.get(key)?.texture ?? cutCloth(picture, sheet)
+    this.cloth.set(key, { picture, texture })
+    return texture
+  }
+  // Until its picture has arrived a part keeps the figure's own look.
+  private dress(layer: Layer, look: Outfit) {
+    const { fabric, sheet, part } = layer
+    layer.shown = fabric
+    const item = look.surfaces?.find((s) => s.part === part)
+    const map = item && sheet && this.cut(part, sheet, item.image)
+    if (!map) return
+    const worn = (layer.worn ??= fabric.clone())
+    worn.color.setHex(0xffffff)
+    worn.vertexColors = false
+    worn.map = map
+    worn.metalness =
+      item.metallic === undefined ? fabric.metalness : item.metallic / 100
+    worn.roughness =
+      item.roughness === undefined ? fabric.roughness : item.roughness / 100
+    layer.shown = worn
+  }
   configure(take: PerformanceTake, heat: Joint | null) {
     const look = take.look
-    const style = JSON.stringify([look.palette, look.armor, look.scarf])
+    const style = JSON.stringify([
+      look.palette,
+      look.armor,
+      look.scarf,
+      look.surfaces,
+      this.revision,
+    ])
     const dressed = style !== this.styleKey
     if (dressed) {
       this.styleKey = style
-      for (const { mesh, fabric, tint: original } of this.layers) {
+      for (const layer of this.layers) {
+        const { mesh, fabric, tint: original } = layer
         const name = fabric.name
         mesh.visible =
           (!name.endsWith('Banner') || look.scarf) &&
@@ -321,6 +424,8 @@ export class ActorSkin {
           if (fabric.vertexColors)
             fabric.color.multiplyScalar(idx === 0 ? 6 : 2.9)
         }
+        this.dress(layer, look)
+        if (!this.focus) mesh.material = layer.shown
       }
     }
     const shapeID = JSON.stringify([
@@ -353,10 +458,12 @@ export class ActorSkin {
     return reshape
   }
   destroy() {
-    for (const { mesh, fabric } of this.layers) {
+    for (const { mesh, fabric, worn } of this.layers) {
       mesh.geometry.dispose()
       fabric.dispose()
+      worn?.dispose()
     }
+    for (const { texture } of this.cloth.values()) texture.dispose()
     this.heatMaterial.dispose()
     this.skeleton.dispose()
     this.root.removeFromParent()

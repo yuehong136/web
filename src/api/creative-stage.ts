@@ -11,6 +11,7 @@ import {
 import { matchesChecksum } from '@/api/creative-checksum'
 import { assetSchema, studioId, type Format } from '@/api/creative-document'
 import {
+  partName,
   performanceSchema,
   type MotionWindow,
   type Movement,
@@ -36,6 +37,8 @@ const cast = z.object({
   rig,
   asset: hash,
   label: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,20}$/),
+  // Parts that can wear a picture. Absent from an earlier service.
+  surfaces: z.array(partName).max(64).optional(),
 })
 const options = z.discriminatedUnion('available', [
   z.object({ available: z.literal(false), reason: z.string().optional() }),
@@ -243,8 +246,21 @@ export type Bake = {
   quality: BakeReceipt['quality']
   approve: true
 }
-const previewRig =
-  '85d32a80cdf3f35c09e657d19e76a9ea401c34b8bf18ff30e8775915b2dbfeef'
+// Published exercise figures. The second is the first with flat sheets for three parts.
+const samples = {
+  'lan/1': {
+    bytes: 4_239_092,
+    asset: '85d32a80cdf3f35c09e657d19e76a9ea401c34b8bf18ff30e8775915b2dbfeef',
+  },
+  'lan/2': {
+    bytes: 4_256_716,
+    asset: '8dad2235baaad365342a6d4526765e4f7b27339df2992620339df5061f7ef78e',
+  },
+} as const
+export type SampleRig = keyof typeof samples
+export const sampleRigs = Object.keys(samples) as SampleRig[]
+export const isSample = (rig: string): rig is SampleRig =>
+  Object.hasOwn(samples, rig)
 export const plateOrder = [
   'set',
   'figure',
@@ -418,19 +434,26 @@ export const stageAPI = {
       }),
     )
   },
-  async model(pid: string, asset: string | undefined, signal?: AbortSignal) {
+  async model(
+    pid: string,
+    source: { asset: string } | SampleRig,
+    signal?: AbortSignal,
+  ) {
     // A registered rig must succeed by its own digest, even if the sample is available.
-    const sample = asset === undefined
+    const sample = typeof source === 'string'
+    const { asset, bytes } = sample
+      ? samples[source]
+      : { ...source, bytes: 64 * 1024 ** 2 }
     const path = sample
-      ? '/samples/lan/1/model'
+      ? '/samples/' + source + '/model'
       : '/performance/rigs/' + hash.parse(asset)
     const glb = await studioBlob(
       projectPath(pid) + path,
       ['model/gltf-binary'],
-      sample ? 4_239_092 : 64 * 1024 ** 2,
+      bytes,
       signal,
     )
-    if (!(await matchesChecksum(glb, asset ?? previewRig)))
+    if (!(await matchesChecksum(glb, asset)))
       throw new Error('performance_asset_changed')
     return glb.arrayBuffer()
   },
