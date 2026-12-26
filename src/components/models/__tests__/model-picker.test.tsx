@@ -603,3 +603,55 @@ it('does not select an empty model id or alias when a grouped picker is cleared'
   await render('')
   expect(container.textContent).toBe('Choose a model')
 })
+
+it('shows legacy quantized names for the saved instance and emits only the new registration id on an explicit switch', async () => {
+  const name = 'org/model@sha@q8_0'
+  const data = projectTenantModels([
+    { ...tenantModel(80, 'lmstudio'), name },
+    { ...tenantModel(81, 'CI'), name },
+  ])
+  const onChange = vi.fn()
+  for (const reference of [
+    name + '@DeepSeek#lmstudio',
+    name + '@lmstudio@DeepSeek',
+  ]) {
+    await act(async () =>
+      root.render(
+        <ModelSelect
+          {...modelOptions(data, ['chat'])}
+          value={reference}
+          onChange={onChange}
+        />,
+      ),
+    )
+    expect(container.textContent).toContain(name)
+    expect(container.textContent).toContain('lmstudio')
+    expect(container.textContent).not.toContain('Unavailable')
+    expect(onChange).not.toHaveBeenCalled()
+  }
+  await open()
+  await search('CI')
+  const options = document.querySelectorAll<HTMLElement>('[role="option"]')
+  expect(options).toHaveLength(1)
+  await act(async () => options[0].click())
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(fixtureId(81))
+})
+
+it('does not silently select an alias shared by an inactive instance and an active model containing @', async () => {
+  const data = projectTenantModels([
+    { ...tenantModel(82, 'default'), name: 'embed@q8' },
+    { ...tenantModel(83, 'q8'), name: 'embed', effective_status: 'inactive' },
+  ])
+  const onChange = vi.fn()
+  await act(async () =>
+    root.render(
+      <ModelSelect
+        {...modelOptions(data, ['chat'])}
+        value="embed@q8@DeepSeek"
+        onChange={onChange}
+      />,
+    ),
+  )
+  expect(container.textContent).toContain('Unavailable')
+  expect(onChange).not.toHaveBeenCalled()
+})

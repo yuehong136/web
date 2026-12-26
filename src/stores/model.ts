@@ -85,17 +85,27 @@ export const parseLLMValue = (
     }
   }
 
+  // In model@provider#instance the model itself can contain @ and #.
+  const tail = trimmedValue.slice(separatorIndex + 1)
   return {
     modelName: trimmedValue.slice(0, separatorIndex),
-    providerName: trimmedValue.slice(separatorIndex + 1) || null,
+    providerName: tail.split('#', 1)[0] || null,
   }
 }
 
-// Older shared assets can address one connection among same-named provider models.
-export const legacyInstanceAlias = (model: MyLLMModel, provider: string) =>
-  model.instance_name
-    ? `${model.name}@${model.instance_name}@${provider}`
-    : undefined
+// Comparing complete aliases keeps the model name intact in both historical
+// formats. A name@quant may also be the full name of a different registration.
+export const getLLMModelAliases = (model: MyLLMModel, provider: string) => {
+  const { name, instance_name: instance } = model
+  const aliases = [name, `${name}@${provider}`]
+  if (instance) {
+    aliases.push(
+      `${name}@${instance}@${provider}`,
+      `${name}@${provider}#${instance}`,
+    )
+  }
+  return aliases
+}
 
 /** Tenant model IDs identify new selections independently of names and instances. */
 export const getLLMModelValue = (
@@ -121,71 +131,57 @@ export const buildLLMValue = (
     : modelName
 }
 
+/** Match an alias only when it identifies one registration in the entire
+ * catalogue. Disabling another instance must never silently rebind a reference. */
+export function findLLMModel(
+  providers: MyLLMProvider | null | undefined,
+  value: string | null | undefined,
+  enabledOnly = false,
+) {
+  const reference = value?.trim()
+  if (!providers || !reference) return
+  const isId = modelIdSchema.safeParse(reference).success
+  type Row = { model: MyLLMModel; provider: string }
+  const exact = new Map<string, Row>()
+  const aliases = new Map<string, Row>()
+  for (const [provider, data] of Object.entries(providers)) {
+    for (const model of data.llm) {
+      if (
+        model.reference === reference ||
+        (model.id !== undefined && String(model.id) === reference)
+      ) {
+        exact.set(getLLMModelValue(model, provider), { model, provider })
+      } else if (
+        !isId &&
+        getLLMModelAliases(model, provider).includes(reference)
+      ) {
+        aliases.set(getLLMModelValue(model, provider), { model, provider })
+      }
+    }
+  }
+  const matches = exact.size ? exact : aliases
+  if (matches.size !== 1) return
+  const [row] = matches.values()
+  if (enabledOnly && !isLLMModelEnabled(row.model)) return
+  return row
+}
+
 export const resolveLLMValue = (
   providers: MyLLMProvider | null | undefined,
   value: string | null | undefined,
   enabledOnly = false,
 ): ResolvedLLMValue => {
-  const { modelName, providerName } = parseLLMValue(value)
-  if (!providers || !modelName) {
-    return {
-      modelName,
-      providerName,
-      matched: false,
-      value: value?.trim() || '',
-    }
+  const reference = value?.trim() ?? ''
+  const row = findLLMModel(providers, reference, enabledOnly)
+  if (!row) {
+    return { ...parseLLMValue(reference), matched: false, value: reference }
   }
-
-  const isModelId = modelIdSchema.safeParse(modelName).success && !providerName
-  const matches = Object.entries(providers).flatMap(
-    ([currentProviderName, provider]) =>
-      provider.llm
-        .filter((model) => {
-          if (enabledOnly && !isLLMModelEnabled(model)) return false
-          if (
-            model.reference === value ||
-            (model.id !== undefined && String(model.id) === value)
-          )
-            return true
-          if (isModelId) return false
-          if (
-            value &&
-            value.trim() === legacyInstanceAlias(model, currentProviderName)
-          )
-            return true
-          return (
-            (!providerName || currentProviderName === providerName) &&
-            model.name === modelName
-          )
-        })
-        .map((model) => ({ model, currentProviderName })),
-  )
-  const unique = [
-    ...new Map(
-      matches.map((match) => [
-        getLLMModelValue(match.model, match.currentProviderName),
-        match,
-      ]),
-    ).values(),
-  ]
-  if (unique.length === 1) {
-    const { model, currentProviderName } = unique[0]
-    return {
-      modelName: model.name,
-      providerName: currentProviderName,
-      matched: true,
-      value:
-        model.reference && model.reference !== value
-          ? value?.trim() || ''
-          : getLLMModelValue(model, currentProviderName),
-    }
-  }
-
+  const { model, provider } = row
   return {
-    modelName,
-    providerName,
-    matched: false,
-    value: value?.trim() || '',
+    modelName: model.name,
+    providerName: provider,
+    matched: true,
+    value: model.reference ? reference : getLLMModelValue(model, provider),
   }
 }
 
@@ -464,20 +460,10 @@ export function resolveLLMDisplayValue(
   value: string | null | undefined,
   mode: LLMValueMode = 'nameWithProvider',
 ): string {
-  const resolved = resolveLLMValue(providers, value, true)
-  if (!resolved.matched) return value?.trim() ?? ''
-  const matches = Object.entries(providers).flatMap(([provider, data]) =>
-    data.llm
-      .filter(
-        (model) =>
-          isLLMModelEnabled(model) &&
-          provider === resolved.providerName &&
-          model.name === resolved.modelName,
-      )
-      .map((model) => getLLMModelValue(model, provider, mode)),
-  )
-  const unique = [...new Set(matches)]
-  return unique.length === 1 ? unique[0] : (value?.trim() ?? '')
+  const row = findLLMModel(providers, value, true)
+  return row
+    ? getLLMModelValue(row.model, row.provider, mode)
+    : (value?.trim() ?? '')
 }
 
 /**
