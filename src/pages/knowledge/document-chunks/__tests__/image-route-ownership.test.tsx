@@ -340,7 +340,7 @@ it('does not submit a superseded image conversion into another document', async 
   )
   const create = vi
     .spyOn(knowledgeAPI.document, 'createChunk')
-    .mockResolvedValue(true)
+    .mockResolvedValue('new')
   await act(async () => {
     controller.addForm.open()
     controller.addForm.setContent('Document A draft')
@@ -371,7 +371,7 @@ it('does not submit a superseded image conversion into another document', async 
 })
 
 it('keeps the submitted document owner and preserves a newer form after late success', async () => {
-  let finishCreate!: (result: boolean) => void
+  let finishCreate!: (result: string) => void
   const create = vi
     .spyOn(knowledgeAPI.document, 'createChunk')
     .mockImplementation(
@@ -399,12 +399,13 @@ it('keeps the submitted document owner and preserves a newer form after late suc
     controller.addForm.setContent('Document B draft')
   })
   await act(async () => {
-    finishCreate(true)
+    finishCreate('new-in-a')
     await first
   })
   expect(controller.addForm.addChunkModalOpen).toBe(true)
   expect(controller.addForm.content).toBe('Document B draft')
   expect(controller.list.docId).toBe('doc-b')
+  expect(controller.created).toBeNull()
 })
 
 it('suppresses duplicate create requests and preserves the draft after failure', async () => {

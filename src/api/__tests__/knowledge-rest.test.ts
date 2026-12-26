@@ -59,7 +59,9 @@ test('chunk management uses canonical RESTful routes and preserves the UI model'
     config?: RequestConfig,
   ) => {
     calls.push({ method: 'POST', endpoint, data, config })
-    return {}
+    return {
+      chunk: { id: 'confirmed-id', dataset_id: 'kb-1', document_id: 'doc-1' },
+    }
   }) as typeof apiClient.post
   apiClient.patch = (async (
     endpoint: string,
@@ -88,11 +90,14 @@ test('chunk management uses canonical RESTful routes and preserves the UI model'
     assert.equal(listed.doc.kb_id, 'kb-1')
     assert.equal(listed.doc.parser_id, 'naive')
 
-    await knowledgeDocumentAPI.createChunk({
-      kb_id: 'kb-1',
-      doc_id: 'doc-1',
-      content_with_weight: 'new chunk',
-    })
+    assert.equal(
+      await knowledgeDocumentAPI.createChunk({
+        kb_id: 'kb-1',
+        doc_id: 'doc-1',
+        content_with_weight: 'new chunk',
+      }),
+      'confirmed-id',
+    )
     await knowledgeDocumentAPI.setChunk({
       kb_id: 'kb-1',
       doc_id: 'doc-1',
@@ -167,7 +172,13 @@ test('chunk image replacement serializes only the PATCH mode and propagates busi
   globalThis.fetch = (async (_url, init) => {
     bodies.push(JSON.parse(init?.body as string))
     return new Response(
-      JSON.stringify({ code, message: 'Private failure', data: {} }),
+      JSON.stringify({
+        code,
+        message: 'Private failure',
+        data: {
+          chunk: { id: 'new-chunk', dataset_id: 'kb', document_id: 'doc' },
+        },
+      }),
       {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -634,3 +645,24 @@ test('a spreadsheet upload carries its own column roles as JSON', () =>
       )
     }
   }))
+
+test('chunk creation requires a returned ID in the requested dataset and document', async (t) => {
+  const scoped = { id: 'new', dataset_id: 'kb', document_id: 'doc' }
+  let chunk: unknown
+  t.mock.method(apiClient, 'post', async () => ({ chunk }))
+  for (chunk of [
+    undefined,
+    { ...scoped, id: '' },
+    { ...scoped, dataset_id: 'another' },
+    { ...scoped, document_id: 'another' },
+  ]) {
+    await assert.rejects(
+      knowledgeDocumentAPI.createChunk({
+        kb_id: 'kb',
+        doc_id: 'doc',
+        content_with_weight: 'new text',
+      }),
+      APIError,
+    )
+  }
+})

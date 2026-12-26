@@ -86,3 +86,35 @@ it('names the page or slide a chunk is on, and no page where there is none', asy
   await render(chunk('c1', 'a.md', [[8, 7, 7, 7, 7]]))
   expect(row()).not.toMatch(/第 \d+ [页张]/)
 })
+
+it('marks only the confirmed creation after a delayed refresh without changing the active source', async () => {
+  const older = chunk('prior', 'study.pdf', [])
+  const added = chunk('added', 'study.pdf', [])
+  const receipt = { id: 'added', text: 'New paragraph' }
+  await render(older, { created: receipt })
+  expect(host.querySelector('[data-created]')).toBeNull()
+  expect(host.querySelector('output')?.textContent).toContain('New paragraph')
+  await render(older, {
+    created: receipt,
+    chunks: [added, older],
+    filteredChunks: [added, older],
+  })
+  expect(
+    host.querySelector('[data-created]')?.getAttribute('data-chunk-id'),
+  ).toBe('added')
+  expect(
+    host.querySelector('[data-active]')?.getAttribute('data-chunk-id'),
+  ).toBe('prior')
+  expect(row()).toContain('已添加切片')
+  await render(older, {
+    created: { id: 'prior', text: 'Another addition' },
+    chunks: [added, older],
+    filteredChunks: [added, older],
+  })
+  expect(host.querySelectorAll('[data-created]')).toHaveLength(1)
+  expect(
+    host.querySelector('[data-created]')?.getAttribute('data-chunk-id'),
+  ).toBe('prior')
+  await render(older)
+  expect(host.querySelector('[data-created]')).toBeNull()
+})

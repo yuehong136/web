@@ -76,9 +76,20 @@ export const useDocumentChunksController = (
   const [deletingChunkId, setDeletingChunkId] = useState('')
   const [deleteSelectedConfirmOpen, setDeleteSelectedConfirmOpen] =
     useState(false)
+  // A repeated add can return the same content-based ID. Each receipt starts
+  // a new highlight window, independent of selection and the source preview.
+  const [created, setCreated] = useState<{ id: string; text: string } | null>(
+    null,
+  )
+  useEffect(() => {
+    if (!created) return
+    const timer = setTimeout(() => setCreated(null), 3000)
+    return () => clearTimeout(timer)
+  }, [created])
   const [previousOwner, setPreviousOwner] = useState(ownerKey)
   if (previousOwner !== ownerKey) {
     setPreviousOwner(ownerKey)
+    setCreated(null)
     setDeleteConfirmOpen(false)
     setDeletingChunkId('')
     setDeleteSelectedConfirmOpen(false)
@@ -318,8 +329,11 @@ export const useDocumentChunksController = (
       async (isCurrent) => {
         const payload = await addForm.toPayloadAsync()
         if (!isCurrent()) return
-        await actions.createChunk(payload)
-        if (isCurrent()) addForm.close()
+        const id = await actions.createChunk(payload)
+        if (isCurrent()) {
+          setCreated({ id, text: payload.content })
+          addForm.close()
+        }
       },
     )
   }, [actions, addForm, runOperation])
@@ -463,6 +477,7 @@ export const useDocumentChunksController = (
   return {
     list,
     selection,
+    created,
     addForm,
     editForm: {
       ...editForm,

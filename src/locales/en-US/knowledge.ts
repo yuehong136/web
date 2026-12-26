@@ -1575,6 +1575,7 @@ export default {
         retry: 'Retry',
         empty: 'No matching chunks',
         itemLabel: 'Chunk #{{no}}',
+        added: 'Added chunk',
         selectChunk: 'Select chunk #{{no}}',
         pageSuffix: '· p.{{page}}',
         copyId: 'Copy chunk ID',

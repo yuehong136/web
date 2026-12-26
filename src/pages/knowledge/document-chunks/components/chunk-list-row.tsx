@@ -15,6 +15,7 @@ interface ChunkListRowProps {
   /** The page is a slide of a presentation. */
   isSlide?: boolean
   isActive: boolean
+  isCreated?: boolean
   isSelected: boolean
   /** The source panel marks where this chunk stands. */
   isLocated?: boolean
@@ -74,6 +75,7 @@ export const ChunkListRow = ({
   pageNo,
   isSlide = false,
   isActive,
+  isCreated = false,
   isSelected,
   isLocated = false,
   documentDisabled = false,
@@ -107,6 +109,7 @@ export const ChunkListRow = ({
     <article
       data-chunk-id={chunk.chunk_id}
       data-active={isActive || undefined}
+      data-created={isCreated || undefined}
       className={cn(
         'flex flex-col gap-space-sm rounded-radius-xl border px-space-base py-space-sm transition-[border-color,background-color,box-shadow] duration-(--motion-fast)',
         isActive
@@ -115,6 +118,7 @@ export const ChunkListRow = ({
             ? 'border-accent-soft bg-surface'
             : 'border-line-subtle bg-surface hover:border-line-strong',
         !available && !isActive && 'opacity-70',
+        isCreated && 'ring-2 ring-line-focus',
       )}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-space-sm gap-y-space-2xs">
@@ -129,6 +133,11 @@ export const ChunkListRow = ({
         <span className="font-mono text-xs font-medium text-fg">
           #{sliceNo}
         </span>
+        {isCreated && (
+          <output className="text-xs font-medium text-accent-fg">
+            {t('knowledge.chunks.list.added')}
+          </output>
+        )}
         <span className="min-w-0 truncate text-xs text-fg-subtle tabular-nums">
           {meta.join(' · ')}
         </span>

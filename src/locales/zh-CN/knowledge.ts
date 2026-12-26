@@ -1491,6 +1491,7 @@ export default {
         retry: '重试',
         empty: '暂无匹配的分段',
         itemLabel: '切片 #{{no}}',
+        added: '已添加切片',
         selectChunk: '选择切片 #{{no}}',
         pageSuffix: '· P{{page}}',
         copyId: '复制切片 ID',
