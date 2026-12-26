@@ -121,7 +121,7 @@ const normalizeChunkList = (response: CanonicalChunkList) => {
     doc: {
       ...doc,
       kb_id: doc.dataset_id,
-      parser_id: doc.chunk_method,
+      parser_id: doc.parser_id ?? doc.chunk_method,
       token_num: doc.token_count,
       chunk_num: doc.chunk_count,
     },

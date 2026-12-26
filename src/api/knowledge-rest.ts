@@ -46,7 +46,8 @@ export type DatasetDocumentDTO = Omit<
   dataset_id: string
   chunk_count: number
   token_count: number
-  chunk_method: string
+  chunk_method?: string
+  parser_id?: string
   run: string
 }
 
@@ -77,7 +78,7 @@ export const normalizeDatasetDocument = (dto: DatasetDocumentDTO): Document =>
     kb_id: dto.dataset_id,
     chunk_num: dto.chunk_count,
     token_num: dto.token_count,
-    parser_id: dto.chunk_method,
+    parser_id: dto.parser_id ?? dto.chunk_method,
     run: documentRunStatusToLegacy[dto.run] ?? dto.run,
   }) as Document
 
