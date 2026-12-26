@@ -437,3 +437,38 @@ it('matches an exact canvas type independently of the agent and pipeline categor
     expect.objectContaining({ canvas_type: undefined }),
   )
 })
+
+it.each([true, false])(
+  'does not flash zero results while the list loads on entry or return (cold %s)',
+  async (cold) => {
+    mock.list.mockReturnValue({
+      agents: [],
+      total: 0,
+      isLoading: cold,
+      isFetching: true,
+      isError: false,
+      refetch: mock.refetch,
+    })
+    await render()
+    expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+    expect(
+      container.querySelector('[data-slot="collection-skeleton"]'),
+    ).not.toBeNull()
+  },
+)
+it('keeps a cached list visible while refetching on return', async () => {
+  mock.list.mockReturnValue({
+    agents: [flow],
+    total: 1,
+    isLoading: false,
+    isFetching: true,
+    isError: false,
+    refetch: mock.refetch,
+  })
+  await render()
+  expect(container.textContent).toContain('Research')
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+  expect(
+    container.querySelector('[data-slot="collection-skeleton"]'),
+  ).toBeNull()
+})
