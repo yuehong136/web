@@ -109,7 +109,7 @@ export default function PipelineOperatorDialog({
         </DialogBody>
         <DialogFooter>
           {invalid && (
-            <p role="alert" className="text-danger text-sm">
+            <p role="alert" className="text-sm text-danger-fg">
               {t('common.saveFailed')}
             </p>
           )}
