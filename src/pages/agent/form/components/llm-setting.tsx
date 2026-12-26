@@ -7,17 +7,28 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
-import { useFormContext } from 'react-hook-form'
+import { Switch } from '@/components/ui/switch'
+import { useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { LLMSelectField } from './llm-select-field'
 
 type LlmSettingProps = {
   hideModel?: boolean
+  showTemperatureSwitch?: boolean
 }
 
-export function LlmSetting({ hideModel = false }: LlmSettingProps) {
+export function LlmSetting({
+  hideModel = false,
+  showTemperatureSwitch = false,
+}: LlmSettingProps) {
   const { t } = useTranslation()
   const form = useFormContext()
+  const temperatureEnabled = useWatch({
+    control: form.control,
+    name: 'temperatureEnabled',
+    disabled: !showTemperatureSwitch,
+  })
+  const temperatureLabel = t('flow.temperature', 'Temperature')
 
   return (
     <div className="space-y-4">
@@ -29,13 +40,32 @@ export function LlmSetting({ hideModel = false }: LlmSettingProps) {
         render={({ field }) => (
           <FormItem>
             <div className="flex items-center justify-between">
-              <FormLabel>{t('flow.temperature', 'Temperature')}</FormLabel>
-              <span className="text-xs text-fg-muted">
-                {field.value ?? 0.1}
-              </span>
+              <FormLabel>{temperatureLabel}</FormLabel>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-fg-muted">
+                  {field.value ?? 0.1}
+                </span>
+                {showTemperatureSwitch && (
+                  <FormField
+                    control={form.control}
+                    name="temperatureEnabled"
+                    render={({ field: toggle }) => (
+                      <Switch
+                        size="sm"
+                        aria-label={temperatureLabel}
+                        checked={toggle.value === true}
+                        onCheckedChange={toggle.onChange}
+                      />
+                    )}
+                  />
+                )}
+              </div>
             </div>
             <FormControl>
               <Slider
+                aria-label={temperatureLabel}
+                className={showTemperatureSwitch ? 'px-3' : undefined}
+                disabled={showTemperatureSwitch && temperatureEnabled !== true}
                 min={0}
                 max={2}
                 step={0.1}

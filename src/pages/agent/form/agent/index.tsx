@@ -53,6 +53,7 @@ import { Switch } from '@/components/ui/switch'
 const schema = z.object({
   llm_id: z.string().optional(),
   temperature: z.coerce.number().optional(),
+  temperatureEnabled: z.boolean().optional(),
   thinking: z.enum(['default', 'enabled', 'disabled']).optional(),
   top_p: z.coerce.number().optional(),
   presence_penalty: z.coerce.number().optional(),
