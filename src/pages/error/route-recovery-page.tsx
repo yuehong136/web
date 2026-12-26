@@ -10,11 +10,16 @@ export function ErrorFallback() {
 /**
  * A page inside the workbench failed: recover in the main area and keep the
  * rail and panels. The router clears the error on the next navigation.
+ * `titled`: the layout around the page still shows its h1.
  */
-export function PageErrorFallback() {
+export function PageErrorFallback({ titled }: { titled?: boolean }) {
   const error = useRouteError()
   return (
-    <RouteRecoveryPage kind={getRouteErrorKind(error)} placement="surface" />
+    <RouteRecoveryPage
+      kind={getRouteErrorKind(error)}
+      placement="surface"
+      titleAs={titled ? 'h2' : 'h1'}
+    />
   )
 }
 

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useStore } from 'zustand'
 import { getMutationErrorNotice } from '@/lib/mutation-error-feedback'
 import { conversationAPI } from '@/api/conversation'
 import { knowledgeAPI } from '@/api/knowledge'
@@ -32,8 +33,18 @@ import {
   buildRuntimeConfig,
   type SearchRuntimeOptions,
 } from './search-runtime-config'
-import { createSearchTranscript, stopStreamingTurns } from './search-transcript'
-import { useSearchRetrieval } from './use-search-retrieval'
+import {
+  clearSession,
+  startRun,
+  stopRun,
+  useSearchSession,
+} from './search-session'
+import { stopStreamingTurns } from './search-transcript'
+import {
+  captureSources,
+  registerRetrieval,
+  useSearchRetrieval,
+} from './use-search-retrieval'
 
 const isRunningPhase = (phase: SearchExecutionPhase) => {
   return (
@@ -48,28 +59,16 @@ export const useSearchExecution = (
   appliedConfig?: SearchConfig,
 ) => {
   const { t } = useTranslation()
-  const [phase, setPhase] = useState<SearchExecutionPhase>(
-    SearchExecutionPhase.IDLE,
+  // The rounds and the run that writes them belong to the session, one per
+  // search app. A run started here goes on when the page or the app on screen
+  // changes, and only ever writes to its own session.
+  const session = useSearchSession(searchApp)
+  const { transcript } = session
+  const phase = useStore(session.state, (state) => state.phase)
+  const setPhase = useCallback(
+    (next: SearchExecutionPhase) => session.state.setState({ phase: next }),
+    [session],
   )
-  const abortControllerRef = useRef<AbortController | null>(null)
-  const requestRevision = useRef(0)
-  const scopeKey = `${searchApp?.tenant_id ?? ''}:${searchApp?.id ?? ''}`
-  // The rounds live in a transcript store, one per search app, so a streamed
-  // chunk renders the round it belongs to and not the page. Another app gets
-  // a new, empty store in the same render that sees it: a store cannot be
-  // emptied while rendering, and emptying it in an effect would first render
-  // the new app with the previous app's rounds.
-  const [stored, setStored] = useState(() => ({
-    scopeKey,
-    transcript: createSearchTranscript(),
-  }))
-  let scope = stored
-  if (stored.scopeKey !== scopeKey) {
-    scope = { scopeKey, transcript: createSearchTranscript() }
-    setStored(scope)
-    setPhase(SearchExecutionPhase.IDLE)
-  }
-  const { transcript } = scope
 
   /**
    * Every write to a round. With `defer` (streamed text) it is kept at once
@@ -91,23 +90,7 @@ export const useSearchExecution = (
       ),
     [transcript],
   )
-  const retrieval = useSearchRetrieval(scopeKey, updateTurn)
-  const {
-    register: registerRetrieval,
-    reset: resetRetrieval,
-    resultSize,
-    captureSources,
-  } = retrieval
-
-  useEffect(
-    () => () => {
-      requestRevision.current++
-      abortControllerRef.current?.abort()
-      abortControllerRef.current = null
-      transcript.dispose()
-    },
-    [transcript],
-  )
+  const retrieval = useSearchRetrieval(session, updateTurn)
 
   const search = useCallback(
     async (query: string, options?: SearchRuntimeOptions) => {
@@ -115,18 +98,10 @@ export const useSearchExecution = (
       if (!searchApp || !query.trim()) return
       if (!effectiveConfig?.kb_ids?.length) return
 
-      const ownRevision = ++requestRevision.current
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort()
-        transcript.setMessages(stopStreamingTurns)
-      }
-
-      const abortController = new AbortController()
-      abortControllerRef.current = abortController
-      const { signal } = abortController
-      const ownsRequest = () =>
-        requestRevision.current === ownRevision &&
-        abortControllerRef.current === abortController
+      if (session.run) transcript.setMessages(stopStreamingTurns)
+      const run = startRun(session)
+      const { signal } = run
+      const ownsRequest = () => session.run === run
       const startedAt = Date.now()
       const executionMode =
         options?.executionMode || SearchExecutionMode.DEEP_RESEARCH
@@ -163,8 +138,12 @@ export const useSearchExecution = (
         total: 0,
         phase: SearchExecutionPhase.RETRIEVING,
       }
+      // A new round opens alone.
+      session.state.setState({
+        expanded: {},
+        phase: SearchExecutionPhase.RETRIEVING,
+      })
       transcript.setMessages((turns) => [...turns, newTurn])
-      setPhase(SearchExecutionPhase.RETRIEVING)
 
       let failureNoticeKey: string | undefined
       try {
@@ -195,7 +174,7 @@ export const useSearchExecution = (
           kb_ids: config.kb_ids,
           question: query.trim(),
           page: 1,
-          size: resultSize,
+          size: session.state.getState().resultSize,
           top_k: config.top_k,
           search_id: searchApp.id,
           doc_ids: options?.docIds?.length ? options.docIds : null,
@@ -211,12 +190,12 @@ export const useSearchExecution = (
           meta_data_filter: metaDataFilter,
           reference_metadata: config.reference_metadata,
         }
-        registerRetrieval(turnId, retrievalRequest)
+        registerRetrieval(session, turnId, retrievalRequest)
         const retrievalPromise = knowledgeAPI.retrievalTest
           .test(retrievalRequest, { signal })
           .then((result) => {
             if (!ownsRequest() || signal.aborted) return
-            captureSources(turnId, result.doc_aggs)
+            captureSources(session, turnId, result.doc_aggs)
             updateTurn(turnId, {
               chunks: withDocumentUrls(
                 result.chunks as ChunkResult[],
@@ -391,37 +370,20 @@ export const useSearchExecution = (
         setPhase(SearchExecutionPhase.ERROR)
       }
     },
-    [
-      appliedConfig,
-      captureSources,
-      registerRetrieval,
-      resultSize,
-      searchApp,
-      t,
-      transcript,
-      updateTurn,
-    ],
+    [appliedConfig, searchApp, session, setPhase, t, transcript, updateTurn],
   )
 
   const stop = useCallback(() => {
-    requestRevision.current++
-    abortControllerRef.current?.abort()
-    abortControllerRef.current = null
+    stopRun(session)
     // Drawn at once, with the streamed text that was waiting for a frame.
     transcript.setMessages(stopStreamingTurns)
     setPhase(SearchExecutionPhase.STOPPED)
-  }, [transcript])
+  }, [session, setPhase, transcript])
 
-  const clear = useCallback(() => {
-    resetRetrieval()
-    requestRevision.current++
-    abortControllerRef.current?.abort()
-    abortControllerRef.current = null
-    transcript.setMessages([])
-    setPhase(SearchExecutionPhase.IDLE)
-  }, [resetRetrieval, transcript])
+  const clear = useCallback(() => clearSession(session), [session])
 
   return {
+    session,
     transcript,
     phase,
     isSearching: isRunningPhase(phase),

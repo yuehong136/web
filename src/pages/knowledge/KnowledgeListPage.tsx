@@ -68,7 +68,7 @@ export const KnowledgeListPage: FC = () => {
           )
         }
         state={state}
-        refreshing={page.isFetching && !page.isLoading}
+        refreshing={page.isRefreshing}
         loadingState={
           <CollectionSkeleton
             view={page.viewMode === 'list' ? 'list' : 'grid'}

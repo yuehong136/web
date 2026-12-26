@@ -1,43 +1,102 @@
 import type { OpenAPISpec } from '@/types/api'
 import type { APIEndpoint, Schema } from '@/pages/settings/api-keys-types'
 
-/** Resolves `#/components/schemas/*` references, including array items, without looping. */
-export function resolveSchemaRef(
+const refName = (ref: string) => ref.split('/').pop() || 'object'
+
+/**
+ * A schema with its reference and `allOf` parts folded in. What stands next to
+ * a reference (a description, a default) belongs to the use, so it wins. A
+ * reference that is unknown, or already in `seen`, stays as it is.
+ */
+export function resolveSchema(
   spec: OpenAPISpec | null,
   input: Schema | undefined,
+  seen: readonly string[] = [],
 ): Schema | undefined {
-  const seen = new Set<string>()
-  const schemas = spec?.components?.schemas as
-    Record<string, Schema | undefined> | undefined
-  const resolveOnce = (schema: Schema | undefined): Schema | undefined => {
-    if (!schema) return schema
-    if (typeof schema.$ref === 'string') {
-      if (seen.has(schema.$ref)) return schema
-      seen.add(schema.$ref)
-      const name = schema.$ref.match(/^#\/components\/schemas\/(.+)$/)?.[1]
-      const target = name && schemas ? schemas[name] : undefined
-      return target ? resolveOnce(target) : schema
-    }
-    if (schema.type === 'array' && schema.items)
-      return { ...schema, items: resolveOnce(schema.items) }
-    return schema
+  if (!input) return undefined
+  const { $ref, ...own } = input
+  if ($ref) {
+    const schemas = spec?.components?.schemas as
+      Record<string, Schema | undefined> | undefined
+    const target = seen.includes($ref)
+      ? undefined
+      : schemas?.[$ref.replace('#/components/schemas/', '')]
+    if (!target) return input
+    return { ...resolveSchema(spec, target, [...seen, $ref]), ...own }
   }
-  return resolveOnce(input)
+  if (!input.allOf) return input
+  const { allOf, ...rest } = input
+  return [
+    ...allOf.map((part) => resolveSchema(spec, part, seen)),
+    rest,
+  ].reduce<Schema>(
+    (merged, part) => ({
+      ...merged,
+      ...part,
+      properties: { ...merged.properties, ...part?.properties },
+      required: [...(merged.required ?? []), ...(part?.required ?? [])],
+    }),
+    {},
+  )
 }
 
-/** A short type label: `string`, `array<integer>`, `enum`, or the referenced schema name. */
-export function schemaType(
+/** The references passed on the way into `input`, for following its parts. */
+export const seenThrough = (input: Schema, seen: readonly string[]) =>
+  input.$ref ? [...seen, input.$ref] : seen
+
+/** The declared type, or what the other keywords say it must be. */
+function declaredTypes(schema: Schema): string[] {
+  if (schema.type) return [schema.type].flat()
+  if (schema.properties || schema.additionalProperties) return ['object']
+  if (schema.items) return ['array']
+  if (schema.enum) return schema.enum.map((value) => typeof value)
+  return ['any']
+}
+
+function typeLabels(
+  spec: OpenAPISpec | null,
+  input: Schema,
+  seen: readonly string[],
+): string[] {
+  const schema = resolveSchema(spec, input, seen) ?? {}
+  if (schema.$ref) return [refName(schema.$ref)]
+  const next = seenThrough(input, seen)
+  const members = schema.anyOf ?? schema.oneOf
+  const labels = members
+    ? members.flatMap((member) => typeLabels(spec, member, next))
+    : schema.const !== undefined
+      ? [JSON.stringify(schema.const)]
+      : declaredTypes(schema).map((type) =>
+          type === 'array'
+            ? `array<${typeLabels(spec, schema.items ?? {}, next).join(' | ')}>`
+            : type,
+        )
+  return [...new Set(schema.nullable ? [...labels, 'null'] : labels)]
+}
+
+/** A short type label: `string`, `array<integer>`, `string | null`, or the name of an unknown reference. */
+export const schemaType = (
   spec: OpenAPISpec | null,
   schema: Schema | undefined,
-): string {
-  const resolved = resolveSchemaRef(spec, schema)
-  if (!resolved) return 'unknown'
-  if (resolved.type === 'array')
-    return `array<${schemaType(spec, resolved.items)}>`
-  if (resolved.enum) return 'enum'
-  if (resolved.type) return resolved.type
-  if (resolved.$ref) return resolved.$ref.split('/').pop() || 'object'
-  return 'object'
+) => (schema ? typeLabels(spec, schema, []).join(' | ') : 'unknown')
+
+/** The values an enum allows, also when it is one member of a union or an array. */
+export function allowedValues(
+  spec: OpenAPISpec | null,
+  input: Schema | undefined,
+  seen: readonly string[] = [],
+): unknown[] {
+  const schema = resolveSchema(spec, input, seen)
+  if (!input || !schema || schema.$ref) return []
+  const next = seenThrough(input, seen)
+  const parts = [
+    ...(schema.anyOf ?? schema.oneOf ?? []),
+    ...(schema.items ? [schema.items] : []),
+  ]
+  return [
+    ...(schema.enum ?? []),
+    ...parts.flatMap((part) => allowedValues(spec, part, next)),
+  ]
 }
 
 export interface EndpointGroup {
@@ -69,34 +128,6 @@ export function groupEndpoints(
 /** Stable element id for an endpoint section, used by the table of contents. */
 export const endpointAnchor = (endpoint: Pick<APIEndpoint, 'id'>) =>
   `api-${endpoint.id.replace(/[^\w-]/g, '-')}`
-
-/** A copyable curl call. The key stays a placeholder; secrets never enter docs. */
-export function buildCurlExample(
-  method: APIEndpoint['method'],
-  url: string,
-  body?: unknown,
-): string {
-  const lines = [
-    `curl -X ${method} "${url}"`,
-    '  -H "Authorization: Bearer YOUR_API_KEY"',
-    '  -H "Content-Type: application/json"',
-  ]
-  if (body !== undefined && body !== null)
-    lines.push(`  -d '${JSON.stringify(body).replace(/'/g, "'\\''")}'`)
-  return lines.join(' \\\n')
-}
-
-/** The first JSON example of a request body, if the spec gives one. */
-export function requestBodyExample(
-  spec: OpenAPISpec | null,
-  endpoint: APIEndpoint,
-): unknown {
-  const content = endpoint.requestBody?.content
-  if (!content) return undefined
-  const json = content['application/json'] ?? Object.values(content)[0]
-  if (!json) return undefined
-  return json.example ?? resolveSchemaRef(spec, json.schema)?.example
-}
 
 /** Base URL from the selected environment, its variables, or this origin. */
 export function resolveBaseUrl(

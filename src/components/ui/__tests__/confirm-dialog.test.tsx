@@ -1,6 +1,7 @@
 import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { stubExitAnimations } from './helpers/exit-animations'
 import { ConfirmDialog, type ConfirmDialogProps } from '../confirm-dialog'
 
 let root: Root | undefined
@@ -189,4 +190,57 @@ test('a review gate blocks button and typed submission without trapping the user
   await render(review(true))
   await act(async () => button('Cancel')?.click())
   expect(dialog()).toBeNull()
+})
+
+test('keeps the item it asked about while it leaves', async () => {
+  const animations = stubExitAnimations()
+  const confirm = (target: string | null) => (
+    <ConfirmDialog
+      open={target !== null}
+      onOpenChange={() => undefined}
+      title={`Delete ${target ?? ''}`}
+      confirmationText={target ?? undefined}
+      onConfirm={() => undefined}
+    />
+  )
+  try {
+    await render(confirm('Q3 contracts'))
+    // The owner clears its target in the update that closes the dialog.
+    await render(confirm(null))
+    await vi.waitFor(() =>
+      expect(dialog()?.hasAttribute('data-ending-style')).toBe(true),
+    )
+    expect(dialog()?.querySelector('h2')?.textContent).toBe(
+      'Delete Q3 contracts',
+    )
+    expect(dialog()?.querySelector('input')).not.toBeNull()
+    await animations.finish()
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+  } finally {
+    animations.restore()
+  }
+})
+
+test('plays its exit even when the owner unmounts it with the question', async () => {
+  const animations = stubExitAnimations()
+  const ask = (target: string | null) =>
+    target && (
+      <ConfirmDialog
+        open
+        onOpenChange={() => undefined}
+        title={`Delete ${target}`}
+        onConfirm={() => undefined}
+      />
+    )
+  try {
+    await render(ask('Q3 contracts'))
+    await render(ask(null))
+    const picture = dialog()?.closest<HTMLElement>('[data-base-ui-portal]')
+    expect(picture?.inert).toBe(true)
+    expect(dialog()?.textContent).toContain('Delete Q3 contracts')
+    await animations.finish()
+    expect(dialog()).toBeNull()
+  } finally {
+    animations.restore()
+  }
 })

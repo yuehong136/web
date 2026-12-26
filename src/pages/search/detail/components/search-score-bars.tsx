@@ -6,7 +6,7 @@ import {
 } from '@/lib/knowledge/retrieval-score'
 import { cn } from '@/lib/utils'
 import { getCurrentLanguage } from '@/locales/i18n'
-import type { ChunkResult } from '@/types/search'
+import type { ReferenceChunk } from '@/utils/reference-replacer'
 
 // Same series colours as the knowledge retrieval test; static for Tailwind.
 const SCORE_FILL = {
@@ -74,7 +74,7 @@ function ScoreBar({
 }
 
 /** Combined, vector and text similarity of one retrieved passage. */
-export function SearchScoreBars({ chunk }: { chunk: ChunkResult }) {
+export function SearchScoreBars({ chunk }: { chunk: ReferenceChunk }) {
   const { t } = useTranslation()
   const combined = readRetrievalScore(chunk.similarity)
   return (

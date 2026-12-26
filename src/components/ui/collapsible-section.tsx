@@ -51,15 +51,15 @@ export const CollapsibleSection: FC<CollapsibleSectionProps> = ({
       <CollapsibleTrigger className="group flex flex-1 cursor-pointer items-center gap-1.5 rounded-radius-sm text-fg-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-line-focus data-panel-open:text-accent-fg">
         <ChevronRight
           aria-hidden
-          className="size-icon-sm transition-transform group-data-panel-open:rotate-90"
+          className="size-icon-sm transition-transform duration-(--motion-panel) ease-(--ease-out) group-data-panel-open:rotate-90"
         />
         {icon && <span>{icon}</span>}
         <span className="text-base font-medium">{title}</span>
       </CollapsibleTrigger>
       {extra && <div className="ml-auto">{extra}</div>}
     </div>
-    <CollapsibleContent className="overflow-hidden data-closed:animate-collapsible-up data-open:animate-collapsible-down">
-      <div className={cn('pt-4', contentClassName)}>{children}</div>
+    <CollapsibleContent className={cn('pt-4', contentClassName)}>
+      {children}
     </CollapsibleContent>
   </Collapsible>
 )

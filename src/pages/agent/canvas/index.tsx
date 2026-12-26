@@ -1,6 +1,5 @@
-import { useSetModalState } from '@/hooks/common-hooks'
 import { prefersLessData, whenSettled } from '@/lib/idle'
-import { Position, type Edge, type ReactFlowInstance } from '@xyflow/react'
+import type { Edge, ReactFlowInstance, XYPosition } from '@xyflow/react'
 import { NotebookPen } from 'lucide-react'
 import {
   useCallback,
@@ -9,7 +8,11 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type RefObject,
 } from 'react'
+import { EditorColumns } from '../components/editor-columns'
+import { useEditorColumns } from '../components/editor-columns/use-editor-columns'
 import {
   matchesTraceNode,
   type TraceNodeTarget,
@@ -24,22 +27,36 @@ import {
   type PipelineWorkbenchSummary,
 } from '../features/pipeline-workbench/types'
 import { usePipelineWorkbench } from '../features/pipeline-workbench/hooks/use-pipeline-workbench'
-import { AgentInstanceContext, HandleContext } from '../context'
+import { AgentInstanceContext } from '../context'
+import { clearScriptDrafts } from '../form/code/script-drafts'
+import { startHistory } from '../history/graph-history'
 import { useAddNode } from '../hooks/use-add-node'
+import { useCanvasLocked } from '../hooks/use-canvas-locked'
+import { useCanvasShortcuts } from '../hooks/use-canvas-shortcuts'
 import { useConnectionDrag } from '../hooks/use-connection-drag'
-import { useDropdownPosition } from '../hooks/use-dropdown-position'
 import {
+  useHideFormOnSelectionElsewhere,
   useHideFormSheetOnNodeDeletion,
   useShowDrawer,
 } from '../hooks/use-show-drawer'
 import { useMoveNote } from '../hooks/use-move-note'
+import { useOpenNodeInView } from '../hooks/use-open-node-in-view'
 import { usePlaceholderManager } from '../hooks/use-placeholder-manager'
 import useGraphStore from '../store'
-import { DropdownProvider, useDropdownManager } from './context'
 import type { RAGFlowNodeType } from '../types'
-import { NextStepDropdown } from './node/dropdown/next-step-dropdown'
+import {
+  closeNodePicker,
+  editNote,
+  openNodePicker,
+  resetCanvasState,
+  useCanvasState,
+} from './canvas-state'
+import { pasteClipboard } from './clipboard'
 import { CanvasContextMenu } from './context-menu'
+import { escapeFromNode } from './escape'
 import { CanvasFlow, TraceCanvasProvider } from './flow'
+import { clearLastRun, followRun } from './last-run'
+import { NodePicker, warmNodePicker } from './node-picker'
 import {
   ClickedNodeForm,
   PipelineWorkbench,
@@ -47,13 +64,32 @@ import {
   SingleDebugSheet,
   warmCanvasPanels,
 } from './panels'
+import { fitAll, goToNode } from './viewport'
 import { useParams } from 'react-router-dom'
+
+/** The arrow heads of the edges; a marker cannot take the stroke's colour. */
+const ARROWS = [
+  ['selected-marker', 'var(--color-accent-solid)'],
+  ['taken-marker', 'var(--color-run-succeeded)'],
+  ['logo', 'var(--color-fg-disabled)'],
+] as const
 
 const NO_NODE_IDS: string[] = []
 const NO_ELAPSED: Record<string, number> = {}
 
+function middleOf(canvas: RefObject<HTMLElement | null>): XYPosition {
+  const { left, top, width, height } =
+    canvas.current?.getBoundingClientRect() ?? new DOMRect()
+  return { x: left + width / 2, y: top + height / 2 }
+}
+
+const openPickerFrom = (event: ReactMouseEvent<HTMLElement>) =>
+  openNodePicker({ kind: 'canvas' }, event.currentTarget)
+
 interface AgentCanvasProps {
   editorMode: 'agent' | 'pipeline'
+  /** Stands to the right of the canvas while no panel does. */
+  rail?: ReactNode
   runtimeWorkbenchOpen: boolean
   runtimeWorkbenchView: string
   onRuntimeWorkbenchOpenChange: (open: boolean) => void
@@ -63,8 +99,9 @@ interface AgentCanvasProps {
   ) => void
 }
 
-function AgentCanvasInner({
+export default function AgentCanvas({
   editorMode,
+  rail,
   runtimeWorkbenchOpen,
   runtimeWorkbenchView,
   onRuntimeWorkbenchOpenChange,
@@ -85,21 +122,84 @@ function AgentCanvasInner({
     setSingleDebugNodeId(nodeId)
   }, [])
 
-  const { onNodeClick, formDrawerVisible, hideFormDrawer, showFormDrawer } =
-    useShowDrawer({
-      onOpenSingleDebug: handleShowSingleDebug,
-    })
+  const {
+    onNodeClick,
+    formDrawerVisible: formOpen,
+    formOpening,
+    hideFormDrawer,
+    showFormDrawer,
+    openNodeForm,
+  } = useShowDrawer({
+    onOpenSingleDebug: handleShowSingleDebug,
+  })
+  const columns = useEditorColumns({
+    form: formOpen ? formOpening : undefined,
+    run: runtimeWorkbenchOpen,
+    rail: Boolean(rail),
+  })
+  const { canvasSize, stacked } = columns
+  useOpenNodeInView(reactFlowInstance, columns)
 
   const { addCanvasNode, addNoteNode } = useAddNode(reactFlowInstance)
 
   const { ref, showImage, hideImage, imgVisible } = useMoveNote()
 
   useHideFormSheetOnNodeDeletion({ hideFormDrawer })
-  // 下拉菜单状态
-  const { visible, hideModal, showModal } = useSetModalState()
-  const [dropdownPosition, setDropdownPosition] = useState({ x: 0, y: 0 })
+  useHideFormOnSelectionElsewhere(hideFormDrawer)
+  // The page has read the graph by now: that is where the first undo stops.
+  useEffect(startHistory, [])
+  useEffect(
+    () => () => {
+      resetCanvasState()
+      clearScriptDrafts()
+      clearLastRun()
+    },
+    [],
+  )
 
-  const { clearActiveDropdown } = useDropdownManager()
+  useEffect(
+    () =>
+      useCanvasState.subscribe(({ inspected }, { inspected: before }) => {
+        if (!inspected || inspected === before) return
+        const { nodeId, toolId } = inspected
+        useGraphStore.getState().selectNodeIds([nodeId])
+        if (reactFlowInstance)
+          goToNode(reactFlowInstance, nodeId, canvasSize({ form: true }))
+        openNodeForm(nodeId, toolId)
+      }),
+    [canvasSize, openNodeForm, reactFlowInstance],
+  )
+
+  const addNodeAt = useCallback(
+    (point?: XYPosition) =>
+      openNodePicker({ kind: 'canvas', point }, point ?? middleOf(canvas)),
+    [],
+  )
+  const addNoteAt = useCallback(
+    ({ x, y }: XYPosition) => {
+      const id = addNoteNode({ clientX: x, clientY: y })
+      if (!id) return
+      useGraphStore.getState().selectNodeIds([id])
+      editNote(id)
+    },
+    [addNoteNode],
+  )
+  const startNote = useCallback(
+    (event: ReactMouseEvent<HTMLElement>) => {
+      // Pressed with the keyboard, there is no pointer to place it with.
+      if (event.detail) showImage(event)
+      else addNoteAt(middleOf(canvas))
+    },
+    [showImage, addNoteAt],
+  )
+  const locked = useCanvasLocked()
+  useCanvasShortcuts({
+    canvas,
+    flow: reactFlowInstance,
+    locked,
+    onAddNode: addNodeAt,
+    onReplaced: hideFormDrawer,
+  })
 
   const {
     removePlaceholderNode,
@@ -108,28 +208,12 @@ function AgentCanvasInner({
     checkAndRemoveExistingPlaceholder,
   } = usePlaceholderManager(reactFlowInstance)
 
-  const { calculateDropdownPosition } = useDropdownPosition(reactFlowInstance)
-
-  const {
-    onConnectStart,
-    onConnectEnd,
-    handleConnect,
-    getConnectionStartContext,
-    shouldPreventClose,
-    onMove,
-    nodeId,
-  } = useConnectionDrag(
+  const { onConnectStart, onConnectEnd, handleConnect } = useConnectionDrag({
     onConnect,
-    showModal,
-    hideModal,
-    setDropdownPosition,
     setCreatedPlaceholderRef,
-    calculateDropdownPosition,
-    removePlaceholderNode,
-    clearActiveDropdown,
     checkAndRemoveExistingPlaceholder,
     reactFlowInstance,
-  )
+  })
 
   const handleCloseSingleDebug = useCallback(() => {
     setSingleDebugNodeId(null)
@@ -139,27 +223,12 @@ function AgentCanvasInner({
   const onPaneClick = useCallback(
     (event: ReactMouseEvent) => {
       hideFormDrawer()
-      if (visible && !shouldPreventClose()) {
-        removePlaceholderNode()
-        hideModal()
-        clearActiveDropdown()
-      }
       if (imgVisible) {
-        addNoteNode(event)
+        addNoteAt({ x: event.clientX, y: event.clientY })
         hideImage()
       }
     },
-    [
-      hideFormDrawer,
-      visible,
-      shouldPreventClose,
-      hideModal,
-      clearActiveDropdown,
-      removePlaceholderNode,
-      imgVisible,
-      addNoteNode,
-      hideImage,
-    ],
+    [hideFormDrawer, imgVisible, addNoteAt, hideImage],
   )
 
   const isPipelineMode = editorMode === 'pipeline'
@@ -194,6 +263,11 @@ function AgentCanvasInner({
     onViewChange: onRuntimeWorkbenchViewChange,
     onSummaryChange: isPipelineMode ? onRuntimeSummaryChange : undefined,
   })
+
+  // Kept outside React for the readers of one node or edge: the open form and
+  // the canvas must not render with every event.
+  const { logEvents, loading: runLoading } = agentRuntimeController
+  useEffect(() => followRun(logEvents, runLoading), [logEvents, runLoading])
 
   const railLastNodeId = isPipelineMode
     ? undefined
@@ -258,150 +332,154 @@ function AgentCanvasInner({
         !element
       )
         return false
-      void reactFlowInstance.fitView({
-        nodes: [node],
-        maxZoom: 1,
-        padding: 0.3,
-      })
+      goToNode(
+        reactFlowInstance,
+        id,
+        canvasSize(stacked ? { run: false } : undefined),
+      )
       element.focus({ preventScroll: true })
       if (element.ownerDocument.activeElement !== element) return false
-      onRuntimeWorkbenchOpenChange(false)
+      // Beside the canvas the log stays open, for the next step one looks at.
+      if (stacked) onRuntimeWorkbenchOpenChange(false)
       return true
     },
-    [onRuntimeWorkbenchOpenChange, reactFlowInstance],
+    [canvasSize, onRuntimeWorkbenchOpenChange, reactFlowInstance, stacked],
   )
 
   return (
-    <div ref={canvas} className="agent-canvas h-full w-full bg-sunken">
-      {/* SVG 标记定义 - 仅用于声明 <defs>，不参与交互或布局 */}
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width={0}
-        height={0}
-        style={{ position: 'absolute', pointerEvents: 'none' }}
-        aria-hidden
-      >
-        <defs>
-          <marker
-            fill="var(--color-accent-solid)"
-            id="selected-marker"
-            viewBox="0 0 40 40"
-            refX="8"
-            refY="5"
-            markerUnits="strokeWidth"
-            markerWidth="20"
-            markerHeight="20"
-            orient="auto-start-reverse"
+    <AgentInstanceContext.Provider value={instance}>
+      <EditorColumns columns={columns} rail={rail}>
+        <div
+          ref={canvas}
+          className="agent-canvas h-full w-full bg-sunken"
+          onPointerEnter={warmNodePicker}
+          onFocus={warmNodePicker}
+          onKeyDownCapture={(event) =>
+            escapeFromNode(event, columns.docked ? hideFormDrawer : undefined)
+          }
+        >
+          {/* SVG 标记定义 - 仅用于声明 <defs>，不参与交互或布局 */}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width={0}
+            height={0}
+            style={{ position: 'absolute', pointerEvents: 'none' }}
+            aria-hidden
           >
-            <path d="M 0 0 L 10 5 L 0 10 z" />
-          </marker>
-          <marker
-            fill="var(--color-fg-disabled)"
-            id="logo"
-            viewBox="0 0 40 40"
-            refX="8"
-            refY="5"
-            markerUnits="strokeWidth"
-            markerWidth="20"
-            markerHeight="20"
-            orient="auto-start-reverse"
-          >
-            <path d="M 0 0 L 10 5 L 0 10 z" />
-          </marker>
-        </defs>
-      </svg>
+            <defs>
+              {ARROWS.map(([id, fill]) => (
+                <marker
+                  key={id}
+                  fill={fill}
+                  id={id}
+                  viewBox="0 0 40 40"
+                  refX="8"
+                  refY="5"
+                  markerUnits="strokeWidth"
+                  markerWidth="20"
+                  markerHeight="20"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 0 L 10 5 L 0 10 z" />
+                </marker>
+              ))}
+            </defs>
+          </svg>
 
-      <AgentInstanceContext.Provider value={instance}>
-        <CanvasContextMenu onDebug={handleShowSingleDebug}>
-          <CanvasFlow
-            running={Boolean(railSendLoading)}
-            onAddNote={showImage}
-            onConnect={handleConnect}
-            onConnectStart={onConnectStart}
-            onConnectEnd={onConnectEnd}
-            onMove={onMove}
-            onNodeClick={onNodeClick}
-            onPaneClick={onPaneClick}
-            onInit={setReactFlowInstance}
-          />
-        </CanvasContextMenu>
-        {/* 下拉节点选择菜单 */}
-        {visible && (
-          <HandleContext.Provider
-            value={
-              getConnectionStartContext() || {
-                nodeId: '',
-                id: '',
-                type: 'source',
-                position: Position.Right,
-                isFromConnectionDrag: true,
-              }
-            }
+          <CanvasContextMenu
+            locked={locked}
+            onDebug={handleShowSingleDebug}
+            onAddNode={addNodeAt}
+            onAddNote={addNoteAt}
+            onPaste={(point) => {
+              if (
+                reactFlowInstance &&
+                pasteClipboard(point, reactFlowInstance.screenToFlowPosition)
+              )
+                hideFormDrawer()
+            }}
+            onFitView={() => {
+              if (reactFlowInstance) fitAll(reactFlowInstance)
+            }}
           >
-            <NextStepDropdown
-              hideModal={() => {
-                removePlaceholderNode()
-                hideModal()
-                clearActiveDropdown()
-              }}
-              position={dropdownPosition}
-              onNodeCreated={onNodeCreated}
-              nodeId={nodeId}
+            <CanvasFlow
+              running={Boolean(railSendLoading)}
+              onAddNode={openPickerFrom}
+              onAddNote={startNote}
+              onConnect={handleConnect}
+              onConnectStart={onConnectStart}
+              onConnectEnd={onConnectEnd}
+              onMove={closeNodePicker}
+              onNodeClick={onNodeClick}
+              onPaneClick={onPaneClick}
+              onInit={setReactFlowInstance}
             />
-          </HandleContext.Provider>
-        )}
+          </CanvasContextMenu>
 
-        <NotebookPen
-          className={`absolute hidden size-6 ${imgVisible ? 'block' : ''}`}
-          ref={ref}
+          {imgVisible && (
+            <div
+              ref={ref}
+              className="pointer-events-none absolute z-10 rounded-radius-md border-2 border-warning-solid bg-warning-soft p-space-xs text-warning-fg shadow-elevation-medium"
+            >
+              <NotebookPen aria-hidden className="size-icon-sm" />
+            </div>
+          )}
+        </div>
+      </EditorColumns>
+      <NodePicker
+        flow={reactFlowInstance}
+        addCanvasNode={addCanvasNode}
+        onNodeCreated={onNodeCreated}
+        onDismissDrop={removePlaceholderNode}
+      />
+
+      <AgentInstanceContext.Provider value={actions}>
+        <ClickedNodeForm
+          open={columns.formShown}
+          onClose={hideFormDrawer}
+          canvasId={canvasId}
+          dock={
+            columns.docks
+              ? {
+                  element: columns.slot,
+                  width: columns.form,
+                  max: columns.formMax,
+                }
+              : undefined
+          }
+          width={columns.docks ? undefined : columns.run}
+          opening={formOpening}
         />
+      </AgentInstanceContext.Provider>
 
-        {formDrawerVisible && (
-          <AgentInstanceContext.Provider value={actions}>
-            <ClickedNodeForm
-              open={formDrawerVisible}
-              onClose={hideFormDrawer}
-              runtimeDrawerVisible={runtimeWorkbenchOpen}
-              canvasId={canvasId}
-            />
-          </AgentInstanceContext.Provider>
-        )}
-
-        {isPipelineMode ? (
-          <PipelineWorkbench
+      {isPipelineMode ? (
+        <PipelineWorkbench
+          open={runtimeWorkbenchOpen}
+          view={runtimeWorkbenchView as PipelineWorkbenchView}
+          controller={pipelineController}
+          width={columns.run}
+          onOpenChange={onRuntimeWorkbenchOpenChange}
+          onViewChange={onRuntimeWorkbenchViewChange}
+        />
+      ) : (
+        <TraceCanvasProvider canvasId={canvasId} locate={locateTraceNode}>
+          <RuntimeWorkbench
             open={runtimeWorkbenchOpen}
-            view={runtimeWorkbenchView as PipelineWorkbenchView}
-            controller={pipelineController}
+            view={runtimeWorkbenchView as RuntimeWorkbenchView}
+            controller={agentRuntimeController}
+            width={columns.run}
             onOpenChange={onRuntimeWorkbenchOpenChange}
             onViewChange={onRuntimeWorkbenchViewChange}
           />
-        ) : (
-          <TraceCanvasProvider canvasId={canvasId} locate={locateTraceNode}>
-            <RuntimeWorkbench
-              open={runtimeWorkbenchOpen}
-              view={runtimeWorkbenchView as RuntimeWorkbenchView}
-              controller={agentRuntimeController}
-              onOpenChange={onRuntimeWorkbenchOpenChange}
-              onViewChange={onRuntimeWorkbenchViewChange}
-            />
-          </TraceCanvasProvider>
-        )}
+        </TraceCanvasProvider>
+      )}
 
-        <SingleDebugSheet
-          open={Boolean(singleDebugNodeId)}
-          canvasId={canvasId}
-          componentId={singleDebugNodeId ?? undefined}
-          onClose={handleCloseSingleDebug}
-        />
-      </AgentInstanceContext.Provider>
-    </div>
-  )
-}
-
-export default function AgentCanvas(props: AgentCanvasProps) {
-  return (
-    <DropdownProvider>
-      <AgentCanvasInner {...props} />
-    </DropdownProvider>
+      <SingleDebugSheet
+        open={Boolean(singleDebugNodeId)}
+        canvasId={canvasId}
+        componentId={singleDebugNodeId ?? undefined}
+        onClose={handleCloseSingleDebug}
+      />
+    </AgentInstanceContext.Provider>
   )
 }

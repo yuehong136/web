@@ -41,6 +41,11 @@ export interface ResourceItemProps {
   leading?: ReactNode
   /** Badge or lozenge describing state. */
   status?: ReactNode
+  /**
+   * What is happening to the item right now, e.g. its files being read. A card
+   * opens from its whole face: links in here need `relative z-10`.
+   */
+  activity?: ReactNode
   /** Secondary facts: counts, owner, updated time. */
   meta?: ReactNode
   /** Row/card actions, e.g. an ActionMenu trigger. Always keyboard reachable. */

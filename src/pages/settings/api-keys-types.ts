@@ -27,30 +27,32 @@ export interface Parameter {
   example?: unknown
 }
 
+/** JSON Schema as OpenAPI 3.0 and 3.1 use it. */
 export interface Schema {
-  type?: string
+  type?: string | string[]
   properties?: Record<string, Schema>
+  additionalProperties?: boolean | Schema
   required?: string[]
   example?: unknown
+  examples?: unknown[]
   default?: unknown
   minimum?: number
   description?: string
   format?: string
   items?: Schema
-  enum?: string[]
+  enum?: unknown[]
+  const?: unknown
+  nullable?: boolean
+  anyOf?: Schema[]
+  oneOf?: Schema[]
+  allOf?: Schema[]
   $ref?: string
 }
 
 export interface RequestBody {
   description?: string
   required?: boolean
-  content: Record<
-    string,
-    {
-      schema?: Schema
-      example?: unknown
-    }
-  >
+  content: Record<string, OpenAPIContent>
 }
 
 export interface Response {
@@ -79,6 +81,7 @@ export interface OpenAPIParameter {
 export interface OpenAPIContent {
   schema?: Schema
   example?: unknown
+  examples?: Record<string, { value?: unknown }>
 }
 
 export interface OpenAPIRequestBody {

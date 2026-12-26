@@ -1,6 +1,6 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Search } from 'lucide-react'
-import type { ComponentProps, ReactNode } from 'react'
+import { useRef, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export interface CommandEntry {
@@ -14,6 +14,7 @@ export interface CommandEntry {
 export interface CommandGroup<Item extends CommandEntry> {
   id: string
   heading?: ReactNode
+  className?: string
   items: Item[]
 }
 
@@ -32,6 +33,8 @@ interface CommandProps<Item extends CommandEntry> {
   multiple?: boolean
   isSelected?: (item: Item) => boolean
   onSelect: (item: Item) => void
+  /** The row that Enter would pick, by keyboard, pointer or a new query. */
+  onHighlight?: (item: Item | undefined) => void
   children: (item: Item) => ReactNode
   empty: ReactNode
   footer?: ReactNode
@@ -42,7 +45,6 @@ interface CommandProps<Item extends CommandEntry> {
 }
 
 const normalize = (text: string) => text.normalize('NFKC').toLocaleLowerCase()
-const identity = (item: CommandEntry) => item.value
 
 /**
  * One search box and a persistent results list inside a dialog or popover.
@@ -60,6 +62,7 @@ export function Command<Item extends CommandEntry>({
   multiple,
   isSelected,
   onSelect,
+  onHighlight,
   children,
   empty,
   footer,
@@ -68,6 +71,14 @@ export function Command<Item extends CommandEntry>({
   listClassName,
 }: CommandProps<Item>) {
   const label = input['aria-label'] ?? input.placeholder
+  // The query follows the field only once an IME commits its text, so a click
+  // before that would act on results of words that are still being chosen.
+  const composing = useRef(false)
+  // Base UI is given the ids. The row someone moved to is then still the same
+  // row, and what Enter picks, when slower results push it down the list.
+  const byId = new Map(
+    groups.flatMap(({ items }) => items.map((item) => [item.value, item])),
+  )
   return (
     <Autocomplete.Root
       inline
@@ -75,8 +86,16 @@ export function Command<Item extends CommandEntry>({
       autoHighlight="always"
       keepHighlight
       loopFocus
-      items={groups.filter((group) => group.items.length > 0)}
-      itemToStringValue={identity}
+      items={groups
+        .filter((group) => group.items.length > 0)
+        .map((group) => ({
+          ...group,
+          items: group.items.map((item) => item.value),
+        }))}
+      onItemHighlighted={
+        onHighlight &&
+        ((id) => onHighlight(id === undefined ? undefined : byId.get(id)))
+      }
       value={searchValue}
       onValueChange={(value, details) => {
         if (
@@ -90,9 +109,10 @@ export function Command<Item extends CommandEntry>({
       }}
       filter={
         searchText
-          ? (item: Item, query) => {
+          ? (id: string, query) => {
+              const item = byId.get(id)
               const needle = normalize(query).trim()
-              if (!needle) return true
+              if (!item || !needle) return true
               const match = item.matchQuery?.(needle)
               if (match !== undefined) return match
               const haystack = normalize(searchText(item))
@@ -122,6 +142,12 @@ export function Command<Item extends CommandEntry>({
               'min-h-[var(--control-height-lg)] min-w-0 flex-1 border-0 bg-transparent px-0 py-space-sm text-sm outline-hidden placeholder:text-fg-subtle focus:ring-0',
               input.className,
             )}
+            onCompositionStart={() => {
+              composing.current = true
+            }}
+            onCompositionEnd={() => {
+              composing.current = false
+            }}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.keyCode === 229) {
                 event.preventBaseUIHandler()
@@ -156,8 +182,12 @@ export function Command<Item extends CommandEntry>({
           }
           onWheel={(event) => event.stopPropagation()}
         >
-          {(group: CommandGroup<Item>) => (
-            <Autocomplete.Group key={group.id} items={group.items}>
+          {(group: Omit<CommandGroup<Item>, 'items'> & { items: string[] }) => (
+            <Autocomplete.Group
+              key={group.id}
+              items={group.items}
+              className={group.className}
+            >
               {group.heading != null && (
                 <Autocomplete.GroupLabel
                   data-command-heading=""
@@ -167,22 +197,25 @@ export function Command<Item extends CommandEntry>({
                 </Autocomplete.GroupLabel>
               )}
               <Autocomplete.Collection>
-                {(item: Item) => (
-                  <Autocomplete.Item
-                    key={item.value}
-                    value={item}
-                    data-value={item.value}
-                    disabled={item.disabled}
-                    aria-selected={isSelected?.(item)}
-                    onClick={(event) => {
-                      event.preventBaseUIHandler()
-                      if (!item.disabled) onSelect(item)
-                    }}
-                    className="relative flex min-h-[var(--control-height)] cursor-pointer items-center gap-space-sm rounded-radius-md px-space-sm py-space-xs text-sm outline-hidden select-none aria-selected:bg-accent-soft data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-fill-hover data-highlighted:text-fg data-highlighted:inset-ring-1 data-highlighted:inset-ring-line-strong [&_svg]:pointer-events-none [&_svg]:shrink-0"
-                  >
-                    {children(item)}
-                  </Autocomplete.Item>
-                )}
+                {(id: string) => {
+                  const item = byId.get(id)
+                  return item ? (
+                    <Autocomplete.Item
+                      key={id}
+                      value={id}
+                      data-value={id}
+                      disabled={item.disabled}
+                      aria-selected={isSelected?.(item)}
+                      onClick={(event) => {
+                        event.preventBaseUIHandler()
+                        if (!item.disabled && !composing.current) onSelect(item)
+                      }}
+                      className="relative flex min-h-[var(--control-height)] cursor-pointer items-center gap-space-sm rounded-radius-md px-space-sm py-space-xs text-sm outline-hidden select-none aria-selected:bg-accent-soft data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-fill-hover data-highlighted:text-fg data-highlighted:inset-ring-1 data-highlighted:inset-ring-line-strong [&_svg]:pointer-events-none [&_svg]:shrink-0"
+                    >
+                      {children(item)}
+                    </Autocomplete.Item>
+                  ) : null
+                }}
               </Autocomplete.Collection>
             </Autocomplete.Group>
           )}

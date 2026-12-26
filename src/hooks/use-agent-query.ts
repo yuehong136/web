@@ -1,6 +1,7 @@
 import { queryOptions, useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { agentAPI } from '@/api/agent'
+import { APIError } from '@/api/client-types'
 import { agentQueryKeys } from './agent-query-keys'
 import {
   adaptAgentFlow,
@@ -41,6 +42,14 @@ export const agentDetailQueryOptions = (agentId: string) =>
     },
   })
 
+/** The request got no answer, which says nothing about the agent. */
+const isOutage = (error: unknown) =>
+  error instanceof APIError &&
+  (error.status === 0 ||
+    error.status === 408 ||
+    error.status === 429 ||
+    error.status >= 500)
+
 export const useFetchAgent = (id?: string) => {
   const agentId = useResolvedAgentId(id)
 
@@ -50,10 +59,12 @@ export const useFetchAgent = (id?: string) => {
   })
 
   const isInitialLoading = query.isPending || (query.isFetching && !query.data)
+  // An editor with unsaved work must not close because a refresh failed.
+  const agent = query.isError && !isOutage(query.error) ? undefined : query.data
 
   return {
-    agent: query.isError ? undefined : query.data,
-    data: query.isError ? undefined : query.data,
+    agent,
+    data: agent,
     isLoading: isInitialLoading,
     isFetching: query.isFetching,
     isError: query.isError,

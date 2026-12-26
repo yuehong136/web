@@ -13,11 +13,16 @@ import { Button } from '@/components/ui/button'
 import { primaryNavItems, moreNavItems } from '@/components/layout/Sidebar'
 import { SidebarUtilities } from '@/components/layout/sidebar-utilities'
 import { BrandMark } from '@/components/layout/brand-mark'
+import {
+  HomeActivityMark,
+  useHomeActivityLabel,
+} from '@/components/layout/home-activity-mark'
 import { SecondaryNavigationContent } from '@/components/patterns/secondary-navigation-content'
 import { WorkbenchQuickActions } from '@/components/layout/workbench-quick-actions'
 import type { SecondaryNavigation } from '@/components/layout/workbench-navigation'
 import { getWorkbenchSection } from '@/components/layout/workbench-section'
 import { useRouteMeta } from '@/components/layout/route-meta'
+import { ROUTES } from '@/constants'
 import { cn } from '@/lib/utils'
 
 interface MobileSidebarSheetProps {
@@ -47,6 +52,7 @@ export const MobileSidebarSheet = ({
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const { section } = useRouteMeta()
+  const homeActivity = useHomeActivityLabel()
   const inMore = (item: NavItem) =>
     pathname === item.href || pathname.startsWith(`${item.href}/`)
   const renderItem = (item: NavItem, active: boolean) => {
@@ -66,6 +72,12 @@ export const MobileSidebarSheet = ({
         >
           <Icon className="size-icon-sm shrink-0" aria-hidden="true" />
           <span className="min-w-0 wrap-anywhere">{t(item.titleKey)}</span>
+          {item.href === ROUTES.HOME && homeActivity && (
+            <>
+              <HomeActivityMark className="ms-auto" />
+              <span className="sr-only">{homeActivity}</span>
+            </>
+          )}
         </Link>
       </li>
     )

@@ -1,56 +1,102 @@
-import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ArrowLeft } from 'lucide-react'
 import { ContextPanel } from '@/components/patterns/context-panel'
-import type { SelectedElement } from '../types'
+import { Button } from '@/components/ui/button'
+import type { KnowledgeGraph } from '@/types/api'
+import type { GraphIndex } from '../graph-index'
+import { relationName, typeName } from '../graph-text'
+import type { GraphSelection } from '../types'
 import { EdgeDetail } from './edge-detail'
+import type { TypeLook } from './graph-node-colors'
 import { NodeDetail } from './node-detail'
+import { TypeGlyph } from './type-glyph'
 
-interface GraphSidePanelProps {
-  selectedElement: SelectedElement | null
+export interface DetailProps {
+  id: string
+  data: KnowledgeGraph
+  index: GraphIndex
+  looks: ReadonlyMap<string, TypeLook>
+  knowledgeBaseId: string
+  onOpenEntity: (id: string) => void
+  onOpenRelation: (id: string) => void
+}
+
+interface GraphSidePanelProps extends Omit<DetailProps, 'id'> {
+  /** For moving the focus here once something was chosen elsewhere. */
+  panelId: string
+  selection: GraphSelection
+  onBack: (() => void) | undefined
   onClose: () => void
-  onNodeNavigate: (nodeId: string) => void
 }
 
 /**
- * Node or edge details floating over the canvas. It stays inside the graph
- * (rather than the page Inspector) so it remains visible in full screen and
- * the canvas keeps its size.
+ * What the graph knows about the selected entity or relation. It stays inside
+ * the graph (rather than the page Inspector) so it remains visible in full
+ * screen, and the canvas keeps its size.
  */
-function GraphSidePanelComponent({
-  selectedElement,
+export function GraphSidePanel({
+  panelId,
+  selection,
+  onBack,
   onClose,
-  onNodeNavigate,
+  ...detail
 }: GraphSidePanelProps) {
   const { t } = useTranslation()
-
-  if (!selectedElement) return null
+  const { index, looks } = detail
+  const { type, id } = selection
+  const node = type === 'node' ? index.nodes.get(id) : undefined
+  const edge = type === 'edge' ? index.edges.get(id) : undefined
 
   return (
-    <div className="absolute top-space-sm right-space-sm bottom-space-sm z-10 flex overflow-hidden rounded-radius-xl border border-line shadow-elevation-high">
+    <div className="kg-panel kg-detail">
       <ContextPanel
+        id={panelId}
+        tabIndex={-1}
+        width="full"
+        className="border-l-0 focus-ring-inset"
+        headerClassName="py-space-sm pr-space-sm"
         title={
-          selectedElement.type === 'node'
-            ? t('knowledge.graph.panel.nodeDetails')
-            : t('knowledge.graph.panel.edgeDetails')
+          node ? (
+            <span className="flex min-h-[var(--control-height-sm)] items-center gap-space-sm">
+              <TypeGlyph look={looks.get(node.type)} />
+              <span className="min-w-0 break-words">{node.label}</span>
+            </span>
+          ) : (
+            <span className="flex min-h-[var(--control-height-sm)] items-center break-words">
+              {(edge && relationName(edge)) ||
+                t('knowledge.graph.panel.relation')}
+            </span>
+          )
+        }
+        description={
+          node
+            ? typeName(node.type) || t('knowledge.graph.legend.untyped')
+            : t('knowledge.graph.panel.relation')
+        }
+        actions={
+          onBack && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onBack}
+              aria-label={t('knowledge.graph.panel.back')}
+              title={t('knowledge.graph.panel.back')}
+            >
+              <ArrowLeft aria-hidden="true" />
+            </Button>
+          )
         }
         onClose={onClose}
         closeLabel={t('knowledge.graph.panel.close')}
-        className="border-l-0"
       >
-        {selectedElement.type === 'node' ? (
-          <NodeDetail
-            element={selectedElement}
-            onNodeNavigate={onNodeNavigate}
-          />
+        {/* A new subject starts at the top, with nothing unfolded. */}
+        {type === 'node' ? (
+          <NodeDetail key={id} id={id} {...detail} />
         ) : (
-          <EdgeDetail
-            element={selectedElement}
-            onNodeNavigate={onNodeNavigate}
-          />
+          <EdgeDetail key={id} id={id} {...detail} />
         )}
       </ContextPanel>
     </div>
   )
 }
-
-export const GraphSidePanel = memo(GraphSidePanelComponent)

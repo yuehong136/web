@@ -18,6 +18,7 @@ import {
 } from './constants'
 import { useQuickEdit } from './use-quick-edit'
 import type { KnowledgeGroupBy, KnowledgeTimeFormat } from './types'
+import { isAnyParsing } from './utils'
 
 export interface KnowledgeDeletion {
   ids: string[]
@@ -46,7 +47,7 @@ export const useKnowledgeListPage = () => {
   const [owners, setOwners] = useState<string[]>([])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [sortDesc, setSortDesc] = useState(true)
-  const [timeFormat, setTimeFormat] = useState<KnowledgeTimeFormat>('detailed')
+  const [timeFormat, setTimeFormat] = useState<KnowledgeTimeFormat>('relative')
   const [editingKnowledgeBase, setEditingKnowledgeBase] =
     useState<KnowledgeBase | null>(null)
   const [deletion, setDeletion] = useState<KnowledgeDeletion | null>(null)
@@ -62,17 +63,23 @@ export const useKnowledgeListPage = () => {
     total: available,
     isLoading,
     isFetching,
+    isPrevious,
     isError,
     refetch,
-  } = useFetchKnowledgeList({
-    // The dataset client collects this window in validated pages of 100.
-    page: owners.length ? 1 : currentPage,
-    page_size: owners.length ? Number.MAX_SAFE_INTEGER : pageSize,
-    owner_ids: owners.length ? owners : undefined,
-    orderby: 'update_time',
-    desc: sortDesc,
-    keywords,
-  })
+  } = useFetchKnowledgeList(
+    {
+      // The dataset client collects this window in validated pages of 100.
+      page: owners.length ? 1 : currentPage,
+      page_size: owners.length ? Number.MAX_SAFE_INTEGER : pageSize,
+      owner_ids: owners.length ? owners : undefined,
+      orderby: 'update_time',
+      desc: sortDesc,
+      keywords,
+      include_parsing_status: true,
+    },
+    // An owner filter reads every page there is: too much to repeat.
+    owners.length ? undefined : isAnyParsing,
+  )
   const { rows: knowledgeBases, total } = ownerPage(
     rows,
     available,
@@ -192,6 +199,9 @@ export const useKnowledgeListPage = () => {
     total,
     isLoading,
     isFetching,
+    // Asking again while documents are parsed is not worth a mark each time.
+    isRefreshing:
+      isFetching && !isLoading && (isPrevious || !isAnyParsing(rows)),
     isError,
     refetch,
     viewMode,

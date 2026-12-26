@@ -98,13 +98,10 @@ export const Pagination: React.FC<PaginationProps> = ({
     }
   }
 
-  const handleEllipsisClick = (type: 'prev' | 'next') => {
-    if (type === 'prev') {
-      handlePageChange(Math.max(1, current - 5))
-    } else {
-      handlePageChange(Math.min(totalPages, current + 5))
-    }
-  }
+  const ellipsisTarget = (type: 'prev' | 'next') =>
+    type === 'prev'
+      ? Math.max(1, current - 5)
+      : Math.min(totalPages, current + 5)
 
   if (totalPages <= 0) return null
 
@@ -128,6 +125,7 @@ export const Pagination: React.FC<PaginationProps> = ({
         size="icon-sm"
         onClick={() => handlePageChange(current - 1)}
         disabled={current <= 1 || disabled}
+        aria-label={t('common.previousPage')}
         className="h-8 w-8"
         style={{
           backgroundColor: 'var(--color-surface)',
@@ -142,16 +140,16 @@ export const Pagination: React.FC<PaginationProps> = ({
       <div className="flex items-center gap-1">
         {pageNumbers.map((page, index) => {
           if (page === 'prev-ellipsis' || page === 'next-ellipsis') {
+            const target = ellipsisTarget(
+              page === 'prev-ellipsis' ? 'prev' : 'next',
+            )
             return (
               <Button
                 key={`${page}-${index}`}
                 variant="ghost"
                 size="icon-sm"
-                onClick={() =>
-                  handleEllipsisClick(
-                    page === 'prev-ellipsis' ? 'prev' : 'next',
-                  )
-                }
+                aria-label={String(target)}
+                onClick={() => handlePageChange(target)}
                 disabled={disabled}
                 className="h-8 w-8"
                 style={{
@@ -172,6 +170,7 @@ export const Pagination: React.FC<PaginationProps> = ({
               size="icon-sm"
               onClick={() => handlePageChange(page)}
               disabled={disabled}
+              aria-current={isActive ? 'page' : undefined}
               className={cn(
                 'h-8 min-w-[32px] px-2 font-medium',
                 isActive && 'font-semibold',
@@ -195,6 +194,7 @@ export const Pagination: React.FC<PaginationProps> = ({
         size="icon-sm"
         onClick={() => handlePageChange(current + 1)}
         disabled={current >= totalPages || disabled}
+        aria-label={t('common.nextPage')}
         className="h-8 w-8"
         style={{
           backgroundColor: 'var(--color-surface)',

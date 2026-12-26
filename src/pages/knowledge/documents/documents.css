@@ -1,0 +1,45 @@
+/* Rows that answer the previous page or filter: still readable, and quiet.
+ * The delay keeps a quick answer from flickering. */
+.document-rows {
+  transition: opacity var(--motion-panel) var(--ease-out);
+}
+.document-rows[data-stale] {
+  opacity: 0.5;
+  transition-delay: var(--motion-fast);
+}
+
+/* A switch that has moved and is still being saved: a ring turns on its
+ * thumb, unless the answer is back before anyone would look. */
+.document-switch[aria-busy='true'] {
+  cursor: progress;
+}
+.document-switch > span::after {
+  position: absolute;
+  inset: 0.125rem;
+  border: 1.5px solid var(--color-surface);
+  border-top-color: transparent;
+  border-radius: inherit;
+  content: '';
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+.document-switch[data-checked] > span::after {
+  border-color: var(--color-accent-solid);
+  border-top-color: transparent;
+}
+.document-switch[aria-busy='true'] > span::after {
+  opacity: 1;
+  transition-delay: var(--motion-panel);
+  animation: document-switch-sync 0.8s linear infinite;
+}
+.document-switch > span {
+  position: relative;
+}
+@keyframes document-switch-sync {
+  to {
+    rotate: 1turn;
+  }
+}
+[data-motion='reduced'] .document-switch[aria-busy='true'] > span::after {
+  animation: none;
+}

@@ -16,6 +16,10 @@ import { NavigationFlyout } from '@/components/patterns/navigation-flyout'
 import { SecondaryNavigationContent } from '@/components/patterns/secondary-navigation-content'
 import { WorkbenchQuickActions } from '@/components/layout/workbench-quick-actions'
 import { BrandGlyph } from '@/components/layout/brand-glyph'
+import {
+  HomeActivityMark,
+  useHomeActivityLabel,
+} from '@/components/layout/home-activity-mark'
 import { Button } from '@/components/ui/button'
 import {
   getCommandShortcutKeys,
@@ -54,6 +58,8 @@ export const Sidebar = ({
 }: SidebarProps) => {
   const { t } = useTranslation()
   const { pathname } = useLocation()
+  const homeActivity = useHomeActivityLabel()
+  const homeActivityId = React.useId()
   const scope = `${pathname}:${secondaryCollapsed}`
   const [preview, setPreview] = React.useState<{
     scope: string
@@ -90,6 +96,7 @@ export const Sidebar = ({
           const definition = navigation[itemSection]
           const title = t(item.titleKey)
           const Icon = item.icon
+          const activity = item.href === ROUTES.HOME ? homeActivity : undefined
           const link = (
             <Link
               to={item.href}
@@ -118,6 +125,7 @@ export const Sidebar = ({
                 links[next]?.focus()
               }}
               aria-label={title}
+              aria-describedby={activity && homeActivityId}
               aria-current={section === itemSection ? 'page' : undefined}
               className={cn(
                 'flex min-h-[var(--nav-rail-item)] w-full items-center justify-center rounded-radius-lg transition-colors focus-visible:ring-2 focus-visible:ring-line-focus focus-visible:outline-hidden focus-visible:ring-inset motion-reduce:transition-none',
@@ -126,7 +134,17 @@ export const Sidebar = ({
                   : 'text-fg-muted hover:bg-fill-hover hover:text-fg',
               )}
             >
-              <Icon className="size-icon-md" aria-hidden="true" />
+              <span className="relative">
+                <Icon className="size-icon-md" aria-hidden="true" />
+                {activity && (
+                  <>
+                    <HomeActivityMark className="absolute -top-space-2xs -right-space-xs" />
+                    <span id={homeActivityId} className="sr-only">
+                      {activity}
+                    </span>
+                  </>
+                )}
+              </span>
             </Link>
           )
           return secondaryCollapsed ? (
@@ -160,7 +178,7 @@ export const Sidebar = ({
           ) : (
             <Tooltip
               key={item.href}
-              content={title}
+              content={activity ? `${title}\n${activity}` : title}
               side="right"
               sideOffset={12}
               delayDuration={100}

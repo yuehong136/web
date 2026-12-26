@@ -187,6 +187,7 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
         }}
       >
         <MultiValueTrigger
+          aria-label={showLabel ? labelText : undefined}
           {...control}
           disabled={disabled}
           selections={selectedIds.map((id, index) => {

@@ -16,21 +16,28 @@ import {
 } from 'lucide-react'
 import { ROUTES } from '@/constants'
 import { navItems } from '@/components/layout/sidebar-config'
+import { settingsPages } from '@/pages/settings/settings-registry'
 import { setTheme, Theme } from '@/themes'
 import { getCommandShortcutKeys } from './keyboard'
+import { matchesQuery } from './match'
 import { ProductCommandId, type ProductCommand } from './types'
 
 /** Result groups, in display order. */
 export const PALETTE_GROUPS = [
+  'recent',
   'conversations',
   'knowledge',
   'apps',
+  'agents',
+  'connectors',
   'navigation',
   'commands',
+  'settings',
+  'ask',
 ] as const
 export type PaletteGroup = (typeof PALETTE_GROUPS)[number]
 
-/** What the scope switch narrows to; `commands` covers navigation too. */
+/** What the scope switch narrows to. */
 export const PALETTE_SCOPES = [
   'all',
   'conversations',
@@ -40,10 +47,17 @@ export const PALETTE_SCOPES = [
 ] as const
 export type PaletteScope = (typeof PALETTE_SCOPES)[number]
 
+/** Groups that share a scope with others; asking belongs to every scope. */
+const sharedScopes: Partial<Record<PaletteGroup, PaletteScope>> = {
+  recent: 'commands',
+  agents: 'apps',
+  connectors: 'apps',
+  settings: 'commands',
+  navigation: 'commands',
+}
+
 export const groupInScope = (group: PaletteGroup, scope: PaletteScope) =>
-  scope === 'all' ||
-  group === scope ||
-  (scope === 'commands' && group === 'navigation')
+  scope === 'all' || group === 'ask' || (sharedScopes[group] ?? group) === scope
 
 export interface PaletteItem {
   /** Stable item identity; command items keep their command id in it. */
@@ -57,22 +71,15 @@ export interface PaletteItem {
   icon: React.ReactNode
   /** Extra text that matches the query without being shown. */
   keywords?: string
+  /** The name it is remembered by: the path of a page, or a command's own. */
+  recent?: string
   disabled?: boolean
   run: () => void
 }
 
-const normalize = (value: string) => value.trim().toLocaleLowerCase()
-
-/** Every whitespace-separated term of the query appears in the text. */
-export const matchesQuery = (text: string, query: string) => {
-  const terms = normalize(query).split(/\s+/).filter(Boolean)
-  const haystack = normalize(text)
-  return terms.every((term) => haystack.includes(term))
-}
-
 /** Marks the first occurrence of the whole query, case-insensitively. */
 export const highlightMatch = (text: string, query: string) => {
-  const needle = normalize(query)
+  const needle = query.trim().toLocaleLowerCase()
   const index = needle ? text.toLocaleLowerCase().indexOf(needle) : -1
   if (index < 0) return text
   return (
@@ -106,11 +113,23 @@ const navigationCommands = new Set<ProductCommandId>([
   ProductCommandId.NAVIGATE_SETTINGS,
 ])
 
-/** Registry commands are already covered by `NAVIGATE_*`. */
-const commandRoutes = new Set<string>([ROUTES.HOME, ROUTES.SEARCH])
+/** Remembered as the page they open, or as themselves; "back" is neither. */
+const commandRecents: Partial<Record<ProductCommandId, string>> = {
+  [ProductCommandId.NAVIGATE_HOME]: ROUTES.HOME,
+  [ProductCommandId.NAVIGATE_SEARCH]: ROUTES.SEARCH,
+  [ProductCommandId.NEW_CONVERSATION]: 'new-conversation',
+  [ProductCommandId.TOGGLE_SIDEBAR]: 'toggle-sidebar',
+}
+
+/** Listed already: two by `NAVIGATE_*`, the connectors as a settings page. */
+const listedElsewhere = new Set<string>([
+  ROUTES.HOME,
+  ROUTES.SEARCH,
+  ROUTES.MCP_SERVERS,
+])
 
 /**
- * Registered product commands, the workspace destinations and the theme
+ * Registered product commands, the workspace and settings pages and the theme
  * switch, filtered by the query. Data-backed results live in
  * `palette-entity-items`.
  */
@@ -137,22 +156,39 @@ export const usePaletteCommandItems = ({
         keys: getCommandShortcutKeys(command.id),
         icon: icon(commandIcons[command.id] ?? ArrowRight),
         keywords: command.id,
+        recent: commandRecents[command.id],
         disabled: command.isEnabled?.() === false,
         run: () => onExecute(command),
       }))
     const destinations = navItems
-      .filter((item) => !commandRoutes.has(item.href))
+      .filter((item) => !listedElsewhere.has(item.href))
       .map<PaletteItem>((item) => ({
         value: `navigation ${item.href}`,
         group: 'navigation',
         title: t('desktop.commands.goTo', { name: t(item.titleKey) }),
         icon: icon(item.icon as LucideIcon),
         keywords: item.href,
+        recent: item.href,
         run: () => {
           navigate(item.href)
           onClose()
         },
       }))
+    const settings = settingsPages.map<PaletteItem>((page) => ({
+      value: `settings ${page.path}`,
+      group: 'settings',
+      title: t(`layout.pageTitles.${page.title}`),
+      // Search lists them under a heading that says so; the recents do not.
+      subtitle: query.trim() ? undefined : t('layout.pageTitles.settings'),
+      meta: page.admin ? t('desktop.commands.palette.admin') : undefined,
+      icon: icon(page.icon),
+      keywords: page.keywords,
+      recent: page.path,
+      run: () => {
+        navigate(page.path)
+        onClose()
+      },
+    }))
     const themes = (
       [
         [Theme.LIGHT, Sun, 'desktop.commands.themeLight'],
@@ -165,13 +201,45 @@ export const usePaletteCommandItems = ({
       title: t(key),
       icon: icon(Icon),
       keywords: `theme ${theme}`,
+      recent: `theme-${theme}`,
       run: () => {
         setTheme(theme)
         onClose()
       },
     }))
-    return [...registered, ...destinations, ...themes].filter((item) =>
-      matchesQuery(`${item.title} ${item.keywords ?? ''}`, query),
+    return [...registered, ...destinations, ...settings, ...themes].filter(
+      (item) => matchesQuery(`${item.title} ${item.keywords ?? ''}`, query),
     )
   }, [commands, navigate, onClose, onExecute, query, t])
+}
+
+const RECENT_LIMIT = 5
+
+/**
+ * Before anything is typed, the pages and commands used last come first, each
+ * taken out of its own group. Settings pages show here or as search results:
+ * the full list of them is the settings menu.
+ */
+export const leadWithRecent = (
+  items: PaletteItem[],
+  recents: readonly string[],
+  pathname: string,
+): PaletteItem[] => {
+  const recent = new Set<PaletteItem>()
+  for (const id of recents) {
+    const item = items.find(
+      (candidate) =>
+        candidate.recent === id ||
+        // A page inside a settings page counts as that page.
+        (candidate.group === 'settings' && id.startsWith(candidate.recent!)),
+    )
+    const isHere = item?.recent?.startsWith('/')
+      ? pathname.startsWith(item.recent)
+      : item?.disabled
+    if (item && !isHere && recent.size < RECENT_LIMIT) recent.add(item)
+  }
+  return [
+    ...[...recent].map((item) => ({ ...item, group: 'recent' as const })),
+    ...items.filter((item) => !recent.has(item) && item.group !== 'settings'),
+  ]
 }

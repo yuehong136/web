@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
-import type { HomeLocalThread } from '../hooks/use-home-local-threads'
+import type { HomeLocalThread } from '../session/home-session'
 import { useHomeChatOptions } from '../hooks/use-home-chat-options'
 import { homeMessageIdentity } from '../utils/model-identity'
 import {

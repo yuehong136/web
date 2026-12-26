@@ -1,35 +1,36 @@
-import { useEffect, useRef, useState } from 'react'
+import { useStore } from 'zustand'
+import { apiClient } from '@/api/client'
 import type { ImageReferenceLimits } from '@/api/llm-provider-types'
 import { fitsReference } from '@/pages/images/draft'
+import {
+  isUploading,
+  resolveSlots,
+  type DrawingDraft,
+  type UploadSlot,
+} from '@/pages/images/drawing-draft'
 import { useUploadImage } from '@/hooks/use-image-generation-request'
 
 export const imageTypes = ['image/png', 'image/jpeg', 'image/webp']
-export type UploadSlot = {
-  file: File
-  id?: string
-  failed?: boolean
-}
 
-export function resolveSlots(slots: UploadSlot[]) {
-  const ids = slots.flatMap((slot) => (slot.id ? [slot.id] : []))
-  return ids.length === slots.length ? ids : undefined
-}
-
+/** The uploads belong to the draft: they go on, and are attached, without the page. */
 export function useReferenceUploads({
+  drawing: { state },
   room,
   limits,
   append,
   warn,
 }: {
+  drawing: DrawingDraft
   room: number
   limits?: ImageReferenceLimits
   append: (files: string[]) => void
   warn: (issue: string) => void
 }) {
   const upload = useUploadImage()
-  const [slots, setSlots] = useState<UploadSlot[]>([])
-  const active = useRef<AbortController | null>(null)
-  useEffect(() => () => active.current?.abort(), [])
+  const slots = useStore(state, (drawing) => drawing.slots)
+  const setSlots = (slots: UploadSlot[]) => state.setState({ slots })
+  const chosen = () => state.getState().slots
+  const isRunning = () => isUploading(chosen())
 
   // Stage the entire selection. A failed first upload must never let a later
   // reference become the edit target until the user removes the failed slot.
@@ -40,34 +41,30 @@ export function useReferenceUploads({
     if (ids.length) append(ids)
   }
   const run = async (initial: UploadSlot[]) => {
-    if (active.current) return
-    const controller = new AbortController()
-    active.current = controller
+    if (isRunning()) return
+    const isOwner = apiClient.captureOwner()
     const next = [...initial]
     setSlots(initial)
-    try {
-      for (const [index, slot] of next.entries()) {
-        if (slot.failed || slot.id) continue
-        try {
-          const { id } = await upload.mutateAsync(slot.file)
-          if (!/^[0-9a-f]{32}$/.test(id)) throw new Error()
-          next[index] = { ...slot, id }
-        } catch {
-          next[index] = { ...slot, failed: true }
-        }
-        if (controller.signal.aborted) return
-        setSlots([...next])
+    for (const [index, slot] of next.entries()) {
+      if (slot.failed || slot.id) continue
+      try {
+        // The next picture must not go to whoever has signed in meanwhile.
+        if (!isOwner()) throw new Error()
+        const { id } = await upload.mutateAsync(slot.file)
+        if (!/^[0-9a-f]{32}$/.test(id)) throw new Error()
+        next[index] = { ...slot, id }
+      } catch {
+        next[index] = { ...slot, failed: true }
       }
-      finish(next)
-    } finally {
-      active.current = null
+      setSlots([...next])
     }
+    finish(next)
   }
 
   return {
     slots,
     add: (files: File[]) => {
-      if (slots.length || !files.length || active.current) return
+      if (chosen().length || !files.length) return
       if (files.length > room) return warn('limit')
       if (files.some((file) => !imageTypes.includes(file.type)))
         return warn('badUpload')
@@ -88,7 +85,7 @@ export function useReferenceUploads({
       )
     },
     remove: (index: number) => {
-      if (!active.current) finish(slots.filter((_, i) => i !== index))
+      if (!isRunning()) finish(slots.filter((_, i) => i !== index))
     },
   }
 }

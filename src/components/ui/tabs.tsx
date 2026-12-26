@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
 import { cn } from '@/lib/utils'
 import {
+  segmentedIndicatorClass,
   segmentedItemVariants,
   segmentedListVariants,
 } from './segmented-variants'
@@ -46,7 +47,7 @@ Tabs.displayName = 'Tabs'
 export const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   TabsListProps
->(({ className, variant = 'underline', ...props }, ref) => (
+>(({ className, variant = 'underline', children, ...props }, ref) => (
   <TabsVariantContext.Provider value={variant}>
     <TabsPrimitive.List
       ref={ref}
@@ -56,11 +57,23 @@ export const TabsList = React.forwardRef<
         variant === 'segmented'
           ? segmentedListVariants()
           : // DreamJira tab bar: text tabs over a hairline, 16px apart.
-            'inline-flex min-h-[var(--control-height-lg)] max-w-full items-stretch gap-space-md border-b border-line',
+            'relative isolate inline-flex min-h-[var(--control-height-lg)] max-w-full items-stretch gap-space-md border-b border-line',
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      <TabsPrimitive.Indicator
+        data-slot="sliding-indicator"
+        aria-hidden="true"
+        className={
+          variant === 'segmented'
+            ? segmentedIndicatorClass
+            : // The tab's own box, so the line stays with a wrapped row.
+              'sliding-indicator border-b-2 border-fg'
+        }
+      />
+    </TabsPrimitive.List>
   </TabsVariantContext.Provider>
 ))
 TabsList.displayName = 'TabsList'
@@ -84,12 +97,12 @@ export const TabsTrigger = React.forwardRef<
         variant === 'segmented'
           ? segmentedItemVariants()
           : [
-              // The 2px indicator overlaps the bar's hairline.
-              '-mb-px inline-flex shrink-0 items-center justify-center gap-space-xs border-b-2 border-transparent px-space-2xs text-sm font-medium whitespace-nowrap text-fg-muted',
-              'outline-hidden transition-colors duration-(--motion-fast) motion-reduce:transition-none',
+              // The 2px line overlaps the bar's hairline. It slides on its own.
+              '-mb-px inline-flex shrink-0 items-center justify-center gap-space-xs border-b-2 border-transparent px-space-2xs text-sm font-medium whitespace-nowrap text-fg-muted forced-colors:border-0',
+              'transition-colors duration-(--motion-fast) motion-reduce:transition-none',
               'focus-ring-inset hover:text-fg focus-visible:rounded-radius-sm',
               'disabled:pointer-events-none disabled:opacity-50',
-              'data-active:border-fg data-active:text-fg',
+              'data-active:text-fg',
               "[&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-icon-sm",
             ],
         className,

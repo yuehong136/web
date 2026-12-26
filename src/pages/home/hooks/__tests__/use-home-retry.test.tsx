@@ -1,6 +1,7 @@
-import { act, useRef } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createTranscriptStore } from '@/lib/chat/transcript-store'
 import type { ChatMessage } from '../../types'
 import { useHomeRetry } from '../use-home-retry'
 
@@ -32,23 +33,23 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-async function setup(send: Parameters<typeof useHomeRetry>[0]['send']) {
+async function setup(
+  send: Parameters<typeof useHomeRetry>[0]['send'],
+  messages = thread,
+) {
   const shown: ChatMessage[][] = []
-  let retry!: (id: string) => boolean
+  let retry!: ReturnType<typeof useHomeRetry>
+  const transcript = createTranscriptStore(messages)
+  transcript.shown.subscribe((state) => shown.push(state.messages))
   function Probe() {
-    const messagesRef = useRef(thread)
-    retry = useHomeRetry({
-      messagesRef,
-      updateMessages: (next) => {
-        messagesRef.current = next
-        shown.push(next)
-      },
-      send,
-    })
+    retry = useHomeRetry({ transcript, send })
     return null
   }
   await act(async () => root.render(<Probe />))
-  return { shown, retry: (id: string) => retry(id) }
+  return {
+    shown,
+    retry: (...args: Parameters<typeof retry>) => retry(...args),
+  }
 }
 
 it('asks the newest question again in place of its failed answer', async () => {
@@ -71,4 +72,24 @@ it('only retries the newest answer and restores the thread when refused', async 
   expect(send).not.toHaveBeenCalled()
   expect(retry('a2')).toBe(false)
   expect(shown.at(-1)).toBe(thread)
+})
+
+it('keeps a finished answer to return to, unless its question was edited', async () => {
+  const send = vi.fn(() => Promise.resolve())
+  const answered = [...thread.slice(0, 4), message('a2', 'assistant', 'Done')]
+  const { retry } = await setup(send, answered)
+
+  expect(retry('a2')).toBe(true)
+  expect(send).toHaveBeenLastCalledWith('Second question', [], {
+    regenerate: true,
+    restore: answered,
+  })
+
+  const edit = await setup(send, answered)
+  expect(edit.retry('a2', 'Second question, rephrased')).toBe(true)
+  expect(edit.shown.at(-1)?.map((item) => item.id)).toEqual(['a0', 'q1', 'a1'])
+  expect(send).toHaveBeenLastCalledWith('Second question, rephrased', [], {
+    regenerate: true,
+    edited: true,
+  })
 })

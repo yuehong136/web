@@ -1,9 +1,8 @@
 import {
   createContext,
   useContext,
-  lazy,
+  useEffect,
   memo,
-  Suspense,
   useMemo,
   useState,
   type ReactNode,
@@ -15,6 +14,7 @@ import { TranscriptRow } from '@/components/chat/chat-transcript'
 import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
 import { shouldTypeOut } from '@/components/chat/typing-heuristics'
 import { TypingText } from '@/components/patterns/chat/typing-text'
+import { whenSettled } from '@/lib/idle'
 import { useTranscriptMessage } from '@/lib/chat/transcript-store'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { extractThinkContent } from '@/utils/think-utils'
@@ -40,15 +40,21 @@ import {
   UserAvatar,
 } from './runtime-chat-renderers'
 import { RuntimeToolOutputs } from './runtime-tool-outputs'
+import { SubmittedAnswers } from './submitted-answers'
 
 // Only a shared visit supplies this renderer and its credentials.
 export const SharedTrace = createContext<((id: string) => ReactNode) | null>(
   null,
 )
 
-// The form a paused run asks its visitor to fill in. Most conversations never
-// show one, and it brings the form library with it, so it loads on demand.
-const AwaitingInputsForm = lazy(() => import('../../debug-content'))
+// The form a paused run asks its visitor to fill in. It is fetched while the
+// first run is under way, so that it is there when the run stops to ask.
+const AwaitingInputForm = lazyPanel(
+  async () => ({
+    default: (await import('./awaiting-input-form')).AwaitingInputForm,
+  }),
+  <ChatBubbleLoading />,
+)
 
 const AgentXCardRenderer = lazyPanel(async () => ({
   default: (await import('../../x-card/agent-x-card-renderer'))
@@ -124,6 +130,10 @@ function RuntimeMessageRow({
   const [typed, setTyped] = useState(false)
   const isUser = message.role === 'user'
   const isStreaming = Boolean(message.isStreaming)
+  useEffect(
+    () => (isStreaming ? whenSettled(AwaitingInputForm.preload) : undefined),
+    [isStreaming],
+  )
   const references = useMemo(
     () => getReferenceChunks(message.reference),
     [message.reference],
@@ -193,7 +203,9 @@ function RuntimeMessageRow({
     <div className="space-y-space-sm" data-runtime-chat-row>
       {isUser ? (
         <>
-          {message.content ? (
+          {message.answers ? (
+            <SubmittedAnswers answers={message.answers} />
+          ) : message.content ? (
             <div className="break-words whitespace-pre-wrap">
               {message.content}
             </div>
@@ -249,21 +261,12 @@ function RuntimeMessageRow({
             <RuntimeChatMarkdown content={message.tips} streaming={false} />
           ) : null}
           {message.awaitingInputs?.length && latest ? (
-            <div className="mt-space-md rounded-radius-md border border-line bg-surface p-space-sm">
-              <Suspense fallback={<ChatBubbleLoading />}>
-                <AwaitingInputsForm
-                  canvasId={canvasId}
-                  parameters={message.awaitingInputs}
-                  prefillValues
-                  ok={(values) => onSubmitAwaitingInputs(message.id, values)}
-                  isNext={false}
-                  loading={running}
-                  btnText={t('agent.explore.submitContinue')}
-                  className="min-h-0"
-                  maxHeight="max-h-none"
-                />
-              </Suspense>
-            </div>
+            <AwaitingInputForm
+              canvasId={canvasId}
+              inputs={message.awaitingInputs}
+              loading={running}
+              onSubmit={(values) => onSubmitAwaitingInputs(message.id, values)}
+            />
           ) : null}
 
           {sharedTrace &&

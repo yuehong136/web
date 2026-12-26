@@ -119,8 +119,8 @@ export const LocalModelFields = (props: LocalModelFieldsProps) => {
             type="button"
             aria-label={t(
               props.showApiKey
-                ? 'auth.login.hidePassword'
-                : 'auth.login.showPassword',
+                ? 'settings.admin.login.hidePassword'
+                : 'settings.admin.login.showPassword',
             )}
             onClick={() => props.onShowApiKeyChange(!props.showApiKey)}
             className="absolute top-1/2 right-3 -translate-y-1/2 text-fg-subtle hover:text-fg-muted"

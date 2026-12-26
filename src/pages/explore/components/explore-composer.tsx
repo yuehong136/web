@@ -1,12 +1,17 @@
-import { useCallback, type ReactNode } from 'react'
+import { useCallback, type ReactNode, type Ref } from 'react'
 import { Globe, Paperclip, Telescope } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { ChatComposer } from '@/components/chat/chat-composer'
+import {
+  ChatComposer,
+  type ChatComposerRef,
+} from '@/components/chat/chat-composer'
+import { ComposerQuote } from '@/components/chat/composer-quote'
 import { useModelIdentity } from '@/components/models/model-identity'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { PromptInputButton } from '@/components/patterns/chat/prompt-input'
 import { PromptInputAttachments } from '@/components/patterns/chat/prompt-input-attachments'
+import { UploadFailedHint } from '@/components/patterns/chat/upload-failed-hint'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip } from '@/components/ui/tooltip'
 import { uploadConfig, type UploadFile } from '@/config/chat'
@@ -53,10 +58,18 @@ export function ExploreAppModel({ reference }: { reference: string }) {
 }
 
 export interface ExploreComposerProps {
+  inputRef?: Ref<ChatComposerRef>
+  /** Below a thread, or in the middle of a new conversation. */
+  placement: 'thread' | 'empty'
   value: string
   onChange: (value: string) => void
+  /** The passage of an answer the question is about. */
+  quote?: string
+  onQuoteRemove?: () => void
   onSubmit: (message: string) => void
   onStop: () => void
+  /** Takes the message while an answer runs, to be sent after it. */
+  onQueue: (message: string) => void
   isStreaming: boolean
   disabled: boolean
   canSubmit: boolean
@@ -95,7 +108,7 @@ export function ExploreDraftComposer({
   ...composer
 }: Omit<ExploreComposerProps, 'value' | 'onChange' | 'canSubmit'> & {
   draft: ExploreDraft
-  /** No run, history load or upload is in the way. */
+  /** No run, history load, running or failed upload is in the way. */
   canSend: boolean
 }) {
   const value = useExploreDraftText(draft)
@@ -117,10 +130,15 @@ export function ExploreDraftComposer({
 
 /** The shared composer with attachments, research toggles, the app model and send. */
 export function ExploreComposer({
+  inputRef,
+  placement,
   value,
   onChange,
+  quote = '',
+  onQuoteRemove,
   onSubmit,
   onStop,
+  onQueue,
   isStreaming,
   disabled,
   canSubmit,
@@ -136,12 +154,21 @@ export function ExploreComposer({
   model,
 }: ExploreComposerProps) {
   const { t } = useTranslation()
+  // The queue holds text: files would have to be chosen anew.
+  const queueBlocked = uploads.files.length ? t('chat.queue.files') : undefined
   return (
     <ChatComposer
-      className="tide-composer"
+      ref={inputRef}
+      className="tide-composer @container"
       value={value}
       onChange={onChange}
-      placeholder={t('explore.sender.placeholder')}
+      placeholder={t(
+        quote
+          ? 'chat.quote.placeholder'
+          : isStreaming && !queueBlocked
+            ? 'chat.queue.placeholder'
+            : 'explore.sender.placeholder',
+      )}
       disabled={disabled}
       // The page decides when a turn can go: text, or attachments alone.
       allowEmpty={canSubmit}
@@ -156,6 +183,8 @@ export function ExploreComposer({
         onSubmit(message)
         onAttachmentsOpenChange(false)
       }}
+      onQueue={onQueue}
+      queueBlocked={queueBlocked}
       onPasteFile={(files) => {
         onAttachmentsOpenChange(true)
         for (const file of Array.from(files)) uploads.add(file)
@@ -165,10 +194,24 @@ export function ExploreComposer({
         stop: t('explore.sender.stop'),
       }}
       slots={{
-        hint: false,
+        hint:
+          uploads.hasError && !uploads.uploading ? (
+            <UploadFailedHint
+              trayOpen={attachmentsOpen}
+              onOpenTray={() => onAttachmentsOpenChange(true)}
+            >
+              {t('explore.sender.uploadErrorHint')}
+            </UploadFailedHint>
+          ) : placement === 'empty' ? (
+            false
+          ) : undefined,
+        quote: onQuoteRemove && (
+          <ComposerQuote quote={quote} onRemove={onQuoteRemove} />
+        ),
         attachments: attachmentsOpen ? (
           <PromptInputAttachments
             files={uploads.files}
+            focusFailedOnOpen={uploads.hasError && !dragging}
             describe={(file) => getAttachmentStatusLabel(file, t)}
             labels={{
               title: t('explore.sender.uploadFile'),
@@ -237,11 +280,7 @@ export function ExploreComposer({
                 <Spinner size="sm" />
                 {t('explore.sender.uploading')}
               </span>
-            ) : uploads.hasError ? (
-              <span className="text-danger-fg">
-                {t('explore.sender.uploadErrorHint')}
-              </span>
-            ) : uploads.readyCount > 0 ? (
+            ) : uploads.readyCount > 0 && !uploads.hasError ? (
               <span className="truncate">
                 {t('explore.sender.attachmentsReady', {
                   count: uploads.readyCount,
@@ -250,7 +289,7 @@ export function ExploreComposer({
               </span>
             ) : null}
             {model && (
-              <span className="hidden min-w-0 items-center gap-space-xs truncate sm:inline-flex">
+              <span className="hidden min-w-0 items-center gap-space-xs truncate @md:inline-flex">
                 {model}
               </span>
             )}

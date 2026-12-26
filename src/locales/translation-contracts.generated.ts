@@ -3,6 +3,9 @@
 export interface TranslationContracts {
   layout: {
     brandName: undefined
+    'homeActivity.interrupted': undefined
+    'homeActivity.ready': undefined
+    'homeActivity.running': undefined
     'invitations.pending': { count: number }
     'invitations.title': undefined
     'nav.agents': undefined
@@ -236,6 +239,7 @@ export interface TranslationContracts {
     'document.baseline': undefined
     'document.cards': undefined
     'document.chart': undefined
+    'document.columns': undefined
     'document.cost': undefined
     'document.dataset': undefined
     'document.date': undefined

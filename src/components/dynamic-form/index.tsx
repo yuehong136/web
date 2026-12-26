@@ -97,8 +97,8 @@ const PasswordInput = React.forwardRef<
             type="button"
             aria-label={t(
               showPassword
-                ? 'auth.login.hidePassword'
-                : 'auth.login.showPassword',
+                ? 'settings.admin.login.hidePassword'
+                : 'settings.admin.login.showPassword',
             )}
             onClick={() => setShowPassword(!showPassword)}
             className="focus:outline-hidden"
@@ -300,6 +300,7 @@ const renderField = (
                 disabled={field.disabled}
                 onChange={fieldProps.onChange}
                 placeholder={field.placeholder}
+                splitCommas={field.splitCommas}
               />
             </div>
           )}

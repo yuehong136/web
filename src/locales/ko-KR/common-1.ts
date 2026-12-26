@@ -129,4 +129,13 @@ export const translations = {
   'common.imageEditor.failed':
     '선택 영역을 저장하지 못했습니다. 칠한 부분은 남아 있습니다. 다시 시도하세요.',
   'common.modelPicker.capabilities.video_generation': '동영상 생성',
+  'common.notifications': '알림',
+  'common.tagEditor.placeholder': '입력 후 Enter',
+  'common.fileUploader.dropCount_one': '놓으면 파일 {{count}}개 추가',
+  'common.fileUploader.dropCount_other': '놓으면 파일 {{count}}개 추가',
+  'common.fileUploader.rejected': '이 파일은 여기에 추가할 수 없습니다',
+  'common.fileUploader.limit': '파일당 최대 {{size}}, 최대 {{count}}개',
+  'common.fileUploader.addMore': '파일 더 추가',
+  'common.fileUploader.addMoreHint': '여기로 끌어오거나 클릭해서 선택하세요',
+  'common.fileUploader.addFolder': '폴더 더 추가',
 } as const

@@ -1,0 +1,16 @@
+@layer components {
+  .note-markdown :is(h1, h2) {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  .note-markdown :is(h1, h2, h3, h4, h5, h6) {
+    margin-bottom: var(--space-xs);
+    font-weight: 600;
+  }
+  .note-markdown :not(:first-child):is(h1, h2, h3, h4, h5, h6) {
+    margin-top: var(--space-sm);
+  }
+  .note-markdown :not(pre) > code {
+    background-color: var(--color-fill-pressed);
+  }
+}

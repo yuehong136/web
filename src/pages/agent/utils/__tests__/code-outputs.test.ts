@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { AgentCanvasType } from '@/types/agent'
 import {
   CodeTemplateStrMap,
   JsonSchemaDataType,
+  Operator,
   ProgrammingLanguage,
   initialCodeValues,
 } from '../../constant'
+import {
+  buildGraphNode,
+  deserializeDslToGraph,
+  serializeGraphToDsl,
+} from '../../operators/serializers'
 import {
   CodeActualTypeOutputKey,
   CodeAttachmentsOutputKey,
@@ -185,4 +192,33 @@ test('serializeCodeOutputContract drops invalid contracts', () => {
     }),
     {},
   )
+})
+
+test('a renamed output and argument come back from a save under no other name', () => {
+  const form = {
+    ...initialCodeValues,
+    arguments: { query: 'sys.query' },
+    outputs: { answer: { type: JsonSchemaDataType.Number, value: null } },
+  }
+  const nodes = [
+    {
+      ...buildGraphNode(Operator.Code, { id: 'Code:a' }),
+      data: { label: Operator.Code, name: 'Code', form },
+    },
+  ]
+  const saved = serializeGraphToDsl({ graph: { nodes, edges: [] } })
+  const loaded = deserializeDslToGraph(saved, {
+    canvasType: AgentCanvasType.AGENT,
+  })
+  for (const values of [
+    saved.components['Code:a']?.obj.params,
+    loaded.graph.nodes[0]?.data.form,
+  ]) {
+    const { outputs, arguments: args } = values as typeof form
+    assert.deepEqual(outputs, form.outputs)
+    assert.deepEqual(args, form.arguments)
+  }
+
+  const untouched = buildGraphNode(Operator.Code, { id: 'Code:b' }).data.form
+  assert.deepEqual(untouched, initialCodeValues)
 })

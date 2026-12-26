@@ -156,6 +156,7 @@ export const MetadataFieldRow: FC<MetadataFieldRowProps> = ({
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`${t('knowledge.metadata.editor.edit')} ${field}`}
                     onClick={onEdit}
                     disabled={disabled}
                     className={cn(
@@ -180,6 +181,7 @@ export const MetadataFieldRow: FC<MetadataFieldRowProps> = ({
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`${t('knowledge.metadata.editor.delete')} ${field}`}
                     onClick={onDelete}
                     disabled={disabled}
                     className={cn(

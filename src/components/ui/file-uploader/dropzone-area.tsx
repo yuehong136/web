@@ -1,12 +1,15 @@
-import { memo } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import Dropzone, {
   type DropzoneProps,
   type FileRejection,
 } from 'react-dropzone'
-import { Upload, CloudUpload, FolderUp, Sparkles } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { FolderUp, Plus, Upload } from 'lucide-react'
 import { cn, formatBytes } from '@/lib/utils'
 import { Button } from '../button'
+import { DropzoneArt, type DropzoneState } from './dropzone-art'
 import type { FileUploaderTexts, UploadMode } from './types'
+import './dropzone.css'
 
 interface DropzoneAreaProps {
   mode: UploadMode
@@ -17,6 +20,8 @@ interface DropzoneAreaProps {
   maxFiles: number
   multiple: boolean
   isDisabled: boolean
+  /** There is a list to lead with: fold into a row that adds more. */
+  folded: boolean
   dropzoneHeight: string
   title?: React.ReactNode
   description?: React.ReactNode
@@ -24,6 +29,18 @@ interface DropzoneAreaProps {
   maxFileCount: number
   texts: FileUploaderTexts
 }
+
+const areaTone: Record<DropzoneState, string> = {
+  idle: 'border-line-strong hover:border-accent-line hover:bg-fill-hover',
+  ready: 'border-accent-line bg-accent-soft',
+  over: 'border-solid border-accent-solid bg-accent-soft ring-4 ring-accent-soft',
+  rejected: 'border-danger-line bg-danger-soft',
+}
+
+const draggedFileCount = (event: React.DragEvent) =>
+  Array.from(event.dataTransfer?.items ?? []).filter(
+    (item) => item.kind === 'file',
+  ).length
 
 export const DropzoneArea = memo(function DropzoneArea({
   mode,
@@ -34,6 +51,7 @@ export const DropzoneArea = memo(function DropzoneArea({
   maxFiles,
   multiple,
   isDisabled,
+  folded,
   dropzoneHeight,
   title,
   description,
@@ -41,13 +59,25 @@ export const DropzoneArea = memo(function DropzoneArea({
   maxFileCount,
   texts,
 }: DropzoneAreaProps) {
+  const { t } = useTranslation()
   const isFolderMode = mode === 'folder'
-  const resolvedTitle = !isFolderMode
-    ? title || texts.fileDropTitle
-    : texts.folderDropTitle
-  const resolvedDescription = !isFolderMode
-    ? description || texts.fileDropDescription
-    : texts.folderDropDescription
+  const [dragged, setDragged] = useState(0)
+  const areaRef = useRef<HTMLDivElement>(null)
+  const rowRef = useRef<HTMLButtonElement>(null)
+  const restingTitle = isFolderMode
+    ? texts.folderDropTitle
+    : title || texts.fileDropTitle
+  const restingDescription = isFolderMode
+    ? texts.folderDropDescription
+    : description || texts.fileDropDescription
+
+  // The button that chose the files goes away with the area around it.
+  useLayoutEffect(() => {
+    const [from, to] = folded
+      ? [areaRef.current, rowRef.current]
+      : [rowRef.current, areaRef.current?.querySelector('button')]
+    if (from?.contains(document.activeElement)) to?.focus()
+  }, [folded])
 
   return (
     <Dropzone
@@ -59,204 +89,143 @@ export const DropzoneArea = memo(function DropzoneArea({
       disabled={isDisabled}
       noClick={isFolderMode}
       noDrag={isFolderMode}
+      // The button inside is the keyboard's way in.
+      noKeyboard
     >
-      {({ getRootProps, getInputProps, isDragActive, isDragReject }) => (
-        <div
-          {...getRootProps(
-            isFolderMode
-              ? {
-                  onClick: (e) => {
-                    e.stopPropagation()
-                    onFolderClick?.()
-                  },
-                }
-              : undefined,
-          )}
-          className={cn(
-            'relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition-all duration-(--motion-page) focus-visible:ring-2 focus-visible:ring-line-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-hidden',
-            dropzoneHeight,
-            !isFolderMode &&
-              isDragActive &&
-              !isDragReject &&
-              'scale-[1.01] border-transparent',
-            !isFolderMode && isDragReject && 'border-danger-fg bg-danger-soft',
-            isDisabled && 'pointer-events-none cursor-not-allowed opacity-50',
-            className,
-          )}
-          style={{
-            backgroundColor:
-              !isFolderMode && isDragReject
-                ? 'var(--color-danger-soft)'
-                : !isFolderMode && isDragActive
-                  ? 'var(--color-accent-soft)'
-                  : 'transparent)',
-            borderColor:
-              !isFolderMode && isDragReject
-                ? 'var(--color-danger-fg)'
-                : !isFolderMode && isDragActive
-                  ? 'var(--color-accent-solid)'
-                  : 'var(--color-line-strong)',
-          }}
-        >
-          {!isFolderMode && <input {...getInputProps()} />}
-
-          {!isFolderMode && isDragActive && !isDragReject && (
-            <>
-              <div
-                className="pointer-events-none absolute inset-0 animate-pulse"
-                style={{
-                  background:
-                    'radial-gradient(ellipse at center, var(--color-accent-soft) 0%, transparent 70%)',
-                }}
-              />
-              <div
-                className="pointer-events-none absolute inset-0 rounded-2xl"
-                style={{
-                  background: `linear-gradient(90deg, transparent 0%, var(--color-accent-solid) 25%, var(--color-accent-solid) 75%, transparent 100%)`,
-                  backgroundSize: '200% 100%',
-                  animation: 'shimmer 2s infinite linear',
-                  mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-                  maskComposite: 'xor',
-                  WebkitMaskComposite: 'xor',
-                  padding: '2px',
-                  borderRadius: 'inherit',
-                }}
-              />
-              <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                {[...Array(6)].map((_, i) => (
-                  <Sparkles
-                    key={i}
-                    className="absolute animate-bounce opacity-30"
-                    style={{
-                      color: 'var(--color-accent-fg)',
-                      width: '16px',
-                      height: '16px',
-                      left: `${15 + i * 15}%`,
-                      top: `${20 + (i % 3) * 20}%`,
-                      animationDelay: `${i * 0.1}s`,
-                      animationDuration: `${1 + i * 0.2}s`,
-                    }}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-
-          <div className="z-10 flex flex-col items-center justify-center gap-4 px-6 py-8 text-center">
-            <div
-              className={cn(
-                'flex h-16 w-16 items-center justify-center rounded-2xl transition-all duration-(--motion-page)',
-                !isFolderMode &&
-                  isDragActive &&
-                  !isDragReject &&
-                  'scale-125 rotate-6',
-              )}
-              style={{
-                backgroundColor:
-                  !isFolderMode && isDragReject
-                    ? 'var(--color-danger-soft)'
-                    : !isFolderMode && isDragActive
-                      ? 'var(--color-accent-soft)'
-                      : 'var(--color-canvas)',
-                boxShadow:
-                  !isFolderMode && isDragActive && !isDragReject
-                    ? '0 16px 48px -8px var(--color-accent-soft)'
-                    : '0 4px 16px -2px rgba(0,0,0,0.08)',
-              }}
-            >
-              {!isFolderMode && isDragActive ? (
-                <CloudUpload
-                  className={cn(
-                    'h-8 w-8 animate-bounce',
-                    isDragReject ? 'text-danger-fg' : 'text-accent-fg',
-                  )}
-                />
-              ) : isFolderMode ? (
-                <FolderUp
-                  className="h-7 w-7 transition-all duration-(--motion-page)"
-                  style={{ color: 'var(--color-fg-disabled)' }}
-                />
-              ) : (
-                <Upload
-                  className="h-7 w-7 transition-all duration-(--motion-page) group-hover:scale-110"
-                  style={{ color: 'var(--color-fg-disabled)' }}
-                />
-              )}
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <p
-                className={cn(
-                  'font-semibold transition-all duration-(--motion-page)',
-                  !isFolderMode && isDragActive && !isDragReject
-                    ? 'text-lg'
-                    : 'text-base',
-                )}
-                style={{
-                  color:
-                    !isFolderMode && isDragReject
-                      ? 'var(--color-danger-fg)'
-                      : !isFolderMode && isDragActive
-                        ? 'var(--color-accent-fg)'
-                        : 'var(--color-fg-muted)',
-                }}
-              >
-                {!isFolderMode && isDragActive && !isDragReject
-                  ? texts.dropActiveTitle
-                  : resolvedTitle}
-              </p>
-              <p
-                className="max-w-md text-sm leading-relaxed"
-                style={{
-                  color: 'var(--color-fg-subtle)',
-                }}
-              >
-                {resolvedDescription || (
-                  <>
-                    Upload up to{' '}
-                    <span
-                      className="font-medium"
-                      style={{ color: 'var(--color-fg)' }}
-                    >
-                      {formatBytes(maxSize)}
-                    </span>{' '}
-                    and{' '}
-                    <span
-                      className="font-medium"
-                      style={{ color: 'var(--color-fg)' }}
-                    >
-                      {maxFileCount}
-                    </span>{' '}
-                    files at a time.
-                  </>
-                )}
-              </p>
-            </div>
-
-            {(isFolderMode || (!isFolderMode && !isDragActive)) && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-2 transition-all duration-(--motion-page) hover:scale-105 hover:shadow-md"
-                disabled={isDisabled}
-              >
-                {isFolderMode ? (
-                  <>
-                    <FolderUp className="mr-2 h-4 w-4" />
-                    {texts.selectFolder}
-                  </>
-                ) : (
-                  <>
-                    <Upload className="mr-2 h-4 w-4" />
-                    {texts.selectFile}
-                  </>
-                )}
-              </Button>
+      {({
+        getRootProps,
+        getInputProps,
+        isDragActive,
+        isDragGlobal,
+        dragFileRejections,
+      }) => {
+        // A drop keeps what fits and reports the rest, so only a drag with
+        // nothing to keep is refused.
+        const refused = dragFileRejections.length
+        const count = Math.max(dragged - refused, 0)
+        const state: DropzoneState =
+          isFolderMode || isDisabled
+            ? 'idle'
+            : isDragActive && refused > 0 && count === 0
+              ? 'rejected'
+              : isDragActive
+                ? 'over'
+                : isDragGlobal
+                  ? 'ready'
+                  : 'idle'
+        // Files on their way deserve the full target again.
+        const open = !folded || state !== 'idle'
+        return (
+          <div
+            {...getRootProps({
+              onDragEnter: (event) => setDragged(draggedFileCount(event)),
+              ...(isFolderMode && {
+                onClick: (event) => {
+                  event.stopPropagation()
+                  onFolderClick?.()
+                },
+              }),
+            })}
+            data-slot="dropzone"
+            data-state={state}
+            className={cn(
+              'dropzone group relative cursor-pointer overflow-hidden rounded-radius-xl border border-dashed',
+              areaTone[state],
+              isDisabled && 'pointer-events-none cursor-not-allowed opacity-50',
+              className,
             )}
+          >
+            {!isFolderMode && (
+              <input
+                {...getInputProps({
+                  'aria-label': t('common.fileUploader.addMore'),
+                })}
+              />
+            )}
+
+            <div ref={areaRef} inert={!open} className="dropzone-view">
+              <div>
+                <div
+                  className={cn(
+                    'dropzone-body flex flex-col items-center justify-center gap-space-base px-space-lg py-space-xl text-center',
+                    dropzoneHeight,
+                  )}
+                >
+                  <DropzoneArt mode={mode} state={state} count={count} />
+                  <div className="flex flex-col gap-space-xs">
+                    <p
+                      className={cn(
+                        'text-base font-semibold transition-colors duration-(--motion-panel)',
+                        state === 'rejected'
+                          ? 'text-danger-fg'
+                          : state === 'idle'
+                            ? 'text-fg'
+                            : 'text-accent-fg',
+                      )}
+                    >
+                      {state === 'rejected'
+                        ? t('common.fileUploader.rejected')
+                        : state === 'over'
+                          ? count
+                            ? t('common.fileUploader.dropCount', { count })
+                            : texts.dropActiveTitle
+                          : restingTitle}
+                    </p>
+                    <p className="max-w-md text-sm leading-relaxed text-fg-subtle">
+                      {restingDescription ||
+                        t('common.fileUploader.limit', {
+                          size: formatBytes(maxSize),
+                          count: maxFileCount,
+                        })}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isDisabled}
+                    className={cn(
+                      'transition-opacity duration-(--motion-fast)',
+                      state !== 'idle' && 'opacity-0',
+                    )}
+                  >
+                    {isFolderMode ? <FolderUp /> : <Upload />}
+                    {isFolderMode ? texts.selectFolder : texts.selectFile}
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div inert={open} className="dropzone-view">
+              <div>
+                <button
+                  ref={rowRef}
+                  type="button"
+                  disabled={isDisabled}
+                  className="flex min-h-[var(--control-height-lg)] w-full cursor-pointer items-center gap-space-sm rounded-radius-xl px-space-md text-start text-sm focus-ring-inset"
+                >
+                  <Plus
+                    aria-hidden="true"
+                    className="size-icon-sm shrink-0 text-fg-muted transition-colors group-hover:text-accent-fg"
+                  />
+                  <span className="shrink-0 font-medium text-fg">
+                    {t(
+                      isFolderMode
+                        ? 'common.fileUploader.addFolder'
+                        : 'common.fileUploader.addMore',
+                    )}
+                  </span>
+                  {!isFolderMode && (
+                    <span className="hidden min-w-0 truncate text-fg-subtle sm:inline">
+                      {t('common.fileUploader.addMoreHint')}
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      }}
     </Dropzone>
   )
 })

@@ -6,6 +6,8 @@ import { Button } from './button'
 import { Input } from './input'
 import { Label } from './label'
 import { dialogOverlayClass } from './dialog'
+import { LeavingContent } from './leaving-content'
+import { dialogPanelMotionClass } from './overlay-motion'
 import { useActivePortalTheme, usePortalContainer } from './portal-theme'
 
 export interface ConfirmDialogProps {
@@ -87,6 +89,7 @@ export const ConfirmDialog = ({
           aria-busy={props.pending || undefined}
           className={cn(
             'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-radius-xl border border-line bg-overlay wrap-anywhere text-fg shadow-elevation-high outline-hidden',
+            dialogPanelMotionClass,
             props.className,
           )}
           initialFocus={() =>
@@ -98,12 +101,14 @@ export const ConfirmDialog = ({
           }
           finalFocus={restoreFocus}
         >
-          <ConfirmDialogBody
-            key={props.confirmationText}
-            {...props}
-            cancelRef={cancelRef}
-            fieldRef={fieldRef}
-          />
+          <LeavingContent open={open} popup={contentRef}>
+            <ConfirmDialogBody
+              key={props.confirmationText}
+              {...props}
+              cancelRef={cancelRef}
+              fieldRef={fieldRef}
+            />
+          </LeavingContent>
         </Alert.Popup>
       </Alert.Portal>
     </Alert.Root>

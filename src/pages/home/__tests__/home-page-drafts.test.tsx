@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
@@ -13,6 +14,8 @@ import { HomePage } from '../HomePage'
 interface SectionProps {
   inputValue: string
   onInputChange: (value: string) => void
+  quote: string
+  onQuoteChange: (quote: string) => void
   onSend: () => void
 }
 
@@ -45,10 +48,14 @@ vi.mock('../hooks', () => ({
       retryAnswer,
       stopStreaming: () => undefined,
       startNewChat,
+      queue: { items: [] },
     }
   },
 }))
 
+vi.mock('../hooks/use-starting-model', () => ({
+  useStartingModel: () => undefined,
+}))
 vi.mock('../components/WelcomeSection', () => ({
   WelcomeSection: (props: SectionProps) => {
     section = props
@@ -81,7 +88,13 @@ beforeEach(async () => {
   })
   host = document.createElement('div')
   root = createRoot(host, { onCaughtError: caughtError })
-  await act(async () => root.render(<HomePage />))
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    ),
+  )
 })
 
 afterEach(async () => {
@@ -158,6 +171,25 @@ it('clears only the draft that was accepted', async () => {
   await send()
 
   expect(section.inputValue).toBe('')
+})
+
+it('sends the quote in front of the question, and only then lets go of it', async () => {
+  sendMessage.mockReturnValue(false)
+  await settled(() => section.onQuoteChange('第一行\n第二行'))
+  await type('为什么？')
+  await send()
+  expect(sendMessage).toHaveBeenLastCalledWith(
+    '> 第一行\n> 第二行\n\n为什么？',
+    [],
+  )
+  expect(section.quote).toBe('第一行\n第二行')
+
+  sendMessage.mockReturnValue(Promise.resolve())
+  await send()
+  expect(section.quote).toBe('')
+  await type('下一条')
+  await send()
+  expect(sendMessage).toHaveBeenLastCalledWith('下一条', [])
 })
 
 it('carries the next draft over when the new conversation gets its id', async () => {

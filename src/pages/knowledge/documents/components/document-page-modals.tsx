@@ -15,7 +15,7 @@ import { ChunkMethodModal, ReparseConfirmModal } from '@/components/knowledge'
 import { MetadataManageType as MetadataType } from '@/types/api'
 import type { KnowledgeBase } from '@/types/api'
 import { ManageMetadataModal } from '../../metadata'
-import { DocumentUploadModal } from '../document-upload-modal'
+import { DocumentUploadModal } from '../../uploads/load'
 import { DocumentCreateModal } from '../document-create-modal'
 import { DocumentCreationMode } from '@/api/knowledge-rest'
 import { metadataConfigToFields } from '@/api/knowledge-metadata'
@@ -23,11 +23,11 @@ import { GenerateDeleteConfirm } from '../generate'
 import type { DocumentListState } from '../types'
 import type { useDocumentPageModals } from '../hooks/use-document-page-modals'
 import type { useGenerateState } from '../generate/hooks'
-import type { useDocumentDropUpload } from '../hooks/use-document-drop-upload'
+import type { useDocumentUpload } from '../hooks/use-document-upload'
 
 type PageModals = ReturnType<typeof useDocumentPageModals>
 type GenerateState = ReturnType<typeof useGenerateState>
-type UploadEntry = ReturnType<typeof useDocumentDropUpload>
+type UploadEntry = ReturnType<typeof useDocumentUpload>
 
 interface DocumentPageModalsProps {
   kbId?: string
@@ -124,16 +124,13 @@ export function DocumentPageModals({
         confirmLabel={t('knowledge.documents.bulkActions.delete')}
       />
 
-      {kbId && (
+      {kbId && upload && pageModals.uploadModalOpen && (
         <DocumentUploadModal
-          open={pageModals.uploadModalOpen}
-          onClose={
-            upload?.closeUpload ?? (() => pageModals.setUploadModalOpen(false))
-          }
-          initialFiles={upload?.initialFiles}
+          key={kbId}
+          onClose={upload.closeUpload}
+          initial={upload.selection}
           kbId={kbId}
           isTableParser={currentKnowledgeBase?.parser_id === 'table'}
-          onSuccess={listState.refetch}
         />
       )}
 

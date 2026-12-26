@@ -147,9 +147,10 @@
   .edit-viewport > * {
     margin: auto;
   }
+  .edit-viewport.pan-zoom {
+    overflow: hidden;
+  }
   .edit-paper {
-    position: relative;
-    flex: none;
     background: var(--color-surface);
     box-shadow: var(--elevation-medium);
     user-select: none;

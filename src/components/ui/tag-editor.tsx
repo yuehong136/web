@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import React, { useState, useRef, useEffect } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { ClipboardEvent, KeyboardEvent } from 'react'
 import { X, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Input } from './input'
@@ -15,6 +15,8 @@ interface TagEditorProps {
   className?: string
   tagClassName?: string
   maxTags?: number
+  /** A pasted list is split at commas too. Not where a tag is a sentence. */
+  splitCommas?: boolean
   variant?: 'default' | 'info' | 'success' | 'warning'
 }
 
@@ -41,16 +43,23 @@ const variantStyles = {
   },
 }
 
+const splitTags = (text: string, separator: RegExp) =>
+  text
+    .split(separator)
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+
 const TagEditor = React.forwardRef<HTMLDivElement, TagEditorProps>(
   (
     {
       value = [],
       onChange,
       disabled = false,
-      placeholder = '输入后按回车添加...',
+      placeholder,
       className,
       tagClassName,
       maxTags,
+      splitCommas = true,
       variant = 'default',
     },
     ref,
@@ -58,13 +67,18 @@ const TagEditor = React.forwardRef<HTMLDivElement, TagEditorProps>(
     const { t } = useTranslation()
     const [inputVisible, setInputVisible] = useState(false)
     const [inputValue, setInputValue] = useState('')
+    /** Backspace in the empty input marks the last tag, the next one removes it. */
+    const [marked, setMarked] = useState(false)
     const inputRef = useRef<HTMLInputElement>(null)
+    const addRef = useRef<HTMLButtonElement>(null)
+    /** A key took the input away, so the keyboard goes on at the add button. */
+    const closedByKey = useRef(false)
     const styles = variantStyles[variant]
 
     useEffect(() => {
-      if (inputVisible) {
-        inputRef.current?.focus()
-      }
+      if (inputVisible) inputRef.current?.focus()
+      else if (closedByKey.current) addRef.current?.focus()
+      closedByKey.current = false
     }, [inputVisible])
 
     const handleClose = (removedTag: string) => {
@@ -81,35 +95,59 @@ const TagEditor = React.forwardRef<HTMLDivElement, TagEditorProps>(
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       setInputValue(e.target.value)
+      setMarked(false)
+    }
+
+    /** Adds each of them once. */
+    const addTags = (tags: string[]) => {
+      const newTags = [...new Set(tags)].filter((tag) => !value.includes(tag))
+      if (maxTags) newTags.splice(maxTags - value.length)
+      if (newTags.length > 0) onChange?.([...value, ...newTags])
     }
 
     const handleInputConfirm = () => {
       if (disabled) return
-      if (inputValue.trim()) {
-        // 支持分号分隔多个标签
-        const newTags = inputValue
-          .split(/[;；]/)
-          .map((tag) => tag.trim())
-          .filter((tag) => tag && !value.includes(tag))
-
-        if (maxTags) {
-          const remaining = maxTags - value.length
-          newTags.splice(remaining)
-        }
-
-        if (newTags.length > 0) {
-          onChange?.([...value, ...newTags])
-        }
-      }
+      // 支持分号分隔多个标签
+      addTags(splitTags(inputValue, /[;；]/))
       setInputVisible(false)
+      setInputValue('')
+      setMarked(false)
+    }
+
+    const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
+      const { selectionStart, selectionEnd } = e.currentTarget
+      const text =
+        inputValue.slice(0, selectionStart ?? undefined) +
+        e.clipboardData.getData('text') +
+        inputValue.slice(selectionEnd ?? inputValue.length)
+      const tags = splitTags(text, splitCommas ? /[,，、;；\r\n]/ : /[;；\r\n]/)
+      setMarked(false)
+      // A single tag is pasted as text, to go on with.
+      if (tags.length < 2) return
+      e.preventDefault()
+      addTags(tags)
       setInputValue('')
     }
 
     const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+      // The keys belong to the input method while it is composing.
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      if (e.key === 'Backspace' && !inputValue && value.length > 0) {
+        // Held down to clear the input, it stops at the tags.
+        if (e.repeat) return
+        if (marked) onChange?.(value.slice(0, -1))
+        setMarked(!marked)
+        return
+      }
+      setMarked(false)
       if (e.key === 'Enter') {
         e.preventDefault()
+        closedByKey.current = true
         handleInputConfirm()
       } else if (e.key === 'Escape') {
+        // Drops this input only, not the dialog around it.
+        e.stopPropagation()
+        closedByKey.current = true
         setInputVisible(false)
         setInputValue('')
       }
@@ -118,12 +156,16 @@ const TagEditor = React.forwardRef<HTMLDivElement, TagEditorProps>(
     const canAddMore = !maxTags || value.length < maxTags
 
     return (
-      <div ref={ref} className={cn('flex flex-wrap gap-2', className)}>
+      // Positioned, so the hidden text below cannot lengthen what scrolls.
+      <div ref={ref} className={cn('relative flex flex-wrap gap-2', className)}>
         {value.map((tag, index) => (
           <Tooltip key={`${tag}-${index}`} content={tag}>
             <div
               className={cn(
                 'inline-flex items-center gap-space-xs rounded-radius-sm border border-dashed px-space-sm py-space-2xs text-xs leading-4 font-medium transition-colors',
+                marked &&
+                  index === value.length - 1 &&
+                  'outline-2 outline-offset-1 outline-line-focus',
                 tagClassName,
               )}
               style={{
@@ -159,7 +201,8 @@ const TagEditor = React.forwardRef<HTMLDivElement, TagEditorProps>(
             onChange={handleInputChange}
             onBlur={handleInputConfirm}
             onKeyDown={handleKeyDown}
-            placeholder={placeholder}
+            onPaste={handlePaste}
+            placeholder={placeholder ?? t('common.tagEditor.placeholder')}
             className="h-7 w-32 text-xs"
             disabled={disabled}
           />
@@ -167,6 +210,7 @@ const TagEditor = React.forwardRef<HTMLDivElement, TagEditorProps>(
           canAddMore &&
           !disabled && (
             <Button
+              ref={addRef}
               type="button"
               variant="ghost"
               size="sm"
@@ -182,6 +226,11 @@ const TagEditor = React.forwardRef<HTMLDivElement, TagEditorProps>(
             </Button>
           )
         )}
+        <output className="sr-only">
+          {marked && value.length > 0
+            ? t('common.tagEditor.marked', { tag: value.at(-1) })
+            : null}
+        </output>
       </div>
     )
   },

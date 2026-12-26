@@ -4,15 +4,9 @@ import type { RAGFlowNodeType } from '../types'
 import { toast } from '@/lib/toast'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useSetAgent } from '@/hooks/use-agent-mutation'
+import { saveDraft } from '../draft'
 
-import type { HydratedGraph } from './use-fetch-data'
-import useGraphStore from '../store'
-
-export const useSaveGraph = (
-  agentId?: string,
-  showMessage: boolean = true,
-  hydratedRef?: HydratedGraph,
-) => {
+export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
   const { buildDslData } = useBuildDslData()
   const { setAgent, isLoading } = useSetAgent({
     showToast: showMessage,
@@ -36,35 +30,23 @@ export const useSaveGraph = (
         return null
       }
 
-      try {
-        const { nodes, edges } = useGraphStore.getState()
-        if (hydratedRef && hydratedRef.current?.id !== agentId) return null
-        const dsl = buildDslData(currentNodes, {
-          globalVariables: options?.globalVariables,
-        })
-
-        const result = await setAgent({
-          id: agentId,
-          title,
-          dsl,
-          ...(options?.release !== undefined
-            ? { release: options.release }
-            : {}),
-        })
-
-        if (result && hydratedRef?.current?.id === agentId) {
-          hydratedRef.current = {
+      return saveDraft(
+        { id: agentId, title, nodes: currentNodes },
+        // Built when it is this save's turn, so it sends the graph of then.
+        async () =>
+          setAgent({
             id: agentId,
-            nodes: currentNodes ?? nodes,
-            edges,
-          }
-        }
-        return result
-      } catch {
-        return null
-      }
+            title,
+            dsl: buildDslData(currentNodes, {
+              globalVariables: options?.globalVariables,
+            }),
+            ...(options?.release !== undefined
+              ? { release: options.release }
+              : {}),
+          }),
+      )
     },
-    [agentId, buildDslData, setAgent, showMessage, hydratedRef],
+    [agentId, buildDslData, setAgent, showMessage],
   )
 
   return { saveGraph, buildDslData, loading: isLoading }

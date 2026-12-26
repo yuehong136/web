@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { FileKindTile } from './file-kind-tile'
+import './empty-start.css'
 
 export interface EmptyStartPath {
   key: string
@@ -61,7 +62,7 @@ export function EmptyStart({
             <p className="text-sm text-pretty text-fg-muted">{description}</p>
           ) : null}
         </div>
-        <ul className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(13.75rem,100%),1fr))] gap-space-sm text-left">
+        <ul className="empty-start-paths grid w-full gap-space-sm text-left">
           {paths.map((path) => (
             <li key={path.key} className="min-w-0">
               <button
@@ -106,7 +107,7 @@ function GhostGrid() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 grid grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] content-start gap-space-base [mask-image:linear-gradient(to_bottom,rgb(0_0_0/0.5),transparent_70%)] p-space-md"
+      className="empty-start-ghost pointer-events-none absolute inset-0 grid content-start gap-space-base p-space-md"
     >
       {Array.from({ length: 4 }, (_, index) => (
         <div
@@ -142,7 +143,7 @@ export function FileStackIllustration({ className }: { className?: string }) {
       aria-hidden
       className={cn('relative h-28 w-48 [&>*]:absolute', className)}
     >
-      <span className="-inset-10 rounded-full bg-[radial-gradient(closest-side,var(--color-ai-glow),transparent_80%)]" />
+      <span className="file-stack-glow -inset-10 rounded-full" />
       <FileKindTile
         name="pdf"
         size="lg"

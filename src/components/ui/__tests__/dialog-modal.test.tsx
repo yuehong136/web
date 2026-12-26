@@ -83,17 +83,19 @@ describe('opt-in modal dialog focus', () => {
     trigger.remove()
   })
 
-  it('preserves the existing non-modal rendering contract', async () => {
+  it('keeps the default branch out of the top layer but tells it is modal', async () => {
     await act(async () =>
       root.render(
         <Dialog open onOpenChange={() => {}}>
           <DialogContent>
-            <DialogTitle>Legacy</DialogTitle>
+            <DialogTitle>Default</DialogTitle>
           </DialogContent>
         </Dialog>,
       ),
     )
-    expect(document.querySelector('dialog')?.open).toBe(true)
+    const dialog = document.querySelector('dialog')
+    expect(dialog?.open).toBe(true)
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
     expect(native.showModal).not.toHaveBeenCalled()
   })
 
@@ -353,7 +355,7 @@ describe('nested dialogs', () => {
     expect(closeOuter).not.toHaveBeenCalled()
     await render(false)
     // The manager is still open, so the page stays locked.
-    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.body.classList).toContain('overflow-hidden')
     await act(async () => {
       document.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }),

@@ -1,0 +1,16 @@
+@layer components {
+  .empty-start-paths {
+    grid-template-columns: repeat(auto-fit, minmax(min(13.75rem, 100%), 1fr));
+  }
+  .empty-start-ghost {
+    grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+    mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.5), transparent 70%);
+  }
+  .file-stack-glow {
+    background-image: radial-gradient(
+      closest-side,
+      var(--color-ai-glow),
+      transparent 80%
+    );
+  }
+}

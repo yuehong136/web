@@ -1,6 +1,7 @@
-import { Suspense } from 'react'
+import { Fragment, Suspense, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Spinner } from '@/components/ui/spinner'
+import { settleHistory, useHistoryState } from '../../../history/graph-history'
 import type { RAGFlowNodeType } from '../../../types'
 import {
   legacyFormRenderers,
@@ -13,12 +14,23 @@ interface FormRendererProps {
   operatorType?: string
 }
 
+/** Mounts with a form: the defaults it fills in on opening are not edits. */
+function OpenedForm() {
+  useLayoutEffect(settleHistory, [])
+  return null
+}
+
 export function FormRenderer({
   node,
   rendererKey,
   operatorType,
 }: FormRendererProps) {
   const { t } = useTranslation()
+  // A form copies the node when it mounts. Undo and redo mount it again, so
+  // it shows the restored values and cannot write its old copy back.
+  const restored = useHistoryState((state) =>
+    node ? state.restored[node.id] : undefined,
+  )
 
   if (!node) {
     return null
@@ -60,7 +72,10 @@ export function FormRenderer({
         </output>
       }
     >
-      <FormComponent node={node} nodeId={node.id} />
+      <Fragment key={restored}>
+        <FormComponent node={node} nodeId={node.id} />
+        <OpenedForm />
+      </Fragment>
     </Suspense>
   )
 }

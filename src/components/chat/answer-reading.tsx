@@ -67,6 +67,8 @@ export function AnswerReading({
       )}
       <div
         ref={body}
+        // Text of a finished answer: what the selection toolbar works on.
+        data-answer-text={streaming ? undefined : true}
         className={
           compact
             ? 'bubble-copy-text markdown-content prose prose-sm max-w-none'

@@ -5,6 +5,8 @@ import type { PropsWithChildren } from 'react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Operator } from '../../constant'
+import { useCanvasLocked } from '../../hooks/use-canvas-locked'
+import useGraphStore from '../../store'
 import { duplicateCanvasNode, removeCanvasNode } from './node-actions'
 
 interface ToolBarProps extends PropsWithChildren {
@@ -41,12 +43,15 @@ export const ToolBar = memo(
     className,
   }: ToolBarProps) => {
     const { t } = useTranslation()
-    const toolbarVisible = selected
+    // Each acts on its own node, so a selection of several shows them on hover.
+    const several = useGraphStore((state) => state.selectedNodeIds.length > 1)
+    const toolbarVisible = selected && !several
+    const locked = useCanvasLocked()
 
     return (
       <div className={cn('group relative', className)}>
         {children}
-        {label !== Operator.Begin && (
+        {label !== Operator.Begin && (showRun || !locked) && (
           <div
             data-node-toolbar
             className={cn(
@@ -65,7 +70,7 @@ export const ToolBar = memo(
                 <Play aria-hidden="true" className="size-3.5" />
               </IconWrapper>
             )}
-            {showCopy && (
+            {showCopy && !locked && (
               <IconWrapper
                 type="button"
                 data-copy
@@ -78,17 +83,19 @@ export const ToolBar = memo(
                 <Copy className="size-3.5" />
               </IconWrapper>
             )}
-            <IconWrapper
-              className="hover:text-danger-fg"
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation()
-                removeCanvasNode(id)
-              }}
-              title={t('flow.deleteNode', 'Delete node')}
-            >
-              <Trash2 className="size-3.5" />
-            </IconWrapper>
+            {!locked && (
+              <IconWrapper
+                className="hover:text-danger-fg"
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  removeCanvasNode(id)
+                }}
+                title={t('flow.deleteNode', 'Delete node')}
+              >
+                <Trash2 className="size-3.5" />
+              </IconWrapper>
+            )}
           </div>
         )}
       </div>

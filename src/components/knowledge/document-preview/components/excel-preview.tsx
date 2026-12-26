@@ -1,13 +1,17 @@
 import { memo, useEffect, useRef, useState, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { prepareExcelPreview } from './excel-preview-workbook'
+import { guardFocus } from './excel-focus'
+import { PassageNotice } from './passage-controls'
 import { ErrorState, LoadingState } from './preview-state'
 import '@/components/knowledge/document-preview/components/excel-preview.css'
 
 const ExcelPreviewInner: FC<{
   arrayBuffer?: ArrayBuffer
   sourceUrl: string
-}> = ({ arrayBuffer, sourceUrl }) => {
+  /** A passage was asked for. */
+  hasLocation?: boolean
+}> = ({ arrayBuffer, sourceUrl, hasLocation = false }) => {
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(true)
@@ -18,6 +22,7 @@ const ExcelPreviewInner: FC<{
 
   useEffect(() => {
     let mounted = true
+    let releaseFocus: (() => void) | undefined
 
     const loadExcel = async () => {
       if (!containerRef.current) return
@@ -47,6 +52,8 @@ const ExcelPreviewInner: FC<{
         const excelPreviewer = jsPreviewExcel.default.init(containerRef.current)
         previewerRef.current = excelPreviewer
 
+        releaseFocus = guardFocus(containerRef.current, excelPreviewer)
+
         await excelPreviewer.preview(workbook)
 
         if (mounted) {
@@ -66,12 +73,24 @@ const ExcelPreviewInner: FC<{
 
     return () => {
       mounted = false
+      releaseFocus?.()
       if (previewerRef.current) {
         previewerRef.current.destroy()
         previewerRef.current = null
       }
     }
   }, [arrayBuffer, t])
+
+  // The sheet measures itself again only when the window does; a notice above
+  // it or a wider panel changes its room too.
+  useEffect(() => {
+    if (loading || !containerRef.current) return
+    const observer = new ResizeObserver(() =>
+      window.dispatchEvent(new Event('resize')),
+    )
+    observer.observe(containerRef.current)
+    return () => observer.disconnect()
+  }, [loading])
 
   if (failed) {
     return (
@@ -85,16 +104,20 @@ const ExcelPreviewInner: FC<{
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-surface">
-      {loading && (
-        <div className="absolute inset-0 z-10">
-          <LoadingState message={t('knowledge.preview.loadingExcel')} />
-        </div>
-      )}
-      <div
-        ref={containerRef}
-        className="excel-csv-previewer h-full w-full rounded-radius-md border border-line p-space-base"
-      />
+    <div className="flex h-full w-full flex-col">
+      {/* The sheet is drawn on a canvas; there is no row to mark in it. */}
+      {hasLocation && !loading && <PassageNotice reason="format" />}
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-surface">
+        {loading && (
+          <div className="absolute inset-0 z-10">
+            <LoadingState message={t('knowledge.preview.loadingExcel')} />
+          </div>
+        )}
+        <div
+          ref={containerRef}
+          className="excel-csv-previewer h-full w-full rounded-radius-md border border-line p-space-base"
+        />
+      </div>
     </div>
   )
 }

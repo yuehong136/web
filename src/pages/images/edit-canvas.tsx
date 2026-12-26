@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowUpRight,
@@ -15,14 +15,18 @@ import {
   Undo2,
   Trash2,
 } from 'lucide-react'
+import { GRID } from '@/api/image-edits'
 import { Markup } from './edit-overlay'
 import { DocumentImageFeedback } from '@/components/knowledge/document-image'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { useDocumentImage } from '@/hooks/use-document-image'
+import { usePanZoom } from '@/hooks/use-pan-zoom'
+import type { Size } from '@/lib/pan-zoom'
 import { editNs as k, supportsTool, tools } from '@/pages/images/edit-geometry'
 import type { Marks } from '@/pages/images/use-edit-marks'
 import { ns } from '@/pages/images/work-feedback'
+import '@/styles/pan-zoom.css'
 
 const icons = {
   pin: CircleDot,
@@ -31,7 +35,6 @@ const icons = {
   arrow: ArrowUpRight,
   erase: Eraser,
 }
-type Size = { width: number; height: number }
 function Toolbar({ m }: { m: Marks }) {
   const { t } = useTranslation()
   const ink = m.current === 'brush' || m.current === 'erase'
@@ -120,56 +123,95 @@ function Toolbar({ m }: { m: Marks }) {
   )
 }
 
-function Surface({ m, file }: { m: Marks; file: string }) {
+function Surface({ m, file, hint }: { m: Marks; file: string; hint: string }) {
   const { t } = useTranslation()
-  const host = useRef<HTMLDivElement>(null)
-  const [space, measure] = useState<Size>({ width: 0, height: 0 })
-  const [size, loaded] = useState<Size>()
+  const [size, setSize] = useState<Size>()
   const [broken, setBroken] = useState(false)
   const image = useDocumentImage({ kind: 'runtime', fileId: file })
+  const {
+    viewport,
+    content,
+    scale,
+    fitted,
+    maxed,
+    zoomIn,
+    zoomOut,
+    fit,
+    reveal,
+  } = usePanZoom({ size, padding: 16 })
+  // Follow the current mark when it is chosen in the list or moved by key.
+  const mark = m.hidden ? undefined : m.task.marks[m.index]?.points[0]
+  const x = size && mark && (mark.x * size.width) / GRID
+  const y = size && mark && (mark.y * size.height) / GRID
   useEffect(() => {
-    const node = host.current
-    if (!node) return
-    const observer = new ResizeObserver(([entry]) =>
-      measure({
-        width: entry.contentRect.width,
-        height: entry.contentRect.height,
-      }),
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
-  const scale = size
-    ? Math.min(space.width / size.width, space.height / size.height) * m.zoom
-    : 0
-  const width = size ? size.width * scale : 0
+    if (x !== undefined && y !== undefined) reveal({ x, y })
+  }, [x, y, m.index, reveal])
   return (
-    <div className="edit-viewport" ref={host}>
-      {!image.objectUrl ? (
-        <DocumentImageFeedback image={image} />
-      ) : broken ? (
-        <p role="alert">{t('common.documentImage.unavailable')}</p>
-      ) : (
-        <div
-          className="edit-paper"
-          style={{ width, height: size ? size.height * scale : 0 }}
-        >
-          <img
-            src={image.objectUrl}
-            alt={t(k + 'source')}
-            draggable={false}
-            onLoad={(e) =>
-              loaded({
-                width: e.currentTarget.naturalWidth,
-                height: e.currentTarget.naturalHeight,
-              })
-            }
-            onError={() => setBroken(true)}
-          />
-          {size && width > 0 && <Markup m={m} size={size} display={width} />}
+    <>
+      <div className="edit-viewport pan-zoom" ref={viewport}>
+        {!image.objectUrl ? (
+          <DocumentImageFeedback image={image} />
+        ) : broken ? (
+          <p role="alert">{t('common.documentImage.unavailable')}</p>
+        ) : (
+          <div className="edit-paper pan-zoom-content" ref={content}>
+            <img
+              src={image.objectUrl}
+              alt={t(k + 'source')}
+              draggable={false}
+              onLoad={(e) =>
+                setSize({
+                  width: e.currentTarget.naturalWidth,
+                  height: e.currentTarget.naturalHeight,
+                })
+              }
+              onError={() => setBroken(true)}
+            />
+            {size && scale > 0 && (
+              <Markup m={m} size={size} display={size.width * scale} />
+            )}
+          </div>
+        )}
+      </div>
+      <div className="edit-status">
+        <p>
+          {hint} {t('common.imageEditor.gestures')}
+        </p>
+        <div className="edit-row">
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t(k + 'less')}
+            disabled={fitted}
+            onClick={zoomOut}
+          >
+            <Minus />
+          </Button>
+          <span className="tabular-nums">{Math.round(scale * 100) + '%'}</span>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t(k + 'more')}
+            disabled={maxed}
+            onClick={zoomIn}
+          >
+            <Plus />
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t(ns + 'fit')}
+            title={t(ns + 'fit')}
+            onClick={fit}
+          >
+            <Maximize />
+          </Button>
         </div>
-      )}
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -185,43 +227,7 @@ export function EditCanvas({ m, file }: { m: Marks; file: string }) {
   return (
     <div className="edit-stage">
       <Toolbar m={m} />
-      <Surface m={m} file={file} key={file} />
-      <div className="edit-status">
-        <p>{t(k + hint)}</p>
-        <div className="edit-row">
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label={t(k + 'less')}
-            disabled={m.zoom <= 1}
-            onClick={() => m.setZoom(Math.max(1, m.zoom - 0.5))}
-          >
-            <Minus />
-          </Button>
-          <span className="tabular-nums">{Math.round(m.zoom * 100) + '%'}</span>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label={t(k + 'more')}
-            disabled={m.zoom >= 4}
-            onClick={() => m.setZoom(Math.min(4, m.zoom + 0.5))}
-          >
-            <Plus />
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label={t(ns + 'fit')}
-            title={t(ns + 'fit')}
-            onClick={() => m.setZoom(1)}
-          >
-            <Maximize />
-          </Button>
-        </div>
-      </div>
+      <Surface m={m} file={file} hint={t(k + hint)} key={file} />
     </div>
   )
 }

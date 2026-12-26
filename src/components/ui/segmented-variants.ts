@@ -1,4 +1,5 @@
 import { cva } from 'class-variance-authority'
+import './sliding-indicator.css'
 
 /**
  * A subtle track with a 2px inset
@@ -6,7 +7,7 @@ import { cva } from 'class-variance-authority'
  * variant of Tabs so view switches and section tabs look the same.
  */
 export const segmentedListVariants = cva(
-  'inline-flex max-w-full items-center gap-space-2xs rounded-radius-md bg-sunken p-space-2xs',
+  'relative isolate inline-flex max-w-full items-center gap-space-2xs rounded-radius-md bg-sunken p-space-2xs',
   {
     variants: {
       disabled: { true: 'cursor-not-allowed opacity-50', false: '' },
@@ -15,14 +16,18 @@ export const segmentedListVariants = cva(
   },
 )
 
+/** The raised surface. Its hairline is an outline to survive forced colours. */
+export const segmentedIndicatorClass =
+  'sliding-indicator rounded-radius-sm bg-surface outline-1 outline-line'
+
 export const segmentedItemVariants = cva(
   [
     'inline-flex min-w-0 shrink-0 items-center justify-center gap-space-xs rounded-radius-sm px-space-sm text-sm font-medium whitespace-nowrap text-fg-muted',
-    'transition-colors duration-(--motion-fast) outline-hidden motion-reduce:transition-none',
-    'hover:text-fg focus-visible:ring-2 focus-visible:ring-line-focus',
+    'transition-colors duration-(--motion-fast) motion-reduce:transition-none',
+    // Only while focused: forced colours draw a hidden outline on every item.
+    'hover:text-fg focus-visible:ring-2 focus-visible:ring-line-focus focus-visible:outline-hidden',
     'disabled:pointer-events-none disabled:opacity-50',
-    'data-active:bg-surface data-active:text-fg data-active:ring-1 data-active:ring-line',
-    'data-checked:bg-surface data-checked:text-fg data-checked:ring-1 data-checked:ring-line',
+    'data-active:text-fg data-checked:text-fg',
     "[&_svg:not([class*='size-'])]:size-icon-sm [&_svg]:shrink-0",
   ],
   {

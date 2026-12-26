@@ -9,8 +9,10 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Form } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { InputGroupTextarea } from '@/components/ui/input-group'
+import type { HeldPicture } from '@/pages/images/artwork'
 import { DrawingOptions, ModelPicker } from '@/pages/images/drawing-options'
 import { Gallery } from '@/pages/images/gallery'
+import { ReferenceDrop } from '@/pages/images/reference-drop'
 import { References } from '@/pages/images/references'
 import { useDrawing, type Drawing } from '@/pages/images/use-drawing'
 import { imageTypes } from '@/pages/images/use-reference-uploads'
@@ -22,7 +24,15 @@ const VersionStudio = lazyPanel(async () => ({
   default: (await import('@/pages/images/version-studio')).VersionStudio,
 }))
 
-function Composer({ drawing }: { drawing: Drawing }) {
+function Composer({
+  drawing,
+  held,
+  release,
+}: {
+  drawing: Drawing
+  held?: HeldPicture
+  release: () => void
+}) {
   const { t } = useTranslation()
   const {
     form,
@@ -260,6 +270,9 @@ function Composer({ drawing }: { drawing: Drawing }) {
             </p>
           )}
         </div>
+        {held && (
+          <ReferenceDrop drawing={drawing} held={held} release={release} />
+        )}
       </form>
     </Form>
   )
@@ -332,6 +345,7 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
   const { t } = useTranslation()
   const drawing = useDrawing(reference)
   const [dragging, setDragging] = useState(false)
+  const [held, setHeld] = useState<HeldPicture>()
   return (
     <div
       className="relative flex min-h-0 flex-1 flex-col"
@@ -375,8 +389,12 @@ export function DrawingWorkspace({ reference }: { reference: string | null }) {
         drawing.uploads.add(files)
       }}
     >
-      <Gallery drawing={drawing} />
-      <Composer drawing={drawing} />
+      <Gallery drawing={drawing} hold={setHeld} />
+      <Composer
+        drawing={drawing}
+        held={held}
+        release={() => setHeld(undefined)}
+      />
       {drawing.studio.target && drawing.studio.caps && (
         <VersionStudio
           key={drawing.studio.target.artwork_id}

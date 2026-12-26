@@ -15,7 +15,7 @@ import {
   deleteDocumentsLegacy,
   getDatasetDocumentFilter,
   listDatasetDocuments,
-  uploadDatasetDocuments,
+  uploadDatasetDocument,
 } from './knowledge-rest'
 
 interface CanonicalChunk {
@@ -140,8 +140,21 @@ export const knowledgeDocumentAPI = {
   }): Promise<{ total: number; docs: Document[] }> =>
     listDatasetDocuments(params),
 
+  /** The documents with these IDs, at most 100 at a time. */
+  listByIds: async (kb_id: string, ids: readonly string[]) => {
+    const { docs } = await listDatasetDocuments({
+      kb_id,
+      ids,
+      page_size: ids.length,
+      filter_params: {},
+    })
+    // A server that does not know the filter answers with any documents.
+    const wanted = new Set(ids)
+    return docs.filter(({ id }) => wanted.has(id))
+  },
+
   getFilter: getDatasetDocumentFilter,
-  upload: uploadDatasetDocuments,
+  uploadFile: uploadDatasetDocument,
   createWeb: createWebDatasetDocument,
   createEmpty: createEmptyDatasetDocument,
 

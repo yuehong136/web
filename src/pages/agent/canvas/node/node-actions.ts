@@ -1,5 +1,6 @@
 import { Operator } from '../../constant'
 import useGraphStore from '../../store'
+import { duplicateNodes } from '../clipboard'
 
 /** Recheck the current node before acting on an open menu or toolbar. */
 export function removeCanvasNode(id: string) {
@@ -15,9 +16,4 @@ export function removeCanvasNode(id: string) {
   else state.deleteNodeById(id)
 }
 
-export function duplicateCanvasNode(id: string) {
-  const state = useGraphStore.getState()
-  const node = state.getNode(id)
-  if (node && node.data.label !== Operator.Begin)
-    state.duplicateNode(id, node.data.label)
-}
+export const duplicateCanvasNode = (id: string) => duplicateNodes([id])

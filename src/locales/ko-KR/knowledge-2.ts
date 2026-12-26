@@ -59,6 +59,10 @@ export const translations = {
   'knowledge.metadata.modal.actions': '작업',
   'knowledge.metadata.modal.confirmDelete': '삭제',
   'knowledge.metadata.editor.types.string': '텍스트',
+  'knowledge.metadata.editor.updated_one':
+    '문서 {{count}}개를 업데이트했습니다',
+  'knowledge.metadata.editor.updated_other':
+    '문서 {{count}}개를 업데이트했습니다',
   'knowledge.metadata.editor.addMetadata': '메타데이터 추가',
   'knowledge.metadata.editor.editMetadata': '메타데이터 편집',
   'knowledge.metadata.editor.fieldName': '필드 이름',

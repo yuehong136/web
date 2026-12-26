@@ -1,0 +1,78 @@
+/*
+ * The editor's row. `--side` is the whole column to the right of the canvas,
+ * `--form` the part of it a docked form takes; see resolve-columns.ts.
+ */
+.editor-columns {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.editor-columns-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container: editor-canvas / size;
+}
+.editor-columns-side {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--side);
+}
+.editor-columns-clip {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  isolation: isolate;
+}
+.editor-columns-rail,
+.editor-columns-form {
+  position: absolute;
+  inset-block: 0;
+}
+/* The rail stays where it is; the form slides over it and off again. */
+.editor-columns-rail {
+  right: 0;
+  /* RAIL in resolve-columns.ts, also when the browser's text is larger. */
+  width: 320px;
+  border-left: 1px solid var(--color-line);
+}
+.editor-columns-form {
+  left: 0;
+  width: var(--form);
+}
+.editor-columns-form:empty {
+  display: none;
+}
+/* Not before the first layout: the page does not open with a movement. */
+.editor-columns[data-settled] .editor-columns-side,
+.editor-columns[data-settled] .editor-columns-form {
+  transition: width var(--motion-panel) var(--ease-out);
+}
+.editor-columns .editor-columns-side[data-resizing],
+.editor-columns .editor-columns-side[data-resizing] .editor-columns-form {
+  transition: none;
+}
+/* Covered: gone from sight as well once the panel over it has arrived. */
+.editor-columns-rail[inert] {
+  visibility: hidden;
+  transition: visibility 0s var(--motion-panel);
+}
+
+/* Narrow: the rail lies under the canvas and the panels open as sheets. */
+.editor-columns[data-layout='stacked'] {
+  flex-direction: column;
+}
+.editor-columns[data-layout='stacked'] .editor-columns-side {
+  width: 100%;
+  height: min(32%, 16rem);
+}
+.editor-columns[data-layout='stacked'] .editor-columns-side:not(:has(aside)) {
+  display: none;
+}
+.editor-columns[data-layout='stacked'] .editor-columns-rail {
+  width: 100%;
+  border-top: 1px solid var(--color-line);
+  border-left: 0;
+}

@@ -26,6 +26,9 @@ export const FORCE_LAYOUT_CONFIG = {
   centerX: 0,
   centerY: 0,
   centerStrength: 0.05,
+  // Holds what has no relations near the rest instead of letting it drift off.
+  x: { strength: 0.06 },
+  y: { strength: 0.06 },
   collide: {
     radius: 40,
     strength: 0.7,

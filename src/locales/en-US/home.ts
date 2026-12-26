@@ -92,6 +92,11 @@ export default {
       business: 'The reply couldn’t be completed.',
       failed: 'The request failed. Try again later.',
       partial: 'What was received is kept above and may be incomplete.',
+      restored: 'There is no new reply, so the previous one is back.',
+    },
+    queue: {
+      tools:
+        'Messages that use connectors or skills can’t be queued. Send this one when the reply is complete.',
     },
     tabs: {
       writing: 'Writing',

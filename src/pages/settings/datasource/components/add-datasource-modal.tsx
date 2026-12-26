@@ -107,7 +107,7 @@ export function AddDataSourceModal({
               defaultValues={defaultValues}
               labelClassName="text-sm font-medium text-fg-muted"
             >
-              <div className="sticky bottom-0 mt-space-lg flex items-center justify-end gap-space-sm border-t border-line-subtle bg-surface py-space-base">
+              <div className="sticky bottom-0 mt-space-lg flex items-center justify-end gap-space-sm border-t border-line-subtle bg-raised py-space-base">
                 <DynamicForm.CancelButton handleCancel={hideModal} />
                 <DynamicForm.SavingButton
                   submitLoading={loading}

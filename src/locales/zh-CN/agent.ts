@@ -1,3 +1,4 @@
+import { canvasMessages } from './agent-canvas'
 import { workflowMessages } from './agent-workflow'
 import { traceWorkbenchMessages } from './agent-trace-workbench'
 import { pipelineWorkbenchMessages } from './agent-pipeline-workbench'
@@ -127,7 +128,22 @@ export default {
       namePlaceholder: '输入 Agent 名称',
       nameLabel: 'Agent 名称',
       autosavePending: '待首次保存',
-      autosaveDescription: 'ID: {{id}} · 自动保存 {{time}}',
+      assetId: 'ID：{{id}}',
+      saveState: {
+        saved: '已保存',
+        savedAt: '已保存 {{time}}',
+        unsaved: '未保存',
+        saving: '正在保存…',
+        failed: '保存失败',
+        retry: '重试',
+      },
+      leave: {
+        title: '修改没能保存',
+        description:
+          '保存失败了，最近的修改只留在这个页面里。可以留下来再试一次，也可以放弃这些修改直接离开。',
+        stay: '留在此页',
+        discard: '放弃修改并离开',
+      },
       back: '返回',
       save: '保存',
       run: '运行',
@@ -137,6 +153,7 @@ export default {
       publishFailed: '发布失败',
     },
     canvas: {
+      ...canvasMessages,
       status: {
         running: '运行中',
         success: '运行成功',
@@ -150,17 +167,9 @@ export default {
         notice:
           '这个模型未启用工具调用，运行时不会使用下面的工具和子智能体。请换用带“工具调用”标记的模型，或在模型设置里为它启用工具调用。',
       },
-      controls: {
-        label: '画布控制',
-        zoomIn: '放大',
-        zoomOut: '缩小',
-        fitView: '适应画布',
-        interactive: '锁定或解锁画布',
-      },
     },
     editorRuntimeRail: {
       currentAsset: '当前资产',
-      autosave: '自动保存',
       recentlyUpdatedAt: '最近更新时间：{{time}}',
       pipelineIdleDescription:
         '上传文档触发数据流处理，并在日志和输出中查看结果。',
@@ -387,7 +396,7 @@ export default {
       createDescription: '选择类型并命名，开始构建 AI 工作流。',
       createAgent: '智能体流程',
       createAgentDescription: '对话、工具调用、多轮任务编排',
-      createPipeline: 'Ingestion pipeline',
+      createPipeline: '数据流水线',
       createPipelineDescription: '文件解析、分块、抽取与索引',
       chooseAgentType: '选择智能体类型',
       namePlaceholder: '例如：客服助手、文档分析器',

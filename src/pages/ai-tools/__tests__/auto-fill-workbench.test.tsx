@@ -1,15 +1,23 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import type { Action } from 'sonner'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/app-shell'
 import { documentAPI } from '@/api/document'
+import { toast } from '@/lib/toast'
 import { useUIStore } from '@/stores'
 import { changeLanguage } from '@/locales/i18n'
 import AutoFillWorkbenchPage from '../AutoFillWorkbenchPage'
 
 const fill = vi.fn()
+const stop = vi.fn()
 const fillState = vi.hoisted(() => ({ aiFilling: false, aiRawOutput: '' }))
+const defaultModel = vi.hoisted(() => ({
+  reference: '',
+  isPending: false,
+  isError: false,
+}))
 
 vi.mock('@/components/layout/sidebar-utilities', () => ({
   SidebarUtilities: () => <button>Account</button>,
@@ -29,6 +37,9 @@ vi.mock('@/hooks/use-mcp-request', () => ({
 vi.mock('@/hooks/use-model-selector-request', () => ({
   useModelSelectorRequest: () => ({ myLLMs: {}, modelRequest: {} }),
 }))
+vi.mock('@/hooks/use-model-provider-request', () => ({
+  useDefaultModelReference: () => defaultModel,
+}))
 vi.mock('@/components/chat/ChatModelSelector', () => ({
   ChatModelSelector: ({ onSelect }: { onSelect: (name: string) => void }) => (
     <button type="button" onClick={() => onSelect('model-a')}>
@@ -40,15 +51,17 @@ vi.mock(
   '@/components/knowledge/document-preview/components/docx-document',
   () => ({
     renderDocxDocument: vi.fn(async () => '<p>Rendered</p>'),
+    setPreviewMarks: () => {},
     stepDocxZoom: (zoom: number, direction: 1 | -1) => zoom + direction * 25,
   }),
 )
 vi.mock('../ref/use-structured-ai-fill', () => ({
-  useStructuredAIFill: () => ({ ...fillState, fill }),
+  useStructuredAIFill: () => ({ ...fillState, fill, stop }),
 }))
 
 let container: HTMLDivElement
 let root: Root
+let router: ReturnType<typeof createMemoryRouter>
 
 const header = () =>
   container.querySelector<HTMLElement>('[data-main-task-area]')!
@@ -88,6 +101,8 @@ beforeEach(async () => {
   fill.mockReset().mockResolvedValue({ name: 'Ada' })
   fillState.aiFilling = false
   fillState.aiRawOutput = ''
+  stop.mockReset()
+  defaultModel.reference = ''
   vi.mocked(documentAPI.processDocx).mockResolvedValue({
     placeholders: { name: '' },
     file: btoa('docx'),
@@ -97,7 +112,7 @@ beforeEach(async () => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  const router = createMemoryRouter(
+  router = createMemoryRouter(
     [
       {
         path: '/tools/auto-fill',
@@ -107,6 +122,7 @@ beforeEach(async () => {
           </AppShell>
         ),
       },
+      { path: '*', element: <p>elsewhere</p> },
     ],
     { initialEntries: ['/tools/auto-fill'] },
   )
@@ -229,4 +245,225 @@ it('shimmers a status line only while AI fills the fields', async () => {
   expect(
     container.querySelector('details summary .text-shimmer')?.textContent,
   ).toBe('AI raw output')
+})
+
+const field = (name: string) =>
+  container.querySelector<HTMLInputElement>(`[id="placeholder-${name}"]`)!
+const type = async (
+  element: HTMLInputElement | HTMLTextAreaElement,
+  value: string,
+) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(element),
+      'value',
+    )!.set!.call(element, value)
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+const status = () =>
+  container.querySelector<HTMLOutputElement>('output[aria-live="polite"]')!
+const noteOf = (name: string) =>
+  (field(name).getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ')
+const aiFill = async () => {
+  await act(async () => buttonByText(container, 'AI fill').click())
+  await settle()
+}
+
+it('merges the AI answer into the form, with one undo for all of it', async () => {
+  defaultModel.reference = 'workspace-model'
+  vi.mocked(documentAPI.processDocx).mockResolvedValue({
+    placeholders: { party: '', amount: '', city: '' },
+    file: btoa('docx'),
+  } as never)
+  fill.mockResolvedValue({ party: 'Acme Ltd', amount: '120000' })
+  await upload()
+  await type(field('party'), 'My own text')
+  await type(field('city'), 'Shanghai')
+  await aiFill()
+
+  // Nobody chose a model, so the workspace default answers.
+  expect(fill.mock.calls[0][0].llm_name).toBe('workspace-model')
+  expect(field('party').value).toBe('My own text')
+  expect(noteOf('party')).toBe('AI suggests Acme Ltd')
+  expect(field('amount').value).toBe('120000')
+  expect(noteOf('amount')).toBe('Filled by AI')
+  expect(field('city').value).toBe('Shanghai')
+  expect(status().textContent).toBe(
+    'AI filled in 1 field, 1 differs from yours',
+  )
+
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="Use the AI suggestion for party"]',
+      )!
+      .click(),
+  )
+  expect(field('party').value).toBe('Acme Ltd')
+  expect(document.activeElement).toBe(field('party'))
+  expect(status().textContent).toBe('AI filled in 2 fields')
+
+  await act(async () => buttonByText(container, 'Undo AI fill').click())
+  expect(['party', 'amount', 'city'].map((name) => field(name).value)).toEqual([
+    'My own text',
+    '',
+    'Shanghai',
+  ])
+  expect(container.textContent).not.toContain('Filled by AI')
+  expect(status().textContent).toBe('The AI fill was undone')
+  expect(document.activeElement).toBe(buttonByText(container, 'AI fill'))
+})
+
+it('says AI had nothing to add only when that is so', async () => {
+  defaultModel.reference = 'workspace-model'
+  await upload()
+  await aiFill()
+  expect(status().textContent).toBe('AI filled in 1 field')
+  await type(field('name'), 'Ada Lovelace')
+  expect(status().textContent).toBe('')
+
+  await aiFill()
+  expect(status().textContent).toBe('1 differs from yours')
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="Dismiss the AI suggestion for name"]',
+      )!
+      .click(),
+  )
+  expect(status().textContent).toBe('')
+
+  fill.mockResolvedValue({ name: '' })
+  await aiFill()
+  expect(status().textContent).toBe('AI had nothing to add')
+})
+
+it('asks before another document or page drops the values', async () => {
+  await upload()
+  await act(async () => buttonByText(container, 'Back').click())
+  expect(currentStep()).toMatch(/Upload$/)
+
+  await upload()
+  await type(field('name'), 'Ada')
+  const question = () => document.querySelector('[role="alertdialog"]')
+  await act(async () => buttonByText(container, 'Back').click())
+  await act(async () => buttonByText(question()!, 'Keep editing').click())
+  expect(field('name').value).toBe('Ada')
+
+  await act(async () => router.navigate('/elsewhere'))
+  expect(question()).not.toBeNull()
+  await act(async () => buttonByText(question()!, 'Keep editing').click())
+  expect(field('name').value).toBe('Ada')
+
+  await act(async () => buttonByText(container, 'Back').click())
+  await act(async () => buttonByText(question()!, 'Discard').click())
+  expect(currentStep()).toMatch(/Upload$/)
+})
+
+it('brings cleared values back without touching newer ones', async () => {
+  vi.mocked(documentAPI.processDocx).mockResolvedValue({
+    placeholders: { party: '', city: '' },
+    file: btoa('docx'),
+  } as never)
+  await upload()
+  await type(field('party'), 'Acme')
+  await type(field('city'), 'Shanghai')
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="Clear all fields"]')!
+      .click(),
+  )
+  expect(field('party').value).toBe('')
+  await type(field('city'), 'Beijing')
+  const action = vi.mocked(toast.success).mock.lastCall?.[1]?.action as Action
+  await act(async () => action.onClick({} as never))
+  expect(field('party').value).toBe('Acme')
+  expect(field('city').value).toBe('Beijing')
+})
+
+it('keeps what is typed while AI is still answering', async () => {
+  defaultModel.reference = 'workspace-model'
+  await upload()
+  let answer!: (value: Record<string, string>) => void
+  fill.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+  await aiFill()
+  await type(field('name'), 'Grace')
+  await act(async () => answer({ name: 'Ada' }))
+  expect(field('name').value).toBe('Grace')
+  expect(noteOf('name')).toBe('AI suggests Ada')
+})
+
+it('turns the AI button into a stop button while it is filling', async () => {
+  defaultModel.reference = 'workspace-model'
+  await upload()
+  fillState.aiFilling = true
+  await type(field('name'), 'x')
+  // Generating is not what is going on.
+  expect(buttonByText(container, 'Generate document')).toBeDefined()
+  await act(async () => buttonByText(container, 'Stop').click())
+  expect(stop).toHaveBeenCalledOnce()
+})
+
+it('keeps the values on the way to the result and back', async () => {
+  vi.mocked(documentAPI.fillDocx).mockResolvedValue({ file: btoa('done') })
+  await upload()
+  await type(field('name'), 'Ada')
+  await act(async () => buttonByText(container, 'Generate document').click())
+  await settle()
+  expect(vi.mocked(documentAPI.fillDocx).mock.calls[0][1]).toEqual({
+    name: 'Ada',
+  })
+  await act(async () => buttonByText(container, 'Back to editing').click())
+  expect(field('name').value).toBe('Ada')
+})
+
+it('gives up a document that is still generated when another one is taken', async () => {
+  await upload()
+  let answer = (_: { file: string }) => {}
+  vi.mocked(documentAPI.fillDocx).mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve
+    }) as never,
+  )
+  await act(async () => buttonByText(container, 'Generate document').click())
+  await act(async () => buttonByText(container, 'Back').click())
+  expect(currentStep()).toContain('Upload')
+  const dropZone = () =>
+    container.querySelector<HTMLInputElement>('input[type="file"]')!
+  expect(dropZone().disabled).toBe(false)
+
+  vi.mocked(toast.success).mockClear()
+  await act(async () => answer({ file: btoa('filled') }))
+  expect(currentStep()).toContain('Upload')
+  expect(dropZone()).toBeTruthy()
+  expect(toast.success).not.toHaveBeenCalled()
+})
+
+it('refuses JSON it cannot read instead of using older values', async () => {
+  defaultModel.reference = 'workspace-model'
+  vi.mocked(documentAPI.fillDocx).mockClear()
+  await upload()
+  const tab = Array.from(
+    container.querySelectorAll<HTMLElement>('[role="tab"]'),
+  ).find((item) => item.textContent === 'JSON')!
+  await act(async () => tab.click())
+  const json = () => container.querySelector<HTMLTextAreaElement>('textarea')!
+  await type(json(), '{"name": "Ada", "age": 36}')
+  expect(json().getAttribute('aria-invalid')).toBeNull()
+  await type(json(), '{"name": "Ada", ')
+  expect(json().getAttribute('aria-invalid')).toBe('true')
+  await aiFill()
+  await act(async () => buttonByText(container, 'Generate document').click())
+  expect(fill).not.toHaveBeenCalled()
+  expect(documentAPI.fillDocx).not.toHaveBeenCalled()
+
+  await type(json(), '{"name": "Ada", "age": 36}')
+  await act(async () => buttonByText(container, 'Generate document').click())
+  expect(vi.mocked(documentAPI.fillDocx).mock.calls[0][1]).toEqual({
+    name: 'Ada',
+    age: 36,
+  })
 })

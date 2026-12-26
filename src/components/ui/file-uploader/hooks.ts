@@ -7,6 +7,7 @@ interface UseFileUploaderOptions {
   onValueChange?: (files: UploadFile[]) => void
   maxFileCount: number
   onFilesRejected?: (rejected: FileRejection[]) => void
+  checkFiles?: (files: File[], listed: UploadFile[]) => File[]
   onRetry?: (file: UploadFile, index: number) => void
   texts: FileUploaderTexts
 }
@@ -16,6 +17,7 @@ export function useFileUploader({
   onValueChange,
   maxFileCount,
   onFilesRejected,
+  checkFiles,
   onRetry,
   texts,
 }: UseFileUploaderOptions) {
@@ -39,6 +41,19 @@ export function useFileUploader({
   const reachesMaxFileCount = files.length >= maxFileCount
   const isDisabled = files.length >= maxFileCount
 
+  const toUploadFile = useCallback(
+    (file: File): UploadFile =>
+      Object.assign(file, {
+        preview: file.type?.startsWith('image/')
+          ? URL.createObjectURL(file)
+          : undefined,
+        status: 'pending' as FileUploadStatus,
+        progress: 0,
+        uid: generateFileId(),
+      }),
+    [generateFileId],
+  )
+
   const processAcceptedFiles = useCallback(
     (acceptedFiles: File[]): UploadFile[] => {
       const availableSlots = maxFileCount - files.length
@@ -53,22 +68,25 @@ export function useFileUploader({
         (f) => !existingFiles.has(`${f.name}-${f.size}`),
       )
 
-      return uniqueFiles.map((file) => {
-        return Object.assign(file, {
-          preview: file.type?.startsWith('image/')
-            ? URL.createObjectURL(file)
-            : undefined,
-          status: 'pending' as FileUploadStatus,
-          progress: 0,
-          uid: generateFileId(),
-        })
-      })
+      return uniqueFiles.map(toUploadFile)
     },
-    [files, maxFileCount, generateFileId],
+    [files, maxFileCount, toUploadFile],
+  )
+
+  const addChecked = useCallback(
+    (chosen: File[]) => {
+      const added = checkFiles?.(chosen, files) ?? []
+      if (added.length) setFiles([...files, ...added.map(toUploadFile)])
+    },
+    [checkFiles, files, setFiles, toUploadFile],
   )
 
   const onDrop = useCallback(
     (acceptedFiles: File[], rejectedFiles: FileRejection[]) => {
+      if (checkFiles) {
+        addChecked([...acceptedFiles, ...rejectedFiles.map(({ file }) => file)])
+        return
+      }
       const availableSlots = maxFileCount - files.length
       if (availableSlots <= 0) {
         onFilesRejected?.([
@@ -99,6 +117,8 @@ export function useFileUploader({
       maxFileCount,
       setFiles,
       onFilesRejected,
+      checkFiles,
+      addChecked,
       processAcceptedFiles,
       texts,
     ],
@@ -106,13 +126,17 @@ export function useFileUploader({
 
   const processFilesFromFolder = useCallback(
     (folderFiles: File[]) => {
+      if (checkFiles) {
+        addChecked(folderFiles)
+        return
+      }
       const newFiles = processAcceptedFiles(folderFiles)
       if (newFiles.length > 0) {
         const updatedFiles = [...files, ...newFiles]
         setFiles(updatedFiles)
       }
     },
-    [files, setFiles, processAcceptedFiles],
+    [files, setFiles, checkFiles, addChecked, processAcceptedFiles],
   )
 
   const handleRemove = useCallback(

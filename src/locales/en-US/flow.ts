@@ -55,15 +55,17 @@ export default {
     nodeTitlePlaceholder: 'Enter node title',
     invalidNodeName: 'Invalid node name',
     duplicateNodeName: 'Node name already exists',
-    notePlaceholder: 'Note...',
     legacyNodeDescription: 'This node is still using legacy form content.',
     legacyNodeDescriptionWithType:
       '{{type}} node is still using legacy form content.',
     mcpToolDescription:
       'Configure the MCP Server connection and available tools.',
-    missingDebugContext:
-      'Missing debug context. Unable to open single-step debug.',
-    saveBeforeDebugFailed: 'Save failed. Unable to open single-step debug.',
+    saveBeforeDebugFailed:
+      'The canvas could not be saved, so this node cannot be debugged yet.',
+    notSavedBeforeRun:
+      'The canvas could not be saved, so nothing was run. Check your connection and try again.',
+    inputsChangedBeforeRun:
+      'This node now asks for different inputs, so nothing was run. Check them and run it again.',
     singleStepDebug: 'Single-step debug',
     missingCanvasForDebug: 'Missing canvas ID. Unable to debug.',
     singleStepDebugStarted: 'Single-node debug started',
@@ -119,6 +121,10 @@ export default {
     codeEditorLineCount: 'Lines: {{count}}',
     codeEditorEscapeHint: 'Return to node configuration',
     codeTemplate: 'Template',
+    codeTemplateApplied: 'Switched to the “{{template}}” template',
+    codeLanguageSwitched: 'Switched to {{language}}',
+    codeLanguageKept:
+      'Your {{language}} code is kept: switch back to continue with it. After you leave the canvas, only the code in the current language is saved.',
     codeTemplateTip:
       'Templates update the code body and the declared return type together.',
     codeTemplateStringResult: 'Return string',
@@ -448,7 +454,6 @@ export default {
     name: 'Name',
     newKey: 'New key',
     news: 'News',
-    nextStep: 'Next step',
     noKnowledgeBases: 'No knowledge bases available',
     noLogs: 'No logs yet',
     noMcpServers: 'No MCP servers',

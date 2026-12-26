@@ -7,10 +7,12 @@ import {
 import { useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { TraceNodeLocator } from '../../trace-workbench/components/trace-node-locator'
 import {
   ACTION_BADGE_MAP,
   RuntimeStatusBadge,
   RuntimeThoughtPayload,
+  formatElapsedTime,
   getActionIcon,
   summarizeValue,
 } from './runtime-thought-chain-parts'
@@ -21,20 +23,15 @@ import {
 
 interface RuntimeThoughtChainProps {
   nodes: RuntimeThoughtChainNode[]
+  /** The canvas that ran, for steps that can be found on it. */
+  canvasId?: string
   compact?: boolean
   messageError?: string
 }
 
-const formatElapsedTime = (elapsedTime?: number) => {
-  if (elapsedTime === undefined || elapsedTime < 0.000001) {
-    return undefined
-  }
-
-  return `${Number(elapsedTime.toFixed(3))}s`
-}
-
 export function RuntimeThoughtChain({
   nodes,
+  canvasId,
   compact = false,
   messageError,
 }: RuntimeThoughtChainProps) {
@@ -196,14 +193,27 @@ export function RuntimeThoughtChain({
         </div>
       ) : undefined,
       footer: compact ? undefined : (
-        <div className="flex min-w-0 flex-wrap items-center gap-space-xs text-xs text-fg-subtle">
-          <span>
+        <div className="flex min-w-0 items-center gap-space-xs text-xs text-fg-subtle">
+          <span className="shrink-0">
             {t('agent.runtimePanel.thoughtChain.eventCount', {
               count: node.eventCount,
             })}
           </span>
           {node.componentType ? (
-            <span className="max-w-full truncate">{node.componentId}</span>
+            <>
+              <span className="min-w-0 truncate" title={node.componentId}>
+                {node.componentId}
+              </span>
+              <TraceNodeLocator
+                compact
+                canvasId={canvasId}
+                target={{
+                  id: node.componentId,
+                  type: node.componentType,
+                  name: node.componentName,
+                }}
+              />
+            </>
           ) : null}
         </div>
       ),

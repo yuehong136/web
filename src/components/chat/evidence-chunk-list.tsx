@@ -3,14 +3,15 @@ import { useTypedTranslation } from '@/locales/use-typed-translation'
 import { cn } from '@/lib/utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { toPlainText, truncateText } from './reference-meta'
-import { getCitationNumber } from './citation-utils'
+import { getCitationNumber, isCitedChunk } from './citation-utils'
 import { EvidenceScore, useEvidenceScoreLine } from './evidence-score'
 import { SourceTile } from './source-tile'
 
 export interface EvidenceChunkRowProps {
   chunk: ReferenceChunk
   references: ReferenceChunk[]
-  cited: boolean
+  /** Undefined while the answer is not known yet. */
+  cited: boolean | undefined
   selected?: boolean
   /** Show vector and keyword scores under the passage. */
   detailed?: boolean
@@ -48,13 +49,14 @@ export function EvidenceChunkRow({
         <span
           className={cn(
             'block truncate text-sm',
-            cited ? 'text-fg' : 'text-fg-muted',
+            cited === false ? 'text-fg-muted' : 'text-fg',
           )}
         >
           {name}
         </span>
         <span className="block truncate text-xs text-fg-subtle">
-          {cited ? tw('sourceNumber', { number }) : tw('notCited')} ·{' '}
+          {cited !== undefined &&
+            `${cited ? tw('sourceNumber', { number }) : tw('notCited')} · `}
           {truncateText(toPlainText(chunk.content), 120)}
         </span>
         {detailed && scoreLine && (
@@ -76,7 +78,7 @@ export function EvidenceChunkList({
   onSelect,
 }: {
   references: ReferenceChunk[]
-  cited?: ReferenceChunk[]
+  cited?: ReferenceChunk[] | null
   selected?: ReferenceChunk
   onSelect: (chunk: ReferenceChunk) => void
 }) {
@@ -87,7 +89,7 @@ export function EvidenceChunkList({
           <EvidenceChunkRow
             chunk={chunk}
             references={references}
-            cited={!cited || cited.includes(chunk)}
+            cited={isCitedChunk(chunk, cited)}
             selected={chunk === selected}
             detailed
             onSelect={onSelect}

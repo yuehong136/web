@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { compilationAPI, RAPTOR_DATASET_DOC } from '@/api/knowledge-compilation'
+import { setProductLanguage } from '@/locales/i18n'
 import { DocumentStructure } from '../document-structure'
 
 it('resolves edges by ID and refuses foreign sources and cross-document drill-down', async () => {
@@ -140,6 +141,46 @@ it('keeps repeated headings and orphaned nodes accessible even with cyclic edges
     expect(host.querySelectorAll('ol button')).toHaveLength(3)
     await act(async () => (headings[1] as HTMLButtonElement).click())
     expect(host.querySelector('output')?.textContent).toBe('second')
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('calls an entity something where it came without a name', async () => {
+  const { Representation } = await import('../representation')
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  await setProductLanguage('en-US')
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  try {
+    await act(async () =>
+      root.render(
+        <Representation
+          graph={{
+            entities: [
+              { id: '9f2c', name: ' ' },
+              { slug: 'kept-slug', name: '' },
+            ],
+            relations: [],
+          }}
+          kind="timeline"
+          details={(entity) => <output>{entity.name}</output>}
+        />,
+      ),
+    )
+    const entries = [...host.querySelectorAll<HTMLElement>('ol button')]
+    expect(entries.map((entry) => entry.textContent)).toEqual([
+      'Unnamed entity',
+      'kept-slug',
+    ])
+    await act(async () => entries[0].click())
+    expect(host.querySelector('output')?.textContent).toBe('Unnamed entity')
+    expect(host.querySelector('details li')?.textContent).toContain(
+      'Unnamed entity',
+    )
   } finally {
     await act(async () => root.unmount())
     host.remove()

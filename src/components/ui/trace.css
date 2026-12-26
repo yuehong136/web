@@ -1,15 +1,3 @@
-/* The shadcn Trace animation is only needed with Trace, not on every route.
-   Base UI resets the measured height to auto after the transition. */
-[data-slot='trace-collapsible-content'] {
-  height: var(--collapsible-panel-height);
-  transition: height var(--motion-panel) var(--ease-out);
-}
-[data-slot='trace-collapsible-content']:is(
-  [data-starting-style],
-  [data-ending-style]
-) {
-  height: 0;
-}
 [data-slot='trace-collapsible-trigger'][aria-expanded='true']
   > [data-slot='trace-icon'] {
   transform: rotate(90deg);

@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { isPipelineFlow, resolveLocalizedText } from '@/lib/agent'
 import AgentCanvas from '../canvas'
+import { NODE_ORIGIN } from '../canvas/viewport'
 import {
   AgentRuntimeStatus,
   RuntimeWorkbenchView,
@@ -209,7 +210,7 @@ export function EmbedAuthorised({
     />
   )
 
-  const sidePanel = access.hideRail ? null : (
+  const rail = access.hideRail ? null : (
     <EmbedRuntimeRail
       flow={flowDetail}
       editorMode={editorMode}
@@ -227,10 +228,11 @@ export function EmbedAuthorised({
   return (
     <>
       <div ref={containerRef} className="h-screen w-screen">
-        <EmbedShell toolbar={toolbar} sidePanel={sidePanel}>
-          <ReactFlowProvider>
+        <EmbedShell toolbar={toolbar}>
+          <ReactFlowProvider nodeOrigin={NODE_ORIGIN}>
             <AgentCanvas
               editorMode={editorMode}
+              rail={rail}
               runtimeWorkbenchOpen={runtimeWorkbenchOpen}
               runtimeWorkbenchView={runtimeWorkbenchView}
               onRuntimeWorkbenchOpenChange={setRuntimeWorkbenchOpen}

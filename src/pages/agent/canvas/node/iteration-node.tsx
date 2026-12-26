@@ -11,6 +11,7 @@ import {
   getIterationContentChildren,
   ITERATION_MIN_SIZE,
 } from '../../iteration-layout'
+import { useCanvasLocked } from '../../hooks/use-canvas-locked'
 import useGraphStore from '../../store'
 import { needsSingleStepDebugging, showCopyIcon } from '../../utils'
 import type { IIterationNode, IIterationStartNode } from '../../types'
@@ -28,6 +29,7 @@ export function InnerIterationNode({
   selected,
 }: NodeProps<IIterationNode>) {
   const { t } = useTranslation()
+  const locked = useCanvasLocked()
 
   // Narrow the store selector to this container's children so unrelated node
   // updates don't re-render every iteration node on the canvas.
@@ -79,13 +81,15 @@ export function InnerIterationNode({
             'border-solid border-line-focus outline-2 -outline-offset-1 outline-line-focus',
         )}
       >
-        <NodeResizeControl
-          style={controlStyle}
-          minWidth={dynamicMin.width}
-          minHeight={dynamicMin.height}
-        >
-          <ResizeIcon />
-        </NodeResizeControl>
+        {!locked && (
+          <NodeResizeControl
+            style={controlStyle}
+            minWidth={dynamicMin.width}
+            minHeight={dynamicMin.height}
+          >
+            <ResizeIcon />
+          </NodeResizeControl>
+        )}
 
         <LeftEndHandle nodeId={id} />
         <CommonHandle

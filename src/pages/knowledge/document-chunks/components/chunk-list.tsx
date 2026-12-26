@@ -6,6 +6,11 @@ import {
   PageErrorState,
   PageLoadingState,
 } from '@/components/patterns/page-states'
+import { getFileType } from '@/lib/knowledge/preview-resource'
+import {
+  createSourceLocation,
+  getSourcePage,
+} from '@/lib/knowledge/source-location'
 import type { ChunkData, TextMode } from '../types'
 import { ChunkListRow } from './chunk-list-row'
 import { ChunkPagination } from './chunk-pagination'
@@ -22,8 +27,10 @@ interface ChunkListProps {
   selectedChunkIds: string[]
   textMode: TextMode
   filterKey?: string
-  /** The source panel is showing, so the active chunk is located in it. */
+  /** The source panel is showing. */
   sourceVisible?: boolean
+  /** The chunk whose place the source panel found and marked. */
+  locatedChunkId?: string | null
   /** Footer note, e.g. how many chunks a search matched. */
   summary?: ReactNode
   /** Leaves room under the last card for the floating bulk bar. */
@@ -55,6 +62,7 @@ export const ChunkList = ({
   textMode,
   filterKey,
   sourceVisible = false,
+  locatedChunkId = null,
   summary,
   hasSelection = false,
   documentDisabled = false,
@@ -112,7 +120,14 @@ export const ChunkList = ({
               const indexInPage = chunks.indexOf(chunk)
               const sliceNo =
                 (page - 1) * pageSize + (indexInPage >= 0 ? indexInPage : 0) + 1
-              const pageNo = chunk.positions?.[0]?.[0]
+              const fileType = getFileType(chunk.docnm_kwd)
+              const pageNo = getSourcePage(
+                createSourceLocation({
+                  id: chunk.chunk_id,
+                  positions: chunk.positions,
+                }),
+                fileType,
+              )
               const isActive = selectedChunk?.chunk_id === chunk.chunk_id
 
               return (
@@ -121,12 +136,13 @@ export const ChunkList = ({
                   chunk={chunk}
                   sliceNo={sliceNo}
                   pageNo={pageNo}
+                  isSlide={fileType === 'pptx'}
                   isActive={isActive}
                   isSelected={isSelected}
                   isLocated={
                     isActive &&
                     sourceVisible &&
-                    Boolean(chunk.positions?.length)
+                    locatedChunkId === chunk.chunk_id
                   }
                   documentDisabled={documentDisabled}
                   isMutationPending={isMutationPending}

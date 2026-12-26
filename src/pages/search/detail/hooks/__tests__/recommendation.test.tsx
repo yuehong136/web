@@ -5,6 +5,7 @@ import { knowledgeAPI } from '@/api/knowledge'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { SearchExecutionPhase, type SearchApp } from '@/types/search'
 import SearchRelatedQuestions from '../../components/search-related-questions'
+import { resetSearchSessions } from '../search-session'
 import { useSearchExecution } from '../useSearchExecution'
 
 const app: SearchApp = {
@@ -78,6 +79,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await act(async () => root.unmount())
+  resetSearchSessions()
   container.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()

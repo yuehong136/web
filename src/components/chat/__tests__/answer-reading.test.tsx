@@ -66,9 +66,10 @@ it('offers visual views only for completed, plain structured tables', async () =
     ).find((el) => el.textContent === label)!
     await act(async () => button.click())
   }
-  await pick('Accuracy')
+  // Both columns are percentages, so they are drawn together.
+  expect(host.querySelectorAll('.answer-bar')).toHaveLength(6)
   expect(host.querySelector('.answer-chart-readout')?.textContent).toContain(
-    '94%',
+    'Recall92%Accuracy94%',
   )
   await pick('Table')
   expect(host.querySelectorAll('.chat-table-grid td')).toHaveLength(9)
@@ -77,6 +78,87 @@ it('offers visual views only for completed, plain structured tables', async () =
   expect(
     host.querySelector('.chat-table-grid [data-citation-chip]'),
   ).not.toBeNull()
+})
+
+const all = <T extends HTMLElement = HTMLElement>(selector: string) => [
+  ...host.querySelectorAll<T>(selector),
+]
+const named = (label: string) =>
+  all<HTMLButtonElement>('button').find(
+    (el) => el.textContent === label || el.getAttribute('aria-label') === label,
+  )!
+const readout = () => host.querySelector('.answer-chart-readout')!.textContent
+
+it('compares columns of one unit, hides and shows them, in bars and lines', async () => {
+  await answer(
+    [
+      '| 城市 | 2024 标准（元/晚） | 2025 标准（元/晚） |',
+      '| --- | --- | --- |',
+      '| 上海 | 500 | 550 |',
+      '| 成都 | 350 | 380 |',
+      '| 香港 | 1,100 | 1,200 |',
+    ].join('\n'),
+  )
+  // One stop for each city, named with every value it draws.
+  const names = () =>
+    all('.answer-bars button, .answer-column').map((el) =>
+      el.getAttribute('aria-label'),
+    )
+  expect(names()).toEqual([
+    '上海 · 2024 标准（元/晚） 500 · 2025 标准（元/晚） 550',
+    '成都 · 2024 标准（元/晚） 350 · 2025 标准（元/晚） 380',
+    '香港 · 2024 标准（元/晚） 1,100 · 2025 标准（元/晚） 1,200',
+  ])
+  const legend = all<HTMLButtonElement>('.answer-legend button')
+  const colour = () =>
+    host.querySelector<HTMLElement>('.answer-bar')!.style.cssText
+  expect(legend.map((el) => el.getAttribute('aria-pressed'))).toEqual([
+    'true',
+    'true',
+  ])
+  await act(async () => all('.answer-bars button')[1].focus())
+  expect(readout()).toContain('成都2024 标准（元/晚）3502025 标准（元/晚）380')
+
+  await act(async () => legend[0].click())
+  expect(legend[0].getAttribute('aria-pressed')).toBe('false')
+  expect(all('.answer-bar')).toHaveLength(3)
+  // The second column keeps the second colour.
+  expect(colour()).toContain('--color-viz-2')
+  expect(names()[1]).toBe('成都 · 2025 标准（元/晚） 380')
+  expect(readout()).toContain('380')
+  expect(readout()).not.toContain('350')
+  // The last one stays.
+  expect(legend[1].getAttribute('aria-disabled')).toBe('true')
+  await act(async () => legend[1].click())
+  expect(all('.answer-bar')).toHaveLength(3)
+
+  await act(async () => named('Line').click())
+  expect(all('.answer-series')).toHaveLength(1)
+  await act(async () => legend[0].click())
+  expect(host.querySelectorAll('.answer-series')).toHaveLength(2)
+  expect(names()).toHaveLength(3)
+  expect(names()[2]).toBe(
+    '香港 · 2024 标准（元/晚） 1,100 · 2025 标准（元/晚） 1,200',
+  )
+  expect(host.querySelectorAll('.answer-point')).toHaveLength(6)
+  await act(async () => all('.answer-column')[2].focus())
+  expect(readout()).toContain('香港')
+})
+
+it('shows columns of different units one at a time', async () => {
+  await answer(
+    '| 部门 | 人数 | 销售额 |\n| --- | --- | --- |\n| 甲 | 12 | 4800 |\n| 乙 | 20 | 3600 |\n| 丙 | 9 | 5100 |',
+  )
+  expect(host.querySelector('.answer-legend')).toBeNull()
+  expect(all('.answer-bar')).toHaveLength(3)
+  expect(all('.answer-bars button')[0].getAttribute('aria-label')).toBe(
+    '甲 · 12',
+  )
+  await act(async () => named('销售额').click())
+  expect(all('.answer-bars button')[0].getAttribute('aria-label')).toBe(
+    '甲 · 4800',
+  )
+  expect(readout()).toContain('5100')
 })
 
 it('indexes actual headings, even duplicates, after the last frame', async () => {

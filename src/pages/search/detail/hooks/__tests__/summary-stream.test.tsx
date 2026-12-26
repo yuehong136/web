@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { knowledgeAPI } from '@/api/knowledge'
 import i18n, { setProductLanguage } from '@/locales/i18n'
 import { SearchExecutionPhase, type SearchApp } from '@/types/search'
+import { resetSearchSessions } from '../search-session'
 import { useSearchExecution } from '../useSearchExecution'
 
 const app: SearchApp = {
@@ -67,6 +68,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  resetSearchSessions()
   container.remove()
   vi.useRealTimers()
   vi.restoreAllMocks()

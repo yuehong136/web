@@ -1,0 +1,149 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { KnowledgeGraph } from '@/types/api'
+import { ForceGraph } from '../components/force-graph'
+
+interface Drawn {
+  id: string
+  data?: Record<string, unknown>
+  states: string[]
+  update: (data: object) => void
+}
+type Handler = (event: { target: { id?: string } }) => void
+
+/** Keeps what it draws in a plain object by ID, as G6 does. */
+const g6 = vi.hoisted(() => ({
+  drawn: {} as Record<string, Drawn>,
+  handlers: new Map<string, Handler>(),
+}))
+vi.mock('@antv/g', () => ({ CustomEvent: Event }))
+vi.mock('../components/graph-camera', () => ({
+  GraphCamera: class {
+    start() {}
+    shot() {}
+    adjust() {}
+    release() {}
+    reveal() {}
+    showAround() {}
+    destroy() {}
+  },
+}))
+vi.mock('@antv/g6', () => ({
+  GraphEvent: {
+    BEFORE_RENDER: 'render',
+    AFTER_LAYOUT: 'layout',
+    AFTER_TRANSFORM: 'after',
+    BEFORE_TRANSFORM: 'before',
+  },
+  Graph: class {
+    destroyed = false
+    private ready = () => {}
+    constructor(private options: { data: Record<string, Drawn[]> }) {
+      g6.drawn = {}
+    }
+    once(_: string, ready: () => void) {
+      this.ready = ready
+    }
+    on(name: string, handler: Handler) {
+      g6.handlers.set(name, handler)
+    }
+    async render() {
+      const { nodes, edges } = this.options.data
+      for (const element of [...nodes, ...edges]) {
+        const current = g6.drawn[element.id]
+        if (current) current.update(element)
+        else g6.drawn[element.id] = { ...element, states: [], update() {} }
+      }
+      this.ready()
+    }
+    getZoom = () => 1
+    getNodeData = () => this.options.data.nodes
+    getElementData = (id: string) => g6.drawn[id]
+    getElementState = (id: string) => g6.drawn[id].states
+    async setElementState(patch: Record<string, string[]>) {
+      for (const [id, states] of Object.entries(patch))
+        g6.drawn[id].states = states
+    }
+    updateNodeData() {}
+    updateEdgeData() {}
+    destroy() {
+      this.destroyed = true
+    }
+  },
+}))
+
+const names = ['constructor', '__proto__', 'toString', 'Plain']
+const data: KnowledgeGraph = {
+  nodes: names.map((id) => ({ id, label: id, type: 'A', properties: {} })),
+  edges: [
+    {
+      id: 'valueOf',
+      source: 'constructor',
+      target: '__proto__',
+      label: 'knows',
+      properties: {},
+    },
+  ],
+}
+const drawn = (label: string) =>
+  Object.values(g6.drawn).find((element) => element.data?.label === label)!
+
+let root: Root
+const container = document.createElement('div')
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  root = createRoot(container)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  vi.unstubAllGlobals()
+})
+
+it('draws entities that are called like the insides of an object', async () => {
+  const errors = vi.spyOn(console, 'error')
+  const onNodeClick = vi.fn()
+  const onEdgeClick = vi.fn()
+  const show = (selection: Parameters<typeof ForceGraph>[0]['selection']) =>
+    act(async () =>
+      root.render(
+        <ForceGraph
+          data={data}
+          selection={selection}
+          onNodeClick={onNodeClick}
+          onEdgeClick={onEdgeClick}
+          onCanvasClick={() => {}}
+        />,
+      ),
+    )
+  await show({ type: 'node', id: '__proto__' })
+  expect(errors).not.toHaveBeenCalled()
+  // Everything is there, by its own name.
+  for (const name of [...names, 'knows']) expect(drawn(name)).toBeDefined()
+
+  expect(drawn('__proto__').states).toEqual(['selected'])
+  expect(drawn('constructor').states).toEqual(['lit'])
+  expect(drawn('knows').states).toEqual(['lit'])
+  expect(drawn('toString').states).toEqual(['inactive'])
+  await show({ type: 'edge', id: 'valueOf' })
+  expect(drawn('knows').states).toEqual(['selected'])
+  expect(drawn('__proto__').states).toEqual(['lit'])
+
+  // A click is reported by the name the callers know.
+  g6.handlers.get('node:click')!({ target: { id: drawn('constructor').id } })
+  expect(onNodeClick).toHaveBeenLastCalledWith('constructor')
+  g6.handlers.get('edge:click')!({ target: { id: drawn('knows').id } })
+  expect(onEdgeClick).toHaveBeenLastCalledWith('valueOf')
+})

@@ -80,13 +80,9 @@ export const ChunkEditImageSection = ({
           title={
             selectedChunk.img_id
               ? t('knowledge.chunks.edit.uploadReplaceTitle')
-              : undefined
+              : t('knowledge.chunks.modal.selectImage')
           }
-          description={
-            selectedChunk.img_id
-              ? t('knowledge.chunks.edit.uploadReplaceDescription')
-              : undefined
-          }
+          description={t('knowledge.chunks.edit.uploadReplaceDescription')}
           dropzoneHeight="h-36"
         />
       </div>

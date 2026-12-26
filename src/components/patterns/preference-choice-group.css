@@ -1,0 +1,20 @@
+@layer components {
+  .preference-choice {
+    border-color: var(--color-line);
+    background-color: var(--color-surface);
+  }
+  .peer:checked ~ .preference-choice {
+    border-color: var(--color-line-focus);
+    background-color: var(--color-accent-soft);
+  }
+  .peer:focus-visible ~ .preference-choice {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-line-focus);
+  }
+  @media (hover: hover) {
+    .preference-choice.preference-choice:hover {
+      border-color: var(--color-line-strong);
+    }
+  }
+}

@@ -6,13 +6,11 @@ import type { TableColumnRole, TableUploadConfig } from './table-upload-config'
 
 interface TableFileColumnConfigProps {
   file: File
-  disabled: boolean
   onChange: (file: File, config?: TableUploadConfig) => void
 }
 
 export function TableFileColumnConfig({
   file,
-  disabled,
   onChange,
 }: TableFileColumnConfigProps) {
   const { t } = useTranslation()
@@ -66,10 +64,7 @@ export function TableFileColumnConfig({
   const visible = columns.slice(start, virtual ? start + 13 : undefined)
 
   return (
-    <fieldset
-      disabled={disabled}
-      className="space-y-space-sm rounded-radius-md border border-line-subtle p-space-md"
-    >
+    <fieldset className="space-y-space-sm rounded-radius-md border border-line-subtle p-space-md">
       <legend
         className="max-w-full truncate px-space-xs text-sm font-medium text-fg"
         title={file.name}
@@ -81,7 +76,6 @@ export function TableFileColumnConfig({
         emptyText={t('common.noResults')}
         ariaLabel={`${file.name}: ${label('mode')}`}
         value={mode}
-        disabled={disabled}
         onChange={updateMode}
         options={[
           {
@@ -136,7 +130,6 @@ export function TableFileColumnConfig({
                     emptyText={t('common.noResults')}
                     ariaLabel={`${file.name}: ${column}`}
                     value={roleFor(column)}
-                    disabled={disabled}
                     onChange={(value) => {
                       if (
                         value !== 'indexing' &&

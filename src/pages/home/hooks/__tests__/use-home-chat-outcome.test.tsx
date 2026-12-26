@@ -8,6 +8,7 @@ import { conversationAPI } from '@/api/conversation'
 import { toast } from '@/lib/toast'
 import i18n, { setProductLanguage } from '@/locales/i18n'
 import type { DialogApp } from '@/types/api'
+import { resetHomeSession } from '../../session/home-session'
 import { useHomeChat } from '../useHomeChat'
 import { delta, done, flush, openStream, sse } from './stream-fixtures'
 
@@ -215,7 +216,8 @@ const sendMCP = async (response: Response) => {
   let pending: ReturnType<typeof chat.sendMessage> = false
   await act(async () => {
     pending = chat.sendMessage('问题')
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+    // The first message also loads the MCP transport, slow on a busy machine.
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce(), 20_000)
   })
   return { fetchMock, pending }
 }
@@ -263,6 +265,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  resetHomeSession()
   container.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()

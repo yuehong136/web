@@ -19,6 +19,7 @@ import {
 import { downloadJsonFile } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { AgentDialogueMode, BeginId } from './constant'
+import { renameDraft, useAgentDraft } from './draft'
 import useGraphStore from './store'
 import { useFetchDataOnMount } from './hooks/use-fetch-data'
 import { useAgentDeliveryToken } from './hooks/use-agent-delivery-token'
@@ -29,8 +30,11 @@ import { buildAgentShareUrl } from './share/access'
 import { useWidgetSettings } from './share/use-widget-settings'
 import { widgetSettingsGlobalKey } from './share/widget-settings'
 import AgentCanvas from './canvas'
+import { NODE_ORIGIN } from './canvas/viewport'
 import { AgentEditorHeader } from './components/agent-editor-header'
 import { EditorRuntimeRail } from './components/editor-runtime-rail'
+import { LeaveAgentDialog } from './components/leave-agent-dialog'
+import { SaveStatus } from './components/save-status'
 import { onDemandPanel } from './components/on-demand-panel'
 import {
   AgentRuntimeStatus,
@@ -69,23 +73,28 @@ function AgentEditorSession() {
   const location = useLocation()
   const { id = '' } = useParams<{ id: string }>()
   const { flowDetail, loading, hydrated } = useFetchDataOnMount()
-  const {
-    saveGraph,
-    buildDslData,
-    loading: saving,
-  } = useSaveGraph(id, true, hydrated)
+  const { saveGraph, buildDslData, loading: saving } = useSaveGraph(id)
   const editorMode: 'agent' | 'pipeline' = isPipelineFlow(flowDetail)
     ? 'pipeline'
     : 'agent'
   const deliveryToken = useAgentDeliveryToken(
     Boolean(flowDetail?.id) && editorMode === 'agent',
   )
-  const autosaveLabel = useWatchAgentChange(hydrated)
+  const saveDraft = useWatchAgentChange(hydrated)
   const webhookUrl = useBuildWebhookUrl()
 
-  const [title, setTitle] = useState('')
+  const typedTitle = useAgentDraft((state) => state.title)
+  const justSavedTitle = useAgentDraft((state) => state.savedTitle)
+  const savedTitle =
+    justSavedTitle ??
+    (flowDetail?.title
+      ? resolveLocalizedText(
+          flowDetail.title,
+          t('agent.unnamedAsset', '未命名资产'),
+        )
+      : '')
+  const title = typedTitle ?? savedTitle
   usePageEntityTitle(title)
-  const [titleDirty, setTitleDirty] = useState(false)
   const { saveWidgetSettings, savingWidgetSettings } = useWidgetSettings(
     id,
     title,
@@ -140,26 +149,6 @@ function AgentEditorSession() {
     setRuntimeSummary(buildIdleSummary())
   }
 
-  const resetInputs1 = [flowDetail?.title, t, titleDirty]
-  const [previousInputs1, setPreviousInputs1] = useState<unknown[] | null>(null)
-  if (
-    previousInputs1 === null ||
-    resetInputs1.some(
-      (value, index) => !Object.is(value, previousInputs1[index]),
-    )
-  ) {
-    setPreviousInputs1(resetInputs1)
-
-    if (!titleDirty && flowDetail?.title) {
-      setTitle(
-        resolveLocalizedText(
-          flowDetail.title,
-          t('agent.unnamedAsset', '未命名资产'),
-        ),
-      )
-    }
-  }
-
   useEffect(() => {
     if (!flowDetail?.id) {
       return
@@ -178,13 +167,7 @@ function AgentEditorSession() {
       return
     }
 
-    const nextTitle =
-      title.trim() ||
-      resolveLocalizedText(
-        flowDetail?.title,
-        t('agent.unnamedAsset', '未命名资产'),
-      )
-    if (await saveGraph(nextTitle)) setTitleDirty(false)
+    await saveGraph(title.trim() || savedTitle)
   }
 
   const handlePublish = async (note: string) => {
@@ -193,13 +176,9 @@ function AgentEditorSession() {
     }
 
     try {
-      const nextTitle =
-        title.trim() ||
-        resolveLocalizedText(
-          flowDetail?.title,
-          t('agent.unnamedAsset', '未命名资产'),
-        )
-      const saved = await saveGraph(nextTitle, undefined, { release: true })
+      const saved = await saveGraph(title.trim() || savedTitle, undefined, {
+        release: true,
+      })
       if (!saved) {
         toast.error(
           t('agent.editor.publishSaveFailed', '发布失败：当前画布保存未完成'),
@@ -214,7 +193,6 @@ function AgentEditorSession() {
         release: true,
       })
 
-      setTitleDirty(false)
       setPublishedShareUrl(shareUrl)
       toast.success(
         note
@@ -306,17 +284,18 @@ function AgentEditorSession() {
   return (
     <ModelOwner.Provider value={flowDetail.user_id || undefined}>
       <StudioPageTemplate
-        stackPanelOnNarrow
         toolbar={
           <AgentEditorHeader
             flow={flowDetail}
             kind={editorMode === 'pipeline' ? 'workflow' : 'agent'}
             title={title}
-            onTitleChange={(nextTitle) => {
-              setTitleDirty(true)
-              setTitle(nextTitle)
-            }}
-            autosaveLabel={autosaveLabel}
+            onTitleChange={(nextTitle) => renameDraft(nextTitle, savedTitle)}
+            saveStatus={
+              <SaveStatus
+                updatedAt={flowDetail.update_time}
+                onRetry={() => void saveDraft()}
+              />
+            }
             runtimeStatus={runtimeSummary.status}
             saving={saving}
             onBack={() => navigate('/agents')}
@@ -335,25 +314,25 @@ function AgentEditorSession() {
             onRun={() => openRuntimeWorkbench()}
           />
         }
-        sidePanel={
-          <EditorRuntimeRail
-            flow={flowDetail}
-            editorMode={editorMode}
-            autosaveLabel={autosaveLabel}
-            runtimeSummary={runtimeSummary}
-            onOpenRuntime={openRuntimeWorkbench}
-            onOpenExplore={() => navigate(`/agent/${id}/explore`)}
-            onOpenVersions={() => setVersionsOpen('publish')}
-            onOpenWebhook={() => setWebhookOpen(true)}
-            onOpenSettings={settingState.showModal}
-            onOpenShare={() => void handleOpenShare()}
-            onOpenVariables={() => setGlobalVariablesOpen(true)}
-          />
-        }
       >
-        <ReactFlowProvider>
+        <ReactFlowProvider nodeOrigin={NODE_ORIGIN}>
           <AgentCanvas
             editorMode={editorMode}
+            rail={
+              <EditorRuntimeRail
+                flow={flowDetail}
+                editorMode={editorMode}
+                autosaveLabel={<SaveStatus compact />}
+                runtimeSummary={runtimeSummary}
+                onOpenRuntime={openRuntimeWorkbench}
+                onOpenExplore={() => navigate(`/agent/${id}/explore`)}
+                onOpenVersions={() => setVersionsOpen('publish')}
+                onOpenWebhook={() => setWebhookOpen(true)}
+                onOpenSettings={settingState.showModal}
+                onOpenShare={() => void handleOpenShare()}
+                onOpenVariables={() => setGlobalVariablesOpen(true)}
+              />
+            }
             runtimeWorkbenchOpen={runtimeWorkbenchOpen}
             runtimeWorkbenchView={runtimeWorkbenchView}
             onRuntimeWorkbenchOpenChange={setRuntimeWorkbenchOpen}
@@ -362,6 +341,8 @@ function AgentEditorSession() {
           />
         </ReactFlowProvider>
       </StudioPageTemplate>
+
+      <LeaveAgentDialog save={saveDraft} />
 
       {versionsOpen ? (
         <VersionEntry
@@ -444,10 +425,7 @@ function AgentEditorSession() {
           }
           description={resolveLocalizedText(flowDetail.description, '')}
           hideModal={settingState.hideModal}
-          onSaved={(nextTitle) => {
-            setTitle(nextTitle)
-            setTitleDirty(false)
-          }}
+          onSaved={(nextTitle) => renameDraft(nextTitle, nextTitle)}
         />
       ) : null}
     </ModelOwner.Provider>

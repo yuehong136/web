@@ -1,5 +1,6 @@
 import { useTagWeights } from '../use-tag-weights'
 import { useCallback, useState } from 'react'
+import { sameContent } from '@/lib/rebase-edits'
 import { fileToBase64 } from '@/lib/utils'
 import type { ChunkData } from '../types'
 
@@ -13,7 +14,12 @@ export const useChunkEditForm = (ownerKey: string) => {
   const [isMarkdownPreview, setIsMarkdownPreview] = useState(false)
   const [session, setSession] = useState(0)
 
-  const { fields, resetWeights, payload } = useTagWeights(selectedChunk)
+  const {
+    fields,
+    resetWeights,
+    payload,
+    changed: weightsChanged,
+  } = useTagWeights(selectedChunk)
   const populate = useCallback(
     (chunk: ChunkData) => {
       setSession((value) => value + 1)
@@ -64,6 +70,15 @@ export const useChunkEditForm = (ownerKey: string) => {
 
   const clearSelected = reset
 
+  const isDirty =
+    isEditMode &&
+    !!selectedChunk &&
+    (weightsChanged ||
+      editingImage.length > 0 ||
+      editingChunkContent !== selectedChunk.content_with_weight ||
+      !sameContent(editingImportantKwd, selectedChunk.important_kwd || []) ||
+      !sameContent(editingQuestionKwd, selectedChunk.question_kwd || []))
+
   const canSubmit =
     editingChunkContent.trim().length > 0 && !!selectedChunk && payload !== null
 
@@ -112,6 +127,7 @@ export const useChunkEditForm = (ownerKey: string) => {
     startEdit,
     reset,
     clearSelected,
+    isDirty,
     canSubmit,
     toPayloadAsync,
   }

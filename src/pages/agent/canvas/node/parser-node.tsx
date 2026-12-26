@@ -84,7 +84,7 @@ function ParserNodeCollapsible({ items }: { items: ParserSetupSummary[] }) {
         ))}
 
         {hiddenItems.length > 0 ? (
-          <CollapsibleContent className="overflow-hidden data-closed:animate-collapsible-up data-open:animate-collapsible-down">
+          <CollapsibleContent>
             {hiddenItems.map((item, idx) => (
               <ParserSummaryCard
                 key={`${item.fileFormat || 'parser'}-${idx + visibleItems.length}`}

@@ -11,7 +11,7 @@ import type {
   PositionChange,
 } from '@xyflow/react'
 import { addEdge, NodeChangeset } from '@xyflow/react'
-import omit from 'lodash/omit.js'
+import cloneDeep from 'lodash/cloneDeep.js'
 import lodashSet from 'lodash/set.js'
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
@@ -29,12 +29,7 @@ import {
   ITERATION_RESIZE_PADDING,
   normalizeIterationNodes,
 } from './iteration-layout'
-import {
-  duplicateNodeForm,
-  generateDuplicateNode,
-  generateNodeNamesWithIncreasingIndex,
-  getOperatorIndex,
-} from './utils'
+import { generateNodeNamesWithIncreasingIndex, getOperatorIndex } from './utils'
 import { canvasDeletion } from './utils/delete-node'
 import type { RAGFlowNodeType } from './types'
 
@@ -194,8 +189,6 @@ export type RFState = {
     target?: string | null,
     isConnecting?: boolean,
   ) => void
-  duplicateNode: (id: string, name: string) => void
-  duplicateIterationNode: (id: string, name: string) => void
   deleteEdgeById: (id: string) => void
   deleteNodeById: (id: string) => void
   deleteAgentDownstreamNodesById: (id: string) => void
@@ -284,9 +277,7 @@ const useGraphStore = create<RFState>()(
     onConnect: (connection: Connection) => {
       const { updateFormDataOnConnect } = get()
       const newEdges = addEdge(connection, get().edges)
-      set({
-        edges: newEdges,
-      })
+      set({ edges: newEdges, hoveredEdgeId: '' })
       updateFormDataOnConnect(connection)
     },
 
@@ -333,9 +324,7 @@ const useGraphStore = create<RFState>()(
     },
 
     addEdge: (connection: Connection) => {
-      set({
-        edges: addEdge(connection, get().edges),
-      })
+      set({ edges: addEdge(connection, get().edges), hoveredEdgeId: '' })
       get().updateFormDataOnConnect(connection)
     },
 
@@ -353,71 +342,6 @@ const useGraphStore = create<RFState>()(
             break
         }
       }
-    },
-
-    duplicateNode: (id: string, name: string) => {
-      const { getNode, addNode, generateNodeName, duplicateIterationNode } =
-        get()
-      const node = getNode(id)
-
-      if (!node) {
-        return
-      }
-
-      if (node.data.label === Operator.Iteration) {
-        duplicateIterationNode(id, name)
-        return
-      }
-
-      addNode({
-        ...node,
-        data: {
-          ...duplicateNodeForm(node.data),
-          name: generateNodeName(name),
-        },
-        ...generateDuplicateNode(node.position, node.data.label),
-      })
-    },
-
-    duplicateIterationNode: (id: string, name: string) => {
-      const { getNode, generateNodeName, nodes } = get()
-      const node = getNode(id)
-
-      if (!node) {
-        return
-      }
-
-      const iterationNode: RAGFlowNodeType = {
-        ...node,
-        data: {
-          ...node.data,
-          name: generateNodeName(name),
-        },
-        ...generateDuplicateNode(node.position, node.data.label),
-      }
-
-      const children: RAGFlowNodeType[] = nodes
-        .filter((x) => x.parentId === node.id)
-        .map((x) => ({
-          ...x,
-          data: {
-            ...duplicateNodeForm(x.data),
-            name: generateNodeName(x.data.name),
-          },
-          ...omit(generateDuplicateNode(x.position, x.data.label), [
-            'position',
-          ]),
-          parentId: iterationNode.id,
-          position: isIterationStartNode(x)
-            ? getFixedIterationStartPosition()
-            : x.position,
-        }))
-
-      set({
-        nodes: normalizeIterationNodes(
-          nodes.concat(iterationNode, ...children),
-        ),
-      })
     },
 
     deleteEdgeById: (id: string) => {
@@ -498,7 +422,8 @@ const useGraphStore = create<RFState>()(
           if (path.length === 0) {
             nextForm = Object.assign(nextForm, values)
           } else {
-            lodashSet(nextForm, path, values)
+            // The saved graph and the undo steps still hold the old objects.
+            nextForm = lodashSet(cloneDeep(nextForm), path, values)
           }
           return {
             ...node,

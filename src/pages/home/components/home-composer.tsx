@@ -6,16 +6,15 @@ import {
   COMPOSER_PILL,
   COMPOSER_PILL_IDLE,
 } from '@/components/patterns/chat/composer-pill'
-import { useDefaultModelReference } from '@/hooks/use-model-provider-request'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useTranslation } from 'react-i18next'
 import { useHomeStore } from '@/stores/home'
-import { findFirstEnabledModelByType } from '@/stores/model'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ChatInputBox } from './ChatInputBox'
 import { lazyPanel } from '@/components/ui/lazy-panel'
 import { HomeMethodsContext } from '../hooks/use-home-methods'
 import { useAtTrigger } from '../hooks/useAtTrigger'
+import { useStartingModel } from '../hooks/use-starting-model'
 import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
 import { useAuthStore } from '@/stores/auth'
@@ -54,7 +53,12 @@ export type HomeComposerRequest =
 interface HomeComposerProps {
   value: string
   onChange: (value: string) => void
+  /** The passage of an answer the question is about. */
+  quote?: string
+  onQuoteChange?: (quote: string) => void
   onSend: () => void
+  /** Takes the draft while an answer runs; sent once it is complete. */
+  onQueue?: (text: string) => void
   request: HomeComposerRequest
   /** 选中会话的历史载入中：只禁用发送，草稿与范围选择照常 */
   sendBlocked?: boolean
@@ -66,7 +70,10 @@ interface HomeComposerProps {
 export function HomeComposer({
   value,
   onChange,
+  quote = '',
+  onQuoteChange,
   onSend,
+  onQueue,
   request,
   sendBlocked = false,
   placement,
@@ -87,7 +94,7 @@ export function HomeComposer({
     isError: modelsError,
     refetch: retryModels,
   } = useFetchMyLLMs()
-  const defaultModel = useDefaultModelReference('chat')
+  const startingModel = useStartingModel()
   const {
     selectedMCPIds,
     selectedMCPServers,
@@ -111,13 +118,14 @@ export function HomeComposer({
     removeAtSymbol,
     finalFocus,
   } = useAtTrigger(sender, locked)
-  // Reopening a thread replaces the welcome composer. Its popup can no longer
-  // restore focus, and the docked composer may only mount after a lazy import.
+  // Reopening a thread, saved or of this visit, replaces the welcome composer.
+  // Its popup or card can no longer restore focus, and the docked composer may
+  // only mount after a lazy import. On a phone this would bring up the keyboard.
   useEffect(() => {
     if (
       placement === 'conversation' &&
-      selectedConversationId &&
-      document.activeElement === document.body
+      document.activeElement === document.body &&
+      !window.matchMedia?.('(pointer: coarse)').matches
     )
       sender.current?.focus()
   }, [placement, selectedConversationId, sender])
@@ -151,32 +159,9 @@ export function HomeComposer({
     }),
   })
   useEffect(() => {
-    if (selectedApps.length) return
-    if (
-      !modelsLoading &&
-      !modelsPending &&
-      !modelsError &&
-      !defaultModel.isPending &&
-      !defaultModel.isError &&
-      myLLMs &&
-      !selectedModelId
-    ) {
-      const first =
-        defaultModel.reference || findFirstEnabledModelByType(myLLMs, 'chat')
-      if (first) setSelectedModelId(first)
-    }
-  }, [
-    defaultModel.isPending,
-    defaultModel.isError,
-    defaultModel.reference,
-    modelsLoading,
-    modelsPending,
-    modelsError,
-    myLLMs,
-    selectedModelId,
-    setSelectedModelId,
-    selectedApps,
-  ])
+    if (!selectedApps.length && !selectedModelId && startingModel)
+      setSelectedModelId(startingModel)
+  }, [selectedApps, selectedModelId, setSelectedModelId, startingModel])
   const change = (next: string) => {
     const cursor = sender.current?.inputElement?.selectionStart ?? next.length
     handleAtInput(next, value, cursor)
@@ -204,13 +189,25 @@ export function HomeComposer({
       setSkillPanelOpen(false)
     }
   }
+  // The queue holds text: files and tools would have to be chosen anew.
+  const queueBlocked = tray?.files.length
+    ? t('chat.queue.files')
+    : methods?.choices.length || selectedMCPIds.length
+      ? t('home.queue.tools')
+      : undefined
+  const queues =
+    Boolean(onQueue) && !queueBlocked && request.phase === 'running'
   return (
     <ChatInputBox
       inputRef={sender}
       inputValue={value}
+      quote={quote}
+      onQuoteChange={onQuoteChange}
       onInputChange={change}
       onSend={onSend}
       onStop={request.phase === 'running' ? request.stop : undefined}
+      onQueue={onQueue}
+      queueBlocked={queueBlocked}
       isStreaming={request.phase === 'running'}
       scopeLocked={locked}
       sendBlocked={sendBlocked || Boolean(tray?.uploading || tray?.hasError)}
@@ -264,9 +261,13 @@ export function HomeComposer({
         ) : undefined
       }
       placeholder={t(
-        placement === 'welcome'
-          ? 'home.input.welcomePlaceholder'
-          : 'home.input.chatPlaceholder',
+        quote
+          ? 'chat.quote.placeholder'
+          : placement === 'welcome'
+            ? 'home.input.welcomePlaceholder'
+            : queues
+              ? 'chat.queue.placeholder'
+              : 'home.input.chatPlaceholder',
       )}
       selectedMCPServers={selectedMCPServers}
       selectedApps={selectedApps}

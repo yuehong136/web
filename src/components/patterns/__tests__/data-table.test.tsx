@@ -1,8 +1,14 @@
-import { useState } from 'react'
+import { act, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { changeLanguage } from '@/locales/i18n'
 import { DataTable, type DataTableColumn } from '../data-table'
-import { byLabel, click, mount } from './collection-test-utils'
+import { byLabel, click, mount, press } from './collection-test-utils'
 
 interface Doc {
   id: string
@@ -34,10 +40,14 @@ afterEach(() => view.unmount())
 
 function Selectable({
   initial,
+  rows = docs,
+  range,
   onChange,
   onRowClick,
 }: {
   initial: string[]
+  rows?: Doc[]
+  range?: boolean
   onChange?: (ids: string[]) => void
   onRowClick?: (doc: Doc) => void
 }) {
@@ -46,10 +56,11 @@ function Selectable({
     <DataTable
       label="Documents"
       columns={columns}
-      rows={docs}
+      rows={rows}
       getRowId={(doc) => doc.id}
       selection={{
         selectedIds: selected,
+        range,
         onSelectedIdsChange: (ids) => {
           setSelected(ids)
           onChange?.(ids)
@@ -154,4 +165,120 @@ it('spans the empty state across every column', async () => {
   expect(view.container.querySelector('tbody td')?.textContent).toBe(
     'Upload a document',
   )
+})
+
+const five = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+  id,
+  name: id,
+  chunks: 1,
+}))
+const select = (id: string, shiftKey = false) =>
+  act(
+    async () =>
+      void checkbox(`Select ${id}`).dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey }),
+      ),
+  )
+
+it('gives every row since the last one the same state with Shift', async () => {
+  const onChange = vi.fn()
+  await view.render(
+    <Selectable
+      range
+      initial={['elsewhere']}
+      rows={five}
+      onChange={onChange}
+    />,
+  )
+  // Nothing to start a range from: one row.
+  await select('b', true)
+  expect(onChange).toHaveBeenLastCalledWith(['elsewhere', 'b'])
+  await select('d', true)
+  expect(onChange).toHaveBeenLastCalledWith(['elsewhere', 'b', 'c', 'd'])
+  // Backwards, and taking rows out again.
+  await select('b', true)
+  expect(onChange).toHaveBeenLastCalledWith(['elsewhere'])
+  // The next plain click is a single row again.
+  await select('e')
+  expect(onChange).toHaveBeenLastCalledWith(['elsewhere', 'e'])
+})
+
+it('starts over when the row a range began at is gone', async () => {
+  const onChange = vi.fn()
+  await view.render(<Selectable range initial={[]} rows={five} />)
+  await select('a')
+  await view.render(
+    <Selectable range initial={[]} rows={five.slice(1)} onChange={onChange} />,
+  )
+  await select('d', true)
+  expect(onChange.mock.lastCall![0]).not.toContain('c')
+})
+
+it('clears the selection with Escape unless something nearer uses the key', async () => {
+  const onChange = vi.fn()
+  await view.render(
+    <>
+      <input aria-label="Search" />
+      <div role="dialog">
+        <button type="button">Inside</button>
+      </div>
+      <Selectable range initial={['a', 'b']} onChange={onChange} />
+    </>,
+  )
+  await press(checkbox('Search'), 'Escape')
+  await press(view.container.querySelector('[role="dialog"] button')!, 'Escape')
+  await act(async () => {
+    const taken = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    })
+    taken.preventDefault()
+    document.body.dispatchEvent(taken)
+  })
+  expect(onChange).not.toHaveBeenCalled()
+  await press(document.body, 'Escape')
+  expect(onChange).toHaveBeenCalledExactlyOnceWith([])
+  // Nothing left to clear: the key is free for others.
+  await press(document.body, 'Escape')
+  expect(onChange).toHaveBeenCalledOnce()
+})
+
+it('leaves Escape to a dialog over the table, wherever the focus is', async () => {
+  const onChange = vi.fn()
+  const onOpenChange = vi.fn()
+  await view.render(
+    <Selectable range initial={['a', 'b']} onChange={onChange} />,
+  )
+  await view.render(
+    <>
+      <Selectable range initial={['a', 'b']} onChange={onChange} />
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>Rename</DialogTitle>
+          <DialogBody>
+            <button type="button">Inside</button>
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
+    </>,
+  )
+  const inside = [...document.querySelectorAll('dialog button')].find(
+    (button) => button.textContent === 'Inside',
+  )!
+  await press(inside, 'Escape')
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+  await press(document.body, 'Escape')
+  expect(onOpenChange).toHaveBeenCalledTimes(2)
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+it('changes neither Shift nor Escape for a table that did not ask', async () => {
+  const onChange = vi.fn()
+  await view.render(<Selectable initial={[]} rows={five} onChange={onChange} />)
+  await select('a')
+  await select('d', true)
+  expect(onChange).toHaveBeenLastCalledWith(['a', 'd'])
+  await press(document.body, 'Escape')
+  expect(onChange).toHaveBeenCalledTimes(2)
 })

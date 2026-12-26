@@ -96,6 +96,7 @@ describe('getOriginalSource', () => {
       kind: 'document',
       documentId: 'doc 1/2',
       documentName: 'harness.pdf',
+      passage: { chunkId: 'chunk-0', datasetId: 'kb-1' },
     })
     expect(getOriginalSource(webChunk)).toEqual({
       kind: 'web',
@@ -120,9 +121,11 @@ describe('getOriginalSource', () => {
 })
 
 describe('original source links', () => {
-  // 原文入口是新标签页链接（不带 opener 与 referrer），不再用 window.open
-  it('links knowledge base documents to the preview from the popover and the sheet', async () => {
-    const preview = '/document/doc%201%2F2/preview?name=harness.pdf'
+  // 原文入口是新标签页链接（不带 opener 与 referrer），不再用 window.open。
+  // 地址带切片和知识库的 ID，新标签页据此定位；片段正文不进地址。
+  it('links knowledge base documents to the cited passage from the popover and the sheet', async () => {
+    const preview =
+      '/document/doc%201%2F2/preview?name=harness.pdf&chunk=chunk-0&dataset=kb-1'
 
     const popover = await openPopover(documentChunk)
     const source = link(popover, '查看原文')!

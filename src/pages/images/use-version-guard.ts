@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useBlocker } from 'react-router-dom'
-import { ROUTES } from '@/constants'
+import { useState } from 'react'
+import { useLeaveGuard } from '@/hooks/use-leave-guard'
 
 // A studio is one history entry even while a text dialog is open. The router
 // supports a single blocker, so nested editors only report whether they changed.
@@ -8,17 +7,7 @@ export function useVersionGuard(changed: boolean) {
   const [textChanged, setTextChanged] = useState(false)
   const [pending, setPending] = useState<() => void>()
   const dirty = changed || textChanged
-  const blocker = useBlocker(
-    ({ nextLocation }) => dirty && nextLocation.pathname !== ROUTES.LOGIN,
-  )
-  const navigating = blocker.state === 'blocked'
-
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  const navigation = useLeaveGuard(dirty, { holdQuery: true })
 
   function request(action: () => void) {
     if (dirty) setPending(() => action)
@@ -26,15 +15,15 @@ export function useVersionGuard(changed: boolean) {
   }
   function cancel() {
     setPending(undefined)
-    if (navigating) blocker.reset()
+    navigation.stay()
   }
   function confirm() {
     setPending(undefined)
-    if (navigating) blocker.proceed()
+    if (navigation.held) navigation.leave()
     else pending?.()
   }
   return {
-    open: navigating || !!pending,
+    open: navigation.held || !!pending,
     request,
     cancel,
     confirm,

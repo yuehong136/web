@@ -14,6 +14,8 @@ export interface SwitchProps extends Omit<
   name?: string
   form?: string
   disabled?: boolean
+  /** Keeps focus and appearance but ignores input, e.g. while saving. */
+  readOnly?: boolean
   required?: boolean
   value?: string
   onCheckedChange?: (value: boolean) => void

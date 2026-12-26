@@ -9,12 +9,17 @@ import {
   PageLoadingState,
   Pager,
 } from '@/components/patterns'
+import { RefreshBar } from '@/components/page-templates/collection-template'
 import { useAbilities } from '@/hooks/use-abilities'
 import { useFetchKnowledgeDetail } from '@/hooks/use-knowledge-request'
+import { useScrollMemory } from '@/hooks/use-scroll-memory'
+import { useSpinDelay } from '@/hooks/use-spin-delay'
 import { cn } from '@/lib/utils'
 import type { Document } from '@/types/api'
 import { KnowledgeSectionTemplate } from '../components/knowledge-section-template'
 import { SectionFooter } from '../components/section-footer'
+import { PageDropOverlay } from '../uploads/page-drop-overlay'
+import { useHasUploads } from '../uploads/upload-dock-host'
 import { BulkActionToolbar } from './bulk-action-toolbar'
 import { DocumentCreateMenu } from './components/document-create-menu'
 import { DocumentDropHint } from './components/document-drop-hint'
@@ -35,8 +40,9 @@ import {
   useDocumentListState,
   useDocumentPageModals,
 } from './hooks/index'
-import { useDocumentDropUpload } from './hooks/use-document-drop-upload'
 import { useDocumentInspector } from './hooks/use-document-inspector'
+import { useDocumentUpload } from './hooks/use-document-upload'
+import './documents.css'
 
 export function KnowledgeDocumentsPage() {
   const { id } = useParams<{ id: string }>()
@@ -58,6 +64,15 @@ function DocumentsPage() {
     listState.removeSelectedDocs,
   )
   const inspector = useDocumentInspector(listState.documents)
+  const { handleToggleStatus } = actions
+  const { updateDocument } = inspector
+  const toggleStatus = useCallback(
+    async (doc: Document) => {
+      if (await handleToggleStatus(doc))
+        updateDocument(doc.id, { status: doc.status === '1' ? '0' : '1' })
+    },
+    [handleToggleStatus, updateDocument],
+  )
   const generate = useGenerateState(kbId || '')
   const pageModals = useDocumentPageModals({
     datasetId: kbId ?? '',
@@ -69,7 +84,12 @@ function DocumentsPage() {
   const chunkNum = currentKnowledgeBase?.chunk_num ?? 0
   const { canDownloadInTenant } = useAbilities()
   const canDownload = canDownloadInTenant(currentKnowledgeBase?.tenant_id)
-  const upload = useDocumentDropUpload(pageModals.setUploadModalOpen)
+  const upload = useDocumentUpload(
+    kbId,
+    currentKnowledgeBase,
+    pageModals.setUploadModalOpen,
+  )
+  const hasUploads = useHasUploads(kbId)
   const chunksHref = useCallback(
     (doc: Document) => `/knowledge/${kbId}/documents/${doc.id}/chunks`,
     [kbId],
@@ -91,8 +111,8 @@ function DocumentsPage() {
   )
   const columns = useDocumentTableColumns({
     chunksHref,
-    onToggleStatus: actions.handleToggleStatus,
-    statusPending: actions.isChangingStatus,
+    onToggleStatus: toggleStatus,
+    pendingStatuses: actions.pendingStatuses,
     onShowChunkMethodModal: pageModals.handleShowChunkMethodModal,
     onRetryParse: pageModals.handleStartParse,
     onShowParseLog: inspector.openDocument,
@@ -103,22 +123,27 @@ function DocumentsPage() {
     open: inspector.open,
     onClose: inspector.close,
     canDownload,
-    onToggleStatus: actions.handleToggleStatus,
-    statusPending: actions.isChangingStatus,
+    onToggleStatus: toggleStatus,
+    pendingStatuses: actions.pendingStatuses,
     handlers,
   })
 
-  const { documents } = listState
+  const { documents, isStale } = listState
   const selectedIds = useMemo(
     () => listState.selectedDocuments.map((doc) => doc.id),
     [listState.selectedDocuments],
   )
-  // A pending keyword change belongs to a different set of documents.
-  const loading =
-    listState.searchKeywords !== listState.debouncedKeywords ||
-    listState.isLoading
-  const state = loading ? 'loading' : listState.isError ? 'error' : 'content'
+  const state = listState.isLoading
+    ? 'loading'
+    : listState.isError
+      ? 'error'
+      : 'content'
   const empty = documents.length === 0
+  // An answer that is nearly there shows no progress line.
+  const slow = useSpinDelay(isStale, { delay: 150, minDuration: 300 })
+  const { ref: bodyRef, onScroll } = useScrollMemory<HTMLDivElement>(
+    state === 'content' && !empty && !isStale,
+  )
 
   return (
     <>
@@ -159,7 +184,7 @@ function DocumentsPage() {
                   ? currentKnowledgeBase
                   : undefined
               }
-              onOpenUpload={() => upload.openUpload()}
+              onOpenUpload={upload.openUpload}
               onOpenCreate={pageModals.setCreateMode}
             />
           </>
@@ -195,12 +220,17 @@ function DocumentsPage() {
           onPause={generate.handlePause}
           onDelete={generate.handleDeleteRequest}
         />
+        {/* The previous rows stay readable while the next ones are fetched. */}
+        {slow ? <RefreshBar /> : null}
         {empty ? (
-          <div className="scroll-area flex min-h-0 flex-1 overflow-y-auto">
+          <div
+            className="document-rows scroll-area flex min-h-0 flex-1 overflow-y-auto"
+            data-stale={isStale || undefined}
+          >
             <DocumentEmptyState
-              filtered={listState.hasActiveFilters}
+              filtered={listState.settledFiltered}
               onClearFilters={listState.clearAllFilters}
-              onOpenUpload={() => upload.openUpload()}
+              onOpenUpload={upload.openUpload}
               onOpenCreate={pageModals.setCreateMode}
               onLinkDataSource={() => navigate(`/knowledge/${kbId}/settings`)}
             />
@@ -209,42 +239,47 @@ function DocumentsPage() {
           <>
             <DocumentDropHint onUpload={upload.openUpload} />
             <div
+              ref={bodyRef}
+              onScroll={onScroll}
               data-scroll-root="documents-body"
               className={cn(
                 'scroll-area min-h-0 flex-1 overflow-y-auto',
-                selectedIds.length > 0 &&
+                (selectedIds.length > 0 || hasUploads) &&
                   'pb-[calc(var(--control-height)+var(--space-xl))]',
               )}
             >
-              <DataTable<Document>
-                label={t('knowledge.documents.title')}
-                columns={columns}
-                rows={documents}
-                getRowId={(doc) => doc.id}
-                selection={{
-                  selectedIds,
-                  onSelectedIdsChange: (ids) => {
-                    const next = new Set(ids)
-                    for (const id of selectedIds)
-                      if (!next.has(id)) listState.selectDoc(id, false)
-                    for (const id of ids)
-                      if (!listState.selectedDocs.has(id))
-                        listState.selectDoc(id, true)
-                  },
-                  rowLabel: (doc) =>
-                    t('knowledge.documents.selectDocument', { name: doc.name }),
-                  allLabel: t('knowledge.documents.selectAll'),
-                }}
-                rowActions={(doc) => (
-                  <DocumentActionCell
-                    document={doc}
-                    canDownload={canDownload}
-                    handlers={handlers}
-                  />
-                )}
-                onRowClick={inspector.openDocument}
-                activeRowId={inspector.document?.id}
-              />
+              <div
+                className="document-rows"
+                data-stale={isStale || undefined}
+                aria-busy={isStale || undefined}
+                inert={isStale}
+              >
+                <DataTable<Document>
+                  label={t('knowledge.documents.title')}
+                  columns={columns}
+                  rows={documents}
+                  getRowId={(doc) => doc.id}
+                  selection={{
+                    selectedIds,
+                    onSelectedIdsChange: listState.setSelectedDocs,
+                    range: true,
+                    rowLabel: (doc) =>
+                      t('knowledge.documents.selectDocument', {
+                        name: doc.name,
+                      }),
+                    allLabel: t('knowledge.documents.selectAll'),
+                  }}
+                  rowActions={(doc) => (
+                    <DocumentActionCell
+                      document={doc}
+                      canDownload={canDownload}
+                      handlers={handlers}
+                    />
+                  )}
+                  onRowClick={inspector.openDocument}
+                  activeRowId={inspector.document?.id}
+                />
+              </div>
             </div>
             <SectionFooter>
               <Pager
@@ -266,7 +301,14 @@ function DocumentsPage() {
           onStopParse={() => actions.handleStopParse(selectedIds)}
           onDelete={pageModals.handleBulkDelete}
           onClearSelection={listState.clearSelection}
-          isLoading={actions.isChangingStatus || actions.isRunning}
+          isLoading={
+            actions.isRunning ||
+            selectedIds.some((id) => actions.pendingStatuses.has(id))
+          }
+        />
+        <PageDropOverlay
+          count={upload.dragged}
+          target={currentKnowledgeBase?.name}
         />
       </KnowledgeSectionTemplate>
 

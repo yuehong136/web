@@ -1,11 +1,11 @@
 import { getTokenValue, type ThemeMode } from '@/lib/design-tokens'
+import type { AppearancePreset } from '@/themes'
 
 export interface GraphTheme {
   accentColor: string
   borderColor: string
   edgeActiveColor: string
   edgeColor: string
-  focusColor: string
   surfaceColor: string
   surfaceSubtleColor: string
   textColor: string
@@ -14,20 +14,21 @@ export interface GraphTheme {
 }
 
 // 结构色按当前主题从单一来源的 typed JS 值取出（编译期类型安全,无 getComputedStyle）。
-// focusColor 用交互态 `line-focus`(其命名/语义不属本任务改动范围)。
-export function getGraphTheme(theme: ThemeMode): GraphTheme {
-  const workspaceBorderColor = getTokenValue('line', theme)
+export function getGraphTheme(
+  theme: ThemeMode,
+  preset?: AppearancePreset,
+): GraphTheme {
+  const workspaceBorderColor = getTokenValue('line', theme, preset)
 
   return {
-    accentColor: getTokenValue('accent-fg', theme),
-    borderColor: getTokenValue('line-subtle', theme),
-    edgeActiveColor: getTokenValue('fg-muted', theme),
+    accentColor: getTokenValue('accent-fg', theme, preset),
+    borderColor: getTokenValue('line-subtle', theme, preset),
+    edgeActiveColor: getTokenValue('fg-muted', theme, preset),
     edgeColor: workspaceBorderColor,
-    focusColor: getTokenValue('line-focus', theme),
-    surfaceColor: getTokenValue('raised', theme),
-    surfaceSubtleColor: getTokenValue('raised-hover', theme),
-    textColor: getTokenValue('fg', theme),
-    textColorSub: getTokenValue('fg-subtle', theme),
+    surfaceColor: getTokenValue('surface', theme, preset),
+    surfaceSubtleColor: getTokenValue('raised-hover', theme, preset),
+    textColor: getTokenValue('fg', theme, preset),
+    textColorSub: getTokenValue('fg-subtle', theme, preset),
     workspaceBorderColor,
   }
 }

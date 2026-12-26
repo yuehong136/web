@@ -440,3 +440,55 @@ it('only private assistant replies offer generated document previews', async () 
   expect(previews()[0].getAttribute('aria-label')).toContain('result.md')
   expect(host.innerHTML).not.toContain('untrusted.invalid')
 })
+
+it.each([
+  ['the answers', 'Blue'],
+  ['the note that there are none', ''],
+])('moves the focus from the sent form to %s', async (_, value) => {
+  const transcript = createRuntimeTranscript([
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: 'One more thing',
+      awaitingInputs: [
+        { key: 'colour', name: 'Colour', type: 'line', optional: true, value },
+      ] as never,
+    },
+  ])
+  const send = (id: string, answers: never) =>
+    transcript.setMessages((messages) => [
+      ...messages.map((message) =>
+        message.id === id ? { ...message, awaitingInputs: undefined } : message,
+      ),
+      { id: 'q2', role: 'user', content: '', answers },
+      { id: 'a2', role: 'assistant', content: '', isStreaming: true },
+    ])
+  const list = (
+    <RuntimeChatMessageList
+      canvasId="canvas"
+      rows={transcript.rows}
+      status={AgentRuntimeStatus.WAITING_INPUT}
+      onSubmitAwaitingInputs={(id, answers) => send(id, answers as never)}
+    />
+  )
+  await act(async () => root.render(list))
+  await act(async () => {
+    await vi.dynamicImportSettled()
+  })
+  const button = host.querySelector<HTMLButtonElement>('[type="submit"]')!
+  button.focus()
+  await act(async () => button.click())
+  const summary = host.querySelector<HTMLElement>('[data-submitted-answers]')!
+  expect(document.activeElement).toBe(summary)
+  expect(summary.textContent).toBe(
+    value ? 'ColourBlue' : 'Sent without answers',
+  )
+  // The log around it announces what is added to it; the focus is enough.
+  expect(summary.getAttribute('aria-live')).toBe('off')
+
+  // Only at that moment, not when the conversation is drawn again.
+  summary.blur()
+  await act(async () => root.render(null))
+  await act(async () => root.render(list))
+  expect(document.activeElement).toBe(document.body)
+})

@@ -198,6 +198,7 @@ export function ExploreWorkspace({
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent
+                    aria-label={t('agent.runtime.mode.label')}
                     collisionPadding={8}
                     align="end"
                     className="border-line bg-surface p-space-base motion-reduce:animate-none"

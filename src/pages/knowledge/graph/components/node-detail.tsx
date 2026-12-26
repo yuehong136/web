@@ -1,103 +1,56 @@
 import { useTranslation } from 'react-i18next'
-import { Circle, Link2 } from 'lucide-react'
-import { useIsDarkTheme } from '@/themes'
-import type { ThemeMode } from '@/lib/design-tokens'
-import { Badge } from '@/components/ui/badge'
-import type { SelectedElement } from '../types'
-import {
-  getNodeColorStyle,
-  getNodeIconStyle,
-  getTypeColor,
-} from './graph-node-colors'
-import { PropertyList } from './property-list'
+import { isDirected } from '../graph-text'
+import type { DetailProps } from './graph-side-panel'
+import { Descriptions } from './descriptions'
+import { DetailSection } from './detail-section'
+import { RawData } from './raw-data'
+import { RelationList } from './relation-list'
+import { SourceDocuments } from './source-documents'
 
-interface NodeDetailProps {
-  element: Extract<SelectedElement, { type: 'node' }>
-  onNodeNavigate: (nodeId: string) => void
-}
-
-export function NodeDetail({ element, onNodeNavigate }: NodeDetailProps) {
+export function NodeDetail({
+  id,
+  data,
+  index,
+  looks,
+  knowledgeBaseId,
+  onOpenEntity,
+  onOpenRelation,
+}: DetailProps) {
   const { t } = useTranslation()
-  const theme: ThemeMode = useIsDarkTheme() ? 'dark' : 'light'
-  const { data, neighbors, edges } = element
-  const color = getTypeColor(data.type || 'default', theme)
+  const node = index.nodes.get(id)
+  if (!node) return null
+  const relations = index.relations.get(id) ?? []
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <div
-            className="size-3 shrink-0 rounded-radius-full"
-            style={getNodeColorStyle(color)}
+    <div className="flex flex-col gap-space-lg">
+      <Descriptions properties={node.properties} />
+      <DetailSection
+        title={t('knowledge.graph.panel.relations')}
+        count={relations.length}
+      >
+        {relations.length ? (
+          <RelationList
+            entityId={id}
+            relations={relations}
+            directed={isDirected(data)}
+            index={index}
+            looks={looks}
+            onOpenEntity={onOpenEntity}
+            onOpenRelation={onOpenRelation}
           />
-          <h3 className="text-base leading-tight font-semibold break-all text-fg">
-            {data.label}
-          </h3>
-        </div>
-        {data.type && <Badge>{data.type}</Badge>}
-      </div>
-
-      {data.properties?.description && (
-        <p className="text-sm leading-relaxed text-fg-muted">
-          {data.properties.description}
-        </p>
-      )}
-
-      <PropertyList properties={data.properties} />
-
-      {edges.length > 0 && (
-        <div className="space-y-2">
-          <h4 className="text-xs font-semibold tracking-wider text-fg-subtle uppercase">
-            {t('knowledge.graph.panel.relations', { count: edges.length })}
-          </h4>
-          <div className="space-y-1">
-            {edges.map((edge) => (
-              <div
-                key={edge.id}
-                className="flex items-center gap-1.5 rounded-radius-md border border-line-subtle bg-raised px-2 py-1.5 text-xs"
-              >
-                <Link2 className="size-3 shrink-0 text-fg-subtle" />
-                <span className="truncate text-fg-muted">
-                  {edge.label || edge.id}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {neighbors.length > 0 && (
-        <div className="space-y-2">
-          <h4 className="text-xs font-semibold tracking-wider text-fg-subtle uppercase">
-            {t('knowledge.graph.panel.neighbors', {
-              count: neighbors.length,
-            })}
-          </h4>
-          <div className="space-y-1">
-            {neighbors.map((node) => (
-              <button
-                key={node.id}
-                type="button"
-                className="flex w-full cursor-pointer items-center gap-2 rounded-radius-lg border border-line-subtle bg-raised px-2.5 py-2 text-left text-sm transition-colors hover:bg-raised-hover"
-                onClick={() => onNodeNavigate(node.id)}
-              >
-                <Circle
-                  className="size-2.5 shrink-0"
-                  style={getNodeIconStyle(
-                    getTypeColor(node.type || 'default', theme),
-                  )}
-                />
-                <span className="truncate text-fg">{node.label}</span>
-                {node.type && (
-                  <span className="ml-auto shrink-0 text-xs text-fg-subtle">
-                    {node.type}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+        ) : (
+          <p className="text-sm text-fg-subtle">
+            {index.partial
+              ? t('knowledge.graph.panel.noShownRelations')
+              : t('knowledge.graph.panel.noRelations')}
+          </p>
+        )}
+      </DetailSection>
+      <SourceDocuments
+        knowledgeBaseId={knowledgeBaseId}
+        properties={node.properties}
+      />
+      <RawData properties={node.properties} />
     </div>
   )
 }

@@ -52,7 +52,11 @@ export function McpRunOptions({ disabled }: { disabled?: boolean }) {
           <SlidersHorizontal aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-80 flex-col gap-space-md">
+      <PopoverContent
+        aria-label={t('home.mcpOptions.title')}
+        align="start"
+        className="flex w-80 flex-col gap-space-md"
+      >
         <div>
           <p className="text-sm font-semibold text-fg">
             {t('home.mcpOptions.title')}

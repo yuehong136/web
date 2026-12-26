@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { useFetchMCPServers } from '@/hooks/use-mcp-request'
 import { useTranslation } from 'react-i18next'
 import { Operator, type Operator as OperatorType } from '../../constant'
-import { useCalculateSheetRight } from '../../hooks/use-calculate-sheet-right'
 import { getOperatorDefinition } from '../../operators'
 import useGraphStore from '../../store'
 import type { RAGFlowNodeType } from '../../types'
@@ -16,12 +15,6 @@ import {
   resolveLegacyRendererKey,
   resolveSelectedToolContext,
 } from './utils'
-
-export function useFormSheetOffsetClass(runtimeDrawerVisible = false) {
-  const runtimeDrawerOffset = useCalculateSheetRight()
-
-  return runtimeDrawerVisible ? runtimeDrawerOffset : ''
-}
 
 export function useResolvedFormSheetContext(
   node?: RAGFlowNodeType,

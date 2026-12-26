@@ -57,7 +57,8 @@ export const AppTopBar = ({
   return (
     <header
       className={cn(
-        'flex min-h-[var(--workbench-header-height)] shrink-0 items-center gap-space-sm bg-surface px-space-sm py-space-xs',
+        // AppToaster hangs below this name where the bar has no room for it.
+        'flex min-h-[var(--workbench-header-height)] shrink-0 items-center gap-space-sm bg-surface px-space-sm py-space-xs [anchor-name:--page-header]',
         mobileOnly && 'md:hidden',
       )}
     >

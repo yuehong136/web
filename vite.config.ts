@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { katexFonts } from './scripts/vite/katex-fonts.mjs'
+import { inlineScripts, slideCharts } from './scripts/vite/chart-builds.mjs'
 import { grammarLiterals } from './scripts/vite/grammar-literals.mjs'
 import { createRendererNetworkPolicyReceipt } from './desktop/build/network-policy.mjs'
 import {
@@ -162,6 +163,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       rendererNetworkPolicyReceiptPlugin(env, mode),
       katexFonts(),
+      inlineScripts(),
+      slideCharts(),
       react(),
       tailwindcss(),
       monacoStaticAssetsPlugin(),
@@ -295,8 +298,10 @@ export default defineConfig(({ mode }) => {
       // .vite/deps/, which resolves to the app's pdfjs-dist@4.x — that copy
       // ships `pdf_viewer.mjs` (not `.js`), so the import 404s and
       // PdfHighlighter.init throws before assigning `this.viewer`. Serving the
-      // library unbundled keeps the vendored relative path intact.
-      exclude: ['react-pdf-highlighter'],
+      // library unbundled keeps the vendored relative path intact. The reader
+      // opens documents with the same pdfjs-dist the library imports; excluding
+      // it too keeps that one copy, and no reload when the first PDF opens.
+      exclude: ['react-pdf-highlighter', 'pdfjs-dist'],
     },
 
     // The syntax highlighter runs in a worker and loads each grammar when a

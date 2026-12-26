@@ -7,7 +7,7 @@ import { HomeGreeting } from './home-greeting'
 import { HomeStarters } from './home-starters'
 import { HomeRecentWork } from './home-recent-work'
 import { useHomeOverview } from '../hooks/use-home-overview'
-import type { HomeLocalThread } from '../hooks/use-home-local-threads'
+import type { HomeLocalThread } from '../session/home-session'
 
 // The active conversation already loads this module before the first thread can be saved.
 const LocalThreadCards = lazyPanel(async () => ({
@@ -25,6 +25,9 @@ const RecentAppConversations = lazyPanel(
 interface WelcomeSectionProps {
   inputValue: string
   onInputChange: (value: string) => void
+  /** The passage the question is about. */
+  quote?: string
+  onQuoteChange?: (quote: string) => void
   onSend: () => void
   isSendPending?: boolean
   /** The composer's frame, measured when the first message leaves it. */
@@ -43,6 +46,8 @@ interface WelcomeSectionProps {
 export function WelcomeSection({
   inputValue,
   onInputChange,
+  quote,
+  onQuoteChange,
   onSend,
   isSendPending = false,
   composerRef,
@@ -69,6 +74,8 @@ export function WelcomeSection({
               inputRef={composer}
               value={inputValue}
               onChange={onInputChange}
+              quote={quote}
+              onQuoteChange={onQuoteChange}
               onSend={onSend}
               placement="welcome"
               request={{ phase: isSendPending ? 'preparing' : 'idle' }}

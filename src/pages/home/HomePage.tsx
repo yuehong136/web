@@ -15,12 +15,13 @@ import { lazyPanel } from '@/components/ui/lazy-panel'
 import { whenSettled } from '@/lib/idle'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
+import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { WelcomeSection } from './components/WelcomeSection'
 import {
   readComposerOrigin,
   type ComposerOrigin,
-} from './components/composer-origin'
+} from '@/components/chat/composer-origin'
 import { useHomeChat } from './hooks'
 import { HomeMethodsContext, useHomeMethods } from './hooks/use-home-methods'
 import {
@@ -28,7 +29,10 @@ import {
   useHomeAttachments,
 } from './hooks/use-home-attachments'
 import { HomeDropOverlay } from './components/home-drop-overlay'
-import { NEW_CONVERSATION_DRAFT, useHomeDrafts } from './hooks/use-home-drafts'
+import { useHomeDrafts } from './hooks/use-home-drafts'
+import { useHomeQuestion } from './hooks/use-home-question'
+import { NEW_CONVERSATION_DRAFT, useHomeSession } from './session/home-session'
+import { answerNewChat } from './session/threads'
 
 // The conversation view (answer rendering, citations, the workspace panels)
 // is the larger half of Home, and the welcome screen needs none of it. It is
@@ -78,6 +82,10 @@ export const HomePage = () => {
     draft: inputValue,
     setDraft: setInputValue,
     clearDraft,
+    quote,
+    setQuote,
+    clearQuote,
+    reopenMessage,
     moveDraft,
   } = useHomeDrafts(identity, draftKey)
 
@@ -115,6 +123,8 @@ export const HomePage = () => {
     localThreads,
     startNewChat,
     openLocalThread,
+    queue,
+    scrollMemory,
   } = useHomeChat({
     selectedMCPIds,
     selectedMCPServers,
@@ -126,20 +136,21 @@ export const HomePage = () => {
   })
 
   // "New chat" from the shortcut, palette, rail or panel: a model or MCP chat
-  // is set aside like the thread header's button does (an app conversation
-  // already cleared with its id), and the composer takes focus.
-  const handledNewChat = useRef(newChatRequest)
+  // is set aside like the thread header's button does, and the composer takes
+  // focus. An app conversation usually went with its id; one that is only being
+  // created has none yet. The session counts the requests, so one made on
+  // another page is answered on arrival.
+  const session = useHomeSession(identity)
   useEffect(() => {
-    if (handledNewChat.current === newChatRequest) return
-    handledNewChat.current = newChatRequest
-    if (!selectedApp) startNewChat()
+    if (!answerNewChat(session, newChatRequest)) return
+    startNewChat()
     const frame = requestAnimationFrame(() =>
       document
         .querySelector<HTMLElement>('[data-home-composer] textarea')
         ?.focus(),
     )
     return () => cancelAnimationFrame(frame)
-  }, [newChatRequest, selectedApp, startNewChat])
+  }, [session, newChatRequest, startNewChat])
 
   // 模型/MCP 回合的附件；应用对话没有附件合同
   // 拖入文件的范围是整个首页；元素放在 state 里，监听随它挂载
@@ -153,6 +164,40 @@ export const HomePage = () => {
   // 首条消息从欢迎页发出时记下输入框位置，对话界面的输入框从这里滑到底部
   const welcomeComposer = useRef<HTMLDivElement>(null)
   const [dockFrom, setDockFrom] = useState<ComposerOrigin | null>(null)
+
+  const sendFromWelcome = (send: () => Promise<void> | false) => {
+    const origin = showWelcome
+      ? readComposerOrigin(welcomeComposer.current)
+      : null
+    const accepted = send()
+    if (accepted === false || !origin) return accepted
+    setDockFrom(origin)
+    // The docked composer reads the origin once on mount; a send that never
+    // left the welcome view must not move a later conversation's composer.
+    void Promise.resolve(accepted).finally(() => {
+      setDockFrom((current) => (current === origin ? null : current))
+      // The conversation could not be created: the question is back in the
+      // welcome composer, and so is the focus.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body)
+          welcomeComposer.current?.querySelector('textarea')?.focus()
+      })
+    })
+    return accepted
+  }
+
+  // A question asked in the command palette, on any page. A new conversation
+  // would drop the messages still queued in this one.
+  useHomeQuestion({
+    identity,
+    busy: isStreaming || isSendPending || queue.items.length > 0,
+    isEmpty,
+    draft: inputValue,
+    setDraft: setInputValue,
+    startNewChat,
+    loadView: ChatSection.preload,
+    send: (text) => sendFromWelcome(() => sendMessage(text)),
+  })
 
   // 处理发送：只有被接纳的那份草稿才清空，被拒绝时保留输入
   const methods = useHomeMethods({
@@ -170,27 +215,32 @@ export const HomePage = () => {
   const submit = () => {
     if (attachments.enabled && (attachments.uploading || attachments.hasError))
       return
-    const origin = showWelcome
-      ? readComposerOrigin(welcomeComposer.current)
-      : null
     if (methods.choices.length && methods.blocked) return
-    const accepted = methods.choices.length
-      ? sendMessage(inputValue, [], { methods: methods.choices })
-      : sendMessage(
-          inputValue,
-          attachments.enabled ? attachments.readyFiles() : [],
-        )
+    const question = withQuote(quote, inputValue)
+    const accepted = sendFromWelcome(() =>
+      methods.choices.length
+        ? sendMessage(question, [], { methods: methods.choices })
+        : sendMessage(
+            question,
+            attachments.enabled ? attachments.readyFiles() : [],
+          ),
+    )
     if (accepted === false) return
     if (methods.choices.length) methods.clear()
     clearDraft(draftKey, inputValue)
+    clearQuote(draftKey, quote)
     if (attachments.enabled) attachments.reset()
-    if (!origin) return
-    setDockFrom(origin)
-    // The docked composer reads the origin once on mount; a send that never
-    // left the welcome view must not move a later conversation's composer.
-    void Promise.resolve(accepted).finally(() =>
-      setDockFrom((current) => (current === origin ? null : current)),
-    )
+  }
+  // 回答生成期间写下的下一条：排队的内容离开输入框，回答完成后自动发出
+  const queueDraft = (text: string) => {
+    queue.add(withQuote(quote, text.trim()))
+    clearDraft(draftKey, text)
+    clearQuote(draftKey, quote)
+  }
+  // 取回一条排队的消息时，输入框里已有的内容接在它后面，两边都不丢
+  const editQueued = (id: string) => {
+    const message = queue.take(id)
+    if (message) reopenMessage(message)
   }
   const handleSend = () => {
     if (methods.choices.length) methods.review()
@@ -210,6 +260,8 @@ export const HomePage = () => {
                 composerRef={welcomeComposer}
                 inputValue={inputValue}
                 onInputChange={setInputValue}
+                quote={quote}
+                onQuoteChange={setQuote}
                 onSend={handleSend}
                 isSendPending={isSendPending}
                 localThreads={selectedApp ? [] : localThreads}
@@ -223,6 +275,8 @@ export const HomePage = () => {
                 transcript={transcript}
                 inputValue={inputValue}
                 onInputChange={setInputValue}
+                quote={quote}
+                onQuoteChange={setQuote}
                 onSend={handleSend}
                 onStop={stopStreaming}
                 isStreaming={isStreaming}
@@ -233,6 +287,10 @@ export const HomePage = () => {
                 onOpenLocalThread={openLocalThread}
                 onNewChat={selectedApp ? undefined : startNewChat}
                 onRetry={retryAnswer}
+                queue={queue}
+                onQueue={queueDraft}
+                onEditQueued={editQueued}
+                scrollMemory={scrollMemory}
               />
             )}
           </div>

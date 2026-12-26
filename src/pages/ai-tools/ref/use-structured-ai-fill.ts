@@ -47,6 +47,16 @@ export const useStructuredAIFill = (
     [setIsLoading],
   )
 
+  /** Gives up the running answer: what has arrived is shown, never applied. */
+  const stop = () => {
+    const owner = ownerRef.current
+    if (!owner) return
+    ownerRef.current = null
+    owner.abort()
+    setAiFilling(false)
+    setIsLoading(false)
+  }
+
   const fill = async (
     requestBody: unknown,
   ): Promise<Record<string, string> | null> => {
@@ -96,5 +106,5 @@ export const useStructuredAIFill = (
       }
     }
   }
-  return { aiFilling, aiRawOutput, fill }
+  return { aiFilling, aiRawOutput, fill, stop }
 }

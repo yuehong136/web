@@ -103,6 +103,7 @@ export default {
     back: '返回',
     close: '关闭',
     closeDialog: '关闭弹窗',
+    notifications: '通知',
     search: '搜索',
     reset: '重置',
     retry: '重试',
@@ -196,9 +197,22 @@ export default {
       responseTime: '响应时间',
       moreMetrics: '更多指标',
     },
+    tagEditor: {
+      placeholder: '输入后按回车添加',
+      marked: '再按一次退格键删除“{{tag}}”',
+    },
     pagination: {
       pageSizePrefix: '每页显示',
       pageSizeSuffix: '项',
+    },
+    fileUploader: {
+      dropCount_one: '松开即可添加 {{count}} 个文件',
+      dropCount_other: '松开即可添加 {{count}} 个文件',
+      rejected: '这些文件无法添加到这里',
+      limit: '单个文件不超过 {{size}}，最多 {{count}} 个',
+      addMore: '继续添加文件',
+      addMoreHint: '拖到这里，或点击选择',
+      addFolder: '继续添加文件夹',
     },
     // 集合、详情与设置页的结构组件（components/patterns）
     patterns: {

@@ -12,8 +12,7 @@ import {
   getDocumentImageEpoch,
 } from '@/lib/document-image-resources'
 import { DocumentImage, DocumentImagePreviewProvider } from '../document-image'
-import { ReferenceImageList } from '@/components/chat/ReferenceImageList'
-import { ImageCarousel } from '@/components/chat/ImageCarousel'
+import { AnswerFigures } from '@/components/chat/answer-figures'
 import { ExploreMessageAttachments } from '@/pages/explore/components/message-attachments'
 import { MarkdownArtifactImage } from '@/components/chat/MarkdownArtifact'
 import { ChunkImagePreviewModal } from '@/pages/knowledge/document-chunks/components/chunk-image-preview-modal'
@@ -282,54 +281,50 @@ describe('actual image consumers and authenticated resource ownership', () => {
       expect(container.querySelector('img')?.src).toBe('blob:owned-1')
     },
   )
-  it('real ReferenceImageList and ImageCarousel consume doc_type_kwd and keyed reference positions', async () => {
+  it('answer figures consume doc_type_kwd and keyed reference positions, once per picture', async () => {
     const references = [{ ...chunk, reference_index: 3 }]
+    const { figures, furtherFigures } = prepareAnswer(
+      'answer[ID:3][ID:3] again[ID:3]',
+      references,
+    )
+    expect(furtherFigures).toEqual([])
     await render(
-      <>
-        <ReferenceImageList
-          referenceChunks={references}
-          cited={prepareAnswer('answer[ID:3]', references).cited}
-        />
-        <ImageCarousel
-          chunks={references}
-          group={[{ id: '3', fullMatch: '[ID:3]', start: 0, end: 6 }]}
-        />
-      </>,
+      <AnswerFigures
+        chunks={figures[0]}
+        references={references}
+        onOpen={() => {}}
+      />,
     )
     expect(requests).toHaveLength(1)
     expect(container.querySelectorAll('img[src="blob:owned-1"]')).toHaveLength(
-      2,
+      1,
     )
-    expect(container.textContent).toContain('Fig. 4')
+    // The number the citation in the text shows, and the document it is from.
+    expect(container.querySelector('figcaption')?.textContent).toBe('3image')
+    expect(container.querySelector('img')?.alt).toBe('Citation 3: image')
   })
-  it('reference image preview and citation caption perform separate actions', async () => {
-    const onImageClick = vi.fn()
-    await render(
-      <ReferenceImageList
-        referenceChunks={[chunk]}
-        cited={[chunk]}
-        onImageClick={onImageClick}
-      />,
+  it('a picture opens the viewer and its caption opens the evidence', async () => {
+    const onOpen = vi.fn()
+    const figure = (
+      <AnswerFigures chunks={[chunk]} references={[chunk]} onOpen={onOpen} />
     )
+    await render(figure)
     await act(async () =>
       container.querySelector<HTMLImageElement>('img')!.click(),
     )
     expect(document.querySelector('.PhotoView-Slider__Backdrop')).not.toBeNull()
-    expect(onImageClick).not.toHaveBeenCalled()
+    expect(onOpen).not.toHaveBeenCalled()
     await render(null)
     expect(document.querySelector('.PhotoView-Slider__Backdrop')).toBeNull()
-    await render(
-      <ReferenceImageList
-        referenceChunks={[chunk]}
-        cited={[chunk]}
-        onImageClick={onImageClick}
-      />,
+    await render(figure)
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="View in panel · Citation 1: image"]',
+        )!
+        .click(),
     )
-    const caption = [
-      ...container.querySelectorAll<HTMLButtonElement>('button'),
-    ].find((button) => button.textContent === 'Fig. 1')!
-    await act(async () => caption.click())
-    expect(onImageClick).toHaveBeenCalledExactlyOnceWith(chunk, 0)
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(chunk)
     expect(document.querySelector('.PhotoView-Slider__Backdrop')).toBeNull()
   })
   it('actual Search summary renders canonical stream references while text with image_id stays text', async () => {
@@ -345,7 +340,16 @@ describe('actual image consumers and authenticated resource ownership', () => {
     )
     expect(container.querySelector('img[src="blob:owned-1"]')).not.toBeNull()
     const text = { ...chunk, doc_type_kwd: 'text' }
-    await render(<ReferenceImageList cited={[text]} referenceChunks={[text]} />)
+    await render(
+      <SearchSummaryCard
+        messageId="search-text"
+        summary="result[ID:0]"
+        phase="completed"
+        references={[text]}
+        onViewDetail={() => {}}
+      />,
+    )
+    expect(container.textContent).toContain('result')
     expect(container.querySelector('img')).toBeNull()
   })
   it('uses the host JWT without a browser login and revokes the previous image when it changes', async () => {

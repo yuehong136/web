@@ -201,6 +201,25 @@ it('keeps every record action on the entry cards', async () => {
   expect(container.textContent).toContain('Lives in Hangzhou')
 })
 
+it('names the filter and the help like the buttons that open them', async () => {
+  listMessages([source])
+  await render('/memory/m1')
+  for (const [button, name] of [
+    [byText('Filter')!, 'Filter'],
+    [
+      byLabel('Page scope and lifecycle help')!,
+      'Page scope and lifecycle help',
+    ],
+  ] as const) {
+    await act(async () => button.click())
+    expect(
+      [...document.querySelectorAll('[role="dialog"]')].map((dialog) =>
+        dialog.getAttribute('aria-label'),
+      ),
+    ).toContain(name)
+  }
+})
+
 it('disables entry state changes in a managed bank without coordinated writes', async () => {
   mock.capabilities.mockReturnValueOnce({
     revisions: { managed: true, coordinated_state_changes: false },

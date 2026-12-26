@@ -1,0 +1,95 @@
+/*
+ * The cited passage in a document preview: its marks in rendered text and
+ * table rows, and the reader controls every format shares. Loaded with the
+ * previews, never with a page that only links to one.
+ */
+::highlight(source-passage) {
+  background-color: color-mix(
+    in oklab,
+    var(--color-accent-solid) 16%,
+    transparent
+  );
+}
+
+::highlight(source-passage-current) {
+  background-color: color-mix(
+    in oklab,
+    var(--color-accent-solid) 32%,
+    transparent
+  );
+}
+
+tr[data-source-passage] {
+  background-color: color-mix(
+    in oklab,
+    var(--color-accent-solid) 12%,
+    transparent
+  );
+}
+
+tr[data-source-passage='current'] {
+  background-color: color-mix(
+    in oklab,
+    var(--color-accent-solid) 22%,
+    transparent
+  );
+  box-shadow: inset 3px 0 0 var(--color-accent-solid);
+}
+
+.reader-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.reader-button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.reader-button[aria-disabled='true']:hover {
+  background: none;
+}
+
+@media (pointer: coarse) {
+  .reader-button {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+
+.reader-count {
+  min-width: 2.5rem;
+  text-align: center;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-fg-muted);
+}
+
+.passage-bar,
+.passage-notice {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--control-height);
+  padding: var(--space-2xs) var(--space-md);
+  border-bottom: 1px solid var(--color-line-subtle);
+  background: var(--color-surface);
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
+
+.passage-bar {
+  justify-content: space-between;
+}
+
+.passage-notice {
+  padding-block: var(--space-xs);
+  background: var(--color-sunken);
+}
+
+.passage-notice svg {
+  flex-shrink: 0;
+}

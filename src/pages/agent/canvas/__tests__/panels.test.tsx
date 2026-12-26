@@ -38,6 +38,11 @@ vi.mock('../../features/form-sheet/components/single-step-debug-sheet', () => {
   return { SingleStepDebugSheet: () => null }
 })
 
+vi.mock('../node-picker/panel', () => {
+  loaded.push('picker')
+  return { NodePickerPanel: () => null }
+})
+
 const text = () => document.body.textContent
 const draft = () => document.querySelector<HTMLInputElement>('input')
 
@@ -79,10 +84,12 @@ it('warms the panels of the open mode one after another, until stopped', async (
   loaded.length = 0
   warmCanvasPanels('pipeline')()
   await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(loaded).toEqual(['form'])
+  expect(loaded).toEqual(['picker'])
 
   warmCanvasPanels('pipeline')
-  await vi.waitFor(() => expect(loaded).toEqual(['form', 'pipeline', 'debug']))
+  await vi.waitFor(() =>
+    expect(loaded).toEqual(['picker', 'form', 'pipeline', 'debug']),
+  )
 })
 
 it('draws the open node form again when the node is renamed', async () => {

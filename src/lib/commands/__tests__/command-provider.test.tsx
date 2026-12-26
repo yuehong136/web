@@ -218,6 +218,24 @@ describe('ApplicationCommandProvider', () => {
     expect(toggle).toHaveBeenCalledOnce()
   })
 
+  it('does not wait unseen behind a native modal dialog', async () => {
+    await renderCommands()
+    const querySelector = vi.spyOn(document, 'querySelector')
+    const trigger =
+      container.querySelector<HTMLButtonElement>('#palette-trigger')
+    querySelector.mockImplementation((selector: string) =>
+      selector === 'dialog:modal' ? document.createElement('dialog') : null,
+    )
+    await act(async () => trigger?.click())
+    querySelector.mockRestore()
+    await paletteLoaded()
+    expect(document.querySelector('[data-command-palette]')).toBeNull()
+
+    await act(async () => trigger?.click())
+    await paletteLoaded()
+    expect(document.querySelector('[data-command-palette]')).not.toBeNull()
+  })
+
   it('supports palette search, keyboard execution, Escape, and focus restore', async () => {
     await renderCommands()
     const trigger =

@@ -19,6 +19,7 @@ import {
 import { useNodeLoading } from '../../../hooks/use-node-loading'
 import { useSaveGraph } from '../../../hooks/use-save-graph'
 import { useStopMessage } from '../../../hooks/use-stop-message'
+import { withoutHistory } from '../../../history/graph-history'
 import useGraphStore from '../../../store'
 import { buildBeginQueryWithObject } from '../../../utils'
 import type { RuntimeChatDraft } from '../../../components/runtime-chat/types'
@@ -230,7 +231,7 @@ export function useAgentRuntimeWorkbench({
       const currentInputs = beginNode?.data?.form?.inputs || {}
       const nextInputs = buildBeginQueryWithObject(currentInputs, values)
 
-      updateNodeForm(BeginId, nextInputs, ['inputs'])
+      withoutHistory(() => updateNodeForm(BeginId, nextInputs, ['inputs']))
 
       if (isTaskMode) {
         await runRequest({
@@ -335,6 +336,7 @@ export function useAgentRuntimeWorkbench({
         runtimeInputs: buildRuntimeInputObject(values),
         appendUserMessage: true,
         userMessageContent: formatRuntimeInputSummary(values),
+        answers: values,
       })
     },
     [creatingSession, owner, runRequest, transcript],

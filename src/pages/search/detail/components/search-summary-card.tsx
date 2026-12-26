@@ -11,6 +11,8 @@ interface SearchSummaryCardProps {
   thinking?: string
   phase: NonNullable<AppChatAnswerProps['runPhase']>
   references: ReferenceChunk[]
+  /** Passages listed for the round, whether or not the answer had them. */
+  found?: number
   onViewDetail: AppChatAnswerProps['onViewReference']
 }
 
@@ -21,6 +23,7 @@ const SearchSummaryCard = ({
   thinking = '',
   phase,
   references,
+  found,
   onViewDetail,
 }: SearchSummaryCardProps) => {
   const isStreaming = phase === 'running'
@@ -36,6 +39,7 @@ const SearchSummaryCard = ({
         content={summary}
         thinking={thinking}
         references={references}
+        found={found}
         isStreaming={isStreaming}
         runPhase={phase}
         onViewReference={onViewDetail}

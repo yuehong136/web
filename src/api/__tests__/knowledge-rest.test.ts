@@ -9,10 +9,10 @@ import {
   deleteDatasetDocuments,
   listDatasetDocuments,
   normalizeDatasetDocument,
-  uploadDatasetDocuments,
-  getPartialDatasetUpload,
+  uploadDatasetDocument,
   type DatasetDocumentDTO,
 } from '../knowledge-rest'
+import { UploadXHR } from './helpers/upload-xhr'
 
 test('knowledge facade exposes the domain document client', () => {
   assert.equal(knowledgeAPI.document, knowledgeDocumentAPI)
@@ -294,6 +294,27 @@ test('listDatasetDocuments uses the unified RESTful GET route and repeated filte
   assert.equal(calls[0]?.config?.baseURL?.endsWith('/api'), true)
 })
 
+test('listByIds repeats the ids and returns no document it was not asked for', async () => {
+  const originalGet = apiClient.get
+  const calls: string[] = []
+  apiClient.get = (async (endpoint: string) => {
+    calls.push(endpoint)
+    return { total: 2, docs: [dto, { ...dto, id: 'someone-else' }] }
+  }) as typeof apiClient.get
+  try {
+    const docs = await knowledgeDocumentAPI.listByIds('kb-1', [dto.id, 'gone'])
+    assert.deepEqual(
+      docs.map(({ id }) => id),
+      [dto.id],
+    )
+  } finally {
+    apiClient.get = originalGet
+  }
+  const { searchParams } = new URL(calls[0], 'http://multirag.local')
+  assert.deepEqual(searchParams.getAll('ids'), [dto.id, 'gone'])
+  assert.equal(searchParams.get('page_size'), '2')
+})
+
 type DeleteCall = { endpoint: string; config?: RequestConfig }
 type LegacyCall = { endpoint: string; data: unknown }
 
@@ -405,23 +426,6 @@ test('document create modes use the REST contract and created documents read bac
     if (init?.method === 'GET') {
       return respond({ total: storedDocs.length, docs: storedDocs })
     }
-    if (url.searchParams.get('type') === 'local') {
-      const form = init?.body as FormData
-      assert.ok(form instanceof FormData)
-      assert.equal(form.getAll('files').length, 1)
-      const file = form.get('files') as File
-      assert.equal(file.name, 'notes.txt')
-      const stored = {
-        ...dto,
-        id: 'doc-local',
-        name: file.name,
-        dataset_id: 'kb/1',
-        run: 'UNSTART',
-      }
-      storedDocs.push(stored)
-      return respond([stored])
-    }
-
     const mode = url.searchParams.get('type')
     const name =
       mode === 'web'
@@ -440,11 +444,6 @@ test('document create modes use the REST contract and created documents read bac
   }) as typeof fetch
 
   try {
-    const local = await uploadDatasetDocuments('kb/1', [
-      new File(['hello'], 'notes.txt', { type: 'text/plain' }),
-    ])
-    assert.equal(local[0]?.id, 'doc-local')
-
     const web = await createWebDatasetDocument(
       'kb/1',
       'Article',
@@ -465,7 +464,6 @@ test('document create modes use the REST contract and created documents read bac
         document.run,
       ]),
       [
-        ['doc-local', 'notes.txt', '0'],
         ['doc-web', 'Article.pdf', '0'],
         ['doc-empty', 'Draft.txt', '0'],
       ],
@@ -480,25 +478,24 @@ test('document create modes use the REST contract and created documents read bac
   assert.deepEqual(
     calls.map((call) => [call.init?.method, call.url.searchParams.get('type')]),
     [
-      ['POST', 'local'],
       ['POST', 'web'],
       ['POST', 'empty'],
       ['GET', null],
     ],
   )
-  const webForm = calls[1]?.init?.body as FormData
+  const webForm = calls[0]?.init?.body as FormData
   assert.ok(webForm instanceof FormData)
   assert.equal(webForm.get('name'), 'Article')
   assert.equal(webForm.get('url'), 'https://example.com/article')
   assert.equal(
-    (calls[1]?.init?.headers as Record<string, string>)['Content-Type'],
+    (calls[0]?.init?.headers as Record<string, string>)['Content-Type'],
     undefined,
   )
-  assert.deepEqual(JSON.parse(String(calls[2]?.init?.body)), {
+  assert.deepEqual(JSON.parse(String(calls[1]?.init?.body)), {
     name: 'Draft.txt',
   })
   assert.equal(
-    (calls[2]?.init?.headers as Record<string, string>)['Content-Type'],
+    (calls[1]?.init?.headers as Record<string, string>)['Content-Type'],
     'application/json',
   )
 })
@@ -535,86 +532,6 @@ test('document creation surfaces business errors without reporting success', asy
   }
 })
 
-test('TSV upload preserves multipart bytes and rejects HTTP 200 business failures', async () => {
-  const originalFetch = globalThis.fetch
-  const file = new File(['name\tvalue\nalpha\t0'], 'records.tsv', {
-    type: 'text/tab-separated-values',
-  })
-  let calls = 0
-  globalThis.fetch = (async (input, init) => {
-    calls += 1
-    assert.equal(
-      new URL(String(input)).pathname + new URL(String(input)).search,
-      '/api/v1/datasets/kb%2Fone/documents?type=local',
-    )
-    assert.ok(init?.body instanceof FormData)
-    const uploaded = init.body.get('files') as File
-    assert.equal(uploaded.name, file.name)
-    assert.equal(await uploaded.text(), await file.text())
-    assert.equal(new Headers(init.headers).has('Content-Type'), false)
-    return Response.json({
-      retcode: 102,
-      retmsg: 'private parser detail',
-      data: [],
-    })
-  }) as typeof fetch
-  try {
-    await assert.rejects(
-      () => uploadDatasetDocuments('kb/one', [file]),
-      (error: unknown) => {
-        assert.ok(error instanceof APIError)
-        assert.equal(error.code, '102')
-        return true
-      },
-    )
-    assert.equal(calls, 1)
-  } finally {
-    globalThis.fetch = originalFetch
-  }
-})
-
-test('failed upload envelopes retain acknowledged subsets without becoming API success', async () => {
-  const originalFetch = globalThis.fetch
-  const uploaded = [{ id: 'persisted', name: 'valid.txt', dataset_id: 'kb' }]
-  globalThis.fetch = (async () =>
-    Response.json({
-      code: 500,
-      message: 'private upload detail',
-      data: uploaded,
-    })) as typeof fetch
-  try {
-    await assert.rejects(
-      () =>
-        uploadDatasetDocuments('kb', [
-          new File(['valid'], 'valid.txt'),
-          new File(['unsupported'], 'bad.tsv'),
-        ]),
-      (error: unknown) => {
-        assert.ok(error instanceof APIError)
-        assert.equal(error.code, '500')
-        assert.deepEqual(getPartialDatasetUpload(error, 2, 'kb'), uploaded)
-        assert.equal(getPartialDatasetUpload(error, 1, 'kb'), undefined)
-        return true
-      },
-    )
-    for (const error of [
-      new Error('private'),
-      new APIError(500, '500', 'private', uploaded),
-      new APIError(200, '0', 'private', uploaded),
-      new APIError(200, '109', 'private', uploaded),
-      new APIError(200, '500', 'private', { uploaded }),
-      new APIError(200, '500', 'private', null),
-      new APIError(200, '500', 'private', []),
-      new APIError(200, '500', 'private', [
-        { id: 'other', name: 'valid.txt', dataset_id: 'other-kb' },
-      ]),
-    ])
-      assert.equal(getPartialDatasetUpload(error, 2, 'kb'), undefined)
-  } finally {
-    globalThis.fetch = originalFetch
-  }
-})
-
 test('document creation rejects an incomplete success payload', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = (async () =>
@@ -637,34 +554,83 @@ test('document creation rejects an incomplete success payload', async () => {
   }
 })
 
-test('table upload serializes each parser override as JSON in multipart', async () => {
-  const originalFetch = globalThis.fetch
-  const configs: unknown[] = []
-  globalThis.fetch = (async (_input, init) => {
-    const form = init?.body as FormData
-    configs.push(JSON.parse(String(form.get('parser_config'))))
-    assert.equal(form.getAll('files').length, 1)
-    return new Response(JSON.stringify({ code: 0, data: [] }), {
-      headers: { 'content-type': 'application/json' },
-    })
-  }) as typeof fetch
+const withUploadXHR = async (run: () => Promise<void>) => {
+  const original = globalThis.XMLHttpRequest
+  UploadXHR.instances = []
+  globalThis.XMLHttpRequest = UploadXHR as unknown as typeof XMLHttpRequest
   try {
-    for (const role of ['indexing', 'metadata']) {
-      await uploadDatasetDocuments('kb', [new File(['a\n1'], `${role}.csv`)], {
-        parser_config: {
-          table_column_mode: 'manual',
-          table_column_roles: { a: role },
-        },
-      })
+    await run()
+  } finally {
+    globalThis.XMLHttpRequest = original
+  }
+}
+
+test('a document upload sends one file by its own name, with progress and no time limit', () =>
+  withUploadXHR(async () => {
+    const file = new File(['name\tvalue\nalpha\t0'], 'records.csv')
+    // The browser puts a chosen folder's path into the name unless told not to.
+    Object.defineProperty(file, 'webkitRelativePath', {
+      value: 'reports/2026/records.csv',
+    })
+    const progress: number[] = []
+    const upload = uploadDatasetDocument('kb/one', file, {
+      onProgress: (percent) => progress.push(percent),
+    })
+    const [xhr] = UploadXHR.instances
+    assert.equal(
+      new URL(xhr.url).pathname + new URL(xhr.url).search,
+      '/api/v1/datasets/kb%2Fone/documents?type=local',
+    )
+    assert.deepEqual([...xhr.body!.keys()], ['file'])
+    const sent = xhr.body!.get('file') as File
+    assert.equal(sent.name, 'records.csv')
+    assert.equal(await sent.text(), await file.text())
+    assert.equal(xhr.headers['Content-Type'], undefined)
+    assert.equal(xhr.timeout, 0)
+    xhr.progress(1, 4)
+    assert.deepEqual(progress, [25])
+    const stored = [{ ...dto, id: 'doc-local', name: file.name }]
+    xhr.respond({ code: 0, data: stored })
+    assert.deepEqual(await upload, stored)
+  }))
+
+test('a document upload ends as an error when the service refuses the file inside HTTP 200', () =>
+  withUploadXHR(async () => {
+    for (const code of [102, 500]) {
+      const upload = uploadDatasetDocument('kb', new File(['x'], 'bad.tsv'))
+      UploadXHR.instances
+        .at(-1)!
+        .respond({ code, message: 'private parser detail', data: [] })
+      await assert.rejects(upload, { status: 200, code: String(code) })
     }
-    assert.deepEqual(
-      configs,
-      ['indexing', 'metadata'].map((role) => ({
+  }))
+
+test('a cancelled document upload ends its request', () =>
+  withUploadXHR(async () => {
+    const request = new AbortController()
+    const upload = uploadDatasetDocument('kb', new File(['x'], 'a.txt'), {
+      signal: request.signal,
+    })
+    request.abort()
+    await assert.rejects(upload, { code: 'CANCELLED' })
+    assert.equal(UploadXHR.instances[0].aborted, true)
+  }))
+
+test('a spreadsheet upload carries its own column roles as JSON', () =>
+  withUploadXHR(async () => {
+    for (const role of ['indexing', 'metadata']) {
+      const parser_config = {
         table_column_mode: 'manual',
         table_column_roles: { a: role },
-      })),
-    )
-  } finally {
-    globalThis.fetch = originalFetch
-  }
-})
+      }
+      void uploadDatasetDocument('kb', new File(['a\n1'], `${role}.csv`), {
+        parser_config,
+      })
+      const body = UploadXHR.instances.at(-1)!.body!
+      assert.equal(body.getAll('file').length, 1)
+      assert.deepEqual(
+        JSON.parse(String(body.get('parser_config'))),
+        parser_config,
+      )
+    }
+  }))

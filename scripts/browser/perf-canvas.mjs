@@ -18,11 +18,7 @@ const node = (id, type, label, column, row, form = {}) => ({
   targetPosition: 'left',
 })
 
-/**
- * Rows of connected agents, retrievals and messages, with tools. Begin sits
- * above the middle: the fitted view cuts off the outer columns, and a click on
- * a node outside it would wait for a scroll that never comes.
- */
+/** Rows of connected agents, retrievals and messages, with tools. */
 export function largeGraph(columns = COLUMNS, rows = ROWS) {
   const nodes = [
     node('begin', 'beginNode', 'Begin', 4, -0.6, {

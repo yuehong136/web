@@ -2,7 +2,7 @@ import { llmAPI } from '@/api/llm'
 import { act, Profiler } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError, apiClient } from '@/api/client'
 import { knowledgeAPI } from '@/api/knowledge'
@@ -25,6 +25,7 @@ let client: QueryClient
 let stored: DatasetDTO
 let writes: Record<string, unknown>[]
 let commits: number
+let router: ReturnType<typeof createMemoryRouter>
 const originalScrollIntoView = Element.prototype.scrollIntoView
 
 // act() flushes a render loop synchronously, so vitest timers never fire;
@@ -73,21 +74,24 @@ async function waitForPage(check: () => void) {
 }
 async function render() {
   commits = 0
+  router = createMemoryRouter(
+    [
+      {
+        path: '/knowledge/:id/settings',
+        element: (
+          <Profiler id="knowledge-settings" onRender={countCommit}>
+            <KnowledgeSettingsPage />
+          </Profiler>
+        ),
+      },
+      { path: '*', element: <h1>Another page</h1> },
+    ],
+    { initialEntries: ['/knowledge/kb-1/settings'] },
+  )
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/knowledge/kb-1/settings']}>
-          <Routes>
-            <Route
-              path="/knowledge/:id/settings"
-              element={
-                <Profiler id="knowledge-settings" onRender={countCommit}>
-                  <KnowledgeSettingsPage />
-                </Profiler>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
     ),
   )
@@ -992,4 +996,153 @@ it('saves and reloads GraphRAG batch tokens and preserves the value in NER mode'
       'input[type=number]',
     )?.disabled,
   ).toBe(false)
+})
+
+const button = (name: string, scope: ParentNode = document) =>
+  [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
+    (item) => item.textContent === name,
+  )!
+const nameValue = () =>
+  field('Knowledge base name').querySelector<HTMLInputElement>('input')!.value
+const chunkSize = () =>
+  field('Recommended chunk size').querySelector<HTMLInputElement>(
+    'input[type=number]',
+  )!.value
+const isUnsaved = () => document.body.textContent!.includes('Unsaved changes')
+const question = () => document.querySelector('[role="alertdialog"]')
+const go = (path: string) => act(async () => void (await router.navigate(path)))
+const refetch = async () => {
+  await act(async () => {
+    await client.refetchQueries()
+  })
+  await waitForQuiet()
+}
+const asksBeforeClosing = () => {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+it('knows whether there is anything to save', async () => {
+  await waitForQuiet()
+  expect(isUnsaved()).toBe(false)
+  expect(button('Save').disabled).toBe(true)
+  expect(button('Discard').disabled).toBe(true)
+
+  await input('Recommended chunk size', '321')
+  expect(isUnsaved()).toBe(true)
+  expect(button('Save').disabled).toBe(false)
+  // The old value typed again is no change.
+  await input('Recommended chunk size', '256')
+  expect(isUnsaved()).toBe(false)
+
+  // This switch sets its delimiter without marking the form dirty.
+  const children = () =>
+    field('Use child chunks').querySelector<HTMLButtonElement>(
+      '[role="switch"]',
+    )!
+  await act(async () => children().click())
+  expect(isUnsaved()).toBe(true)
+
+  await act(async () => button('Discard').click())
+  expect(question()?.textContent).toContain('Discard unsaved changes?')
+  await act(async () => button('Keep editing', question()!).click())
+  expect(children().getAttribute('aria-checked')).toBe('false')
+  await act(async () => button('Discard').click())
+  await act(async () => button('Discard', question()!).click())
+  expect(children().getAttribute('aria-checked')).toBe('true')
+  expect(isUnsaved()).toBe(false)
+  expect(writes).toHaveLength(0)
+})
+
+it('does not take a loaded pipeline for an edit', async () => {
+  stored.pipeline_id = 'a'.repeat(32)
+  await reload()
+  await waitForQuiet()
+  expect(isUnsaved()).toBe(false)
+})
+
+it('asks before edits are lost by leaving, and only then', async () => {
+  await input('Knowledge base name', 'Draft')
+  expect(asksBeforeClosing()).toBe(true)
+  await go('/knowledge/kb-1/documents')
+  expect(question()?.textContent).toContain('You have unsaved settings')
+  await act(async () => button('Keep editing', question()!).click())
+  expect(router.state.location.pathname).toBe('/knowledge/kb-1/settings')
+  expect(nameValue()).toBe('Draft')
+
+  await save()
+  await waitForQuiet()
+  expect(asksBeforeClosing()).toBe(false)
+  await go('/knowledge/kb-1/documents')
+  expect(document.body.textContent).toBe('Another page')
+})
+
+it('leaves without the edits when told to', async () => {
+  await input('Knowledge base name', 'Draft')
+  await go('/knowledge/kb-1/documents')
+  await act(async () => button('Leave without saving', question()!).click())
+  expect(document.body.textContent).toContain('Another page')
+  expect(writes).toHaveLength(0)
+})
+
+it('keeps edits when the knowledge base is loaded again, and updates the rest', async () => {
+  await input('Knowledge base name', 'Draft')
+  stored = {
+    ...stored,
+    name: 'Renamed elsewhere',
+    parser_config: { ...stored.parser_config, chunk_token_num: 700 },
+  }
+  await refetch()
+  expect(nameValue()).toBe('Draft')
+  expect(chunkSize()).toBe('700')
+  expect(isUnsaved()).toBe(true)
+
+  await act(async () => button('Discard').click())
+  await act(async () => button('Discard', question()!).click())
+  expect(nameValue()).toBe('Renamed elsewhere')
+})
+
+it('keeps what is typed while a save is running', async () => {
+  let finish!: () => void
+  const put = vi.mocked(apiClient.put).getMockImplementation()!
+  vi.mocked(apiClient.put).mockImplementationOnce(async (...args) => {
+    await new Promise<void>((resolve) => (finish = resolve))
+    return put(...args)
+  })
+  await input('Knowledge base name', 'First')
+  await save()
+  await input('Knowledge base name', 'Second')
+  await act(async () => finish())
+  await waitForQuiet()
+  expect(stored.name).toBe('First')
+  expect(nameValue()).toBe('Second')
+  expect(isUnsaved()).toBe(true)
+})
+
+it('says that changed chunking leaves existing documents alone', async () => {
+  const note = () => document.body.textContent!
+  await input('Knowledge base name', 'Renamed')
+  await save()
+  await waitForQuiet()
+  expect(note()).not.toContain('documents added from now on')
+
+  await input('Recommended chunk size', '321')
+  await save()
+  await waitForQuiet()
+  expect(isUnsaved()).toBe(false)
+  expect(note()).toContain('2 existing documents keep their own settings')
+  const link = [...document.querySelectorAll('a')].find(
+    (item) => item.textContent === 'Go to documents',
+  )!
+  expect(link.getAttribute('href')).toBe('/knowledge/kb-1/documents')
+  // Parsing again would use the old settings of each document.
+  expect(note()).not.toMatch(/re-?parse all/i)
+
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[aria-label="Dismiss"]')!
+      .click(),
+  )
+  expect(note()).not.toContain('documents added from now on')
 })

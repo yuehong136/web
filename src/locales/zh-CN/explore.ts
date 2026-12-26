@@ -30,11 +30,14 @@ export default {
       new: '新建对话',
       fallbackName: '新对话',
       rename: '重命名',
+      renameField: '“{{name}}”的新名称',
+      renameRetry: '没有保存成功，请再试一次',
+      renameFailed: '没能重命名，这个对话仍叫“{{name}}”',
       delete: '删除',
+      deleteTitle: '删除“{{name}}”？',
+      deleteDescription: '对话内容和其中上传的附件会一起删除，无法恢复。',
       deleted: '对话已删除',
-      deleteFailed: '删除失败',
-      renameTitle: '重命名对话',
-      namePlaceholder: '请输入对话名称',
+      deleteFailed: '没能删除“{{name}}”，它已回到列表中',
       groups: {
         today: '今天',
         yesterday: '昨天',
@@ -42,9 +45,18 @@ export default {
         earlier: '更早',
       },
     },
+    regenerate: {
+      title: '重新生成这条回答？',
+      laterTurns_one:
+        '新的回答完成后，后面的 {{count}} 轮对话会被移除，无法恢复。中途停止或生成失败时，对话保持原样。',
+      laterTurns_other:
+        '新的回答完成后，后面的 {{count}} 轮对话会被移除，无法恢复。中途停止或生成失败时，对话保持原样。',
+      restored: '没有生成新的回答，对话已恢复原样。',
+    },
     header: {
       market: '应用市场',
       chatSettings: '聊天设置',
+      chatSettingsUnsaved: '聊天设置，有未保存的修改',
     },
     empty: {
       suggestions: '可以这样开始',
@@ -71,7 +83,7 @@ export default {
       uploading: '上传中...',
       attachmentsReady: '{{count}} 个附件已就绪',
       canSendDirectly: '可直接发送',
-      uploadErrorHint: '有附件上传失败，可点击卡片重试',
+      uploadErrorHint: '请重试或移除上传失败的文件，再发送。',
     },
     attachmentStatus: {
       retry: '重试 {{name}}',
@@ -86,7 +98,6 @@ export default {
     toast: {
       copied: '已复制到剪贴板',
       copyFailed: '复制失败',
-      missingUserMessage: '无法找到对应的用户消息',
       assistantError: '抱歉，发生了错误，请重试。',
       uploadSuccess: '文件 {{name}} 上传成功',
       uploadFailed: '上传失败: {{message}}',

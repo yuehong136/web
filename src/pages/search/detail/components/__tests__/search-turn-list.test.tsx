@@ -9,6 +9,9 @@ import {
   type ChunkResult,
   type SearchTurn,
 } from '@/types/search'
+import type { ReferenceChunk } from '@/utils/reference-replacer'
+import type { SearchPassage } from '../../search-evidence'
+import { toReferenceChunk } from '../../search-reference-chunk'
 import { createSearchTranscript } from '../../hooks/search-transcript'
 import { SearchTurnList, type SearchTurnListProps } from '../search-turn-list'
 
@@ -55,16 +58,17 @@ vi.mock('../search-chunk-list', async () => {
   const { memo } = await import('react')
   return {
     default: memo(function Passages({
-      chunks,
+      passages,
       onViewDetail,
     }: {
-      chunks: ChunkResult[]
-      onViewDetail: (chunk: ChunkResult, all: ChunkResult[]) => void
+      passages: SearchPassage[]
+      onViewDetail: (chunk: ReferenceChunk) => void
     }) {
-      drawn.passages.push(chunks[0]?.chunk_id ?? '')
+      const [{ chunk }] = passages
+      drawn.passages.push(`${chunk.id}`)
       return (
-        <button type="button" onClick={() => onViewDetail(chunks[0], chunks)}>
-          Inspect {chunks[0]?.chunk_id}
+        <button type="button" onClick={() => onViewDetail(chunk)}>
+          Inspect {chunk.id}
         </button>
       )
     }),
@@ -119,8 +123,7 @@ const handlers = () => ({
   onResultSizeChange: vi.fn(),
   onRetryResults: vi.fn(),
   onPrefill: vi.fn(),
-  onViewChunkDetail: vi.fn(),
-  onViewSummaryReference: vi.fn(),
+  onViewReference: vi.fn(),
 })
 /** The records the page keeps per round: the same objects until one changes. */
 const NONE = {}
@@ -307,12 +310,14 @@ it('renders no round when the page hands over new handlers, and calls the latest
   await act(async () => button('More about one?').click())
   expect(latest.onPrefill).toHaveBeenCalledExactlyOnceWith('More about one?')
 
-  expect(button('Inspect chunk-two')).toBeUndefined()
   await act(async () => root.render(list(transcript, latest)))
   await act(async () => button('Inspect chunk-two').click())
-  expect(latest.onViewChunkDetail).toHaveBeenCalledExactlyOnceWith(
-    transcript.getMessages()[1].chunks[0],
-    transcript.getMessages()[1].chunks,
+  const opened = toReferenceChunk(transcript.getMessages()[1].chunks[0])
+  // Opened as what it is: found for the round, cited by nothing.
+  expect(latest.onViewReference).toHaveBeenCalledExactlyOnceWith(
+    opened,
+    [opened],
+    { cited: [], messageId: 'two' },
   )
   for (const handler of Object.values(first))
     expect(handler).not.toHaveBeenCalled()

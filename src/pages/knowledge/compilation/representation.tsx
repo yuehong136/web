@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import type { CompilationGraph } from '@/api/knowledge-compilation'
 import type { KnowledgeGraph } from '@/types/api'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
-import { Links } from './common'
+import { entityName, Links } from './common'
 
 const ForceGraph = lazy(() =>
   import('../graph/components/force-graph').then(({ ForceGraph }) => ({
@@ -21,7 +21,11 @@ type Entity = CompilationGraph['entities'][number]
 
 // Keep dataset slugs and source IDs intact. Repeated headings are separate
 // entries. An ambiguous name-only edge cannot identify a specific heading.
-function indexGraph(graph: CompilationGraph, kind?: string) {
+function indexGraph(
+  graph: CompilationGraph,
+  kind: string | undefined,
+  unnamed: string,
+) {
   const names = new Map<string, string | null>()
   const keys = new Map<string, string | null>()
   const entries = new Map<string, Entity>()
@@ -30,12 +34,13 @@ function indexGraph(graph: CompilationGraph, kind?: string) {
   const data: KnowledgeGraph = { nodes: [], edges: [] }
   graph.entities.forEach((entity, index) => {
     const key = 'node-' + index
-    entries.set(key, entity)
+    const name = entityName(entity, unnamed)
+    entries.set(key, { ...entity, name })
     if (entity.id || entity.slug) add(keys, entity.id || entity.slug!, key)
     if (entity.name) add(names, entity.name, key)
     data.nodes.push({
       id: key,
-      label: entity.name || entity.id || entity.slug || key,
+      label: name,
       type: entity.type ?? '',
       properties: { description: entity.description },
     })
@@ -94,12 +99,17 @@ export function Representation({
   details: (entity: Entity) => ReactNode
 }) {
   const { t } = useTranslation()
+  const unnamed = t('knowledge.graph.unnamed')
   const [selected, select] = useState('')
   const { entries, order, data } = useMemo(
-    () => indexGraph(graph, kind),
-    [graph, kind],
+    () => indexGraph(graph, kind, unnamed),
+    [graph, kind, unnamed],
   )
   const current = entries.get(selected)
+  const selection = useMemo(
+    () => (selected ? { type: 'node' as const, id: selected } : null),
+    [selected],
+  )
   const clear = useCallback(() => select(''), [])
   const edge = useCallback(
     (id: string) => {
@@ -160,7 +170,7 @@ export function Representation({
                   {entity.type === 'timestamp' ? (
                     <strong>{entity.name}</strong>
                   ) : (
-                    entity.name || entity.id
+                    entity.name
                   )}
                 </button>
               </li>
@@ -172,7 +182,7 @@ export function Representation({
           <Suspense fallback={t('knowledge.common.loading')}>
             <ForceGraph
               data={data}
-              selectedNodeId={selected || undefined}
+              selection={selection}
               onNodeClick={select}
               onCanvasClick={clear}
               onEdgeClick={edge}

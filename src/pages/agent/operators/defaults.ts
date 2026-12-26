@@ -8,6 +8,7 @@ import {
 } from '../constant/tool-values'
 import { initialPipelineChunker } from '../form/pipeline-chunker/defaults'
 import { initialBrowserValues } from '../form/browser-use/constants'
+import isEmpty from 'lodash/isEmpty'
 import merge from 'lodash/merge'
 import { prepareListOperationsForm } from '../form/list-operations/utils'
 import type { AgentOperator } from '@/types/agent'
@@ -183,6 +184,13 @@ export function mergeOperatorFormWithDefaults(
       if (key in nextForm) {
         mergedForm[key] = nextForm[key]
       }
+    })
+  }
+
+  if (operator === Operator.Code) {
+    // The keys in these are names the user gave, as in the form of the node.
+    ;(['arguments', 'outputs'] as const).forEach((key) => {
+      if (!isEmpty(nextForm[key])) mergedForm[key] = nextForm[key]
     })
   }
 

@@ -46,11 +46,13 @@
 - 输入建议只改草稿。已输入时保留原文，追加的操作要能辨认、能撤回或直接编辑。选中模型已由选择器说明时，避免额外展示一份同样的信息。发送前可核对应用指定的知识库和模型、自己选的连接器与附件。模型能力按服务端声明展示，缺少信息时保留未知状态。提问和回答共享的[本轮上下文](../../src/components/chat/context-manifest-summary.tsx)只在回答一侧展开，保留与当时模型的对应关系。真实的引用与工具执行各自根据本轮事件呈现。
 - 表单内的选择、切换、附件和历史入口显式使用 `type="button"`。区分输入法确认、候选选择、换行和发送。搜索框的 Enter 留给搜索，消息框遵循项目的 Enter 发送与 Shift+Enter 换行约定。
 - 跨语言、换肤、调整阅读字号、开关预览时保留输入节点、光标和草稿。切会话时按各自归属恢复或清理。选择与提交快照参考 [home-context](../../src/pages/home/utils/home-context.ts)。[带附件重试](../../src/pages/home/hooks/use-home-retry.ts)只在身份、模型和连接器集合一致时复用原文件 ID。
+- 对回答中选中的一段追问时，引用和问题写进同一条消息：引用以 Markdown 引用块放在前面，后端没有单独的字段。写入、拆开和放回草稿都用 [quoted-question](../../src/lib/chat/quoted-question.ts)。会话标题、目录和排队列表只显示问题部分。
 
 ### 回答、轨迹和证据
 
 - [ChatTranscript](../../src/components/chat/chat-transcript.tsx) 适合消息列表。[SearchTurnList](../../src/pages/search/detail/components/search-turn-list.tsx) 以搜索轮次组织摘要和命中。共享内容渲染、执行语义和引用行为，保留不同任务的信息结构。
 - [RunTimeline](../../src/components/chat/run-timeline.tsx) 通过 [RunTrace](../../src/components/patterns/chat/trace.tsx) 将已观察事件交给 [Trace](../../src/components/ui/trace.tsx)。在画布里验证空格键与 Enter，手动展开应保持阅读位置。折叠时仍指出失败和未确认项。不要从正文猜测模型隐式思考、工具成功或百分比。完成、断流和取消的依据见 [Streaming](runtime.md#streaming)。
+- 深度研究的日志是后端写的英文句子，[parse-research-log](../../src/lib/chat/parse-research-log.ts) 按原句识别成步骤。后端改了句子要同步这里，认不出的行会原样显示。
 - 正文保留紧凑的编号，文件身份和片段放在预览与来源区。用原编号找片段，用本轮首次引用顺序翻页。未引用命中留在「全部片段」。跨轮切换要同时传递消息、引用集合和目标视图，见 [CitationChip](../../src/components/chat/citation-chip.tsx) 和 [EvidencePanel](../../src/components/chat/evidence-panel.tsx)。
 - 宽屏可以并排读写，窄屏侧滑层要能关闭并回到触发点。悬停预览不移动焦点，触屏与键盘也能固定查看。保留已打开成果的滚动位置，非当前面板退出焦点和布局。范围结束时释放对象 URL、订阅和临时文档。
 - 富文本经过 [StreamingXMarkdown](../../src/components/chat/streaming-x-markdown.tsx)。代码高亮交给 [Worker 客户端](../../src/components/chat/code-highlight-client.ts)，失败仍可读和复制纯文本。模型输出与工具结果按 [Security](runtime.md#security) 处理，分享入口还要遵守 [Embed](runtime.md#embed)。
@@ -61,18 +63,18 @@
 
 [components.json](../../components.json) 对应 shadcn 的 `base-nova`。引入上游源码前，对比依赖、样式、键盘行为和既有组件，保留本地适配、令牌与来源声明。优先采用可直接接入的官方组件源码和组合示例。具体来源、业务边界和升级复测见 [AI Elements 实现清单](../ai-elements.md)。领域请求继续由现有客户端和流处理层负责。
 
-| 迁移对象                                              | 验证行为                                                                                                                                                      |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 组合触发器                                            | `render` 或兼容 `asChild` 只产生一个可交互元素，ref、名称、事件与禁用状态落在目标元素上                                                                       |
-| 复选框、分段选择、滑块                                | 标签可点击，表单值正确，方向键跳过禁用项，小数步长和大步长符合参数单位，Enter 不误提交                                                                        |
-| 远程 [Combobox](../../src/components/ui/combobox.tsx) | 搜索字、当前页候选和已选 ID 独立。组合输入结束后再查，清空、翻页、失败重试和晚到响应不篡改已选值                                                              |
-| Tabs 与折叠区                                         | 离场时同一时刻只有一个有效面板。需要保留内容时验证草稿、滚动和 iframe 身份。核对实际状态属性与动效                                                            |
-| Dialog 与浮层                                         | [Dialog](../../src/components/ui/dialog.tsx) 默认非模态，显式 `modal` 走原生模态。检查 Portal 所在主题子树与原生模态边界，嵌套 Esc 每次仅关闭最上层并归还焦点 |
+| 迁移对象                                              | 验证行为                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 组合触发器                                            | `render` 或兼容 `asChild` 只产生一个可交互元素，ref、名称、事件与禁用状态落在目标元素上                                                                                                                                                                                                            |
+| 复选框、分段选择、滑块                                | 标签可点击，表单值正确，方向键跳过禁用项，小数步长和大步长符合参数单位，Enter 不误提交。数字输入期间只有范围内的值进表单，离开时才收敛到范围内                                                                                                                                                     |
+| 远程 [Combobox](../../src/components/ui/combobox.tsx) | 搜索字、当前页候选和已选 ID 独立。组合输入结束后再查，清空、翻页、失败重试和晚到响应不篡改已选值                                                                                                                                                                                                   |
+| Tabs 与折叠区                                         | 离场时同一时刻只有一个有效面板。需要保留内容时验证草稿、滚动和 iframe 身份。核对实际状态属性与动效                                                                                                                                                                                                 |
+| Dialog 与浮层                                         | [Dialog](../../src/components/ui/dialog.tsx) 默认不进顶层，由组件移入、圈住并归还焦点，显式 `modal` 走原生模态。两者关闭时立即卸载内容，离场动画播放的是一张不可操作的[快照](../../src/components/ui/exit-picture.ts)。检查 Portal 所在主题子树与原生模态边界，嵌套 Esc 每次仅关闭最上层并归还焦点 |
 
 ### 根据用户意图选控件
 
 - **改变某项设置**。固定候选使用 [Select](../../src/components/ui/select.tsx)，需要检索时使用 [可搜索单选](../../src/components/ui/select-with-search.tsx) 或 [多选](../../src/components/ui/multi-select-with-search.tsx)。让触发器始终显示已选项。清空搜索词、没有匹配项与清除选择分别处理。
-- **执行动作**。对资源重命名、复制或删除用 [ActionMenu](../../src/components/ui/action-menu.tsx)。需要输入查询和分组检索的入口复用基于 Autocomplete 的 [Command](../../src/components/ui/command.tsx)。[命令面板](../../src/lib/commands/command-palette.tsx) 在搜索框里用 Tab 和 Shift+Tab 切换范围，组合输入和空结果下按 Enter 都不能执行动作。
+- **执行动作**。对资源重命名、复制或删除用 [ActionMenu](../../src/components/ui/action-menu.tsx)。需要输入查询和分组检索的入口复用基于 Autocomplete 的 [Command](../../src/components/ui/command.tsx)。[命令面板](../../src/lib/commands/command-palette.tsx) 在搜索框里用 Tab 和 Shift+Tab 切换范围。输入期间最后一行始终是「问 Cairvo」，没有其他结果时它就是高亮项，按 Enter 会带着问题打开新会话。组合输入期间按 Enter 或点击都不能执行动作。问题只在内存里交给首页一次，不进 URL、存储和日志。
 - **在原位置核对**。[行内引用](../../src/components/patterns/chat/inline-citation.tsx) 的鼠标预览使用 HoverCard。点击、键盘和触屏共享同一个触发按钮，通过 [Popover](../../src/components/ui/popover.tsx) 固定可操作的详情。浮层沿用触发点的[局部主题与挂载目标](../../src/components/ui/portal-theme.ts)，在明暗混合预览和原生模态内部都要检查最终位置。
 - **进入一段独立操作**。独立编辑使用 [ModalContent](../../src/components/ui/modal-primitives.tsx)，侧边编辑使用 [Sheet](../../src/components/ui/sheet.tsx)。需要先确认后继续的操作使用 [ConfirmDialog](../../src/components/ui/confirm-dialog.tsx)。在上层菜单和下层表单之间切换时保留草稿。若触发点随删除消失，把焦点移到下一可操作行或添加入口。
 

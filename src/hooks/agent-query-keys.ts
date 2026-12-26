@@ -13,6 +13,9 @@ export const agentQueryKeys = {
   lists: () => [...agentQueryKeys.all, 'list'] as const,
   list: (params: Record<string, unknown>) =>
     [...agentQueryKeys.lists(), params] as const,
+  /** The names the command palette finds, without the canvases behind them. */
+  names: (keywords: string) =>
+    [...agentQueryKeys.lists(), 'names', keywords] as const,
   tagCounts: () => [...agentQueryKeys.all, 'tags'] as const,
   tags: (canvasCategory?: string) =>
     [...agentQueryKeys.tagCounts(), canvasCategory] as const,

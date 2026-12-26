@@ -46,3 +46,23 @@ export function applyTurnChange<
     return [...messages.slice(0, index - 1), ...messages.slice(index + 1)]
   return messages.map((m, i) => (i === index ? { ...m, turn: updated } : m))
 }
+
+/**
+ * The history a request may carry. A question that got no answer at all stays
+ * on screen with its status, but goes to neither the model nor the server:
+ * its empty answer would be stored and read as one.
+ */
+export function withoutUnanswered<M extends { role: string; content: string }>(
+  messages: M[],
+  hasFailed: (answer: M) => boolean,
+): M[] {
+  const isUnanswered = (message?: M) =>
+    message?.role === 'assistant' &&
+    !message.content.trim() &&
+    hasFailed(message)
+  return messages.filter(
+    (message, index) =>
+      !isUnanswered(message) &&
+      !(message.role === 'user' && isUnanswered(messages[index + 1])),
+  )
+}

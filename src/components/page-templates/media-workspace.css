@@ -40,10 +40,6 @@
     grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   }
 
-  .media-workspace-player {
-    max-height: 60dvh;
-  }
-
   .media-workspace-options {
     grid-template-columns: 2fr 3fr;
   }

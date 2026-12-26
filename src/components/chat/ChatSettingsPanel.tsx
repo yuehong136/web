@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
+import { Spinner } from '@/components/ui/spinner'
 import { Slider } from '@/components/ui/slider'
 import { AvatarUpload } from '@/components/ui/avatar-upload'
 import { CollapsibleSection } from '@/components/ui/collapsible-section'
@@ -27,10 +28,11 @@ import type { MyLLMProvider } from '@/stores/model'
 import { CROSS_LANGUAGE_OPTIONS } from './chat-settings.constants'
 import type { ChatSettings, DynamicVariable } from './chat-settings.types'
 import {
-  ChatSettingsHeader,
+  ChatSettingsFrame,
   SettingLabel,
   SettingRow,
 } from './chat-settings-layout'
+import { ChatSettingsFooter } from './chat-settings-footer'
 
 export type { ChatSettings } from './chat-settings.types'
 export { defaultChatSettings } from './chat-settings.constants'
@@ -38,8 +40,14 @@ export { defaultChatSettings } from './chat-settings.constants'
 interface ChatSettingsPanelProps {
   /** 是否显示面板 */
   open: boolean
-  /** 关闭面板回调 */
+  /** 收起面板，未保存的修改保留 */
   onClose: () => void
+  /** 放弃修改并关闭 */
+  onCancel: () => void
+  /** 是否有未保存的修改 */
+  unsaved?: boolean
+  /** 在 Studio 中编辑该应用的地址 */
+  studioHref?: string
   /** 当前设置 */
   settings: ChatSettings
   /** 设置变更回调 */
@@ -73,6 +81,9 @@ interface ChatSettingsPanelProps {
 export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
   open,
   onClose,
+  onCancel,
+  unsaved = false,
+  studioHref,
   settings,
   onSettingsChange,
   onSave,
@@ -151,19 +162,12 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
   // 如果正在加载设置，显示加载状态
   if (loading) {
     return (
-      <div className="flex h-full w-[min(420px,100vw)] flex-col border-l border-line bg-surface max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:z-20">
-        <ChatSettingsHeader onClose={onClose} />
-
+      <ChatSettingsFrame onClose={onClose}>
         {/* 加载状态 */}
         <div className="flex flex-1 items-center justify-center">
-          <div className="text-center">
-            <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-b-2 border-primary"></div>
-            <p className="text-sm text-fg-subtle">
-              {t('chat.settings.loading')}
-            </p>
-          </div>
+          <Spinner label={t('chat.settings.loading')} size="lg" stacked />
         </div>
-      </div>
+      </ChatSettingsFrame>
     )
   }
 
@@ -207,9 +211,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
   }
 
   return (
-    <div className="flex h-full w-[min(420px,100vw)] flex-col border-l border-line bg-surface max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:z-20">
-      <ChatSettingsHeader onClose={onClose} />
-
+    <ChatSettingsFrame onClose={onClose}>
       <div className="flex-1 divide-y divide-line-subtle overflow-y-auto">
         <div className="space-y-space-base p-space-md">
           {/* 助理头像 */}
@@ -725,21 +727,9 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
       </div>
 
       {/* 底部按钮 */}
-      <div className="flex items-center justify-end gap-3 border-t border-line-subtle p-4">
-        {invalid && (
-          <p role="alert" className="text-xs text-danger-fg">
-            {t('chat.settings.variableInvalid')}
-          </p>
-        )}
-        <Button variant="outline" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        {onSave && (
-          <Button onClick={onSave} disabled={saving || invalid}>
-            {saving ? t('common.saving') : t('common.save')}
-          </Button>
-        )}
-      </div>
-    </div>
+      <ChatSettingsFooter
+        {...{ onCancel, onSave, saving, unsaved, invalid, studioHref }}
+      />
+    </ChatSettingsFrame>
   )
 }

@@ -1,21 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  Check,
   Columns2,
+  Copy,
   Layers,
-  RotateCw,
   SlidersHorizontal,
   Trash2,
   X,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react'
 import type { GeneratedImage, ImageBatch } from '@/api/image-generations'
 import { sourceOf } from '@/pages/images/version-binding'
-import {
-  DocumentImage,
-  DocumentImageFeedback,
-} from '@/components/knowledge/document-image'
+import { DocumentImage } from '@/components/knowledge/document-image'
 import { Button } from '@/components/ui/button'
 import {
   ModalRoot,
@@ -23,7 +19,16 @@ import {
   ModalTitle,
   ModalDescription,
 } from '@/components/ui/modal-primitives'
-import { useDocumentImage } from '@/hooks/use-document-image'
+import { useCopyFeedback } from '@/hooks/use-copy-feedback'
+import {
+  artworkNeighbours,
+  type ArtworkStop,
+} from '@/pages/images/artwork-order'
+import {
+  ArtworkStage,
+  StageControls,
+  useArtworkStage,
+} from '@/pages/images/artwork-stage'
 import { layerLayout } from '@/pages/images/layer-layout'
 import { WorkEntry } from '@/pages/images/work-entry'
 import { LayerStack } from '@/pages/images/layer-stack'
@@ -34,6 +39,7 @@ import {
   Attribution,
   type ArtworkActions,
 } from '@/pages/images/artwork'
+import '@/pages/images/artwork-viewer.css'
 
 function Thumbnail({ id }: { id: string }) {
   const { root, visible } = useNearArtwork<HTMLSpanElement>()
@@ -54,161 +60,67 @@ function Thumbnail({ id }: { id: string }) {
   )
 }
 
-function Picture({
-  image,
-  label,
-  actions,
+/** What is left to do with a batch whose picture cannot be shown. */
+function WithoutPicture({
   batch,
+  actions,
 }: {
-  image: GeneratedImage
-  label: string
-  actions: ArtworkActions
   batch: ImageBatch
+  actions: ArtworkActions
 }) {
   const { t } = useTranslation()
-  const result = useDocumentImage({ kind: 'runtime', fileId: image.id })
-  const [zoom, setZoom] = useState(1)
-  const [angle, setAngle] = useState(0)
-  const [broken, setBroken] = useState(false)
-  const [dimensions, setDimensions] = useState('')
-  if (!result.objectUrl || broken)
-    return (
-      <>
-        {broken ? (
-          <p role="alert">{t('common.documentImage.invalid')}</p>
-        ) : (
-          <DocumentImageFeedback image={result} />
-        )}
-        <div className="flex justify-between gap-space-xs">
-          <Button
-            size="sm"
-            variant="outline"
-            type="button"
-            disabled={actions.drawing.disabled}
-            onClick={() => {
-              actions.close()
-              actions.drawing.reuse(batch)
-            }}
-          >
-            <SlidersHorizontal />
-            {t('studio.images.reuse')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            type="button"
-            disabled={actions.drawing.disabled}
-            onClick={() => actions.remove(batch)}
-          >
-            <Trash2 />
-            {t('studio.images.deleteBatch')}
-          </Button>
-        </div>
-      </>
-    )
   return (
-    <>
-      <div
-        className={cn(
-          'drawing-preview-viewport',
-          !!image.layer?.z_index && 'drawing-transparency',
-        )}
+    <div className="flex justify-between gap-space-xs">
+      <Button
+        size="sm"
+        variant="outline"
+        type="button"
+        disabled={actions.drawing.disabled}
+        onClick={() => {
+          actions.close()
+          actions.drawing.reuse(batch)
+        }}
       >
-        <div
-          className="relative"
-          style={{ width: zoom * 100 + '%', height: zoom * 100 + '%' }}
+        <SlidersHorizontal />
+        {t('studio.images.reuse')}
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        type="button"
+        disabled={actions.drawing.disabled}
+        onClick={() => actions.remove(batch)}
+      >
+        <Trash2 />
+        {t('studio.images.deleteBatch')}
+      </Button>
+    </div>
+  )
+}
+
+function PromptText({ batch }: { batch: ImageBatch }) {
+  const { t } = useTranslation()
+  const { copiedStates, copyWithFeedback } = useCopyFeedback()
+  const copied = copiedStates[batch.id]
+  const label = t(copied ? 'common.copied' : 'studio.images.copyPrompt')
+  return (
+    <div className="artwork-prompt">
+      <ModalDescription className="artwork-prompt-text">
+        {batch.prompt || t('studio.images.layers')}
+      </ModalDescription>
+      {batch.prompt && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          title={label}
+          onClick={() => void copyWithFeedback(batch.prompt, batch.id)}
         >
-          <img
-            src={result.objectUrl}
-            alt={label}
-            className="absolute max-w-none object-contain"
-            onError={() => setBroken(true)}
-            onLoad={(event) =>
-              setDimensions(
-                event.currentTarget.naturalWidth +
-                  ' × ' +
-                  event.currentTarget.naturalHeight,
-              )
-            }
-            style={{
-              width: zoom * 100 + (angle % 180 ? 'cqh' : 'cqw'),
-              height: zoom * 100 + (angle % 180 ? 'cqw' : 'cqh'),
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%) rotate(' + angle + 'deg)',
-            }}
-          />
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-space-xs">
-        <span className="text-xs text-fg-muted tabular-nums">
-          {dimensions}
-          {image.layer && dimensions && (
-            <>
-              {' '}
-              ·{' '}
-              {t('studio.images.placement', {
-                x: image.layer.bounds[0],
-                y: image.layer.bounds[1],
-                width: image.layer.bounds[2] - image.layer.bounds[0],
-                height: image.layer.bounds[3] - image.layer.bounds[1],
-              })}
-            </>
-          )}
-        </span>
-        <div className="flex items-center gap-space-2xs">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={zoom <= 1}
-            aria-label={t('common.documentImage.zoomOut')}
-            onClick={() => setZoom(zoom - 0.5)}
-          >
-            <ZoomOut />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-xs tabular-nums"
-            title={t('studio.images.fit')}
-            onClick={() => {
-              setZoom(1)
-              setAngle(0)
-            }}
-          >
-            {zoom * 100}%
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={zoom >= 4}
-            aria-label={t('common.documentImage.zoomIn')}
-            onClick={() => setZoom(zoom + 0.5)}
-          >
-            <ZoomIn />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('common.documentImage.rotate')}
-            onClick={() => setAngle((angle + 90) % 360)}
-          >
-            <RotateCw />
-          </Button>
-        </div>
-      </div>
-      <ArtworkButtons
-        batch={batch}
-        image={image}
-        actions={actions}
-        url={result.objectUrl}
-        full
-      />
-    </>
+          {copied ? <Check className="text-success-fg" /> : <Copy />}
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -216,17 +128,28 @@ export function ArtworkPreview({
   batch,
   index,
   actions,
+  stops,
+  loadMore,
 }: {
   batch: ImageBatch
   index: number
   actions: ArtworkActions
+  /** The gallery as it is currently filtered, in the order shown. */
+  stops: ArtworkStop[]
+  /** Set while the server has more works and is ready to list them. */
+  loadMore?: () => unknown
 }) {
   const { t } = useTranslation()
+  const popup = useRef<HTMLDivElement>(null)
   const selected = batch.images[index]
   const split = batch.params.layer_decomposition === true
   const [stack, setStack] = useState(false)
+  const [forward, setForward] = useState(true)
   const layout = split ? layerLayout(batch.images) : undefined
   const stacked = stack && layout?.previewable
+  const { previous, next } = artworkNeighbours(stops, batch.id, index)
+  const ahead = forward ? next : previous
+  const stage = useArtworkStage(selected, batch.id)
   const label = (image: GeneratedImage, at: number) => {
     if (!split)
       return t('studio.images.candidate', {
@@ -239,6 +162,48 @@ export function ArtworkPreview({
     return t('studio.images.fileIndex', { index: at + 1 })
   }
   const other = batch.images[index === 0 ? 1 : 0]
+  const heading = stacked
+    ? t('studio.images.stack')
+    : split || other
+      ? label(selected, index)
+      : t('studio.images.openWork')
+  const open = (stop: ArtworkStop | undefined, onward: boolean) => {
+    if (!stop) return
+    setForward(onward)
+    actions.preview(stop.batch, stop.index)
+  }
+  // One page per picture: with a filter, none of the older works may match.
+  const asked = useRef('')
+  useEffect(() => {
+    if (next || !loadMore || asked.current === selected.id) return
+    asked.current = selected.id
+    loadMore()
+  }, [next, loadMore, selected.id])
+  const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (stacked) return
+    const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+    if (
+      !arrow ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.defaultPrevented ||
+      // Keys of a menu or popover opened from here arrive through React.
+      !(event.target instanceof Node) ||
+      !event.currentTarget.contains(event.target)
+    )
+      return stage.onKeyDown(event)
+    event.preventDefault()
+    if (event.key === 'ArrowRight') open(next, true)
+    else open(previous, false)
+  }
+  // The next work can lack the button that had the focus. Without a focus
+  // inside, the arrow keys would go nowhere.
+  useEffect(() => {
+    if (!popup.current?.contains(document.activeElement))
+      popup.current?.focus({ preventScroll: true })
+  }, [selected.id])
   return (
     <ModalRoot
       open
@@ -246,15 +211,16 @@ export function ArtworkPreview({
         if (!open) actions.close()
       }}
     >
-      <ModalContent className="flex max-w-5xl flex-col gap-space-sm p-space-md max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none">
-        <header className="flex flex-wrap items-center justify-between gap-space-sm">
+      <ModalContent
+        ref={popup}
+        initialFocus={popup}
+        className="artwork-viewer max-w-6xl p-space-md max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:rounded-none"
+        onKeyDown={keyDown}
+      >
+        <header className="artwork-header">
           <div className="min-w-0">
             <ModalTitle className="text-base font-semibold">
-              {stacked
-                ? t('studio.images.stack')
-                : split || other
-                  ? label(selected, index)
-                  : t('studio.images.openWork')}
+              {heading}
             </ModalTitle>
             <Attribution batch={batch} />
           </div>
@@ -269,7 +235,6 @@ export function ArtworkPreview({
               type="button"
               variant="outline"
               size="sm"
-              className="ml-auto"
               onClick={() => setStack(!stack)}
             >
               <Layers />
@@ -281,7 +246,6 @@ export function ArtworkPreview({
               type="button"
               variant="outline"
               size="sm"
-              className="ml-auto"
               onClick={() =>
                 actions.compare([
                   {
@@ -305,6 +269,7 @@ export function ArtworkPreview({
             type="button"
             variant="ghost"
             size="icon"
+            className="artwork-close"
             aria-label={t('common.close')}
             onClick={actions.close}
           >
@@ -314,13 +279,48 @@ export function ArtworkPreview({
         {stacked ? (
           <LayerStack layout={layout} />
         ) : (
-          <Picture
-            key={selected.id}
-            image={selected}
-            label={label(selected, index)}
-            actions={actions}
-            batch={batch}
-          />
+          <>
+            <ArtworkStage
+              image={selected}
+              label={label(selected, index)}
+              ahead={ahead?.batch.images[ahead.index]}
+              stage={stage}
+              previous={previous && (() => open(previous, false))}
+              next={next && (() => open(next, true))}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-space-xs">
+              <span className="text-xs text-fg-muted tabular-nums">
+                {stage.current &&
+                  stage.current.size.width + ' × ' + stage.current.size.height}
+                {selected.layer && stage.current && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    {t('studio.images.placement', {
+                      x: selected.layer.bounds[0],
+                      y: selected.layer.bounds[1],
+                      width:
+                        selected.layer.bounds[2] - selected.layer.bounds[0],
+                      height:
+                        selected.layer.bounds[3] - selected.layer.bounds[1],
+                    })}
+                  </>
+                )}
+              </span>
+              <StageControls stage={stage} />
+            </div>
+            {stage.current ? (
+              <ArtworkButtons
+                batch={batch}
+                image={selected}
+                actions={actions}
+                url={stage.current.url}
+                full
+              />
+            ) : (
+              <WithoutPicture batch={batch} actions={actions} />
+            )}
+          </>
         )}
         {split && !layout?.previewable && (
           <p className="text-xs text-fg-muted">
@@ -349,7 +349,7 @@ export function ArtworkPreview({
                 )}
                 aria-label={label(image, i)}
                 aria-pressed={i === index}
-                onClick={() => actions.preview(batch, i)}
+                onClick={() => open({ batch, index: i }, i > index)}
               >
                 <Thumbnail id={image.id} />
                 {label(image, i)}
@@ -357,9 +357,10 @@ export function ArtworkPreview({
             ))}
           </fieldset>
         )}
-        <ModalDescription className="max-h-24 shrink-0 overflow-y-auto text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-fg-muted">
-          {batch.prompt || t('studio.images.layers')}
-        </ModalDescription>
+        <PromptText batch={batch} />
+        <output className="sr-only">
+          {[heading, batch.prompt.slice(0, 120)].filter(Boolean).join(' · ')}
+        </output>
       </ModalContent>
     </ModalRoot>
   )

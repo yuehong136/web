@@ -2,6 +2,7 @@ import {
   Suspense,
   lazy,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -17,9 +18,13 @@ import {
 } from '@/components/ui/resizable'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { DocumentPreview } from '@/components/knowledge/document-preview'
+import {
+  DocumentPreview,
+  type OnLocate,
+} from '@/components/knowledge/document-preview'
 import { usePreviewResource } from '@/hooks/use-preview-resource'
 import { previewErrorMessageKey } from '@/lib/knowledge/preview-error'
+import { createSourceLocation } from '@/lib/knowledge/source-location'
 import { isDocumentDisabled } from '../utils'
 import type { ChunkData, ChunkListDocument, ChunkPanelTab } from '../types'
 
@@ -35,6 +40,8 @@ interface PreviewProps {
   docId?: string
   docInfo: ChunkListDocument | null
   selectedChunk: ChunkData | null
+  /** Reports whether the source shows where the selected chunk stands. */
+  onLocate?: OnLocate
 }
 
 const DocumentPreviewPane = (props: PreviewProps) => {
@@ -64,6 +71,7 @@ const PreviewContent = ({
   docId,
   docInfo,
   selectedChunk,
+  onLocate,
   onRetry,
 }: PreviewProps & { onRetry: () => void }) => {
   const { t } = useTranslation()
@@ -72,6 +80,20 @@ const PreviewContent = ({
     docName: docInfo?.name,
     docType: docInfo?.type,
   })
+
+  // Enabling the chunk or editing its keywords leaves its place as it was.
+  const { chunk_id, content_with_weight, positions } = selectedChunk ?? {}
+  const location = useMemo(
+    () =>
+      chunk_id
+        ? createSourceLocation({
+            id: chunk_id,
+            content: content_with_weight,
+            positions,
+          })
+        : undefined,
+    [chunk_id, content_with_weight, positions],
+  )
 
   const sourceUrl = 'sourceUrl' in resource ? resource.sourceUrl : undefined
   return (
@@ -96,14 +118,8 @@ const PreviewContent = ({
             resource={resource}
             docName={docInfo?.name}
             docType={docInfo?.type}
-            selectedChunkId={selectedChunk?.chunk_id}
-            highlights={selectedChunk?.positions?.map((position) => ({
-              page: position[0] || 1,
-              x1: position[1] || 0,
-              x2: position[2] || 0,
-              y1: position[3] || 0,
-              y2: position[4] || 0,
-            }))}
+            location={location}
+            onLocate={onLocate}
             className="h-full min-h-0"
             hideHeader
           />
@@ -224,6 +240,20 @@ const ChunkSidePanel = ({
       : []),
   ]
   const active = tabs.some((item) => item.value === tab) ? tab : 'source'
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = strip.current
+    if (!list) return
+    // The panel joins the split a few pixels wide, where the open tab is
+    // scrolled to its end. Show all of it again at every new width.
+    const observer = new ResizeObserver(() =>
+      list
+        .querySelector('[role="tab"][aria-selected="true"]')
+        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }),
+    )
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [])
   return (
     <Tabs
       value={active}
@@ -232,6 +262,7 @@ const ChunkSidePanel = ({
     >
       <div className="flex shrink-0 items-end gap-space-sm border-b border-line-subtle pr-space-sm pl-space-md">
         <TabsList
+          ref={strip}
           aria-label={t('knowledge.chunks.workspace.panelLabel')}
           className="scrollbar-none min-w-0 flex-1 overflow-x-auto border-b-0"
         >
@@ -271,6 +302,7 @@ export const DocumentChunksWorkspace = ({
   docId,
   docInfo,
   selectedChunk,
+  onLocate,
   panelTab = 'source',
   onPanelTabChange,
   infoPanel,
@@ -317,6 +349,7 @@ export const DocumentChunksWorkspace = ({
       docId={docId}
       docInfo={docInfo}
       selectedChunk={selectedChunk}
+      onLocate={onLocate}
       tab={tab}
       onTabChange={changeTab}
       onClose={onClosePreview}
@@ -326,7 +359,8 @@ export const DocumentChunksWorkspace = ({
   )
   return (
     <div ref={container} className="h-full min-h-0 min-w-0 overflow-hidden">
-      {previewOpen && canSplit ? (
+      {/* Opening the source beside the chunks keeps their scroll position. */}
+      {canSplit ? (
         <ResizablePanelGroup orientation="horizontal">
           <ResizablePanel
             id="chunks"
@@ -335,19 +369,23 @@ export const DocumentChunksWorkspace = ({
           >
             {children}
           </ResizablePanel>
-          <ResizableHandle
-            aria-label={t('knowledge.chunks.info.resizePreviewPanel')}
-            className="bg-line-subtle focus-visible:ring-line-focus"
-          />
-          <ResizablePanel
-            id="source"
-            defaultSize="40%"
-            minSize="28%"
-            maxSize="55%"
-            className="min-w-0 overflow-hidden"
-          >
-            {panel}
-          </ResizablePanel>
+          {previewOpen ? (
+            <>
+              <ResizableHandle
+                aria-label={t('knowledge.chunks.info.resizePreviewPanel')}
+                className="bg-line-subtle focus-visible:ring-line-focus"
+              />
+              <ResizablePanel
+                id="source"
+                defaultSize="40%"
+                minSize="28%"
+                maxSize="55%"
+                className="min-w-0 overflow-hidden"
+              >
+                {panel}
+              </ResizablePanel>
+            </>
+          ) : null}
         </ResizablePanelGroup>
       ) : (
         <>
@@ -355,7 +393,7 @@ export const DocumentChunksWorkspace = ({
             {children}
           </div>
           <ChunkSideSheet
-            open={previewOpen && !canSplit}
+            open={previewOpen}
             onClose={onClosePreview}
             title={t('knowledge.chunks.workspace.source')}
           >

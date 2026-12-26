@@ -8,6 +8,7 @@ import { useRegisterSecondaryNavigation } from '@/components/layout/workbench-na
 import { usePageEntityTitle } from '@/components/layout/route-document'
 import type { KnowledgeDetailOutletContext } from './components/knowledge-section-template'
 import { KnowledgeNavigationPanel } from './components/knowledge-navigation-panel'
+import { UploadDockHost } from './uploads/upload-dock-host'
 
 /**
  * Loads the knowledge base and hands the shell's secondary panel its
@@ -71,6 +72,7 @@ const KnowledgeDetailLayout: FC = () => {
       value={currentKnowledgeBase ? currentKnowledgeBase.tenant_id : null}
     >
       <Outlet context={outletContext} />
+      {id ? <UploadDockHost datasetId={id} /> : null}
     </ModelOwner.Provider>
   )
 }

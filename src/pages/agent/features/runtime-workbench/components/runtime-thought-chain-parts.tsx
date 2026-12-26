@@ -48,7 +48,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null
 }
 
-const stringifyValue = (value: unknown) => {
+export const formatElapsedTime = (elapsedTime?: number) => {
+  if (elapsedTime === undefined || elapsedTime < 0.000001) {
+    return undefined
+  }
+
+  return `${Number(elapsedTime.toFixed(3))}s`
+}
+
+export const stringifyValue = (value: unknown) => {
   if (value === undefined || value === null || value === '') {
     return ''
   }

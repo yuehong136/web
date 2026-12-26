@@ -110,3 +110,49 @@ it('explains a disabled document without fetching its protected source or report
   expect(document.body.textContent).not.toContain('文档不存在或已被删除。')
   expect(request).not.toHaveBeenCalled()
 })
+
+it('shows the open tab again once the panel has its width', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.reject(new TypeError('offline'))),
+  )
+  const resized: (() => void)[] = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private report: () => void) {}
+      observe(element: Element) {
+        if (element.getAttribute('role') === 'tablist')
+          resized.push(() => this.report())
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  const shown: (string | null)[] = []
+  const scrollIntoView = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function () {
+    shown.push(this.textContent)
+  }
+  try {
+    await act(async () =>
+      root.render(
+        <DocumentChunksWorkspace
+          previewOpen
+          onClosePreview={() => undefined}
+          docId="doc-1"
+          docInfo={{ name: 'report.pdf', type: 'pdf' } as ChunkListDocument}
+          selectedChunk={null}
+          infoPanel={<p>info</p>}
+        >
+          <p>chunks</p>
+        </DocumentChunksWorkspace>,
+      ),
+    )
+    shown.length = 0
+    act(() => resized.forEach((report) => report()))
+    expect(shown).toEqual(['原文定位'])
+  } finally {
+    Element.prototype.scrollIntoView = scrollIntoView
+  }
+})

@@ -1,4 +1,3 @@
-import { humanId } from 'human-id'
 import trim from 'lodash/trim.js'
 import { ChevronsUpDown, Plus, Trash2 } from 'lucide-react'
 import {
@@ -19,7 +18,6 @@ import {
   useFormContext,
 } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { v4 as uuid } from 'uuid'
 import { useUpdateNodeInternals } from '@xyflow/react'
 import { Button } from '@/components/ui/button'
 import {
@@ -39,6 +37,7 @@ import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import useGraphStore from '../../store'
 import { DynamicStringForm } from '../components'
+import { newCategory } from './new-category'
 import type { CategorizeFormValues } from './use-form-schema'
 
 interface DynamicCategorizeProps {
@@ -218,12 +217,7 @@ function InnerDynamicCategorize({ nodeId }: DynamicCategorizeProps) {
   const addButton = useRef<HTMLButtonElement>(null)
 
   const handleAdd = useCallback(() => {
-    append({
-      name: humanId(),
-      description: '',
-      examples: [{ value: '' }],
-      uuid: uuid(),
-    })
+    append(newCategory())
 
     if (nodeId) {
       updateNodeInternals(nodeId)

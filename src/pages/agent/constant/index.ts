@@ -1087,15 +1087,7 @@ export const NoDebugOperatorsList = [
 export const NoCopyOperatorsList = [Operator.Begin, ...pipelineNodes]
 
 // ==================== Placeholder节点尺寸 ====================
-export const PLACEHOLDER_NODE_WIDTH = 200
-export const PLACEHOLDER_NODE_HEIGHT = 60
-export const DROPDOWN_SPACING = 25
-export const DROPDOWN_ADDITIONAL_OFFSET = 50
-export const HALF_PLACEHOLDER_NODE_WIDTH = PLACEHOLDER_NODE_WIDTH / 2
-export const HALF_PLACEHOLDER_NODE_HEIGHT =
-  PLACEHOLDER_NODE_HEIGHT + DROPDOWN_SPACING + DROPDOWN_ADDITIONAL_OFFSET
-export const DROPDOWN_HORIZONTAL_OFFSET = 28
-export const DROPDOWN_VERTICAL_OFFSET = 74
+export const PLACEHOLDER_NODE_WIDTH = 208
 export const PREVENT_CLOSE_DELAY = 300
 
 // ==================== Categorize节点Handle位置 ====================

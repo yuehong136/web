@@ -1,14 +1,10 @@
-import { useCallback, type RefObject } from 'react'
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TranscriptStore } from '@/lib/chat/transcript-store'
 import { toast } from '@/lib/toast'
+import type { HomeSendOptions } from '../session/send-turn'
 import type { ChatMessage } from '../types'
 import type { HomeContextSelection, HomeTurnFile } from '../utils/home-context'
-
-export interface HomeSendOptions {
-  /** Replace the last answer: the server swaps its stored history too. */
-  regenerate?: boolean
-  methods?: ChatMessage['methods']
-}
 
 type Send = (
   inputValue: string,
@@ -50,27 +46,27 @@ function retryFiles(
 }
 
 /**
- * Asks the last question again in place of an answer that failed or was cut
- * off: the failed question and answer leave the thread and the same question
- * is sent with the history before it. App conversations regenerate on the
- * server (branch history); direct model chats resend the same history.
- * Only the newest answer can be retried, and a rejected send restores it.
+ * Asks the last question again in place of its answer: one that failed or was
+ * cut off, one the reader wants written anew, or one whose question was
+ * edited. The pair leaves the thread and the question is sent with the history
+ * before it. App conversations regenerate on the server (branch history);
+ * direct model chats resend the same history. Only the newest answer can be
+ * replaced. A rejected send restores it, and so does a new attempt at a
+ * finished answer that does not complete.
  */
 export function useHomeRetry({
-  messagesRef,
-  updateMessages,
+  transcript,
   send,
   attachmentScope,
 }: {
-  messagesRef: RefObject<ChatMessage[]>
-  updateMessages: (messages: ChatMessage[]) => void
+  transcript: Pick<TranscriptStore<ChatMessage>, 'getMessages' | 'setMessages'>
   send: Send
   attachmentScope?: AttachmentScope
 }) {
   const { t } = useTranslation()
   return useCallback(
-    (assistantId: string): boolean => {
-      const messages = messagesRef.current
+    (assistantId: string, edited?: string): boolean => {
+      const messages = transcript.getMessages()
       const answer = messages.findIndex((message) => message.id === assistantId)
       if (answer !== messages.length - 1) return false
       const question = messages.findLastIndex(
@@ -86,13 +82,22 @@ export function useHomeRetry({
         toast.error(t('home.attachments.retryScopeChanged'))
         return false
       }
-      updateMessages(messages.slice(0, question))
-      const accepted = send(messages[question].content, files, {
+      const { status, content } = messages[answer]
+      const asked = messages[question].content
+      const text = edited ?? asked
+      transcript.setMessages(messages.slice(0, question))
+      const accepted = send(text, files, {
         regenerate: true,
+        // An unchanged question is only asked again.
+        ...(text !== asked
+          ? { edited: true }
+          : !status && content.trim()
+            ? { restore: messages }
+            : {}),
       })
-      if (accepted === false) updateMessages(messages)
+      if (accepted === false) transcript.setMessages(messages)
       return accepted !== false
     },
-    [messagesRef, updateMessages, send, attachmentScope, t],
+    [transcript, send, attachmentScope, t],
   )
 }

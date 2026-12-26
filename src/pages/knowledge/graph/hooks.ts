@@ -1,61 +1,82 @@
-import { useMemo, useState, useCallback } from 'react'
+import { useMemo, useState } from 'react'
 import type { KnowledgeGraph } from '@/types/api'
-import type { SelectedElement, GraphStats } from './types'
+import { indexGraph, type GraphIndex } from './graph-index'
+import type { GraphSelection } from './types'
 
-export function useGraphSelection(data: KnowledgeGraph | null) {
-  const [selectedElement, setSelectedElement] =
-    useState<SelectedElement | null>(null)
+const holds = (index: GraphIndex, { type, id }: GraphSelection) =>
+  type === 'node' ? index.nodes.has(id) : index.edges.has(id)
 
-  const selectNode = useCallback(
-    (nodeId: string) => {
-      const nodes = data?.nodes ?? []
-      const edges = data?.edges ?? []
-      const node = nodes.find((n) => n.id === nodeId)
-      if (!node) return
-
-      const connectedEdges = edges.filter(
-        (e) => e.source === nodeId || e.target === nodeId,
-      )
-      const neighborIds = new Set(
-        connectedEdges.map((e) => (e.source === nodeId ? e.target : e.source)),
-      )
-      const neighbors = nodes.filter((n) => neighborIds.has(n.id))
-
-      setSelectedElement({
-        type: 'node',
-        data: node,
-        neighbors,
-        edges: connectedEdges,
-      })
-    },
-    [data],
-  )
-
-  const selectEdge = useCallback(
-    (edgeId: string) => {
-      const nodes = data?.nodes ?? []
-      const edges = data?.edges ?? []
-      const edge = edges.find((e) => e.id === edgeId)
-      if (!edge) return
-
-      const source = nodes.find((n) => n.id === edge.source)
-      const target = nodes.find((n) => n.id === edge.target)
-
-      setSelectedElement({ type: 'edge', data: edge, source, target })
-    },
-    [data],
-  )
-
-  const clearSelection = useCallback(() => setSelectedElement(null), [])
-
-  return { selectedElement, selectNode, selectEdge, clearSelection }
+/** The types that have to be shown to see a selection. */
+const typesOf = (index: GraphIndex, { type, id }: GraphSelection) => {
+  const edge = index.edges.get(id)
+  const ends = type === 'node' ? [id] : edge ? [edge.source, edge.target] : []
+  return ends.map((end) => index.nodes.get(end)?.type ?? '')
 }
 
-export function useGraphStats(data: KnowledgeGraph | null): GraphStats {
-  return useMemo(() => {
-    const nodes = data?.nodes ?? []
-    const edges = data?.edges ?? []
-    const nodeTypes = [...new Set(nodes.map((n) => n.type).filter(Boolean))]
-    return { nodeCount: nodes.length, edgeCount: edges.length, nodeTypes }
-  }, [data])
+/**
+ * What is selected, how one got there and which types are shown. The graph,
+ * the list, the search and the details all work on this one state.
+ */
+export function useGraphExplorer(data: KnowledgeGraph) {
+  const index = useMemo(() => indexGraph(data), [data])
+  const [place, setPlace] = useState<{
+    selection: GraphSelection | null
+    trail: GraphSelection[]
+  }>({ selection: null, trail: [] })
+  const [hidden, setHiddenTypes] = useState<ReadonlySet<string>>(new Set())
+  // A refreshed graph may no longer have all of these, nor the selection.
+  const hiddenTypes = useMemo(() => {
+    const left = index.types.filter(({ type }) => hidden.has(type))
+    return left.length === hidden.size
+      ? hidden
+      : new Set(left.map(({ type }) => type))
+  }, [index, hidden])
+  const selection =
+    place.selection && holds(index, place.selection) ? place.selection : null
+
+  const go = (next: GraphSelection, trail: GraphSelection[]) => {
+    // Something selected is always shown, however it was reached.
+    const types = typesOf(index, next)
+    if (types.some((type) => hiddenTypes.has(type)))
+      setHiddenTypes(
+        new Set([...hiddenTypes].filter((type) => !types.includes(type))),
+      )
+    setPlace({ selection: next, trail })
+  }
+
+  const select = (type: GraphSelection['type'], id: string) => {
+    const next = { type, id }
+    if (!holds(index, next)) return
+    const again = selection?.type === type && selection.id === id
+    go(next, selection && !again ? [...place.trail, selection] : place.trail)
+  }
+
+  const clear = () => setPlace({ selection: null, trail: [] })
+
+  const hide = (types: ReadonlySet<string>) => {
+    setHiddenTypes(types)
+    if (selection && typesOf(index, selection).some((type) => types.has(type)))
+      clear()
+  }
+
+  // Entities that a refresh has taken out of the graph are skipped.
+  const trail = place.trail.filter((step) => holds(index, step))
+  const previous = trail.at(-1)
+
+  return {
+    index,
+    selection,
+    hiddenTypes,
+    selectNode: (id: string) => select('node', id),
+    selectEdge: (id: string) => select('edge', id),
+    back: previous && (() => go({ ...previous }, trail.slice(0, -1))),
+    clear,
+    toggleType: (type: string) => {
+      const types = new Set(hiddenTypes)
+      if (!types.delete(type)) types.add(type)
+      hide(types)
+    },
+    showAllTypes: () => hide(new Set()),
+    hideAllTypes: () => hide(new Set(index.types.map(({ type }) => type))),
+  }
 }

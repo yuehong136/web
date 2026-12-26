@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { sameContent } from '@/lib/rebase-edits'
 import type { ChunkData } from './types'
 
 type Row = { name: string; weight: string }
@@ -7,12 +8,12 @@ export function useTagWeights(chunk?: ChunkData | null) {
   const [draft, change] = useState<Row[] | null>(null)
   const resetWeights = useCallback(() => change(null), [])
   const original = chunk?.tag_feas ?? {}
-  const rows =
-    draft ??
-    Object.entries(original).map(([name, weight]) => ({
-      name,
-      weight: String(weight),
-    }))
+  const saved = Object.entries(original).map(([name, weight]) => ({
+    name,
+    weight: String(weight),
+  }))
+  const rows = draft ?? saved
+  const changed = draft !== null && !sameContent(draft, saved)
   const entries = rows.map(
     (row) => [row.name.trim(), Number(row.weight)] as const,
   )
@@ -35,6 +36,6 @@ export function useTagWeights(chunk?: ChunkData | null) {
           tag_kwd: Array.from(new Set([...untouched, ...names])),
         }
       : null
-  return { fields: { rows, change, valid }, resetWeights, payload }
+  return { fields: { rows, change, valid }, resetWeights, payload, changed }
 }
 export type TagWeightFields = ReturnType<typeof useTagWeights>['fields']

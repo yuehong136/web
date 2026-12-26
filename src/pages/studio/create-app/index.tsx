@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { StudioPageTemplate } from '@/components/page-templates'
 import { PageErrorState, PageLoadingState } from '@/components/patterns'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useLeaveGuard } from '@/hooks/use-leave-guard'
 import { ConfigPane } from './components/config-pane'
 import { EditAppDialog } from './components/edit-app-dialog'
 import { EditorHeader } from './components/editor-header'
@@ -47,6 +49,8 @@ function StudioEditor() {
     onChange: controller.handleConfigChange,
   }
   const disabled = controller.initialLoading || controller.initialError
+  // Until a saved app has loaded there is nothing to lose.
+  const leaving = useLeaveGuard(!disabled && controller.isDirty)
   const status = controller.saving
     ? 'saving'
     : controller.saveStatus === 'failed' ||
@@ -145,6 +149,18 @@ function StudioEditor() {
           />
         )}
       </StudioPageTemplate>
+      <ConfirmDialog
+        open={leaving.held}
+        onOpenChange={(open) => {
+          if (!open) leaving.stay()
+        }}
+        onConfirm={leaving.leave}
+        title={t('studio.editor.leaveTitle')}
+        description={t('studio.editor.leaveDescription')}
+        cancelLabel={t('studio.editor.leaveStay')}
+        confirmLabel={t('studio.editor.leaveDiscard')}
+        variant="destructive"
+      />
       <EditAppDialog controller={controller} />
       <KnowledgeDialog controller={controller} />
       <VariableDialog

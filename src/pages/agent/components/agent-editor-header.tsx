@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Download, History, Play, Save } from 'lucide-react'
 import { PageHeader } from '@/components/patterns'
@@ -15,7 +16,8 @@ export interface AgentEditorHeaderProps {
   kind: 'agent' | 'workflow'
   title: string
   onTitleChange: (title: string) => void
-  autosaveLabel?: string
+  /** Where the draft stands, e.g. `SaveStatus`. */
+  saveStatus: ReactNode
   runtimeStatus: AgentRuntimeStatus
   saving: boolean
   onBack: () => void
@@ -27,14 +29,14 @@ export interface AgentEditorHeaderProps {
 
 /**
  * The canvas header: back, the agent's identity with its editable name,
- * autosave and run status, then export, save and run.
+ * save and run status, then export, save and run.
  */
 export function AgentEditorHeader({
   flow,
   kind,
   title,
   onTitleChange,
-  autosaveLabel,
+  saveStatus,
   runtimeStatus,
   saving,
   onBack,
@@ -50,6 +52,8 @@ export function AgentEditorHeader({
       align="center"
       surface="plain"
       wrapActions
+      // Undo still works right after a press on Save.
+      data-canvas-keys=""
       className="min-h-13 border-b border-line bg-surface px-space-sm py-space-xs"
       leading={
         <Button
@@ -79,10 +83,14 @@ export function AgentEditorHeader({
           />
         </span>
       }
-      description={t('agent.editor.autosaveDescription', {
-        id: flow.id,
-        time: autosaveLabel || t('agent.editor.autosavePending'),
-      })}
+      description={
+        <span className="flex min-w-0 flex-wrap items-center gap-x-space-md">
+          {saveStatus}
+          <span className="min-w-0 truncate text-fg-subtle">
+            {t('agent.editor.assetId', { id: flow.id })}
+          </span>
+        </span>
+      }
       actions={
         <>
           <StatusDot

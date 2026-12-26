@@ -46,6 +46,8 @@ export const metadata = {
     emptyMatch:
       'An empty value can be removed. Select a nonempty value to replace.',
     invalidNumber: 'Enter finite numeric values.',
+    updated_one: 'Updated {{count}} document',
+    updated_other: 'Updated {{count}} documents',
     types: { string: 'Text', list: 'List', time: 'Time', number: 'Number' },
     addField: 'Add field',
     addMetadata: 'Add metadata',

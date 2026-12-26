@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import type { ChatScrollMemory } from '@/hooks/chat-scroll-position'
 import { useChatScrollFollow } from '@/hooks/use-chat-scroll-follow'
 import { ChatJumpToLatest } from './chat-jump-to-latest'
 import './chat-scroll-viewport.css'
@@ -16,6 +17,8 @@ interface ChatScrollViewportProps {
   /** A reply is being prepared or streamed. */
   pending?: boolean
   isStreaming?: boolean
+  /** Remembers the reader's place while the log is not on screen. */
+  memory?: ChatScrollMemory
   className?: string
   contentClassName?: string
 }
@@ -30,6 +33,7 @@ export function ChatScrollViewport({
   anchorKey,
   pending = false,
   isStreaming = false,
+  memory,
   className,
   contentClassName,
 }: ChatScrollViewportProps) {
@@ -41,7 +45,11 @@ export function ChatScrollViewport({
     isFollowing,
     hasNewContent,
     scrollToLatest,
-  } = useChatScrollFollow({ anchorKey, pending: pending || isStreaming })
+  } = useChatScrollFollow({
+    anchorKey,
+    pending: pending || isStreaming,
+    memory,
+  })
 
   const jumpToLatest = () => {
     scrollToLatest('smooth')

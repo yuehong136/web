@@ -49,6 +49,8 @@
 
 [等待输入](../features/runtime-workbench/wait-messages.ts) 根据 `message_end` 和已收到的非空正文拆分回答与后续表单。表单保存真实的 `message_id` 和明确的本地来源 ID，引用和下载仍属于回答。历史中的 `runtime_pause` 只在末条消息上恢复为可提交表单。等待表单提交时禁用[普通输入框](../components/runtime-chat/runtime-chat-composer.tsx)，恢复运行后清除对应表单。保留合法的零值和布尔值。
 
+[提问表单](../components/runtime-chat/awaiting-input-form.tsx) 不替用户作答：服务端没有给值的数字留空，是/否不预选，必填项没有回答时不能提交。提交的每一项保持服务端下发的字段和顺序，只写入 `value`，没有回答的选填数字和是/否写 `null`。[回答摘要](../components/runtime-chat/submitted-answers.tsx) 只随本次页面的用户消息显示，不参与请求。节点调试使用另一套表单，不受此规则影响。
+
 ## 回归与门禁
 
 | 需要验证的行为                   | 测试入口                                                                                                                                                                                                                       |

@@ -50,6 +50,17 @@ export const runtimePanelMessages = {
     chatModeHint: '填写启动参数，再到会话中发送消息。',
     noInputFields: '无需配置启动参数，可以直接发消息测试。',
   },
+  inputForm: {
+    optional: '选填',
+    required: '这里还没有填写',
+    notChosen: '请选择一项',
+    notNumber: '请输入数字',
+    notInteger: '请输入整数',
+    remaining_one: '还有 {{count}} 处需要填写',
+    remaining_other: '还有 {{count}} 处需要填写',
+    nothing: '没有填写内容',
+    showAll: '查看全部 {{total}} 项回答',
+  },
   chatBox: {
     downloadFailed: '附件下载失败',
     emptyTitle: '试试你的 Agent',
@@ -139,6 +150,15 @@ export const runtimePanelMessages = {
     downloadJson: '下载 JSON',
     noInputs: '本次运行没有启动参数。',
     noTranscript: '当前会话没有可展示的消息记录。',
+  },
+  lastRun: {
+    title: '上次运行',
+    rounds: '这个节点运行了 {{count}} 次，这里是最后一次。',
+    noInput: '没有输入',
+    noOutput: '没有输出',
+    notYet: '还没有输出',
+    showAll: '展开全部（{{size}} 个字符）',
+    showLess: '收起',
   },
   formSheet: {
     unsupportedTitle: '暂不支持编辑该节点配置',

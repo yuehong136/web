@@ -22,6 +22,7 @@ import { knowledgeAPI } from '@/api/knowledge'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import type {
   CreateKBRequest,
+  KnowledgeBase,
   UpdateKBRequest,
   KnowledgeGraph,
 } from '@/types/api'
@@ -58,7 +59,12 @@ export interface UseFetchKnowledgeListParams {
   owner_ids?: string[]
   /** Only knowledge bases that use this parser, such as tag sets. */
   parser_id?: string
+  /** Adds each base's document counts by parse status to its row. */
+  include_parsing_status?: boolean
 }
+
+/** How often a list with parsing under way asks again. */
+const KNOWLEDGE_POLL_MS = 5000
 
 /**
  * One page of the knowledge base list, with the hook's defaults applied. The
@@ -73,6 +79,7 @@ export const knowledgeListQueryOptions = ({
   keywords,
   owner_ids,
   parser_id,
+  include_parsing_status,
 }: UseFetchKnowledgeListParams = {}) => {
   const params = {
     page,
@@ -82,6 +89,7 @@ export const knowledgeListQueryOptions = ({
     keywords,
     owner_ids,
     parser_id,
+    include_parsing_status,
   }
   return queryOptions({
     queryKey: knowledgeKeys.list(params),
@@ -100,6 +108,8 @@ export const knowledgeDetailQueryOptions = (id: string) =>
 
 export const useFetchKnowledgeList = (
   params: UseFetchKnowledgeListParams = {},
+  /** Keeps asking while this holds for the loaded page and it is visible. */
+  pollWhile?: (knowledgeBases: KnowledgeBase[]) => boolean,
 ) => {
   const {
     page = 1,
@@ -109,9 +119,18 @@ export const useFetchKnowledgeList = (
     keywords,
     owner_ids,
     parser_id,
+    include_parsing_status,
   } = params
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isPlaceholderData,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     ...knowledgeListQueryOptions({
       page,
       page_size,
@@ -120,6 +139,7 @@ export const useFetchKnowledgeList = (
       keywords,
       owner_ids,
       parser_id,
+      include_parsing_status,
     }),
     // 组件卸载后缓存保留 10 分钟
     gcTime: 10 * 60 * 1000,
@@ -128,6 +148,10 @@ export const useFetchKnowledgeList = (
     // Paging and searching keep the current page on screen until the next
     // arrives, instead of swapping the whole list for a loading state.
     placeholderData: keepPreviousData,
+    refetchInterval: pollWhile
+      ? (query) =>
+          pollWhile(query.state.data?.kbs ?? []) ? KNOWLEDGE_POLL_MS : false
+      : false,
   })
 
   return {
@@ -136,6 +160,8 @@ export const useFetchKnowledgeList = (
     /** Nothing to show yet (first load); see isFetching for refreshes. */
     isLoading,
     isFetching,
+    /** The rows are those of the page or search before this one. */
+    isPrevious: isPlaceholderData,
     isError,
     error,
     refetch,
@@ -246,7 +272,7 @@ export const useFetchKnowledgeGraph = (id?: string) => {
   const knowledgeBaseId = useKnowledgeBaseId()
   const targetId = id || knowledgeBaseId
 
-  const { data, isFetching, isError, error, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: knowledgeKeys.graph(targetId),
     queryFn: async () => {
       const raw = await knowledgeAPI.knowledgeBase.getKnowledgeGraph(targetId)
@@ -259,7 +285,8 @@ export const useFetchKnowledgeGraph = (id?: string) => {
 
   return {
     data: data ?? null,
-    isLoading: isFetching,
+    // Not while it refreshes: the page would lose what is being looked at.
+    isLoading,
     isError,
     error,
     refetch,
@@ -270,7 +297,7 @@ export const useFetchKnowledgeGraph = (id?: string) => {
  * Normalize the knowledge graph API response.
  * Handles both our typed format { nodes, edges } and ragflow format { graph: { nodes, edges } }.
  */
-function normalizeGraphResponse(raw: unknown): KnowledgeGraph {
+export function normalizeGraphResponse(raw: unknown): KnowledgeGraph {
   const empty: KnowledgeGraph = { nodes: [], edges: [] }
   if (!raw || typeof raw !== 'object') return empty
 
@@ -286,19 +313,42 @@ function normalizeGraphResponse(raw: unknown): KnowledgeGraph {
   const rawNodes = Array.isArray(source.nodes) ? source.nodes : []
   const rawEdges = Array.isArray(source.edges) ? source.edges : []
 
-  return {
-    nodes: rawNodes.map((n: Record<string, unknown>) => ({
-      id: String(n.id ?? ''),
-      label: String(n.label ?? n.name ?? n.id ?? ''),
-      type: String(n.type ?? n.entity_type ?? ''),
-      properties: (typeof n === 'object' ? n : {}) as Record<string, unknown>,
-    })),
-    edges: rawEdges.map((e: Record<string, unknown>) => ({
-      id: String(e.id ?? `${e.source}-${e.target}`),
-      source: String(e.source ?? ''),
-      target: String(e.target ?? ''),
+  // The canvas takes each ID once, over entities and relations together, and
+  // refuses a relation without both of its ends.
+  const nodes = new Map(
+    rawNodes.map((n: Record<string, unknown>) => {
+      const id = String(n.id ?? '')
+      return [
+        id,
+        {
+          id,
+          label: String(n.label ?? n.name ?? n.id ?? ''),
+          type: String(n.type ?? n.entity_type ?? ''),
+          properties: n,
+        },
+      ]
+    }),
+  )
+  const edges = new Map<string, KnowledgeGraph['edges'][number]>()
+  rawEdges.forEach((e: Record<string, unknown>) => {
+    const source = String(e.source ?? '')
+    const target = String(e.target ?? '')
+    if (!nodes.has(source) || !nodes.has(target)) return
+    const name = String(e.id ?? `${source}\u2192${target}`)
+    let id = name
+    for (let n = 2; edges.has(id) || nodes.has(id); n += 1) id = `${name} ${n}`
+    edges.set(id, {
+      id,
+      source,
+      target,
       label: String(e.label ?? e.relation ?? ''),
-      properties: (typeof e === 'object' ? e : {}) as Record<string, unknown>,
-    })),
+      properties: e,
+    })
+  })
+
+  return {
+    ...(typeof source.directed === 'boolean' && { directed: source.directed }),
+    nodes: [...nodes.values()],
+    edges: [...edges.values()],
   }
 }

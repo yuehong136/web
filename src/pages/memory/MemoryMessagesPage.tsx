@@ -204,7 +204,11 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-80">
+        <PopoverContent
+          aria-label={t('common.filter')}
+          align="end"
+          className="w-80"
+        >
           <form
             className="space-y-space-base"
             onSubmit={(e) => {
@@ -370,6 +374,7 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent
+                  aria-label={t('memory.workspace.stateHelp')}
                   align="end"
                   className="max-w-sm space-y-space-sm text-xs leading-relaxed"
                 >

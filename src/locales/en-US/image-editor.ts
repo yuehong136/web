@@ -10,6 +10,7 @@ export const imageEditor = {
   redo: 'Redo',
   clear: 'Clear selection',
   fit: 'Fit to view',
+  gestures: 'Scroll to zoom. Hold Space to drag the picture.',
   original: 'Compare with original',
   canvas: 'Image selection',
   keys: 'Use arrow keys to move the brush and Space to paint or erase. Hold Shift with an arrow key to move one pixel.',

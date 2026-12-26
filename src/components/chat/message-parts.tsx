@@ -5,14 +5,15 @@ import { AnswerListView, AnswerQuote, AnswerTable } from './answer-elements'
 import { AnswerReading } from './answer-reading'
 import { ChatBubbleLoading, StreamPause } from './ChatBubbleLoading'
 import { ReasoningDisclosure } from './reasoning-disclosure'
-import { CarouselWrapper } from './CarouselWrapper'
-import { ReferenceImageList } from './ReferenceImageList'
 import { createCitationChipComponent } from './citation-chip'
 import { SourceStrip } from './source-strip'
 import { StreamingXMarkdown } from './streaming-x-markdown'
-import { RunTimeline, type RetrievalStepData } from './run-timeline'
+import { RunTimeline } from './run-timeline'
+import type { RetrievalStepData } from './retrieval-log'
 import { AnswerIdentity, type AnswerIdentityProps } from './answer-identity'
 import { useBrandGlyphRunState } from '@/components/layout/brand-glyph'
+import { lazyPanel } from '@/components/ui/lazy-panel'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { EvidenceOptions } from './chat-workspace-context'
 import { ArtifactMessageContext } from '@/components/chat/artifact-message-context'
 import { ContextActivity } from './context-activity'
@@ -28,6 +29,10 @@ import '@/components/chat/app-chat-message.css'
 import '@/styles/typography.css'
 
 const NO_REFERENCES: ReferenceChunk[] = []
+const AnswerFigures = lazyPanel(
+  async () => ({ default: (await import('./answer-figures')).AnswerFigures }),
+  <Skeleton className="my-space-base h-48 w-full max-w-96 rounded-radius-lg" />,
+)
 export interface MessagePartsProps {
   content: string
   thinking?: string
@@ -36,6 +41,8 @@ export interface MessagePartsProps {
   identity?: AnswerIdentityProps
   contextManifest?: ContextManifest
   references?: ReferenceChunk[]
+  /** Passages found for this answer, when its page lists more than `references`. */
+  found?: number
   run: { phase?: RunPhase; steps?: AgentTimelineNode[] }
   notice?: ReactNode
   /** A narrow panel (a run panel, a floating widget) reads at the small text size. */
@@ -56,6 +63,7 @@ export const MessageParts = memo(function MessageParts({
   identity,
   contextManifest,
   references = NO_REFERENCES,
+  found,
   run,
   notice,
   density,
@@ -85,7 +93,7 @@ export const MessageParts = memo(function MessageParts({
     () => prepareAnswer(mainContent, references),
     [mainContent, references],
   )
-  const { parts, carouselGroups, citationTag } = answer
+  const { parts, figures, furtherFigures, citationTag } = answer
   // Stable while streaming text grows, so the citation chips keep their identity.
   const citedKey = answer.cited
     .map((chunk) => references.indexOf(chunk))
@@ -134,6 +142,16 @@ export const MessageParts = memo(function MessageParts({
       isStreaming={isStreaming}
     />
   )
+  const openChunk = (chunk: ReferenceChunk) =>
+    onViewReference(chunk, references, { cited, messageId })
+  const renderFigures = (chunks: ReferenceChunk[], key?: number) => (
+    <AnswerFigures
+      key={key}
+      chunks={chunks}
+      references={references}
+      onOpen={openChunk}
+    />
+  )
   const retrieval: RetrievalStepData | null =
     fallback.retrievalStatus === 'none'
       ? null
@@ -145,7 +163,7 @@ export const MessageParts = memo(function MessageParts({
                 ? 'loading'
                 : 'interrupted',
           content: fallback.retrievalContent.replace(/<\/?br\s*\/?>/gi, '\n'),
-          hits: references.length || undefined,
+          hits: references.length ? (found ?? references.length) : undefined,
         }
   const showSources = references.length > 0 && !isStreaming
   const openChunks = () =>
@@ -212,16 +230,10 @@ export const MessageParts = memo(function MessageParts({
             streaming={isStreaming}
             compact={density === 'compact'}
           >
-            {carouselGroups.length
+            {figures.length
               ? parts.flatMap((part, index) => [
                   part.trim() && renderPart(part, `text-${index}`),
-                  carouselGroups[index] && (
-                    <CarouselWrapper
-                      key={`carousel-${index}`}
-                      group={carouselGroups[index]}
-                      chunks={references}
-                    />
-                  ),
+                  figures[index] && renderFigures(figures[index], index),
                 ])
               : renderPart(parts[0])}
             {run.phase === 'running' && <StreamPause key={mainContent} />}
@@ -237,19 +249,12 @@ export const MessageParts = memo(function MessageParts({
         {notice}
         {showSources && (
           <>
-            <ReferenceImageList
-              referenceChunks={references}
-              cited={cited}
-              onImageClick={(chunk) =>
-                onViewReference(chunk, references, { cited, messageId })
-              }
-            />
+            {furtherFigures.length > 0 && renderFigures(furtherFigures)}
             <SourceStrip
               references={references}
+              found={found}
               cited={cited}
-              onOpen={(chunk) =>
-                onViewReference(chunk, references, { cited, messageId })
-              }
+              onOpen={openChunk}
               onShowAll={openChunks}
             />
           </>

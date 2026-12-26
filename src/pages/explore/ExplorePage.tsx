@@ -1,6 +1,8 @@
 import { useExploreConversation } from '@/pages/explore/hooks/use-explore-conversation'
 import { useExploreConversationChanges } from '@/pages/explore/hooks/use-explore-conversation-changes'
 import { useExploreSend } from '@/pages/explore/hooks/use-explore-send'
+import { useExploreAskAgain } from '@/pages/explore/hooks/use-explore-ask-again'
+import { useExploreQueue } from '@/pages/explore/hooks/use-explore-queue'
 import {
   useCallback,
   useEffect,
@@ -9,37 +11,38 @@ import {
   useState,
   type FC,
 } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Tooltip } from '@/components/ui/tooltip'
+import { RotateCw } from 'lucide-react'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
 import { toast } from '@/lib/toast'
 import { uploadConfig } from '@/config/chat'
+import { ROUTES } from '@/constants'
 import { findFirstEnabledModelByType } from '@/stores/model'
 import { useModelSelectorRequest } from '@/hooks/use-model-selector-request'
 import { ModelOwner } from '@/hooks/model-owner'
 import { useDialogApps } from '@/hooks/use-dialog-apps'
-import {
-  useChatSettings,
-  useKnowledgeBases,
-  useRerankModels,
-} from '@/hooks/use-chat-settings'
+import { useKnowledgeBases, useRerankModels } from '@/hooks/use-chat-settings'
 import { useChatUpload } from '@/hooks/use-chat-upload'
 import { useDialogConversations } from './hooks/use-dialog-conversations'
 import { useExploreDraft } from './hooks/use-explore-draft'
 import { useExploreDrop } from './hooks/use-explore-drop'
+import { useExploreSettings } from './hooks/use-explore-settings'
 import { useTranslation } from 'react-i18next'
-import {
-  ChatSettingsPanel,
-  defaultChatSettings,
-  type ChatSettings,
-} from '@/components/chat/ChatSettingsPanel'
+import { ChatSettingsPanel } from '@/components/chat/ChatSettingsPanel'
 import { SessionTurnContext } from '@/components/chat/session-turn-actions'
 import { applyTurnChange } from '@/lib/chat/session-turn'
 import { useSubmitGate } from '@/hooks/use-submit-gate'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
 import { ChatThreadHeader } from '@/components/chat/chat-thread-header'
+import type { ChatComposerRef } from '@/components/chat/chat-composer'
+import { ComposerEntrance } from '@/components/chat/composer-entrance'
+import {
+  readComposerOrigin,
+  type ComposerOrigin,
+} from '@/components/chat/composer-origin'
+import { MessageQueue } from '@/components/chat/message-queue'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { ExploreSidebar, type ExploreTab } from './components/explore-sidebar'
 import {
@@ -49,6 +52,7 @@ import {
 import { ExploreDropOverlay } from './components/explore-drop-overlay'
 import { ExploreEmpty } from './components/explore-empty'
 import { ExploreMarket } from './components/explore-market'
+import { ExploreSettingsButton } from './components/explore-settings-button'
 import { ExploreThread } from './components/explore-thread'
 
 export const ExplorePage: FC = () => {
@@ -106,11 +110,15 @@ function ExploreWorkspace({
     transcript,
     (state) => state.ids.length === 0,
   )
-  const { draft, setText: setInputValue } = useExploreDraft()
+  const drafting = useExploreDraft()
+  const { draft, setText: setInputValue, quote, setQuote } = drafting
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
   const [settingsPanelOpen, setSettingsPanelOpen] = useState(false)
-  const [chatSettings, setChatSettings] =
-    useState<ChatSettings>(defaultChatSettings)
+  const settingsButton = useRef<HTMLButtonElement>(null)
+  const closeSettings = () => {
+    setSettingsPanelOpen(false)
+    settingsButton.current?.focus()
+  }
 
   // 附件面板；拖入文件时自动打开，松手即上传
   const [headerOpen, setHeaderOpen] = useState(false)
@@ -129,14 +137,8 @@ function ExploreWorkspace({
   const [enableInternet, setEnableInternet] = useState(false)
 
   // 获取选中应用的详情和设置
-  const {
-    settings: dialogSettings,
-    loading: settingsLoading,
-    error: settingsError,
-    saving: savingSettings,
-    saveSettings,
-  } = useChatSettings(selectedApp || undefined)
-  const internetAvailable = Boolean(dialogSettings.tavilyApiKey?.trim())
+  const appSettings = useExploreSettings(selectedApp)
+  const internetAvailable = Boolean(appSettings.saved.tavilyApiKey?.trim())
 
   const {
     files: uploadFiles,
@@ -165,20 +167,14 @@ function ExploreWorkspace({
     addFileRef.current = addFile
   }, [addFile])
 
+  // Files and the quote belong to the conversation they were added in.
+  const clearAdditions = useCallback(() => {
+    clearUploadFiles()
+    setQuote('')
+  }, [clearUploadFiles, setQuote])
+
   const { knowledgeBases, loadKnowledgeBases } = useKnowledgeBases()
   const rerankModels = useRerankModels(myLLMs)
-
-  const [previousSettings, setPreviousSettings] = useState({
-    app: selectedApp,
-    settings: dialogSettings,
-  })
-  if (
-    previousSettings.app !== selectedApp ||
-    previousSettings.settings !== dialogSettings
-  ) {
-    setPreviousSettings({ app: selectedApp, settings: dialogSettings })
-    setChatSettings(dialogSettings)
-  }
 
   // 获取选中应用的对话列表
   const {
@@ -199,8 +195,13 @@ function ExploreWorkspace({
   const hasUploadingFiles =
     isUploading || uploadFiles.some((file) => file.status === 'uploading')
   const { isPending: editing, run: runEdit } = useSubmitGate()
+  // A failed file is retried or removed first: the question would go without it.
   const canSend =
-    !editing && !isStreaming && !isLoadingConversation && !hasUploadingFiles
+    !editing &&
+    !isStreaming &&
+    !isLoadingConversation &&
+    !hasUploadingFiles &&
+    !hasUploadError
 
   if (
     !selectedApp &&
@@ -213,50 +214,75 @@ function ExploreWorkspace({
     if (firstModel) setSelectedModel(firstModel)
   }
 
-  const handleSendMessage = useExploreSend({
+  const send = useExploreSend({
     conversation,
     selectedApp,
-    appModelReference: dialogSettings.llmId,
+    appModelReference: appSettings.saved.llmId,
     selectedModel,
-    settings: chatSettings,
+    settings: appSettings.saved,
     enableReasoning,
     enableInternet: enableInternet && internetAvailable,
     uploadedAttachments,
-    clearUploadFiles,
+    clearUploadFiles: clearAdditions,
     setInputValue,
     refetchConversations,
   })
 
-  const handleRegenerateMessage = useCallback(
-    (assistantMessageIndex: number) => {
-      if (isStreaming || editing) return
-
-      // 找到这个助手消息之前的用户消息
-      const messages = transcript.getMessages()
-      const userMessageIndex = assistantMessageIndex - 1
-      if (userMessageIndex < 0 || messages[userMessageIndex]?.role !== 'user') {
-        toast.error(t('explore.toast.missingUserMessage'))
-        return
-      }
-
-      const userContent = messages[userMessageIndex].content
-      const userFiles = messages[userMessageIndex].files || []
-      // 保留用户消息之前的所有消息（不包括用户消息本身，因为 handleSendMessage 会重新添加）
-      const baseMessages = messages.slice(0, userMessageIndex)
-
-      // 先立即更新 UI，移除当前用户消息和助手消息
-      transcript.setMessages(baseMessages)
-
-      void handleSendMessage(userContent, baseMessages, userFiles)
+  const composerInput = useRef<ChatComposerRef>(null)
+  const focusComposer = useCallback(() => composerInput.current?.focus(), [])
+  const askAbout = useCallback(
+    (text: string) => {
+      setQuote(text)
+      focusComposer()
     },
-    [handleSendMessage, isStreaming, editing, transcript, t],
+    [setQuote, focusComposer],
   )
-
-  const changes = useExploreConversationChanges({
+  const thread = useRef<HTMLDivElement>(null)
+  const askAgain = useExploreAskAgain({
     conversation,
-    selectedApp,
-    clearUploadFiles,
+    send,
+    blocked: isStreaming || editing,
+    threadRoot: thread,
+    onAsked: focusComposer,
   })
+  // After the hook above: turns that come back are shown before the next
+  // queued question is added to them.
+  const queue = useExploreQueue({
+    conversation,
+    send,
+    draft: drafting,
+    blocked: editing,
+  })
+  const editQueued = (id: string) => {
+    queue.editInDraft(id)
+    // After the draft has been drawn, at its end.
+    requestAnimationFrame(() => {
+      const input = composerInput.current?.inputElement
+      focusComposer()
+      input?.setSelectionRange(input.value.length, input.value.length)
+    })
+  }
+
+  // 首条消息从空白页发出时记下输入框位置，对话里的输入框从这里滑到底部
+  const emptyComposer = useRef<HTMLDivElement>(null)
+  const [dockFrom, setDockFrom] = useState<ComposerOrigin | null>(null)
+  const handleSubmit = (message: string) => {
+    const origin = isEmptyThread
+      ? readComposerOrigin(emptyComposer.current)
+      : null
+    // Files can go without a text, but a quote needs a question to go with.
+    const sending = send(
+      quote
+        ? withQuote(quote, message.trim() || t('explore.attachmentOnlyPrompt'))
+        : message,
+    )
+    if (sending === false || !origin) return
+    setDockFrom(origin)
+    // Read once, by the composer this message docks; not by a later one.
+    void sending.finally(() =>
+      setDockFrom((current) => (current === origin ? null : current)),
+    )
+  }
 
   const currentApp = dialogApps.find((app) => app.id === selectedApp)
 
@@ -272,10 +298,10 @@ function ExploreWorkspace({
 
   const handleDiscoverClick = useCallback(() => {
     resetConversation()
-    clearUploadFiles()
+    clearAdditions()
     setMode('market')
     setSelectedApp('')
-  }, [clearUploadFiles, resetConversation, setSelectedApp])
+  }, [clearAdditions, resetConversation, setSelectedApp])
 
   const handleAppSelect = useCallback(
     (appId: string) => {
@@ -283,37 +309,52 @@ function ExploreWorkspace({
       setSelectedApp(appId)
       setActiveTab('workspace')
       resetConversation()
-      clearUploadFiles()
+      clearAdditions()
     },
-    [clearUploadFiles, resetConversation, setSelectedApp],
+    [clearAdditions, resetConversation, setSelectedApp],
   )
 
   const handleTopicsClick = useCallback(() => {
     setActiveTab('topics')
     setMode('chat')
     resetConversation()
-    clearUploadFiles()
-  }, [clearUploadFiles, resetConversation])
+    clearAdditions()
+  }, [clearAdditions, resetConversation])
 
   const handleConversationSelect = useCallback(
     (key?: string) => {
-      clearUploadFiles()
+      clearAdditions()
       if (key && selectedApp) void fetchConversationDetail(selectedApp, key)
       else resetConversation()
     },
-    [clearUploadFiles, fetchConversationDetail, resetConversation, selectedApp],
+    [clearAdditions, fetchConversationDetail, resetConversation, selectedApp],
   )
 
+  const changes = useExploreConversationChanges({
+    conversation,
+    conversations: dialogConversations,
+    selectedApp,
+    openConversation: handleConversationSelect,
+  })
+
   const appName = currentApp?.name || t('explore.assistantFallback')
-  const conversationTitle =
-    activeTab === 'topics' ? selectedConversationDetail?.name : undefined
-  const showComposer = activeTab !== 'topics' || !!selectedConversationDetail
+  const conversationTitle = activeTab === 'topics' ? changes.title : undefined
+  // On the topics tab a chosen conversation has to load first.
+  const showComposer =
+    activeTab !== 'topics' ||
+    !activeConversationKey ||
+    !!selectedConversationDetail
   const composer = showComposer ? (
     <ExploreDraftComposer
+      inputRef={composerInput}
+      placement={isEmptyThread ? 'empty' : 'thread'}
       draft={draft}
       canSend={canSend}
-      onSubmit={(message) => void handleSendMessage(message)}
+      quote={quote}
+      onQuoteRemove={() => setQuote('')}
+      onSubmit={handleSubmit}
       onStop={abortChat}
+      onQueue={queue.addDraft}
       isStreaming={isStreaming}
       disabled={isLoadingConversation || editing}
       uploads={{
@@ -334,8 +375,8 @@ function ExploreWorkspace({
       onInternetChange={setEnableInternet}
       internetAvailable={internetAvailable}
       model={
-        dialogSettings.llmId ? (
-          <ExploreAppModel reference={dialogSettings.llmId} />
+        appSettings.saved.llmId ? (
+          <ExploreAppModel reference={appSettings.saved.llmId} />
         ) : undefined
       }
     />
@@ -355,13 +396,12 @@ function ExploreWorkspace({
           dialogApps={dialogApps}
           dialogAppsLoading={dialogAppsLoading}
           dialogAppsError={dialogAppsError}
-          dialogConversations={dialogConversations}
+          dialogConversations={changes.conversations}
           dialogConversationsLoading={dialogConversationsLoading}
           dialogConversationsError={dialogConversationsError}
           dialogConversationsPaging={dialogConversationsPaging}
           activeConversationKey={activeConversationKey}
-          renamingConversationId={changes.renamingId}
-          newConversationName={changes.newName}
+          failedConversationNames={changes.failedNames}
           t={t}
           onTabChange={setActiveTab}
           onTopicsClick={handleTopicsClick}
@@ -369,11 +409,9 @@ function ExploreWorkspace({
           onAppSelect={handleAppSelect}
           onCreateConversation={changes.create}
           onConversationSelect={handleConversationSelect}
-          onRenameConversation={changes.startRename}
+          onRenameConversation={changes.rename}
+          onDiscardConversationName={changes.discardRename}
           onDeleteConversation={changes.remove}
-          onConfirmRenameConversation={changes.confirmRename}
-          onNewConversationNameChange={changes.setNewName}
-          onCloseRenameConversation={changes.closeRename}
         />
 
         <div className="flex min-w-0 flex-1">
@@ -399,18 +437,12 @@ function ExploreWorkspace({
               }
               actions={
                 mode === 'chat' && (
-                  <Tooltip content={t('explore.header.chatSettings')} asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t('explore.header.chatSettings')}
-                      aria-pressed={settingsPanelOpen}
-                      onClick={() => setSettingsPanelOpen(!settingsPanelOpen)}
-                    >
-                      <SlidersHorizontal aria-hidden="true" />
-                    </Button>
-                  </Tooltip>
+                  <ExploreSettingsButton
+                    ref={settingsButton}
+                    open={settingsPanelOpen}
+                    onToggle={() => setSettingsPanelOpen(!settingsPanelOpen)}
+                    unsaved={appSettings.unsaved}
+                  />
                 )
               }
             />
@@ -425,12 +457,14 @@ function ExploreWorkspace({
               ) : isEmptyThread ? (
                 <ExploreEmpty
                   app={currentApp}
-                  composer={composer}
+                  composer={
+                    composer && <div ref={emptyComposer}>{composer}</div>
+                  }
                   onSuggestion={setInputValue}
                 />
               ) : (
                 <>
-                  <div className="min-h-0 flex-1">
+                  <div ref={thread} className="min-h-0 flex-1">
                     <SessionTurnContext.Provider
                       value={
                         selectedApp &&
@@ -454,13 +488,31 @@ function ExploreWorkspace({
                         transcript={transcript}
                         isStreaming={isStreaming}
                         onCopy={handleCopyContent}
-                        onRegenerate={handleRegenerateMessage}
+                        onRegenerate={askAgain.regenerate}
+                        onEdit={askAgain.askEdited}
+                        onQuote={askAbout}
                       />
                     </SessionTurnContext.Provider>
                   </div>
                   {composer && (
                     <div className="shrink-0 px-space-sm pt-space-xs pb-space-sm sm:px-space-lg sm:pb-space-md">
-                      <div className="mx-auto w-full max-w-2xl">{composer}</div>
+                      <ComposerEntrance
+                        origin={dockFrom}
+                        focusTarget={composerInput}
+                        className="mx-auto w-full max-w-2xl"
+                      >
+                        <MessageQueue
+                          items={queue.items}
+                          paused={queue.paused}
+                          running={isStreaming}
+                          onSendNow={queue.sendNow}
+                          onEdit={editQueued}
+                          onRemove={queue.take}
+                          onResume={queue.resume}
+                          focusComposer={focusComposer}
+                        />
+                        {composer}
+                      </ComposerEntrance>
                     </div>
                   )}
                 </>
@@ -472,16 +524,22 @@ function ExploreWorkspace({
             <ChatSettingsPanel
               key={selectedApp}
               open={settingsPanelOpen}
-              onClose={() => setSettingsPanelOpen(false)}
-              settings={chatSettings}
-              onSettingsChange={setChatSettings}
-              onSave={
-                selectedApp && !settingsError
-                  ? () => saveSettings(chatSettings)
+              onClose={closeSettings}
+              onCancel={() => {
+                appSettings.cancel()
+                closeSettings()
+              }}
+              unsaved={appSettings.unsaved}
+              studioHref={
+                selectedApp
+                  ? `${ROUTES.STUDIO_CREATE_APP}?dialog_id=${encodeURIComponent(selectedApp)}`
                   : undefined
               }
-              saving={savingSettings}
-              loading={settingsLoading}
+              settings={appSettings.settings}
+              onSettingsChange={appSettings.change}
+              onSave={appSettings.save}
+              saving={appSettings.saving}
+              loading={appSettings.loading}
               knowledgeBases={knowledgeBases}
               rerankModels={rerankModels}
               llmModels={myLLMs}
@@ -491,6 +549,19 @@ function ExploreWorkspace({
           )}
         </div>
       </div>
+      <ConfirmDialog
+        open={askAgain.confirming}
+        onOpenChange={askAgain.setConfirming}
+        title={t('explore.regenerate.title')}
+        description={t('explore.regenerate.laterTurns', {
+          count: askAgain.laterTurns,
+        })}
+        confirmLabel={t('chat.actions.regenerate')}
+        variant="destructive"
+        icon={<RotateCw />}
+        returnFocus={askAgain.returnFocus}
+        onConfirm={askAgain.confirm}
+      />
     </ChatWorkspace>
   )
 }

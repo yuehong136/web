@@ -44,6 +44,8 @@ interface SearchDetailHeaderProps {
   onShare?: (trigger: HTMLButtonElement) => void
   loadingShare?: boolean
   onExport: () => void
+  /** The reader is about to export: a good moment to load what it needs. */
+  onExportIntent?: () => void
   onToggleSettings: () => void
 }
 
@@ -68,6 +70,7 @@ const SearchDetailHeader: FC<SearchDetailHeaderProps> = ({
   onShare,
   loadingShare,
   onExport,
+  onExportIntent,
   onToggleSettings,
 }) => {
   const { t } = useTranslation()
@@ -195,6 +198,8 @@ const SearchDetailHeader: FC<SearchDetailHeaderProps> = ({
               variant="ghost"
               size="icon-sm"
               onClick={onExport}
+              onPointerEnter={onExportIntent}
+              onFocus={onExportIntent}
               disabled={!canExport}
               title={canExport ? exportLabel : exportDisabledReason}
               aria-label={exportLabel}

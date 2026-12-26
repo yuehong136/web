@@ -1,6 +1,17 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
-import { PhotoProvider, PhotoView } from 'react-photo-view'
+import { PhotoSlider } from 'react-photo-view'
 import { RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { APIError } from '@/api/client'
 import type { DocumentImageSource } from '@/api/document-images'
@@ -11,7 +22,7 @@ import {
 import { cn } from '@/lib/utils'
 import 'react-photo-view/dist/react-photo-view.css'
 
-// PhotoView listens on window after the underlying dialog has handled Escape.
+// PhotoSlider listens on window after the underlying dialog has handled Escape.
 // While its portal is open, only dismiss the image and keep the current task.
 function PreviewEscape({
   visible,
@@ -34,6 +45,13 @@ function PreviewEscape({
   return null
 }
 
+type Picture = ComponentProps<typeof PhotoSlider>['images'][number]
+
+const PreviewContext = createContext<{
+  add: (element: HTMLElement, src: string) => () => void
+  show: (element: HTMLElement) => void
+} | null>(null)
+
 export function DocumentImagePreviewProvider({
   children,
   resetKey,
@@ -42,46 +60,142 @@ export function DocumentImagePreviewProvider({
   resetKey: string
 }) {
   const epoch = useDocumentImageEpoch()
+  return <Preview key={`${epoch}:${resetKey}`}>{children}</Preview>
+}
+
+const precedes = (a: Node, b: Node) =>
+  a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+
+/**
+ * Pictures finish loading in any order. The viewer steps through them as they
+ * stand on the page; one that loads while it is open is added at the end.
+ */
+function Preview({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
+  const added = useRef(0)
+  const pictures = useRef(new Map<HTMLElement, Picture>())
+  const [viewer, setViewer] = useState({
+    images: [] as Picture[],
+    index: 0,
+    visible: false,
+  })
+  const preview = useMemo(
+    () => ({
+      add(element: HTMLElement, src: string) {
+        const picture = {
+          key: ++added.current,
+          src,
+          originRef: { current: element },
+        }
+        pictures.current.set(element, picture)
+        setViewer((current) =>
+          current.visible
+            ? { ...current, images: [...current.images, picture] }
+            : current,
+        )
+        return () => {
+          pictures.current.delete(element)
+          // Its blob is gone with it.
+          setViewer((current) => {
+            const images = current.images.filter((item) => item !== picture)
+            return images.length === current.images.length
+              ? current
+              : {
+                  ...current,
+                  images,
+                  index: Math.min(current.index, images.length - 1),
+                }
+          })
+        }
+      },
+      show(element: HTMLElement) {
+        const elements = [...pictures.current.keys()].sort((a, b) =>
+          precedes(a, b) ? -1 : 1,
+        )
+        setViewer({
+          images: elements.map((item) => pictures.current.get(item)!),
+          index: elements.indexOf(element),
+          visible: true,
+        })
+      },
+    }),
+    [],
+  )
+  const close = useCallback(
+    () => setViewer((current) => ({ ...current, visible: false })),
+    [],
+  )
   return (
-    <PhotoProvider
-      key={`${epoch}:${resetKey}`}
-      toolbarRender={({
-        rotate,
-        onRotate,
-        scale,
-        onScale,
-        visible,
-        onClose,
-      }) => (
-        <>
-          <PreviewEscape visible={visible} close={onClose} />
-          <button
-            type="button"
-            aria-label={t('common.documentImage.rotate')}
-            onClick={() => onRotate(rotate + 90)}
-          >
-            <RotateCw />
-          </button>
-          <button
-            type="button"
-            aria-label={t('common.documentImage.zoomIn')}
-            onClick={() => onScale(scale + 0.5)}
-          >
-            <ZoomIn />
-          </button>
-          <button
-            type="button"
-            aria-label={t('common.documentImage.zoomOut')}
-            onClick={() => onScale(Math.max(0.5, scale - 0.5))}
-          >
-            <ZoomOut />
-          </button>
-        </>
-      )}
+    <PreviewContext.Provider value={preview}>
+      {children}
+      <PhotoSlider
+        images={viewer.images}
+        index={viewer.index}
+        visible={viewer.visible}
+        onIndexChange={(index) =>
+          setViewer((current) => ({ ...current, index }))
+        }
+        onClose={close}
+        toolbarRender={({
+          rotate,
+          onRotate,
+          scale,
+          onScale,
+          visible,
+          onClose,
+        }) => (
+          <>
+            <PreviewEscape visible={visible} close={onClose} />
+            <button
+              type="button"
+              aria-label={t('common.documentImage.rotate')}
+              onClick={() => onRotate(rotate + 90)}
+            >
+              <RotateCw />
+            </button>
+            <button
+              type="button"
+              aria-label={t('common.documentImage.zoomIn')}
+              onClick={() => onScale(scale + 0.5)}
+            >
+              <ZoomIn />
+            </button>
+            <button
+              type="button"
+              aria-label={t('common.documentImage.zoomOut')}
+              onClick={() => onScale(Math.max(0.5, scale - 0.5))}
+            >
+              <ZoomOut />
+            </button>
+          </>
+        )}
+      />
+    </PreviewContext.Provider>
+  )
+}
+
+function PreviewButton({
+  src,
+  label,
+  children,
+}: {
+  src: string
+  label: string
+  children: ReactNode
+}) {
+  const preview = useContext(PreviewContext)
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => preview?.add(button.current!, src), [preview, src])
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="block w-full"
+      aria-label={label}
+      onClick={() => preview?.show(button.current!)}
     >
       {children}
-    </PhotoProvider>
+    </button>
   )
 }
 
@@ -95,7 +209,7 @@ interface DocumentImageProps {
   retryable?: boolean
 }
 
-/** Feature container: native img / PhotoView only ever receive owned blobs. */
+/** Feature container: native img / PhotoSlider only ever receive owned blobs. */
 export function DocumentImage({
   source,
   alt,
@@ -119,15 +233,14 @@ export function DocumentImage({
     />
   )
   return preview ? (
-    <PhotoView src={image.objectUrl}>
-      <button
-        type="button"
-        className="block w-full"
-        aria-label={t('common.documentImage.preview')}
-      >
-        {content}
-      </button>
-    </PhotoView>
+    <PreviewButton
+      src={image.objectUrl}
+      label={[t('common.documentImage.preview'), alt]
+        .filter(Boolean)
+        .join(' · ')}
+    >
+      {content}
+    </PreviewButton>
   ) : onClick ? (
     <button
       type="button"

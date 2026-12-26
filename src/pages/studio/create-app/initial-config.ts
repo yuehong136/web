@@ -8,7 +8,7 @@ export function createInitialEditorConfig(
   params: Parameters<typeof createInitialConfig>[0],
   locale: ProductLocale,
 ) {
-  const defaults = locale === 'en-US' ? english : chinese
+  const defaults = locale === 'zh-CN' ? chinese : english
   const config = createInitialConfig({
     ...params,
     name: params.name || defaults.defaultName,

@@ -163,3 +163,22 @@ it('switches views with checked radios inside a labelled group', async () => {
   await click(grid)
   expect(callbacks.view).toHaveBeenCalledWith('grid')
 })
+
+it('says while an input method is composing the search text', async () => {
+  const onComposingChange = vi.fn()
+  await setup({
+    search: {
+      value: '',
+      onChange: vi.fn(),
+      onComposingChange,
+      placeholder: 'Search apps',
+    },
+  })
+  const input = byLabel(view.container, 'Search apps')!
+  for (const type of ['compositionstart', 'compositionend'])
+    await act(
+      async () =>
+        void input.dispatchEvent(new CompositionEvent(type, { bubbles: true })),
+    )
+  expect(onComposingChange.mock.calls).toEqual([[true], [false]])
+})

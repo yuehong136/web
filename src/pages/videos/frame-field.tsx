@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Upload, X } from 'lucide-react'
 import {
@@ -10,23 +10,27 @@ import { Input } from '@/components/ui/input'
 import { FinishedImagePicker } from '@/pages/images/finished-image-picker'
 import { useUploadImage } from '@/hooks/use-image-generation-request'
 import { MAX_FRAME_BYTES } from '@/api/videos'
+import type { VideoDraft } from './use-video-draft'
 
 export function FrameField({
   id,
   onChange,
-  setBusy,
+  upload,
+  setUpload,
 }: {
   id: string | null
   onChange: (id: string | null) => void
-  setBusy: (value: boolean) => void
+  upload: VideoDraft['upload']
+  setUpload: VideoDraft['setUpload']
 }) {
   const { t } = useTranslation()
   const input = useRef<HTMLInputElement>(null)
-  const upload = useUploadImage()
-  const [error, setError] = useState(false)
+  const { mutateAsync } = useUploadImage()
+  const uploading = upload === 'running'
   const select = (value: string | null) => {
-    setError(false)
+    // The frame first: whoever waits for the upload looks for it at the end.
     onChange(value)
+    setUpload('idle')
   }
   const send = async (file: File) => {
     if (
@@ -34,18 +38,16 @@ export function FrameField({
       file.size > MAX_FRAME_BYTES ||
       !file.size
     ) {
-      setError(true)
+      setUpload('failed')
       return
     }
-    setBusy(true)
+    setUpload('running')
     try {
-      const attachment = await upload.mutateAsync(file)
+      const attachment = await mutateAsync(file)
       if (!/^[a-f0-9]{32}$/.test(attachment.id)) throw new Error()
       select(attachment.id)
     } catch {
-      setError(true)
-    } finally {
-      setBusy(false)
+      setUpload('failed')
     }
   }
   return (
@@ -93,7 +95,7 @@ export function FrameField({
           type="button"
           variant="outline"
           size="sm"
-          loading={upload.isPending}
+          loading={uploading}
           onClick={() => input.current?.click()}
         >
           <Upload />
@@ -101,12 +103,12 @@ export function FrameField({
         </Button>
         <FinishedImagePicker
           purpose="video_frame"
-          disabled={upload.isPending}
+          disabled={uploading}
           onSelect={select}
         />
       </div>
       <p className="text-xs text-fg-muted">{t('studio.videos.frameHelp')}</p>
-      {error && (
+      {upload === 'failed' && (
         <p className="text-sm text-danger-fg" role="alert">
           {t('studio.videos.invalid')}
         </p>

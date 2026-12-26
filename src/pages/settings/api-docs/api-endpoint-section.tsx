@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, Link2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { MethodBadge } from '@/components/ui/method-badge'
@@ -13,15 +14,16 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { OpenAPISpec } from '@/types/api'
-import type { APIEndpoint } from '@/pages/settings/api-keys-types'
+import type { APIEndpoint, Schema } from '@/pages/settings/api-keys-types'
 import {
-  buildCurlExample,
+  allowedValues,
   endpointAnchor,
-  requestBodyExample,
-  resolveSchemaRef,
+  resolveSchema,
   schemaType,
 } from './api-schema'
 import { DocMarkdown } from './doc-markdown'
+import { RequestSample } from './request-sample'
+import { sampleRequest } from './request-samples'
 
 interface ApiEndpointSectionProps {
   endpoint: APIEndpoint
@@ -40,36 +42,46 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function CodeBlock({
-  code,
-  copyLabel,
-  copied,
-  onCopy,
+/** Description, allowed values, default and example of a parameter or field. */
+function Details({
+  spec,
+  schema,
+  description,
+  example,
 }: {
-  code: string
-  copyLabel: string
-  copied: boolean
-  onCopy: () => void
+  spec: OpenAPISpec | null
+  schema: Schema | undefined
+  description?: string
+  example?: unknown
 }) {
+  const { t } = useTranslation()
+  const resolved = resolveSchema(spec, schema)
+  const text = description || resolved?.description
+  const allowed = allowedValues(spec, schema)
+  const facts = [
+    allowed.length > 0 &&
+      t('settings.apiDocs.allowed', {
+        value: allowed.map((value) => JSON.stringify(value)).join(', '),
+      }),
+    resolved?.default != null &&
+      t('settings.apiDocs.default', {
+        value: JSON.stringify(resolved.default),
+      }),
+    example !== undefined &&
+      t('settings.apiDocs.example', { value: JSON.stringify(example) }),
+  ].filter((fact) => typeof fact === 'string')
   return (
-    <div className="relative rounded-radius-md border border-line-subtle bg-sunken">
-      <pre className="overflow-x-auto p-space-sm pr-space-2xl font-mono text-xs text-fg">
-        <code>{code}</code>
-      </pre>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="absolute top-space-xs right-space-xs"
-        aria-label={copyLabel}
-        onClick={onCopy}
-      >
-        {copied ? (
-          <Check className="size-icon-sm text-success-fg" aria-hidden="true" />
-        ) : (
-          <Copy className="size-icon-sm" aria-hidden="true" />
-        )}
-      </Button>
-    </div>
+    <>
+      {text || (facts.length === 0 && '—')}
+      {facts.map((fact) => (
+        <code
+          key={fact}
+          className="mt-space-2xs block font-mono wrap-anywhere first:mt-0"
+        >
+          {fact}
+        </code>
+      ))}
+    </>
   )
 }
 
@@ -85,11 +97,6 @@ export const ApiEndpointSection = memo(function ApiEndpointSection({
   const anchor = endpointAnchor(endpoint)
   const parameters = endpoint.parameters ?? []
   const bodies = Object.entries(endpoint.requestBody?.content ?? {})
-  const curl = buildCurlExample(
-    endpoint.method,
-    url,
-    requestBodyExample(spec, endpoint),
-  )
   return (
     <section
       id={anchor}
@@ -98,15 +105,28 @@ export const ApiEndpointSection = memo(function ApiEndpointSection({
       className="flex scroll-mt-space-md flex-col gap-space-base border-t border-line-subtle py-space-lg first:border-t-0"
     >
       <div className="flex flex-col gap-space-xs">
-        <h3
-          id={`${anchor}-title`}
-          className="flex flex-wrap items-center gap-space-sm text-base font-semibold text-fg"
-        >
-          {endpoint.summary}
-          {endpoint.deprecated ? (
-            <Badge tone="warning">{t('settings.apiDocs.deprecated')}</Badge>
-          ) : null}
-        </h3>
+        <div className="flex items-center gap-space-sm">
+          <h3
+            id={`${anchor}-title`}
+            className="flex min-w-0 flex-wrap items-center gap-space-sm text-base font-semibold text-fg"
+          >
+            {endpoint.summary}
+            {endpoint.deprecated ? (
+              <Badge tone="warning">{t('settings.apiDocs.deprecated')}</Badge>
+            ) : null}
+          </h3>
+          <Button asChild variant="ghost" size="icon-sm">
+            <Link
+              to={{ hash: anchor }}
+              className="api-entry-link"
+              aria-label={t('settings.apiDocs.linkTo', {
+                name: endpoint.summary,
+              })}
+            >
+              <Link2 className="size-icon-sm" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
         <div className="flex min-w-0 items-center gap-space-sm">
           <MethodBadge method={endpoint.method} size="sm" />
           <code className="min-w-0 font-mono text-xs break-all text-fg-muted">
@@ -136,65 +156,63 @@ export const ApiEndpointSection = memo(function ApiEndpointSection({
         <DocMarkdown content={endpoint.description} />
       ) : null}
 
-      <Block title={t('settings.apiDocs.parameters')}>
-        {parameters.length === 0 && bodies.length === 0 ? (
-          <p className="text-sm text-fg-subtle">
-            {t('settings.apiDocs.noParameters')}
-          </p>
-        ) : null}
-        {parameters.length > 0 ? (
-          <Table aria-label={t('settings.apiDocs.parameters')}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('settings.apiDocs.name')}</TableHead>
-                <TableHead>{t('settings.apiDocs.location')}</TableHead>
-                <TableHead>{t('settings.apiDocs.type')}</TableHead>
-                <TableHead>{t('settings.apiDocs.details')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {parameters.map((param) => (
-                <TableRow key={`${param.in}-${param.name}`}>
-                  <TableCell className="font-mono text-xs text-fg">
-                    {param.name}
-                    {param.required ? (
-                      <span className="ml-space-2xs text-danger-fg">
-                        <span aria-hidden="true">*</span>
-                        <span className="sr-only">
-                          {t('settings.apiDocs.required')}
-                        </span>
-                      </span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="text-xs text-fg-muted">
-                    {param.in}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs text-fg-muted">
-                    {param.type ?? schemaType(spec, param.schema)}
-                  </TableCell>
-                  <TableCell className="text-xs text-fg-muted">
-                    {param.description || '—'}
-                    {param.example !== undefined ? (
-                      <code className="mt-space-2xs block font-mono">
-                        {t('settings.apiDocs.example', {
-                          value: JSON.stringify(param.example),
-                        })}
-                      </code>
-                    ) : null}
-                  </TableCell>
+      {parameters.length > 0 || bodies.length === 0 ? (
+        <Block title={t('settings.apiDocs.parameters')}>
+          {parameters.length === 0 ? (
+            <p className="text-sm text-fg-subtle">
+              {t('settings.apiDocs.noParameters')}
+            </p>
+          ) : (
+            <Table aria-label={t('settings.apiDocs.parameters')}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('settings.apiDocs.name')}</TableHead>
+                  <TableHead>{t('settings.apiDocs.location')}</TableHead>
+                  <TableHead>{t('settings.apiDocs.type')}</TableHead>
+                  <TableHead>{t('settings.apiDocs.details')}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : null}
-      </Block>
+              </TableHeader>
+              <TableBody>
+                {parameters.map((param) => (
+                  <TableRow key={`${param.in}-${param.name}`}>
+                    <TableCell className="font-mono text-xs text-fg">
+                      {param.name}
+                      {param.required ? (
+                        <span className="ml-space-2xs text-danger-fg">
+                          <span aria-hidden="true">*</span>
+                          <span className="sr-only">
+                            {t('settings.apiDocs.required')}
+                          </span>
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-xs text-fg-muted">
+                      {param.in}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-fg-muted">
+                      {param.schema
+                        ? schemaType(spec, param.schema)
+                        : (param.type ?? 'unknown')}
+                    </TableCell>
+                    <TableCell className="text-xs text-fg-muted">
+                      <Details
+                        spec={spec}
+                        schema={param.schema}
+                        description={param.description}
+                        example={param.example}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Block>
+      ) : null}
 
       {bodies.map(([mime, content]) => {
-        const schema = resolveSchemaRef(spec, content.schema)
-        const properties =
-          schema?.type === 'object'
-            ? Object.entries(schema.properties ?? {})
-            : []
+        const schema = resolveSchema(spec, content.schema)
+        const properties = Object.entries(schema?.properties ?? {})
         const required = schema?.required ?? []
         return (
           <Block
@@ -225,30 +243,31 @@ export const ApiEndpointSection = memo(function ApiEndpointSection({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {properties.map(([name, property]) => {
-                    const resolved = resolveSchemaRef(spec, property)
-                    return (
-                      <TableRow key={name}>
-                        <TableCell className="font-mono text-xs text-fg">
-                          {name}
-                          {required.includes(name) ? (
-                            <span className="ml-space-2xs text-danger-fg">
-                              <span aria-hidden="true">*</span>
-                              <span className="sr-only">
-                                {t('settings.apiDocs.required')}
-                              </span>
+                  {properties.map(([name, property]) => (
+                    <TableRow key={name}>
+                      <TableCell className="font-mono text-xs text-fg">
+                        {name}
+                        {required.includes(name) ? (
+                          <span className="ml-space-2xs text-danger-fg">
+                            <span aria-hidden="true">*</span>
+                            <span className="sr-only">
+                              {t('settings.apiDocs.required')}
                             </span>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-fg-muted">
-                          {schemaType(spec, resolved)}
-                        </TableCell>
-                        <TableCell className="text-xs text-fg-muted">
-                          {resolved?.description || '—'}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-fg-muted">
+                        {schemaType(spec, property)}
+                      </TableCell>
+                      <TableCell className="text-xs text-fg-muted">
+                        <Details
+                          spec={spec}
+                          schema={property}
+                          example={property.example}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             ) : null}
@@ -276,14 +295,14 @@ export const ApiEndpointSection = memo(function ApiEndpointSection({
         </Block>
       ) : null}
 
-      <Block title={t('settings.apiDocs.curlExample')}>
-        <CodeBlock
-          code={curl}
+      <Block title={t('settings.apiDocs.requestExample')}>
+        <RequestSample
+          request={sampleRequest(spec, endpoint, url)}
           copyLabel={t('settings.apiDocs.copyExample', {
             name: endpoint.summary,
           })}
-          copied={Boolean(copiedStates[`${anchor}-curl`])}
-          onCopy={() => onCopy(curl, `${anchor}-curl`)}
+          copied={Boolean(copiedStates[`${anchor}-sample`])}
+          onCopy={(code) => onCopy(code, `${anchor}-sample`)}
         />
       </Block>
     </section>

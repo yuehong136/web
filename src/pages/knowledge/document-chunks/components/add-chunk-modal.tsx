@@ -13,6 +13,7 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -153,25 +154,26 @@ export const AddChunkModal = ({
               value={questionKwd}
               onChange={onQuestionKwdChange}
               placeholder={t('knowledge.chunks.modal.questionPlaceholder')}
+              splitCommas={false}
               variant="warning"
             />
 
             <TagWeights {...weightFields} />
-            <div className="flex justify-end space-x-3 pt-2">
-              <Button variant="outline" onClick={onClose} disabled={isPending}>
-                {t('knowledge.chunks.modal.cancel')}
-              </Button>
-              <Button
-                onClick={onCreate}
-                disabled={!canSubmit || !content.trim()}
-                loading={isPending}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                {t('knowledge.chunks.modal.addChunk')}
-              </Button>
-            </div>
           </fieldset>
         </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isPending}>
+            {t('knowledge.chunks.modal.cancel')}
+          </Button>
+          <Button
+            onClick={onCreate}
+            disabled={!canSubmit || !content.trim()}
+            loading={isPending}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {t('knowledge.chunks.modal.addChunk')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
@@ -183,6 +185,8 @@ interface TagModalSectionProps {
   value: string[]
   onChange: (value: string[]) => void
   placeholder: string
+  /** Off for whole questions, which have commas of their own. */
+  splitCommas?: boolean
   variant: 'info' | 'warning'
 }
 
@@ -192,6 +196,7 @@ const TagModalSection = ({
   value,
   onChange,
   placeholder,
+  splitCommas,
   variant,
 }: TagModalSectionProps) => {
   const { t } = useTranslation()
@@ -210,6 +215,7 @@ const TagModalSection = ({
           value={value}
           onChange={onChange}
           placeholder={placeholder}
+          splitCommas={splitCommas}
           variant={variant}
         />
       </div>

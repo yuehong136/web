@@ -35,8 +35,8 @@ const TEXT_TYPES = {
 
 /**
  * "Additional information" in the settings dialog: typed text or local text
- * files. Both are sent with the AI fill request; the state stays in
- * DataInput so closing the dialog keeps it.
+ * files. Both are sent with the AI fill request; the state stays outside the
+ * dialog so closing it keeps them.
  */
 export const UserInputSection: React.FC<UserInputSectionProps> = ({
   userInputMode,

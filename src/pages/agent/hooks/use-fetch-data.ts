@@ -1,43 +1,20 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useLayoutEffect } from 'react'
 import { useParams } from 'react-router-dom'
-import isEqual from 'lodash/isEqual'
 import useGraphStore from '@/pages/agent/store'
 import { useFetchAgent as useFetchAgentQuery } from '@/hooks/use-agent-query'
 import { isPipelineFlow } from '@/lib/agent'
 import { AgentCanvasType } from '@/types/agent'
 import { useSetGraphInfo } from './use-set-graph'
 import { deserializeDslToGraph } from '../operators'
-import type { IFlow, IGraph } from '../types'
-
-export type HydratedGraph = RefObject<(IGraph & { id: string }) | null>
-
-// React Flow also updates selection and measurements while mounting a canvas.
-function editableGraph({ nodes, edges }: IGraph) {
-  return {
-    nodes: nodes.map(({ id, type, parentId, position, data, style }) => ({
-      id,
-      type,
-      parentId,
-      position,
-      data,
-      style,
-    })),
-    edges: edges.map(
-      ({ id, source, target, sourceHandle, targetHandle, data, type }) => ({
-        id,
-        source,
-        target,
-        sourceHandle,
-        targetHandle,
-        data,
-        type,
-      }),
-    ),
-  }
-}
-
-export const hasGraphEdits = (current: IGraph, baseline: IGraph) =>
-  !isEqual(editableGraph(current), editableGraph(baseline))
+import { hydrateHistory } from '../history/graph-history'
+import {
+  hasGraphEdits,
+  resetDraft,
+  savedGraph,
+  trackDraft,
+  useAgentDraft,
+} from '../draft'
+import type { IFlow } from '../types'
 
 // 获取Canvas详情的Hook
 export const useFetchAgent = () => {
@@ -49,11 +26,10 @@ export const useFetchDataOnMount = () => {
   const { data, loading } = useFetchAgent()
   const setGraphInfo = useSetGraphInfo()
   const { id } = useParams()
-  const hydrated = useRef<HydratedGraph['current']>(null)
 
   useLayoutEffect(
     () => () => {
-      hydrated.current = null
+      resetDraft()
       useGraphStore.setState(useGraphStore.getInitialState())
     },
     [id],
@@ -64,25 +40,32 @@ export const useFetchDataOnMount = () => {
       return
     }
 
+    // This read is newer than the save whose name was standing in for it.
+    useAgentDraft.setState({ savedTitle: undefined })
     const current = useGraphStore.getState()
-    const previous = hydrated.current
+    const previous = savedGraph.current
     // A save invalidates detail while the editor may already contain a newer draft.
     if (previous?.id === data.id && hasGraphEdits(current, previous)) return
 
-    setGraphInfo(
-      deserializeDslToGraph(data.dsl, {
-        canvasType: isPipelineFlow(data)
-          ? AgentCanvasType.PIPELINE
-          : AgentCanvasType.AGENT,
-      }).graph,
+    hydrateHistory(() =>
+      setGraphInfo(
+        deserializeDslToGraph(data.dsl, {
+          canvasType: isPipelineFlow(data)
+            ? AgentCanvasType.PIPELINE
+            : AgentCanvasType.AGENT,
+        }).graph,
+      ),
     )
     const graph = useGraphStore.getState()
-    hydrated.current = { id: data.id, nodes: graph.nodes, edges: graph.edges }
+    savedGraph.current = { id: data.id, nodes: graph.nodes, edges: graph.edges }
+    // What was read can spell out defaults that the sent graph left open, such
+    // as the type of a new edge. That is no edit.
+    trackDraft()
   }, [setGraphInfo, data, id])
 
   return {
     loading,
     flowDetail: data?.id === id && data?.dsl ? data : undefined,
-    hydrated,
+    hydrated: savedGraph,
   }
 }

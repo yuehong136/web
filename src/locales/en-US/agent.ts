@@ -1,3 +1,4 @@
+import { canvasMessages } from './agent-canvas'
 import { workflowMessages } from './agent-workflow'
 import { traceWorkbenchMessages } from './agent-trace-workbench'
 import { pipelineWorkbenchMessages } from './agent-pipeline-workbench'
@@ -142,7 +143,22 @@ export default {
       namePlaceholder: 'Enter Agent name',
       nameLabel: 'Agent name',
       autosavePending: 'not saved yet',
-      autosaveDescription: 'ID: {{id}} · Autosave {{time}}',
+      assetId: 'ID: {{id}}',
+      saveState: {
+        saved: 'Saved',
+        savedAt: 'Saved {{time}}',
+        unsaved: 'Unsaved',
+        saving: 'Saving…',
+        failed: 'Save failed',
+        retry: 'Retry',
+      },
+      leave: {
+        title: 'Your changes weren’t saved',
+        description:
+          'Saving failed, so your latest changes exist only on this page. Stay and try again, or leave without them.',
+        stay: 'Stay',
+        discard: 'Leave without saving',
+      },
       back: 'Back',
       save: 'Save',
       run: 'Run',
@@ -152,6 +168,7 @@ export default {
       publishFailed: 'Publish failed',
     },
     canvas: {
+      ...canvasMessages,
       status: {
         running: 'Running',
         success: 'Succeeded',
@@ -166,17 +183,9 @@ export default {
         notice:
           'This model has tool calling off, so runs do not use the tools and sub-agents below. Choose a model marked "Tool calling", or turn tool calling on for this model in model settings.',
       },
-      controls: {
-        label: 'Canvas controls',
-        zoomIn: 'Zoom in',
-        zoomOut: 'Zoom out',
-        fitView: 'Fit view',
-        interactive: 'Lock or unlock the canvas',
-      },
     },
     editorRuntimeRail: {
       currentAsset: 'Current asset',
-      autosave: 'Autosave',
       recentlyUpdatedAt: 'Last updated: {{time}}',
       pipelineIdleDescription:
         'Upload documents to trigger the dataflow, then inspect the logs and outputs.',

@@ -19,6 +19,7 @@ import {
   widgetSettingsGlobalKey,
 } from '../widget-settings'
 import { WidgetShell } from '../widget-shell'
+import { WidgetTheme } from '../widget-theme'
 import { playWidgetSound } from '../widget-sound'
 import { useWidgetSettings } from '../use-widget-settings'
 
@@ -321,4 +322,23 @@ it('persists through the real mutation contract while retaining graph, globals a
   expect(queryClient.getQueryData(agentQueryKeys.detail('test'))).toMatchObject(
     { dsl: { globals: { [widgetSettingsGlobalKey]: saved } } },
   )
+})
+
+it.each([
+  [defaultWidgetSettings.widgetAccentColor, '#ffffff'],
+  ['#111827', '#ffffff'],
+  ['#abc', '#111827'],
+  ['#FACC15', '#111827'],
+])('labels a button of the accent %s in %s', async (accent, label) => {
+  await render(
+    <WidgetTheme
+      theme="dark"
+      settings={normalizeWidgetSettings({ widgetAccentColor: accent })}
+    >
+      <span />
+    </WidgetTheme>,
+  )
+  expect(
+    container.querySelector('.agent-widget-theme style')!.textContent,
+  ).toContain(`--widget-accent-text: ${label};`)
 })

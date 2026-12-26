@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { memoryAPI } from '@/api/memory'
+import { memoryListAPI } from '@/api/memory-list'
 import { MessageForm } from '../message'
 import en from '@/locales/en-US/flow'
 import zh from '@/locales/zh-CN/flow'
@@ -38,7 +39,7 @@ beforeEach(() => {
   cache = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  vi.spyOn(memoryAPI.memory, 'list').mockResolvedValue({
+  vi.spyOn(memoryListAPI, 'list').mockResolvedValue({
     memory_list: [
       {
         id: 'memory-old',
@@ -60,7 +61,7 @@ beforeEach(() => {
       },
     ],
     total_count: 3,
-  } as Awaited<ReturnType<typeof memoryAPI.memory.list>>)
+  } as Awaited<ReturnType<typeof memoryListAPI.list>>)
 })
 afterEach(async () => {
   await act(async () => root.unmount())
@@ -219,14 +220,14 @@ it('never guesses the embedding space of an unavailable selected bank', async ()
 })
 
 it('falls back to exact embedding IDs when the server omits vector space metadata', async () => {
-  vi.mocked(memoryAPI.memory.list).mockResolvedValue({
+  vi.mocked(memoryListAPI.list).mockResolvedValue({
     memory_list: [
       { id: 'memory-old', name: 'Old memory', embd_id: 'a' },
       { id: 'memory-new', name: 'New memory', embd_id: 'b' },
       { id: 'matching', name: 'Matching', embd_id: 'a' },
     ],
     total_count: 3,
-  } as Awaited<ReturnType<typeof memoryAPI.memory.list>>)
+  } as Awaited<ReturnType<typeof memoryListAPI.list>>)
   await render(true)
   await openMemorySelector()
   await vi.waitFor(() => expect(option('matching')).not.toBeNull())

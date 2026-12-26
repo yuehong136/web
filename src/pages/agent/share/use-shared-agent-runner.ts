@@ -12,6 +12,7 @@ import {
   useRuntimeTranscript,
 } from '../features/runtime-workbench/runtime-transcript'
 import { buildA2UIActionInput, type AgentXCardActionPayload } from '../x-card'
+import type { BeginQuery } from '../types'
 import type { ShareRuntimeMessage } from './types'
 import type { ShareFormValues } from './utils'
 
@@ -111,6 +112,7 @@ export function useSharedAgentRunner({
       values,
       files = [],
       userMessage,
+      answers,
       inputPayload,
       a2ui,
       metadata,
@@ -119,6 +121,7 @@ export function useSharedAgentRunner({
       values: ShareFormValues
       files?: unknown[]
       userMessage?: string
+      answers?: BeginQuery[]
       inputPayload?: Record<string, unknown>
       a2ui?: Array<Record<string, unknown>>
       metadata?: Record<string, unknown>
@@ -128,13 +131,15 @@ export function useSharedAgentRunner({
       }
 
       const content = userMessage ?? query ?? ''
-      if (content || files.length > 0) {
+      // A form may be sent without a single answer; that is one too.
+      if (content || files.length > 0 || answers) {
         transcript.setMessages((previous) => [
           ...previous,
           {
             id: createMessageId('user'),
             role: 'user',
             content,
+            answers,
             files: files as ShareRuntimeMessage['files'],
           },
         ])

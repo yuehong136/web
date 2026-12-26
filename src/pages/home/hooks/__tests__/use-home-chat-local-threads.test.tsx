@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import { setProductLanguage } from '@/locales/i18n'
 import type { DialogApp } from '@/types/api'
 import { streamMCPAgentChat } from '../../utils/mcp-agent-stream'
+import { resetHomeSession } from '../../session/home-session'
 import { useHomeChat } from '../useHomeChat'
 import { sse } from './stream-fixtures'
 import {
@@ -99,6 +100,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  resetHomeSession()
   container.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()

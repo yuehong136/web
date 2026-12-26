@@ -3,7 +3,7 @@ import {
   useTranscriptIds,
   useTranscriptMessage,
 } from '@/lib/chat/transcript-store'
-import type { ChunkResult, DocAgg } from '@/types/search'
+import type { DocAgg } from '@/types/search'
 import type { SearchTranscript } from '../hooks/search-transcript'
 import SearchTurnItem, { type SearchTurnItemProps } from './search-turn-item'
 
@@ -18,13 +18,14 @@ export interface SearchTurnListProps {
   refining: Readonly<Record<string, boolean>>
   refinementErrors: Readonly<Record<string, boolean>>
   sourceOptions: Readonly<Record<string, DocAgg[]>>
+  /** The tab each round was left on; the rounds keep it up to date. */
+  views?: Map<string, string>
   onToggleExpand: (turnId: string) => void
   onDocFilterChange: (turnId: string, docIds: string[] | null) => void
   onResultSizeChange: (turnId: string, size: number) => void
   onRetryResults: (turnId: string) => void
   onPrefill: (question: string) => void
-  onViewChunkDetail: (chunk: ChunkResult, allChunks: ChunkResult[]) => void
-  onViewSummaryReference: SearchTurnItemProps['onViewSummaryReference']
+  onViewReference: SearchTurnItemProps['onViewReference']
 }
 
 /**
@@ -42,13 +43,13 @@ export const SearchTurnList = memo(function SearchTurnList({
   refining,
   refinementErrors,
   sourceOptions,
+  views,
   onToggleExpand,
   onDocFilterChange,
   onResultSizeChange,
   onRetryResults,
   onPrefill,
-  onViewChunkDetail,
-  onViewSummaryReference,
+  onViewReference,
 }: SearchTurnListProps) {
   const ids = useTranscriptIds(transcript)
   // The page's handlers are new whenever the page renders; rounds get ones
@@ -59,8 +60,7 @@ export const SearchTurnList = memo(function SearchTurnList({
     onResultSizeChange,
     onRetryResults,
     onPrefill,
-    onViewChunkDetail,
-    onViewSummaryReference,
+    onViewReference,
   })
   useEffect(() => {
     handlers.current = {
@@ -69,8 +69,7 @@ export const SearchTurnList = memo(function SearchTurnList({
       onResultSizeChange,
       onRetryResults,
       onPrefill,
-      onViewChunkDetail,
-      onViewSummaryReference,
+      onViewReference,
     }
   })
   const toggleExpand = useCallback(
@@ -95,14 +94,10 @@ export const SearchTurnList = memo(function SearchTurnList({
     (question: string) => handlers.current.onPrefill(question),
     [],
   )
-  const viewChunkDetail = useCallback(
-    (chunk: ChunkResult, allChunks: ChunkResult[]) =>
-      handlers.current.onViewChunkDetail(chunk, allChunks),
+  const viewReference = useCallback<SearchTurnListProps['onViewReference']>(
+    (...args) => handlers.current.onViewReference(...args),
     [],
   )
-  const viewSummaryReference = useCallback<
-    SearchTurnListProps['onViewSummaryReference']
-  >((...args) => handlers.current.onViewSummaryReference(...args), [])
   const latest = ids.length - 1
   return ids.map((id, index) => (
     <SearchTurnRow
@@ -118,13 +113,13 @@ export const SearchTurnList = memo(function SearchTurnList({
       isRefining={refining[id]}
       refinementError={refinementErrors[id]}
       sourceOptions={sourceOptions[id]}
+      views={views}
       onToggleExpand={toggleExpand}
       onDocFilterChange={changeDocFilter}
       onResultSizeChange={changeResultSize}
       onRetryResults={retryResults}
       onPrefill={prefill}
-      onViewChunkDetail={viewChunkDetail}
-      onViewSummaryReference={viewSummaryReference}
+      onViewReference={viewReference}
     />
   ))
 })

@@ -26,7 +26,8 @@ import {
   KnowledgeVisibilityBadge,
   type KnowledgeRowActionHandlers,
 } from './knowledge-item-parts'
-import { groupKnowledgeBases } from './utils'
+import { KnowledgeHealth } from './knowledge-health'
+import { getParsingHealth, groupKnowledgeBases } from './utils'
 import type {
   KnowledgeGroupBy,
   KnowledgeGroupKey,
@@ -110,6 +111,12 @@ export function KnowledgeCollection({
       knowledgeBase.description || t('knowledge.common.emptyDescription'),
     avatar: knowledgeAvatar(knowledgeBase),
     status: <KnowledgeVisibilityBadge knowledgeBase={knowledgeBase} />,
+    activity: getParsingHealth(knowledgeBase) ? (
+      <KnowledgeHealth
+        knowledgeBase={knowledgeBase}
+        compact={!compactActions}
+      />
+    ) : undefined,
     actions: (
       <KnowledgeRowActions
         knowledgeBase={knowledgeBase}

@@ -79,7 +79,7 @@ function StatTile({ label, value }: { label: string; value: ReactNode }) {
 interface DocumentDetailsProps {
   kbId?: string
   document: Document
-  statusPending?: boolean
+  pendingStatuses: ReadonlyMap<string, string>
   onToggleStatus: (doc: Document) => void
   handlers: DocumentRowHandlers
 }
@@ -88,7 +88,7 @@ function DocumentDetails({
   kbId,
   document,
   onToggleStatus,
-  statusPending,
+  pendingStatuses,
   handlers,
 }: DocumentDetailsProps) {
   const { t } = useTranslation()
@@ -117,7 +117,7 @@ function DocumentDetails({
         </div>
         <DocumentEnableSwitch
           document={document}
-          disabled={statusPending}
+          pendingStatus={pendingStatuses.get(document.id)}
           onToggle={() => onToggleStatus(document)}
         />
       </div>
@@ -249,7 +249,7 @@ interface DocumentInspectorOptions {
   open: boolean
   onClose: () => void
   canDownload: boolean
-  statusPending?: boolean
+  pendingStatuses: ReadonlyMap<string, string>
   onToggleStatus: (doc: Document) => void
   handlers: DocumentRowHandlers
 }
@@ -266,7 +266,7 @@ export function useDocumentInspectorPanel({
   onClose,
   canDownload,
   onToggleStatus,
-  statusPending,
+  pendingStatuses,
   handlers,
 }: DocumentInspectorOptions): InspectorPanelProps {
   const { t } = useTranslation()
@@ -299,7 +299,7 @@ export function useDocumentInspectorPanel({
       <DocumentDetails
         kbId={kbId}
         document={document}
-        statusPending={statusPending}
+        pendingStatuses={pendingStatuses}
         onToggleStatus={onToggleStatus}
         handlers={handlers}
       />

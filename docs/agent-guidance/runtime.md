@@ -23,14 +23,17 @@
 
 服务器数据通过领域 Query hook 加载，不能 `useEffect` 手写加载或持久化到 localStorage；仅持久化 UI 偏好。
 
+绘画和短片的草稿属于一次访问，不属于挂载中的页面，由 [createKeptDraft](../../src/lib/kept-draft.ts) 按人和租户保存。离开页面后，没做完的上传和提交继续写进草稿。身份或租户变化时清空，只留在内存里。地址带来的参考图或首帧在每条历史记录里只生效一次，返回到那条记录时显示原来的草稿。
+
 Zustand selector 卫生（React 19）：**禁止 selector 返回新对象字面量**，会触发 `getSnapshot` 死循环。用 `useShallow` 或拆成原子 selector。
 
 ### 错误处理
 
-路由树由两层无 `path` 的边界兜底，叶子路由不重复声明：
+路由树由三层无 `path` 的边界兜底，叶子路由不重复声明：
 
 - 根分支声明共享 `ErrorFallback`，只负责工作台外壳之外的失败（Layout 自身、登录页、分享页与浮窗），渲染全屏恢复页。
 - `Layout` 下的全部工作台页面再包一层无 `path` 的分支，声明 `PageErrorFallback`：页面的 render / loader / lazy import 错误在主任务区内恢复，导航轨和二级面板保留；下一次导航清除错误。产品化 404 也放在这一层的 `*`，登录后在外壳内显示，未登录时由 `AuthGuard` 带着原地址转去登录。
+- 设置布局内的页面再包一层 `PageErrorFallback titled`：失败只替换右侧内容，设置菜单和页面标题保留。
 
 ```tsx
 {
@@ -83,7 +86,7 @@ Mutation 错误归属通过 `MutationErrorFeedback` 明确标注：`Global` 由 
 
 对话、搜索、Agent 与日志可以共享传输层。各自的协议决定什么叫完成，界面只呈现已观察到的事实。
 
-1. **建立订阅**。请求方为每条连接持有 `AbortController`。把同一信号传给请求与读取过程。切换订阅或卸载时清理旧读取，使用身份、会话与运行标识隔离晚到事件。跨页保留的任务由实际拥有者管理，见[平台合同](../client-platform/CONTRACTS.md)。
+1. **建立订阅**。请求方为每条连接持有 `AbortController`。把同一信号传给请求与读取过程。切换订阅或卸载时清理旧读取，使用身份、会话与运行标识隔离晚到事件。跨页保留的任务由实际拥有者管理，见[平台合同](../client-platform/CONTRACTS.md)。首页对话属于一次访问而不是挂载中的页面，由[首页会话](../../src/pages/home/session/home-session.ts)持有请求并在身份变化时作废；导航只订阅 [home-activity](../../src/lib/chat-runs/home-activity.ts)，不引入聊天代码。搜索应用同理，由[搜索会话](../../src/pages/search/detail/hooks/search-session.ts)按身份、租户和应用保存各轮内容与请求，只留在内存中。
 2. **读取事件**。领域 API 获取响应，按协议使用 [assertSSEResponse 与 readSSEStream](../../src/lib/streaming/transport.ts)。共享层通过 `eventsource-parser` 处理分帧，调用方处理类型化事件。不要按换行手拆字节流。排队回执和事件流按接口约定区分。
 3. **归并内容**。按协议区分累计正文、增量、结构化部分输出和终态。使用 [answer reducer](../../src/lib/streaming/answer-reducer.ts) 的回答以 `data: true` 为完成信号，已经发生的错误不会被这个信号覆盖。显示可安全呈现的字段，原始累积串可能包含上游错误或敏感信息。其他协议使用各自声明的终态。
 4. **通知视图**。增量放在所属运行的临时状态或[消息存储](../../src/lib/chat/transcript-store.ts)，不进入 Query cache。可将多次通知合并到一帧，终态立即交付最后的内容。只有存在可缓存服务端资源时，才按领域合同更新或失效相应 Query。

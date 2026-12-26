@@ -1,5 +1,13 @@
-import { forwardRef, useRef, type ReactNode } from 'react'
+import {
+  forwardRef,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
+import { ListPlus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { ComposerSendButton } from './composer-send-button'
 import {
   PromptInput,
@@ -21,6 +29,8 @@ export type ComposerState =
 export type ChatComposerRef = PromptInputTextareaHandle
 
 interface ComposerSlots {
+  /** A `ComposerQuote`, which makes room for itself. */
+  quote?: ReactNode
   context?: ReactNode
   attachments?: ReactNode
   leading?: ReactNode
@@ -43,8 +53,20 @@ export interface ChatComposerProps {
   autoSize?: { minRows?: number; maxRows?: number }
   /** Files pasted into the draft; without it pasting files does nothing. */
   onPasteFile?: (files: FileList) => void
+  /**
+   * Takes the draft while a reply runs, to be sent once it is done. With it,
+   * Enter queues instead of doing nothing, Escape stops the reply, and the
+   * hint names the keys of each state.
+   */
+  onQueue?: (value: string) => void
+  /** Why this draft cannot wait, e.g. it carries files. */
+  queueBlocked?: string
   className?: string
 }
+
+/** Escape closes an open layer first; it stops the reply only without one. */
+const OPEN_LAYER =
+  '[role=dialog],[role=alertdialog],[role=menu],[role=listbox],dialog[open]'
 
 /**
  * One editable draft, with submission and configuration owned by the caller.
@@ -65,20 +87,48 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
       slots,
       autoSize,
       onPasteFile,
+      onQueue,
+      queueBlocked,
       className,
     },
     ref,
   ) {
     const { t } = useTranslation()
+    const written = Boolean(value.trim())
+    // A reply runs that this draft could follow.
+    const following = Boolean(onQueue) && !disabled && state.kind === 'running'
+    const canQueue = following && written && !queueBlocked
+    // The draft Enter was refused for: its reason is then announced as well.
+    const [refused, setRefused] = useState<string | null>(null)
     // While an input method composes, neither Enter nor the button sends.
     const composing = useRef(false)
     const canSubmit =
-      !disabled &&
-      state.kind === 'ready' &&
-      (allowEmpty || Boolean(value.trim()))
+      !disabled && state.kind === 'ready' && (allowEmpty || written)
     const submit = () => {
-      if (canSubmit && !composing.current) onSubmit(value)
+      if (composing.current) return
+      if (canSubmit) onSubmit(value)
+      else if (canQueue) onQueue?.(value)
+      else if (following && written) setRefused(value)
     }
+    const stopOnEscape = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.key !== 'Escape' || !onQueue || state.kind !== 'running') return
+      // Escape also cancels the candidates of an input method.
+      if (composing.current || event.nativeEvent.isComposing) return
+      if (event.defaultPrevented || document.querySelector(OPEN_LAYER)) return
+      event.preventDefault()
+      state.stop()
+    }
+    const reason =
+      state.kind === 'blocked'
+        ? state.reason
+        : following && written
+          ? queueBlocked
+          : undefined
+    const keys = !following
+      ? 'chat.composer.keyboardHint'
+      : written
+        ? 'chat.composer.queueHint'
+        : 'chat.composer.stopHint'
     return (
       <div
         className={cn('chat-composer', className)}
@@ -95,6 +145,7 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
           onFiles={onPasteFile}
           data-composer-surface
         >
+          {slots?.quote}
           {(slots?.context || slots?.attachments) && (
             <PromptInputHeader className="chat-composer-context">
               {slots.context}
@@ -106,6 +157,7 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
             aria-label={placeholder}
             value={value}
             onChange={onChange}
+            onKeyDown={stopOnEscape}
             placeholder={placeholder}
             disabled={disabled}
             minRows={autoSize?.minRows ?? 2}
@@ -115,25 +167,61 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
             <PromptInputTools>{slots?.leading}</PromptInputTools>
             <div className="flex min-w-0 items-center gap-space-xs">
               {slots?.configuration}
-              <ComposerSendButton
-                running={state.kind === 'running'}
-                canSend={canSubmit}
-                onSend={submit}
-                onStop={() => {
-                  if (state.kind === 'running') state.stop()
-                }}
-                sendLabel={labels?.submit ?? t('common.submit')}
-                stopLabel={labels?.stop ?? t('chat.stream.stop')}
-                className="rounded-radius-full"
-              />
+              <div className="flex items-center">
+                {onQueue && (
+                  <span
+                    className="composer-queue-slot"
+                    data-open={canQueue || undefined}
+                    inert={!canQueue}
+                  >
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="rounded-radius-full"
+                      aria-label={t('chat.composer.queue')}
+                      title={t('chat.composer.queue')}
+                      onClick={(event) => {
+                        // The button leaves with the draft; the next message
+                        // is written where this one was.
+                        event.currentTarget.form
+                          ?.querySelector('textarea')
+                          ?.focus({ preventScroll: true })
+                        submit()
+                      }}
+                    >
+                      <ListPlus aria-hidden="true" className="size-icon-sm" />
+                    </Button>
+                  </span>
+                )}
+                <ComposerSendButton
+                  running={state.kind === 'running'}
+                  canSend={canSubmit}
+                  onSend={submit}
+                  onStop={() => {
+                    if (state.kind === 'running') state.stop()
+                  }}
+                  sendLabel={labels?.submit ?? t('common.submit')}
+                  stopLabel={labels?.stop ?? t('chat.stream.stop')}
+                  className="rounded-radius-full"
+                />
+              </div>
             </div>
           </PromptInputFooter>
         </PromptInput>
         {slots?.hint !== false && (
-          <div className="chat-composer-hint">
-            {state.kind === 'blocked' && state.reason
-              ? state.reason
-              : (slots?.hint ?? t('chat.composer.keyboardHint'))}
+          <div
+            className="chat-composer-hint"
+            // Keys mean nothing on a touch screen.
+            data-keys={(onQueue && !reason && !slots?.hint) || undefined}
+          >
+            {reason && refused === value ? (
+              <span role="alert" className="text-fg">
+                {reason}
+              </span>
+            ) : (
+              reason || (slots?.hint ?? t(keys))
+            )}
           </div>
         )}
       </div>

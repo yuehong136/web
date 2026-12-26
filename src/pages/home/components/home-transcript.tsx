@@ -11,11 +11,14 @@ import {
 } from '@/components/chat/message-parts'
 import { SessionTurnActions } from '@/components/chat/session-turn-actions'
 import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
+import { useQuestionEdit } from '@/components/chat/question-editor'
+import { QuestionText } from '@/components/chat/question-text'
 import type { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import {
   useTranscript,
   useTranscriptIds,
   useTranscriptMessage,
+  type TranscriptState,
   type TranscriptStore,
 } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
@@ -36,8 +39,28 @@ interface HomeTranscriptProps {
   /** The direct model chat answers as the product; an app speaks as itself. */
   brand: boolean
   onViewReference: MessagePartsProps['onViewReference']
-  /** Asks again in place of the newest answer when it failed or was cut off. */
-  onRetry?: (assistantId: string) => void
+  /**
+   * Asks the last question again in place of its answer, or an edited version
+   * of it. Returns false when that was not accepted.
+   */
+  onRetry?: (assistantId: string, edited?: string) => boolean
+}
+
+/**
+ * The newest question, when it can be asked again: its answer closes the
+ * thread, and neither an image nor a choice of skills belongs to the pair.
+ */
+const selectRepeatable = ({
+  messages,
+}: TranscriptState<ChatMessage>): string | undefined => {
+  const question = messages.at(-2)
+  const answer = messages.at(-1)
+  return question?.role === 'user' &&
+    !question.methods?.length &&
+    answer?.role === 'assistant' &&
+    !answer.generatedImages
+    ? question.id
+    : undefined
 }
 
 /**
@@ -63,7 +86,12 @@ export const HomeTranscript = memo(function HomeTranscript({
     (state) =>
       state.messages.findLast((message) => message.role === 'assistant')?.id,
   )
+  const repeatable = useTranscript(transcript, selectRepeatable)
   const lastId = ids.at(-1)
+  const editQuestion = useCallback(
+    (text: string) => Boolean(lastId && onRetry?.(lastId, text)),
+    [lastId, onRetry],
+  )
   return (
     <TranscriptList skipOffscreen>
       {ids.map((id) => (
@@ -77,6 +105,12 @@ export const HomeTranscript = memo(function HomeTranscript({
           brand={brand}
           onViewReference={onViewReference}
           onRetry={id === lastId && !isStreaming ? onRetry : undefined}
+          repeatable={repeatable !== undefined}
+          onEdit={
+            id === repeatable && onRetry && !isStreaming
+              ? editQuestion
+              : undefined
+          }
         />
       ))}
     </TranscriptList>
@@ -88,17 +122,22 @@ interface HomeMessageRowProps extends Omit<HomeTranscriptProps, 'isStreaming'> {
   /** This answer is the one being generated. */
   active: boolean
   persistent: boolean
+  /** The newest pair can be asked again. */
+  repeatable: boolean
+  /** On the newest question only. */
+  onEdit?: (text: string) => boolean
 }
 
 const HomeMessageRow = memo(function HomeMessageRow({
   id,
   transcript,
+  onEdit,
   ...row
 }: HomeMessageRowProps) {
   const message = useTranscriptMessage(transcript, id)
   if (!message) return null
   return message.role === 'user' ? (
-    <HomeQuestionRow message={message} />
+    <HomeQuestionRow message={message} onEdit={onEdit} />
   ) : (
     <HomeAnswerRow message={message} {...row} />
   )
@@ -120,43 +159,54 @@ function useCopy(text: string) {
 const MethodStamp = lazyPanel(async () => ({
   default: (await import('./home-methods')).MethodStamp,
 }))
-function HomeQuestionRow({ message }: { message: ChatMessage }) {
+function HomeQuestionRow({
+  message,
+  onEdit,
+}: {
+  message: ChatMessage
+  onEdit?: (text: string) => boolean
+}) {
   // Both messages keep the same immutable snapshot. Expose it once with
   // the answer's model attribution, even when generation is interrupted.
   const { id, content } = message
   const copy = useCopy(content)
+  const { button, editor } = useQuestionEdit(content, onEdit)
   const actions = useMemo(
     () =>
       content.trim() ? (
-        <MessageActionsFooter
-          className="flex"
-          content={content}
-          onCopy={copy}
-          showTTS={false}
-          showRegenerate={false}
-          showFeedback={false}
-        />
+        <>
+          <MessageActionsFooter
+            className="flex"
+            content={content}
+            onCopy={copy}
+            showTTS={false}
+            showRegenerate={false}
+            showFeedback={false}
+          />
+          {button}
+        </>
       ) : undefined,
-    [content, copy],
+    [content, copy, button],
   )
   return (
     <TranscriptRow
       id={id}
       from="user"
-      body={mContent(message)}
-      actions={actions}
+      body={editor ?? mContent(message)}
+      actions={editor ? undefined : actions}
     />
   )
 }
 
 function mContent(message: ChatMessage) {
+  const question = <QuestionText content={message.content} />
   return message.methods?.length ? (
     <>
-      {message.content}
+      {question}
       <MethodStamp message={message} />
     </>
   ) : (
-    message.content
+    question
   )
 }
 function HomeAnswerRow({
@@ -167,7 +217,10 @@ function HomeAnswerRow({
   brand,
   onViewReference,
   onRetry,
-}: Omit<HomeMessageRowProps, 'id' | 'transcript'> & { message: ChatMessage }) {
+  repeatable,
+}: Omit<HomeMessageRowProps, 'id' | 'transcript' | 'onEdit'> & {
+  message: ChatMessage
+}) {
   const {
     id,
     content,
@@ -250,7 +303,9 @@ function HomeAnswerRow({
             answerId={id}
             onCopy={copy}
             showTTS
-            showRegenerate={false}
+            // A failed answer offers its retry in the notice above.
+            showRegenerate={repeatable && !status}
+            onRegenerate={onRetry && (() => onRetry(id))}
             showFeedback={false}
           />
           {message.turn &&
@@ -260,7 +315,18 @@ function HomeAnswerRow({
             )}
         </>
       ) : undefined,
-    [active, text, copy, message.turn, id, message.generatedImages, phase],
+    [
+      active,
+      text,
+      copy,
+      message.turn,
+      id,
+      message.generatedImages,
+      phase,
+      status,
+      repeatable,
+      onRetry,
+    ],
   )
   return (
     <TranscriptRow

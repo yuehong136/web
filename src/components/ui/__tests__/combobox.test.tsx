@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ScopedTheme } from '@/themes/scoped-theme'
 import { Combobox, type ComboboxProps } from '@/components/ui/combobox'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { stubExitAnimations } from './helpers/exit-animations'
 import { stubNativeDialog } from './native-dialog'
 
 let root: Root
@@ -218,4 +219,34 @@ it('reaches a retry action and returns focus before it unmounts', async () => {
   await act(async () => root.render(<SearchField disabled />))
   expect(input().disabled).toBe(true)
   expect(input().getAttribute('aria-expanded')).toBe('false')
+})
+
+it('leaves with the results it was showing, not with the reset search', async () => {
+  function ServerField() {
+    const [search, setSearch] = useState('')
+    return (
+      <SearchField
+        search={search}
+        onSearchChange={setSearch}
+        options={search ? [result] : [current]}
+      />
+    )
+  }
+  const animations = stubExitAnimations()
+  try {
+    await act(async () => root.render(<ServerField />))
+    await open()
+    await type('key')
+    await settle()
+    expect(listbox()?.textContent).toContain('Server match')
+
+    await press('Escape')
+    expect(input().getAttribute('aria-expanded')).toBe('false')
+    expect(listbox()?.textContent).toContain('Server match')
+    expect(listbox()?.textContent).not.toContain('Saved item')
+    await animations.finish()
+    await vi.waitFor(() => expect(listbox()).toBeNull())
+  } finally {
+    animations.restore()
+  }
 })

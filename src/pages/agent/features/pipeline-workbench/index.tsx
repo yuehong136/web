@@ -30,6 +30,7 @@ export function PipelineWorkbench({
   open,
   view,
   controller,
+  width,
   onOpenChange,
   onViewChange,
 }: PipelineWorkbenchProps) {
@@ -57,7 +58,8 @@ export function PipelineWorkbench({
       <SheetContent
         showOverlay={false}
         showCloseButton={false}
-        className="flex h-auto w-full max-w-full flex-col gap-0 overflow-hidden p-0 sm:w-[clamp(28rem,40vw,42rem)] sm:max-w-full"
+        className="flex h-auto w-full max-w-full flex-col gap-0 overflow-hidden p-0 transition-[width] sm:w-md sm:max-w-full"
+        style={width ? { width } : undefined}
       >
         <SheetTitle className="sr-only">
           {t('agent.pipelineRun.header.title')}

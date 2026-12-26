@@ -1,4 +1,10 @@
-import type { MouseEvent, ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -31,6 +37,11 @@ export interface DataTableSelection<T> {
   rowLabel: (row: T) => string
   /** Header checkbox label; defaults to "Select all rows on this page". */
   allLabel?: string
+  /**
+   * Work on many rows at once: Shift+click (or Shift+Space) gives every row
+   * since the last one the same state, and Escape clears the selection.
+   */
+  range?: boolean
 }
 
 export interface DataTableProps<T> {
@@ -65,6 +76,34 @@ const HIDE = {
 const ALIGN = { start: 'text-left', center: 'text-center', end: 'text-right' }
 const INTERACTIVE =
   'a, button, input, select, textarea, label, [role="checkbox"], [role="menuitem"], [contenteditable="true"]'
+
+const EDITABLE =
+  'input:not([type="checkbox"]), textarea, select, [contenteditable="true"]'
+const POPUP = '[role="dialog"], [role="menu"], [role="listbox"]'
+/** Own Escape wherever the focus is: a removed button leaves it on the body. */
+const MODAL = 'dialog[open], [role="alertdialog"]'
+
+/** Escape anywhere on the page, unless something nearer has a use for it. */
+function useEscape(active: boolean, onEscape: () => void) {
+  const escape = useEffectEvent(onEscape)
+  useEffect(() => {
+    if (!active) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing)
+        return
+      const target = event.target
+      if (
+        document.querySelector(MODAL) ||
+        (target instanceof Element && target.closest(`${EDITABLE}, ${POPUP}`))
+      )
+        return
+      event.preventDefault()
+      escape()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [active])
+}
 
 /**
  * Column-configured table on ui/table with page-scoped selection, row actions
@@ -104,14 +143,33 @@ export function DataTable<T>({
         : [...new Set([...selection.selectedIds, ...ids])],
     )
   }
+  // The row a Shift range starts from, and whether Shift was held.
+  const anchor = useRef<string>(undefined)
+  const extend = useRef(false)
   const toggle = (id: string, checked: boolean) => {
     if (!selection) return
+    const to = ids.indexOf(id)
+    const from =
+      selection.range && extend.current && anchor.current !== undefined
+        ? ids.indexOf(anchor.current)
+        : -1
+    const changed = new Set(
+      from < 0 ? [id] : ids.slice(Math.min(from, to), Math.max(from, to) + 1),
+    )
+    anchor.current = id
     selection.onSelectedIdsChange(
       checked
-        ? [...new Set([...selection.selectedIds, id])]
-        : selection.selectedIds.filter((item) => item !== id),
+        ? [...new Set([...selection.selectedIds, ...changed])]
+        : selection.selectedIds.filter((item) => !changed.has(item)),
     )
   }
+  useEscape(
+    Boolean(selection?.range && selection.selectedIds.length > 0),
+    () => {
+      anchor.current = undefined
+      selection?.onSelectedIdsChange([])
+    },
+  )
   const rowClick = (row: T) => (event: MouseEvent<HTMLTableRowElement>) => {
     if ((event.target as HTMLElement).closest(INTERACTIVE)) return
     onRowClick?.(row)
@@ -199,6 +257,15 @@ export function DataTable<T>({
                       aria-label={selection.rowLabel(row)}
                       checked={isSelected}
                       onCheckedChange={(value) => toggle(id, value === true)}
+                      onClick={(event) => {
+                        extend.current = event.shiftKey
+                      }}
+                      onMouseDown={(event) => {
+                        if (!selection.range || !event.shiftKey) return
+                        // Shift+click would also select the text in between.
+                        event.preventDefault()
+                        event.currentTarget.focus()
+                      }}
                     />
                   </TableCell>
                 ) : null}

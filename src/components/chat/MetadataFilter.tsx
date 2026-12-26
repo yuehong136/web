@@ -204,7 +204,10 @@ export const MetadataFilter: React.FC<MetadataFilterProps> = ({
           onValueChange={(v) => onModeChange(v as MetadataFilterMode)}
           disabled={disabled}
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger
+            aria-label={t('knowledge.search.metadataFilter.label')}
+            className="w-full"
+          >
             <SelectValue
               placeholder={t('knowledge.search.metadataFilter.selectMode')}
             />
@@ -264,7 +267,10 @@ export const MetadataFilter: React.FC<MetadataFilterProps> = ({
                       }
                       disabled={disabled || !selected}
                     >
-                      <SelectTrigger className="h-8 w-28">
+                      <SelectTrigger
+                        aria-label={`${field} ${t('knowledge.search.metadataFilter.selectOperator')}`}
+                        className="h-8 w-28"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -297,7 +303,10 @@ export const MetadataFilter: React.FC<MetadataFilterProps> = ({
                 onValueChange={(v) => handleLogicChange(v as 'and' | 'or')}
                 disabled={disabled}
               >
-                <SelectTrigger className="w-24">
+                <SelectTrigger
+                  aria-label={t('knowledge.search.metadataFilter.logic')}
+                  className="w-24"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -329,7 +338,12 @@ export const MetadataFilter: React.FC<MetadataFilterProps> = ({
                       }
                       disabled={disabled}
                     >
-                      <SelectTrigger className="flex-1">
+                      <SelectTrigger
+                        aria-label={t(
+                          'knowledge.search.metadataFilter.selectField',
+                        )}
+                        className="flex-1"
+                      >
                         <SelectValue
                           placeholder={t(
                             'knowledge.search.metadataFilter.selectField',
@@ -362,6 +376,7 @@ export const MetadataFilter: React.FC<MetadataFilterProps> = ({
                     size="sm"
                     onClick={() => handleRemoveCondition(index)}
                     disabled={disabled}
+                    aria-label={`${t('common.delete')} ${condition.name || index + 1}`}
                     className="h-8 w-8 p-0"
                   >
                     <X className="h-4 w-4 text-fg-subtle" />
@@ -376,7 +391,12 @@ export const MetadataFilter: React.FC<MetadataFilterProps> = ({
                   }
                   disabled={disabled}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger
+                    aria-label={t(
+                      'knowledge.search.metadataFilter.selectOperator',
+                    )}
+                    className="w-full"
+                  >
                     <SelectValue
                       placeholder={t(
                         'knowledge.search.metadataFilter.selectOperator',

@@ -77,6 +77,10 @@ export default {
       business: '回答未能完成',
       failed: '请求失败，请稍后重试',
       partial: '已收到的内容保留在上方，可能不完整。',
+      restored: '没有生成新的回答，已换回原来的回答。',
+    },
+    queue: {
+      tools: '用到连接器或技能的消息不能排队，请等回答完成后再发送。',
     },
     tabs: {
       writing: '写作',

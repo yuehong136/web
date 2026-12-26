@@ -6,7 +6,6 @@ export { KnowledgeDocumentsPage } from './KnowledgeDocumentsPage'
 
 // 组件导出
 export { FilterPopover, FilterButton } from './document-filter-popover'
-export { DocumentUploadModal } from './document-upload-modal'
 export { BulkActionToolbar } from './bulk-action-toolbar'
 export {
   DocumentStatusBadge,

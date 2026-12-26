@@ -372,6 +372,7 @@ export function useExploreSessionChat({
         runtimeInputs: buildRuntimeInputObject(values),
         appendUserMessage: true,
         userMessageContent: formatRuntimeInputSummary(values),
+        answers: values,
       })
     },
     [canSend, owner.active, runRequest, seedHistory, transcript],

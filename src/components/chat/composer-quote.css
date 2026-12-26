@@ -1,0 +1,13 @@
+/* Opens and closes in height, so the draft slides instead of jumping. */
+.composer-quote {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--motion-panel) var(--ease-out),
+    opacity var(--motion-menu) var(--ease-out);
+}
+.composer-quote[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}

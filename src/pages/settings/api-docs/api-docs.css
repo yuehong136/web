@@ -1,0 +1,23 @@
+/* The sample shares the token colours of the chat's code block. Plain and
+ * highlighted text have the same box, so colours arrive without a jump. */
+.api-sample.code-block .shiki {
+  padding: var(--space-sm) var(--space-base);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+/* The link to an entry shows itself where the entry is being read. */
+.api-entry-link {
+  color: var(--color-fg-subtle);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+[data-api-section]:hover .api-entry-link,
+.api-entry-link:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .api-entry-link {
+    opacity: 1;
+  }
+}

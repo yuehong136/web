@@ -5,6 +5,7 @@ import {
   type ChatComposerRef,
 } from '@/components/chat/chat-composer'
 import { ChatModelSelector } from '@/components/chat/ChatModelSelector'
+import { ComposerQuote } from '@/components/chat/composer-quote'
 import { SelectedTags } from './SelectedTags'
 import { InputToolbar } from './InputToolbar'
 import type { DialogApp } from '@/types/api'
@@ -30,6 +31,8 @@ const ContextManifestSummary = lazyPanel(
 interface ChatInputBoxProps {
   inputValue: string
   onInputChange: (value: string) => void
+  quote?: string
+  onQuoteChange?: (quote: string) => void
   placeholder?: string
   inputRef?: Ref<ChatComposerRef>
   selectedMCPServers: MCPServer[]
@@ -52,6 +55,10 @@ interface ChatInputBoxProps {
   modelTask?: { tools: boolean; vision: boolean }
   onSend: () => void
   onStop?: () => void
+  /** Takes the draft while an answer runs; sent once it is complete. */
+  onQueue?: (text: string) => void
+  /** Why this draft cannot be queued. */
+  queueBlocked?: string
   isStreaming?: boolean
   scopeLocked?: boolean
   /** 暂时不接纳发送（如选中会话的历史载入中）：只禁用发送，输入与范围选择照常 */
@@ -73,6 +80,8 @@ interface ChatInputBoxProps {
 export function ChatInputBox({
   inputValue,
   onInputChange,
+  quote = '',
+  onQuoteChange,
   placeholder,
   inputRef,
   selectedMCPServers,
@@ -95,6 +104,8 @@ export function ChatInputBox({
   modelTask,
   onSend,
   onStop,
+  onQueue,
+  queueBlocked,
   isStreaming = false,
   scopeLocked = isStreaming,
   sendBlocked = false,
@@ -117,6 +128,8 @@ export function ChatInputBox({
       onSubmit={onSend}
       placeholder={placeholder ?? t('home.input.welcomePlaceholder')}
       onPasteFile={onPasteFile}
+      onQueue={onQueue}
+      queueBlocked={queueBlocked}
       state={
         isStreaming && onStop
           ? { kind: 'running', stop: onStop }
@@ -129,6 +142,9 @@ export function ChatInputBox({
       labels={{ stop: t('home.input.stop') }}
       slots={{
         hint,
+        quote: onQuoteChange && (
+          <ComposerQuote quote={quote} onRemove={() => onQuoteChange('')} />
+        ),
         attachments,
         context:
           selectedMCPServers.length ||

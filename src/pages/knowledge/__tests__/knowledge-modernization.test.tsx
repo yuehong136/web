@@ -30,9 +30,9 @@ test('knowledge graph KR-7 locale keys are present in runtime resources', async 
     assert.equal(typeof knowledge.graph.controls.fitView, 'string')
     assert.equal(typeof knowledge.graph.controls.fullscreen, 'string')
     assert.equal(typeof knowledge.graph.controls.exitFullscreen, 'string')
-    assert.equal(typeof knowledge.graph.panel.properties, 'string')
-    assert.equal(typeof knowledge.graph.panel.nodeDetails, 'string')
-    assert.equal(typeof knowledge.graph.panel.edgeDetails, 'string')
+    assert.equal(typeof knowledge.graph.panel.sources, 'string')
+    assert.equal(typeof knowledge.graph.panel.relations, 'string')
+    assert.equal(typeof knowledge.graph.panel.relation, 'string')
     assert.equal(typeof knowledge.graph.panel.close, 'string')
   }
 })

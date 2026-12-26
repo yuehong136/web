@@ -1,14 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { useStore } from 'zustand'
 import { APIError } from '@/api/client'
 import type { VersionSource } from '@/api/image-artworks'
 import { useArtworkEntry } from '@/pages/images/use-artwork-entry'
-import {
-  updatedBinding,
-  versionContext,
-  type Binding,
-} from '@/pages/images/version-binding'
+import { updatedBinding, versionContext } from '@/pages/images/version-binding'
 import type { ImageBatch } from '@/api/image-generations'
 import {
   referenceLimits,
@@ -25,8 +22,6 @@ import {
   adaptDraft,
   artworkParameters,
   canGenerate,
-  compactParameters,
-  createSubmissionKeys,
   editArtwork,
   fitsReference,
   initialDraft,
@@ -40,6 +35,14 @@ import {
   type Draft,
   type ImageModel,
 } from '@/pages/images/draft'
+import {
+  keptDrawing,
+  leftBehind,
+  ownWork,
+  snapshot,
+  takeUploads,
+  type Snapshot,
+} from '@/pages/images/drawing-draft'
 import { useReferenceUploads } from '@/pages/images/use-reference-uploads'
 
 function submitError(error: unknown) {
@@ -64,25 +67,31 @@ interface EditorTarget {
   newBase: boolean
   source?: VersionSource
 }
-interface Snapshot {
-  binding?: Binding
-  draft: Draft
-  exact: boolean
-  dropped?: string[]
-  recipient?: string
-}
 
 export function useDrawing(reference: string | null) {
   const { t } = useTranslation()
   const studio = useArtworkEntry()
-  const [binding, setBinding] = useState<Binding>({})
+  const drawing = keptDrawing.use(reference)
+  const {
+    binding,
+    exact,
+    dropped,
+    recipient,
+    previous,
+    message,
+    otherSize,
+    sending,
+  } = useStore(drawing.state)
+  const set = drawing.state.setState
+  const setMessage = (next: string) => {
+    // Called for every letter typed, which must not render the page again.
+    if (next !== drawing.state.getState().message) set({ message: next })
+  }
   const inventory = useTenantModels()
   const gallery = useImageGallery()
   const batches = gallery.data?.pages.flatMap((page) => page.items) ?? []
   const models = inventory.data?.filter(canGenerate) ?? []
-  const form = useForm<Draft>({
-    defaultValues: initialDraft(reference, models),
-  })
+  const form = useForm<Draft>({ formControl: drawing.form.formControl })
   const { control, getValues, reset, setValue } = form
   const [modelId, refs, mask, split] = useWatch({
     control,
@@ -93,18 +102,17 @@ export function useDrawing(reference: string | null) {
       'params.layer_decomposition',
     ],
   })
+  const chosen = modelId || initialDraft(refs[0] ?? null, models).model_id
   // Pin the first choice once even if the inventory arrives after mount.
-  const [initialId, setInitialId] = useState(modelId)
-  if (!initialId && models.length)
-    setInitialId(initialDraft(reference, models).model_id)
-  const model = models.find((item) => item.id === (modelId || initialId))
+  useEffect(() => {
+    if (chosen && !modelId) setValue('model_id', chosen)
+  }, [chosen, modelId, setValue])
+  const model = models.find((item) => item.id === chosen)
   const spec = model?.image_generation
   const layers =
     split === true &&
     !!spec?.layer_limits &&
     !!spec.parameters.layer_decomposition
-  const [exact, setExact] = useState(false)
-  const otherSize = useRef<string | undefined>(undefined)
   const parameters = artworkParameters(spec, layers, refs.length > 0, exact)
   const limits = referenceLimits(model)
   const max = layers
@@ -112,40 +120,27 @@ export function useDrawing(reference: string | null) {
     : mask && spec?.mask_encoding
       ? limits.masked
       : limits.max
-  const [message, setMessage] = useState(
-    reference && !/^[0-9a-f]{32}$/.test(reference) ? 'invalidRef' : '',
-  )
-  const [dropped, setDropped] = useState<string[]>([])
-  const [recipient, setRecipient] = useState<string>()
   const [search, setSearch] = useState<string>()
-  const [previous, setPrevious] = useState<Snapshot>()
   const [replace, setReplace] = useState<Snapshot>()
   const [confirmSplit, setConfirmSplit] = useState<Draft>()
   const [editor, setEditor] = useState<EditorTarget>()
   const [loadingEditor, setLoadingEditor] = useState(false)
-  const [keys] = useState(createSubmissionKeys)
-  const lock = useRef(false)
   const scroll = useRef<HTMLDivElement>(null)
   const submit = useSubmitImage()
   const maskUpload = useUploadImage()
   const focus = () => requestAnimationFrame(() => form.setFocus('prompt'))
-  const current = (): Draft => {
-    const values = getValues()
-    return structuredClone({
-      ...values,
-      params: compactParameters(values.params),
-      model_id: modelId || initialId,
-    })
-  }
+  const current = () => snapshot(drawing).draft
   const apply = (next: Snapshot) => {
-    setBinding(next.binding ?? {})
     studio.setLibrary(false)
-    setExact(next.exact)
-    otherSize.current = undefined
     reset(next.draft)
-    setDropped(next.dropped ?? [])
-    setRecipient(next.recipient)
-    setMessage('')
+    set({
+      binding: next.binding ?? {},
+      exact: next.exact,
+      otherSize: undefined,
+      dropped: next.dropped ?? [],
+      recipient: next.recipient,
+      message: '',
+    })
     focus()
   }
   const prepare = (next: Snapshot, confirmed = false) => {
@@ -153,21 +148,18 @@ export function useDrawing(reference: string | null) {
       setReplace(next)
       return
     }
-    const draft = current()
-    if (
-      draft.prompt ||
-      draft.image_ids.length ||
-      Object.keys(draft.params).length ||
-      exact
-    ) {
-      setPrevious({ draft, exact, dropped, recipient, binding })
-    }
+    set({ previous: leftBehind(drawing) })
     apply(next)
   }
   const restore = () => {
     if (!previous) return
-    apply(previous)
-    setPrevious(undefined)
+    // The two change places: what was written since can come back as well.
+    const replaced = ownWork(drawing)
+    const from = previous.uploading
+    const elsewhere = from && from !== drawing
+    apply(elsewhere ? snapshot(from) : previous)
+    set({ previous: replaced })
+    if (elsewhere) takeUploads(drawing, from)
   }
   const newDrawing = () =>
     prepare({
@@ -258,30 +250,27 @@ export function useDrawing(reference: string | null) {
   }
   const toggleLayers = (enabled: boolean) => {
     if (!spec?.layer_limits || enabled === layers) return
-    const next = switchLayerMode(
-      spec,
-      getValues('params'),
-      enabled,
-      otherSize.current,
-    )
-    otherSize.current = next.previousSize
+    const next = switchLayerMode(spec, getValues('params'), enabled, otherSize)
+    set({ otherSize: next.previousSize, message: '' })
     setValue('params', next.params)
-    setMessage('')
   }
   const resetOptions = () => {
-    otherSize.current = undefined
-    setExact(false)
+    set({ otherSize: undefined, exact: false, message: '' })
     setValue('params', {})
-    setMessage('')
   }
   const add = (ids: string[], source?: VersionSource) => {
     const attached = getValues('image_ids')
     const next = Array.from(new Set([...attached, ...ids]))
     if (next.length > max) return setMessage('limit')
     if (source)
-      setBinding((old) => ({
-        ...old,
-        references: { ...old.references, [source.file_id]: source.version_id },
+      set(({ binding }) => ({
+        binding: {
+          ...binding,
+          references: {
+            ...binding.references,
+            [source.file_id]: source.version_id,
+          },
+        },
       }))
     setValue('image_ids', next)
     setMessage('')
@@ -312,13 +301,14 @@ export function useDrawing(reference: string | null) {
       ),
     )
   const uploads = useReferenceUploads({
+    drawing,
     limits: inputLimits,
     room: max - refs.length,
     append: add,
     warn: setMessage,
   })
   const disabled =
-    submit.isPending || uploads.slots.length > 0 || loadingEditor || !!editor
+    sending || uploads.slots.length > 0 || loadingEditor || !!editor
   const reorder = (ids: string[]) => {
     if (mask && ids[0] !== refs[0])
       return setReplace({
@@ -328,9 +318,8 @@ export function useDrawing(reference: string | null) {
         recipient,
         dropped,
       })
-    setBinding(updatedBinding(binding, ids))
+    set({ binding: updatedBinding(binding, ids), message: '' })
     setValue('image_ids', ids)
-    setMessage('')
   }
   const confirmReorder = () => {
     if (replace) prepare(replace, true)
@@ -384,26 +373,25 @@ export function useDrawing(reference: string | null) {
   const cannotSubmit =
     disabled || !model || !!issue || gallery.isPending || studio.probing
   const send = async (draft: Draft) => {
-    if (cannotSubmit || lock.current) return
-    lock.current = true
-    setMessage('')
+    if (cannotSubmit || drawing.state.getState().sending) return
+    // The outcome is noted on the draft, also when the page is gone by then.
+    set({ sending: true, message: '' })
     try {
-      await submit.mutateAsync(keys.request(draft))
-      keys.confirm(draft)
+      await submit.mutateAsync(drawing.keys.request(draft))
+      drawing.keys.confirm(draft)
       studio.setLibrary(false)
       setSearch(undefined)
-      setRecipient(undefined)
-      setMessage('received')
+      set({ recipient: undefined, message: 'received' })
       if (scroll.current) scroll.current.scrollTop = 0
     } catch (error) {
       setMessage(submitError(error))
     } finally {
-      lock.current = false
+      set({ sending: false })
       setConfirmSplit(undefined)
     }
   }
   const request = () => {
-    if (!model || !spec || cannotSubmit || lock.current || confirmSplit) return
+    if (!model || !spec || cannotSubmit || confirmSplit) return
     const values = current()
     const params = selectedParameters(values.params, parameters)
     const draft: Draft = {
@@ -450,18 +438,20 @@ export function useDrawing(reference: string | null) {
         getValues('image_ids').filter((id) => !removed.has(id)),
       )
       reset(next)
-      setBinding(updatedBinding(binding, next.image_ids))
-      setMessage('removedRef')
+      set({
+        binding: updatedBinding(binding, next.image_ids),
+        message: 'removedRef',
+      })
     }
     if (previous?.draft.image_ids.some((id) => removed.has(id)))
-      setPrevious(undefined)
+      set({ previous: undefined })
   }
   return {
     studio,
     binding,
     branch,
     newRoot,
-    detach: () => setBinding((old) => ({ references: old.references })),
+    detach: () => set({ binding: { references: binding.references } }),
     referencesOnly: !!(
       refs[0] &&
       !layers &&
@@ -487,7 +477,7 @@ export function useDrawing(reference: string | null) {
     layers,
     parameters,
     exact,
-    setExact,
+    setExact: (exact: boolean) => set({ exact }),
     toggleLayers,
     resetOptions,
     change,
@@ -499,7 +489,7 @@ export function useDrawing(reference: string | null) {
     inputLimits,
     referenceHelp,
     request,
-    pending: submit.isPending,
+    pending: sending,
     previous,
     restore,
     dropped,

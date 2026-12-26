@@ -104,6 +104,32 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it.each([
+  ['takes the focus of the card that opened it', false],
+  ['does not bring up the keyboard of a phone', true],
+])('below a reopened conversation of this visit %s', async (_, coarse) => {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: coarse && query.includes('coarse'),
+    }),
+  )
+  await act(async () =>
+    root.render(
+      <HomeComposer
+        value=""
+        onChange={() => undefined}
+        onSend={() => undefined}
+        request={{ phase: 'idle' }}
+        placement="conversation"
+      />,
+    ),
+  )
+  expect(useHomeStore.getState().selectedConversationId).toBeNull()
+  expect(document.activeElement).toBe(
+    coarse ? document.body : container.querySelector('textarea'),
+  )
+})
+
 it('avoids repeating the model picker as a standalone scope disclosure', async () => {
   await act(async () => root.render(<Surface />))
   expect(useHomeStore.getState().selectedModelId).toBe('model-a')

@@ -48,6 +48,7 @@ VITE_ENABLE_AGENT_EMBED=false npm run build   # 关闭（路由不挂，摇树�
 - **禁止**调用 `apiClient.setAuthToken(...)` —— 会写 localStorage 污染主站登录态。必须用本目录 `apiclient-embed-patch.ts` 暴露的 `setEmbedJwt(...)`。
 - **禁止**恢复 `apiClient.clearAuthState` / `notifyUnauthorized` 的原实现。`installApiClientPatch` 把它们改成内存级、postMessage 级，刻意避开 `auth:logout` 派发与 `window.location.reload`。
 - **禁止**把 JWT 放进 URL / localStorage / sessionStorage / cookie。JWT 仅经 postMessage `embed-init` 注入，存放在 apiClient 内存字段。
+- 画布会在平台域名的 localStorage 里保存一项界面偏好 `agent-editor-view`（节点配置面板的宽度、是否显示小地图），与主站编辑器共用，不含流程、用户或令牌信息。浏览器禁止 iframe 使用存储时，偏好只在本次打开期间有效。
 - **禁止** dispatch 任何全局自定义事件（`auth:logout` 等）。
 - **禁止**直接 `navigate(...)` 跳到 `/agents`、`/auth/login`、`/agent/:id/explore` 等出站路径，统一改成 `postMessage({type:'navigate-request', target:...})` 让宿主决策。
 - Publish, Webhook, settings, and variables are editor-local panels; they must open inside the iframe and must not emit outbound navigation messages.
@@ -75,7 +76,7 @@ iframe 加载 URL：
 | `show`          | ❌   | Capability allowlist for the toolbar and right rail. Default is `save`; `share` is never accepted. |
 | `theme`         | ❌   | 初始主题；可被运行时 `set-theme` 覆盖                                                              |
 | `locale`        | ❌   | 初始语言；可被运行时 `set-locale` 覆盖                                                             |
-| `hide_rail`     | ❌   | `1` / `true` / `yes` 隐藏右栏；默认显示                                                            |
+| `hide_rail`     | ❌   | `1` / `true` / `yes` 隐藏右栏；默认显示。节点配置仍会停靠在画布右侧                                |
 
 **URL 永不携带 JWT 或 DSL 数据**。
 

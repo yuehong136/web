@@ -106,15 +106,34 @@ export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
           references,
           messageId,
           cited:
-            options?.cited ??
-            (previous.reference?.references === references
-              ? previous.reference.cited
-              : undefined),
+            options?.cited !== undefined
+              ? options.cited
+              : previous.reference?.references === references
+                ? previous.reference.cited
+                : undefined,
         },
         returnFocusTargets: origin ?? previous.returnFocusTargets,
       }))
     },
     [resourceScope],
+  )
+  const updateReferences = useCallback(
+    (
+      messageId: string,
+      references: ReferenceChunk[],
+      cited: ReferenceChunk[] | null,
+    ) =>
+      setSelection((previous) => {
+        const open = previous.reference
+        if (open?.messageId !== messageId || open.references === references)
+          return previous
+        const chunk = references.find(({ id }) => id === open.chunk.id)
+        return {
+          ...previous,
+          reference: { ...open, references, cited, chunk: chunk ?? open.chunk },
+        }
+      }),
+    [],
   )
   const viewArtifact = useCallback(
     (artifact: ArtifactRef) => {
@@ -172,10 +191,17 @@ export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
     () => ({
       clearMessage,
       viewReference,
+      updateReferences,
       viewArtifact,
       selectedArtifact: visible.artifact,
     }),
-    [clearMessage, viewReference, viewArtifact, visible.artifact],
+    [
+      clearMessage,
+      viewReference,
+      updateReferences,
+      viewArtifact,
+      visible.artifact,
+    ],
   )
   const setTab = (tab: EvidenceTab) =>
     setSelection((previous) => ({ ...previous, tab }))

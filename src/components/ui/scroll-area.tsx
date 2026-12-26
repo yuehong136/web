@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import './scroll-area.css'
 
 export interface ScrollAreaProps extends React.HTMLAttributes<HTMLDivElement> {
   viewportClassName?: string
@@ -18,7 +19,7 @@ export const ScrollArea: React.FC<ScrollAreaProps> = ({
       <div
         ref={viewportRef}
         className={cn(
-          'scrollbar-thin h-full w-full scrollbar-thumb-line-strong scrollbar-track-fill-muted overflow-auto',
+          'scroll-area-viewport scrollbar-thin h-full w-full scrollbar-thumb-line-strong scrollbar-track-fill-muted overflow-auto',
           viewportClassName,
         )}
       >

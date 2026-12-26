@@ -1,131 +1,46 @@
-import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpRight, Clapperboard } from 'lucide-react'
-import { APIError } from '@/api/client'
-import {
-  awaitingVideo,
-  supportsVideo,
-  videoSizes,
-  videoResolution,
-  type VideoJob,
-  type VideoRequest,
-} from '@/api/videos'
+import { ArrowUpRight, Clapperboard, Undo2 } from 'lucide-react'
+import { awaitingVideo, videoResolution, videoSizes } from '@/api/videos'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { MediaWorkspace } from '@/components/page-templates/media-workspace'
-import { useTenantModels } from '@/hooks/use-model-provider-request'
-import { useDocumentImage } from '@/hooks/use-document-image'
-import { useCreateVideo, useVideoHistory } from '@/hooks/use-video-request'
-import { createSubmissionIds } from '@/lib/submission-ids'
+import { useVideoHistory } from '@/hooks/use-video-request'
 import { ROUTES } from '@/constants'
 import { FrameField } from './frame-field'
+import type { Draft } from './film-draft'
+import { useVideoDraft, type VideoDraft } from './use-video-draft'
 import { VideoHistory } from './video-history'
-
-type Draft = Omit<VideoRequest, 'request_id'>
 
 function isPortrait(size: Draft['size']) {
   const [width, height] = size.split('x').map(Number)
   return height > width
 }
 
-function feedback(error: unknown) {
-  if (error instanceof APIError) {
-    switch (error.status) {
-      case 409:
-        return 'studio.videos.conflict'
-      case 413:
-        return 'studio.videos.invalid'
-      case 422:
-        return 'studio.videos.check'
-      case 404:
-        return 'studio.videos.changed'
-      case 429:
-        return 'studio.videos.queueFull'
-    }
-  }
-  return 'studio.videos.unconfirmed'
-}
-
-function VideoForm({
-  frame,
-  inFlight,
-  checking,
-}: {
-  frame: string | null
-  inFlight: VideoJob[]
-  checking: boolean
-}) {
+function VideoForm({ form }: { form: VideoDraft }) {
   const { t } = useTranslation()
-  const inventory = useTenantModels()
-  const models = inventory.data?.filter(supportsVideo) ?? []
-  const [draft, setDraft] = useState<Draft>({
-    model_id: '',
-    prompt: '',
-    size: '1280x720',
-    seconds: 5,
-    frame_id: frame && /^[a-f0-9]{32}$/.test(frame) ? frame : null,
-  })
-  const [note, setNote] = useState(
-    frame && !draft.frame_id ? 'studio.videos.invalid' : '',
-  )
-  const [keys] = useState(() => createSubmissionIds<Draft>())
-  const [busy, setBusy] = useState(false)
-  const lock = useRef(false)
-  const create = useCreateVideo()
-  const picture = useDocumentImage(
-    draft.frame_id ? { kind: 'runtime', fileId: draft.frame_id } : null,
-  )
-  if (!draft.model_id && models[0])
-    setDraft({
-      ...draft,
-      model_id: models[0].id,
-      size: videoSizes(models[0])[0],
-    })
-  const model = models.find((item) => item.id === draft.model_id)
+  const {
+    inventory,
+    models,
+    model,
+    sizes,
+    draft,
+    change,
+    note,
+    duplicate,
+    disabled,
+    upload,
+    setUpload,
+    promptRef,
+    canSubmit,
+    send,
+    sending,
+    restore,
+  } = form
   const kling = model?.provider_name === 'Kling'
   const frameRatio = kling && !!draft.frame_id
-  const sizes = videoSizes(model)
-  const disabled = busy || create.isPending
-  // A reload must not turn an active render or copy retry into a second purchase.
-  const duplicate = inFlight.find(
-    (job) =>
-      job.model_id === draft.model_id &&
-      job.frame_id === draft.frame_id &&
-      job.prompt === draft.prompt.trim() &&
-      job.seconds === draft.seconds &&
-      job.size === draft.size,
-  )
-  const canSubmit =
-    !checking &&
-    !duplicate &&
-    !!model &&
-    sizes.includes(draft.size) &&
-    !inventory.isError &&
-    !disabled &&
-    !!draft.prompt.trim() &&
-    (!draft.frame_id || !!picture.objectUrl)
-  const change = (patch: Partial<Draft>) => {
-    setDraft((old) => ({ ...old, ...patch }))
-    setNote('')
-  }
-  const send = async () => {
-    if (lock.current || !canSubmit) return
-    lock.current = true
-    const input = { ...draft, prompt: draft.prompt.trim() }
-    setNote('')
-    try {
-      await create.mutateAsync({ ...input, request_id: keys.request(input) })
-      keys.confirm(input)
-      setNote('studio.videos.received')
-    } catch (error) {
-      setNote(feedback(error))
-    } finally {
-      lock.current = false
-    }
-  }
   return (
     <form
       className="space-y-space-base p-space-lg"
@@ -210,9 +125,24 @@ function VideoForm({
           )}
         </div>
         <div className="space-y-space-xs">
-          <Label htmlFor="video-prompt">{t('studio.videos.prompt')}</Label>
+          <div className="flex items-center justify-between gap-space-sm">
+            <Label htmlFor="video-prompt">{t('studio.videos.prompt')}</Label>
+            {restore && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={upload === 'running'}
+                onClick={restore}
+              >
+                <Undo2 />
+                {t('studio.images.restoreDraft')}
+              </Button>
+            )}
+          </div>
           <Textarea
             id="video-prompt"
+            ref={promptRef}
             required
             rows={4}
             className="resize-y leading-relaxed"
@@ -237,7 +167,8 @@ function VideoForm({
           <FrameField
             id={draft.frame_id}
             onChange={(frame_id) => change({ frame_id })}
-            setBusy={setBusy}
+            upload={upload}
+            setUpload={setUpload}
           />
         )}
         <div className="media-workspace-options grid gap-space-base">
@@ -299,7 +230,7 @@ function VideoForm({
         className="w-full"
         size="lg"
         disabled={!canSubmit}
-        loading={create.isPending}
+        loading={sending}
         onClick={(event) => {
           if (event.detail > 1) event.preventDefault()
         }}
@@ -311,7 +242,8 @@ function VideoForm({
         <output className="block text-sm text-warning-fg">
           {t('studio.videos.' + duplicate.status)}
         </output>
-      ) : note === 'studio.videos.received' ? (
+      ) : note === 'studio.videos.received' ||
+        note === 'studio.videos.reused' ? (
         <output className="block text-sm text-fg-muted">{t(note)}</output>
       ) : (
         note && (
@@ -324,26 +256,29 @@ function VideoForm({
   )
 }
 
-export function VideosPage() {
+function VideoWorkspace({ frame }: { frame: string | null }) {
   const history = useVideoHistory()
   const inFlight =
     history.data?.pages.flatMap((page) => page.items.filter(awaitingVideo)) ??
     []
+  const form = useVideoDraft({ frame, inFlight, checking: history.isPending })
+  return (
+    <div className="media-workspace-columns">
+      <aside className="media-workspace-controls">
+        <VideoForm form={form} />
+      </aside>
+      <VideoHistory
+        history={history}
+        reuse={form.disabled ? undefined : form.reuse}
+      />
+    </div>
+  )
+}
 
+export function VideosPage() {
   return (
     <MediaWorkspace kind="videos">
-      {(frame) => (
-        <div className="media-workspace-columns">
-          <aside className="media-workspace-controls">
-            <VideoForm
-              frame={frame}
-              inFlight={inFlight}
-              checking={history.isPending}
-            />
-          </aside>
-          <VideoHistory history={history} />
-        </div>
-      )}
+      {(frame) => <VideoWorkspace frame={frame} />}
     </MediaWorkspace>
   )
 }

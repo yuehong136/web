@@ -9,7 +9,8 @@ import {
   isEditableKeyboardTarget,
   isShortcutAllowedInEditable,
 } from './keyboard'
-import { getDesktopActivityForPath } from './navigation'
+import { getDesktopActivityForPath, getDestinationForPath } from './navigation'
+import { recentDestinations } from './recent-destinations'
 import { CommandRegistry } from './registry'
 import {
   CommandCategory,
@@ -58,6 +59,9 @@ export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
   const setCommandPaletteOpen = React.useCallback((open: boolean) => {
     if (open) {
       if (paletteOpenRef.current) return
+      // A native modal paints over the palette and makes it inert: it would
+      // wait there unseen until that dialog closes.
+      if (document.querySelector('dialog:modal')) return
       paletteOpenRef.current = true
       previousFocus.current =
         document.activeElement instanceof HTMLElement
@@ -76,6 +80,11 @@ export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
       previousFocus.current = null
     })
   }, [])
+
+  React.useEffect(() => {
+    const destination = getDestinationForPath(location.pathname)
+    if (destination) recentDestinations.remember(destination)
+  }, [location.pathname])
 
   React.useEffect(() => {
     if (platform.kind !== PlatformKind.DESKTOP) return

@@ -62,6 +62,12 @@
   }
 }
 
+/* The way the last run took turns up gently; its colour is set on the edge. */
+.react-flow__edge-path.canvas-edge-taken {
+  transition: var(--motion-panel) var(--ease-out);
+  transition-property: stroke, stroke-width;
+}
+
 .react-flow__edge-path.canvas-edge-flowing {
   stroke: var(--color-run-running);
   stroke-width: 2;
@@ -76,4 +82,9 @@
     :not([data-motion='reduced'] *)
   ) {
   animation: canvas-edge-flow 0.6s linear infinite;
+}
+
+/* A note being written lies above the edges, which run over the nodes. */
+.react-flow__node:has([data-note-editor]) {
+  z-index: 1100 !important;
 }

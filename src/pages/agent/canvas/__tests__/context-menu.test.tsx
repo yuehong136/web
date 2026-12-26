@@ -1,5 +1,6 @@
+import { ReactFlowProvider } from '@xyflow/react'
 import { act } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Input } from '@/components/ui/input'
 import { installFloatingDom } from '@/components/ui/__tests__/helpers/floating-dom'
 import {
@@ -11,6 +12,7 @@ import { setProductLanguage } from '@/locales/i18n'
 import { Operator } from '../../constant'
 import useGraphStore from '../../store'
 import type { RAGFlowNodeType } from '../../types'
+import { clearClipboard, copySelection } from '../clipboard'
 import { CanvasContextMenu } from '../context-menu'
 import { duplicateCanvasNode, removeCanvasNode } from '../node/node-actions'
 import { ToolBar } from '../node/toolbar'
@@ -49,6 +51,13 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+const pane = {
+  locked: false,
+  onAddNode: vi.fn(),
+  onAddNote: vi.fn(),
+  onPaste: vi.fn(),
+  onFitView: vi.fn(),
+}
 const selectionChange = vi.fn()
 
 function Flow({ onSelectionChange }: { onSelectionChange: () => void }) {
@@ -56,29 +65,32 @@ function Flow({ onSelectionChange }: { onSelectionChange: () => void }) {
   // recreates the subscription every render and the page cannot settle.
   expect(onSelectionChange).toBe(selectionChange)
   return (
-    <div role="tree">
-      {nodes.map(({ id }) => (
-        <div
-          role="treeitem"
-          aria-selected={false}
-          className="react-flow__node"
-          data-id={id}
-          key={id}
-          tabIndex={0}
-        >
-          {id !== Operator.IterationStart && (
-            <ToolBar
-              id={id}
-              label={id}
-              showRun={id === Operator.Retrieval}
-              showCopy={id === Operator.Message}
-            >
-              <Input aria-label={id} />
-            </ToolBar>
-          )}
-        </div>
-      ))}
-    </div>
+    <ReactFlowProvider>
+      <div role="tree" className="react-flow">
+        <div className="react-flow__pane" />
+        {nodes.map(({ id }) => (
+          <div
+            role="treeitem"
+            aria-selected={false}
+            className="react-flow__node"
+            data-id={id}
+            key={id}
+            tabIndex={0}
+          >
+            {id !== Operator.IterationStart && (
+              <ToolBar
+                id={id}
+                label={id}
+                showRun={id === Operator.Retrieval}
+                showCopy={id === Operator.Message}
+              >
+                <Input aria-label={id} />
+              </ToolBar>
+            )}
+          </div>
+        ))}
+      </div>
+    </ReactFlowProvider>
   )
 }
 
@@ -100,7 +112,7 @@ const contextMenu = (element: HTMLElement) =>
 it('keeps the flow subscription stable and exposes only this node’s actions', async () => {
   const debug = vi.fn()
   await render(
-    <CanvasContextMenu onDebug={debug}>
+    <CanvasContextMenu {...pane} onDebug={debug}>
       <Flow onSelectionChange={selectionChange} />
     </CanvasContextMenu>,
   )
@@ -132,6 +144,102 @@ it('keeps the flow subscription stable and exposes only this node’s actions', 
   expect(useGraphStore.getState().nodes).toHaveLength(nodes.length)
 })
 
+describe('the empty canvas', () => {
+  const element = () =>
+    document.querySelector<HTMLElement>('.react-flow__pane')!
+  const item = (label: string) =>
+    byRole('menuitem').find((entry) => entry.textContent?.startsWith(label))!
+  const isDisabled = (label: string) =>
+    item(label).getAttribute('aria-disabled') === 'true'
+  const show = (props: Partial<typeof pane> = {}) =>
+    render(
+      <CanvasContextMenu {...pane} {...props} onDebug={vi.fn()}>
+        <Flow onSelectionChange={selectionChange} />
+      </CanvasContextMenu>,
+    )
+  const gone = () => vi.waitFor(() => expect(byRole('menu')).toHaveLength(0))
+  beforeEach(() => {
+    for (const action of [pane.onAddNode, pane.onAddNote, pane.onPaste])
+      action.mockClear()
+  })
+  afterEach(clearClipboard)
+
+  it('adds and pastes where it was opened', async () => {
+    await show()
+    await contextMenu(element())
+    expect(byRole('menu')[0].getAttribute('aria-label')).toBe('Canvas')
+    expect(byRole('menuitem').map((entry) => entry.textContent)).toEqual([
+      'Add nodeN',
+      'Add note',
+      'PasteCtrl+V',
+      'Select allCtrl+A',
+      'Fit whole flowShift+1',
+    ])
+    expect(isDisabled('Paste')).toBe(true)
+    await act(async () => item('Add note').click())
+    await gone()
+    expect(pane.onAddNote).toHaveBeenCalledExactlyOnceWith({ x: 100, y: 40 })
+
+    useGraphStore.getState().selectNodeIds([Operator.Message])
+    copySelection()
+    await contextMenu(element())
+    await act(async () => item('Paste').click())
+    await gone()
+    expect(pane.onPaste).toHaveBeenCalledExactlyOnceWith({ x: 100, y: 40 })
+
+    await contextMenu(element())
+    await act(async () => item('Select all').click())
+    expect(
+      useGraphStore.getState().nodes.every(({ selected }) => selected),
+    ).toBe(true)
+  })
+
+  it('leaves the focus to what it opens', async () => {
+    const field = document.createElement('input')
+    document.body.append(field)
+    await show({ onAddNode: pane.onAddNode.mockImplementation(() => {}) })
+    await contextMenu(element())
+    await act(async () => item('Add node').click())
+    await act(async () => field.focus())
+    await gone()
+    expect(pane.onAddNode).toHaveBeenCalledExactlyOnceWith({ x: 100, y: 40 })
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('opens on a long press', async () => {
+    await show()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const event = new Event('touchstart', { bubbles: true })
+      Object.defineProperty(event, 'touches', {
+        value: [{ clientX: 30, clientY: 70 }],
+      })
+      await act(async () => {
+        element().dispatchEvent(event)
+        await vi.advanceTimersByTimeAsync(600)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+    await act(async () => item('Add note').click())
+    expect(pane.onAddNote).toHaveBeenCalledExactlyOnceWith({ x: 30, y: 70 })
+  })
+
+  it('only looks around while the canvas is locked', async () => {
+    await show({ locked: true })
+    await contextMenu(element())
+    for (const label of ['Add node', 'Add note', 'Paste', 'Select all'])
+      expect(isDisabled(label)).toBe(true)
+    expect(isDisabled('Fit whole flow')).toBe(false)
+    await press('Escape', byRole('menu')[0])
+    await gone()
+    await contextMenu(target(Operator.Retrieval))
+    expect(byRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Debug node',
+    ])
+  })
+})
+
 it('protects the entry node and deletes iteration children with the parent', () => {
   duplicateCanvasNode(Operator.Begin)
   removeCanvasNode(Operator.Begin)
@@ -147,7 +255,7 @@ it('protects the entry node and deletes iteration children with the parent', () 
 
 it('observes a stationary touch even when the drag handler consumes it, and cancels on movement or pinch', async () => {
   await render(
-    <CanvasContextMenu onDebug={vi.fn()}>
+    <CanvasContextMenu {...pane} onDebug={vi.fn()}>
       <Flow onSelectionChange={selectionChange} />
     </CanvasContextMenu>,
   )

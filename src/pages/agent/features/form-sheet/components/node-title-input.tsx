@@ -14,6 +14,9 @@ interface NodeTitleInputProps {
 
 export function NodeTitleInput({ node, titleEditable }: NodeTitleInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const editRef = useRef<HTMLButtonElement>(null)
+  // The name was finished with the keyboard, so the focus stays here.
+  const keepFocus = useRef(false)
   const [isEditing, setIsEditing] = useState(false)
   const [draftName, setDraftName] = useState(node?.data?.name || '')
   const { changeNodeName, validateNodeName } = useChangeNodeName()
@@ -31,7 +34,10 @@ export function NodeTitleInput({ node, titleEditable }: NodeTitleInputProps) {
     if (isEditing) {
       inputRef.current?.focus()
       inputRef.current?.select()
+    } else if (keepFocus.current) {
+      editRef.current?.focus()
     }
+    keepFocus.current = false
   }, [isEditing])
 
   const nodeId = node?.id
@@ -66,6 +72,7 @@ export function NodeTitleInput({ node, titleEditable }: NodeTitleInputProps) {
       inputRef.current?.focus()
       inputRef.current?.select()
     }
+    return committed
   }, [commitNodeName])
 
   if (!titleEditable) {
@@ -89,10 +96,14 @@ export function NodeTitleInput({ node, titleEditable }: NodeTitleInputProps) {
           onBlur={handleBlur}
           onChange={(event) => setDraftName(event.target.value)}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
             if (event.key === 'Enter') {
-              handleBlur()
+              keepFocus.current = handleBlur()
             }
             if (event.key === 'Escape') {
+              // Gives up the new name only; the form stays open.
+              event.stopPropagation()
+              keepFocus.current = true
               setDraftName(node?.data?.name || '')
               setIsEditing(false)
             }
@@ -112,10 +123,12 @@ export function NodeTitleInput({ node, titleEditable }: NodeTitleInputProps) {
           t('flow.unnamedNode', 'Untitled node')}
       </div>
       <Button
+        ref={editRef}
         type="button"
         variant="ghost"
         size="icon-sm"
         className="shrink-0 text-fg-muted hover:text-fg"
+        aria-label={t('agent.canvas.panel.rename')}
         onClick={() => setIsEditing(true)}
       >
         <PenLine className="size-3.5" />

@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState, type FC } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FC } from 'react'
 import { usePageEntityTitle } from '@/components/layout/route-document'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { APIError } from '@/api/client-types'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,10 +20,8 @@ import { ROUTES } from '@/constants'
 import {
   SearchExecutionMode,
   SearchSourceMode,
-  type ChunkResult,
   type SearchApp,
 } from '@/types/search'
-import { useChatDraft } from '@/lib/chat/draft-store'
 import {
   stableSelector,
   useTranscript,
@@ -38,18 +36,20 @@ import SearchStarterView from './components/search-starter-view'
 import { SearchTurnList } from './components/search-turn-list'
 import { SearchSettingsDrawer } from './components/search-settings-drawer'
 import SearchMindmapDrawer from './mindmap/mindmap-drawer'
+import { forgetSearchApp } from './hooks/search-session'
 import {
+  canExportSearchSession,
   sameMindmapSource,
   selectCanExport,
   selectMindmapSource,
 } from './hooks/search-transcript'
+import { useRoundChoices } from './hooks/use-round-choices'
+import { useSessionScroll } from './hooks/use-session-scroll'
 import { useSearchExecution } from './hooks/useSearchExecution'
 import { useSearchSettings } from './hooks/useSearchSettings'
-import { toReferenceChunk } from './search-reference-chunk'
-import {
-  canExportSearchSession,
-  downloadSearchSessionMarkdown,
-} from './export/search-session-export'
+
+const loadExport = () => import('./export/search-session-export')
+const prepareExport = () => void loadExport().catch(() => undefined)
 
 export const SearchDetailPage: FC = () => {
   const { search } = useLocation()
@@ -81,6 +81,11 @@ function PrivateSearchDetail() {
       error.status === 429 ||
       error.status >= 500)
   const unavailable = isError && (!searchApp || !transient)
+  const { id: routeId } = useParams()
+  const appId = searchApp?.id ?? routeId
+  useEffect(() => {
+    if (unavailable && !transient && appId) forgetSearchApp(appId)
+  }, [unavailable, transient, appId])
   usePageEntityTitle(unavailable ? undefined : searchApp?.name)
   const identity = JSON.stringify([
     user?.id,
@@ -174,8 +179,16 @@ function SearchSession({
     isSaving,
     isDirty,
   } = useSearchSettings(searchApp)
-  const { transcript, phase, isSearching, search, stop, clear, retrieval } =
-    useSearchExecution(searchApp, appliedConfig)
+  const {
+    session,
+    transcript,
+    phase,
+    isSearching,
+    search,
+    stop,
+    clear,
+    retrieval,
+  } = useSearchExecution(searchApp, appliedConfig)
   // The page follows the rounds' ids and a few facts that stay the same while
   // a summary streams; each round follows itself (`SearchTurnList`). A chunk
   // therefore renders its round, not this page.
@@ -186,16 +199,12 @@ function SearchSession({
   )
   const mindmapSource = useTranscript(transcript, mindmapSourceOf)
 
-  const [docFilterByTurnId, setDocFilterByTurnId] = useState<
-    Record<string, string[] | null>
-  >({})
+  const choices = useRoundChoices(session, turnIds)
+  const scroller = useSessionScroll(session)
   const workspace = useChatWorkspace()!
   // Only the composer follows the text: a key press renders nothing else.
-  const { draft, setText: setQueryDraft } = useChatDraft()
+  const { draft } = session
   const [prefillVersion, setPrefillVersion] = useState(0)
-  const [expandedByTurnId, setExpandedByTurnId] = useState<
-    Record<string, boolean>
-  >({})
   const [mindmapOpen, setMindmapOpen] = useState(false)
   const executionMode = SearchExecutionMode.DEEP_RESEARCH
   const sourceMode = SearchSourceMode.KNOWLEDGE_BASE
@@ -230,24 +239,11 @@ function SearchSession({
 
   const handleClear = useCallback(() => {
     clear()
-    setDocFilterByTurnId({})
     setPrefillVersion((value) => value + 1)
     onClearEvidence()
   }, [clear, onClearEvidence])
 
-  const handleOpenChunkDetail = useCallback(
-    (chunk: ChunkResult, chunks: ChunkResult[]) => {
-      const index = chunks.indexOf(chunk)
-      if (index < 0) return
-      const references = chunks.map(toReferenceChunk)
-      workspace.viewReference(references[index], references)
-    },
-    [workspace],
-  )
-
-  const handleSummaryReference = useCallback<
-    MessagePartsProps['onViewReference']
-  >(
+  const handleViewReference = useCallback<MessagePartsProps['onViewReference']>(
     (chunk, references, options) =>
       workspace.viewReference(chunk, references, options?.messageId, options),
     [workspace],
@@ -259,11 +255,11 @@ function SearchSession({
     (query: string) => {
       const text = draft.getState()
       if (text.trim() !== query.trim() && !text.endsWith(`\n${query}`)) {
-        setQueryDraft(text.trim() ? `${text}\n${query}` : query)
+        draft.setState(text.trim() ? `${text}\n${query}` : query, true)
       }
       setPrefillVersion((prev) => prev + 1)
     },
-    [draft, setQueryDraft],
+    [draft],
   )
 
   const handleBack = useCallback(() => navigate(ROUTES.SEARCH), [navigate])
@@ -285,13 +281,14 @@ function SearchSession({
   )
 
   const exportAppName = searchApp?.name || basicInfo.name
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback(async () => {
     // Read when asked for, so the page does not follow every round's text.
     const turns = transcript.getMessages()
     if (!canExportSearchSession(turns)) return
 
     const now = new Date()
     try {
+      const { downloadSearchSessionMarkdown } = await loadExport()
       downloadSearchSessionMarkdown({
         appName: exportAppName,
         turns,
@@ -305,6 +302,8 @@ function SearchSession({
           answer: t('searchPage.export.document.answer'),
           relatedQuestions: t('searchPage.export.document.relatedQuestions'),
           noSummary: t('searchPage.export.document.noSummary'),
+          sources: t('searchPage.export.document.sources'),
+          untitled: t('searchPage.workspace.mapUntitledDocument'),
         },
       })
       toast.success(t('searchPage.export.success'))
@@ -313,68 +312,8 @@ function SearchSession({
     }
   }, [exportAppName, t, transcript])
 
-  // The ids are the same array until a round is added or the rounds are
-  // cleared, so this runs then and not for a chunk. A new round opens alone;
-  // otherwise the reader's choices are kept.
-  const [previousTurnIds, setPreviousTurnIds] = useState<
-    readonly string[] | null
-  >(null)
-  if (previousTurnIds !== turnIds) {
-    setPreviousTurnIds(turnIds)
-    setExpandedByTurnId((prev) => {
-      if (!turnIds.length) return {}
-
-      const latestTurnId = turnIds[turnIds.length - 1]
-      const isNewTurn = !Object.prototype.hasOwnProperty.call(
-        prev,
-        latestTurnId,
-      )
-
-      const next: Record<string, boolean> = {}
-      if (isNewTurn) {
-        turnIds.forEach((turnId, idx) => {
-          next[turnId] = idx === turnIds.length - 1
-        })
-        return next
-      }
-
-      turnIds.forEach((turnId, idx) => {
-        next[turnId] = prev[turnId] ?? idx === turnIds.length - 1
-      })
-      return next
-    })
-  }
-
-  const handleToggleTurnExpand = useCallback((turnId: string) => {
-    setExpandedByTurnId((prev) => ({ ...prev, [turnId]: !prev[turnId] }))
-  }, [])
-
-  const handleExpandAllTurns = useCallback(() => {
-    setExpandedByTurnId(
-      Object.fromEntries(turnIds.map((turnId) => [turnId, true])),
-    )
-  }, [turnIds])
-
-  const handleCollapseAllTurns = useCallback(() => {
-    setExpandedByTurnId(
-      Object.fromEntries(turnIds.map((turnId) => [turnId, false])),
-    )
-  }, [turnIds])
-
-  const allExpanded = useMemo(
-    () =>
-      turnIds.length > 0 && turnIds.every((turnId) => expandedByTurnId[turnId]),
-    [expandedByTurnId, turnIds],
-  )
-
-  const allCollapsed = useMemo(
-    () =>
-      turnIds.length > 0 &&
-      turnIds.every((turnId) => !expandedByTurnId[turnId]),
-    [expandedByTurnId, turnIds],
-  )
-
   const { refine } = retrieval
+  const { setFilter } = choices
   const handleResultSizeChange = useCallback(
     (turnId: string, size: number) => void refine(turnId, { size }),
     [refine],
@@ -385,10 +324,10 @@ function SearchSession({
   )
   const handleDocFilterChange = useCallback(
     (turnId: string, docIds: string[] | null) => {
-      setDocFilterByTurnId((prev) => ({ ...prev, [turnId]: docIds }))
+      setFilter(turnId, docIds)
       void refine(turnId, { docIds })
     },
-    [refine],
+    [refine, setFilter],
   )
 
   const canOpenMindmap = Boolean(
@@ -436,12 +375,16 @@ function SearchSession({
         onShare={canShare ? openShare : undefined}
         loadingShare={loadingShare}
         onExport={handleExport}
+        onExportIntent={prepareExport}
         onToggleSettings={handleToggleSettings}
       />
 
       <div className="flex min-h-0 flex-1 bg-surface">
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="relative min-h-0 flex-1 overflow-y-auto bg-surface px-space-base py-space-lg">
+          <main
+            ref={scroller}
+            className="relative min-h-0 flex-1 overflow-y-auto bg-surface px-space-base py-space-lg"
+          >
             {!hasTurns ? (
               <SearchStarterView
                 onSearch={handleSearch}
@@ -466,8 +409,8 @@ function SearchSession({
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={handleExpandAllTurns}
-                        disabled={allExpanded}
+                        onClick={() => choices.setAll(true)}
+                        disabled={choices.allExpanded}
                         className="h-7 px-space-sm text-xs"
                       >
                         {t('searchPage.workspace.expandAll')}
@@ -475,8 +418,8 @@ function SearchSession({
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={handleCollapseAllTurns}
-                        disabled={allCollapsed}
+                        onClick={() => choices.setAll(false)}
+                        disabled={choices.allCollapsed}
                         className="h-7 px-space-sm text-xs"
                       >
                         {t('searchPage.workspace.collapseAll')}
@@ -487,20 +430,20 @@ function SearchSession({
 
                 <SearchTurnList
                   transcript={transcript}
-                  expandedByTurnId={expandedByTurnId}
-                  docFilterByTurnId={docFilterByTurnId}
+                  expandedByTurnId={choices.expanded}
+                  docFilterByTurnId={choices.filters}
                   resultSizes={retrieval.sizes}
                   refining={retrieval.pending}
                   refinementErrors={retrieval.errors}
                   sourceOptions={retrieval.sources}
-                  onToggleExpand={handleToggleTurnExpand}
+                  views={session.views}
+                  onToggleExpand={choices.toggle}
                   onDocFilterChange={handleDocFilterChange}
                   onResultSizeChange={handleResultSizeChange}
                   onRetryResults={handleRetryResults}
                   onPrefill={handlePrefill}
                   knowledgeNames={names}
-                  onViewChunkDetail={handleOpenChunkDetail}
-                  onViewSummaryReference={handleSummaryReference}
+                  onViewReference={handleViewReference}
                 />
               </div>
             )}

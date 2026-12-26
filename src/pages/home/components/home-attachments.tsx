@@ -9,6 +9,7 @@ import {
   COMPOSER_PILL_IDLE,
   COMPOSER_PILL_ON,
 } from '@/components/patterns/chat/composer-pill'
+import { UploadFailedHint } from '@/components/patterns/chat/upload-failed-hint'
 
 const loadTray = () => import('./home-attachment-tray')
 const warmTray = () => void loadTray().catch(() => undefined)
@@ -62,20 +63,15 @@ export function HomeAttachmentHint({
         {t('home.attachments.uploadingHint')}
       </span>
     )
-  if (attachments.hasError) {
-    const hint = t('home.attachments.errorHint')
-    return attachments.open ? (
-      <output className="text-danger-fg">{hint}</output>
-    ) : (
-      <button
-        type="button"
-        className="text-danger-fg underline underline-offset-2"
-        onClick={() => attachments.setOpen(true)}
+  if (attachments.hasError)
+    return (
+      <UploadFailedHint
+        trayOpen={attachments.open}
+        onOpenTray={() => attachments.setOpen(true)}
       >
-        {hint}
-      </button>
+        {t('home.attachments.errorHint')}
+      </UploadFailedHint>
     )
-  }
   if (attachments.readyCount > 0)
     return t('home.attachments.ready', { count: attachments.readyCount })
   return null

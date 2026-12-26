@@ -29,6 +29,8 @@ interface RouteRecoveryPageProps {
    * workbench's main area, so the rail and panels stay usable around it.
    */
   placement?: 'screen' | 'surface'
+  /** `h2` where the layout around the page keeps its own h1. */
+  titleAs?: 'h1' | 'h2'
 }
 
 const copyKeys = {
@@ -51,6 +53,7 @@ export function RouteRecoveryPage({
   kind,
   onRetry,
   placement = 'screen',
+  titleAs = 'h1',
 }: RouteRecoveryPageProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -65,9 +68,12 @@ export function RouteRecoveryPage({
     mainRef.current?.focus()
   }, [kind])
 
-  const homeAction = (
+  // Leaving is the way out where nothing else can help, and second to
+  // signing in or trying again where one of those can.
+  const homeAction = (variant?: 'outline') => (
     <Button
       type="button"
+      variant={variant}
       data-route-recovery-action="home"
       onClick={() => navigate(ROUTES.HOME, { replace: true })}
     >
@@ -89,7 +95,7 @@ export function RouteRecoveryPage({
         >
           {t('routeErrors.actions.login')}
         </Button>
-        {homeAction}
+        {homeAction('outline')}
       </>
     )
   } else if (
@@ -105,7 +111,7 @@ export function RouteRecoveryPage({
         >
           {t('routeErrors.actions.retry')}
         </Button>
-        {homeAction}
+        {homeAction('outline')}
       </>
     )
   } else {
@@ -119,7 +125,7 @@ export function RouteRecoveryPage({
         >
           {t('routeErrors.actions.back')}
         </Button>
-        {homeAction}
+        {homeAction()}
       </>
     )
   }
@@ -144,7 +150,7 @@ export function RouteRecoveryPage({
       )}
       <PageErrorState
         className="flex-1"
-        titleAs="h1"
+        titleAs={titleAs}
         title={t(`routeErrors.${copyKey}.title`)}
         description={t(`routeErrors.${copyKey}.description`)}
         icon={<RecoveryIcon className="size-icon-lg" aria-hidden="true" />}

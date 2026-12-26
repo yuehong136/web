@@ -2,6 +2,7 @@ import type { InitialConfigType } from '@lexical/react/LexicalComposer'
 import { LexicalComposer } from '@lexical/react/LexicalComposer'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
+import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin'
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
 import { HeadingNode, QuoteNode } from '@lexical/rich-text'
 import type { EditorState, Klass, LexicalEditor, LexicalNode } from 'lexical'
@@ -23,6 +24,7 @@ import { Variable } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { REPLACE_PROMPT_COMMAND } from './constant'
 import { EnterKeyPlugin } from './enter-key-plugin'
 import { PasteHandlerPlugin } from './paste-handler-plugin'
 import theme from './theme'
@@ -234,6 +236,22 @@ function PromptContent({
   )
 }
 
+/** Applies through the editor rather than its value, so that undo works. */
+function PromptAssistAction({ value }: { value: string }) {
+  const [editor] = useLexicalComposerContext()
+  return (
+    <PromptAssist
+      value={value}
+      onApply={(next) => {
+        editor.dispatchCommand(REPLACE_PROMPT_COMMAND, next)
+        // The dialog hands focus to its button in the next frame. Continue in
+        // the prompt from there: the new text can be edited or undone.
+        requestAnimationFrame(() => requestAnimationFrame(() => editor.focus()))
+      }}
+    />
+  )
+}
+
 export function PromptEditor({
   value,
   onChange,
@@ -307,7 +325,8 @@ export function PromptEditor({
 
   return (
     <div className="space-y-space-xs">
-      <LexicalComposer initialConfig={initialConfig}>
+      {/* A new editor for another node: undo never reaches the last one. */}
+      <LexicalComposer key={nodeId} initialConfig={initialConfig}>
         <RichTextPlugin
           contentEditable={
             <PromptContent
@@ -331,10 +350,7 @@ export function PromptEditor({
               onPathAutoMergeChange={setPathAutoMergeEnabled}
               toolbarAction={
                 multiLine && onChange ? (
-                  <PromptAssist
-                    value={value ?? ''}
-                    onApply={(next) => onChange(next)}
-                  />
+                  <PromptAssistAction value={value ?? ''} />
                 ) : null
               }
             ></PromptContent>
@@ -342,6 +358,8 @@ export function PromptEditor({
           placeholder={null}
           ErrorBoundary={LexicalErrorBoundary}
         />
+        {/* Before the value arrives, so the loaded prompt is where undo stops. */}
+        <HistoryPlugin />
         <ValueSyncPlugin value={value} options={resolvedOptions} />
         <VariablePickerMenuPlugin
           options={resolvedOptions}

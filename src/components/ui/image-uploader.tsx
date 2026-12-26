@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Upload, ImageIcon, Replace, Trash2 } from 'lucide-react'
 import Dropzone, {
   type DropzoneProps,
@@ -113,6 +114,7 @@ export interface ImageUploaderProps extends Omit<
  * 主要用于图片类型分块（Image Chunk）的编辑场景。
  */
 export function ImageUploader(props: ImageUploaderProps) {
+  const { t } = useTranslation()
   const {
     value,
     onValueChange,
@@ -265,7 +267,7 @@ export function ImageUploader(props: ImageUploaderProps) {
                     className="text-danger-fg hover:bg-danger-soft hover:text-danger-fg"
                   >
                     <Trash2 className="mr-1 h-4 w-4" />
-                    移除
+                    {t('common.remove')}
                   </Button>
                 </div>
 
@@ -338,13 +340,15 @@ export function ImageUploader(props: ImageUploaderProps) {
                         : 'var(--color-fg-muted)',
                     }}
                   >
-                    {isDragActive ? '释放以上传' : title || '上传新图片替换'}
+                    {isDragActive
+                      ? t('common.fileUploader.dropCount', { count: 1 })
+                      : title}
                   </p>
                   <p
                     className="text-xs"
                     style={{ color: 'var(--color-fg-subtle)' }}
                   >
-                    {description || 'PNG、JPG、WebP、GIF，最大 10MB'}
+                    {description}
                   </p>
                 </div>
               </div>
@@ -429,7 +433,7 @@ export function ImageUploader(props: ImageUploaderProps) {
                   className="text-danger-fg hover:bg-danger-soft hover:text-danger-fg"
                 >
                   <Trash2 className="mr-1 h-4 w-4" />
-                  移除
+                  {t('common.remove')}
                 </Button>
               </div>
 
@@ -511,15 +515,14 @@ export function ImageUploader(props: ImageUploaderProps) {
                     }}
                   >
                     {isDragActive
-                      ? '释放以上传图片'
-                      : title || '点击或拖拽图片到此处'}
+                      ? t('common.fileUploader.dropCount', { count: 1 })
+                      : title}
                   </p>
                   <p
                     className="text-xs"
                     style={{ color: 'var(--color-fg-subtle)' }}
                   >
-                    {description ||
-                      `支持 PNG、JPG、WebP、GIF，最大 ${formatBytes(maxSize)}`}
+                    {description}
                   </p>
                 </div>
               </div>

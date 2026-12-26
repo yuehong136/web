@@ -58,14 +58,27 @@ export const useChunkListState = () => {
     return undefined
   }, [filterStatus])
 
-  const queryKey = documentKeys.chunkList(
-    docId,
-    page,
-    pageSize,
-    debouncedSearchKeyword,
-    availableInt,
-    kbId,
-  )
+  const pageQuery = (page: number) => ({
+    queryKey: documentKeys.chunkList(
+      docId,
+      page,
+      pageSize,
+      debouncedSearchKeyword,
+      availableInt,
+      kbId,
+    ),
+    meta: { kbId, docId },
+    queryFn: () =>
+      knowledgeAPI.document.listChunks({
+        kb_id: kbId!,
+        doc_id: docId!,
+        page,
+        size: pageSize,
+        keywords: debouncedSearchKeyword || undefined,
+        available_int: availableInt,
+      }),
+  })
+  const currentPage = pageQuery(page)
   const {
     data: chunkListData,
     isFetching,
@@ -74,20 +87,9 @@ export const useChunkListState = () => {
     error,
     refetch: refetchChunkList,
   } = useQuery({
-    queryKey,
+    ...currentPage,
     enabled: Boolean(kbId && docId),
-    meta: { kbId, docId },
     gcTime: 0,
-    queryFn: async () => {
-      return knowledgeAPI.document.listChunks({
-        kb_id: kbId!,
-        doc_id: docId!,
-        page,
-        size: pageSize,
-        keywords: debouncedSearchKeyword || undefined,
-        available_int: availableInt,
-      })
-    },
     placeholderData: (previousData, previousQuery) =>
       previousQuery?.meta?.kbId === kbId && previousQuery?.meta?.docId === docId
         ? previousData
@@ -164,12 +166,22 @@ export const useChunkListState = () => {
     error,
     refetchChunkList,
     readCurrentPage: () => {
-      const state = queryClient.getQueryState<typeof chunkListData>(queryKey)
+      const state = queryClient.getQueryState<typeof chunkListData>(
+        currentPage.queryKey,
+      )
       return state?.status === 'success' &&
         state.fetchStatus === 'idle' &&
         !state.isInvalidated
         ? state.data?.chunks
         : undefined
+    },
+    /** Another page of the same list, kept just long enough to turn to it. */
+    readPage: async (page: number) => {
+      const data = await queryClient.fetchQuery({
+        ...pageQuery(page),
+        gcTime: 5000,
+      })
+      return data.chunks as ChunkData[]
     },
     delayedRefetchChunkList,
   }

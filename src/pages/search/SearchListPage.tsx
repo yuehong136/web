@@ -16,6 +16,7 @@ import { ROUTES } from '@/constants'
 import type { SearchAppListItem } from '@/types/search'
 import CreateSearchDialog from './components/CreateSearchDialog'
 import SearchEmptyState from './components/SearchEmptyState'
+import { forgetSearchApp } from './detail/hooks/search-session'
 import {
   SearchAppCollection,
   SearchFilterBar,
@@ -110,6 +111,7 @@ export const SearchListPage: FC = () => {
     async (target: SearchAppListItem) => {
       try {
         await deleteSearch(target.id)
+        forgetSearchApp(target.id)
         toast.success(t('searchPage.notifications.deleteSuccessTitle'), {
           description: t('searchPage.notifications.deleteSuccessMessage'),
         })

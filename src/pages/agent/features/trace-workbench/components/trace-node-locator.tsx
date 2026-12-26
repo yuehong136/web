@@ -41,9 +41,12 @@ export const TraceCanvasContext = createContext<{
 export function TraceNodeLocator({
   canvasId,
   target,
+  compact = false,
 }: {
   canvasId?: string
   target?: TraceNodeTarget
+  /** The icon alone, for a list where every row has one. */
+  compact?: boolean
 }) {
   const { t } = useTranslation()
   const canvas = useContext(TraceCanvasContext)
@@ -57,18 +60,25 @@ export function TraceNodeLocator({
       </output>
     )
   }
+  const label = t('agent.traceWorkbench.diagnostic.locate')
   return (
     <Button
       type="button"
-      size="sm"
-      variant="outline"
-      className="max-w-full text-xs text-fg"
+      size={compact ? 'icon-sm' : 'sm'}
+      variant={compact ? 'ghost' : 'outline'}
+      className={
+        compact
+          ? 'shrink-0 text-fg-muted hover:text-fg'
+          : 'max-w-full text-xs text-fg'
+      }
+      aria-label={compact ? label : undefined}
+      title={compact ? label : undefined}
       onClick={() => {
         if (!canvas.locate(target)) setMissing(true)
       }}
     >
       <LocateFixed aria-hidden />
-      {t('agent.traceWorkbench.diagnostic.locate')}
+      {!compact && label}
     </Button>
   )
 }

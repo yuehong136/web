@@ -6,14 +6,13 @@ import { FilterBar, type FilterDefinition } from '@/components/patterns'
 import { cn } from '@/lib/utils'
 import { DocumentStatusSummary } from './document-status-summary'
 import { FilterPopover } from '../document-filter-popover'
+import {
+  DOCUMENT_SORTS,
+  type DocumentSort,
+} from '../hooks/document-list-params'
 import type { DocumentListState, FilterCollection } from '../types'
 
-const SORTS = [
-  { value: 'create_time:desc', key: 'newest' },
-  { value: 'create_time:asc', key: 'oldest' },
-  { value: 'name:asc', key: 'name' },
-  { value: 'size:desc', key: 'largest' },
-] as const
+const SORTS = Object.keys(DOCUMENT_SORTS) as DocumentSort[]
 
 const chipOptions = (
   collection: FilterCollection | undefined,
@@ -57,13 +56,13 @@ export function DocumentFilterBar({ listState }: DocumentFilterBarProps) {
       options: chipOptions(byField('type'), format),
     },
   ]
-  const sortValue = `${listState.sortConfig.orderby}:${listState.sortConfig.desc ? 'desc' : 'asc'}`
 
   return (
     <FilterBar
       search={{
         value: listState.searchKeywords,
         onChange: listState.setSearchKeywords,
+        onComposingChange: listState.setSearchComposing,
         placeholder: t('knowledge.documents.searchPlaceholder'),
       }}
       filters={filters}
@@ -71,16 +70,11 @@ export function DocumentFilterBar({ listState }: DocumentFilterBarProps) {
         listState.setFilterValue({ ...value, [key]: next })
       }
       sort={{
-        value: SORTS.some((sort) => sort.value === sortValue)
-          ? sortValue
-          : SORTS[0].value,
-        onChange: (next) => {
-          const [orderby, direction] = next.split(':')
-          listState.setSortConfig({ orderby, desc: direction === 'desc' })
-        },
+        value: listState.sort,
+        onChange: (next) => listState.setSort(next as DocumentSort),
         options: SORTS.map((sort) => ({
-          value: sort.value,
-          label: t(`knowledge.documents.sort.${sort.key}`),
+          value: sort,
+          label: t(`knowledge.documents.sort.${sort}`),
         })),
       }}
       actions={
@@ -92,6 +86,7 @@ export function DocumentFilterBar({ listState }: DocumentFilterBarProps) {
           />
           {metadataCollection?.list.length || metadataCount ? (
             <FilterPopover
+              label={t('knowledge.documents.filters.metadata')}
               filters={metadataCollection ? [metadataCollection] : []}
               value={value}
               onChange={(next) =>

@@ -5,7 +5,10 @@ import {
   captureDocumentStatusRequest,
   type DocumentEnableStatus,
 } from '@/api/knowledge-document-status'
-import { useChangeDocumentStatus } from '@/hooks/use-document-request'
+import {
+  useChangeDocumentStatus,
+  usePendingDocumentStatuses,
+} from '@/hooks/use-document-request'
 import { toast } from '@/lib/toast'
 import type { Document } from '@/types/api'
 import { getDocumentStatusOutcome } from '../utils/status-result'
@@ -15,22 +18,27 @@ export function useDocumentStatusActions(
   onBulkStatus?: (succeededIds: string[]) => void,
 ) {
   const { t } = useTranslation()
-  const { changeStatus, isLoading: isChangingStatus } =
-    useChangeDocumentStatus()
-  const ownerRef = useRef({ active: false, pending: false })
+  const { changeStatus } = useChangeDocumentStatus()
+  const pendingStatuses = usePendingDocumentStatuses(datasetId)
+  // Documents with a change on its way. Only they refuse another one.
+  const ownerRef = useRef({ active: false, busy: new Set<string>() })
   useLayoutEffect(() => {
-    const owner = { active: true, pending: false }
+    const owner = { active: true, busy: new Set<string>() }
     ownerRef.current = owner
     return () => {
       owner.active = false
     }
   }, [datasetId])
 
+  /** Whether every one of the documents was changed. */
   const change = useCallback(
-    async (docIds: string[], status: DocumentEnableStatus, bulk: boolean) => {
+    async (
+      docIds: string[],
+      status: DocumentEnableStatus,
+      single?: Document,
+    ): Promise<boolean> => {
       const owner = ownerRef.current
-      if (!owner.active || owner.pending) return
-      owner.pending = true
+      if (!owner.active || docIds.some((id) => owner.busy.has(id))) return false
       let response: unknown
       let accepted = false
       const request = {
@@ -38,6 +46,7 @@ export function useDocumentStatusActions(
         docIds: [...new Set(docIds)],
         status,
       }
+      for (const id of request.docIds) owner.busy.add(id)
       try {
         const captured = captureDocumentStatusRequest(
           request.datasetId,
@@ -52,7 +61,7 @@ export function useDocumentStatusActions(
           (error.status === 403 || error.code === '109')
         ) {
           if (owner.active) toast.error(t('common.errors.forbidden'))
-          return
+          return false
         }
         response =
           error instanceof APIError &&
@@ -61,12 +70,12 @@ export function useDocumentStatusActions(
             ? error.details
             : undefined
       } finally {
-        owner.pending = false
+        for (const id of request.docIds) owner.busy.delete(id)
       }
-      if (!owner.active) return
+      if (!owner.active) return false
       const outcome = getDocumentStatusOutcome(request, response, accepted)
       const prefix = 'knowledge.documents.toasts.'
-      if (bulk) {
+      if (!single) {
         const operation = status === 1 ? 'bulkEnable' : 'bulkDisable'
         if (outcome.complete) {
           toast.success(
@@ -90,25 +99,24 @@ export function useDocumentStatusActions(
           ),
         )
       } else {
-        toast.error(t(`${prefix}statusToggleError`))
+        const key = `${prefix}${status === 1 ? 'enableFailed' : 'disableFailed'}`
+        toast.error(t(key, { name: single.name }), {
+          id: `document-status:${single.id}`,
+        })
       }
+      return outcome.complete
     },
     [datasetId, changeStatus, onBulkStatus, t],
   )
 
   return {
     handleToggleStatus: useCallback(
-      (doc: Document) => change([doc.id], doc.status === '1' ? 0 : 1, false),
+      (doc: Document) => change([doc.id], doc.status === '1' ? 0 : 1, doc),
       [change],
     ),
-    handleBulkEnable: useCallback(
-      (ids: string[]) => change(ids, 1, true),
-      [change],
-    ),
-    handleBulkDisable: useCallback(
-      (ids: string[]) => change(ids, 0, true),
-      [change],
-    ),
-    isChangingStatus,
+    handleBulkEnable: useCallback((ids: string[]) => change(ids, 1), [change]),
+    handleBulkDisable: useCallback((ids: string[]) => change(ids, 0), [change]),
+    /** Documents being switched, with the state they are switched to. */
+    pendingStatuses,
   }
 }

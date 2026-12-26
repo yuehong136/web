@@ -9,6 +9,7 @@ export default {
         cards: 'Compare',
         views: 'View as',
         metric: 'Metric',
+        columns: 'Columns shown',
         bars: 'Bars',
         line: 'Line',
         previous: 'Previous item',
@@ -158,7 +159,61 @@ export default {
     },
     composer: {
       keyboardHint: 'Enter to send · Shift + Enter for a new line',
+      queueHint: 'Enter to queue · Esc to stop',
+      stopHint: 'Esc to stop',
+      queue: 'Queue for after this reply',
       preparing: 'Preparing the conversation…',
+    },
+    /** Messages written while a reply runs, sent one by one after it. */
+    queue: {
+      title: 'Queued messages',
+      status_one:
+        '{{count}} message queued. It is sent when the reply is complete.',
+      status_other:
+        '{{count}} messages queued. They are sent one by one when the reply is complete.',
+      paused: 'The last reply didn’t finish, so the queue is on hold.',
+      resume: 'Resume queue',
+      sendNow: 'Send now',
+      stopAndSend: 'Stop this reply and send now',
+      edit: 'Edit in the message box',
+      remove: 'Don’t send',
+      placeholder: 'Write what’s next. It’s sent after this reply',
+      files:
+        'Messages with files can’t be queued. Send this one when the reply is complete.',
+    },
+    selection: {
+      label: 'Selected text',
+      hint: 'Press Tab to ask about the selected text or copy it',
+      ask: 'Ask about this',
+    },
+    quote: {
+      label: 'Quoted text',
+      attached: 'With a quote: ',
+      remove: 'Remove quote',
+      placeholder: 'Ask about the quoted text',
+    },
+    figures: {
+      label_one: '{{count}} picture in this answer',
+      label_other: '{{count}} pictures in this answer',
+      previous: 'Previous picture',
+      next: 'Next picture',
+    },
+    research: {
+      searching: 'Searching for {{query}}',
+      searches_one: '{{count}} search',
+      searches_other: '{{count}} searches',
+      kept_one: '{{count}} passage kept',
+      kept_other: '{{count}} passages kept',
+      search: 'Search: {{query}}',
+      check: 'Check whether the passages are enough to answer',
+      questions: 'Questions still to look into',
+      enough: 'Enough found to answer “{{question}}”',
+    },
+    edit: {
+      action: 'Edit question',
+      label: 'Edit your question and ask again',
+      resend: 'Send again',
+      hint: 'Sending again replaces this question and its reply.',
     },
     transcript: { user: 'You', assistant: 'Assistant' },
     thread: {
@@ -232,13 +287,12 @@ export default {
       interrupted:
         'Generation did not finish. The content generated so far has been kept.',
       locallyStopped:
-        'Reception stopped. Content has been kept; server cancellation is unconfirmed.',
+        'Stopped receiving the reply. What arrived is kept and may be incomplete.',
       cancelRequested:
         'Cancellation requested. Waiting for the task to respond.',
       serverCancelled: 'The server confirmed that the task was cancelled.',
       aiFillInvalid:
         'The completed response is not valid form JSON. Adjust the prompt and try again.',
-      aiFillComplete: 'AI fill completed',
       stop: 'Stop receiving',
     },
     diagram: {
@@ -315,6 +369,8 @@ export default {
       loading: 'Loading settings...',
       saveSuccess: 'Settings saved',
       saveError: 'Failed to save settings',
+      unsaved: 'Unsaved changes. Answers use them once saved.',
+      editInStudio: 'Edit in Studio',
       defaultPrologue: "Hi! I'm your assistant. How can I help you?",
       sections: {
         generation: 'Generation settings',

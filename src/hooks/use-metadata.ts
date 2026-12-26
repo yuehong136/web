@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { knowledgeAPI } from '@/api/knowledge'
 import { documentKeys } from '@/hooks/use-document-request'
 import { knowledgeKeys } from '@/hooks/use-knowledge-request'
@@ -138,6 +139,7 @@ export const useMetadataSummary = (
  * 批量更新/删除 Metadata
  */
 export const useBatchUpdateMetadata = () => {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -149,18 +151,14 @@ export const useBatchUpdateMetadata = () => {
       // 使文档列表缓存失效
       queryClient.invalidateQueries({ queryKey: documentKeys.all })
 
-      const messages: string[] = []
-      if (result.updated > 0) {
-        messages.push(`更新了 ${result.updated} 个文档`)
-      }
-      if (messages.length > 0) {
-        toast.success(messages.join('，'))
-      } else {
-        toast.success('操作完成')
-      }
+      toast.success(
+        result.updated > 0
+          ? t('knowledge.metadata.editor.updated', { count: result.updated })
+          : t('common.saved'),
+      )
     },
     onError: () => {
-      toast.error('元数据更新失败')
+      toast.error(t('knowledge.chunks.errors.saveMeta'))
     },
   })
 }
@@ -169,6 +167,7 @@ export const useBatchUpdateMetadata = () => {
  * 更新知识库 Metadata 模板设置
  */
 export const useUpdateKBMetadataSettings = () => {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -179,10 +178,10 @@ export const useUpdateKBMetadataSettings = () => {
       queryClient.invalidateQueries({
         queryKey: knowledgeKeys.detail(variables.kb_id),
       })
-      toast.success('元数据模板已更新')
+      toast.success(t('common.saved'))
     },
     onError: () => {
-      toast.error('元数据模板更新失败')
+      toast.error(t('knowledge.chunks.errors.saveMeta'))
     },
   })
 }
@@ -191,6 +190,7 @@ export const useUpdateKBMetadataSettings = () => {
  * 更新单文档 Metadata 模板设置
  */
 export const useUpdateDocumentMetadataSettings = () => {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -198,10 +198,10 @@ export const useUpdateDocumentMetadataSettings = () => {
       knowledgeAPI.metadata.updateDocumentSettings(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: documentKeys.all })
-      toast.success('文档元数据设置已更新')
+      toast.success(t('common.saved'))
     },
     onError: () => {
-      toast.error('文档元数据设置更新失败')
+      toast.error(t('knowledge.chunks.errors.saveMeta'))
     },
   })
 }

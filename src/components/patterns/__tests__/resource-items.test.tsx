@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
+import { stubExitAnimations } from '@/components/ui/__tests__/helpers/exit-animations'
 import { BulkActionBar } from '../bulk-action-bar'
 import { InlineStats } from '../inline-stats'
 import { ResourceCard, ResourceGrid } from '../resource-card'
@@ -130,6 +131,29 @@ it('shows the bulk toolbar only with a selection and clears it', async () => {
   expect(toolbar.textContent).toContain('2 selected')
   await click(byLabel(toolbar, 'Clear selection')!)
   expect(onClear).toHaveBeenCalledOnce()
+})
+
+it('lets a floating selection toolbar leave without staying usable', async () => {
+  const animations = stubExitAnimations()
+  const bar = (count: number) => (
+    <BulkActionBar count={count} onClear={vi.fn()}>
+      <button type="button">Delete</button>
+    </BulkActionBar>
+  )
+  const shown = () =>
+    view.container.querySelector<HTMLElement>('[data-slot="bulk-action-bar"]')
+  try {
+    await view.render(bar(2))
+    await view.render(bar(0))
+    // What is left is a picture of the bar with its last count.
+    expect(shown()?.textContent).toContain('2 selected')
+    expect(shown()?.inert).toBe(true)
+    expect(shown()?.getAttribute('aria-hidden')).toBe('true')
+    await animations.finish()
+    expect(shown()).toBeNull()
+  } finally {
+    animations.restore()
+  }
 })
 
 it('lists inline stats as terms and values, with tone dots kept decorative', async () => {

@@ -126,7 +126,7 @@ function TraceCollapsibleTrigger({
       {...props}
     >
       {children}
-      <TraceIcon className="transition-transform motion-reduce:transition-none">
+      <TraceIcon className="transition-transform duration-(--motion-panel) ease-(--ease-out) motion-reduce:transition-none">
         <ChevronRight />
       </TraceIcon>
     </CollapsibleTrigger>
@@ -135,25 +135,17 @@ function TraceCollapsibleTrigger({
 
 function TraceCollapsibleContent({
   className,
-  children,
   ...props
 }: SlotProps<typeof CollapsibleContent>) {
   return (
     <CollapsibleContent
       data-slot="trace-collapsible-content"
-      className="min-w-0 overflow-hidden"
+      className={cn(
+        'ms-space-sm mt-2 mb-1 min-w-0 border-s border-line ps-space-md pe-1 leading-relaxed wrap-break-word text-fg-muted',
+        className,
+      )}
       {...props}
-    >
-      <div
-        data-slot="trace-collapsible-content-inner"
-        className={cn(
-          'ms-space-sm mt-2 mb-1 min-w-0 border-s border-line ps-space-md pe-1 leading-relaxed wrap-break-word text-fg-muted',
-          className,
-        )}
-      >
-        {children}
-      </div>
-    </CollapsibleContent>
+    />
   )
 }
 

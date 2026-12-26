@@ -1,0 +1,41 @@
+/* A fade on whichever edge has more to scroll to: none while everything fits,
+   and none where the content starts or ends. Without scroll-driven animations
+   the area simply scrolls. */
+@property --scroll-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --scroll-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-area-viewport {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--scroll-fade-start),
+      black calc(100% - var(--scroll-fade-end)),
+      transparent
+    );
+    animation: scroll-area-fade linear both;
+    animation-timeline: scroll(self);
+  }
+}
+@keyframes scroll-area-fade {
+  0% {
+    --scroll-fade-start: 0px;
+    --scroll-fade-end: 1.25rem;
+  }
+  10%,
+  90% {
+    --scroll-fade-start: 1.25rem;
+    --scroll-fade-end: 1.25rem;
+  }
+  100% {
+    --scroll-fade-start: 1.25rem;
+    --scroll-fade-end: 0px;
+  }
+}

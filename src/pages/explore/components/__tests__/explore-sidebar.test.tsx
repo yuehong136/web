@@ -45,21 +45,17 @@ const handlers = {
   onAppSelect: vi.fn(),
   onCreateConversation: vi.fn(),
   onConversationSelect: vi.fn(),
-  onDeleteConversation: vi.fn(async () => undefined),
-  onConfirmRenameConversation: vi.fn(),
+  onRenameConversation: vi.fn(),
+  onDiscardConversationName: vi.fn(),
+  onDeleteConversation: vi.fn(),
 }
+const failedNames = {}
 
 function Page({ tab = 'workspace' }: { tab?: ExploreTab }) {
   const [, renderAgain] = React.useReducer((count: number) => count + 1, 0)
   const [activeTab, setActiveTab] = React.useState<ExploreTab>(tab)
   const [apps, setApps] = React.useState([app])
-  const [renaming, setRenaming] = React.useState<string | null>(null)
-  const [name, setName] = React.useState('')
   const showTopics = React.useCallback(() => setActiveTab('topics'), [])
-  const rename = React.useCallback((id: string, current: string) => {
-    setRenaming(id)
-    setName(current)
-  }, [])
   return (
     <>
       <ExploreSidebar
@@ -73,21 +69,13 @@ function Page({ tab = 'workspace' }: { tab?: ExploreTab }) {
         dialogConversationsLoading={false}
         dialogConversationsError={null}
         dialogConversationsPaging={paging}
-        renamingConversationId={renaming}
-        newConversationName={name}
+        failedConversationNames={failedNames}
         t={t}
         onTabChange={setActiveTab}
         onTopicsClick={showTopics}
-        onRenameConversation={rename}
-        onNewConversationNameChange={setName}
-        // A new function on every render, as the page passes it.
-        onCloseRenameConversation={() => setRenaming(null)}
         {...handlers}
       />
       <button onClick={renderAgain}>Render the page again</button>
-      <button onClick={() => rename('c-1', 'First conversation')}>
-        Rename the first conversation
-      </button>
       <button
         onClick={() =>
           setApps([app, { ...app, id: 'app-2', name: 'Tide tables' }])
@@ -133,7 +121,7 @@ const tab = (key: string) =>
   )!
 const renameField = () =>
   document.body.querySelector<HTMLInputElement>(
-    'input[aria-label="explore.conversations.renameTitle"]',
+    'input[aria-label="explore.conversations.renameField"]',
   )
 
 beforeEach(async () => {
@@ -176,16 +164,32 @@ it('leaves the panel as drawn when the page renders again, and draws it for a ch
   expect(panelRenders()).toBe(settled + 2)
 })
 
-it('leaves the panel as drawn while a conversation is renamed', async () => {
+it('leaves the panel as drawn while a name is typed in its row', async () => {
   await render(<Page tab="topics" />)
   expect(panel().textContent).toContain('First conversation')
   const settled = panelRenders()
 
-  await click(pageButton('Rename the first conversation'))
+  await click(
+    panel().querySelector<HTMLElement>(
+      'button[aria-label="explore.conversations.actions"]',
+    )!,
+  )
+  await click(
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === 'explore.conversations.rename',
+    )!,
+  )
   expect(renameField()?.value).toBe('First conversation')
   await type(renameField()!, 'Renamed')
   expect(renameField()?.value).toBe('Renamed')
   expect(panelRenders()).toBe(settled)
+
+  await act(async () => renameField()!.blur())
+  expect(handlers.onRenameConversation).toHaveBeenCalledExactlyOnceWith(
+    'c-1',
+    'Renamed',
+    'First conversation',
+  )
 })
 
 it('draws the panel in place, with the page, outside the shell', async () => {

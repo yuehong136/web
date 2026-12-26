@@ -10,6 +10,7 @@ import {
 import { Combobox as Primitive } from '@base-ui/react/combobox'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { inputVariants } from '@/components/ui/input'
+import { popoverMotionClass } from '@/components/ui/overlay-motion'
 import {
   useNearestPortalTheme,
   usePortalContainer,
@@ -72,14 +73,21 @@ export function Combobox({
   const input = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const scope = usePortalContainer()
-  const [popup, setPopup] = useState<{ container?: HTMLElement } | null>(null)
+  // The popup leaves from the container it opened in, with the results it had:
+  // closing resets the search, which would refill the list on its way out.
+  const [popup, setPopup] = useState<{
+    open: boolean
+    container?: HTMLElement
+    items?: ComboboxProps['options']
+  }>({ open: false })
   const [draft, setDraft] = useState(search)
   const [composing, setComposing] = useState(false)
-  const open = popup !== null && !disabled
+  const open = popup.open && !disabled
   const theme = useNearestPortalTheme(input, open)
   const query = draft.trim()
   const pending = open && query !== search
   const busy = composing || pending || loading
+  const items = open ? (busy ? [] : options) : (popup.items ?? options)
   // Escape or an async label lookup restores the selected text without a new
   // focus event. The next keystroke should start a fresh search.
   useLayoutEffect(() => {
@@ -103,10 +111,10 @@ export function Combobox({
       const dialog = input.current?.closest<HTMLDialogElement>('dialog[open]')
       const container =
         dialog && !dialog.contains(scope ?? null) ? dialog : scope
-      setPopup({ container })
+      setPopup({ open: true, container })
       return
     }
-    setPopup(null)
+    setPopup({ ...popup, open: false, items })
     setDraft('')
     setComposing(false)
     onSearchChange('')
@@ -114,13 +122,13 @@ export function Combobox({
 
   const close = useEffectEvent(() => handleOpenChange(false))
   useEffect(() => {
-    if (disabled && popup) close()
-  }, [disabled, popup])
+    if (disabled && popup.open) close()
+  }, [disabled, popup.open])
 
   return (
     <Primitive.Root<ComboboxOption>
       value={value}
-      items={busy ? [] : options}
+      items={items}
       filter={null}
       isItemEqualToValue={sameOption}
       disabled={disabled}
@@ -195,7 +203,7 @@ export function Combobox({
           )}
         </Primitive.Trigger>
       </Primitive.InputGroup>
-      <Primitive.Portal container={popup?.container}>
+      <Primitive.Portal container={popup.container}>
         <Primitive.Positioner
           sideOffset={5}
           className="z-[1000] w-(--anchor-width) max-w-(--available-width)"
@@ -222,7 +230,10 @@ export function Combobox({
               )
                 input.current?.focus()
             }}
-            className="flex max-h-[min(21rem,var(--available-height))] flex-col overflow-hidden rounded-radius-lg border border-line bg-overlay text-sm text-fg shadow-elevation-medium"
+            className={cn(
+              'flex max-h-[min(21rem,var(--available-height))] flex-col overflow-hidden rounded-radius-lg border border-line bg-overlay text-sm text-fg shadow-elevation-medium',
+              popoverMotionClass,
+            )}
           >
             <Primitive.Empty className="text-center text-fg-muted not-empty:p-space-md">
               {busy ? loadingText : !error && emptyText}

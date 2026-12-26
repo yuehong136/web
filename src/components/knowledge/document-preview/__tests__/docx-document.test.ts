@@ -22,6 +22,10 @@ describe('Word page renderer', () => {
     expect(html).not.toContain('EVIL ALTCHUNK')
     expect(doc.querySelector('meta')?.content).toContain("default-src 'none'")
     expect(doc.head.querySelectorAll('style').length).toBeGreaterThan(1)
+    // The mark of a cited passage is the document's own style, so neither the
+    // policy nor the sandbox has to let anything in for it.
+    expect(html).toContain('::highlight(source-passage-current)')
+    expect(doc.querySelector('meta')?.content).not.toContain('script-src')
   })
   it('rejects legacy Word and empty inputs', async () => {
     await expect(renderDocxDocument(new ArrayBuffer(0))).rejects.toThrow()

@@ -171,8 +171,18 @@ function SearchDocFilterRail({
                   >
                     {name}
                   </span>
-                  <span className="text-xs text-fg-muted tabular-nums">
-                    {doc.count}
+                  <span
+                    className="text-xs text-fg-muted tabular-nums"
+                    title={t('searchPage.workspace.documentMatches', {
+                      count: doc.count,
+                    })}
+                  >
+                    <span aria-hidden>{doc.count}</span>
+                    <span className="sr-only">
+                      {t('searchPage.workspace.documentMatches', {
+                        count: doc.count,
+                      })}
+                    </span>
                   </span>
                 </Label>
                 {docAggs.length > 1 && (

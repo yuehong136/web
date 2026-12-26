@@ -1,54 +1,73 @@
+import { useActiveCitation } from '@/components/chat/chat-workspace-context'
 import { ReferenceMetadataBadges } from '@/components/chat/reference-metadata-badges'
+import { SourceTile } from '@/components/chat/source-tile'
 import { CHUNK_CONTENT_PURIFY } from '@/components/knowledge/chunk-content'
 import { useTranslation } from 'react-i18next'
 import { memo, useState, type FC } from 'react'
 import { ChevronDown, ChevronUp, PanelRight } from 'lucide-react'
-import { FileKindTile } from '@/components/patterns/file-kind-tile'
 import { Button } from '@/components/ui/button'
 import { SafeHtml } from '@/components/ui/safe-html'
 import { cn } from '@/lib/utils'
-import type { ChunkResult } from '@/types/search'
+import type { ReferenceChunk } from '@/utils/reference-replacer'
+import type { SearchPassage } from '../search-evidence'
 import { SearchScoreBars } from './search-score-bars'
 
 interface SearchChunkListProps {
-  chunks: ChunkResult[]
+  passages: SearchPassage[]
+  /** The answer is known, so what it does not cite can be said. */
+  settled: boolean
   isLoading: boolean
-  onViewDetail: (chunk: ChunkResult, allChunks: ChunkResult[]) => void
+  onViewDetail: (chunk: ReferenceChunk) => void
 }
 
 // Retrieval hits arrive as <em>/<mark>; render them as highlighter marks.
 const HIT_MARKS =
   '[&_:is(em,mark)]:rounded-radius-sm [&_:is(em,mark)]:bg-highlight-bg [&_:is(em,mark)]:px-space-2xs [&_:is(em,mark)]:font-medium [&_:is(em,mark)]:text-highlight-fg [&_:is(em,mark)]:not-italic'
 
-/** One retrieved passage: rank, scores, the matched text and its file. */
+/**
+ * One passage: its number in the answer if it is cited there, its file, scores
+ * and the matched text. Its rank is not shown: a number here is a citation.
+ */
 const SearchChunkCard: FC<{
-  chunk: ChunkResult
-  index: number
-  allChunks: ChunkResult[]
-  onViewDetail: (chunk: ChunkResult, allChunks: ChunkResult[]) => void
-}> = ({ chunk, index, allChunks, onViewDetail }) => {
+  passage: SearchPassage
+  settled: boolean
+  onViewDetail: (chunk: ReferenceChunk) => void
+}> = ({ passage: { chunk, number, highlight }, settled, onViewDetail }) => {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
-  const rawContent =
-    chunk.highlight || chunk.content_with_weight || chunk.text || ''
+  const open = useActiveCitation() === chunk
+  const rawContent = highlight || chunk.content || ''
   const longContent = rawContent.length > 400
   const documentName =
-    chunk.docnm_kwd || t('searchPage.workspace.mapUntitledDocument')
+    chunk.document_name || t('searchPage.workspace.mapUntitledDocument')
 
   return (
-    <article className="flex min-w-0 flex-col gap-space-sm rounded-radius-xl border border-line-subtle bg-surface p-space-base wrap-anywhere transition-colors hover:border-line-strong">
+    <article
+      aria-current={open || undefined}
+      className="flex min-w-0 flex-col gap-space-sm rounded-radius-xl border border-line-subtle bg-surface p-space-base wrap-anywhere transition-colors hover:border-line-strong aria-[current=true]:border-line-focus"
+    >
       <div className="flex flex-wrap items-start justify-between gap-space-base">
         <div className="flex max-w-full min-w-0 items-center gap-space-sm">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-radius-md bg-sunken font-mono text-xs font-semibold text-fg">
-            {index + 1}
-          </span>
-          <FileKindTile name={documentName} size="sm" />
+          {number !== undefined && (
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-radius-md bg-citation-bg text-xs font-semibold text-citation-fg tabular-nums">
+              <span className="sr-only">
+                {t('chat.aiWorkspace.sourceNumber', { number })}
+              </span>
+              <span aria-hidden>{number}</span>
+            </span>
+          )}
+          <SourceTile chunk={chunk} size="sm" />
           <span
             className="min-w-0 truncate text-sm font-medium text-fg"
             title={documentName}
           >
             {documentName}
           </span>
+          {settled && number === undefined && (
+            <span className="shrink-0 text-xs text-fg-subtle">
+              {t('chat.aiWorkspace.notCited')}
+            </span>
+          )}
         </div>
         <SearchScoreBars chunk={chunk} />
       </div>
@@ -91,7 +110,7 @@ const SearchChunkCard: FC<{
           variant="ghost"
           size="sm"
           className="ms-auto shrink-0 text-xs"
-          onClick={() => onViewDetail(chunk, allChunks)}
+          onClick={() => onViewDetail(chunk)}
         >
           <PanelRight className="size-icon-sm" aria-hidden="true" />
           {t('searchPage.workspace.details')}
@@ -102,7 +121,8 @@ const SearchChunkCard: FC<{
 }
 
 const SearchChunkList: FC<SearchChunkListProps> = ({
-  chunks,
+  passages,
+  settled,
   isLoading,
   onViewDetail,
 }) => {
@@ -128,7 +148,7 @@ const SearchChunkList: FC<SearchChunkListProps> = ({
     )
   }
 
-  if (!chunks.length) {
+  if (!passages.length) {
     return (
       <p className="rounded-radius-xl border border-dashed border-line bg-sunken p-space-base text-sm text-fg-muted">
         {t('searchPage.workspace.noResults')}
@@ -138,12 +158,11 @@ const SearchChunkList: FC<SearchChunkListProps> = ({
 
   return (
     <div className="min-w-0 space-y-space-sm">
-      {chunks.map((chunk, index) => (
+      {passages.map((passage, index) => (
         <SearchChunkCard
-          key={`${chunk.chunk_id || chunk.doc_id || 'chunk'}-${index}`}
-          chunk={chunk}
-          index={index}
-          allChunks={chunks}
+          key={passage.chunk.id || index}
+          passage={passage}
+          settled={settled}
           onViewDetail={onViewDetail}
         />
       ))}

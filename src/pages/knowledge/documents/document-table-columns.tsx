@@ -21,7 +21,8 @@ import {
 interface UseDocumentTableColumnsProps {
   /** Path of a document's chunk page; the name links there. */
   chunksHref: (doc: Document) => string
-  statusPending?: boolean
+  /** Documents being switched on or off, with the state they are going to. */
+  pendingStatuses: ReadonlyMap<string, string>
   onToggleStatus: (doc: Document) => void
   onShowChunkMethodModal: (doc: Document) => void
   /** Retry from a failed status (may ask to confirm a re-parse). */
@@ -74,7 +75,7 @@ function DocumentNameCell({
 export function useDocumentTableColumns({
   chunksHref,
   onToggleStatus,
-  statusPending,
+  pendingStatuses,
   onShowChunkMethodModal,
   onRetryParse,
   onShowParseLog,
@@ -151,7 +152,7 @@ export function useDocumentTableColumns({
               {t('knowledge.documents.table.retrieval')}
               <DocumentEnableSwitch
                 document={record}
-                disabled={statusPending}
+                pendingStatus={pendingStatuses.get(record.id)}
                 onToggle={() => onToggleStatus(record)}
               />
             </div>
@@ -181,7 +182,7 @@ export function useDocumentTableColumns({
         cell: (record) => (
           <DocumentEnableSwitch
             document={record}
-            disabled={statusPending}
+            pendingStatus={pendingStatuses.get(record.id)}
             onToggle={() => onToggleStatus(record)}
           />
         ),
@@ -193,7 +194,7 @@ export function useDocumentTableColumns({
       onShowParseLog,
       onShowChunkMethodModal,
       onToggleStatus,
-      statusPending,
+      pendingStatuses,
       t,
     ],
   )

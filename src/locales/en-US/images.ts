@@ -64,6 +64,8 @@ export const images = {
   splitCharge:
     '{{model}} may return up to {{max}} images including the base. Each output is billed.',
   drop: 'Drop to add references',
+  dropReference: 'Drag here to use as a reference',
+  noReferences: 'This model doesn’t accept reference images.',
   modelSize:
     'This size is outside the model limits. Choose a preset or check the size panel.',
   layerSize: 'For layers, choose a resolution preset or use the model default.',
@@ -84,6 +86,7 @@ export const images = {
   pickCompare: 'Select for comparison',
   deleteBatch: 'Delete batch',
   openWork: 'View image',
+  copyPrompt: 'Copy prompt',
   layerFiles: 'Layers · {{count}}',
   candidate: 'Option {{index}} of {{count}}',
   viewFiles: 'View layers',
@@ -178,6 +181,7 @@ export const images = {
   chat: 'Chat',
   queued: 'Queued',
   running: 'Generating…',
+  elapsed: 'Elapsed time {{time}}',
   unknown:
     'The outcome is unknown. Check usage before submitting again as you may have been charged.',
   failed: 'Generation failed. Check your settings and try again.',

@@ -102,7 +102,8 @@ const DocumentPreviewHeader: FC<{
 export const DocumentPreview: FC<DocumentPreviewProps> = ({
   resource,
   docName,
-  highlights,
+  location,
+  onLocate,
   className,
   onClose,
   hideHeader = false,
@@ -155,7 +156,8 @@ export const DocumentPreview: FC<DocumentPreviewProps> = ({
             <PdfPreview
               objectUrl={resource.objectUrl}
               sourceUrl={resource.sourceUrl}
-              highlights={highlights}
+              location={location}
+              onLocate={onLocate}
             />
           </Suspense>
         )
@@ -177,8 +179,11 @@ export const DocumentPreview: FC<DocumentPreviewProps> = ({
       case 'docx':
         return (
           <DocxPreview
+            key={resource.sourceUrl}
             arrayBuffer={resource.arrayBuffer}
             sourceUrl={resource.sourceUrl}
+            location={location}
+            onLocate={onLocate}
           />
         )
       case 'xlsx':
@@ -186,29 +191,51 @@ export const DocumentPreview: FC<DocumentPreviewProps> = ({
           <ExcelPreview
             arrayBuffer={resource.arrayBuffer}
             sourceUrl={resource.sourceUrl}
+            hasLocation={Boolean(location)}
           />
         )
       case 'pptx':
         return (
           <PptPreview
+            key={resource.sourceUrl}
             arrayBuffer={resource.arrayBuffer}
             sourceUrl={resource.sourceUrl}
+            location={location}
+            onLocate={onLocate}
           />
         )
       case 'txt':
         return (
-          <TxtPreview content={resource.text} sourceUrl={resource.sourceUrl} />
+          <TxtPreview
+            key={resource.sourceUrl}
+            content={resource.text}
+            sourceUrl={resource.sourceUrl}
+            location={location}
+            onLocate={onLocate}
+          />
         )
       case 'md':
         return (
-          <MdPreview content={resource.text} sourceUrl={resource.sourceUrl} />
+          <MdPreview
+            key={resource.sourceUrl}
+            content={resource.text}
+            sourceUrl={resource.sourceUrl}
+            location={location}
+            onLocate={onLocate}
+          />
         )
       case 'csv':
         return (
-          <CsvPreview content={resource.text} sourceUrl={resource.sourceUrl} />
+          <CsvPreview
+            key={resource.sourceUrl}
+            content={resource.text}
+            sourceUrl={resource.sourceUrl}
+            location={location}
+            onLocate={onLocate}
+          />
         )
     }
-  }, [canDownload, docName, highlights, resource, t])
+  }, [canDownload, docName, location, onLocate, resource, t])
 
   return (
     <div className={cn('flex h-full flex-col bg-canvas', className)}>
@@ -226,4 +253,5 @@ export const DocumentPreview: FC<DocumentPreviewProps> = ({
   )
 }
 
-export type { DocumentPreviewProps, FileType, RawHighlight } from './types'
+export { PassageNotice } from './components/passage-controls'
+export type { DocumentPreviewProps, FileType, OnLocate } from './types'

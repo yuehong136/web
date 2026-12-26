@@ -15,3 +15,10 @@ export const sameRequestIdentity = (
   left.user?.tenant_id === right.user?.tenant_id &&
   left.tenant?.id === right.tenant?.id &&
   left.isAuthenticated === right.isAuthenticated
+
+/** The person and the tenant, whatever the token: what someone wrote is theirs. */
+export const requestOwner = ({
+  user,
+  tenant,
+}: Pick<RequestIdentity, 'user' | 'tenant'>) =>
+  [user?.id, user?.tenant_id, tenant?.id].join(':')

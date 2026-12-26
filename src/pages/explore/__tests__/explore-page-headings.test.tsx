@@ -83,7 +83,9 @@ vi.mock('../hooks/use-dialog-conversations', () => ({
 }))
 vi.mock('@/pages/explore/hooks/use-explore-conversation', async () => {
   const { createTranscriptStore } = await import('@/lib/chat/transcript-store')
+  const { createMessageQueue } = await import('@/lib/chat/message-queue')
   const transcript = createTranscriptStore([])
+  const queue = createMessageQueue()
   return {
     useExploreConversation: () => ({
       transcript,
@@ -91,6 +93,8 @@ vi.mock('@/pages/explore/hooks/use-explore-conversation', async () => {
       setSelectedConversationDetail: vi.fn(),
       activeConversationKey: undefined,
       isStreaming: false,
+      ended: null,
+      queue,
       isLoadingConversation: false,
       captureSession: () => () => true,
       resetConversation: vi.fn(),

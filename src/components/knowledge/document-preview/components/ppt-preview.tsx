@@ -2,14 +2,23 @@ import { memo, useEffect, useRef, useState, type FC } from 'react'
 import { Presentation, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui'
+import type { SourceLocation } from '@/lib/knowledge/source-location'
 import { cn } from '@/lib/utils'
+import type { OnLocate } from '../types'
+import { PassageControls, PassageNotice } from './passage-controls'
+import { areaOf, scrollTarget, scrollToPlace } from './passage-places'
 import { ErrorState, LoadingState } from './preview-state'
+import { useRenderedPassage } from './use-passage'
 import '@/components/knowledge/document-preview/components/ppt-preview.css'
+
+const SLIDE = '.pptx-preview-slide-wrapper'
 
 const PptPreviewInner: FC<{
   arrayBuffer?: ArrayBuffer
   sourceUrl: string
-}> = ({ arrayBuffer, sourceUrl }) => {
+  location?: SourceLocation
+  onLocate?: OnLocate
+}> = ({ arrayBuffer, sourceUrl, location, onLocate }) => {
   const { t } = useTranslation()
   const measureRef = useRef<HTMLDivElement>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -17,6 +26,29 @@ const PptPreviewInner: FC<{
   const [failed, setFailed] = useState(false)
   const [slideCount, setSlideCount] = useState(0)
   const [zoom, setZoom] = useState(100)
+  const scrollerRef = useRef<HTMLDivElement>(null)
+
+  // A slide is the smallest place the parser reports for a presentation.
+  const passage = useRenderedPassage({
+    location,
+    onLocate,
+    frame: scrollerRef,
+    rendered: loading ? null : arrayBuffer,
+    find: ({ slide }) => {
+      const target =
+        slide && wrapperRef.current?.querySelectorAll(SLIDE)[slide - 1]
+      return target ? [[target]] : []
+    },
+    reveal: (places, animate) => {
+      const area = areaOf(places)
+      if (scrollerRef.current && area)
+        scrollToPlace(
+          scrollerRef.current,
+          scrollTarget(scrollerRef.current, area),
+          animate,
+        )
+    },
+  })
 
   useEffect(() => {
     let mounted = true
@@ -37,7 +69,7 @@ const PptPreviewInner: FC<{
         }
         if (!mounted || !measureRef.current || !wrapperRef.current) return
 
-        const slideWidth = Math.max(measureRef.current.clientWidth - 64, 480)
+        const slideWidth = Math.max(measureRef.current.clientWidth - 64, 280)
         const slideHeight = Math.round((slideWidth * 9) / 16)
 
         const pptPreviewer = pptxPreview.init(wrapperRef.current, {
@@ -47,9 +79,7 @@ const PptPreviewInner: FC<{
         await pptPreviewer.preview(arrayBuffer)
 
         if (mounted) {
-          const slides = wrapperRef.current?.querySelectorAll(
-            '.slide-wrapper, [class*="slide"]',
-          )
+          const slides = wrapperRef.current?.querySelectorAll(SLIDE)
           setSlideCount(slides?.length ?? 0)
           setLoading(false)
         }
@@ -94,6 +124,11 @@ const PptPreviewInner: FC<{
             <span className="text-sm">{t('knowledge.preview.loading')}</span>
           )}
         </div>
+        <PassageControls
+          index={passage.index}
+          count={passage.count}
+          onGo={passage.go}
+        />
         <div className="flex items-center gap-space-xs">
           <Button
             variant="ghost"
@@ -128,7 +163,11 @@ const PptPreviewInner: FC<{
         </div>
       </div>
 
-      <div className="ppt-scroll-area relative flex-1 overflow-auto">
+      {passage.count === 0 && <PassageNotice reason="missing" />}
+      <div
+        ref={scrollerRef}
+        className="ppt-scroll-area relative flex-1 overflow-auto"
+      >
         {loading && (
           <div className="absolute inset-0 z-10">
             <LoadingState message={t('knowledge.preview.loadingPpt')} />

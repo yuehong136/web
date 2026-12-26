@@ -351,6 +351,14 @@ it.each([
   async (value, display, wireValue) => {
     await open()
     await input(numeric('Overlap percentage'), value)
+    // The field keeps what is typed and settles it on leaving, as pressing Save
+    // does in a browser.
+    expect(numeric('Overlap percentage').value).toBe(value)
+    await act(async () =>
+      numeric('Overlap percentage').dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true }),
+      ),
+    )
     expect(numeric('Overlap percentage').value).toBe(display)
     await save()
     await waitForState(() => expect(modal.open).toBe(false))

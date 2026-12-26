@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
-import { Check, Copy, ExternalLink } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { BookOpen, Check, Copy, ExternalLink } from 'lucide-react'
 import { Watermark } from '@/components/ui/watermark'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -15,13 +15,13 @@ import {
 import { useTypedTranslation } from '@/locales/use-typed-translation'
 import { cn, copyToClipboard } from '@/lib/utils'
 import { toast } from '@/lib/toast'
-import { useAuthStore } from '@/stores'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
-import { getCitationNumber } from './citation-utils'
+import { getCitationNumber, isCitedChunk } from './citation-utils'
 import { CitationPager } from './citation-pager'
 import { EvidenceScoreBars } from './evidence-score'
 import { EvidenceChunkRow } from './evidence-chunk-list'
 import { SourceTile } from './source-tile'
+import { useSourceWatermark } from './use-source-watermark'
 import { HighlightText } from '@/components/knowledge/HighlightText'
 import { markedChunkHtml } from '@/components/chat/reference-highlight'
 import '@/styles/typography.css'
@@ -29,8 +29,12 @@ import '@/styles/typography.css'
 export interface EvidenceSourceDetailProps {
   chunk: ReferenceChunk
   references: ReferenceChunk[]
-  cited?: ReferenceChunk[]
+  cited?: ReferenceChunk[] | null
   onSelectChunk: (chunk: ReferenceChunk) => void
+  /** Shows the document beside the answer instead of in a new tab. */
+  onOpenOriginal?: () => void
+  /** The reader is about to show interest in the original. */
+  onOriginalIntent?: () => void
 }
 
 const PILL =
@@ -43,19 +47,13 @@ export function EvidenceSourceDetail({
   references,
   cited,
   onSelectChunk,
+  onOpenOriginal,
+  onOriginalIntent,
 }: EvidenceSourceDetailProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { t: tw } = useTypedTranslation('chat.aiWorkspace')
-  const user = useAuthStore((state) => state.user)
   const [copied, setCopied] = useState<string | null>(null)
-  const locale = i18n.resolvedLanguage ?? i18n.language
-  const watermarkContent = useMemo(
-    () => [
-      user?.email || user?.nickname || '',
-      new Intl.DateTimeFormat(locale).format(new Date()),
-    ],
-    [user?.email, user?.nickname, locale],
-  )
+  const watermarkContent = useSourceWatermark()
   const content = chunk.content ?? ''
   // Matched words, when the search engine reported them.
   const marked = markedChunkHtml(chunk)
@@ -71,15 +69,18 @@ export function EvidenceSourceDetail({
     }
   }, [content, plain, t])
   const number = getCitationNumber(chunk, references)
-  const isCited = !cited || cited.includes(chunk)
+  const isCited = isCitedChunk(chunk, cited)
   const sequence = cited?.length ? cited : references
   const position = sequence.indexOf(chunk)
   const others = references.filter((item) => item !== chunk)
   const name = chunk.document_name || t('sources.unknownDocument')
   const original = getOriginalSource(chunk)
   const link = original && getOriginalSourceLink(original)
+  const opensHere = Boolean(onOpenOriginal) && original?.kind === 'document'
   const where = [
-    isCited ? tw('sourceNumber', { number }) : tw('notCited'),
+    isCited
+      ? tw('sourceNumber', { number })
+      : isCited === false && tw('notCited'),
     chunk.doc_type === 'table' || chunk.doc_type === 'image'
       ? t(`reference.docType.${chunk.doc_type}`)
       : null,
@@ -133,16 +134,36 @@ export function EvidenceSourceDetail({
           )}
         </Watermark>
         <div className="flex flex-wrap items-center gap-space-sm">
+          {opensHere && (
+            <Button
+              size="sm"
+              variant="outline"
+              className={PILL}
+              data-open-original
+              onClick={onOpenOriginal}
+              onPointerEnter={onOriginalIntent}
+              onFocus={onOriginalIntent}
+            >
+              <BookOpen aria-hidden className="size-icon-xs" />
+              {t('sources.viewDocument')}
+            </Button>
+          )}
           {link ? (
-            <Button asChild variant="outline" size="sm" className={PILL}>
+            <Button
+              asChild
+              variant="outline"
+              size={opensHere ? 'icon-sm' : 'sm'}
+              className={opensHere ? 'rounded-radius-full' : PILL}
+            >
               <a
                 href={link.href}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={t(link.hintKey)}
+                aria-label={opensHere ? t(link.hintKey) : undefined}
               >
                 <ExternalLink aria-hidden className="size-icon-xs" />
-                {t(link.labelKey)}
+                {!opensHere && t(link.labelKey)}
               </a>
             </Button>
           ) : (
@@ -190,7 +211,7 @@ export function EvidenceSourceDetail({
                 <EvidenceChunkRow
                   chunk={item}
                   references={references}
-                  cited={!cited || cited.includes(item)}
+                  cited={isCitedChunk(item, cited)}
                   onSelect={onSelectChunk}
                 />
               </li>

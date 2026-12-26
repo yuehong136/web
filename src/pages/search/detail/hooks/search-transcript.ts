@@ -8,7 +8,6 @@ import {
   type ChunkResult,
   type SearchTurn,
 } from '@/types/search'
-import { canExportSearchSession } from '../export/search-session-export'
 
 /**
  * The rounds of one search session. They live in the store the chat surfaces
@@ -33,6 +32,11 @@ export const stopStreamingTurns = (turns: SearchTurn[]): SearchTurn[] =>
 
 // What the page reads from the rounds. Each keeps its value while a chunk only
 // grows a summary, so the page has nothing to render per chunk.
+
+/** Kept here, not with the export, which loads when it is asked for. */
+export const canExportSearchSession = (
+  turns: readonly Pick<SearchTurn, 'isStreaming'>[],
+): boolean => turns.length > 0 && turns.every((turn) => !turn.isStreaming)
 
 export const selectCanExport = (state: SearchTranscriptState) =>
   canExportSearchSession(state.messages)

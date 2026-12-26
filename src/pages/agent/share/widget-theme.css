@@ -8,9 +8,27 @@
   --color-fg: var(--widget-text);
   --color-fg-muted: var(--widget-text);
   --color-fg-subtle: color-mix(in srgb, var(--widget-text), transparent 25%);
+  --color-line-subtle: color-mix(in srgb, var(--widget-text), transparent 92%);
+  --color-line: color-mix(in srgb, var(--widget-text), transparent 88%);
+  --color-line-strong: color-mix(in srgb, var(--widget-text), transparent 78%);
+  --color-fill-hover: color-mix(in srgb, var(--widget-text), transparent 95%);
+  --color-fill-muted: color-mix(in srgb, var(--widget-text), transparent 95%);
+  --color-danger-fg: color-mix(
+    in srgb,
+    var(--color-danger-solid),
+    var(--widget-text) 25%
+  );
   --color-accent-fg: var(--widget-accent);
+  --color-accent-solid: var(--widget-accent);
+  --color-accent-on-solid: var(--widget-accent-text);
+  --color-accent-soft: color-mix(
+    in srgb,
+    var(--widget-accent),
+    var(--widget-background) 90%
+  );
   --color-action-bg: var(--widget-accent);
   --color-action-bg-hover: color-mix(in srgb, var(--widget-accent), black 12%);
+  --color-action-fg: var(--widget-accent-text);
 }
 
 .agent-widget-theme .widget-launcher,

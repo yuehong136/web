@@ -77,8 +77,10 @@ it('groups files in API order and reports the exact path without taking over sel
   expect(host.querySelector('button button')).toBeNull()
   const folder = row('docs/')
   expect(folder.getAttribute('aria-expanded')).toBe('true')
-  const list = document.getElementById(folder.getAttribute('aria-controls')!)
-  expect(list?.tagName).toBe('UL')
+  const list = document
+    .getElementById(folder.getAttribute('aria-controls')!)
+    ?.querySelector('ul')
+  expect(list?.getAttribute('aria-label')).toBe('docs')
   expect(list?.contains(row('docs/api/v2.json'))).toBe(true)
   expect(current()).toEqual([row('docs/start.md')])
   await act(async () => row('examples/start.md').click())

@@ -117,20 +117,27 @@ const FormLabel = React.forwardRef<HTMLLabelElement, FormLabelProps>(
     const label = (
       <Label
         ref={ref}
-        className={tooltip ? 'min-w-0 text-inherit' : labelStyle}
+        className={
+          tooltip
+            ? 'max-w-max min-w-0 grow basis-[min-content] text-inherit'
+            : labelStyle
+        }
         htmlFor={formItemId}
         {...props}
       >
-        <span className="flex items-center gap-0.5">
-          {required && <span className="text-danger-fg">*</span>}
+        <span className={tooltip ? undefined : 'flex items-center gap-0.5'}>
+          {required && (
+            <span className={cn('text-danger-fg', tooltip && 'mr-0.5')}>*</span>
+          )}
           {children}
         </span>
       </Label>
     )
     if (!tooltip) return label
-    // Keep the label column's width, but give help its own focus target.
+    // Keep the label column's width, but give help its own focus target. It
+    // goes below the label where its longest word leaves no room beside it.
     return (
-      <span className={cn('flex items-center gap-0.5', labelStyle)}>
+      <span className={cn('flex flex-wrap items-center gap-x-0.5', labelStyle)}>
         {label}
         <FormTooltip tooltip={tooltip} />
       </span>

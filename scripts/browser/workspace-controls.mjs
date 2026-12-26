@@ -160,7 +160,11 @@ export async function verifyComposerControls(
   await search.press('Shift+Tab')
   assert.equal(await active.textContent(), initial)
   await search.fill('no_such_entry_9372')
-  await search.press('Enter')
+  // Asking is the only thing left to do, but never while an IME composes.
+  await palette
+    .locator('[role="option"][data-highlighted][data-value="ask"]')
+    .waitFor()
+  await search.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
   await focused(page, search)
   await search.press('Escape')
   await palette.waitFor({ state: 'hidden' })
@@ -182,7 +186,7 @@ export async function verifyComposerControls(
   assert.equal(await input.inputValue(), draft)
   assert.equal(state.completions, sent)
   checks.push(
-    'Ctrl/Meta K preserve the draft through scope changes, empty Enter, Escape and a keyboard theme command',
+    'Ctrl/Meta K preserve the draft through scope changes, a composing Enter, Escape and a keyboard theme command',
   )
 }
 

@@ -78,7 +78,7 @@ export const DEFAULT_PAGE_SIZE = 20
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
 
 // 搜索防抖延迟（毫秒）
-export const SEARCH_DEBOUNCE_MS = 500
+export const SEARCH_DEBOUNCE_MS = 300
 
 // 轮询间隔（毫秒）
 export const POLLING_INTERVAL_MS = 5000

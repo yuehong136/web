@@ -268,6 +268,7 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
         values: {},
         files: [],
         userMessage: formatRuntimeInputSummary(values),
+        answers: values,
         inputPayload: buildRuntimeInputObject(values),
       })
     },

@@ -1,5 +1,5 @@
 import { act, useState } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../tabs'
 import { SegmentedControl } from '../segmented-control'
 import { byRole, createReactHarness, press } from './helpers/react-harness'
@@ -202,4 +202,77 @@ test('forceMount keeps a draft in an inactive panel without showing it', async (
   expect(visiblePanel()?.textContent).toBe('Second')
   await act(async () => byRole('tab')[0].click())
   expect(visiblePanel()?.querySelector('input')?.value).toBe('keep')
+})
+
+describe('the sliding surface', () => {
+  const box = { left: 0, top: 2, width: 40, height: 24 }
+  const sides = {
+    offsetLeft: 'left',
+    offsetTop: 'top',
+    offsetWidth: 'width',
+    offsetHeight: 'height',
+  } as const
+  let laidOut = false
+
+  beforeEach(() => {
+    laidOut = false
+    for (const [property, side] of Object.entries(sides))
+      vi.spyOn(
+        HTMLElement.prototype,
+        property as keyof typeof sides,
+        'get',
+      ).mockImplementation(function (this: HTMLElement) {
+        if (!laidOut) return 0
+        const index = byRole('radio').indexOf(this)
+        return side === 'left' ? index * 40 : box[side]
+      })
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  const surface = () =>
+    document.querySelector<HTMLElement>('[data-slot="sliding-indicator"]')!
+  const views = (value: string) => (
+    <SegmentedControl
+      aria-label="View"
+      value={value}
+      onValueChange={() => undefined}
+      options={[
+        { value: 'list', label: 'List' },
+        { value: 'grid', label: 'Grid' },
+        { value: 'board', label: 'Board' },
+      ]}
+    />
+  )
+
+  test('stays out of sight until the options have a size', async () => {
+    await render(views('grid'))
+    expect(surface().hidden).toBe(true)
+    // Nothing was placed, so the first real position is not a move.
+    expect(surface().style.getPropertyValue('--active-tab-left')).toBe('')
+
+    laidOut = true
+    await render(views('grid'))
+    expect(surface().hidden).toBe(false)
+    expect(surface().style.getPropertyValue('--active-tab-left')).toBe('40px')
+    expect(surface().style.getPropertyValue('--active-tab-width')).toBe('40px')
+  })
+
+  test('follows the choice and is no option of its own', async () => {
+    laidOut = true
+    await render(views('list'))
+    const before = surface()
+    await render(views('board'))
+    // The same element moves: a new one could not slide.
+    expect(surface()).toBe(before)
+    expect(before.style.getPropertyValue('--active-tab-left')).toBe('80px')
+    expect(before.getAttribute('aria-hidden')).toBe('true')
+    expect(byRole('radio')).toHaveLength(3)
+  })
+
+  test('sits in a tab list next to the tabs', async () => {
+    await render(<SectionTabs />)
+    expect(surface().parentElement?.getAttribute('role')).toBe('tablist')
+    expect(surface().getAttribute('aria-hidden')).toBe('true')
+    expect(byRole('tab')).toHaveLength(3)
+  })
 })
