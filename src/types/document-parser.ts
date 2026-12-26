@@ -44,3 +44,39 @@ export function isBuiltinParser(id: string): id is DocumentParserType {
     Object.hasOwn(DOCUMENT_PARSER_TYPE_LABELS, id)
   )
 }
+
+type BuiltinParser = {
+  parser_id: string
+  title: string
+  enabled: boolean
+}
+
+/**
+ * A workspace controls order and display names. It cannot grant parsers
+ * disabled by the engine, excluded by the source or absent from the catalog.
+ */
+export function selectBuiltinParsers(
+  catalog: readonly BuiltinParser[],
+  preferences: string,
+  source?: readonly string[],
+) {
+  const available = new Map(catalog.map((row) => [row.parser_id, row]))
+  const names = new Map<DocumentParserType, string>()
+  const entries = preferences.split(',').filter((item) => item.trim())
+  const order = entries.length
+    ? entries
+    : Object.keys(DOCUMENT_PARSER_TYPE_LABELS)
+  for (const entry of order) {
+    const [id, ...title] = entry.split(':')
+    const value = parserFormId(id.trim())
+    if (!isBuiltinParser(value) || names.has(value)) continue
+    const label = title.join(':').trim()
+    names.set(value, label === DOCUMENT_PARSER_TYPE_LABELS[value] ? '' : label)
+  }
+  return Array.from(names).flatMap(([value, name]) => {
+    const row = available.get(value)
+    return row && (!source || source.includes(value))
+      ? [{ value, name, title: row.title, disabled: !row.enabled }]
+      : []
+  })
+}

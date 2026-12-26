@@ -20,6 +20,7 @@ import { ParserFieldScope } from '@/components/forms/parser-field-scope'
 import {
   hydrateParserDraft,
   requiredSourceParser,
+  sourceParserChoices,
   serializeParserDraft,
   type ParserFormValues,
 } from './document-parser/draft'
@@ -74,7 +75,10 @@ function ParserDraftModal({
   const busy = isLoading || isSubmitting
   const parseType = useWatch({ control: methods.control, name: 'parseType' })
   const required = requiredSourceParser(document)
-  const parsers = useBuiltinParsers(parseType === 1, required)
+  const parsers = useBuiltinParsers(
+    parseType === 1,
+    sourceParserChoices(document),
+  )
 
   useEffect(() => {
     // Undefined means no metadata save; [] is an intentional clear.

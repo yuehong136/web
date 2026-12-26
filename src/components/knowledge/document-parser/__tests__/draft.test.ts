@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { selectBuiltinParsers } from '@/types/document-parser'
 import type { Document } from '@/types/api'
 import { APIError } from '@/api/client'
 import {
@@ -7,6 +8,7 @@ import {
   serializeParserDraft,
   validateParserConfigPatch,
   requiredSourceParser,
+  sourceParserChoices,
 } from '../draft'
 import { normalizeParserPipelinePage } from '../catalog'
 
@@ -308,4 +310,70 @@ test('automatic RAPTOR belongs to the document and only patches the explicit swi
     () => serializeParserDraft(initial, draft('false'), dirty),
     APIError,
   )
+})
+
+test('document method options match file readers and preserve automatic sources', () => {
+  const choices = (name: string, type: string = 'doc') =>
+    sourceParserChoices(document({ name, type }))
+  assert.deepEqual(choices('paper.PDF'), [
+    'naive',
+    'resume',
+    'manual',
+    'paper',
+    'book',
+    'laws',
+    'presentation',
+    'one',
+    'qa',
+  ])
+  assert.equal(choices('guide.docx').includes('manual'), true)
+  assert.equal(choices('guide.doc').includes('qa'), false)
+  assert.equal(choices('guide.docx').includes('qa'), true)
+  assert.equal(choices('guide.txt').includes('book'), true)
+  for (const ext of ['xls', 'XLSX', 'csv', 'txt']) {
+    assert.equal(choices('table.' + ext).includes('table'), true)
+    assert.equal(choices('table.' + ext).includes('tag'), true)
+  }
+  for (const ext of ['md', 'MDX', 'markdown'])
+    assert.deepEqual(choices('guide.' + ext), ['naive', 'qa'])
+  for (const name of ['data.json', 'data.unknown', 'README'])
+    assert.deepEqual(choices(name), ['naive'])
+  assert.deepEqual(choices('guide.pdf', 'visual'), ['picture'])
+  assert.deepEqual(choices('scan', 'aural'), ['audio'])
+  assert.deepEqual(choices('key.PPTX'), ['presentation'])
+  assert.deepEqual(choices('message.eml'), ['email'])
+})
+
+test('parser permissions intersect tenant order, aliases, source and engine', () => {
+  const catalog = ['tag', 'book', 'naive', 'qa', 'knowledge_graph'].map(
+    (parser_id) => ({
+      parser_id,
+      title: parser_id,
+      enabled: parser_id !== 'tag',
+    }),
+  )
+  assert.deepEqual(
+    selectBuiltinParsers(catalog, '  , ').map((item) => item.value),
+    ['naive', 'qa', 'book', 'tag'],
+  )
+  const choices = selectBuiltinParsers(
+    catalog,
+    'book:Team:books,tag:Tag, general:General,naive:Duplicate,qa:Ask,missing,knowledge_graph',
+    sourceParserChoices(document()),
+  )
+  assert.deepEqual(
+    choices.map((item) => item.value),
+    ['book', 'tag', 'naive', 'qa'],
+  )
+  assert.equal(choices[0].name, 'Team:books')
+  assert.equal(choices[1].disabled, true)
+  assert.equal(choices[2].name, '')
+  assert.equal(choices[3].name, 'Ask')
+  assert.deepEqual(
+    selectBuiltinParsers(catalog, 'book,tag', ['naive', 'qa']),
+    [],
+  )
+  assert.deepEqual(selectBuiltinParsers(catalog, 'missing,knowledge_graph'), [])
+  assert.deepEqual(selectBuiltinParsers(catalog, ':invalid'), [])
+  assert.deepEqual(selectBuiltinParsers([], 'general'), [])
 })

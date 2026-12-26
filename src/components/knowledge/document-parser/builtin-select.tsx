@@ -37,7 +37,7 @@ export function BuiltinParserSelect({
         onChange={onChange}
         options={catalog.options}
         disabled={disabled || empty}
-        fallbackLabel={value}
+        fallbackLabel={catalog.loading ? undefined : value}
         placeholder={
           catalog.loading
             ? t('common.loading')

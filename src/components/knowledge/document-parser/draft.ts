@@ -351,3 +351,46 @@ export function requiredSourceParser(
   if (['eml', 'msg'].includes(suffix ?? '')) return 'email'
   return undefined
 }
+
+/** Show only parsers whose file readers accept this source. */
+export function sourceParserChoices(
+  document: Pick<Document, 'name' | 'type'>,
+): readonly string[] {
+  const required = requiredSourceParser(document)
+  if (required) return [required]
+  const suffix = document.name.split('.').at(-1)?.toLowerCase()
+  switch (suffix) {
+    case 'pdf':
+      return [
+        'naive',
+        'resume',
+        'manual',
+        'paper',
+        'book',
+        'laws',
+        'presentation',
+        'one',
+        'qa',
+      ]
+    case 'docx':
+      return ['naive', 'resume', 'book', 'laws', 'one', 'qa', 'manual']
+    case 'doc':
+      return ['naive', 'book', 'laws', 'one', 'manual']
+    case 'xls':
+    case 'xlsx':
+      return ['naive', 'qa', 'table', 'one', 'tag']
+    case 'txt':
+      return ['naive', 'resume', 'book', 'laws', 'one', 'qa', 'table', 'tag']
+    case 'csv':
+      return ['naive', 'resume', 'qa', 'table', 'tag']
+    case 'md':
+    case 'mdx':
+    case 'markdown':
+      return ['naive', 'qa']
+    case 'htm':
+    case 'html':
+      return ['naive', 'book', 'laws', 'one']
+    default:
+      return ['naive']
+  }
+}
