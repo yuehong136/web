@@ -1,324 +1,544 @@
-import { useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CheckCircle2, CloudDownload, RefreshCw } from 'lucide-react'
+import { APIError } from '@/api/client'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import {
   modelTypeSchema,
-  modelTypesSchema,
   type ModelInstance,
   type ModelType,
-  type InstanceModelInput,
+  type InstanceCatalog,
+  type TenantModel,
 } from '@/api/llm-provider-types'
-import { ModelCapabilities } from '@/components/models/model-capabilities'
+import { ModelCapability } from '@/components/models/model-capabilities'
+import { CatalogItem } from './connection-catalog-item'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   Dialog,
   DialogBody,
   DialogHeader,
   DialogContent,
+  DialogFooter,
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import {
-  useCatalogModels,
+  useInstanceCatalog,
   useModelProviderMutation,
   useTenantModels,
 } from '@/hooks/use-model-provider-request'
+import { getCurrentLanguage } from '@/locales/i18n'
+import { compareConnectionModels, type ModelRow } from './connection-catalog'
 import { ModelMutationError } from './model-mutation-error'
 
-type Action =
-  | { kind: 'add'; items: InstanceModelInput[] }
-  | { kind: 'remove'; items: InstanceModelInput[] }
+type Props = {
+  instance: ModelInstance
+  gatewayDefault?: boolean
+  disabled?: boolean
+}
+type Action = { kind: 'add' | 'remove'; names: string[] }
+type Feedback = { added: number; skipped: number } | 'removed'
+type Group = keyof ReturnType<typeof compareConnectionModels>
+const groups: Group[] = ['available', 'registered', 'changed', 'outside']
 
-/** Always scope changes to this connection. Leave other registrations, IDs and secrets alone. */
-export function ConnectionModels({ instance }: { instance: ModelInstance }) {
+export function ConnectionModels({
+  instance,
+  gatewayDefault,
+  disabled,
+}: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const mutation = useModelProviderMutation()
+  const [live, setLive] = useState(false)
+  const mutation = useModelProviderMutation<Feedback>()
+  const presets = useInstanceCatalog(instance)
+  const remote = useInstanceCatalog(instance, true)
+  const registered = useTenantModels()
+  const catalog = live ? remote : presets
+  const busy = catalog.isFetching || registered.isFetching || mutation.isPending
+  const failed = catalog.isError || registered.isError
+  const owned = useMemo(
+    () => registered.data?.filter((row) => row.instance_id === instance.id),
+    [registered.data, instance.id],
+  )
+  const count = useMemo(() => {
+    if (!presets.data || !owned || presets.isError || registered.isError)
+      return 0
+    const taken = new Set(owned.map((row) => row.name))
+    return presets.data.items.filter((row) => !taken.has(row.model_name)).length
+  }, [presets.data, owned, presets.isError, registered.isError])
+
+  const refresh = (fromProvider: boolean) => {
+    setLive(fromProvider)
+    mutation.reset()
+    void registered.refetch()
+    void presets.refetch()
+    if (fromProvider) void remote.refetch()
+  }
+  const supportsRemote = presets.data?.supports_remote === true
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         if (mutation.isPending) return
-        mutation.reset()
+        if (!next) {
+          setLive(false)
+          mutation.reset()
+        }
         setOpen(next)
       }}
     >
-      <DialogTrigger asChild>
-        <Button size="sm" variant="ghost">
-          {t('settings.models.instances.manageModels')}
+      <DialogTrigger asChild onClick={() => refresh(supportsRemote)}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disabled || presets.isFetching || remote.isFetching}
+          leftIcon={<RefreshCw aria-hidden className="size-icon-xs" />}
+          title={
+            supportsRemote
+              ? t('settings.models.sync.remoteHint')
+              : t('settings.models.sync.staticHint')
+          }
+        >
+          {t('settings.models.sync.refresh')}
         </Button>
       </DialogTrigger>
-      {open && <MatchingModels instance={instance} mutation={mutation} />}
+      <DialogTrigger asChild>
+        <Button size="sm" variant="ghost" disabled={disabled}>
+          {t('settings.models.instances.manageModels')}
+          {!!count && (
+            <span className="rounded-radius-md bg-accent-soft px-space-xs text-xs text-accent-fg tabular-nums">
+              {t('settings.models.sync.count', { total: count })}
+            </span>
+          )}
+        </Button>
+      </DialogTrigger>
+      {open && (
+        <DialogContent size="lg" modal>
+          <DialogHeader>
+            <DialogTitle className="break-all">
+              {t('settings.models.sync.title')} · {instance.instance_name}
+            </DialogTitle>
+            <div className="flex flex-wrap items-center justify-between gap-space-xs text-xs text-fg-muted">
+              <span>
+                {live
+                  ? t('settings.models.sync.both')
+                  : t('settings.models.sync.static')}
+                {catalog.dataUpdatedAt > 0 &&
+                  !failed &&
+                  ' · ' +
+                    t('settings.models.sync.checked', {
+                      time: new Date(catalog.dataUpdatedAt).toLocaleTimeString(
+                        getCurrentLanguage(),
+                      ),
+                    })}
+              </span>
+              <div className="flex flex-wrap gap-space-xs">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => refresh(false)}
+                  leftIcon={<RefreshCw aria-hidden className="size-icon-xs" />}
+                >
+                  {t('settings.models.sync.checkStatic')}
+                </Button>
+                {supportsRemote && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => refresh(true)}
+                    leftIcon={
+                      <CloudDownload aria-hidden className="size-icon-sm" />
+                    }
+                  >
+                    {t('settings.models.sync.checkRemote')}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </DialogHeader>
+          {failed ? (
+            <DialogBody>
+              <div
+                role="alert"
+                className="space-y-space-sm text-sm text-danger-fg"
+              >
+                <p>
+                  {t(
+                    live && remote.isError
+                      ? 'settings.models.sync.remoteFailed'
+                      : 'settings.models.defaultsModelsFailed',
+                  )}
+                </p>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => refresh(live)}
+                >
+                  {t('common.retry')}
+                </Button>
+              </div>
+            </DialogBody>
+          ) : !catalog.data || !owned || (busy && !mutation.isPending) ? (
+            <DialogBody>
+              <output>
+                {t(
+                  live ? 'settings.models.sync.discovering' : 'common.loading',
+                )}
+              </output>
+            </DialogBody>
+          ) : (
+            <CatalogSelection
+              key={catalog.data.version}
+              instance={instance}
+              catalog={catalog.data}
+              owned={owned}
+              gatewayDefault={gatewayDefault}
+              mutation={mutation}
+            />
+          )}
+        </DialogContent>
+      )}
     </Dialog>
   )
 }
 
-function MatchingModels({
+function CatalogSelection({
+  catalog,
   instance,
+  owned,
   mutation,
-}: {
-  instance: ModelInstance
-  mutation: ReturnType<typeof useModelProviderMutation>
+  gatewayDefault,
+}: Props & {
+  catalog: InstanceCatalog
+  owned: TenantModel[]
+  mutation: ReturnType<typeof useModelProviderMutation<Feedback>>
 }) {
   const { t } = useTranslation()
+  const selectId = useId()
   const [term, setTerm] = useState('')
   const [type, setType] = useState<ModelType>()
+  const [group, setGroup] = useState<Group>('available')
+  const [selected, setSelected] = useState(new Set<string>())
   const [action, setAction] = useState<Action>()
-  const [failed, setFailed] = useState<InstanceModelInput[]>([])
-  const [added, setAdded] = useState(0)
-  const catalog = useCatalogModels(instance.provider_name, instance.region)
-  const registered = useTenantModels()
-  const reset = () => {
+  const [limit, setLimit] = useState(60)
+  const rows = useMemo(
+    () => compareConnectionModels(catalog.items, owned),
+    [catalog, owned],
+  )
+  const adding = group === 'available'
+  const query = term.trim().toLowerCase()
+  const matches = rows[group].filter(
+    ({ name, candidate, saved }) =>
+      (!type ||
+        saved?.model_types.includes(type) ||
+        candidate?.model_types.includes(type)) &&
+      (!query ||
+        name.toLowerCase().includes(query) ||
+        candidate?.display_name.toLowerCase().includes(query)),
+  )
+  const picked = rows.available
+    .filter((row) => selected.has(row.name))
+    .map((row) => row.name)
+  const checked = matches.filter((row) => selected.has(row.name)).length
+  const setItems = (items: ModelRow[], choose: boolean) => {
     mutation.reset()
-    setAction(undefined)
+    setSelected((previous) => {
+      const next = new Set(previous)
+      for (const item of items) {
+        if (choose) next.add(item.name)
+        else next.delete(item.name)
+      }
+      return next
+    })
   }
   const submit = () => {
     if (!action || mutation.isPending) return
-    const rejected: InstanceModelInput[] = []
     mutation.mutate(
-      async (current) => {
+      async () => {
         if (action.kind === 'add') {
-          for (const item of action.items) {
-            if (!current())
-              throw new DOMException('Request superseded', 'AbortError')
-            try {
-              await modelProvidersAPI.addModel(
-                instance.provider_name,
-                instance.id,
-                item,
-              )
-            } catch {
-              rejected.push(item)
-            }
-          }
-        } else {
-          await modelProvidersAPI.deleteModel(
+          const result = await modelProvidersAPI.importModels(
             instance.provider_name,
             instance.id,
-            action.items.map((item) => item.model_name),
+            {
+              version: catalog.version,
+              remote: catalog.remote,
+              model_names: action.names,
+            },
           )
+          return { added: result.added.length, skipped: result.skipped.length }
         }
+        await modelProvidersAPI.deleteModel(
+          instance.provider_name,
+          instance.id,
+          action.names,
+        )
+        return 'removed'
       },
       {
         onSuccess: () => {
-          setFailed(rejected)
-          if (action.kind === 'add')
-            setAdded(action.items.length - rejected.length)
+          setSelected(new Set())
           setAction(undefined)
         },
       },
     )
   }
-  const owned = (registered.data ?? []).filter(
-    (row) => row.instance_id === instance.id,
-  )
-  const models = new Map<string, InstanceModelInput>()
-  for (const row of catalog.data ?? []) {
-    const capabilities = modelTypesSchema.safeParse(row.model_types)
-    if (capabilities.success)
-      models.set(row.name, {
-        model_name: row.name,
-        model_types: capabilities.data,
-        is_tools: row.is_tools ?? false,
-        max_tokens: row.max_tokens ?? 0,
-      })
-  }
-  const names = new Set(owned.map((row) => row.name))
-  for (const row of owned)
-    models.set(row.name, {
-      model_name: row.name,
-      model_types: row.model_types,
-      is_tools: row.is_tools,
-      max_tokens: row.max_tokens,
-    })
-  const all = [...models.values()]
-  const shown = all.filter(
-    (row) =>
-      (!type || row.model_types.includes(type)) &&
-      row.model_name.toLowerCase().includes(term.trim().toLowerCase()),
-  )
-  const available = shown.filter((row) => !names.has(row.model_name))
-  const installed = shown.filter((row) => names.has(row.model_name))
-  const loading = catalog.isPending || registered.isPending
-  const error = catalog.isError || registered.isError
-  const busy = mutation.isPending || catalog.isFetching || registered.isFetching
-  const choose = (next: Action) => {
-    reset()
-    setAction(next)
-  }
+  const conflict =
+    action?.kind === 'add' &&
+    mutation.error instanceof APIError &&
+    mutation.error.status === 409
   return (
-    <DialogContent size="lg" modal>
-      <DialogHeader>
-        <DialogTitle>
-          {t('settings.models.instances.manageModels')} ·{' '}
-          {instance.instance_name}
-        </DialogTitle>
-      </DialogHeader>
-      <DialogBody className="flex flex-col gap-space-sm">
-        {error ? (
-          <div role="alert">
-            {t('settings.models.defaultsModelsFailed')}
+    <>
+      <DialogBody className="space-y-space-sm">
+        {!action && mutation.isError && (
+          <p role="alert" className="text-sm text-danger-fg">
+            {t('settings.models.sync.conflict')}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-space-xs">
+          {groups.map((key) => (
             <Button
-              variant="outline"
+              key={key}
+              size="sm"
+              variant={group === key ? 'secondary' : 'ghost'}
+              aria-pressed={group === key}
+              disabled={mutation.isPending}
               onClick={() => {
-                void catalog.refetch()
-                void registered.refetch()
+                setGroup(key)
+                setLimit(60)
+                setType(undefined)
+                setTerm('')
               }}
             >
-              {t('common.retry')}
+              {t(`settings.models.sync.${key}`)}{' '}
+              <span className="text-fg-muted tabular-nums">
+                {rows[key].length}
+              </span>
             </Button>
-          </div>
-        ) : loading ? (
-          <p>{t('common.loading')}</p>
-        ) : (
-          <>
-            <Input
-              type="search"
-              aria-label={t('settings.models.workspace.filterModels')}
-              placeholder={t('settings.models.workspace.filterModels')}
-              value={term}
-              onChange={(event) => setTerm(event.target.value)}
+          ))}
+        </div>
+        {group === 'changed' && (
+          <p className="text-xs text-fg-muted">
+            {t('settings.models.sync.changedHint')}
+          </p>
+        )}
+        {group === 'outside' && (
+          <p className="text-xs text-fg-muted">
+            {t('settings.models.sync.outsideHint')}
+          </p>
+        )}
+        <Input
+          type="search"
+          aria-label={t('settings.models.workspace.filterModels')}
+          placeholder={t('settings.models.workspace.filterModels')}
+          value={term}
+          onChange={(event) => {
+            setTerm(event.target.value)
+            setLimit(60)
+          }}
+        />
+        <fieldset
+          aria-label={t('settings.models.filterCapabilities')}
+          className="flex flex-wrap gap-space-xs"
+        >
+          {modelTypeSchema.options
+            .filter((capability) =>
+              rows[group].some(
+                ({ candidate, saved }) =>
+                  candidate?.model_types.includes(capability) ||
+                  saved?.model_types.includes(capability),
+              ),
+            )
+            .map((capability) => (
+              <Button
+                key={capability}
+                size="sm"
+                variant={type === capability ? 'secondary' : 'outline'}
+                aria-pressed={type === capability}
+                onClick={() => {
+                  setType(type === capability ? undefined : capability)
+                  setLimit(60)
+                }}
+              >
+                <ModelCapability type={capability} />
+              </Button>
+            ))}
+        </fieldset>
+        {adding && matches.length > 0 && (
+          <label
+            htmlFor={selectId}
+            className="flex items-center gap-space-sm py-space-xs text-sm text-fg-muted"
+          >
+            <Checkbox
+              id={selectId}
+              checked={
+                checked === matches.length
+                  ? true
+                  : checked
+                    ? 'indeterminate'
+                    : false
+              }
+              onCheckedChange={(value) => setItems(matches, value)}
             />
-            <fieldset
-              aria-label={t('settings.models.filterCapabilities')}
-              className="flex flex-wrap gap-space-xs"
-            >
-              {modelTypeSchema.options
-                .filter((capability) =>
-                  all.some((item) => item.model_types.includes(capability)),
-                )
-                .map((capability) => (
-                  <Button
-                    key={capability}
-                    size="sm"
-                    variant={type === capability ? 'default' : 'outline'}
-                    aria-pressed={type === capability}
-                    onClick={() =>
-                      setType(type === capability ? undefined : capability)
-                    }
-                  >
-                    {t(`common.modelPicker.capabilities.${capability}`)}
-                  </Button>
-                ))}
-            </fieldset>
-            <div className="flex flex-wrap gap-space-sm">
-              <Button
-                size="sm"
-                disabled={busy || !available.length}
-                onClick={() => choose({ kind: 'add', items: available })}
-              >
-                {t('settings.models.instances.addMatches', {
-                  total: available.length,
-                })}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-danger-fg"
-                disabled={busy || !installed.length || installed.length > 100}
-                onClick={() => choose({ kind: 'remove', items: installed })}
-              >
-                {t('settings.models.instances.removeMatches', {
-                  total: installed.length,
-                })}
-              </Button>
-            </div>
-            {installed.length > 100 && (
-              <p className="text-xs text-fg-muted">
-                {t('settings.models.instances.removeLimit')}
-              </p>
+            {t('settings.models.sync.selectMatches', { total: matches.length })}
+          </label>
+        )}
+        {!matches.length && (
+          <p className="py-space-lg text-center text-sm text-fg-muted">
+            {t(
+              adding && !term && !type
+                ? 'settings.models.sync.none'
+                : 'common.noResults',
             )}
-            {failed.length ? (
-              <div
-                role="alert"
-                className="space-y-space-sm text-sm text-danger-fg"
-              >
-                {t('settings.models.instances.batchFailed', { added })}
-                <p className="break-all">
-                  {failed.map((item) => item.model_name).join(', ')}
-                </p>
+          </p>
+        )}
+        <ul className="divide-y divide-line-subtle">
+          {matches.slice(0, limit).map((row) => (
+            <li
+              key={row.name}
+              className="flex items-start gap-space-sm py-space-sm text-sm"
+            >
+              {adding && (
+                <Checkbox
+                  className="mt-space-2xs"
+                  aria-label={row.name}
+                  checked={selected.has(row.name)}
+                  onCheckedChange={(value) => setItems([row], value)}
+                />
+              )}
+              <CatalogItem row={row} compare={group === 'changed'} />
+            </li>
+          ))}
+        </ul>
+        {limit < matches.length && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setLimit(limit + 60)}
+          >
+            {t('settings.models.sync.more')}
+          </Button>
+        )}
+        {group === 'registered' && matches.length > 100 && (
+          <p className="text-xs text-fg-muted">
+            {t('settings.models.instances.removeLimit')}
+          </p>
+        )}
+      </DialogBody>
+      {(adding || group === 'registered' || mutation.data) && (
+        <DialogFooter className="flex-wrap">
+          {mutation.data && (
+            <output className="mr-auto inline-flex items-center gap-space-xs text-sm text-success-fg">
+              <CheckCircle2 aria-hidden className="size-icon-sm" />
+              {mutation.data === 'removed'
+                ? t('settings.models.instances.batchSaved')
+                : t('settings.models.sync.result', mutation.data)}
+            </output>
+          )}
+          {adding && (
+            <>
+              {!!picked.length && (
                 <Button
                   size="sm"
-                  variant="outline"
-                  disabled={
-                    busy || failed.every((item) => names.has(item.model_name))
-                  }
-                  onClick={() =>
-                    choose({
-                      kind: 'add',
-                      items: failed.filter(
-                        (item) => !names.has(item.model_name),
-                      ),
-                    })
-                  }
+                  variant="ghost"
+                  onClick={() => setSelected(new Set())}
                 >
-                  {t('common.retry')}
+                  {t('settings.models.discovery.clearSelection')}
                 </Button>
-              </div>
-            ) : (
-              mutation.isSuccess && (
-                <output className="text-sm text-success-fg">
-                  {t('settings.models.instances.batchSaved')}
-                </output>
-              )
-            )}
-            {!shown.length && <p>{t('common.noResults')}</p>}
-            <ul className="max-h-[45dvh] overflow-y-auto">
-              {shown.map((item) => (
-                <li
-                  key={item.model_name}
-                  className="flex flex-wrap items-center gap-space-sm border-b border-line-subtle py-space-sm text-sm"
-                >
-                  <span className="min-w-0 flex-1 basis-40 break-all">
-                    {item.model_name}
-                  </span>
-                  <ModelCapabilities
-                    types={item.model_types}
-                    visibleTypes={2}
-                    tools={item.is_tools}
-                  />
-                  <span className="text-xs text-fg-muted">
-                    {t(
-                      names.has(item.model_name)
-                        ? 'settings.models.instances.registered'
-                        : 'settings.models.instances.eligible',
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <ConfirmDialog
-          open={!!action}
-          onOpenChange={(next) => {
-            if (!next) reset()
-          }}
-          pending={mutation.isPending}
-          variant={action?.kind === 'remove' ? 'destructive' : 'default'}
-          title={t(
-            action?.kind === 'remove'
-              ? 'settings.models.instances.removeConfirm'
-              : 'settings.models.instances.addConfirm',
-            {
-              name: instance.instance_name,
-              total: action?.items.length ?? 0,
-            },
+              )}
+              <Button
+                size="sm"
+                disabled={!picked.length || mutation.isPending}
+                onClick={() => {
+                  mutation.reset()
+                  setAction({ kind: 'add', names: picked })
+                }}
+              >
+                {t('settings.models.sync.add', { total: picked.length })}
+              </Button>
+            </>
           )}
-          onConfirm={submit}
-        >
-          <ul className="max-h-48 overflow-y-auto text-sm">
-            {action?.items.map((item) => (
-              <li key={item.model_name} className="break-all">
-                {item.model_name}
-              </li>
-            ))}
-          </ul>
-          {mutation.isError && <ModelMutationError error={mutation.error} />}
-        </ConfirmDialog>
-      </DialogBody>
-    </DialogContent>
+          {group === 'registered' && (
+            <Button
+              variant="outline"
+              className="text-danger-fg"
+              size="sm"
+              disabled={
+                !matches.length || matches.length > 100 || mutation.isPending
+              }
+              onClick={() => {
+                mutation.reset()
+                setAction({
+                  kind: 'remove',
+                  names: matches.map((row) => row.name),
+                })
+              }}
+            >
+              {t('settings.models.instances.removeMatches', {
+                total: matches.length,
+              })}
+            </Button>
+          )}
+        </DialogFooter>
+      )}
+      <ConfirmDialog
+        open={!!action}
+        pending={mutation.isPending}
+        confirmDisabled={conflict}
+        onOpenChange={(next) => {
+          if (!next) {
+            mutation.reset()
+            setAction(undefined)
+          }
+        }}
+        variant={action?.kind === 'remove' ? 'destructive' : 'default'}
+        title={t(
+          action?.kind === 'remove'
+            ? 'settings.models.instances.removeConfirm'
+            : 'settings.models.instances.addConfirm',
+          { name: instance.instance_name, total: action?.names.length ?? 0 },
+        )}
+        onConfirm={submit}
+      >
+        <ul className="max-h-48 overflow-y-auto text-sm">
+          {action?.names.map((name) => (
+            <li key={name} className="break-all">
+              {name}
+            </li>
+          ))}
+        </ul>
+        {action?.kind === 'add' && (
+          <div className="space-y-space-xs text-sm text-fg-muted">
+            <p>
+              {t(
+                gatewayDefault === undefined
+                  ? 'settings.models.sync.gatewayUnknown'
+                  : gatewayDefault
+                    ? 'settings.models.sync.gatewayOn'
+                    : 'settings.models.sync.gatewayOff',
+              )}
+            </p>
+            <p>
+              {t(
+                catalog.remote
+                  ? 'settings.models.sync.recheck'
+                  : 'settings.models.sync.noProbe',
+              )}
+            </p>
+          </div>
+        )}
+        {conflict ? (
+          <p role="alert" className="text-sm text-danger-fg">
+            {t('settings.models.sync.conflict')}
+          </p>
+        ) : (
+          mutation.isError && <ModelMutationError error={mutation.error} />
+        )}
+      </ConfirmDialog>
+    </>
   )
 }

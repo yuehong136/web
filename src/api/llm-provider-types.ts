@@ -252,3 +252,53 @@ export const providerPresetSchema = z.object({
   max_tokens: count,
   is_tools: z.boolean(),
 })
+
+/** One complete, versioned inventory. Never reconcile a partial provider page. */
+const catalogSnapshot = z.object({
+  instance_id: modelIdSchema,
+  version: z.string().check(z.regex(/^[a-f0-9]{64}$/)),
+  supports_remote: z.boolean(),
+  remote: z.boolean(),
+  total: count,
+  items: z.array(discoveredModelSchema),
+})
+export type InstanceCatalog = z.infer<typeof catalogSnapshot>
+export const instanceCatalogSchema = (instance: string, remote: boolean) =>
+  catalogSnapshot.check(
+    z.refine(
+      (data) =>
+        data.instance_id === instance &&
+        data.remote === remote &&
+        (remote
+          ? data.supports_remote
+          : data.items.every((row) => row.source === 'static')) &&
+        data.items.length === data.total &&
+        new Set(data.items.map((row) => row.model_name)).size === data.total,
+    ),
+  )
+export type ModelImport = Pick<InstanceCatalog, 'remote' | 'version'> & {
+  model_names: string[]
+}
+export const modelImportResultSchema = (
+  instance: string,
+  requested: string[],
+) =>
+  z
+    .object({
+      instance_id: modelIdSchema,
+      added: z.array(tenantModelSchema),
+      skipped: z.array(text),
+    })
+    .check(
+      z.refine(({ instance_id, added, skipped }) => {
+        const names = new Set([...added.map((row) => row.name), ...skipped])
+        return (
+          instance_id === instance &&
+          added.every((row) => row.instance_id === instance) &&
+          new Set(added.map((row) => row.id)).size === added.length &&
+          names.size === added.length + skipped.length &&
+          names.size === requested.length &&
+          requested.every((name) => names.has(name))
+        )
+      }),
+    )

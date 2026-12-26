@@ -28,12 +28,14 @@ import { ModelMutationError } from './model-mutation-error'
  */
 export function ConnectionRow({
   instance,
+  gatewayDefault,
   modelCount,
   mayProbeImage,
   tone,
   editing,
   onEditingChange,
 }: {
+  gatewayDefault?: boolean
   instance: ModelInstance
   /** Models registered on this connection; undefined while they load. */
   modelCount: number | undefined
@@ -161,7 +163,11 @@ export function ConnectionRow({
               {t('settings.models.connection.validate')}
             </Button>
           )}
-          <ConnectionModels instance={instance} />
+          <ConnectionModels
+            instance={instance}
+            gatewayDefault={gatewayDefault}
+            disabled={editing || mutation.isPending || check.isPending}
+          />
           <InstanceModelForm
             provider={instance.provider_name}
             instance={instance.id}

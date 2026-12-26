@@ -33,9 +33,11 @@ export function ProviderDetail({
   modelsFailed,
   defaults,
   index,
+  gatewayDefault,
   onAddConnection,
   onRemoved,
 }: {
+  gatewayDefault?: boolean
   name: string
   /** This provider's models; undefined while the inventory loads. */
   models: TenantModel[] | undefined
@@ -200,6 +202,7 @@ export function ProviderDetail({
               )
               return (
                 <ConnectionRow
+                  gatewayDefault={gatewayDefault}
                   key={instance.id}
                   instance={instance}
                   modelCount={owned?.length}

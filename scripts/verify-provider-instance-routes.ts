@@ -34,6 +34,7 @@ interface Descriptor {
 }
 interface OwnerReadback {
   providerName: string
+  syncedModelId: string
   survivingInstanceName: string
   deletedInstanceName: string
   modelIds: { surviving: string; deleted: string }
@@ -111,7 +112,11 @@ async function owner(): Promise<object> {
     instanceNames,
     draftName,
     modelName,
-    additionalModels: [directModelName, additionalModelName],
+    additionalModels: [
+      directModelName,
+      additionalModelName,
+      'controlled/embedding',
+    ],
     providerBaseURLs: descriptor.providerBaseURLs,
     defaults: ['chat', 'ocr'],
   })
@@ -200,6 +205,42 @@ async function owner(): Promise<object> {
   const instances = await api.instances(providerName)
   assert.equal(instances.length, 2)
   assert.ok(instances.every((row) => !Object.hasOwn(row, 'api_key')))
+  phase = 'instance-catalog'
+  const presets = await api.instanceCatalog(
+    providerName,
+    first.instance_id,
+    false,
+  )
+  assert.ok(presets.supports_remote)
+  const live = await api.instanceCatalog(providerName, first.instance_id, true)
+  assert.ok(!JSON.stringify(live).includes('controlled-provider-one'))
+  const chosen = live.items.find(
+    (item) => item.model_name === 'controlled/embedding',
+  )
+  assert.equal(chosen?.source, 'remote')
+  const selection = {
+    version: live.version,
+    remote: true,
+    model_names: ['controlled/embedding'],
+  }
+  const imported = await api.importModels(
+    providerName,
+    first.instance_id,
+    selection,
+  )
+  assert.equal(imported.added.length, 1)
+  assert.deepEqual(imported.added[0].model_types, ['embedding'])
+  const replay = await api.importModels(
+    providerName,
+    first.instance_id,
+    selection,
+  )
+  assert.deepEqual(replay.skipped, selection.model_names)
+  assert.equal(replay.added.length, 0)
+  assert.equal(
+    (await api.models()).find((row) => row.name === 'controlled/embedding')?.id,
+    imported.added[0].id,
+  )
   phase = 'draft-create'
   const draft = await api.createDraft(providerName, draftName)
   phase = 'draft-inventory'
@@ -345,6 +386,7 @@ async function owner(): Promise<object> {
   )
   return {
     providerName,
+    syncedModelId: imported.added[0].id,
     survivingInstanceName: instanceNames[0],
     deletedInstanceName: instanceNames[1],
     modelIds: { surviving: first.id, deleted: second.id },
@@ -357,6 +399,7 @@ async function owner(): Promise<object> {
     },
     dependencyStatus,
     checks: [
+      'saved connection discovery and idempotent catalog import',
       'read-only connection verification inventory',
       'atomic instance and custom model creation',
       'same-name opaque instance isolation',
