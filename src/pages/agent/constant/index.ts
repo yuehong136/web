@@ -671,15 +671,14 @@ export const initialYahooFinanceValues = {
   stock_code: '',
   info: true,
   history: false,
+  count: false,
   financials: false,
+  income_stmt: false,
   balance_sheet: false,
   cash_flow_statement: false,
   news: true,
   outputs: {
-    report: {
-      value: '',
-      type: 'string',
-    },
+    report: { value: '', type: 'string' },
   },
 }
 

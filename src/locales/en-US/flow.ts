@@ -329,6 +329,8 @@ export default {
     autoPlay: 'Read answers aloud automatically',
     autoPlayHint:
       'Reads each answer aloud once it is complete. Every reading calls the speech model and is billed. Shared pages and the widget do not read aloud.',
+    shareCount: 'Shares outstanding',
+    incomeStatement: 'Income statement',
     balanceSheet: 'Balance sheet',
     basic: 'basic',
     begin: 'Begin',
