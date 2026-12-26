@@ -228,6 +228,7 @@ export default {
         semantic: 'Search by meaning',
         table: 'Check table data',
         web: 'Search the web',
+        dataset: 'Find relevant documents',
         catalog: 'Read the document outline',
         mindMap: 'Follow the mind map',
         graph: 'Follow knowledge graph links',

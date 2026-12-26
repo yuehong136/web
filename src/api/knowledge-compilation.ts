@@ -42,6 +42,7 @@ export interface StructureGraph extends CompilationGraph {
   template_name: string
 }
 export interface ArtifactTopic {
+  page_count: number
   topic: string
   title: string
   slug: string

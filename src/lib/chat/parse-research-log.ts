@@ -38,6 +38,7 @@ const ACTIVITY = {
   semantic: '[Vector search] Searching by meaning.',
   table: '[Structured search] Checking table data.',
   web: '[Web search] Searching the web.',
+  dataset: '[Dataset navigation] Locating relevant documents.',
   catalog: '[Catalog navigation] Reading the document outline.',
   mindMap: '[Mindmap navigation] Following the mind map.',
   graph: '[Graph exploration] Following knowledge graph links.',

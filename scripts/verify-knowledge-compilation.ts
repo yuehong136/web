@@ -108,25 +108,23 @@ assert.equal(
   false,
 )
 const articles = await api.articles(dataset, 1)
-assert.equal(articles.total, 1)
-const first = articles.items[0]
+const topic = process.env.DATASET_ACCEPTANCE_TOPIC
+assert.equal(articles.total, topic ? 3 : 1)
+const first = articles.items.find((item) => item.slug === 'topic/apple')
 assert.ok(first)
 assert.equal(first.slug, 'topic/apple')
 const page = await api.article(dataset, first)
 assert.ok(page?.id)
-const topic = process.env.DATASET_ACCEPTANCE_TOPIC
 if (topic) {
   const topics = await api.artifactTopics(dataset, { page: 1, page_size: 200 })
-  assert.ok(topics.total > 0)
-  assert.ok(
-    topics.items.some(
-      (item) => item.topic === topic && item.slug === 'topic/solar-system',
-    ),
-  )
+  assert.deepEqual(topics, {
+    total: 1,
+    items: [{ topic, title: 'Apple', slug: 'topic/apple', page_count: 2 }],
+  })
   const scoped = await api.articles(dataset, 1, topic)
-  assert.equal(scoped.total, 1)
-  assert.equal(scoped.items[0]?.slug, first.slug)
-  assert.equal(scoped.items[0]?.topic, topic)
+  assert.equal(scoped.total, 3)
+  assert.ok(scoped.items.some((item) => item.slug === first.slug))
+  assert.ok(scoped.items.every((item) => item.topic === topic))
   assert.equal(page.topic, topic)
   assert.equal(
     (await api.articles(dataset, 1, 'missing-' + randomUUID())).total,

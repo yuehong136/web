@@ -302,9 +302,12 @@ function Wiki({ id }: { id: string }) {
             open('')
             toggle(false)
           }}
-          options={(topics.data ?? []).map(({ topic, title }) => ({
+          options={(topics.data ?? []).map(({ topic, title, page_count }) => ({
             value: topic,
-            label: title || topic,
+            label:
+              page_count > 0
+                ? `${title || topic} (${page_count})`
+                : title || topic,
           }))}
         />
       )}

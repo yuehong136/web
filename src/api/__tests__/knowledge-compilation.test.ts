@@ -187,10 +187,20 @@ test('the exact topic selects a folder and clearing it includes legacy pages', a
   const urls: URL[] = []
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     urls.push(new URL(input))
-    return Response.json({ code: 0, data: { items: [], total: 0 } })
+    return Response.json({
+      code: 0,
+      data: {
+        items: [{ topic, title: 'Water', slug: 'topic/ocean', page_count: 7 }],
+        total: 201,
+      },
+    })
   })
   const topic = 'Atlas / 太阳 + Oceans'
-  await compilationAPI.artifactTopics('shared kb', { page: 2, page_size: 200 })
+  const folders = await compilationAPI.artifactTopics('shared kb', {
+    page: 2,
+    page_size: 200,
+  })
+  assert.equal(folders.items[0]?.page_count, 7)
   await compilationAPI.articles('shared kb', 1, topic)
   await compilationAPI.articles('shared kb', 1)
   assert.equal(
