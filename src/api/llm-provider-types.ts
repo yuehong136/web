@@ -53,6 +53,23 @@ export const instanceSchema = z.looseObject({
   region: z.string(),
   status: modelStatusSchema,
 })
+// Creation responses must identify the exact row to edit after the list refresh.
+export const savedInstanceSchema = (name: string) =>
+  z.extend(instanceSchema, {
+    id: modelIdSchema,
+    instance_name: z.literal(name),
+    status: z.literal('active'),
+  })
+
+export const draftInstanceSchema = (provider: string, name: string) =>
+  z.extend(instanceSchema, {
+    id: modelIdSchema,
+    provider_name: z.literal(provider),
+    instance_name: z.literal(name),
+    status: z.literal('inactive'),
+    has_api_key: z.literal(false),
+  })
+
 // What an image generation model takes besides the prompt, as the server
 // lists it: JSON Schema properties by parameter name, and the names a chat
 // model may decide for each request when a tool leaves them unset. An object

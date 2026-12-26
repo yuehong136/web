@@ -10,6 +10,8 @@ import {
   modelIdSchema,
   type TenantModel,
   instanceSchema,
+  draftInstanceSchema,
+  savedInstanceSchema,
   instanceCatalogSchema,
   modelImportResultSchema,
   type ModelImport,
@@ -458,22 +460,14 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       return result
     },
     createDraft: async (provider: string, name: string) => {
-      const draft = instanceSchema.safeParse(
+      const draft = draftInstanceSchema(provider, name).safeParse(
         await apiClient.post(
           `${providerPath(provider)}/instances`,
           { instance_name: name },
           rest,
         ),
       )
-      if (
-        !draft.success ||
-        !modelIdSchema.safeParse(draft.data.id).success ||
-        draft.data.instance_name !== name ||
-        draft.data.provider_name !== provider ||
-        draft.data.has_api_key ||
-        draft.data.status !== 'inactive'
-      )
-        invalid()
+      if (!draft.success) invalid()
       return draft.data
     },
     createInstance: async (
@@ -481,19 +475,13 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       input: InstanceInput,
       signal?: AbortSignal,
     ) => {
-      const created = instanceSchema.safeParse(
+      const created = savedInstanceSchema(input.instance_name).safeParse(
         await apiClient.post(`${providerPath(provider)}/instances`, input, {
           ...rest,
           signal,
         }),
       )
-      if (
-        !created.success ||
-        !modelIdSchema.safeParse(created.data.id).success ||
-        created.data.instance_name !== input.instance_name ||
-        created.data.status !== 'active'
-      )
-        invalid()
+      if (!created.success) invalid()
       return created.data
     },
     updateInstance: (
