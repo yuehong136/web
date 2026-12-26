@@ -29,7 +29,7 @@ export const normalizeDataset = (dto: DatasetDTO): KnowledgeBase =>
       : [],
     doc_num: dto.document_count ?? 0,
     chunk_num: dto.chunk_count ?? 0,
-    parser_id: dto.chunk_method ?? 'naive',
+    parser_id: dto.parser_id ?? dto.chunk_method ?? 'naive',
     embd_id: dto.embedding_model ?? '',
     // Projections can omit model fields. Only an explicitly unbound dataset is text-only.
     ...(dto.embedding_model !== undefined &&
@@ -60,7 +60,10 @@ type DatasetBodyInput = {
  * 命名字段两端 pydantic 均接受；其余旧字段（language/pagerank/相似度权重）走 `ext` 透传，
  * 后端 create/update 都会把 `ext` 合并回建库/更新参数。
  */
-const toDatasetBody = (data: DatasetBodyInput): Record<string, unknown> => {
+const toDatasetBody = (
+  data: DatasetBodyInput,
+  backend: 'go' | 'python',
+): Record<string, unknown> => {
   const body: Record<string, unknown> = {}
   if (data.name !== undefined) body.name = data.name
   if (data.description !== undefined && data.description !== null)
@@ -69,17 +72,28 @@ const toDatasetBody = (data: DatasetBodyInput): Record<string, unknown> => {
     body.avatar = data.avatar
   if (data.permission !== undefined && data.permission !== null)
     body.permission = data.permission
-  if (data.parser_id !== undefined && data.parser_id !== null)
+  if (backend === 'go') {
+    if (data.pipeline_id) {
+      body.parse_type = 2
+      body.pipeline_id = data.pipeline_id
+    } else if (data.parser_id) {
+      body.parse_type = 1
+      body.parser_id = data.parser_id
+    } else if (data.pipeline_id === '') {
+      body.pipeline_id = ''
+    }
+  } else if (data.parser_id != null) {
     body.chunk_method = data.parser_id
+  }
   if (data.embd_id !== undefined && data.embd_id !== null)
     body.embedding_model = data.embd_id
   if (data.parser_config !== undefined && data.parser_config !== null)
     body.parser_config = data.parser_config
 
   const ext: Record<string, unknown> = {}
-  // Both create and update accept the pipeline selection in ext.
-  // Preserve explicit empty strings when switching back to a builtin parser.
-  if (data.pipeline_id !== undefined) ext.pipeline_id = data.pipeline_id
+  // Python accepts the canvas selection and explicit clears in ext.
+  if (backend === 'python' && data.pipeline_id !== undefined)
+    ext.pipeline_id = data.pipeline_id
   if (data.language !== undefined) ext.language = data.language
   if (data.pagerank !== undefined && data.pagerank !== null)
     ext.pagerank = data.pagerank
@@ -93,13 +107,16 @@ const toDatasetBody = (data: DatasetBodyInput): Record<string, unknown> => {
 }
 
 // Keep only the selection contract, not the full pipeline DSL.
-const builtinCatalog = z.array(
-  z.object({
-    parser_id: z.string().check(z.minLength(1)),
-    title: z.string(),
-    enabled: z.boolean(),
-  }),
-)
+const builtinCatalog = z.object({
+  total: z.int().check(z.nonnegative()),
+  canvas: z.array(
+    z.object({
+      id: z.string().check(z.minLength(1)),
+      title: z.string(),
+      enabled: z.boolean(),
+    }),
+  ),
+})
 
 async function builtinParsers(signal?: AbortSignal) {
   const result = builtinCatalog.safeParse(
@@ -109,19 +126,22 @@ async function builtinParsers(signal?: AbortSignal) {
       signal,
     }),
   )
-  if (!result.success)
+  if (!result.success || result.data.total !== result.data.canvas.length)
     throw new APIError(
       502,
       'INVALID_PARSER_RESPONSE',
       'Invalid built-in template list',
     )
-  const methods = new Map<string, (typeof result.data)[number]>()
-  for (const item of result.data) {
-    const parser_id = parserFormId(item.parser_id)
+  const methods = new Map<
+    string,
+    { parser_id: string; title: string; enabled: boolean }
+  >()
+  for (const { id, title, enabled } of result.data.canvas) {
+    const parser_id = parserFormId(id)
     if (!isBuiltinParser(parser_id)) continue
     // An alias must not re-enable a disabled template.
     if (methods.get(parser_id)?.enabled !== false)
-      methods.set(parser_id, { ...item, parser_id })
+      methods.set(parser_id, { parser_id, title, enabled })
   }
   return [...methods.values()]
 }
@@ -187,20 +207,26 @@ export const knowledgeAPI = {
       ),
 
     // 创建知识库 —— RESTful POST /api/v1/datasets（对外仍返回 { kb_id }）
-    create: async (data: CreateKBRequest): Promise<{ kb_id: string }> => {
+    create: async (
+      data: CreateKBRequest,
+      backend: 'go' | 'python' = 'python',
+    ): Promise<{ kb_id: string }> => {
       const ds = await apiClient.post<DatasetDTO>(
         '/v1/datasets',
-        toDatasetBody(data),
+        toDatasetBody(data, backend),
         sdkBase,
       )
       return { kb_id: ds.id }
     },
 
     // 更新知识库 —— RESTful PUT /api/v1/datasets/{dataset_id}
-    update: async (data: UpdateKBRequest): Promise<KnowledgeBase> => {
+    update: async (
+      data: UpdateKBRequest,
+      backend: 'go' | 'python' = 'python',
+    ): Promise<KnowledgeBase> => {
       const ds = await apiClient.put<DatasetDTO>(
         `/v1/datasets/${data.kb_id}`,
-        toDatasetBody(data),
+        toDatasetBody(data, backend),
         sdkBase,
       )
       return normalizeDataset(ds)

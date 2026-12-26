@@ -21,7 +21,10 @@ export function useUpdateDocumentParser() {
       let saved
       let failure: unknown
       try {
-        saved = await updateDocumentParser(request)
+        saved =
+          queryClient.getQueryData(['backend-language']) === 'go'
+            ? await updateDocumentParser(request, 'go')
+            : await updateDocumentParser(request)
       } catch (error) {
         failure = error
       }

@@ -241,3 +241,30 @@ test('a failed mutation followed by a legal independent GET remains a failed mut
   // No write or readback cache turns the rejected Promise into an acknowledged save.
   assert.equal(apiClient instanceof Object, true)
 })
+
+test('Go writes parser_id and accepts explicit canvas mode without a builtin', async (t) => {
+  const response = { ...doc(), parser_id: 'book' }
+  const { chunk_method: ignored, ...goDoc } = response
+  assert.equal(ignored, 'naive')
+  const patch = t.mock.method(apiClient, 'patch', async () => ({
+    retcode: 0,
+    retmsg: 'success',
+    data: goDoc,
+  }))
+  const req = captureDocumentParserRequest('kb/1%', 'doc/1%', {
+    chunk_method: 'book',
+    pipeline_id: '',
+  })
+  const result = await updateDocumentParser(req, 'go')
+  assert.equal(result.parser_id, 'book')
+  assert.deepEqual(patch.mock.calls[0].arguments[1], {
+    parser_id: 'book',
+    pipeline_id: '',
+  })
+  assert.equal(req.patch.chunk_method, 'book')
+  assert.throws(() =>
+    requireParserDocument({ ...goDoc, parser_id: '' }, 'kb/1%', 'doc/1%'),
+  )
+  const canvas = { ...goDoc, parser_id: '', pipeline_id: 'a'.repeat(32) }
+  assert.equal(requireParserDocument(canvas, 'kb/1%', 'doc/1%').parser_id, '')
+})

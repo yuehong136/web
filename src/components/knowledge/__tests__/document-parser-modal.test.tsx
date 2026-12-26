@@ -216,11 +216,14 @@ beforeEach(async () => {
       expect(parsed.searchParams.get('type')).toBe('builtin')
       return response({
         code: 0,
-        data: ['general', 'qa', 'picture', 'table', 'tag'].map((parser_id) => ({
-          parser_id,
-          title: parser_id,
-          enabled: parser_id !== 'tag',
-        })),
+        data: {
+          total: 5,
+          canvas: ['general', 'qa', 'picture', 'table', 'tag'].map((id) => ({
+            id,
+            title: id,
+            enabled: id !== 'tag',
+          })),
+        },
       })
     }
     if (method === 'GET' && parsed.pathname.endsWith('/api/v1/users/me/models'))

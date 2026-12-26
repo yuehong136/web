@@ -243,11 +243,14 @@ beforeEach(async () => {
   vi.spyOn(apiClient, 'get').mockImplementation(async (path) => {
     if (path === '/v1/language') return { language: 'python' } as never
     if (path === '/v1/pipelines')
-      return ['general', 'qa', 'picture', 'table', 'tag'].map((parser_id) => ({
-        parser_id,
-        title: parser_id,
-        enabled: parser_id !== 'tag',
-      })) as never
+      return {
+        total: 5,
+        canvas: ['general', 'qa', 'picture', 'table', 'tag'].map((id) => ({
+          id,
+          title: id,
+          enabled: id !== 'tag',
+        })),
+      } as never
     if (path === '/users/me/models')
       return { tenant_id: 'tenant-1', parser_ids: '' } as never
     if (path === '/v1/datasets/kb-1') return structuredClone(stored) as never

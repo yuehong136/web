@@ -195,8 +195,9 @@ export const useCreateKnowledge = () => {
   const { mutateAsync, isPending, isError, error } = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: async (params: CreateKBRequest) => {
-      const response = await knowledgeAPI.knowledgeBase.create(params)
-      return response
+      return queryClient.getQueryData(['backend-language']) === 'go'
+        ? knowledgeAPI.knowledgeBase.create(params, 'go')
+        : knowledgeAPI.knowledgeBase.create(params)
     },
     onSuccess: () => {
       // 创建成功后，使列表缓存失效
@@ -219,7 +220,9 @@ export const useUpdateKnowledge = () => {
   const { mutateAsync, isPending, isError, error } = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: async (params: UpdateKBRequest) => {
-      await knowledgeAPI.knowledgeBase.update(params)
+      if (queryClient.getQueryData(['backend-language']) === 'go')
+        await knowledgeAPI.knowledgeBase.update(params, 'go')
+      else await knowledgeAPI.knowledgeBase.update(params)
       return params
     },
     onSuccess: (data) => {
