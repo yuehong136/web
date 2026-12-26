@@ -191,7 +191,7 @@ export function PipelineParameters({
     return children.length
       ? [
           <fieldset key={id} className="min-w-0 space-y-space-sm">
-            <legend className="text-text-secondary max-w-full text-xs font-medium break-all">
+            <legend className="max-w-full text-xs font-medium break-all text-fg-muted">
               {id}
             </legend>
             {children}
@@ -209,7 +209,7 @@ export function PipelineParameters({
       </summary>
       {open && (
         <div className="mt-space-md space-y-space-md">
-          <p className="text-text-secondary text-xs">
+          <p className="text-xs text-fg-muted">
             {t(`${prefix}.pipelineParametersHint`)}
           </p>
           {detail.isError ? (
@@ -230,7 +230,7 @@ export function PipelineParameters({
           ) : sections.length ? (
             sections
           ) : (
-            <p className="text-text-secondary text-sm">
+            <p className="text-sm text-fg-muted">
               {t(`${prefix}.pipelineParametersEmpty`)}
             </p>
           )}
