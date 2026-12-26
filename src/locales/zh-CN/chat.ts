@@ -164,6 +164,14 @@ export default {
       openFailed: '产物打开失败',
     },
     composer: {
+      startRecording: '开始语音输入',
+      stopRecording: '停止并转写',
+      cancelRecording: '取消语音输入',
+      requestingMic: '正在等待麦克风授权…',
+      transcribing: '正在转写录音…',
+      microphoneError: '请检查麦克风并允许录音。',
+      transcriptionError:
+        '转写失败。请检查语音识别模型，或尝试更短的录音（上限 20 MiB）。',
       keyboardHint: 'Enter 发送 · Shift + Enter 换行',
       queueHint: 'Enter 排队 · Esc 停止',
       stopHint: 'Esc 停止',

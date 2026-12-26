@@ -30,6 +30,7 @@ const ContextManifestSummary = lazyPanel(
 
 interface ChatInputBoxProps {
   inputValue: string
+  transcriptionScope?: string
   onInputChange: (value: string) => void
   quote?: string
   onQuoteChange?: (quote: string) => void
@@ -79,6 +80,7 @@ interface ChatInputBoxProps {
 /** Domain controls are slots; the shared composer owns keyboard/submission UI. */
 export function ChatInputBox({
   inputValue,
+  transcriptionScope,
   onInputChange,
   quote = '',
   onQuoteChange,
@@ -124,6 +126,7 @@ export function ChatInputBox({
       // Keep all tool buttons reachable. Only the model name may shrink.
       className="tide-composer [&_.chat-composer-toolbar>div:first-child]:min-w-max"
       value={inputValue}
+      transcriptionScope={transcriptionScope}
       onChange={onInputChange}
       onSubmit={onSend}
       placeholder={placeholder ?? t('home.input.welcomePlaceholder')}
