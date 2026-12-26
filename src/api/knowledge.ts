@@ -130,6 +130,13 @@ export const knowledgeAPI = {
   // 知识库管理
   knowledgeBase: {
     builtinParsers,
+    backendLanguage: async (): Promise<'go' | 'python'> => {
+      const data = await apiClient.get<{ language?: unknown } | null>(
+        '/v1/language',
+        { ...sdkBase, skipAuth: true, timeout: 3000 },
+      )
+      return data?.language === 'go' ? 'go' : 'python'
+    },
     // 获取知识库列表 —— RESTful GET /api/v1/datasets
     // 总数在信封顶层 total_datasets，经 withEnvelope 取回；DTO 经 normalizeDataset 还原为 KnowledgeBase。
     list: async (params?: {

@@ -59,6 +59,7 @@ export function selectBuiltinParsers(
   catalog: readonly BuiltinParser[],
   preferences: string,
   source?: readonly string[],
+  runtime: 'python' | 'go' = 'python',
 ) {
   const available = new Map(catalog.map((row) => [row.parser_id, row]))
   const names = new Map<DocumentParserType, string>()
@@ -73,9 +74,14 @@ export function selectBuiltinParsers(
     const label = title.join(':').trim()
     names.set(value, label === DOCUMENT_PARSER_TYPE_LABELS[value] ? '' : label)
   }
-  return Array.from(names).flatMap(([value, name]) => {
+  // Both runtimes enforce the same workspace and reader restrictions. Go
+  // publishes its preferred ordering, Python keeps the workspace order.
+  const ids = runtime === 'go' ? available.keys() : names.keys()
+  return Array.from(ids).flatMap((value) => {
+    if (!isBuiltinParser(value)) return []
+    const name = names.get(value)
     const row = available.get(value)
-    return row && (!source || source.includes(value))
+    return row && name !== undefined && (!source || source.includes(value))
       ? [{ value, name, title: row.title, disabled: !row.enabled }]
       : []
   })

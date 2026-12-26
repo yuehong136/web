@@ -700,3 +700,22 @@ test('builtin methods use the server catalog without DSL, unknown ids or enabled
     apiClient.get = originalGet
   }
 })
+
+test('runtime probe uses the public REST endpoint and only accepts the Go marker', async () => {
+  const get = apiClient.get
+  let value: unknown = { language: 'go' }
+  apiClient.get = (async (path: string, config?: RequestConfig) => {
+    assert.equal(path, '/v1/language')
+    assert.ok(config?.baseURL?.endsWith('/api'))
+    assert.equal(config?.skipAuth, true)
+    return value
+  }) as typeof apiClient.get
+  try {
+    assert.equal(await knowledgeAPI.knowledgeBase.backendLanguage(), 'go')
+    for (value of [{ language: 'python' }, { language: 'Go' }, null, {}]) {
+      assert.equal(await knowledgeAPI.knowledgeBase.backendLanguage(), 'python')
+    }
+  } finally {
+    apiClient.get = get
+  }
+})

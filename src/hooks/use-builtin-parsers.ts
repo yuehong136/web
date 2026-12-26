@@ -7,9 +7,18 @@ import { selectBuiltinParsers } from '@/types/document-parser'
 export function useBuiltinParsers(enabled = true, source?: readonly string[]) {
   const { t } = useTranslation()
   const tenant = useFetchTenantInfo()
-  const catalog = useQuery({
-    queryKey: ['builtin-parsers'],
+  // Public per-server capability, shared by all parser controls. A failed
+  // probe uses the existing Python order without bypassing catalog checks.
+  const runtime = useQuery({
+    queryKey: ['backend-language'],
+    queryFn: knowledgeAPI.knowledgeBase.backendLanguage,
     enabled,
+    staleTime: Infinity,
+    retry: false,
+  })
+  const catalog = useQuery({
+    queryKey: ['builtin-parsers', tenant.tenantInfo?.tenant_id],
+    enabled: enabled && !!tenant.tenantInfo,
     queryFn: ({ signal }) => knowledgeAPI.knowledgeBase.builtinParsers(signal),
     retry: false,
     staleTime: 60_000,
@@ -19,11 +28,17 @@ export function useBuiltinParsers(enabled = true, source?: readonly string[]) {
     catalog.isError ||
     tenant.isError ||
     (!tenant.isLoading && typeof ids !== 'string')
-  const loading = !failed && (catalog.isPending || !tenant.tenantInfo)
+  const loading =
+    !failed &&
+    (runtime.isPending ||
+      catalog.isPending ||
+      tenant.isLoading ||
+      !tenant.tenantInfo)
   const options = selectBuiltinParsers(
     failed || loading ? [] : (catalog.data ?? []),
     typeof ids === 'string' ? ids : '',
     source,
+    runtime.data,
   ).map(({ value, name, title, disabled }) => ({
     value,
     label:
@@ -38,7 +53,9 @@ export function useBuiltinParsers(enabled = true, source?: readonly string[]) {
       options.some((row) => row.value === id && !row.disabled),
     retry: () => {
       if (tenant.isError || !options.length) void tenant.refetch()
-      if (catalog.isError || !options.length) void catalog.refetch()
+      if (runtime.isError) void runtime.refetch()
+      if (tenant.tenantInfo && (catalog.isError || !options.length))
+        void catalog.refetch()
     },
   }
 }

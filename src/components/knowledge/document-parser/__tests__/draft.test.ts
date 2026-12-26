@@ -377,3 +377,37 @@ test('parser permissions intersect tenant order, aliases, source and engine', ()
   assert.deepEqual(selectBuiltinParsers(catalog, ':invalid'), [])
   assert.deepEqual(selectBuiltinParsers([], 'general'), [])
 })
+
+test('Go uses catalog order without widening the workspace or re-enabling tag', () => {
+  const catalog = ['tag', 'book', 'naive', 'qa', 'unknown'].map(
+    (parser_id) => ({
+      parser_id,
+      title: parser_id,
+      enabled: parser_id !== 'tag',
+    }),
+  )
+  const prefs = 'general:Plain,qa:Support,tag:Tags'
+  const go = selectBuiltinParsers(catalog, prefs, undefined, 'go')
+  assert.deepEqual(
+    go.map((item) => item.value),
+    ['tag', 'naive', 'qa'],
+  )
+  assert.equal(go[0].disabled, true)
+  assert.equal(go[1].name, 'Plain')
+  assert.deepEqual(
+    selectBuiltinParsers(catalog, prefs, undefined, 'python').map(
+      (item) => item.value,
+    ),
+    ['naive', 'qa', 'tag'],
+  )
+  assert.deepEqual(
+    selectBuiltinParsers(catalog, '', ['book', 'naive'], 'go').map(
+      (item) => item.value,
+    ),
+    ['book', 'naive'],
+  )
+  assert.deepEqual(
+    selectBuiltinParsers(catalog, 'missing', undefined, 'go'),
+    [],
+  )
+})
