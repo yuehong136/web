@@ -105,6 +105,12 @@ it('renders single-color marks as a labelled mask in the text color', async () =
 it.each([
   ['MinerU.Net', /mineru-(bright|dark)/],
   ['PaddleOCR.Net', /paddleocr/],
+  ['Youdao', /youdao/],
+  ['BAAI', /baai/],
+  ['nomic-ai', /nomic-ai/],
+  ['sentence-transformers', /sentence-transformers/],
+  ['Grok', /grok/],
+  ['FunASR', /funasr/],
   ['Astraflow', /astraflow/],
   ['Astraflow-CN', /astraflow/],
   ['FastEmbed', /fastembed/],
