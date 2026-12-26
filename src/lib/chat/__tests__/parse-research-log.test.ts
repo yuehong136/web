@@ -76,3 +76,50 @@ it('localizes research stages without presenting planned targets as completed se
     { kind: 'text', text: unexpected },
   ])
 })
+
+it('keeps tool activity separate from searches and covers empty, partial and time-limited outcomes', () => {
+  const log = parseResearchLog(
+    [
+      '[Direct search] Looking for matching passages.',
+      '[Hybrid search] Searching the knowledge base.',
+      '[BM25 search] Searching by keyword.',
+      '[Vector search] Searching by meaning.',
+      '[Structured search] Checking table data.',
+      '[Web search] Searching the web.',
+      '[Catalog navigation] Reading the document outline.',
+      '[Mindmap navigation] Following the mind map.',
+      '[Graph exploration] Following knowledge graph links.',
+      '[Source inspection] Checking nearby passages.',
+      '[Source inspection] Comparing passages.',
+      '[Source inspection] Finding terms in passages.',
+      '[Agentic research] Reusing earlier results.',
+      '[Composing the answer] No matching passages found.',
+      '[Composing the answer] Some questions remain unresolved.',
+      '[Agentic research] Research time limit reached. Using available sources.',
+    ].join('\n'),
+  )
+  expect(log).toEqual({
+    searches: 0,
+    passages: 0,
+    steps: [
+      ...[
+        'direct',
+        'knowledge',
+        'keyword',
+        'semantic',
+        'table',
+        'web',
+        'catalog',
+        'mindMap',
+        'graph',
+        'nearby',
+        'compare',
+        'find',
+        'reuse',
+        'empty',
+        'partial',
+      ].map((operation) => ({ kind: 'activity', operation })),
+      { kind: 'limit' },
+    ],
+  })
+})

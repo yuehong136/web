@@ -245,10 +245,14 @@ test('HTTP refusal cannot become an empty successful answer', async () => {
 test('research progress, answer and citations stay separate across a reference-only final frame', async () => {
   const progress = [
     '<retrieving>',
-    'Searching sources.<br/>',
-    'Planning follow-up searches.<br/>',
-    'Checking 1 search target (round 1).<br/>',
-    'Checking sources and coverage.<br/>',
+    '[Agentic RAG] Searching sources.<br/>',
+    '[Formalizing the question] Choosing a search strategy.<br/>',
+    '[Preliminary search] Looking for initial evidence.<br/>',
+    '[Planner] Planning follow-up searches.<br/>',
+    '[Orchestrator] Checking 1 search target (round 1).<br/>',
+    '[Wiki lookup] Checking the compiled wiki.<br/>',
+    '[Agentic research] Checking sources and coverage.<br/>',
+    '[Composing the answer] Preparing an answer from the sources.<br/>',
     '</retrieving>',
   ]
   const chunks = [
@@ -282,9 +286,13 @@ test('research progress, answer and citations stay separate across a reference-o
     parseResearchLog(result.retrievalContent.replaceAll('<br/>', '\n')).steps,
     [
       { kind: 'sources' },
+      { kind: 'activity', operation: 'route' },
+      { kind: 'activity', operation: 'preliminary' },
       { kind: 'plan' },
       { kind: 'targets', count: 1, round: 1 },
+      { kind: 'activity', operation: 'wiki' },
       { kind: 'check' },
+      { kind: 'activity', operation: 'ready' },
     ],
   )
   assert.ok(
