@@ -125,9 +125,11 @@ async function input(label: string, value: string) {
   })
 }
 async function selectOption(label: string, value: string) {
-  await act(async () =>
-    field(label).querySelector<HTMLButtonElement>('[role=combobox]')!.click(),
-  )
+  const trigger = () =>
+    field(label).querySelector<HTMLButtonElement>('[role=combobox]')!
+  // The parser catalog may still be loading after the dataset has rendered.
+  await waitForPage(() => expect(trigger().disabled).toBe(false))
+  await act(async () => trigger().click())
   await vi.waitFor(
     () =>
       expect(
@@ -222,6 +224,7 @@ beforeEach(async () => {
   writes = []
   vi.spyOn(llmAPI, 'getMyLLMs').mockResolvedValue({})
   vi.spyOn(apiClient, 'get').mockImplementation(async (path) => {
+    if (path === '/v1/language') return { language: 'python' } as never
     if (path === '/v1/pipelines')
       return ['general', 'qa', 'picture', 'table', 'tag'].map((parser_id) => ({
         parser_id,

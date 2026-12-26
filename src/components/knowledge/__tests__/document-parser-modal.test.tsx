@@ -208,6 +208,10 @@ beforeEach(async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
     const parsed = new URL(String(url))
     const method = init?.method ?? 'GET'
+    if (method === 'GET' && parsed.pathname.endsWith('/api/v1/language')) {
+      expect(new Headers(init?.headers).has('Authorization')).toBe(false)
+      return response({ code: 0, data: { language: 'python' } })
+    }
     if (method === 'GET' && parsed.pathname.endsWith('/api/v1/pipelines')) {
       expect(parsed.searchParams.get('type')).toBe('builtin')
       return response({
