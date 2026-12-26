@@ -13,6 +13,8 @@ import {
 } from 'react'
 import { RotateCw } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import type { RetrievalDepth } from '@/api/conversation'
+import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
@@ -132,12 +134,14 @@ function ExploreWorkspace({
     dropFiles,
   )
 
-  // 深度研究与联网搜索（联网需要应用配置 Tavily Key）
-  const [enableReasoning, setEnableReasoning] = useState(false)
+  const [depth, chooseDepth] = useState<RetrievalDepth>()
   const [enableInternet, setEnableInternet] = useState(false)
 
   // 获取选中应用的详情和设置
   const appSettings = useExploreSettings(selectedApp)
+  const currentApp = dialogApps.find((app) => app.id === selectedApp)
+  const canSearch = hasKnowledgeSearch(currentApp, appSettings.saved)
+  const retrievalDepth = canSearch ? depth : undefined
   const internetAvailable = Boolean(appSettings.saved.tavilyApiKey?.trim())
 
   const {
@@ -220,7 +224,7 @@ function ExploreWorkspace({
     appModelReference: appSettings.saved.llmId,
     selectedModel,
     settings: appSettings.saved,
-    enableReasoning,
+    retrievalDepth,
     enableInternet: enableInternet && internetAvailable,
     uploadedAttachments,
     clearUploadFiles: clearAdditions,
@@ -254,6 +258,7 @@ function ExploreWorkspace({
     blocked: editing,
   })
   const editQueued = (id: string) => {
+    chooseDepth(queue.items.find((item) => item.id === id)?.retrievalDepth)
     queue.editInDraft(id)
     // After the draft has been drawn, at its end.
     requestAnimationFrame(() => {
@@ -276,15 +281,15 @@ function ExploreWorkspace({
         ? withQuote(quote, message.trim() || t('explore.attachmentOnlyPrompt'))
         : message,
     )
-    if (sending === false || !origin) return
+    if (sending === false) return
+    chooseDepth(undefined)
+    if (!origin) return
     setDockFrom(origin)
     // Read once, by the composer this message docks; not by a later one.
     void sending.finally(() =>
       setDockFrom((current) => (current === origin ? null : current)),
     )
   }
-
-  const currentApp = dialogApps.find((app) => app.id === selectedApp)
 
   const handleCopyContent = useCallback(
     (content: string) =>
@@ -300,12 +305,14 @@ function ExploreWorkspace({
     resetConversation()
     clearAdditions()
     setMode('market')
+    chooseDepth(undefined)
     setSelectedApp('')
   }, [clearAdditions, resetConversation, setSelectedApp])
 
   const handleAppSelect = useCallback(
     (appId: string) => {
       setMode('chat')
+      chooseDepth(undefined)
       setSelectedApp(appId)
       setActiveTab('workspace')
       resetConversation()
@@ -315,6 +322,7 @@ function ExploreWorkspace({
   )
 
   const handleTopicsClick = useCallback(() => {
+    chooseDepth(undefined)
     setActiveTab('topics')
     setMode('chat')
     resetConversation()
@@ -323,6 +331,7 @@ function ExploreWorkspace({
 
   const handleConversationSelect = useCallback(
     (key?: string) => {
+      chooseDepth(undefined)
       clearAdditions()
       if (key && selectedApp) void fetchConversationDetail(selectedApp, key)
       else resetConversation()
@@ -354,7 +363,10 @@ function ExploreWorkspace({
       onQuoteRemove={() => setQuote('')}
       onSubmit={handleSubmit}
       onStop={abortChat}
-      onQueue={queue.addDraft}
+      onQueue={(message) => {
+        queue.addDraft(message, retrievalDepth)
+        chooseDepth(undefined)
+      }}
       isStreaming={isStreaming}
       disabled={isLoadingConversation || editing}
       uploads={{
@@ -369,8 +381,8 @@ function ExploreWorkspace({
       attachmentsOpen={headerOpen}
       onAttachmentsOpenChange={setHeaderOpen}
       dragging={isDragging}
-      reasoning={enableReasoning}
-      onReasoningChange={setEnableReasoning}
+      retrievalDepth={retrievalDepth}
+      onRetrievalDepthChange={canSearch ? chooseDepth : undefined}
       internet={enableInternet}
       onInternetChange={setEnableInternet}
       internetAvailable={internetAvailable}

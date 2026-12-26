@@ -2,6 +2,7 @@
  * 排队：回答生成期间写下的消息，在回答正常完成后依次发出。
  * 队列属于一段对话，只留在内存里；首页和探索各自持有，规则在这里统一。
  */
+import type { RetrievalDepth } from '@/api/conversation'
 import { useMemo } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { useStore } from 'zustand'
@@ -11,6 +12,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 export interface QueuedMessage {
   id: string
   text: string
+  /** Capture the single-turn override before the next draft starts. */
+  retrievalDepth?: RetrievalDepth
 }
 
 export interface MessageQueueState {
@@ -22,7 +25,10 @@ export interface MessageQueueState {
 /** The conversation a queue belongs to, as its page last set it up. */
 export interface QueueTarget {
   /** Sends text the way the page would send it now; false when refused. */
-  send: (text: string) => Promise<unknown> | false
+  send: (
+    text: string,
+    retrievalDepth?: RetrievalDepth,
+  ) => Promise<unknown> | false
   isRunning: () => boolean
   /** Stops the running answer; `advance` is called once it has ended. */
   stop: () => void
@@ -31,7 +37,7 @@ export interface QueueTarget {
 export interface MessageQueue {
   readonly state: StoreApi<MessageQueueState>
   connect: (target: QueueTarget) => void
-  add: (text: string) => void
+  add: (text: string, retrievalDepth?: RetrievalDepth) => void
   /** Takes a message out of the queue; returns its text for the composer. */
   take: (id: string) => string | undefined
   clear: () => void
@@ -64,7 +70,7 @@ export function createMessageQueue(): MessageQueue {
   const sendFirst = () => {
     const [first] = state.getState().items
     if (!first || !target) return false
-    if (target.send(first.text) === false) {
+    if (target.send(first.text, first.retrievalDepth) === false) {
       state.setState({ paused: true })
       return false
     }
@@ -77,9 +83,9 @@ export function createMessageQueue(): MessageQueue {
     connect(next) {
       target = next
     },
-    add(text) {
+    add(text, retrievalDepth) {
       state.setState(({ items }) => ({
-        items: [...items, { id: uuidv4(), text }],
+        items: [...items, { id: uuidv4(), text, retrievalDepth }],
       }))
     },
     take(id) {

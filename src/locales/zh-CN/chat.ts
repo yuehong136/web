@@ -1,5 +1,16 @@
 export default {
   chat: {
+    retrievalDepth: {
+      next: '仅下一次提问',
+      label: '检索深度',
+      hint: '仅对下一个问题生效。档位越高，知识库检索轮次越多。关闭后仍使用常规检索。',
+      inherit: '跟随应用',
+      off: '关闭',
+      low: '低',
+      medium: '中',
+      high: '高',
+      highest: '极高',
+    },
     aiWorkspace: {
       document: {
         list: '原列表',
@@ -396,8 +407,8 @@ export default {
       refineMultiturnTip: '优化多轮对话的上下文理解',
       useKnowledgeGraph: '使用知识图谱',
       useKnowledgeGraphTip: '利用知识图谱增强检索和推理',
-      reasoning: '深度思考',
-      reasoningTip: '启用深度推理模式，适合复杂问题',
+      reasoning: '深度检索',
+      reasoningTip: '默认针对每个问题进行多轮知识库检索。',
       topK: '候选片段数（Top K）',
       topKTip: '排序前最多召回这么多候选片段。Top N 决定最终返回的片段数。',
       topKLegacy:

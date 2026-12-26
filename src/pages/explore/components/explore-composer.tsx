@@ -1,11 +1,13 @@
 import { useCallback, type ReactNode, type Ref } from 'react'
-import { Globe, Paperclip, Telescope } from 'lucide-react'
+import { Globe, Paperclip } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import {
   ChatComposer,
   type ChatComposerRef,
 } from '@/components/chat/chat-composer'
+import type { RetrievalDepth } from '@/api/conversation'
+import { RetrievalDepthSelect } from '@/components/chat/retrieval-depth-select'
 import { ComposerQuote } from '@/components/chat/composer-quote'
 import { useModelIdentity } from '@/components/models/model-identity'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
@@ -87,8 +89,8 @@ export interface ExploreComposerProps {
   onAttachmentsOpenChange: (open: boolean) => void
   /** Files are being dragged over the page. */
   dragging: boolean
-  reasoning: boolean
-  onReasoningChange: (enabled: boolean) => void
+  retrievalDepth?: RetrievalDepth
+  onRetrievalDepthChange?: (depth?: RetrievalDepth) => void
   internet: boolean
   onInternetChange: (enabled: boolean) => void
   /** The app has a Tavily key; without one web search stays off. */
@@ -146,8 +148,8 @@ export function ExploreComposer({
   attachmentsOpen,
   onAttachmentsOpenChange,
   dragging,
-  reasoning,
-  onReasoningChange,
+  retrievalDepth,
+  onRetrievalDepthChange,
   internet,
   onInternetChange,
   internetAvailable,
@@ -248,13 +250,13 @@ export function ExploreComposer({
                 <span className="font-mono">{uploads.readyCount}</span>
               )}
             </PromptInputButton>
-            <PromptInputButton
-              pressed={reasoning}
-              onClick={() => onReasoningChange(!reasoning)}
-            >
-              <Telescope aria-hidden="true" />
-              {t('explore.sender.thinking')}
-            </PromptInputButton>
+            {onRetrievalDepthChange && (
+              <RetrievalDepthSelect
+                value={retrievalDepth}
+                onChange={onRetrievalDepthChange}
+                disabled={disabled}
+              />
+            )}
             <Tooltip
               content={t('explore.sender.onlineSearchUnavailable')}
               disabled={internetAvailable}

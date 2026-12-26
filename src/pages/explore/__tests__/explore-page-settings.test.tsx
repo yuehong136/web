@@ -360,3 +360,22 @@ it('leaves the focus alone beside the thread, and Escape to an open list', async
   await escape()
   expect(nameInput()).toBeNull()
 })
+
+it('offers retrieval depth only for a saved knowledge app and leaves its default alone', async () => {
+  expect(button('Search depth')).toBeUndefined()
+  stored['app-2'].kb_ids = ['kb']
+  stored['app-2'].prompt_config.system = 'Use {knowledge}'
+  stored['app-2'].prompt_config.reasoning = true
+  await act(async () => sidebar.onAppSelect('app-2'))
+  await vi.waitFor(async () => {
+    await settle()
+    expect(button('Search depth')?.getAttribute('aria-description')).toBe(
+      'App default',
+    )
+  })
+  expect(sent.settings).toMatchObject({ reasoning: true })
+  await act(async () => sidebar.onAppSelect('app-1'))
+  await settle()
+  expect(button('Search depth')).toBeUndefined()
+  expect(dialogAPI.updateChat).not.toHaveBeenCalled()
+})

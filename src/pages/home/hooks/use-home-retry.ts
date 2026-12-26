@@ -88,6 +88,7 @@ export function useHomeRetry({
       transcript.setMessages(messages.slice(0, question))
       const accepted = send(text, files, {
         regenerate: true,
+        retrievalDepth: messages[question].retrievalDepth,
         // An unchanged question is only asked again.
         ...(text !== asked
           ? { edited: true }

@@ -145,7 +145,7 @@ export const useHomeChat = ({
   // model Home was last set to.
   useEffect(() => {
     session.queue.connect({
-      send: sendMessage,
+      send: (text, retrievalDepth) => sendMessage(text, [], { retrievalDepth }),
       // An image also holds the request, but no answer follows it.
       isRunning: () => session.state.getState().isStreaming,
       stop: () => stopAnswer(session),

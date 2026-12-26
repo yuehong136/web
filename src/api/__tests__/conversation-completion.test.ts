@@ -298,3 +298,35 @@ test('application sessions use the RESTful routes scoped to their app', async ()
     globalThis.fetch = originalFetch
   }
 })
+
+test('app requests preserve numeric retrieval depth including zero and omit the default', async () => {
+  const originalFetch = globalThis.fetch
+  const requests: Record<string, unknown>[] = []
+  globalThis.fetch = (async (input, init) => {
+    assert.equal(new URL(String(input)).pathname, '/api/v1/chat/completions')
+    requests.push(JSON.parse(String(init?.body)))
+    return new Response('data: {"data":true}\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    })
+  }) as typeof fetch
+  try {
+    for (const reasoning of [undefined, 0, 1, 2, 3, 4, true, false] as const) {
+      await conversationAPI.completion({
+        chat_id: 'app',
+        session_id: 'session',
+        messages: [{ role: 'user', content: 'Question', id: 'turn' }],
+        reasoning,
+        regenerate: reasoning === 0,
+      })
+      const body = requests.at(-1)!
+      if (reasoning === undefined) assert.ok(!Object.hasOwn(body, 'reasoning'))
+      else assert.equal(body.reasoning, reasoning)
+      assert.deepEqual(body.messages, [
+        { role: 'user', content: 'Question', id: 'turn' },
+      ])
+    }
+    assert.equal(requests[1].pass_all_history_messages, true)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})

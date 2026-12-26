@@ -6,6 +6,8 @@ import {
   COMPOSER_PILL,
   COMPOSER_PILL_IDLE,
 } from '@/components/patterns/chat/composer-pill'
+import { RetrievalDepthSelect } from '@/components/chat/retrieval-depth-select'
+import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useTranslation } from 'react-i18next'
 import { useHomeStore } from '@/stores/home'
@@ -100,6 +102,8 @@ export function HomeComposer({
     selectedMCPServers,
     selectedAppIds,
     selectedApps,
+    retrievalDepth,
+    setRetrievalDepth,
     selectedModelId,
     selectedConversationId,
     selectApp,
@@ -216,6 +220,13 @@ export function HomeComposer({
       }
       leadingAddons={
         <>
+          {hasKnowledgeSearch(selectedApps[0]) && (
+            <RetrievalDepthSelect
+              value={retrievalDepth}
+              onChange={setRetrievalDepth}
+              disabled={sendBlocked && !queues}
+            />
+          )}
           {tray && <HomeAttachmentPill attachments={tray} disabled={locked} />}
           {methods && !selectedApps.length && (
             <MethodPill desk={methods} disabled={locked} />

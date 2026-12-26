@@ -3,7 +3,7 @@ import { modelIdentityPayload } from '@/lib/model-identity'
 import { useModelIdentity } from '@/components/models/model-identity'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { conversationAPI } from '@/api/conversation'
+import { conversationAPI, type RetrievalDepth } from '@/api/conversation'
 import type { ChatServiceRequest, UploadedFileInfo } from '@/config/chat'
 import { prepareAutoRead } from '@/lib/auto-read'
 import { splitQuote } from '@/lib/chat/quoted-question'
@@ -22,7 +22,7 @@ interface ExploreSendOptions {
   selectedModel: string | null
   appModelReference?: string
   settings: ChatSettings
-  enableReasoning: boolean
+  retrievalDepth?: RetrievalDepth
   enableInternet: boolean
   uploadedAttachments: UploadedFileInfo[]
   clearUploadFiles: () => void
@@ -40,6 +40,7 @@ export interface ExploreQuestion extends Pick<
 > {
   /** The turns before it, when it takes the place of the ones after them. */
   base?: ExploreMessage[]
+  retrievalDepth?: RetrievalDepth
   files?: UploadedFileInfo[]
 }
 
@@ -63,7 +64,7 @@ export function useExploreSend({
   selectedModel,
   appModelReference,
   settings,
-  enableReasoning,
+  retrievalDepth,
   enableInternet,
   uploadedAttachments,
   clearUploadFiles,
@@ -89,6 +90,11 @@ export function useExploreSend({
         (pendingFiles.length ? t('explore.attachmentOnlyPrompt') : '')
       if (!content) return false
       const base = question?.base
+      const depth = selectedApp
+        ? question
+          ? question.retrievalDepth
+          : retrievalDepth
+        : undefined
       const assistantId = messageId()
       const questionId = messageId()
       const run = conversation.beginRun(assistantId, {
@@ -102,7 +108,13 @@ export function useExploreSend({
       const previous = base ?? conversation.transcript.getMessages()
       const updated: ExploreMessage[] = [
         ...previous,
-        { role: 'user', content, files: pendingFiles, id: questionId },
+        {
+          role: 'user',
+          content,
+          files: pendingFiles,
+          id: questionId,
+          retrievalDepth: depth,
+        },
       ]
       conversation.transcript.setMessages([
         ...updated,
@@ -205,7 +217,7 @@ export function useExploreSend({
                 ...(item.files?.length ? { files: item.files } : {}),
               })),
               quote: settings.quote,
-              reasoning: enableReasoning,
+              ...(depth === undefined ? {} : { reasoning: depth }),
               internet: enableInternet,
               ...(settings.metadataFilterMode === 'manual' &&
               settings.metadataCondition.conditions?.length
@@ -214,6 +226,12 @@ export function useExploreSend({
             }
             response = await conversationAPI.completion(params, { signal })
           } else {
+            // Direct chat cannot honour a knowledge-search override. Leave a
+            // failed turn available for retry if session creation failed.
+            if (depth !== undefined) {
+              run.update({ runPhase: 'failed' })
+              return
+            }
             run.update({ modelIdentity: { reference, label, provider } })
             const request: ChatServiceRequest = {
               prompt: '',
@@ -263,7 +281,7 @@ export function useExploreSend({
       label,
       provider,
       settings,
-      enableReasoning,
+      retrievalDepth,
       enableInternet,
       uploadedAttachments,
       clearUploadFiles,

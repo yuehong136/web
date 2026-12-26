@@ -36,6 +36,7 @@ describe('Explore send lifecycle and ownership', () => {
   let selectedModel: string
   let selectedApp: string
   let tts: boolean
+  let retrievalDepth: 0 | 4 | undefined
   const originalIdentity = useAuthStore.getState().token
   const clearFiles = vi.fn()
   const refetch = vi.fn()
@@ -49,7 +50,7 @@ describe('Explore send lifecycle and ownership', () => {
       selectedModel,
       appModelReference: 'app-model@OpenAI',
       settings: { ...defaultChatSettings, tts },
-      enableReasoning: false,
+      retrievalDepth,
       enableInternet: false,
       uploadedAttachments: [],
       clearUploadFiles: clearFiles,
@@ -68,6 +69,15 @@ describe('Explore send lifecycle and ownership', () => {
     )
   }
 
+  const render = () =>
+    act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe />
+        </QueryClientProvider>,
+      ),
+    )
+
   beforeEach(async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     useAuthStore.setState({ token: 'identity-A' })
@@ -75,6 +85,7 @@ describe('Explore send lifecycle and ownership', () => {
     refetch.mockClear()
     setInputValue.mockClear()
     selectedApp = ''
+    retrievalDepth = undefined
     tts = false
     autoRead.read.mockReset()
     autoRead.prepare.mockReset().mockReturnValue({ read: autoRead.read })
@@ -89,13 +100,7 @@ describe('Explore send lifecycle and ownership', () => {
     vi.spyOn(conversationAPI, 'completion').mockResolvedValue(
       response([{ data: true }]),
     )
-    await act(async () =>
-      root.render(
-        <QueryClientProvider client={client}>
-          <Probe />
-        </QueryClientProvider>,
-      ),
-    )
+    await render()
   })
   afterEach(async () => {
     await act(async () => root.unmount())
@@ -113,13 +118,7 @@ describe('Explore send lifecycle and ownership', () => {
       id: 'session',
     } as ConversationSession)
     vi.mocked(conversationAPI.completion).mockResolvedValueOnce(answer)
-    await act(async () =>
-      root.render(
-        <QueryClientProvider client={client}>
-          <Probe />
-        </QueryClientProvider>,
-      ),
-    )
+    await render()
     await act(async () => {
       const sending = send('Question')
       // In the click itself, before anything is awaited.
@@ -205,18 +204,48 @@ describe('Explore send lifecycle and ownership', () => {
     )
   })
 
+  it('keeps an explicit depth on a failed app question and retries without direct-chat fallback', async () => {
+    selectedApp = 'app-A'
+    retrievalDepth = 0
+    vi.spyOn(conversationAPI, 'createConversation')
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockResolvedValueOnce({ id: 'session' } as ConversationSession)
+    await render()
+    await act(async () => {
+      await send('Question')
+    })
+    expect(shown()[1].runPhase).toBe('failed')
+    expect(conversationAPI.chatServiceStream).not.toHaveBeenCalled()
+    const original = shown()[0]
+    expect(original.retrievalDepth).toBe(0)
+    retrievalDepth = 4
+    await render()
+    await act(async () => {
+      await send(original.content, {
+        base: [],
+        retrievalDepth: original.retrievalDepth,
+      })
+    })
+    const completion = vi.mocked(conversationAPI.completion)
+    expect(completion.mock.calls[0][0]).toMatchObject({
+      reasoning: 0,
+      regenerate: true,
+    })
+    expect(completion.mock.calls[0][0].messages[0]).not.toHaveProperty(
+      'retrievalDepth',
+    )
+    await act(async () => {
+      await send('Next')
+    })
+    expect(completion.mock.calls[1][0].reasoning).toBe(4)
+  })
+
   it('identifies the actual fallback request when application conversation creation fails', async () => {
     vi.spyOn(conversationAPI, 'createConversation').mockRejectedValue(
       new Error('fixture creation failure'),
     )
     selectedApp = 'app-A'
-    await act(async () =>
-      root.render(
-        <QueryClientProvider client={client}>
-          <Probe />
-        </QueryClientProvider>,
-      ),
-    )
+    await render()
     await act(async () => {
       await send('Question')
     })
@@ -245,13 +274,7 @@ describe('Explore send lifecycle and ownership', () => {
         messages: [],
         reference: [],
       })
-    await act(async () =>
-      root.render(
-        <QueryClientProvider client={client}>
-          <Probe />
-        </QueryClientProvider>,
-      ),
-    )
+    await render()
     await act(async () => {
       await send('First question')
     })
@@ -292,13 +315,7 @@ describe('Explore send lifecycle and ownership', () => {
       messages: [],
       reference: [],
     })
-    await act(async () =>
-      root.render(
-        <QueryClientProvider client={client}>
-          <Probe />
-        </QueryClientProvider>,
-      ),
-    )
+    await render()
     await act(async () => {
       await send('First question')
     })
@@ -446,13 +463,7 @@ describe('Explore send lifecycle and ownership', () => {
       creation.promise,
     )
     selectedApp = 'app-A'
-    await act(async () =>
-      root.render(
-        <QueryClientProvider client={client}>
-          <Probe />
-        </QueryClientProvider>,
-      ),
-    )
+    await render()
     let oldSend!: Promise<void> | false
     await act(async () => {
       oldSend = send('Old question')
@@ -476,13 +487,7 @@ describe('Explore send lifecycle and ownership', () => {
       creation.promise,
     )
     selectedApp = 'app-A'
-    await act(async () =>
-      root.render(
-        <QueryClientProvider client={client}>
-          <Probe />
-        </QueryClientProvider>,
-      ),
-    )
+    await render()
     let oldSend!: Promise<void> | false
     await act(async () => {
       oldSend = send('Question')

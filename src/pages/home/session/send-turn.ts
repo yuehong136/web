@@ -9,6 +9,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { llmKeys } from '@/hooks/use-llm-request'
 import { prepareAutoRead } from '@/lib/auto-read'
+import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import { splitQuote } from '@/lib/chat/quoted-question'
 import { withoutUnanswered } from '@/lib/chat/session-turn'
 import { modelIdentityPayload } from '@/lib/model-identity'
@@ -54,6 +55,7 @@ export interface HomeTurnScope extends HomeContextSelection {
 }
 
 export interface HomeSendOptions {
+  retrievalDepth?: ChatMessage['retrievalDepth']
   /** Replace the last answer: the server swaps its stored history too. */
   regenerate?: boolean
   /** The thread to return to when that attempt does not complete. */
@@ -111,7 +113,7 @@ export async function sendAppTurn(
   session: HomeSession,
   scope: HomeTurnScope,
   text: string,
-  { regenerate = false, restore, edited }: HomeSendOptions,
+  { regenerate = false, restore, edited, retrievalDepth }: HomeSendOptions,
 ): Promise<boolean> {
   const { selectedApp, identity } = scope
   if (!selectedApp) return false
@@ -148,6 +150,8 @@ export async function sendAppTurn(
       scope: { identity, threadId: conversationId },
       resources,
     })
+    const depth = hasKnowledgeSearch(selectedApp) ? retrievalDepth : undefined
+    userMessage.retrievalDepth = depth
     const answerId = assistantMessage.id
     owner.assistantMessageId = answerId
     if (edited) session.branched = true
@@ -178,6 +182,7 @@ export async function sendAppTurn(
         messages,
         ...(branch ? { regenerate: true } : {}),
         quote: true,
+        ...(depth === undefined ? {} : { reasoning: depth }),
       },
       signal,
       messageId: answerId,

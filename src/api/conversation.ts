@@ -67,6 +67,9 @@ export interface ConversationSession {
   update_date?: string
 }
 
+/** Per-question search depth. Zero disables deeper retrieval, omission inherits the app. */
+export type RetrievalDepth = 0 | 1 | 2 | 3 | 4
+
 export interface CompletionRequest {
   chat_id: string
   session_id: string
@@ -82,7 +85,7 @@ export interface CompletionRequest {
   doc_ids?: string // 文档 ID 列表，逗号分隔
   filter_condition?: string
   metadata_condition?: MetadataCondition
-  reasoning?: boolean // 深度研究开关
+  reasoning?: RetrievalDepth | boolean
   internet?: boolean // 联网搜索开关，应用需配置 Tavily
   audio_output?: 'configured' | 'none'
 }

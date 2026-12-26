@@ -172,3 +172,46 @@ it('has the app follow the edited branch until the service holds it too', async 
   })
   expect(home.contents()).toContain('four')
 })
+
+it('takes retrieval depth from the submitted question on retries and the queue', async () => {
+  vi.spyOn(conversationAPI, 'getConversationDetail').mockResolvedValue({
+    id: 'thread',
+    messages: [],
+    reference: [],
+  })
+  const completion = vi.spyOn(conversationAPI, 'completion')
+  await home.open({
+    selectedApp: {
+      id: 'app',
+      name: 'App',
+      kb_ids: ['kb'],
+      prompt_config: { system: '{knowledge}', reasoning: true },
+    } as DialogApp,
+    selectedConversationId: 'thread',
+  })
+  completion.mockResolvedValueOnce(sse(delta('partial')))
+  await settled(() => home.chat.sendMessage('first', [], { retrievalDepth: 0 }))
+  completion.mockResolvedValueOnce(sse(delta('retry'), done))
+  await askAgain()
+  expect(completion.mock.calls.at(-1)![0]).toMatchObject({
+    regenerate: true,
+    reasoning: 0,
+  })
+  completion.mockResolvedValueOnce(sse(delta('next'), done))
+  await settled(() => {
+    home.chat.queue.add('next', 4)
+    home.chat.queue.resume()
+  })
+  completion.mockResolvedValueOnce(sse(delta('last'), done))
+  await settled(() => home.chat.sendMessage('last'))
+  expect(completion.mock.calls.map(([body]) => body.reasoning)).toEqual([
+    0,
+    0,
+    4,
+    undefined,
+  ])
+  expect(completion.mock.calls.at(-1)![0]).not.toHaveProperty('reasoning')
+  for (const [body] of completion.mock.calls)
+    for (const message of body.messages)
+      expect(message).not.toHaveProperty('retrievalDepth')
+})

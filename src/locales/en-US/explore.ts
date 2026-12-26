@@ -82,7 +82,6 @@ export default {
         'Type a message, press Enter to send, or send attachments directly',
       uploadFile: 'Upload file',
       stop: 'Stop receiving',
-      thinking: 'Deep research',
       onlineSearch: 'Web search',
       uploading: 'Uploading...',
       attachmentsReady: '{{count}} attachments ready',

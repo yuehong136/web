@@ -50,3 +50,24 @@ it('keeps the choices when only the profile or the token changes', () => {
     selectedConversationId: 'conversation',
   })
 })
+
+it('never carries a retrieval override to a different app or conversation', () => {
+  const {
+    setRetrievalDepth,
+    selectApp,
+    selectConversation,
+    startNewConversation,
+    removeApp,
+  } = useHomeStore.getState()
+  for (const switchScope of [
+    () => selectApp({ id: 'second' } as DialogApp),
+    () => selectConversation('other'),
+    startNewConversation,
+    removeApp,
+  ]) {
+    setRetrievalDepth(4)
+    expect(useHomeStore.getState().retrievalDepth).toBe(4)
+    switchScope()
+    expect(useHomeStore.getState().retrievalDepth).toBeUndefined()
+  }
+})

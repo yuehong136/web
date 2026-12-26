@@ -1,3 +1,4 @@
+import type { RetrievalDepth } from '@/api/conversation'
 import { useEffect } from 'react'
 import { useMessageQueue } from '@/lib/chat/message-queue'
 import { reopenQuestion, withQuote } from '@/lib/chat/quoted-question'
@@ -25,7 +26,8 @@ export function useExploreQueue({
   const waiting = useMessageQueue(queue)
   useEffect(() => {
     queue.connect({
-      send: (text) => !blocked && send(text, {}),
+      send: (text, retrievalDepth) =>
+        !blocked && send(text, { retrievalDepth }),
       isRunning: () => isStreaming,
       stop: abortChat,
     })
@@ -38,8 +40,8 @@ export function useExploreQueue({
 
   return {
     ...waiting,
-    addDraft: (text: string) => {
-      queue.add(withQuote(quote, text.trim()))
+    addDraft: (text: string, retrievalDepth?: RetrievalDepth) => {
+      queue.add(withQuote(quote, text.trim()), retrievalDepth)
       draft.setState('', true)
       setQuote('')
     },

@@ -1,5 +1,16 @@
 export default {
   chat: {
+    retrievalDepth: {
+      next: 'Next question only',
+      label: 'Search depth',
+      hint: 'Choose how deeply to search the knowledge base for the next question. Off keeps standard search.',
+      inherit: 'App default',
+      off: 'Off',
+      low: 'Low',
+      medium: 'Medium',
+      high: 'High',
+      highest: 'Very high',
+    },
     aiWorkspace: {
       document: {
         list: 'List',
@@ -417,8 +428,9 @@ export default {
       useKnowledgeGraph: 'Use knowledge graph',
       useKnowledgeGraphTip:
         'Use the knowledge graph to improve retrieval and reasoning',
-      reasoning: 'Deep thinking',
-      reasoningTip: 'Enable deep reasoning for complex questions',
+      reasoning: 'Deep knowledge search',
+      reasoningTip:
+        'By default, search the knowledge base in multiple rounds for each question.',
       topK: 'Candidate passages (Top K)',
       topKTip:
         'Retrieve up to this many candidates before ranking. Top N limits the passages returned.',
