@@ -52,6 +52,8 @@ export const runtimePanelMessages = {
   },
   inputForm: {
     optional: '选填',
+    openIsZero: '不填按 0 计算',
+    openIsNo: '不选按“否”处理',
     required: '这里还没有填写',
     notChosen: '请选择一项',
     notNumber: '请输入数字',

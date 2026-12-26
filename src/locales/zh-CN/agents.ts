@@ -62,6 +62,7 @@ export default {
     openEditor: '打开编辑器',
     rename: '重命名',
     exportJson: '导出 JSON',
+    exportFailed: '导出失败，请重试。',
     viewLogs: '查看运行记录',
     noDescription: '暂无描述。',
     noUpdateTime: '暂无更新时间',

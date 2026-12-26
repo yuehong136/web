@@ -55,6 +55,8 @@ export const runtimePanelMessages = {
   },
   inputForm: {
     optional: 'Optional',
+    openIsZero: 'counts as 0 if left empty',
+    openIsNo: 'counts as No if not chosen',
     required: 'This still needs an answer',
     notChosen: 'Choose one',
     notNumber: 'Enter a number',

@@ -65,6 +65,7 @@ export default {
     openEditor: 'Open editor',
     rename: 'Rename',
     exportJson: 'Export JSON',
+    exportFailed: 'Could not export the agent. Try again.',
     viewLogs: 'View run logs',
     noDescription: 'No description yet.',
     noUpdateTime: 'Update time unavailable',

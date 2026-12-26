@@ -135,6 +135,64 @@ it('fills in nothing by itself, and leaves out nothing that is required', async 
   )
 })
 
+// The backend compares the value with a number and fails on null: a published
+// flow gets what the form sent before the questions could stay open.
+it('sends an optional number or yes/no that is left open as 0 or no', async () => {
+  await render([
+    ask('number', 'number', { optional: true }),
+    ask('integer', 'integer', { optional: true }),
+    ask('float', 'float', { optional: true }),
+    ask('accepted', 'boolean', { optional: true }),
+  ])
+  await send()
+  const sent: BeginQuery[] = submit.mock.calls[0][0]
+  expect(sent.map(({ value }) => value)).toEqual([0, 0, 0, false])
+
+  // What stays in the conversation is what was sent.
+  await view.render(<SubmittedAnswers answers={sent} />)
+  await act(async () => all('button')[0].click())
+  expect(all('dl')[0].textContent).toBe('number0integer0float0acceptedNo')
+})
+
+it('says next to an open optional question what leaving it open means', async () => {
+  const hint = (index: number) => {
+    const field = question(index)!.querySelector(
+      'input[type=number], [role=radiogroup]',
+    )!
+    const id = field.getAttribute('aria-describedby')
+    return id && document.getElementById(id)?.textContent
+  }
+  await render([
+    ask('count', 'number', { optional: true }),
+    ask('accepted', 'boolean', { optional: true }),
+    ask('filled', 'integer', { optional: true, value: 3 }),
+    ask('needed', 'number'),
+    ask('note', 'line', { optional: true }),
+  ])
+  expect([0, 1, 2, 3].map(hint)).toEqual([
+    'counts as 0 if left empty',
+    'counts as No if not chosen',
+    null,
+    null,
+  ])
+  expect(question(4)!.textContent).toBe('noteOptional')
+
+  await type(question(0)!.querySelector('input')!, '0')
+  await act(async () => cards(1)[1].click())
+  await type(question(2)!.querySelector('input')!, '')
+  expect([0, 1, 2].map(hint)).toEqual([null, null, 'counts as 0 if left empty'])
+  await type(question(0)!.querySelector('input')!, '')
+  await act(async () =>
+    all('button')
+      .find(({ textContent }) => textContent === 'Clear')!
+      .click(),
+  )
+  expect([0, 1].map(hint)).toEqual([
+    'counts as 0 if left empty',
+    'counts as No if not chosen',
+  ])
+})
+
 it('takes an emptied number and an unchosen answer for no answer', async () => {
   await render([
     ask('count', 'number', { value: 7, optional: true }),
@@ -150,7 +208,7 @@ it('takes an emptied number and an unchosen answer for no answer', async () => {
   expect(chosen(1)).toBe(-1)
   await send()
   expect(submit.mock.calls[0][0].map(({ value }: BeginQuery) => value)).toEqual(
-    [null, null, ''],
+    [0, false, ''],
   )
 })
 
@@ -262,7 +320,7 @@ it('takes a number field that comes back empty for no answer', async () => {
   await render(waiting)
   expect(all<HTMLInputElement>('input[type=number]')[0].value).toBe('')
   await send()
-  expect(submit.mock.calls[0][0][0].value).toBeNull()
+  expect(submit.mock.calls[0][0][0].value).toBe(0)
 })
 
 it.each([

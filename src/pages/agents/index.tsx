@@ -19,7 +19,6 @@ import { toast } from '@/lib/toast'
 import {
   buildAgentCanvasPath,
   buildInitialDsl,
-  downloadFlowJson,
   resolveCanvasCategory,
   resolveLocalizedText,
 } from '@/lib/agent'
@@ -43,6 +42,7 @@ import { CreateAgentDialog } from './components/create-agent-dialog'
 import { ImportAgentDialog } from './components/import-agent-dialog'
 import { DuplicateAgentDialog } from './components/duplicate-agent-dialog'
 import { RenameAgentDialog } from './components/rename-agent-dialog'
+import { useExportAgent } from './hooks/use-export-agent'
 import { useRenameAgent } from './hooks/use-rename-agent'
 import { useCollectionView } from '@/stores/collection-view'
 
@@ -91,6 +91,7 @@ export default function AgentsPage() {
     errorFeedback: MutationErrorFeedback.Local,
   })
   const renameAgent = useRenameAgent()
+  const exportAgent = useExportAgent()
   const deleteAgent = useDeleteAgent()
 
   const { rows: list, total } = useMemo(
@@ -322,7 +323,7 @@ export default function AgentsPage() {
           currentUserId={currentUserId}
           onOpen={handleOpen}
           onDelete={setFlowToDelete}
-          onExport={downloadFlowJson}
+          onExport={exportAgent}
           onRename={setFlowToRename}
           onDuplicate={setFlowToCopy}
           onEditTags={setFlowToEditTags}
