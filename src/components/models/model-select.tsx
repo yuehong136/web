@@ -26,7 +26,7 @@ export const ModelSelect = forwardRef<HTMLButtonElement, ModelSelectProps>(
   function ModelSelect(
     {
       knownOptions = [],
-      options = [],
+      options: groups = [],
       value = '',
       loading,
       error,
@@ -39,12 +39,24 @@ export const ModelSelect = forwardRef<HTMLButtonElement, ModelSelectProps>(
     ref,
   ) {
     const { t } = useTranslation()
+    // Clearing a model has no matching leaf. General pickers may legitimately
+    // use the empty string for an option such as "All providers".
+    const options = groups
+      .filter((group) => group.options || group.value)
+      .map((group) =>
+        group.options
+          ? {
+              ...group,
+              options: group.options.filter((option) => option.value),
+            }
+          : group,
+      )
     const choices: ModelOption[] = options.flatMap(
       (group) =>
         group.options ??
         (group.value ? [{ ...group, value: group.value }] : []),
     )
-    const metadata = [...choices, ...knownOptions]
+    const metadata = value ? [...choices, ...knownOptions] : []
     const matches = metadata.filter((option) => option.value === value)
     const isModelId = modelIdSchema.safeParse(value).success
     const aliases = isModelId

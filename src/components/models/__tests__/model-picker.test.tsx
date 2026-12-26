@@ -562,3 +562,44 @@ it('combines provider capabilities, toggles each filter, and preserves search wh
   await act(async () => root.render(null))
   client.clear()
 })
+
+it('does not select an empty model id or alias when a grouped picker is cleared', async () => {
+  const onChange = vi.fn()
+  const model = { value: '0', aliases: [''], label: 'Vision' }
+  const render = async (value: string) =>
+    act(async () =>
+      root.render(
+        <ModelSelect
+          options={[
+            { label: 'Missing', value: '' },
+            {
+              label: 'Provider',
+              options: [{ label: 'Blank', value: '' }, model],
+            },
+          ]}
+          value={value}
+          placeholder="Choose a model"
+          onChange={onChange}
+          allowClear
+        />,
+      ),
+    )
+  await render('')
+  expect(container.textContent).toBe('Choose a model')
+  await open()
+  expect(document.querySelector('[data-value=""]')).toBeNull()
+  await act(async () =>
+    document.querySelector<HTMLElement>('[data-value="0"]')!.click(),
+  )
+  expect(onChange).toHaveBeenCalledExactlyOnceWith('0')
+  await render('0')
+  expect(container.textContent).toBe('Vision')
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="Clear"]')!
+      .click(),
+  )
+  expect(onChange).toHaveBeenLastCalledWith('')
+  await render('')
+  expect(container.textContent).toBe('Choose a model')
+})
