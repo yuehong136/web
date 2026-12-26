@@ -219,17 +219,18 @@ export const HomePage = () => {
       return
     if (methods.choices.length && methods.blocked) return
     const question = withQuote(quote, inputValue)
-    const accepted = sendFromWelcome(() =>
-      methods.choices.length
-        ? sendMessage(question, [], { methods: methods.choices })
-        : sendMessage(
-            question,
-            attachments.enabled ? attachments.readyFiles() : [],
-            { retrievalDepth },
-          ),
-    )
+    const accepted = sendFromWelcome(() => {
+      if (methods.choices.length)
+        return sendMessage(question, [], { methods: methods.choices })
+      if (selectedApp && retrievalDepth !== undefined)
+        return sendMessage(question, [], { retrievalDepth })
+      return sendMessage(
+        question,
+        attachments.enabled ? attachments.readyFiles() : [],
+      )
+    })
     if (accepted === false) return
-    setRetrievalDepth(undefined)
+    if (retrievalDepth !== undefined) setRetrievalDepth(undefined)
     if (methods.choices.length) methods.clear()
     clearDraft(draftKey, inputValue)
     clearQuote(draftKey, quote)

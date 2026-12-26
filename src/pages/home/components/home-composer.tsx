@@ -6,7 +6,7 @@ import {
   COMPOSER_PILL,
   COMPOSER_PILL_IDLE,
 } from '@/components/patterns/chat/composer-pill'
-import { RetrievalDepthSelect } from '@/components/chat/retrieval-depth-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useTranslation } from 'react-i18next'
@@ -46,6 +46,14 @@ const ChosenMethods = lazyPanel(async () => ({
 const SkillPanel = lazyPanel(async () => ({
   default: (await import('./SkillPanel')).SkillPanel,
 }))
+// Ordinary model conversations do not need the knowledge-search picker.
+const RetrievalDepthSelect = lazyPanel(
+  async () => ({
+    default: (await import('@/components/chat/retrieval-depth-select'))
+      .RetrievalDepthSelect,
+  }),
+  <Skeleton className="h-[var(--control-height-sm)] w-24 rounded-radius-full" />,
+)
 const McpRunOptions = lazyPanel(async () => ({
   default: (await import('./mcp-run-options')).McpRunOptions,
 }))
@@ -184,6 +192,7 @@ export function HomeComposer({
   const chooseApp = (app: DialogApp, conversationId?: string | null) => {
     if (!locked) {
       cleanAt()
+      if (hasKnowledgeSearch(app)) void RetrievalDepthSelect.preload()
       // selectApp toggles the active app off. Its history changes only the thread.
       if (conversationId && selectedAppIds.includes(app.id)) {
         selectConversation(conversationId)
