@@ -154,3 +154,20 @@ test('spreadsheet defaults include TSV but a saved suffix selection stays restri
   assert.ok((source({}) as string[]).includes('tsv'))
   assert.deepEqual(source({ suffix: ['xlsx'] }), ['xlsx'])
 })
+
+test('the parser schema checks provider option types and positive timeouts', () => {
+  for (const invalid of [
+    { mineru_timeout_seconds: 0 },
+    { opendataloader_timeout: -1 },
+    { somark_keep_header_footer: 'false' },
+    { paddleocr_algorithm: true },
+  ]) {
+    const result = parserSchema.safeParse({ setups: [invalid] })
+    assert.equal(result.success, false)
+    assert.deepEqual(result.error.issues[0]!.path, [
+      'setups',
+      0,
+      Object.keys(invalid)[0],
+    ])
+  }
+})

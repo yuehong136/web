@@ -1,6 +1,7 @@
 import { parserCleanupDefaults, normalizeParserCleanup } from './cleanup'
 import type { OutputMap } from '../components/output'
-import { pdfProviderFields, type ParserSetupFormValue } from './schema'
+import { pdfProviderFields } from './pdf-provider-fields'
+import type { ParserSetupFormValue } from './schema'
 import {
   cloneValue,
   normalizeBoolean,
