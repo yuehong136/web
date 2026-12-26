@@ -675,27 +675,43 @@ test('builtin methods use the server catalog without DSL, unknown ids or enabled
       assert.equal(path, '/v1/pipelines')
       assert.deepEqual(config?.params, { type: 'builtin' })
       assert.equal(config?.signal, signal)
-      return [
-        {
-          parser_id: 'general',
-          title: 'General',
-          enabled: false,
-          dsl: { opaque: true },
-        },
-        { parser_id: 'naive', title: 'General', enabled: true },
-        { parser_id: 'knowledge_graph', title: 'Graph', enabled: true },
-        { parser_id: 'unknown', title: 'Future', enabled: true },
-        { parser_id: 'qa', title: 'Q&A', enabled: true, dsl: { opaque: true } },
-      ]
+      return {
+        total: 5,
+        canvas: [
+          {
+            id: 'general',
+            title: 'General',
+            enabled: false,
+            dsl: { opaque: true },
+          },
+          { id: 'naive', title: 'General', enabled: true },
+          { id: 'knowledge_graph', title: 'Graph', enabled: true },
+          { id: 'unknown', title: 'Future', enabled: true },
+          { id: 'qa', title: 'Q&A', enabled: true, dsl: { opaque: true } },
+        ],
+      }
     }) as typeof apiClient.get
     assert.deepEqual(await knowledgeAPI.knowledgeBase.builtinParsers(signal), [
       { parser_id: 'naive', title: 'General', enabled: false },
       { parser_id: 'qa', title: 'Q&A', enabled: true },
     ])
-    apiClient.get = (async () => [
-      { parser_id: 'qa', title: 'Q&A' },
-    ]) as typeof apiClient.get
-    await assert.rejects(knowledgeAPI.knowledgeBase.builtinParsers(), APIError)
+    for (const invalid of [
+      [{ parser_id: 'qa', title: 'Q&A', enabled: true }],
+      { total: 1, canvas: [{ parser_id: 'qa', title: 'Q&A', enabled: true }] },
+      { total: 1, canvas: [{ id: 'qa', title: 'Q&A' }] },
+      { total: 1, canvas: [] },
+    ]) {
+      apiClient.get = (async () => invalid) as typeof apiClient.get
+      await assert.rejects(
+        knowledgeAPI.knowledgeBase.builtinParsers(),
+        APIError,
+      )
+    }
+    apiClient.get = (async () => ({
+      total: 0,
+      canvas: [],
+    })) as typeof apiClient.get
+    assert.deepEqual(await knowledgeAPI.knowledgeBase.builtinParsers(), [])
   } finally {
     apiClient.get = originalGet
   }

@@ -93,13 +93,16 @@ const toDatasetBody = (data: DatasetBodyInput): Record<string, unknown> => {
 }
 
 // Keep only the selection contract, not the full pipeline DSL.
-const builtinCatalog = z.array(
-  z.object({
-    parser_id: z.string().check(z.minLength(1)),
-    title: z.string(),
-    enabled: z.boolean(),
-  }),
-)
+const builtinCatalog = z.object({
+  total: z.int().check(z.nonnegative()),
+  canvas: z.array(
+    z.object({
+      id: z.string().check(z.minLength(1)),
+      title: z.string(),
+      enabled: z.boolean(),
+    }),
+  ),
+})
 
 async function builtinParsers(signal?: AbortSignal) {
   const result = builtinCatalog.safeParse(
@@ -109,19 +112,22 @@ async function builtinParsers(signal?: AbortSignal) {
       signal,
     }),
   )
-  if (!result.success)
+  if (!result.success || result.data.total !== result.data.canvas.length)
     throw new APIError(
       502,
       'INVALID_PARSER_RESPONSE',
       'Invalid built-in template list',
     )
-  const methods = new Map<string, (typeof result.data)[number]>()
-  for (const item of result.data) {
-    const parser_id = parserFormId(item.parser_id)
+  const methods = new Map<
+    string,
+    { parser_id: string; title: string; enabled: boolean }
+  >()
+  for (const { id, title, enabled } of result.data.canvas) {
+    const parser_id = parserFormId(id)
     if (!isBuiltinParser(parser_id)) continue
     // An alias must not re-enable a disabled template.
     if (methods.get(parser_id)?.enabled !== false)
-      methods.set(parser_id, { ...item, parser_id })
+      methods.set(parser_id, { parser_id, title, enabled })
   }
   return [...methods.values()]
 }

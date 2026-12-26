@@ -19,7 +19,9 @@
 ## 内置分块方法
 
 创建知识库、知识库设置和文档分块弹窗从 `GET /api/v1/pipelines?type=builtin` 读取
-`parser_id`、`title` 和 `enabled`。可选项还要满足租户的 `parser_ids` 和源文件格式要求。
+`canvas` 和 `total`。目录行里的 `id`、`title` 和 `enabled` 决定可用方法，行数与总数不符时允许重试。
+选择器无需下载每条流程定义。单个内置模板可通过 `GET /api/v1/pipelines/{id}` 读取 `dsl`，不开放用户画布。
+可选项还要满足租户的 `parser_ids` 和源文件格式要求。
 租户指定方法时按其顺序展示，并保留自定义名称。未指定时按内置顺序显示服务端提供的方法。
 文档弹窗只列出源文件支持的方法。例如 PDF 可以选论文，Markdown 只列通用和问答，
 纯文本、CSV 和 Excel 可在引擎支持时选标签。未知扩展名只提供通用分块。
