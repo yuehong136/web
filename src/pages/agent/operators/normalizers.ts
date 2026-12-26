@@ -165,7 +165,8 @@ function restoreOperatorForm(
   graph: FormRecord | undefined,
   component: FormRecord | undefined,
 ) {
-  if (operator === Operator.Iteration) return { ...component, ...graph }
+  if (operator === Operator.Iteration || operator === Operator.Extractor)
+    return { ...component, ...graph }
   if (
     operator === Operator.Parser &&
     Array.isArray(graph?.setups) &&

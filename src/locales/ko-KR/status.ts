@@ -40,7 +40,7 @@ export const koreanTranslationStatus = {
     englishFallback: 99,
   },
   flow: {
-    translated: 601,
+    translated: 608,
     englishFallback: 796,
   },
   knowledge: {

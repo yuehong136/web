@@ -393,6 +393,13 @@ export default {
     extractDepth: 'Extract depth',
     extractType: 'Extract type',
     field: 'Field',
+    extractorKeywordCount: 'Keywords per chunk',
+    extractorQuestionCount: 'Questions per chunk',
+    extractorAutoHint:
+      'Set a count to 0 to turn it off. Existing terms and questions are kept.',
+    extractorNoCustomField: 'No custom prompt',
+    extractorPassThrough:
+      'Chunks pass through unchanged without calling a model.',
     fieldName: 'Result destination',
     file: 'File upload',
     financials: 'Financials',
