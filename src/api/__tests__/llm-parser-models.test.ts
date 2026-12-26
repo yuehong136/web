@@ -880,3 +880,44 @@ test('built-in embedding choices are opt-in and never written as registered IDs'
     await assert.rejects(modelProvidersAPI.defaultSelections(), APIError)
   }
 })
+
+test('requires a complete per-model verification receipt for explicit selections', async (t) => {
+  const model = (model_name: string) => ({
+    model_name,
+    model_types: ['chat'] as ['chat'],
+    max_tokens: 0,
+    is_tools: false,
+  })
+  const candidate = {
+    api_key: 'fixture',
+    base_url: '',
+    region: '',
+    model_ids: [],
+    custom_models: [model('first'), model('second')],
+  }
+  const success = { verified: true, model_name: 'second', model_type: 'chat' }
+  const failure = {
+    verified: false,
+    model_name: 'first',
+    model_type: 'chat',
+    attempted: true,
+    reason: 'timeout',
+  }
+  let wire: unknown = { ...success, results: [failure, success] }
+  t.mock.method(globalThis, 'fetch', async () => response(wire))
+  const verify = () => modelProvidersAPI.verifyConnection('Provider', candidate)
+  assert.deepEqual(await verify(), wire)
+  for (wire of [
+    success,
+    { ...success, results: [failure] },
+    { ...success, results: [success, success] },
+    { ...success, model_name: 'first', results: [failure, success] },
+    { ...success, results: [{ ...failure, model_name: 'other' }, success] },
+    { ...success, results: [{ ...failure, reason: 'private' }, success] },
+    {
+      ...success,
+      results: [{ ...failure, model_type: 'speech2text' }, success],
+    },
+  ])
+    await assert.rejects(verify(), APIError)
+})

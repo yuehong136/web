@@ -1,3 +1,4 @@
+import { probeTimedOut } from '@/api/provider-verification'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -79,9 +80,11 @@ export function useProviderFormActions(
         )
         if (current()) props.onClose()
       }
-    } catch {
+    } catch (error) {
       if (current()) {
-        if (kind === 'verify') setVerified(false)
+        if (probeTimedOut(error))
+          setError(t('settings.models.connection.probe.timeout'))
+        else if (kind === 'verify') setVerified(false)
         else
           setError(
             t(

@@ -7,7 +7,7 @@ import {
   supportsModelDiscovery,
 } from '../model-discovery-dialog'
 import { useAuthStore } from '@/stores/auth'
-import { apiClient } from '@/api/client'
+import { apiClient, APIError } from '@/api/client'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import i18n from '@/locales/i18n'
 
@@ -153,6 +153,12 @@ it('keeps discovery separate from registration and verifies the selected typed c
   expect(document.body.textContent).toContain('Reasoning')
   await choose('First model')
   await choose('Second model')
+  const results = rows.map(({ model_name }) => ({
+    verified: true,
+    model_name,
+    model_type: 'chat',
+  }))
+  mocks.verify.mockResolvedValueOnce({ ...results[0], results })
   expect(button('Save').disabled).toBe(true)
   await click(button('Test connection'))
   const candidate = {
@@ -795,3 +801,54 @@ it.each([
     )
   },
 )
+
+it('keeps only checked names and safe reasons through failure, mixed success, and a changed selection', async () => {
+  await render()
+  const name = document.getElementById(
+    'discovery-instance-name',
+  ) as HTMLInputElement
+  expect(name.required).toBe(true)
+  expect(
+    name.labels?.[0]
+      ?.querySelector('[aria-hidden]')
+      ?.classList.contains('text-danger-fg'),
+  ).toBe(true)
+  expect(name.classList.contains('bg-sunken')).toBe(true)
+  await change(name.id, 'staged')
+  await click(button('Find models'))
+  await choose('First model')
+  await choose('Second model')
+  const failed = {
+    verified: false,
+    attempted: true,
+    model_name: 'stable-b',
+    model_type: 'chat',
+    reason: 'timeout',
+  }
+  const passed = { verified: true, model_name: 'stable-a', model_type: 'chat' }
+  mocks.verify
+    .mockRejectedValueOnce(
+      new APIError(400, '400', 'private', {
+        results: [
+          { ...failed, model_name: 'stable-a', reason: 'empty' },
+          failed,
+        ],
+      }),
+    )
+    .mockResolvedValueOnce({ ...passed, results: [passed, failed] })
+  await click(button('Test connection'))
+  expect(document.body.textContent).not.toContain('private')
+  expect(document.body.textContent).toContain('no usable answer')
+  expect(document.body.textContent).toContain('The connection test timed out')
+  expect(button('Save').disabled).toBe(true)
+  await click(button('Test connection'))
+  expect(document.body.textContent).toContain('Some models passed')
+  expect(document.body.textContent).toContain('Last test passed')
+  expect(document.body.textContent).not.toContain('no usable answer')
+  expect(document.body.textContent).not.toContain('Connection verified')
+  expect(button('Save').disabled).toBe(false)
+  await choose('Second model')
+  expect(document.body.textContent).not.toContain('Last test passed')
+  expect(document.body.textContent).not.toContain('Some models passed')
+  expect(button('Save').disabled).toBe(true)
+})

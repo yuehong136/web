@@ -156,11 +156,24 @@ export default {
         klingProbe:
           'Testing and saving only query task metadata. Check your API credits before generating.',
         imageProbe:
-          'Testing and saving each generate one image. Each request may incur a charge.',
+          'Testing and saving each generate one image per selected image model. Each request may incur a charge.',
         instanceImageProbe:
           'If the connection test uses an image model, it generates one image and may incur a charge.',
         videoProbe:
           'This checks metadata access only. It does not create a video. Confirm video generation access with your provider.',
+        probe: {
+          partial:
+            'Some models passed. Saving will include all selected models.',
+          scope:
+            'Each selected model is tested once. Saving repeats the tests. Provider charges may apply.',
+          timeout: 'The connection test timed out. Try again.',
+          skipped: 'Time ran out before this test started.',
+          network: 'Could not reach the provider.',
+          empty: 'The model returned no usable answer.',
+          unavailable: 'This model or capability is unavailable.',
+          rejected: 'The provider rejected the request.',
+          failed: 'This model failed the test.',
+        },
         verifiedModel: 'Connection verified with {{name}}.',
         validate: 'Test connection',
         valid: 'Connection verified',
@@ -372,7 +385,6 @@ export default {
         finish: 'Apply or cancel the open edit before saving all changes.',
         stage: 'Add to batch',
         apply: 'Update draft',
-        save: 'Save all',
         discard: 'Discard all',
         remove: 'Remove',
         new: 'New connection {{index}}',

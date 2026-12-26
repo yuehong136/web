@@ -1,3 +1,4 @@
+import { probeTimedOut } from '@/api/provider-verification'
 import { invalidInstanceName } from './connection-batch'
 import type { ConnectionBatch } from './use-connection-batch'
 import { useEffect, useRef, useState } from 'react'
@@ -302,7 +303,11 @@ export function ConnectionRow({
       )}
       {!editing && active && check.isError && (
         <p role="alert" className="text-sm text-danger-fg">
-          {t('settings.models.connection.invalid')}
+          {t(
+            probeTimedOut(check.error)
+              ? 'settings.models.connection.probe.timeout'
+              : 'settings.models.connection.invalid',
+          )}
         </p>
       )}
       {editing ? (

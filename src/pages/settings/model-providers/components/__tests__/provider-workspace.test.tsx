@@ -394,6 +394,7 @@ it('tests the saved connection and retries a rejected rename without a credentia
   mocks.models.mockResolvedValue([{ ...model, instance_name: 'primary' }])
   mocks.verifyInstance
     .mockRejectedValueOnce(new Error('private'))
+    .mockRejectedValueOnce(new APIError(408, 'TIMEOUT', 'private'))
     .mockResolvedValue({ model_name: model.name })
   mocks.updateInstance
     .mockRejectedValueOnce(new APIError(409, '409', 'private'))
@@ -415,6 +416,9 @@ it('tests the saved connection and retries a rejected rename without a credentia
   expect(row().querySelector('[role="alert"]')?.textContent).toContain(
     'Connection test failed',
   )
+  expect(row().textContent).not.toContain('private')
+  await click('Test connection')
+  expect(row().textContent).toContain('The connection test timed out')
   expect(row().textContent).not.toContain('private')
   await click('Test connection')
   expect(mocks.verifyInstance).toHaveBeenCalledWith('OpenAI', 'instance-a')
