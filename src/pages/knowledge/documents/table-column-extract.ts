@@ -1,44 +1,71 @@
-import Papa from 'papaparse'
+import { parse } from 'papaparse'
 
-function headers(values: unknown[]): string[] {
-  const names = values.map((value) => String(value ?? ''))
-  const present = names
+/** Reserve original names before suffixing duplicates, just like the table parsers. */
+function headers(values: string[], structured: boolean): string[] {
+  const names = structured
+    ? values.map((value, index) => value.trim() || `Column_${index + 1}`)
+    : values
   if (
-    !present.length ||
-    present.some((name) => !name.trim()) ||
-    new Set(present).size !== present.length
+    !values.some((value) => value.trim()) ||
+    names.some((name) => !name.trim())
   ) {
     throw new Error('Invalid table headers')
   }
-  return present
+  const reserved = new Set(names)
+  const next = new Map<string, number>()
+  return names.map((name) => {
+    let suffix = next.get(name)
+    if (!suffix) {
+      next.set(name, 2)
+      return name
+    }
+    while (reserved.has(`${name}_${suffix}`)) suffix++
+    const unique = `${name}_${suffix}`
+    next.set(name, suffix + 1)
+    reserved.add(unique)
+    return unique
+  })
 }
 
-/** Read only CSV's first record. Duplicate names cannot represent distinct roles. */
-export function extractCsvColumns(file: File): Promise<string[]> {
+/** Delimiters are fixed by the parser, including for a single-column file. */
+function extractDelimitedColumns(
+  file: File,
+  structured: boolean,
+): Promise<string[]> {
   return new Promise((resolve, reject) => {
-    Papa.parse<string[]>(file, {
-      preview: 1,
-      delimiter: ',',
-      complete(result) {
+    let read = false
+    parse<string[]>(file, {
+      delimiter: /\.tsv$/i.test(file.name) ? '\t' : ',',
+      skipEmptyLines: structured ? 'greedy' : false,
+      step(result, reader) {
+        read = true
         try {
           if (
             result.errors.some(({ code }) => code !== 'UndetectableDelimiter')
           ) {
-            throw new Error('Invalid CSV')
+            throw new Error('Invalid table')
           }
-          resolve(headers(result.data[0] ?? []))
+          resolve(headers(result.data, structured))
         } catch (error) {
           reject(error)
         }
+        reader.abort()
+      },
+      complete() {
+        if (!read) reject(new Error('Missing table headers'))
       },
       error: reject,
     })
   })
 }
 
-export async function extractTableColumns(file: File): Promise<string[]> {
-  if (/\.csv$/i.test(file.name)) return extractCsvColumns(file)
+export async function extractTableColumns(
+  file: File,
+  structured = false,
+): Promise<string[]> {
+  if (/\.(csv|tsv)$/i.test(file.name))
+    return extractDelimitedColumns(file, structured)
   if (!/\.xlsx?$/i.test(file.name)) return []
   const { extractExcelColumns } = await import('./excel-column-extract')
-  return extractExcelColumns(file)
+  return headers(await extractExcelColumns(file, structured), structured)
 }
