@@ -833,6 +833,8 @@ export default {
     info: '信息',
     history: '历史',
     financials: '财务',
+    shareCount: '发行在外股数',
+    incomeStatement: '利润表',
     balanceSheet: '资产负债表',
     cashFlowStatement: '现金流量表',
     jin10: '金十',
