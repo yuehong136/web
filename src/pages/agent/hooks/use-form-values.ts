@@ -42,11 +42,21 @@ export function useFormValues(
       return defaultValues
     }
 
+    // Pipeline drafts have already gone through the operator normalizer.
+    // Merge by field so a shorter list cannot inherit a default suffix.
+    if (binding?.registerDraft) return { ...defaultValues, ...formData }
+
     return {
       ...merge({}, defaultValues, formData),
       ...omitBy(pick(formData, named), isEmptyValue),
     }
-  }, [binding?.formData, defaultValues, named, node?.data?.form])
+  }, [
+    binding?.formData,
+    binding?.registerDraft,
+    defaultValues,
+    named,
+    node?.data?.form,
+  ])
 
   return values
 }

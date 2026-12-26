@@ -212,6 +212,8 @@ it('route namespace planning excludes unrelated business catalogs from the home/
   expect(namespacesForPath('/mcp-chat')).toContain('mcp')
   expect(namespacesForPath('/agent-templates')).toContain('agent')
   expect(namespacesForPath('/dialog/1/prompt-editor')).toContain('flow')
+  expect(namespacesForPath('/knowledge/1/settings')).toContain('flow')
+  expect(namespacesForPath('/knowledge/1/documents')).not.toContain('flow')
   expect(namespacesForPath('/settings/appearance')).toContain('appearance')
   expect(
     namespacesForPath('/knowledge/1/search').every((name) =>

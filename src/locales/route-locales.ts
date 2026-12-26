@@ -23,6 +23,8 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
       'chat',
       'settings',
     )
+    if (/^\/knowledge\/[^/]+\/settings(\/|$)/.test(pathname))
+      domains.push('flow')
   } else if (/^\/search(\/|$)/.test(pathname)) {
     domains.push('search', 'knowledge', 'chat', 'settings')
   } else if (/^\/settings(\/|$)/.test(pathname)) {

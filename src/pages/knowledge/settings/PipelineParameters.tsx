@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { lazy, Suspense, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -13,9 +13,19 @@ import type { KnowledgeSettingsFormData } from '@/types/knowledge-form'
 import {
   changePipelineSetting,
   pipelineNodes,
+  updateOperator,
   type PipelineNode,
   type NodeValues,
 } from './pipeline-parameters'
+
+const PipelineOperatorDialog = lazy(() => import('./PipelineOperatorDialog'))
+const operatorLabels = {
+  parser: 'flow.parser',
+  tokenchunker: 'flow.tokenChunker',
+  titlechunker: 'flow.titleChunker',
+  extractor: 'flow.extractor',
+  tokenizer: 'flow.tokenizer',
+} as const
 
 type Props = {
   datasetId: string
@@ -39,6 +49,7 @@ export function PipelineParameters({
   const edits = useWatch({ control: form.control, name: 'pipeline_edits' })
   const patch = edits?.pipelineId === pipelineId ? edits.patch : {}
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<string>()
   const detail = useQuery({
     queryKey: [
       ...documentParserPipelineKeys.scope(actorKey, datasetId, tenantId),
@@ -186,19 +197,36 @@ export function PipelineParameters({
         return []
     }
   }
-  const sections = nodes.flatMap((node) => {
-    const { id } = node
-    const children = controls(node)
-    return children.length
-      ? [
-          <fieldset key={id} className="min-w-0 space-y-space-sm">
-            <legend className="max-w-full text-xs font-medium break-all text-fg-muted">
-              {id}
-            </legend>
-            {children}
-          </fieldset>,
-        ]
-      : []
+  const active = nodes.find((node) => node.id === editing)
+  const sections = nodes.map((node) => {
+    const label = t(operatorLabels[node.name])
+    return (
+      <fieldset
+        key={node.id}
+        className="min-w-0 space-y-space-sm border-t border-line-subtle pt-space-sm"
+      >
+        <legend className="sr-only">
+          {label} · {node.id}
+        </legend>
+        <div className="flex items-center justify-between gap-space-sm">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{label}</p>
+            <p className="text-xs break-all text-fg-muted">{node.id}</p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled || detail.isFetching}
+            aria-label={[t('common.edit'), label, node.id].join(' ')}
+            onClick={() => setEditing(node.id)}
+          >
+            {t('common.edit')}
+          </Button>
+        </div>
+        {controls(node)}
+      </fieldset>
+    )
   })
   return (
     <details
@@ -229,7 +257,32 @@ export function PipelineParameters({
           ) : detail.isPending ? (
             <output>{t(`${prefix}.loading`)}</output>
           ) : sections.length ? (
-            sections
+            <>
+              {sections}
+              {active && !disabled && (
+                <Suspense fallback={<output>{t(`${prefix}.loading`)}</output>}>
+                  <PipelineOperatorDialog
+                    key={active.id}
+                    node={active}
+                    patch={patch[active.id]}
+                    label={t(operatorLabels[active.name])}
+                    close={() => setEditing(undefined)}
+                    apply={(initial, values) => {
+                      const next = updateOperator(
+                        form.getValues('pipeline_edits'),
+                        pipelineId,
+                        active,
+                        initial,
+                        values,
+                      )
+                      form.setValue('pipeline_edits', next, {
+                        shouldDirty: true,
+                      })
+                    }}
+                  />
+                </Suspense>
+              )}
+            </>
           ) : (
             <p className="text-sm text-fg-muted">
               {t(`${prefix}.pipelineParametersEmpty`)}
