@@ -11,13 +11,18 @@ const fixtureId = (index: number) => index.toString(16).padStart(32, 'a')
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   defaults: vi.fn(),
+  builtin: vi.fn(),
   update: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
 }))
 vi.mock('@/api/team', () => ({ teamAPI: { getTenantInfo: mocks.get } }))
 vi.mock('@/api/llm-providers', () => ({
-  modelProvidersAPI: { defaults: mocks.defaults, setDefault: mocks.update },
+  modelProvidersAPI: {
+    defaultSelections: mocks.defaults,
+    setDefault: mocks.update,
+    setBuiltinEmbedding: mocks.builtin,
+  },
 }))
 vi.mock('@/lib/toast', () => ({
   toast: { success: mocks.success, error: mocks.error },
@@ -164,7 +169,7 @@ beforeEach(async () => {
     llm_id: 'old-name@Provider',
     parser_ids: '',
   })
-  mocks.defaults.mockImplementation(async () => defaults)
+  mocks.defaults.mockImplementation(async () => ({ models: defaults }))
   mocks.update.mockImplementation(async (type: string, id: string) => {
     defaults = defaults.filter((row) => row.model_type !== type)
     if (id)
@@ -289,16 +294,15 @@ it('rejects an old account continuation before touching the next account cache',
   await render()
   await choose('chat', fixtureId(2))
   apiClient.setAuthToken('owner-b')
-  client.setQueryData(modelProviderKeys.defaults(), [
-    { model_type: 'chat', model_id: fixtureId(10) },
-  ])
+  const next = { models: [{ model_type: 'chat', model_id: fixtureId(10) }] }
+  client.setQueryData(modelProviderKeys.defaultSelections(), next)
   await act(async () => {
     finish()
     await settle()
   })
-  expect(client.getQueryData(modelProviderKeys.defaults())).toEqual([
-    { model_type: 'chat', model_id: fixtureId(10) },
-  ])
+  expect(client.getQueryData(modelProviderKeys.defaultSelections())).toEqual(
+    next,
+  )
   expect(container.textContent).not.toContain(
     i18n.t('settings.models.defaultsSaved'),
   )
@@ -368,4 +372,44 @@ it('flags missing and unavailable defaults as default-model rows with a warning'
     i18n.t('settings.models.defaultFields.ocr.hint'),
   )
   expect(row('ocr').querySelector('.text-warning-fg')).toBeNull()
+})
+
+it('selects the configured TEI name and can undo and clear without inventing a registered ID', async () => {
+  const choice = {
+    model_type: 'embedding',
+    model_id: '',
+    enable: true,
+    model_name: 'org/embed @rev',
+    model_provider: 'Builtin',
+    model_instance: 'default',
+  }
+  const reference = choice.model_name + '@Builtin'
+  mocks.defaults.mockImplementation(async () => ({
+    models: defaults,
+    builtin_models: [choice],
+  }))
+  mocks.builtin.mockImplementation(async () => {
+    defaults = [
+      ...defaults.filter((row) => row.model_type !== 'embedding'),
+      choice,
+    ]
+  })
+  await render()
+  expect(select('embedding').textContent).toContain(choice.model_name)
+  await choose('embedding', reference)
+  expect(mocks.builtin).toHaveBeenCalledExactlyOnceWith(choice.model_name)
+  expect(mocks.update).not.toHaveBeenCalled()
+  expect(select('embedding').value).toBe(reference)
+  await choose('embedding', fixtureId(6))
+  expect(mocks.update).toHaveBeenLastCalledWith('embedding', fixtureId(6))
+  await act(async () => {
+    button('settings.models.defaultsUndo')!.click()
+    await settle()
+  })
+  await act(settle)
+  expect(select('embedding').value).toBe(reference)
+  expect(mocks.builtin).toHaveBeenCalledTimes(2)
+  await choose('embedding', '')
+  expect(mocks.update).toHaveBeenLastCalledWith('embedding', '')
+  expect(select('embedding').value).toBe('')
 })

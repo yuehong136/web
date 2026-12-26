@@ -2,13 +2,14 @@ import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormTooltip } from '@/components/ui/tooltip'
 import { ModelSelect } from '@/components/models/model-select'
-import { modelOptions } from '@/components/models/model-select-options'
+import { embeddingOptions } from '@/components/models/model-select-options'
 import type { MyLLMProvider } from '@/stores/model'
 
 export interface EmbeddingModelSelectorProps {
   selectedModelId: string | null
   onSelect: (modelId: string | null) => void
   modelProviders: MyLLMProvider
+  builtinEmbedding?: string
   isLoadingModels?: boolean
   disabled?: boolean
   error?: string
@@ -19,6 +20,7 @@ export const EmbeddingModelSelector: FC<EmbeddingModelSelectorProps> = ({
   selectedModelId,
   onSelect,
   modelProviders,
+  builtinEmbedding,
   isLoadingModels,
   disabled,
   error,
@@ -35,7 +37,7 @@ export const EmbeddingModelSelector: FC<EmbeddingModelSelectorProps> = ({
         </div>
       )}
       <ModelSelect
-        {...modelOptions(modelProviders, ['embedding'])}
+        {...embeddingOptions(modelProviders, builtinEmbedding)}
         value={selectedModelId ?? ''}
         onChange={(value) => onSelect(value || null)}
         loading={isLoadingModels}

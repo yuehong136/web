@@ -35,6 +35,8 @@ it('maps provider spellings to @lobehub icon keys', () => {
   expect(getLobeProviderIconKey('Vertex AI')).toBe('vertexai')
   expect(getLobeProviderIconKey('Claude')).toBe('claude')
   expect(getLobeProviderIconKey('constructor')).toBeNull()
+  expect(resolveProviderLogo('constructor')).toBeNull()
+  expect(resolveProviderLogo('__proto__')).toBeNull()
   expect(getLobeProviderIconKey('通义千问')).toBeNull()
   expect(getLobeProviderIconKey('Unknown Corp')).toBeNull()
 })
@@ -99,3 +101,25 @@ it('renders single-color marks as a labelled mask in the text color', async () =
   await act(async () => root.render(<ProviderIcon provider="Unknown Corp" />))
   expect(container.querySelector('svg.lucide-boxes')).not.toBeNull()
 })
+
+it.each([
+  ['MinerU.Net', /mineru-(bright|dark)/],
+  ['PaddleOCR.Net', /paddleocr/],
+  ['Astraflow', /astraflow/],
+  ['Astraflow-CN', /astraflow/],
+  ['FastEmbed', /fastembed/],
+  ['FuturMix', /futurmix/],
+  ['siliconflow_intl', /siliconcloud/],
+  ['Xiaomi', /xiaomi/],
+  ['HuaweiCloud', /huaweicloud/],
+  ['OrcaRouter', /orcarouter/],
+  ['Qiniu', /qiniu/],
+  ['TokenHub', /tokenhub/],
+] as const)(
+  'renders the existing %s brand mark in both themes',
+  (name, file) => {
+    for (const dark of [false, true]) {
+      expect(resolveProviderLogo(name, dark)?.url).toMatch(file)
+    }
+  },
+)

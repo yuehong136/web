@@ -169,6 +169,14 @@ export default {
       openFailed: 'Failed to open artifact',
     },
     composer: {
+      startRecording: 'Start voice input',
+      stopRecording: 'Stop and transcribe',
+      cancelRecording: 'Cancel voice input',
+      requestingMic: 'Waiting for microphone access…',
+      transcribing: 'Transcribing recording…',
+      microphoneError: 'Check your microphone and allow access to record.',
+      transcriptionError:
+        'Could not transcribe. Check your speech model and try a shorter recording (up to 20 MiB).',
       keyboardHint: 'Enter to send · Shift + Enter for a new line',
       queueHint: 'Enter to queue · Esc to stop',
       stopHint: 'Esc to stop',

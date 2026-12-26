@@ -330,3 +330,66 @@ test('app requests preserve numeric retrieval depth including zero and omit the 
     globalThis.fetch = originalFetch
   }
 })
+
+test('voice input uploads a single authenticated recording and validates the transcript', async () => {
+  const original = globalThis.fetch
+  const file = new File(['sample'], 'voice.webm', { type: 'audio/webm' })
+  const calls: RequestInit[] = []
+  let reply: unknown = {
+    code: 0,
+    message: 'success',
+    data: { text: '  Hello  ' },
+  }
+  apiClient.setAuthToken('recording-owner')
+  globalThis.fetch = async (input, init) => {
+    assert.equal(
+      new URL(String(input)).pathname,
+      '/api/v1/chat/audio/transcription',
+    )
+    assert.equal(init?.method, 'POST')
+    assert.ok(init?.body instanceof FormData)
+    assert.deepEqual([...init.body.keys()], ['file', 'stream'])
+    const uploaded = init.body.get('file')
+    assert.ok(uploaded instanceof File)
+    assert.equal(uploaded.name, 'voice.webm')
+    assert.equal(await uploaded.text(), 'sample')
+    assert.equal(init.body.get('stream'), 'false')
+    assert.equal(
+      new Headers(init.headers).get('Authorization'),
+      'Bearer recording-owner',
+    )
+    assert.equal(new Headers(init.headers).has('Content-Type'), false)
+    calls.push(init)
+    return Response.json(reply)
+  }
+  try {
+    assert.equal(await conversationAPI.transcribeAudio(file), 'Hello')
+    for (const invalid of [
+      { code: 0, data: { text: ' ' } },
+      { code: 0, data: { text: 42 } },
+      { code: 500, message: 'failed' },
+      { text: 'outside envelope' },
+    ]) {
+      reply = invalid
+      await assert.rejects(conversationAPI.transcribeAudio(file))
+    }
+    const aborted = new AbortController()
+    aborted.abort()
+    await assert.rejects(
+      conversationAPI.transcribeAudio(file, { signal: aborted.signal }),
+      { name: 'AbortError' },
+    )
+    await assert.rejects(
+      conversationAPI.transcribeAudio(new File([], 'silent.webm')),
+    )
+    await assert.rejects(
+      conversationAPI.transcribeAudio(
+        new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'large.webm'),
+      ),
+    )
+    assert.equal(calls.length, 5)
+  } finally {
+    globalThis.fetch = original
+    apiClient.setAuthToken(null)
+  }
+})

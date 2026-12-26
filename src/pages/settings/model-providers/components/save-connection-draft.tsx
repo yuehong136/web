@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { invalidInstanceName } from './connection-batch'
 import { APIError } from '@/api/client'
 import type { ModelInstance } from '@/api/llm-provider-types'
 import { modelProvidersAPI } from '@/api/llm-providers'
@@ -20,8 +21,7 @@ export function SaveConnectionDraft({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const save = useModelProviderMutation<ModelInstance>()
-  const invalid =
-    name.length > 128 || ['.', '..'].includes(name) || /[@/]/.test(name)
+  const invalid = !!name && invalidInstanceName(name)
   return (
     <>
       <Button

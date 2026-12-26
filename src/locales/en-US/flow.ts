@@ -329,6 +329,8 @@ export default {
     autoPlay: 'Read answers aloud automatically',
     autoPlayHint:
       'Reads each answer aloud once it is complete. Every reading calls the speech model and is billed. Shared pages and the widget do not read aloud.',
+    shareCount: 'Shares outstanding',
+    incomeStatement: 'Income statement',
     balanceSheet: 'Balance sheet',
     basic: 'basic',
     begin: 'Begin',
@@ -391,6 +393,13 @@ export default {
     extractDepth: 'Extract depth',
     extractType: 'Extract type',
     field: 'Field',
+    extractorKeywordCount: 'Keywords per chunk',
+    extractorQuestionCount: 'Questions per chunk',
+    extractorAutoHint:
+      'Set a count to 0 to turn it off. Existing terms and questions are kept.',
+    extractorNoCustomField: 'No custom prompt',
+    extractorPassThrough:
+      'Chunks pass through unchanged without calling a model.',
     fieldName: 'Result destination',
     file: 'File upload',
     financials: 'Financials',

@@ -15,6 +15,8 @@ import {
  * on the backend and no longer used here, except for the search mind map,
  * whose REST replacement does not accept `doc_ids` yet.
  */
+export const MAX_TRANSCRIPTION_BYTES = 20 * 1024 * 1024
+
 const restBase = { baseURL: `${API_BASE_URL}/api` }
 
 export type CompletionMessage = {
@@ -247,6 +249,41 @@ export const conversationAPI = {
         readResponse: async (response) => response,
       },
     ),
+
+  /** Recordings go directly to the authenticated speech model, never the attachment library. */
+  transcribeAudio: async (
+    file: File,
+    options?: { signal?: AbortSignal },
+  ): Promise<string> => {
+    if (!file.size || file.size > MAX_TRANSCRIPTION_BYTES) {
+      throw new APIError(400, 'INVALID_RECORDING', 'Invalid recording size')
+    }
+    const result = await apiClient.upload<unknown>(
+      '/chat/audio/transcription',
+      file,
+      { stream: 'false' },
+      {
+        ...restBase,
+        signal: options?.signal,
+        responseContract: 'rest200',
+        timeout: 120_000,
+      },
+    )
+    if (
+      !result ||
+      typeof result !== 'object' ||
+      !('text' in result) ||
+      typeof result.text !== 'string' ||
+      !result.text.trim()
+    ) {
+      throw new APIError(
+        200,
+        'INVALID_TRANSCRIPT',
+        'Unexpected transcription response',
+      )
+    }
+    return result.text.trim()
+  },
 
   // 文本转语音 - 流式版本（用于实时播放）
   textToSpeechStream: (

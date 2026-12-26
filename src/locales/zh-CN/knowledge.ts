@@ -406,6 +406,14 @@ export default {
           '选择一个已创建的数据管道来处理文档。数据管道可以自定义解析流程。',
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '暂无可用的数据管道',
+        pipelineParameters: '管线参数',
+        pipelineParametersHint:
+          '这些设置只影响当前知识库的新文档，不会更改共用管线。',
+        pipelineFilenameWeight: '文件名向量权重',
+        pipelineRemoveToc: '去除目录',
+        pipelineRemoveHeaders: '去除页眉和页脚',
+        pipelineParametersError: '无法加载所选管线，请重试后再调整参数。',
+        pipelineParametersEmpty: '这条管线没有可调的解析参数。',
         createFromScratch: '从头创建',
         layoutParser: 'PDF解析器',
         layoutParserTooltip:
@@ -553,7 +561,7 @@ export default {
           },
           qa: {
             description:
-              '此块方法支持 excel 和 csv/txt 文件格式。\n\n如果文件是 excel 格式，则应由两个列组成没有标题：一个提出问题，另一个用于答案，答案列之前的问题列。多张纸是只要列正确结构，就可以接受。\n\n如果文件是 csv/txt 格式以 UTF-8 编码且用 TAB 作分开问题和答案的定界符。\n\n未能遵循上述规则的文本行将被忽略，并且每个问答对将被认为是一个独特的部分。',
+              '问答分块支持 Excel、CSV 和 TXT 文件。每组问答会生成一个独立的分块。\n\nExcel 文件应包含两列，不要添加表头。第一列填写问题，第二列填写答案。可以使用多个工作表，每个工作表都应采用相同的两列格式。\n\nCSV 和 TXT 文件请使用 UTF-8 编码，用制表符（TAB）分隔问题和答案。',
             supportedFormats: 'Excel、CSV、TXT',
           },
           resume: {

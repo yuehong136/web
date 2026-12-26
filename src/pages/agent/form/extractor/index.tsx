@@ -1,4 +1,5 @@
 import { PromptEditor } from '@/components/prompt-editor'
+import { Input } from '@/components/ui/input'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   Form,
@@ -16,7 +17,7 @@ import {
 } from '@/components/ui/select'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { initialExtractorValues } from '../../constant'
@@ -25,6 +26,7 @@ import { useFormValues } from '../../hooks/use-form-values'
 import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../../types'
 import { FormWrapper, Output, buildOutputList } from '../components'
+import { LLMSelectField } from '../components/llm-select-field'
 import { LlmSetting } from '../components/llm-setting'
 import {
   extractorFieldName,
@@ -39,30 +41,31 @@ const extractorSchema = z.object({
   presence_penalty: z.number().optional(),
   frequency_penalty: z.number().optional(),
   max_tokens: z.number().optional(),
+  auto_keywords: z.number().int().nonnegative(),
+  auto_questions: z.number().int().nonnegative(),
   field_name: z.string().optional(),
   sys_prompt: z.string().optional(),
   prompts: z.string().optional(),
   outputs: z.record(z.string(), z.any()).optional(),
 })
 
-const extractorFieldOptions = [
-  extractorFieldName.Summary,
-  extractorFieldName.Keywords,
-  extractorFieldName.Questions,
-  extractorFieldName.Metadata,
-  extractorFieldName.Toc,
-]
-
+const noCustomField = '__no_custom_field__'
 type ExtractorFormValues = z.input<typeof extractorSchema>
 
 export function ExtractorForm({ node }: INextOperatorForm) {
   const { t } = useTranslation()
+  const extractorFieldOptions = {
+    [extractorFieldName.Summary]: t('flow.summary'),
+    [extractorFieldName.Keywords]: t('flow.keywords'),
+    [extractorFieldName.Questions]: t('flow.questions'),
+    [extractorFieldName.Metadata]: t('flow.metadata'),
+    [extractorFieldName.Toc]: t('flow.toc'),
+  }
   const promptOptions = useBuildNodeOutputOptions(node?.id)
   const values = normalizeExtractorFormForStore(
     useFormValues(initialExtractorValues, node),
   )
   const [pendingFieldName, setPendingFieldName] = useState<string | null>(null)
-  const [previousFieldName, setPreviousFieldName] = useState(values.field_name)
 
   const form = useForm<
     ExtractorFormValues,
@@ -74,6 +77,11 @@ export function ExtractorForm({ node }: INextOperatorForm) {
   })
 
   useWatchFormChange(node?.id, form)
+  const [destination, keywords, questions] = useWatch({
+    control: form.control,
+    name: ['field_name', 'auto_keywords', 'auto_questions'],
+  })
+  const autoEnabled = keywords > 0 || questions > 0
 
   const outputs = useMemo(
     () => buildOutputList(form.getValues('outputs')),
@@ -85,7 +93,6 @@ export function ExtractorForm({ node }: INextOperatorForm) {
     form.setValue('field_name', fieldName, { shouldDirty: true })
     form.setValue('sys_prompt', preset.sys_prompt, { shouldDirty: true })
     form.setValue('prompts', preset.prompts, { shouldDirty: true })
-    setPreviousFieldName(fieldName)
   }
 
   const handleFieldNameChange = (fieldName: string) => {
@@ -97,7 +104,6 @@ export function ExtractorForm({ node }: INextOperatorForm) {
 
     if (isCustomized) {
       setPendingFieldName(fieldName)
-      form.setValue('field_name', currentFieldName, { shouldDirty: false })
       return
     }
 
@@ -107,7 +113,39 @@ export function ExtractorForm({ node }: INextOperatorForm) {
   return (
     <Form {...form}>
       <FormWrapper>
-        <LlmSetting />
+        <div className="grid grid-cols-2 gap-space-md">
+          {(['auto_keywords', 'auto_questions'] as const).map((key) => (
+            <FormField
+              key={key}
+              control={form.control}
+              name={key}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {key === 'auto_keywords'
+                      ? t('flow.extractorKeywordCount')
+                      : t('flow.extractorQuestionCount')}
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      type="number"
+                      min={0}
+                      step={1}
+                      onChange={(event) => {
+                        const count = event.currentTarget.valueAsNumber
+                        if (event.currentTarget.value === '') field.onChange(0)
+                        else if (Number.isSafeInteger(count) && count >= 0)
+                          field.onChange(count)
+                      }}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+          ))}
+        </div>
+        <p className="text-xs text-fg-muted">{t('flow.extractorAutoHint')}</p>
 
         <FormField
           control={form.control}
@@ -117,21 +155,25 @@ export function ExtractorForm({ node }: INextOperatorForm) {
               <FormLabel>{t('flow.fieldName', 'Field Name')}</FormLabel>
               <FormControl>
                 <Select
-                  value={field.value ?? extractorFieldName.Summary}
-                  onValueChange={(value) => {
-                    field.onChange(value)
-                    handleFieldNameChange(value)
-                  }}
+                  value={field.value || noCustomField}
+                  onValueChange={(value) =>
+                    handleFieldNameChange(value === noCustomField ? '' : value)
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {extractorFieldOptions.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {option}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value={noCustomField}>
+                      {t('flow.extractorNoCustomField')}
+                    </SelectItem>
+                    {Object.entries(extractorFieldOptions).map(
+                      ([option, label]) => (
+                        <SelectItem key={option} value={option}>
+                          {label}
+                        </SelectItem>
+                      ),
+                    )}
                   </SelectContent>
                 </Select>
               </FormControl>
@@ -139,7 +181,17 @@ export function ExtractorForm({ node }: INextOperatorForm) {
           )}
         />
 
-        {form.watch('field_name') !== extractorFieldName.Toc && (
+        {destination ? (
+          <LlmSetting />
+        ) : autoEnabled ? (
+          <LLMSelectField type="chat" />
+        ) : (
+          <p className="text-sm text-fg-muted">
+            {t('flow.extractorPassThrough')}
+          </p>
+        )}
+
+        {destination && destination !== extractorFieldName.Toc && (
           <FormField
             control={form.control}
             name="sys_prompt"
@@ -158,39 +210,36 @@ export function ExtractorForm({ node }: INextOperatorForm) {
           />
         )}
 
-        <FormField
-          control={form.control}
-          name="prompts"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>
-                {form.watch('field_name') === extractorFieldName.Toc
-                  ? t('flow.tocDataSource', 'TOC Data Source')
-                  : t('flow.userPrompt', 'User Prompt')}
-              </FormLabel>
-              <FormControl>
-                <PromptEditor
-                  value={field.value ?? ''}
-                  onChange={field.onChange}
-                  options={promptOptions}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
+        {destination && (
+          <FormField
+            control={form.control}
+            name="prompts"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {destination === extractorFieldName.Toc
+                    ? t('flow.tocDataSource', 'TOC Data Source')
+                    : t('flow.userPrompt', 'User Prompt')}
+                </FormLabel>
+                <FormControl>
+                  <PromptEditor
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    options={promptOptions}
+                  />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+        )}
 
         <Output list={outputs} />
       </FormWrapper>
 
       <ConfirmDialog
-        open={Boolean(pendingFieldName)}
-        // Cancel and Escape both keep the previous field and its preset.
+        open={pendingFieldName !== null}
         onOpenChange={(open) => {
-          if (open) return
-          form.setValue('field_name', previousFieldName, {
-            shouldDirty: false,
-          })
-          setPendingFieldName(null)
+          if (!open) setPendingFieldName(null)
         }}
         title={t('flow.switchPrompt', 'Switch prompt preset')}
         description={t(
@@ -200,7 +249,7 @@ export function ExtractorForm({ node }: INextOperatorForm) {
         cancelLabel={t('common.cancel', 'Cancel')}
         confirmLabel={t('common.confirm', 'Confirm')}
         onConfirm={() => {
-          if (pendingFieldName) {
+          if (pendingFieldName !== null) {
             applyFieldPreset(pendingFieldName)
           }
           setPendingFieldName(null)

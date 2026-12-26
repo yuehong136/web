@@ -1,6 +1,7 @@
 import * as z from 'zod/mini'
 import { API_BASE_URL } from '@/constants'
 import { apiClient, APIError } from './client'
+import { createDefaultModelsAPI } from './llm-defaults'
 import {
   catalogModelSchema,
   providerPresetSchema,
@@ -16,9 +17,7 @@ import {
   modelImportResultSchema,
   type ModelImport,
   tenantModelSchema,
-  modelDefaultSchema,
   discoveredModelSchema,
-  type ModelType,
   type InstanceInput,
   type ConnectionCandidate,
   type InstanceUpdate,
@@ -567,25 +566,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         ...rest,
         data: { model_name: Array.isArray(name) ? name : [name] },
       }),
-    defaults: async (signal?: AbortSignal) => {
-      const response: unknown = await apiClient.get('/v1/models/default', {
-        ...rest,
-        signal,
-      })
-      const decoded = z
-        .object({ models: z.array(modelDefaultSchema) })
-        .safeParse(response)
-      if (!decoded.success) invalid()
-      const types = decoded.data.models.map((row) => row.model_type)
-      if (new Set(types).size !== types.length) invalid()
-      return decoded.data.models
-    },
-    setDefault: (type: ModelType, modelId: string) =>
-      apiClient.patch(
-        '/v1/models/default',
-        { model_type: type, model_id: modelId },
-        rest,
-      ),
+    ...createDefaultModelsAPI(rest),
   }
 }
 

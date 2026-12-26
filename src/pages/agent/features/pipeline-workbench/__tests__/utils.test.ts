@@ -325,8 +325,14 @@ test('new dataflow DSL keeps File, parser defaults and independent HTML settings
   assert.deepEqual(graph.nodes[0]?.data.form, initialFileValues)
   const dsl = buildInitialDsl(AgentCanvasType.PIPELINE)
   assert.deepEqual(dsl.components?.[FileId]?.downstream, ['Parser:initial'])
-  const setups = dsl.components?.['Parser:initial']?.obj.params
-    .setups as Record<string, { output_format: string; suffix: string[] }>
+  const params = dsl.components?.['Parser:initial']?.obj.params
+  assert.ok(params && !('setups' in params))
+  const { outputs, ...families } = params
+  assert.ok(outputs)
+  const setups = families as Record<
+    string,
+    { output_format: string; suffix: string[] }
+  >
   assert.equal(Object.keys(setups).length, 10)
   assert.deepEqual(setups.html?.suffix, ['htm', 'html'])
   assert.equal(setups.html?.output_format, 'json')

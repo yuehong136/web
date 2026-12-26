@@ -77,7 +77,7 @@ const toDatasetBody = (data: DatasetBodyInput): Record<string, unknown> => {
     body.parser_config = data.parser_config
 
   const ext: Record<string, unknown> = {}
-  // MultiRAG's dataset PUT accepts pipeline_id through ext, not a top-level field.
+  // Both create and update accept the pipeline selection in ext.
   // Preserve explicit empty strings when switching back to a builtin parser.
   if (data.pipeline_id !== undefined) ext.pipeline_id = data.pipeline_id
   if (data.language !== undefined) ext.language = data.language

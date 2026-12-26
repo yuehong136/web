@@ -9,7 +9,6 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
-import { initialParserValues } from '../../constant'
 import { useFormValues } from '../../hooks/use-form-values'
 import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../../types'
@@ -21,15 +20,14 @@ import {
 import { ParserActiveEditor } from './parser-active-editor'
 import { ParserSetupCard } from './parser-setup-card'
 import { parserSchema, type ParserFormValues } from './schema'
-import { getDefaultParserSetup, normalizeParserFormForStore } from './utils'
+import { normalizeParserFormForStore } from './families'
+import { getDefaultParserSetup } from './utils'
 
 export const ParserForm = memo(function ParserForm({
   node,
 }: INextOperatorForm) {
   const { t } = useTranslation()
-  const values = normalizeParserFormForStore(
-    useFormValues(initialParserValues, node),
-  )
+  const values = normalizeParserFormForStore(useFormValues({}, node))
 
   const form = useForm<
     ParserFormValues,

@@ -841,3 +841,42 @@ test('normalizes incoming vision and asr without changing stored defaults or con
   await assert.rejects(modelProvidersAPI.defaults(), APIError)
   await assert.rejects(modelProvidersAPI.models(), APIError)
 })
+
+test('built-in embedding choices are opt-in and never written as registered IDs', async (t) => {
+  const choice = {
+    model_type: 'embedding',
+    model_provider: 'Builtin',
+    model_instance: 'default',
+    model_name: 'org/embed @rev',
+  }
+  const row = { ...choice, model_id: '', enable: true }
+  let candidates: unknown[] = [row]
+  const calls: { url: URL; init?: RequestInit }[] = []
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: new URL(String(input)), init })
+      return response({ models: [row], builtin_models: candidates })
+    },
+  )
+  assert.deepEqual(await modelProvidersAPI.defaultSelections(), {
+    models: [row],
+    builtin_models: [row],
+  })
+  assert.equal(calls[0].url.searchParams.get('include_builtin'), 'true')
+  await modelProvidersAPI.setBuiltinEmbedding(choice.model_name)
+  assert.equal(calls[1].init?.method, 'PATCH')
+  assert.equal(calls[1].url.pathname, '/api/v1/models/default')
+  assert.deepEqual(JSON.parse(String(calls[1].init?.body)), choice)
+  for (const invalid of [
+    [row, row],
+    [{ ...row, model_id: fixtureId(10) }],
+    [{ ...row, enable: false }],
+    [{ ...row, model_type: 'chat' }],
+    [{ ...row, model_instance: 'other' }],
+  ]) {
+    candidates = invalid
+    await assert.rejects(modelProvidersAPI.defaultSelections(), APIError)
+  }
+})

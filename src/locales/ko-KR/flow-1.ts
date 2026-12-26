@@ -22,6 +22,12 @@ export const translations = {
   'flow.strictMode': '엄격 모드',
   'flow.model': '모델',
   'flow.modelSettings': '모델 설정',
+  'flow.extractorKeywordCount': '청크당 키워드 수',
+  'flow.extractorQuestionCount': '청크당 질문 수',
+  'flow.extractorAutoHint':
+    '0을 입력하면 해당 자동 추출을 끕니다. 기존 키워드와 질문은 유지됩니다.',
+  'flow.extractorNoCustomField': '사용자 지정 프롬프트 없음',
+  'flow.extractorPassThrough': '모델을 호출하지 않고 청크를 그대로 전달합니다.',
   'flow.selectModel': '모델 선택',
   'flow.noModels': '사용 가능한 모델 없음',
   'flow.resultStatus': '상태',
@@ -101,6 +107,8 @@ export const translations = {
   'flow.autoPlay': '답변 자동 읽기',
   'flow.autoPlayHint':
     '답변이 완성되면 한 번 자동으로 읽습니다. 읽을 때마다 음성 모델을 호출하며 요금이 청구됩니다. 공유 페이지와 위젯에서는 읽지 않습니다.',
+  'flow.shareCount': '발행 주식 수',
+  'flow.incomeStatement': '손익계산서',
   'flow.balanceSheet': '대차대조표',
   'flow.basic': '기본',
   'flow.begin': '시작',
