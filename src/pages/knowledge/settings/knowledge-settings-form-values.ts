@@ -5,6 +5,7 @@ import { sameContent } from '@/lib/rebase-edits'
 import type { KnowledgeBase, UpdateKBRequest } from '@/types/api'
 import {
   knowledgeSettingsFormValuesSchema,
+  parserConfigSchema,
   getDefaultFormValues,
   type KnowledgeSettingsFormData,
   type KnowledgeSettingsFormInput,
@@ -44,7 +45,10 @@ export const buildKnowledgeSettingsFormValues = (
     pagerank: currentKnowledgeBase.pagerank || 0,
     parser_config: {
       ...defaultValues.parser_config,
-      ...builtinSettings(currentKnowledgeBase.parser_config),
+      ...builtinSettings(
+        config,
+        currentKnowledgeBase.pipeline_id ? parserConfigSchema.shape : undefined,
+      ),
       raptor: normalizeRaptorConfig(
         config?.raptor ?? defaultValues.parser_config?.raptor,
       ),

@@ -32,14 +32,7 @@ export function pipelineTableUpload(
       node.obj.component_name !== 'Parser'
     )
       continue
-    // Imported graphs may use custom IDs outside the editor's Parser:* convention.
-    const params =
-      settings[id] ??
-      pipelineSettings(
-        { components: { Parser: node } },
-        { Parser: stored?.[id] },
-      ).Parser
-    const sheet = params?.spreadsheet
+    const sheet = settings[id]?.spreadsheet
     if (!isRecord(sheet)) continue
     const method = String(sheet.parse_method ?? '')
       .trim()

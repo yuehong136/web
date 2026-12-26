@@ -12,8 +12,8 @@ import { documentParserPipelineKeys } from '@/hooks/use-document-parser-pipeline
 import type { KnowledgeSettingsFormData } from '@/types/knowledge-form'
 import {
   changePipelineSetting,
-  operatorName,
-  pipelineSettings,
+  pipelineNodes,
+  type PipelineNode,
   type NodeValues,
 } from './pipeline-parameters'
 
@@ -61,7 +61,7 @@ export function PipelineParameters({
       return canvas.dsl
     },
   })
-  const nodes = pipelineSettings(detail.data, stored)
+  const nodes = pipelineNodes(detail.data, stored)
   const prefix = 'knowledge.settings.fields'
   const instance = useId()
   const change = (
@@ -82,7 +82,7 @@ export function PipelineParameters({
     )
     form.setValue('pipeline_edits', next, { shouldDirty: true })
   }
-  function controls(id: string, params: NodeValues) {
+  function controls({ id, name, params }: PipelineNode) {
     function numeric(
       field: string,
       label: string,
@@ -122,7 +122,7 @@ export function PipelineParameters({
         </Label>
       )
     }
-    switch (operatorName(id)) {
+    switch (name) {
       case 'extractor':
         return [
           numeric('auto_keywords', t(`${prefix}.autoKeywords`), 0, 0, 32),
@@ -186,8 +186,9 @@ export function PipelineParameters({
         return []
     }
   }
-  const sections = Object.entries(nodes).flatMap(([id, params]) => {
-    const children = controls(id, params)
+  const sections = nodes.flatMap((node) => {
+    const { id } = node
+    const children = controls(node)
     return children.length
       ? [
           <fieldset key={id} className="min-w-0 space-y-space-sm">

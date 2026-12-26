@@ -405,6 +405,7 @@ test('pipeline hydration takes complete replacement families without changing th
         doc: { output_format: 'one' },
         docx: { output_format: 'one' },
       },
+      sink: { fields: ['text'] },
     })
   }
   assert.deepEqual(dsl, original)
@@ -417,6 +418,7 @@ test('switching modes never posts hidden parameters or edits for another pipelin
     'Parser:2': { pdf: { remove_toc: true } },
     'Tokenizer:3': { embedding_model: 'retired' },
     'Sink:4': { future_key: 1 },
+    imported: { auto_questions: 7, llm_id: 'private' },
   }
   const saved = buildKnowledgeSettingsFormValues(
     { ...createKnowledgeBase(stored), pipeline_id: id },

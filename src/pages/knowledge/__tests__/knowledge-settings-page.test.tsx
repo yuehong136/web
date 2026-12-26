@@ -708,91 +708,93 @@ it('preserves a hydrated pipeline, saves via ext, and clears it when switching b
   ).toBe('true')
 })
 
-it('edits a pipeline count, retains zero, and retries a rejected detail response', async () => {
-  const pipelineId = 'a'.repeat(32)
-  const id = 'Extractor:Words'
-  const original = vi.mocked(apiClient.get).getMockImplementation()!
-  let owner = 'foreign'
-  vi.mocked(apiClient.get).mockImplementation(async (path, config) => {
-    const row = {
-      id: pipelineId,
-      title: 'Active pipeline',
-      tenant_id: 'tenant-1',
-      canvas_category: 'dataflow_canvas',
-    }
-    if (path === '/agents') return { total: 1, canvas: [row] } as never
-    if (path === '/agents/' + pipelineId)
-      return {
-        ...row,
-        tenant_id: owner,
-        dsl: {
-          components: {
-            [id]: {
-              obj: {
-                component_name: 'Extractor',
-                params: {
-                  auto_questions: 9,
-                  auto_keywords: 2,
-                  llm_id: 'template',
+it.each(['Extractor:Words', 'imported'])(
+  'edits %s using the declared operator, retains zero, and retries a rejected detail response',
+  async (id) => {
+    const pipelineId = 'a'.repeat(32)
+    const original = vi.mocked(apiClient.get).getMockImplementation()!
+    let owner = 'foreign'
+    vi.mocked(apiClient.get).mockImplementation(async (path, config) => {
+      const row = {
+        id: pipelineId,
+        title: 'Active pipeline',
+        tenant_id: 'tenant-1',
+        canvas_category: 'dataflow_canvas',
+      }
+      if (path === '/agents') return { total: 1, canvas: [row] } as never
+      if (path === '/agents/' + pipelineId)
+        return {
+          ...row,
+          tenant_id: owner,
+          dsl: {
+            components: {
+              [id]: {
+                obj: {
+                  component_name: 'Extractor',
+                  params: {
+                    auto_questions: 9,
+                    auto_keywords: 2,
+                    llm_id: 'template',
+                  },
+                },
+              },
+              'Parser:Read': {
+                obj: {
+                  component_name: 'Parser',
+                  params: { pdf: { remove_toc: true } },
                 },
               },
             },
-            'Parser:Read': {
-              obj: {
-                component_name: 'Parser',
-                params: { pdf: { remove_toc: true } },
-              },
-            },
           },
-        },
-      } as never
-    return original(path, config)
-  })
-  stored.pipeline_id = pipelineId
-  stored.parser_config = {
-    ...stored.parser_config,
-    [id]: { auto_questions: 4, auto_keywords: 2, llm_id: 'owned' },
-  }
-  await reload()
-  const open = async () => {
-    const panel = document.querySelector('details:has(summary)')!
-    const button = [...document.querySelectorAll('summary')].find(
-      (el) => el.textContent === 'Pipeline parameters',
-    )!
-    expect(panel).toBeTruthy()
-    await act(async () => button.click())
-  }
-  await open()
-  await waitForPage(() =>
-    expect(document.body.textContent).toContain(
-      'Unable to load the selected pipeline',
-    ),
-  )
-  expect(document.body.textContent).not.toContain('Extractor:Words')
-  owner = 'tenant-1'
-  const retry = [
-    ...document.querySelectorAll<HTMLButtonElement>('details button'),
-  ].find((el) => el.textContent === 'Retry')!
-  await act(async () => retry.click())
-  const count = () =>
-    [...document.querySelectorAll('details label')]
-      .find((x) => x.textContent === 'Auto question extraction')
-      ?.querySelector('input')
-  await waitForPage(() => expect(count()?.value).toBe('4'))
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value',
-    )!.set!.call(count(), '0')
-    count()!.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  await save()
-  expect(writes[0]).toMatchObject({ ext: { pipeline_id: pipelineId } })
-  expect(writes[0].parser_config).toEqual({ [id]: { auto_questions: 0 } })
-  await reload()
-  await open()
-  await waitForPage(() => expect(count()?.value).toBe('0'))
-})
+        } as never
+      return original(path, config)
+    })
+    stored.pipeline_id = pipelineId
+    stored.parser_config = {
+      ...stored.parser_config,
+      [id]: { auto_questions: 4, auto_keywords: 2, llm_id: 'owned' },
+    }
+    await reload()
+    const open = async () => {
+      const panel = document.querySelector('details:has(summary)')!
+      const button = [...document.querySelectorAll('summary')].find(
+        (el) => el.textContent === 'Pipeline parameters',
+      )!
+      expect(panel).toBeTruthy()
+      await act(async () => button.click())
+    }
+    await open()
+    await waitForPage(() =>
+      expect(document.body.textContent).toContain(
+        'Unable to load the selected pipeline',
+      ),
+    )
+    expect(document.body.textContent).not.toContain(id)
+    owner = 'tenant-1'
+    const retry = [
+      ...document.querySelectorAll<HTMLButtonElement>('details button'),
+    ].find((el) => el.textContent === 'Retry')!
+    await act(async () => retry.click())
+    const count = () =>
+      [...document.querySelectorAll('details label')]
+        .find((x) => x.textContent === 'Auto question extraction')
+        ?.querySelector('input')
+    await waitForPage(() => expect(count()?.value).toBe('4'))
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(count(), '0')
+      count()!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await save()
+    expect(writes[0]).toMatchObject({ ext: { pipeline_id: pipelineId } })
+    expect(writes[0].parser_config).toEqual({ [id]: { auto_questions: 0 } })
+    await reload()
+    await open()
+    await waitForPage(() => expect(count()?.value).toBe('0'))
+  },
+)
 
 it('rejects over-budget names and an empty pipeline mode before making a request', async () => {
   await input('Knowledge base name', '中'.repeat(43))
