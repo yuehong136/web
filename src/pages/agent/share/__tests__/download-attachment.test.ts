@@ -36,8 +36,8 @@ it('binds a shared response to the active session and preserves JSON file bytes'
   vi.stubGlobal(
     'URL',
     class extends URL {
-      static createObjectURL = blob
-      static revokeObjectURL = revoke
+      static override createObjectURL = blob
+      static override revokeObjectURL = revoke
     },
   )
   const click = vi
