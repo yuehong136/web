@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { parserSchema } from '../schema'
 import { Operator } from '../../../constant'
 import {
   buildGraphNode,
@@ -82,4 +83,74 @@ test('pipeline serialization preserves selected families, language and disabled 
     )
     assert.equal(saved.components['Extractor:auto']!.obj.params.field_name, '')
   }
+})
+
+test('the parser form preserves document-specific OCR options only for the selected provider', () => {
+  for (const [provider, options] of Object.entries({
+    MinerU: {
+      mineru_backend: 'vlm-http-client',
+      mineru_parse_method: 'ocr',
+      mineru_timeout_seconds: 23,
+      mineru_formula_enable: false,
+      mineru_table_enable: true,
+      mineru_lang: 'Japanese',
+    },
+    PaddleOCR: {
+      paddleocr_algorithm: 'PP-StructureV3',
+      paddleocr_parse_method: 'raw',
+    },
+    OpenDataLoader: {
+      hybrid: 'local',
+      image_output: 'embed',
+      sanitize: false,
+      opendataloader_timeout: 12,
+    },
+    SoMark: {
+      somark_formula_format: 'mathml',
+      somark_keep_header_footer: false,
+      somark_enable_title_level_recognition: true,
+    },
+  })) {
+    for (const method of [
+      provider.toLowerCase(),
+      `reader@instance@${provider}`,
+    ]) {
+      const source = {
+        pdf: {
+          parse_method: method,
+          ...options,
+          api_key: 'discard',
+          base_url: 'discard',
+        },
+      }
+      const saved = serializeParserFormForDsl(
+        parserSchema.parse(normalizeParserFormForStore(source)),
+      ) as Record<string, Record<string, unknown>>
+      for (const [key, value] of Object.entries(options))
+        assert.equal(saved.pdf![key], value, method + ' ' + key)
+      assert.equal(saved.pdf!.api_key, undefined)
+      assert.equal(saved.pdf!.base_url, undefined)
+      const changed = serializeParserFormForDsl({
+        pdf: { ...saved.pdf, parse_method: 'deepdoc' },
+      }) as Record<string, Record<string, unknown>>
+      for (const key of Object.keys(options))
+        assert.equal(changed.pdf![key], undefined)
+    }
+  }
+  const direct = serializeParserFormForDsl({
+    pdf: { parse_method: 'mineru', lang: 'Chinese' },
+  }) as Record<string, Record<string, unknown>>
+  assert.equal(direct.pdf!.lang, 'Chinese')
+})
+
+test('spreadsheet defaults include TSV but a saved suffix selection stays restricted', () => {
+  const source = (input: Record<string, unknown>) =>
+    (
+      serializeParserFormForDsl({ spreadsheet: input }) as Record<
+        string,
+        Record<string, unknown>
+      >
+    ).spreadsheet!.suffix
+  assert.ok((source({}) as string[]).includes('tsv'))
+  assert.deepEqual(source({ suffix: ['xlsx'] }), ['xlsx'])
 })

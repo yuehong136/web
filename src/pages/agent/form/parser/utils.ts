@@ -1,6 +1,6 @@
 import { parserCleanupDefaults, normalizeParserCleanup } from './cleanup'
 import type { OutputMap } from '../components/output'
-import type { ParserSetupFormValue } from './schema'
+import { pdfProviderFields, type ParserSetupFormValue } from './schema'
 import {
   cloneValue,
   normalizeBoolean,
@@ -99,7 +99,7 @@ export const parserOutputs: OutputMap = {
 export const parserFileTypeSuffixMap: Record<ParserFileTypeValue, string[]> = {
   [ParserFileType.Html]: ['htm', 'html'],
   [ParserFileType.PDF]: ['pdf'],
-  [ParserFileType.Spreadsheet]: ['xls', 'xlsx', 'csv'],
+  [ParserFileType.Spreadsheet]: ['xls', 'xlsx', 'csv', 'tsv'],
   [ParserFileType.Image]: ['jpg', 'jpeg', 'png', 'gif'],
   [ParserFileType.Email]: ['eml', 'msg'],
   [ParserFileType.TextMarkdown]: ['md', 'markdown', 'mdx'],
@@ -427,7 +427,9 @@ export function normalizeParserSetup(
       baseValue.mineru_table_enable,
     ),
     mineru_lang:
-      normalizeOptionalString(rawValue.mineru_lang) || baseValue.mineru_lang,
+      normalizeOptionalString(rawValue.mineru_lang) ||
+      normalizeOptionalString(rawValue.lang) ||
+      baseValue.mineru_lang,
     paddleocr_parse_method:
       normalizeOptionalString(rawValue.paddleocr_parse_method) ||
       baseValue.paddleocr_parse_method,
@@ -496,16 +498,17 @@ export function serializeParserSetupsForDsl(value: unknown) {
           nextSetup.markdown_image_response_type =
             item.markdown_image_response_type
         }
-        if (isParserMethodFromProvider(item.parse_method, 'MinerU')) {
-          nextSetup.mineru_parse_method = item.mineru_parse_method
-          nextSetup.mineru_formula_enable = item.mineru_formula_enable
-          nextSetup.mineru_table_enable = item.mineru_table_enable
-          nextSetup.mineru_lang = item.mineru_lang
-          nextSetup.mineru_llm_name = item.mineru_llm_name
-        }
-        if (isParserMethodFromProvider(item.parse_method, 'PaddleOCR')) {
-          nextSetup.paddleocr_parse_method = item.paddleocr_parse_method
-          nextSetup.paddleocr_llm_name = item.paddleocr_llm_name
+        for (const [provider, fields] of Object.entries(pdfProviderFields)) {
+          if (
+            !isParserMethodEqual(item.parse_method, provider) &&
+            !isParserMethodFromProvider(item.parse_method, provider)
+          )
+            continue
+          const keys = Object.keys(fields) as (keyof ParserSetupValue)[]
+          Object.assign(
+            nextSetup,
+            Object.fromEntries(keys.map((key) => [key, item[key]])),
+          )
         }
         if (isParserMethodEqual(item.parse_method, ParserParseMethod.Docling)) {
           nextSetup.docling_parse_method = item.docling_parse_method
