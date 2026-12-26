@@ -514,6 +514,22 @@ export default {
         savedUnverified:
           '无法核对已保存的解析器。在选择替代解析器前，将保留原值。',
       },
+      methods: {
+        naive: '通用',
+        qa: '问答',
+        resume: '简历',
+        manual: '手册',
+        table: '表格',
+        paper: '论文',
+        book: '图书',
+        laws: '法规',
+        presentation: '演示文稿',
+        picture: '图片',
+        one: '整篇',
+        audio: '音频',
+        email: '邮件',
+        tag: '标签',
+      },
       parserDescription: {
         fallbackTitle: '选择解析器类型',
         fallbackDescription:
@@ -1042,6 +1058,8 @@ export default {
         builtin: '内置',
         selectPipeline: '选择数据管道',
         parserPlaceholder: '请选择解析器',
+        methodsFailed: '分块方法加载失败。',
+        methodUnavailable: '当前无法使用分块方法「{{method}}」。',
         parserEmpty: '暂无匹配的解析器',
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '没有匹配的流水线',

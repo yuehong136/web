@@ -14,6 +14,11 @@ const createKnowledge = vi.hoisted(() => vi.fn())
 const defaults = vi.hoisted(() => ({
   tenantInfo: null as { tenant_id: string; embd_id: string } | null,
 }))
+vi.mock('@/hooks/use-builtin-parsers', () => ({
+  useBuiltinParsers: () => ({
+    available: (id: string) => ['naive', 'qa'].includes(id),
+  }),
+}))
 vi.mock('@/hooks/use-default-model-request', () => ({
   useDefaultModelRequest: () => defaults,
 }))
@@ -79,6 +84,22 @@ it('shows successful creation immediately as a toast and runs the success callba
   ).toBeTruthy()
   expect(created).toHaveBeenCalledExactlyOnceWith('created-id')
   expect(form.formData.name).toBe('')
+})
+
+it('submits the chosen catalog method and blocks unavailable drafts', async () => {
+  createKnowledge.mockResolvedValue({ kb_id: 'created-id' })
+  await fill()
+  expect(form.formData.parser_id).toBe('naive')
+  await act(async () => form.updateField('parser_id', 'knowledge_graph'))
+  expect(form.canSubmit).toBe(false)
+  await act(async () => form.submit())
+  expect(createKnowledge).not.toHaveBeenCalled()
+  await act(async () => form.updateField('parser_id', 'qa'))
+  await act(async () => form.submit())
+  expect(createKnowledge).toHaveBeenCalledWith(
+    expect.objectContaining({ parser_id: 'qa' }),
+  )
+  expect(form.formData.parser_id).toBe('naive')
 })
 
 it('preserves the draft and renders a safe error toast when creation fails', async () => {

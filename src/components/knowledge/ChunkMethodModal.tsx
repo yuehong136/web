@@ -19,12 +19,14 @@ import type { DocumentParserSubmission } from '@/hooks/use-document-parser-modal
 import { ParserFieldScope } from '@/components/forms/parser-field-scope'
 import {
   hydrateParserDraft,
+  requiredSourceParser,
   serializeParserDraft,
   type ParserFormValues,
 } from './document-parser/draft'
 import { parserErrorKey } from './document-parser/errors'
+import { BuiltinParserSelect } from './document-parser/builtin-select'
+import { useBuiltinParsers } from '@/hooks/use-builtin-parsers'
 import {
-  DocumentBuiltinSelector,
   DocumentPipelineSelector,
   ParserModeSelector,
 } from './document-parser/selectors'
@@ -70,6 +72,9 @@ function ParserDraftModal({
   })
   const { dirtyFields, isSubmitting } = methods.formState
   const busy = isLoading || isSubmitting
+  const parseType = useWatch({ control: methods.control, name: 'parseType' })
+  const required = requiredSourceParser(document)
+  const parsers = useBuiltinParsers(parseType === 1, required)
 
   useEffect(() => {
     // Undefined means no metadata save; [] is an intentional clear.
@@ -85,6 +90,10 @@ function ParserDraftModal({
     setDraftError(undefined)
     try {
       const patch = serializeParserDraft(initial, data, dirtyFields)
+      if (patch.chunk_method && !parsers.available(patch.chunk_method)) {
+        setDraftError('knowledge.documents.chunkMethodModal.configurationError')
+        return
+      }
       await onSubmit({ docId: document.id, patch })
     } catch (error) {
       setDraftError(parserErrorKey(error))
@@ -106,7 +115,6 @@ function ParserDraftModal({
     control: methods.control,
     name: 'parser_config.raptor.do_raptor',
   })
-  const parseType = useWatch({ control: methods.control, name: 'parseType' })
   const parserId = useWatch({ control: methods.control, name: 'parser_id' })
   const pipelineId = useWatch({ control: methods.control, name: 'pipeline_id' })
 
@@ -140,8 +148,9 @@ function ParserDraftModal({
                 />
                 <fieldset disabled={busy} className="space-y-space-base">
                   {parseType === 1 ? (
-                    <DocumentBuiltinSelector
-                      document={document}
+                    <BuiltinParserSelect
+                      requiredMethod={required}
+                      catalog={parsers}
                       value={parserId}
                       disabled={busy}
                       onChange={(value) =>

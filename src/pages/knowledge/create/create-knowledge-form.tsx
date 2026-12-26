@@ -19,6 +19,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { BuiltinParserSelect } from '@/components/knowledge/document-parser/builtin-select'
 import { FormTooltip } from '@/components/ui/tooltip'
 import { EmbeddingModelSelector } from '@/components/knowledge/EmbeddingModelSelector'
 import { cn } from '@/lib/utils'
@@ -54,6 +55,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
   } = useFetchMyLLMs()
   const {
     canSubmit,
+    parsers,
     formData,
     handleModelSelect,
     handleNameChange,
@@ -230,6 +232,19 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
               ))}
             </SelectContent>
           </Select>
+        </div>
+
+        <div className="space-y-space-xs">
+          <Label htmlFor={id + '-parser'}>
+            {t('knowledge.settings.fields.chunkMethod')}
+          </Label>
+          <BuiltinParserSelect
+            id={id + '-parser'}
+            catalog={parsers}
+            value={formData.parser_id}
+            disabled={isLoading}
+            onChange={(value) => updateField('parser_id', value)}
+          />
         </div>
 
         <div className="flex items-start gap-space-sm rounded-radius-xl bg-info-soft p-space-base">

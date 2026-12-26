@@ -33,3 +33,14 @@ export const DOCUMENT_PARSER_TYPE_LABELS: Record<DocumentParserType, string> = {
   [DocumentParserType.Tag]: 'Tag',
   [DocumentParserType.KnowledgeGraph]: 'Knowledge Graph',
 }
+
+/** Both ids exist on saved datasets. The configuration form uses naive. */
+export const parserFormId = (id: string) =>
+  id === 'general' ? DocumentParserType.Naive : id
+
+export function isBuiltinParser(id: string): id is DocumentParserType {
+  return (
+    id !== DocumentParserType.KnowledgeGraph &&
+    Object.hasOwn(DOCUMENT_PARSER_TYPE_LABELS, id)
+  )
+}

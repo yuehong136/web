@@ -9,10 +9,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
-import {
-  SelectWithSearch,
-  type SelectOptionGroup,
-} from '@/components/ui/select-with-search'
+import { BuiltinParserSelect } from '@/components/knowledge/document-parser/builtin-select'
+import { useBuiltinParsers } from '@/hooks/use-builtin-parsers'
 import { modelOptions } from '@/components/models/model-select-options'
 import {
   useFetchKnowledgeDetail,
@@ -20,10 +18,6 @@ import {
 } from '@/hooks/use-knowledge-request'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ROUTES } from '@/constants'
-import {
-  DocumentParserType,
-  DOCUMENT_PARSER_TYPE_LABELS,
-} from '@/types/document-parser'
 import {
   createKnowledgeSettingsFormSchema,
   getDefaultFormValues,
@@ -70,14 +64,6 @@ const ManageMetadataModal = React.lazy(() =>
 
 const KB_SETTINGS_FORM_ID = 'kb-settings-form'
 
-// 解析器类型选项
-const parserTypeOptions: SelectOptionGroup[] = Object.values(
-  DocumentParserType,
-).map((type) => ({
-  label: DOCUMENT_PARSER_TYPE_LABELS[type],
-  value: type,
-}))
-
 const KnowledgeSettingsPage: React.FC = () => {
   const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
@@ -119,6 +105,7 @@ const KnowledgeSettingsPage: React.FC = () => {
     defaultValue: 1,
   })
 
+  const parsers = useBuiltinParsers(parseType === 1)
   const selectedParserId = useWatch({
     control: form.control,
     name: 'parser_id',
@@ -142,6 +129,28 @@ const KnowledgeSettingsPage: React.FC = () => {
   // 提交表单
   const handleSubmit = async (data: KnowledgeSettingsFormData) => {
     if (!id) return
+    const update = buildKnowledgeSettingsUpdate(id, data)
+    if (data.parseType === 1) {
+      const unchanged =
+        saved?.parseType === 1 && saved.parser_id === data.parser_id
+      const available = parsers.available(data.parser_id)
+      if (!unchanged && !available) {
+        form.setError('parser_id', {
+          message: t('knowledge.documents.chunkMethodModal.methodUnavailable', {
+            method: data.parser_id,
+          }),
+        })
+        return
+      }
+      // Retain legacy methods and the original general alias when saving unrelated fields.
+      if (
+        unchanged &&
+        (!available || currentKnowledgeBase?.parser_id === 'general')
+      ) {
+        delete update.parser_id
+        delete update.pipeline_id
+      }
+    }
 
     try {
       setIsLoading(true)
@@ -152,7 +161,7 @@ const KnowledgeSettingsPage: React.FC = () => {
       )
         await checkDatasetEmbedding(id, data.embd_id.trim())
 
-      await updateKnowledge(buildKnowledgeSettingsUpdate(id, data))
+      await updateKnowledge(update)
       if (saved && hasChunkingChanges(data, saved))
         setUnchanged({
           datasetId: id,
@@ -318,13 +327,11 @@ const KnowledgeSettingsPage: React.FC = () => {
                             </FormLabel>
                             <div className="w-3/4">
                               <FormControl>
-                                <SelectWithSearch
+                                <BuiltinParserSelect
                                   value={field.value}
                                   onChange={field.onChange}
-                                  options={parserTypeOptions}
-                                  placeholder={t(
-                                    'knowledge.settings.fields.chunkMethodPlaceholder',
-                                  )}
+                                  catalog={parsers}
+                                  disabled={isLoading}
                                 />
                               </FormControl>
                               <FormMessage className="mt-space-xs" />

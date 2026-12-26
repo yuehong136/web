@@ -16,6 +16,14 @@
 通用分块的文本块大小、父子分块开关、子分隔符及重叠比例均须经过校验后进入请求体。
 重叠比例存储为 0–0.3 的小数，界面显示为 0–30%。
 
+## 内置分块方法
+
+创建知识库、知识库设置和文档分块弹窗从 `GET /api/v1/pipelines?type=builtin` 读取
+`parser_id`、`title` 和 `enabled`。可选项还要满足租户的 `parser_ids` 和源文件格式要求。
+禁用项、未知方法和旧版 `knowledge_graph` 不能新选。清单加载失败可重试，保留当前草稿。
+`general` 与 `naive` 在表单中共用通用配置。新选时提交 `naive`，仅修改其他字段时
+不改写已有的 `general` 或清单外方法。自定义流水线继续通过独立的流水线目录选择。
+
 ## 父子分块
 
 - 详情含 `parser_config.parent_child` 时，以其中的 `use_parent_child` 和

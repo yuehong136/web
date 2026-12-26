@@ -5,5 +5,6 @@ export interface CreateKnowledgeFormValues {
   description: string
   language: string
   permission: KnowledgePermission
+  parser_id: string
   embd_id: string
 }

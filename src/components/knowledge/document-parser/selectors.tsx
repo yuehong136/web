@@ -6,16 +6,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { Label } from '@/components/ui/label'
 import type { ParserPipeline } from './catalog'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { useDocumentParserPipelines } from '@/hooks/use-document-parser-pipelines'
 import { resolveLocalizedText } from '@/lib/agent'
-import {
-  DOCUMENT_PARSER_TYPE_LABELS,
-  DocumentParserType,
-} from '@/types/document-parser'
-import type { Document } from '@/types/api'
-import { requiredSourceParser } from './draft'
-
 const prefix = 'knowledge.documents.chunkMethodModal.'
 
 export function ParserModeSelector({
@@ -54,45 +46,6 @@ export function ParserModeSelector({
           </Label>
         ))}
       </RadioGroup>
-    </div>
-  )
-}
-
-export function DocumentBuiltinSelector({
-  document,
-  value,
-  onChange,
-  disabled,
-}: {
-  document: Document
-  value: string
-  onChange: (value: string) => void
-  disabled: boolean
-}) {
-  const { t } = useTranslation()
-  const required = requiredSourceParser(document)
-  const options = Object.values(DocumentParserType).map((parser) => ({
-    value: parser,
-    label: DOCUMENT_PARSER_TYPE_LABELS[parser],
-    disabled: !!required && required !== parser,
-  }))
-  return (
-    <div className="space-y-space-sm">
-      <SelectWithSearch
-        value={value}
-        onChange={onChange}
-        options={options}
-        disabled={disabled}
-        placeholder={
-          value === 'general' ? value : t(`${prefix}parserPlaceholder`)
-        }
-        emptyText={t(`${prefix}parserEmpty`)}
-      />
-      {required && (
-        <p className="text-xs text-fg-muted">
-          {t(`${prefix}sourceParserHint`)}
-        </p>
-      )}
     </div>
   )
 }

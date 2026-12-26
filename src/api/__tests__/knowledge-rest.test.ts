@@ -666,3 +666,37 @@ test('chunk creation requires a returned ID in the requested dataset and documen
     )
   }
 })
+
+test('builtin methods use the server catalog without DSL, unknown ids or enabled aliases of disabled templates', async () => {
+  const originalGet = apiClient.get
+  const signal = new AbortController().signal
+  try {
+    apiClient.get = (async (path: string, config?: RequestConfig) => {
+      assert.equal(path, '/v1/pipelines')
+      assert.deepEqual(config?.params, { type: 'builtin' })
+      assert.equal(config?.signal, signal)
+      return [
+        {
+          parser_id: 'general',
+          title: 'General',
+          enabled: false,
+          dsl: { opaque: true },
+        },
+        { parser_id: 'naive', title: 'General', enabled: true },
+        { parser_id: 'knowledge_graph', title: 'Graph', enabled: true },
+        { parser_id: 'unknown', title: 'Future', enabled: true },
+        { parser_id: 'qa', title: 'Q&A', enabled: true, dsl: { opaque: true } },
+      ]
+    }) as typeof apiClient.get
+    assert.deepEqual(await knowledgeAPI.knowledgeBase.builtinParsers(signal), [
+      { parser_id: 'naive', title: 'General', enabled: false },
+      { parser_id: 'qa', title: 'Q&A', enabled: true },
+    ])
+    apiClient.get = (async () => [
+      { parser_id: 'qa', title: 'Q&A' },
+    ]) as typeof apiClient.get
+    await assert.rejects(knowledgeAPI.knowledgeBase.builtinParsers(), APIError)
+  } finally {
+    apiClient.get = originalGet
+  }
+})

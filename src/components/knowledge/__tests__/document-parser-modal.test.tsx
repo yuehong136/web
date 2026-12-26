@@ -208,6 +208,22 @@ beforeEach(async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
     const parsed = new URL(String(url))
     const method = init?.method ?? 'GET'
+    if (method === 'GET' && parsed.pathname.endsWith('/api/v1/pipelines')) {
+      expect(parsed.searchParams.get('type')).toBe('builtin')
+      return response({
+        code: 0,
+        data: ['general', 'qa', 'picture', 'table', 'tag'].map((parser_id) => ({
+          parser_id,
+          title: parser_id,
+          enabled: parser_id !== 'tag',
+        })),
+      })
+    }
+    if (method === 'GET' && parsed.pathname.endsWith('/api/v1/users/me/models'))
+      return response({
+        code: 0,
+        data: { tenant_id: 'tenant-1', parser_ids: '' },
+      })
     if (
       method === 'GET' &&
       ['/api/v1/models'].some((path) => parsed.pathname.endsWith(path))
@@ -596,6 +612,13 @@ it('switching from a pipeline to its retained builtin sends an explicit mode cha
   await waitForCatalog()
   const builtin = document.querySelector<HTMLButtonElement>('[role="radio"]')!
   await act(async () => builtin.click())
+  await waitForState(() =>
+    expect(
+      document.querySelector<HTMLButtonElement>(
+        '[role="combobox"][aria-label="Chunk method"]',
+      )?.disabled,
+    ).toBe(false),
+  )
   await save()
   await waitForState(() => expect(modal.open).toBe(false))
   expect(writes()[0].body).toEqual({ chunk_method: 'naive', pipeline_id: '' })

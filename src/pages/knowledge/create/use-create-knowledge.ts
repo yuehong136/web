@@ -1,6 +1,7 @@
 import { toast } from '@/lib/toast'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBuiltinParsers } from '@/hooks/use-builtin-parsers'
 import { useDefaultModelRequest } from '@/hooks/use-default-model-request'
 import { useCreateKnowledge as useCreateKnowledgeRequest } from '@/hooks/use-knowledge-request'
 import type { CreateKBRequest } from '@/types/api'
@@ -33,14 +34,18 @@ export const useCreateKnowledge = ({
       setNameError(null)
     }
   }
+  const parsers = useBuiltinParsers()
+  const defaultParser = parsers.available('naive') ? 'naive' : ''
   const formData = useMemo(
     () => ({
       ...draft,
+      parser_id: draft.parser_id || defaultParser,
       embd_id:
         draft.embd_id || (!modelTouched ? (tenantInfo?.embd_id ?? '') : ''),
     }),
-    [draft, modelTouched, tenantInfo?.embd_id],
+    [draft, defaultParser, modelTouched, tenantInfo?.embd_id],
   )
+  const validParser = parsers.available(formData.parser_id)
   const [isLoading, setIsLoading] = useState(false)
 
   const resetForm = useCallback(() => {
@@ -94,6 +99,7 @@ export const useCreateKnowledge = ({
       return
     }
 
+    if (!validParser) return
     try {
       setIsLoading(true)
 
@@ -103,7 +109,7 @@ export const useCreateKnowledge = ({
         language: formData.language,
         permission: formData.permission,
         embd_id: formData.embd_id,
-        parser_id: 'naive',
+        parser_id: formData.parser_id,
       }
 
       const result = await createKnowledge(createData)
@@ -121,14 +127,15 @@ export const useCreateKnowledge = ({
     } finally {
       setIsLoading(false)
     }
-  }, [createKnowledge, formData, onCreated, resetForm, t])
+  }, [createKnowledge, formData, onCreated, resetForm, t, validParser])
 
   const canSubmit = Boolean(
-    formData.name.trim() && formData.embd_id && !nameError,
+    formData.name.trim() && formData.embd_id && validParser && !nameError,
   )
 
   return {
     canSubmit,
+    parsers,
     formData,
     handleModelSelect,
     handleNameChange,

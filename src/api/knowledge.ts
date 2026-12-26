@@ -1,4 +1,6 @@
-import { apiClient, type ApiEnvelope } from './client'
+import * as z from 'zod/mini'
+import { isBuiltinParser, parserFormId } from '../types/document-parser'
+import { APIError, apiClient, type ApiEnvelope } from './client'
 import { knowledgeRestConfig as sdkBase } from './knowledge-config'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
 import { knowledgeDocumentAPI } from './knowledge-documents'
@@ -90,9 +92,44 @@ const toDatasetBody = (data: DatasetBodyInput): Record<string, unknown> => {
   return body
 }
 
+// Keep only the selection contract, not the full pipeline DSL.
+const builtinCatalog = z.array(
+  z.object({
+    parser_id: z.string().check(z.minLength(1)),
+    title: z.string(),
+    enabled: z.boolean(),
+  }),
+)
+
+async function builtinParsers(signal?: AbortSignal) {
+  const result = builtinCatalog.safeParse(
+    await apiClient.get<unknown>('/v1/pipelines', {
+      ...sdkBase,
+      params: { type: 'builtin' },
+      signal,
+    }),
+  )
+  if (!result.success)
+    throw new APIError(
+      502,
+      'INVALID_PARSER_RESPONSE',
+      'Invalid built-in template list',
+    )
+  const methods = new Map<string, (typeof result.data)[number]>()
+  for (const item of result.data) {
+    const parser_id = parserFormId(item.parser_id)
+    if (!isBuiltinParser(parser_id)) continue
+    // An alias must not re-enable a disabled template.
+    if (methods.get(parser_id)?.enabled !== false)
+      methods.set(parser_id, { ...item, parser_id })
+  }
+  return [...methods.values()]
+}
+
 export const knowledgeAPI = {
   // 知识库管理
   knowledgeBase: {
+    builtinParsers,
     // 获取知识库列表 —— RESTful GET /api/v1/datasets
     // 总数在信封顶层 total_datasets，经 withEnvelope 取回；DTO 经 normalizeDataset 还原为 KnowledgeBase。
     list: async (params?: {

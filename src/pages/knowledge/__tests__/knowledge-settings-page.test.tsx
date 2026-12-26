@@ -222,6 +222,14 @@ beforeEach(async () => {
   writes = []
   vi.spyOn(llmAPI, 'getMyLLMs').mockResolvedValue({})
   vi.spyOn(apiClient, 'get').mockImplementation(async (path) => {
+    if (path === '/v1/pipelines')
+      return ['general', 'qa', 'picture', 'table', 'tag'].map((parser_id) => ({
+        parser_id,
+        title: parser_id,
+        enabled: parser_id !== 'tag',
+      })) as never
+    if (path === '/users/me/models')
+      return { tenant_id: 'tenant-1', parser_ids: '' } as never
     if (path === '/v1/datasets/kb-1') return structuredClone(stored) as never
     if (path === '/agents') return { total: 0, canvas: [] } as never
     throw new Error(`Unexpected GET ${path}`)
@@ -1146,3 +1154,20 @@ it('says that changed chunking leaves existing documents alone', async () => {
   )
   expect(note()).not.toContain('documents added from now on')
 })
+
+it.each(['general', 'knowledge_graph', 'retired-method'])(
+  'keeps stored %s when saving an unrelated rename',
+  async (method) => {
+    stored.chunk_method = method
+    await reload()
+    await waitForPage(() =>
+      expect(selectedParser()).toBe(method === 'general' ? 'General' : method),
+    )
+    await input('Knowledge base name', 'Keep stored method')
+    await save()
+    expect(writes[0]).toMatchObject({ name: 'Keep stored method' })
+    expect(writes[0]).not.toHaveProperty('chunk_method')
+    expect(writes[0]).not.toHaveProperty('ext.pipeline_id')
+    expect(stored.chunk_method).toBe(method)
+  },
+)

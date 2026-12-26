@@ -535,6 +535,22 @@ export default {
         savedUnverified:
           'The saved parser could not be checked. Its value is kept until you choose a replacement.',
       },
+      methods: {
+        naive: 'General',
+        qa: 'Q&A',
+        resume: 'Resume',
+        manual: 'Manual',
+        table: 'Table',
+        paper: 'Paper',
+        book: 'Book',
+        laws: 'Laws',
+        presentation: 'Presentation',
+        picture: 'Picture',
+        one: 'One',
+        audio: 'Audio',
+        email: 'Email',
+        tag: 'Tag',
+      },
       parserDescription: {
         fallbackTitle: 'Select a parser type',
         fallbackDescription:
@@ -1097,6 +1113,9 @@ export default {
         builtin: 'Built-in',
         selectPipeline: 'Select pipeline',
         parserPlaceholder: 'Select a parser',
+        methodsFailed: 'Could not load chunk methods.',
+        methodUnavailable:
+          'Method {{method}} is unavailable for this selection.',
         parserEmpty: 'No matching parsers',
         pipelinePlaceholder: 'Select a pipeline',
         pipelineEmpty: 'No matching pipelines',
