@@ -4,7 +4,7 @@ import { ProviderLogo } from '@/components/patterns/provider-logo'
 import {
   getLLMModelLabel,
   getLLMModelValue,
-  legacyInstanceAlias,
+  getLLMModelAliases,
   type LLMValueMode,
   type MyLLMModel,
   type MyLLMProvider,
@@ -114,7 +114,6 @@ export function modelSelectOption(
   provider: string,
   mode?: LLMValueMode,
 ): ModelOption & { label: string } {
-  const instanceAlias = legacyInstanceAlias(model, provider)
   return {
     label: getLLMModelLabel(model),
     value: getLLMModelValue(model, provider, mode),
@@ -127,9 +126,7 @@ export function modelSelectOption(
       tokens: model.max_tokens,
     },
     aliases: [
-      model.name,
-      `${model.name}@${provider}`,
-      ...(instanceAlias ? [instanceAlias] : []),
+      ...getLLMModelAliases(model, provider),
       ...(model.id === undefined ? [] : [String(model.id)]),
     ],
     icon: <ProviderIcon provider={provider} className="size-5" size={20} />,

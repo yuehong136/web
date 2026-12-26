@@ -14,6 +14,10 @@ export function settingsToDialogUpdate(
   knowledgeBlock: string,
   models?: MyLLMProvider,
 ): Partial<DialogApp> & { dataset_ids: string[] } {
+  const model =
+    models && settings.llmId
+      ? chatModelSetting(models, settings.llmId)
+      : undefined
   // 构建 meta_data_filter
   let metaDataFilter = {
     ...settings.metadataFilter,
@@ -60,14 +64,12 @@ export function settingsToDialogUpdate(
     top_k: settings.topK,
     do_refer: settings.quote ? '1' : '0',
     rerank_id: settings.rerankId || null,
-    llm_id: settings.llmId || undefined,
+    llm_id: model?.reference ?? (settings.llmId || undefined),
     llm_setting: {
       ...(settings.generationParameter !== undefined
         ? { parameter: settings.generationParameter }
         : {}),
-      ...(models && settings.llmId
-        ? chatModelSetting(models, settings.llmId)
-        : {}),
+      ...(model && { model_type: model.model_type }),
       // 只发送启用的参数，参考 ragflow 的 removeUselessFieldsFromValues 逻辑
       ...(settings.temperatureEnabled
         ? { temperature: settings.temperature }
