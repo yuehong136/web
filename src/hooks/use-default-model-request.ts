@@ -5,7 +5,7 @@ import { modelIdSchema, type ModelType } from '@/api/llm-provider-types'
 import type { TenantModelSettings } from '@/api/auth'
 import { useFetchTenantInfo } from '@/hooks/use-team-request'
 import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
-import { useModelDefaults } from '@/hooks/use-model-provider-request'
+import { useModelDefaultSelections } from '@/hooks/use-model-provider-request'
 
 export const modelDefaultFields = {
   llm_id: 'chat',
@@ -18,17 +18,31 @@ export const modelDefaultFields = {
 } as const satisfies Record<string, ModelType>
 export function useDefaultModelRequest() {
   const tenant = useFetchTenantInfo()
-  const defaults = useModelDefaults()
+  const defaults = useModelDefaultSelections()
   const mutation = useModelProviderMutation()
+  const builtin = defaults.data?.builtin_models?.[0]
   const dictionary = useMemo(
     () =>
       Object.fromEntries(
-        Object.entries(modelDefaultFields).map(([field, type]) => [
-          field,
-          defaults.data?.find((row) => row.model_type === type)?.model_id ?? '',
-        ]),
+        Object.entries(modelDefaultFields).map(([field, type]) => {
+          const current = defaults.data?.models.find(
+            (row) => row.model_type === type,
+          )
+          if (
+            builtin &&
+            type === 'embedding' &&
+            current?.enable &&
+            current.model_id === '' &&
+            current.model_provider === builtin.model_provider &&
+            current.model_instance === builtin.model_instance &&
+            current.model_name === builtin.model_name
+          ) {
+            return [field, builtin.model_name + '@Builtin']
+          }
+          return [field, current?.model_id ?? '']
+        }),
       ),
-    [defaults.data],
+    [defaults.data, builtin],
   )
   const tenantInfo = useMemo(
     () =>
@@ -42,6 +56,16 @@ export function useDefaultModelRequest() {
       for (const [field, type] of Object.entries(modelDefaultFields)) {
         const value = values[field as keyof TenantModelSettings]
         if (value === undefined || value === dictionary[field]) continue
+        if (!isCurrent())
+          throw new DOMException('Request superseded', 'AbortError')
+        if (
+          type === 'embedding' &&
+          builtin &&
+          value === builtin.model_name + '@Builtin'
+        ) {
+          await modelProvidersAPI.setBuiltinEmbedding(builtin.model_name)
+          continue
+        }
         if (
           typeof value !== 'string' ||
           (value !== '' && !modelIdSchema.safeParse(value).success)
@@ -51,14 +75,13 @@ export function useDefaultModelRequest() {
             'INVALID_MODEL_ID',
             'Select a configured model',
           )
-        if (!isCurrent())
-          throw new DOMException('Request superseded', 'AbortError')
         await modelProvidersAPI.setDefault(type, value)
       }
     })
   return {
     tenantInfo,
-    defaultModels: defaults.data ?? [],
+    defaultModels: defaults.data?.models ?? [],
+    builtinEmbedding: builtin?.model_name,
     isError: tenant.isError || defaults.isError,
     isLoading: tenant.isLoading || defaults.isPending,
     refetch: () => Promise.all([tenant.refetch(), defaults.refetch()]),

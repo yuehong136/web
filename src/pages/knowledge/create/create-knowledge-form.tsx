@@ -54,6 +54,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
     refetch: retryModels,
   } = useFetchMyLLMs()
   const {
+    builtinEmbedding,
     canSubmit,
     parsers,
     formData,
@@ -194,6 +195,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
           error={modelsFailed ? t('common.modelPicker.loadFailed') : undefined}
           onRetry={retryModels}
           modelProviders={modelProviders}
+          builtinEmbedding={builtinEmbedding}
           onSelect={handleModelSelect}
           selectedModelId={formData.embd_id || null}
         />

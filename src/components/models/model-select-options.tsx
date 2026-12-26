@@ -84,6 +84,30 @@ export function modelOptions(
   }
 }
 
+/** TEI is selected by its configured name, outside the registered ID inventory. */
+export function embeddingOptions(providers: MyLLMProvider, builtin?: string) {
+  if (!builtin) return modelOptions(providers, ['embedding'])
+  return modelOptions(
+    {
+      ...providers,
+      Builtin: {
+        tags: providers.Builtin?.tags ?? '',
+        llm: [
+          ...(providers.Builtin?.llm ?? []),
+          {
+            name: builtin,
+            type: 'embedding',
+            instance_name: 'default',
+            used_token: 0,
+            reference: builtin + '@Builtin',
+          },
+        ],
+      },
+    },
+    ['embedding'],
+  )
+}
+
 /** Keep readable/searchable presentation separate from the persisted model reference. */
 export function modelSelectOption(
   model: MyLLMModel,
