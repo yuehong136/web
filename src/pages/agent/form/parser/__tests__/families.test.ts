@@ -171,3 +171,26 @@ test('the parser schema checks provider option types and positive timeouts', () 
     ])
   }
 })
+
+test('registered PDF IDs survive closed-card saves, even with a residual MinerU layout', () => {
+  const id = 'd'.repeat(32)
+  const stored = normalizeParserFormForStore({
+    pdf: {
+      parse_method: id,
+      layout_recognizer: 'old@MinerU',
+      paddleocr_algorithm: 'PP-StructureV3',
+      paddleocr_base_url: 'do not copy',
+      paddleocr_api_key: 'do not copy',
+      remove_toc: false,
+    },
+  })
+  const saved = serializeParserFormForDsl(parserSchema.parse(stored)) as Record<
+    string,
+    Record<string, unknown>
+  >
+  assert.equal(saved.pdf?.parse_method, id)
+  assert.equal(saved.pdf?.paddleocr_algorithm, 'PP-StructureV3')
+  assert.equal(saved.pdf?.mineru_parse_method, undefined)
+  assert.equal(saved.pdf?.remove_toc, false)
+  assert(!JSON.stringify(saved).includes('do not copy'))
+})

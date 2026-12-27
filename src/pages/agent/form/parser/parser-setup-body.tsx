@@ -3,7 +3,8 @@ import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { useLLMGroupedOptionsByTypes } from '@/hooks/use-llm-request'
 import { cn } from '@/lib/utils'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { isPdfModelId } from './pdf-pages'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import {
@@ -176,6 +177,35 @@ export function ParserSetupBody({
     [ocrModelOptions],
   )
 
+  // Only enabled OCR registrations may supply the provider-specific form.
+  const selectedOcr = (method?: string) =>
+    pdfOCRModelOptions.find((group) =>
+      group.options.some((item) => item.value === method),
+    )?.providerName
+  const pdfProvider =
+    fileFormat === ParserFileType.PDF && isPdfModelId(parseMethod)
+      ? (selectedOcr(parseMethod) ??
+        (imageModelOptions.some((group) =>
+          group.options.some((item) => item.value === parseMethod),
+        )
+          ? ''
+          : undefined))
+      : undefined
+  const effectiveMethod = pdfProvider || parseMethod
+  const hint = setup?.pdfModel
+  useEffect(() => {
+    if (
+      pdfProvider === undefined ||
+      !parseMethod ||
+      (hint?.id === parseMethod && hint.provider === pdfProvider)
+    )
+      return
+    form.setValue(`setups.${index}.pdfModel`, {
+      id: parseMethod,
+      provider: pdfProvider,
+    })
+  }, [form, index, hint, parseMethod, pdfProvider])
+
   const parseMethodOptions = useMemo(() => {
     if (!fileFormat) {
       return []
@@ -249,31 +279,26 @@ export function ParserSetupBody({
     isParserMethodEqual(parseMethod, ParserParseMethod.TCADPParser)
   const showMineruOptions =
     fileFormat === ParserFileType.PDF &&
-    (isParserMethodEqual(parseMethod, 'mineru') ||
-      isParserMethodFromProvider(parseMethod, 'MinerU'))
+    (isParserMethodEqual(effectiveMethod, 'mineru') ||
+      isParserMethodFromProvider(effectiveMethod, 'MinerU'))
   const showPaddleOCROptions =
     fileFormat === ParserFileType.PDF &&
-    (isParserMethodEqual(parseMethod, 'paddleocr') ||
-      isParserMethodFromProvider(parseMethod, 'PaddleOCR'))
+    (isParserMethodEqual(effectiveMethod, 'paddleocr') ||
+      isParserMethodFromProvider(effectiveMethod, 'PaddleOCR'))
   const showOpenDataLoaderOptions =
     fileFormat === ParserFileType.PDF &&
-    (isParserMethodEqual(parseMethod, 'opendataloader') ||
-      isParserMethodFromProvider(parseMethod, 'OpenDataLoader'))
+    (isParserMethodEqual(effectiveMethod, 'opendataloader') ||
+      isParserMethodFromProvider(effectiveMethod, 'OpenDataLoader'))
   const showPdfLanguageField =
     fileFormat === ParserFileType.PDF &&
-    !!parseMethod &&
-    !isParserMethodEqual(parseMethod, ParserParseMethod.DeepDOC) &&
-    !isParserMethodEqual(parseMethod, ParserParseMethod.PlainText) &&
-    !isParserMethodEqual(parseMethod, ParserParseMethod.TCADPParser) &&
+    !!effectiveMethod &&
+    !isParserMethodEqual(effectiveMethod, ParserParseMethod.DeepDOC) &&
+    !isParserMethodEqual(effectiveMethod, ParserParseMethod.PlainText) &&
+    !isParserMethodEqual(effectiveMethod, ParserParseMethod.TCADPParser) &&
     !showMineruOptions &&
     !showPaddleOCROptions &&
-    !isParserMethodEqual(parseMethod, 'somark') &&
-    !isParserMethodFromProvider(parseMethod, 'SoMark') &&
-    !pdfOCRModelOptions.some(
-      (group) =>
-        group.providerName === 'SoMark' &&
-        group.options.some((option) => option.value === parseMethod),
-    ) &&
+    !isParserMethodEqual(effectiveMethod, 'somark') &&
+    !isParserMethodFromProvider(effectiveMethod, 'SoMark') &&
     !showOpenDataLoaderOptions
   const showImageVisualFields =
     fileFormat === ParserFileType.Image &&
@@ -361,7 +386,7 @@ export function ParserSetupBody({
 
                 if (
                   fileFormat === ParserFileType.PDF &&
-                  (isParserMethodEqual(value, 'mineru') ||
+                  (isParserMethodEqual(selectedOcr(value) ?? value, 'mineru') ||
                     isParserMethodFromProvider(value, 'MinerU'))
                 ) {
                   form.setValue(
@@ -394,7 +419,10 @@ export function ParserSetupBody({
 
                 if (
                   fileFormat === ParserFileType.PDF &&
-                  (isParserMethodEqual(value, 'paddleocr') ||
+                  (isParserMethodEqual(
+                    selectedOcr(value) ?? value,
+                    'paddleocr',
+                  ) ||
                     isParserMethodFromProvider(value, 'PaddleOCR'))
                 ) {
                   form.setValue(
@@ -498,7 +526,7 @@ export function ParserSetupBody({
           <ParserSetupAdvancedFields
             index={index}
             fileFormat={fileFormat}
-            parseMethod={parseMethod}
+            parseMethod={effectiveMethod}
             setup={setup}
             controlTriggerClassName={controlTriggerClassName}
             showPdfLanguageField={showPdfLanguageField}

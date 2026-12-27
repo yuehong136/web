@@ -48,6 +48,10 @@ export const parserSchema = z.object({
           pages: z.array(pdfPageRange).optional(),
           parse_method: z.string().optional(),
           layout_recognizer: z.string().optional(),
+          // Form-only lookup. A changed picker ID invalidates this hint.
+          pdfModel: z
+            .object({ id: z.string(), provider: z.string() })
+            .optional(),
           column_mode: z.string().optional(),
           column_names: z.array(z.string()).optional(),
           column_roles: z.record(z.string(), z.string()).optional(),
@@ -68,7 +72,9 @@ export const parserSchema = z.object({
           (setup) =>
             setup.fileFormat !== 'pdf' ||
             !uploadsWholePdf(
-              pdfMethod(setup.parse_method, setup.layout_recognizer),
+              setup.pdfModel && setup.pdfModel.id === setup.parse_method
+                ? setup.pdfModel.provider
+                : pdfMethod(setup.parse_method, setup.layout_recognizer),
             ) ||
             !hasCustomPdfPages(setup.pages),
           { path: ['pages'] },
