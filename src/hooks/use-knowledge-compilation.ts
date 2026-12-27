@@ -6,7 +6,10 @@ import {
   type CompilationKind,
   type CompilationGroup,
 } from '@/api/knowledge-compilation'
-import { knowledgeIndexAPI } from '@/api/knowledge-index'
+import {
+  knowledgeIndexAPI,
+  type DatasetStructureJob,
+} from '@/api/knowledge-index'
 import {
   readDocumentParser,
   updateDocumentParser,
@@ -23,7 +26,7 @@ export const compilationKeys = {
   templates: () => ['compilation', 'builtins'] as const,
   groups: () => ['compilation', 'groups'] as const,
   dataset: (id: string) => ['compilation', 'dataset', id] as const,
-  trace: (id: string, kind: CompilationKind) =>
+  trace: (id: string, kind: CompilationKind | DatasetStructureJob) =>
     [...compilationKeys.dataset(id), 'trace', kind] as const,
   results: (id: string) => [...compilationKeys.dataset(id), 'result'] as const,
   result: (id: string, kind: string, ...parts: (string | number)[]) =>
@@ -125,7 +128,10 @@ export function useDocumentCompilation(id: string, doc: Document) {
   return { mutate }
 }
 
-export function useCompilationTask(id: string, kind: CompilationKind) {
+export function useCompilationTask(
+  id: string,
+  kind: CompilationKind | DatasetStructureJob,
+) {
   const client = useQueryClient()
   const trace = useQuery({
     queryKey: compilationKeys.trace(id, kind),

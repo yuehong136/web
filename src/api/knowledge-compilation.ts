@@ -51,9 +51,16 @@ export interface CompilationGraph {
     type?: string
     weight?: number
     source_chunk_ids?: string[]
+    sources?: {
+      document_id: string
+      document_name?: string
+      chunk_ids: string[]
+    }[]
   }[]
   relations: { from: string; to: string; type?: string; description?: string }[]
 }
+export type DatasetStructureKind =
+  'graph' | 'mindmap' | 'timeline' | 'session_graph' | 'session_essence'
 export interface StructureGraph extends CompilationGraph {
   kind?: string
   template_id: string
@@ -257,6 +264,20 @@ export const compilationAPI = {
   },
   removeGroup: (group: string) =>
     apiClient.delete(groupsPath + '/' + segment(group), config),
+  datasetStructure: (
+    id: string,
+    kind: DatasetStructureKind,
+    signal?: AbortSignal,
+  ) =>
+    apiClient.get<{
+      templates: StructureGraph[]
+      kind: string
+      can_write: boolean
+      stale: boolean
+    }>(datasetPath(id) + '/artifacts/structure?kind=' + segment(kind), {
+      ...config,
+      signal,
+    }),
   structure: (id: string, doc: string) =>
     apiClient.get<{ templates: StructureGraph[] }>(graphPath(id, doc), config),
   deleteRaptorTree: async (id: string, doc: string) => {

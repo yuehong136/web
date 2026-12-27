@@ -4,6 +4,18 @@ import { translations as part0 } from './knowledge-1'
 import { translations as part1 } from './knowledge-2'
 
 const compilation = {
+  structureTab: '전체 구조',
+  structureKind: '구조 유형',
+  structureGraph: '지식 그래프',
+  structureChat: '세션 그래프',
+  structureAll: '모든 유형 생성',
+  structureEmpty: '해당 템플릿으로 문서를 컴파일한 후 이 보기를 생성하세요.',
+  structureStale:
+    '일부 원본 문서가 변경되었습니다. 변경 사항을 포함하려면 다시 생성하세요.',
+  structureClear: '{{type}} 결과를 모두 삭제할까요?',
+  structureClearNote:
+    '이 유형의 모든 템플릿 결과를 삭제합니다. 원본 문서와 각 문서의 구조는 유지됩니다.',
+  structureRunAll: '모든 구조 유형을 생성하는 중입니다.',
   wikiChanges:
     '위키 출처가 변경되었습니다. 추가 {{added}}건, 삭제 {{removed}}건.',
   wikiSourcesFailed: '위키에 사용한 문서를 확인하지 못했습니다.',

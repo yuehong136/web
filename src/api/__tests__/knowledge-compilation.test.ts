@@ -460,3 +460,46 @@ test('wiki comparison encodes dataset identity and rejects incomplete provenance
     await assert.rejects(compilationAPI.wikiAlteration('a b'), APIError)
   }
 })
+
+test('dataset graph reads use a kind while jobs trace a distinct structure task', async (t) => {
+  const calls: { url: string; method: string }[] = []
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      const url = new URL(input)
+      calls.push({
+        url: url.pathname + url.search,
+        method: init.method ?? 'GET',
+      })
+      return Response.json({
+        code: 0,
+        data: {
+          templates: [],
+          kind: 'knowledge_graph',
+          stale: false,
+          can_write: true,
+        },
+      })
+    },
+  )
+  await compilationAPI.datasetStructure('first', 'graph')
+  await knowledgeIndexAPI.run('first', 'structure_graph')
+  await knowledgeIndexAPI.trace('first', 'structure')
+  await knowledgeIndexAPI.delete('first', 'structure_graph', {
+    taskId: 'run+1',
+    wipe: false,
+  })
+  assert.deepEqual(
+    calls.map(({ method, url }) => [method, url.slice(url.indexOf('/v1/'))]),
+    [
+      ['GET', '/v1/datasets/first/artifacts/structure?kind=graph'],
+      ['POST', '/v1/datasets/first/index?type=structure_graph'],
+      ['GET', '/v1/datasets/first/index?type=structure'],
+      [
+        'DELETE',
+        '/v1/datasets/first/index?type=structure_graph&wipe=false&task_id=run%2B1',
+      ],
+    ],
+  )
+})
