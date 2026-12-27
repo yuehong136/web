@@ -557,7 +557,7 @@ export interface MindmapResponse {
 // 知识库和文档模块
 // ============================================================================
 
-export interface KnowledgeBase {
+export interface KnowledgeBase extends Pick<DatasetDTO, 'embedding_model'> {
   id: string
   avatar?: string | null
   name: string
@@ -571,8 +571,6 @@ export interface KnowledgeBase {
   parser_id: string
   pipeline_id?: string | null
   embd_id: string
-  /** Read-only list label. Use embd_id for editing and retrieval. */
-  embedding_model?: string | null
   text_only?: boolean
   nickname?: string
   tenant_avatar?: string | null
