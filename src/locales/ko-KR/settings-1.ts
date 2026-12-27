@@ -1,4 +1,5 @@
 export const translations = {
+  'settings.models.defaultsGuide': 'RAGFlow 모델 설정 가이드',
   'settings.admin.users.order.original': '기본 순서',
   'settings.admin.users.order.newest': '최신순',
   'settings.admin.users.order.oldest': '오래된 순',

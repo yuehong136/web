@@ -20,7 +20,7 @@ export function DefaultModelRow({
 }: {
   kind: ModelCapabilityKind
   label: ReactNode
-  hint: string
+  hint: ReactNode
   attention: boolean
   /** The selector. */
   children: ReactNode
@@ -51,11 +51,9 @@ export function DefaultModelRow({
       <div className="flex min-w-0 flex-1 basis-40 flex-col">
         <span className="text-sm font-medium text-fg">{label}</span>
         <span
-          title={hint}
           className={cn(
-            'text-xs',
-            // The reason a slot needs attention is never cut off.
-            attention ? 'text-warning-fg' : 'truncate text-fg-subtle',
+            'text-xs wrap-anywhere',
+            attention ? 'text-warning-fg' : 'text-fg-subtle',
           )}
         >
           {hint}
