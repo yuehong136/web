@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, type ReactNode } from 'react'
 import type { ComponentProps } from '@ant-design/x-markdown'
 import { cn } from '@/lib/utils'
+import '@/styles/typography.css'
 
 const XMarkdown = lazy(() => import('@ant-design/x-markdown'))
 
