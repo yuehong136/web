@@ -11,13 +11,18 @@ const fixtureId = (index: number) => index.toString(16).padStart(32, 'a')
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   defaults: vi.fn(),
+  builtin: vi.fn(),
   update: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
 }))
 vi.mock('@/api/team', () => ({ teamAPI: { getTenantInfo: mocks.get } }))
 vi.mock('@/api/llm-providers', () => ({
-  modelProvidersAPI: { defaults: mocks.defaults, setDefault: mocks.update },
+  modelProvidersAPI: {
+    defaultSelections: mocks.defaults,
+    setDefault: mocks.update,
+    setBuiltinEmbedding: mocks.builtin,
+  },
 }))
 vi.mock('@/lib/toast', () => ({
   toast: { success: mocks.success, error: mocks.error },
@@ -48,6 +53,14 @@ vi.mock('@/hooks/use-llm-request', () => ({
             status: '1',
           },
           {
+            id: fixtureId(8),
+            reference: fixtureId(8),
+            name: 'model@rev',
+            instance_name: 'east-2',
+            type: 'chat',
+            used_token: 0,
+          },
+          {
             id: fixtureId(3),
             reference: fixtureId(3),
             name: 'ocr',
@@ -59,6 +72,7 @@ vi.mock('@/hooks/use-llm-request', () => ({
             id: fixtureId(4),
             reference: fixtureId(4),
             name: 'disabled',
+            instance_name: 'a',
             type: 'chat',
             used_token: 0,
             status: '0',
@@ -67,6 +81,7 @@ vi.mock('@/hooks/use-llm-request', () => ({
             id: fixtureId(5),
             reference: fixtureId(5),
             name: 'vision-only',
+            instance_name: 'a',
             type: 'image2text',
             used_token: 0,
             status: '1',
@@ -164,7 +179,7 @@ beforeEach(async () => {
     llm_id: 'old-name@Provider',
     parser_ids: '',
   })
-  mocks.defaults.mockImplementation(async () => defaults)
+  mocks.defaults.mockImplementation(async () => ({ models: defaults }))
   mocks.update.mockImplementation(async (type: string, id: string) => {
     defaults = defaults.filter((row) => row.model_type !== type)
     if (id)
@@ -289,16 +304,15 @@ it('rejects an old account continuation before touching the next account cache',
   await render()
   await choose('chat', fixtureId(2))
   apiClient.setAuthToken('owner-b')
-  client.setQueryData(modelProviderKeys.defaults(), [
-    { model_type: 'chat', model_id: fixtureId(10) },
-  ])
+  const next = { models: [{ model_type: 'chat', model_id: fixtureId(10) }] }
+  client.setQueryData(modelProviderKeys.defaultSelections(), next)
   await act(async () => {
     finish()
     await settle()
   })
-  expect(client.getQueryData(modelProviderKeys.defaults())).toEqual([
-    { model_type: 'chat', model_id: fixtureId(10) },
-  ])
+  expect(client.getQueryData(modelProviderKeys.defaultSelections())).toEqual(
+    next,
+  )
   expect(container.textContent).not.toContain(
     i18n.t('settings.models.defaultsSaved'),
   )
@@ -368,4 +382,104 @@ it('flags missing and unavailable defaults as default-model rows with a warning'
     i18n.t('settings.models.defaultFields.ocr.hint'),
   )
   expect(row('ocr').querySelector('.text-warning-fg')).toBeNull()
+})
+
+it('selects the configured TEI name and can undo and clear without inventing a registered ID', async () => {
+  const choice = {
+    model_type: 'embedding',
+    model_id: '',
+    enable: true,
+    model_name: 'org/embed @rev',
+    model_provider: 'Builtin',
+    model_instance: 'default',
+  }
+  const reference = choice.model_name + '@Builtin'
+  mocks.defaults.mockImplementation(async () => ({
+    models: defaults,
+    builtin_models: [choice],
+  }))
+  mocks.builtin.mockImplementation(async () => {
+    defaults = [
+      ...defaults.filter((row) => row.model_type !== 'embedding'),
+      choice,
+    ]
+  })
+  await render()
+  expect(select('embedding').textContent).toContain(choice.model_name)
+  await choose('embedding', reference)
+  expect(mocks.builtin).toHaveBeenCalledExactlyOnceWith(choice.model_name)
+  expect(mocks.update).not.toHaveBeenCalled()
+  expect(select('embedding').value).toBe(reference)
+  await choose('embedding', fixtureId(6))
+  expect(mocks.update).toHaveBeenLastCalledWith('embedding', fixtureId(6))
+  await act(async () => {
+    button('settings.models.defaultsUndo')!.click()
+    await settle()
+  })
+  await act(settle)
+  expect(select('embedding').value).toBe(reference)
+  expect(mocks.builtin).toHaveBeenCalledTimes(2)
+  await choose('embedding', '')
+  expect(mocks.update).toHaveBeenLastCalledWith('embedding', '')
+  expect(select('embedding').value).toBe('')
+})
+
+it.each([
+  ['same', 'b', fixtureId(2)],
+  ['model@rev', 'east-2', fixtureId(8)],
+])(
+  'recovers a complete ID-less default for %s in %s and persists registered selections',
+  async (name, instance, id) => {
+    defaults[0] = {
+      ...defaults[0],
+      model_id: '',
+      model_name: name,
+      model_instance: instance,
+    }
+    await render()
+    expect(select('chat').value).toBe(id)
+    expect(mocks.update).not.toHaveBeenCalled()
+    await choose('chat', fixtureId(1))
+    await act(async () => {
+      button('settings.models.defaultsUndo')!.click()
+      await settle()
+    })
+    await act(settle)
+    expect(mocks.update.mock.calls).toEqual([
+      ['chat', fixtureId(1)],
+      ['chat', id],
+    ])
+    client.clear()
+    await render()
+    expect(select('chat').value).toBe(id)
+  },
+)
+it.each([
+  { model_id: fixtureId(1), enable: false },
+  { model_id: '', model_instance: 'missing' },
+  { model_id: '', model_name: 'disabled' },
+  { model_id: '', model_name: 'vision-only' },
+  { model_id: '', model_provider: 'Other' },
+  { model_id: '', model_instance: '' },
+  { model_id: '', model_provider: '__proto__' },
+])('only clears an unavailable default explicitly: %j', async (custom) => {
+  defaults[0] = { ...defaults[0], ...custom }
+  await render()
+  expect(select('chat').value).toBe('')
+  expect(container.textContent).toContain(
+    i18n.t('settings.models.defaultUnavailableHint'),
+  )
+  await choose('ocr', fixtureId(3))
+  expect(mocks.update.mock.calls).toEqual([['ocr', fixtureId(3)]])
+  await act(async () => {
+    button('common.clear')!.click()
+    await settle()
+  })
+  await act(settle)
+  expect(mocks.update.mock.calls).toEqual([
+    ['ocr', fixtureId(3)],
+    ['chat', ''],
+  ])
+  expect(button('common.clear')).toBeUndefined()
+  expect(button('settings.models.defaultsUndo')).toBeUndefined()
 })

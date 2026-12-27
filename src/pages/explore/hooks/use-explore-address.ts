@@ -30,10 +30,13 @@ export const NEW_CHAT: ExploreVisitRequest = { newChat: true }
 export function useExploreAddress({
   conversation,
   selectedApp,
+  pending = false,
   onLeave,
 }: {
   conversation: ExploreConversation
   selectedApp: string
+  /** Which app is selected is not known yet. */
+  pending?: boolean
   /** Another conversation is about to be shown. */
   onLeave: () => void
 }) {
@@ -62,7 +65,8 @@ export function useExploreAddress({
     abortChat()
     leaveUnsaved({
       entry: before.entry,
-      app: isOver ? undefined : before.app,
+      app: before.app,
+      isOver,
       messages: transcript.getMessages(),
     })
   })
@@ -84,7 +88,7 @@ export function useExploreAddress({
       (Boolean(target) ||
         isSameEntry ||
         (!isNewChat &&
-          !hasUnsaved(entry) &&
+          !hasUnsaved(entry, selectedApp) &&
           (!before || before.scope === scope)))
     if (!isShown) {
       leaveChat(before, isNewChat)
@@ -92,8 +96,8 @@ export function useExploreAddress({
       if (appId && target) void fetchConversationDetail(appId, target)
       else resetConversation()
     }
-    if (target || transcript.getMessages().length) return
-    const left = takeUnsaved(entry, isNewChat ? undefined : selectedApp)
+    if (target || pending || transcript.getMessages().length) return
+    const left = takeUnsaved(entry, selectedApp, isNewChat)
     if (left) transcript.setMessages(left)
   }, [
     entry,
@@ -104,6 +108,7 @@ export function useExploreAddress({
     isNewChat,
     isLeaving,
     selectedApp,
+    pending,
     navigate,
     onLeave,
     transcript,

@@ -41,9 +41,9 @@ export async function toChatMessages(detail: unknown): Promise<ChatMessage[]> {
   const { messages: history, reference } =
     (detail as { messages?: unknown; reference?: unknown } | null) ?? {}
   if (!Array.isArray(history) || !history.length) return []
-  // 消息本身不带引用；只有能与会话级引用组一一对应时才挂上，否则正文保留原样
   const references =
-    Array.isArray(reference) && reference.length > 0
+    (Array.isArray(reference) && reference.length > 0) ||
+    history.some((message: ConversationHistoryMessage) => message?.reference)
       ? (await import('./chat-reference-helpers')).alignHistoryReferences(
           history,
           reference,

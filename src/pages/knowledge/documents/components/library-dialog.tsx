@@ -40,6 +40,8 @@ export function LibraryDialog({
   )
   const data = listing.data
   const busy = action.isPending
+  const destination =
+    moving && data && !listing.isError && data.folder !== moving.parent_id
   const linked = (item: LibraryFile) =>
     item.kbs_info.some((kb) => kb.kb_id === dataset.id)
   const managed = (item: LibraryFile) =>
@@ -109,7 +111,10 @@ export function LibraryDialog({
                 <ArrowUp aria-hidden />
               </Button>
             )}
-            <strong className="min-w-0 flex-1 break-words">
+            <strong
+              aria-current={destination ? 'location' : undefined}
+              className="min-w-0 flex-1 rounded-radius-sm px-space-sm py-space-xs break-words aria-[current=location]:bg-sunken"
+            >
               {current ? title(current) : t('knowledge.library.root')}
             </strong>
             <Button
@@ -270,7 +275,7 @@ export function LibraryDialog({
               listing.isError ||
               listing.isFetching ||
               busy ||
-              (moving ? data.folder === moving.parent_id : !selected.length)
+              (moving ? !destination : !selected.length)
             }
             onClick={submit}
           >

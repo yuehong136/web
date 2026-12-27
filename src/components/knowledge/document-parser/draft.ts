@@ -2,7 +2,7 @@ import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
 import { APIError } from '@/api/client'
 import type { DocumentParserPatch } from '@/api/knowledge-document-parser'
 import type { Document } from '@/types/api'
-import { DocumentParserType } from '@/types/document-parser'
+import { isBuiltinParser, parserFormId } from '@/types/document-parser'
 
 export type ParserFormValues = {
   parseType: 1 | 2
@@ -53,7 +53,10 @@ export function hydrateParserDraft(document: Document): ParserFormValues {
     config.image_table_context_window = config.image_context_size
   return {
     parseType: document.pipeline_id ? 2 : 1,
-    parser_id: typeof document.parser_id === 'string' ? document.parser_id : '',
+    parser_id:
+      typeof document.parser_id === 'string'
+        ? parserFormId(document.parser_id)
+        : '',
     pipeline_id:
       typeof document.pipeline_id === 'string' ? document.pipeline_id : '',
     parser_config: config,
@@ -258,12 +261,7 @@ export function serializeParserDraft(
       patch.pipeline_id = current.pipeline_id
   } else if (current.parseType === 1) {
     if (initial.parseType !== 1 || initial.parser_id !== current.parser_id) {
-      if (
-        !Object.values(DocumentParserType).includes(
-          current.parser_id as DocumentParserType,
-        )
-      )
-        return invalidDraft()
+      if (!isBuiltinParser(current.parser_id)) return invalidDraft()
       patch.chunk_method = current.parser_id
       if (initial.parseType === 2) patch.pipeline_id = ''
     }
@@ -352,4 +350,47 @@ export function requiredSourceParser(
   if (['ppt', 'pptx', 'pages'].includes(suffix ?? '')) return 'presentation'
   if (['eml', 'msg'].includes(suffix ?? '')) return 'email'
   return undefined
+}
+
+/** Show only parsers whose file readers accept this source. */
+export function sourceParserChoices(
+  document: Pick<Document, 'name' | 'type'>,
+): readonly string[] {
+  const required = requiredSourceParser(document)
+  if (required) return [required]
+  const suffix = document.name.split('.').at(-1)?.toLowerCase()
+  switch (suffix) {
+    case 'pdf':
+      return [
+        'naive',
+        'resume',
+        'manual',
+        'paper',
+        'book',
+        'laws',
+        'presentation',
+        'one',
+        'qa',
+      ]
+    case 'docx':
+      return ['naive', 'resume', 'book', 'laws', 'one', 'qa', 'manual']
+    case 'doc':
+      return ['naive', 'book', 'laws', 'one', 'manual']
+    case 'xls':
+    case 'xlsx':
+      return ['naive', 'qa', 'table', 'one', 'tag']
+    case 'txt':
+      return ['naive', 'resume', 'book', 'laws', 'one', 'qa', 'table', 'tag']
+    case 'csv':
+      return ['naive', 'resume', 'qa', 'table', 'tag']
+    case 'md':
+    case 'mdx':
+    case 'markdown':
+      return ['naive', 'qa']
+    case 'htm':
+    case 'html':
+      return ['naive', 'book', 'laws', 'one']
+    default:
+      return ['naive']
+  }
 }

@@ -69,6 +69,7 @@ export interface IFlow {
 export interface ILLMConfig {
   llm_id?: string
   temperature?: number
+  temperatureEnabled?: boolean
   top_p?: number
   thinking?: 'default' | 'enabled' | 'disabled'
   presence_penalty?: number

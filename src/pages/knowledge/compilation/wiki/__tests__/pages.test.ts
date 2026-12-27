@@ -118,9 +118,12 @@ it('reads a part of a document structure as words, and other text as it is', () 
 it('follows links to pages of this knowledge base only', () => {
   expect(linkedPage('artifact/kb/concept/a%20b', 'kb')).toBe('concept/a b')
   expect(linkedPage('/artifact/kb/concept/a#part', 'kb')).toBe('concept/a')
+  expect(linkedPage('./concept/a', 'kb')).toBe('concept/a')
   for (const other of [
     'artifact/other/concept/a',
     'https://example.com/artifact/kb/concept/a',
+    '//example.com/concept/a',
+    '../concept/a',
     'javascript:alert(1)',
     'artifact/kb/',
     'artifact/kb/%E0%A4%A',

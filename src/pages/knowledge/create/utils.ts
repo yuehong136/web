@@ -6,7 +6,10 @@ export { validateKnowledgeName } from '@/lib/knowledge/name'
 
 /** Whether the service refused the name because another base has it. */
 export const isNameTaken = (error: unknown) =>
-  error instanceof APIError && /name '.*' already exists/i.test(error.message)
+  // 102 also stands for other refusals, and other codes can quote a name.
+  error instanceof APIError &&
+  error.code === '102' &&
+  /^Dataset name '.+' already exists$/.test(error.message)
 
 /** Fixed wording only: a remote message may hold anything. */
 export const getCreateKnowledgeErrorMessage = (

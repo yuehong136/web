@@ -1,8 +1,9 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext } from 'react-hook-form'
 import { ChevronDown } from 'lucide-react'
 import { stackedLabelClass } from '@/components/forms/stacked-field'
+import { Button } from '@/components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
@@ -11,8 +12,9 @@ import {
 import { FormField, FormItem, FormMessage } from '@/components/ui/form'
 import { lazyPanel } from '@/components/ui/lazy-panel'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import type { useBuiltinParsers } from '@/hooks/use-builtin-parsers'
 import { prefersLessData, whenSettled } from '@/lib/idle'
-import { DocumentParserType } from '@/types/document-parser'
+import { DocumentParserType, isBuiltinParser } from '@/types/document-parser'
 import { ParserArt } from './parser-art'
 import './parser-picker.css'
 
@@ -22,7 +24,7 @@ const ParserExamples = lazyPanel(async () => ({
 }))
 const preloadExamples = () => void ParserExamples.preload()
 
-/** The most common kinds of documents first. */
+/** The most common kinds of documents first, unless the workspace orders them. */
 const PARSERS = [
   DocumentParserType.Naive,
   DocumentParserType.Paper,
@@ -41,14 +43,49 @@ const PARSERS = [
   DocumentParserType.Tag,
 ] as const
 
-const isListed = (parser: string): parser is DocumentParserType =>
+type Offered = { value: DocumentParserType; label: string; disabled: boolean }
+
+const isKnown = (parser: string): parser is DocumentParserType =>
   (PARSERS as readonly string[]).includes(parser)
 
-/** Chooses a chunk method by what the documents are and how it cuts them. */
-export function ParserPicker() {
+/** The cards in order. The order of the service counts once somebody set one. */
+function arrange(offered: readonly Offered[]) {
+  const standard = Object.values(DocumentParserType).filter((parser) =>
+    offered.some(({ value }) => value === parser),
+  )
+  if (offered.some(({ value }, index) => value !== standard[index]))
+    return offered
+  return offered.toSorted(
+    (a, b) => PARSERS.indexOf(a.value) - PARSERS.indexOf(b.value),
+  )
+}
+
+/**
+ * Chooses a chunk method by what the documents are and how it cuts them, out
+ * of those the workspace offers. One that is stored but no longer offered is
+ * kept and named until another one is chosen.
+ */
+export function ParserPicker({
+  parsers,
+  disabled,
+}: {
+  parsers: ReturnType<typeof useBuiltinParsers>
+  disabled?: boolean
+}) {
   const { t } = useTranslation()
   const id = useId()
   const { control } = useFormContext()
+  const offered = arrange(parsers.options)
+  const nameOf = (parser: string) =>
+    offered.find(({ value }) => value === parser)?.label ??
+    (isKnown(parser) ? t(`knowledge.documents.parserNames.${parser}`) : parser)
+  /** While the list is loading its place is kept, without it only the choice. */
+  const cardsFor = (chosen: string) =>
+    parsers.loading
+      ? PARSERS.filter((parser) => isBuiltinParser(parser))
+      : parsers.failed && isKnown(chosen)
+        ? [chosen]
+        : offered.map(({ value }) => value)
   return (
     <FormField
       control={control}
@@ -68,38 +105,99 @@ export function ParserPicker() {
             aria-labelledby={`${id}-label`}
             aria-describedby={`${id}-hint`}
             value={field.value}
+            aria-busy={parsers.loading}
+            disabled={disabled || parsers.loading}
             onValueChange={field.onChange}
             className="parser-cards"
           >
-            {PARSERS.map((parser) => (
-              <ParserCard key={parser} parser={parser} />
+            {cardsFor(field.value).map((parser) => (
+              <ParserCard
+                key={parser}
+                parser={parser}
+                name={nameOf(parser)}
+                unavailable={
+                  offered.find(({ value }) => value === parser)?.disabled
+                }
+              />
             ))}
           </RadioGroup>
-          {field.value && !isListed(field.value) ? (
-            <p className="text-xs text-fg-muted">
-              {t('knowledge.settings.parsers.unlisted', { name: field.value })}
-            </p>
-          ) : null}
+          <ParserNotice parsers={parsers} disabled={disabled}>
+            {field.value && !parsers.available(field.value)
+              ? t('knowledge.settings.parsers.unlisted', {
+                  name: nameOf(field.value),
+                })
+              : null}
+          </ParserNotice>
           <FormMessage />
-          {isListed(field.value) ? (
-            <ParserDetails parser={field.value} />
-          ) : null}
+          {isKnown(field.value) ? <ParserDetails parser={field.value} /> : null}
         </FormItem>
       )}
     />
   )
 }
 
-function ParserCard({ parser }: { parser: DocumentParserType }) {
+/** Why there is nothing to choose from, or what is said of the choice made. */
+function ParserNotice({
+  parsers,
+  disabled,
+  children,
+}: {
+  parsers: ReturnType<typeof useBuiltinParsers>
+  disabled?: boolean
+  children: ReactNode
+}) {
+  const { t } = useTranslation()
+  if (parsers.loading) return null
+  const problem = parsers.failed
+    ? 'methodsFailed'
+    : parsers.options.length
+      ? null
+      : 'parserEmpty'
+  if (!problem)
+    return children ? <p className="text-xs text-fg-muted">{children}</p> : null
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-space-sm text-sm text-danger-fg"
+    >
+      {t(`knowledge.documents.chunkMethodModal.${problem}`)}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        onClick={parsers.retry}
+      >
+        {t('common.retry')}
+      </Button>
+    </div>
+  )
+}
+
+function ParserCard({
+  parser,
+  name,
+  unavailable,
+}: {
+  parser: DocumentParserType
+  /** As the workspace calls it. */
+  name: string
+  /** The engine cannot run it at the moment. */
+  unavailable?: boolean
+}) {
   const { t } = useTranslation()
   const id = useId()
   const kind = t(`knowledge.settings.parsers.${parser}.kind`)
-  const name = t(`knowledge.documents.parserNames.${parser}`)
   return (
-    <label htmlFor={id} className="parser-card">
+    <label
+      htmlFor={id}
+      data-unavailable={unavailable || undefined}
+      className="parser-card"
+    >
       <RadioGroupItem
         id={id}
         value={parser}
+        disabled={unavailable}
         aria-labelledby={`${id}-kind ${id}-name`}
         aria-describedby={`${id}-cut`}
         className="sr-only"

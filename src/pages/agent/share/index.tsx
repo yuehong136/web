@@ -285,6 +285,7 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
         await downloadShareAttachment({
           file,
           agentId: access.agentId,
+          sessionId: runner.sessionId,
           betaToken: access.betaToken,
           t,
         })
@@ -296,7 +297,7 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
         )
       }
     },
-    [access.agentId, access.betaToken, t],
+    [access.agentId, access.betaToken, runner.sessionId, t],
   )
 
   const handleResetSession = useCallback(() => {

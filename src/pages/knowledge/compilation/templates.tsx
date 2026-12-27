@@ -132,6 +132,7 @@ function Selection({
     (item) => !groups.some((group) => group.id === item),
   )
   const running = doc.run === TaskStatus.RUNNING
+  const savedSelection = mutate.isSuccess && Array.isArray(mutate.variables)
   const dirty = missing || selected.join() !== assigned.join()
   return (
     <>
@@ -169,7 +170,7 @@ function Selection({
         ))}
       </fieldset>
       {missing && <p role="alert">{t('knowledge.compilation.unavailable')}</p>}
-      {dirty && (
+      {(dirty || savedSelection) && (
         <p className="text-fg-muted">{t('knowledge.compilation.applyNote')}</p>
       )}
       <div className="flex flex-wrap items-center gap-space-sm">
@@ -211,10 +212,13 @@ function Selection({
               : t('knowledge.compilation.queued')}
           </output>
         )}
-        {doc.run === TaskStatus.DONE && !dirty && selected.length > 0 && (
-          <output>{t('knowledge.compilation.complete')}</output>
-        )}
-        {doc.run === TaskStatus.FAIL && (
+        {doc.run === TaskStatus.DONE &&
+          !dirty &&
+          !savedSelection &&
+          selected.length > 0 && (
+            <output>{t('knowledge.compilation.complete')}</output>
+          )}
+        {doc.run === TaskStatus.FAIL && !savedSelection && (
           <span role="alert">{t('knowledge.compilation.failed')}</span>
         )}
       </div>

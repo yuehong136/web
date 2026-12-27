@@ -7,6 +7,7 @@ import {
 } from '@/components/ui/select-with-search'
 import { Button } from '@/components/ui/button'
 import { ProviderIcon } from '@/components/ui/provider-icon'
+import { cn } from '@/lib/utils'
 import { parseLLMValue } from '@/stores/model'
 import { modelIdSchema } from '@/api/llm-provider-types'
 import type { ModelOption } from './model-select-options'
@@ -19,6 +20,8 @@ export interface ModelSelectProps extends SelectWithSearchProps {
   showStatus?: boolean
   /** Built-in parsers remain usable while optional model inventory loads. */
   allowPartialOptions?: boolean
+  /** For the box around the field and its status. */
+  boxClassName?: string
 }
 
 /** Model identity is separate from its persisted reference and inventory status. */
@@ -26,25 +29,38 @@ export const ModelSelect = forwardRef<HTMLButtonElement, ModelSelectProps>(
   function ModelSelect(
     {
       knownOptions = [],
-      options = [],
+      options: groups = [],
       value = '',
       loading,
       error,
       onRetry,
       allowPartialOptions,
       showStatus = true,
+      boxClassName,
       disabled,
       ...props
     },
     ref,
   ) {
     const { t } = useTranslation()
+    // Clearing a model has no matching leaf. General pickers may legitimately
+    // use the empty string for an option such as "All providers".
+    const options = groups
+      .filter((group) => group.options || group.value)
+      .map((group) =>
+        group.options
+          ? {
+              ...group,
+              options: group.options.filter((option) => option.value),
+            }
+          : group,
+      )
     const choices: ModelOption[] = options.flatMap(
       (group) =>
         group.options ??
         (group.value ? [{ ...group, value: group.value }] : []),
     )
-    const metadata = [...choices, ...knownOptions]
+    const metadata = value ? [...choices, ...knownOptions] : []
     const matches = metadata.filter((option) => option.value === value)
     const isModelId = modelIdSchema.safeParse(value).success
     const aliases = isModelId
@@ -106,7 +122,7 @@ export const ModelSelect = forwardRef<HTMLButtonElement, ModelSelectProps>(
           ]
         : options
     return (
-      <div className="min-w-0 space-y-2">
+      <div className={cn('min-w-0 space-y-2', boxClassName)}>
         <SelectWithSearch
           {...props}
           ref={ref}

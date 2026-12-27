@@ -61,6 +61,7 @@ it('asks the newest question again in place of its failed answer', async () => {
   expect(shown.at(-1)?.map((item) => item.id)).toEqual(['a0', 'q1', 'a1'])
   expect(send).toHaveBeenCalledWith('Second question', [], {
     regenerate: true,
+    questionId: 'q2',
   })
 })
 
@@ -82,6 +83,7 @@ it('keeps a finished answer to return to, unless its question was edited', async
   expect(retry('a2')).toBe(true)
   expect(send).toHaveBeenLastCalledWith('Second question', [], {
     regenerate: true,
+    questionId: 'q2',
     restore: answered,
   })
 
@@ -90,6 +92,7 @@ it('keeps a finished answer to return to, unless its question was edited', async
   expect(edit.shown.at(-1)?.map((item) => item.id)).toEqual(['a0', 'q1', 'a1'])
   expect(send).toHaveBeenLastCalledWith('Second question, rephrased', [], {
     regenerate: true,
+    questionId: 'q2',
     edited: true,
   })
 })

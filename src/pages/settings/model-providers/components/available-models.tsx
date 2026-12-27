@@ -1,11 +1,12 @@
 import { useEffect, useState, useMemo, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Search, Plus } from 'lucide-react'
+import { Search, Plus, ExternalLink } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useFetchFactories, useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { SettingRow, SettingSection } from '@/components/patterns/setting-row'
+import { providerLinks } from '../constants'
 import { cn } from '@/lib/utils'
 import {
   ModelCapabilities,
@@ -21,6 +22,32 @@ import {
   providerCategory,
   type ProviderCategory,
 } from './provider-categories'
+
+function ProviderWebsite({
+  name,
+  className,
+}: {
+  name: string
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const { website } = providerLinks(name)
+  if (!website) return null
+  const title = t('settings.models.workspace.website', { name })
+  return (
+    <Button asChild variant="ghost" size="icon-sm" className={className}>
+      <a
+        href={website}
+        target="_blank"
+        rel="noreferrer noopener"
+        title={title}
+        aria-label={title}
+      >
+        <ExternalLink aria-hidden className="size-icon-sm" />
+      </a>
+    </Button>
+  )
+}
 
 const PROVIDER_SEARCH_ID = 'model-provider-search'
 
@@ -181,7 +208,7 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
       ) : layout === 'grid' ? (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-space-sm">
           {shownModels.map((factory) => (
-            <li key={factory.id} className="min-w-0">
+            <li key={factory.id} className="relative min-w-0">
               <button
                 type="button"
                 aria-label={t('settings.models.connectNamed', {
@@ -190,7 +217,7 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
                 onClick={() => handleAddModel(factory.name)}
                 className="flex h-full w-full min-w-0 flex-col gap-space-sm rounded-radius-xl border border-line-subtle bg-raised p-space-sm text-left outline-hidden transition-[border-color,box-shadow] duration-(--motion-fast) hover:border-line-strong hover:shadow-elevation-low focus-visible:ring-2 focus-visible:ring-line-focus"
               >
-                <span className="flex min-w-0 items-center gap-space-sm">
+                <span className="flex w-full min-w-0 items-center gap-space-sm pr-8">
                   <ProviderLogo provider={factory.name} size="lg" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium text-fg">
@@ -206,6 +233,10 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
                 </span>
                 <ModelCapabilities types={sortProviderTags(factory.tags)} />
               </button>
+              <ProviderWebsite
+                name={factory.name}
+                className="absolute top-space-xs right-space-xs"
+              />
             </li>
           ))}
         </ul>
@@ -224,6 +255,7 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
               </>
             }
           >
+            <ProviderWebsite name={factory.name} />
             <Button
               variant="outline"
               size="sm"

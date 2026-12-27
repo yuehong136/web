@@ -108,10 +108,21 @@ function useChangedSources(id: string, kind: CompilationKind, since?: number) {
  * Reads the results again when a build ends. Until they are here a finished
  * build still counts as running: what is on screen is from before it.
  */
-function useFreshResults(id: string, kind: CompilationKind, running: boolean) {
+function useFreshResults(
+  id: string,
+  kind: CompilationKind,
+  running: boolean,
+  finished?: string,
+) {
   const client = useQueryClient()
   const [building, setBuilding] = useState<CompilationKind | null>(null)
   if (running && building !== kind) setBuilding(kind)
+  // A short build, or one started elsewhere, can be over when it is first seen.
+  const [seen, setSeen] = useState<{ [kind in CompilationKind]?: string }>({})
+  if (finished !== undefined && seen[kind] !== finished) {
+    setSeen({ ...seen, [kind]: finished })
+    if (finished && seen[kind] !== undefined) setBuilding(kind)
+  }
   const outdated = building === kind
   useEffect(() => {
     if (running || !outdated) return
@@ -133,7 +144,12 @@ export function useBuild(id: string, kind: CompilationKind, empty: boolean) {
   const { trace, submit } = useCompilationTask(id, kind)
   const changed = useChangedSources(id, kind, trace.data?.create_time)
   const progress = trace.data?.progress
-  const outdated = useFreshResults(id, kind, isRunning(progress))
+  const outdated = useFreshResults(
+    id,
+    kind,
+    isRunning(progress),
+    trace.data && (progress === 1 ? trace.data.id : ''),
+  )
   return {
     kind,
     trace,

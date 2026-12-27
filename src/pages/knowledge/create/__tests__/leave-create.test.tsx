@@ -17,6 +17,15 @@ vi.mock('@/hooks/use-default-model-request', () => ({
     tenantInfo: { tenant_id: 'a', embd_id: 'default@Provider' },
   }),
 }))
+vi.mock('@/hooks/use-builtin-parsers', () => ({
+  useBuiltinParsers: () => ({
+    runtimeReady: true,
+    loading: false,
+    failed: false,
+    options: [{ value: 'naive', label: 'General', disabled: false }],
+    available: (id: string) => id === 'naive',
+  }),
+}))
 vi.mock('@/hooks/use-llm-request', () => ({
   useFetchMyLLMs: () => ({ data: {}, isLoading: false }),
 }))
@@ -25,7 +34,7 @@ vi.mock('@/hooks/use-knowledge-request', () => ({
 }))
 vi.mock('@/components/models/model-select', () => ({ ModelSelect: () => null }))
 vi.mock('@/components/models/model-select-options', () => ({
-  modelOptions: () => [],
+  embeddingOptions: () => ({ options: [] }),
 }))
 vi.mock('../../uploads/upload-store', () => ({ startUploads }))
 vi.mock('../../uploads/load', () => ({

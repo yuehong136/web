@@ -282,3 +282,24 @@ test('history canonical citation_id keeps original gaps and numeric zero identit
   assert.equal(references[1].document_id, '')
   assert.equal(references[1].dataset_id, '')
 })
+
+test('a blank assistant never borrows a previous source, even at equal counts', () => {
+  const pending = { role: 'assistant', content: '  ' }
+  const pendingTurn = [{ role: 'user', content: 'Next' }, pending]
+  const refs = [group(chunk(2)), group(chunk(9))]
+  for (const header of [[], [prologue]]) {
+    const messages = [...header, ...turn(0), ...pendingTurn]
+    const aligned = alignHistoryReferences(messages, refs)
+    assert.deepEqual(aligned.at(-3), [chunk(2)])
+    assert.equal(aligned.at(-1), undefined)
+    const clear = [...messages.slice(0, -1), { ...pending, reference: group() }]
+    assert.deepEqual(alignHistoryReferences(clear, refs).at(-1), [])
+    const own = [
+      ...messages.slice(0, -1),
+      { ...pending, reference: group(chunk(5)) },
+    ]
+    for (const sources of [undefined, refs, refs.slice(0, 1)]) {
+      assert.deepEqual(alignHistoryReferences(own, sources).at(-1), [chunk(5)])
+    }
+  }
+})

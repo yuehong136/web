@@ -9,7 +9,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
-import { initialParserValues } from '../../constant'
+import { useFormBinding } from '../../hooks/use-form-binding'
 import { useFormValues } from '../../hooks/use-form-values'
 import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../../types'
@@ -21,15 +21,16 @@ import {
 import { ParserActiveEditor } from './parser-active-editor'
 import { ParserSetupCard } from './parser-setup-card'
 import { parserSchema, type ParserFormValues } from './schema'
-import { getDefaultParserSetup, normalizeParserFormForStore } from './utils'
+import { normalizeParserFormForStore } from './families'
+import { getDefaultParserSetup } from './utils'
 
 export const ParserForm = memo(function ParserForm({
   node,
 }: INextOperatorForm) {
   const { t } = useTranslation()
-  const values = normalizeParserFormForStore(
-    useFormValues(initialParserValues, node),
-  )
+  // A dataset overrides fields on the shared pipeline. Only its canvas can remove a file family.
+  const allowRemove = !useFormBinding()?.registerDraft
+  const values = normalizeParserFormForStore(useFormValues({}, node))
 
   const form = useForm<
     ParserFormValues,
@@ -218,7 +219,7 @@ export const ParserForm = memo(function ParserForm({
                 key={field.id}
                 index={index}
                 selected={activeIndex === index}
-                showRemove={setupsFieldArray.fields.length > 1}
+                showRemove={allowRemove && setupsFieldArray.fields.length > 1}
                 onSelect={() => setActiveIndex(index)}
                 onRemove={() => removeSetup(index)}
               />
@@ -230,7 +231,7 @@ export const ParserForm = memo(function ParserForm({
           <ParserActiveEditor
             key={activeFieldKey}
             index={activeIndex}
-            showRemove={setupsFieldArray.fields.length > 1}
+            showRemove={allowRemove && setupsFieldArray.fields.length > 1}
             allFileFormats={currentFileFormats}
             onRemove={() => removeSetup(activeIndex)}
           />

@@ -14,9 +14,18 @@ const OPTICAL_SIZE: Record<TypeShape, number> = {
   star: 1.25,
 }
 
-const sizeOf = (properties: Record<string, unknown>) => {
-  const rank = Number(properties.rank ?? properties.weight) || 1
-  return Math.min(24 + rank * 4, 72)
+const weightOf = ({ weight }: Record<string, unknown>) =>
+  typeof weight === 'number' && Number.isFinite(weight) && weight > 0
+    ? weight
+    : 0
+
+function sizeOf(properties: Record<string, unknown>, maxWeight: number) {
+  // A wiki page's weight counts outgoing links. Scale within this graph so
+  // pages with many links don't all hit the cap used for knowledge graph rank.
+  if (properties.rank == null && maxWeight > 0)
+    return 24 + 48 * (weightOf(properties) / maxWeight)
+  const rank = Number(properties.rank)
+  return Number.isFinite(rank) && rank > 0 ? Math.min(24 + rank * 4, 72) : 28
 }
 
 export function buildGraphRenderData(
@@ -28,6 +37,10 @@ export function buildGraphRenderData(
     data.nodes.length,
     data.nodes.map((node) => node.label).join('\u001f'),
   )
+  const maxWeight = data.nodes.reduce(
+    (max, node) => Math.max(max, weightOf(node.properties)),
+    0,
+  )
   const baseNodes = data.nodes.map((node, index) => {
     const shape = shapeOf(node.type)
     return {
@@ -37,7 +50,7 @@ export function buildGraphRenderData(
       data: {
         label: node.label,
         entityType: node.type,
-        size: sizeOf(node.properties) * OPTICAL_SIZE[shape],
+        size: sizeOf(node.properties, maxWeight) * OPTICAL_SIZE[shape],
         communities: node.properties?.communities,
       },
     }

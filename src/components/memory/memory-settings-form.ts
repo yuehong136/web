@@ -29,12 +29,17 @@ export type MemorySettingsValues = z.infer<
   ReturnType<typeof getMemorySettingsSchema>
 >
 
+/** Older workspaces may omit or duplicate the mandatory source type. */
+export function selectedMemoryTypes(types: readonly string[] = []) {
+  return Array.from(new Set(['raw', ...types]))
+}
+
 export function getMemorySettingsValues(config?: Memory): MemorySettingsValues {
   return {
     name: config?.name ?? '',
     description: config?.description ?? '',
     avatar: config?.avatar ?? '',
-    memory_type: config?.memory_type ?? ['raw'],
+    memory_type: selectedMemoryTypes(config?.memory_type),
     permissions: config?.permissions ?? 'me',
     embd_id: config?.embd_id ?? '',
     llm_id: config?.llm_id ?? '',

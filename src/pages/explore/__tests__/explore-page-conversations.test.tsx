@@ -68,8 +68,19 @@ vi.mock('@/components/patterns/chat/prompt-input-attachments', () => ({
   PromptInputAttachments: () => null,
 }))
 vi.mock('../components/explore-chat-answer', () => ({
-  ExploreChatAnswer: ({ content }: { content: string }) => (
-    <p data-answer-text>{content}</p>
+  ExploreChatAnswer: ({
+    content,
+    references,
+  }: {
+    content: string
+    references?: { id: string }[]
+  }) => (
+    <p
+      data-answer-text
+      data-source-ids={references?.map((item) => item.id).join(',')}
+    >
+      {content}
+    </p>
   ),
 }))
 vi.mock('@/components/layout/sidebar-utilities', () => ({
@@ -291,6 +302,7 @@ describe('asking again', () => {
       'Ask about the field notes.',
       'c-1 first question',
     ])
+    expect(latest().body.messages.at(-1)?.id).toBe('t1')
     await latest().say('A new first answer')
     expect(shown('A new first answer')).toBe(true)
     expect(shown('c-1 third question')).toBe(false)
@@ -355,6 +367,7 @@ describe('asking again', () => {
       'A better question',
     ])
     expect(shown('c-1 third question')).toBe(false)
+    expect(latest().body.messages.at(-1)?.id).toBe('t3')
     expect(document.activeElement).toBe(composer())
 
     // Stopped before a word: the new question stays, and the service, which
@@ -606,4 +619,31 @@ describe('the topic list', () => {
     expect(renamed).toHaveBeenCalledTimes(2)
     expect(rows()).toEqual(['Granite', 'Tides', 'Birds'])
   })
+})
+
+it('uses explicit sources while loading a new history and withholds unowned ones', async () => {
+  vi.mocked(conversationAPI.getConversationDetail).mockResolvedValueOnce({
+    ...history('c-2'),
+    messages: [
+      { role: 'user', content: 'One', id: 'a' },
+      { role: 'assistant', content: 'First answer', id: 'a' },
+      { role: 'user', content: 'Two', id: 'b' },
+      {
+        role: 'assistant',
+        content: '',
+        id: 'b',
+        reference: { chunks: [{ id: 'direct', content: 'owned' }] },
+      },
+      { role: 'user', content: 'Three', id: 'c' },
+      { role: 'assistant', content: '', id: 'c' },
+    ],
+    reference: ['first', 'duplicate', 'stale'].map((id) => ({
+      chunks: [{ id, content: 'context' }],
+    })),
+  })
+  await open('Tides')
+  const attached = [...host.querySelectorAll('[data-source-ids]')].map((el) =>
+    el.getAttribute('data-source-ids'),
+  )
+  expect(attached).toEqual(['first', 'direct', ''])
 })

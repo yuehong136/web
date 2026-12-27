@@ -12,6 +12,16 @@ test('compilation uses the REST dataset, searches explicit text, and encodes art
     async (input: string, init: RequestInit) => {
       const url = new URL(input)
       calls.push({ url, init })
+      if (url.pathname.includes('/skills/'))
+        return Response.json({
+          code: 0,
+          data: {
+            id: 'page',
+            kb_id: 'kb',
+            skill_kwd: 'folder/A & B',
+            md_with_weight: 'Page',
+          },
+        })
       return Response.json({ code: 0, data: { items: [], id: 'accepted' } })
     },
   )
@@ -187,10 +197,20 @@ test('the exact topic selects a folder and clearing it includes legacy pages', a
   const urls: URL[] = []
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     urls.push(new URL(input))
-    return Response.json({ code: 0, data: { items: [], total: 0 } })
+    return Response.json({
+      code: 0,
+      data: {
+        items: [{ topic, title: 'Water', slug: 'topic/ocean', page_count: 7 }],
+        total: 201,
+      },
+    })
   })
   const topic = 'Atlas / 太阳 + Oceans'
-  await compilationAPI.artifactTopics('shared kb', { page: 2, page_size: 200 })
+  const folders = await compilationAPI.artifactTopics('shared kb', {
+    page: 2,
+    page_size: 200,
+  })
+  assert.equal(folders.items[0]?.page_count, 7)
   await compilationAPI.articles('shared kb', 1, topic)
   await compilationAPI.articles('shared kb', 1)
   assert.equal(
@@ -296,4 +316,41 @@ test('renaming an extraction template preserves its child ID and custom fields',
       },
     ],
   })
+})
+
+test('compiled skill operations require the selected dataset, path, and a confirmed deletion', async (t) => {
+  const calls: string[] = []
+  let data: unknown = { deleted: 2 }
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      calls.push(init.method + ' ' + new URL(input).pathname)
+      return Response.json({ code: 0, data })
+    },
+  )
+  assert.equal(
+    (await compilationAPI.deleteSkills('kb', 'root/北 #1')).deleted,
+    2,
+  )
+  await compilationAPI.deleteSkills('kb')
+  for (const key of ['', '.', '..', '/other', 'sub/../item', 'a\\b'])
+    assert.throws(() => compilationAPI.deleteSkills('kb', key), APIError)
+  assert.deepEqual(calls, [
+    'DELETE /api/v1/datasets/kb/skills/root/%E5%8C%97%20%231',
+    'DELETE /api/v1/datasets/kb/skills',
+  ])
+  for (const invalid of [null, {}, { deleted: -1 }, { deleted: '1' }]) {
+    data = invalid
+    await assert.rejects(compilationAPI.deleteSkills('kb'), APIError)
+  }
+  const node = { skill_kwd: 'root', md_with_weight: '' }
+  data = { kb_id: 'other', skill_with_weight: [node] }
+  await assert.rejects(compilationAPI.skills('kb'), APIError)
+  data = { kb_id: 'kb', skill_with_weight: [node, node] }
+  await assert.rejects(compilationAPI.skills('kb'), APIError)
+  data = { kb_id: 'kb', skill_with_weight: [node] }
+  assert.equal((await compilationAPI.skills('kb'))?.can_delete, undefined)
+  data = { kb_id: 'kb', id: 'page', ...node }
+  await assert.rejects(compilationAPI.skill('kb', 'other'), APIError)
 })

@@ -42,7 +42,10 @@ export function ChunkMethodForm(props: NaiveConfigurationProps) {
   const { t } = useTranslation()
   const { control } = useFormContext()
   const parser = useWatch({ control, name: 'parser_id' })
-  const Configuration = CONFIGURATIONS[parser]
+  // The method can be any text the service has stored.
+  const Configuration = Object.hasOwn(CONFIGURATIONS, parser)
+    ? CONFIGURATIONS[parser]
+    : undefined
   if (Configuration) return <Configuration {...props} />
   return (
     <p className="text-sm text-fg-muted">

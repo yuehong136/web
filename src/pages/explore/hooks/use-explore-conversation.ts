@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { historyModelIdentities } from '@/lib/model-identity'
 import { useQueryClient } from '@tanstack/react-query'
-import { conversationAPI } from '@/api/conversation'
+import { conversationAPI, type RetrievalDepth } from '@/api/conversation'
 import type { UploadedFileInfo } from '@/config/chat'
 import { useChatAbortController } from '@/hooks/use-chat-abort-controller'
 import { chatKeys } from '@/hooks/use-chat-request'
@@ -27,6 +27,8 @@ import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { leaveConversation, withUnfinished } from '../unfinished-threads'
 
 export interface ExploreMessage {
+  /** Local snapshot for retries, never serialized inside history. */
+  retrievalDepth?: RetrievalDepth
   turn?: SessionTurn
   modelIdentity?: import('@/lib/model-identity').ModelIdentitySnapshot
   role: 'user' | 'assistant'
@@ -305,7 +307,7 @@ export function useExploreConversation() {
             content: message.content ?? '',
             id: message.id,
             turn: turns[index],
-            references: message.reference?.chunks ?? references[index] ?? [],
+            references: references[index] ?? [],
             files: Array.isArray(message.files) ? message.files : [],
           }),
         )

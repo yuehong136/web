@@ -233,6 +233,7 @@ const DocumentChunksContent = () => {
             error={list.error}
             chunks={list.chunks}
             filteredChunks={list.filteredChunks}
+            created={c.created}
             total={list.total}
             page={list.page}
             pageSize={list.pageSize}

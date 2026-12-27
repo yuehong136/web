@@ -6,6 +6,8 @@ import {
   COMPOSER_PILL,
   COMPOSER_PILL_IDLE,
 } from '@/components/patterns/chat/composer-pill'
+import { Skeleton } from '@/components/ui/skeleton'
+import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useTranslation } from 'react-i18next'
 import { ROUTES } from '@/constants'
@@ -48,6 +50,14 @@ const ChosenMethods = lazyPanel(async () => ({
 const SkillPanel = lazyPanel(async () => ({
   default: (await import('./SkillPanel')).SkillPanel,
 }))
+// Ordinary model conversations do not need the knowledge-search picker.
+const RetrievalDepthSelect = lazyPanel(
+  async () => ({
+    default: (await import('@/components/chat/retrieval-depth-select'))
+      .RetrievalDepthSelect,
+  }),
+  <Skeleton className="h-[var(--control-height-sm)] w-24 rounded-radius-full" />,
+)
 const McpRunOptions = lazyPanel(async () => ({
   default: (await import('./mcp-run-options')).McpRunOptions,
 }))
@@ -100,6 +110,8 @@ export function HomeComposer({
   const startingModel = useStartingModel()
   const {
     selectedMCPIds: chosenMCPIds,
+    retrievalDepth,
+    setRetrievalDepth,
     selectApp,
     removeApp,
     selectSkill,
@@ -198,6 +210,7 @@ export function HomeComposer({
   const chooseApp = (chosen: DialogApp, thread?: string | null) => {
     if (!locked) {
       cleanAt()
+      if (hasKnowledgeSearch(chosen)) void RetrievalDepthSelect.preload()
       if (thread) navigate(conversationPath(ROUTES.HOME, chosen.id, thread))
       else if (chosen.id === appId) leaveApp()
       else {
@@ -219,6 +232,11 @@ export function HomeComposer({
     <ChatInputBox
       inputRef={sender}
       inputValue={value}
+      transcriptionScope={
+        user?.id
+          ? JSON.stringify([user.id, user.tenant_id, appId, conversationId])
+          : undefined
+      }
       quote={quote}
       onQuoteChange={onQuoteChange}
       onInputChange={change}
@@ -234,6 +252,13 @@ export function HomeComposer({
       }
       leadingAddons={
         <>
+          {hasKnowledgeSearch(app) && (
+            <RetrievalDepthSelect
+              value={retrievalDepth}
+              onChange={setRetrievalDepth}
+              disabled={sendBlocked && !queues}
+            />
+          )}
           {tray && <HomeAttachmentPill attachments={tray} disabled={locked} />}
           {methods && !appId && <MethodPill desk={methods} disabled={locked} />}
 

@@ -6,7 +6,7 @@ import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { Document } from '@/types/api'
-import { DocumentParserType } from '@/types/document-parser'
+import { DocumentParserType, parserFormId } from '@/types/document-parser'
 import { preloadDocumentSettings } from './load'
 
 const PARSERS = Object.values(DocumentParserType)
@@ -14,8 +14,9 @@ const PARSERS = Object.values(DocumentParserType)
 /** The chunk method's name; one this version does not know keeps its own. */
 export function getParserLabel(t: TFunction, parserId?: string): string {
   if (!parserId) return t('knowledge.documents.defaultParser')
-  const parser = PARSERS.find((known) => known === parserId)
-  return parser ? t(`knowledge.documents.parserNames.${parser}`) : parserId
+  const id = parserFormId(parserId)
+  const parser = PARSERS.find((known) => known === id)
+  return parser ? t(`knowledge.documents.parserNames.${parser}`) : id
 }
 
 export function useDocumentParserLabel(document: Document) {

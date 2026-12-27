@@ -9,6 +9,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { llmKeys } from '@/hooks/use-llm-request'
 import { prepareAutoRead } from '@/lib/auto-read'
+import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import { splitQuote } from '@/lib/chat/quoted-question'
 import { savedAnswer, withoutUnanswered } from '@/lib/chat/session-turn'
 import { modelIdentityPayload } from '@/lib/model-identity'
@@ -50,8 +51,11 @@ export interface HomeTurnScope extends HomeContextSelection {
 }
 
 export interface HomeSendOptions {
+  retrievalDepth?: ChatMessage['retrievalDepth']
   /** Replace the last answer: the server swaps its stored history too. */
   regenerate?: boolean
+  /** Preserve the server turn identity across retries. */
+  questionId?: string
   /** The thread to return to when that attempt does not complete. */
   restore?: ChatMessage[]
   /** The question was edited, so the service still holds the turn before it. */
@@ -94,7 +98,13 @@ export async function sendAppTurn(
   session: HomeSession,
   scope: HomeTurnScope,
   text: string,
-  { regenerate = false, restore, edited }: HomeSendOptions,
+  {
+    regenerate = false,
+    questionId,
+    restore,
+    edited,
+    retrievalDepth,
+  }: HomeSendOptions,
 ): Promise<boolean> {
   const { selectedApp, identity } = scope
   if (!selectedApp) return false
@@ -127,10 +137,13 @@ export async function sendAppTurn(
     }
 
     const { userMessage, assistantMessage } = createHomeTurn({
+      askedAgain: questionId,
       content,
       scope: { identity, threadId: conversationId },
       resources,
     })
+    const depth = hasKnowledgeSearch(selectedApp) ? retrievalDepth : undefined
+    userMessage.retrievalDepth = depth
     const answerId = assistantMessage.id
     owner.assistantMessageId = answerId
     if (edited) session.branched = true
@@ -162,6 +175,7 @@ export async function sendAppTurn(
         messages,
         ...(branch ? { regenerate: true } : {}),
         quote: true,
+        ...(depth === undefined ? {} : { reasoning: depth }),
       },
       signal,
       messageId: answerId,
@@ -200,7 +214,7 @@ export async function sendModelTurn(
   scope: HomeTurnScope,
   text: string,
   files: readonly HomeTurnFile[],
-  { methods, restore }: HomeSendOptions,
+  { methods, questionId, restore }: HomeSendOptions,
 ): Promise<boolean> {
   const { identity, selectedModelId, selectedMCPIds } = scope
   const { transcript } = session
@@ -208,6 +222,7 @@ export async function sendModelTurn(
   const ownsRequest = () => session.request === owner
 
   const { userMessage, assistantMessage } = createHomeTurn({
+    askedAgain: questionId,
     content: text,
     scope: { identity, threadId: session.state.getState().threadId },
     resources: resourcesOf({ ...scope, selectedApp: null }, files),

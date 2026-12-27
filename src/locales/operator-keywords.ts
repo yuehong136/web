@@ -109,7 +109,14 @@ export const OPERATOR_KEYWORDS: Partial<Record<Operator, readonly string[]>> = {
 
   Parser: ['解析器', '解析', 'OCR', 'PDF', 'parse'],
   Tokenizer: ['分词器', '索引', '向量化', 'indexer', 'index', 'embedding'],
-  Compiler: ['结构编译', '模板', 'structure', 'template'],
+  Compiler: [
+    '知识编译',
+    'Knowledge compiler',
+    '结构编译',
+    '模板',
+    'structure',
+    'template',
+  ],
   Extractor: [
     '提取器',
     '摘要',

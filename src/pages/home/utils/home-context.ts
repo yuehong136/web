@@ -101,16 +101,20 @@ export const answerIdOf = (questionId: string) => `${questionId}-answer`
 
 /** A turn owns its context snapshot; API serializers explicitly persist model attribution only. */
 export function createHomeTurn({
+  askedAgain,
   content,
   scope,
   resources,
 }: {
+  /** The id of a question that is asked again: the server knows its turn by it. */
+  askedAgain?: string
   content: string
   scope: WorkspaceScope
   resources: readonly ContextResource[]
 }): { userMessage: ChatMessage; assistantMessage: ChatMessage } {
-  const questionId = uuidv4()
-  const assistantId = answerIdOf(questionId)
+  const questionId = askedAgain ?? uuidv4()
+  // Another answer to the same question is not the one it replaces.
+  const assistantId = askedAgain ? uuidv4() : answerIdOf(questionId)
   const contextManifest = createContextManifest({
     scope,
     messageId: assistantId,

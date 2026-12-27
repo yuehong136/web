@@ -27,6 +27,15 @@
 .parser-card:has(:focus-visible) {
   box-shadow: 0 0 0 2px var(--color-line-focus);
 }
+/* The engine cannot run it at the moment. */
+.parser-card[data-unavailable] {
+  border-style: dashed;
+  background: var(--color-sunken);
+  cursor: not-allowed;
+}
+.parser-card[data-unavailable] :is(.parser-art, span) {
+  color: var(--color-fg-subtle);
+}
 
 .parser-art {
   flex: none;
@@ -50,7 +59,7 @@
   stroke-linejoin: round;
 }
 /* The chunks come apart a little, the way the method cuts them. */
-.parser-card:hover .parser-art rect {
+.parser-card:not([data-unavailable]):hover .parser-art rect {
   scale: 1.03;
   stroke: var(--color-accent-solid);
 }

@@ -86,6 +86,7 @@ export interface IDataSourceBase {
  * 数据源完整信息
  */
 export interface IDataSource extends IDataSourceBase {
+  credentials_configured?: boolean
   config: Record<string, any>
   indexing_start: string | null
   input_type: string
@@ -184,8 +185,6 @@ export interface FormFieldConfig {
   required?: boolean
   hidden?: boolean
   disabled?: boolean
-  /** Text that must not be readable at a glance; passwords always are hidden. */
-  secret?: boolean
   placeholder?: string
   tooltip?: string
   defaultValue?: any

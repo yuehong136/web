@@ -1,8 +1,11 @@
+import { builtinSettings } from './pipeline-parameters'
+import { parserFormId } from '@/types/document-parser'
 import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
 import { sameContent } from '@/lib/rebase-edits'
 import type { KnowledgeBase, UpdateKBRequest } from '@/types/api'
 import {
   knowledgeSettingsFormValuesSchema,
+  parserConfigSchema,
   getDefaultFormValues,
   type KnowledgeSettingsFormData,
   type KnowledgeSettingsFormInput,
@@ -36,13 +39,16 @@ export const buildKnowledgeSettingsFormValues = (
     permission: (currentKnowledgeBase.permission as 'me' | 'team') || 'me',
     avatar: currentKnowledgeBase.avatar || '',
     parseType: currentKnowledgeBase.pipeline_id ? 2 : 1,
-    parser_id: currentKnowledgeBase.parser_id || 'naive',
+    parser_id: parserFormId(currentKnowledgeBase.parser_id || 'naive'),
     pipeline_id: currentKnowledgeBase.pipeline_id || '',
     embd_id: normalizeEmbdId(currentKnowledgeBase.embd_id || ''),
     pagerank: currentKnowledgeBase.pagerank || 0,
     parser_config: {
       ...defaultValues.parser_config,
-      ...currentKnowledgeBase.parser_config,
+      ...builtinSettings(
+        config,
+        currentKnowledgeBase.pipeline_id ? parserConfigSchema.shape : undefined,
+      ),
       raptor: normalizeRaptorConfig(
         config?.raptor ?? defaultValues.parser_config?.raptor,
       ),
@@ -102,10 +108,38 @@ const sharedParserConfig = ({
   tag_kb_ids: tag_kb_ids ?? undefined,
 })
 
-/** The one request a save sends; the other parsing mode is cleared or left out. */
+/**
+ * A base that parses with a pipeline saves two things in one patch: what applies
+ * to the base itself, and the changed parameters of the pipeline's nodes. What
+ * the base already has is left out: stored under older rules, it could be
+ * refused, and the whole save with it.
+ */
+function pipelineParserConfig(
+  { parser_config, pipeline_id, pipeline_edits }: KnowledgeSettingsFormData,
+  saved?: KnowledgeSettingsFormData | null,
+): Record<string, unknown> | null {
+  const shared = parser_config && sharedParserConfig(parser_config)
+  const isStored =
+    saved?.parseType === 2 &&
+    !!saved.parser_config &&
+    sameContent(shared, sharedParserConfig(saved.parser_config))
+  const config = {
+    ...(isStored ? undefined : shared),
+    ...(pipeline_edits?.pipelineId === pipeline_id
+      ? pipeline_edits?.patch
+      : undefined),
+  }
+  return Object.keys(config).length ? config : null
+}
+
+/**
+ * The one request a save sends; the other parsing mode is cleared or left out.
+ * With `saved`, a pipeline base sends only the settings that differ from it.
+ */
 export function buildKnowledgeSettingsUpdate(
   id: string,
   data: KnowledgeSettingsFormData,
+  saved?: KnowledgeSettingsFormData | null,
 ): UpdateKBRequest {
   const builtin = data.parseType === 1
   return {
@@ -118,11 +152,11 @@ export function buildKnowledgeSettingsUpdate(
     parser_id: builtin ? data.parser_id : null,
     embd_id: data.embd_id?.trim() || null,
     pagerank: data.pagerank || 0,
-    parser_config: data.parser_config
-      ? (builtin ? buildKnowledgeSettingsParserConfig : sharedParserConfig)(
-          data.parser_config,
-        )
-      : null,
+    parser_config: builtin
+      ? data.parser_config
+        ? buildKnowledgeSettingsParserConfig(data.parser_config)
+        : null
+      : pipelineParserConfig(data, saved),
     pipeline_id: builtin ? '' : data.pipeline_id,
   }
 }

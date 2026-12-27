@@ -1,7 +1,6 @@
 import {
   getLLMModelLabel,
-  getLLMModelValue,
-  legacyInstanceAlias,
+  findLLMModel,
   parseLLMValue,
   type MyLLMProvider,
 } from '@/stores/model'
@@ -19,32 +18,9 @@ export function resolveModelIdentity(
   providers: MyLLMProvider,
   reference?: string,
 ) {
-  const rows = Object.entries(providers).flatMap(([provider, data]) =>
-    data.llm.map((model) => ({ provider, model })),
-  )
-  const exact = rows.filter(
-    ({ provider, model }) => getLLMModelValue(model, provider) === reference,
-  )
+  const row = findLLMModel(providers, reference)
+  if (row) return { label: getLLMModelLabel(row.model), provider: row.provider }
   const parsed = parseLLMValue(reference)
-  const legacy = rows.filter(
-    ({ provider, model }) =>
-      (model.name === parsed.modelName &&
-        (!parsed.providerName || provider === parsed.providerName)) ||
-      Boolean(reference && reference === legacyInstanceAlias(model, provider)),
-  )
-  const matches = [
-    ...new Map(
-      (exact.length ? exact : legacy).map((row) => [
-        getLLMModelValue(row.model, row.provider),
-        row,
-      ]),
-    ).values(),
-  ]
-  if (matches.length === 1)
-    return {
-      label: getLLMModelLabel(matches[0].model),
-      provider: matches[0].provider,
-    }
   return {
     label: readable(parsed.modelName),
     provider: parsed.providerName ?? undefined,

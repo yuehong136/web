@@ -3,8 +3,10 @@ import { useFormContext, useWatch } from 'react-hook-form'
 import { StackedField } from '@/components/forms/stacked-field'
 import { FormField } from '@/components/ui/form'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import type { useBuiltinParsers } from '@/hooks/use-builtin-parsers'
 import { DocumentParserType } from '@/types/document-parser'
 import { ParseTypeOptions } from '@/types/knowledge-form'
+import type { KnowledgeBaseWithPipeline } from './knowledge-settings-form-values'
 import { ChunkMethodForm } from './ChunkMethodForm'
 import type { NaiveConfigurationProps } from './configuration/naive'
 import { DefaultTemplates } from './default-templates'
@@ -15,15 +17,20 @@ import { PipelineSelect } from './PipelineSelect'
 export function ParsingForm({
   datasetId,
   tenantId,
+  parsers,
+  stored,
   saving,
   ...metadata
 }: NaiveConfigurationProps & {
   datasetId: string
   tenantId: string
+  /** The chunk methods this workspace offers. */
+  parsers: ReturnType<typeof useBuiltinParsers>
+  stored: KnowledgeBaseWithPipeline
   saving: boolean
 }) {
   const { t } = useTranslation()
-  const { control } = useFormContext()
+  const { control, setValue } = useFormContext()
   const [parseType, parser] = useWatch({
     control,
     name: ['parseType', 'parser_id'],
@@ -40,7 +47,15 @@ export function ParsingForm({
             <SegmentedControl
               aria-label={label}
               value={String(field.value)}
-              onValueChange={(value) => field.onChange(Number(value))}
+              onValueChange={(value) => {
+                // Cleared here and not in an effect, which would also clear the
+                // pipeline of a base that has just been loaded.
+                if (value === '1') {
+                  setValue('pipeline_id', '')
+                  setValue('pipeline_edits', undefined)
+                }
+                field.onChange(Number(value))
+              }}
               options={ParseTypeOptions.map(({ value }) => ({
                 value: String(value),
                 label: t(
@@ -55,7 +70,7 @@ export function ParsingForm({
       />
       {parseType === 1 && (
         <>
-          <ParserPicker />
+          <ParserPicker parsers={parsers} disabled={saving} />
           <ChunkMethodForm {...metadata} />
           {parser === DocumentParserType.Naive && (
             <DefaultTemplates datasetId={datasetId} />
@@ -66,6 +81,8 @@ export function ParsingForm({
         <PipelineSelect
           datasetId={datasetId}
           tenantId={tenantId}
+          initialId={stored.pipeline_id ?? undefined}
+          initialConfig={stored.parser_config}
           disabled={saving}
         />
       )}

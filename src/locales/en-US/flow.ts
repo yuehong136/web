@@ -325,11 +325,13 @@ export default {
     addVariable: 'Add variable',
     advanced: 'advanced',
     advancedSettings: 'Advanced settings',
-    apiKey: 'API KEY',
+    apiKey: 'API Key',
     authCode: 'SMTP password / app password',
     autoPlay: 'Read answers aloud automatically',
     autoPlayHint:
       'Reads each answer aloud once it is complete. Every reading calls the speech model and is billed. Shared pages and the widget do not read aloud.',
+    shareCount: 'Shares outstanding',
+    incomeStatement: 'Income statement',
     balanceSheet: 'Balance sheet',
     basic: 'basic',
     begin: 'Begin',
@@ -392,6 +394,13 @@ export default {
     extractDepth: 'Extract depth',
     extractType: 'Extract type',
     field: 'Field',
+    extractorKeywordCount: 'Keywords per chunk',
+    extractorQuestionCount: 'Questions per chunk',
+    extractorAutoHint:
+      'Set a count to 0 to turn it off. Existing terms and questions are kept.',
+    extractorNoCustomField: 'No custom prompt',
+    extractorPassThrough:
+      'Chunks pass through unchanged without calling a model.',
     fieldName: 'Result destination',
     file: 'File upload',
     financials: 'Financials',
@@ -536,7 +545,7 @@ export default {
     sortMethod: 'Sort method',
     splitRef: 'Split Ref',
     seconds: 'sec',
-    sqlStatement: 'SQL statement',
+    sqlStatement: 'Read-only SQL query',
     start: 'Start',
     stockCode: 'Stock code',
     structuredOutput: {
@@ -571,7 +580,7 @@ export default {
     variable: 'Variable',
     variableSettings: 'Variable settings',
     variables: 'Variables',
-    visualInputFile: 'Visual Input File',
+    visualInputFile: 'Input image files',
     webhook: {
       algorithm: 'Algorithm',
       audience: 'Audience',
@@ -652,11 +661,13 @@ export default {
     tavilyUrlsHint:
       'Separate URLs with commas or new lines, or enter a variable such as {sys.query}. Leave blank to use the query.',
     compilerRequired:
-      'Select a chat model and at least one file template group for each Compiler.',
-    compiler: 'Compiler',
+      'Select a chat model and a file template group for each knowledge compiler.',
+    compiler: 'Knowledge compiler',
     compilerDescription:
-      'Build structures from chunks and pass the original chunks to the next step.',
-    compilerGroups: 'File template groups · Select at least one',
+      'Use knowledge compilation templates to extract structured information from document chunks. Pass the original chunks to the next step.',
+    compilerGroups: 'File template group',
+    compilerSavedGroups:
+      'This node uses {{total}} groups. Selecting a group replaces all saved selections.',
     compilerEmpty: 'Create a file template group in Knowledge compilation.',
     compilerTree:
       'Builds a summary tree from the current chunks. The pipeline keeps the original chunks.',

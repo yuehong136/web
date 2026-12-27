@@ -558,7 +558,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
             <Slider
               value={[settings.topN]}
               onValueChange={([value]) => updateSetting('topN', value)}
-              min={1}
+              min={0}
               max={30}
               step={1}
             />

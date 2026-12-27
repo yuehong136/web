@@ -12,7 +12,11 @@ import {
 import { toast } from '@/lib/toast'
 import { useDataSourceFormFields } from '../constants'
 import { groupFields } from '../constants/field-groups'
-import { boxAuthorizationField } from '../constants/form-fields'
+import {
+  boxAuthorizationField,
+  googleReplacementField,
+  googleTokenField,
+} from '../constants/form-fields'
 import {
   getDataSourceDefaultValues,
   prepareDataSourceValues,
@@ -31,6 +35,11 @@ const TESTABLE = new Set([
   DataSourceKey.ONEDRIVE,
   DataSourceKey.OUTLOOK,
 ])
+
+const isGoogle = (
+  source: DataSourceKey,
+): source is DataSourceKey.GMAIL | DataSourceKey.GOOGLE_DRIVE =>
+  source === DataSourceKey.GMAIL || source === DataSourceKey.GOOGLE_DRIVE
 
 const TEST_FAILURES: Partial<Record<DataSourceKey, string>> = {
   [DataSourceKey.BIGQUERY]: 'datasource.bigQuery.testFailed',
@@ -82,10 +91,13 @@ export function ConfigForm({
         field.name === 'config.credentials.box_tokens'
       )
         return boxAuthorizationField(t, true, saving, discards)
+      if (isGoogle(source) && field.name === 'config.credentials.google_tokens')
+        return googleTokenField(t, source, saving, discards)
       return field
     }
     return groupFields(
       [
+        ...(isGoogle(source) ? [googleReplacementField(t, saving)] : []),
         ...(formFields[source] ?? []).map(adapt),
         ...getScheduleFields(source, t),
       ].map((field) => ({ ...field, disabled: field.disabled || saving })),
@@ -117,7 +129,10 @@ export function ConfigForm({
       const saved = await datasourceAPI.connector.set(data)
       queryClient.setQueryData(datasourceKeys.detail(id), saved)
       setSavedValues(
-        source === DataSourceKey.BIGQUERY || source === DataSourceKey.BOX
+        // Their credentials are not kept in the form once they are stored.
+        source === DataSourceKey.BIGQUERY ||
+          source === DataSourceKey.BOX ||
+          isGoogle(source)
           ? getDataSourceDefaultValues(source, saved)
           : values,
       )

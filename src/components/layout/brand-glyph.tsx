@@ -64,21 +64,20 @@ export function BrandGlyph({
         ? { role: 'img', 'aria-label': label }
         : { 'aria-hidden': true, focusable: false })}
     >
+      {/* A gradient draws nothing by itself, so it needs no <defs>. */}
       {paint === 'ai' && (
-        <defs>
-          <linearGradient
-            id={gradientId}
-            gradientUnits="userSpaceOnUse"
-            x1="10"
-            y1="14"
-            x2="18.6"
-            y2="5.4"
-          >
-            <stop offset="0" style={{ stopColor: 'var(--color-ai-from)' }} />
-            <stop offset="0.55" style={{ stopColor: 'var(--color-ai-via)' }} />
-            <stop offset="1" style={{ stopColor: 'var(--color-ai-to)' }} />
-          </linearGradient>
-        </defs>
+        <linearGradient
+          id={gradientId}
+          gradientUnits="userSpaceOnUse"
+          x1="10"
+          y1="14"
+          x2="18.6"
+          y2="5.4"
+        >
+          <stop offset="0" style={{ stopColor: 'var(--color-ai-from)' }} />
+          <stop offset="0.55" style={{ stopColor: 'var(--color-ai-via)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--color-ai-to)' }} />
+        </linearGradient>
       )}
       <path
         d={HOLDER_PATH}

@@ -1,4 +1,4 @@
-import { Operator } from '../../constant'
+import { Operator, RestrictedUpstreamMap } from '../../constant'
 import { fixedChunkers } from '../../constant/fixed-chunkers'
 
 export interface OperatorGroup {
@@ -137,6 +137,7 @@ export function pipelineGroups({
     ],
     (operator) =>
       supported.has(operator.toLowerCase()) &&
+      !(source && RestrictedUpstreamMap[source]?.includes(operator)) &&
       !(SINGLE.has(operator) && present.has(operator)),
   )
 }

@@ -6,6 +6,10 @@ export default {
     description: '统一管理工作空间配置、团队能力和开发者接入能力。',
     models: {
       somark: {
+        mainland: '中国大陆',
+        international: '国际站',
+        purchase: '购买 API 额度',
+        keys: '管理 API 密钥',
         description: '在知识库和处理流程中使用此 OCR 模型解析 PDF 文件。',
         keyHint: '使用 SoMark 云服务时须提供密钥。自建服务请向管理员确认。',
         cloudKeyRequired: '请输入 SoMark 云服务的 API 密钥。',
@@ -105,7 +109,7 @@ export default {
         modelName: '模型名称',
         maxTokens: '最大 Token 数（允许 0）',
         apiKey: 'API 密钥',
-        baseUrl: '服务地址',
+        baseUrl: '基础 URL',
         vision: '启用视觉能力',
         secretId: 'Secret ID',
         secretKey: 'Secret Key',
@@ -142,11 +146,23 @@ export default {
           '使用可灵开发者平台的 API Key 连接北京区，添加 Kling Image 4.0、Kling 4.5 Preview、4.0 和 4.0 Flash。',
         klingProbe:
           '测试与保存只查询任务，不会生成图片或视频。请另行确认 API 额度。',
-        imageProbe: '测试连接和保存各会实际生成一张图片，可能分别计费。',
+        imageProbe:
+          '测试连接和保存时，每个所选生图模型各生成一张图片，可能分别计费。',
         instanceImageProbe:
           '若连接测试选中生图模型，会实际生成一张图片，可能产生费用。',
         videoProbe:
           '仅检查元数据访问权限，不生成视频。请另行确认账号已开通视频生成权限。',
+        probe: {
+          partial: '部分模型测试通过。保存时会保留所有所选模型。',
+          scope: '逐个测试所选模型，保存时再次测试。供应商可能按请求收费。',
+          timeout: '连接测试超时，请重试。',
+          skipped: '测试时限已到，尚未测试此模型。',
+          network: '无法连接供应商。',
+          empty: '模型未返回有效内容。',
+          unavailable: '模型或能力不可用。',
+          rejected: '供应商拒绝了请求。',
+          failed: '模型测试失败。',
+        },
         verifiedModel: '已通过 {{name}} 验证连接。',
         validate: '测试连接',
         valid: '连接验证通过',
@@ -261,7 +277,7 @@ export default {
         batchSaved: '已保存更改。',
         modelTypeRequired: '请至少选择一种模型类型。',
         region: '区域（可选）',
-        baseUrl: '服务地址',
+        baseUrl: '基础 URL',
         credential: 'API 密钥或完整凭据 JSON',
         clearKey: '明确清除已保存的凭据',
         maxTokens: '最大 Token 数（允许为 0）',
@@ -328,6 +344,19 @@ export default {
           danger: '有模型不可用',
         },
       },
+      batch: {
+        title: '{{provider}} · 待保存（{{count}}）',
+        hint: '更改只暂存在当前页面，切换提供商或离开页面会丢失。',
+        finish: '请先暂存或取消正在编辑的连接，再保存全部更改。',
+        stage: '加入批量',
+        apply: '更新草稿',
+        discard: '放弃全部',
+        remove: '移除',
+        new: '新连接 {{index}}',
+        stale: '此连接已发生变化。请移除草稿，重新编辑最新连接。',
+        invalidConfig: '请检查连接地址、区域和凭据。',
+        failed: '此连接保存失败。请修正后重试，已保存的连接不会重复提交。',
+      },
       workspace: {
         description:
           '连接模型提供商、管理每个连接下的模型，并为各用途指定默认模型。',
@@ -337,6 +366,7 @@ export default {
         noneConnected: '还没有连接提供商。',
         back: '返回列表',
         notConnected: '还没有连接 {{name}}。',
+        website: '{{name}} 官网',
         docs: '接入文档',
         addConnection: '添加连接',
         editConnection: '编辑连接',

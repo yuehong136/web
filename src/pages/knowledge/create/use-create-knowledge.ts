@@ -2,6 +2,7 @@ import { createTabGuard } from '@/lib/tab-guard'
 import { toast } from '@/lib/toast'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useBuiltinParsers } from '@/hooks/use-builtin-parsers'
 import { useDefaultModelRequest } from '@/hooks/use-default-model-request'
 import { useCreateKnowledge as useCreateKnowledgeRequest } from '@/hooks/use-knowledge-request'
 import { requestOwner } from '@/lib/request-identity'
@@ -60,9 +61,11 @@ export const useCreateKnowledge = ({
   const { t } = useTranslation()
   const { createKnowledge } = useCreateKnowledgeRequest()
 
-  const { tenantInfo } = useDefaultModelRequest()
+  const { tenantInfo, builtinEmbedding } = useDefaultModelRequest()
+  const parsers = useBuiltinParsers()
+  const ownerId = parsers.tenantId ?? tenantInfo?.tenant_id
   const [modelTouched, setModelTouched] = useState(false)
-  const [tenantId, setTenantId] = useState(tenantInfo?.tenant_id)
+  const [tenantId, setTenantId] = useState(ownerId)
   const [draft, setFormData] = useState(emptyForm)
   const [nameError, setNameError] = useState<string | null>(null)
   // In memory only, until there is a knowledge base to upload them to.
@@ -76,18 +79,26 @@ export const useCreateKnowledge = ({
     setFiles([])
     setNamedByFile(false)
   }, [])
-  if (tenantInfo?.tenant_id && tenantInfo.tenant_id !== tenantId) {
-    setTenantId(tenantInfo.tenant_id)
+  if (ownerId && ownerId !== tenantId) {
+    setTenantId(ownerId)
     if (tenantId) resetForm()
   }
+  const defaultParser = parsers.available('naive') ? 'naive' : ''
   const formData = useMemo(
     () => ({
       ...draft,
+      parser_id: draft.parser_id || defaultParser,
       embd_id:
         draft.embd_id || (!modelTouched ? (tenantInfo?.embd_id ?? '') : ''),
     }),
-    [draft, modelTouched, tenantInfo?.embd_id],
+    [draft, defaultParser, modelTouched, tenantInfo?.embd_id],
   )
+  const validParser =
+    formData.parseType === 2
+      ? parsers.runtimeReady &&
+        !!ownerId &&
+        /^[0-9a-f]{32}$/.test(formData.pipeline_id)
+      : parsers.available(formData.parser_id)
   const [isLoading, setIsLoading] = useState(false)
   const open = useRef(false)
   useEffect(() => {
@@ -145,7 +156,11 @@ export const useCreateKnowledge = ({
       value: CreateKnowledgeFormValues[Key],
     ) => {
       if (key === 'embd_id') setModelTouched(true)
-      setFormData((prev) => ({ ...prev, [key]: value }))
+      setFormData((prev) => ({
+        ...prev,
+        [key]: value,
+        ...(key === 'parseType' && value === 1 ? { pipeline_id: '' } : {}),
+      }))
     },
     [],
   )
@@ -158,6 +173,7 @@ export const useCreateKnowledge = ({
   )
 
   const submit = useCallback(async () => {
+    if (isLoading) return
     const name = formData.name.trim()
     const error = validateKnowledgeName(name, t)
 
@@ -169,6 +185,11 @@ export const useCreateKnowledge = ({
       onNameRefused?.()
       return
     }
+    // The service has refused this very name.
+    if (nameError) {
+      onNameRefused?.()
+      return
+    }
 
     if (!formData.embd_id) {
       toast.error(t('knowledge.create.validation.title'), {
@@ -176,6 +197,9 @@ export const useCreateKnowledge = ({
       })
       return
     }
+
+    // The button is off, but nothing else keeps a draft without a method back.
+    if (!validParser) return
 
     // The page can be left meanwhile, but the files are nowhere else yet.
     const holdTab = createTabGuard()
@@ -195,7 +219,9 @@ export const useCreateKnowledge = ({
         language: formData.language,
         permission: formData.permission,
         embd_id: formData.embd_id,
-        parser_id: 'naive',
+        ...(formData.parseType === 2
+          ? { pipeline_id: formData.pipeline_id }
+          : { parser_id: formData.parser_id }),
       }
 
       const result = await createKnowledge(createData)
@@ -228,15 +254,32 @@ export const useCreateKnowledge = ({
       holdTab(false)
       setIsLoading(false)
     }
-  }, [createKnowledge, files, formData, onCreated, onNameRefused, resetForm, t])
+  }, [
+    createKnowledge,
+    files,
+    formData,
+    isLoading,
+    nameError,
+    onCreated,
+    onNameRefused,
+    resetForm,
+    t,
+    validParser,
+  ])
 
   const canSubmit = Boolean(
-    formData.name.trim() && formData.embd_id && !nameError,
+    formData.name.trim() && formData.embd_id && validParser && !nameError,
   )
 
   return {
+    builtinEmbedding:
+      builtinEmbedding && tenantInfo?.embd_id === builtinEmbedding + '@Builtin'
+        ? builtinEmbedding
+        : undefined,
+    tenantId: ownerId,
     canSubmit,
     files,
+    parsers,
     formData,
     handleFilesChange,
     handleModelSelect,

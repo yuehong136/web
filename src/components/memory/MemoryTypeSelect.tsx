@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { selectedMemoryTypes } from './memory-settings-form'
 import { useTranslation } from 'react-i18next'
 import { Check, Lock, X, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -37,13 +38,14 @@ const memoryTypeVariants: Record<
 }
 
 export function MemoryTypeSelect({
-  value,
+  value: supplied,
   onChange,
   disabled = false,
   ...control
 }: MemoryTypeSelectProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const value = selectedMemoryTypes(supplied)
 
   const memoryTypeOptions = useMemo<MemoryTypeOption[]>(
     () => [
@@ -76,11 +78,12 @@ export function MemoryTypeSelect({
     memoryTypeOptions.some((option) => option.value === type && option.required)
   const options = memoryTypeOptions.map((option) => ({
     ...option,
-    disabled: Boolean(option.required && value.includes(option.value)),
+    disabled: Boolean(option.required),
   }))
   const handleSelect = (type: string) => {
+    if (disabled || required(type)) return
     if (value.includes(type)) {
-      if (!required(type)) onChange(value.filter((v) => v !== type))
+      onChange(value.filter((v) => v !== type))
     } else {
       onChange([...value, type])
     }

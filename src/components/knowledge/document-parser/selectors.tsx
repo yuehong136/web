@@ -6,13 +6,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { Label } from '@/components/ui/label'
 import type { ParserPipeline } from './catalog'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { useDocumentParserPipelines } from '@/hooks/use-document-parser-pipelines'
-import { resolveLocalizedText } from '@/lib/agent'
-import { DocumentParserType } from '@/types/document-parser'
-import type { Document } from '@/types/api'
-import { requiredSourceParser } from './draft'
-
+import { useDocumentParserActor } from '@/hooks/use-document-parser-actor'
+import { resolveLocalizedText } from '@/lib/agent-entry'
 const prefix = 'knowledge.documents.chunkMethodModal.'
 
 export function ParserModeSelector({
@@ -55,45 +51,6 @@ export function ParserModeSelector({
   )
 }
 
-export function DocumentBuiltinSelector({
-  document,
-  value,
-  onChange,
-  disabled,
-}: {
-  document: Document
-  value: string
-  onChange: (value: string) => void
-  disabled: boolean
-}) {
-  const { t } = useTranslation()
-  const required = requiredSourceParser(document)
-  const options = Object.values(DocumentParserType).map((parser) => ({
-    value: parser,
-    label: t(`knowledge.documents.parserNames.${parser}`),
-    disabled: !!required && required !== parser,
-  }))
-  return (
-    <div className="space-y-space-sm">
-      <SelectWithSearch
-        value={value}
-        onChange={onChange}
-        options={options}
-        disabled={disabled}
-        placeholder={
-          value === 'general' ? value : t(`${prefix}parserPlaceholder`)
-        }
-        emptyText={t(`${prefix}parserEmpty`)}
-      />
-      {required && (
-        <p className="text-xs text-fg-muted">
-          {t(`${prefix}sourceParserHint`)}
-        </p>
-      )}
-    </div>
-  )
-}
-
 // Only the pipeline mode needs Base UI and its floating list.
 const PipelineCombobox = lazy(() =>
   import('@/components/ui/combobox').then(({ Combobox }) => ({
@@ -110,7 +67,25 @@ interface PipelineSelectorProps extends Pick<
   datasetId: string
   tenantId: string
   actorKey: number
+  showChangeHint?: boolean
   disabled: boolean
+}
+
+export function NewDatasetPipelineSelector(
+  props: Omit<
+    PipelineSelectorProps,
+    'datasetId' | 'actorKey' | 'showChangeHint'
+  >,
+) {
+  const actor = useDocumentParserActor()
+  return (
+    <DocumentPipelineSelector
+      {...props}
+      datasetId="create"
+      actorKey={actor.key}
+      showChangeHint={false}
+    />
+  )
 }
 
 export function DocumentPipelineSelector(props: PipelineSelectorProps) {
@@ -129,6 +104,7 @@ function PipelineSearch({
   datasetId,
   tenantId,
   actorKey,
+  showChangeHint = true,
   disabled,
   ...control
 }: PipelineSelectorProps) {
@@ -238,7 +214,9 @@ function PipelineSearch({
           {catalog.selectedFailed && !catalog.isError && retry}
         </output>
       )}
-      <p className="text-xs text-fg-muted">{t(`${prefix}pipelineTip`)}</p>
+      {showChangeHint && (
+        <p className="text-xs text-fg-muted">{t(`${prefix}pipelineTip`)}</p>
+      )}
     </div>
   )
 }

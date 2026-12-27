@@ -53,6 +53,7 @@ import {
 } from '@/hooks/use-memory'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ROUTES } from '@/constants'
+import { useAuthStore } from '@/stores/auth'
 import { formatBytes } from '@/lib/utils'
 import type { MemoryType } from '@/types/memory'
 import {
@@ -60,6 +61,7 @@ import {
   MemoryModelRow,
   useMemoryCrumbs,
 } from './detail/memory-identity'
+import { PermissionField } from './detail/permission-field'
 import { MemorySettingsLeave } from './memory-settings-leave'
 
 const SECTIONS = ['identity', 'policy', 'extraction'] as const
@@ -83,6 +85,8 @@ function MemorySettings({
 }) {
   const { t } = useTranslation()
   const { data: memory } = useMemoryDetail(memoryId)
+  const userId = useAuthStore((state) => state.user?.id)
+  const canChangePermissions = !!userId && userId === query.data?.tenant_id
   const crumbs = useMemoryCrumbs(memory, `${ROUTES.MEMORY}/${memoryId}`)
   const messages = useMessageList(memoryId, { page: 1, page_size: 1 })
   // Model names and logos resolve from the cached provider list.
@@ -123,6 +127,10 @@ function MemorySettings({
         id: memoryId,
         data: {
           ...values,
+          permissions:
+            canChangePermissions && dirtyFields.permissions
+              ? values.permissions
+              : undefined,
           memory_type: dirtyFields.memory_type ? values.memory_type : undefined,
           embd_id: dirtyFields.embd_id ? values.embd_id : undefined,
           llm_id: dirtyFields.llm_id ? values.llm_id : undefined,
@@ -280,29 +288,9 @@ function MemorySettings({
                         </SettingField>
                       )}
                     />
-                    <FormField
+                    <PermissionField
                       control={form.control}
-                      name="permissions"
-                      render={({ field }) => (
-                        <SettingField label={t('memory.fields.permission')}>
-                          <Select
-                            value={field.value}
-                            onValueChange={field.onChange}
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="me">
-                                {t('memory.fields.onlyMe')}
-                              </SelectItem>
-                              <SelectItem value="team">
-                                {t('memory.fields.team')}
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </SettingField>
-                      )}
+                      disabled={!canChangePermissions}
                     />
                   </div>
                 </SectionCard>

@@ -392,3 +392,27 @@ it('discards a typed Box id and secret with the other changes', async () => {
   await press('Save')
   expect(set).toHaveBeenCalledOnce()
 })
+
+it('keeps the stored Google credentials unless the reader replaces them', async () => {
+  const google = {
+    source: DataSourceKey.GMAIL,
+    credentials_configured: true,
+    config: {},
+  } as Partial<IDataSource>
+  serve(google)
+  await open()
+  const set = vi.spyOn(connector, 'set').mockResolvedValue(detail(google))
+  await type(input('refresh_freq'), '45')
+  await press('Save')
+  expect(set).toHaveBeenCalledOnce()
+  expect(set.mock.calls[0][0].config).not.toHaveProperty('credentials')
+
+  // Opening the field alone is nothing to save.
+  await press('Replace credentials')
+  expect(document.body.textContent).toContain('Choose JSON file')
+  expect(button('Save')).toBeUndefined()
+  await type(input('refresh_freq'), '50')
+  await press('Discard')
+  await press('Discard', document.querySelector('[role="alertdialog"]')!)
+  expect(document.body.textContent).not.toContain('Choose JSON file')
+})

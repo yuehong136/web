@@ -116,11 +116,26 @@ it('only moves unlinked files to a different ordinary folder', async () => {
   expect(named('Move Linked.pdf')).toBeNull()
   await click(named('Move Report.pdf'))
   expect(action('Knowledge base files')).toBeUndefined()
+  const destination = () => document.querySelector('[aria-current="location"]')
+  expect(destination()).toBeNull()
   expect(action('Move here').disabled).toBe(true)
   await click(action('Archive'))
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 12))
   })
+  expect(destination()?.textContent).toBe('Archive')
+  expect(destination()?.className).toContain(
+    'aria-[current=location]:bg-sunken',
+  )
+  await click(named('Parent folder'))
+  expect(action('Move here').disabled).toBe(true)
+  expect(destination()).toBeNull()
+  await click(action('Archive'))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 12))
+  })
+  expect(destination()?.textContent).toBe('Archive')
   await click(action('Move here'))
   expect(move).toHaveBeenCalledExactlyOnceWith('Report.pdf', 'Archive')
+  expect(destination()).toBeNull()
 })

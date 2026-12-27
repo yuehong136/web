@@ -21,6 +21,7 @@ const SCHEDULE = [
 const CONNECTION = new Set([
   'name',
   'jiraAuthMode',
+  'googleReplace',
   ...[
     'api_version',
     'asana_workspace_id',

@@ -60,7 +60,11 @@ function syncWithVisit({
   const isFirstVisit = session.entry !== entry && !entries.has(entry)
   const asked = isFirstVisit ? request : null
   const left = enterEntry(session, entry)
-  if (synced?.scope !== scope || synced.target !== target) {
+  const isOther = synced?.scope !== scope || synced.target !== target
+  // How deep to search is chosen for the next question of one conversation.
+  if (isOther || asked?.newChat)
+    useHomeStore.getState().setRetrievalDepth(undefined)
+  if (isOther) {
     session.synced = { scope, target }
     startNewThread(
       session,

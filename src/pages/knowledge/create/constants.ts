@@ -20,6 +20,9 @@ export const emptyForm = (): CreateKnowledgeFormValues => ({
   description: '',
   language: PRODUCT_LANGUAGES[getProductLanguage()],
   permission: 'me',
+  parseType: 1,
+  parser_id: '',
+  pipeline_id: '',
   embd_id: '',
 })
 export const PERMISSION_OPTIONS = ['me', 'team'] as const

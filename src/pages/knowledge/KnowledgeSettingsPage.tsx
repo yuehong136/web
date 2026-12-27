@@ -1,6 +1,5 @@
 import { APIError } from '@/api/client'
 import { checkDatasetEmbedding } from '@/api/knowledge-embedding'
-import { sameContent } from '@/lib/rebase-edits'
 import { toast } from '@/lib/toast'
 import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
 
@@ -10,6 +9,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
+import { useBuiltinParsers } from '@/hooks/use-builtin-parsers'
 import {
   useFetchKnowledgeDetail,
   useUpdateKnowledge,
@@ -82,14 +82,7 @@ const KnowledgeSettingsPage: React.FC = () => {
     defaultValue: 1,
   })
 
-  // 当解析类型变化时，清空相关字段
-  React.useEffect(() => {
-    if (parseType === 1) {
-      form.setValue('pipeline_id', '')
-    }
-  }, [parseType, form])
-
-  // After the effect above, which would clear a pipeline that was just loaded.
+  const parsers = useBuiltinParsers(parseType === 1)
   const { saved, dirty, markSaved, discard } = useSettingsDraft(
     form,
     currentKnowledgeBase,
@@ -98,28 +91,39 @@ const KnowledgeSettingsPage: React.FC = () => {
   // 提交表单
   const handleSubmit = async (data: KnowledgeSettingsFormData) => {
     if (!id) return
+    const update = buildKnowledgeSettingsUpdate(id, data, saved)
+    if (data.parseType === 1) {
+      const unchanged =
+        saved?.parseType === 1 && saved.parser_id === data.parser_id
+      const available = parsers.available(data.parser_id)
+      if (!unchanged && !available) {
+        form.setError('parser_id', {
+          message: t('knowledge.documents.chunkMethodModal.methodUnavailable', {
+            method: data.parser_id,
+          }),
+        })
+        return
+      }
+      // A method that is no longer offered, or stored under its older name,
+      // stays as it is when only other settings are saved.
+      if (
+        unchanged &&
+        (!available || currentKnowledgeBase?.parser_id === 'general')
+      ) {
+        delete update.parser_id
+        delete update.pipeline_id
+      }
+    }
 
     try {
       setIsLoading(true)
 
-      const update = buildKnowledgeSettingsUpdate(id, data)
       if (data.embd_id?.trim() === currentKnowledgeBase?.embd_id?.trim())
         // The backend refuses the whole save when a model it is sent is no
         // longer available, so one that stays as it is goes unmentioned.
         delete update.embd_id
       else if ((currentKnowledgeBase?.chunk_num ?? 0) > 0)
         await checkDatasetEmbedding(id, data.embd_id.trim())
-      // Neither do the settings of a pipeline base while they stay as they are:
-      // stored under older rules, they could be refused as well.
-      if (
-        data.parseType === 2 &&
-        saved &&
-        sameContent(
-          update.parser_config,
-          buildKnowledgeSettingsUpdate(id, saved).parser_config,
-        )
-      )
-        delete update.parser_config
 
       await updateKnowledge(update)
       if (saved && hasChunkingChanges(data, saved))
@@ -202,6 +206,8 @@ const KnowledgeSettingsPage: React.FC = () => {
               <ParsingForm
                 datasetId={id || ''}
                 tenantId={currentKnowledgeBase.tenant_id || ''}
+                parsers={parsers}
+                stored={currentKnowledgeBase}
                 saving={isLoading}
                 onMetadataSettingsClick={() => setMetadataModalOpen(true)}
                 metadataCount={currentKnowledgeBase.metadata_settings?.length}

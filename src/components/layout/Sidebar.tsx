@@ -91,7 +91,7 @@ export const Sidebar = ({
       <RailNewChat />
       <nav
         aria-label={t('layout.sidebar.primaryNavigation')}
-        className="flex min-h-0 flex-col gap-space-xs overflow-y-auto overscroll-contain px-space-sm"
+        className="mb-space-sm flex min-h-0 flex-col gap-space-xs overflow-y-auto overscroll-contain px-space-sm"
       >
         {primaryNavItems.map((item) => {
           const itemSection = getWorkbenchSection(item.href)
@@ -228,8 +228,7 @@ export const Sidebar = ({
           </ActionMenuContent>
         </ActionMenu>
       </nav>
-      <div className="min-h-space-sm flex-1" />
-      <div className="border-t border-line-subtle px-space-xs pt-space-sm">
+      <div className="mt-auto border-t border-line-subtle px-space-xs pt-space-sm">
         <SidebarUtilities collapsed />
       </div>
     </aside>

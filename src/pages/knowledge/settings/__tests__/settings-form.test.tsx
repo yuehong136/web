@@ -252,6 +252,29 @@ it('keeps the number next to its label, as the backend acceptance reads it', asy
   expect(labels[0].closest('[data-advanced-options]')).toBeNull()
 })
 
+/** What the workspace offers, in the order the service has by itself. */
+const offer = (
+  changes: Partial<Parameters<typeof ParserPicker>[0]['parsers']> = {},
+): Parameters<typeof ParserPicker>[0]['parsers'] => {
+  const options =
+    changes.options ??
+    Object.values(DocumentParserType).map((value) => ({
+      value,
+      label: i18n.t(`knowledge.documents.parserNames.${value}`),
+      disabled: false,
+    }))
+  return {
+    tenantId: 'tenant',
+    runtimeReady: true,
+    loading: false,
+    failed: false,
+    available: (id) =>
+      options.some(({ value, disabled }) => value === id && !disabled),
+    retry: vi.fn(),
+    ...changes,
+    options,
+  }
+}
 const cards = () => [
   ...document.querySelectorAll<HTMLElement>('.parser-card [role="radio"]'),
 ]
@@ -263,7 +286,7 @@ const nameOf = (element: Element, attribute = 'aria-labelledby') =>
     .join(' ')
 
 it('offers every chunk method by its documents, with the name of the method', async () => {
-  await render(<ParserPicker />)
+  await render(<ParserPicker parsers={offer()} />)
   expect(
     cards()
       .map((card) => card.getAttribute('value'))
@@ -280,13 +303,54 @@ it('offers every chunk method by its documents, with the name of the method', as
 })
 
 it('keeps and names a method it has no card for', async () => {
-  await render(<ParserPicker />, { parser: 'general' })
+  await render(<ParserPicker parsers={offer()} />, {
+    parser: 'retired-method',
+  })
   expect(
     cards().some((card) => card.getAttribute('aria-checked') === 'true'),
   ).toBe(false)
-  expect(document.body.textContent).toContain('uses “general”')
+  expect(document.body.textContent).toContain('retired-method')
   await submit()
-  expect(form.getValues('parser_id')).toBe('general')
+  expect(form.getValues('parser_id')).toBe('retired-method')
+})
+
+it('offers what the workspace does, in its order and by its names', async () => {
+  const option = (value: DocumentParserType, label: string, disabled = false) =>
+    ({ value, label, disabled }) as const
+  await render(
+    <ParserPicker
+      parsers={offer({
+        options: [
+          option(DocumentParserType.Qa, 'House Q&A'),
+          option(DocumentParserType.Naive, 'General'),
+          option(DocumentParserType.Audio, 'Audio', true),
+        ],
+      })}
+    />,
+  )
+  expect(cards().map((card) => card.getAttribute('value'))).toEqual([
+    'qa',
+    'naive',
+    'audio',
+  ])
+  expect(nameOf(cards()[0])).toBe('Question pairs House Q&A')
+  // The engine cannot run it at the moment.
+  await click(cards()[2])
+  expect(form.getValues('parser_id')).toBe('naive')
+})
+
+it('keeps the choice when the methods cannot be read, and asks for them again', async () => {
+  const retry = vi.fn()
+  await render(
+    <ParserPicker parsers={offer({ options: [], failed: true, retry })} />,
+    { parser: 'qa' },
+  )
+  expect(cards().map((card) => card.getAttribute('value'))).toEqual(['qa'])
+  expect(cards()[0].getAttribute('aria-checked')).toBe('true')
+  const alert = document.querySelector('[role="alert"]')!
+  await click(alert.querySelector('button')!)
+  expect(retry).toHaveBeenCalledOnce()
+  expect(form.getValues('parser_id')).toBe('qa')
 })
 
 it('follows the scroll in its index, and leads to a section', async () => {

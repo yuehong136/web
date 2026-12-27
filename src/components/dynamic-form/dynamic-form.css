@@ -35,7 +35,3 @@
 .form-check-row > p {
   flex-basis: 100%;
 }
-
-.form-secret:not(:placeholder-shown) {
-  -webkit-text-security: disc;
-}

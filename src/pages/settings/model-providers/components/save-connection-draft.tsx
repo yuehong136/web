@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { invalidInstanceName } from './connection-batch'
 import { APIError } from '@/api/client'
+import type { ModelInstance } from '@/api/llm-provider-types'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -14,13 +16,12 @@ export function SaveConnectionDraft({
 }: {
   provider: string
   name: string
-  onSaved: () => void
+  onSaved: (created: ModelInstance) => void
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const save = useModelProviderMutation()
-  const invalid =
-    name.length > 128 || ['.', '..'].includes(name) || /[@/]/.test(name)
+  const save = useModelProviderMutation<ModelInstance>()
+  const invalid = !!name && invalidInstanceName(name)
   return (
     <>
       <Button
@@ -50,7 +51,7 @@ export function SaveConnectionDraft({
         onConfirm={() => {
           if (!save.isPending && name && !invalid)
             save.mutate(() => modelProvidersAPI.createDraft(provider, name), {
-              onSuccess: onSaved,
+              onSuccess: (created) => onSaved(created),
             })
         }}
       >

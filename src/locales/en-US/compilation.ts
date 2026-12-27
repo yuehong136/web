@@ -115,6 +115,9 @@ export const compilation = {
   downloadRevision: 'Download this version',
   editRevision: 'Restore this version',
   findNode: 'Find a node',
+  mindMap: 'Mind map',
+  expandBranch: 'Expand {{name}}',
+  collapseBranch: 'Collapse {{name}}',
   timeline: 'Timeline',
   outline: 'Outline',
   missingGroup: 'Unavailable template group. Uncheck to remove.',
@@ -145,10 +148,11 @@ export const compilation = {
   invalidFields: 'Complete the fields and use a unique type in each section.',
   definitionPreview: 'Preview template JSON',
   steps: 'Template setup',
-  uploads: 'Default templates for new documents',
+  uploads: 'Default compilation templates for new documents',
   uploadsNote:
-    'Applies to new uploads. Existing documents keep their templates.',
-  accountTemplates: 'Template groups are managed in the owning workspace.',
+    'New uploads use the selected knowledge compilation templates. Existing documents keep their settings.',
+  accountTemplates:
+    'Manage knowledge compilation template groups in the workspace that owns this knowledge base.',
   changes: 'Changes',
   revision: 'This version',
   message: 'What changed',
@@ -167,7 +171,7 @@ export const compilation = {
   noMatches: 'Nothing related was found.',
   subtitle:
     'Choose how each document is organized and parse it. Then generate the wiki or the skills.',
-  source: 'Document templates',
+  source: 'Knowledge compilation templates',
   group: 'Template group',
   newGroup: 'New template group',
   groupName: 'Group name',
@@ -207,7 +211,7 @@ export const compilation = {
   rules: 'Guidance for the model',
   groupNote:
     'You can combine document templates. Choose a separate group for a wiki.',
-  manage: 'Manage templates',
+  manage: 'Manage knowledge compilation templates',
   deleteGroup: 'Delete this template group?',
   usedByOthers:
     'Changes affect future runs for all documents using this group.',
@@ -218,7 +222,7 @@ export const compilation = {
   parseNote:
     'Parsing rebuilds the chunks and structure of the selected document.',
   applyNote:
-    'Changing templates can reset parsing. Save your selection before parsing.',
+    'Saving keeps existing chunks and results. Your selection takes effect the next time you parse this document.',
   noDocuments: 'Upload a document to get started.',
   openDocuments: 'Open documents',
   artifact: 'Wiki',
@@ -227,6 +231,16 @@ export const compilation = {
     'One article per topic, written with sources from parsed documents that use a wiki template.',
   skillNote:
     'Reusable ways of working, drawn from your parsed documents and organized as a tree.',
+  toggleSkill: 'Show or hide the skills under {{name}}',
+  filterSkills: 'Find a skill',
+  noSkillMatch: 'No skill has a matching name.',
+  deleteSkill: 'Delete this skill',
+  deleteSkillTitle: 'Delete this skill?',
+  deleteSkillNote:
+    'This permanently deletes it and all skills under it. Source documents are kept.',
+  deleteSkillTree: 'Delete all skills',
+  deleteSkillTreeNote:
+    'This permanently deletes all skills generated in this knowledge base. Source documents and private skills are kept.',
   run: 'Generate',
   stop: 'Stop',
   clear: 'Delete results',

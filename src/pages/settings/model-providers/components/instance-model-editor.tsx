@@ -47,14 +47,19 @@ export function InstanceModelEditor({
   const { t } = useTranslation()
   const id = useId()
   const kling = provider === 'Kling'
+  const speechOnly = provider === 'FunASR'
   const allowedTypes: readonly ModelType[] = kling
     ? ['image_generation', 'video_generation']
-    : provider === 'New API'
-      ? gatewayTypes
-      : modelTypeSchema.options
+    : speechOnly
+      ? ['speech2text']
+      : provider === 'New API' || provider === 'RAGcon'
+        ? gatewayTypes
+        : modelTypeSchema.options
   const [name, setName] = useState(model?.name ?? draft?.model_name ?? '')
   const [types, setTypes] = useState<ModelType[]>(
-    model?.model_types ?? draft?.model_types ?? (kling ? [] : ['chat']),
+    model?.model_types ??
+      draft?.model_types ??
+      (kling ? [] : speechOnly ? ['speech2text'] : ['chat']),
   )
   const [tokens, setTokens] = useState<number | undefined>(
     model?.max_tokens ?? draft?.max_tokens ?? 0,

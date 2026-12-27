@@ -1,5 +1,9 @@
 import { FormFieldType, type FormFieldConfig, DataSourceKey } from '../types'
 import { BoxAuthorization } from '../components/box-authorization'
+import {
+  GoogleTokenField,
+  GoogleCredentialReplacement,
+} from '../components/google-token-field'
 import { boxTokenJSON } from './box'
 import { getSeafileFormFields } from './seafile'
 import { getDingTalkFormFields } from './dingtalk'
@@ -24,6 +28,55 @@ import { bigQueryFields } from './bigquery'
 import { getAzureBlobFormFields } from './azure-blob'
 import { getSalesforceFormFields } from './salesforce'
 import { getSharePointFormFields, getSlackFormFields } from './collaboration'
+
+export function googleReplacementField(
+  t: (key: string) => string,
+  disabled = false,
+): FormFieldConfig {
+  return {
+    label: t('datasource.google.label'),
+    name: 'googleReplace',
+    type: FormFieldType.Checkbox,
+    showWhen: { field: 'credentials_configured', value: true },
+    render: ({ value, onChange }) => (
+      <GoogleCredentialReplacement
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    ),
+  }
+}
+
+export function googleTokenField(
+  t: (key: string) => string,
+  source: DataSourceKey.GMAIL | DataSourceKey.GOOGLE_DRIVE,
+  disabled = false,
+  /** A new one empties what has been chosen for an authorization. */
+  attempt = 0,
+): FormFieldConfig {
+  return {
+    label: t('datasource.google.label'),
+    name: 'config.credentials.google_tokens',
+    showWhen: { field: 'googleReplace', value: true },
+    type: FormFieldType.Password,
+    required: true,
+    tooltip: t(
+      source === DataSourceKey.GMAIL
+        ? 'datasource.gmailTokenTip'
+        : 'datasource.google_driveTokenTip',
+    ),
+    render: ({ value, onChange }) => (
+      <GoogleTokenField
+        key={`${source}:${attempt}`}
+        value={value}
+        onChange={onChange}
+        source={source}
+        disabled={disabled}
+      />
+    ),
+  }
+}
 
 export function boxAuthorizationField(
   t: (key: string) => string,
@@ -342,19 +395,13 @@ const getSourceFormFields = (
     {
       label: 'Primary Admin Email',
       name: 'config.credentials.google_primary_admin',
+      showWhen: { field: 'googleReplace', value: true },
       type: FormFieldType.Text,
       required: true,
       placeholder: 'admin@example.com',
       tooltip: t('datasource.google_drivePrimaryAdminTip'),
     },
-    {
-      label: 'OAuth Token JSON',
-      name: 'config.credentials.google_tokens',
-      type: FormFieldType.Textarea,
-      secret: true,
-      required: true,
-      tooltip: t('datasource.google_driveTokenTip'),
-    },
+    googleTokenField(t, DataSourceKey.GOOGLE_DRIVE),
     {
       label: 'My Drive Emails',
       name: 'config.my_drive_emails',
@@ -384,19 +431,13 @@ const getSourceFormFields = (
     {
       label: 'Primary Admin Email',
       name: 'config.credentials.google_primary_admin',
+      showWhen: { field: 'googleReplace', value: true },
       type: FormFieldType.Text,
       required: true,
       placeholder: 'admin@example.com',
       tooltip: t('datasource.gmailPrimaryAdminTip'),
     },
-    {
-      label: 'OAuth Token JSON',
-      name: 'config.credentials.google_tokens',
-      type: FormFieldType.Textarea,
-      secret: true,
-      required: true,
-      tooltip: t('datasource.gmailTokenTip'),
-    },
+    googleTokenField(t, DataSourceKey.GMAIL),
     {
       label: '',
       name: 'config.credentials.authentication_method',

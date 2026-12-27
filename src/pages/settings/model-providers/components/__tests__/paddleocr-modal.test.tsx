@@ -1,3 +1,4 @@
+import { APIError } from '@/api/client'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { ProviderRegionField } from '../provider-region-field'
 import { act, StrictMode, useState } from 'react'
@@ -145,7 +146,7 @@ it.each([
   'connects one %s image model without probing the default chat or rerank model',
   async (provider, model) => {
     await render(true, provider)
-    await change(field('API key'), 'test-key')
+    await change(field('API Key'), 'test-key')
     await change(
       field(
         'Connect only this image model (optional, enter the full model ID)',
@@ -203,7 +204,7 @@ for (const algorithm of PADDLEOCR_ALGORITHMS) {
       llm_name: 'model',
       mdl_type: 'ocr',
       max_tokens: 0,
-      api_base: '',
+      base_url: '',
       api_key: {
         paddleocr_api_url: `https://service.example${endpoint}`,
         paddleocr_access_token: 'test-token',
@@ -351,7 +352,7 @@ it('explains both service protocols and keeps a cloud URL when switching algorit
     llm_name: 'cloud-model',
     mdl_type: 'ocr',
     max_tokens: 0,
-    api_base: '',
+    base_url: '',
     api_key: {
       paddleocr_base_url: apiUrl,
       paddleocr_api_url: apiUrl,
@@ -444,6 +445,16 @@ it('lets the real page edit a new draft while an old save is pending', async () 
     pending.promise,
   )
   const client = new QueryClient()
+  async function openCatalogForm() {
+    expect(button('Add fixture')).toBeUndefined()
+    await act(async () => button('Connect provider').click())
+    await vi.waitFor(() => expect(button('Add fixture')).toBeDefined())
+    await act(async () => button('Add fixture').click())
+    await vi.waitFor(() =>
+      expect(document.getElementById('model-instance-name')).not.toBeNull(),
+    )
+    expect(button('Add fixture')).toBeUndefined()
+  }
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
@@ -453,7 +464,7 @@ it('lets the real page edit a new draft while an old save is pending', async () 
       </QueryClientProvider>,
     ),
   )
-  await act(async () => button('Add fixture').click())
+  await openCatalogForm()
   await change(
     document.getElementById('model-instance-name') as HTMLInputElement,
     'old-instance',
@@ -465,7 +476,7 @@ it('lets the real page edit a new draft while an old save is pending', async () 
   )
   await act(async () => button('Save').click())
   await act(async () => button('Close').click())
-  await act(async () => button('Add fixture').click())
+  await openCatalogForm()
   const name = document.getElementById(
     'model-instance-name',
   ) as HTMLInputElement
@@ -543,7 +554,7 @@ it('invalidates verification through the external Tongyi region Select without l
     )
   }
   await act(async () => root.render(<RegionalDraft />))
-  await change(field('API key'), 'synthetic-regional-key')
+  await change(field('API Key'), 'synthetic-regional-key')
   await act(async () => button('Test connection').click())
   expect(document.body.textContent).toContain('Connection verified')
   await act(async () =>
@@ -555,5 +566,33 @@ it('invalidates verification through the external Tongyi region Select without l
       .click(),
   )
   expect(document.body.textContent).not.toContain('Connection verified')
-  expect(field('API key').value).toBe('synthetic-regional-key')
+  expect(field('API Key').value).toBe('synthetic-regional-key')
+})
+
+it('reports timeouts in the manual form without exposing server diagnostics and recovers', async () => {
+  await render()
+  await change(field('Model name (required)'), 'model')
+  await change(
+    field('Service URL (optional)'),
+    'https://service.example/layout-parsing',
+  )
+  verify.mockRejectedValueOnce(new APIError(408, 'TIMEOUT', 'private-detail'))
+  await act(async () => button('Test connection').click())
+  expect(document.body.textContent).toContain('The connection test timed out')
+  expect(document.body.textContent).not.toContain('private-detail')
+  await act(async () => button('Test connection').click())
+  expect(document.body.textContent).not.toContain(
+    'The connection test timed out',
+  )
+  expect(document.body.textContent).toContain('Connection verified')
+})
+
+it('names the required base URL consistently in the Chinese label and validation error', async () => {
+  await setProductLanguage('zh-CN')
+  await render(true, 'Azure-OpenAI')
+  await change(field('模型名称'), 'deployment')
+  await change(field('基础 URL'), '')
+  await act(async () => button('测试连接').click())
+  expect(document.body.textContent).toContain('请填写基础 URL。')
+  expect(verify).not.toHaveBeenCalled()
 })

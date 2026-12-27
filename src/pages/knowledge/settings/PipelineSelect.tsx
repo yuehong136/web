@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useFormContext } from 'react-hook-form'
+import { useFormContext, useWatch } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { StackedField } from '@/components/forms/stacked-field'
@@ -7,19 +7,25 @@ import { DocumentPipelineSelector } from '@/components/knowledge/document-parser
 import { FormField } from '@/components/ui/form'
 import { ROUTES } from '@/constants'
 import { useDocumentParserActor } from '@/hooks/use-document-parser-actor'
+import { PipelineParameters } from './PipelineParameters'
 
 export function PipelineSelect({
   datasetId,
   tenantId,
+  initialId,
+  initialConfig,
   disabled = false,
 }: {
   datasetId: string
   tenantId: string
+  initialId?: string
+  initialConfig?: Record<string, unknown>
   disabled?: boolean
 }) {
   const { t } = useTranslation()
   const form = useFormContext()
   const actor = useDocumentParserActor()
+  const selected = useWatch({ control: form.control, name: 'pipeline_id' })
   return (
     <div className="space-y-space-sm">
       <FormField
@@ -32,7 +38,11 @@ export function PipelineSelect({
           >
             <DocumentPipelineSelector
               value={field.value || ''}
-              onChange={field.onChange}
+              onChange={(id) => {
+                if (id !== field.value)
+                  form.setValue('pipeline_edits', undefined)
+                field.onChange(id)
+              }}
               datasetId={datasetId}
               tenantId={tenantId}
               actorKey={actor.key}
@@ -48,6 +58,17 @@ export function PipelineSelect({
         {t('knowledge.settings.fields.createFromScratch')}
         <ArrowUpRight aria-hidden="true" className="size-icon-sm" />
       </Link>
+      {selected && (
+        <PipelineParameters
+          key={selected}
+          datasetId={datasetId}
+          tenantId={tenantId}
+          pipelineId={selected}
+          actorKey={actor.key}
+          stored={initialId === selected ? initialConfig : undefined}
+          disabled={disabled}
+        />
+      )}
     </div>
   )
 }

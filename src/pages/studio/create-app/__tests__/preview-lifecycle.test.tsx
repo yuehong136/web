@@ -266,6 +266,7 @@ describe('Studio preview request ownership', () => {
     ])
     await act(async () => preview.handleRetryPreview())
     expect(preview.status).toBe('completed')
+    expect(shown()[3].id).toBe(post.mock.calls[1][1].messages[0].id)
     expect(post.mock.calls[2][1]).toMatchObject({
       pass_all_history_messages: true,
       messages: [

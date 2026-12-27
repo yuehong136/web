@@ -1,11 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  useTemplateGroups,
+  compilationAPI,
+  type CompilationGroup,
+  type CompilationTemplate,
+} from '@/api/knowledge-compilation'
+import { createReactHarness } from '@/components/ui/__tests__/helpers/react-harness'
+import {
   compilationKeys,
+  useTemplateGroups,
 } from '@/hooks/use-knowledge-compilation'
+import { setProductLanguage } from '@/locales/i18n'
 import { GroupForm } from '../group-form'
 
 vi.mock('@/hooks/use-llm-request', () => ({
@@ -32,7 +39,17 @@ it('preserves saved child identities when adding a built-in to a group', async (
       return Response.json({ code: 0, data: {} })
     })
   const client = new QueryClient()
-  client.setQueryData(compilationKeys.templates(), [builtin])
+  client.setQueryData(compilationKeys.templates(), [
+    builtin,
+    { id: 'empty', kind: 'empty', name: 'Empty placeholder', config: {} },
+    {
+      id: 'predefined',
+      kind: 'timeline',
+      name: 'Another timeline',
+      config: {},
+    },
+    { id: 'wiki', kind: 'artifacts', name: 'Wiki', config: {} },
+  ])
   const done = vi.fn()
   function Editor() {
     const editor = useTemplateGroups(false)
@@ -65,6 +82,13 @@ it('preserves saved child identities when adding a built-in to a group', async (
         .querySelector<HTMLButtonElement>('button[type="submit"]')!
         .click()
     await act(async () => submit())
+    expect(container.textContent).not.toContain('Empty placeholder')
+    expect(container.textContent).not.toContain('Another timeline')
+    expect(
+      container.querySelector<HTMLButtonElement>(
+        '[role="checkbox"][aria-label="Wiki"]',
+      )?.disabled,
+    ).toBe(true)
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>(
@@ -191,3 +215,199 @@ it.each(['session_graph', 'session_essence', 'artifacts'])(
     }
   },
 )
+
+describe('template field editing', () => {
+  const { render, cleanup } = createReactHarness()
+  let client: QueryClient
+  const done = vi.fn()
+  const template: CompilationTemplate = {
+    id: 'stored',
+    name: 'Cities',
+    kind: 'knowledge_graph',
+    config: {
+      entity: {
+        fields: [{ type: 'City', description: 'Settlement', rule: '' }],
+      },
+      global_rules: 'Retain locations',
+    },
+  }
+  const group: CompilationGroup = {
+    id: 'group',
+    name: 'Geography',
+    description: 'Places',
+    scope: 'file',
+    templates: [template],
+  }
+  function Editor({ value }: { value?: CompilationGroup }) {
+    return <GroupForm group={value} editor={useTemplateGroups()} done={done} />
+  }
+  const mount = async (value?: CompilationGroup) =>
+    render(
+      <QueryClientProvider client={client}>
+        <Editor value={value} />
+      </QueryClientProvider>,
+    )
+  const until = (check: () => void) =>
+    vi.waitFor(async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      check()
+    })
+  const click = async (element: HTMLElement) => act(async () => element.click())
+  const submit = () =>
+    click(document.querySelector<HTMLButtonElement>('button[type=submit]')!)
+  const fill = async (
+    input: HTMLInputElement | HTMLTextAreaElement,
+    value: string,
+  ) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(input),
+        'value',
+      )!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  beforeEach(async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    await setProductLanguage('en-US')
+    done.mockClear()
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    vi.spyOn(compilationAPI, 'groups').mockResolvedValue({
+      groups: [group],
+      total: 1,
+    })
+    vi.spyOn(compilationAPI, 'templates').mockResolvedValue([
+      { ...template, id: 'builtin' },
+      { id: 'summary', name: 'Outline', kind: 'tree', config: {} },
+    ])
+    vi.spyOn(compilationAPI, 'saveGroup').mockResolvedValue(group)
+  })
+  afterEach(async () => {
+    await cleanup()
+    client.clear()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('reopens stored children, focuses invalid custom fields and retries the unchanged edits', async () => {
+    vi.mocked(compilationAPI.saveGroup).mockRejectedValueOnce(
+      new Error('retry'),
+    )
+    await mount(group)
+    const name = document.querySelector('input')!
+    expect(name.value).toBe('Geography')
+    expect(document.querySelector('textarea')!.rows).toBe(3)
+    await fill(name, '   ')
+    await submit()
+    expect(document.activeElement).toBe(name)
+    await fill(name, 'Geology')
+    await submit()
+    const panel = document.querySelector('details')!
+    await click(panel.querySelector('summary')!)
+    const add = [...panel.querySelectorAll('button')].find(
+      (item) => item.textContent === 'Add field',
+    )!
+    await click(add)
+    const [type, description, rule] =
+      panel.querySelectorAll<HTMLTextAreaElement>(
+        ':scope > fieldset:last-of-type textarea',
+      )
+    expect([type.rows, description.rows, rule.rows]).toEqual([1, 4, 10])
+    expect(
+      [...panel.querySelectorAll('textarea')].every((field) =>
+        field.classList.contains('resize-y'),
+      ),
+    ).toBe(true)
+    await fill(type, ' City ')
+    await fill(description, 'Coastal city')
+    await click(panel.querySelector('summary')!)
+    await submit()
+    expect(panel.open).toBe(true)
+    expect(document.activeElement).toBe(type)
+    expect(compilationAPI.saveGroup).not.toHaveBeenCalled()
+    await fill(type, 'Coastal location')
+    await fill(rule, 'Beside the ocean')
+    await submit()
+    await until(() =>
+      expect(
+        document.activeElement?.querySelector('[role="alert"]'),
+      ).toBeTruthy(),
+    )
+    expect(done).not.toHaveBeenCalled()
+    expect(type.value).toBe('Coastal location')
+    await submit()
+    await until(() => expect(done).toHaveBeenCalledTimes(1))
+    const calls = vi.mocked(compilationAPI.saveGroup).mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[0][0]).toEqual(calls[1][0])
+    expect(calls[0][0]).toMatchObject({
+      id: 'group',
+      name: 'Geology',
+      templates: [
+        {
+          id: 'stored',
+          config: {
+            entity: {
+              fields: [
+                { type: 'City' },
+                {
+                  type: 'Coastal location',
+                  description: 'Coastal city',
+                  rule: 'Beside the ocean',
+                },
+              ],
+            },
+            global_rules: 'Retain locations',
+          },
+        },
+      ],
+    })
+    expect(template.config.entity).toEqual({
+      fields: [{ type: 'City', description: 'Settlement', rule: '' }],
+    })
+  })
+  it('blocks duplicate template names, accepts a new custom name and does not persist choice IDs', async () => {
+    await mount()
+    await fill(document.querySelector('input')!, 'Fresh')
+    await submit()
+    const chosen = (name: string) =>
+      document.querySelector<HTMLElement>(
+        '[role="checkbox"][aria-label="' + name + '"]',
+      )
+    await until(() => expect(chosen('Cities')).toBeTruthy())
+    await click(chosen('Cities')!)
+    await click(chosen('Outline')!)
+    const [first, second] = document.querySelectorAll<HTMLInputElement>(
+      'section input[maxlength="128"]',
+    )
+    await fill(second, ' Cities  ')
+    await submit()
+    expect(document.activeElement).toBe(first)
+    expect(compilationAPI.saveGroup).not.toHaveBeenCalled()
+    await fill(second, 'Summary')
+    await submit()
+    await until(() => expect(done).toHaveBeenCalledTimes(1))
+    const saved = vi.mocked(compilationAPI.saveGroup).mock.calls[0][0]
+    expect(saved.templates.every((child) => !('id' in child))).toBe(true)
+    expect(saved.templates[1].display_name).toBe('Summary')
+  })
+  it('leaves stored names and rules untouched when editing is cancelled', async () => {
+    await mount(group)
+    await submit()
+    await fill(
+      document.querySelector<HTMLInputElement>(
+        'section input[maxlength="128"]',
+      )!,
+      'Changed',
+    )
+    await click(
+      [...document.querySelectorAll('button')].find(
+        (item) => item.textContent === 'Cancel',
+      )!,
+    )
+    expect(done).toHaveBeenCalledOnce()
+    expect(compilationAPI.saveGroup).not.toHaveBeenCalled()
+    expect(template.name).toBe('Cities')
+  })
+})

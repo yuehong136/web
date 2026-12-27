@@ -92,6 +92,7 @@ export const translations = {
   'knowledge.chunks.toolbar.enable': '활성화',
   'knowledge.chunks.toolbar.disable': '비활성화',
   'knowledge.chunks.toolbar.delete': '삭제',
+  'knowledge.chunks.list.added': '청크 추가됨',
   'knowledge.chunks.list.statusEnabled': '활성화됨',
   'knowledge.chunks.list.editChunk': '청크 편집',
   'knowledge.chunks.list.keywords': '키워드',

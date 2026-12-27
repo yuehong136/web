@@ -197,7 +197,11 @@ it('retains search and list preferences across theme and locale updates without 
 it('keeps a failed create draft and its type while theme and locale change, with one inline error owner', async () => {
   mock.setAgent.mockRejectedValue(new Error('private-model-secret'))
   await render()
-  await click(button('New agent'))
+  const trigger = button('New agent')
+  expect(trigger.parentElement?.closest('button')).toBeNull()
+  expect(trigger.querySelector('button')).toBeNull()
+  await click(trigger)
+  expect(document.querySelectorAll('input[id$="-name"]')).toHaveLength(1)
   const name = document.querySelector<HTMLInputElement>('input[id$="-name"]')!
   await click(button('Create and open'))
   expect(mock.setAgent).not.toHaveBeenCalled()
@@ -544,4 +548,35 @@ it('tells published from draft, whose agent it is and when it was last edited, a
   expect(live.textContent).toMatch(/Owner.*Luna·Last edited2 hours ago/)
   expect(live.textContent).not.toContain('Nodes')
   expect(draft.textContent).toContain('Draft')
+})
+
+it.each([true, false])(
+  'does not flash zero results while the list loads on entry or return (cold %s)',
+  async (cold) => {
+    mock.list.mockReturnValue({
+      agents: [],
+      total: 0,
+      isLoading: cold,
+      isFetching: true,
+      isError: false,
+      refetch: mock.refetch,
+    })
+    await render()
+    expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+    expect(container.textContent).toContain('Loading agents')
+  },
+)
+it('keeps a cached list visible while refetching on return', async () => {
+  mock.list.mockReturnValue({
+    agents: [flow],
+    total: 1,
+    isLoading: false,
+    isFetching: true,
+    isError: false,
+    refetch: mock.refetch,
+  })
+  await render()
+  expect(container.textContent).toContain('Research')
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+  expect(container.textContent).not.toContain('Loading agents')
 })

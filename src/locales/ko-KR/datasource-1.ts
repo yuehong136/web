@@ -1,4 +1,16 @@
 export const translations = {
+  'datasource.google.label': 'Google 사용자 인증 정보',
+  'datasource.google.upload': 'JSON 파일 선택',
+  'datasource.google.paste': 'JSON 붙여넣기',
+  'datasource.google.hint':
+    'Google OAuth 웹 클라이언트 또는 이미 승인된 토큰이 담긴 JSON 파일 하나를 선택하세요. 최대 크기는 64KB입니다.',
+  'datasource.google.invalid':
+    'Google OAuth 웹 클라이언트 파일 또는 클라이언트 ID, 클라이언트 보안 비밀, 갱신 토큰이 포함된 토큰 파일을 선택하세요.',
+  'datasource.google.single': '64KB 이하의 JSON 파일 하나를 선택하세요.',
+  'datasource.google.blocked': '이 페이지의 팝업을 허용한 후 다시 시도하세요.',
+  'datasource.google.saved': '사용자 인증 정보가 입력되었습니다.',
+  'datasource.google.replace': '사용자 인증 정보 변경',
+  'datasource.google.reading': '파일을 읽는 중…',
   'datasource.boxOAuthConfiguration': 'Box OAuth 구성',
   'datasource.salesforce.client_idTip':
     '클라이언트 자격 증명 흐름이 활성화되고 api 범위가 있는 Connected App의 소비자 키.',

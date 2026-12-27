@@ -2,8 +2,10 @@ import { useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { stackedLabelClass } from '@/components/forms/stacked-field'
+import { BuiltinParserSelect } from '@/components/knowledge/document-parser/builtin-select'
+import { NewDatasetPipelineSelector } from '@/components/knowledge/document-parser/selectors'
 import { ModelSelect } from '@/components/models/model-select'
-import { modelOptions } from '@/components/models/model-select-options'
+import { embeddingOptions } from '@/components/models/model-select-options'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
@@ -19,6 +21,8 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { useLeaveGuard } from '@/hooks/use-leave-guard'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
+import { isBuiltinParser } from '@/types/document-parser'
+import { ParseTypeOptions } from '@/types/knowledge-form'
 import { LANGUAGE_OPTIONS, PERMISSION_OPTIONS } from './constants'
 import { CreateFiles } from './create-files'
 import { useCreateKnowledge } from './use-create-knowledge'
@@ -81,6 +85,7 @@ export function CreateKnowledgeForm({
   const nameInput = useRef<HTMLInputElement>(null)
   const models = useFetchMyLLMs()
   const {
+    builtinEmbedding,
     canSubmit,
     files,
     formData,
@@ -92,7 +97,9 @@ export function CreateKnowledgeForm({
     isLoading,
     nameError,
     namedByFile,
+    parsers,
     submit,
+    tenantId,
     unsaved,
     updateField,
   } = useCreateKnowledge({
@@ -102,6 +109,7 @@ export function CreateKnowledgeForm({
   const leaving = useLeaveGuard(unsaved)
   const label = (field: string) => t(`knowledge.create.fields.${field}`)
   const nameHint = namedByFile ? label('nameFromFile') : undefined
+  const parseMode = t('knowledge.settings.fields.parseType')
 
   return (
     <form
@@ -190,7 +198,7 @@ export function CreateKnowledgeForm({
         )}
       >
         <ModelSelect
-          {...modelOptions(models.myLLMs, ['embedding'])}
+          {...embeddingOptions(models.myLLMs, builtinEmbedding)}
           id={`${id}-model`}
           ariaLabel={label('embeddingModel')}
           aria-describedby={`${id}-model-hint`}
@@ -203,6 +211,64 @@ export function CreateKnowledgeForm({
           placeholder={label('embeddingModelPlaceholder')}
         />
       </Field>
+
+      <Field id={`${id}-mode`} label={parseMode}>
+        <SegmentedControl
+          id={`${id}-mode`}
+          aria-label={parseMode}
+          disabled={isLoading || !tenantId}
+          value={String(formData.parseType)}
+          onValueChange={(value) =>
+            updateField('parseType', value === '2' ? 2 : 1)
+          }
+          options={ParseTypeOptions.map(({ value }) => ({
+            value: String(value),
+            label: t(
+              `knowledge.settings.options.parseType.${
+                value === 1 ? 'builtin' : 'manual'
+              }`,
+            ),
+          }))}
+        />
+      </Field>
+
+      {formData.parseType === 1 ? (
+        <Field
+          id={`${id}-parser`}
+          label={t('knowledge.settings.fields.chunkMethod')}
+          required
+          hint={
+            isBuiltinParser(formData.parser_id)
+              ? t(`knowledge.settings.parsers.${formData.parser_id}.cut`)
+              : undefined
+          }
+        >
+          <BuiltinParserSelect
+            id={`${id}-parser`}
+            aria-describedby={`${id}-parser-hint`}
+            catalog={parsers}
+            value={formData.parser_id}
+            onChange={(value) => updateField('parser_id', value)}
+            disabled={isLoading}
+          />
+        </Field>
+      ) : (
+        <Field
+          id={`${id}-parser`}
+          label={t('knowledge.settings.fields.pipeline')}
+          required
+          hint={t('knowledge.settings.fields.pipelineTooltip')}
+        >
+          <NewDatasetPipelineSelector
+            id={`${id}-parser`}
+            aria-describedby={`${id}-parser-hint`}
+            tenantId={tenantId ?? ''}
+            value={formData.pipeline_id}
+            onChange={(value) => updateField('pipeline_id', value)}
+            disabled={isLoading || !tenantId}
+          />
+        </Field>
+      )}
 
       <Field
         id={`${id}-permission`}

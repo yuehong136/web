@@ -28,8 +28,8 @@ export const koreanTranslationStatus = {
     englishFallback: 93,
   },
   chat: {
-    translated: 228,
-    englishFallback: 166,
+    translated: 251,
+    englishFallback: 190,
   },
   agent: {
     translated: 479,
@@ -40,24 +40,24 @@ export const koreanTranslationStatus = {
     englishFallback: 116,
   },
   flow: {
-    translated: 603,
+    translated: 611,
     englishFallback: 793,
   },
   knowledge: {
-    translated: 710,
-    englishFallback: 1021,
+    translated: 735,
+    englishFallback: 1020,
   },
   'document-create': {
     translated: 0,
     englishFallback: 25,
   },
   datasource: {
-    translated: 27,
+    translated: 37,
     englishFallback: 504,
   },
   explore: {
-    translated: 9,
-    englishFallback: 64,
+    translated: 49,
+    englishFallback: 63,
   },
   search: {
     translated: 130,
@@ -76,8 +76,8 @@ export const koreanTranslationStatus = {
     englishFallback: 167,
   },
   settings: {
-    translated: 371,
-    englishFallback: 1276,
+    translated: 380,
+    englishFallback: 1292,
   },
   sandbox: {
     translated: 79,

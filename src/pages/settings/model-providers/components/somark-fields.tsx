@@ -11,7 +11,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { ProviderDraft } from './provider-form-schema'
-import { formats, switches } from './somark-config'
+import { Button } from '@/components/ui/button'
+import { formats, SOMARK_REGIONS, switches } from './somark-config'
 
 interface SoMarkFieldsProps {
   draft: ProviderDraft
@@ -48,9 +49,54 @@ export function SoMarkFields({ draft, change }: SoMarkFieldsProps) {
             aria-describedby={name === 'apiKey' ? id + 'hint' : undefined}
             onChange={(event) => change(name, event.target.value)}
           />
+          {name === 'baseUrl' && (
+            <div className="flex flex-wrap items-center gap-space-xs">
+              {SOMARK_REGIONS.map(({ name: region, endpoint }) => (
+                <Button
+                  key={region}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-pressed={draft.baseUrl === endpoint}
+                  onClick={() => {
+                    if (draft.baseUrl === endpoint) return
+                    change('apiKey', '')
+                    change('baseUrl', endpoint)
+                  }}
+                >
+                  {t('settings.models.somark.' + region)}
+                </Button>
+              ))}
+              {SOMARK_REGIONS.filter(
+                ({ endpoint }) =>
+                  draft.baseUrl.trim().replace(/\/+$/, '') === endpoint,
+              ).map(({ name: region, purchase }) => (
+                <a
+                  key={region}
+                  href={purchase}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-space-xs text-xs text-accent-fg underline focus-ring"
+                >
+                  {t('settings.models.somark.purchase')}
+                </a>
+              ))}
+            </div>
+          )}
           {name === 'apiKey' && (
             <p id={id + 'hint'} className="text-xs text-fg-muted">
-              {t('settings.models.somark.keyHint')}
+              {t('settings.models.somark.keyHint')}{' '}
+              {draft.baseUrl.trim().replace(/\/+$/, '') ===
+                SOMARK_REGIONS[0].endpoint && (
+                <a
+                  href="https://somark.cn/workbench/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-accent-fg underline focus-ring"
+                >
+                  {t('settings.models.somark.keys')}
+                </a>
+              )}
             </p>
           )}
         </div>

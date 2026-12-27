@@ -7,6 +7,7 @@
 
 import { create } from 'zustand'
 import { useAuthStore } from '@/stores/auth'
+import type { RetrievalDepth } from '@/api/conversation'
 import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
 
@@ -14,6 +15,7 @@ export interface HomeState {
   // 应用选择
   selectedAppIds: string[]
   selectedApps: DialogApp[]
+  retrievalDepth?: RetrievalDepth
 
   // 技能选择（MCP）
   selectedMCPIds: string[]
@@ -39,6 +41,7 @@ export interface HomeQuestion {
 }
 
 export interface HomeActions {
+  setRetrievalDepth: (depth?: RetrievalDepth) => void
   // 选择应用（应用单选，选择时清空技能）
   selectApp: (app: DialogApp) => void
 
@@ -70,6 +73,7 @@ const initialState: HomeState = {
   selectedApps: [],
   selectedMCPIds: [],
   selectedMCPServers: [],
+  retrievalDepth: undefined,
   previousModelId: '',
   selectedModelId: '',
   question: null,
@@ -77,6 +81,7 @@ const initialState: HomeState = {
 
 export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
   ...initialState,
+  setRetrievalDepth: (retrievalDepth) => set({ retrievalDepth }),
 
   selectApp: (app) => {
     const state = get()
@@ -94,6 +99,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
       // 设置应用（单选）
       selectedAppIds: [app.id],
       selectedApps: [app],
+      retrievalDepth: undefined,
       // 保存之前的模型
       previousModelId,
       // 切换到应用绑定的模型
@@ -106,6 +112,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
     set({
       selectedAppIds: [],
       selectedApps: [],
+      retrievalDepth: undefined,
       // 恢复之前的模型
       selectedModelId: state.previousModelId || state.selectedModelId,
       previousModelId: '',
@@ -128,6 +135,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
       set({
         selectedAppIds: [],
         selectedApps: [],
+        retrievalDepth: undefined,
         // 恢复之前的模型
         selectedModelId: state.previousModelId || state.selectedModelId,
         previousModelId: '',

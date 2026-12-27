@@ -6,11 +6,13 @@ import type { TableColumnRole, TableUploadConfig } from './table-upload-config'
 
 interface TableFileColumnConfigProps {
   file: File
+  structured: boolean
   onChange: (file: File, config?: TableUploadConfig) => void
 }
 
 export function TableFileColumnConfig({
   file,
+  structured,
   onChange,
 }: TableFileColumnConfigProps) {
   const { t } = useTranslation()
@@ -23,7 +25,7 @@ export function TableFileColumnConfig({
     t(`knowledge.settings.configuration.table.${key}`)
   useEffect(() => {
     let active = true
-    void extractTableColumns(file).then(
+    void extractTableColumns(file, structured).then(
       (names) => {
         if (active) {
           setColumns(names)
@@ -36,8 +38,9 @@ export function TableFileColumnConfig({
     )
     return () => {
       active = false
+      onChange(file, undefined)
     }
-  }, [file])
+  }, [file, onChange, structured])
 
   const roleFor = (name: string): TableColumnRole =>
     Object.hasOwn(roles, name) ? roles[name] : 'both'

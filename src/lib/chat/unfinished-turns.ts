@@ -13,9 +13,11 @@ interface ThreadMessage {
  * reading the conversation again must not take it away. Returns the `saved`
  * thread with those turns of the `shown` one in their places.
  *
- * What the service did store wins. The exception is a part of an answer that
- * it was only handed on with an edited history: it does not know that the
- * answer was cut off, and has no time of its own for it.
+ * What the service did store wins. There are two exceptions. A part of an answer
+ * may only have been handed on with an edited history: the service does not
+ * know that it was cut off, and has no time of its own for it. And an edited
+ * question keeps its id: until the new one is answered, the service has the
+ * old one.
  */
 export function withUnfinishedTurns<M extends ThreadMessage>(
   saved: M[],
@@ -48,6 +50,7 @@ export function withUnfinishedTurns<M extends ThreadMessage>(
     next = at
     const stored: M | undefined = messages[at + 1]
     const isCutOff =
+      messages[at].content !== question.content ||
       stored?.role !== 'assistant' ||
       (!stored.turn?.created_at && stored.content === answer.content)
     if (isUnfinished(answer) && isCutOff)

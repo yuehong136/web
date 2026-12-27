@@ -21,6 +21,8 @@ import { useDocumentPageModals } from '../hooks/use-document-page-modals'
 
 const mocks = vi.hoisted(() => ({
   parse: vi.fn(),
+  delete: vi.fn(),
+  onDeleted: vi.fn(),
   stop: vi.fn(),
   ingest: vi.fn(),
   list: vi.fn(),
@@ -68,6 +70,7 @@ describe('document operations in actual list/actions/page-modal ownership', () =
           } as unknown as KnowledgeBase)
         : null,
       listState: state,
+      onDeleted: mocks.onDeleted,
       actions,
     })
     return (
@@ -170,6 +173,52 @@ describe('document operations in actual list/actions/page-modal ownership', () =
         .forEach((checkbox) => checkbox.click())
     })
   }
+  it('preserves the inspector and confirmation when single deletion fails', async () => {
+    mocks.delete.mockRejectedValueOnce(new Error('Unavailable'))
+    await act(async () => modals.requestDelete(rows[0]))
+    await act(async () => modals.handleDelete())
+    expect(modals.deleteConfirmOpen).toBe(true)
+    expect(mocks.onDeleted).not.toHaveBeenCalled()
+    expect(genericSuccess).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalledOnce()
+    await act(async () => modals.handleDelete())
+    expect(mocks.delete).toHaveBeenLastCalledWith(['a'], 'one')
+    expect(mocks.onDeleted).toHaveBeenCalledExactlyOnceWith(['a'])
+    expect(modals.deleteConfirmOpen).toBe(false)
+  })
+
+  it('keeps a failed bulk selection for retry until the server confirms deletion', async () => {
+    mocks.delete.mockRejectedValueOnce(new Error('Unavailable'))
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    await select('a', 'b')
+    await act(async () => modals.handleBulkDelete())
+    await act(async () => modals.confirmBulkDelete())
+    expect(modals.isBulkDeleting).toBe(false)
+    expect(modals.bulkDeleteIds).toEqual(['a', 'b'])
+    expect(state.selectedDocs).toEqual(new Set(['a', 'b']))
+    expect(mocks.onDeleted).not.toHaveBeenCalled()
+    expect(genericSuccess).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(invalidate).not.toHaveBeenCalled()
+    await act(async () => modals.confirmBulkDelete())
+    for (const key of [
+      documentKeys.datasetLists('one'),
+      documentKeys.filter('one'),
+      knowledgeKeys.detail('one'),
+      knowledgeKeys.lists(),
+    ]) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
+    }
+    expect(invalidate).not.toHaveBeenCalledWith({
+      queryKey: documentKeys.lists(),
+    })
+    expect(mocks.delete).toHaveBeenLastCalledWith(['a', 'b'], 'one')
+    expect(mocks.onDeleted).toHaveBeenCalledExactlyOnceWith(['a', 'b'])
+    expect(modals.bulkDeleteIds).toBeNull()
+    expect(state.selectedDocs.size).toBe(0)
+    expect(genericSuccess).toHaveBeenCalledOnce()
+  })
+
   it('new sessions default visible options to true; cancel makes no request; invisible options are false', async () => {
     await select('a')
     await open()

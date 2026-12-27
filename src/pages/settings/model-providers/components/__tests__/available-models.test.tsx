@@ -222,3 +222,47 @@ it('finds Kling by its Chinese name with both media filters', () => {
     ]).filtered,
   ).toEqual([provider])
 })
+
+it.each(['grid', 'list'] as const)(
+  'opens verified destinations separately from %s connection controls',
+  async (layout) => {
+    const destinations = new Map([
+      ['Ollama', 'https://ollama.com'],
+      ['MinerU.Net', 'https://mineru.net'],
+      ['Astraflow', 'https://astraflow.ucloud-global.com/en-us'],
+      ['Astraflow-CN', 'https://astraflow.ucloud.cn/'],
+      ['siliconflow_intl', 'https://cloud.siliconflow.com/account/ak'],
+      ['SILICONFLOW', 'https://cloud.siliconflow.cn/account/ak'],
+      ['Jina', 'https://jina.ai/embeddings/'],
+      ['jinaai', 'https://jina.ai/embeddings/'],
+      ['文心一言', 'https://yiyan.baidu.com'],
+      [
+        'BaiduYiyan',
+        'https://console.bce.baidu.com/qianfan/ais/console/apiKey',
+      ],
+    ])
+    mocks.factories = [...destinations.keys(), 'Unknown', 'constructor'].map(
+      (name) => factory(name, 'chat'),
+    )
+    mocks.myLLMs = {}
+    const connect = vi.fn()
+    await act(async () =>
+      root.render(<AvailableModels layout={layout} handleAddModel={connect} />),
+    )
+    const links = [...container.querySelectorAll<HTMLAnchorElement>('a')]
+    expect(links).toHaveLength(destinations.size)
+    for (const [name, url] of destinations) {
+      const link = links.find(
+        (item) => item.getAttribute('aria-label') === name + ' website',
+      )!
+      expect(link.getAttribute('href')).toBe(url)
+      expect(link.target).toBe('_blank')
+      expect(link.relList.contains('noopener')).toBe(true)
+      expect(link.relList.contains('noreferrer')).toBe(true)
+      expect(link.closest('button')).toBeNull()
+      link.addEventListener('click', (event) => event.preventDefault())
+      await click(link)
+    }
+    expect(connect).not.toHaveBeenCalled()
+  },
+)

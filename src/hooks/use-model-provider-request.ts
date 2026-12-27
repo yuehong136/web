@@ -25,6 +25,8 @@ export const modelProviderKeys = {
     [...modelProviderKeys.instances(provider), instance, 'tasks'] as const,
   models: () => [...modelProviderKeys.all, 'models'] as const,
   defaults: () => [...modelProviderKeys.all, 'defaults'] as const,
+  defaultSelections: () =>
+    [...modelProviderKeys.defaults(), 'selections'] as const,
 }
 // Shared with the route loaders that start these requests ahead of the page.
 export const modelProvidersQueryOptions = () =>
@@ -133,6 +135,11 @@ export const useProviderInstanceTask = (
     refetchOnReconnect: false,
   })
 export const useTenantModels = () => useQuery(tenantModelsQueryOptions())
+export const useModelDefaultSelections = () =>
+  useQuery({
+    queryKey: modelProviderKeys.defaultSelections(),
+    queryFn: ({ signal }) => modelProvidersAPI.defaultSelections(signal),
+  })
 export const useModelDefaults = () => useQuery(modelDefaultsQueryOptions())
 
 export function useDefaultModelReference(

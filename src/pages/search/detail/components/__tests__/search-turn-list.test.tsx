@@ -64,6 +64,7 @@ vi.mock('../search-chunk-list', async () => {
       passages: SearchPassage[]
       onViewDetail: (chunk: ReferenceChunk) => void
     }) {
+      if (!passages.length) return <span>No matching passages</span>
       const [{ chunk }] = passages
       drawn.passages.push(`${chunk.id}`)
       return (
@@ -442,4 +443,49 @@ it('keeps the submitted scope on every round without showing private process tex
   expect(older.textContent).not.toContain('internal trace')
   expect(older.textContent).not.toContain('New library')
   expect(latest.textContent).toContain('New library')
+})
+
+it('keeps a focused source checkbox anchored through pending, failed and empty refinements', async () => {
+  const docs = [round('one').docAggs[0], round('two').docAggs[0]]
+  const transcript = createSearchTranscript([
+    round('one', { docAggs: docs, chunks: [passage('one'), passage('two')] }),
+  ])
+  const options = { sourceOptions: { one: docs }, onDocFilterChange: vi.fn() }
+  await act(async () => root.render(list(transcript, options)))
+  await openPassages()
+  const find = () =>
+    host.querySelector<HTMLButtonElement>('fieldset [role="checkbox"]')
+  const checkbox = find()!
+  await act(async () => {
+    checkbox.focus()
+    checkbox.click()
+  })
+  expect(options.onDocFilterChange).toHaveBeenCalledWith('one', ['doc-two'])
+  const checked = { ...options, docFilterByTurnId: { one: ['doc-two'] } }
+  const retained = () => {
+    expect(find()).toBe(checkbox)
+    expect(document.activeElement).toBe(checkbox)
+    expect(checkbox.getAttribute('aria-checked')).toBe('false')
+    expect(host.querySelectorAll('fieldset [role="checkbox"]')).toHaveLength(2)
+  }
+  await act(async () =>
+    root.render(list(transcript, { ...checked, refining: { one: true } })),
+  )
+  retained()
+  await act(async () => {
+    transcript.setMessages(() => [
+      round('one', { docAggs: [], chunks: [], total: 0 }),
+    ])
+    root.render(
+      list(transcript, { ...checked, refinementErrors: { one: true } }),
+    )
+  })
+  retained()
+  await act(async () => root.render(list(transcript, checked)))
+  retained()
+  await act(async () => checkbox.click())
+  expect(options.onDocFilterChange).toHaveBeenLastCalledWith('one', [
+    'doc-two',
+    'doc-one',
+  ])
 })

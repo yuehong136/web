@@ -18,8 +18,10 @@ const unfinished = new Map<string, readonly ExploreMessage[]>()
 interface UnsavedThread {
   /** The history entry: Back and Forward find it there. */
   entry: string
-  /** The app it was with; missing when the reader went on to a new chat. */
-  app?: string
+  /** The app it was with. No other one goes on with it. */
+  app: string
+  /** The reader went on to a new chat, so only its own entry leads back. */
+  isOver?: boolean
   messages: ExploreMessage[]
 }
 let unsaved: UnsavedThread[] = []
@@ -56,17 +58,22 @@ export function leaveUnsaved(thread: UnsavedThread) {
     unsaved = [...unsaved, thread].slice(-LIMIT)
 }
 
-const find = (entry: string, app?: string) =>
-  unsaved.findLast((thread) => thread.entry === entry) ??
-  (app === undefined
-    ? undefined
-    : unsaved.findLast((thread) => thread.app === app))
+const leftAt = (entry: string, app: string) =>
+  unsaved.findLast((thread) => thread.entry === entry && thread.app === app)
 
-export const hasUnsaved = (entry: string) => find(entry) !== undefined
+export const hasUnsaved = (entry: string, app: string) =>
+  leftAt(entry, app) !== undefined
 
-/** The chat that was left at this entry, or else the last one with the app. */
-export function takeUnsaved(entry: string, app?: string) {
-  const thread = find(entry, app)
+/**
+ * The chat with the app that was left at this entry, or else the last one,
+ * unless the reader asks for a new one.
+ */
+export function takeUnsaved(entry: string, app: string, isNewChat = false) {
+  const thread =
+    leftAt(entry, app) ??
+    (isNewChat
+      ? undefined
+      : unsaved.findLast((item) => item.app === app && !item.isOver))
   if (thread) unsaved = unsaved.filter((item) => item !== thread)
   return thread?.messages
 }

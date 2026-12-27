@@ -120,31 +120,6 @@ function RevealButton({
   )
 }
 
-/** A pasted key or token: several lines, hidden until asked for. */
-const SecretTextarea = React.forwardRef<
-  HTMLTextAreaElement,
-  React.ComponentPropsWithoutRef<typeof Textarea>
->((props, ref) => {
-  const [shown, setShown] = React.useState(false)
-  return (
-    <div className="relative">
-      <Textarea
-        {...props}
-        ref={ref}
-        autoComplete="off"
-        spellCheck={false}
-        className={cn('pr-11', !shown && 'form-secret')}
-      />
-      <RevealButton
-        shown={shown}
-        onToggle={() => setShown(!shown)}
-        className="absolute top-space-sm right-space-base text-fg-subtle"
-      />
-    </div>
-  )
-})
-SecretTextarea.displayName = 'SecretTextarea'
-
 /**
  * 密码输入框组件（带显示/隐藏切换）
  */
@@ -186,7 +161,6 @@ const renderField = (
 ) => {
   if (field.hidden) return null
   if (!shouldShowField(field.showWhen, formValues)) return null
-  const TextareaField = field.secret ? SecretTextarea : Textarea
   const id = `${idPrefix}-${field.name}`
   const labelId = `${id}-label`
   const rules = {
@@ -315,7 +289,7 @@ const renderField = (
           )}
 
           {field.type === FormFieldType.Textarea && (
-            <TextareaField
+            <Textarea
               {...fieldProps}
               id={id}
               aria-invalid={!!fieldState.error}

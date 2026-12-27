@@ -190,7 +190,7 @@ export function AgentAdvancedSettings({
           />
         )}
 
-        <LlmSetting hideModel />
+        <LlmSetting hideModel showTemperatureSwitch />
       </CollapsibleContent>
     </Collapsible>
   )

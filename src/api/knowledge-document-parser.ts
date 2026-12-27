@@ -64,6 +64,9 @@ export function requireParserDocument(
   docId: string,
 ): Document {
   if (!record(value)) return invalidParserResponse()
+  const parser = Object.hasOwn(value, 'parser_id')
+    ? value.parser_id
+    : value.chunk_method
   const nonnegative = (key: string) =>
     typeof value[key] === 'number' &&
     Number.isSafeInteger(value[key]) &&
@@ -73,8 +76,8 @@ export function requireParserDocument(
     value.dataset_id !== datasetId ||
     typeof value.name !== 'string' ||
     typeof value.type !== 'string' ||
-    typeof value.chunk_method !== 'string' ||
-    !value.chunk_method ||
+    typeof parser !== 'string' ||
+    (!parser && (!value.pipeline_id || !Object.hasOwn(value, 'parser_id'))) ||
     !Object.hasOwn(value, 'pipeline_id') ||
     (value.pipeline_id !== null && typeof value.pipeline_id !== 'string') ||
     !record(value.parser_config) ||
@@ -92,8 +95,7 @@ export function requireParserDocument(
     (Object.hasOwn(value, 'enabled') &&
       value.enabled !== (value.status === '1')) ||
     (Object.hasOwn(value, 'kb_id') && value.kb_id !== datasetId) ||
-    (Object.hasOwn(value, 'parser_id') &&
-      value.parser_id !== value.chunk_method) ||
+    (Object.hasOwn(value, 'chunk_method') && value.chunk_method !== parser) ||
     (Object.hasOwn(value, 'chunk_num') &&
       value.chunk_num !== value.chunk_count) ||
     (Object.hasOwn(value, 'token_num') && value.token_num !== value.token_count)
@@ -141,15 +143,19 @@ export function captureDocumentParserRequest(
 
 export async function updateDocumentParser(
   request: DocumentParserRequest,
+  backend: 'go' | 'python' = 'python',
 ): Promise<Document> {
   const { datasetId, docId, patch } = captureDocumentParserRequest(
     request.datasetId,
     request.docId,
     request.patch,
   )
+  const { chunk_method, ...fields } = patch
   const response = await apiClient.patch<ApiEnvelope<unknown>>(
     `/v1/datasets/${encodeURIComponent(datasetId)}/documents/${encodeURIComponent(docId)}`,
-    patch,
+    backend === 'go' && chunk_method
+      ? { ...fields, parser_id: chunk_method }
+      : patch,
     { ...knowledgeRestConfig, readResponse: readParserEnvelope },
   )
   if (response?.retcode !== 0 || response.retmsg !== 'success')

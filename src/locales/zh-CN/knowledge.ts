@@ -37,7 +37,8 @@ export default {
       refresh: '刷新',
       retry: '重试',
       emptyDescription: '暂无描述',
-      documentsCount: '{{count}} 个文档',
+      documentsCount_one: '{{count}} 个文档',
+      documentsCount_other: '{{count}} 个文档',
       chunksCount: '{{count}} 个块',
       tokensCount: '{{count}} Token',
       unsaved: {
@@ -427,6 +428,14 @@ export default {
           '用已经创建的数据管道处理文档，解析、清洗和分块的步骤都可以自定义。',
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '暂无可用的数据管道',
+        pipelineParameters: '数据管道参数',
+        pipelineParametersHint:
+          '这些设置只影响当前知识库的新文档，不会更改共用的数据管道。',
+        pipelineFilenameWeight: '文件名向量权重',
+        pipelineRemoveToc: '去除目录',
+        pipelineRemoveHeaders: '去除页眉和页脚',
+        pipelineParametersError: '无法加载所选数据管道，请重试后再调整参数。',
+        pipelineParametersEmpty: '这条数据管道没有可调的解析参数。',
         createFromScratch: '去创建数据管道',
         layoutParser: 'PDF解析器',
         layoutParserHint: '只用于 PDF，其他格式不受影响',
@@ -544,7 +553,7 @@ export default {
       },
       parsers: {
         unlisted:
-          '当前使用的是“{{name}}”，不在上面的列表里。选择其他方法之前会一直保留。',
+          '当前使用的“{{name}}”已不再提供。选择其他方法之前会一直保留。',
         naive: {
           kind: '普通文档',
           cut: '按设定的长度合并段落',
@@ -901,7 +910,8 @@ export default {
       confirm: '确定',
       deleteTitle: '确认删除',
       deleteDescription: '确定要删除这个文档吗？此操作不可逆。',
-      bulkDeleteConfirm: '确定要删除选中的 {{count}} 个文档吗？',
+      bulkDeleteConfirm_one: '确定要删除选中的 {{count}} 个文档吗？',
+      bulkDeleteConfirm_other: '确定要删除选中的 {{count}} 个文档吗？',
       time: {
         justNow: '刚刚',
         todayAt: '今天 {{time}}',
@@ -933,7 +943,8 @@ export default {
         renameSuccess: '文档已重命名',
         renameError: '重命名失败，请重试',
         downloadError: '下载失败，请重试',
-        deleteSuccess: '成功删除 {{count}} 个文档',
+        deleteSuccess_one: '成功删除 {{count}} 个文档',
+        deleteSuccess_other: '成功删除 {{count}} 个文档',
         deleteError: '删除失败，请重试',
       },
       upload: {
@@ -1140,6 +1151,8 @@ export default {
         builtin: '内置',
         selectPipeline: '选择数据管道',
         parserPlaceholder: '请选择解析器',
+        methodsFailed: '分块方法加载失败。',
+        methodUnavailable: '当前无法使用分块方法「{{method}}」。',
         parserEmpty: '暂无匹配的解析器',
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '没有匹配的流水线',
@@ -1589,6 +1602,7 @@ export default {
         retry: '重试',
         empty: '暂无匹配的分段',
         itemLabel: '切片 #{{no}}',
+        added: '已添加切片',
         selectChunk: '选择切片 #{{no}}',
         pageSuffix: '· P{{page}}',
         copyId: '复制切片 ID',

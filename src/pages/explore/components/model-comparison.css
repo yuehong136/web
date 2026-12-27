@@ -1,0 +1,111 @@
+.model-comparison {
+  container: comparison / inline-size;
+}
+.comparison-body {
+  --columns: 2;
+  --inset: clamp(1rem, 2.1cqi, 2.5rem);
+  max-width: calc(var(--columns) * 44rem);
+}
+.model-comparison[data-count='3'] .comparison-body {
+  --columns: 3;
+}
+.model-comparison[data-count='1'] .comparison-body {
+  --columns: 1;
+}
+.comparison-body.comparison-empty {
+  max-width: min(100%, max(50rem, calc(var(--columns) * 23rem)));
+  --inset: 1rem;
+}
+.comparison-intro {
+  margin-top: auto;
+  padding-block: clamp(2rem, 7vh, 5rem) 2rem;
+}
+.comparison-tabs {
+  display: none;
+}
+.comparison-row {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+.comparison-cell {
+  padding-inline: var(--inset);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.comparison-cell + .comparison-cell {
+  border-inline-start: 1px solid var(--color-line-subtle);
+}
+.comparison-question {
+  overflow-wrap: anywhere;
+  max-width: min(42rem, calc(100% - 2 * var(--inset)));
+}
+.comparison-cell :is(pre, table) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.comparison-cell > article {
+  line-height: 1.65;
+}
+@container comparison (width < 72rem) {
+  .model-comparison[data-count='3'] .comparison-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .model-comparison[data-count='3'] .comparison-tabs {
+    display: flex;
+  }
+  .model-comparison[data-count='3'] .comparison-tabs + .comparison-row {
+    display: none;
+  }
+  .model-comparison[data-count='3'] .comparison-cell {
+    border-inline-start: none;
+  }
+  .model-comparison[data-count='3'] .comparison-cell[data-show='false'] {
+    display: none;
+  }
+}
+@container comparison (width < 48rem) {
+  .comparison-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .comparison-tabs {
+    display: flex;
+  }
+  .comparison-tabs + .comparison-row {
+    display: none;
+  }
+  .comparison-tabs > button,
+  .comparison-cell article > div:last-child > button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+  .model-comparison .chat-composer-hint:not(:has(*)):not([role='alert']) {
+    display: none;
+  }
+  .comparison-cell + .comparison-cell {
+    border-inline-start: none;
+  }
+  .comparison-cell[data-show='false'] {
+    display: none;
+  }
+}
+
+@container comparison (width < 32rem) {
+  .comparison-tab {
+    flex-wrap: wrap;
+  }
+  .comparison-tab-name {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .model-comparison .chat-composer-hint:not(:has(*)):not([role='alert']) {
+    display: none;
+  }
+  .comparison-tabs > button,
+  .comparison-cell article > div:last-child > button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

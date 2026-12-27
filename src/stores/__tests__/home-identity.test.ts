@@ -43,3 +43,19 @@ it('keeps the choices when only the profile or the token changes', () => {
     question: { text: 'secret' },
   })
 })
+
+// Another conversation resets it too, where Home follows its address.
+it('never carries a retrieval override to a different app', () => {
+  const { setRetrievalDepth, selectApp, removeApp, reset } =
+    useHomeStore.getState()
+  for (const switchScope of [
+    () => selectApp({ id: 'second' } as DialogApp),
+    removeApp,
+    reset,
+  ]) {
+    setRetrievalDepth(4)
+    expect(useHomeStore.getState().retrievalDepth).toBe(4)
+    switchScope()
+    expect(useHomeStore.getState().retrievalDepth).toBeUndefined()
+  }
+})

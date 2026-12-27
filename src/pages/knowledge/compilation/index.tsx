@@ -68,7 +68,18 @@ function Compilation({ id }: { id: string }) {
             />
           </div>
           <span className="flex-1" />
-          {view !== 'setup' && <BuildMenu key={kind} id={id} build={build} />}
+          {view !== 'setup' && (
+            <BuildMenu
+              key={kind}
+              id={id}
+              build={build}
+              canClear={
+                kind === 'skill'
+                  ? skills.data?.can_delete === true
+                  : !!build.trace.data?.id
+              }
+            />
+          )}
         </div>
       }
     >

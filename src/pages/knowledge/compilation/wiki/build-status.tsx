@@ -186,13 +186,26 @@ function RegenerateDialog({
 }
 
 /** When the results were made, and everything that changes them as a whole. */
-export function BuildMenu({ id, build }: { id: string; build: Build }) {
+export function BuildMenu({
+  id,
+  build,
+  canClear,
+}: {
+  id: string
+  build: Build
+  canClear: boolean
+}) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const [asking, ask] = useState<'run' | 'clear' | null>(null)
   const { kind, submit, trace, state, empty, builtAt } = build
   const busy =
     trace.isPending || trace.isError || submit.isPending || state === 'running'
+  const clearLabel = t(
+    kind === 'artifact'
+      ? 'knowledge.compilation.clear'
+      : 'knowledge.compilation.deleteSkillTree',
+  )
   const built =
     !!builtAt &&
     !empty &&
@@ -244,7 +257,7 @@ export function BuildMenu({ id, build }: { id: string; build: Build }) {
             <RefreshCw aria-hidden className="size-icon-sm" />
             {t('knowledge.common.refresh')}
           </ActionMenuItem>
-          {trace.data?.id && (
+          {canClear && (
             <>
               <ActionMenuSeparator />
               <ActionMenuItem
@@ -253,7 +266,7 @@ export function BuildMenu({ id, build }: { id: string; build: Build }) {
                 onSelect={() => ask('clear')}
               >
                 <Trash2 aria-hidden className="size-icon-sm" />
-                {t('knowledge.compilation.clear')}
+                {clearLabel}
               </ActionMenuItem>
             </>
           )}
@@ -267,8 +280,12 @@ export function BuildMenu({ id, build }: { id: string; build: Build }) {
       <ConfirmDialog
         open={asking === 'clear'}
         onOpenChange={(open) => ask(open ? 'clear' : null)}
-        title={t('knowledge.compilation.clear')}
-        description={t('knowledge.compilation.clearNote')}
+        title={clearLabel}
+        description={t(
+          kind === 'artifact'
+            ? 'knowledge.compilation.clearNote'
+            : 'knowledge.compilation.deleteSkillTreeNote',
+        )}
         variant="destructive"
         pending={submit.isPending}
         onConfirm={() => submit.mutate('clear', { onSuccess: () => ask(null) })}

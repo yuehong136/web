@@ -56,81 +56,85 @@ export function ChatModelSelector({
   const choices = modelOptions(models ?? {}, modelTypes, valueMode)
   const inline = Boolean(task || lockedByApp)
   const activeTask = lockedByApp || loading || error ? undefined : task
-  return (
-    <div
-      className={cn(
-        'min-w-0 space-y-2',
-        actualVariant !== 'default' && 'max-w-full',
-        inline && 'sm:max-w-[20rem]',
-      )}
+  const isUnconfigured =
+    !lockedByApp &&
+    !selectedModelName &&
+    !loading &&
+    !error &&
+    !choices.options.length
+  const isLabelled = actualVariant === 'default'
+  const width = cn(
+    'min-w-0',
+    !isLabelled && 'max-w-full',
+    inline && 'sm:max-w-[20rem]',
+  )
+  const field = isUnconfigured ? (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => navigate('/settings/model-providers')}
+      title={t('chat.modelSelector.configureAction')}
+      className="flex h-10 items-center gap-2 rounded-radius-md px-3 text-sm text-warning-fg hover:bg-warning-soft"
     >
-      {actualVariant === 'default' && (
-        <div className="flex items-center gap-1 text-xs font-medium text-fg">
-          {t('chat.modelSelector.label')}
-          <FormTooltip tooltip={t('chat.modelSelector.tooltip')} />
-        </div>
+      <Settings aria-hidden className="size-4" />
+      {t('chat.modelSelector.configure')}
+    </button>
+  ) : (
+    <ModelSelect
+      boxClassName={isLabelled ? undefined : width}
+      knownOptions={choices.knownOptions}
+      options={taskModelGroups(choices.options, activeTask)}
+      value={selectedModelName ?? ''}
+      onChange={(next) => onSelect(next || null)}
+      loading={loading}
+      error={error}
+      onRetry={onRetry}
+      variant={actualVariant}
+      side={
+        actualVariant === 'default' || dropdownDirection === 'down'
+          ? 'bottom'
+          : 'top'
+      }
+      disabled={disabled || lockedByApp}
+      inputGroup={inline}
+      aria-describedby={inline ? indicatorId : undefined}
+      renderIndicator={
+        inline
+          ? (selected) => (
+              <ModelTaskIndicator
+                id={indicatorId}
+                selected={selected}
+                locked={lockedByApp}
+                task={activeTask}
+              />
+            )
+          : undefined
+      }
+      ariaLabel={t('chat.modelSelector.label')}
+      placeholder={t(
+        lockedByApp
+          ? 'common.modelPicker.task.appDefault'
+          : 'chat.modelSelector.placeholder',
       )}
-      {!lockedByApp &&
-      !selectedModelName &&
-      !loading &&
-      !error &&
-      !choices.options.length ? (
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => navigate('/settings/model-providers')}
-          title={t('chat.modelSelector.configureAction')}
-          className="flex h-10 items-center gap-2 rounded-radius-md px-3 text-sm text-warning-fg hover:bg-warning-soft"
-        >
-          <Settings aria-hidden className="size-4" />
-          {t('chat.modelSelector.configure')}
-        </button>
-      ) : (
-        <ModelSelect
-          knownOptions={choices.knownOptions}
-          options={taskModelGroups(choices.options, activeTask)}
-          value={selectedModelName ?? ''}
-          onChange={(next) => onSelect(next || null)}
-          loading={loading}
-          error={error}
-          onRetry={onRetry}
-          variant={actualVariant}
-          side={
-            actualVariant === 'default' || dropdownDirection === 'down'
-              ? 'bottom'
-              : 'top'
-          }
-          disabled={disabled || lockedByApp}
-          inputGroup={inline}
-          aria-describedby={inline ? indicatorId : undefined}
-          renderIndicator={
-            inline
-              ? (selected) => (
-                  <ModelTaskIndicator
-                    id={indicatorId}
-                    selected={selected}
-                    locked={lockedByApp}
-                    task={activeTask}
-                  />
-                )
-              : undefined
-          }
-          ariaLabel={t('chat.modelSelector.label')}
-          placeholder={t(
-            lockedByApp
-              ? 'common.modelPicker.task.appDefault'
-              : 'chat.modelSelector.placeholder',
-          )}
-          emptyText={t('chat.modelSelector.noMatch')}
-          triggerClassName={cn(
-            inline &&
-              'gap-space-xs rounded-radius-full bg-transparent px-space-sm max-sm:px-space-xs',
-            activeTask?.tools && 'max-[360px]:[&>span[aria-hidden]]:hidden',
-            lockedByApp && 'disabled:opacity-100',
-            triggerClassName,
-          )}
-        />
+      emptyText={t('chat.modelSelector.noMatch')}
+      triggerClassName={cn(
+        inline &&
+          'gap-space-xs rounded-radius-full bg-transparent px-space-sm max-sm:px-space-xs',
+        activeTask?.tools && 'max-[360px]:[&>span[aria-hidden]]:hidden',
+        lockedByApp && 'disabled:opacity-100',
+        triggerClassName,
       )}
+    />
+  )
+  if (!isLabelled)
+    return isUnconfigured ? <div className={width}>{field}</div> : field
+  return (
+    <div className={cn('space-y-2', width)}>
+      <div className="flex items-center gap-1 text-xs font-medium text-fg">
+        {t('chat.modelSelector.label')}
+        <FormTooltip tooltip={t('chat.modelSelector.tooltip')} />
+      </div>
+      {field}
     </div>
   )
 }

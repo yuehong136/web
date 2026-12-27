@@ -591,13 +591,9 @@ export interface KnowledgeBase {
 }
 
 /**
- * RESTful `/api/v1/datasets` 传输契约（transport DTO）。
- *
- * 后端 `remap_dictionary_keys` 重命名了 4 个字段：
- * `doc_num→document_count`、`chunk_num→chunk_count`、
- * `parser_id→chunk_method`、`embd_id→embedding_model`。
- * 仅在 API 边界（`src/api/knowledge.ts` 的 `normalizeDataset`）出现；
- * 前端业务层一律消费稳定的 {@link KnowledgeBase}，不直接依赖本类型。
+ * /api/v1/datasets 的 Python 响应使用 chunk_method，Go 响应使用 parser_id。
+ * 两端均返回 document_count、chunk_count 和 embedding_model。
+ * normalizeDataset 将这些字段映射为业务层使用的 {@link KnowledgeBase}。
  */
 export interface DatasetDTO {
   id: string
@@ -610,6 +606,7 @@ export interface DatasetDTO {
   document_count?: number
   chunk_count?: number
   chunk_method?: string
+  parser_id?: string
   embedding_model?: string | null
   tenant_embd_id?: string | number | null
   token_num?: number
@@ -634,6 +631,7 @@ export interface CreateKBRequest {
   similarity_threshold?: number
   vector_similarity_weight?: number
   parser_id?: string
+  pipeline_id?: string
   parser_config?: Record<string, any>
   pagerank?: number
 }

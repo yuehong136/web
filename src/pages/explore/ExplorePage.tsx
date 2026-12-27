@@ -3,17 +3,16 @@ import { useExploreConversationChanges } from '@/pages/explore/hooks/use-explore
 import { useExploreSend } from '@/pages/explore/hooks/use-explore-send'
 import { useExploreAskAgain } from '@/pages/explore/hooks/use-explore-ask-again'
 import { useExploreQueue } from '@/pages/explore/hooks/use-explore-queue'
+import { useCallback, useMemo, useRef, useState, type FC } from 'react'
 import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FC,
-} from 'react'
+  CompareModelsButton,
+  ExploreModelComparison,
+} from '@/pages/explore/components/explore-model-comparison'
 import { RotateCw } from 'lucide-react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import type { RetrievalDepth } from '@/api/conversation'
+import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
@@ -23,13 +22,9 @@ import { ROUTES } from '@/constants'
 import { findFirstEnabledModelByType } from '@/stores/model'
 import { useModelSelectorRequest } from '@/hooks/use-model-selector-request'
 import { ModelOwner } from '@/hooks/model-owner'
-import { useDialogAppById, useDialogApps } from '@/hooks/use-dialog-apps'
-import {
-  conversationFailure,
-  type ConversationFailure,
-} from '@/lib/chat/conversation-failure'
 import { useConversationAddress } from '@/lib/conversation-address'
-import type { DialogApp } from '@/types/api'
+import { PageLoadingState } from '@/components/patterns/page-states'
+import { useExploreScope } from './hooks/use-explore-scope'
 import { useKnowledgeBases, useRerankModels } from '@/hooks/use-chat-settings'
 import { useChatUpload } from '@/hooks/use-chat-upload'
 import { useDialogConversations } from './hooks/use-dialog-conversations'
@@ -38,6 +33,7 @@ import { useExploreCloseGuard } from './hooks/use-explore-close-guard'
 import { useExploreDraft } from './hooks/use-explore-draft'
 import { useExploreDrop } from './hooks/use-explore-drop'
 import { useExploreSettings } from './hooks/use-explore-settings'
+import { useFocusAfterFailure } from './hooks/use-focus-after-failure'
 import { useTranslation } from 'react-i18next'
 import { ChatSettingsPanel } from '@/components/chat/ChatSettingsPanel'
 import { SessionTurnContext } from '@/components/chat/session-turn-actions'
@@ -70,55 +66,34 @@ import { ExploreThread } from './components/explore-thread'
 
 /** The address names the app; without one it is the first in the workspace. */
 export const ExplorePage: FC = () => {
-  const [params] = useSearchParams()
-  const { appId, isBroken } = useConversationAddress(ROUTES.EXPLORE)
-  const isMarket = !appId && params.get('view') === 'market'
-  const apps = useDialogApps()
-  const named = useDialogAppById(appId)
-  const first =
-    isMarket || isBroken
-      ? undefined
-      : apps.data?.find((app) => app.status === '1')
-  const app = appId ? named.app : first
-  const selectedApp = appId ?? app?.id ?? ''
-  const owner = selectedApp
-    ? app?.tenant_id || null
-    : apps.isLoading
-      ? null
-      : undefined
-  const failure = isBroken
-    ? 'missing'
-    : named.error && conversationFailure(named.error)
+  const scope = useExploreScope()
   return (
-    <ModelOwner.Provider value={owner}>
-      <ExploreWorkspace
-        {...{ apps, app, selectedApp, isMarket }}
-        appFailure={failure}
-        readApp={named.refetch}
-      />
+    <ModelOwner.Provider value={scope.owner}>
+      <ExploreWorkspace key={scope.workspace} scope={scope} />
     </ModelOwner.Provider>
   )
 }
 
 function ExploreWorkspace({
-  apps,
-  app: currentApp,
-  selectedApp,
-  isMarket,
-  appFailure,
-  readApp,
+  scope,
 }: {
-  apps: ReturnType<typeof useDialogApps>
-  /** The selected app, once it has been read. */
-  app?: DialogApp
-  selectedApp: string
-  isMarket: boolean
-  appFailure: ConversationFailure | null
-  readApp: () => unknown
+  scope: ReturnType<typeof useExploreScope>
 }) {
+  const {
+    apps,
+    app: currentApp,
+    selectedApp,
+    isMarket,
+    appFailure,
+    readApp,
+    comparing,
+    setComparing,
+    settingsPanelOpen,
+    setSettingsPanelOpen,
+  } = scope
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { myLLMs, modelRequest } = useModelSelectorRequest()
+  const { myLLMs, modelRequest, isPending } = useModelSelectorRequest()
 
   const {
     data: dialogApps = [],
@@ -148,7 +123,7 @@ function ExploreWorkspace({
     !failure &&
     (conversationId
       ? selectedConversationDetail?.id !== conversationId
-      : !!selectedApp && !currentApp)
+      : scope.pending || (!!selectedApp && !currentApp))
   // The page follows only whether there is a thread; its rows follow the rest.
   const isEmptyThread = useTranscript(
     transcript,
@@ -161,7 +136,6 @@ function ExploreWorkspace({
   const drafting = useExploreDraft()
   const { draft, setText: setInputValue, quote, setQuote } = drafting
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
-  const [settingsPanelOpen, setSettingsPanelOpen] = useState(false)
   const settingsButton = useRef<HTMLButtonElement>(null)
   const closeSettings = () => {
     setSettingsPanelOpen(false)
@@ -170,22 +144,13 @@ function ExploreWorkspace({
 
   // 附件面板；拖入文件时自动打开，松手即上传
   const [headerOpen, setHeaderOpen] = useState(false)
-  const openAttachments = useCallback(() => setHeaderOpen(true), [])
-  const addFileRef = useRef<(file: File) => void>(() => {})
-  const dropFiles = useCallback((files: FileList) => {
-    for (const file of Array.from(files)) addFileRef.current(file)
-  }, [])
-  const { containerRef: dropContainerRef, isDragging } = useExploreDrop(
-    openAttachments,
-    dropFiles,
-  )
-
-  // 深度研究与联网搜索（联网需要应用配置 Tavily Key）
-  const [enableReasoning, setEnableReasoning] = useState(false)
+  const [depth, chooseDepth] = useState<RetrievalDepth>()
   const [enableInternet, setEnableInternet] = useState(false)
 
   // 获取选中应用的详情和设置
   const appSettings = useExploreSettings(currentApp ? selectedApp : '')
+  const canSearch = hasKnowledgeSearch(currentApp, appSettings.saved)
+  const retrievalDepth = canSearch ? depth : undefined
   const internetAvailable = Boolean(appSettings.saved.tavilyApiKey?.trim())
 
   const {
@@ -211,25 +176,27 @@ function ExploreWorkspace({
     },
     [t, uploadFile],
   )
-  useEffect(() => {
-    addFileRef.current = addFile
-  }, [addFile])
+  const { containerRef: dropContainerRef, isDragging } = useExploreDrop(
+    () => setHeaderOpen(true),
+    (files) => Array.from(files).forEach(addFile),
+  )
 
-  // Files and the quote belong to the conversation they were added in.
+  // Files, the quote and the depth are for one question in one conversation.
   const clearAdditions = useCallback(() => {
     clearUploadFiles()
     setQuote('')
+    chooseDepth(undefined)
   }, [clearUploadFiles, setQuote])
   const openConversation = useExploreAddress({
     conversation,
     selectedApp,
+    pending: scope.pending,
     onLeave: clearAdditions,
   })
 
   const { knowledgeBases, loadKnowledgeBases } = useKnowledgeBases()
   const rerankModels = useRerankModels(myLLMs)
 
-  // 获取选中应用的对话列表
   const {
     conversations: dialogConversations,
     isLoading: dialogConversationsLoading,
@@ -276,7 +243,7 @@ function ExploreWorkspace({
     appModelReference: appSettings.saved.llmId,
     selectedModel,
     settings: appSettings.saved,
-    enableReasoning,
+    retrievalDepth,
     enableInternet: enableInternet && internetAvailable,
     uploadedAttachments,
     clearUploadFiles: clearAdditions,
@@ -286,16 +253,7 @@ function ExploreWorkspace({
 
   const composerInput = useRef<ChatComposerRef>(null)
   const focusComposer = useCallback(() => composerInput.current?.focus(), [])
-  // The buttons of a failure leave with it. The composer that takes its place,
-  // at once or after the outline, takes the keyboard too.
-  const failed = useRef(false)
-  useEffect(() => {
-    if (failure) failed.current = true
-    else if (failed.current && composerInput.current) {
-      failed.current = false
-      if (document.activeElement === document.body) focusComposer()
-    }
-  }, [failure, isOpening, focusComposer])
+  useFocusAfterFailure(composerInput, failure, isOpening)
   const askAbout = useCallback(
     (text: string) => {
       setQuote(text)
@@ -320,6 +278,7 @@ function ExploreWorkspace({
     blocked: editing,
   })
   const editQueued = (id: string) => {
+    chooseDepth(queue.items.find((item) => item.id === id)?.retrievalDepth)
     queue.editInDraft(id)
     // After the draft has been drawn, at its end.
     requestAnimationFrame(() => {
@@ -342,7 +301,8 @@ function ExploreWorkspace({
         ? withQuote(quote, message.trim() || t('explore.attachmentOnlyPrompt'))
         : message,
     )
-    if (sending === false || !origin) return
+    if (sending === false) return
+    if (!origin) return
     setDockFrom(origin)
     // Read once, by the composer this message docks; not by a later one.
     void sending.finally(() =>
@@ -368,6 +328,26 @@ function ExploreWorkspace({
     openConversation,
   })
 
+  if (comparing && appFailure !== 'missing') {
+    // Comparison columns are seeded once, from the new app's own inventory.
+    if ((isPending && scope.owner !== null) || appSettings.loading)
+      return <PageLoadingState />
+    return (
+      <ExploreModelComparison
+        appId={selectedApp}
+        appName={currentApp?.name || t('explore.assistantFallback')}
+        providers={myLLMs ?? {}}
+        settings={appSettings.saved}
+        initialModel={appSettings.saved.llmId || selectedModel || undefined}
+        canSearch={canSearch}
+        internetAvailable={internetAvailable}
+        onClose={() => {
+          setComparing(false)
+          requestAnimationFrame(focusComposer)
+        }}
+      />
+    )
+  }
   // No answer has been completed in it, or none that the service has yet.
   const isUnsaved =
     !!conversationId && !isOpening && !hasQuestion && !changes.isBlank
@@ -388,7 +368,10 @@ function ExploreWorkspace({
       onQuoteRemove={() => setQuote('')}
       onSubmit={handleSubmit}
       onStop={abortChat}
-      onQueue={queue.addDraft}
+      onQueue={(message) => {
+        queue.addDraft(message, retrievalDepth)
+        chooseDepth(undefined)
+      }}
       isStreaming={isStreaming}
       disabled={isLoadingConversation || editing}
       uploads={{
@@ -403,8 +386,8 @@ function ExploreWorkspace({
       attachmentsOpen={headerOpen}
       onAttachmentsOpenChange={setHeaderOpen}
       dragging={isDragging}
-      reasoning={enableReasoning}
-      onReasoningChange={setEnableReasoning}
+      retrievalDepth={retrievalDepth}
+      onRetrievalDepthChange={canSearch ? chooseDepth : undefined}
       internet={enableInternet}
       onInternetChange={setEnableInternet}
       internetAvailable={internetAvailable}
@@ -454,12 +437,20 @@ function ExploreWorkspace({
               isOpening={isOpening}
               actions={
                 !appFailure && (
-                  <ExploreSettingsButton
-                    ref={settingsButton}
-                    open={settingsPanelOpen}
-                    onToggle={() => setSettingsPanelOpen(!settingsPanelOpen)}
-                    unsaved={appSettings.unsaved}
-                  />
+                  <>
+                    <CompareModelsButton
+                      onClick={() => setComparing(true)}
+                      disabled={
+                        !canSend || modelRequest.loading || appSettings.loading
+                      }
+                    />
+                    <ExploreSettingsButton
+                      ref={settingsButton}
+                      open={settingsPanelOpen}
+                      onToggle={() => setSettingsPanelOpen(!settingsPanelOpen)}
+                      unsaved={appSettings.unsaved}
+                    />
+                  </>
                 )
               }
             />

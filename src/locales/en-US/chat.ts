@@ -1,5 +1,22 @@
 export default {
   chat: {
+    retrievalDepth: {
+      next: 'Next question only',
+      label: 'Search depth',
+      hint: 'Choose how deeply to search the knowledge base for the next question. Off keeps standard search.',
+      inherit: 'App default',
+      off: 'Off',
+      low: 'Low',
+      medium: 'Medium',
+      high: 'High',
+      highest: 'Very high',
+      inheritHelp: 'Use the search settings saved for this app.',
+      offHelp: 'Use standard search without follow-up searches.',
+      lowHelp: 'Run one quick search for a direct answer.',
+      mediumHelp: 'Allow a second search to fill in gaps.',
+      highHelp: 'Explore related questions across several searches.',
+      highestHelp: 'Allow the most follow-up searches for complex questions.',
+    },
     aiWorkspace: {
       document: {
         list: 'List',
@@ -158,6 +175,14 @@ export default {
       openFailed: 'Failed to open artifact',
     },
     composer: {
+      startRecording: 'Start voice input',
+      stopRecording: 'Stop and transcribe',
+      cancelRecording: 'Cancel voice input',
+      requestingMic: 'Waiting for microphone access…',
+      transcribing: 'Transcribing recording…',
+      microphoneError: 'Check your microphone and allow access to record.',
+      transcriptionError:
+        'Could not transcribe. Check your speech model and try a shorter recording (up to 20 MiB).',
       keyboardHint: 'Enter to send · Shift + Enter for a new line',
       queueHint: 'Enter to queue · Esc to stop',
       stopHint: 'Esc to stop',
@@ -199,6 +224,34 @@ export default {
       next: 'Next picture',
     },
     research: {
+      activity: {
+        route: 'Choose a search strategy',
+        preliminary: 'Look for initial evidence',
+        direct: 'Look for matching passages',
+        reuse: 'Reuse earlier results',
+        knowledge: 'Search the knowledge base',
+        keyword: 'Search by keyword',
+        semantic: 'Search by meaning',
+        table: 'Check table data',
+        web: 'Search the web',
+        dataset: 'Find relevant documents',
+        catalog: 'Read the document outline',
+        mindMap: 'Follow the mind map',
+        graph: 'Follow knowledge graph links',
+        wiki: 'Check the compiled wiki',
+        nearby: 'Check nearby passages',
+        compare: 'Compare passages',
+        find: 'Find terms in passages',
+        ready: 'Prepare an answer from the sources',
+        partial: 'Some questions remain unresolved',
+        empty: 'No matching passages found',
+      },
+      sources: 'Search sources',
+      plan: 'Plan follow-up searches',
+      targets_one: 'Check {{count}} question in round {{round}}',
+      targets_other: 'Check {{count}} questions in round {{round}}',
+      limit:
+        'The search time limit was reached. Using the sources already found.',
       searching: 'Searching for {{query}}',
       searches_one: '{{count}} search',
       searches_other: '{{count}} searches',
@@ -429,8 +482,9 @@ export default {
       useKnowledgeGraph: 'Use knowledge graph',
       useKnowledgeGraphTip:
         'Use the knowledge graph to improve retrieval and reasoning',
-      reasoning: 'Deep thinking',
-      reasoningTip: 'Enable deep reasoning for complex questions',
+      reasoning: 'Deep knowledge search',
+      reasoningTip:
+        'By default, search the knowledge base in multiple rounds for each question.',
       topK: 'Candidate passages (Top K)',
       topKTip:
         'Retrieve up to this many candidates before ranking. Top N limits the passages returned.',

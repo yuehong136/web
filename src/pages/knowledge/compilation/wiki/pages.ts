@@ -3,6 +3,7 @@ import type {
   ArtifactItem,
   CompilationHit,
 } from '@/api/knowledge-compilation'
+import { wikiLink } from '../wiki-link'
 
 /** A page's name in the address, e.g. `concept/hybrid-search`. */
 export const pageKey = ({
@@ -67,6 +68,16 @@ export function articleBody(title: string, content: string) {
     content.match(/^\s*#[ \t]+(.+?)[ \t]*#*[ \t]*(?:\r?\n|$)/) ?? []
   return line && sameText(heading, title) ? content.slice(line.length) : content
 }
+
+/**
+ * A skill without the record it is generated with, which repeats the name and
+ * the first lines and would be shown as a heading.
+ */
+export const skillBody = (content: string) =>
+  content.replace(
+    /^---\r?\nname: [^\r\n]*\r?\ndescription: >\r?\n {2}[^\r\n]*\r?\nlevel: \d+\r?\nnum_documents: \d+\r?\n---\r?\n\r?\n(?=## Overview)/,
+    '',
+  )
 
 /** The words of a text without its headings and marks, for a line or two of it. */
 export const plain = (markdown: string) =>
@@ -142,11 +153,17 @@ export function readHit({
   }
 }
 
-/** The page an article links to. Compiled pages link as `artifact/{base}/{slug}`. */
+/**
+ * The page an article links to. Compiled pages link as `artifact/{base}/{slug}`,
+ * some models write the path of the page alone.
+ */
 export function linkedPage(href: string, dataset: string): string | null {
   const path = href.split(/[?#]/)[0].replace(/^\/+/, '')
   const prefix = `artifact/${dataset}/`
-  if (!path.startsWith(prefix)) return null
+  if (!path.startsWith(prefix)) {
+    const page = wikiLink(href, dataset)
+    return page && pageKey(page)
+  }
   try {
     return decodeURIComponent(path.slice(prefix.length)) || null
   } catch {

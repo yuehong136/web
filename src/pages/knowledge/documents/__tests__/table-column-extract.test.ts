@@ -38,18 +38,29 @@ describe('table header extraction', () => {
     await expect(extractTableColumns(file)).resolves.toEqual(['A', 'B'])
   })
 
-  it('rejects merged and ambiguous duplicate Excel headers', async () => {
+  it('still rejects merged headers and assigns unique names to duplicate Excel columns', async () => {
     const merged = utils.aoa_to_sheet([['Group', '', 'Value']])
     merged['!merges'] = [utils.decode_range('A1:B1')]
-    const duplicates = utils.aoa_to_sheet([['shared', ' shared ']])
-    for (const sheet of [merged, duplicates]) {
-      const workbook = utils.book_new(sheet, 'First')
-      const file = excelFile(
-        'ambiguous.xlsx',
-        write(workbook, { type: 'array' }),
-      )
-      await expect(extractTableColumns(file)).rejects.toThrow()
-    }
+    const file = excelFile(
+      'merged.xlsx',
+      write(utils.book_new(merged, 'First'), { type: 'array' }),
+    )
+    await expect(extractTableColumns(file)).rejects.toThrow()
+    const duplicates = utils.aoa_to_sheet([
+      ['shared', ' shared ', 'shared_2', null, 'Column_4'],
+    ])
+    const book = utils.book_new(duplicates, 'First')
+    const duplicateFile = excelFile(
+      'duplicate.xlsx',
+      write(book, { type: 'array' }),
+    )
+    await expect(extractTableColumns(duplicateFile)).resolves.toEqual([
+      'shared',
+      'shared_3',
+      'shared_2',
+      'Column_4',
+      'Column_4_2',
+    ])
   })
 
   it('preserves quoted and dotted column names and reads only the header', async () => {
@@ -59,10 +70,31 @@ describe('table header extraction', () => {
       ),
     ).toEqual(['full,name', 'a.b', '区域'])
   })
-  it('rejects ambiguous duplicate names instead of silently assigning different columns one role', async () => {
+  it('reserved names are not reused by duplicates or empty structured headers', async () => {
     await expect(
-      extractTableColumns(new File(['a,a\n1,2'], 'table.csv')),
-    ).rejects.toThrow()
+      extractTableColumns(new File(['a,a,a_2,a,a_3\n1,2'], 'table.csv')),
+    ).resolves.toEqual(['a', 'a_4', 'a_2', 'a_5', 'a_3'])
+    await expect(
+      extractTableColumns(
+        new File(
+          ['\ufeff\n\t \na\t a \t\ta_2\t"tab\tname"\n1\t2'],
+          'table.TSV',
+        ),
+        true,
+      ),
+    ).resolves.toEqual(['a', 'a_3', 'Column_3', 'a_2', 'tab\tname'])
+    const workbook = utils.book_new(
+      utils.aoa_to_sheet([[], ['x', null, 'x', 'x_2'], ['value']]),
+      'First',
+    )
+    await expect(
+      extractTableColumns(
+        excelFile('blank.xlsx', write(workbook, { type: 'array' })),
+        true,
+      ),
+    ).resolves.toEqual(['x', 'Column_2', 'x_3', 'x_2'])
+  })
+  it('rejects blank headers', async () => {
     await expect(
       extractTableColumns(new File(['\n'], 'empty.csv')),
     ).rejects.toThrow()

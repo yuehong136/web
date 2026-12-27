@@ -4,7 +4,7 @@ import { ProviderLogo } from '@/components/patterns/provider-logo'
 import {
   getLLMModelLabel,
   getLLMModelValue,
-  legacyInstanceAlias,
+  getLLMModelAliases,
   type LLMValueMode,
   type MyLLMModel,
   type MyLLMProvider,
@@ -84,13 +84,36 @@ export function modelOptions(
   }
 }
 
+/** TEI is selected by its configured name, outside the registered ID inventory. */
+export function embeddingOptions(providers: MyLLMProvider, builtin?: string) {
+  if (!builtin) return modelOptions(providers, ['embedding'])
+  return modelOptions(
+    {
+      ...providers,
+      Builtin: {
+        tags: providers.Builtin?.tags ?? '',
+        llm: [
+          ...(providers.Builtin?.llm ?? []),
+          {
+            name: builtin,
+            type: 'embedding',
+            instance_name: 'default',
+            used_token: 0,
+            reference: builtin + '@Builtin',
+          },
+        ],
+      },
+    },
+    ['embedding'],
+  )
+}
+
 /** Keep readable/searchable presentation separate from the persisted model reference. */
 export function modelSelectOption(
   model: MyLLMModel,
   provider: string,
   mode?: LLMValueMode,
 ): ModelOption & { label: string } {
-  const instanceAlias = legacyInstanceAlias(model, provider)
   return {
     label: getLLMModelLabel(model),
     value: getLLMModelValue(model, provider, mode),
@@ -103,9 +126,7 @@ export function modelSelectOption(
       tokens: model.max_tokens,
     },
     aliases: [
-      model.name,
-      `${model.name}@${provider}`,
-      ...(instanceAlias ? [instanceAlias] : []),
+      ...getLLMModelAliases(model, provider),
       ...(model.id === undefined ? [] : [String(model.id)]),
     ],
     icon: <ProviderIcon provider={provider} className="size-5" size={20} />,

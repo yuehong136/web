@@ -1,13 +1,13 @@
 import { PromptEditor } from '@/components/prompt-editor'
 import { Button } from '@/components/ui/button'
 import {
+  Form,
   FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Form } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -20,7 +20,8 @@ import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../../types'
 import { FormWrapper, Output, buildOutputList } from '../components'
 import { dbTypeOptions } from './constants'
-import { exeSqlSchema, useSubmitForm } from './use-submit-form'
+import { exeSqlSchema } from './connection'
+import { useSubmitForm } from './use-submit-form'
 
 export function ExeSQLForm({ node }: INextOperatorForm) {
   const { t } = useTranslation()
@@ -49,7 +50,7 @@ export function ExeSQLForm({ node }: INextOperatorForm) {
           name="sql"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t('flow.sqlStatement', 'SQL Statement')}</FormLabel>
+              <FormLabel>{t('flow.sqlStatement')}</FormLabel>
               <FormControl>
                 <PromptEditor
                   value={field.value}
@@ -105,6 +106,8 @@ export function ExeSQLForm({ node }: INextOperatorForm) {
                 <FormControl>
                   <Input
                     type="number"
+                    min={1}
+                    max={65535}
                     {...field}
                     value={field.value ?? 3306}
                     onChange={(event) =>
@@ -169,6 +172,7 @@ export function ExeSQLForm({ node }: INextOperatorForm) {
                   <Input
                     type="number"
                     min={1}
+                    max={10000}
                     {...field}
                     value={field.value ?? 1024}
                     onChange={(event) =>

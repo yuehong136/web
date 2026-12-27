@@ -3,6 +3,19 @@ import type { ProviderFormResult } from './provider-form-candidate'
 
 export const SOMARK_URL = 'https://somark.cn/api/v1'
 
+export const SOMARK_REGIONS = [
+  {
+    name: 'mainland',
+    endpoint: SOMARK_URL,
+    purchase: 'https://somark.cn/workbench/purchase',
+  },
+  {
+    name: 'international',
+    endpoint: 'https://somark.ai/api/v1',
+    purchase: 'https://somark.ai/studio/purchase',
+  },
+] as const
+
 export const formats = {
   somark_image_format: ['url', 'base64', 'none'],
   somark_formula_format: ['latex', 'mathml', 'ascii'],
