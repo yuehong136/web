@@ -139,3 +139,51 @@ it('switches a manual declaration between a video job and regular chat capabilit
     }),
   )
 })
+
+it.each([
+  [8192, false],
+  [0, true],
+] as const)(
+  'keeps the registered %s token limit and %s tool setting when the catalog refreshes',
+  async (tokens, tools) => {
+    const existing = {
+      name: 'gpt-5.4',
+      model_types: ['chat' as const],
+      max_tokens: tokens,
+      is_tools: tools,
+    }
+    const renderModel = async (catalog: CatalogModel[]) =>
+      act(async () =>
+        root.render(
+          <InstanceModelEditor
+            model={existing}
+            candidates={catalog}
+            existingNames={new Set([existing.name])}
+            submitLabel={i18n.t('common.save')}
+            onSubmit={submitted}
+          />,
+        ),
+      )
+    await renderModel(candidates)
+    await renderModel(
+      [...candidates]
+        .reverse()
+        .map((item) => ({ ...item, max_tokens: 999999, is_tools: !tools })),
+    )
+    expect(nameInput().disabled).toBe(true)
+    expect(nameInput().value).toBe(existing.name)
+    expect(
+      container.querySelector<HTMLInputElement>('input[type=number]')!.value,
+    ).toBe(String(tokens))
+    expect(
+      container.querySelector('[id$="-tools"]')?.getAttribute('aria-checked'),
+    ).toBe(String(tools))
+    await save()
+    expect(submitted).toHaveBeenCalledWith({
+      model_name: existing.name,
+      model_types: ['chat'],
+      max_tokens: tokens,
+      is_tools: tools,
+    })
+  },
+)

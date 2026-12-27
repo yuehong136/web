@@ -664,3 +664,30 @@ test('OpenRouter embedding candidates preserve the routing order without tools o
   })
   assert.deepEqual(candidate.model_ids, [])
 })
+
+test('tool-capable providers send only the chosen credential, region and base URL', () => {
+  for (const [provider, region] of [
+    ['HuaweiCloud', 'ap-southeast-1'],
+    ['Qiniu', ''],
+    ['Jina', ''],
+    ['SILICONFLOW', 'intl'],
+    ['Tongyi-Qianwen', 'cn'],
+  ] as const) {
+    const candidate = buildConnectionCandidate(
+      provider,
+      'fixture',
+      'https://owned.invalid',
+      {},
+      region,
+    )
+    assert.deepEqual(candidate, {
+      api_key: 'fixture',
+      base_url: 'https://owned.invalid',
+      region,
+    })
+    assert.equal(
+      buildConnectionCandidate(provider, 'fixture', '', {}, region).region,
+      region,
+    )
+  }
+})
