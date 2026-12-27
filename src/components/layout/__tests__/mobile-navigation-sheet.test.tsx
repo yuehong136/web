@@ -1,4 +1,6 @@
 import { act } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { primaryNavItems, moreNavItems } from '../Sidebar'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -197,5 +199,23 @@ it('says on the Home entry that a reply is being written', async () => {
     expect(home.textContent).toBe('Home')
   } finally {
     useHomeActivity.setState({ activity: null })
+  }
+})
+
+it('uses the desktop section icons for both primary and More destinations', async () => {
+  const { sheet } = await openSheet('/memory')
+  const navigation = sheet.querySelector(
+    'nav[aria-label="Workspace navigation"]',
+  )!
+  const links = [...navigation.querySelectorAll('a')]
+  for (const { href, icon: Icon } of [...primaryNavItems, ...moreNavItems]) {
+    const link = links.find((item) => item.getAttribute('href') === href)
+    expect(link, href).toBeDefined()
+    const icon = link!.querySelector('svg')
+    expect(icon?.getAttribute('aria-hidden'), href).toBe('true')
+    expect(icon?.innerHTML, href).toBe(
+      renderToStaticMarkup(<Icon />).replace(/^<svg[^>]*>|<\/svg>$/g, ''),
+    )
+    expect(link?.textContent?.trim(), href).toBeTruthy()
   }
 })
