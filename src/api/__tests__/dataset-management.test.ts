@@ -133,6 +133,14 @@ test('dataset selector follows total_datasets through the shared HTTP client bey
     assert.equal(result.total, 205)
     assert.equal(result.kbs.length, 205)
     assert.equal(result.kbs.at(-1)?.id, '204')
+    assert.deepEqual(
+      result.kbs.map((item) => item.id),
+      Array.from({ length: 205 }, (_, i) => String(i)),
+    )
+    assert.deepEqual(
+      requests.map((url) => url.searchParams.get('page')),
+      ['1', '2', '3'],
+    )
     assert.equal(requests.length, 3)
     for (const url of requests) {
       assert.equal(url.searchParams.get('page_size'), '100')

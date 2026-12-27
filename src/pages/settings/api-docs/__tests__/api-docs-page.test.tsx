@@ -6,6 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createQueryClient } from '@/lib/query-client'
 import { setProductLanguage } from '@/locales/i18n'
+import { descriptionBody } from '../doc-markdown'
 import { ApiDocsPage } from '../api-docs-page'
 import { groupEndpoints, resolveBaseUrl, schemaType } from '../api-schema'
 import { SAMPLE_LANGUAGES } from '../request-samples'
@@ -144,6 +145,7 @@ it('lists every endpoint in the contents and renders the document beside it', as
 it('renders descriptions as Markdown with raw HTML shown as text', async () => {
   await render()
   const section = container.querySelector('#api-list_chats')!
+  for (let i = 0; i < 50 && !section.querySelector('strong'); i++) await flush()
   expect(section.querySelector('strong')?.textContent).toBe('all')
   expect(section.querySelector('img')).toBeNull()
   expect(section.textContent).toContain('<img src=x onerror="alert(1)">')
@@ -302,4 +304,100 @@ it('resolves schema references and groups by tag', () => {
     resolveBaseUrl(undefined, { BASE_URL: 'https://v/' }, 'https://o'),
   ).toBe('https://v')
   expect(resolveBaseUrl(undefined, {}, 'https://o')).toBe('https://o')
+})
+
+it('keeps prose rules, unclosed metadata and code examples verbatim', () => {
+  for (const text of [
+    '---\nTerms of use\n---\nDescription',
+    '---\ntitle: Missing',
+    'Header\n---\ntitle: Inside\n---',
+    '~~~\n---\ntitle: Example\n---\n~~~',
+  ]) {
+    expect(descriptionBody(text)).toBe(text)
+  }
+  expect(descriptionBody('---\n# metadata\ntitle: Title\n---\nBody\n---')).toBe(
+    'Body\n---',
+  )
+})
+
+it.each(['static', 'dynamic'])(
+  'cleans a %s description without changing the spec, raw HTML or link policy',
+  async (source) => {
+    const copy = structuredClone(spec)
+    const description =
+      '---\r\ntitle: Private title\r\n---\r\n[OK](https://docs.example.com) [blocked](javascript:bad) <img src=x>'
+    copy.paths['/api/v1/chats'].get!.description = description
+    mocks.load.mockResolvedValue({ spec: copy, source })
+    await render()
+    const section = container.querySelector('#api-list_chats')!
+    for (let i = 0; i < 50 && !section.querySelector('a[target]'); i++)
+      await flush()
+    expect(section.textContent).not.toContain('Private title')
+    expect(section.textContent).toContain('<img src=x>')
+    expect(section.querySelector('img')).toBeNull()
+    expect(
+      Array.from(section.querySelectorAll('a[target]')).map((a) =>
+        a.getAttribute('href'),
+      ),
+    ).toEqual(['https://docs.example.com'])
+    expect(section.querySelector('a[href^="javascript:"]')).toBeNull()
+    expect(copy.paths['/api/v1/chats'].get!.description).toBe(description)
+  },
+)
+
+it('resolves only local sections, revisits a restored anchor and releases observers', async () => {
+  const duplicate = document.createElement('section')
+  duplicate.id = 'api-list_chats'
+  duplicate.dataset.apiSection = ''
+  document.body.prepend(duplicate)
+  const targets: Element[] = []
+  const disconnect = vi.fn()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe(el: Element) {
+        targets.push(el)
+      }
+      disconnect = disconnect
+    },
+  )
+  const original = HTMLElement.prototype.scrollIntoView
+  const scrolled: HTMLElement[] = []
+  HTMLElement.prototype.scrollIntoView = function () {
+    if (this.id) scrolled.push(this)
+  }
+  try {
+    const router = await render('#api-list_chats')
+    const target = container.querySelector('#api-list_chats')
+    expect(scrolled).toEqual([target])
+    expect(targets).not.toContain(duplicate)
+    const search =
+      container.querySelector<HTMLInputElement>('input[type=search]')!
+    const filter = async (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          'value',
+        )!.set!.call(search, value)
+        search.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    await filter('chat')
+    expect(scrolled).toEqual([target])
+    await filter('datasets')
+    expect(container.querySelector('#api-list_chats')).toBeNull()
+    await filter('')
+    expect(scrolled).toEqual([
+      target,
+      container.querySelector('#api-list_chats'),
+    ])
+    await act(async () => router.navigate('#api-list_chats'))
+    expect(scrolled).toHaveLength(3)
+    const count = disconnect.mock.calls.length
+    await act(async () => root.render(null))
+    expect(disconnect.mock.calls.length).toBeGreaterThan(count)
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original
+    vi.unstubAllGlobals()
+    duplicate.remove()
+  }
 })

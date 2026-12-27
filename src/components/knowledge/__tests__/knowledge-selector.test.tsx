@@ -177,6 +177,21 @@ it('loads subsequent pages using the server total', async () => {
   await flush(20)
   expect(option('page-one')).toBeTruthy()
   expect(option('page-two')).toBeTruthy()
+  const pages = vi
+    .mocked(knowledgeAPI.knowledgeBase.list)
+    .mock.calls.map(([params]) => params)
+  expect(pages.map((p) => p?.page)).toEqual([1, 2])
+  for (const params of pages) {
+    expect(params?.page_size).toBeGreaterThan(0)
+    expect(params?.page_size).toBeLessThanOrEqual(100)
+  }
+  expect(
+    [...document.querySelectorAll('button')].some(
+      (el) => el.textContent === 'More',
+    ),
+  ).toBe(false)
+  await click(option('page-two'))
+  expect(selected).toEqual(['page-two'])
 })
 
 it('retries server failures and refreshes the selector when dataset lists are invalidated', async () => {
